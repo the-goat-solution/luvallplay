@@ -3785,12 +3785,20 @@ describe("APP · Sign in with Apple (build plan §4.8, step 12)", () => {
   test("APP-APPLE2 · the button as Apple asks: above the email, as tall, as wide and as round as Send my code; black on light, white on dark, Apple's logo and the system font; in Vietnamese Apple's own words", async () => {
     const dir = process.env.E2E_SHOTS;
     if (dir) mkdirSync(dir, { recursive: true });
-    for (const [colorScheme, locale, viewport] of [["light", "en-NZ", PHONE], ["dark", "en-NZ", PHONE], ["light", "vi-VN", PHONE], ["light", "en-NZ", { width: 320, height: 568 }], ["dark", "en-NZ", { width: 466, height: 678 }]]) {
+    for (const [colorScheme, locale, viewport, wide] of [["light", "en-NZ", PHONE], ["dark", "en-NZ", PHONE], ["light", "vi-VN", PHONE], ["light", "en-NZ", { width: 320, height: 568 }], ["dark", "en-NZ", { width: 466, height: 678 }], ["light", "vi-VN", { width: 320, height: 568 }, "wide font"]]) {
       const context = await browser.newContext({ viewport, colorScheme, locale, serviceWorkers: "block", deviceScaleFactor: dir ? 2 : 1 });
       await storeApp(context, "ios", "cancel");
       await methods(context, true);
       const page = await context.newPage();
       const problems = watch(page);
+      // A system font wider than Apple's (as on a Linux machine): the title still fits on one line.
+      // Added to the app's own stylesheet (the page's CSP allows no inline style).
+      if (wide) {
+        await context.route(/\/assets\/index-[^/]+\.css$/, async (route) => {
+          const response = await route.fetch();
+          return route.fulfill({ response, body: `${await response.text()}\n.button-apple { font-family: "DejaVu Sans", sans-serif !important; }` });
+        });
+      }
       await page.goto(`${APP}/signin`);
       const apple = page.locator('[data-signin="apple"]');
       await apple.waitFor();
@@ -3810,11 +3818,13 @@ describe("APP · Sign in with Apple (build plan §4.8, step 12)", () => {
       const emailRadius = await email.evaluate((el) => getComputedStyle(el).borderTopLeftRadius);
       assert.equal(style.radius, emailRadius, "the same corners");
       assert.deepEqual([style.bg, style.fg], colorScheme === "dark" ? ["rgb(255, 255, 255)", "rgb(0, 0, 0)"] : ["rgb(0, 0, 0)", "rgb(255, 255, 255)"], colorScheme);
-      assert.match(style.font, /^-apple-system, system-ui/);
-      assert.ok(Math.abs(style.size / style.height - 0.43) < 0.05, `the title about 43% of the height (${style.size}/${style.height})`);
+      if (!wide) assert.match(style.font, /^-apple-system, system-ui/);
+      // Apple's title is about 43% of the height; where it doesn't fit (a narrow phone, a wide font) it gets smaller, never wraps.
+      assert.ok(style.size / style.height <= 0.45 && style.size / style.height >= 0.25, `the title's size for the height (${style.size}/${style.height})`);
+      assert.ok(await apple.locator("span").evaluate((el) => el.scrollWidth <= el.clientWidth + 1), "the title fits on one line, whole");
       assert.equal(await apple.locator("svg path").count(), 1, "Apple's logo");
       assert.equal(await apple.locator("svg").getAttribute("aria-hidden"), "true", "the name says it, the logo is decoration");
-      if (dir) await page.screenshot({ path: `${dir}/signin-apple-${colorScheme}-${locale}-${viewport.width}.png`, fullPage: true });
+      if (dir) await page.screenshot({ path: `${dir}/signin-apple-${colorScheme}-${locale}-${viewport.width}${wide ? "-wide" : ""}.png`, fullPage: true });
       assert.deepEqual(problems, []);
       await context.close();
     }

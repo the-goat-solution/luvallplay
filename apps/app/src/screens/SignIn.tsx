@@ -8,7 +8,10 @@ import { appNext } from "../lib/next-path.ts";
 import { signInErrorKey as errorKey } from "../lib/signin-errors.ts";
 import type { AppKey } from "@luvallplay/i18n/app";
 import { LuvallplayMark, Notice, OnLuvallplay, useLook } from "../Frame.tsx";
-import { Turnstile, TURNSTILE_SITE_KEY } from "../components/Turnstile.tsx";
+import { Turnstile } from "../components/Turnstile.tsx";
+
+// Read here as the build writes it in: without a site key the check, and its code, are left out of the build.
+const TURNSTILE_SITE_KEY: string | undefined = import.meta.env.VITE_TURNSTILE_SITE_KEY || undefined;
 import { useLang, useT, type ClubConfig } from "../hooks.tsx";
 
 const RESEND_WAIT_S = 30;
@@ -112,7 +115,7 @@ export function SignInForm({ club, next }: { club?: string; next?: string }) {
           <span>{t("signin_email")}</span>
           <input type="email" name="email" autoComplete="email" inputMode="email" autoCapitalize="none" required value={email} onChange={(e) => setEmail(e.target.value)} />
         </label>
-        <Turnstile onToken={setHuman} lang={lang} resetKey={check} />
+        {TURNSTILE_SITE_KEY && <Turnstile onToken={setHuman} lang={lang} resetKey={check} />}
         {error && <Notice tone="error">{t(error)}</Notice>}
         <button className="button button-primary" type="submit" disabled={busy || !email.trim() || needsCheck}>
           {busy ? t("signin_sending") : t("signin_send")}
@@ -133,7 +136,7 @@ export function SignInForm({ club, next }: { club?: string; next?: string }) {
       <button className="button button-primary" type="submit" disabled={busy || code.length < 6}>
         {busy ? t("signin_verifying") : t("signin_verify")}
       </button>
-      {wait === 0 && <Turnstile onToken={setHuman} lang={lang} resetKey={check} />}
+      {TURNSTILE_SITE_KEY && wait === 0 && <Turnstile onToken={setHuman} lang={lang} resetKey={check} />}
       <button className="button button-quiet" type="button" disabled={busy || wait > 0 || needsCheck} onClick={() => void resend()}>
         {wait > 0 ? t("signin_resend_wait", { s: wait }) : t("signin_resend")}
       </button>

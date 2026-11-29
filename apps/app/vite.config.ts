@@ -96,7 +96,13 @@ export default defineConfig(({ mode }) => {
     plugins: [react(), csp(env), serviceWorker()],
     // This build's id (lib/build.ts): what the app saved under another build isn't read back.
     define: { __APP_BUILD__: JSON.stringify((process.env.VERCEL_GIT_COMMIT_SHA ?? "").slice(0, 12) || `t${Date.now().toString(36)}`) },
-    build: { target: "es2022", sourcemap: false },
+    build: {
+      target: "es2022",
+      sourcemap: false,
+      // The router in one piece: every screen loads it, and split up by which screen
+      // uses which hook it cost the first screen most of a kilobyte in chunk overhead.
+      rolldownOptions: { output: { codeSplitting: { groups: [{ name: "router", test: /node_modules[\\/]@tanstack[\\/](react-router|router-core|history)[\\/]/ }] } } },
+    },
     server: { port: 5173, strictPort: true, proxy: { "/api": "http://localhost:3000" } },
     preview: { port: 4173, strictPort: true },
   };

@@ -1,6 +1,6 @@
 // The signed-in app: the club's look, its name and logo, the navigation for
 // the window's size, the club switcher, and the screen for the current tab.
-import { lazy, Suspense, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "@tanstack/react-router";
 import { apiForClub, storage, store } from "../app.ts";
 import { arenaActionCount, badgeText } from "../lib/arena-badge.ts";
@@ -10,6 +10,7 @@ import { LuvallplayMark, Notice, OnLuvallplay, Splash, useLook } from "../Frame.
 import { ClubScopeProvider, useClubConfigs, useClubs, useCurrentClub, useLang, useNavKind, usePrefs, useSession, useT, useWho, useWindowClass, type Club, type ClubConfig } from "../hooks.tsx";
 import { isHomePath, moduleForPath, spaceClub, tabForPath, titleKeyForPath, visibleTabs, visibleTabsAcross, type TabId } from "../lib/nav.ts";
 import { translator } from "../lib/messages.ts";
+import { applyTheme } from "../lib/theme.ts";
 import { ClubBadge } from "../components/ClubTag.tsx";
 import { Icon, type IconName } from "../components/Icon.tsx";
 import { useUnread } from "./me/data.ts";
@@ -148,6 +149,9 @@ function useArenaCount(club: Club | null, who: string | null, on: boolean, onAre
   return arenaActionCount(onArena ? (shown.data ?? away.data) : (away.data ?? shown.data));
 }
 
+/** The screens drawn on the floodlit stage (components/Stage.tsx). */
+const STAGE_PATHS = /^\/(arena|leaderboard|vision)(\/|$)/;
+
 /** How long a press on a side-bar icon is held before its name shows (Apple's long press is about half a second). */
 const HOLD_MS = 450;
 
@@ -207,6 +211,11 @@ export function Shell() {
         }
       : {};
   const { pathname } = useLocation();
+  // On the side layout the head and the capsules float over the page: over the floodlit stage
+  // (Arena, Leaderboard, Vision: components/Stage.tsx, always dark) they take its dark look.
+  const overStage = side && STAGE_PATHS.test(pathname);
+  const headRef = useRef<HTMLElement>(null);
+  const navRef = useRef<HTMLElement>(null);
   const navigate = useNavigate();
 
   // Signed out (here, on another tab's 401, or the token was refused): back to sign-in.
@@ -230,6 +239,23 @@ export function Shell() {
   const space = multi && !home ? spaceClub(list, modulesOf, prefs.club, moduleForPath(pathname)) : null;
   const scopeClub = multi ? space : current;
   const config = multi ? (space ? configOf(space) : null) : currentConfig;
+  // On the side layout the head and the tab capsule float over the page. Over the floodlit
+  // stage (Arena, Leaderboard, Vision: always dark) they wear the club's dark look, as the
+  // stage itself does (components/Stage.tsx); elsewhere the page's own. After every render:
+  // the elements only exist once the shell is up.
+  const stageTheme = config?.theme ?? null;
+  useLayoutEffect(() => {
+    for (const el of [headRef.current, navRef.current]) {
+      if (!el) continue;
+      if (overStage) {
+        el.setAttribute("data-look-scope", "");
+        applyTheme(el, stageTheme, "dark");
+      } else if (el.hasAttribute("data-look-scope")) {
+        applyTheme(el, null, "dark");
+        for (const a of ["data-look-scope", "data-theme", "data-look", "data-theme-vars"]) el.removeAttribute(a);
+      }
+    }
+  });
   const t = useT(config);
   // The tab's title names the screen, and a new screen takes the focus (so a
   // screen reader starts at its content, not at the tab that was tapped).
@@ -278,7 +304,7 @@ export function Shell() {
   return (
     <div className="shell" data-tabs={noClub ? "none" : undefined} data-window-class={cls} data-nav={nav} data-focus={focused ? "on" : undefined}>
       <a className="skip-link" href="#main">{t("skip_to_content")}</a>
-      <header className="shell-head" data-space={multi ? (home ? "home" : "club") : undefined}>
+      <header ref={headRef} className="shell-head" data-space={multi ? (home ? "home" : "club") : undefined}>
         {multi && home ? (
           <p className="space-title">
             <LuvallplayMark size={30} brand />
@@ -295,7 +321,7 @@ export function Shell() {
         <TopActions clubs={clubs} t={t} />
       </header>
       {!noClub && (
-        <nav className="shell-nav" aria-label={t("nav_label")}>
+        <nav ref={navRef} className="shell-nav" aria-label={t("nav_label")}>
           <ul>
             {tabs.map((tab) => (
               <li key={tab.id}>

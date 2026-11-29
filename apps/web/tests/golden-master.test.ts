@@ -484,6 +484,7 @@ function cases(): Case[] {
     { mod: "arena-db", fn: "markRankSeen", args: [PETE] },
     { mod: "arena-db", fn: "syncPlayerRank", args: async (s) => [await world(s), PETE] },
     { mod: "arena-db", fn: "adminResolve", args: [5, "as_entered", "checked the video"] },
+    { mod: "arena-db", fn: "adminResolve", args: [2, "swap", ""], label: "swap" },
     { mod: "arena-db", fn: "invalidateWorld" },
     { mod: "arena-db", fn: "leavePair", args: [11] },
     { mod: "arena-db", fn: "endPlayerArena", args: [9] },

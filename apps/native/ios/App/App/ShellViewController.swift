@@ -22,6 +22,10 @@ class ShellViewController: CAPBridgeViewController {
         super.capacitorDidLoad()
         bridge?.registerPluginInstance(fold)
 
+        // The fold API is iOS 27.1 (the app runs from iOS 15): on an older iOS
+        // the plugin answers "no fold" and nothing reads the regions.
+        guard #available(iOS 27.1, *) else { return }
+
         // A view over the whole page that reads the regions. UIKit runs its
         // updateConstraints() again when a region it read there changes (the
         // fold becoming active or not), and its frames are in the page's own
@@ -63,6 +67,7 @@ public final class FoldPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 }
 
+@available(iOS 27.1, *)
 final class FoldProbeView: UIView {
     weak var plugin: FoldPlugin?
 

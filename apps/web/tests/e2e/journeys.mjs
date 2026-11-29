@@ -742,7 +742,7 @@ const SESSION_ENDPOINTS = [
   ["POST", "/clubs/{club}/me/photos/upload"],
   ["DELETE", "/clubs/{club}/me/photos/{id}"],
 ];
-const POST_ENDPOINTS = ["/auth/email/start", "/auth/email/verify", "/auth/sms/start", "/auth/sms/verify"];
+const POST_ENDPOINTS = ["/auth/email/start", "/auth/email/verify", "/auth/handover", "/auth/sms/start", "/auth/sms/verify"];
 const CLUB = "three-wolves";
 const filled = (path) => path.replace("{club}", CLUB).replace("{id}", "1");
 

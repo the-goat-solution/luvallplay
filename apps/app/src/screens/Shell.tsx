@@ -2,7 +2,8 @@
 // the window's size, the club switcher, and the screen for the current tab.
 import { lazy, Suspense, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "@tanstack/react-router";
-import { storage, store } from "../app.ts";
+import { apiForClub, storage, store } from "../app.ts";
+import { arenaActionCount, badgeText } from "../lib/arena-badge.ts";
 import { platformOf, storeLinks, storeToOffer } from "../lib/get-app.ts";
 import { countOpen } from "../lib/app-opens.ts";
 import { LuvallplayMark, Notice, OnLuvallplay, Splash, useLook } from "../Frame.tsx";
@@ -126,6 +127,28 @@ function MatchPill({ slug, who, t }: { slug: string | null; who: string | null; 
   );
 }
 
+/**
+ * The Arena tab's red count (lib/arena-badge.ts). On the Arena, from the board
+ * its screen polls (read only, never fetched here). Elsewhere, its own read
+ * once a minute and on return: a key of its own, so it isn't kept offline as
+ * the board is and never stands in for the Arena screen's own answer.
+ */
+function useArenaCount(club: Club | null, who: string | null, on: boolean, onArena: boolean): number {
+  const slug = club?.slug ?? null;
+  const shown = useQuery<ArenaState>({ queryKey: ["arena", slug, who], queryFn: skipToken });
+  const away = useQuery<ArenaState>({
+    queryKey: ["arena-count", slug, who],
+    queryFn: ({ signal }) => apiForClub(club?.apiBase).arena.state({ club: club!.slug }, { signal }),
+    enabled: on && !onArena && !!club && !!who,
+    staleTime: 60_000,
+    refetchInterval: 60_000,
+    // A count that can't load is left out quietly; no retries.
+    retry: false,
+  });
+  if (!on) return 0;
+  return arenaActionCount(onArena ? (shown.data ?? away.data) : (away.data ?? shown.data));
+}
+
 const GetTheApp = lazy(() => import("../components/GetTheApp.tsx"));
 
 /** On a phone's browser, every fifth open, once the store app is live: offer it (lib/get-app.ts). */
@@ -218,6 +241,7 @@ export function Shell() {
   // The Arena's "your match is on" pill: the club whose Arena would open.
   const arenaClub = multi ? spaceClub(list, modulesOf, prefs.club, "arena") : current;
   const arenaOn = !!arenaClub && !!(multi ? configOf(arenaClub) : currentConfig)?.modules.includes("arena");
+  const arenaCount = useArenaCount(arenaClub ?? null, who, arenaOn, pathname.startsWith("/arena"));
   useEffect(() => {
     if (gone) void navigate({ to: "/home", replace: true });
   }, [gone, navigate]);
@@ -258,6 +282,12 @@ export function Shell() {
                 <Link to={tab.path} className="tab" activeProps={{ "aria-current": "page" }}>
                   <Icon name={TAB_ICON[tab.id]} />
                   <span>{tabLabel(tab)}</span>
+                  {tab.id === "arena" && arenaCount > 0 && (
+                    <>
+                      <span className="badge tab-badge" aria-hidden="true">{badgeText(arenaCount)}</span>
+                      <span className="visually-hidden">{t("nav_arena_waiting", { n: arenaCount })}</span>
+                    </>
+                  )}
                 </Link>
               </li>
             ))}

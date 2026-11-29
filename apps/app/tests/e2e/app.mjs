@@ -3295,7 +3295,20 @@ describe("APP · iPhone Duo", () => {
   }
 
   test("APP-DUO-SIDE · the outer display, as Apple's apps and Instagram: the logo heading the page, the bell and picture in a capsule below the status corner, the tabs in a capsule at the bottom right; a held tab shows its name", async () => {
-    const OUTER = { width: 466, height: 678 };
+    // Two outer displays: no insets reported (as a browser), and iPhone Duo's own as iOS reports it
+    // (458 × 667pt, the status in an 83pt column on the right, the home indicator below):
+    // the capsules sit in that column, centred under the status, as Apple's apps and Instagram.
+    const DEVICES = [
+      { name: "no insets", size: { width: 466, height: 678 }, insets: null },
+      { name: "iPhone Duo", size: { width: 458, height: 667 }, insets: { top: 0, right: 83, bottom: 21, left: 0 } },
+    ];
+    let OUTER = DEVICES[0].size;
+    let INSETS = null;
+    const withInsets = async (context, page) => {
+      if (!INSETS) return;
+      const cdp = await context.newCDPSession(page);
+      await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: INSETS });
+    };
     const shots = process.env.E2E_SHOTS;
     const box = (page, sel) => page.locator(sel).first().boundingBox();
     const check = async (page, where) => {
@@ -3314,6 +3327,16 @@ describe("APP · iPhone Duo", () => {
       if (OUTER.height - (tabs.y + tabs.height) > 32) problems.push(`${where}: the tabs aren't at the bottom (${JSON.stringify(tabs)})`);
       if (actions.y + actions.height > tabs.y - 8) problems.push(`${where}: the capsules touch`);
       if (tabs.width > 72 || actions.width > 72) problems.push(`${where}: a capsule is too wide`);
+      if (INSETS) {
+        // In the status column, centred under the status; the page stops at the column's edge.
+        const centre = OUTER.width - INSETS.right / 2;
+        for (const [what, b] of [["the bell and picture", actions], ["the tabs", tabs]]) {
+          if (Math.abs(b.x + b.width / 2 - centre) > 3) problems.push(`${where}: ${what} not centred in the status column (${b.x + b.width / 2} vs ${centre})`);
+        }
+        const main = await box(page, ".shell-main");
+        const pad = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector(".shell-main")).paddingRight));
+        if (Math.abs(main.x + main.width - pad - (OUTER.width - INSETS.right)) > 1) problems.push(`${where}: the page doesn't stop at the status column (${main.x + main.width - pad})`);
+      }
       // Nothing of the page under the capsules' column; no sideways scroll.
       const left = Math.min(actions.x, tabs.x);
       const under = await page.evaluate((l) => [...document.querySelectorAll(".shell-main .card, .shell-main button, .shell-main a, .shell-main h1")].filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.right > l - 2; }).map((el) => el.textContent.trim().slice(0, 20)), left);
@@ -3329,17 +3352,21 @@ describe("APP · iPhone Duo", () => {
       return problems;
     };
     const problems = [];
+    for (const device of DEVICES) {
+    OUTER = device.size;
+    INSETS = device.insets;
     for (const scheme of ["light", "dark"]) {
       const { context } = await signedIn(PEOPLE.member.email, { viewport: OUTER, screen: OUTER, hasTouch: true, isMobile: true, deviceScaleFactor: 2, colorScheme: scheme });
       const page = await context.newPage();
+      await withInsets(context, page);
       const errors = watch(page);
       try {
         for (const [route, ready] of [["/home", ME_READY], ["/arena", '[data-screen="nav_arena"][data-state="ready"]'], ["/leaderboard", '[data-screen="nav_leaderboard"][data-state="ready"]'], ["/vision", '[data-screen="nav_vision"][data-state="ready"]'], ["/profile", PROFILE_READY], ["/inbox", ".thread-link, .inbox-empty, [data-screen='inbox']"]]) {
           await page.goto(`${APP}${route}`);
           await page.waitForSelector(ready);
           await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))));
-          problems.push(...(await check(page, `${route} (${scheme})`)));
-          if (shots) await page.screenshot({ path: path.join(shots, `duo-outer-${scheme}${route.replace(/\//g, "-")}.png`) });
+          problems.push(...(await check(page, `${route} (${device.name}, ${scheme})`)));
+          if (shots) await page.screenshot({ path: path.join(shots, `duo-outer-${device.insets ? "device" : "plain"}-${scheme}${route.replace(/\//g, "-")}.png`) });
         }
         if (scheme === "light") {
           // Every tab a 44pt target, icons only, its name still there for screen readers; the current one filled.
@@ -3364,7 +3391,7 @@ describe("APP · iPhone Duo", () => {
             const pb = await peek.boundingBox();
             const nb = await box(page, ".shell-nav");
             if (pb.x + pb.width > nb.x || pb.x < 0) problems.push(`the name isn't beside the capsule: ${JSON.stringify(pb)}`);
-            if (shots) await page.screenshot({ path: path.join(shots, "duo-outer-light-held.png") });
+            if (shots) await page.screenshot({ path: path.join(shots, `duo-outer-${device.insets ? "device" : "plain"}-light-held.png`) });
           }
           await lb.dispatchEvent("pointerup", { pointerType: "touch", isPrimary: true });
           if (await peek.isVisible()) problems.push("the name stays after lifting");
@@ -3376,11 +3403,14 @@ describe("APP · iPhone Duo", () => {
           await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
           problems.push(...(await check(page, "/home at 200% text")));
         }
-        problems.push(...errors.map((e) => `${scheme}: ${e}`));
+        problems.push(...errors.map((e) => `${device.name}, ${scheme}: ${e}`));
       } finally {
         await context.close();
       }
     }
+    }
+    OUTER = DEVICES[0].size;
+    INSETS = null;
     // A near-square screen too short for both capsules: the bell and the picture stay in the head's row, the tabs at the bottom right.
     const SQUARE = { width: 466, height: 560 };
     const sq = await signedIn(PEOPLE.member.email, { viewport: SQUARE, screen: SQUARE, hasTouch: true, isMobile: true });

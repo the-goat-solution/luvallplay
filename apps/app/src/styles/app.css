@@ -389,11 +389,17 @@ fieldset.card > legend + * { clear: both; }
 .shell[data-nav="side"] {
   --side-item: 46px;
   --side-pad: 7px;
-  --side-edge: max(10px, env(safe-area-inset-right));
-  /* The column the capsules float in, kept clear of the page. In points: the capsules, like the
+  /* A capsule's width: an item, its padding and its border. In points: the capsules, like the
      top bar's controls, don't grow with the text size (their icons don't). */
-  --side-column: calc(var(--side-item) + 2 * var(--side-pad) + var(--side-edge) + 10px);
-  /* The system's status capsule takes the top-right corner (to about 165pt on the outer display). */
+  --side-w: calc(var(--side-item) + 2 * var(--side-pad) + 2px);
+  /* On the outer display iOS keeps a column on the trailing edge for its status (time, signal,
+     battery): that column is the right safe area (about 83pt). The capsules sit in it, centred
+     under the status, as Apple's apps and Instagram do; with no such column, 10px from the edge. */
+  --side-safe: env(safe-area-inset-right, 0px);
+  --side-edge: max(10px, calc((var(--side-safe) - var(--side-w)) / 2));
+  /* What the page keeps clear on the right: the status column, or the capsules and their margins. */
+  --side-column: max(var(--side-safe), calc(var(--side-w) + 20px));
+  /* The status takes the column's top (to about 165pt on the outer display): the first capsule starts below it. */
   --side-status: max(168px, calc(env(safe-area-inset-top) + 16px));
   grid-template-areas: "head" "main";
 }

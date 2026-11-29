@@ -742,7 +742,7 @@ const SESSION_ENDPOINTS = [
   ["POST", "/clubs/{club}/me/photos/upload"],
   ["DELETE", "/clubs/{club}/me/photos/{id}"],
 ];
-const POST_ENDPOINTS = ["/auth/email/start", "/auth/email/verify", "/auth/handover", "/auth/sms/start", "/auth/sms/verify"];
+const POST_ENDPOINTS = ["/auth/apple", "/auth/email/start", "/auth/email/verify", "/auth/handover", "/auth/sms/start", "/auth/sms/verify"];
 const CLUB = "three-wolves";
 const filled = (path) => path.replace("{club}", CLUB).replace("{id}", "1");
 
@@ -1262,6 +1262,21 @@ describe("API · the players' app API", () => {
       await mia.context.close();
       await pete.context.close();
     }
+  });
+
+  test("API12c · Sign in with Apple is off until the deployment is set up: the app is told so, and the endpoint isn't there", async () => {
+    // The journeys' server has no Apple settings (lib/apple-signin/config.ts): as production until the owner sets them.
+    const methods = await appApi("GET", "/auth/methods");
+    assert.equal(methods.status, 200);
+    assert.deepEqual(methods.json, { apple: false });
+    const before = (await db.query(`SELECT count(*)::int AS n FROM players`)).rows[0].n;
+    const body = { identityToken: "eyJhbGciOiJSUzI1NiJ9.e30.c2lnbmF0dXJl", nonce: "n".repeat(43), authorizationCode: null, givenName: "Mia", familyName: null };
+    const tried = await appApi("POST", "/auth/apple", { body });
+    assert.equal(tried.status, 404);
+    assert.deepEqual(tried.json, { error: "not_available" });
+    assert.equal((await appApi("POST", "/auth/apple", { body: { identityToken: "x" } })).status, 400, "a malformed body is refused first");
+    assert.equal((await db.query(`SELECT count(*)::int AS n FROM players`)).rows[0].n, before, "no account made");
+    assert.equal(tried.headers.get("cache-control"), "no-store");
   });
 
   test("API13 · Club admin: a fresh owner gets a one-use link that opens admin signed in; an old sign-in must confirm (403, not 401); a member can't", async () => {

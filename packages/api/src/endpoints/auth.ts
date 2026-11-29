@@ -28,6 +28,16 @@ export const authEndpoints = defineEndpoints("auth", {
     body: S.smsVerifyRequest, response: S.smsVerifyResponse,
     rateLimit: { limit: 20, windowMs: 15 * MIN },
   },
+  "auth.methods": {
+    method: "GET", path: "/auth/methods", auth: "public", scope: "account",
+    response: S.signInMethodsResponse,
+    rateLimit: { limit: 60, windowMs: MIN },
+  },
+  "auth.apple": {
+    method: "POST", path: "/auth/apple", auth: "public", scope: "account",
+    body: S.appleSignInRequest, response: S.sessionCreatedResponse,
+    rateLimit: { limit: 20, windowMs: 15 * MIN },
+  },
   "auth.session": {
     method: "GET", path: "/auth/session", auth: "session", scope: "account",
     response: S.sessionResponse,

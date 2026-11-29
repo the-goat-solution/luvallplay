@@ -1,8 +1,8 @@
 import UIKit
 import Capacitor
 
-/// The store app's web view controller: Capacitor's own, plus the fold of a
-/// foldable iPhone (iPhone Duo) for the page.
+/// The store app's web view controller: Capacitor's own, plus Sign in with
+/// Apple and the fold of a foldable iPhone (iPhone Duo) for the page.
 ///
 /// WKWebView gives a page no fold (Safari's Viewport Segments is a feature
 /// flag in Safari and can't be turned on in a web view), so the page is told:
@@ -17,9 +17,14 @@ import Capacitor
 class ShellViewController: CAPBridgeViewController {
     #if FOLD_API
     private let fold = FoldPlugin()
+    #endif
 
     override func capacitorDidLoad() {
         super.capacitorDidLoad()
+        // Sign in with Apple (SignInWithApple.swift): on every build.
+        bridge?.registerPluginInstance(SignInWithApplePlugin())
+
+        #if FOLD_API
         bridge?.registerPluginInstance(fold)
 
         // The fold API is iOS 27.1 (the app runs from iOS 15): on an older iOS
@@ -40,8 +45,8 @@ class ShellViewController: CAPBridgeViewController {
             probe.topAnchor.constraint(equalTo: view.topAnchor),
             probe.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
+        #endif
     }
-    #endif
 }
 
 #if FOLD_API

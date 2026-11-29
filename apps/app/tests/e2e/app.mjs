@@ -3667,3 +3667,138 @@ describe("APP · the cutover's fixes", () => {
     }
   });
 });
+
+describe("APP · Sign in with Apple (build plan §4.8, step 12)", () => {
+  /**
+   * A stand-in for the iOS (or Android) store app's shell: what Capacitor puts
+   * on the page, with a SignInWithApple plugin that answers as `answer` says
+   * and records what it was asked.
+   */
+  async function storeApp(context, platform, answer) {
+    await context.addInitScript(
+      ({ platform, answer }) => {
+        window.__appleAsked = [];
+        const plugins = {};
+        if (answer) {
+          plugins.SignInWithApple = {
+            authorize: async (options) => {
+              window.__appleAsked.push(options);
+              if (answer === "cancel") throw Object.assign(new Error("Closed by the person."), { code: "canceled" });
+              if (answer === "fail") throw Object.assign(new Error("Sign in with Apple didn't finish."), { code: "failed" });
+              return { identityToken: "eyJhbGciOiJSUzI1NiIsImtpZCI6IngifQ.e30.c2lnbmF0dXJl", authorizationCode: "c0de", givenName: "Mia", familyName: "Tran" };
+            },
+          };
+        }
+        window.Capacitor = { isNativePlatform: () => true, getPlatform: () => platform, Plugins: plugins };
+      },
+      { platform, answer },
+    );
+  }
+  /** Counts the app's calls to auth.methods; `apple` set: answers it as a server set up for Apple would. */
+  async function methods(context, apple) {
+    const seen = { calls: 0 };
+    await context.route(`${api}/auth/methods`, async (route) => {
+      if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
+      seen.calls++;
+      if (apple === undefined) return route.fallback();
+      return route.fulfill({ status: 200, headers: { ...CORS, "content-type": "application/json", "cache-control": "no-store" }, body: JSON.stringify({ apple }) });
+    });
+    return seen;
+  }
+  const emailReady = (page) => page.getByRole("button", { name: "Send my code" }).waitFor();
+
+  test("APP-APPLE1 · only the iOS store app, and only when the server is set up: a browser and Android never ask; this server isn't set up, so no button", async () => {
+    for (const [name, platform, apple] of [["a browser", null, true], ["the Android app", "android", true], ["the iOS app without the plugin", "ios-no-plugin", true], ["the iOS app, server not set up", "ios", undefined]]) {
+      const context = await browser.newContext({ viewport: PHONE, serviceWorkers: "block" });
+      if (platform === "ios-no-plugin") await storeApp(context, "ios", null);
+      else if (platform) await storeApp(context, platform, "cancel");
+      const seen = await methods(context, apple);
+      const page = await context.newPage();
+      const problems = watch(page);
+      await page.goto(`${APP}/signin`);
+      await emailReady(page);
+      if (platform === "ios") await page.waitForResponse((r) => r.url().endsWith("/auth/methods") && r.request().method() === "GET");
+      await page.waitForTimeout(300);
+      assert.equal(await page.locator('[data-signin="apple"]').count(), 0, name);
+      assert.equal(seen.calls, platform === "ios" ? 1 : 0, `${name}: asks the server only in the iOS app`);
+      assert.deepEqual(problems, [], name);
+      await context.close();
+    }
+  });
+
+  test("APP-APPLE2 · the button as Apple asks: above the email, as tall, as wide and as round as Send my code; black on light, white on dark, Apple's logo and the system font; in Vietnamese Apple's own words", async () => {
+    const dir = process.env.E2E_SHOTS;
+    if (dir) mkdirSync(dir, { recursive: true });
+    for (const [colorScheme, locale, viewport, wide] of [["light", "en-NZ", PHONE], ["dark", "en-NZ", PHONE], ["light", "vi-VN", PHONE], ["light", "en-NZ", { width: 320, height: 568 }], ["dark", "en-NZ", { width: 466, height: 678 }], ["light", "vi-VN", { width: 320, height: 568 }, "wide font"]]) {
+      const context = await browser.newContext({ viewport, colorScheme, locale, serviceWorkers: "block", deviceScaleFactor: dir ? 2 : 1 });
+      await storeApp(context, "ios", "cancel");
+      await methods(context, true);
+      const page = await context.newPage();
+      const problems = watch(page);
+      // A system font wider than Apple's (as on a Linux machine): the title still fits on one line.
+      // Added to the app's own stylesheet (the page's CSP allows no inline style).
+      if (wide) {
+        await context.route(/\/assets\/index-[^/]+\.css$/, async (route) => {
+          const response = await route.fetch();
+          return route.fulfill({ response, body: `${await response.text()}\n.button-apple { font-family: "DejaVu Sans", sans-serif !important; }` });
+        });
+      }
+      await page.goto(`${APP}/signin`);
+      const apple = page.locator('[data-signin="apple"]');
+      await apple.waitFor();
+      const label = locale === "vi-VN" ? "Đăng nhập bằng Apple" : "Sign in with Apple";
+      assert.equal((await apple.innerText()).trim(), label);
+      const email = page.locator('form button[type="submit"]');
+      const [a, e] = [await apple.boundingBox(), await email.boundingBox()];
+      assert.ok(a.y < e.y, "above the email sign-in, so nobody scrolls to find it");
+      assert.equal(Math.round(a.height), Math.round(e.height), "as tall");
+      assert.equal(Math.round(a.width), Math.round(e.width), "as wide");
+      assert.ok(a.height >= 44, "Apple's minimum height");
+      assert.ok(a.y + a.height <= viewport.height, `on screen without scrolling at ${viewport.width}×${viewport.height}`);
+      const style = await apple.evaluate((el) => {
+        const s = getComputedStyle(el);
+        return { bg: s.backgroundColor, fg: s.color, radius: s.borderTopLeftRadius, font: s.fontFamily, size: parseFloat(s.fontSize), height: el.getBoundingClientRect().height };
+      });
+      const emailRadius = await email.evaluate((el) => getComputedStyle(el).borderTopLeftRadius);
+      assert.equal(style.radius, emailRadius, "the same corners");
+      assert.deepEqual([style.bg, style.fg], colorScheme === "dark" ? ["rgb(255, 255, 255)", "rgb(0, 0, 0)"] : ["rgb(0, 0, 0)", "rgb(255, 255, 255)"], colorScheme);
+      if (!wide) assert.match(style.font, /^-apple-system, system-ui/);
+      // Apple's title is about 43% of the height; where it doesn't fit (a narrow phone, a wide font) it gets smaller, never wraps.
+      assert.ok(style.size / style.height <= 0.45 && style.size / style.height >= 0.25, `the title's size for the height (${style.size}/${style.height})`);
+      assert.ok(await apple.locator("span").evaluate((el) => el.scrollWidth <= el.clientWidth + 1), "the title fits on one line, whole");
+      assert.equal(await apple.locator("svg path").count(), 1, "Apple's logo");
+      assert.equal(await apple.locator("svg").getAttribute("aria-hidden"), "true", "the name says it, the logo is decoration");
+      if (dir) await page.screenshot({ path: `${dir}/signin-apple-${colorScheme}-${locale}-${viewport.width}${wide ? "-wide" : ""}.png`, fullPage: true });
+      assert.deepEqual(problems, []);
+      await context.close();
+    }
+  });
+
+  test("APP-APPLE3 · closing Apple's sheet says nothing; a failure and a server that isn't set up say so calmly, and the email sign-in still works", async () => {
+    for (const answer of ["cancel", "fail", "token"]) {
+      const context = await browser.newContext({ viewport: PHONE, serviceWorkers: "block" });
+      await storeApp(context, "ios", answer);
+      await methods(context, true);
+      const page = await context.newPage();
+      await page.goto(`${APP}/signin`);
+      const apple = page.locator('[data-signin="apple"]');
+      await apple.click();
+      const asked = await page.evaluate(() => window.__appleAsked);
+      assert.equal(asked.length, 1);
+      assert.match(asked[0].nonce, /^[0-9a-f]{64}$/, "Apple is given the nonce's SHA-256");
+      if (answer === "cancel") {
+        await page.waitForFunction(() => !document.querySelector('[data-signin="apple"]').disabled);
+        assert.equal(await page.locator(".notice-error").count(), 0, "a cancel isn't an error");
+      } else {
+        // "token": the real server is asked, and isn't set up for Apple: it says so (404 not_available).
+        const words = answer === "fail" ? "Sign in with Apple didn't work this time" : "Sign in with Apple isn't available right now";
+        await page.locator(".notice-error", { hasText: words }).waitFor();
+        assert.equal(await apple.isEnabled(), true, "can try again");
+      }
+      assert.equal(await page.evaluate(() => localStorage.getItem("lp.token")), null, "nobody signed in");
+      await page.getByLabel("Email").fill(PEOPLE.member.email);
+      assert.equal(await page.getByRole("button", { name: "Send my code" }).isEnabled(), true, "the email sign-in is untouched");
+      await context.close();
+    }
+  });
+});

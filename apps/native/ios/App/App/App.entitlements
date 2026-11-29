@@ -10,5 +10,10 @@
 	<array>
 		<string>applinks:app.luvallplay.com</string>
 	</array>
+	<!-- Sign in with Apple (App Review asks for it next to the email sign-in). The App ID needs the capability too. -->
+	<key>com.apple.developer.applesignin</key>
+	<array>
+		<string>Default</string>
+	</array>
 </dict>
 </plist>

@@ -5,6 +5,7 @@ import { audit, db as adminDb } from "./admin-access";
 import { createHandoff, getAccess, hasAdminAccess, isLastOwner, isStepUpFresh } from "./admin-roles";
 import { endPlayerArena } from "./arena-db";
 import type { AppSession } from "./app-api";
+import { forgetAppleSignIn } from "./app-apple";
 import { forgetPushDevices } from "./app-push";
 import { deletePlayerAccount, setPlayerAvatar } from "./player-db";
 import { sendAdminAlertEmail } from "./player-email";
@@ -82,6 +83,7 @@ export async function deleteAccount(player: AppSession["player"]): Promise<{ ok:
   await deletePublicBlobs([await setPlayerAvatar(player.id, null).catch(() => null)]);
   await deletePlayerAccount(player.id);
   await forgetPushDevices(player.id, { all: true });
+  await forgetAppleSignIn(player.id);
   refreshLeaderboard();
   await sendAdminAlertEmail({
     subject: `Account deleted: ${player.email}`,

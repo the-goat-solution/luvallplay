@@ -535,6 +535,8 @@ footer{background:var(--navy-dark);color:#fff;padding:80px 0 36px}
 .mg-lock-line{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:500;color:var(--text-mid);margin-bottom:18px}
 .mg-lock-line svg{color:var(--bronze)}
 .mg-note{font-size:13px;color:var(--text-light);margin-top:12px}
+.mg-setup-line{margin:-2px 0 14px}
+.mg-sitting{margin:0 0 10px}
 
 /* intro */
 .mg-intro{display:grid;grid-template-columns:1fr 1.15fr;gap:28px;align-items:start;max-width:1000px;margin:0 auto}

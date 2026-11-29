@@ -1,7 +1,8 @@
 // Three Wolves mini game: doubles round robin with partners redrawn every
-// round. Each round every player gets a new partner from the other tier
-// (tier 1 + tier 2) and a new pair to play, and a round's games run side by
-// side on the courts. A win is worth 2 points to each winner, a loss 0, and
+// round. The players come from the mini game day's sign-ups. Each round every
+// player gets a new partner from the other tier (tier 1 + tier 2) and a new
+// pair to play, and a round's games run side by side on the courts; when the
+// count isn't a multiple of 4, players take turns sitting a round out. A win is worth 2 points to each winner, a loss 0, and
 // the standings count players, not teams. Shared by the page and the API;
 // the tiered roster that drives the draw lives in mini-game-roster.ts and
 // stays on the server.
@@ -14,8 +15,10 @@ export const WIN_POINTS = 2;
 export const LOSS_POINTS = 0;
 export const TEAM_LOCK_DAYS = 7;
 export const MAX_SCORE = 99;
-/** Rounds in a night: with 8 players per tier, nobody partners anyone twice. */
-export const ROUNDS = 6;
+/** Rounds (games per player) when an admin hasn't chosen: with 8 players per tier, nobody partners anyone twice. */
+export const DEFAULT_ROUNDS = 6;
+/** The most rounds an admin can choose for one night. */
+export const MAX_ROUNDS = 15;
 
 export type Pair = [string, string];
 
@@ -32,9 +35,21 @@ export type Match = {
 /** A confirmed, locked-in score. */
 export type Score = { a: number; b: number };
 
+/** Who tonight's round robin is for, before it starts (no tiers: those stay on the server). */
+export type MiniGameSetupSummary = {
+  /** The mini game day the players come from; null when it falls back to the regulars' list. */
+  date: string | null;
+  rounds: number;
+  gamesPerRound: number;
+  /** Players sitting out each round, when the count isn't a multiple of 4. */
+  sittingOut: number;
+};
+
 /** State of the current draw as served by /api/mini-game. */
 export type MiniGameState = {
+  /** Tonight's players: the draw's once it's made, before that the ones it would use. */
   players: string[];
+  setup: MiniGameSetupSummary | null;
   draw: {
     id: number;
     /** Games so far: a round's games appear once the round before it is finished. */

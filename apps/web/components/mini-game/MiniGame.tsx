@@ -6,7 +6,7 @@ import { useLanguage } from "@/context/LanguageContext";
 import { ModalShell } from "@/components/modals/ModalShell";
 import type { Lang } from "@/lib/i18n";
 import {
-  ROUNDS,
+  DEFAULT_ROUNDS,
   TEAM_LOCK_DAYS,
   WIN_POINTS,
   computePlayerStandings,
@@ -28,7 +28,8 @@ const COPY = {
     title: "Round Robin",
     sub: "Doubles · New partner every round",
     howLbl: "How it works",
-    how1: `${ROUNDS} rounds, one game each per round. Every round, partners are drawn again at random and balanced by skill, and nobody gets the same partner twice.`,
+    how1: (rounds: number) =>
+      `${rounds} ${rounds === 1 ? "round" : "rounds"}, one game each per round. Every round, partners are drawn again at random and balanced by skill, and nobody gets the same partner twice while that's possible.`,
     how2: `The next round is drawn as soon as the last score of the round before it is locked in. After ${TEAM_LOCK_DAYS} days the page resets for a new draw.`,
     how3: `Confirm each score to lock it in for good. Both winners get ${WIN_POINTS} points, the losers 0. Standings are for each player: points, then point difference, then points scored.`,
     roster: "Players",
@@ -66,7 +67,12 @@ const COPY = {
     leader: "Leader",
     champion: "Champion",
     champions: "Champions",
-    championSub: `All ${ROUNDS} rounds played. Congratulations!`,
+    championSub: (rounds: number) => (rounds === 1 ? "The round is played. Congratulations!" : `All ${rounds} rounds played. Congratulations!`),
+    fromDay: (day: string) => `Players from the mini game day on ${day}.`,
+    fromRegulars: "No mini game day today or in the next 2 days, so this uses the regulars' list.",
+    plan: (games: number, sitting: number) =>
+      `${games} ${games === 1 ? "game" : "games"} a round${sitting ? `; ${sitting} ${sitting === 1 ? "player sits" : "players sit"} out each round, taking turns` : ""}.`,
+    sittingOut: (names: string) => `Sitting out: ${names}`,
     confirmTitle: "Lock in this score?",
     confirmBody: "Once confirmed, this score is final and can't be edited.",
     confirmYes: "Lock it in",
@@ -85,7 +91,8 @@ const COPY = {
     title: "Vòng Tròn",
     sub: "Đánh đôi · Mỗi vòng một đồng đội mới",
     howLbl: "Cách chơi",
-    how1: `${ROUNDS} vòng, mỗi vòng mỗi người đánh một trận. Mỗi vòng đồng đội được bốc thăm lại ngẫu nhiên, cân bằng trình độ, và không ai có cùng một đồng đội hai lần.`,
+    how1: (rounds: number) =>
+      `${rounds} vòng, mỗi vòng mỗi người đánh một trận. Mỗi vòng đồng đội được bốc thăm lại ngẫu nhiên, cân bằng trình độ, và không ai có cùng một đồng đội hai lần khi còn có thể.`,
     how2: `Vòng tiếp theo được bốc thăm ngay khi tỉ số cuối cùng của vòng trước được chốt. Sau ${TEAM_LOCK_DAYS} ngày trang sẽ đặt lại để bốc thăm mới.`,
     how3: `Xác nhận tỉ số để chốt vĩnh viễn. Hai người thắng mỗi người được ${WIN_POINTS} điểm, thua 0 điểm. Xếp hạng theo từng người: điểm, rồi hiệu số, rồi tổng điểm ghi được.`,
     roster: "Người chơi",
@@ -123,7 +130,12 @@ const COPY = {
     leader: "Dẫn đầu",
     champion: "Vô Địch",
     champions: "Đồng Vô Địch",
-    championSub: `Đã đấu xong cả ${ROUNDS} vòng. Chúc mừng!`,
+    championSub: (rounds: number) => (rounds === 1 ? "Đã đấu xong vòng đấu. Chúc mừng!" : `Đã đấu xong cả ${rounds} vòng. Chúc mừng!`),
+    fromDay: (day: string) => `Người chơi lấy từ ngày mini game ${day}.`,
+    fromRegulars: "Hôm nay và 2 ngày tới không có ngày mini game, nên dùng danh sách người chơi quen thuộc.",
+    plan: (games: number, sitting: number) =>
+      `Mỗi vòng ${games} trận${sitting ? `; mỗi vòng ${sitting} người nghỉ, lần lượt thay phiên` : ""}.`,
+    sittingOut: (names: string) => `Nghỉ vòng này: ${names}`,
     confirmTitle: "Chốt tỉ số này?",
     confirmBody: "Sau khi xác nhận, tỉ số là chung cuộc và không thể sửa.",
     confirmYes: "Chốt tỉ số",
@@ -143,6 +155,13 @@ type Draft = { a: string; b: string };
 /** Organiser actions that need the password. */
 type AuthAction = "draw";
 type PendingConfirm = { match: Match; a: number; b: number };
+
+/** A club date ("2026-12-04") as "Fri 4 Dec". */
+function formatDay(dateKey: string, lang: Lang) {
+  return new Intl.DateTimeFormat(lang === "vi" ? "vi-VN" : "en-NZ", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(
+    new Date(`${dateKey}T12:00:00Z`),
+  );
+}
 
 function formatWhen(iso: string, lang: Lang) {
   return new Intl.DateTimeFormat(lang === "vi" ? "vi-VN" : "en-NZ", {
@@ -375,6 +394,11 @@ export function MiniGame() {
   );
 
   const rounds = useMemo(() => roundsOf(shown), [shown]);
+  /** Tonight's players not in this round's games. */
+  const sittingOutOf = (games: Match[]) => {
+    const playing = new Set(games.flatMap((m) => [...m.a, ...m.b]));
+    return (state?.players ?? []).filter((n) => !playing.has(n));
+  };
 
   const completed = game ? shown.filter((m) => game.scores[m.id]).length : 0;
   const total = game?.totalMatches ?? 0;
@@ -452,13 +476,19 @@ export function MiniGame() {
               <div className="mg-card mg-how">
                 <div className="section-label">{c.howLbl}</div>
                 <ol className="mg-how-list">
-                  <li>{c.how1}</li>
+                  <li>{c.how1(state.setup?.rounds ?? DEFAULT_ROUNDS)}</li>
                   <li>{c.how2}</li>
                   <li>{c.how3}</li>
                 </ol>
               </div>
               <div className="mg-card">
                 <div className="section-label">{c.roster}</div>
+                {state.setup && (
+                  <p className="mg-note mg-setup-line">
+                    {state.setup.date ? c.fromDay(formatDay(state.setup.date, lang)) : c.fromRegulars}{" "}
+                    {c.plan(state.setup.gamesPerRound, state.setup.sittingOut)}
+                  </p>
+                )}
                 <ul className="mg-roster">
                   {state.players.map((name) => (
                     <li key={name}>{name}</li>
@@ -491,7 +521,7 @@ export function MiniGame() {
                   </div>
                   <div className="section-label">{champions.length > 1 ? c.champions : c.champion}</div>
                   <h2 className="mg-champion-name">{champions.map((s) => s.name).join(" & ")}</h2>
-                  <p>{c.championSub}</p>
+                  <p>{c.championSub(game.totalRounds)}</p>
                 </section>
               )}
 
@@ -572,6 +602,9 @@ export function MiniGame() {
                           {c.round} {round}
                         </span>
                       </div>
+                      {sittingOutOf(matches).length > 0 && (
+                        <p className="mg-note mg-sitting">{c.sittingOut(sittingOutOf(matches).join(", "))}</p>
+                      )}
                       <div className="mg-matches">
                         {matches.map((m) => (
                           <MatchCard

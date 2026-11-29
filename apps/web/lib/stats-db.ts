@@ -266,7 +266,7 @@ export async function listMinigameNameMatches(): Promise<NameMatch[]> {
     const { rows } = await sql`SELECT teams, matches FROM mini_game_draws;`;
     for (const r of rows) {
       // Fixed-teams draws list their players in teams; rotating draws in each game.
-      for (const t of r.teams as LegacyTeam[]) t.players.forEach((n) => names.add(n));
+      if (Array.isArray(r.teams)) for (const t of r.teams as LegacyTeam[]) t.players.forEach((n) => names.add(n));
       if (!isLegacyDraw(r.matches as unknown[])) for (const m of r.matches as Match[]) [...m.a, ...m.b].forEach((n) => names.add(n));
     }
   } catch (err) {

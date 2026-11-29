@@ -20,8 +20,9 @@ test("the fold plugin is named Fold, as the page asks for it, and sends what the
 
 test("all the fold code needs the iOS 27.1 SDK, so it compiles only under FOLD_API; an older Xcode builds the shell as before", () => {
   const guarded = swift.split("#if FOLD_API").length - 1;
-  assert.equal(guarded, 2);
-  assert.equal(swift.split("#endif").length - 1, 2);
+  // The stored plugin, the code that registers it and reads the regions, and the plugin's classes.
+  assert.equal(guarded, 3);
+  assert.equal(swift.split("#endif").length - 1, 3);
   // Nothing of the fold API outside the guards.
   const outside = swift.replace(/#if FOLD_API[\s\S]*?#endif/g, "").replace(/^\s*\/\/.*$/gm, "");
   assert.doesNotMatch(outside, /reservedRegions|FoldPlugin|FoldProbeView/);

@@ -26,6 +26,30 @@ export const handoverRequest = z.object({
   token: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
 });
 
+/**
+ * Which ways of signing in this server offers beyond the email code.
+ * `apple`: Sign in with Apple is set up here (the store app on iPhone and
+ * iPad shows its button only then).
+ */
+export const signInMethodsResponse = z.object({
+  apple: z.boolean(),
+});
+
+/**
+ * Sign in with Apple, from the store app on iPhone and iPad. `identityToken`
+ * and `authorizationCode` are what Apple gave the app; `nonce` is the random
+ * value the app made for this one sign-in (Apple's token holds its SHA-256).
+ * Apple sends the person's name only the first time they sign in to the app:
+ * `givenName` and `familyName` are then filled, and null after.
+ */
+export const appleSignInRequest = z.object({
+  identityToken: z.string().min(20).max(8000),
+  authorizationCode: z.string().max(1000).nullish(),
+  nonce: z.string().regex(/^[A-Za-z0-9_-]{32,128}$/),
+  givenName: z.string().max(200).nullish(),
+  familyName: z.string().max(200).nullish(),
+});
+
 /** A new session. `token` is shown once: the app keeps it and sends it as `Authorization: Bearer`. */
 export const sessionCreatedResponse = z.object({
   ok: z.literal(true),

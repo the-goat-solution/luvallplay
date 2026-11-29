@@ -1,6 +1,7 @@
-// Sign-in: email, then the 6-digit code (the same codes as the web).
+// Sign-in: email, then the 6-digit code (the same codes as the web); in the
+// iOS store app also Sign in with Apple (screens/signin/AppleSignIn.tsx).
 // Text-message sign-in plugs in here later (api.auth.smsStart / smsVerify).
-import { useEffect, useState, type FormEvent } from "react";
+import { lazy, Suspense, useEffect, useState, type FormEvent } from "react";
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { api, store } from "../app.ts";
@@ -9,6 +10,13 @@ import { signInErrorKey as errorKey } from "../lib/signin-errors.ts";
 import type { AppKey } from "@luvallplay/i18n/app";
 import { LuvallplayMark, Notice, OnLuvallplay, useLook } from "../Frame.tsx";
 import { Turnstile } from "../components/Turnstile.tsx";
+import { platform, plugin } from "../lib/native/platform.ts";
+import type { ResponseOf } from "@luvallplay/api/contract";
+
+// Sign in with Apple: the store app on iPhone and iPad only (its shell has the
+// plugin). Its button, code and words are their own chunk, never loaded elsewhere.
+const AppleSignIn = lazy(() => import("./signin/AppleSignIn.tsx"));
+const offersApple = () => platform() === "ios" && !!plugin("SignInWithApple");
 
 // Read here as the build writes it in: without a site key the check, and its code, are left out of the build.
 const TURNSTILE_SITE_KEY: string | undefined = import.meta.env.VITE_TURNSTILE_SITE_KEY || undefined;
@@ -89,17 +97,21 @@ export function SignInForm({ club, next }: { club?: string; next?: string }) {
     }
   }
 
+  /** A new session, by code or by Apple: kept, then on to the screen asked for. */
+  async function signedIn(session: ResponseOf<"auth.emailVerify">) {
+    queryClient.clear();
+    store.set({ token: session.token, needsDetails: session.needsDetails, ...(club ? { club } : {}) });
+    // A brand-new account gives its name first, then goes on to the screen asked for.
+    if (session.needsDetails) await navigate({ to: "/welcome", search: next ? { next } : {} });
+    else router.history.push(appNext(next));
+  }
+
   async function verify(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      const session = await api.auth.emailVerify({ email, code });
-      queryClient.clear();
-      store.set({ token: session.token, needsDetails: session.needsDetails, ...(club ? { club } : {}) });
-      // A brand-new account gives its name first, then goes on to the screen asked for.
-      if (session.needsDetails) await navigate({ to: "/welcome", search: next ? { next } : {} });
-      else router.history.push(appNext(next));
+      await signedIn(await api.auth.emailVerify({ email, code }));
     } catch (err) {
       setError(errorKey(err, "signin_err_code"));
       setBusy(false);
@@ -110,6 +122,11 @@ export function SignInForm({ club, next }: { club?: string; next?: string }) {
     return (
       <form className="card stack" onSubmit={sendCode} noValidate>
         <h2 className="title">{t("signin_title")}</h2>
+        {offersApple() && (
+          <Suspense fallback={null}>
+            <AppleSignIn lang={lang} t={t} disabled={busy} onSession={signedIn} />
+          </Suspense>
+        )}
         <p className="muted">{t("signin_lead")}</p>
         <label className="field">
           <span>{t("signin_email")}</span>

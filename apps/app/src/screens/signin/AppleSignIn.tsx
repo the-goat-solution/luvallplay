@@ -8,7 +8,7 @@
 // title in the system font, black on light surfaces and white on dark, the
 // same height, width and corner radius as the email button, above it so
 // nobody has to scroll to find it. Closing Apple's sheet is not an error.
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ApiError } from "@luvallplay/api/client";
 import { signinApple, type SigninAppleKey } from "@luvallplay/i18n/signin-apple";
@@ -37,8 +37,26 @@ export default function AppleSignIn({ lang, t, disabled, onSession }: { lang: La
   const methods = useQuery({ queryKey: ["auth-methods"], queryFn: ({ signal }) => api.auth.methods({ signal }), staleTime: 5 * 60_000, retry: 1 });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const shown = !!methods.data?.apple;
+  const label = busy ? words.apple_signing_in : words.apple_button;
+  // The title on one line, at Apple's size when it fits; a pixel smaller at a time when it doesn't.
+  useLayoutEffect(() => {
+    const el = button.current;
+    const text = el?.querySelector("span");
+    if (!el || !text) return;
+    const fit = () => {
+      el.style.fontSize = "";
+      let size = parseFloat(getComputedStyle(el).fontSize);
+      while (text.scrollWidth > text.clientWidth + 0.5 && size > 12) el.style.fontSize = `${--size}px`;
+    };
+    fit();
+    const watch = new ResizeObserver(fit);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [shown, label]);
   // Not set up on this server (or it can't be asked): no button, and the email sign-in is as before.
-  if (!methods.data?.apple) return null;
+  if (!shown) return null;
 
   async function signIn() {
     setBusy(true);
@@ -61,11 +79,11 @@ export default function AppleSignIn({ lang, t, disabled, onSession }: { lang: La
 
   return (
     <>
-      <button className="button button-apple" type="button" onClick={() => void signIn()} disabled={busy || disabled} aria-busy={busy || undefined} data-signin="apple">
+      <button ref={button} className="button button-apple" type="button" onClick={() => void signIn()} disabled={busy || disabled} aria-busy={busy || undefined} data-signin="apple">
         <svg className="apple-logo" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
           <path d={LOGO} fill="currentColor" />
         </svg>
-        <span>{busy ? words.apple_signing_in : words.apple_button}</span>
+        <span>{label}</span>
       </button>
       {error && <Notice tone="error">{error}</Notice>}
       <p className="signin-or" aria-hidden="true">

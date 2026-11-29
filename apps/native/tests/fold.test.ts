@@ -43,7 +43,7 @@ test("the iOS workflows pick Xcode with one script and pass FOLD_API only when i
     const w = read(file);
     assert.match(w, /apps\/native\/scripts\/select-xcode\.sh/, file);
     assert.match(w, /\$\{FOLD_API:\+'SWIFT_ACTIVE_COMPILATION_CONDITIONS=\$\(inherited\) FOLD_API'\}/, file);
-    assert.match(w, /vars\.IOS_RUNNER \|\| 'macos-15'/, file);
+    assert.match(w, /vars\.IOS_RUNNER \|\| 'xcode-27'/, file);
   }
   assert.doesNotMatch(read("../scripts/select-xcode.sh"), /FOLD_API=\$READY/, "a 0 would count as set");
 });

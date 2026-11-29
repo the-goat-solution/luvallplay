@@ -34,5 +34,5 @@ echo "iOS SDK: $SDK; iPhone Duo support: $READY"
 # Only set when ready: the build steps test "is FOLD_API set", so a 0 would count as on.
 [ "$READY" != 1 ] || [ -z "${GITHUB_ENV:-}" ] || echo "FOLD_API=1" >> "$GITHUB_ENV"
 if [ "$READY" != 1 ]; then
-  echo "::warning title=iPhone Duo::$X has the $SDK SDK. iPhone Duo needs the iOS 27.1 SDK (Xcode 27.1 or later): this build does not extend under the status bar and camera there, and the fold plugin is not built. Set the repository variable IOS_RUNNER to a runner image that has it."
+  echo "::warning title=iPhone Duo::$X has the $SDK SDK. iPhone Duo needs the iOS 27.1 SDK (Xcode 27.1 or later): this build does not extend under the status bar and camera there, and the fold plugin is not built. Run on GitHub's xcode-27 image (the default runner), or set IOS_RUNNER to another image that has it."
 fi

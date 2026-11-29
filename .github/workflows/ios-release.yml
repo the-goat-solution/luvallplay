@@ -34,8 +34,8 @@ env:
 jobs:
   archive:
     name: Signed iOS build (IPA)
-    # iPhone Duo needs a runner image with Xcode 27.1 or later: set the repository variable IOS_RUNNER to it.
-    runs-on: ${{ vars.IOS_RUNNER || 'macos-15' }}
+    # GitHub's Xcode 27 image (Xcode 27.1 and 27.2, arm64): iPhone Duo needs the iOS 27.1 SDK or later. IOS_RUNNER overrides it.
+    runs-on: ${{ vars.IOS_RUNNER || 'xcode-27' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4

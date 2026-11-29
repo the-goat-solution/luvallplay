@@ -5,16 +5,23 @@ import adminStyles from "@/components/admin/admin.module.css";
 import { formatNz } from "@/components/admin/ui";
 import { SubmitButton } from "@/components/admin/SubmitButton";
 import { Badge, EmptyState, InfoDisclosure, Notice, PageHeader, Section, Tabs, kit, type BadgeTone } from "@/components/admin/kit";
-import { ARENA_SANDBOX, adminResolve, loadWorld, type ChallengeRow, type World } from "@/lib/arena-db";
+import { ARENA_SANDBOX, adminResolve, loadWorld, type AdminOutcome, type ChallengeRow, type World } from "@/lib/arena-db";
 import { LADDER, LEAGUES, rankName } from "@/lib/ranks";
 
 export const dynamic = "force-dynamic";
 
-async function resolve(id: number, outcome: "posting" | "accepting" | "void" | "as_entered", tab: string, formData: FormData) {
+async function resolve(id: number, outcome: AdminOutcome, tab: string, formData: FormData) {
   "use server";
   await adminResolve(id, outcome, String(formData.get("reason") ?? ""));
   revalidatePath("/admin/challenges");
-  const label = outcome === "void" ? "Voided: no points for anyone." : outcome === "as_entered" ? "Confirmed as entered." : "Winner set. Points updated.";
+  const label =
+    outcome === "void"
+      ? "Voided: no points for anyone."
+      : outcome === "as_entered"
+        ? "Confirmed as entered."
+        : outcome === "swap"
+          ? "Score swapped. Winner and points updated."
+          : "Winner set. Points updated.";
   redirect(`/admin/challenges?${tab === "disputes" ? "" : `tab=${tab}&`}toast=${encodeURIComponent(label)}`);
 }
 
@@ -38,6 +45,14 @@ function score(world: World, c: ChallengeRow): string {
   if (c.scorePosting === null || c.scoreAccepting === null) return "—";
   return `${c.scorePosting}–${c.scoreAccepting}`;
 }
+
+/** The score the other way round, winners first, for the swap confirmation. */
+function swapped(world: World, c: ChallengeRow): string {
+  const winners = c.scorePosting! < c.scoreAccepting! ? c.postingPlayers : c.acceptingPlayers;
+  return `${names(world, winners)} win ${Math.max(c.scorePosting!, c.scoreAccepting!)}–${Math.min(c.scorePosting!, c.scoreAccepting!)}`;
+}
+
+const canSwap = (c: ChallengeRow) => !c.retiredBy && c.scorePosting !== null && c.scoreAccepting !== null;
 
 type Tab = "disputes" | "results" | "ladder";
 
@@ -69,7 +84,7 @@ export default async function ChallengesAdminPage({ searchParams }: { searchPara
         title="Arena"
         subtitle={
           <>
-            Pairs challenge each other in the Arena (<a href="/profile/arena">Profile → Arena</a>). Settle disputed scores here, void a result if needed, and see
+            Pairs challenge each other in the Arena (<a href="/profile/arena">Profile → Arena</a>). Settle disputed scores here, swap a score entered the wrong way round, void a result if needed, and see
             the ladder. Points and ranks update straight away.
           </>
         }
@@ -120,6 +135,13 @@ export default async function ChallengesAdminPage({ searchParams }: { searchPara
                     <form action={resolve.bind(null, c.id, "as_entered", "disputes")}>
                       <SubmitButton className={kit.btn} loadingText="Saving…" confirmMessage={`Keep ${score(world, c)} as the result?`}>
                         Keep the score as entered
+                      </SubmitButton>
+                    </form>
+                  )}
+                  {canSwap(c) && (
+                    <form action={resolve.bind(null, c.id, "swap", "disputes")}>
+                      <SubmitButton className={kit.btnSecondary} loadingText="Swapping…" confirmMessage={`Swap the score? ${swapped(world, c)}.`}>
+                        Swap the score
                       </SubmitButton>
                     </form>
                   )}
@@ -189,12 +211,25 @@ export default async function ChallengesAdminPage({ searchParams }: { searchPara
                       </td>
                       <td data-label="">
                         {c.status === "completed" && (
-                          <form action={resolve.bind(null, c.id, "void", "results")}>
-                            <input type="hidden" name="reason" value="Voided by an admin" />
-                            <SubmitButton className={kit.btnDanger} loadingText="Voiding…" confirmMessage="Void this result? Both pairs lose the points it gave.">
-                              Void
-                            </SubmitButton>
-                          </form>
+                          <div className={kit.rowActions}>
+                            {canSwap(c) && (
+                              <form action={resolve.bind(null, c.id, "swap", "results")}>
+                                <SubmitButton
+                                  className={kit.btnSecondary}
+                                  loadingText="Swapping…"
+                                  confirmMessage={`Swap the score? ${swapped(world, c)}. Points and ranks update.`}
+                                >
+                                  Swap score
+                                </SubmitButton>
+                              </form>
+                            )}
+                            <form action={resolve.bind(null, c.id, "void", "results")}>
+                              <input type="hidden" name="reason" value="Voided by an admin" />
+                              <SubmitButton className={kit.btnDanger} loadingText="Voiding…" confirmMessage="Void this result? Both pairs lose the points it gave.">
+                                Void
+                              </SubmitButton>
+                            </form>
+                          </div>
                         )}
                       </td>
                     </tr>

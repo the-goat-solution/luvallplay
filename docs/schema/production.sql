@@ -1215,6 +1215,31 @@ CREATE TABLE player_events (
   CONSTRAINT player_events_pkey PRIMARY KEY (id)
 );
 
+CREATE TABLE player_identities (
+  id integer DEFAULT nextval('player_identities_id_seq'::regclass) NOT NULL,
+  player_id integer NOT NULL,
+  provider text NOT NULL,
+  subject text NOT NULL,
+  client_id text NOT NULL,
+  refresh_token_sealed text,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  last_used_at timestamp with time zone DEFAULT now() NOT NULL,
+  CONSTRAINT player_identities_provider_check CHECK ((provider = 'apple'::text)),
+  CONSTRAINT player_identities_sealed_check CHECK ((refresh_token_sealed ~ '^v1\.[a-z0-9-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$'::text)),
+  CONSTRAINT player_identities_subject_check CHECK ((subject ~ '^[A-Za-z0-9._-]{1,255}$'::text)),
+  CONSTRAINT player_identities_player_id_fkey FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT player_identities_client_id_not_null NOT NULL client_id,
+  CONSTRAINT player_identities_created_at_not_null NOT NULL created_at,
+  CONSTRAINT player_identities_id_not_null NOT NULL id,
+  CONSTRAINT player_identities_last_used_at_not_null NOT NULL last_used_at,
+  CONSTRAINT player_identities_player_id_not_null NOT NULL player_id,
+  CONSTRAINT player_identities_provider_not_null NOT NULL provider,
+  CONSTRAINT player_identities_subject_not_null NOT NULL subject,
+  CONSTRAINT player_identities_pkey PRIMARY KEY (id),
+  CONSTRAINT player_identities_player_provider_key UNIQUE (player_id, provider),
+  CONSTRAINT player_identities_provider_subject_key UNIQUE (provider, subject)
+);
+
 CREATE TABLE player_photos (
   id integer DEFAULT nextval('player_photos_id_seq'::regclass) NOT NULL,
   player_id integer NOT NULL,
@@ -2157,6 +2182,7 @@ CREATE SEQUENCE message_threads_id_seq AS integer OWNED BY message_threads.id;
 CREATE SEQUENCE messages_id_seq AS integer OWNED BY messages.id;
 CREATE SEQUENCE mini_game_draws_id_seq AS integer OWNED BY mini_game_draws.id;
 CREATE SEQUENCE player_events_id_seq AS integer OWNED BY player_events.id;
+CREATE SEQUENCE player_identities_id_seq AS integer OWNED BY player_identities.id;
 CREATE SEQUENCE player_photos_id_seq AS integer OWNED BY player_photos.id;
 CREATE SEQUENCE player_sessions_id_seq AS integer OWNED BY player_sessions.id;
 CREATE SEQUENCE players_id_seq AS integer OWNED BY players.id;

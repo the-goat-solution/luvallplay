@@ -32,8 +32,8 @@ Vercel → the web project → **Settings → Environment Variables**, environme
 
 | Name | Value |
 |---|---|
-| `APPLE_SIGNIN_CLIENT_IDS` | `com.luvallplay.app` |
-| `APPLE_TEAM_ID` | `75XLUPLLJ9` |
+| `APPLE_SIGNIN_CLIENT_IDS` | `com.luvallplay.app` (**set in production, 29 Nov 2026**) |
+| `APPLE_TEAM_ID` | `75XLUPLLJ9` (**set in production, 29 Nov 2026**) |
 | `APPLE_SIGNIN_KEY_ID` | the Key ID from step 1.3 (10 characters) |
 | `APPLE_SIGNIN_PRIVATE_KEY` | the whole text of the `.p8` file, including the `BEGIN`/`END` lines |
 | `APPLE_TOKEN_KEKS` | `apple1:` followed by 32 random bytes in base64: run `openssl rand -base64 32` and paste its output after `apple1:` |

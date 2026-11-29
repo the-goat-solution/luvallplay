@@ -3263,13 +3263,14 @@ describe("APP · accessibility and the page's rules", () => {
 // pages only behind feature flags (Device Posture and Viewport Segments), so
 // the fold is emulated here in Chromium (DevTools' display features); the
 // sizes are the displays' in points (outer about 466 × 678, inner 951 × 669
-// opened like a book). A compact window keeps the bottom bar (a rail there
-// squeezes the page); the inner display has the rail, as any window 600px+. A last check on a real device is still worth doing.
+// opened like a book). The outer display has the side bar on its trailing
+// edge, icons only, as Apple's apps do there; Split View keeps the bottom bar;
+// the inner display has the rail, as any window 600px+. A last check on a real device is still worth doing.
 describe("APP · iPhone Duo", () => {
   const FOLD = 24;
   const POSES = [
-    // The outer display and Split View are compact windows: the bottom bar, so the page keeps its width.
-    { name: "outer display", viewport: { width: 466, height: 678 }, nav: "bar" },
+    // The outer display: the side bar (icons only, trailing edge). Split View, a compact window narrower than its screen: the bottom bar.
+    { name: "outer display", viewport: { width: 466, height: 678 }, nav: "side" },
     { name: "outer display, sideways", viewport: { width: 678, height: 466 }, nav: "rail" },
     { name: "inner display", viewport: { width: 951, height: 669 }, nav: "rail" },
     { name: "inner display, upright", viewport: { width: 669, height: 951 }, nav: "rail" },
@@ -3292,6 +3293,53 @@ describe("APP · iPhone Duo", () => {
     await cdp.send("Emulation.setDisplayFeaturesOverride", { features: [p.fold] });
     await cdp.send("Emulation.setDevicePostureOverride", { posture: { type: "folded" } }).catch(() => {});
   }
+
+  test("APP-DUO-SIDE · the outer display: the tabs on the right edge, icons only, a held icon shows its name and lifting opens it; nothing under the bar", async () => {
+    const OUTER = { width: 466, height: 678 };
+    const { context } = await signedIn(PEOPLE.member.email, { viewport: OUTER, screen: OUTER, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+    const page = await context.newPage();
+    const problems = watch(page);
+    try {
+      await page.goto(`${APP}/home`);
+      await page.waitForSelector(ME_READY);
+      assert.equal(await page.locator(".shell").getAttribute("data-nav"), "side");
+      const nav = await page.locator(".shell-nav").boundingBox();
+      assert.ok(nav.x + nav.width >= OUTER.width - 1 && nav.width <= 80, `on the right edge, narrow: ${JSON.stringify(nav)}`);
+      const tabs = page.locator(".shell-nav .tab");
+      const n = await tabs.count();
+      assert.ok(n >= 3, `${n} tabs`);
+      for (let i = 0; i < n; i++) {
+        const box = await tabs.nth(i).boundingBox();
+        assert.ok(box.height >= 44 && box.width >= 44, `tab ${i}: a 44pt target (${box.width} × ${box.height})`);
+        const label = tabs.nth(i).locator(".tab-label");
+        assert.ok((await label.boundingBox()).width <= 1, `tab ${i}: icon only`);
+        assert.ok((await label.textContent()).trim().length > 0, `tab ${i}: its name is still there for screen readers`);
+        assert.equal(await tabs.nth(i).locator(".tab-peek").isVisible(), false);
+      }
+      // Nothing of the page sits under the bar.
+      const under = await page.evaluate((left) => [...document.querySelectorAll(".shell-main .card, .shell-main button, .shell-main a")].filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.right > left + 1; }).length, nav.x);
+      assert.equal(under, 0, "content clear of the side bar");
+      assert.ok((await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 1, "no sideways scroll");
+      if (process.env.E2E_SHOTS) await page.screenshot({ path: path.join(process.env.E2E_SHOTS, "duo-outer-side-bar.png") });
+
+      // Hold the Leaderboard icon: its name shows beside it; lifting opens it.
+      const lb = page.locator(".shell-nav .tab", { hasText: "Leaderboard" });
+      await lb.dispatchEvent("pointerdown", { pointerType: "touch", isPrimary: true });
+      await page.waitForTimeout(700);
+      const peek = lb.locator(".tab-peek");
+      assert.equal(await peek.isVisible(), true, "the name shows while held");
+      const pb = await peek.boundingBox();
+      assert.ok(pb.x + pb.width <= nav.x + 1, "beside the bar, to its left");
+      if (process.env.E2E_SHOTS) await page.screenshot({ path: path.join(process.env.E2E_SHOTS, "duo-outer-side-bar-held.png") });
+      await lb.dispatchEvent("pointerup", { pointerType: "touch", isPrimary: true });
+      assert.equal(await peek.isVisible(), false, "and goes when lifted");
+      await lb.click();
+      await page.waitForURL(`${APP}/leaderboard`);
+      assert.deepEqual(problems, []);
+    } finally {
+      await context.close();
+    }
+  });
 
   test("APP-DUO · each pose: no sideways scroll, the tabs where Apple puts bars, 44px targets, nothing on the fold, a dialog on one half, and axe", async () => {
     const problems = [];

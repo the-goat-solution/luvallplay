@@ -377,6 +377,53 @@ fieldset.card > legend + * { clear: both; }
   .shell-main { padding: 1.5rem max(1.5rem, env(safe-area-inset-right)) max(1.5rem, env(safe-area-inset-bottom)) 1.5rem; }
 }
 
+/* iPhone Duo's outer display (and a screen its shape, lib/window-class.ts):
+   the tabs as a vertical bar on the trailing edge, icons only, as Apple puts
+   bars there. Holding an icon shows its name beside it (Shell.tsx); a mouse
+   or the keyboard shows it on hover and focus. The names stay in the page for
+   screen readers. */
+.tab-peek { display: none; }
+.shell[data-nav="side"] { --nav-size: 4rem; }
+.shell[data-nav="side"] .shell-nav {
+  inset: calc(var(--head-size) + env(safe-area-inset-top)) 0 0 auto;
+  width: calc(var(--nav-size) + env(safe-area-inset-right));
+  display: flex; align-items: center;
+  border-top: 0; border-left: 1px solid var(--line);
+  padding: 0.5rem env(safe-area-inset-right) env(safe-area-inset-bottom) 0;
+}
+.shell[data-nav="side"] .shell-nav ul { flex-direction: column; width: 100%; gap: 0.25rem; }
+.shell[data-nav="side"] .shell-nav li { flex: none; }
+.shell[data-nav="side"] .tab {
+  min-height: 3.5rem; padding: 0.25rem;
+  -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
+}
+.shell[data-nav="side"] .tab svg { box-sizing: content-box; padding: 0.375rem 0.625rem; border-radius: var(--radius-pill); }
+.shell[data-nav="side"] .tab[aria-current="page"] svg { background: var(--primary-soft); }
+.shell[data-nav="side"] .tab[aria-current="page"]::before { top: 22%; bottom: 22%; left: 0; right: auto; width: 3px; height: auto; border-radius: 0 3px 3px 0; }
+.shell[data-nav="side"] .tab .tab-label {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+.shell[data-nav="side"] .tab .tab-badge { top: 0.25rem; left: auto; right: 0.25rem; }
+.shell[data-nav="side"] .tab .tab-peek {
+  position: absolute; right: calc(100% + 0.5rem); top: 50%; transform: translateY(-50%); z-index: 1;
+  max-width: none; overflow: visible; white-space: nowrap; pointer-events: none;
+  padding: 0.375rem 0.75rem; border-radius: var(--radius-pill);
+  background: var(--heading); color: var(--surface-raised); box-shadow: var(--shadow-2);
+  font-size: var(--text-sm); font-weight: 600;
+}
+.shell[data-nav="side"] .tab[data-peek] .tab-peek,
+.shell[data-nav="side"] .tab:focus-visible .tab-peek { display: block; }
+@media (hover: hover) {
+  .shell[data-nav="side"] .tab:hover .tab-peek { display: block; }
+}
+.shell[data-nav="side"] .shell-main {
+  padding:
+    1.25rem
+    calc(var(--nav-size) + max(1rem, env(safe-area-inset-right)))
+    max(1.25rem, env(safe-area-inset-bottom))
+    max(1rem, env(safe-area-inset-left));
+}
+
 /* Large: a sidebar with labels beside the icons; the current one filled. */
 @media (min-width: 1200px) {
   .shell { --nav-size: 15rem; }

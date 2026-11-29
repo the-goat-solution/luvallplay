@@ -7,13 +7,12 @@ import { arenaActionCount, badgeText } from "../lib/arena-badge.ts";
 import { platformOf, storeLinks, storeToOffer } from "../lib/get-app.ts";
 import { countOpen } from "../lib/app-opens.ts";
 import { LuvallplayMark, Notice, OnLuvallplay, Splash, useLook } from "../Frame.tsx";
-import { ClubScopeProvider, useClubConfigs, useClubs, useCurrentClub, useLang, usePrefs, useSession, useT, useWho, useWindowClass, type Club, type ClubConfig } from "../hooks.tsx";
+import { ClubScopeProvider, useClubConfigs, useClubs, useCurrentClub, useLang, useNavKind, usePrefs, useSession, useT, useWho, useWindowClass, type Club, type ClubConfig } from "../hooks.tsx";
 import { isHomePath, moduleForPath, spaceClub, tabForPath, titleKeyForPath, visibleTabs, visibleTabsAcross, type TabId } from "../lib/nav.ts";
 import { translator } from "../lib/messages.ts";
 import { ClubBadge } from "../components/ClubTag.tsx";
 import { Icon, type IconName } from "../components/Icon.tsx";
 import { useUnread } from "./me/data.ts";
-import { navKind } from "../lib/window-class.ts";
 import { focus } from "../lib/focus.ts";
 import { online } from "../lib/offline.ts";
 import { skipToken, useQuery } from "@tanstack/react-query";
@@ -149,6 +148,9 @@ function useArenaCount(club: Club | null, who: string | null, on: boolean, onAre
   return arenaActionCount(onArena ? (shown.data ?? away.data) : (away.data ?? shown.data));
 }
 
+/** How long a press on a side-bar icon is held before its name shows (Apple's long press is about half a second). */
+const HOLD_MS = 450;
+
 const GetTheApp = lazy(() => import("../components/GetTheApp.tsx"));
 
 /** On a phone's browser, every fifth open, once the store app is live: offer it (lib/get-app.ts). */
@@ -186,6 +188,24 @@ export function Shell() {
   const clubsQuery = useClubs();
   const lang = useLang();
   const cls = useWindowClass();
+  const nav = useNavKind();
+  const side = nav === "side";
+  // The side bar shows icons only: holding one shows its name, as Apple's own apps do on iPhone Duo (lifting opens it).
+  const [peek, setPeek] = useState<TabId | null>(null);
+  const holdTimer = useRef<number | undefined>(undefined);
+  const hold = (id: TabId) =>
+    side
+      ? {
+          onPointerDown: (e: React.PointerEvent) => {
+            if (e.pointerType === "mouse") return;
+            window.clearTimeout(holdTimer.current);
+            holdTimer.current = window.setTimeout(() => setPeek(id), HOLD_MS);
+          },
+          onPointerUp: () => { window.clearTimeout(holdTimer.current); setPeek(null); },
+          onPointerCancel: () => { window.clearTimeout(holdTimer.current); setPeek(null); },
+          onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+        }
+      : {};
   const { pathname } = useLocation();
   const navigate = useNavigate();
 
@@ -256,7 +276,7 @@ export function Shell() {
   const screen = waiting ? <Splash /> : <Suspense fallback={<Splash />}>{gone ? null : <Outlet />}</Suspense>;
 
   return (
-    <div className="shell" data-tabs={noClub ? "none" : undefined} data-window-class={cls} data-nav={navKind(cls)} data-focus={focused ? "on" : undefined}>
+    <div className="shell" data-tabs={noClub ? "none" : undefined} data-window-class={cls} data-nav={nav} data-focus={focused ? "on" : undefined}>
       <a className="skip-link" href="#main">{t("skip_to_content")}</a>
       <header className="shell-head" data-space={multi ? (home ? "home" : "club") : undefined}>
         {multi && home ? (
@@ -279,9 +299,10 @@ export function Shell() {
           <ul>
             {tabs.map((tab) => (
               <li key={tab.id}>
-                <Link to={tab.path} className="tab" activeProps={{ "aria-current": "page" }}>
+                <Link to={tab.path} className="tab" activeProps={{ "aria-current": "page" }} data-peek={peek === tab.id ? "" : undefined} {...hold(tab.id)}>
                   <Icon name={TAB_ICON[tab.id]} />
-                  <span>{tabLabel(tab)}</span>
+                  <span className="tab-label">{tabLabel(tab)}</span>
+                  {side && <span className="tab-peek" aria-hidden="true">{tabLabel(tab)}</span>}
                   {tab.id === "arena" && arenaCount > 0 && (
                     <>
                       <span className="badge tab-badge" aria-hidden="true">{badgeText(arenaCount)}</span>

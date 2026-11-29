@@ -11,7 +11,7 @@ import { TABS, tabForPath, visibleTabs } from "../src/lib/nav.ts";
 import { browserStorage, memoryStorage } from "../src/lib/storage.ts";
 import { createStore } from "../src/lib/store.ts";
 import { applyTheme, resolveMode, themeVars } from "../src/lib/theme.ts";
-import { BREAKPOINTS, navKind, windowClass } from "../src/lib/window-class.ts";
+import { BREAKPOINTS, navFor, navKind, SIDE_MIN_ASPECT, windowClass } from "../src/lib/window-class.ts";
 
 const read = (file: string) => readFileSync(new URL(file, import.meta.url), "utf8");
 
@@ -90,7 +90,23 @@ describe("window classes (build plan §4.4)", () => {
     }
   });
 
-  test("a compact window keeps the bottom bar on every screen, iPhone Duo's outer display (466) and Split View (382) included", () => {
+  test("iPhone Duo's outer display: the side bar; Split View, phones (keyboard up or not) and narrow windows keep the bottom bar", () => {
+    const OUTER = { width: 466, height: 678 };
+    assert.equal(navFor(466, OUTER), "side", "the outer display, upright");
+    assert.equal(navFor(678, { width: 678, height: 466 }), "rail", "the outer display, sideways: a medium window");
+    assert.equal(navFor(382, { width: 951, height: 669 }), "bar", "Split View on the inner display");
+    assert.equal(navFor(951, { width: 951, height: 669 }), "rail", "the inner display, open");
+    for (const phone of [{ width: 375, height: 667 }, { width: 390, height: 844 }, { width: 440, height: 956 }]) {
+      assert.equal(navFor(phone.width, phone), "bar", `${phone.width} × ${phone.height}`);
+    }
+    // The keyboard shortens the window, never the screen.
+    assert.equal(navFor(390, { width: 390, height: 844 }), "bar");
+    assert.equal(navFor(320, { width: 1024, height: 1366 }), "bar", "Slide Over on an iPad");
+    assert.equal(navFor(500, { width: 1920, height: 1080 }), "bar", "a narrow window on a computer");
+    assert.equal(navFor(0, { width: 0, height: 0 }), "bar", "no screen reported");
+    assert.equal(SIDE_MIN_ASPECT, 0.6);
+  });
+  test("the old rule still answers by width alone", () => {
     for (const width of [382, 466]) assert.equal(navKind(windowClass(width)), "bar", String(width));
   });
 

@@ -3294,51 +3294,109 @@ describe("APP · iPhone Duo", () => {
     await cdp.send("Emulation.setDevicePostureOverride", { posture: { type: "folded" } }).catch(() => {});
   }
 
-  test("APP-DUO-SIDE · the outer display: the tabs on the right edge, icons only, a held icon shows its name and lifting opens it; nothing under the bar", async () => {
+  test("APP-DUO-SIDE · the outer display, as Apple's apps and Instagram: the logo heading the page, the bell and picture in a capsule below the status corner, the tabs in a capsule at the bottom right; a held tab shows its name", async () => {
     const OUTER = { width: 466, height: 678 };
-    const { context } = await signedIn(PEOPLE.member.email, { viewport: OUTER, screen: OUTER, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
-    const page = await context.newPage();
-    const problems = watch(page);
-    try {
-      await page.goto(`${APP}/home`);
-      await page.waitForSelector(ME_READY);
-      assert.equal(await page.locator(".shell").getAttribute("data-nav"), "side");
-      const nav = await page.locator(".shell-nav").boundingBox();
-      assert.ok(nav.x + nav.width >= OUTER.width - 1 && nav.width <= 80, `on the right edge, narrow: ${JSON.stringify(nav)}`);
-      const tabs = page.locator(".shell-nav .tab");
-      const n = await tabs.count();
-      assert.ok(n >= 3, `${n} tabs`);
-      for (let i = 0; i < n; i++) {
-        const box = await tabs.nth(i).boundingBox();
-        assert.ok(box.height >= 44 && box.width >= 44, `tab ${i}: a 44pt target (${box.width} × ${box.height})`);
-        const label = tabs.nth(i).locator(".tab-label");
-        assert.ok((await label.boundingBox()).width <= 1, `tab ${i}: icon only`);
-        assert.ok((await label.textContent()).trim().length > 0, `tab ${i}: its name is still there for screen readers`);
-        assert.equal(await tabs.nth(i).locator(".tab-peek").isVisible(), false);
+    const shots = process.env.E2E_SHOTS;
+    const box = (page, sel) => page.locator(sel).first().boundingBox();
+    const check = async (page, where) => {
+      const problems = [];
+      assert.equal(await page.locator(".shell").getAttribute("data-nav"), "side", where);
+      // No top bar: the head is the page's own, with the club's logo at the top left.
+      const head = await page.evaluate(() => getComputedStyle(document.querySelector(".shell-head")).backgroundColor);
+      if (!/rgba\(0, 0, 0, 0\)|transparent/.test(head)) problems.push(`${where}: the head has a bar (${head})`);
+      const logo = await box(page, ".shell-head .club-logo, .shell-head .mark, .shell-head svg");
+      if (!logo || logo.x > 40 || logo.y > 80) problems.push(`${where}: no logo at the top left (${JSON.stringify(logo)})`);
+      // The two capsules on the trailing edge: actions below the status corner, tabs at the bottom, apart.
+      const actions = await box(page, ".top-actions");
+      const tabs = await box(page, ".shell-nav");
+      if (OUTER.width - (actions.x + actions.width) > 24 || OUTER.width - (tabs.x + tabs.width) > 24) problems.push(`${where}: a capsule isn't on the right edge`);
+      if (actions.y < 160) problems.push(`${where}: the bell and picture are in the status corner (top ${actions.y})`);
+      if (OUTER.height - (tabs.y + tabs.height) > 32) problems.push(`${where}: the tabs aren't at the bottom (${JSON.stringify(tabs)})`);
+      if (actions.y + actions.height > tabs.y - 8) problems.push(`${where}: the capsules touch`);
+      if (tabs.width > 72 || actions.width > 72) problems.push(`${where}: a capsule is too wide`);
+      // Nothing of the page under the capsules' column; no sideways scroll.
+      const left = Math.min(actions.x, tabs.x);
+      const under = await page.evaluate((l) => [...document.querySelectorAll(".shell-main .card, .shell-main button, .shell-main a, .shell-main h1")].filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.right > l - 2; }).map((el) => el.textContent.trim().slice(0, 20)), left);
+      if (under.length) problems.push(`${where}: under the capsules: ${under.slice(0, 3).join(" | ")}`);
+      if ((await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)) > 1) problems.push(`${where}: scrolls sideways`);
+      // Over the floodlit stage the capsule wears the stage's own (the club's dark) colours.
+      const colours = await page.evaluate(() => {
+        const stage = document.querySelector(".stage");
+        const nav = document.querySelector(".shell-nav");
+        return stage ? { stage: getComputedStyle(stage).getPropertyValue("--primary").trim(), nav: getComputedStyle(nav).getPropertyValue("--primary").trim() } : null;
+      });
+      if (colours && colours.stage !== colours.nav) problems.push(`${where}: the tabs' colour ${colours.nav} isn't the stage's ${colours.stage}`);
+      return problems;
+    };
+    const problems = [];
+    for (const scheme of ["light", "dark"]) {
+      const { context } = await signedIn(PEOPLE.member.email, { viewport: OUTER, screen: OUTER, hasTouch: true, isMobile: true, deviceScaleFactor: 2, colorScheme: scheme });
+      const page = await context.newPage();
+      const errors = watch(page);
+      try {
+        for (const [route, ready] of [["/home", ME_READY], ["/arena", '[data-screen="nav_arena"][data-state="ready"]'], ["/leaderboard", '[data-screen="nav_leaderboard"][data-state="ready"]'], ["/vision", '[data-screen="nav_vision"][data-state="ready"]'], ["/profile", PROFILE_READY], ["/inbox", ".thread-link, .inbox-empty, [data-screen='inbox']"]]) {
+          await page.goto(`${APP}${route}`);
+          await page.waitForSelector(ready);
+          await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))));
+          problems.push(...(await check(page, `${route} (${scheme})`)));
+          if (shots) await page.screenshot({ path: path.join(shots, `duo-outer-${scheme}${route.replace(/\//g, "-")}.png`) });
+        }
+        if (scheme === "light") {
+          // Every tab a 44pt target, icons only, its name still there for screen readers; the current one filled.
+          await page.goto(`${APP}/home`);
+          await page.waitForSelector(ME_READY);
+          const tabs = page.locator(".shell-nav .tab");
+          for (let i = 0; i < (await tabs.count()); i++) {
+            const b = await tabs.nth(i).boundingBox();
+            if (b.width < 44 || b.height < 44) problems.push(`tab ${i}: ${b.width} × ${b.height}`);
+            if ((await tabs.nth(i).locator(".tab-label").boundingBox()).width > 1) problems.push(`tab ${i}: shows its label`);
+            if (!(await tabs.nth(i).locator(".tab-label").textContent()).trim()) problems.push(`tab ${i}: no name for screen readers`);
+          }
+          const current = await page.locator('.shell-nav .tab[aria-current="page"]').evaluate((el) => getComputedStyle(el).backgroundColor);
+          if (/rgba\(0, 0, 0, 0\)/.test(current)) problems.push("the current tab isn't filled");
+          // Hold Leaderboard: its name beside it, to the left; lifting hides it; a tap opens it.
+          const lb = page.locator(".shell-nav .tab", { hasText: "Leaderboard" });
+          await lb.dispatchEvent("pointerdown", { pointerType: "touch", isPrimary: true });
+          await page.waitForTimeout(700);
+          const peek = lb.locator(".tab-peek");
+          if (!(await peek.isVisible())) problems.push("a held tab shows no name");
+          else {
+            const pb = await peek.boundingBox();
+            const nb = await box(page, ".shell-nav");
+            if (pb.x + pb.width > nb.x || pb.x < 0) problems.push(`the name isn't beside the capsule: ${JSON.stringify(pb)}`);
+            if (shots) await page.screenshot({ path: path.join(shots, "duo-outer-light-held.png") });
+          }
+          await lb.dispatchEvent("pointerup", { pointerType: "touch", isPrimary: true });
+          if (await peek.isVisible()) problems.push("the name stays after lifting");
+          await lb.tap();
+          await page.waitForURL(`${APP}/leaderboard`);
+          // Large text: the capsules keep their size and place; the page still fits.
+          await page.goto(`${APP}/home`);
+          await page.waitForSelector(ME_READY);
+          await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+          problems.push(...(await check(page, "/home at 200% text")));
+        }
+        problems.push(...errors.map((e) => `${scheme}: ${e}`));
+      } finally {
+        await context.close();
       }
-      // Nothing of the page sits under the bar.
-      const under = await page.evaluate((left) => [...document.querySelectorAll(".shell-main .card, .shell-main button, .shell-main a")].filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.right > left + 1; }).length, nav.x);
-      assert.equal(under, 0, "content clear of the side bar");
-      assert.ok((await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 1, "no sideways scroll");
-      if (process.env.E2E_SHOTS) await page.screenshot({ path: path.join(process.env.E2E_SHOTS, "duo-outer-side-bar.png") });
-
-      // Hold the Leaderboard icon: its name shows beside it; lifting opens it.
-      const lb = page.locator(".shell-nav .tab", { hasText: "Leaderboard" });
-      await lb.dispatchEvent("pointerdown", { pointerType: "touch", isPrimary: true });
-      await page.waitForTimeout(700);
-      const peek = lb.locator(".tab-peek");
-      assert.equal(await peek.isVisible(), true, "the name shows while held");
-      const pb = await peek.boundingBox();
-      assert.ok(pb.x + pb.width <= nav.x + 1, "beside the bar, to its left");
-      if (process.env.E2E_SHOTS) await page.screenshot({ path: path.join(process.env.E2E_SHOTS, "duo-outer-side-bar-held.png") });
-      await lb.dispatchEvent("pointerup", { pointerType: "touch", isPrimary: true });
-      assert.equal(await peek.isVisible(), false, "and goes when lifted");
-      await lb.click();
-      await page.waitForURL(`${APP}/leaderboard`);
-      assert.deepEqual(problems, []);
-    } finally {
-      await context.close();
     }
+    // A near-square screen too short for both capsules: the bell and the picture stay in the head's row, the tabs at the bottom right.
+    const SQUARE = { width: 466, height: 560 };
+    const sq = await signedIn(PEOPLE.member.email, { viewport: SQUARE, screen: SQUARE, hasTouch: true, isMobile: true });
+    const sp = await sq.context.newPage();
+    try {
+      await sp.goto(`${APP}/home`);
+      await sp.waitForSelector(ME_READY);
+      assert.equal(await sp.locator(".shell").getAttribute("data-nav"), "side");
+      const actions = await box(sp, ".top-actions");
+      const tabs = await box(sp, ".shell-nav");
+      if (actions.y > 80) problems.push(`near-square: the bell and picture should be in the head (${actions.y})`);
+      if (actions.y + actions.height > tabs.y) problems.push("near-square: overlap");
+    } finally {
+      await sq.context.close();
+    }
+    assert.deepEqual(problems, []);
   });
 
   test("APP-DUO · each pose: no sideways scroll, the tabs where Apple puts bars, 44px targets, nothing on the fold, a dialog on one half, and axe", async () => {

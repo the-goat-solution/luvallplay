@@ -2396,6 +2396,90 @@ describe("API · the players' app API", () => {
     }
   });
 
+  test("API38 · a club's own listing (the web side of APP68): the owner lists it in Admin → Club listings; a member sees the Club badge and no seller, and commits; the owner confirms in Admin; the buyer is given the club's address and the owner the buyer's; the audit names ids, never words", async () => {
+    const owner = await signedIn(PEOPLE.owner.email, DESKTOP);
+    const cara = await signedIn("cara.clubbuyer@e2e.test");
+    const terms = (await db.query(`SELECT terms FROM tenants WHERE id = 1`)).rows[0].terms;
+    await db.query(`UPDATE tenants SET terms = terms || '{"contact_email": "club.desk@e2e.test"}'::jsonb WHERE id = 1`);
+    try {
+      const clubName = (await db.query(`SELECT name FROM tenants WHERE id = 1`)).rows[0].name;
+      const ownerId = (await db.query(`SELECT id FROM players WHERE email = $1`, [PEOPLE.owner.email])).rows[0].id;
+      const caraId = (await db.query(`SELECT id FROM players WHERE email = $1`, ["cara.clubbuyer@e2e.test"])).rows[0].id;
+      const photoId = await marketPhoto(PEOPLE.owner.email, 1);
+      const title = `Club shuttles, a tube ${Date.now() % 100000}`;
+      const words = "Unused, from the club's own stock.";
+
+      // The owner lists it in Admin (a fresh session: no code screen).
+      const page = await owner.context.newPage();
+      page.on("dialog", (d) => d.accept());
+      assert.equal((await page.goto("/admin/marketplace")).status(), 200);
+      await page.locator("nav a[href='/admin/marketplace']").first().waitFor();
+      await page.locator("#new > summary").click();
+      const form = page.locator("#new form");
+      await form.locator(`input[name=photo][value="${photoId}"]`).check();
+      await form.locator("input[name=title]").fill(title);
+      await form.locator("input[name=price]").fill("25");
+      await form.locator("select[name=category]").selectOption("balls_shuttles");
+      await form.locator("select[name=condition]").selectOption("new");
+      await form.locator("input[name=city]").fill("Auckland");
+      await form.locator("textarea[name=description]").fill(words);
+      await form.getByRole("button", { name: "List it" }).click();
+      await page.getByText("Listed.", { exact: true }).waitFor();
+      const listing = (await db.query(`SELECT id::int AS id, seller_club_id, seller_player_id, price_minor FROM market_listings WHERE title = $1`, [title])).rows[0];
+      assert.deepEqual([listing.seller_club_id, listing.seller_player_id, listing.price_minor], [1, ownerId, 2500]);
+      await shot(page, "admin-club-listings");
+
+      // A member: the Club badge, no seller, no "unverified" notice; commits.
+      await marketJoinAs(cara.token, "Cara Buys");
+      const shown = await appApi("GET", `/market/listings/${listing.id}`, { token: cara.token });
+      assert.equal(shown.status, 200);
+      assert.deepEqual([shown.json.listing.seller, shown.json.listing.club, shown.json.listing.unverified], [null, { name: clubName }, false]);
+      assert.ok(!JSON.stringify(shown.json).includes(PEOPLE.owner.email), "never the lister's email");
+      const browsed = await appApi("GET", "/market/listings", { token: cara.token });
+      assert.deepEqual(browsed.json.listings.find((l) => l.id === listing.id)?.club, { name: clubName });
+      const committed = await appApi("POST", `/market/listings/${listing.id}/commitments`, { token: cara.token, body: { termsVersion: shown.json.listing.termsVersion, consentToShareEmail: true } });
+      assert.equal(committed.status, 201);
+      const early = await appApi("POST", `/market/listings/${listing.id}/contact`, { token: cara.token });
+      assert.deepEqual([early.status, early.json], [404, { error: "not_found" }], "not before the club confirms");
+
+      // The owner confirms in Admin, then presses Contact: the buyer's email, for the owner.
+      await page.goto("/admin/marketplace");
+      const row = page.locator("tr", { hasText: title });
+      await row.getByText("Cara Buys").waitFor();
+      await row.getByRole("button", { name: "Confirm" }).click();
+      await page.getByText("Buyer confirmed. They can now write to the club.").waitFor();
+      assert.equal((await db.query(`SELECT status FROM market_listings WHERE id = $1`, [listing.id])).rows[0].status, "committed");
+      await page.locator("tr", { hasText: title }).getByRole("button", { name: "Contact buyer" }).click();
+      const mailto = page.locator(`tr:has-text("${title}") a[href^="mailto:"]`);
+      await mailto.waitFor();
+      assert.match(await mailto.getAttribute("href"), /^mailto:cara\.clubbuyer@e2e\.test\?subject=About%20my%20listing%3A%20Club%20shuttles/);
+
+      // The buyer's contact button gives the club's address and name, never a person's.
+      const toClub = await appApi("POST", `/market/listings/${listing.id}/contact`, { token: cara.token });
+      assert.deepEqual([toClub.status, toClub.json.email, toClub.json.name], [200, "club.desk@e2e.test", clubName]);
+      assert.equal(toClub.headers.get("cache-control"), "no-store");
+      const reveals = (await db.query(`SELECT viewer_id, other_id, other_club_id FROM market_contact_reveals WHERE listing_id = $1 ORDER BY id`, [listing.id])).rows;
+      assert.deepEqual(reveals, [
+        { viewer_id: ownerId, other_id: caraId, other_club_id: null },
+        { viewer_id: caraId, other_id: null, other_club_id: 1 },
+      ]);
+
+      // The audit: each action by the listing's id and its outcome; never the listing's words or anyone's email.
+      const audit = (await db.query(`SELECT action, target, meta FROM admin_audit_log WHERE action LIKE 'market.%' AND target = $1 ORDER BY id`, [`listing:${listing.id}`])).rows;
+      assert.deepEqual(audit.map((a) => [a.action, a.meta.outcome]), [
+        ["market.create", "ok"],
+        ["market.confirm", "ok"],
+        ["market.contact", "ok"],
+      ]);
+      const everyAudit = JSON.stringify((await db.query(`SELECT action, target, meta FROM admin_audit_log`)).rows);
+      for (const secret of [title, words, "cara.clubbuyer@e2e.test", "Cara Buys"]) assert.ok(!everyAudit.includes(secret), `the audit log never holds "${secret}"`);
+    } finally {
+      await db.query(`UPDATE tenants SET terms = $1::jsonb WHERE id = 1`, [JSON.stringify(terms)]);
+      await owner.context.close();
+      await cara.context.close();
+    }
+  });
+
   test("API7 · the older access-key API and its shapes are untouched by the app API", async () => {
     const lb = await fetch(`${base()}/api/v1/leaderboard`);
     assert.equal(lb.status, 200);

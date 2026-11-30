@@ -197,9 +197,27 @@ export function checkListing(
       condition: input.condition as Condition,
       sport: sport as string,
       photoIds,
-      searchText: foldForSearch(`${title.text} ${description}`),
+      searchText: searchTextOf(title.text, description),
     },
   };
+}
+
+/**
+ * The longest `search_text` the database takes (market_listings_search_text_check,
+ * 0028), in code points as Postgres's char_length counts. Folding can make a
+ * text longer than it was typed (a letter with no composed form, "İ" lowered
+ * to two), so the folded text is cut here, on a whole code point: a search
+ * then misses only the very end of an unusually long listing, and saving it
+ * never fails.
+ */
+export const SEARCH_TEXT_MAX = 4200;
+
+/** The title and description folded for search (the `search_text` column), at most SEARCH_TEXT_MAX code points. */
+export function searchTextOf(title: string, description: string): string {
+  const folded = foldForSearch(`${title} ${description}`);
+  if (folded.length <= SEARCH_TEXT_MAX) return folded;
+  const points = Array.from(folded);
+  return points.length <= SEARCH_TEXT_MAX ? folded : points.slice(0, SEARCH_TEXT_MAX).join("").trimEnd();
 }
 
 // ── Questions and answers ───────────────────────────────────────────────────

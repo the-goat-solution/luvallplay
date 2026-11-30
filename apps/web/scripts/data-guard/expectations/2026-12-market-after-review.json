@@ -1,0 +1,4 @@
+{
+  "change": "2026-12-market-after-review",
+  "description": "Marketplace plan Tasks 2 and 3 after review (lane S; migration 0030_market_after_review): market_photo_states is replaced (it now takes the viewer and answers only for listings that viewer may see, without photo ids); a new SECURITY DEFINER function market_club_admins (a club's current owners and admins); market_contact_reveals.other_id may be NULL and a new column other_club_id names the club whose contact address was given (exactly one of the two); the target_type checks of content_reports and moderation_actions also accept 'answer'; the app's role may update market_notices.read_at only. The market_* tables are empty; no row of any existing table changes. Additive in effect: no row, account, email, phone, session, role or membership may change. Rehearsal on a copy, so nothing is volatile."
+}

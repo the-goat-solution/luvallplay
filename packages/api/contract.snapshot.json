@@ -5780,7 +5780,8 @@
               "post",
               "comment",
               "listing",
-              "question"
+              "question",
+              "answer"
             ]
           }
         }

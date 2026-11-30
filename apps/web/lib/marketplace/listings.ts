@@ -66,6 +66,10 @@ const LIVE = `(status = 'committed' OR (status = 'active' AND expires_at > now()
 const DAYS = `make_interval(days => ${MARKET_LIMITS.days})`;
 // Postgres: unique_violation. The only unique key a listing write can trip is market_listing_photos_photo_id_key.
 const UNIQUE = "23505";
+// Postgres: check_violation. checkListing and cleanCity keep every value inside the table's checks, so this
+// should never happen; if one ever slips through (a rule changed on one side only), the person gets
+// `invalid` and nothing is written, never a server error.
+const CHECK = "23514";
 
 type Club = { currency: string; sports: string[] };
 
@@ -102,11 +106,12 @@ async function writePhotos(tx: Db, listingId: number, photoIds: number[]): Promi
 }
 
 const isPhotoClash = (e: unknown) => (e as { code?: string } | null)?.code === UNIQUE;
+const isCheckFailure = (e: unknown) => (e as { code?: string } | null)?.code === CHECK;
 
 type NewListing = { ownerId: number; clubId: number; clubListing: boolean; value: CleanListing; city: string | null };
 
 /** Counts, checks the photos and writes, behind the lock of whoever the cap is about. */
-async function insertListing(db: LockDb, input: NewListing): Promise<Result<number, "too_many_active" | "photo_not_found">> {
+async function insertListing(db: LockDb, input: NewListing): Promise<Result<number, "too_many_active" | "photo_not_found" | "invalid">> {
   const { ownerId, clubId, clubListing, value, city } = input;
   const [lockId, scope, countSql] = clubListing
     ? [clubId, "market.club-listings", `SELECT count(*)::int AS n FROM market_listings WHERE seller_club_id = $1 AND ${LIVE}`]
@@ -128,17 +133,18 @@ async function insertListing(db: LockDb, input: NewListing): Promise<Result<numb
   } catch (e) {
     // Two listings racing for one photo: the second insert trips the photo's unique key.
     if (isPhotoClash(e)) return err("photo_not_found");
+    if (isCheckFailure(e)) return err("invalid");
     throw e;
   }
 }
 
-async function asSeller(db: Db, id: number): Promise<Listing> {
-  const listing = await sellerView(db, id);
+async function asSeller(db: Db, id: number, sellerId: number): Promise<Listing> {
+  const listing = await sellerView(db, id, sellerId);
   if (!listing) throw new Error(`market listing ${id} was just written and can't be read back`);
   return listing;
 }
 
-export type CreateError = ListingError | "not_member" | "city_invalid" | "too_many_active" | "photo_not_found";
+export type CreateError = ListingError | "not_member" | "city_invalid" | "too_many_active" | "photo_not_found" | "invalid";
 
 /**
  * A player lists an item from one of their Marketplace clubs. `not_member`
@@ -165,7 +171,7 @@ export async function createListing(
   if (city === false) return err("city_invalid");
   const made = await insertListing(db, { ownerId: sellerId, clubId, clubListing: false, value: checked.value, city });
   if (!made.ok) return made;
-  return ok(await asSeller(db, made.value));
+  return ok(await asSeller(db, made.value, sellerId));
 }
 
 /** Whether this person is an owner or admin of this club (packages/auth's rule), as this connection reads club_roles. */
@@ -200,7 +206,7 @@ export async function createClubListing(
   clubId: number,
   input: ListingInput & { photoIds: unknown; city?: unknown },
   { env = process.env }: Options = {},
-): Promise<Result<Listing, ListingError | "forbidden" | "city_invalid" | "too_many_active" | "photo_not_found">> {
+): Promise<Result<Listing, ListingError | "forbidden" | "city_invalid" | "too_many_active" | "photo_not_found" | "invalid">> {
   if (!isId(actorId) || !isId(clubId)) return err("forbidden");
   if (!(await clubAdmin(db, actorId, clubId)) || !(await clubHasMarket(db, clubId, env))) return err("forbidden");
   const club = await clubTerms(db, clubId);
@@ -211,7 +217,7 @@ export async function createClubListing(
   if (city === false) return err("city_invalid");
   const made = await insertListing(db, { ownerId: actorId, clubId, clubListing: true, value: checked.value, city });
   if (!made.ok) return made;
-  return ok(await asSeller(db, made.value));
+  return ok(await asSeller(db, made.value, actorId));
 }
 
 type Row = Record<string, unknown>;
@@ -311,9 +317,10 @@ export async function updateListing(db: LockDb, sellerId: number, id: unknown, p
     if (done) return err(done);
   } catch (e) {
     if (isPhotoClash(e)) return err("photo_not_found");
+    if (isCheckFailure(e)) return err("invalid");
     throw e;
   }
-  return ok(await asSeller(db, listingId));
+  return ok(await asSeller(db, listingId, sellerId));
 }
 
 /**
@@ -338,7 +345,7 @@ export async function renewListing(db: LockDb, sellerId: number, id: unknown, { 
     return null;
   });
   if (done) return err(done);
-  return ok(await asSeller(db, listingId));
+  return ok(await asSeller(db, listingId, sellerId));
 }
 
 /** Ends a listing (`sold` or `removed`) and declines every buyer still waiting: one statement. */

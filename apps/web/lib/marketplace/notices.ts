@@ -15,9 +15,13 @@
 // lib/message-notify.ts (which emails message bodies to club admins). No
 // words, names or emails are stored; the listing's title is read from the
 // listing when the notices are listed, and left out while a moderator has
-// hidden or removed the listing.
+// hidden or removed the listing, while the person and a player listing's
+// seller are in a block either way, and once that seller has left the
+// listing's club (as browse would no longer show it). The notice itself
+// stays: it says only that something happened.
 //
 // Takes a small `Db`, like lib/juniors/family.ts, so tests and scripts share it.
+import { notBlockedSql } from "../moderation/blocks.ts";
 import { err, ok, type Result } from "../moderation/result.ts";
 import type { Db } from "./members.ts";
 
@@ -36,12 +40,25 @@ export async function addNotice(tx: Db, playerId: number, kind: NoticeKind, list
   await tx.query(`INSERT INTO market_notices (player_id, kind, listing_id) VALUES ($1, $2, $3)`, [playerId, kind, listingId]);
 }
 
+/**
+ * A notice about a club's own listing, to each of the club's CURRENT owners
+ * and admins (market_club_admins, read across clubs): the club sells, so
+ * an admin who was demoted or left hears nothing more.
+ */
+export async function addClubNotice(tx: Db, clubId: number, kind: NoticeKind, listingId: number): Promise<void> {
+  await tx.query(`INSERT INTO market_notices (player_id, kind, listing_id) SELECT a, $2, $3 FROM market_club_admins($1) a`, [clubId, kind, listingId]);
+}
+
 /** This person's notices, newest first. */
 export async function listNotices(db: Db, playerId: number): Promise<MarketNotice[]> {
   if (!isId(playerId)) return [];
   const { rows } = await db.query(
     `SELECT n.id, n.kind, n.listing_id, n.created_at, n.read_at,
-            CASE WHEN l.hidden_at IS NULL AND NOT l.removed_by_moderation THEN l.title END AS title
+            CASE WHEN l.hidden_at IS NULL AND NOT l.removed_by_moderation
+                   AND (l.seller_club_id IS NOT NULL OR (
+                         ${notBlockedSql("$1", "l.seller_player_id")}
+                     AND EXISTS (SELECT 1 FROM market_clubs_of(l.seller_player_id) mc(club_id) WHERE mc.club_id = l.club_id)))
+                 THEN l.title END AS title
      FROM market_notices n JOIN market_listings l ON l.id = n.listing_id
      WHERE n.player_id = $1 ORDER BY n.created_at DESC, n.id DESC LIMIT ${NOTICES_SHOWN}`,
     [playerId],

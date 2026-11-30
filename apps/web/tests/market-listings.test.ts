@@ -163,8 +163,8 @@ describe("the Marketplace's tables, listings and browsing", { skip: !BASE_URL &&
     for (const t of ["market_members", "market_listings", "market_listing_photos", "market_questions", "market_commitments"]) {
       assert.deepEqual([await can("SELECT", t), await can("INSERT", t), await can("UPDATE", t), await can("DELETE", t)], [true, true, true, true], t);
     }
-    // The two cross-club functions: run as their owner, callable by the app's role only.
-    for (const fn of ["market_clubs_of(integer)", "market_photo_states(bigint[])"]) {
+    // The cross-club functions (market_photo_states as 0030 replaced it, market_club_admins 0030's): run as their owner, callable by the app's role only.
+    for (const fn of ["market_clubs_of(integer)", "market_photo_states(bigint[], integer)", "market_club_admins(integer)"]) {
       const r = (await rows(`SELECT p.prosecdef AS definer, p.proconfig AS config, has_function_privilege('luvallplay_app', $1, 'EXECUTE') AS app, has_function_privilege('public', $1, 'EXECUTE') AS anyone FROM pg_proc p WHERE p.oid = $1::regprocedure`, [fn]))[0];
       assert.deepEqual(r, { definer: true, config: ["search_path=public, pg_temp"], app: true, anyone: false }, fn);
     }
@@ -173,6 +173,21 @@ describe("the Marketplace's tables, listings and browsing", { skip: !BASE_URL &&
     await assert.rejects(admin.query(`INSERT INTO market_listings (seller_player_id, club_id, sport, category, condition, title, search_text, price_minor, currency, city, expires_at) VALUES (3, 1, 'badminton', 'racquets', 'good', 'Shoes', 'shoes', 1, 'NZD', '12 Queen St', now())`), /market_listings_city_check/);
     await assert.rejects(admin.query(`INSERT INTO market_listings (seller_player_id, club_id, seller_club_id, sport, category, condition, title, search_text, price_minor, currency, expires_at) VALUES (3, 1, ${club2}, 'badminton', 'racquets', 'good', 'Shoes', 'shoes', 1, 'NZD', now())`), /market_listings_seller_club_check/);
     await assert.rejects(admin.query(`INSERT INTO market_listings (seller_player_id, club_id, sport, category, condition, title, search_text, price_minor, currency, expires_at, renewals) VALUES (3, 1, 'badminton', 'racquets', 'good', 'Shoes', 'shoes', 1, 'NZD', now(), 4)`), /market_listings_renewals_check/);
+  });
+
+  test("0030: the old market_photo_states is gone, the new one answers listing, position, file and state only; DELETE stays for Task 5's forgetMarket", async () => {
+    assert.deepEqual(await rows(`SELECT to_regprocedure('market_photo_states(bigint[])') AS old`), [{ old: null }]);
+    const out = await rows(
+      `SELECT unnest(p.proargnames) AS name, unnest(p.proargmodes) AS mode FROM pg_proc p WHERE p.oid = 'market_photo_states(bigint[], integer)'::regprocedure`,
+    );
+    assert.deepEqual(out.filter((r) => r.mode === "t").map((r) => r.name), ["listing_id", "position", "url", "state"]);
+    // forgetMarket (Task 5) deletes the membership, listings, questions asked, commitments and notices in the app's role.
+    for (const t of ["market_members", "market_listings", "market_questions", "market_commitments", "market_notices", "market_listing_photos"]) {
+      assert.equal((await rows(`SELECT has_table_privilege('luvallplay_app', $1, 'DELETE') AS ok`, [t]))[0].ok, true, t);
+    }
+    for (const p of ["TRUNCATE", "REFERENCES", "TRIGGER"]) {
+      assert.equal((await rows(`SELECT has_table_privilege('luvallplay_app', 'market_listings', $1) AS ok`, [p]))[0].ok, false, p);
+    }
   });
 
   for (const mode of ["off", "enforce"] as const) {
@@ -489,6 +504,16 @@ describe("the Marketplace's tables, listings and browsing", { skip: !BASE_URL &&
         const sold = await list(MIA);
         await markSold(db, MIA, sold, { env: ON });
         assert.deepEqual(await renewListing(db, MIA, sold, { env: ON }), NOT_FOUND);
+        // An expired listing coming back counts against the cap of 20 live ones.
+        const back = await list(MIA, { title: "Expired racket" });
+        await admin.query(`UPDATE market_listings SET status = 'expired', expires_at = now() - interval '1 day' WHERE id = $1`, [back]);
+        await admin.query(`UPDATE market_listings SET status = 'expired' WHERE id = $1`, [id]);
+        const live = [];
+        for (let i = 0; i < MARKET_LIMITS.activePerSeller; i++) live.push(await list(MIA, { title: `Live racket ${i + 1}` }));
+        assert.deepEqual(await renewListing(db, MIA, back, { env: ON }), { ok: false, code: "too_many_active" });
+        assert.deepEqual((await rows(`SELECT status, renewals FROM market_listings WHERE id = $1`, [back]))[0], { status: "expired", renewals: 0 });
+        await markSold(db, MIA, live[0], { env: ON });
+        assert.equal((await renewListing(db, MIA, back, { env: ON })).ok, true, "one under the cap again");
       });
 
       test("expiry: past-date active listings become expired, once; they leave browse", async () => {
@@ -537,6 +562,13 @@ describe("the Marketplace's tables, listings and browsing", { skip: !BASE_URL &&
         await admin.query(`INSERT INTO user_blocks (blocker_id, blocked_id) VALUES ($1, $2)`, [MIA, QUINN]);
         assert.deepEqual(ids(await look(QUINN)), [pete], "the other way too");
         await admin.query(`TRUNCATE user_blocks`);
+        // A suspension from Social alone leaves the seller's listings in sight; one from the Marketplace or from everything takes them out.
+        await suspend(db, { playerId: PETE, scope: "social", until: null, reasonCode: "spam", actorId: null }, KEYS);
+        assert.deepEqual(ids(await look(QUINN)), [pete, mia]);
+        await suspend(db, { playerId: MIA, scope: "all", until: null, reasonCode: "scam", actorId: null }, KEYS);
+        assert.deepEqual(ids(await look(QUINN)), [pete]);
+        assert.deepEqual(await getListing(db, QUINN, mia, { env: ON }), NOT_FOUND);
+        await admin.query(`TRUNCATE player_suspensions`);
         await suspend(db, { playerId: PETE, scope: "market", until: null, reasonCode: "scam", actorId: null }, KEYS);
         assert.deepEqual(ids(await look(QUINN)), [mia]);
         assert.deepEqual(await getListing(db, QUINN, pete, { env: ON }), NOT_FOUND);
@@ -589,10 +621,12 @@ describe("the Marketplace's tables, listings and browsing", { skip: !BASE_URL &&
         // A search for % or _ matches only a literal one.
         const percent = await list(MIA, { title: "Grips, 50% off" });
         const under = await list(MIA, { title: "Grip_tape pack" });
-        assert.deepEqual(ids(await look(QUINN, { text: "%" })), [percent]);
-        assert.deepEqual(ids(await look(QUINN, { text: "_" })), [under]);
         assert.deepEqual(ids(await look(QUINN, { text: "50%" })), [percent]);
-        assert.deepEqual(ids(await look(QUINN, { text: "\\" })), []);
+        assert.deepEqual(ids(await look(QUINN, { text: "p_t" })), [under]);
+        assert.deepEqual(ids(await look(QUINN, { text: "p%t" })), []);
+        assert.deepEqual(ids(await look(QUINN, { text: "\\\\\\" })), []);
+        // A word under 3 characters is left out of the search ("%" alone is then nothing).
+        assert.deepEqual(ids(await look(QUINN, { text: "%" })), []);
 
         // Paging: newest first, a cursor that skips nothing.
         await admin.query(`UPDATE market_listings SET created_at = '2026-11-01T09:00:00.123456Z' WHERE club_id = 1`);
@@ -625,6 +659,73 @@ describe("the Marketplace's tables, listings and browsing", { skip: !BASE_URL &&
         assert.deepEqual([clubSeen.value.club, clubSeen.value.seller, clubSeen.value.unverified], [{ name: "Hanoi Smash" }, null, false]);
       });
 
+      test("market_photo_states answers only for listings the viewer may see, and a waiting file only to the seller", async () => {
+        await join(MIA);
+        const shown = await list(MIA, { title: "Shown racket" });
+        const waiting = await list(MIA, { title: "Waiting racket" }, "needs_review");
+        const hidden = await list(MIA, { title: "Hidden racket" });
+        const removed = await list(MIA, { title: "Removed racket" });
+        const moderated = await list(MIA, { title: "Moderated racket" });
+        const sold = await list(MIA, { title: "Sold racket" });
+        const hanoi = await abroad(LINH, "Lining racket");
+        await admin.query(`UPDATE market_listings SET hidden_at = now() WHERE id = $1`, [hidden]);
+        await admin.query(`UPDATE market_listings SET status = 'removed' WHERE id = $1`, [removed]);
+        await admin.query(`UPDATE market_listings SET status = 'removed', removed_by_moderation = true WHERE id = $1`, [moderated]);
+        await admin.query(`UPDATE market_listings SET status = 'sold' WHERE id = $1`, [sold]);
+        await admin.query(`INSERT INTO market_commitments (listing_id, buyer_id, state, terms_version, email_share_consented_at) VALUES ($1, $2, 'confirmed', 1, now())`, [sold, QUINN]);
+        const all = [shown, waiting, hidden, removed, moderated, sold, hanoi];
+        const states = async (viewer: number) =>
+          (await db.query(`SELECT listing_id::int AS id, position, url IS NOT NULL AS file, state FROM market_photo_states($1::bigint[], $2)`, [all, viewer])).rows.map((r) => [r.id, r.file, r.state]);
+        assert.deepEqual(await states(PETE), [[shown, true, "approved"], [waiting, false, "waiting"]], "club 1: shown ones; no waiting file; nothing hidden, removed, sold to someone else or abroad");
+        assert.deepEqual(await states(QUINN), [[shown, true, "approved"], [waiting, false, "waiting"], [sold, true, "approved"]], "the confirmed buyer of the sold one");
+        assert.deepEqual(await states(LINH), [[hanoi, true, "approved"]], "club 2 only");
+        assert.deepEqual(await states(SIONE), [[shown, true, "approved"], [waiting, false, "waiting"], [hanoi, true, "approved"]], "both clubs");
+        assert.deepEqual(
+          await states(MIA),
+          [[shown, true, "approved"], [waiting, true, "waiting"], [hidden, true, "approved"], [removed, true, "approved"], [sold, true, "approved"]],
+          "the seller: every own listing but a moderator's removal, waiting file included",
+        );
+        assert.deepEqual(await states(999999), []);
+      });
+
+      test("a long Korean description is saved and found; a check the database refuses is `invalid`, never an error", async () => {
+        await join(MIA);
+        const hangul = "배드민턴라켓".repeat(400).slice(0, 2000);
+        const made = await createListing(db, MIA, item([await photo(MIA)], { title: "요넥스 라켓", description: hangul }), { env: ON });
+        assert.ok(made.ok, JSON.stringify(made).slice(0, 300));
+        assert.deepEqual(ids(await look(PETE, { text: "배드민턴" })), [made.value.id]);
+        assert.deepEqual(ids(await look(PETE, { text: "요넥스" })), [made.value.id]);
+        const edited = await updateListing(db, MIA, made.value.id, { description: `${"라켓".repeat(999)}!` }, { env: ON });
+        assert.ok(edited.ok, JSON.stringify(edited).slice(0, 300));
+        // Any check the database refuses (here a stricter one added for the test) comes back as `invalid`, with nothing written.
+        await admin.query(`ALTER TABLE market_listings ADD CONSTRAINT zz_test_short_search CHECK (char_length(search_text) < 60) NOT VALID`);
+        try {
+          const before = await rows(`SELECT count(*)::int AS n FROM market_listings`);
+          assert.deepEqual(await createListing(db, MIA, item([await photo(MIA)], { description: "A long enough description to break the test's own check." }), { env: ON }), { ok: false, code: "invalid" });
+          assert.deepEqual(await rows(`SELECT count(*)::int AS n FROM market_listings`), before);
+          assert.deepEqual(await updateListing(db, MIA, made.value.id, { description: "Also long enough to break the test's own check, again." }, { env: ON }), { ok: false, code: "invalid" });
+          assert.deepEqual(
+            await createClubListing(db, OLIVIA, 1, { ...item([await photo(OLIVIA)], { description: "A long enough description to break the test's own check." }), clubId: undefined }, { env: ON }),
+            { ok: false, code: "invalid" },
+          );
+        } finally {
+          await admin.query(`ALTER TABLE market_listings DROP CONSTRAINT zz_test_short_search`);
+        }
+      });
+
+      test("search text: at most 100 characters read, words under 3 characters left out; only short words find nothing", async () => {
+        await join(MIA);
+        const shoes = await list(MIA, { title: "Court shoes, size 42", category: "shoes" });
+        assert.deepEqual(ids(await look(PETE, { text: "court" })), [shoes]);
+        assert.deepEqual(ids(await look(PETE, { text: "size 42" })), [shoes], "42 is left out; size still searches");
+        assert.deepEqual(ids(await look(PETE, { text: "42" })), [], "only short words: nothing, rather than a scan");
+        assert.deepEqual(ids(await look(PETE, { text: "zz court" })), [shoes]);
+        // Past the first 100 characters nothing is read.
+        assert.deepEqual(ids(await look(PETE, { text: `${"ab ".repeat(40)}court` })), []);
+        assert.deepEqual(ids(await look(PETE, { text: `court ${"x".repeat(100_000)}` })), [], "a 100-character word that matches nothing");
+        assert.deepEqual(ids(await look(PETE, { text: `${"court ".repeat(1000)}` })), [shoes], "long input is cut, not refused");
+      });
+
       test("a club listing needs the club's owner or admin, and the club's Marketplace", async () => {
         const input = async (who: number) => ({ ...item([await photo(who)]), clubId: undefined });
         const made = await createClubListing(db, OLIVIA, 1, await input(OLIVIA), { env: ON });
@@ -644,6 +745,18 @@ describe("the Marketplace's tables, listings and browsing", { skip: !BASE_URL &&
         assert.deepEqual(card?.club, { name: "Three Wolves Badminton Club" });
         // The owner's own player path doesn't reach the club's listing.
         assert.deepEqual(await updateListing(db, OLIVIA, made.value.id, { priceMinor: 1 }, { env: ON }), NOT_FOUND);
+        // A club's listing is the club's: the creating admin's own suspension, a viewer's block of them, or their leaving don't take it away.
+        await suspend(db, { playerId: OLIVIA, scope: "all", until: null, reasonCode: "scam", actorId: null }, KEYS);
+        await admin.query(`INSERT INTO user_blocks (blocker_id, blocked_id) VALUES ($1, $2)`, [MIA, OLIVIA]);
+        await admin.query(`UPDATE club_members SET status = 'disabled' WHERE user_id = $1 AND tenant_id = 1`, [OLIVIA]);
+        assert.ok(ids(await look(MIA)).includes(made.value.id));
+        assert.equal((await getListing(db, MIA, made.value.id, { env: ON })).ok, true);
+        // The club's own state does: a moderator's hide, or the club's Marketplace off.
+        await admin.query(`UPDATE market_listings SET hidden_at = now() WHERE id = $1`, [made.value.id]);
+        assert.ok(!ids(await look(MIA)).includes(made.value.id));
+        await admin.query(`UPDATE market_listings SET hidden_at = NULL WHERE id = $1`, [made.value.id]);
+        await marketOn(1, false);
+        assert.deepEqual(await getListing(db, MIA, made.value.id, { env: ON }), NOT_FOUND);
       });
     });
   }

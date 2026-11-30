@@ -97,9 +97,13 @@ export type ListingDetail = ListingCard & {
 /**
  * What every viewer but the seller needs of a listing, whatever its status:
  * not hidden by a moderator, listed from one of the viewer's Marketplace
- * clubs, its seller a live account, not suspended, a member of that club
- * (for a player's listing), and every photo approved. `$1`-style `viewer`
- * is the viewer, `clubs` the viewer's Marketplace clubs (int[]).
+ * clubs, and every photo approved; for a player's listing also its seller a
+ * live account, not suspended, in no block with the viewer, and a member of
+ * that club. A club's listing is the club's (Task 2 after review): the
+ * personal account of the admin who created it (blocked, suspended,
+ * deleted, demoted, gone from the club) doesn't hide it; only the club's
+ * own state (its Marketplace, a moderator) does. `$1`-style `viewer` is the
+ * viewer, `clubs` the viewer's Marketplace clubs (int[]).
  *
  * `report` (for filing a report, and nothing else): a block between the two
  * hides only a listing made after it, so a blocked person can still report
@@ -108,15 +112,16 @@ export type ListingDetail = ListingCard & {
  */
 const baseSql = (viewer: string, clubs: string, { report = false }: { report?: boolean } = {}) => `l.hidden_at IS NULL
     AND l.club_id = ANY(${clubs}::int[])
-    AND sp.deleted_at IS NULL
-    AND ${notSuspendedSql("l.seller_player_id", "market")}
-    AND ${
-      report
-        ? `NOT EXISTS (SELECT 1 FROM user_blocks rb WHERE ((rb.blocker_id = ${viewer} AND rb.blocked_id = l.seller_player_id) OR (rb.blocker_id = l.seller_player_id AND rb.blocked_id = ${viewer})) AND rb.created_at <= l.created_at)`
-        : notBlockedSql(viewer, "l.seller_player_id")
-    }
-    AND (l.seller_club_id IS NOT NULL OR EXISTS (SELECT 1 FROM market_clubs_of(l.seller_player_id) mc(club_id) WHERE mc.club_id = l.club_id))
-    AND (SELECT bool_and(ps.state = 'approved') FROM market_photo_states(ARRAY[l.id]) ps) IS TRUE`;
+    AND (l.seller_club_id IS NOT NULL OR (
+          sp.deleted_at IS NULL
+      AND ${notSuspendedSql("l.seller_player_id", "market")}
+      AND ${
+        report
+          ? `NOT EXISTS (SELECT 1 FROM user_blocks rb WHERE ((rb.blocker_id = ${viewer} AND rb.blocked_id = l.seller_player_id) OR (rb.blocker_id = l.seller_player_id AND rb.blocked_id = ${viewer})) AND rb.created_at <= l.created_at)`
+          : notBlockedSql(viewer, "l.seller_player_id")
+      }
+      AND EXISTS (SELECT 1 FROM market_clubs_of(l.seller_player_id) mc(club_id) WHERE mc.club_id = l.club_id)))
+    AND (SELECT bool_and(ps.state = 'approved') FROM market_photo_states(ARRAY[l.id], ${viewer}::int) ps) IS TRUE`;
 
 /** A listing in browse: active, its date to come, and baseSql. */
 export const visibleSql = (viewer: string, clubs: string) => `l.status = 'active' AND l.expires_at > now() AND ${baseSql(viewer, clubs)}`;
@@ -149,11 +154,16 @@ const iso = (v: unknown) => new Date(v as string | Date).toISOString();
 
 type PhotoRow = { listingId: number; position: number; url: string | null; state: ListingPhoto["state"] };
 
-/** The photos of these listings, read across clubs (market_photo_states), by listing. */
-async function photoStates(db: Db, ids: number[]): Promise<Map<number, PhotoRow[]>> {
+/**
+ * The photos of these listings, read across clubs (market_photo_states), by
+ * listing. The function answers only for listings this viewer may see at
+ * all, and gives a waiting photo's file to the seller only; the callers'
+ * own filters still apply on top.
+ */
+async function photoStates(db: Db, ids: number[], viewerId: number): Promise<Map<number, PhotoRow[]>> {
   const out = new Map<number, PhotoRow[]>();
   if (ids.length === 0) return out;
-  const { rows } = await db.query(`SELECT listing_id, position, url, state FROM market_photo_states($1::bigint[])`, [ids]);
+  const { rows } = await db.query(`SELECT listing_id, position, url, state FROM market_photo_states($1::bigint[], $2::int)`, [ids, viewerId]);
   for (const r of rows) {
     const id = Number(r.listing_id);
     const state = r.state === "approved" || r.state === "waiting" ? r.state : "gone";
@@ -208,14 +218,15 @@ function detail(r: Record<string, unknown>, photos: PhotoRow[], asSeller: boolea
 }
 
 /**
- * One listing as the seller sees it, whatever its state (for the write
+ * One listing as its seller (`sellerId`: the player, or for a club's
+ * listing the admin acting) sees it, whatever its state (for the write
  * paths in listings.ts, which have already checked that the caller may).
  * Null when there is no such listing.
  */
-export async function sellerView(db: Db, id: number): Promise<ListingDetail | null> {
+export async function sellerView(db: Db, id: number, sellerId: number): Promise<ListingDetail | null> {
   const { rows } = await db.query(`SELECT ${COLUMNS} ${FROM} WHERE l.id = $1`, [id]);
   if (!rows[0]) return null;
-  return detail(rows[0], (await photoStates(db, [id])).get(id) ?? [], true);
+  return detail(rows[0], (await photoStates(db, [id], sellerId)).get(id) ?? [], true);
 }
 
 /**
@@ -237,7 +248,7 @@ export async function getListing(db: Db, viewerId: number, id: unknown, { env = 
   );
   const r = rows[0];
   if (!r) return err("not_found");
-  return ok(detail(r, (await photoStates(db, [id])).get(id) ?? [], r.mine === true));
+  return ok(detail(r, (await photoStates(db, [id], viewerId)).get(id) ?? [], r.mine === true));
 }
 
 export type BrowseQuery = { sport?: string; category?: Category; text?: string; city?: string; before?: string; beforeId?: number };
@@ -245,6 +256,10 @@ export type BrowseQuery = { sport?: string; category?: Category; text?: string; 
 /** The page size: 20 unless the caller says (1 to 50). */
 export const BROWSE_PAGE = 20;
 const MAX_WORDS = 8;
+/** How much of what was typed is read (code points); the rest is ignored. */
+export const SEARCH_INPUT_MAX = 100;
+/** A word shorter than this is left out: the trigram index can't serve it, so it would scan every listing. */
+export const SEARCH_WORD_MIN = 3;
 // A cursor's time as the query hands it out: microseconds, UTC.
 const CURSOR_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$/;
 
@@ -257,7 +272,10 @@ const EMPTY = { listings: [] as ListingCard[], next: null as Cursor | null };
  * Active listings this viewer may see (visibleSql), newest first, a page at
  * a time. Filters: a sport, a category, a town (any case, accents or not),
  * and words: every word typed must be in the title or description (folded,
- * so "vot" finds "vợt"; `%`, `_` and `\` match only themselves). A cursor
+ * so "vot" finds "vợt"; `%`, `_` and `\` match only themselves). Only the
+ * first SEARCH_INPUT_MAX characters are read, at most 8 words, and words
+ * under SEARCH_WORD_MIN characters are left out ("size 42" searches
+ * "size"); text with only short words gives an empty page. A cursor
  * is the last card's `next`. Anything that can't be read (an unknown
  * category, a town that isn't one, a broken cursor) gives an empty page.
  */
@@ -289,7 +307,11 @@ export async function browse(
   }
   if (q.text !== undefined) {
     if (typeof q.text !== "string") return EMPTY;
-    const words = foldForSearch(q.text).split(" ").filter(Boolean).slice(0, MAX_WORDS);
+    const typed = foldForSearch(Array.from(q.text).slice(0, SEARCH_INPUT_MAX).join(""));
+    const all = typed.split(" ").filter(Boolean);
+    const words = all.filter((w) => Array.from(w).length >= SEARCH_WORD_MIN).slice(0, MAX_WORDS);
+    // Something was typed, but only short words: nothing matches (rather than every listing, or a scan).
+    if (all.length > 0 && words.length === 0) return EMPTY;
     for (const word of words) where.push(`l.search_text ILIKE '%' || ${add(likeEscape(word))} || '%' ESCAPE '\\'`);
   }
   if (q.before !== undefined || q.beforeId !== undefined) {
@@ -304,7 +326,7 @@ export async function browse(
     params,
   );
   const page = rows.slice(0, size);
-  const photos = await photoStates(db, page.map((r) => Number(r.id)));
+  const photos = await photoStates(db, page.map((r) => Number(r.id)), viewerId);
   const listings = page.map((r) => card(r, photos.get(Number(r.id)) ?? []));
   const last = page[page.length - 1];
   const next = rows.length > size && last ? { before: String(last.cursor_at), beforeId: Number(last.id) } : null;

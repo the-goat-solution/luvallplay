@@ -6,8 +6,12 @@ export type ReportReason = (typeof REPORT_REASONS)[number];
 
 export type ReportSeverity = "normal" | "serious";
 
-/** What a report can be about. `listing` and `question` are the Marketplace's. */
-export const TARGET_TYPES = ["profile", "post", "comment", "listing", "question"] as const;
+/**
+ * What a report can be about. `listing`, `question` and `answer` are the
+ * Marketplace's; an `answer` is named by its question's id, and its author
+ * is the seller who wrote it (migration 0030).
+ */
+export const TARGET_TYPES = ["profile", "post", "comment", "listing", "question", "answer"] as const;
 export type TargetType = (typeof TARGET_TYPES)[number];
 
 /** Serious reports go to the platform queue and are due sooner. */

@@ -281,6 +281,8 @@ describe("a Vietnamese club in a real database", { skip: !BASE_URL && !REQUIRE_D
     const letters: string[] = [];
     for (const v of "aăâeêioôơuưyd") for (const t of ["", "\u0300", "\u0301", "\u0309", "\u0303", "\u0323"]) for (const s of [v, v.toUpperCase()]) letters.push((s + t).normalize("NFC"), (s + t).normalize("NFD"));
     letters.push("đ", "Đ", "  Nguyễn   Thị\tHương ", ...VN_TEST_MEMBERS.map((m) => m.fullName), ...VN_TEST_MEMBERS.map((m) => m.fullName.toUpperCase()));
+    // Other scripts come back whole on both sides (stripDiacritics recomposes), typed composed or not.
+    letters.push("배드민턴 라켓", "배드민턴".normalize("NFD"), "ラケットが", "ラケットが".normalize("NFD"));
     const rows = (await c.query(`SELECT t AS raw, ${sqlFold("t")} AS folded FROM unnest($1::text[]) AS t`, [letters])).rows;
     assert.equal(rows.length, letters.length);
     for (const r of rows) assert.equal(r.folded, foldForSearch(r.raw as string), JSON.stringify(r.raw));

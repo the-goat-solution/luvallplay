@@ -109,3 +109,66 @@ DELETE FROM drizzle.__drizzle_migrations WHERE hash = (SELECT hash FROM drizzle.
 ```
 
 Run it in one transaction (`psql -1`), after rolling the code back.
+
+# Rehearsal: the Marketplace after review (`0030_market_after_review`)
+
+Marketplace plan, Tasks 2 and 3 after review (lane S). One migration, after `0029`. `0028` and `0029` were already applied to a Neon copy, so they are not edited.
+
+- **Change:** no new table, nothing existing rewritten.
+  - `market_photo_states(bigint[])` is dropped and `market_photo_states(listing_ids, viewer_id)` created: it returns `listing_id, position, url, state` (no photo id) and only for listings that viewer may see (their own player listing in any state but a moderator's removal; a club listing of a club they are an owner or admin of; else, not hidden and from one of their Marketplace clubs, `active` or `committed`, or `sold` to them as the confirmed buyer). A waiting photo's file goes to the seller only.
+  - New `market_club_admins(club_id)`: the club's current owners and admins with live accounts (a club listing's buyers' notices go to them).
+  - Both `SECURITY DEFINER`, `search_path = public, pg_temp`, `EXECUTE` for `luvallplay_app` only.
+  - `market_contact_reveals`: `other_id` may be `NULL`; new `other_club_id` (the club whose contact address was given), with a check that exactly one of the two is set; the app's role may insert `other_club_id`.
+  - `content_reports_target_type_check` and `moderation_actions_target_type_check` also accept `answer`.
+  - `market_notices`: table-wide `UPDATE` revoked from `luvallplay_app`; `UPDATE (read_at)` granted.
+  - Not purely additive (a function replaced with another signature, a `NOT NULL` dropped, two checks widened), but no row of any table changes, and nothing calls the old function while the Marketplace is hidden.
+- **Command:** `node scripts/db/migrate.mjs`
+- **Expectations:** `apps/web/scripts/data-guard/expectations/2026-12-market-after-review.json` (and `.production.json` for the live run)
+- **Order:** with `0028` and `0029`, before any code that reads the Marketplace tables is deployed. The library in this commit calls the new function only.
+
+## Result: the local rehearsal passed on synthetic data. The run on a copy of production, the schema drift suite, and the production run are still to do.
+
+30 Nov 2026, a scratch database on this machine's **Postgres 16**, the test fixture's made-up accounts. Nothing touched Neon, Vercel or production.
+
+| Step | Result |
+|---|---|
+| A scratch database migrated to `0029` (`--to 0029`), then the fixture | 113 tables |
+| Data guard snapshot, before | Taken (passed) |
+| `node scripts/db/migrate.mjs` | `applied 0030_market_after_review (10 ms)` |
+| Data guard, before against after, with the expectations | Passed: 24 accounts checked, 0 problems. Without the expectations file: the same |
+| Tables before and after | 113 and 113 |
+| Migrating a second time | A no-op: "Nothing to migrate: the database is up to date." |
+| `scripts/schema-dump.mjs` before against after | Only the changes listed above |
+| Rollback (below), then `pg_dump -s` | Equal to the schema before `0030`, grants included (apart from `pg_dump`'s random `\restrict` token); the migrator then applies `0030` again (9 ms) |
+| The functions as `luvallplay_app` scoped to club 1, with a second club | `tests/market-listings.test.ts` ("market_photo_states answers only…") and `tests/market-deals.test.ts` (club listing notices and contact), each under `TENANT_SCOPE=enforce` with two clubs |
+| `packages/db/schema.ts` against the migrations (Drizzle Kit's SQL for the schema, and `drizzle-kit generate` over the migrations, on Postgres 16) | No difference; no new migration generated |
+| `docs/schema/production.sql` | Changed from this run's dump. The `NOT NULL` line for `market_contact_reveals.other_id` that only Postgres 18 lists was removed by hand; not checked against a real Postgres 18 |
+| Schema drift suite, and `db:drift` | Not run here (Postgres 18, CI) |
+
+### Still to do
+
+1. The schema drift suite on Postgres 18 (CI).
+2. `0030` on the copy of production (`five-foxes-test`) with `migrate.mjs --drift` after, and the data guard before and after; call both functions there as `luvallplay_app` scoped to one club for a listing of another.
+3. The production run, with the owner's OK, together with `0028` and `0029`.
+
+### Rollback
+
+```sql
+-- Only while no 'answer' report or action and no club reveal exists: otherwise a check below fails and, in one transaction, nothing changes.
+REVOKE UPDATE (read_at) ON market_notices FROM luvallplay_app;
+GRANT UPDATE ON market_notices TO luvallplay_app;
+REVOKE INSERT (other_club_id) ON market_contact_reveals FROM luvallplay_app;
+ALTER TABLE moderation_actions DROP CONSTRAINT moderation_actions_target_type_check;
+ALTER TABLE moderation_actions ADD CONSTRAINT moderation_actions_target_type_check CHECK (target_type IN ('profile', 'post', 'comment', 'listing', 'question'));
+ALTER TABLE content_reports DROP CONSTRAINT content_reports_target_type_check;
+ALTER TABLE content_reports ADD CONSTRAINT content_reports_target_type_check CHECK (target_type IN ('profile', 'post', 'comment', 'listing', 'question'));
+ALTER TABLE market_contact_reveals DROP CONSTRAINT market_contact_reveals_other_check;
+ALTER TABLE market_contact_reveals DROP COLUMN other_club_id;
+ALTER TABLE market_contact_reveals ALTER COLUMN other_id SET NOT NULL;
+DROP FUNCTION market_photo_states(bigint[], integer);
+DROP FUNCTION market_club_admins(integer);
+-- Then 0028's market_photo_states(bigint[]) exactly as 0028 creates it, with its REVOKE ALL ... FROM PUBLIC and GRANT EXECUTE ... TO luvallplay_app.
+DELETE FROM drizzle.__drizzle_migrations WHERE hash = (SELECT hash FROM drizzle.__drizzle_migrations ORDER BY id DESC LIMIT 1); -- only if 0030 is the last one applied
+```
+
+Run it in one transaction (`psql -1`), after rolling the code back.

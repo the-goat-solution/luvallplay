@@ -16,7 +16,7 @@ import { fileReport } from "../lib/moderation/reports.ts";
 import { moderationSeal } from "../lib/moderation/seal.ts";
 import { capturedOutbox, clearCapturedOutbox } from "../lib/side-effects.ts";
 import { joinMarket } from "../lib/marketplace/members.ts";
-import { createListing, expireListings, markSold, updateListing, type LockDb } from "../lib/marketplace/listings.ts";
+import { createClubListing, createListing, expireListings, markSold, removeListing, updateListing, type LockDb } from "../lib/marketplace/listings.ts";
 import { browse, getListing } from "../lib/marketplace/browse.ts";
 import { answer, ask, listQuestions } from "../lib/marketplace/questions.ts";
 import { OPEN_COMMITMENTS_MAX, commit, confirmBuyer, declineBuyer, listCommitments, releaseBuyer, withdraw } from "../lib/marketplace/commitments.ts";
@@ -43,7 +43,9 @@ describe("the Marketplace's questions, commitments and contact button", { skip: 
   let admin: pg.Client;
   let database: typeof import("../lib/database.ts");
   let club2 = 0;
-  // Seed accounts in Three Wolves (club 1): 3 Mia, 4 Pete, 5 Quinn, 7 Sione (also in club 2), 8 Tama.
+  // Seed accounts in Three Wolves (club 1): 1 Olivia (owner), 2 Adam (admin), 3 Mia, 4 Pete, 5 Quinn, 7 Sione (also in club 2), 8 Tama.
+  const OLIVIA = 1;
+  const ADAM = 2;
   const MIA = 3;
   const PETE = 4;
   const QUINN = 5;
@@ -130,7 +132,11 @@ describe("the Marketplace's questions, commitments and contact button", { skip: 
   test("0029: market_notices is a platform table (no tenant_id, no row-level security) the app's role can use", async () => {
     const t = (await rows(`SELECT c.relrowsecurity AS rls, EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'tenant_id') AS tenant FROM pg_class c WHERE c.relname = 'market_notices'`))[0];
     assert.deepEqual(t, { rls: false, tenant: false });
-    for (const p of ["SELECT", "INSERT", "UPDATE", "DELETE"]) assert.equal((await rows(`SELECT has_table_privilege('luvallplay_app', 'market_notices', $1) AS ok`, [p]))[0].ok, true, p);
+    for (const p of ["SELECT", "INSERT", "DELETE"]) assert.equal((await rows(`SELECT has_table_privilege('luvallplay_app', 'market_notices', $1) AS ok`, [p]))[0].ok, true, p);
+    // 0030: a notice is read, never rewritten: UPDATE of read_at only.
+    assert.equal((await rows(`SELECT has_table_privilege('luvallplay_app', 'market_notices', 'UPDATE') AS ok`))[0].ok, false);
+    const column = async (c: string) => (await rows(`SELECT has_column_privilege('luvallplay_app', 'market_notices', $1, 'UPDATE') AS ok`, [c]))[0].ok;
+    assert.deepEqual([await column("read_at"), await column("kind"), await column("player_id"), await column("listing_id")], [true, false, false, false]);
     await assert.rejects(admin.query(`INSERT INTO market_notices (player_id, kind, listing_id) VALUES (3, 'email_me', 1)`), /market_notices_kind_check|market_notices_listing_id_fkey/);
   });
 
@@ -170,6 +176,11 @@ describe("the Marketplace's questions, commitments and contact button", { skip: 
       const state = async (id: number) => (await rows(`SELECT state FROM market_commitments WHERE id = $1`, [id]))[0]?.state;
       const status = async (id: number) => (await rows(`SELECT status FROM market_listings WHERE id = $1`, [id]))[0]?.status;
       const reveals = async () => rows(`SELECT listing_id::int, viewer_id, other_id FROM market_contact_reveals ORDER BY id`);
+      /** A seller's or a club's confirmed buyer, written as Task 6's admin confirm would leave it. */
+      const confirmedDirectly = async (listingId: number, commitmentId: number) => {
+        await admin.query(`UPDATE market_commitments SET state = 'confirmed' WHERE id = $1`, [commitmentId]);
+        await admin.query(`UPDATE market_listings SET status = 'committed' WHERE id = $1`, [listingId]);
+      };
 
       before(async () => {
         await database.closeDatabase();
@@ -512,6 +523,154 @@ describe("the Marketplace's questions, commitments and contact button", { skip: 
         assert.deepEqual(capturedOutbox(), []);
       });
 
+      test("the cap of 10 open commitments counts only deals still open: ten bought and sold leave room for an eleventh", async () => {
+        const bought = [];
+        for (let i = 0; i < OPEN_COMMITMENTS_MAX; i++) {
+          const listing = await list(SIONE, { title: `Shuttle tube ${i + 1}` });
+          const c = await committed(QUINN, listing);
+          assert.deepEqual(await confirmBuyer(db, SIONE, c, opt), OK);
+          bought.push(listing);
+        }
+        const eleventh = await list(SIONE, { title: "Shuttle tube eleven" });
+        assert.deepEqual(await commit(db, QUINN, eleventh, yes, opt), { ok: false, code: "too_many_open" }, "ten confirmed and not yet sold are ten open");
+        for (const listing of bought) assert.deepEqual(await markSold(db, SIONE, listing, opt), OK);
+        const ok11 = await commit(db, QUINN, eleventh, yes, opt);
+        assert.equal(ok11.ok, true, JSON.stringify(ok11));
+      });
+
+      test("a club's listing is the club's: buyers' notices go to its current owners and admins, and its buyer gets the club's contact address, never an admin's own", async () => {
+        await admin.query(`UPDATE tenants SET terms = terms || '{"contact_email": "hello@wolves.test"}'::jsonb WHERE id = 1`);
+        try {
+          const input = async (more: Record<string, unknown> = {}) => ({ title: "Club shuttles, a tube", description: "Unused.", priceMinor: 2500, category: "balls_shuttles", condition: "new", sport: "badminton", city: "Wellington", photoIds: [await photo(OLIVIA)], ...more });
+          const made = await createClubListing(db, OLIVIA, 1, await input(), opt);
+          assert.ok(made.ok, JSON.stringify(made));
+          const id = made.value.id;
+          const pete = await committed(PETE, id);
+          assert.deepEqual(await rows(`SELECT player_id FROM market_notices WHERE kind = 'wants_to_buy' ORDER BY player_id`), [{ player_id: OLIVIA }, { player_id: ADAM }]);
+          // Adam is no longer an admin: the next buyer's notice doesn't reach him.
+          await admin.query(`DELETE FROM club_roles WHERE player_id = $1`, [ADAM]);
+          try {
+            const second = await createClubListing(db, OLIVIA, 1, await input({ title: "Club grips, a box" }), opt);
+            assert.ok(second.ok);
+            await committed(QUINN, second.value.id);
+            assert.deepEqual(await rows(`SELECT player_id FROM market_notices WHERE kind = 'wants_to_buy' AND listing_id = $1`, [second.value.id]), [{ player_id: OLIVIA }]);
+          } finally {
+            await admin.query(`INSERT INTO club_roles (player_id, role, tenant_id) VALUES ($1, 'admin', 1)`, [ADAM]);
+          }
+          assert.deepEqual(await contactFor(db, PETE, id, opt), NOT_FOUND, "not confirmed yet");
+          await confirmedDirectly(id, pete);
+          const club = { ok: true, value: { email: "hello@wolves.test", subject: "About your listing: Club shuttles, a tube", name: "Three Wolves Badminton Club" } };
+          assert.deepEqual(await contactFor(db, PETE, id, opt), club);
+          assert.deepEqual(await rows(`SELECT viewer_id, other_id, other_club_id FROM market_contact_reveals`), [{ viewer_id: PETE, other_id: null, other_club_id: 1 }]);
+          // The admin who listed it: suspended, blocked by the buyer, gone from the club; it is still the club's, and their email never shows.
+          await suspend(db, { playerId: OLIVIA, scope: "all", until: null, reasonCode: "scam", actorId: null }, KEYS);
+          await admin.query(`INSERT INTO user_blocks (blocker_id, blocked_id) VALUES ($1, $2)`, [PETE, OLIVIA]);
+          assert.deepEqual(await contactFor(db, PETE, id, opt), club);
+          assert.ok(!JSON.stringify(await contactFor(db, PETE, id, opt)).includes(await emailOf(OLIVIA)));
+          // The seller's side of a club listing is Task 6's: not through the player path.
+          assert.deepEqual(await contactFor(db, OLIVIA, id, opt), NOT_FOUND);
+          // No club address: nothing to give, nothing logged.
+          await admin.query(`UPDATE tenants SET terms = terms - 'contact_email' WHERE id = 1`);
+          const before = (await reveals()).length;
+          assert.deepEqual(await contactFor(db, PETE, id, opt), NOT_FOUND);
+          assert.equal((await reveals()).length, before);
+          assert.deepEqual(capturedOutbox(), []);
+        } finally {
+          await admin.query(`UPDATE tenants SET terms = terms - 'contact_email' WHERE id = 1`);
+        }
+      });
+
+      test("the other person must still be in the listing's club: a buyer who left can't be confirmed, and neither side's email is given once one has left", async () => {
+        const id = await list(MIA);
+        const pete = await committed(PETE, id);
+        const leave = (who: number) => admin.query(`UPDATE club_members SET status = 'disabled' WHERE user_id = $1 AND tenant_id = 1`, [who]);
+        try {
+          await leave(PETE);
+          assert.deepEqual(await confirmBuyer(db, MIA, pete, opt), NOT_FOUND);
+          assert.equal(await state(pete), "requested");
+          await admin.query(`UPDATE club_members SET status = 'active'`);
+          assert.deepEqual(await confirmBuyer(db, MIA, pete, opt), OK);
+          await leave(PETE);
+          assert.deepEqual(await contactFor(db, MIA, id, opt), NOT_FOUND, "the buyer left: the seller gets nothing");
+          await admin.query(`UPDATE club_members SET status = 'active'`);
+          await leave(MIA);
+          assert.deepEqual(await contactFor(db, PETE, id, opt), NOT_FOUND, "the seller left");
+          assert.deepEqual(await reveals(), []);
+        } finally {
+          await admin.query(`UPDATE club_members SET status = 'active'`);
+        }
+      });
+
+      test("contact ends with the deal: after the confirmed buyer withdraws, after a release, and on a listing the seller removed while committed", async () => {
+        const a = await list(MIA, { title: "Racket one" });
+        const pa = await committed(PETE, a);
+        assert.deepEqual(await confirmBuyer(db, MIA, pa, opt), OK);
+        assert.equal((await contactFor(db, PETE, a, opt)).ok, true);
+        assert.deepEqual(await withdraw(db, PETE, pa), OK);
+        assert.deepEqual([await contactFor(db, PETE, a, opt), await contactFor(db, MIA, a, opt)], [NOT_FOUND, NOT_FOUND]);
+
+        const b = await list(MIA, { title: "Racket two" });
+        const qb = await committed(QUINN, b);
+        assert.deepEqual(await confirmBuyer(db, MIA, qb, opt), OK);
+        assert.deepEqual(await releaseBuyer(db, MIA, b, opt), OK);
+        assert.deepEqual([await contactFor(db, QUINN, b, opt), await contactFor(db, MIA, b, opt)], [NOT_FOUND, NOT_FOUND]);
+
+        const c = await list(MIA, { title: "Racket three" });
+        const sc = await committed(SIONE, c);
+        assert.deepEqual(await confirmBuyer(db, MIA, sc, opt), OK);
+        assert.deepEqual(await removeListing(db, MIA, c, opt), OK);
+        assert.deepEqual([await contactFor(db, SIONE, c, opt), await contactFor(db, MIA, c, opt)], [NOT_FOUND, NOT_FOUND]);
+        assert.equal((await reveals()).length, 1, "only the one given before the withdrawal");
+      });
+
+      test("a moderator's hide racing a confirm or an answer wins: each waits on the listing's row, then sees it hidden", async () => {
+        const id = await list(MIA);
+        const pete = await committed(PETE, id);
+        const q = await ask(db, QUINN, id, "Is the grip new?", opt);
+        assert.ok(q.ok);
+        const hide = await holding((tx) => tx.query(`UPDATE market_listings SET hidden_at = now() WHERE id = $1`, [id]));
+        const confirming = confirmBuyer(db, MIA, pete, opt);
+        const answering = answer(db, MIA, q.value.id, "Yes, new last month.", opt);
+        await sleep(300);
+        await hide.commit();
+        assert.deepEqual(await confirming, NOT_FOUND);
+        assert.deepEqual(await answering, NOT_FOUND);
+        assert.deepEqual([await state(pete), await status(id)], ["requested", "active"]);
+        assert.deepEqual(await rows(`SELECT answer FROM market_questions WHERE id = $1`, [q.value.id]), [{ answer: null }]);
+        assert.deepEqual(await rows(`SELECT * FROM market_notices WHERE kind IN ('confirmed', 'answered')`), []);
+      });
+
+      test("questions and answers with contact details written around the check are refused", async () => {
+        const id = await list(MIA);
+        const asked = await ask(db, PETE, id, "Is the grip new?", opt);
+        assert.ok(asked.ok);
+        for (const body of ["pete (at) gmail (dot) com", "z a l o 0912.345.678", "call O912 345 678", "ig: pete_smash", "my number is 0 9 1 2 3 4 5 6 7 8", "t.me/petesmash"]) {
+          assert.deepEqual(await ask(db, QUINN, id, body, opt), { ok: false, code: "not_allowed" }, `ask: ${body}`);
+          assert.deepEqual(await answer(db, MIA, asked.value.id, body, opt), { ok: false, code: "not_allowed" }, `answer: ${body}`);
+        }
+        assert.deepEqual(await rows(`SELECT count(*)::int AS n FROM market_questions`), [{ n: 1 }]);
+      });
+
+      test("notices leave out the title once the two are in a block, or the seller has left the club", async () => {
+        const id = await list(MIA);
+        await committed(PETE, id);
+        const q = await ask(db, PETE, id, "Is the grip new?", opt);
+        assert.ok(q.ok);
+        assert.ok((await answer(db, MIA, q.value.id, "Yes.", opt)).ok);
+        const titles = async (who: number) => (await listNotices(db, who)).map((x) => x.title);
+        assert.deepEqual(await titles(PETE), ["Yonex Astrox 88D, 4U"]);
+        await admin.query(`INSERT INTO user_blocks (blocker_id, blocked_id) VALUES ($1, $2)`, [MIA, PETE]);
+        assert.deepEqual(await titles(PETE), [null]);
+        assert.deepEqual(await titles(MIA), ["Yonex Astrox 88D, 4U"], "the seller's own listing is still theirs to name");
+        await admin.query(`DELETE FROM user_blocks`);
+        await admin.query(`UPDATE club_members SET status = 'disabled' WHERE user_id = $1 AND tenant_id = 1`, [MIA]);
+        try {
+          assert.deepEqual(await titles(PETE), [null]);
+        } finally {
+          await admin.query(`UPDATE club_members SET status = 'active'`);
+        }
+      });
+
       test("Review Focus 7: a title with &cc=, %0d%0a or ?body= reaches the app as data, and the mailto link the app builds carries one recipient and the subject only", async () => {
         const title = "Racket &cc=x %0d%0a ?body=hi";
         const id = await list(MIA);
@@ -569,7 +728,7 @@ describe("the Marketplace's questions, commitments and contact button", { skip: 
           const id = await list(MIA);
           const q = await ask(db, PETE, id, "Is it real?", opt);
           assert.ok(q.ok);
-          const report = (reporterId: number, targetType: "listing" | "question", targetId: unknown) => fileReport(db, seal, { reporterId, targetType, targetId, reason: "scam" });
+          const report = (reporterId: number, targetType: "listing" | "question" | "answer", targetId: unknown) => fileReport(db, seal, { reporterId, targetType, targetId, reason: "scam" });
           assert.equal((await report(QUINN, "listing", id)).ok, true);
           assert.equal((await report(QUINN, "question", q.value.id)).ok, true);
           assert.deepEqual(await rows(`SELECT target_type, target_id::int, club_id FROM content_reports ORDER BY id`), [
@@ -581,6 +740,13 @@ describe("the Marketplace's questions, commitments and contact button", { skip: 
           // Blocked after the listing was made: still reportable by the person who saw it.
           await admin.query(`INSERT INTO user_blocks (blocker_id, blocked_id) VALUES ($1, $2)`, [MIA, SIONE]);
           assert.equal((await report(SIONE, "listing", id)).ok, true);
+          // An answer is reported on its own, against the seller who wrote it, never the asker.
+          assert.deepEqual(await report(QUINN, "answer", q.value.id), NOT_FOUND, "not answered yet");
+          assert.ok((await answer(db, MIA, q.value.id, "Yes, it is.", opt)).ok);
+          assert.equal((await report(PETE, "answer", q.value.id)).ok, true, "the asker can report the answer they got");
+          assert.deepEqual(await report(MIA, "answer", q.value.id), NOT_FOUND, "the seller's own answer");
+          assert.deepEqual(await report(PETE, "question", q.value.id), NOT_FOUND, "the asker's own question");
+          assert.deepEqual((await rows(`SELECT target_type, target_id::int, club_id FROM content_reports WHERE target_type = 'answer'`)), [{ target_type: "answer", target_id: q.value.id, club_id: 1 }]);
           // A hidden listing can't be reported (a moderator has it already).
           await admin.query(`UPDATE market_listings SET hidden_at = now() WHERE id = $1`, [id]);
           assert.deepEqual(await report(TAMA, "listing", id), NOT_FOUND);

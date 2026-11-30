@@ -11,7 +11,9 @@ import {
   LISTING_STATUSES,
   MARKET_LIMITS,
   MARKET_RULES_VERSION,
+  SEARCH_TEXT_MAX,
   bannedItem,
+  searchTextOf,
   checkListing,
   checkMarketText,
   cleanCity,
@@ -95,6 +97,29 @@ test("Vietnamese text is kept as typed and searched without accents", () => {
   assert.ok(result.ok);
   assert.equal(result.value.title, "Giày cầu lông size 42");
   assert.equal(result.value.searchText, "giay cau long size 42 moi di hai lan.");
+});
+
+test("searchText fits the column for any script: Hangul folds back to syllables, and anything longer is cut, never split", () => {
+  assert.equal(SEARCH_TEXT_MAX, 4200, "market_listings_search_text_check (0028)");
+  const codePoints = (s: string) => Array.from(s).length;
+  // 2,000 Hangul syllables: NFD alone would make them about 6,000 jamo.
+  const hangul = "배드민턴라켓".repeat(400).slice(0, 2000);
+  const korean = checkListing(listing({ title: "요넥스 라켓 팝니다", description: hangul }), ctx);
+  assert.ok(korean.ok, JSON.stringify(korean));
+  assert.equal(korean.value.searchText, `요넥스 라켓 팝니다 ${hangul}`, "stored as typed (NFC), so a typed query matches it");
+  assert.equal(korean.value.searchText, korean.value.searchText.normalize("NFC"));
+  assert.ok(codePoints(korean.value.searchText) <= SEARCH_TEXT_MAX);
+  // Long mixed scripts (a Hebrew presentation form is three code points once cleaned; "İ" would lower to two): within the limit.
+  for (const description of ["\uFB2C".repeat(660), "İ".repeat(2000), Array.from("Đặng 배드 \uFB2C 😀 ".repeat(200)).slice(0, 1700).join("")]) {
+    const r = checkListing(listing({ title: "Mixed 텍스트 \uFB2C", description }), ctx);
+    assert.ok(r.ok, JSON.stringify(r).slice(0, 200));
+    assert.ok(codePoints(r.value.searchText) <= SEARCH_TEXT_MAX, String(codePoints(r.value.searchText)));
+  }
+  // Whatever comes in, the folded text is cut at the limit on a whole code point.
+  const cut = searchTextOf("Emoji", "😀".repeat(5000));
+  assert.equal(codePoints(cut), SEARCH_TEXT_MAX);
+  assert.ok(!/[\uD800-\uDBFF]$/.test(cut), "no half of a pair at the end");
+  assert.equal(searchTextOf("Yonex", "Astrox"), "yonex astrox");
 });
 
 test("title_required: missing, blank, or under 3 characters", () => {

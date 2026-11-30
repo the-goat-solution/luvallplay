@@ -29,7 +29,7 @@ test("the limits and the rules version are the plan's", () => {
   assert.deepEqual(POST_STATES, ["visible", "held", "hidden", "removed"]);
   assert.deepEqual(POST_KINDS, ["match", "rank_up", "photo", "text"]);
   assert.deepEqual(SOCIAL_VISIBILITIES, ["club", "everyone"]);
-  assert.deepEqual(TARGET_TYPES, ["profile", "post", "comment", "listing", "question"]);
+  assert.deepEqual(TARGET_TYPES, ["profile", "post", "comment", "listing", "question", "answer"]);
 });
 
 test("cleanText trims, collapses spaces, and counts characters not bytes", () => {

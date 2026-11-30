@@ -162,38 +162,61 @@ export async function answer(db: Db, sellerId: number, questionId: unknown, body
   if (!found) return err("not_found");
   const listing = await loadVisibleListing(db, sellerId, Number(found.listing_id), { env });
   if (!listing || listing.role !== "seller" || listing.status === "removed") return err("not_found");
-  // Hidden by a moderator: the seller still sees it, but can't act on it.
-  const hidden = (await db.query(`SELECT hidden_at IS NOT NULL AS hidden FROM market_listings WHERE id = $1`, [listing.id])).rows[0]?.hidden === true;
-  if (hidden) return err("not_found");
+  // One statement. The listing's row is taken first (FOR SHARE) with every condition on it: the seller's own
+  // player listing, not hidden or removed by a moderator. A moderator's hide that holds the row makes this
+  // wait, and then the row no longer qualifies: nothing is answered and no one is told.
   const { rows } = await db.query(
-    `WITH answered AS (
+    `WITH l AS (
+       SELECT id, seller_player_id FROM market_listings
+       WHERE id = $4 AND seller_player_id = $1 AND seller_club_id IS NULL AND hidden_at IS NULL AND NOT removed_by_moderation AND status <> 'removed'
+       FOR SHARE
+     ), answered AS (
        UPDATE market_questions q SET answer = $3, answered_at = now()
-       FROM market_listings l
+       FROM l
        WHERE q.id = $2 AND l.id = q.listing_id AND q.state = 'visible' AND q.answer IS NULL AND q.asker_id <> $1 AND ${questionVisibleSql("$1")}
        RETURNING q.*
      ), told AS (
        INSERT INTO market_notices (player_id, kind, listing_id) SELECT asker_id, 'answered', listing_id FROM answered
      )
      SELECT a.*, mm.public_id, mm.display_name FROM answered a JOIN market_members mm ON mm.player_id = a.asker_id`,
-    [sellerId, questionId, words.text],
+    [sellerId, questionId, words.text, listing.id],
   );
   if (rows[0]) return ok(question(rows[0], sellerId));
   // Seen, but answered already: say so; anything else is not there for the seller.
-  const seen = await db.query(`SELECT q.answer IS NOT NULL AS answered ${FROM} WHERE q.id = $2 AND q.state = 'visible' AND ${questionVisibleSql("$1")}`, [sellerId, questionId]);
+  const seen = await db.query(
+    `SELECT q.answer IS NOT NULL AS answered ${FROM} WHERE q.id = $2 AND q.state = 'visible' AND l.hidden_at IS NULL AND NOT l.removed_by_moderation AND ${questionVisibleSql("$1")}`,
+    [sellerId, questionId],
+  );
   return err(seen.rows[0]?.answered === true ? "already_answered" : "not_found");
 }
 
-// Reporting a question: the reporter must be able to read it, on a listing
-// they can open, except that their own suspension doesn't hide it, nor does a
-// block made after it was written. The answer goes with it.
-registerReportTarget("question", async (db, reporterId, id) => {
+// Reporting a question or an answer: the reporter must be able to read the
+// question, on a listing they can open, except that their own suspension
+// doesn't hide it, nor does a block made after it was written. The two are
+// reported apart (Task 3 after review), each against the person who wrote
+// it: a `question` against its asker, with its body; an `answer` (named by
+// its question's id, and only once there is one) against the seller, with
+// the answer's words.
+async function loadQuestionForReport(db: Db, reporterId: number, id: unknown) {
   if (!isRowId(id)) return null;
   const found = (await db.query(`SELECT listing_id FROM market_questions WHERE id = $1`, [id])).rows[0];
   if (!found) return null;
   const listing = await loadVisibleListing(db, reporterId, Number(found.listing_id), { report: true });
   if (!listing) return null;
   const { rows } = await db.query(`SELECT ${COLUMNS} ${FROM} WHERE q.id = $2 AND ${questionVisibleSql("$1", { report: true })}`, [reporterId, id]);
-  const r = rows[0];
-  if (!r) return null;
-  return { targetId: Number(r.id), authorId: Number(r.asker_id), clubId: listing.clubId, content: { body: String(r.body), answer: r.answer === null ? null : String(r.answer) } };
+  return rows[0] ? { row: rows[0], listing } : null;
+}
+
+registerReportTarget("question", async (db, reporterId, id) => {
+  const found = await loadQuestionForReport(db, reporterId, id);
+  if (!found) return null;
+  const { row: r, listing } = found;
+  return { targetId: Number(r.id), authorId: Number(r.asker_id), clubId: listing.clubId, content: { body: String(r.body) } };
+});
+
+registerReportTarget("answer", async (db, reporterId, id) => {
+  const found = await loadQuestionForReport(db, reporterId, id);
+  if (!found || found.row.answer === null || found.row.answer === undefined) return null;
+  const { row: r, listing } = found;
+  return { targetId: Number(r.id), authorId: listing.sellerId, clubId: listing.clubId, content: { answer: String(r.answer) } };
 });

@@ -9,8 +9,11 @@
 //
 // The rules:
 // - One commitment per buyer per listing, ever (`already`; the table's
-//   unique key is the backstop), and at most 10 open (requested or
-//   confirmed) per buyer, counted behind the buyer's lock (withPlayerLock).
+//   unique key is the backstop), and at most 10 open per buyer, counted
+//   behind the buyer's lock (withPlayerLock). Open means requested or
+//   confirmed on a listing that is still `active` or `committed`: a deal
+//   whose listing was sold, removed or expired is over, whatever its
+//   commitment's state, so ten finished purchases don't block an eleventh.
 // - A buyer commits to a terms_version: the one they saw. A seller can only
 //   confirm a buyer whose version is the listing's current one
 //   (`terms_changed`); an edit of the terms withdraws every waiting buyer
@@ -41,7 +44,11 @@
 // - The wrong person, a club's listing (Admin, Task 6), and an id nobody has
 //   are all `not_found`.
 // - Notices (market_notices, in-app only): the seller is told someone wants
-//   to buy; the buyer that they were confirmed. Nothing is emailed.
+//   to buy (for a club's listing, the club's current owners and admins,
+//   market_club_admins, never the admin who happened to create it); the
+//   buyer that they were confirmed. Nothing is emailed.
+// - Confirming also needs the buyer still a member of the listing's club
+//   with the Marketplace on (market_clubs_of), as the seller must be.
 //
 // Takes a `LockDb` (the app's `sql`): the writes need a transaction. They
 // must not be called inside another withPlayerLock.
@@ -54,10 +61,10 @@ import { withPlayerLock } from "../player-lock.ts";
 import { isListingId } from "./browse.ts";
 import type { LockDb } from "./listings.ts";
 import { marketAccess, type Db } from "./members.ts";
-import { addNotice } from "./notices.ts";
+import { addClubNotice, addNotice } from "./notices.ts";
 import { loadVisibleListing } from "./visible.ts";
 
-/** Open commitments (requested or confirmed) one buyer may hold at once. */
+/** Open commitments (requested or confirmed, on a listing still active or committed) one buyer may hold at once. */
 export const OPEN_COMMITMENTS_MAX = 10;
 
 export type Commitment = { id: number; listingId: number; state: CommitState; termsVersion: number; createdAt: string };
@@ -111,13 +118,18 @@ export async function commit(
       if (l.status !== "active" || l.live !== true) return "not_active";
       if (input.termsVersion !== Number(l.terms_version)) return "terms_changed";
       if ((await tx.query(`SELECT 1 FROM market_commitments WHERE listing_id = $1 AND buyer_id = $2`, [listing.id, buyerId])).rows[0]) return "already";
-      const open = await tx.query(`SELECT count(*)::int AS n FROM market_commitments WHERE buyer_id = $1 AND state IN ('requested', 'confirmed')`, [buyerId]);
+      const open = await tx.query(
+        `SELECT count(*)::int AS n FROM market_commitments c JOIN market_listings ol ON ol.id = c.listing_id AND ol.status IN ('active', 'committed')
+         WHERE c.buyer_id = $1 AND c.state IN ('requested', 'confirmed')`,
+        [buyerId],
+      );
       if (Number(open.rows[0]?.n ?? 0) >= OPEN_COMMITMENTS_MAX) return "too_many_open";
       const { rows } = await tx.query(
         `INSERT INTO market_commitments (listing_id, buyer_id, state, terms_version, email_share_consented_at) VALUES ($1, $2, 'requested', $3, now()) RETURNING *`,
         [listing.id, buyerId, Number(l.terms_version)],
       );
-      await addNotice(tx, listing.sellerId, "wants_to_buy", listing.id);
+      if (listing.clubListing) await addClubNotice(tx, listing.clubId, "wants_to_buy", listing.id);
+      else await addNotice(tx, listing.sellerId, "wants_to_buy", listing.id);
       return commitment(rows[0]);
     });
     return typeof made === "string" ? err(made) : ok(made);
@@ -157,7 +169,7 @@ async function lockForSeller(tx: Db, sellerId: number, commitmentId: number, clu
   if (!found) return null;
   const listing = (
     await tx.query(
-      `SELECT id, status, terms_version, expires_at > now() AS live FROM market_listings
+      `SELECT id, club_id, status, terms_version, expires_at > now() AS live FROM market_listings
        WHERE id = $1 AND seller_player_id = $2 AND seller_club_id IS NULL AND hidden_at IS NULL AND NOT removed_by_moderation AND club_id = ANY($3::int[])
        FOR UPDATE`,
       [found.listing_id, sellerId, clubIds],
@@ -188,10 +200,11 @@ export async function confirmBuyer(db: LockDb, sellerId: number, commitmentId: u
       if (!locked) return "not_found";
       const { listing, commitment: c } = locked;
       const buyerId = Number(c.buyer_id);
-      // The buyer: a live account, not suspended, in no block with the seller.
+      // The buyer: a live account, not suspended, in no block with the seller, still in the listing's club.
       const buyer = await tx.query(
-        `SELECT 1 FROM players b WHERE b.id = $2 AND b.deleted_at IS NULL AND ${notSuspendedSql("b.id", "market")} AND ${notBlockedSql("$1", "b.id")}`,
-        [sellerId, buyerId],
+        `SELECT 1 FROM players b WHERE b.id = $2 AND b.deleted_at IS NULL AND ${notSuspendedSql("b.id", "market")} AND ${notBlockedSql("$1", "b.id")}
+           AND EXISTS (SELECT 1 FROM market_clubs_of(b.id) mc(club_id) WHERE mc.club_id = $3)`,
+        [sellerId, buyerId, Number(listing.club_id)],
       );
       if (!buyer.rows[0]) return "not_found";
       if (Number(c.terms_version) !== Number(listing.terms_version)) return "terms_changed";

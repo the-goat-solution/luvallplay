@@ -1,9 +1,12 @@
 // Home's "Club feed" card (docs/design/home-makeover.md §3.4, §4, §5): the
 // newest posts from the clubs shown, in one line each ("Sam beat Alex
-// 21–17, 21–19 · 2 h"), and "Open feed". Self-contained, for Home to place:
+// 21–17, 21–19 · 2 h", each opening the post's own page), and "Open feed".
+// Self-contained, for Home to place:
 // - no Social: nothing at all (as ShopSection with its module off);
 // - Social, not joined: one sentence and Join;
-// - joined, nothing yet: "No games shared yet" and the leaderboard;
+// - joined, nothing yet: "No games shared in your club yet" and "Write the
+//   first post" (the feed, with the composer focused: the leaderboard needs
+//   Arena, and nothing there leads to a profile);
 // - loading: the card's own shape; a failure: LoadError compact.
 // `clubs` (slugs) narrows it to those clubs' spaces; left out, every club.
 import { useId } from "react";
@@ -23,7 +26,7 @@ export function FeedPreview({ limit = 3, clubs }: { limit?: number; clubs?: read
   const now = useNow();
 
   if (me.state === "off" || me.state === "loading" || me.state === "suspended") return null;
-  if (me.state === "error") return <LoadError compact onRetry={() => void me.refetch()} />;
+  if (me.state === "error") return <LoadError compact onRetry={me.retry} />;
   if (joined && feed.isError && !feed.data) return <LoadError compact onRetry={() => void feed.refetch()} />;
 
   const head = (
@@ -74,14 +77,14 @@ export function FeedPreview({ limit = 3, clubs }: { limit?: number; clubs?: read
             {t("preview_none_hint")}
           </p>
           <div>
-            <Link to="/leaderboard" className="button">{t("preview_board")}</Link>
+            <Link to="/community" hash="write" className="button">{t("preview_write")}</Link>
           </div>
         </>
       ) : (
         <ul className="threads">
           {posts.map((p) => (
             <li key={p.id} className="thread">
-              <Link to="/community" hash={`post-${p.id}`} className="thread-link">
+              <Link to="/community/posts/$id" params={{ id: String(p.id) }} className="thread-link">
                 <span className="thread-top">
                   <strong className="thread-preview">{postLine(p, t, rank)}</strong>
                   <span className="muted small">{ago(p.createdAt, now, t, locale)}</span>

@@ -1,11 +1,11 @@
 // A post's comments, oldest first, and the box to add one. Each comment has
 // the same "···" menu as a post.
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { LoadError } from "../../components/LoadError.tsx";
 import { OverflowMenu } from "../../components/OverflowMenu.tsx";
 import { codeOf, useComments, useSocialActions, useSocialMe } from "./data.ts";
-import { ago, errorKey, type Post } from "./logic.ts";
+import { ago, errorKey, textLength, type Post } from "./logic.ts";
 import { useSocialT } from "./words.ts";
 import type { SocialDialogs } from "./Dialogs.tsx";
 
@@ -15,11 +15,14 @@ export function Comments({ post, dialogs, now }: { post: Post; dialogs: SocialDi
   const actions = useSocialActions();
   const max = useSocialMe().data?.limits.comment ?? 300;
   const [draft, setDraft] = useState("");
+  const hintId = useId();
+  // Counted as the server counts (code points after spaces are tidied), not by the box's UTF-16 maxLength.
+  const left = max - textLength(draft);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const body = draft.trim();
-    if (!body) return;
+    if (!body || left < 0) return;
     actions.comment.mutate({ postId: post.id, body }, { onSuccess: () => setDraft("") });
   };
 
@@ -60,11 +63,14 @@ export function Comments({ post, dialogs, now }: { post: Post; dialogs: SocialDi
         <form className="social-comment-form" onSubmit={submit}>
           <label className="field">
             <span className="visually-hidden">{t("comment_label")}</span>
-            <textarea value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={t("comment_label")} maxLength={max} rows={2} required />
+            <textarea value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={t("comment_label")} rows={2} required aria-invalid={left < 0 || undefined} aria-describedby={hintId} />
+            <span className={`field-hint small ${left < 0 ? "social-over" : "muted"}`} id={hintId} aria-live="polite">
+              {left < 0 ? t("compose_over", { n: -left }) : left <= 30 ? t("compose_left", { n: left }) : ""}
+            </span>
           </label>
           {actions.comment.isError && <p className="notice notice-error" role="alert">{t(errorKey(codeOf(actions.comment.error)))}</p>}
           <div>
-            <button type="submit" className="button button-small" disabled={actions.comment.isPending || !draft.trim()}>
+            <button type="submit" className="button button-small" disabled={actions.comment.isPending || !draft.trim() || left < 0}>
               {actions.comment.isPending ? t("comment_sending") : t("comment_send")}
             </button>
           </div>

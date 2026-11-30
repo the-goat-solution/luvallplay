@@ -7,7 +7,7 @@ import { OverflowMenu, type MenuItem } from "../../components/OverflowMenu.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { Comments } from "./Comments.tsx";
 import { useSocialActions } from "./data.ts";
-import { ago, matchLine, personInitials, scoreText, type Post } from "./logic.ts";
+import { ago, matchLine, personInitials, safePhotoUrl, scoreText, type Post } from "./logic.ts";
 import { useSocialT } from "./words.ts";
 import type { SocialDialogs } from "./Dialogs.tsx";
 
@@ -19,10 +19,12 @@ export function Avatar({ name, size = "md" }: { name: string; size?: "md" | "lg"
   );
 }
 
-export function PostCard({ post, dialogs, showClub, now }: { post: Post; dialogs: SocialDialogs; showClub: boolean; now: number }) {
+export function PostCard({ post, dialogs, showClub, now, openComments = false }: { post: Post; dialogs: SocialDialogs; showClub: boolean; now: number; openComments?: boolean }) {
   const { t, locale, rank } = useSocialT();
   const actions = useSocialActions();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(openComments);
+  const photo = safePhotoUrl(post.photoUrl);
+  const kudosFailed = actions.kudos.isError && actions.kudos.variables?.post.id === post.id;
   const titleId = useId();
   const commentsId = useId();
   const name = post.author.displayName;
@@ -44,7 +46,9 @@ export function PostCard({ post, dialogs, showClub, now }: { post: Post; dialogs
           </Link>
           <span className="muted small">
             {showClub && <>{post.club.name} · </>}
-            <time dateTime={post.createdAt}>{ago(post.createdAt, now, t, locale)}</time>
+            <Link to="/community/posts/$id" params={{ id: String(post.id) }} className="social-time">
+              <time dateTime={post.createdAt}>{ago(post.createdAt, now, t, locale)}</time>
+            </Link>
           </span>
         </span>
         <OverflowMenu label={t("more")} items={menu} />
@@ -62,7 +66,7 @@ export function PostCard({ post, dialogs, showClub, now }: { post: Post; dialogs
           <span>{t("rank_up", { who: name, rank: rank(post.rankIndex ?? 0) })}</span>
         </p>
       )}
-      {post.photoUrl && <img className="social-photo" src={post.photoUrl} alt="" width={post.photoWidth ?? undefined} height={post.photoHeight ?? undefined} loading="lazy" decoding="async" />}
+      {photo && <img className="social-photo" src={photo} alt="" width={post.photoWidth ?? undefined} height={post.photoHeight ?? undefined} loading="lazy" decoding="async" />}
       {post.body && <p className="social-body">{post.body}</p>}
       {post.state === "held" && <p className="notice">{t("state_held")}</p>}
       {post.state === "hidden" && <p className="notice notice-error">{t("state_hidden")}</p>}
@@ -86,6 +90,7 @@ export function PostCard({ post, dialogs, showClub, now }: { post: Post; dialogs
           <span>{post.comments === 0 ? t("comments_none_btn") : t(post.comments === 1 ? "comments_one" : "comments_n", { n: post.comments })}</span>
         </button>
       </div>
+      {kudosFailed && <p className="notice notice-error small" role="alert">{t("kudos_failed")}</p>}
       <div id={commentsId} hidden={!open}>
         {open && <Comments post={post} dialogs={dialogs} now={now} />}
       </div>

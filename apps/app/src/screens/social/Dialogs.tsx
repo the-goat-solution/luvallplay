@@ -1,7 +1,8 @@
 // The sheets every Social screen opens from a "···" menu: report (two taps),
 // block (said plainly what it does, then done), delete (asked once). One
 // host per screen, with the line that says what just happened.
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
 import { Dialog } from "../../components/Dialog.tsx";
 import { ReportSheet } from "../../components/ReportSheet.tsx";
 import { codeOf, useSocialActions } from "./data.ts";
@@ -17,6 +18,39 @@ export type SocialDialogs = {
   block: (who: Who) => void;
   confirmDelete: (ask: DeleteAsk) => void;
 };
+
+/**
+ * After a block or a delete took the item that opened the menu off the page,
+ * focus would fall to <body>: it goes to the page's heading instead, so a
+ * screen reader carries on from the top of what is left (and hears the
+ * line that says what happened, in the status area).
+ */
+function focusHeadingIfLost() {
+  // The item and the sheet leave the page over the next renders: watch for a short while, and only ever take focus from <body>.
+  let tries = 0;
+  const check = () => {
+    const lost = !document.activeElement || document.activeElement === document.body;
+    if (lost) document.querySelector<HTMLElement>('[data-screen="nav_community"] h1')?.focus();
+    else if (++tries < 12) window.setTimeout(check, 50);
+  };
+  window.setTimeout(check, 0);
+}
+
+/** A person's page or a post's page after its author was blocked from there: what happened, said as the heading, and the way back. */
+export function BlockedNotice({ name }: { name: string }) {
+  const { t } = useSocialT();
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus(), []);
+  return (
+    <section className="screen stack social" data-screen="nav_community" data-state="blocked">
+      <div className="card stack empty-state" role="status">
+        <h1 className="title" ref={heading} tabIndex={-1}>{t("blocked_page", { name })}</h1>
+        <p>{t("block_body")}</p>
+        <Link to="/community" className="button button-primary">{t("back_to_feed")}</Link>
+      </div>
+    </section>
+  );
+}
 
 export function useSocialDialogs(opts: { onBlocked?: (who: Who) => void; onDeleted?: (ask: DeleteAsk) => void } = {}): { dialogs: SocialDialogs; element: ReactNode } {
   const { t } = useSocialT();
@@ -39,7 +73,8 @@ export function useSocialDialogs(opts: { onBlocked?: (who: Who) => void; onDelet
       onSuccess: () => {
         setBlock(null);
         say(true, t("blocked_done", { name: who.displayName }));
-        opts.onBlocked?.(who);
+        if (opts.onBlocked) opts.onBlocked(who);
+        else focusHeadingIfLost();
       },
       onError: (e) => say(false, t(errorKey(codeOf(e)))),
     });
@@ -49,7 +84,8 @@ export function useSocialDialogs(opts: { onBlocked?: (who: Who) => void; onDelet
       onSuccess: () => {
         setDel(null);
         say(true, t("deleted"));
-        opts.onDeleted?.(ask);
+        if (opts.onDeleted) opts.onDeleted(ask);
+        else focusHeadingIfLost();
       },
       onError: (e: unknown) => {
         setDel(null);

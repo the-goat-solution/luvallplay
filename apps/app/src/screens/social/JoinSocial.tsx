@@ -10,7 +10,7 @@ import { useSession } from "../../hooks.tsx";
 import { RulesText } from "./CommunityRules.tsx";
 import { codeOf, useSocialActions, useSocialMe } from "./data.ts";
 import { SocialGate, SocialSkeleton, Suspended } from "./Gate.tsx";
-import { defaultDisplayName, errorKey, type SocialMe } from "./logic.ts";
+import { defaultDisplayName, errorKey, textLength, type SocialMe } from "./logic.ts";
 import { useSocialT } from "./words.ts";
 
 export default function JoinSocialScreen() {
@@ -41,7 +41,7 @@ function Join({ me }: { me: SocialMe }) {
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const displayName = shownName.trim();
-    const missing = !displayName ? "err_name_required" : !adult ? "err_adult_required" : !agree ? "err_rules_required" : null;
+    const missing = !displayName ? "err_name_required" : textLength(displayName) > me.limits.displayName ? "err_name_too_long" : !adult ? "err_adult_required" : !agree ? "err_rules_required" : null;
     if (missing) return setProblem(t(missing));
     setProblem(null);
     join.mutate(
@@ -59,7 +59,7 @@ function Join({ me }: { me: SocialMe }) {
           <>
             <label className="field">
               <span>{t("join_name")}</span>
-              <input value={shownName} onChange={(e) => setName(e.target.value)} maxLength={me.limits.displayName} autoComplete="nickname" aria-describedby={`${id}-name`} />
+              <input value={shownName} onChange={(e) => setName(e.target.value)} autoComplete="nickname" aria-describedby={`${id}-name`} />
               <span className="field-hint muted small" id={`${id}-name`}>{t("join_name_hint", { n: me.limits.displayName })}</span>
             </label>
             <fieldset className="stack-tight">

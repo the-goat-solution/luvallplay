@@ -1,14 +1,18 @@
 // A person's Social page (/community/people/<public id>): their display
 // name and initials (never their real name), followers, a Follow button,
 // the "···" menu (Report, Block) and their posts. Someone the person can't
-// see reads exactly like someone who doesn't exist.
+// see reads exactly like someone who doesn't exist. Blocked from here, the
+// page says so as its heading (focus goes there) with the way back. On
+// one's own page: Edit profile (name, bio, who sees my posts).
+import { useRef, useState } from "react";
 import { Link, useParams } from "@tanstack/react-router";
 import { LoadError } from "../../components/LoadError.tsx";
 import { OverflowMenu } from "../../components/OverflowMenu.tsx";
 import { codeOf, usePerson, usePersonPosts, useSocialActions } from "./data.ts";
-import { useSocialDialogs } from "./Dialogs.tsx";
+import { BlockedNotice, useSocialDialogs } from "./Dialogs.tsx";
+import { ProfileEdit } from "./ProfileEdit.tsx";
 import { PostList } from "./Feed.tsx";
-import { SocialGate, SocialSkeleton } from "./Gate.tsx";
+import { Missing, SocialGate, SocialSkeleton } from "./Gate.tsx";
 import { errorKey, type SocialMe } from "./logic.ts";
 import { Avatar } from "./PostCard.tsx";
 import { useSocialT } from "./words.ts";
@@ -23,28 +27,21 @@ export default function SocialProfileScreen() {
   );
 }
 
-function Missing() {
-  const { t } = useSocialT();
-  return (
-    <section className="screen stack social" data-screen="nav_community" data-state="missing">
-      <div className="card stack empty-state">
-        <h1 className="title">{t("profile_missing")}</h1>
-        <Link to="/community" className="button button-primary">{t("back_to_feed")}</Link>
-      </div>
-    </section>
-  );
-}
-
 function Profile({ id, me }: { id: string; me: SocialMe }) {
   const { t, locale } = useSocialT();
   const valid = /^[0-9A-Za-z]{12}$/.test(id);
   const person = usePerson(id, valid);
   const posts = usePersonPosts(id, valid && !!person.data);
   const actions = useSocialActions();
-  // Blocked from here, the page answers as if nobody were there: "isn't available", and the way back.
-  const { dialogs, element } = useSocialDialogs();
+  const [blocked, setBlocked] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const editButton = useRef<HTMLButtonElement>(null);
+  const { dialogs, element } = useSocialDialogs({ onBlocked: (who) => setBlocked(who.displayName) });
 
-  if (!valid || (person.error as { status?: number } | null)?.status === 404) return <Missing />;
+  // Blocked from here: the person is out of sight now (the page would read as missing); say what happened instead.
+  if (blocked) return <BlockedNotice name={blocked} />;
+  if (!valid || (person.error as { status?: number } | null)?.status === 404) return <Missing text={t("profile_missing")} />;
   if (!person.data) {
     return person.isError ? (
       <section className="screen stack" data-screen="nav_community" data-state="error">
@@ -83,9 +80,27 @@ function Profile({ id, me }: { id: string; me: SocialMe }) {
           {" · "}
           <strong>{t("following", { n: p.following })}</strong>
         </p>
-        {p.mine && p.visibility && (
+        {p.mine && p.visibility && !editing && (
           <p className="muted small">{t("sees_my_posts", { who: t(p.visibility === "club" ? "visibility_club" : "visibility_everyone") })}</p>
         )}
+        {p.mine && (editing ? (
+          <ProfileEdit
+            person={p}
+            me={me}
+            onDone={(ok) => {
+              setEditing(false);
+              setSaved(ok);
+              window.setTimeout(() => editButton.current?.focus(), 0);
+            }}
+          />
+        ) : (
+          <div className="actions">
+            <button type="button" ref={editButton} className="button" onClick={() => { setSaved(false); setEditing(true); }}>
+              {t("edit_profile")}
+            </button>
+            {saved && <p className="muted small" role="status">{t("edit_saved")}</p>}
+          </div>
+        ))}
         {!p.mine && (
           <div>
             <button
@@ -113,7 +128,7 @@ function Profile({ id, me }: { id: string; me: SocialMe }) {
           empty={
             <div className="card stack empty-state">
               <p>{p.mine ? t("posts_none_mine") : t("posts_none")}</p>
-              <Link to="/community" className="button button-primary">{p.mine ? t("posts_none_mine_btn") : t("back_to_feed")}</Link>
+              <Link to="/community" hash={p.mine ? "write" : undefined} className="button button-primary">{p.mine ? t("posts_none_mine_btn") : t("back_to_feed")}</Link>
             </div>
           }
         />

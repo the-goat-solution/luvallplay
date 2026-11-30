@@ -3,6 +3,7 @@
 // own (tests/social.test.ts).
 import type { ResponseOf } from "@luvallplay/api/contract";
 import type { SocialKey } from "@luvallplay/i18n/social";
+import { cleanText } from "@luvallplay/core/social";
 
 export type SocialMe = ResponseOf<"social.me">;
 export type FeedPage = ResponseOf<"social.feed">;
@@ -111,6 +112,26 @@ export function withKudos(data: FeedPages | undefined, id: number, k: { kudos: n
 /** A post's comment count after one is added or deleted. */
 export function withComments(data: FeedPages | undefined, id: number, delta: number): FeedPages | undefined {
   return mapPosts(data, (posts) => posts.map((p) => (p.id === id ? { ...p, comments: Math.max(0, p.comments + delta) } : p)));
+}
+
+/**
+ * How long a piece of text is, as the server counts it (core's cleanText):
+ * code points, after spaces are tidied, so the "n left" a person sees and
+ * the server's too_long agree (an emoji is one, not two UTF-16 units).
+ */
+export function textLength(text: string): number {
+  const r = cleanText(text, Number.MAX_SAFE_INTEGER);
+  return r.ok ? [...r.text].length : 0;
+}
+
+/** A post's photo address, only when it is https (the server's store is); anything else shows no picture. */
+export function safePhotoUrl(url: string | undefined | null): string | null {
+  if (!url) return null;
+  try {
+    return new URL(url).protocol === "https:" ? url : null;
+  } catch {
+    return null;
+  }
 }
 
 /** What a post, a comment or a person can be reported for (the Marketplace adds prohibited_item). */

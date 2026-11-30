@@ -1,8 +1,10 @@
 // The club feed (/community): posts from the person's Social clubs and the
-// people they follow, newest first. Pull down (or Refresh) for new posts;
+// people they follow, newest first. Empty, it says what is true (nothing
+// shared in the club yet; confirmed Arena games show up here) and offers
+// the one thing that helps: writing the first post. Pull down (or Refresh) for new posts;
 // older ones load as the end comes into view. Reached from Home's card.
 import { useEffect, useRef, useState, type TouchEvent } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useLocation } from "@tanstack/react-router";
 import { Icon } from "../../components/Icon.tsx";
 import { LoadError } from "../../components/LoadError.tsx";
 import { Composer } from "./Composer.tsx";
@@ -72,6 +74,12 @@ function Feed({ me }: { me: SocialMe }) {
   const { dialogs, element } = useSocialDialogs();
   const [pull, setPull] = useState(0);
   const start = useRef<number | null>(null);
+  const write = useRef<HTMLTextAreaElement>(null);
+  // /community#write (Home's "Write the first post"): straight to the box.
+  const hash = useLocation({ select: (l) => l.hash });
+  useEffect(() => {
+    if (hash === "write") write.current?.focus();
+  }, [hash]);
 
   // Pull to refresh: from the top of the page, a drag down past PULL_PX.
   const onTouchStart = (e: TouchEvent) => {
@@ -90,7 +98,7 @@ function Feed({ me }: { me: SocialMe }) {
   return (
     <section className="screen stack social" data-screen="nav_community" data-state={feed.data ? "ready" : feed.isError ? "error" : "loading"} onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd}>
       <div className="card-head social-head">
-        <h1>{t("title")}</h1>
+        <h1 tabIndex={-1}>{t("title")}</h1>
         <div className="actions">
           {me.profile && (
             <Link to="/community/people/$id" params={{ id: me.profile.publicId }} className="button button-small">
@@ -104,7 +112,7 @@ function Feed({ me }: { me: SocialMe }) {
       </div>
       <p className="muted small social-pull" role="status">{refreshing ? t("refreshing") : pull >= PULL_PX ? t("pull_hint") : ""}</p>
       {element}
-      <Composer me={me} />
+      <Composer me={me} inputRef={write} />
       {!feed.data ? (
         feed.isError ? (
           <LoadError onRetry={() => void feed.refetch()} />
@@ -125,7 +133,9 @@ function Feed({ me }: { me: SocialMe }) {
               <span className="empty-icon"><Icon name="rackets" size={28} /></span>
               <h2>{t("feed_empty")}</h2>
               <p className="muted">{t("feed_empty_hint")}</p>
-              <Link to="/leaderboard" className="button button-primary">{t("feed_empty_button")}</Link>
+              <div>
+                <button type="button" className="button button-primary" onClick={() => write.current?.focus()}>{t("feed_empty_button")}</button>
+              </div>
             </div>
           }
         />

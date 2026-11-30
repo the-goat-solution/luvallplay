@@ -8,22 +8,27 @@
 import { useEffect, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { api } from "../../app.ts";
-import { useClubConfigs, useClubs, useWho } from "../../hooks.tsx";
+import { useClubConfigStates, useClubs, useWho } from "../../hooks.tsx";
 import { feedClubParam, socialState, withComments, withKudos, withoutAuthor, withoutPost, type FeedPage, type FeedPages, type Post, type ReportReason, type SocialState } from "./logic.ts";
 
-const noRetryOn = (codes: number[]) => (count: number, err: unknown) => !codes.includes((err as { status?: number }).status ?? 0) && count < 2;
+const statusOf = (err: unknown) => (err as { status?: number } | null)?.status ?? 0;
+const noRetryOn = (codes: number[]) => (count: number, err: unknown) => !codes.includes(statusOf(err)) && count < 2;
 
 /**
  * The person's Social: whether they have it, their profile and clubs. Asked
  * only when one of their clubs has Social on (its config lists the module),
- * so nobody else's app ever calls a Social endpoint.
+ * so nobody else's app ever calls a Social endpoint. If the clubs or a
+ * club's config can't be read (and no other club is known to have Social),
+ * the state is "error" with a way to try again, never a skeleton for ever.
  */
 export function useSocialMe() {
   const who = useWho();
-  const clubs = useClubs().data?.clubs ?? null;
-  const configs = useClubConfigs(clubs);
+  const clubsQuery = useClubs();
+  const clubs = clubsQuery.data?.clubs ?? null;
+  const { configs, failed, retry: retryConfigs } = useClubConfigStates(clubs);
   const anyClub = configs.some((c) => !!c?.modules.includes("social"));
   const known = clubs !== null && configs.every((c) => c !== null);
+  const unreadable = (clubsQuery.isError && clubs === null) || failed;
   const query = useQuery({
     queryKey: ["social", who, "me"],
     queryFn: ({ signal }) => api.social.me({ signal }),
@@ -31,8 +36,26 @@ export function useSocialMe() {
     staleTime: 60_000,
     retry: noRetryOn([403, 404]),
   });
-  const state: SocialState = !who ? "off" : anyClub ? socialState(query.data, query.error) : known ? "off" : "loading";
-  return { ...query, state };
+  const state: SocialState = !who ? "off" : anyClub ? socialState(query.data, query.error) : known ? "off" : unreadable ? "error" : "loading";
+  const retry = () => {
+    if (anyClub) void query.refetch();
+    else if (clubs === null) void clubsQuery.refetch();
+    else retryConfigs();
+  };
+  return { ...query, state, retry };
+}
+
+/**
+ * A Social read answered 403 suspended (a moderator paused the person while
+ * the page was open): social.me is asked again, so the page says so.
+ */
+function useNoticeSuspension(error: unknown) {
+  const who = useWho();
+  const qc = useQueryClient();
+  const suspended = statusOf(error) === 403;
+  useEffect(() => {
+    if (suspended) void qc.invalidateQueries({ queryKey: ["social", who, "me"] });
+  }, [suspended, qc, who]);
 }
 
 type Cursor = { before: string; beforeId: number } | null;
@@ -42,7 +65,7 @@ const pageQuery = (cursor: Cursor) => (cursor ? { before: cursor.before, beforeI
 export function useFeed(opts: { clubs?: readonly string[]; enabled?: boolean } = {}) {
   const who = useWho();
   const club = feedClubParam(opts.clubs);
-  return useInfiniteQuery({
+  const q = useInfiniteQuery({
     queryKey: ["social", who, "feed", club ?? "all"],
     queryFn: ({ signal, pageParam }) => api.social.feed({ ...pageQuery(pageParam), ...(club ? { club } : {}) }, { signal }),
     initialPageParam: null as Cursor,
@@ -51,12 +74,14 @@ export function useFeed(opts: { clubs?: readonly string[]; enabled?: boolean } =
     staleTime: 30_000,
     retry: noRetryOn([403, 404]),
   });
+  useNoticeSuspension(q.error);
+  return q;
 }
 
 /** One person's posts. */
 export function usePersonPosts(id: string, enabled = true) {
   const who = useWho();
-  return useInfiniteQuery({
+  const q = useInfiniteQuery({
     queryKey: ["social", who, "person-posts", id],
     queryFn: ({ signal, pageParam }) => api.social.personPosts({ id }, pageQuery(pageParam), { signal }),
     initialPageParam: null as Cursor,
@@ -64,26 +89,45 @@ export function usePersonPosts(id: string, enabled = true) {
     enabled: !!who && enabled,
     retry: noRetryOn([403, 404]),
   });
+  useNoticeSuspension(q.error);
+  return q;
 }
 
 export function usePerson(id: string, enabled = true) {
   const who = useWho();
-  return useQuery({
+  const q = useQuery({
     queryKey: ["social", who, "person", id],
     queryFn: ({ signal }) => api.social.profile({ id }, { signal }).then((r) => r.profile),
     enabled: !!who && enabled,
     retry: noRetryOn([403, 404]),
   });
+  useNoticeSuspension(q.error);
+  return q;
+}
+
+/** One post, for its own page (/community/posts/<id>). */
+export function useOnePost(id: number, enabled = true) {
+  const who = useWho();
+  const q = useQuery({
+    queryKey: ["social", who, "post", id],
+    queryFn: ({ signal }) => api.social.getPost({ id }, { signal }).then((r) => r.post),
+    enabled: !!who && enabled,
+    retry: noRetryOn([403, 404]),
+  });
+  useNoticeSuspension(q.error);
+  return q;
 }
 
 export function useComments(postId: number, enabled: boolean) {
   const who = useWho();
-  return useQuery({
+  const q = useQuery({
     queryKey: ["social", who, "comments", postId],
     queryFn: ({ signal }) => api.social.comments({ id: postId }, { signal }).then((r) => r.comments),
     enabled: !!who && enabled,
     retry: noRetryOn([403, 404]),
   });
+  useNoticeSuspension(q.error);
+  return q;
 }
 
 export function useBlocked(enabled: boolean) {
@@ -96,9 +140,17 @@ export function useBlocked(enabled: boolean) {
   });
 }
 
-/** Every page of posts this person has open (the feed, Home's card, profiles). */
+const PAGES = ["feed", "person-posts"] as const;
+
+/** Every page of posts this person has open (the feed, Home's card, profiles), and a post's own page. */
 function updatePages(qc: QueryClient, who: string | null, f: (d: FeedPages | undefined) => FeedPages | undefined) {
-  for (const kind of ["feed", "person-posts"]) qc.setQueriesData<FeedPages>({ queryKey: ["social", who, kind] }, f);
+  for (const kind of PAGES) qc.setQueriesData<FeedPages>({ queryKey: ["social", who, kind] }, f);
+  // A post's own page holds one post: run it through the same change as a page of one.
+  qc.setQueriesData<Post | null>({ queryKey: ["social", who, "post"] }, (p) => {
+    if (!p) return p;
+    const after = f({ pages: [{ posts: [p], next: null }], pageParams: [null] });
+    return after?.pages[0]?.posts[0] ?? null;
+  });
 }
 
 /** A short tap the hand can feel, where the phone can, unless the person asked for less motion. */
@@ -120,8 +172,12 @@ export function useSocialActions() {
       mutationFn: (v: { displayName: string; visibility: "club" | "everyone"; adultConfirmed: boolean; rulesVersion: string }) => api.social.join(v),
       onSuccess: () => refreshAll(),
     }),
+    updateProfile: useMutation({
+      mutationFn: (v: { displayName?: string; bio?: string | null; visibility?: "club" | "everyone" }) => api.social.updateProfile(v),
+      onSuccess: () => refreshAll(),
+    }),
     post: useMutation({
-      mutationFn: (v: { clubId: number; body: string }) => api.social.post(v),
+      mutationFn: (v: { clubId: number; body: string | null; photoId?: number }) => api.social.post(v),
       onSuccess: () => qc.invalidateQueries({ queryKey: ["social", who, "feed"] }),
     }),
     deletePost: useMutation({
@@ -133,8 +189,10 @@ export function useSocialActions() {
     }),
     kudos: useMutation({
       mutationFn: (v: { post: Post; on: boolean }) => (v.on ? api.social.kudos({ id: v.post.id }) : api.social.unkudos({ id: v.post.id })),
-      onMutate: ({ post, on }) => {
+      // Shown at once; a page loading meanwhile mustn't overwrite it, and a refusal puts it back as it was.
+      onMutate: async ({ post, on }) => {
         if (on) tapFeedback();
+        await Promise.all([...PAGES, "post"].map((kind) => qc.cancelQueries({ queryKey: ["social", who, kind] })));
         const kudos = post.kudos + (on && !post.kudosByMe ? 1 : 0) - (!on && post.kudosByMe ? 1 : 0);
         updatePages(qc, who, (d) => withKudos(d, post.id, { kudos: Math.max(0, kudos), kudosByMe: on }));
       },

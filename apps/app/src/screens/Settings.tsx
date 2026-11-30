@@ -14,7 +14,7 @@ import { ClubAdmin } from "./settings/ClubAdmin.tsx";
 import { ConnectedApps } from "./settings/ConnectedApps.tsx";
 import { InstallCard } from "./settings/Install.tsx";
 import { NotificationsCard } from "./settings/Notifications.tsx";
-import { SocialSettings } from "./settings/Social.tsx";
+import { LazySocialSettings } from "./settings/LazySocial.tsx";
 import { useSaveLanguage } from "./settings/data.ts";
 import type { ThemeChoice } from "../lib/theme.ts";
 
@@ -74,7 +74,7 @@ export function SettingsSections() {
         </fieldset>
         <NotificationsCard t={t} />
         <InstallCard t={t} />
-        <SocialSettings />
+        <LazySocialSettings />
         {multi
           ? clubs.filter((c) => c.canOpenAdmin).map((c) => <ClubAdmin key={c.slug} clubName={c.name} email={session.data?.player.email} apiBase={c.apiBase} />)
           : current?.canOpenAdmin && <ClubAdmin clubName={current.name} email={session.data?.player.email} />}

@@ -94,6 +94,21 @@ export function useMultiClub(): boolean {
 
 /** Every club's config, in the order of the list (null while one is loading). */
 export function useClubConfigs(clubs: readonly Club[] | null): (ClubConfig | null)[] {
+  return useClubConfigStates(clubs).configs;
+}
+
+/**
+ * Whether one of the person's clubs has Social on (its config lists the
+ * module): the lazy Social pieces (Home's card, Settings' part, the Arena's
+ * line) fetch their code only then, so nobody else downloads it.
+ */
+export function useAnySocialClub(): boolean {
+  const clubs = useClubs().data?.clubs ?? null;
+  return useClubConfigs(clubs).some((c) => !!c?.modules.includes("social"));
+}
+
+/** The same, and whether one of them couldn't be read (so a screen waiting on them can say so, not wait for ever). */
+export function useClubConfigStates(clubs: readonly Club[] | null): { configs: (ClubConfig | null)[]; failed: boolean; retry: () => void } {
   const results = useQueries({
     queries: (clubs ?? []).map((c) => ({
       queryKey: ["config", c.slug],
@@ -103,7 +118,13 @@ export function useClubConfigs(clubs: readonly Club[] | null): (ClubConfig | nul
       initialDataUpdatedAt: 0,
     })),
   });
-  return results.map((r) => r.data ?? null);
+  return {
+    configs: results.map((r) => r.data ?? null),
+    // Failed at least once and still nothing: a refetch (another screen's observer mounting) puts a
+    // query with no data back to "pending", which would read as loading again, and again.
+    failed: results.some((r) => r.errorUpdateCount > 0 && !r.data),
+    retry: () => results.forEach((r) => r.isError && void r.refetch()),
+  };
 }
 
 /**

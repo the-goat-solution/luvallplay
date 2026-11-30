@@ -22,6 +22,8 @@
 .social-post-head .row-text, .social-profile-head .row-text { flex: 1 1 auto; }
 .social-name { color: var(--heading); font-weight: 700; text-decoration: none; }
 .social-name:hover { text-decoration: underline; text-underline-offset: 0.2em; }
+.social-time { color: inherit; text-decoration: none; }
+.social-time:hover { text-decoration: underline; text-underline-offset: 0.2em; }
 .social-profile-head h1 { margin: 0; overflow-wrap: anywhere; }
 
 .social-match { display: grid; gap: 0.125rem; }
@@ -83,3 +85,5 @@
 .report-reason .icon { color: var(--ink-muted); flex: none; }
 /* Home's card: a post's line may take two lines before it is cut (a phone shows little of it on one). */
 .feed-preview .thread-preview { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+/* A count past the limit (the composer, a comment, the bio): said in words too, never by colour alone. */
+.social-over { color: var(--danger); }

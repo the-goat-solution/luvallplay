@@ -1,6 +1,7 @@
 import { cronAuthorized } from "@/lib/cron";
 import { sql } from "@/lib/database";
 import { runModerationDeadlines } from "@/lib/moderation/deadlines";
+import { sweepUnregisteredPhotoFilesNow } from "@/lib/social/photos";
 import { NextResponse } from "next/server";
 
 export const runtime = "nodejs";
@@ -14,10 +15,16 @@ export const maxDuration = 60;
 // the platform's moderators (PLATFORM_MODERATOR_EMAILS, never the club's alert
 // list) about reports at three quarters of their time (lib/moderation/deadlines.ts).
 // It answers with counts only.
+//
+// At most every six hours it also sweeps the photo store's Social and
+// Marketplace folders: a file more than a day old that no photo row names
+// (uploaded, never registered) is removed (lib/social/photos.ts). A failed
+// sweep never fails the deadlines' run.
 export async function GET(request: Request) {
   if (!cronAuthorized(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const run = await runModerationDeadlines(sql);
-  return NextResponse.json({ ok: true, reports: run.escalated + run.alerted, ...run });
+  const photoSweep = await sweepUnregisteredPhotoFilesNow(sql).catch(() => ({ ran: true, failed: "claim" }));
+  return NextResponse.json({ ok: true, reports: run.escalated + run.alerted, ...run, photoSweep });
 }

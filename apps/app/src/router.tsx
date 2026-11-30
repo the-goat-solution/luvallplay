@@ -2,7 +2,10 @@
 // is its own chunk, loaded when it is first opened.
 import { createRootRoute, createRoute, createRouter, lazyRouteComponent, Navigate, Outlet, redirect } from "@tanstack/react-router";
 import { store } from "./app.ts";
+import { appNext, nextSearch } from "./lib/next-path.ts";
+import { boardSearch } from "./lib/board-search.ts";
 import { Crash } from "./components/Crash.tsx";
+import { HandoverScreen } from "./screens/Handover.tsx";
 import { InviteScreen } from "./screens/Invite.tsx";
 import { Shell } from "./screens/Shell.tsx";
 import { SignInScreen } from "./screens/SignIn.tsx";
@@ -20,19 +23,24 @@ const index = createRoute({
 const signIn = createRoute({
   getParentRoute: () => root,
   path: "/signin",
-  beforeLoad: () => {
-    if (store.get().token) throw redirect({ to: "/home", replace: true });
+  // ?next=<path>: the screen a signed-out visitor asked for, opened after sign-in (lib/next-path.ts).
+  validateSearch: nextSearch,
+  beforeLoad: ({ search }) => {
+    if (store.get().token) throw redirect({ href: appNext(search.next), replace: true });
   },
   component: SignInScreen,
 });
 
 const invite = createRoute({ getParentRoute: () => root, path: "/c/$club", component: InviteScreen });
+// The cutover's handover from the club's website (lib/handover.ts): signed in or not, it decides where to go.
+const handover = createRoute({ getParentRoute: () => root, path: "/handover", component: HandoverScreen });
 
 const shell = createRoute({
   getParentRoute: () => root,
   id: "shell",
-  beforeLoad: () => {
-    if (!store.get().token) throw redirect({ to: "/signin", replace: true });
+  beforeLoad: ({ location }) => {
+    // Signed out: to sign-in, keeping the address asked for so it opens afterwards.
+    if (!store.get().token) throw redirect({ to: "/signin", search: nextSearch({ next: location.href }), replace: true });
   },
   component: Shell,
 });
@@ -42,7 +50,8 @@ const home = createRoute({ getParentRoute: () => shell, path: "/home", component
 const me = createRoute({ getParentRoute: () => shell, path: "/me", beforeLoad: () => { throw redirect({ to: "/home", replace: true }); } });
 const profile = createRoute({ getParentRoute: () => shell, path: "/profile", component: lazyRouteComponent(() => import("./screens/Profile.tsx")) });
 const arena = createRoute({ getParentRoute: () => shell, path: "/arena", component: lazyRouteComponent(() => import("./screens/Arena.tsx")) });
-const leaderboard = createRoute({ getParentRoute: () => shell, path: "/leaderboard", component: lazyRouteComponent(() => import("./screens/Leaderboard.tsx")) });
+// The chosen board is in the address (lib/board-search.ts).
+const leaderboard = createRoute({ getParentRoute: () => shell, path: "/leaderboard", validateSearch: boardSearch, component: lazyRouteComponent(() => import("./screens/Leaderboard.tsx")) });
 const vision = createRoute({ getParentRoute: () => shell, path: "/vision", component: lazyRouteComponent(() => import("./screens/Vision.tsx")) });
 const player = createRoute({ getParentRoute: () => shell, path: "/player", component: lazyRouteComponent(() => import("./screens/Player.tsx")) });
 // The inbox isn't a tab (as on the website, where it opens from Me's bell).
@@ -53,7 +62,7 @@ const clubSearch = (search: Record<string, unknown>): { club?: string } =>
 const inbox = createRoute({ getParentRoute: () => shell, path: "/inbox", component: inboxScreen, validateSearch: clubSearch });
 const inboxNew = createRoute({ getParentRoute: () => shell, path: "/inbox/new", component: inboxScreen, validateSearch: clubSearch });
 const inboxThread = createRoute({ getParentRoute: () => shell, path: "/inbox/$id", component: inboxScreen, validateSearch: clubSearch });
-const welcome = createRoute({ getParentRoute: () => shell, path: "/welcome", component: lazyRouteComponent(() => import("./screens/Welcome.tsx")) });
+const welcome = createRoute({ getParentRoute: () => shell, path: "/welcome", validateSearch: nextSearch, component: lazyRouteComponent(() => import("./screens/Welcome.tsx")) });
 const membership = createRoute({ getParentRoute: () => shell, path: "/membership", component: lazyRouteComponent(() => import("./screens/Membership.tsx")) });
 // Family (module juniors): a guardian's children in the club shown. Reached from My profile.
 const family = createRoute({ getParentRoute: () => shell, path: "/family", component: lazyRouteComponent(() => import("./screens/Family.tsx")) });
@@ -61,7 +70,7 @@ const visionTrack = createRoute({ getParentRoute: () => shell, path: "/vision/tr
 const visionLabel = createRoute({ getParentRoute: () => shell, path: "/vision/label", component: lazyRouteComponent(() => import("./screens/VisionLabel.tsx")) });
 const settings = createRoute({ getParentRoute: () => shell, path: "/settings", beforeLoad: () => { throw redirect({ to: "/profile", hash: "settings", replace: true }); } });
 
-const routeTree = root.addChildren([index, signIn, invite, shell.addChildren([home, me, profile, player, arena, leaderboard, vision, visionLabel, visionTrack, settings, welcome, membership, family, inbox, inboxNew, inboxThread])]);
+const routeTree = root.addChildren([index, signIn, invite, handover, shell.addChildren([home, me, profile, player, arena, leaderboard, vision, visionLabel, visionTrack, settings, welcome, membership, family, inbox, inboxNew, inboxThread])]);
 
 export const router = createRouter({
   routeTree,

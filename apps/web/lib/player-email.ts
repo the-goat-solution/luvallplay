@@ -1,3 +1,4 @@
+import { playerLink } from "./player-links";
 import { getResend } from "./email";
 import {
   contactFooterNote,
@@ -12,7 +13,7 @@ import {
 } from "./email-layout";
 import type { Lang } from "./i18n";
 import { renderWelcomeEmail } from "./welcome-email-template";
-import { clubContactEmail, clubShortName } from "./club-brand";
+import { clubContactEmail, clubShortName, currentClubBrand } from "./club-brand";
 
 // Emails for player accounts. Same branded layout as every other club email
 // (lib/email-layout.ts).
@@ -29,10 +30,12 @@ export function adminAlertRecipients(): string[] {
     .map((s) => s.trim())
     .filter(Boolean);
   if (list.length > 0) return list;
-  return [process.env.CLUB_ROSTER_EMAIL || `${clubContactEmail()}`];
+  // A club that hasn't given its inbox yet gets no alert rather than an empty address.
+  return [process.env.CLUB_ROSTER_EMAIL || clubContactEmail()].filter(Boolean);
 }
 
-const CODE_TEXT = {
+// A function, not a constant: the club's short name is read when the email is sent (lib/club-brand.ts).
+const codeText = () => ({
   en: {
     subject: `{code} is your ${clubShortName()} sign-in code`,
     heading: "Your sign-in code",
@@ -40,6 +43,7 @@ const CODE_TEXT = {
     or: "Or sign in on this device with one tap:",
     button: "Sign in",
     expiry: "The code and button work once and expire in 10 minutes. If you didn't ask to sign in, you can ignore this email.",
+    expiryCode: "The code works once and expires in 10 minutes. If you didn't ask to sign in, you can ignore this email.",
   },
   vi: {
     subject: `{code} là mã đăng nhập ${clubShortName()} của bạn`,
@@ -48,31 +52,33 @@ const CODE_TEXT = {
     or: "Hoặc đăng nhập trên thiết bị này chỉ với một chạm:",
     button: "Đăng nhập",
     expiry: "Mã và nút chỉ dùng được một lần và hết hạn sau 10 phút. Nếu bạn không yêu cầu đăng nhập, hãy bỏ qua email này.",
+    expiryCode: "Mã chỉ dùng được một lần và hết hạn sau 10 phút. Nếu bạn không yêu cầu đăng nhập, hãy bỏ qua email này.",
   },
-} as const;
+}) as const;
 
 export async function sendLoginCodeEmail(input: {
   to: string;
   code: string;
-  linkUrl: string;
+  /** The website's one-tap sign-in; null for the code alone (the app's sign-in once player emails go to the app: the button would sign in on the website). */
+  linkUrl: string | null;
   lang: Lang;
 }): Promise<void> {
-  const t = CODE_TEXT[input.lang];
-  const codeBlock = `<div style="margin:8px 0 20px;font-size:34px;font-weight:700;letter-spacing:10px;color:#184467;font-family:'Courier New',monospace">${escapeHtml(input.code)}</div>`;
+  const t = codeText()[input.lang];
+  const codeBlock = `<div style="margin:8px 0 20px;font-size:34px;font-weight:700;letter-spacing:10px;color:${currentClubBrand().email.primary};font-family:'Courier New',monospace">${escapeHtml(input.code)}</div>`;
   const bodyHtml = `
     ${heading(t.heading)}
     ${paragraph(t.intro)}
     ${codeBlock}
-    ${paragraph(t.or)}
+    ${input.linkUrl ? `${paragraph(t.or)}
     ${ctaButton(t.button, input.linkUrl)}
-    ${paragraph(t.expiry)}
+    ${paragraph(t.expiry)}` : paragraph(t.expiryCode)}
   `;
   await getResend().emails.send({
     from: from(),
     to: input.to,
     subject: t.subject.replace("{code}", input.code),
     html: renderEmailLayout({ title: t.heading, preheader: `${input.code}`, bodyHtml }),
-    text: `${t.intro} ${input.code}\n\n${t.or} ${input.linkUrl}\n\n${t.expiry}`,
+    text: input.linkUrl ? `${t.intro} ${input.code}\n\n${t.or} ${input.linkUrl}\n\n${t.expiry}` : `${t.intro} ${input.code}\n\n${t.expiryCode}`,
   });
 }
 
@@ -95,17 +101,21 @@ export async function sendAdminAlertEmail(input: {
   subject: string;
   heading: string;
   lines: string[];
-  cta?: { label: string; path: string };
+  /** `path` on the website; `appPath`, the app's screen for it once the app's address is set (lib/player-links.ts). */
+  cta?: { label: string; path: string; appPath?: string };
 }): Promise<void> {
   if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM) return;
+  const to = adminAlertRecipients();
+  if (to.length === 0) return;
+  const ctaUrl = input.cta ? (input.cta.appPath ? playerLink(input.cta.appPath, `${getSiteUrl()}${input.cta.path}`, { club: true }) : `${getSiteUrl()}${input.cta.path}`) : "";
   const bodyHtml = `
     ${heading(input.heading)}
     ${input.lines.map((l) => paragraph(escapeHtml(l))).join("")}
-    ${input.cta ? ctaButton(input.cta.label, `${getSiteUrl()}${input.cta.path}`) : ""}
+    ${input.cta ? ctaButton(input.cta.label, ctaUrl) : ""}
   `;
   await getResend().emails.send({
     from: from(),
-    to: adminAlertRecipients(),
+    to,
     subject: input.subject,
     html: renderEmailLayout({ title: input.heading, bodyHtml }),
     text: [...input.lines, input.cta ? `${getSiteUrl()}${input.cta.path}` : ""].join("\n"),
@@ -118,13 +128,15 @@ export async function sendPlayerNoticeEmail(input: {
   subject: string;
   heading: string;
   lines: string[];
-  cta?: { label: string; path: string };
+  /** `path` on the website; `appPath`, the app's screen for it once the app's address is set (lib/player-links.ts). */
+  cta?: { label: string; path: string; appPath?: string };
 }): Promise<void> {
   if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM) return;
+  const ctaUrl = input.cta ? (input.cta.appPath ? playerLink(input.cta.appPath, `${getSiteUrl()}${input.cta.path}`, { club: true }) : `${getSiteUrl()}${input.cta.path}`) : "";
   const bodyHtml = `
     ${heading(input.heading)}
     ${input.lines.map((l) => paragraph(escapeHtml(l))).join("")}
-    ${input.cta ? ctaButton(input.cta.label, `${getSiteUrl()}${input.cta.path}`) : ""}
+    ${input.cta ? ctaButton(input.cta.label, ctaUrl) : ""}
     ${contactFooterNote()}
   `;
   await getResend().emails.send({
@@ -132,6 +144,6 @@ export async function sendPlayerNoticeEmail(input: {
     to: input.to,
     subject: input.subject,
     html: renderEmailLayout({ title: input.heading, bodyHtml }),
-    text: [...input.lines, input.cta ? `${getSiteUrl()}${input.cta.path}` : "", "", contactFooterNoteText()].join("\n"),
+    text: [...input.lines, ctaUrl, "", contactFooterNoteText()].join("\n"),
   });
 }

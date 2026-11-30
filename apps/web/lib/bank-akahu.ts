@@ -1,4 +1,5 @@
 import { clubClock } from "./club";
+import { clubCurrencyCode } from "./club-brand";
 import { clubDateKeyForInstant } from "./dates";
 import {
   autoMatchBankTransactions,
@@ -164,7 +165,7 @@ export async function syncAkahu(): Promise<AkahuSyncResult> {
 
     const { inserted, duplicates } = await insertBankTransactions("akahu", rows);
 
-    if (account.balance && account.balance.currency === "NZD") {
+    if (account.balance && account.balance.currency === clubCurrencyCode()) {
       await setReportedBankBalance({
         cents: dollarsToCents(account.balance.current),
         asOf: account.refreshed?.balance ?? startedAt.toISOString(),

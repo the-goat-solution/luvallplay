@@ -29,6 +29,11 @@ import { clubMoney } from "@/lib/money";
 import { clubLocale, membershipDays } from "@/lib/club-brand";
 import { adminText } from "@/lib/admin-lang";
 import { navLabel, type AdminKey } from "@luvallplay/i18n/admin";
+import { audit, requireAdminActor } from "@/lib/admin-access";
+import { MAX_ROUNDS } from "@/lib/mini-game";
+import { activeDrawDate } from "@/lib/mini-game-db";
+import { MIN_PLAYERS, roundPlan, type Tier } from "@/lib/mini-game-roster";
+import { clampRounds, getDefaultRounds, getMiniGameDaySetup, saveMiniGameDaySetup, type MiniGameSetup, type TierSource } from "@/lib/mini-game-setup";
 
 export const dynamic = "force-dynamic";
 
@@ -175,6 +180,147 @@ async function setSignupMode(date: string, mode: SignupMode) {
   if (mode === "open") await notifyWaitlistIfSpotOpened(date);
   revalidatePath("/admin/play-days");
   redirect(`/admin/play-days?date=${date}&registration=${mode === "closed" ? "locked" : "unlocked"}`);
+}
+
+// The mini game day's round robin: rounds (empty = the club default) and
+// each player's tier, remembered by email.
+async function saveRoundRobinSetup(date: string, formData: FormData) {
+  "use server";
+  const { t } = await adminText();
+  const { ctx } = await requireAdminActor("/admin/play-days");
+  const raw = String(formData.get("rounds") ?? "").trim();
+  const rounds = raw === "" ? null : clampRounds(raw);
+  if (raw !== "" && rounds === null) {
+    redirect(`/admin/play-days?date=${date}&toastError=${encodeURIComponent(t("play_rr_bad_rounds", { max: MAX_ROUNDS }))}#round-robin`);
+  }
+  const tiers: Record<string, Tier> = {};
+  for (const [k, v] of formData.entries()) {
+    if (!k.startsWith("tier:")) continue;
+    const email = k.slice(5).trim().toLowerCase();
+    if (email && (v === "1" || v === "2")) tiers[email] = Number(v) as Tier;
+  }
+  const actor = ctx.kind === "player" ? ctx.player.id : null;
+  await saveMiniGameDaySetup(date, rounds, tiers, actor);
+  await audit(ctx, { action: "mini_game.setup_saved", target: `play_day:${date}`, meta: { rounds, tiers: Object.keys(tiers).length } });
+  revalidatePath("/admin/play-days");
+  redirect(`/admin/play-days?date=${date}&toast=${encodeURIComponent(t("play_rr_saved"))}#round-robin`);
+}
+
+const TIER_SOURCE_KEY: Record<TierSource, AdminKey> = {
+  saved: "play_rr_src_saved",
+  past: "play_rr_src_past",
+  board: "play_rr_src_board",
+  results: "play_rr_src_results",
+  none: "play_rr_src_none",
+};
+
+function RoundRobinSetup({
+  date,
+  setup,
+  defaultRounds,
+  running,
+  t,
+}: {
+  date: string;
+  setup: MiniGameSetup;
+  defaultRounds: number;
+  running: boolean;
+  t: T;
+}) {
+  const n = setup.players.length;
+  const { gamesPerRound, sittingOut } = roundPlan(n);
+  const total = gamesPerRound * setup.rounds;
+  const ones = setup.players.filter((p) => p.tier === 1).length;
+  // The regulars' list has no accounts behind it; only sign-ups can be linked.
+  const unlinked = setup.players.filter((p) => p.email && !p.linked).length;
+  return (
+    <Section title={t("play_rr_title")} id="round-robin">
+      <p className={kit.muted} style={{ fontSize: 13, marginTop: -4, maxWidth: 760 }}>
+        {t("play_rr_intro")}
+      </p>
+      {running && <p style={{ fontSize: 14 }}><Badge tone="warn">{t("play_rr_running")}</Badge></p>}
+      <form action={saveRoundRobinSetup.bind(null, date)}>
+        <div className={kit.toolbar} style={{ alignItems: "flex-end" }}>
+          <label className={kit.field} style={{ maxWidth: 260 }}>
+            {t("play_rr_rounds")}
+            <input
+              name="rounds"
+              type="number"
+              min={1}
+              max={MAX_ROUNDS}
+              inputMode="numeric"
+              defaultValue={setup.roundsChosen ? setup.rounds : ""}
+              placeholder={String(defaultRounds)}
+              className={kit.input}
+            />
+            <span className={kit.sub}>{t("play_rr_rounds_default", { n: defaultRounds })}</span>
+          </label>
+          <div style={{ fontSize: 14, paddingBottom: 8 }}>
+            {n < MIN_PLAYERS ? (
+              <Badge tone="warn">{t("play_rr_too_few")}</Badge>
+            ) : (
+              <>
+                <div>
+                  {sittingOut
+                    ? t("play_rr_plan_sit", { players: n, games: gamesPerRound, sit: sittingOut, total })
+                    : t("play_rr_plan", { players: n, games: gamesPerRound, total })}
+                </div>
+                <div className={kit.muted}>{t("play_rr_tiers_count", { a: ones, b: n - ones })}</div>
+              </>
+            )}
+          </div>
+        </div>
+        {unlinked > 0 && (
+          <p className={kit.muted} style={{ fontSize: 13 }}>
+            {t(unlinked === 1 ? "play_rr_not_linked_hint" : "play_rr_not_linked_hint_many", { n: unlinked })}
+          </p>
+        )}
+        {n > 0 && (
+          <div className={kit.tableWrap}>
+            <table className={kit.table}>
+              <caption className={kit.srOnly}>{t("play_rr_title")}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">{t("play_rr_col_player")}</th>
+                  <th scope="col">{t("play_rr_col_tier")}</th>
+                  <th scope="col">{t("play_rr_col_from")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {setup.players.map((p) => (
+                  <tr key={p.email ?? p.name}>
+                    <td data-label={t("play_rr_col_player")}>
+                      <div>
+                        <strong>{p.name}</strong> {!p.linked && <Badge tone="warn">{t("play_rr_not_linked")}</Badge>}
+                        <span className={kit.sub}>
+                          {p.fullName !== p.name ? `${p.fullName} · ` : ""}
+                          {p.email}
+                        </span>
+                      </div>
+                    </td>
+                    <td data-label={t("play_rr_col_tier")}>
+                      <select name={`tier:${p.email}`} defaultValue={String(p.tier)} className={kit.select} aria-label={t("play_rr_tier_for", { name: p.name })}>
+                        <option value="1">{t("play_rr_tier1")}</option>
+                        <option value="2">{t("play_rr_tier2")}</option>
+                      </select>
+                    </td>
+                    <td data-label={t("play_rr_col_from")}>
+                      {p.tierSource === "saved" ? <Badge tone="good">{t(TIER_SOURCE_KEY.saved)}</Badge> : <span className={kit.muted}>{t(TIER_SOURCE_KEY[p.tierSource])}</span>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <div style={{ marginTop: 12 }}>
+          <SubmitButton className={kit.btn} loadingText={t("play_saving")}>
+            {t("play_rr_save")}
+          </SubmitButton>
+        </div>
+      </form>
+    </Section>
+  );
 }
 
 async function notifyWaitlistNow(date: string) {
@@ -368,6 +514,15 @@ export default async function PlayDaysAdminPage({
     console.error("Failed to load bank reconciliation for the roster", err);
   }
 
+  // On a mini game day: the round robin's players, tiers and rounds.
+  const rrSetup = miniGame
+    ? await Promise.all([getMiniGameDaySetup(selectedDate), getDefaultRounds(), activeDrawDate()]).then(([setup, defaultRounds, draw]) => ({
+        setup,
+        defaultRounds,
+        running: draw.running && draw.date === selectedDate,
+      }))
+    : null;
+
   const cfg = await clubConfig();
   const miniGameMax = cfg.roundRobin.miniGameMaxPlayers;
   const maxPlayers = sessionCapacityFor(cfg, courts, miniGame);
@@ -438,6 +593,10 @@ export default async function PlayDaysAdminPage({
           </form>
         </div>
       </Section>
+
+      {rrSetup && (
+        <RoundRobinSetup date={selectedDate} setup={rrSetup.setup} defaultRounds={rrSetup.defaultRounds} running={rrSetup.running} t={t} />
+      )}
 
       <InfoDisclosure summary={t("play_how_summary")}>
         <p>{t(courts === 1 ? "play_how_1_one" : "play_how_1_many", { cap: sessionCapacityFor(cfg, courts), n: courts, mini: miniGameMax })}</p>
@@ -518,7 +677,7 @@ export default async function PlayDaysAdminPage({
                               {p.phone ? ` · ${p.phone}` : ""}
                             </span>
                             {p.fillIn && (
-                              <span className={kit.sub} style={{ color: "#1a2a4a", marginTop: 4 }}>
+                              <span className={kit.sub} style={{ color: "var(--primary, #1a2a4a)", marginTop: 4 }}>
                                 {t("play_standin")} <strong>{p.fillIn.name}</strong> ({p.fillIn.email}
                                 {p.fillIn.phone ? ` · ${p.fillIn.phone}` : ""})
                               </span>

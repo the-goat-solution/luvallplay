@@ -55,52 +55,105 @@ test("the club's clock is passed to every call of the date helpers", () => {
 });
 
 // Track A step A2 (build plan §6.2.4 layer 3; audit C4): nothing club-specific
-// is typed into admin code. The club's name, locale, currency code and
-// weekdays come from lib/club-brand.ts (and lib/money.ts), so another club's
-// admin never says "Three Wolves", "NZD" or "Friday". Comments are exempt;
-// so are tests and fixtures (they aren't scanned).
+// is typed into the app's code. The club's name, locale, currency code and
+// weekdays come from lib/club-brand.ts (and lib/money.ts, the club's terms),
+// so another club never sees "Three Wolves", "NZD" or "Friday". Comments are
+// exempt; so are tests and fixtures (they aren't scanned).
 //
-// The scan grows with A2: emails, receipts, exports and payment descriptions
-// (lib/, app/api/) join ADMIN_SCAN_DIRS as they are cleaned.
-const ADMIN_SCAN_DIRS = ["app/admin", "components/admin"];
-// Part 2: the email files. (Their wording is locked by tests/email-wording.test.ts.)
-const SCANNED_FILES = ["lib/email.ts", "lib/email-layout.ts", "lib/player-email.ts", "lib/admin-notify.ts", "lib/message-notify.ts", "lib/welcome-emails.ts"];
-// Not scanned on purpose: lib/welcome-email-template.ts is Three Wolves' own
-// launch email (its jersey, its price, its photos). It takes the club's name
-// and address from club-brand, but the rest is one club's content, not code
-// for every club: it becomes a stored template per club with the website
-// editor (lane W), and no other club is ever sent it.
+// Part 1 scanned the admin, part 2 the email files, part 3 (this) all of
+// lib/ and app/api/: shop emails, receipts, exports, payment descriptions.
+const SCAN_DIRS = ["app/admin", "components/admin", "lib", "app/api"];
+
+// What may still name a club, file by file, with the number of lines and
+// why. A new literal in any file (one of these included) fails the scan; a
+// file with fewer lines than listed fails too, so the list only shrinks.
+const ALLOWED: Record<string, { lines: number; why: string }> = {
+  // The one place each built-in value is typed (lib/club-brand.ts reads them).
+  "lib/constants.ts": { lines: 46, why: "the built-in values themselves: Three Wolves' name, slug, locale, currency, days, terms, plan prices" },
+  // Not the club's words.
+  "lib/dates.ts": { lines: 7, why: "the names of all seven weekdays, for any club's dates" },
+  "lib/arena-db.ts": { lines: 1, why: "en-US only to read a time zone's offset out of Intl's parts, never shown" },
+  "lib/payments/stripe-provider.ts": { lines: 1, why: "the currencies Stripe's card provider supports, not the club's" },
+  "lib/payments/fake-provider.ts": { lines: 2, why: "the test providers' supported currencies" },
+  "lib/tenant-settings.ts": { lines: 1, why: "the built-in club's identity: which tenant the built-in values belong to (lane T)" },
+  "lib/webhooks.ts": { lines: 4, why: "the webhook headers (X-ThreeWolves-*) are a published contract consumers verify; renaming is a versioned API change (lane H)" },
+  // Stored keys, fixed by the schema until the schema part of A2 (lane T's queue).
+  "lib/pricing-plans.ts": { lines: 4, why: "plan ids (fridayMonthly…) are stored keys behind the pricing_plans CHECK" },
+  "lib/payments/index.ts": { lines: 1, why: "the free-period coupon's id in Three Wolves' Stripe account (changing it touches Stripe)" },
+  // Three Wolves' own content and deployment, not code for every club.
+  "lib/welcome-email-template.ts": { lines: 2, why: "Three Wolves' own launch email (its jersey, its price); becomes a stored template per club (lane W)" },
+  "lib/jersey.ts": { lines: 1, why: "Three Wolves' jersey campaign's bank account name; becomes the club's payout details (lane W, Payments)" },
+  "lib/jersey-server.ts": { lines: 1, why: "the jersey hashes' fallback secret; changing it would orphan existing duplicate checks" },
+  "lib/notify.ts": { lines: 1, why: "the default alert sender on Three Wolves' domain when ALERT_FROM_EMAIL is unset; a club's sender comes with its email domain (lane W)" },
+  "lib/redirects.ts": { lines: 2, why: "Three Wolves' website's /studio redirect to its Sanity studio (decision D moves content per club, lane W)" },
+  "lib/setup-check.ts": { lines: 1, why: "an operator hint naming Three Wolves' site address; per-club addresses come with custom domains (lane W)" },
+  "lib/sms.ts": { lines: 1, why: "an operator hint naming Three Wolves' domains for Firebase; per-club domains come with custom domains (lane W)" },
+  // Another lane's files: the owner makes the change (§9.4 rule 2). Each entry goes when its lane cleans the file.
+  "lib/app-membership.ts": { lines: 1, why: "lane W: one membership path (H5) replaces this list" },
+  "lib/membership-self-service.ts": { lines: 9, why: "lane W: the Stripe description strings, the renewal email and its days" },
+  "lib/payments/membership.ts": { lines: 2, why: "lane W: the membership's Stripe description (use membershipDescription())" },
+  "app/api/create-donation-intent/route.ts": { lines: 1, why: "lane W: the donation's Stripe description" },
+  "app/api/create-subscription/route.ts": { lines: 1, why: "lane W: the membership days the route accepts" },
+  "lib/match-stats-db.ts": { lines: 3, why: "lane H: the tracker's word for an unnamed player (use playerWord())" },
+  "lib/wolf-vision-share.ts": { lines: 2, why: "lane H: the share's locale and its fallback sender name" },
+};
 
 const CLUB_LITERALS: [name: string, pattern: RegExp][] = [
-  ["the club's name", /Three Wolves|three-wolves|3 ?Wolves/i],
+  ["the club's name", /Three Wolves|three-?wolves|3 ?Wolves/i],
   ["a club word (use the club's terms)", /\bWol(f|ves)\b/],
   ["a locale (use clubLocale(), clubDate())", /["'`]en-(NZ|AU|US|GB)["'`]/],
   ["a currency code (use clubCurrencyCode(), clubMoney())", /\b(NZD|AUD|USD|VND)\b|NZ\$/],
   ["a weekday (use membershipDays(), weekdayName())", /\b(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)days?\b|["'`](mon|tues|wednes|thurs|fri|satur|sun)day["'`]/],
-  // "$10" typed into wording. (SQL placeholders, "$1", only ever sit in a query.)
-  ["a fixed price (use clubMoney(), clubRoundAmount())", /(?<!(SELECT|INSERT|UPDATE|DELETE|WHERE|VALUES|AND|SET)\b.*)\$\d/],
+  // "$10" typed into wording. Not SQL placeholders ("$1", removed below) or
+  // a spreadsheet's absolute references ("A$2", "${col}$2").
+  ["a fixed price (use clubMoney(), clubRoundAmount())", /(?<![}!:$A-Z])\$\d/],
 ];
 
 function stripComments(src: string): string {
-  return src.replace(/\{\/\*[\s\S]*?\*\/\}/g, "").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+  // Comments go, keeping the line count so line numbers stay right.
+  return src
+    .replace(/\{\/\*[\s\S]*?\*\/\}/g, (m) => m.replace(/[^\n]/g, ""))
+    .replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ""))
+    .replace(/^\s*\/\/.*$/gm, "");
 }
 
-test("A2: no club name, locale, currency code, weekday or fixed price is typed into admin code or the email files", () => {
-  const offenders: string[] = [];
-  const files = [...ADMIN_SCAN_DIRS.flatMap((dir) => sourceFiles(join(WEB, dir))), ...SCANNED_FILES.map((f) => join(WEB, f))];
-  {
-    for (const file of files) {
-      const lines = stripComments(readFileSync(file, "utf8")).split("\n");
-      lines.forEach((line, i) => {
+/** SQL in template literals keeps its words, but its placeholders ($1) aren't prices. */
+function hideSqlPlaceholders(src: string): string {
+  return src.replace(/`(?:[^`\\]|\\[\s\S])*`/g, (m) => (/\b(SELECT|INSERT INTO|UPDATE|DELETE FROM|WHERE|RETURNING)\b/.test(m) ? m.replace(/\$\d/g, "#n") : m));
+}
+
+/** Every line that names a club, by file (relative to apps/web). */
+function clubLiterals(): Record<string, string[]> {
+  const found: Record<string, string[]> = {};
+  for (const dir of SCAN_DIRS) {
+    for (const file of sourceFiles(join(WEB, dir))) {
+      const rel = relative(WEB, file);
+      hideSqlPlaceholders(stripComments(readFileSync(file, "utf8"))).split("\n").forEach((line, i) => {
         // Trailing comments on a line of code.
         const code = line.replace(/\s\/\/ .*$/, "");
-        for (const [name, pattern] of CLUB_LITERALS) {
-          if (pattern.test(code)) offenders.push(`${relative(ROOT, file)}: ${name}: ${code.trim().slice(0, 100)} (line ~${i + 1})`);
-        }
+        const names = CLUB_LITERALS.filter(([, pattern]) => pattern.test(code)).map(([name]) => name);
+        if (names.length) (found[rel] ??= []).push(`${rel}:${i + 1}: ${names.join(", ")}: ${code.trim().slice(0, 100)}`);
       });
     }
   }
+  return found;
+}
+
+test("A2: no club name, locale, currency code, weekday or fixed price is typed into the admin, lib/ or app/api/", () => {
+  const found = clubLiterals();
+  const offenders = Object.entries(found)
+    .filter(([file, lines]) => lines.length > (ALLOWED[file]?.lines ?? 0))
+    .flatMap(([file, lines]) => (ALLOWED[file] ? [`${file}: ${lines.length} lines, ${ALLOWED[file].lines} allowed (${ALLOWED[file].why})`, ...lines] : lines));
   assert.deepEqual(offenders, [], "take it from lib/club-brand.ts, lib/money.ts or the club's terms instead of typing it");
+});
+
+test("A2: the allow-list only shrinks (a cleaned file leaves it)", () => {
+  const found = clubLiterals();
+  const stale = Object.entries(ALLOWED)
+    .filter(([file, { lines }]) => (found[file]?.length ?? 0) < lines)
+    .map(([file, { lines }]) => `${file}: ${found[file]?.length ?? 0} lines now, ${lines} allowed: lower the number (or remove the entry)`);
+  assert.deepEqual(stale, []);
+  for (const { why } of Object.values(ALLOWED)) assert.ok(why.length > 20, "every allowed file says why");
 });
 
 test("A2: the club-brand helpers give Three Wolves exactly the wording it had", async () => {

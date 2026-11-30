@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { AdminLink } from "@/components/admin/AdminLink";
 import { CountBadge } from "@/components/admin/kit";
@@ -11,6 +11,7 @@ import { clubShortName } from "@/lib/club-brand";
 import { AdminLangProvider } from "@/components/admin/AdminLang";
 import { at, navLabel } from "@luvallplay/i18n/admin";
 import type { Lang } from "@luvallplay/i18n";
+import type { AdminTheme } from "@/lib/admin-theme";
 
 // The admin frame: a sidebar on wide screens; on a phone, a top bar with a
 // menu button that slides the same sidebar in. Pages render inside <main>.
@@ -19,6 +20,7 @@ export function AdminShell({
   badges,
   who,
   lang,
+  theme,
   children,
 }: {
   groups: NavGroup[];
@@ -27,6 +29,8 @@ export function AdminShell({
   who: string | null;
   /** The signed-in admin's language (their account setting). */
   lang: Lang;
+  /** The club's colours (CSS custom properties) and logo: lib/admin-theme.ts. */
+  theme?: AdminTheme;
   children: ReactNode;
 }) {
   const pathname = usePathname() ?? "/admin";
@@ -50,7 +54,7 @@ export function AdminShell({
   }, [open]);
 
   return (
-    <div className={s.shell}>
+    <div className={s.shell} style={theme?.vars as CSSProperties | undefined}>
       <header className={s.topbar}>
         <button
           type="button"
@@ -71,8 +75,14 @@ export function AdminShell({
       <aside id="admin-sidebar" className={`${s.sidebar} ${open ? s.sidebarOpen : ""}`} aria-label={at(lang, "shell_club_admin")}>
         <div className={s.brand}>
           <AdminLink href="/admin" className={s.brandLink}>
-            {clubShortName()}
-            <span className={s.brandSub}>{at(lang, "shell_club_admin")}</span>
+            {theme?.logoUrl && (
+              // The club's own logo, at a fixed small size; its name says who it is.
+              <img src={theme.logoUrl} alt="" className={s.brandLogo} />
+            )}
+            <span className={s.brandText}>
+              {clubShortName()}
+              <span className={s.brandSub}>{at(lang, "shell_club_admin")}</span>
+            </span>
           </AdminLink>
           <button type="button" className={s.closeButton} aria-label={at(lang, "shell_close_menu")} onClick={() => setOpen(false)}>
             ✕

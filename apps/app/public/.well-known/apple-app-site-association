@@ -1,0 +1,10 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["75XLUPLLJ9.com.luvallplay.app"],
+        "components": [{ "/": "/*" }]
+      }
+    ]
+  }
+}

@@ -2416,6 +2416,58 @@
         }
       }
     },
+    "auth.apple": {
+      "method": "POST",
+      "path": "/auth/apple",
+      "auth": "public",
+      "body": {
+        "t": "object",
+        "fields": {
+          "authorizationCode": {
+            "t": "string",
+            "nullable": true,
+            "optional": true
+          },
+          "familyName": {
+            "t": "string",
+            "nullable": true,
+            "optional": true
+          },
+          "givenName": {
+            "t": "string",
+            "nullable": true,
+            "optional": true
+          },
+          "identityToken": {
+            "t": "string"
+          },
+          "nonce": {
+            "t": "string"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "expiresAt": {
+            "t": "string"
+          },
+          "needsDetails": {
+            "t": "boolean"
+          },
+          "ok": {
+            "t": "literal",
+            "value": true
+          },
+          "phoneTaken": {
+            "t": "boolean"
+          },
+          "token": {
+            "t": "string"
+          }
+        }
+      }
+    },
     "auth.emailStart": {
       "method": "POST",
       "path": "/auth/email/start",
@@ -2494,6 +2546,40 @@
         }
       }
     },
+    "auth.handover": {
+      "method": "POST",
+      "path": "/auth/handover",
+      "auth": "public",
+      "body": {
+        "t": "object",
+        "fields": {
+          "token": {
+            "t": "string"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "expiresAt": {
+            "t": "string"
+          },
+          "needsDetails": {
+            "t": "boolean"
+          },
+          "ok": {
+            "t": "literal",
+            "value": true
+          },
+          "phoneTaken": {
+            "t": "boolean"
+          },
+          "token": {
+            "t": "string"
+          }
+        }
+      }
+    },
     "auth.logout": {
       "method": "POST",
       "path": "/auth/logout",
@@ -2519,6 +2605,19 @@
           "ok": {
             "t": "literal",
             "value": true
+          }
+        }
+      }
+    },
+    "auth.methods": {
+      "method": "GET",
+      "path": "/auth/methods",
+      "auth": "public",
+      "response": {
+        "t": "object",
+        "fields": {
+          "apple": {
+            "t": "boolean"
           }
         }
       }

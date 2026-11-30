@@ -63,15 +63,24 @@ export function createApi(transport: Transport) {
         transport.call("arena.state", { params, signal: options?.signal }) as Promise<ResponseOf<"arena.state">>,
     },
     auth: {
+      /** POST /auth/apple (no sign-in needed) */
+      apple: (body: BodyOf<"auth.apple">, options?: Options) =>
+        transport.call("auth.apple", { body, signal: options?.signal }) as Promise<ResponseOf<"auth.apple">>,
       /** POST /auth/email/start (no sign-in needed) */
       emailStart: (body: BodyOf<"auth.emailStart">, options?: Options) =>
         transport.call("auth.emailStart", { body, signal: options?.signal }) as Promise<ResponseOf<"auth.emailStart">>,
       /** POST /auth/email/verify (no sign-in needed) */
       emailVerify: (body: BodyOf<"auth.emailVerify">, options?: Options) =>
         transport.call("auth.emailVerify", { body, signal: options?.signal }) as Promise<ResponseOf<"auth.emailVerify">>,
+      /** POST /auth/handover (no sign-in needed) */
+      handover: (body: BodyOf<"auth.handover">, options?: Options) =>
+        transport.call("auth.handover", { body, signal: options?.signal }) as Promise<ResponseOf<"auth.handover">>,
       /** POST /auth/logout (signed in) */
       logout: (body: BodyOf<"auth.logout">, options?: Options) =>
         transport.call("auth.logout", { body, signal: options?.signal }) as Promise<ResponseOf<"auth.logout">>,
+      /** GET /auth/methods (no sign-in needed) */
+      methods: (options?: Options) =>
+        transport.call("auth.methods", { signal: options?.signal }) as Promise<ResponseOf<"auth.methods">>,
       /** GET /auth/session (signed in) */
       session: (options?: Options) =>
         transport.call("auth.session", { signal: options?.signal }) as Promise<ResponseOf<"auth.session">>,

@@ -1,0 +1,4 @@
+{
+  "change": "2026-11-a2-club-plan-ids",
+  "description": "Track A step A2, the schema part (build plan §6.2.4; audit C4): pricing_plans.plan_id's check accepts any well-formed id instead of Three Wolves' five, and memberships.day loses its 'friday' default. Relaxing only: no row, account, email, phone, session, role or membership may change. Rehearsal on a Neon branch of production, so nothing is volatile."
+}

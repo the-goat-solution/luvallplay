@@ -1,3 +1,4 @@
+import { clubShortName } from "@/lib/club-brand";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getPlayerFromRequest } from "@/lib/player-auth";
@@ -8,6 +9,7 @@ import { sendAdminAlertEmail } from "@/lib/player-email";
 import { endPlayerArena } from "@/lib/arena-db";
 import { db } from "@/lib/admin-access";
 import { isLastOwner } from "@/lib/admin-roles";
+import { forgetAppleSignIn } from "@/lib/app-apple";
 import { forgetPushDevices } from "@/lib/app-push";
 
 const bodySchema = z.object({ confirm: z.literal("DELETE") });
@@ -27,10 +29,11 @@ export async function POST(request: Request) {
   await deletePublicBlobs([await setPlayerAvatar(player.id, null).catch(() => null)]);
   await deletePlayerAccount(player.id);
   await forgetPushDevices(player.id, { all: true });
+  await forgetAppleSignIn(player.id);
   await sendAdminAlertEmail({
     subject: `Account deleted: ${player.email}`,
     heading: "A player deleted their account",
-    lines: [`${player.firstName} ${player.lastName} (${player.email}) deleted their Three Wolves account. Their payment records are kept.`],
+    lines: [`${player.firstName} ${player.lastName} (${player.email}) deleted their ${clubShortName()} account. Their payment records are kept.`],
   }).catch((err) => console.error("[profile] delete alert failed:", err));
   const response = NextResponse.json({ ok: true });
   clearPlayerCookies(response);

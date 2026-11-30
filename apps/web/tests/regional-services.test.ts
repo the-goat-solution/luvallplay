@@ -69,7 +69,7 @@ test("Hanoi: exactly the pinned services block a build, and each says what it ne
   assert.deepEqual(findings.filter((f) => !f.ok).map((f) => f.service).sort(), HANOI_BLOCKERS);
   for (const f of findings.filter((f) => !f.ok)) assert.match(f.detail, /Needs: /, f.service);
   // What a Hanoi deployment keeps off by its settings.
-  assert.deepEqual(findings.filter((f) => f.status === "switched-off").map((f) => [f.service, f.ok]), [["neon", true], ["google-vision", true], ["firebase-messaging", true], ["akahu", true]]);
+  assert.deepEqual(findings.filter((f) => f.status === "switched-off").map((f) => [f.service, f.ok]), [["neon", true], ["google-vision", true], ["firebase-messaging", true], ["sign-in-with-apple", true], ["akahu", true]]);
 });
 
 test("Hanoi: a switched-off service blocks the build when its setting is in the wrong position", () => {
@@ -79,6 +79,7 @@ test("Hanoi: a switched-off service blocks the build when its setting is in the 
   assert.deepEqual(bad({ DATABASE_DRIVER: "PG" }), []);
   assert.deepEqual(bad({ ...HANOI_SETTINGS, GOOGLE_VISION_ENABLED: "1" }), ["google-vision"], "photos would go to Google");
   assert.deepEqual(bad({ ...HANOI_SETTINGS, AKAHU_APP_TOKEN: "app_token_x" }), ["akahu"]);
+  assert.deepEqual(bad({ ...HANOI_SETTINGS, APPLE_SIGNIN_CLIENT_IDS: "com.luvallplay.app" }), ["sign-in-with-apple"], "sign-ins would be checked with Apple");
   assert.equal(serviceSwitchedOff({ env: "X", is: [""] }, {}), true);
   assert.equal(serviceSwitchedOff({ env: "X", is: [""] }, { X: " " }), true);
   assert.equal(serviceSwitchedOff({ env: "X", isNot: ["1"] }, { X: "1" }), false);

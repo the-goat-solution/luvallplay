@@ -59,6 +59,17 @@ export type AdminAttention = {
 /** Anything with a zod-style parse(); manifests declare their settings shape with zod later. */
 export type SettingsSchema<T = unknown> = { parse(input: unknown): T };
 
+/**
+ * Which plan a module needs (§6.5, decision AK):
+ * - "free": in every plan, and in no plan at all.
+ * - "addon:<id>": a paid add-on, such as the accounting sync
+ *   ("addon:accounting-sync", §12.3). A club has it when its plan's tiers
+ *   include that string; billing moves the club onto a plan that does
+ *   (club_plans holds one current plan per club). With billing off,
+ *   everything is allowed (lib/entitlements.ts).
+ */
+export type ModulePlan = "free" | `addon:${string}`;
+
 export type ModuleManifest<Id extends string = string> = {
   id: Id;
   scope: ModuleScope;
@@ -73,8 +84,8 @@ export type ModuleManifest<Id extends string = string> = {
   payments: Payments;
   /** Payment modes the module needs, when narrower than `payments` implies (Card payments: online only). */
   paymentModes?: PaymentMode[];
-  /** The plan the module belongs to (§6.5). Every module is on Free today. */
-  plan: "free";
+  /** The plan the module needs (§6.5): "free", or a paid add-on ("addon:accounting-sync"). */
+  plan: ModulePlan;
   /** Default platform-wide availability. */
   availability?: Availability;
   /** What counts as live activity (asks for confirmation before switching off), e.g. "challenges in progress". */
@@ -100,6 +111,8 @@ export type ModuleManifest<Id extends string = string> = {
 export function defineModule<const Id extends string>(manifest: ModuleManifest<Id>): ModuleManifest<Id> {
   if (!/^[a-z][a-z0-9-]*$/.test(manifest.id)) throw new Error(`Module id "${manifest.id}" must be kebab-case.`);
   if (!manifest.name.en.trim() || !manifest.name.vi.trim()) throw new Error(`Module "${manifest.id}" needs an English and a Vietnamese name.`);
+  if (manifest.plan !== "free" && !/^addon:[a-z][a-z0-9-]*$/.test(manifest.plan)) throw new Error(`Module "${manifest.id}": plan must be "free" or "addon:<kebab-case id>".`);
+  if (manifest.core && manifest.plan !== "free") throw new Error(`Module "${manifest.id}" is core, so it can't be a paid add-on.`);
   return manifest;
 }
 

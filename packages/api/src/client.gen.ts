@@ -177,6 +177,77 @@ export function createApi(transport: Transport) {
       player: (params: ParamsOf<"leaderboard.player">, options?: Options) =>
         transport.call("leaderboard.player", { params, signal: options?.signal }) as Promise<ResponseOf<"leaderboard.player">>,
     },
+    market: {
+      /** PUT /market/questions/{id}/answer (signed in) */
+      answer: (params: ParamsOf<"market.answer">, body: BodyOf<"market.answer">, options?: Options) =>
+        transport.call("market.answer", { params, body, signal: options?.signal }) as Promise<ResponseOf<"market.answer">>,
+      /** POST /market/listings/{id}/questions (signed in) */
+      ask: (params: ParamsOf<"market.ask">, body: BodyOf<"market.ask">, options?: Options) =>
+        transport.call("market.ask", { params, body, signal: options?.signal }) as Promise<ResponseOf<"market.ask">>,
+      /** GET /market/listings (signed in) */
+      browse: (query: QueryOf<"market.browse">, options?: Options) =>
+        transport.call("market.browse", { query, signal: options?.signal }) as Promise<ResponseOf<"market.browse">>,
+      /** POST /market/listings/{id}/commitments (signed in) */
+      commit: (params: ParamsOf<"market.commit">, body: BodyOf<"market.commit">, options?: Options) =>
+        transport.call("market.commit", { params, body, signal: options?.signal }) as Promise<ResponseOf<"market.commit">>,
+      /** POST /market/commitments/{id}/confirm (signed in) */
+      confirm: (params: ParamsOf<"market.confirm">, options?: Options) =>
+        transport.call("market.confirm", { params, signal: options?.signal }) as Promise<ResponseOf<"market.confirm">>,
+      /** POST /market/listings/{id}/contact (signed in) */
+      contact: (params: ParamsOf<"market.contact">, options?: Options) =>
+        transport.call("market.contact", { params, signal: options?.signal }) as Promise<ResponseOf<"market.contact">>,
+      /** POST /market/listings (signed in) */
+      create: (body: BodyOf<"market.create">, options?: Options) =>
+        transport.call("market.create", { body, signal: options?.signal }) as Promise<ResponseOf<"market.create">>,
+      /** POST /market/commitments/{id}/decline (signed in) */
+      decline: (params: ParamsOf<"market.decline">, options?: Options) =>
+        transport.call("market.decline", { params, signal: options?.signal }) as Promise<ResponseOf<"market.decline">>,
+      /** POST /market/me (signed in) */
+      join: (body: BodyOf<"market.join">, options?: Options) =>
+        transport.call("market.join", { body, signal: options?.signal }) as Promise<ResponseOf<"market.join">>,
+      /** GET /market/listings/{id} (signed in) */
+      listing: (params: ParamsOf<"market.listing">, options?: Options) =>
+        transport.call("market.listing", { params, signal: options?.signal }) as Promise<ResponseOf<"market.listing">>,
+      /** GET /market/me (signed in) */
+      me: (options?: Options) =>
+        transport.call("market.me", { signal: options?.signal }) as Promise<ResponseOf<"market.me">>,
+      /** GET /market/mine (signed in) */
+      mine: (options?: Options) =>
+        transport.call("market.mine", { signal: options?.signal }) as Promise<ResponseOf<"market.mine">>,
+      /** PUT /market/notices/{id}/read (signed in) */
+      noticeRead: (params: ParamsOf<"market.noticeRead">, options?: Options) =>
+        transport.call("market.noticeRead", { params, signal: options?.signal }) as Promise<ResponseOf<"market.noticeRead">>,
+      /** GET /market/notices (signed in) */
+      notices: (options?: Options) =>
+        transport.call("market.notices", { signal: options?.signal }) as Promise<ResponseOf<"market.notices">>,
+      /** POST /market/clubs/{clubId}/photos (signed in) */
+      photoAdd: (params: ParamsOf<"market.photoAdd">, body: BodyOf<"market.photoAdd">, options?: Options) =>
+        transport.call("market.photoAdd", { params, body, signal: options?.signal }) as Promise<ResponseOf<"market.photoAdd">>,
+      /** POST /market/clubs/{clubId}/photos/upload (signed in) */
+      photoUpload: (params: ParamsOf<"market.photoUpload">, body: BodyOf<"market.photoUpload">, options?: Options) =>
+        transport.call("market.photoUpload", { params, body, signal: options?.signal }) as Promise<ResponseOf<"market.photoUpload">>,
+      /** GET /market/listings/{id}/questions (signed in) */
+      questions: (params: ParamsOf<"market.questions">, options?: Options) =>
+        transport.call("market.questions", { params, signal: options?.signal }) as Promise<ResponseOf<"market.questions">>,
+      /** POST /market/listings/{id}/release (signed in) */
+      release: (params: ParamsOf<"market.release">, options?: Options) =>
+        transport.call("market.release", { params, signal: options?.signal }) as Promise<ResponseOf<"market.release">>,
+      /** DELETE /market/listings/{id} (signed in) */
+      remove: (params: ParamsOf<"market.remove">, options?: Options) =>
+        transport.call("market.remove", { params, signal: options?.signal }) as Promise<ResponseOf<"market.remove">>,
+      /** POST /market/listings/{id}/renew (signed in) */
+      renew: (params: ParamsOf<"market.renew">, options?: Options) =>
+        transport.call("market.renew", { params, signal: options?.signal }) as Promise<ResponseOf<"market.renew">>,
+      /** POST /market/listings/{id}/sold (signed in) */
+      sold: (params: ParamsOf<"market.sold">, options?: Options) =>
+        transport.call("market.sold", { params, signal: options?.signal }) as Promise<ResponseOf<"market.sold">>,
+      /** PATCH /market/listings/{id} (signed in) */
+      update: (params: ParamsOf<"market.update">, body: BodyOf<"market.update">, options?: Options) =>
+        transport.call("market.update", { params, body, signal: options?.signal }) as Promise<ResponseOf<"market.update">>,
+      /** DELETE /market/commitments/{id} (signed in) */
+      withdraw: (params: ParamsOf<"market.withdraw">, options?: Options) =>
+        transport.call("market.withdraw", { params, signal: options?.signal }) as Promise<ResponseOf<"market.withdraw">>,
+    },
     me: {
       /** POST /clubs/{club}/me/absence (signed in) */
       absence: (params: ParamsOf<"me.absence">, body: BodyOf<"me.absence">, options?: Options) =>

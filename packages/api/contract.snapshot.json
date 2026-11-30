@@ -4903,6 +4903,1775 @@
         }
       }
     },
+    "market.answer": {
+      "method": "PUT",
+      "path": "/market/questions/{id}/answer",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "body": {
+        "t": "object",
+        "fields": {
+          "body": {
+            "t": "string"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "question": {
+            "t": "object",
+            "fields": {
+              "answer": {
+                "t": "string",
+                "nullable": true
+              },
+              "answeredAt": {
+                "t": "string",
+                "nullable": true
+              },
+              "asker": {
+                "t": "object",
+                "fields": {
+                  "displayName": {
+                    "t": "string"
+                  },
+                  "publicId": {
+                    "t": "string"
+                  }
+                }
+              },
+              "body": {
+                "t": "string"
+              },
+              "createdAt": {
+                "t": "string"
+              },
+              "id": {
+                "t": "number"
+              },
+              "mine": {
+                "t": "boolean"
+              },
+              "state": {
+                "t": "enum",
+                "values": [
+                  "visible",
+                  "held",
+                  "hidden"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "market.ask": {
+      "method": "POST",
+      "path": "/market/listings/{id}/questions",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "body": {
+        "t": "object",
+        "fields": {
+          "body": {
+            "t": "string"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "question": {
+            "t": "object",
+            "fields": {
+              "answer": {
+                "t": "string",
+                "nullable": true
+              },
+              "answeredAt": {
+                "t": "string",
+                "nullable": true
+              },
+              "asker": {
+                "t": "object",
+                "fields": {
+                  "displayName": {
+                    "t": "string"
+                  },
+                  "publicId": {
+                    "t": "string"
+                  }
+                }
+              },
+              "body": {
+                "t": "string"
+              },
+              "createdAt": {
+                "t": "string"
+              },
+              "id": {
+                "t": "number"
+              },
+              "mine": {
+                "t": "boolean"
+              },
+              "state": {
+                "t": "enum",
+                "values": [
+                  "visible",
+                  "held",
+                  "hidden"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "market.browse": {
+      "method": "GET",
+      "path": "/market/listings",
+      "auth": "session",
+      "query": {
+        "t": "object",
+        "fields": {
+          "before": {
+            "t": "string",
+            "optional": true
+          },
+          "beforeId": {
+            "t": "number",
+            "optional": true
+          },
+          "category": {
+            "t": "string",
+            "optional": true
+          },
+          "city": {
+            "t": "string",
+            "optional": true
+          },
+          "sport": {
+            "t": "string",
+            "optional": true
+          },
+          "text": {
+            "t": "string",
+            "optional": true
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "listings": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "category": {
+                  "t": "string"
+                },
+                "city": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "club": {
+                  "t": "object",
+                  "fields": {
+                    "name": {
+                      "t": "string"
+                    }
+                  },
+                  "nullable": true
+                },
+                "condition": {
+                  "t": "string"
+                },
+                "createdAt": {
+                  "t": "string"
+                },
+                "currency": {
+                  "t": "string"
+                },
+                "id": {
+                  "t": "number"
+                },
+                "photoUrl": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "priceMinor": {
+                  "t": "number"
+                },
+                "sport": {
+                  "t": "string"
+                },
+                "title": {
+                  "t": "string"
+                }
+              }
+            }
+          },
+          "next": {
+            "t": "object",
+            "fields": {
+              "before": {
+                "t": "string"
+              },
+              "beforeId": {
+                "t": "number"
+              }
+            },
+            "nullable": true
+          }
+        }
+      }
+    },
+    "market.commit": {
+      "method": "POST",
+      "path": "/market/listings/{id}/commitments",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "body": {
+        "t": "object",
+        "fields": {
+          "consentToShareEmail": {
+            "t": "boolean"
+          },
+          "termsVersion": {
+            "t": "number"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "commitment": {
+            "t": "object",
+            "fields": {
+              "createdAt": {
+                "t": "string"
+              },
+              "id": {
+                "t": "number"
+              },
+              "listingId": {
+                "t": "number"
+              },
+              "state": {
+                "t": "enum",
+                "values": [
+                  "requested",
+                  "confirmed",
+                  "declined",
+                  "withdrawn",
+                  "released"
+                ]
+              },
+              "termsVersion": {
+                "t": "number"
+              }
+            }
+          }
+        }
+      }
+    },
+    "market.confirm": {
+      "method": "POST",
+      "path": "/market/commitments/{id}/confirm",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "ok": {
+            "t": "literal",
+            "value": true
+          }
+        }
+      }
+    },
+    "market.contact": {
+      "method": "POST",
+      "path": "/market/listings/{id}/contact",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "email": {
+            "t": "string"
+          },
+          "name": {
+            "t": "string"
+          },
+          "subject": {
+            "t": "string"
+          }
+        }
+      }
+    },
+    "market.create": {
+      "method": "POST",
+      "path": "/market/listings",
+      "auth": "session",
+      "body": {
+        "t": "object",
+        "fields": {
+          "category": {
+            "t": "string"
+          },
+          "city": {
+            "t": "string",
+            "nullable": true,
+            "optional": true
+          },
+          "clubId": {
+            "t": "number"
+          },
+          "condition": {
+            "t": "string"
+          },
+          "description": {
+            "t": "string",
+            "optional": true
+          },
+          "photoIds": {
+            "t": "array",
+            "of": {
+              "t": "number"
+            }
+          },
+          "priceMinor": {
+            "t": "number"
+          },
+          "sport": {
+            "t": "string"
+          },
+          "title": {
+            "t": "string"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "listing": {
+            "t": "object",
+            "fields": {
+              "category": {
+                "t": "string"
+              },
+              "city": {
+                "t": "string",
+                "nullable": true
+              },
+              "club": {
+                "t": "object",
+                "fields": {
+                  "name": {
+                    "t": "string"
+                  }
+                },
+                "nullable": true
+              },
+              "commitment": {
+                "t": "object",
+                "fields": {
+                  "id": {
+                    "t": "number"
+                  },
+                  "state": {
+                    "t": "enum",
+                    "values": [
+                      "requested",
+                      "confirmed",
+                      "declined",
+                      "withdrawn",
+                      "released"
+                    ]
+                  },
+                  "termsVersion": {
+                    "t": "number"
+                  }
+                },
+                "nullable": true
+              },
+              "condition": {
+                "t": "string"
+              },
+              "createdAt": {
+                "t": "string"
+              },
+              "currency": {
+                "t": "string"
+              },
+              "description": {
+                "t": "string"
+              },
+              "expiresAt": {
+                "t": "string"
+              },
+              "id": {
+                "t": "number"
+              },
+              "mine": {
+                "t": "boolean"
+              },
+              "own": {
+                "t": "object",
+                "fields": {
+                  "hidden": {
+                    "t": "boolean"
+                  },
+                  "photoCheck": {
+                    "t": "enum",
+                    "values": [
+                      "approved",
+                      "waiting",
+                      "refused"
+                    ]
+                  },
+                  "renewals": {
+                    "t": "number"
+                  },
+                  "status": {
+                    "t": "enum",
+                    "values": [
+                      "active",
+                      "committed",
+                      "sold",
+                      "expired",
+                      "removed"
+                    ]
+                  }
+                },
+                "nullable": true
+              },
+              "photoUrl": {
+                "t": "string",
+                "nullable": true
+              },
+              "photos": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "position": {
+                      "t": "number"
+                    },
+                    "state": {
+                      "t": "enum",
+                      "values": [
+                        "approved",
+                        "waiting",
+                        "gone"
+                      ]
+                    },
+                    "url": {
+                      "t": "string",
+                      "nullable": true
+                    }
+                  }
+                }
+              },
+              "priceMinor": {
+                "t": "number"
+              },
+              "reserved": {
+                "t": "boolean"
+              },
+              "seller": {
+                "t": "object",
+                "fields": {
+                  "displayName": {
+                    "t": "string"
+                  },
+                  "publicId": {
+                    "t": "string"
+                  }
+                },
+                "nullable": true
+              },
+              "sport": {
+                "t": "string"
+              },
+              "termsVersion": {
+                "t": "number"
+              },
+              "title": {
+                "t": "string"
+              },
+              "unverified": {
+                "t": "boolean"
+              }
+            }
+          }
+        }
+      }
+    },
+    "market.decline": {
+      "method": "POST",
+      "path": "/market/commitments/{id}/decline",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "ok": {
+            "t": "literal",
+            "value": true
+          }
+        }
+      }
+    },
+    "market.join": {
+      "method": "POST",
+      "path": "/market/me",
+      "auth": "session",
+      "body": {
+        "t": "object",
+        "fields": {
+          "adultConfirmed": {
+            "t": "boolean"
+          },
+          "displayName": {
+            "t": "string",
+            "optional": true
+          },
+          "rulesVersion": {
+            "t": "string"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "member": {
+            "t": "object",
+            "fields": {
+              "displayName": {
+                "t": "string"
+              },
+              "joinedAt": {
+                "t": "string"
+              },
+              "publicId": {
+                "t": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "market.listing": {
+      "method": "GET",
+      "path": "/market/listings/{id}",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "listing": {
+            "t": "object",
+            "fields": {
+              "category": {
+                "t": "string"
+              },
+              "city": {
+                "t": "string",
+                "nullable": true
+              },
+              "club": {
+                "t": "object",
+                "fields": {
+                  "name": {
+                    "t": "string"
+                  }
+                },
+                "nullable": true
+              },
+              "commitment": {
+                "t": "object",
+                "fields": {
+                  "id": {
+                    "t": "number"
+                  },
+                  "state": {
+                    "t": "enum",
+                    "values": [
+                      "requested",
+                      "confirmed",
+                      "declined",
+                      "withdrawn",
+                      "released"
+                    ]
+                  },
+                  "termsVersion": {
+                    "t": "number"
+                  }
+                },
+                "nullable": true
+              },
+              "condition": {
+                "t": "string"
+              },
+              "createdAt": {
+                "t": "string"
+              },
+              "currency": {
+                "t": "string"
+              },
+              "description": {
+                "t": "string"
+              },
+              "expiresAt": {
+                "t": "string"
+              },
+              "id": {
+                "t": "number"
+              },
+              "mine": {
+                "t": "boolean"
+              },
+              "own": {
+                "t": "object",
+                "fields": {
+                  "hidden": {
+                    "t": "boolean"
+                  },
+                  "photoCheck": {
+                    "t": "enum",
+                    "values": [
+                      "approved",
+                      "waiting",
+                      "refused"
+                    ]
+                  },
+                  "renewals": {
+                    "t": "number"
+                  },
+                  "status": {
+                    "t": "enum",
+                    "values": [
+                      "active",
+                      "committed",
+                      "sold",
+                      "expired",
+                      "removed"
+                    ]
+                  }
+                },
+                "nullable": true
+              },
+              "photoUrl": {
+                "t": "string",
+                "nullable": true
+              },
+              "photos": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "position": {
+                      "t": "number"
+                    },
+                    "state": {
+                      "t": "enum",
+                      "values": [
+                        "approved",
+                        "waiting",
+                        "gone"
+                      ]
+                    },
+                    "url": {
+                      "t": "string",
+                      "nullable": true
+                    }
+                  }
+                }
+              },
+              "priceMinor": {
+                "t": "number"
+              },
+              "reserved": {
+                "t": "boolean"
+              },
+              "seller": {
+                "t": "object",
+                "fields": {
+                  "displayName": {
+                    "t": "string"
+                  },
+                  "publicId": {
+                    "t": "string"
+                  }
+                },
+                "nullable": true
+              },
+              "sport": {
+                "t": "string"
+              },
+              "termsVersion": {
+                "t": "number"
+              },
+              "title": {
+                "t": "string"
+              },
+              "unverified": {
+                "t": "boolean"
+              }
+            }
+          }
+        }
+      }
+    },
+    "market.me": {
+      "method": "GET",
+      "path": "/market/me",
+      "auth": "session",
+      "response": {
+        "t": "object",
+        "fields": {
+          "access": {
+            "t": "enum",
+            "values": [
+              "on",
+              "suspended"
+            ]
+          },
+          "categories": {
+            "t": "array",
+            "of": {
+              "t": "string"
+            }
+          },
+          "clubs": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "currency": {
+                  "t": "string"
+                },
+                "id": {
+                  "t": "number"
+                },
+                "name": {
+                  "t": "string"
+                },
+                "slug": {
+                  "t": "string"
+                },
+                "sports": {
+                  "t": "array",
+                  "of": {
+                    "t": "string"
+                  }
+                }
+              }
+            }
+          },
+          "conditions": {
+            "t": "array",
+            "of": {
+              "t": "string"
+            }
+          },
+          "limits": {
+            "t": "object",
+            "fields": {
+              "activePerSeller": {
+                "t": "number"
+              },
+              "answer": {
+                "t": "number"
+              },
+              "days": {
+                "t": "number"
+              },
+              "description": {
+                "t": "number"
+              },
+              "displayName": {
+                "t": "number"
+              },
+              "photos": {
+                "t": "array",
+                "of": {
+                  "t": "number"
+                }
+              },
+              "priceMax": {
+                "t": "number"
+              },
+              "question": {
+                "t": "number"
+              },
+              "questionsPerDay": {
+                "t": "number"
+              },
+              "renewals": {
+                "t": "number"
+              },
+              "title": {
+                "t": "array",
+                "of": {
+                  "t": "number"
+                }
+              }
+            }
+          },
+          "member": {
+            "t": "object",
+            "fields": {
+              "displayName": {
+                "t": "string"
+              },
+              "joinedAt": {
+                "t": "string"
+              },
+              "publicId": {
+                "t": "string"
+              }
+            },
+            "nullable": true
+          },
+          "rulesCurrent": {
+            "t": "boolean"
+          },
+          "rulesVersion": {
+            "t": "string"
+          }
+        }
+      }
+    },
+    "market.mine": {
+      "method": "GET",
+      "path": "/market/mine",
+      "auth": "session",
+      "response": {
+        "t": "object",
+        "fields": {
+          "listings": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "category": {
+                  "t": "string"
+                },
+                "city": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "club": {
+                  "t": "object",
+                  "fields": {
+                    "name": {
+                      "t": "string"
+                    }
+                  },
+                  "nullable": true
+                },
+                "commitment": {
+                  "t": "object",
+                  "fields": {
+                    "id": {
+                      "t": "number"
+                    },
+                    "state": {
+                      "t": "enum",
+                      "values": [
+                        "requested",
+                        "confirmed",
+                        "declined",
+                        "withdrawn",
+                        "released"
+                      ]
+                    },
+                    "termsVersion": {
+                      "t": "number"
+                    }
+                  },
+                  "nullable": true
+                },
+                "commitments": {
+                  "t": "array",
+                  "of": {
+                    "t": "object",
+                    "fields": {
+                      "buyer": {
+                        "t": "object",
+                        "fields": {
+                          "displayName": {
+                            "t": "string"
+                          },
+                          "publicId": {
+                            "t": "string"
+                          }
+                        }
+                      },
+                      "createdAt": {
+                        "t": "string"
+                      },
+                      "currentTerms": {
+                        "t": "boolean"
+                      },
+                      "id": {
+                        "t": "number"
+                      },
+                      "listingId": {
+                        "t": "number"
+                      },
+                      "state": {
+                        "t": "enum",
+                        "values": [
+                          "requested",
+                          "confirmed",
+                          "declined",
+                          "withdrawn",
+                          "released"
+                        ]
+                      },
+                      "termsVersion": {
+                        "t": "number"
+                      }
+                    }
+                  }
+                },
+                "condition": {
+                  "t": "string"
+                },
+                "createdAt": {
+                  "t": "string"
+                },
+                "currency": {
+                  "t": "string"
+                },
+                "description": {
+                  "t": "string"
+                },
+                "expiresAt": {
+                  "t": "string"
+                },
+                "id": {
+                  "t": "number"
+                },
+                "mine": {
+                  "t": "boolean"
+                },
+                "own": {
+                  "t": "object",
+                  "fields": {
+                    "hidden": {
+                      "t": "boolean"
+                    },
+                    "photoCheck": {
+                      "t": "enum",
+                      "values": [
+                        "approved",
+                        "waiting",
+                        "refused"
+                      ]
+                    },
+                    "renewals": {
+                      "t": "number"
+                    },
+                    "status": {
+                      "t": "enum",
+                      "values": [
+                        "active",
+                        "committed",
+                        "sold",
+                        "expired",
+                        "removed"
+                      ]
+                    }
+                  },
+                  "nullable": true
+                },
+                "photoUrl": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "photos": {
+                  "t": "array",
+                  "of": {
+                    "t": "object",
+                    "fields": {
+                      "position": {
+                        "t": "number"
+                      },
+                      "state": {
+                        "t": "enum",
+                        "values": [
+                          "approved",
+                          "waiting",
+                          "gone"
+                        ]
+                      },
+                      "url": {
+                        "t": "string",
+                        "nullable": true
+                      }
+                    }
+                  }
+                },
+                "priceMinor": {
+                  "t": "number"
+                },
+                "reserved": {
+                  "t": "boolean"
+                },
+                "seller": {
+                  "t": "object",
+                  "fields": {
+                    "displayName": {
+                      "t": "string"
+                    },
+                    "publicId": {
+                      "t": "string"
+                    }
+                  },
+                  "nullable": true
+                },
+                "sport": {
+                  "t": "string"
+                },
+                "termsVersion": {
+                  "t": "number"
+                },
+                "title": {
+                  "t": "string"
+                },
+                "unanswered": {
+                  "t": "number"
+                },
+                "unverified": {
+                  "t": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "market.noticeRead": {
+      "method": "PUT",
+      "path": "/market/notices/{id}/read",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "ok": {
+            "t": "literal",
+            "value": true
+          }
+        }
+      }
+    },
+    "market.notices": {
+      "method": "GET",
+      "path": "/market/notices",
+      "auth": "session",
+      "response": {
+        "t": "object",
+        "fields": {
+          "notices": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "createdAt": {
+                  "t": "string"
+                },
+                "id": {
+                  "t": "number"
+                },
+                "kind": {
+                  "t": "string"
+                },
+                "listingId": {
+                  "t": "number"
+                },
+                "read": {
+                  "t": "boolean"
+                },
+                "title": {
+                  "t": "string",
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "market.photoAdd": {
+      "method": "POST",
+      "path": "/market/clubs/{clubId}/photos",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "clubId": {
+            "t": "number"
+          }
+        }
+      },
+      "body": {
+        "t": "object",
+        "fields": {
+          "bytes": {
+            "t": "number"
+          },
+          "height": {
+            "t": "number",
+            "nullable": true
+          },
+          "url": {
+            "t": "string"
+          },
+          "width": {
+            "t": "number",
+            "nullable": true
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "id": {
+            "t": "number"
+          },
+          "status": {
+            "t": "enum",
+            "values": [
+              "approved",
+              "needs_review",
+              "rejected"
+            ]
+          }
+        }
+      }
+    },
+    "market.photoUpload": {
+      "method": "POST",
+      "path": "/market/clubs/{clubId}/photos/upload",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "clubId": {
+            "t": "number"
+          }
+        }
+      },
+      "body": {
+        "t": "record",
+        "of": {
+          "t": "unknown"
+        }
+      },
+      "response": {
+        "t": "record",
+        "of": {
+          "t": "unknown"
+        }
+      }
+    },
+    "market.questions": {
+      "method": "GET",
+      "path": "/market/listings/{id}/questions",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "questions": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "answer": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "answeredAt": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "asker": {
+                  "t": "object",
+                  "fields": {
+                    "displayName": {
+                      "t": "string"
+                    },
+                    "publicId": {
+                      "t": "string"
+                    }
+                  }
+                },
+                "body": {
+                  "t": "string"
+                },
+                "createdAt": {
+                  "t": "string"
+                },
+                "id": {
+                  "t": "number"
+                },
+                "mine": {
+                  "t": "boolean"
+                },
+                "state": {
+                  "t": "enum",
+                  "values": [
+                    "visible",
+                    "held",
+                    "hidden"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "market.release": {
+      "method": "POST",
+      "path": "/market/listings/{id}/release",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "ok": {
+            "t": "literal",
+            "value": true
+          }
+        }
+      }
+    },
+    "market.remove": {
+      "method": "DELETE",
+      "path": "/market/listings/{id}",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "ok": {
+            "t": "literal",
+            "value": true
+          }
+        }
+      }
+    },
+    "market.renew": {
+      "method": "POST",
+      "path": "/market/listings/{id}/renew",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "listing": {
+            "t": "object",
+            "fields": {
+              "category": {
+                "t": "string"
+              },
+              "city": {
+                "t": "string",
+                "nullable": true
+              },
+              "club": {
+                "t": "object",
+                "fields": {
+                  "name": {
+                    "t": "string"
+                  }
+                },
+                "nullable": true
+              },
+              "commitment": {
+                "t": "object",
+                "fields": {
+                  "id": {
+                    "t": "number"
+                  },
+                  "state": {
+                    "t": "enum",
+                    "values": [
+                      "requested",
+                      "confirmed",
+                      "declined",
+                      "withdrawn",
+                      "released"
+                    ]
+                  },
+                  "termsVersion": {
+                    "t": "number"
+                  }
+                },
+                "nullable": true
+              },
+              "condition": {
+                "t": "string"
+              },
+              "createdAt": {
+                "t": "string"
+              },
+              "currency": {
+                "t": "string"
+              },
+              "description": {
+                "t": "string"
+              },
+              "expiresAt": {
+                "t": "string"
+              },
+              "id": {
+                "t": "number"
+              },
+              "mine": {
+                "t": "boolean"
+              },
+              "own": {
+                "t": "object",
+                "fields": {
+                  "hidden": {
+                    "t": "boolean"
+                  },
+                  "photoCheck": {
+                    "t": "enum",
+                    "values": [
+                      "approved",
+                      "waiting",
+                      "refused"
+                    ]
+                  },
+                  "renewals": {
+                    "t": "number"
+                  },
+                  "status": {
+                    "t": "enum",
+                    "values": [
+                      "active",
+                      "committed",
+                      "sold",
+                      "expired",
+                      "removed"
+                    ]
+                  }
+                },
+                "nullable": true
+              },
+              "photoUrl": {
+                "t": "string",
+                "nullable": true
+              },
+              "photos": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "position": {
+                      "t": "number"
+                    },
+                    "state": {
+                      "t": "enum",
+                      "values": [
+                        "approved",
+                        "waiting",
+                        "gone"
+                      ]
+                    },
+                    "url": {
+                      "t": "string",
+                      "nullable": true
+                    }
+                  }
+                }
+              },
+              "priceMinor": {
+                "t": "number"
+              },
+              "reserved": {
+                "t": "boolean"
+              },
+              "seller": {
+                "t": "object",
+                "fields": {
+                  "displayName": {
+                    "t": "string"
+                  },
+                  "publicId": {
+                    "t": "string"
+                  }
+                },
+                "nullable": true
+              },
+              "sport": {
+                "t": "string"
+              },
+              "termsVersion": {
+                "t": "number"
+              },
+              "title": {
+                "t": "string"
+              },
+              "unverified": {
+                "t": "boolean"
+              }
+            }
+          }
+        }
+      }
+    },
+    "market.sold": {
+      "method": "POST",
+      "path": "/market/listings/{id}/sold",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "ok": {
+            "t": "literal",
+            "value": true
+          }
+        }
+      }
+    },
+    "market.update": {
+      "method": "PATCH",
+      "path": "/market/listings/{id}",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "body": {
+        "t": "object",
+        "fields": {
+          "category": {
+            "t": "string",
+            "optional": true
+          },
+          "city": {
+            "t": "string",
+            "nullable": true,
+            "optional": true
+          },
+          "condition": {
+            "t": "string",
+            "optional": true
+          },
+          "description": {
+            "t": "string",
+            "optional": true
+          },
+          "photoIds": {
+            "t": "array",
+            "of": {
+              "t": "number"
+            },
+            "optional": true
+          },
+          "priceMinor": {
+            "t": "number",
+            "optional": true
+          },
+          "sport": {
+            "t": "string",
+            "optional": true
+          },
+          "title": {
+            "t": "string",
+            "optional": true
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "listing": {
+            "t": "object",
+            "fields": {
+              "category": {
+                "t": "string"
+              },
+              "city": {
+                "t": "string",
+                "nullable": true
+              },
+              "club": {
+                "t": "object",
+                "fields": {
+                  "name": {
+                    "t": "string"
+                  }
+                },
+                "nullable": true
+              },
+              "commitment": {
+                "t": "object",
+                "fields": {
+                  "id": {
+                    "t": "number"
+                  },
+                  "state": {
+                    "t": "enum",
+                    "values": [
+                      "requested",
+                      "confirmed",
+                      "declined",
+                      "withdrawn",
+                      "released"
+                    ]
+                  },
+                  "termsVersion": {
+                    "t": "number"
+                  }
+                },
+                "nullable": true
+              },
+              "condition": {
+                "t": "string"
+              },
+              "createdAt": {
+                "t": "string"
+              },
+              "currency": {
+                "t": "string"
+              },
+              "description": {
+                "t": "string"
+              },
+              "expiresAt": {
+                "t": "string"
+              },
+              "id": {
+                "t": "number"
+              },
+              "mine": {
+                "t": "boolean"
+              },
+              "own": {
+                "t": "object",
+                "fields": {
+                  "hidden": {
+                    "t": "boolean"
+                  },
+                  "photoCheck": {
+                    "t": "enum",
+                    "values": [
+                      "approved",
+                      "waiting",
+                      "refused"
+                    ]
+                  },
+                  "renewals": {
+                    "t": "number"
+                  },
+                  "status": {
+                    "t": "enum",
+                    "values": [
+                      "active",
+                      "committed",
+                      "sold",
+                      "expired",
+                      "removed"
+                    ]
+                  }
+                },
+                "nullable": true
+              },
+              "photoUrl": {
+                "t": "string",
+                "nullable": true
+              },
+              "photos": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "position": {
+                      "t": "number"
+                    },
+                    "state": {
+                      "t": "enum",
+                      "values": [
+                        "approved",
+                        "waiting",
+                        "gone"
+                      ]
+                    },
+                    "url": {
+                      "t": "string",
+                      "nullable": true
+                    }
+                  }
+                }
+              },
+              "priceMinor": {
+                "t": "number"
+              },
+              "reserved": {
+                "t": "boolean"
+              },
+              "seller": {
+                "t": "object",
+                "fields": {
+                  "displayName": {
+                    "t": "string"
+                  },
+                  "publicId": {
+                    "t": "string"
+                  }
+                },
+                "nullable": true
+              },
+              "sport": {
+                "t": "string"
+              },
+              "termsVersion": {
+                "t": "number"
+              },
+              "title": {
+                "t": "string"
+              },
+              "unverified": {
+                "t": "boolean"
+              }
+            }
+          }
+        }
+      }
+    },
+    "market.withdraw": {
+      "method": "DELETE",
+      "path": "/market/commitments/{id}",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "ok": {
+            "t": "literal",
+            "value": true
+          }
+        }
+      }
+    },
     "me.absence": {
       "method": "POST",
       "path": "/clubs/{club}/me/absence",

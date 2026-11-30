@@ -333,3 +333,26 @@ export async function browse(
   return { listings, next };
 }
 
+
+/** The most of their own listings one read gives the seller, newest first. */
+export const OWN_LISTINGS_SHOWN = 100;
+
+/**
+ * The seller's own player listings (ownSql), newest first, at most
+ * OWN_LISTINGS_SHOWN, leaving out those they removed themselves: "My
+ * listings". As the seller sees each (own.status, photos waiting for a
+ * check). Empty for someone without the Marketplace.
+ */
+export async function ownListings(db: Db, sellerId: number, { env = process.env }: { env?: Env } = {}): Promise<ListingDetail[]> {
+  const access = await marketAccess(db, sellerId, env);
+  if (!access.ok) return [];
+  const { rows } = await db.query(
+    `SELECT ${COLUMNS} ${FROM}
+     WHERE ${ownSql("$1")} AND l.status <> 'removed'
+     ORDER BY l.created_at DESC, l.id DESC
+     LIMIT ${OWN_LISTINGS_SHOWN}`,
+    [sellerId],
+  );
+  const photos = await photoStates(db, rows.map((r) => Number(r.id)), sellerId);
+  return rows.map((r) => detail(r, photos.get(Number(r.id)) ?? [], true));
+}

@@ -763,6 +763,29 @@ const SESSION_ENDPOINTS = [
   ["GET", "/moderation/blocks"],
   ["PUT", "/moderation/blocks/{id}"],
   ["DELETE", "/moderation/blocks/{id}"],
+  ["GET", "/market/me"],
+  ["POST", "/market/me"],
+  ["GET", "/market/listings"],
+  ["POST", "/market/listings"],
+  ["GET", "/market/listings/{id}"],
+  ["PATCH", "/market/listings/{id}"],
+  ["DELETE", "/market/listings/{id}"],
+  ["POST", "/market/listings/{id}/renew"],
+  ["POST", "/market/listings/{id}/sold"],
+  ["GET", "/market/mine"],
+  ["GET", "/market/listings/{id}/questions"],
+  ["POST", "/market/listings/{id}/questions"],
+  ["PUT", "/market/questions/{id}/answer"],
+  ["POST", "/market/listings/{id}/commitments"],
+  ["DELETE", "/market/commitments/{id}"],
+  ["POST", "/market/commitments/{id}/confirm"],
+  ["POST", "/market/commitments/{id}/decline"],
+  ["POST", "/market/listings/{id}/release"],
+  ["POST", "/market/listings/{id}/contact"],
+  ["GET", "/market/notices"],
+  ["PUT", "/market/notices/{id}/read"],
+  ["POST", "/market/clubs/{clubId}/photos/upload"],
+  ["POST", "/market/clubs/{clubId}/photos"],
 ];
 const POST_ENDPOINTS = ["/auth/apple", "/auth/email/start", "/auth/email/verify", "/auth/handover", "/auth/sms/start", "/auth/sms/verify"];
 const CLUB = "three-wolves";
@@ -1942,7 +1965,7 @@ describe("API · the players' app API", () => {
     }
   });
 
-  test("API28 · Social off: every social and moderation endpoint answers 404 module_off, whatever is sent; the data is kept; back on, it answers again", async () => {
+  test("API28 · Social off (and the Marketplace, which also opens reporting and blocking): every social and moderation endpoint answers 404 module_off, whatever is sent; the data is kept; back on, it answers again", async () => {
     const { ENDPOINTS } = await import("../../../../packages/api/src/contract.ts");
     const mia = await signedIn(PEOPLE.member.email);
     const guarded = Object.entries(ENDPOINTS).filter(([id]) => id.startsWith("social.") || id.startsWith("moderation."));
@@ -1950,7 +1973,7 @@ describe("API · the players' app API", () => {
     const fill = (path) => path.replace(/\{(\w+)\}/g, (_, k) => (k === "id" ? "AbCdEf123456" : "1"));
     const posts = async () => (await db.query(`SELECT count(*)::int AS n FROM social_posts`)).rows[0].n;
     const before = await posts();
-    const set = (on) => db.query(`UPDATE tenant_modules SET enabled = $1 WHERE tenant_id = 1 AND module_id IN ('social', 'moderation')`, [on]);
+    const set = (on) => db.query(`UPDATE tenant_modules SET enabled = $1 WHERE tenant_id = 1 AND module_id IN ('social', 'moderation', 'marketplace')`, [on]);
     await set(false);
     try {
       for (const [id, e] of guarded) {
@@ -2122,6 +2145,201 @@ describe("API · the players' app API", () => {
     }
   });
 
+  // ── The Marketplace (Marketplace plan, Task 4) ────────────────────────────
+  // The harness has no photo store: a listing's photo is written as the
+  // upload and the image check would leave it (approved, the seller's own,
+  // purpose 'market'), so the endpoints decide the rest.
+
+  /** Joins the Marketplace as the person with this token (18+, the current rules), unless they have. */
+  async function marketJoinAs(token, displayName) {
+    const me = (await appApi("GET", "/market/me", { token })).json;
+    if (me.member && me.rulesCurrent) return { member: me.member, club: me.clubs[0] };
+    const r = await appApi("POST", "/market/me", { token, body: { adultConfirmed: true, rulesVersion: me.rulesVersion, displayName } });
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    return { member: r.json.member, club: me.clubs[0] };
+  }
+  let marketPhotos = 0;
+  /** An approved listing photo of this person's, in club `clubId`. */
+  async function marketPhoto(email, clubId) {
+    const url = `https://e2e.public.blob.vercel-storage.com/market-photos/${Date.now()}-${++marketPhotos}.jpg`;
+    const { rows } = await db.query(
+      `INSERT INTO player_photos (tenant_id, player_id, purpose, status, original_url, display_url, thumb_url, width, height, bytes)
+       SELECT $1, id, 'market', 'approved', $2, $2, $2, 1200, 800, 1000 FROM players WHERE email = $3 RETURNING id`,
+      [clubId, url, email],
+    );
+    return rows[0].id;
+  }
+  /** A listing by the person with this token and email, in their first club. */
+  async function marketList(token, email, extra = {}) {
+    const { club } = await marketJoinAs(token, extra.sellerName ?? "Gear Seller");
+    const body = {
+      clubId: club.id,
+      title: `Yonex Astrox 88D, 4U ${Date.now() % 100000}`,
+      description: "Restrung in October.",
+      priceMinor: 15000,
+      category: "racquets",
+      condition: "good",
+      sport: club.sports[0] ?? "badminton",
+      city: "Auckland",
+      photoIds: [await marketPhoto(email, club.id)],
+      ...extra.body,
+    };
+    const r = await appApi("POST", "/market/listings", { token, body });
+    assert.equal(r.status, 201, JSON.stringify(r.json));
+    return r.json.listing;
+  }
+
+  test("API33 · the Marketplace: an adult joins (18+, the current rules) and lists an item; it is theirs, never a club's, and nobody else's email or real name is sent", async () => {
+    const mia = await signedIn(PEOPLE.member.email);
+    const call = (method, path, body) => appApi(method, `/market${path}`, { token: mia.token, body });
+    try {
+      const me = await call("GET", "/me");
+      assert.equal(me.status, 200, JSON.stringify(me.json));
+      assert.deepEqual([me.json.access, me.json.clubs.map((c) => c.slug)], ["on", [CLUB]]);
+      const join = { adultConfirmed: true, rulesVersion: me.json.rulesVersion, displayName: "Racquet Rae" };
+      assert.deepEqual(await call("POST", "/me", { ...join, adultConfirmed: false }).then((r) => [r.status, r.json]), [400, { error: "adult_required" }]);
+      assert.deepEqual(await call("POST", "/me", { ...join, rulesVersion: "2000-01" }).then((r) => [r.status, r.json]), [409, { error: "rules_outdated" }]);
+      const joined = await call("POST", "/me", join);
+      assert.equal(joined.status, 200);
+      assert.match(joined.json.member.publicId, /^[0-9A-Za-z]{12}$/);
+      const club = me.json.clubs[0];
+      const photoId = await marketPhoto(PEOPLE.member.email, club.id);
+      const body = { clubId: club.id, title: "Court shoes, size 42", description: "Worn twice.", priceMinor: 4000, category: "shoes", condition: "like_new", sport: club.sports[0] ?? "badminton", city: "Auckland", photoIds: [photoId] };
+      assert.deepEqual(await call("POST", "/listings", { ...body, title: "Call me 021 555 0100" }).then((r) => [r.status, r.json]), [400, { error: "not_allowed" }]);
+      const made = await call("POST", "/listings", { ...body, sellerClubId: club.id, status: "sold" });
+      assert.equal(made.status, 201, JSON.stringify(made.json));
+      assert.deepEqual([made.json.listing.mine, made.json.listing.club, made.json.listing.unverified, made.json.listing.own.status], [true, null, true, "active"]);
+      assert.equal((await db.query(`SELECT seller_club_id FROM market_listings WHERE id = $1`, [made.json.listing.id])).rows[0].seller_club_id, null, "never a club's listing from the app");
+      const strict = await call("PATCH", `/listings/${made.json.listing.id}`, { priceMinor: 3500, status: "sold" });
+      assert.deepEqual([strict.status, strict.json], [400, { error: "bad_request" }]);
+      const mine = await call("GET", "/mine");
+      assert.ok(mine.json.listings.some((l) => l.id === made.json.listing.id && l.commitments.length === 0 && l.unanswered === 0));
+      const text = JSON.stringify([me.json, joined.json, made.json, mine.json]);
+      assert.ok(!text.includes(PEOPLE.member.email) && !text.includes("Member"), "no email or real name");
+    } finally {
+      await mia.context.close();
+    }
+  });
+
+  test("API34 · the Marketplace: another adult in the club browses and asks in public; the seller answers; the asker is told in the app, and nobody is emailed", async () => {
+    const seller = await signedIn("sam.seller@e2e.test");
+    const pete = await signedIn(PEOPLE.player.email);
+    try {
+      const listing = await marketList(seller.token, "sam.seller@e2e.test", { sellerName: "Sam Sells" });
+      await marketJoinAs(pete.token, "Pete Buys");
+      const browsed = await appApi("GET", `/market/listings?category=racquets&text=astrox`, { token: pete.token });
+      assert.equal(browsed.status, 200);
+      assert.ok(browsed.json.listings.some((l) => l.id === listing.id), "in browse");
+      const seen = await appApi("GET", `/market/listings/${listing.id}`, { token: pete.token });
+      assert.deepEqual([seen.status, seen.json.listing.seller.displayName, seen.json.listing.mine, seen.json.listing.own], [200, "Sam Sells", false, null]);
+      await clearOutbox();
+      const asked = await appApi("POST", `/market/listings/${listing.id}/questions`, { token: pete.token, body: { body: "Is the grip original?" } });
+      assert.deepEqual([asked.status, asked.json.question.state], [201, "visible"]);
+      const nosy = await appApi("POST", `/market/listings/${listing.id}/questions`, { token: pete.token, body: { body: "Message me on zalo" } });
+      assert.deepEqual([nosy.status, nosy.json], [400, { error: "not_allowed" }]);
+      const answered = await appApi("PUT", `/market/questions/${asked.json.question.id}/answer`, { token: seller.token, body: { body: "Yes, the original grip." } });
+      assert.deepEqual([answered.status, answered.json.question.answer], [200, "Yes, the original grip."]);
+      const questions = await appApi("GET", `/market/listings/${listing.id}/questions`, { token: pete.token });
+      assert.deepEqual(questions.json.questions.map((q) => [q.body, q.answer]), [["Is the grip original?", "Yes, the original grip."]]);
+      const notices = await appApi("GET", "/market/notices", { token: pete.token });
+      const notice = notices.json.notices.find((n) => n.listingId === listing.id);
+      assert.deepEqual([notice?.kind, notice?.read], ["answered", false]);
+      assert.equal((await appApi("PUT", `/market/notices/${notice.id}/read`, { token: pete.token })).status, 200);
+      const { mail } = await (await fetch(`${base()}/api/dev/outbox`)).json();
+      assert.deepEqual(mail, [], "nothing is emailed for the Marketplace");
+    } finally {
+      await seller.context.close();
+      await pete.context.close();
+    }
+  });
+
+  test("API35 · the Marketplace: a buyer commits, the seller confirms, and only those two get each other's email (never cached); a third person gets what a missing listing gets, and nothing is logged for them", async () => {
+    const seller = await signedIn("sid.seller@e2e.test");
+    const buyer = await signedIn("bea.buyer@e2e.test");
+    const third = await signedIn("theo.third@e2e.test");
+    try {
+      const listing = await marketList(seller.token, "sid.seller@e2e.test", { sellerName: "Sid Sells" });
+      await marketJoinAs(buyer.token, "Bea Buys");
+      await marketJoinAs(third.token, "Theo T");
+      const consent = await appApi("POST", `/market/listings/${listing.id}/commitments`, { token: buyer.token, body: { termsVersion: listing.termsVersion, consentToShareEmail: false } });
+      assert.deepEqual([consent.status, consent.json], [400, { error: "consent_required" }]);
+      const committed = await appApi("POST", `/market/listings/${listing.id}/commitments`, { token: buyer.token, body: { termsVersion: listing.termsVersion, consentToShareEmail: true } });
+      assert.deepEqual([committed.status, committed.json.commitment.state], [201, "requested"]);
+      const mine = await appApi("GET", "/market/mine", { token: seller.token });
+      const waiting = mine.json.listings.find((l) => l.id === listing.id).commitments;
+      assert.deepEqual(waiting.map((c) => [c.buyer.displayName, c.state]), [["Bea Buys", "requested"]]);
+      const early = await appApi("POST", `/market/listings/${listing.id}/contact`, { token: buyer.token });
+      assert.deepEqual([early.status, early.json], [404, { error: "not_found" }], "not before the seller confirms");
+      const confirmed = await appApi("POST", `/market/commitments/${waiting[0].id}/confirm`, { token: seller.token });
+      assert.deepEqual([confirmed.status, confirmed.json], [200, { ok: true }]);
+
+      const toSeller = await appApi("POST", `/market/listings/${listing.id}/contact`, { token: buyer.token });
+      assert.deepEqual([toSeller.status, toSeller.json.email, toSeller.json.name], [200, "sid.seller@e2e.test", "Sid Sells"]);
+      assert.equal(toSeller.headers.get("cache-control"), "no-store");
+      assert.match(toSeller.json.subject, /^About your listing: Yonex Astrox 88D/);
+      const toBuyer = await appApi("POST", `/market/listings/${listing.id}/contact`, { token: seller.token });
+      assert.deepEqual([toBuyer.status, toBuyer.json.email, toBuyer.json.name], [200, "bea.buyer@e2e.test", "Bea Buys"]);
+      const logged = async () => (await db.query(`SELECT count(*)::int AS n FROM market_contact_reveals WHERE listing_id = $1`, [listing.id])).rows[0].n;
+      assert.equal(await logged(), 2);
+
+      // Someone else: the same answer as a listing nobody has, and no row.
+      const missing = await appApi("POST", "/market/listings/2147483000/contact", { token: third.token });
+      const nosy = await appApi("POST", `/market/listings/${listing.id}/contact`, { token: third.token });
+      assert.deepEqual([nosy.status, nosy.json], [missing.status, missing.json]);
+      assert.deepEqual([nosy.status, nosy.json], [404, { error: "not_found" }]);
+      const late = await appApi("POST", `/market/listings/${listing.id}/commitments`, { token: third.token, body: { termsVersion: listing.termsVersion, consentToShareEmail: true } });
+      assert.deepEqual([late.status, late.json], [409, { error: "not_active" }], "reserved for the confirmed buyer");
+      assert.equal(await logged(), 2, "a refusal logs nothing");
+      const shown = await appApi("GET", `/market/listings/${listing.id}`, { token: third.token });
+      assert.deepEqual([shown.status, shown.json.listing.reserved], [200, true]);
+    } finally {
+      await seller.context.close();
+      await buyer.context.close();
+      await third.context.close();
+    }
+  });
+
+  test("API36 · the Marketplace off: every market endpoint answers 404 module_off, whatever is sent; the listings are kept; back on, it answers again", async () => {
+    const { ENDPOINTS } = await import("../../../../packages/api/src/contract.ts");
+    const mia = await signedIn(PEOPLE.member.email);
+    const guarded = Object.entries(ENDPOINTS).filter(([id]) => id.startsWith("market."));
+    assert.ok(guarded.length >= 20, `${guarded.length} endpoints`);
+    const fill = (path) => path.replace(/\{(\w+)\}/g, "1");
+    const listings = async () => (await db.query(`SELECT count(*)::int AS n FROM market_listings`)).rows[0].n;
+    const before = await listings();
+    const set = (on) => db.query(`UPDATE tenant_modules SET enabled = $1 WHERE tenant_id = 1 AND module_id = 'marketplace'`, [on]);
+    await set(false);
+    try {
+      for (const [id, e] of guarded) {
+        for (const raw of e.method === "GET" ? [undefined] : ["{", '"not a body"', "{}"]) {
+          const r = await appApi(e.method, fill(e.path), { token: mia.token, raw });
+          assert.deepEqual([r.status, r.json], [404, { error: "module_off" }], `${id} ${raw ?? ""}`);
+        }
+      }
+      assert.equal(await listings(), before, "the listings are kept");
+    } finally {
+      await set(true);
+    }
+    assert.equal((await appApi("GET", "/market/me", { token: mia.token })).status, 200);
+    await mia.context.close();
+  });
+
+  test("API37 · the Marketplace: a write past its limit is a 429 (joining: 5 in 10 minutes), even with a body that can't be read", async () => {
+    const rae = await signedIn("rae.market.rate@e2e.test");
+    try {
+      const me = (await appApi("GET", "/market/me", { token: rae.token })).json;
+      const statuses = [];
+      for (let i = 0; i < 6; i++) {
+        statuses.push((await appApi("POST", "/market/me", { token: rae.token, body: { adultConfirmed: true, rulesVersion: me.rulesVersion, displayName: "Rae" } })).status);
+      }
+      assert.deepEqual(statuses, [200, 200, 200, 200, 200, 429]);
+      const r = await appApi("POST", "/market/me", { token: rae.token, raw: "{" });
+      assert.deepEqual([r.status, r.json], [429, { error: "rate_limited" }]);
+    } finally {
+      await rae.context.close();
+    }
+  });
+
   test("API7 · the older access-key API and its shapes are untouched by the app API", async () => {
     const lb = await fetch(`${base()}/api/v1/leaderboard`);
     assert.equal(lb.status, 200);
@@ -2208,9 +2426,10 @@ describe("S · modules", () => {
     const { ENDPOINTS } = await import("../../../../packages/api/src/contract.ts");
     // A module the platform keeps hidden (Juniors, Forms & waivers) can't be switched by a row in the
     // table: it isn't skipped, it is checked the other way round below (the row says on, and it stays off).
-    // Social and its moderation are hidden too, but this environment opens them (scripts/e2e/env.mjs sets
-    // SOCIAL_AVAILABILITY, as a preview may): for them the club's row is the switch, as for any optional module.
-    const opened = new Set(["moderation", "social"]);
+    // Social, the Marketplace and their moderation are hidden too, but this environment opens them
+    // (scripts/e2e/env.mjs sets SOCIAL_AVAILABILITY and MARKET_AVAILABILITY, as a preview may): for them the
+    // club's row is the switch, as for any optional module.
+    const opened = new Set(["moderation", "social", "marketplace"]);
     const optional = MODULES.filter((m) => !m.core && (m.availability !== "hidden" || opened.has(m.id)));
     const hidden = MODULES.filter((m) => !m.core && m.availability === "hidden" && !opened.has(m.id));
     assert.ok(optional.length >= 16, `the registry has ${optional.length} optional modules`);

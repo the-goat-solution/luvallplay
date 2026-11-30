@@ -9,8 +9,7 @@
 // - `socialMeGate`: the same, but a suspended person is let through to
 //   social.me, which tells them so.
 // - `moderationGate` (reporting, blocking): Social OR the Marketplace. A
-//   suspended person may still report and block. The Marketplace isn't built
-//   yet, so today this is "has a club with Social".
+//   suspended person may still report and block.
 //
 // The libraries ask socialAccess again themselves; that second look is what
 // they decide by. Anything the person can't see is 404 not_found, the same
@@ -30,6 +29,7 @@ import { feed, onePost, profilePosts, type FeedCursor } from "./feed.ts";
 import { follow, unfollow } from "./follows.ts";
 import { registerSocialPhoto, socialPhotoUploadAnswer } from "./photos.ts";
 import { createPost, deletePost } from "./posts.ts";
+import { marketAccess } from "../marketplace/members.ts";
 import { getProfile, joinSocial, updateProfile } from "./profiles.ts";
 // Registers listings and questions as report targets (Marketplace plan, Task 3).
 import "../marketplace/visible.ts";
@@ -56,9 +56,10 @@ export async function socialMeGate({ player }: AccessAsk): Promise<SocialAccess 
  * either is). A suspension doesn't close it.
  */
 export async function moderationGate({ player }: AccessAsk): Promise<true | AppApiError> {
-  const access = await socialAccess(sql, player.id);
-  if (access.ok || access.code === "suspended") return true;
-  // The Marketplace's own access check is asked here once it exists.
+  const social = await socialAccess(sql, player.id);
+  if (social.ok || social.code === "suspended") return true;
+  const market = await marketAccess(sql, player.id);
+  if (market.ok || market.code === "suspended") return true;
   return fail(404, "module_off");
 }
 

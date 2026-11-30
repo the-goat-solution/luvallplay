@@ -140,7 +140,7 @@ const SEMANTIC = ["primary", "on-primary", "accent", "on-accent", "surface", "su
 // nav-size and head-size: the shell's. club and on-club: components/ClubTag.tsx. The rest: per-element values set
 // inline by components/Stage.tsx and the stage screens (a confetti piece's place and colour, a meter's value, a stagger index),
 // and the fold's width on a foldable opened like a book (styles/stage.css).
-const LOCAL = ["nav-size", "head-size", "club", "on-club", "x", "delay", "turn", "drift", "c", "v", "i", "h", "fold", "seg-0-left", "seg-0-right", "seg-0-width", "seg-1-left", "seg-1-right", "seg-1-width", "side-item", "side-pad", "side-w", "side-safe", "side-edge", "side-column", "side-bottom", "side-nav-h", "pull", "ptr", "ptr-top"];
+const LOCAL = ["nav-size", "head-size", "club", "on-club", "x", "delay", "turn", "drift", "c", "v", "i", "h", "fold", "seg-0-left", "seg-0-right", "seg-0-width", "seg-1-left", "seg-1-right", "seg-1-width", "side-item", "side-pad", "side-w", "side-safe", "side-edge", "side-column", "side-bottom", "side-nav-h", "pull", "ptr", "ptr-top", "status-bottom"];
 
 /** Each `animation:` (other than none) that isn't inside an @media (prefers-reduced-motion: no-preference) block. */
 function unguardedAnimations(css: string): string[] {
@@ -192,7 +192,7 @@ describe("the stylesheet's rules", () => {
     const system = [...read("../../../packages/ui/src/system.css").matchAll(/^\s*--([a-z0-9-]+):/gm)].map((m) => m[1]);
     // Set on an element by components/ClubTag.tsx: a club's own colour, beside the page's theme.
     // The side capsules on iPhone Duo's outer display: their sizes and the column they float in.
-    const local = ["nav-size", "head-size", "club", "on-club", "side-item", "side-pad", "side-w", "side-safe", "side-edge", "side-column", "side-bottom", "side-nav-h", "pull", "ptr", "ptr-top"];
+    const local = ["nav-size", "head-size", "club", "on-club", "side-item", "side-pad", "side-w", "side-safe", "side-edge", "side-column", "side-bottom", "side-nav-h", "pull", "ptr", "ptr-top", "status-bottom"];
     for (const t of tokens) assert.ok(semantic.includes(t) || system.includes(t) || local.includes(t), `--${t} is not a semantic or system token`);
   });
   test("the design system's colours are derived from the semantic tokens (bar the brand mark's coral and the success green)", () => {

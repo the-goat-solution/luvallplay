@@ -486,6 +486,12 @@ html[data-theme="dark"] .button-apple { background: white; border-color: white; 
   box-shadow: var(--shadow-2);
 }
 .shell[data-nav="side"] .top-actions { top: auto; bottom: calc(var(--side-bottom) + var(--side-nav-h) + 8px); z-index: 30; }
+/* The shell reports the system's status column (lib/native/status.ts): the messages and picture then stand just under it,
+   wherever it ends now, and never lower than still leaves the tabs their place. Without a report, above the tabs, as above. */
+:root[data-status="rail"] .shell[data-nav="side"] .top-actions {
+  top: min(calc(var(--status-bottom) + 8px), calc(100dvh - var(--side-bottom) - var(--side-nav-h) - 8px - 108px));
+  bottom: auto; transition: top 0.3s cubic-bezier(0.2, 0, 0, 1);
+}
 .shell[data-nav="side"] .shell-nav { grid-area: auto; inset: auto var(--side-edge) var(--side-bottom) auto; z-index: 20; overflow: visible; }
 
 .shell[data-nav="side"] .head-icon { width: var(--side-item); height: var(--side-item); color: var(--ink); }

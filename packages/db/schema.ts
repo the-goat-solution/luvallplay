@@ -622,22 +622,29 @@ export const player_photos = pgTable("player_photos", {
 	safesearch: jsonb(),
 	caption: text(),
 	featured: boolean().default(false).notNull(),
-	consent_at: timestamp({ withTimezone: true, mode: 'string' }).notNull(),
+	// The "share this in the Gallery" tick. Empty only for a post's or a listing's photo (0025).
+	consent_at: timestamp({ withTimezone: true, mode: 'string' }),
 	reviewed_at: timestamp({ withTimezone: true, mode: 'string' }),
 	reviewed_by: text(),
 	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 	deleted_at: timestamp({ withTimezone: true, mode: 'string' }),
 	// Phase 3 step 2: the club that owns the row. Nullable with a default until step 10.
 	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull().references(() => tenants.id, { onDelete: "restrict" }),
+	// 0025: what the photo is for. Only 'gallery' photos join the Gallery.
+	purpose: text().default('gallery').notNull(),
 }, (table) => [
 	index("player_photos_player_idx").using("btree", table.player_id.asc().nullsLast(), table.created_at.desc().nullsFirst()),
 	index("player_photos_status_idx").using("btree", table.status.asc().nullsLast(), table.created_at.desc().nullsFirst()),
+	// 0025: one stored file is one photo, for posts and listings (not the Gallery's rows).
+	uniqueIndex("player_photos_file_key").using("btree", table.display_url.asc().nullsLast()).where(sql`(purpose <> 'gallery'::text)`),
 	foreignKey({
 			columns: [table.player_id],
 			foreignColumns: [players.id],
 			name: "player_photos_player_id_fkey"
 		}).onDelete("restrict"),
 	check("player_photos_status_check", sql`status = ANY (ARRAY['pending'::text, 'approved'::text, 'needs_review'::text, 'rejected'::text, 'hidden'::text])`),
+	check("player_photos_purpose_check", sql`purpose = ANY (ARRAY['gallery'::text, 'social'::text, 'market'::text])`),
+	check("player_photos_gallery_consent_check", sql`(purpose <> 'gallery'::text) OR (consent_at IS NOT NULL)`),
 ]);
 
 export const player_sessions = pgTable("player_sessions", {
@@ -1846,4 +1853,237 @@ export const usage_counters = pgTable("usage_counters", {
 	check("usage_counters_metric_check", sql`metric ~ '^[a-z][a-z0-9_.]*$'::text`),
 	check("usage_counters_period_check", sql`EXTRACT(day FROM period) = 1`),
 	check("usage_counters_quantity_check", sql`quantity >= 0`),
+]);
+
+// ── Social and moderation (lane S; migration 0023). Platform-wide: no
+// tenant_id and no row-level security. A row in one club's space says so in
+// club_id. ──
+
+// A person's opt-in social profile. public_id is what other people see.
+export const social_profiles = pgTable("social_profiles", {
+	player_id: integer().primaryKey().notNull(),
+	public_id: text().notNull(),
+	display_name: text().notNull(),
+	bio: text(),
+	visibility: text().default('club').notNull(),
+	adult_confirmed_at: timestamp({ withTimezone: true, mode: 'string' }).notNull(),
+	rules_version: text().notNull(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "social_profiles_player_id_fkey" }).onDelete("restrict"),
+	unique("social_profiles_public_id_key").on(table.public_id),
+	check("social_profiles_public_id_check", sql`public_id ~ '^[0-9A-Za-z]{12}$'::text`),
+	check("social_profiles_display_name_check", sql`char_length(display_name) BETWEEN 1 AND 40`),
+	check("social_profiles_bio_check", sql`char_length(bio) <= 160`),
+	check("social_profiles_visibility_check", sql`visibility = ANY (ARRAY['club'::text, 'everyone'::text])`),
+	check("social_profiles_rules_version_check", sql`char_length(rules_version) BETWEEN 1 AND 20`),
+]);
+
+export const social_follows = pgTable("social_follows", {
+	follower_id: integer().notNull(),
+	followee_id: integer().notNull(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("social_follows_followee_id_idx").using("btree", table.followee_id.asc().nullsLast()),
+	foreignKey({ columns: [table.follower_id], foreignColumns: [players.id], name: "social_follows_follower_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.followee_id], foreignColumns: [players.id], name: "social_follows_followee_id_fkey" }).onDelete("restrict"),
+	primaryKey({ columns: [table.follower_id, table.followee_id], name: "social_follows_pkey" }),
+	check("social_follows_not_self_check", sql`follower_id <> followee_id`),
+]);
+
+// A post in one club's space. Automatic posts carry ref_key, unique per author and kind.
+export const social_posts = pgTable("social_posts", {
+	id: bigserial({ mode: "number" }).primaryKey().notNull(),
+	author_id: integer().notNull(),
+	club_id: integer().notNull(),
+	kind: text().notNull(),
+	body: text(),
+	ref_key: text(),
+	photo_id: integer(),
+	state: text().default('visible').notNull(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("social_posts_created_idx").using("btree", table.created_at.desc().nullsFirst(), table.id.desc().nullsFirst()),
+	index("social_posts_club_created_idx").using("btree", table.club_id.asc().nullsLast(), table.created_at.desc().nullsFirst(), table.id.desc().nullsFirst()),
+	index("social_posts_author_created_idx").using("btree", table.author_id.asc().nullsLast(), table.created_at.desc().nullsFirst(), table.id.desc().nullsFirst()),
+	// One post per side of a match, whoever of the pair writes it.
+	uniqueIndex("social_posts_match_ref_key").using("btree", table.ref_key.asc().nullsLast()).where(sql`(kind = 'match'::text)`),
+	// 0025: one photo is in at most one post.
+	uniqueIndex("social_posts_photo_id_key").using("btree", table.photo_id.asc().nullsLast()).where(sql`(photo_id IS NOT NULL)`),
+	foreignKey({ columns: [table.author_id], foreignColumns: [players.id], name: "social_posts_author_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.club_id], foreignColumns: [tenants.id], name: "social_posts_club_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.photo_id], foreignColumns: [player_photos.id], name: "social_posts_photo_id_fkey" }).onDelete("restrict"),
+	unique("social_posts_author_kind_ref_key").on(table.author_id, table.kind, table.ref_key),
+	check("social_posts_kind_check", sql`kind = ANY (ARRAY['match'::text, 'rank_up'::text, 'photo'::text, 'text'::text])`),
+	check("social_posts_state_check", sql`state = ANY (ARRAY['visible'::text, 'held'::text, 'hidden'::text, 'removed'::text])`),
+	check("social_posts_body_check", sql`char_length(body) <= 500`),
+	check("social_posts_ref_key_check", sql`char_length(ref_key) BETWEEN 1 AND 80`),
+	check("social_posts_text_has_body_check", sql`kind <> 'text'::text OR (body IS NOT NULL AND char_length(body) >= 1)`),
+	check("social_posts_auto_has_key_check", sql`(kind <> ALL (ARRAY['match'::text, 'rank_up'::text])) OR ref_key IS NOT NULL`),
+]);
+
+export const social_comments = pgTable("social_comments", {
+	id: bigserial({ mode: "number" }).primaryKey().notNull(),
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	post_id: bigint({ mode: "number" }).notNull(),
+	author_id: integer().notNull(),
+	body: text().notNull(),
+	state: text().default('visible').notNull(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("social_comments_post_idx").using("btree", table.post_id.asc().nullsLast(), table.created_at.asc().nullsLast(), table.id.asc().nullsLast()),
+	index("social_comments_author_id_idx").using("btree", table.author_id.asc().nullsLast()),
+	foreignKey({ columns: [table.post_id], foreignColumns: [social_posts.id], name: "social_comments_post_id_fkey" }).onDelete("cascade"),
+	foreignKey({ columns: [table.author_id], foreignColumns: [players.id], name: "social_comments_author_id_fkey" }).onDelete("restrict"),
+	check("social_comments_body_check", sql`char_length(body) BETWEEN 1 AND 300`),
+	check("social_comments_state_check", sql`state = ANY (ARRAY['visible'::text, 'held'::text, 'hidden'::text, 'removed'::text])`),
+]);
+
+export const social_kudos = pgTable("social_kudos", {
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	post_id: bigint({ mode: "number" }).notNull(),
+	player_id: integer().notNull(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("social_kudos_player_id_idx").using("btree", table.player_id.asc().nullsLast()),
+	foreignKey({ columns: [table.post_id], foreignColumns: [social_posts.id], name: "social_kudos_post_id_fkey" }).onDelete("cascade"),
+	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "social_kudos_player_id_fkey" }).onDelete("restrict"),
+	primaryKey({ columns: [table.post_id, table.player_id], name: "social_kudos_pkey" }),
+]);
+
+// A club switches a person off in its own space.
+export const social_club_bans = pgTable("social_club_bans", {
+	club_id: integer().notNull(),
+	player_id: integer().notNull(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	created_by: integer(),
+}, (table) => [
+	index("social_club_bans_player_id_idx").using("btree", table.player_id.asc().nullsLast()),
+	foreignKey({ columns: [table.club_id], foreignColumns: [tenants.id], name: "social_club_bans_club_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "social_club_bans_player_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.created_by], foreignColumns: [players.id], name: "social_club_bans_created_by_fkey" }).onDelete("restrict"),
+	primaryKey({ columns: [table.club_id, table.player_id], name: "social_club_bans_pkey" }),
+]);
+
+// One person blocks another (shared with the Marketplace).
+export const user_blocks = pgTable("user_blocks", {
+	blocker_id: integer().notNull(),
+	blocked_id: integer().notNull(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("user_blocks_blocked_id_idx").using("btree", table.blocked_id.asc().nullsLast()),
+	foreignKey({ columns: [table.blocker_id], foreignColumns: [players.id], name: "user_blocks_blocker_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.blocked_id], foreignColumns: [players.id], name: "user_blocks_blocked_id_fkey" }).onDelete("restrict"),
+	primaryKey({ columns: [table.blocker_id, table.blocked_id], name: "user_blocks_pkey" }),
+	check("user_blocks_not_self_check", sql`blocker_id <> blocked_id`),
+]);
+
+// A moderator's decisions about a person. Insert only (the app's role can't
+// update or delete); the latest row wins. player_id and created_by have no
+// foreign key on purpose: the row outlives the account. The email and phone
+// are kept only as keyed indexes.
+export const player_suspensions = pgTable("player_suspensions", {
+	// The database gives the id (GENERATED ALWAYS); the app's role can't write it or created_at.
+	id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+	player_id: integer(),
+	action: text().default('suspend').notNull(),
+	scope: text().notNull(),
+	until: timestamp({ withTimezone: true, mode: 'string' }),
+	reason_code: text().notNull(),
+	email_index: text(),
+	phone_index: text(),
+	index_kid: text(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	created_by: integer(),
+}, (table) => [
+	index("player_suspensions_player_idx").using("btree", table.player_id.asc().nullsLast(), table.id.desc().nullsFirst()).where(sql`(player_id IS NOT NULL)`),
+	index("player_suspensions_email_index_idx").using("btree", table.email_index.asc().nullsLast(), table.id.desc().nullsFirst()).where(sql`(email_index IS NOT NULL)`),
+	index("player_suspensions_phone_index_idx").using("btree", table.phone_index.asc().nullsLast(), table.id.desc().nullsFirst()).where(sql`(phone_index IS NOT NULL)`),
+	check("player_suspensions_action_check", sql`action = ANY (ARRAY['suspend'::text, 'unsuspend'::text])`),
+	check("player_suspensions_scope_check", sql`scope = ANY (ARRAY['social'::text, 'market'::text, 'all'::text])`),
+	check("player_suspensions_reason_code_check", sql`reason_code ~ '^[a-z][a-z0-9_]{0,39}$'::text`),
+	check("player_suspensions_email_index_check", sql`email_index ~ '^[A-Za-z0-9_-]{43}$'::text`),
+	check("player_suspensions_phone_index_check", sql`phone_index ~ '^[A-Za-z0-9_-]{43}$'::text`),
+	check("player_suspensions_index_kid_check", sql`(index_kid IS NOT NULL) = (email_index IS NOT NULL OR phone_index IS NOT NULL)`),
+	check("player_suspensions_names_someone_check", sql`player_id IS NOT NULL OR email_index IS NOT NULL OR phone_index IS NOT NULL`),
+	check("player_suspensions_unsuspend_has_no_end_check", sql`action <> 'unsuspend'::text OR until IS NULL`),
+	check("player_suspensions_unsuspend_names_account_check", sql`action <> 'unsuspend'::text OR (player_id IS NOT NULL AND email_index IS NULL AND phone_index IS NULL)`),
+]);
+
+// A report about a profile, a post or a comment (later a listing or a
+// question). It names the target by type and id and holds no content; the
+// reporter's words are kept only sealed. target_id and handled_by have no
+// foreign key: the report outlives its target and its moderator's account.
+export const content_reports = pgTable("content_reports", {
+	id: bigserial({ mode: "number" }).primaryKey().notNull(),
+	reporter_id: integer(),
+	target_type: text().notNull(),
+	target_id: bigint({ mode: "number" }).notNull(),
+	club_id: integer(),
+	reason: text().notNull(),
+	severity: text().notNull(),
+	queue: text().notNull(),
+	details_sealed: text(),
+	status: text().default('open').notNull(),
+	due_at: timestamp({ withTimezone: true, mode: 'string' }).notNull(),
+	alerted_at: timestamp({ withTimezone: true, mode: 'string' }),
+	handled_by: integer(),
+	handled_at: timestamp({ withTimezone: true, mode: 'string' }),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	// The moderators were emailed that it went past its deadline (0026).
+	escalation_alerted_at: timestamp({ withTimezone: true, mode: 'string' }),
+}, (table) => [
+	uniqueIndex("content_reports_one_open_idx").using("btree", table.reporter_id.asc().nullsLast(), table.target_type.asc().nullsLast(), table.target_id.asc().nullsLast()).where(sql`(status = 'open'::text)`),
+	index("content_reports_status_due_idx").using("btree", table.status.asc().nullsLast(), table.due_at.asc().nullsLast()),
+	index("content_reports_club_idx").using("btree", table.club_id.asc().nullsLast(), table.status.asc().nullsLast(), table.due_at.asc().nullsLast()).where(sql`(club_id IS NOT NULL)`),
+	index("content_reports_target_idx").using("btree", table.target_type.asc().nullsLast(), table.target_id.asc().nullsLast()),
+	foreignKey({ columns: [table.reporter_id], foreignColumns: [players.id], name: "content_reports_reporter_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.club_id], foreignColumns: [tenants.id], name: "content_reports_club_id_fkey" }).onDelete("restrict"),
+	check("content_reports_target_type_check", sql`target_type = ANY (ARRAY['profile'::text, 'post'::text, 'comment'::text, 'listing'::text, 'question'::text])`),
+	check("content_reports_reason_check", sql`reason = ANY (ARRAY['spam'::text, 'harassment'::text, 'hate'::text, 'sexual'::text, 'violence'::text, 'self_harm'::text, 'child_safety'::text, 'scam'::text, 'prohibited_item'::text, 'other'::text])`),
+	check("content_reports_severity_check", sql`severity = ANY (ARRAY['normal'::text, 'serious'::text])`),
+	check("content_reports_queue_check", sql`queue = ANY (ARRAY['club'::text, 'platform'::text])`),
+	check("content_reports_status_check", sql`status = ANY (ARRAY['open'::text, 'actioned'::text, 'dismissed'::text])`),
+	check("content_reports_serious_is_platform_check", sql`severity <> 'serious'::text OR queue = 'platform'::text`),
+	check("content_reports_club_queue_has_club_check", sql`queue <> 'club'::text OR club_id IS NOT NULL`),
+	check("content_reports_handled_check", sql`(status = 'open'::text) = (handled_at IS NULL)`),
+	check("content_reports_details_sealed_check", sql`details_sealed ~ '^v1\\.[a-z0-9-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$'::text`),
+]);
+
+// Everything a moderator does, one row each. Insert only (the app's role
+// can't update or delete). Ids and a short reason, never content. actor_id
+// has no foreign key on purpose: the record outlives the account.
+export const moderation_actions = pgTable("moderation_actions", {
+	// The database gives the id (GENERATED ALWAYS); the app's role can't write it or created_at.
+	id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+	actor_id: integer(),
+	target_type: text().notNull(),
+	target_id: bigint({ mode: "number" }).notNull(),
+	action: text().notNull(),
+	reason: text(),
+	report_id: bigint({ mode: "number" }),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	// The club whose admin acted; null: a platform moderator (or the system) (0026).
+	club_id: integer(),
+}, (table) => [
+	index("moderation_actions_target_idx").using("btree", table.target_type.asc().nullsLast(), table.target_id.asc().nullsLast(), table.id.desc().nullsFirst()),
+	index("moderation_actions_report_id_idx").using("btree", table.report_id.asc().nullsLast()).where(sql`(report_id IS NOT NULL)`),
+	foreignKey({ columns: [table.report_id], foreignColumns: [content_reports.id], name: "moderation_actions_report_id_fkey" }).onDelete("restrict"),
+	check("moderation_actions_target_type_check", sql`target_type = ANY (ARRAY['profile'::text, 'post'::text, 'comment'::text, 'listing'::text, 'question'::text])`),
+	check("moderation_actions_action_check", sql`action = ANY (ARRAY['hide'::text, 'restore'::text, 'remove'::text, 'suspend'::text, 'unsuspend'::text, 'club_ban'::text, 'club_unban'::text, 'dismiss'::text])`),
+	check("moderation_actions_reason_check", sql`char_length(reason) >= 1 AND char_length(reason) <= 200`),
+]);
+
+// For a child_safety report: a sealed copy of the content as it was when
+// reported, and the author's account id (no foreign key: it stands when the
+// account goes). Insert only.
+export const moderation_evidence = pgTable("moderation_evidence", {
+	report_id: bigint({ mode: "number" }).primaryKey().notNull(),
+	sealed: text().notNull(),
+	author_player_id: integer(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	foreignKey({ columns: [table.report_id], foreignColumns: [content_reports.id], name: "moderation_evidence_report_id_fkey" }).onDelete("restrict"),
+	check("moderation_evidence_sealed_check", sql`sealed ~ '^v1\\.[a-z0-9-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$'::text`),
 ]);

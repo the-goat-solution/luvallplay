@@ -90,6 +90,23 @@ function serviceWorker(): Plugin {
   };
 }
 
+/**
+ * The first screen's own modules, by name, gathered into one `shell` chunk:
+ * the frame, icons, club tags, formatting, the sign-in helpers, the app's
+ * store and hooks, the API client, the English words. Nothing else goes in
+ * with them (see codeSplitting below).
+ */
+const SHELL_MODULES = new RegExp(
+  [
+    String.raw`apps[\\/]app[\\/]src[\\/](app|hooks|Frame)\.tsx?$`,
+    String.raw`apps[\\/]app[\\/]src[\\/]lib[\\/](next-path|board-search|signin-errors|install|focus|format|native[\\/](platform|secure-storage)|api-host|storage|store|build|offline|messages|modules|window-class|theme|club-fonts|home)\.tsx?$`,
+    String.raw`apps[\\/]app[\\/]src[\\/](components[\\/](ClubTag|Icon)|screens[\\/]arena[\\/]versus-store)\.tsx?$`,
+    String.raw`packages[\\/]api[\\/]src[\\/](routes\.gen|path|client|client\.gen)\.ts$`,
+    String.raw`packages[\\/]i18n[\\/]src[\\/](app-en|format)\.ts$`,
+    String.raw`packages[\\/]core[\\/]src[\\/](safe-next|money)\.ts$`,
+  ].join("|"),
+);
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "VITE_");
   return {
@@ -101,7 +118,23 @@ export default defineConfig(({ mode }) => {
       sourcemap: false,
       // The router in one piece: every screen loads it, and split up by which screen
       // uses which hook it cost the first screen most of a kilobyte in chunk overhead.
-      rolldownOptions: { output: { codeSplitting: { groups: [{ name: "router", test: /node_modules[\\/]@tanstack[\\/](react-router|router-core|history)[\\/]/ }] } } },
+      // TanStack Query likewise. The same for the app's own small modules every first
+      // screen needs (SHELL_MODULES): as a dozen shared chunks they cost about 2 KB more
+      // than as one (checked with `pnpm budget`). The shell group takes only the modules
+      // it names (includeDependenciesRecursively: false): what they import stays where
+      // the bundler puts it, so a new import can't pull a lazy screen's code (Social's
+      // words, say) into the first screen.
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              { name: "router", test: /node_modules[\\/]@tanstack[\\/](react-router|router-core|history)[\\/]/ },
+              { name: "query", test: /node_modules[\\/]@tanstack[\\/](react-query|query-core)[\\/]/ },
+              { name: "shell", includeDependenciesRecursively: false, test: SHELL_MODULES },
+            ],
+          },
+        },
+      },
     },
     server: { port: 5173, strictPort: true, proxy: { "/api": "http://localhost:3000" } },
     preview: { port: 4173, strictPort: true },

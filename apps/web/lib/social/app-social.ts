@@ -1,0 +1,261 @@
+// The players' app's Social (/api/v1/app/social/…, Social plan, Task 5):
+// lib/social/** in the contract's shape (packages/api, "social.*"), and the
+// access checks every `social.*` and `moderation.*` route passes to appRoute.
+//
+// Access is asked by the wrapper right after the session and BEFORE the
+// limiter, the path, the query and the body (lib/app-api.ts, `access`):
+// - `socialGate`: 404 module_off without Social (no club of the person's has
+//   it on, on this deployment's switch); 403 suspended when suspended.
+// - `socialMeGate`: the same, but a suspended person is let through to
+//   social.me, which tells them so.
+// - `moderationGate` (reporting, blocking): Social OR the Marketplace. A
+//   suspended person may still report and block. The Marketplace isn't built
+//   yet, so today this is "has a club with Social".
+//
+// The libraries ask socialAccess again themselves; that second look is what
+// they decide by. Anything the person can't see is 404 not_found, the same
+// answer, body included, as an id nobody has (the wrapper gives the same for
+// a path id that can't be valid).
+import { SOCIAL_LIMITS, COMMUNITY_RULES_VERSION, dueBy, isReportReason, severityOf } from "@luvallplay/core/social";
+import { type AccessAsk, AppApiError, type AppSession, fail } from "../app-api";
+import { sql } from "../database";
+import type { Player } from "../player-db";
+import { block, listBlocked, unblock } from "../moderation/blocks.ts";
+import { sendModerationAlert } from "../moderation/alerts.ts";
+import { fileReport } from "../moderation/reports.ts";
+import { moderationSeal } from "../moderation/seal.ts";
+import { socialAccess, type SocialAccess } from "./access.ts";
+import { addComment, deleteComment, listComments, setKudos } from "./comments.ts";
+import { feed, onePost, profilePosts, type FeedCursor } from "./feed.ts";
+import { follow, unfollow } from "./follows.ts";
+import { registerSocialPhoto, socialPhotoUploadAnswer } from "./photos.ts";
+import { createPost, deletePost } from "./posts.ts";
+import { getProfile, joinSocial, updateProfile } from "./profiles.ts";
+
+export type SocialOn = Extract<SocialAccess, { ok: true }>;
+
+/** The access check of every `social.*` endpoint but social.me. */
+export async function socialGate({ player }: AccessAsk): Promise<SocialOn | AppApiError> {
+  const access = await socialAccess(sql, player.id);
+  if (access.ok) return access;
+  return access.code === "suspended" ? fail(403, "suspended") : fail(404, "module_off");
+}
+
+/** social.me's: someone suspended is answered (access "suspended"), anyone without Social isn't. */
+export async function socialMeGate({ player }: AccessAsk): Promise<SocialAccess | AppApiError> {
+  const access = await socialAccess(sql, player.id);
+  return access.ok || access.code === "suspended" ? access : fail(404, "module_off");
+}
+
+/**
+ * The access check of every `moderation.*` endpoint: Social or the
+ * Marketplace (through the moderation module, which is on for a club when
+ * either is). A suspension doesn't close it.
+ */
+export async function moderationGate({ player }: AccessAsk): Promise<true | AppApiError> {
+  const access = await socialAccess(sql, player.id);
+  if (access.ok || access.code === "suspended") return true;
+  // The Marketplace's own access check is asked here once it exists.
+  return fail(404, "module_off");
+}
+
+/**
+ * The limiter's key for a pair of writes that undo each other (follow and
+ * unfollow, a post and deleting it, a comment and deleting it, kudos and
+ * taking them back): both routes count under the first one's id, the key
+ * appRoute would give that endpoint on its own, so the pair has one limit
+ * (the contract gives both the same) and not two.
+ */
+export const pairKey = (id: "social.follow" | "social.post" | "social.comment" | "social.kudos") => (ip: string, session: AppSession | null) =>
+  `app:${id}:${session ? `p${session.player.id}` : ip}`;
+
+/** A library refusal as the contract's error. */
+function refuse(code: string, statuses: Record<string, number>): AppApiError {
+  return fail(statuses[code] ?? 400, code);
+}
+const PROFILE_STATUS: Record<string, number> = { module_off: 404, suspended: 403, rules_outdated: 409, not_joined: 409 };
+
+// ── Profiles ────────────────────────────────────────────────────────────────
+
+export async function socialMe(access: SocialAccess) {
+  const on = access.ok ? access : null;
+  const clubs = on
+    ? (await sql.query(`SELECT id, slug, name FROM tenants WHERE id = ANY($1::int[]) ORDER BY id`, [on.clubIds])).rows.map((r) => ({ id: Number(r.id), slug: String(r.slug), name: String(r.name) }))
+    : [];
+  return {
+    access: on ? ("on" as const) : ("suspended" as const),
+    profile: on?.profile ?? null,
+    rulesVersion: COMMUNITY_RULES_VERSION,
+    rulesCurrent: on?.rulesCurrent ?? false,
+    clubs,
+    limits: { displayName: SOCIAL_LIMITS.displayName, bio: SOCIAL_LIMITS.bio, post: SOCIAL_LIMITS.post, comment: SOCIAL_LIMITS.comment, reportDetails: SOCIAL_LIMITS.reportDetails },
+    ...safetyContactOf(process.env),
+  };
+}
+
+/**
+ * The published safety contact (SAFETY_CONTACT_EMAIL), when it is exactly one
+ * address: the same rule as the website's child-safety page
+ * (apps/site/lib/site.ts, safetyContact). Nothing otherwise: older apps and
+ * the answer's shape without it stay as they were.
+ */
+export function safetyContactOf(env: Record<string, string | undefined>): { safetyContact?: string } {
+  const own = (env.SAFETY_CONTACT_EMAIL ?? "").trim();
+  return /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(own) ? { safetyContact: own } : {};
+}
+
+export async function socialJoin(player: Player, body: { displayName: string; bio?: string | null; visibility: string; adultConfirmed: boolean; rulesVersion: string }) {
+  const r = await joinSocial(sql, player.id, body);
+  return r.ok ? { profile: r.value } : refuse(r.code, PROFILE_STATUS);
+}
+
+export async function socialUpdate(player: Player, body: { displayName?: string; bio?: string | null; visibility?: string }) {
+  const r = await updateProfile(sql, player.id, body);
+  return r.ok ? { profile: r.value } : refuse(r.code, PROFILE_STATUS);
+}
+
+export async function socialPerson(player: Player, publicId: string) {
+  const r = await getProfile(sql, player.id, publicId);
+  return r.ok ? { profile: r.value } : fail(404, "not_found");
+}
+
+export async function socialFollow(player: Player, publicId: string) {
+  const r = await follow(sql, player.id, publicId);
+  return r.ok ? { ok: true as const } : refuse(r.code, { not_found: 404, self: 400, not_joined: 409 });
+}
+
+export async function socialUnfollow(player: Player, publicId: string) {
+  await unfollow(sql, player.id, publicId);
+  return { ok: true as const };
+}
+
+// ── The feed ────────────────────────────────────────────────────────────────
+
+/** A page's cursor from the query: both halves or neither. */
+function cursorOf(query: { before?: string; beforeId?: number } | undefined): FeedCursor | null | AppApiError {
+  const before = query?.before;
+  const beforeId = query?.beforeId;
+  if (before === undefined && beforeId === undefined) return null;
+  if (before === undefined || beforeId === undefined) return fail(400, "bad_request");
+  return { before, beforeId };
+}
+
+/** The club ids named by `club` (slugs, comma-separated). A slug nobody has names nothing. */
+async function clubIdsOf(slugs: string): Promise<number[]> {
+  const list = [...new Set(slugs.split(","))];
+  const { rows } = await sql.query(`SELECT id FROM tenants WHERE slug = ANY($1::text[])`, [list]);
+  return rows.map((r) => Number(r.id));
+}
+
+export async function socialFeed(player: Player, query: { before?: string; beforeId?: number; club?: string } | undefined) {
+  const cursor = cursorOf(query);
+  if (cursor instanceof AppApiError) return cursor;
+  // Narrowed to some clubs' spaces: the library keeps only those where the person has Social.
+  const clubs = query?.club === undefined ? undefined : await clubIdsOf(query.club);
+  return feed(sql, player.id, cursor, undefined, clubs === undefined ? {} : { clubs });
+}
+
+export async function socialPersonPosts(player: Player, publicId: string, query: { before?: string; beforeId?: number } | undefined) {
+  const cursor = cursorOf(query);
+  if (cursor instanceof AppApiError) return cursor;
+  const r = await profilePosts(sql, player.id, publicId, cursor);
+  return r.ok ? r.value : fail(404, "not_found");
+}
+
+// ── Posts, comments, kudos ──────────────────────────────────────────────────
+
+export async function socialCreatePost(player: Player, body: { clubId: number; body?: string | null; photoId?: number | null }) {
+  const r = await createPost(sql, player.id, body);
+  return r.ok ? { post: r.value } : refuse(r.code, { not_member: 403, not_joined: 409, photo_not_found: 404, rate_limited: 429 });
+}
+
+export async function socialGetPost(player: Player, postId: number) {
+  const r = await onePost(sql, player.id, postId);
+  return r.ok ? { post: r.value } : fail(404, "not_found");
+}
+
+export async function socialDeletePost(player: Player, postId: number) {
+  const r = await deletePost(sql, player.id, postId);
+  return r.ok ? { ok: true as const } : fail(404, "not_found");
+}
+
+export async function socialComments(player: Player, postId: number) {
+  const r = await listComments(sql, player.id, postId);
+  return r.ok ? { comments: r.value } : fail(404, "not_found");
+}
+
+export async function socialAddComment(player: Player, postId: number, body: string) {
+  const r = await addComment(sql, player.id, postId, body);
+  return r.ok ? { comment: r.value } : refuse(r.code, { not_found: 404, not_joined: 409, rate_limited: 429 });
+}
+
+export async function socialDeleteComment(player: Player, commentId: number) {
+  const r = await deleteComment(sql, player.id, commentId);
+  return r.ok ? { ok: true as const } : fail(404, "not_found");
+}
+
+export async function socialKudos(player: Player, postId: number, on: boolean) {
+  const r = await setKudos(sql, player.id, postId, on);
+  return r.ok ? r.value : refuse(r.code, { not_found: 404, not_joined: 409 });
+}
+
+// ── A post's photo ──────────────────────────────────────────────────────────
+
+/** The club must be one where the person has Social (the library checks membership only). */
+const socialClub = (access: SocialOn, clubId: number) => access.clubIds.includes(clubId);
+
+export async function socialPhotoUpload(request: Request, player: Player, access: SocialOn, clubId: number, body: unknown) {
+  if (!socialClub(access, clubId)) return fail(403, "not_member");
+  const r = await socialPhotoUploadAnswer(sql, request, player.id, { clubId, purpose: "social" }, body);
+  // The library answers in the contract's codes (lib/social/photos.ts); a store's message never reaches here.
+  if (r.status !== 200) return fail(r.status, String(r.json.error ?? "invalid"));
+  return r.json;
+}
+
+export async function socialPhotoAdd(player: Player, access: SocialOn, clubId: number, body: { url: string; width: number | null; height: number | null; bytes: number }) {
+  if (!socialClub(access, clubId)) return fail(403, "not_member");
+  const r = await registerSocialPhoto(sql, player.id, { clubId, purpose: "social", ...body });
+  return r.ok ? r.value : refuse(r.code, { invalid: 400, not_member: 403, rate_limited: 429, duplicate: 409 });
+}
+
+// ── Reports and blocks (moderation.*) ───────────────────────────────────────
+// Importing ./posts.ts and ./comments.ts (above) is what registers posts and
+// comments as report targets; profiles are registered by reports.ts itself.
+
+const ROW_ID = /^[1-9][0-9]{0,15}$/;
+
+export async function moderationReport(player: Player, body: { targetType: string; targetId: string | number; reason: string; details?: string | null }) {
+  // A post's or a comment's number may come as text; a profile's public id is text.
+  const targetId = body.targetType !== "profile" && typeof body.targetId === "string" && ROW_ID.test(body.targetId) ? Number(body.targetId) : body.targetId;
+  const r = await fileReport(sql, moderationSeal(), {
+    reporterId: player.id,
+    targetType: body.targetType as Parameters<typeof fileReport>[2]["targetType"],
+    targetId,
+    reason: body.reason as Parameters<typeof fileReport>[2]["reason"],
+    details: body.details ?? null,
+  });
+  // A new serious report: the platform's moderators are told at once (its reason and number, never words).
+  // A failed email doesn't fail the report: the deadlines job alerts again at three quarters of its 12 hours.
+  if (r.ok && isReportReason(body.reason) && severityOf(body.reason) === "serious") {
+    await sendModerationAlert({ serious: [{ id: r.value.id, reason: body.reason, dueAt: dueBy(new Date(), "serious").toISOString() }], nearing: [], escalated: [] }).catch((e) =>
+      console.error(`[moderation] the serious-report email failed: ${(e as Error)?.name ?? "Error"}`),
+    );
+  }
+  // A repeat of the person's own open report is the report they already made.
+  if (r.ok || r.code === "duplicate") return { ok: true as const };
+  return refuse(r.code, { not_found: 404 });
+}
+
+export async function moderationBlocks(player: Player) {
+  return { blocked: await listBlocked(sql, player.id) };
+}
+
+export async function moderationBlock(player: Player, publicId: string) {
+  const r = await block(sql, player.id, publicId);
+  return r.ok ? { ok: true as const } : fail(404, "not_found");
+}
+
+export async function moderationUnblock(player: Player, publicId: string) {
+  await unblock(sql, player.id, publicId);
+  return { ok: true as const };
+}

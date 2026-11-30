@@ -3,6 +3,11 @@
 // Blob store, only into the player's own folder, only images, at most 20 a
 // day), registering an uploaded photo (SafeSearch, then the Gallery, an
 // admin's review or hidden, with the admins emailed), and deleting one.
+//
+// These are the Gallery's photos. Photos for Social posts and Marketplace
+// listings (lib/social/photos.ts) use the same upload answer and the same
+// own-folder check with their own folder and their own daily count, and are
+// never registered here.
 import { revalidatePath } from "next/cache";
 import { issueSignedToken } from "@vercel/blob";
 import { handleUpload, handleUploadPresigned, type HandleUploadBody, type HandleUploadPresignedBody } from "@vercel/blob/client";
@@ -20,17 +25,33 @@ const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const MAX_BYTES = 25 * 1024 * 1024;
 const VALID_MS = 10 * 60 * 1000;
 
+/** The store's top folder for Gallery photos: photos/<player id>/… */
+export const GALLERY_FOLDER = "photos";
+const FOLDER = /^[a-z][a-z0-9-]*$/;
+
+/**
+ * Where an upload may go and whether it may go at all. `folder` is a top
+ * folder of the store, a plain name from the code. `refuse` answers the
+ * reason to say no (a daily limit), or null.
+ */
+export type UploadRules = { folder: string; refuse: () => Promise<string | null> };
+
 /**
  * Answers the Blob client's upload call, in the flavour the store is set up
  * for (lib/public-blob.ts): a client token signed with the read-write
- * token, or a presigned upload URL.
+ * token, or a presigned upload URL. Without `rules` it is a Gallery upload:
+ * the player's own photos/ folder, at most 20 a day.
  */
-export async function photoUploadAnswer(request: Request, playerId: number, body: unknown): Promise<Answer> {
+export async function photoUploadAnswer(request: Request, playerId: number, body: unknown, rules?: UploadRules): Promise<Answer> {
   const auth = publicBlobAuth();
   if (!auth) return { status: 503, json: { error: "not_configured" } };
+  const folder = rules?.folder ?? GALLERY_FOLDER;
+  if (!FOLDER.test(folder)) throw new Error(`photoUploadAnswer: "${folder}" is not a folder name.`);
+  const refuse = rules?.refuse ?? (async () => ((await countPhotosToday(playerId)) >= PHOTOS_PER_DAY ? "Daily photo limit reached" : null));
   const guard = async (pathname: string) => {
-    if (!pathname.startsWith(`photos/${playerId}/`) || pathname.includes("..")) throw new Error("Wrong folder");
-    if ((await countPhotosToday(playerId)) >= PHOTOS_PER_DAY) throw new Error("Daily photo limit reached");
+    if (!pathname.startsWith(`${folder}/${playerId}/`) || pathname.includes("..")) throw new Error("Wrong folder");
+    const no = await refuse();
+    if (no) throw new Error(no);
   };
   try {
     if ("token" in auth) {
@@ -81,17 +102,50 @@ export const photoRegisterSchema = z.object({
   consent: z.literal(true),
 });
 
-/** Only files in this player's own folder of our public Blob store. */
-function ownBlob(raw: string, playerId: number): boolean {
+/**
+ * The host our own public Blob store serves files from
+ * (<store id>.public.blob.vercel-storage.com), from the store's token or its
+ * id, as the Blob library itself builds it. Null when no store is connected
+ * or the id can't be read: a caller that pins to it then accepts nothing.
+ */
+export function ownStoreHost(): string | null {
+  const auth = publicBlobAuth();
+  if (!auth) return null;
+  // The read-write token is vercel_blob_rw_<store id>_<secret>; a connected store's id is store_<store id>.
+  const storeId = "token" in auth ? (auth.token.split("_")[3] ?? "") : auth.storeId.replace(/^store_/, "");
+  return /^[A-Za-z0-9]+$/.test(storeId) ? `${storeId.toLowerCase()}.public.blob.vercel-storage.com` : null;
+}
+
+/**
+ * Only files in this player's own folder of a public Blob store (the
+ * Gallery's folder unless another is named).
+ *
+ * Without `pin` any Vercel public store's host passes, which is how the
+ * Gallery has always checked it: a file in somebody else's store, under the
+ * same folder name, is accepted, and its owner could change it after the
+ * image check. With `pin` the host must be exactly `pin.host` (ownStoreHost());
+ * a null host accepts nothing. Photos for posts and listings pin. The
+ * Gallery's own check is left as it was for lane H to tighten, once the
+ * derived host has been compared with the live store's real URLs.
+ */
+export function ownBlob(raw: string, playerId: number, folder: string = GALLERY_FOLDER, pin?: { host: string | null }): boolean {
+  if (!FOLDER.test(folder) || !Number.isSafeInteger(playerId) || playerId < 1) return false;
+  if (pin && !pin.host) return false;
   try {
     const u = new URL(raw);
-    return u.protocol === "https:" && u.hostname.endsWith(".public.blob.vercel-storage.com") && u.pathname.startsWith(`/photos/${playerId}/`);
+    const host = pin ? u.hostname === pin.host && !u.port && !u.username && !u.password : u.hostname.endsWith(".public.blob.vercel-storage.com");
+    return u.protocol === "https:" && host && u.pathname.startsWith(`/${folder}/${playerId}/`) && !u.pathname.includes("..");
   } catch {
     return false;
   }
 }
 
-/** Registers an uploaded photo, runs the SafeSearch check and files it. */
+/**
+ * Registers an uploaded Gallery photo, runs the SafeSearch check and files
+ * it. Only Gallery photos come through here (insertPhoto stores no other
+ * purpose), so the Gallery pages are the ones to refresh; a photo for a post
+ * or a listing is registered by lib/social/photos.ts and refreshes none.
+ */
 export async function registerPhoto(player: Who, body: z.infer<typeof photoRegisterSchema>): Promise<Answer> {
   if (![body.originalUrl, body.displayUrl, body.thumbUrl].every((u) => ownBlob(u, player.id))) {
     return { status: 400, json: { error: "invalid" } };
@@ -136,7 +190,7 @@ export async function registerPhoto(player: Who, body: z.infer<typeof photoRegis
   return { status: 200, json: { ok: true, id, status: result.status } };
 }
 
-/** A player deletes their own photo: it leaves the Gallery and the files go. False when it isn't theirs. */
+/** A player deletes their own Gallery photo: it leaves the Gallery and the files go. False when it isn't theirs, or isn't a Gallery photo. */
 export async function deleteOwnPhoto(playerId: number, id: number): Promise<boolean> {
   const photo = Number.isInteger(id) ? await deletePlayerPhoto(playerId, id) : null;
   if (!photo) return false;

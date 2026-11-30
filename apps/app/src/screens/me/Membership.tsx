@@ -1,5 +1,7 @@
 // The membership card (what they have) and the join card (the way in), as on
 // the website. Managing or joining opens the Membership screen (/membership).
+// On Home the way in is one line in the status card (JoinLine); the plans
+// themselves are on /membership.
 import type { Me } from "./data.ts";
 import { dayLabel, money } from "../../lib/format.ts";
 import { Link } from "@tanstack/react-router";
@@ -87,5 +89,24 @@ export function JoinCard({ join }: { join: NonNullable<Me["join"]> }) {
       {join.days.length > 0 && <p className="muted small">{join.days.map((d) => daysName(t, d)).join(" · ")}</p>}
       <div><Link to="/membership" className="button button-accent" onClick={enter}>{t("me_join")}</Link></div>
     </section>
+  );
+}
+
+/** Home's status card: "Membership from $48 / 4 weeks · Fridays" and Join (the plans are on /membership). */
+export function JoinLine({ join }: { join: NonNullable<Me["join"]> }) {
+  const { t, currency } = usePlace();
+  const enter = useEnterClub();
+  const days = join.days.map((d) => daysName(t, d)).join(" · ");
+  return (
+    <div className="notice alert-inline join join-line">
+      <ScopeTag quiet />
+      <p className="alert-text">
+        {t("home_join_line", { price: money(join.monthly, currency) })}
+        {days ? ` · ${days}` : ""}
+      </p>
+      <div>
+        <Link to="/membership" className="button button-small button-primary" onClick={enter}>{t("home_join")}</Link>
+      </div>
+    </div>
   );
 }

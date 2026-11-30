@@ -36,6 +36,21 @@ export function storageContract(name: string, make: () => ObjectStorage, foreign
       await s.delete([a.url]); // deleting twice is fine
       await s.delete([]);
     });
+    test("lists what it stored under a prefix, with when, and nothing outside it (a provider that can list)", { skip: make().list ? false : "this provider can't list yet" }, async () => {
+      const s = make();
+      const before = Date.now() - 60_000;
+      const a = await s.put("listing/7/a.jpg", Buffer.from("one"), { contentType: "image/jpeg" });
+      const b = await s.put("listing/7/b.jpg", Buffer.from("two"), { contentType: "image/jpeg" });
+      await s.put("listing/70/c.jpg", Buffer.from("three"), { contentType: "image/jpeg" });
+      await s.put("other/7/d.jpg", Buffer.from("four"), { contentType: "image/jpeg" });
+      const found = await s.list!("listing/7/");
+      assert.deepEqual(found.map((f) => f.url).sort(), [a.url, b.url].sort());
+      for (const f of found) assert.ok(f.uploadedAt.getTime() >= before, "uploadedAt is when it was stored");
+      assert.equal((await s.list!("listing/7/", 1)).length, 1, "no more than asked for");
+      await s.delete([a.url]);
+      assert.deepEqual((await s.list!("listing/7/")).map((f) => f.url), [b.url]);
+      assert.deepEqual(await s.list!("nothing-here/"), []);
+    });
   });
 }
 

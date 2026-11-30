@@ -59,3 +59,51 @@ export function needsAttention(m: { status: string; autoRenews: boolean; next: u
   if (!m.autoRenews && !m.next && m.periodEnd && Date.parse(m.periodEnd) - now < SOON_MS && Date.parse(m.periodEnd) >= now - 24 * 3600_000) return "ending";
   return null;
 }
+
+// ── Home's shape (docs/design/home-makeover.md §3–§5) ─────────────────────
+
+/** How many rows each Home card shows: fewer on a phone (compact), more once there's room. */
+export type HomeLimits = { days: number; messages: number; feed: number };
+
+export function homeLimits(windowClass: "compact" | "medium" | "expanded" | "large"): HomeLimits {
+  return windowClass === "compact" ? { days: 3, messages: 2, feed: 2 } : { days: 5, messages: 3, feed: 3 };
+}
+
+/**
+ * The play days a Home calendar shows: the first `limit` rows, leaving out
+ * the one the status card already shows (`skip`), unless that would leave
+ * nothing; or, expanded ("Show all"), every row. `more`: there's something
+ * to expand to (or collapse from).
+ */
+export function limitRows<R>(rows: readonly R[], { limit, expanded = false, skip }: { limit?: number; expanded?: boolean; skip?: (row: R) => boolean }): { shown: R[]; more: boolean } {
+  if (limit === undefined) return { shown: [...rows], more: false };
+  const rest = skip ? rows.filter((r) => !skip(r)) : [...rows];
+  const pool = rest.length > 0 ? rest : [...rows];
+  const collapsed = pool.slice(0, limit);
+  const more = collapsed.length < rows.length;
+  return { shown: expanded ? [...rows] : collapsed, more };
+}
+
+/** At most `max` of a list (the status card's join lines), and how many more there are. */
+export function firstOf<T>(items: readonly T[], max: number): { shown: T[]; more: number } {
+  return { shown: items.slice(0, max), more: Math.max(0, items.length - max) };
+}
+
+/** The orders still open (reserved to pay cash, or paid and waiting to be collected), as Home's shop strip counts them. */
+export function openOrders<O extends { status: string }>(orders: readonly O[]): O[] {
+  return orders.filter((o) => o.status === "reserved_cash" || o.status === "paid");
+}
+
+type ProductLike = { id: number; nameEn: string; nameVi: string; priceCents: number; images: readonly string[]; available: number };
+export type StripTile = { id: number; name: string; priceCents: number; image: string | null; soldOut: boolean };
+
+/** Home's shop strip: one tile per product, its first photo, its name in the person's language, in stock first. */
+export function stripTiles(products: readonly ProductLike[], lang: string): StripTile[] {
+  const tiles = products.map((p) => ({ id: p.id, name: (lang === "vi" && p.nameVi) || p.nameEn, priceCents: p.priceCents, image: p.images[0] ?? null, soldOut: p.available <= 0 }));
+  return [...tiles.filter((t) => !t.soldOut), ...tiles.filter((t) => t.soldOut)];
+}
+
+/** An area of Home shows when at least one of its blocks does (nothing, false and null are not blocks). */
+export function areaShown(blocks: readonly unknown[]): boolean {
+  return blocks.some((b) => b !== null && b !== undefined && b !== false);
+}

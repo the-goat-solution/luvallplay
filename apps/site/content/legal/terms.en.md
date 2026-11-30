@@ -1,7 +1,7 @@
 ---
 title: "Website terms"
 summary: "The plain-language terms for using the Luvallplay website. Terms for the apps will be published separately."
-updated: 2026-11-24
+updated: 2026-11-30
 ---
 
 This is a plain-language notice for the website. Separate terms and a privacy policy for the Luvallplay apps will be published before clubs go live.
@@ -81,6 +81,8 @@ These terms are governed by New Zealand law. The courts of New Zealand deal with
 ## Product terms come later
 
 These terms are about the website only. Terms for clubs and for players who use the Luvallplay apps will be published separately, before clubs go live. If you join the waitlist, you'll get the chance to read them before your club starts.
+
+One part of the apps already has its own rules: the club feed, where adult players share match results and short posts. Before joining it, every player confirms they are 18 or older and agrees to its community rules (version 2026-12). There is no tolerance for objectionable content or abusive behaviour there: no bullying, hate, sexual content, violence, anything that endangers a child, spam or scams. Anyone can report a post, comment or profile and block a person, and moderators act on reports within 24 hours, or 12 for serious ones. The rules are shown in the app, and our [child safety standards](/safety/child-safety) say how we deal with child safety.
 
 ## Changes to these terms
 

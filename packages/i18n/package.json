@@ -13,6 +13,8 @@
     "./app": "./src/app.ts",
     "./juniors": "./src/juniors.ts",
     "./admin": "./src/admin.ts",
+    "./moderation": "./src/moderation.ts",
+    "./social": "./src/social.ts",
     "./juniors-entry": "./src/juniors-entry.ts",
     "./signin-apple": "./src/signin-apple.ts",
     "./app-en": "./src/app-en.ts",

@@ -1,0 +1,167 @@
+// Social's pure parts (src/screens/social/logic.ts) and its paths (src/lib/nav.ts).
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import { format } from "@luvallplay/i18n/format";
+import { social, RULE_COUNT, RULES_VERSION, type SocialKey } from "@luvallplay/i18n/social";
+import { COMMUNITY_RULES_VERSION, REPORT_REASONS, cleanText, severityOf } from "@luvallplay/core/social";
+import { isHomePath, titleKeyForPath } from "../src/lib/nav.ts";
+import {
+  ago,
+  defaultDisplayName,
+  errorKey,
+  feedClubParam,
+  isSerious,
+  matchLine,
+  personInitials,
+  postLine,
+  safePhotoUrl,
+  SOCIAL_REPORT_REASONS,
+  socialState,
+  textLength,
+  withKudos,
+  withoutAuthor,
+  withoutPost,
+  type FeedPages,
+  type Post,
+} from "../src/screens/social/logic.ts";
+
+const t = (key: SocialKey, vars?: Record<string, string | number>) => format(social.en[key], vars, "en");
+const rank = (i: number) => ["Bronze", "Silver", "Gold"][i] ?? "?";
+
+const post = (over: Partial<Post> = {}): Post => ({
+  id: 1,
+  kind: "text",
+  state: "visible",
+  author: { publicId: "AAAAAAAAAAAA", displayName: "Sam", avatarUrl: null },
+  club: { slug: "three-wolves", name: "Three Wolves" },
+  body: "Good games tonight",
+  kudos: 0,
+  kudosByMe: false,
+  comments: 0,
+  createdAt: "2026-11-30T09:00:00.000Z",
+  mine: false,
+  ...over,
+});
+const pages = (...lists: Post[][]): FeedPages => ({ pages: lists.map((posts, i) => ({ posts, next: i < lists.length - 1 ? { before: "x", beforeId: 1 } : null })), pageParams: lists.map(() => null) });
+
+describe("Social: the club feed's pages belong to Home", () => {
+  test("/community and its pages are Home's, with the feed's title; nothing like it is", () => {
+    for (const p of ["/community", "/community/join", "/community/rules", "/community/people/AbCdEf123456", "/community/posts/42"]) {
+      assert.equal(isHomePath(p), true, p);
+      assert.equal(titleKeyForPath(p), "nav_community", p);
+    }
+    for (const p of ["/communityx", "/communities"]) assert.equal(isHomePath(p), false, p);
+  });
+});
+
+describe("Social: who sees what (social.me)", () => {
+  const me = { access: "on" as const, profile: { publicId: "AAAAAAAAAAAA", displayName: "Sam", bio: null, visibility: "club" as const, avatarUrl: null, joinedAt: "2026-11-01" }, rulesVersion: "2026-12", rulesCurrent: true, clubs: [], limits: { displayName: 40, bio: 160, post: 500, comment: 300, reportDetails: 1000 } };
+  test("no access (404 module_off) is off: nothing of Social shows; other failures are errors, and waiting is loading", () => {
+    assert.equal(socialState(undefined, { status: 404, code: "module_off" }), "off");
+    assert.equal(socialState(undefined, { status: 500 }), "error");
+    assert.equal(socialState(undefined, { status: 0 }), "error");
+    assert.equal(socialState(undefined, null), "loading");
+  });
+  test("joined, not joined, joined under older rules, suspended", () => {
+    assert.equal(socialState(me, null), "on");
+    assert.equal(socialState({ ...me, profile: null, rulesCurrent: false }, null), "join");
+    assert.equal(socialState({ ...me, rulesCurrent: false }, null), "rules");
+    assert.equal(socialState({ ...me, access: "suspended", profile: null }, null), "suspended");
+    // A saved answer wins over a later failure to refresh it.
+    assert.equal(socialState(me, { status: 0 }), "on");
+  });
+});
+
+describe("Social: a post in words", () => {
+  const match = (m: Post["match"], author = "Sam") => post({ kind: "match", body: null, author: { publicId: "AAAAAAAAAAAA", displayName: author, avatarUrl: null }, match: m });
+  test("a match names the pairs people can see, and says won or lost", () => {
+    assert.equal(matchLine(match({ partner: "Tui", opponents: ["Alex", "Kim"], score: "21-17, 21-19", won: true }), t), "Sam and Tui beat Alex and Kim");
+    assert.equal(matchLine(match({ partner: null, opponents: ["Alex", null], score: "21-17", won: false }), t), "Sam lost to Alex and partner");
+    assert.equal(matchLine(match({ partner: "Tui", opponents: [null, null], score: null, won: true }), t), "Sam and Tui won a match");
+    assert.equal(matchLine(match({ partner: null, opponents: [], score: null, won: false }), t), "Sam played a match");
+  });
+  test("the Home card's line: a match with its score, a rank-up, words", () => {
+    assert.equal(postLine(match({ partner: null, opponents: ["Alex"], score: "21-17, 19-21, 21-15", won: true }), t, rank), "Sam beat Alex 21–17, 19–21, 21–15");
+    assert.equal(postLine(post({ kind: "rank_up", body: null, rankIndex: 2 }), t, rank), "Sam reached Gold");
+    assert.equal(postLine(post(), t, rank), "Sam: Good games tonight");
+  });
+  test("how long ago: now, minutes, hours, yesterday, then the date", () => {
+    const now = Date.parse("2026-11-30T12:00:00Z");
+    const at = (ms: number) => new Date(now - ms).toISOString();
+    assert.equal(ago(at(20_000), now, t, "en-NZ"), "just now");
+    assert.equal(ago(at(5 * 60_000), now, t, "en-NZ"), "5 min");
+    assert.equal(ago(at(2 * 3_600_000), now, t, "en-NZ"), "2 h");
+    assert.equal(ago(at(30 * 3_600_000), now, t, "en-NZ"), "yesterday");
+    assert.match(ago("2026-11-02T12:00:00Z", now, t, "en-NZ"), /2 Nov/);
+  });
+  test("initials and the name a person starts with", () => {
+    assert.equal(personInitials("Smash Queen"), "SQ");
+    assert.equal(personInitials("  sam  "), "S");
+    assert.equal(personInitials("Đức Anh"), "ĐA");
+    assert.equal(personInitials(""), "?");
+    assert.equal(defaultDisplayName("Mia", "Member"), "Mia M.");
+    assert.equal(defaultDisplayName("Mia", ""), "Mia");
+    assert.equal(defaultDisplayName("", ""), "");
+    assert.equal([...defaultDisplayName("A".repeat(60), "B")].length, 40);
+  });
+});
+
+describe("Social: the feed's pages after an action", () => {
+  test("blocking someone takes every post of theirs out of every page", () => {
+    const them = { publicId: "BBBBBBBBBBBB", displayName: "Alex", avatarUrl: null };
+    const before = pages([post({ id: 3, author: them }), post({ id: 2 })], [post({ id: 1, author: them })]);
+    assert.deepEqual(withoutAuthor(before, them.publicId)?.pages.map((p) => p.posts.map((x) => x.id)), [[2], []]);
+    assert.equal(withoutAuthor(undefined, them.publicId), undefined);
+  });
+  test("deleting a post, and kudos given or taken back", () => {
+    const before = pages([post({ id: 2 }), post({ id: 1 })]);
+    assert.deepEqual(withoutPost(before, 2)?.pages[0].posts.map((p) => p.id), [1]);
+    const given = withKudos(before, 1, { kudos: 4, kudosByMe: true });
+    assert.deepEqual(given?.pages[0].posts.map((p) => [p.id, p.kudos, p.kudosByMe]), [[2, 0, false], [1, 4, true]]);
+  });
+  test("the Home card's club filter: one parameter, sorted and without repeats; none for every club", () => {
+    assert.equal(feedClubParam(undefined), undefined);
+    assert.equal(feedClubParam(["wolves", "foxes", "wolves"]), "foxes,wolves");
+    assert.equal(feedClubParam([]), null);
+  });
+});
+
+describe("Social: reports and refusals", () => {
+  test("the reasons a post can be reported for are the server's, less the Marketplace's own", () => {
+    assert.deepEqual([...SOCIAL_REPORT_REASONS].sort(), REPORT_REASONS.filter((r) => r !== "prohibited_item").sort());
+    for (const r of REPORT_REASONS) assert.equal(isSerious(r), severityOf(r) === "serious", r);
+  });
+  test("a refusal's words, or the general ones", () => {
+    assert.equal(errorKey("not_allowed"), "err_not_allowed");
+    assert.equal(errorKey("adult_required"), "err_adult_required");
+    assert.equal(errorKey("something_new"), "err_generic");
+    assert.equal(errorKey(undefined), "err_generic");
+  });
+  test("the rules' words are the version the server asks for, every rule in both languages, and no emoji", () => {
+    assert.equal(RULES_VERSION, COMMUNITY_RULES_VERSION);
+    for (let i = 1; i <= RULE_COUNT; i++) for (const lang of ["en", "vi"] as const) {
+      assert.ok(social[lang][`rule_${i}` as SocialKey], `rule_${i} ${lang}`);
+      assert.ok(social[lang][`rule_${i}_title` as SocialKey], `rule_${i}_title ${lang}`);
+    }
+    for (const lang of ["en", "vi"] as const) for (const [k, v] of Object.entries(social[lang])) assert.doesNotMatch(v, /\p{Extended_Pictographic}/u, `${lang}.${k}`);
+    assert.deepEqual(Object.keys(social.vi).sort(), Object.keys(social.en).sort());
+  });
+});
+
+describe("Social: what the person types and what the server shows", () => {
+  test("a length is counted as the server counts it (code points, after spaces are tidied)", () => {
+    const samples = ["Hi", "  Great   games\ntonight ", "Chúc mừng", "Chu\u0301c mu\u031bø\u0300ng", "🏸🏸🏸", "👍🏽 well played", "a\u00a0\u00a0b", "\t\n", "", "x".repeat(500)];
+    for (const s of samples) {
+      const server = cleanText(s, 10_000);
+      assert.equal(textLength(s), server.ok ? [...server.text].length : 0, JSON.stringify(s));
+    }
+    // An emoji is one character, not two UTF-16 units: 300 of them fit a 300-character comment.
+    assert.equal(textLength("🏸".repeat(300)), 300);
+    assert.equal(cleanText("🏸".repeat(300), 300).ok, true);
+  });
+
+  test("a post's photo is shown only from an https address", () => {
+    assert.equal(safePhotoUrl("https://store.public.blob.vercel-storage.com/social-photos/3/a.jpg"), "https://store.public.blob.vercel-storage.com/social-photos/3/a.jpg");
+    for (const bad of ["http://example.com/a.jpg", "javascript:alert(1)", "data:image/png;base64,AAAA", "//example.com/a.jpg", "/a.jpg", "not a url", "", undefined]) assert.equal(safePhotoUrl(bad), null, String(bad));
+  });
+});

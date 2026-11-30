@@ -5706,6 +5706,117 @@
         }
       }
     },
+    "moderation.block": {
+      "method": "PUT",
+      "path": "/moderation/blocks/{id}",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "id": {
+            "t": "string"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "ok": {
+            "t": "literal",
+            "value": true
+          }
+        }
+      }
+    },
+    "moderation.blocks": {
+      "method": "GET",
+      "path": "/moderation/blocks",
+      "auth": "session",
+      "response": {
+        "t": "object",
+        "fields": {
+          "blocked": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "blockedAt": {
+                  "t": "string"
+                },
+                "displayName": {
+                  "t": "string"
+                },
+                "publicId": {
+                  "t": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "moderation.report": {
+      "method": "POST",
+      "path": "/moderation/reports",
+      "auth": "session",
+      "body": {
+        "t": "object",
+        "fields": {
+          "details": {
+            "t": "string",
+            "nullable": true,
+            "optional": true
+          },
+          "reason": {
+            "t": "string"
+          },
+          "targetId": {
+            "t": "unknown"
+          },
+          "targetType": {
+            "t": "enum",
+            "values": [
+              "profile",
+              "post",
+              "comment",
+              "listing",
+              "question"
+            ]
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "ok": {
+            "t": "literal",
+            "value": true
+          }
+        }
+      }
+    },
+    "moderation.unblock": {
+      "method": "DELETE",
+      "path": "/moderation/blocks/{id}",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "id": {
+            "t": "string"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "ok": {
+            "t": "literal",
+            "value": true
+          }
+        }
+      }
+    },
     "photos.add": {
       "method": "POST",
       "path": "/clubs/{club}/me/photos",
@@ -6467,6 +6578,1117 @@
           "playDay": {
             "t": "string",
             "nullable": true
+          }
+        }
+      }
+    },
+    "social.comment": {
+      "method": "POST",
+      "path": "/social/posts/{id}/comments",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "body": {
+        "t": "object",
+        "fields": {
+          "body": {
+            "t": "string"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "comment": {
+            "t": "object",
+            "fields": {
+              "author": {
+                "t": "object",
+                "fields": {
+                  "avatarUrl": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "displayName": {
+                    "t": "string"
+                  },
+                  "publicId": {
+                    "t": "string"
+                  }
+                }
+              },
+              "body": {
+                "t": "string"
+              },
+              "createdAt": {
+                "t": "string"
+              },
+              "id": {
+                "t": "number"
+              },
+              "mine": {
+                "t": "boolean"
+              },
+              "state": {
+                "t": "enum",
+                "values": [
+                  "visible",
+                  "held",
+                  "hidden"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "social.comments": {
+      "method": "GET",
+      "path": "/social/posts/{id}/comments",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "comments": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "author": {
+                  "t": "object",
+                  "fields": {
+                    "avatarUrl": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "displayName": {
+                      "t": "string"
+                    },
+                    "publicId": {
+                      "t": "string"
+                    }
+                  }
+                },
+                "body": {
+                  "t": "string"
+                },
+                "createdAt": {
+                  "t": "string"
+                },
+                "id": {
+                  "t": "number"
+                },
+                "mine": {
+                  "t": "boolean"
+                },
+                "state": {
+                  "t": "enum",
+                  "values": [
+                    "visible",
+                    "held",
+                    "hidden"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "social.deleteComment": {
+      "method": "DELETE",
+      "path": "/social/comments/{id}",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "ok": {
+            "t": "literal",
+            "value": true
+          }
+        }
+      }
+    },
+    "social.deletePost": {
+      "method": "DELETE",
+      "path": "/social/posts/{id}",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "ok": {
+            "t": "literal",
+            "value": true
+          }
+        }
+      }
+    },
+    "social.feed": {
+      "method": "GET",
+      "path": "/social/feed",
+      "auth": "session",
+      "query": {
+        "t": "object",
+        "fields": {
+          "before": {
+            "t": "string",
+            "optional": true
+          },
+          "beforeId": {
+            "t": "number",
+            "optional": true
+          },
+          "club": {
+            "t": "string",
+            "optional": true
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "next": {
+            "t": "object",
+            "fields": {
+              "before": {
+                "t": "string"
+              },
+              "beforeId": {
+                "t": "number"
+              }
+            },
+            "nullable": true
+          },
+          "posts": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "author": {
+                  "t": "object",
+                  "fields": {
+                    "avatarUrl": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "displayName": {
+                      "t": "string"
+                    },
+                    "publicId": {
+                      "t": "string"
+                    }
+                  }
+                },
+                "body": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "club": {
+                  "t": "object",
+                  "fields": {
+                    "name": {
+                      "t": "string"
+                    },
+                    "slug": {
+                      "t": "string"
+                    }
+                  }
+                },
+                "comments": {
+                  "t": "number"
+                },
+                "createdAt": {
+                  "t": "string"
+                },
+                "id": {
+                  "t": "number"
+                },
+                "kind": {
+                  "t": "enum",
+                  "values": [
+                    "match",
+                    "rank_up",
+                    "photo",
+                    "text"
+                  ]
+                },
+                "kudos": {
+                  "t": "number"
+                },
+                "kudosByMe": {
+                  "t": "boolean"
+                },
+                "match": {
+                  "t": "object",
+                  "fields": {
+                    "opponents": {
+                      "t": "array",
+                      "of": {
+                        "t": "string"
+                      }
+                    },
+                    "partner": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "score": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "won": {
+                      "t": "boolean"
+                    }
+                  },
+                  "optional": true
+                },
+                "mine": {
+                  "t": "boolean"
+                },
+                "photoHeight": {
+                  "t": "number",
+                  "nullable": true,
+                  "optional": true
+                },
+                "photoUrl": {
+                  "t": "string",
+                  "optional": true
+                },
+                "photoWidth": {
+                  "t": "number",
+                  "nullable": true,
+                  "optional": true
+                },
+                "rankIndex": {
+                  "t": "number",
+                  "optional": true
+                },
+                "state": {
+                  "t": "enum",
+                  "values": [
+                    "visible",
+                    "held",
+                    "hidden"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "social.follow": {
+      "method": "PUT",
+      "path": "/social/people/{id}/follow",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "id": {
+            "t": "string"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "ok": {
+            "t": "literal",
+            "value": true
+          }
+        }
+      }
+    },
+    "social.getPost": {
+      "method": "GET",
+      "path": "/social/posts/{id}",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "post": {
+            "t": "object",
+            "fields": {
+              "author": {
+                "t": "object",
+                "fields": {
+                  "avatarUrl": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "displayName": {
+                    "t": "string"
+                  },
+                  "publicId": {
+                    "t": "string"
+                  }
+                }
+              },
+              "body": {
+                "t": "string",
+                "nullable": true
+              },
+              "club": {
+                "t": "object",
+                "fields": {
+                  "name": {
+                    "t": "string"
+                  },
+                  "slug": {
+                    "t": "string"
+                  }
+                }
+              },
+              "comments": {
+                "t": "number"
+              },
+              "createdAt": {
+                "t": "string"
+              },
+              "id": {
+                "t": "number"
+              },
+              "kind": {
+                "t": "enum",
+                "values": [
+                  "match",
+                  "rank_up",
+                  "photo",
+                  "text"
+                ]
+              },
+              "kudos": {
+                "t": "number"
+              },
+              "kudosByMe": {
+                "t": "boolean"
+              },
+              "match": {
+                "t": "object",
+                "fields": {
+                  "opponents": {
+                    "t": "array",
+                    "of": {
+                      "t": "string"
+                    }
+                  },
+                  "partner": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "score": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "won": {
+                    "t": "boolean"
+                  }
+                },
+                "optional": true
+              },
+              "mine": {
+                "t": "boolean"
+              },
+              "photoHeight": {
+                "t": "number",
+                "nullable": true,
+                "optional": true
+              },
+              "photoUrl": {
+                "t": "string",
+                "optional": true
+              },
+              "photoWidth": {
+                "t": "number",
+                "nullable": true,
+                "optional": true
+              },
+              "rankIndex": {
+                "t": "number",
+                "optional": true
+              },
+              "state": {
+                "t": "enum",
+                "values": [
+                  "visible",
+                  "held",
+                  "hidden"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "social.join": {
+      "method": "POST",
+      "path": "/social/me",
+      "auth": "session",
+      "body": {
+        "t": "object",
+        "fields": {
+          "adultConfirmed": {
+            "t": "boolean"
+          },
+          "bio": {
+            "t": "string",
+            "nullable": true,
+            "optional": true
+          },
+          "displayName": {
+            "t": "string"
+          },
+          "rulesVersion": {
+            "t": "string"
+          },
+          "visibility": {
+            "t": "enum",
+            "values": [
+              "club",
+              "everyone"
+            ]
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "profile": {
+            "t": "object",
+            "fields": {
+              "avatarUrl": {
+                "t": "string",
+                "nullable": true
+              },
+              "bio": {
+                "t": "string",
+                "nullable": true
+              },
+              "displayName": {
+                "t": "string"
+              },
+              "joinedAt": {
+                "t": "string"
+              },
+              "publicId": {
+                "t": "string"
+              },
+              "visibility": {
+                "t": "enum",
+                "values": [
+                  "club",
+                  "everyone"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "social.kudos": {
+      "method": "PUT",
+      "path": "/social/posts/{id}/kudos",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "kudos": {
+            "t": "number"
+          },
+          "kudosByMe": {
+            "t": "boolean"
+          }
+        }
+      }
+    },
+    "social.me": {
+      "method": "GET",
+      "path": "/social/me",
+      "auth": "session",
+      "response": {
+        "t": "object",
+        "fields": {
+          "access": {
+            "t": "enum",
+            "values": [
+              "on",
+              "suspended"
+            ]
+          },
+          "clubs": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "id": {
+                  "t": "number"
+                },
+                "name": {
+                  "t": "string"
+                },
+                "slug": {
+                  "t": "string"
+                }
+              }
+            }
+          },
+          "limits": {
+            "t": "object",
+            "fields": {
+              "bio": {
+                "t": "number"
+              },
+              "comment": {
+                "t": "number"
+              },
+              "displayName": {
+                "t": "number"
+              },
+              "post": {
+                "t": "number"
+              },
+              "reportDetails": {
+                "t": "number"
+              }
+            }
+          },
+          "profile": {
+            "t": "object",
+            "fields": {
+              "avatarUrl": {
+                "t": "string",
+                "nullable": true
+              },
+              "bio": {
+                "t": "string",
+                "nullable": true
+              },
+              "displayName": {
+                "t": "string"
+              },
+              "joinedAt": {
+                "t": "string"
+              },
+              "publicId": {
+                "t": "string"
+              },
+              "visibility": {
+                "t": "enum",
+                "values": [
+                  "club",
+                  "everyone"
+                ]
+              }
+            },
+            "nullable": true
+          },
+          "rulesCurrent": {
+            "t": "boolean"
+          },
+          "rulesVersion": {
+            "t": "string"
+          },
+          "safetyContact": {
+            "t": "string",
+            "optional": true
+          }
+        }
+      }
+    },
+    "social.personPosts": {
+      "method": "GET",
+      "path": "/social/people/{id}/posts",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "id": {
+            "t": "string"
+          }
+        }
+      },
+      "query": {
+        "t": "object",
+        "fields": {
+          "before": {
+            "t": "string",
+            "optional": true
+          },
+          "beforeId": {
+            "t": "number",
+            "optional": true
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "next": {
+            "t": "object",
+            "fields": {
+              "before": {
+                "t": "string"
+              },
+              "beforeId": {
+                "t": "number"
+              }
+            },
+            "nullable": true
+          },
+          "posts": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "author": {
+                  "t": "object",
+                  "fields": {
+                    "avatarUrl": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "displayName": {
+                      "t": "string"
+                    },
+                    "publicId": {
+                      "t": "string"
+                    }
+                  }
+                },
+                "body": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "club": {
+                  "t": "object",
+                  "fields": {
+                    "name": {
+                      "t": "string"
+                    },
+                    "slug": {
+                      "t": "string"
+                    }
+                  }
+                },
+                "comments": {
+                  "t": "number"
+                },
+                "createdAt": {
+                  "t": "string"
+                },
+                "id": {
+                  "t": "number"
+                },
+                "kind": {
+                  "t": "enum",
+                  "values": [
+                    "match",
+                    "rank_up",
+                    "photo",
+                    "text"
+                  ]
+                },
+                "kudos": {
+                  "t": "number"
+                },
+                "kudosByMe": {
+                  "t": "boolean"
+                },
+                "match": {
+                  "t": "object",
+                  "fields": {
+                    "opponents": {
+                      "t": "array",
+                      "of": {
+                        "t": "string"
+                      }
+                    },
+                    "partner": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "score": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "won": {
+                      "t": "boolean"
+                    }
+                  },
+                  "optional": true
+                },
+                "mine": {
+                  "t": "boolean"
+                },
+                "photoHeight": {
+                  "t": "number",
+                  "nullable": true,
+                  "optional": true
+                },
+                "photoUrl": {
+                  "t": "string",
+                  "optional": true
+                },
+                "photoWidth": {
+                  "t": "number",
+                  "nullable": true,
+                  "optional": true
+                },
+                "rankIndex": {
+                  "t": "number",
+                  "optional": true
+                },
+                "state": {
+                  "t": "enum",
+                  "values": [
+                    "visible",
+                    "held",
+                    "hidden"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "social.photoAdd": {
+      "method": "POST",
+      "path": "/social/clubs/{clubId}/photos",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "clubId": {
+            "t": "number"
+          }
+        }
+      },
+      "body": {
+        "t": "object",
+        "fields": {
+          "bytes": {
+            "t": "number"
+          },
+          "height": {
+            "t": "number",
+            "nullable": true
+          },
+          "url": {
+            "t": "string"
+          },
+          "width": {
+            "t": "number",
+            "nullable": true
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "id": {
+            "t": "number"
+          },
+          "status": {
+            "t": "enum",
+            "values": [
+              "approved",
+              "needs_review",
+              "rejected"
+            ]
+          }
+        }
+      }
+    },
+    "social.photoUpload": {
+      "method": "POST",
+      "path": "/social/clubs/{clubId}/photos/upload",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "clubId": {
+            "t": "number"
+          }
+        }
+      },
+      "body": {
+        "t": "record",
+        "of": {
+          "t": "unknown"
+        }
+      },
+      "response": {
+        "t": "record",
+        "of": {
+          "t": "unknown"
+        }
+      }
+    },
+    "social.post": {
+      "method": "POST",
+      "path": "/social/posts",
+      "auth": "session",
+      "body": {
+        "t": "object",
+        "fields": {
+          "body": {
+            "t": "string",
+            "nullable": true,
+            "optional": true
+          },
+          "clubId": {
+            "t": "number"
+          },
+          "photoId": {
+            "t": "number",
+            "nullable": true,
+            "optional": true
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "post": {
+            "t": "object",
+            "fields": {
+              "createdAt": {
+                "t": "string"
+              },
+              "id": {
+                "t": "number"
+              },
+              "kind": {
+                "t": "enum",
+                "values": [
+                  "text",
+                  "photo"
+                ]
+              },
+              "state": {
+                "t": "enum",
+                "values": [
+                  "visible",
+                  "held"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "social.profile": {
+      "method": "GET",
+      "path": "/social/people/{id}",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "id": {
+            "t": "string"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "profile": {
+            "t": "object",
+            "fields": {
+              "avatarUrl": {
+                "t": "string",
+                "nullable": true
+              },
+              "bio": {
+                "t": "string",
+                "nullable": true
+              },
+              "displayName": {
+                "t": "string"
+              },
+              "followedByMe": {
+                "t": "boolean"
+              },
+              "followers": {
+                "t": "number"
+              },
+              "following": {
+                "t": "number"
+              },
+              "initials": {
+                "t": "string"
+              },
+              "joinedAt": {
+                "t": "string"
+              },
+              "mine": {
+                "t": "boolean"
+              },
+              "publicId": {
+                "t": "string"
+              },
+              "visibility": {
+                "t": "enum",
+                "values": [
+                  "club",
+                  "everyone"
+                ],
+                "nullable": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "social.unfollow": {
+      "method": "DELETE",
+      "path": "/social/people/{id}/follow",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "id": {
+            "t": "string"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "ok": {
+            "t": "literal",
+            "value": true
+          }
+        }
+      }
+    },
+    "social.unkudos": {
+      "method": "DELETE",
+      "path": "/social/posts/{id}/kudos",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "kudos": {
+            "t": "number"
+          },
+          "kudosByMe": {
+            "t": "boolean"
+          }
+        }
+      }
+    },
+    "social.updateProfile": {
+      "method": "PATCH",
+      "path": "/social/me",
+      "auth": "session",
+      "body": {
+        "t": "object",
+        "fields": {
+          "bio": {
+            "t": "string",
+            "nullable": true,
+            "optional": true
+          },
+          "displayName": {
+            "t": "string",
+            "optional": true
+          },
+          "visibility": {
+            "t": "enum",
+            "values": [
+              "club",
+              "everyone"
+            ],
+            "optional": true
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "profile": {
+            "t": "object",
+            "fields": {
+              "avatarUrl": {
+                "t": "string",
+                "nullable": true
+              },
+              "bio": {
+                "t": "string",
+                "nullable": true
+              },
+              "displayName": {
+                "t": "string"
+              },
+              "joinedAt": {
+                "t": "string"
+              },
+              "publicId": {
+                "t": "string"
+              },
+              "visibility": {
+                "t": "enum",
+                "values": [
+                  "club",
+                  "everyone"
+                ]
+              }
+            }
           }
         }
       }

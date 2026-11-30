@@ -123,8 +123,13 @@ function stripComments(src: string): string {
  * name), and a comparison with one (`phone_index_kid = $1`).
  */
 function hideSqlPlaceholders(src: string): string {
-  const sql = /\b(SELECT|INSERT INTO|UPDATE|DELETE FROM|WHERE|RETURNING)\b/;
+  const sql = /\b(SELECT|INSERT INTO|UPDATE|DELETE FROM|WHERE|RETURNING|VALUES)\b/;
   return src
+    // An escaped dollar in a pattern (/^\$[1-9]/), and wording about one ("a parameter like $1").
+    .replace(/\\\$/g, "\\#")
+    .replace(/\blike \$\d/g, "like #n")
+    // A placeholder with a cast ($2::int[]).
+    .replace(/\$\d+::/g, "#n::")
     .replace(/`(?:[^`\\]|\\[\s\S])*`/g, (m) => (sql.test(m) ? m.replace(/\$\d/g, "#n") : m))
     .replace(/"\$\d+"/g, '"#n"')
     .replace(/"(?:[^"\\\n]|\\.)*"/g, (m) => (sql.test(m) ? m.replace(/\$\d/g, "#n") : m))

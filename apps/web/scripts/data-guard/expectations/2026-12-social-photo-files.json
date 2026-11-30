@@ -1,0 +1,4 @@
+{
+  "change": "2026-12-social-photo-files",
+  "description": "Social plan, the whole-branch security review (lane S; migration 0027_social_photo_files): one function, social_photo_files_known(urls) (SECURITY DEFINER, callable by the app's role only), which gives back those of the given file URLs that a player_photos row names, in any club, so unregistered photo files can be found and removed; and the app's role loses DELETE on content_reports (granted by 0024 and never used). No table or column is added or removed and no row changes. Additive apart from a right taken back: no row, account, email, phone, session, role or membership may change. Rehearsal on a copy, so nothing is volatile."
+}

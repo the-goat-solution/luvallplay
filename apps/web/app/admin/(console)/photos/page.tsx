@@ -6,11 +6,14 @@ import adminStyles from "@/components/admin/admin.module.css";
 import { formatNz } from "@/components/admin/ui";
 import { Badge, EmptyState, Notice, PageHeader, Tabs, kit } from "@/components/admin/kit";
 import { attentionCount } from "@/lib/admin-attention";
+import { recordAdminAction } from "@/lib/admin-audit";
+import { requireFreshAdminActor } from "@/lib/admin-step-up";
 import {
   adminSetFeatured,
   adminSetPhotoStatus,
   listPhotosForAdmin,
   photoStorageBytes,
+  type PhotoPurpose,
   type PhotoStatus,
 } from "@/lib/photos-db";
 
@@ -37,15 +40,37 @@ const LIKELIHOOD: Record<string, string> = {
   UNKNOWN: "unknown",
 };
 const CHECK_LABEL: Record<string, string> = { adult: "Adult content", racy: "Racy", violence: "Violence" };
+// A photo uploaded for a post or a listing is reviewed here and never joins the Gallery.
+const PURPOSE_LABEL: Record<Exclude<PhotoPurpose, "gallery">, string> = { social: "For a post", market: "For a listing" };
+
+const STATUSES: readonly PhotoStatus[] = ["approved", "hidden", "rejected"];
 
 async function setStatus(id: number, status: PhotoStatus, tab: Tab) {
   "use server";
-  await adminSetPhotoStatus(id, status);
+  // The id, the status and the tab come from the form's bound arguments: a person can send any. Only a whole
+  // number and a known status are written to the audit log, and the photo must be this club's
+  // (adminSetPhotoStatus checks it on the row it changes); what it is for comes from that row.
+  const photoId = Number.isSafeInteger(id) && id > 0 ? id : 0;
+  const to = STATUSES.includes(status) ? status : null;
+  const { ctx } = await requireFreshAdminActor("/admin/photos", "photos.status", `photo:${photoId}`);
+  const back = (TABS.map((t) => t.key) as string[]).includes(tab) ? tab : "review";
+  const changed = photoId && to ? await adminSetPhotoStatus(photoId, to) : null;
+  if (!changed || !to) {
+    await recordAdminAction(ctx, { action: "photos.status", target: `photo:${photoId}`, outcome: "refused", reason: "not this club's photo", meta: { id: photoId, status: to ?? "invalid" } });
+    redirect(`/admin/photos?tab=${back}&toastError=${encodeURIComponent("That photo isn't one of this club's.")}`);
+  }
+  await recordAdminAction(ctx, { action: "photos.status", target: `photo:${photoId}`, outcome: "ok", meta: { id: photoId, status: to } });
+  const purpose: PhotoPurpose = changed.purpose;
   revalidatePath("/admin/photos");
-  revalidatePath("/");
-  revalidatePath("/gallery");
-  const label = status === "approved" ? "Approved: it's in the Gallery." : status === "rejected" ? "Blocked." : "Hidden from the Gallery.";
-  redirect(`/admin/photos?tab=${tab}&toast=${encodeURIComponent(label)}`);
+  if (purpose === "gallery") {
+    revalidatePath("/");
+    revalidatePath("/gallery");
+  }
+  const label =
+    purpose === "gallery"
+      ? to === "approved" ? "Approved: it's in the Gallery." : to === "rejected" ? "Blocked." : "Hidden from the Gallery."
+      : to === "approved" ? "Approved: it can be shown." : to === "rejected" ? "Blocked." : "Hidden.";
+  redirect(`/admin/photos?tab=${back}&toast=${encodeURIComponent(label)}`);
 }
 
 async function feature(id: number, on: boolean, tab: Tab) {
@@ -126,6 +151,7 @@ export default async function PhotosAdminPage({ searchParams }: { searchParams: 
                 </a>
                 <div style={{ fontSize: 13, marginTop: 8 }}>
                   <strong>{ph.playerName}</strong> {ph.featured && <Badge tone="warn">Featured</Badge>}
+                  {ph.purpose !== "gallery" && <Badge>{PURPOSE_LABEL[ph.purpose]}</Badge>}
                   <span className={kit.sub}>{formatNz(ph.createdAt, true)}</span>
                   {ph.caption && <div style={{ color: "#555", marginTop: 4 }}>&ldquo;{ph.caption}&rdquo;</div>}
                   {checks.length > 0 && (
@@ -146,7 +172,13 @@ export default async function PhotosAdminPage({ searchParams }: { searchParams: 
                       <SubmitButton
                         className={kit.btn}
                         loadingText="Saving…"
-                        confirmMessage={ph.status === "rejected" ? "This photo was blocked as inappropriate. Put it in the Gallery anyway?" : undefined}
+                        confirmMessage={
+                          ph.status !== "rejected"
+                            ? undefined
+                            : ph.purpose === "gallery"
+                              ? "This photo was blocked as inappropriate. Put it in the Gallery anyway?"
+                              : "This photo was blocked as inappropriate. Approve it anyway?"
+                        }
                       >
                         Approve
                       </SubmitButton>
@@ -154,13 +186,19 @@ export default async function PhotosAdminPage({ searchParams }: { searchParams: 
                   )}
                   {ph.status === "approved" && (
                     <>
-                      <form action={feature.bind(null, ph.id, !ph.featured, tab)}>
-                        <SubmitButton className={kit.btnSecondary} loadingText="Saving…">
-                          {ph.featured ? "Unfeature" : "Feature"}
-                        </SubmitButton>
-                      </form>
+                      {ph.purpose === "gallery" && (
+                        <form action={feature.bind(null, ph.id, !ph.featured, tab)}>
+                          <SubmitButton className={kit.btnSecondary} loadingText="Saving…">
+                            {ph.featured ? "Unfeature" : "Feature"}
+                          </SubmitButton>
+                        </form>
+                      )}
                       <form action={setStatus.bind(null, ph.id, "hidden", tab)}>
-                        <SubmitButton className={kit.btnSecondary} loadingText="Saving…" confirmMessage="Take this photo out of the Gallery?">
+                        <SubmitButton
+                          className={kit.btnSecondary}
+                          loadingText="Saving…"
+                          confirmMessage={ph.purpose === "gallery" ? "Take this photo out of the Gallery?" : "Hide this photo? It drops out of the post or listing it is in."}
+                        >
                           Hide
                         </SubmitButton>
                       </form>

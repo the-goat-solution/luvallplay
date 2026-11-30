@@ -5,11 +5,16 @@
 //
 // With several clubs (Home), one calendar holds every club's days, each
 // row labelled with its club and acting on that club.
-import { useState } from "react";
+//
+// On Home it shows the next few days (`limit`), leaving out the one the
+// status card already shows (`skip`), with "Show all (n)" in its header to
+// open out the five weeks, by month, in place.
+import { useId, useState } from "react";
 import { ClubScopeProvider, type Club } from "../../hooks.tsx";
 import { ScopeTag } from "../../components/ClubTag.tsx";
 import type { PlayDay } from "./data.ts";
 import { useAbsence, useQueue } from "./data.ts";
+import { limitRows } from "../../lib/home.ts";
 import { storage } from "../../app.ts";
 import { forgetDropped } from "../../lib/offline.ts";
 import { byMonth, dayLabel, dayTile, money, monthLabel, timeRange } from "../../lib/format.ts";
@@ -102,20 +107,40 @@ function DayRow({ d, casualPrice }: { d: PlayDay; casualPrice: number }) {
 /** One row of the calendar: a day, and with several clubs, whose it is. */
 export type CalendarRow = { club: Club | null; day: PlayDay; casualPrice: number };
 
-export function PlayCalendar({ days, casualPrice }: { days: PlayDay[]; casualPrice: number }) {
-  return <CalendarCard rows={days.map((day) => ({ club: null, day, casualPrice }))} />;
+export function PlayCalendar({ days, casualPrice, limit, skip }: { days: PlayDay[]; casualPrice: number; limit?: number; skip?: string | null }) {
+  return <CalendarCard rows={days.map((day) => ({ club: null, day, casualPrice }))} limit={limit} skip={skip ? (r) => r.day.date === skip : undefined} />;
 }
 
-export function CalendarCard({ rows, sub }: { rows: CalendarRow[]; sub?: string }) {
+function Row({ r }: { r: CalendarRow }) {
+  return r.club ? (
+    <ClubScopeProvider club={r.club}>
+      <DayRow d={r.day} casualPrice={r.casualPrice} />
+    </ClubScopeProvider>
+  ) : (
+    <DayRow d={r.day} casualPrice={r.casualPrice} />
+  );
+}
+
+const rowKey = (r: CalendarRow) => `${r.club?.slug ?? ""}:${r.day.date}`;
+
+export function CalendarCard({ rows, sub, limit, skip }: { rows: CalendarRow[]; sub?: string; limit?: number; skip?: (row: CalendarRow) => boolean }) {
   const { t, locale } = usePlace();
-  const months = byMonth(rows.map((r) => ({ ...r, date: r.day.date })));
+  const listId = useId();
+  const [expanded, setExpanded] = useState(false);
+  const { shown, more } = limitRows(rows, { limit, expanded, skip });
+  const byMonths = limit === undefined || expanded;
+  const months = byMonth(shown.map((r) => ({ ...r, date: r.day.date })));
   // A "Can't make it" (or its undo) the club's server refused: said, not silently put back.
   const { dropped } = useQueue();
   return (
     <section className="card stack" aria-labelledby="cal-title">
-      <div className="stack-tight">
+      <div className="card-head">
         <h2 id="cal-title">{t("cal_title")}</h2>
-        <p className="muted small">{sub ?? t("cal_sub")}</p>
+        {more && (
+          <button type="button" className="button button-quiet button-small" aria-expanded={expanded} aria-controls={listId} onClick={() => setExpanded(!expanded)}>
+            {expanded ? t("home_cal_show_less") : t("home_cal_show_all", { n: rows.length })}
+          </button>
+        )}
       </div>
       {dropped.map((d) => (
         <div key={`${d.club}:${d.date}`} className="notice notice-error stack-tight" role="alert" data-testid="absence-dropped">
@@ -125,23 +150,24 @@ export function CalendarCard({ rows, sub }: { rows: CalendarRow[]; sub?: string 
           </div>
         </div>
       ))}
-      {rows.length === 0 && <p className="muted">{t("cal_none")}</p>}
-      {months.map(([month, list]) => (
-        <div key={month} className="stack-tight">
-          <h3 className="month">{monthLabel(month, locale)}</h3>
-          <ul className="days">
-            {list.map((r) =>
-              r.club ? (
-                <ClubScopeProvider key={`${r.club.slug}:${r.day.date}`} club={r.club}>
-                  <DayRow d={r.day} casualPrice={r.casualPrice} />
-                </ClubScopeProvider>
-              ) : (
-                <DayRow key={r.day.date} d={r.day} casualPrice={r.casualPrice} />
-              ),
-            )}
-          </ul>
+      {rows.length === 0 && (
+        <div className="stack-tight">
+          <p className="muted">{t("cal_none")}</p>
+          <p className="muted small">{sub ?? t("cal_sub")}</p>
         </div>
-      ))}
+      )}
+      <div id={listId} className="stack-tight">
+        {byMonths ? (
+          months.map(([month, list]) => (
+            <div key={month} className="stack-tight">
+              <h3 className="month">{monthLabel(month, locale)}</h3>
+              <ul className="days">{list.map((r) => <Row key={rowKey(r)} r={r} />)}</ul>
+            </div>
+          ))
+        ) : (
+          shown.length > 0 && <ul className="days">{shown.map((r) => <Row key={rowKey(r)} r={r} />)}</ul>
+        )}
+      </div>
     </section>
   );
 }

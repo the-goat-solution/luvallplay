@@ -8,6 +8,8 @@ import { clearPlayerCookies } from "@/lib/player-cookies";
 import { sendAdminAlertEmail } from "@/lib/player-email";
 import { endPlayerArena } from "@/lib/arena-db";
 import { db } from "@/lib/admin-access";
+import { sql } from "@/lib/database";
+import { errorLabel, forgetSocial } from "@/lib/social/data-rights";
 import { isLastOwner } from "@/lib/admin-roles";
 import { forgetAppleSignIn } from "@/lib/app-apple";
 import { forgetPushDevices } from "@/lib/app-push";
@@ -24,10 +26,21 @@ export async function POST(request: Request) {
   }
   // The club must always have an owner: the last one hands over first.
   if (await isLastOwner(db, player.id)) return NextResponse.json({ error: "last_owner" }, { status: 409 });
+  // Their Social data goes first. If it can't, nothing else is done: the
+  // account stays as it was, still signed in, and the person can try again.
+  try {
+    await forgetSocial(sql, player.id);
+  } catch (err) {
+    // The error's name and code only: a store's message can carry a photo's URL, which names the account.
+    console.error(`[profile] account not deleted: its Social data couldn't be removed: ${errorLabel(err)}`);
+    return NextResponse.json({ error: "delete_failed" }, { status: 500 });
+  }
   await endPlayerArena(player.id).catch((err) => console.error("[profile] arena cleanup failed:", err));
   // The profile picture goes with the account.
   await deletePublicBlobs([await setPlayerAvatar(player.id, null).catch(() => null)]);
   await deletePlayerAccount(player.id);
+  // Once more, now that no request of theirs can sign in: anything sent while the account was going.
+  await forgetSocial(sql, player.id, { carry: false }).catch((err) => console.error(`[profile] second Social sweep failed: ${errorLabel(err)}`));
   await forgetPushDevices(player.id, { all: true });
   await forgetAppleSignIn(player.id);
   await sendAdminAlertEmail({

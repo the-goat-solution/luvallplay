@@ -377,7 +377,46 @@ export const juniors = defineModule({
   liveActivity: "children's profiles and their upcoming bookings",
 });
 
-/** The core first, then every optional module in catalogue order. Global modules (§8) arrive in a later phase. */
+// ── Social and its moderation (decision AQ; Social plan) ─────────────────────
+// Global modules: a person's profile, follows and posts are theirs across
+// clubs. Both are HIDDEN platform-wide until gate Z passes (build plan §8):
+// the ordinary switch refuses them, and a club's row saying "on" counts only
+// for a club in the pilot list (apps/web/lib/juniors/switch-rule.ts:
+// SOCIAL_PILOT_TENANTS / MARKET_PILOT_TENANTS; empty by default).
+
+/** The report queue and its deadlines job, shared by Social and the Marketplace. No player screens of its own. */
+export const moderation = defineModule({
+  id: "moderation",
+  scope: "global",
+  group: "global",
+  payments: "none",
+  plan: "free",
+  availability: "hidden",
+  name: { en: "Moderation", vi: "Kiểm duyệt" },
+  // A club's queue. The platform's (/admin/platform/moderation) is the
+  // platform console's: PLATFORM_CONSOLE_PAGES below.
+  admin: {
+    nav: [{ group: "People", href: "/admin/moderation", label: "Moderation", order: 50, badge: "moderationOpen" }],
+    attention: [{ key: "moderationOpen", href: "/admin/moderation", urgency: 25, sentence: (n) => `${count(n, "report", "reports")} to review`, action: "Review" }],
+  },
+  crons: [{ id: "moderation-deadlines", schedule: "*/30 * * * *", path: "/api/cron/moderation-deadlines" }],
+  liveActivity: "open reports",
+});
+
+export const social = defineModule({
+  id: "social",
+  scope: "global",
+  group: "global",
+  // Reports about profiles, posts and comments need the queue.
+  requires: ["moderation"],
+  payments: "none",
+  plan: "free",
+  availability: "hidden",
+  name: { en: "Social", vi: "Cộng đồng" },
+  liveActivity: "posts and follows",
+});
+
+/** The core first, then every optional module in catalogue order, then the global modules (§8). */
 export const MODULES = [
   home,
   playDays,
@@ -403,6 +442,8 @@ export const MODULES = [
   integrations,
   formsWaivers,
   juniors,
+  moderation,
+  social,
 ] as const;
 
 export type ModuleId = (typeof MODULES)[number]["id"];
@@ -414,6 +455,9 @@ export type ModuleId = (typeof MODULES)[number]["id"];
 export const PLATFORM_CONSOLE_PAGES: readonly AdminNavItem[] = [
   { group: "Club", href: "/admin/platform/admins", label: "Platform staff", order: 30 },
   { group: "Club", href: "/admin/setup", label: "System check", order: 40, match: ["/admin/device-check"] },
+  // Moderation's platform queue (serious and overdue reports, every club). Left out of the menu while
+  // Moderation can't be on for any club (apps/web/lib/moderation/menu.ts).
+  { group: "Club", href: "/admin/platform/moderation", label: "Moderation (all clubs)", order: 50 },
 ];
 
 /** Three Wolves: online payments, and every module it uses today switched on (not the hidden ones: Juniors stays off). */

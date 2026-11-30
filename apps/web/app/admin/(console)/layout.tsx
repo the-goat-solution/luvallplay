@@ -8,6 +8,7 @@ import { enabledModules } from "@/lib/club-modules";
 import { sql } from "@/lib/database";
 import { blockedByModule } from "@luvallplay/modules";
 import { adminTheme } from "@/lib/admin-theme";
+import { PLATFORM_MODERATION_PATH, moderationAnywhere } from "@/lib/moderation/menu";
 
 // Every admin page (except the app handoff) sits
 // in this frame: the grouped sidebar, badges for what needs attention, and
@@ -17,7 +18,9 @@ export default async function AdminConsoleLayout({ children }: { children: React
   // Each person sees the pages their role opens (coaches: play pages).
   // …and only pages whose module is switched on for the club.
   const modulesOn = await enabledModules(sql);
-  const allowed = (href: string) => canOpenAdminPage(ctx, href) && !blockedByModule(href, modulesOn);
+  // Moderation's platform queue is the platform console's, so no club switch hides it: it shows only while
+  // Moderation can be on for some club here (Social plan, Task 7).
+  const allowed = (href: string) => canOpenAdminPage(ctx, href) && !blockedByModule(href, modulesOn) && (href !== PLATFORM_MODERATION_PATH || moderationAnywhere());
   // The menu comes from the module registry (components/admin/nav-config.ts).
   const groups = navGroups((item) => allowed(item.href));
 

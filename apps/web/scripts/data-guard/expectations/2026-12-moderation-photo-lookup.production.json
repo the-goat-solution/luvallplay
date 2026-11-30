@@ -1,0 +1,19 @@
+{
+  "change": "2026-12-moderation-photo-lookup (production run)",
+  "description": "Social plan Task 7, after review (lane S; migration 0026_moderation_photo_lookup): two new, empty columns on platform-wide tables, moderation_actions.club_id (whose decision an action was: the club whose admin acted, or null for a platform moderator; the app's role may insert it, never update it) and content_reports.escalation_alerted_at (the moderators were emailed that the report went past its deadline; the app's role may update it), and one function, moderation_post_photo_url(post_id) (SECURITY DEFINER, callable by the app's role only), which gives the display URL of the photo of a reported post and nothing else. No table is added or removed and no existing value changes. Additive: no row, account, email, phone, session, role or membership may change. Live traffic keeps writing while the migration runs, so the tables below are listed as volatile.",
+  "volatile": [
+    "player_sessions",
+    "players.claimed_at",
+    "player_settings",
+    "player_events",
+    "message_threads",
+    "messages",
+    "finance_sync_state",
+    "admin_audit_log",
+    "admin_handoffs",
+    "admin_invites",
+    "auth_codes",
+    "sms_sends",
+    "usage_counters"
+  ]
+}

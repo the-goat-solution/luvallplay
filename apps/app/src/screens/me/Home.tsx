@@ -1,34 +1,38 @@
 // Home for a person in two or more clubs (hooks.tsx explains the idea):
-// every club's Home brought together, in Luvallplay's look. Each card and
-// row carries its club's tag and acts on its club (it sits in that club's
-// scope), so a "Can't make it", a booking or a payment always goes to the
-// right one. Memberships and photos are in My profile.
+// every club's Home brought together, in Luvallplay's look, in the shape of
+// one club's (docs/design/home-makeover.md §3.2). Each card and row carries
+// its club's tag and acts on its club (it sits in that club's scope), so a
+// "Can't make it", a booking or a payment always goes to the right one.
+// Memberships and photos are in My profile.
 //
 // - The filter: all clubs, or one; remembered on this device.
-// - Next up: the next play day across clubs.
-// - The way in, for a club they aren't a member of yet.
-// - The calendar: every club's days in one list.
-// - Messages: the latest conversations across clubs.
-// - Each club's shop, for the clubs that have one.
+// - The status card: the next play day across clubs; a notice for each club
+//   whose membership needs something; a join line per club they aren't in
+//   yet (two, then "n more").
+// - "Your clubs" (or, narrowed to one, that club, in its colours): play days,
+//   messages, the club feed and one shop strip across the clubs shown.
 // Each club's Me is the same query as when that club is shown on its own, so
 // they share the cache (and the saved copy for offline).
-import { useId } from "react";
+import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQueries } from "@tanstack/react-query";
 import { apiForClub, store } from "../../app.ts";
-import { ClubScopeProvider, useClubConfigs, usePrefs, useSession, useT, type Club, type ClubConfig, useWho } from "../../hooks.tsx";
-import { latestThreads, mergeCalendars, nextAcross } from "../../lib/home.ts";
+import { ClubScopeProvider, useClubConfigs, usePrefs, useSession, useT, useWindowClass, type Club, type ClubConfig, useWho } from "../../hooks.tsx";
+import { firstOf, homeLimits, latestThreads, mergeCalendars, needsAttention, nextAcross } from "../../lib/home.ts";
 import { ClubTag } from "../../components/ClubTag.tsx";
+import { AreaColumns, HomeArea } from "../../components/HomeArea.tsx";
 import { LoadError } from "../../components/LoadError.tsx";
 import { meKey, type Me, useQueue, withWaiting } from "./data.ts";
-import { JoinCard } from "./Membership.tsx";
+import { JoinLine } from "./Membership.tsx";
 import { MembershipAlert } from "./MembershipAlert.tsx";
 import { Greeting } from "../../components/Greeting.tsx";
 import { HomeLoading } from "../Home.tsx";
 import { NextUp } from "./NextUp.tsx";
 import { CalendarCard } from "./PlayCalendar.tsx";
-import { WelcomeCard } from "./Welcome.tsx";
-import { ShopSection } from "../shop/ShopSection.tsx";
+import { MessagesCard } from "./Inbox.tsx";
+import { WelcomeNotice } from "./Welcome.tsx";
+import { ShopStrip } from "../shop/ShopStrip.tsx";
+import { LazyFeedPreview } from "../social/LazyFeedPreview.tsx";
 
 type T = ReturnType<typeof useT>;
 type Loaded = { club: Club; config: ClubConfig | null; me: Me };
@@ -48,44 +52,14 @@ function Filter({ clubs, configs, chosen, t }: { clubs: Club[]; configs: (ClubCo
   );
 }
 
-function Messages({ loaded, t }: { loaded: Loaded[]; t: T }) {
-  const id = useId();
-  const threads = latestThreads(loaded.map((l) => ({ club: l, threads: l.me.inbox.latest })), 4);
-  return (
-    <section className="card stack" aria-labelledby={id}>
-      <h2 id={id}>{t("me_inbox_preview")}</h2>
-      {threads.length === 0 ? (
-        <p className="muted">{t("home_inbox_none")}</p>
-      ) : (
-        <ul className="threads">
-          {threads.map(({ club: l, item: th }) => (
-            <li key={`${l.club.slug}:${th.id}`} className={th.unread ? "thread unread" : "thread"}>
-              <Link className="thread-link" to="/inbox/$id" params={{ id: String(th.id) }} search={{ club: l.club.slug }}>
-                <ClubTag club={l.club} config={l.config} quiet />
-                <strong>
-                  {th.unread && <span className="unread-dot" aria-hidden="true" />}
-                  {th.subject}
-                  {th.unread && <span className="visually-hidden"> ({t("msg_new_badge")})</span>}
-                </strong>
-                <span className="muted small thread-preview">{th.preview}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-      <Link to="/inbox" className="button">
-        {t("me_inbox_open")}
-      </Link>
-    </section>
-  );
-}
-
 export function AllClubsHome({ clubs }: { clubs: Club[] }) {
   const who = useWho();
   const { homeClub } = usePrefs();
   const { waiting } = useQueue();
   const session = useSession();
   const t = useT(null);
+  const compact = useWindowClass() === "compact";
+  const limits = homeLimits(compact ? "compact" : "expanded");
   const configs = useClubConfigs(clubs);
   const results = useQueries({
     queries: clubs.map((c) => ({
@@ -116,16 +90,25 @@ export function AllClubsHome({ clubs }: { clubs: Club[] }) {
   const next = nextAcross(shown.map((l) => ({ club: l, calendar: l.me.calendar })));
   const rows = mergeCalendars(shown.map((l) => ({ club: l, calendar: l.me.calendar }))).map(({ club: l, item }) => ({ club: l.club, day: item, casualPrice: l.me.casualPrice }));
   const welcome = all.find((l) => l.me.welcome);
+  const alerts = shown.filter((l) => needsAttention(l.me.membership)).sort((a, b) => Number(needsAttention(b.me.membership) === "past_due") - Number(needsAttention(a.me.membership) === "past_due"));
+  const joins = firstOf(shown.filter((l) => !l.me.membership && l.me.join), 2);
+  const firstMore = shown.filter((l) => !l.me.membership && l.me.join)[2];
+  const threads = latestThreads(shown.map((l) => ({ club: l, threads: l.me.inbox.latest })), limits.messages);
+  const unread = shown.reduce((n, l) => n + l.me.inbox.unread, 0);
+  const area = shown.map((l) => ({ club: l.club, config: l.config }));
+  const look = chosen ? (shown[0]?.config ?? null) : null;
 
   return (
     <section className="screen stack" data-screen="nav_home" data-state="ready" data-home="clubs">
-      <Greeting firstName={session.data?.player.firstName ?? all[0].me.player.firstName} />
-      <Filter clubs={clubs} configs={configs} chosen={chosen} t={t} />
-      {shown.map((l) => (
-        <ClubScopeProvider key={`alert:${l.club.slug}`} club={l.club}>
-          <MembershipAlert m={l.me.membership} />
+      <div className="home-top">
+        <Greeting firstName={session.data?.player.firstName ?? all[0].me.player.firstName} />
+        <Filter clubs={clubs} configs={configs} chosen={chosen} t={t} />
+      </div>
+      {welcome && (!chosen || welcome.club.slug === chosen) && (
+        <ClubScopeProvider club={welcome.club}>
+          <WelcomeNotice firstName={welcome.me.player.firstName} />
         </ClubScopeProvider>
-      ))}
+      )}
       {clubs.filter((c) => c.status === "disabled" && (!chosen || c.slug === chosen)).map((c) => (
         <p key={c.slug} className="notice notice-error" role="status">{t("club_disabled", { club: c.name })}</p>
       ))}
@@ -137,38 +120,49 @@ export function AllClubsHome({ clubs }: { clubs: Club[] }) {
           </div>
         </ClubScopeProvider>
       ))}
-      <div className="me-grid">
-        <div className="stack">
-          {next ? (
-            <ClubScopeProvider club={next.club.club}>
-              <NextUp day={next.item} />
-            </ClubScopeProvider>
-          ) : (
-            <NextUp day={null} />
-          )}
-          {shown.map((l) =>
-            !l.me.membership && l.me.join ? (
-              <ClubScopeProvider key={l.club.slug} club={l.club}>
-                <JoinCard join={l.me.join} />
-              </ClubScopeProvider>
-            ) : null,
-          )}
-          <CalendarCard rows={rows} sub={t("home_cal_sub")} />
-        </div>
-        <div className="stack">
-          <Messages loaded={shown} t={t} />
-          {welcome && (!chosen || welcome.club.slug === chosen) && (
-            <ClubScopeProvider club={welcome.club}>
-              <WelcomeCard firstName={welcome.me.player.firstName} />
-            </ClubScopeProvider>
-          )}
-          {shown.map((l) => (
-            <ClubScopeProvider key={l.club.slug} club={l.club}>
-              <ShopSection />
+      <Scoped club={next?.club.club ?? null}>
+        <NextUp day={next?.item ?? null}>
+          {alerts.map((l) => (
+            <ClubScopeProvider key={`alert:${l.club.slug}`} club={l.club}>
+              <MembershipAlert m={l.me.membership} inline />
             </ClubScopeProvider>
           ))}
-        </div>
-      </div>
+          {joins.shown.map((l) => (
+            <ClubScopeProvider key={`join:${l.club.slug}`} club={l.club}>
+              <JoinLine join={l.me.join as NonNullable<Me["join"]>} />
+            </ClubScopeProvider>
+          ))}
+          {joins.more > 0 && firstMore && (
+            <div>
+              <Link to="/membership" className="button button-quiet button-small" onClick={() => store.set({ club: firstMore.club.slug })}>
+                {t("home_join_more", { n: joins.more })}
+              </Link>
+            </div>
+          )}
+        </NextUp>
+      </Scoped>
+      <HomeArea kind="club" clubs={area} look={look}>
+        <AreaColumns
+          compact={compact}
+          days={
+            <CalendarCard
+              rows={rows}
+              sub={t("home_cal_sub")}
+              limit={limits.days}
+              skip={next ? (r) => r.club?.slug === next.club.club.slug && r.day.date === next.item.date : undefined}
+            />
+          }
+          messages={<MessagesCard rows={threads.map(({ club: l, item }) => ({ thread: item, club: { club: l.club, config: l.config } }))} unread={unread} none={t("home_inbox_none")} />}
+          feed={<LazyFeedPreview limit={limits.feed} clubs={shown.map((l) => l.club.slug)} />}
+          shop={<ShopStrip clubs={area} />}
+        />
+      </HomeArea>
+      {/* Marketplace Task 7: MarketPreview ("From players") goes here, for people with access. */}
+      <HomeArea kind="across">{null}</HomeArea>
     </section>
   );
+}
+
+function Scoped({ club, children }: { club: Club | null; children: ReactNode }) {
+  return club ? <ClubScopeProvider club={club}>{children}</ClubScopeProvider> : <>{children}</>;
 }

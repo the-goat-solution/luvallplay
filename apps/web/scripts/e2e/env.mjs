@@ -156,6 +156,15 @@ export async function startEnv({ log = console.log } = {}) {
     PLAYER_SESSION_SECRET: "e2e-player-session-secret",
     // A made-up key for the journeys only: push device addresses are sealed with it (lib/push/seal.ts).
     PUSH_KEKS: `e2e:${Buffer.from("e2e-push-key-not-a-real-secret!!").toString("base64")}`,
+    // Social and its moderation are hidden modules: this harness isn't production (E2E_OUTBOX=1), so the
+    // availability word opens them for every club whose own row says on (the seed below writes club 1's).
+    SOCIAL_AVAILABILITY: "available",
+    // A made-up key for the journeys only: report details are sealed with it (lib/moderation/seal.ts).
+    MODERATION_KEKS: `e2e:${Buffer.from("e2e-moderation-key-not-real!!!!!").toString("base64")}`,
+    // Luvallplay's moderators (lib/moderation/alerts.ts): captured like every email here.
+    PLATFORM_MODERATOR_EMAILS: "moderators@e2e.test",
+    // The scheduler's secret, so a journey can call a job as the scheduler does.
+    CRON_SECRET: "e2e-cron-secret",
     // The proxy and the pages keep separate copies of the module switches; no cache, so a switch shows at once.
     MODULES_CACHE_MS: "0",
     ADMIN_PASSWORD: "e2e-break-glass",
@@ -189,6 +198,15 @@ export async function startEnv({ log = console.log } = {}) {
   runNode(["scripts/grant-role.mjs", "--club", "three-wolves", "--role", "coach", "--email", PEOPLE.coach.email]);
   // The seed wrote accounts straight into the table; give each its place in the club, as the app does.
   runNode(["--import", "./tests/register.mjs", "scripts/tenants/verify.mjs", "--reconcile"]);
+  // Social (and the moderation it needs) on for the club, so the journeys' people can use it once they join.
+  // After the check above, which counts any hidden module's "on" row as a problem (it knows no pilot list).
+  const m = new pg.Client({ connectionString: DB_URL });
+  await m.connect();
+  await m.query(
+    `INSERT INTO tenant_modules (tenant_id, module_id, enabled) SELECT t.id, x, TRUE FROM tenants t, unnest(ARRAY['moderation', 'social']) x WHERE t.slug = 'three-wolves'
+     ON CONFLICT (tenant_id, module_id) DO UPDATE SET enabled = TRUE`,
+  );
+  await m.end();
   log(`e2e: app at ${BASE}, database ${DB}`);
   const stop = () => {
     try {

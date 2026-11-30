@@ -1,4 +1,5 @@
 import { clubMajor, minorToDecimal, toMinor } from "./money";
+import { clubCurrencyCode, clubLocale } from "./club-brand";
 import { CLUB_CURRENCY } from "./constants";
 // Shared (server + client) building blocks for the admin Financials tab:
 // the category/method vocabularies, the date-range presets, money parsing
@@ -98,17 +99,19 @@ export function parseAmountToCents(input: string): number | null {
   return total;
 }
 
-const nzd = new Intl.NumberFormat("en-NZ", {
-  style: "currency",
-  currency: CLUB_CURRENCY,
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
+// The club's locale and currency (lib/club-brand.ts), read when an amount is written.
+const clubCurrencyFormat = () =>
+  new Intl.NumberFormat(clubLocale(), {
+    style: "currency",
+    currency: clubCurrencyCode(),
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
 
 // Formats cents as "$1,234.56". With `signed`, positive values get a "+"
 // and negative ones a true minus sign, so a column of mixed amounts lines up.
 export function formatCents(cents: number, { signed = false } = {}): string {
-  const formatted = nzd.format(clubMajor(Math.abs(cents)));
+  const formatted = clubCurrencyFormat().format(clubMajor(Math.abs(cents)));
   if (cents < 0) return `−${formatted}`;
   if (signed && cents > 0) return `+${formatted}`;
   return formatted;

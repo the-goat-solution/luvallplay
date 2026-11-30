@@ -6,6 +6,7 @@ import { enabledModules } from "@/lib/club-modules";
 import { sql } from "@/lib/database";
 import { publicClub } from "@/lib/club-public";
 import { applyClubTerms } from "@/lib/club-terms";
+import { applyClubBrand } from "@/lib/club-brand";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -29,6 +30,7 @@ export default async function RootLayout({
   // throws: the built-in values answer when the database can't.
   const club = publicClub(await clubConfig(), await enabledModules(sql));
   applyClubTerms(club.terms);
+  applyClubBrand(club.brand);
   return (
     <html lang="en">
       <body>

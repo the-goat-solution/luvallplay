@@ -1,9 +1,11 @@
 import { clubClock } from "./club";
+import { parseMembershipDay } from "./club-brand";
 import { db, sql } from "./database";
 import { getClubConfig } from "./club-config";
 import { sessionCapacityFor } from "@luvallplay/core/club-config";
 // DATE columns come back as plain 'YYYY-MM-DD' strings (lib/database.ts).
 import {
+  MEMBERSHIP_ACCESS_DAYS,
   MEMBERSHIP_CYCLE_DAYS,
   MEMBERSHIP_DAY_TO_DOW,
   type MembershipDay,
@@ -52,6 +54,16 @@ export function memberNotAbsentSql(dateExpr: string, alias = "memberships"): str
 // `dateExpr` is whatever SQL yields the play day being tested — a bind
 // placeholder like `$1`, or a column such as `t.d`. Callers must also filter
 // on status and `day` themselves; this covers the date window only.
+/**
+ * SQL for the membership day a date belongs to ('friday'), or NULL on a day
+ * memberships don't cover. Written from the club's days (MEMBERSHIP_DAY_TO_DOW),
+ * not typed into each query.
+ */
+export function membershipDayOfDateSql(dateExpr: string): string {
+  const whens = MEMBERSHIP_ACCESS_DAYS.map((d) => `WHEN ${MEMBERSHIP_DAY_TO_DOW[d]} THEN '${d}'`).join(" ");
+  return `CASE EXTRACT(DOW FROM ${dateExpr}) ${whens} END`;
+}
+
 export function membershipCoversDateSql(dateExpr: string, alias = ""): string {
   const c = alias ? `${alias}.` : "";
   return `(
@@ -293,7 +305,7 @@ export async function claimSessionSpot(client: SpotDb, date: string, cfg?: Await
      ) - (
        SELECT COUNT(*)::int FROM memberships
        WHERE status = 'active'
-         AND day = CASE EXTRACT(DOW FROM sessions.date) WHEN 5 THEN 'friday' WHEN 3 THEN 'wednesday' END
+         AND day = ${membershipDayOfDateSql("sessions.date")}
          AND ${membershipCoversDateSql("$1")}
          AND ${memberNotAbsentSql("$1::date")}
      );`,
@@ -1196,7 +1208,7 @@ function mapMembershipRow(r: {
     email: r.email,
     phone: r.phone,
     plan: r.plan === "quarterly" ? "quarterly" : "monthly",
-    day: r.day === "wednesday" ? "wednesday" : "friday",
+    day: parseMembershipDay(r.day),
     periodStart: r.period_start,
     periodEnd: r.period_end,
     status: r.status,
@@ -1383,7 +1395,7 @@ export async function getMembersWithPlayDayTomorrow(
       email: row.email,
       firstName: row.first_name ?? "",
       plan: row.plan === "quarterly" ? "quarterly" : "monthly",
-      day: row.day === "wednesday" ? "wednesday" : "friday",
+      day: parseMembershipDay(row.day),
       periodEnd: row.period_end,
     };
   });

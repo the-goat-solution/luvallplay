@@ -12,7 +12,7 @@
 
 .title {
   font-size: 22px;
-  color: #1a2a4a;
+  color: var(--primary, #1a2a4a);
   margin: 0 0 4px;
 }
 

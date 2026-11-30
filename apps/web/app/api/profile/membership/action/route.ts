@@ -1,3 +1,4 @@
+import { MEMBERSHIP_ACCESS_DAYS, type MembershipDay } from "@/lib/constants";
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -17,7 +18,8 @@ import {
 } from "@/lib/membership-self-service";
 
 const tier = z.enum(["monthly", "quarterly"]);
-const day = z.enum(["friday", "wednesday"]);
+// The membership days a plan can be for (stored values, fixed by the schema until the schema part of A2).
+const day = z.enum(MEMBERSHIP_ACCESS_DAYS as [MembershipDay, ...MembershipDay[]]);
 const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("change"), plan: tier, day, reason: z.string().max(60).optional(), comment: z.string().max(1000).optional() }),
   z.object({ action: z.literal("cancel_change") }),

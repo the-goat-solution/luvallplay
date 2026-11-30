@@ -42,6 +42,22 @@ test("every module's manifest names its tier, and every module is on Free today"
   assert.equal(featureModule("arena"), "arena");
 });
 
+test("a paid add-on (decision AK): allowed when the club's plan includes its tier, never by the free tier", async () => {
+  const { defineModule } = await import("@luvallplay/modules");
+  const tier = "addon:accounting-sync";
+  const on = (plan: Plan | null) => canRule({ billingEnabled: true, plan, moduleTier: tier });
+  assert.deepEqual(on(FREE), { allowed: false, reason: "not-in-plan" });
+  assert.deepEqual(on(null), { allowed: false, reason: "no-plan" });
+  assert.deepEqual(on({ ...STANDARD, tiers: [...STANDARD.tiers, tier] }), { allowed: true });
+  assert.deepEqual(on({ ...STANDARD, tiers: [...STANDARD.tiers, tier], status: "canceled" }), { allowed: false, reason: "plan-ended" });
+  assert.deepEqual(canRule({ billingEnabled: false, plan: FREE, moduleTier: tier }), { allowed: true }, "billing off: everything is allowed");
+  // The manifest takes "free" or "addon:<kebab-case id>", and a core module can't be an add-on.
+  const base = { id: "xero-sync", scope: "club", group: "money", payments: "none", name: { en: "Xero", vi: "Xero" } } as const;
+  assert.equal(defineModule({ ...base, plan: tier }).plan, tier);
+  assert.throws(() => defineModule({ ...base, plan: "addon:Xero Sync" as "addon:x" }), /plan must be/);
+  assert.throws(() => defineModule({ ...base, plan: "addon:sync", core: true }), /can't be a paid add-on/);
+});
+
 test("a fair-use limit reports, it never blocks", () => {
   assert.deepEqual(checkLimit(50, undefined), { state: "none", used: 50, limit: null, ratio: null });
   assert.deepEqual(checkLimit(50, 0), { state: "none", used: 50, limit: null, ratio: null });

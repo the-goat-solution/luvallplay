@@ -13,7 +13,7 @@ import {
 } from "./email-layout";
 import type { Lang } from "./i18n";
 import { renderWelcomeEmail } from "./welcome-email-template";
-import { clubContactEmail, clubShortName } from "./club-brand";
+import { clubContactEmail, clubShortName, currentClubBrand } from "./club-brand";
 
 // Emails for player accounts. Same branded layout as every other club email
 // (lib/email-layout.ts).
@@ -30,10 +30,12 @@ export function adminAlertRecipients(): string[] {
     .map((s) => s.trim())
     .filter(Boolean);
   if (list.length > 0) return list;
-  return [process.env.CLUB_ROSTER_EMAIL || `${clubContactEmail()}`];
+  // A club that hasn't given its inbox yet gets no alert rather than an empty address.
+  return [process.env.CLUB_ROSTER_EMAIL || clubContactEmail()].filter(Boolean);
 }
 
-const CODE_TEXT = {
+// A function, not a constant: the club's short name is read when the email is sent (lib/club-brand.ts).
+const codeText = () => ({
   en: {
     subject: `{code} is your ${clubShortName()} sign-in code`,
     heading: "Your sign-in code",
@@ -52,7 +54,7 @@ const CODE_TEXT = {
     expiry: "Mã và nút chỉ dùng được một lần và hết hạn sau 10 phút. Nếu bạn không yêu cầu đăng nhập, hãy bỏ qua email này.",
     expiryCode: "Mã chỉ dùng được một lần và hết hạn sau 10 phút. Nếu bạn không yêu cầu đăng nhập, hãy bỏ qua email này.",
   },
-} as const;
+}) as const;
 
 export async function sendLoginCodeEmail(input: {
   to: string;
@@ -61,8 +63,8 @@ export async function sendLoginCodeEmail(input: {
   linkUrl: string | null;
   lang: Lang;
 }): Promise<void> {
-  const t = CODE_TEXT[input.lang];
-  const codeBlock = `<div style="margin:8px 0 20px;font-size:34px;font-weight:700;letter-spacing:10px;color:#184467;font-family:'Courier New',monospace">${escapeHtml(input.code)}</div>`;
+  const t = codeText()[input.lang];
+  const codeBlock = `<div style="margin:8px 0 20px;font-size:34px;font-weight:700;letter-spacing:10px;color:${currentClubBrand().email.primary};font-family:'Courier New',monospace">${escapeHtml(input.code)}</div>`;
   const bodyHtml = `
     ${heading(t.heading)}
     ${paragraph(t.intro)}
@@ -103,6 +105,8 @@ export async function sendAdminAlertEmail(input: {
   cta?: { label: string; path: string; appPath?: string };
 }): Promise<void> {
   if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM) return;
+  const to = adminAlertRecipients();
+  if (to.length === 0) return;
   const ctaUrl = input.cta ? (input.cta.appPath ? playerLink(input.cta.appPath, `${getSiteUrl()}${input.cta.path}`, { club: true }) : `${getSiteUrl()}${input.cta.path}`) : "";
   const bodyHtml = `
     ${heading(input.heading)}
@@ -111,7 +115,7 @@ export async function sendAdminAlertEmail(input: {
   `;
   await getResend().emails.send({
     from: from(),
-    to: adminAlertRecipients(),
+    to,
     subject: input.subject,
     html: renderEmailLayout({ title: input.heading, bodyHtml }),
     text: [...input.lines, input.cta ? `${getSiteUrl()}${input.cta.path}` : ""].join("\n"),

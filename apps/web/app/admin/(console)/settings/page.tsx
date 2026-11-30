@@ -15,6 +15,8 @@ import {
 import { PRICES, SESSION_CAPACITY, type PlanId } from "@/lib/constants";
 import type { CmsPricingPlan } from "@/lib/pricing-plans";
 import { clubCurrencyCode, weekdayName } from "@/lib/club-brand";
+import { DEFAULT_ROUNDS, MAX_ROUNDS } from "@/lib/mini-game";
+import { getDefaultRoundsSetting, saveDefaultRounds } from "@/lib/mini-game-setup";
 
 // Admin → Settings: the club's business config, moved out of Sanity into the
 // database (Phase 2 PR 6). Pricing plans (names, descriptions, prices,
@@ -85,6 +87,7 @@ async function savePlan(formData: FormData) {
 const settingsSchema = z.object({
   maxCasualSpots: z.union([z.literal(""), z.coerce.number().int().min(1).max(200)]),
   bookingLockDays: z.union([z.literal(""), z.coerce.number().int().min(0).max(365)]),
+  miniGameRounds: z.union([z.literal(""), z.coerce.number().int().min(1, "Mini game rounds: at least 1").max(MAX_ROUNDS, `Mini game rounds: at most ${MAX_ROUNDS}`)]).optional(),
 });
 
 async function saveSettings(formData: FormData) {
@@ -97,7 +100,9 @@ async function saveSettings(formData: FormData) {
   const lock = parsed.data.bookingLockDays === "" ? null : parsed.data.bookingLockDays;
   await saveClubSetting("max_casual_spots", spots, actor);
   await saveClubSetting("booking_lock_days", lock, actor);
-  await audit(ctx, { action: "settings.club_saved", target: "club_settings", meta: { max_casual_spots: spots, booking_lock_days: lock } });
+  const rounds = parsed.data.miniGameRounds === "" || parsed.data.miniGameRounds === undefined ? null : parsed.data.miniGameRounds;
+  await saveDefaultRounds(rounds, actor);
+  await audit(ctx, { action: "settings.club_saved", target: "club_settings", meta: { max_casual_spots: spots, booking_lock_days: lock, mini_game_rounds: rounds } });
   revalidatePath("/");
   revalidatePath(PATH);
   back("toast", "Settings saved.");
@@ -134,6 +139,7 @@ export default async function SettingsPage() {
   const plans = await listPricingPlansForAdmin();
   const spots = await loadClubSetting<number>("max_casual_spots");
   const lock = await loadClubSetting<number>("booking_lock_days");
+  const rounds = { value: await getDefaultRoundsSetting() };
   return (
     <div className={adminStyles.page}>
       <PageHeader title="Pricing & settings" subtitle="Pricing plans and session settings. These used to be edited in Sanity; they now live here." />
@@ -147,6 +153,11 @@ export default async function SettingsPage() {
             <form action={saveSettings} style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "end" }}>
               <label className={kit.field}>Players per session (casual spots = this minus members)<input name="maxCasualSpots" inputMode="numeric" defaultValue={spots.value ?? ""} placeholder={String(SESSION_CAPACITY)} className={kit.input} /></label>
               <label className={kit.field}>Booking lock (days)<input name="bookingLockDays" inputMode="numeric" defaultValue={lock.value ?? ""} className={kit.input} /></label>
+              <label className={kit.field}>
+                Mini game rounds (games per player, 1–{MAX_ROUNDS})
+                <input name="miniGameRounds" type="number" min={1} max={MAX_ROUNDS} inputMode="numeric" defaultValue={rounds.value ?? ""} placeholder={String(DEFAULT_ROUNDS)} className={kit.input} />
+                <span className={kit.sub}>The default for each mini game day; change one day on Admin → Play days.</span>
+              </label>
               <SubmitButton className={kit.btn}>Save settings</SubmitButton>
             </form>
           </Section>

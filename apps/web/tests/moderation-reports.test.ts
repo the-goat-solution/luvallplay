@@ -178,7 +178,8 @@ describe("reports, evidence and the action log", { skip: !BASE_URL && !REQUIRE_D
       const appendOnly = r.t !== "content_reports";
       assert.deepEqual(
         { rls: r.rls, tenant_id: r.tenant_id, sel: r.sel, ins: r.ins, upd: r.upd, del: r.del, trunc: r.trunc },
-        { rls: false, tenant_id: false, sel: true, ins: !appendOnly, upd: false, del: !appendOnly, trunc: false },
+        // A report is closed, never removed, by the app (0027 took back the DELETE 0024 gave).
+        { rls: false, tenant_id: false, sel: true, ins: !appendOnly, upd: false, del: false, trunc: false },
         r.t,
       );
     }
@@ -709,6 +710,8 @@ describe("reports, evidence and the action log", { skip: !BASE_URL && !REQUIRE_D
           `DELETE FROM moderation_evidence WHERE report_id = ${id}`,
           `TRUNCATE moderation_evidence`,
           `TRUNCATE content_reports CASCADE`,
+          `DELETE FROM content_reports`,
+          `DELETE FROM content_reports WHERE id = ${id}`,
           // The record's own id and time are the database's: the app can't choose them, so it can't back-date or reorder what was done.
           `INSERT INTO moderation_actions (id, target_type, target_id, action) OVERRIDING SYSTEM VALUE VALUES (1000000, 'profile', ${PETE}, 'restore')`,
           `INSERT INTO moderation_actions (target_type, target_id, action, created_at) VALUES ('profile', ${PETE}, 'restore', '2020-01-01')`,
@@ -731,7 +734,8 @@ describe("reports, evidence and the action log", { skip: !BASE_URL && !REQUIRE_D
           // Evidence can't be planted on a report that isn't a child_safety one (refused by the table, not by a right).
           const other = (await app.query(`INSERT INTO content_reports (reporter_id, target_type, target_id, club_id, reason, severity, queue, due_at) VALUES ($1, 'profile', $2, 1, 'spam', 'normal', 'club', now()) RETURNING id`, [QUINN, PETE])).rows[0].id;
           await assert.rejects(app.query(`INSERT INTO moderation_evidence (report_id, sealed) VALUES ($1, 'v1.m1.aa.bb')`, [other]), /only a child_safety report/);
-          await app.query(`DELETE FROM content_reports WHERE id = $1`, [other]);
+          await assert.rejects(app.query(`DELETE FROM content_reports WHERE id = $1`, [other]), denied, "nor any other report");
+          await rows(`DELETE FROM content_reports WHERE id = $1`, [other]);
           // What it may do: read both, and add.
           assert.equal((await app.query(`SELECT count(*)::int AS n FROM moderation_actions`)).rows[0].n, 1);
           assert.equal((await app.query(`SELECT count(*)::int AS n FROM moderation_evidence`)).rows[0].n, 1);
@@ -747,7 +751,8 @@ describe("reports, evidence and the action log", { skip: !BASE_URL && !REQUIRE_D
         assert.equal(await everything(), before);
         // The report itself can be closed by the app (Task 7), and can't be deleted from under its evidence.
         await db.query(`UPDATE content_reports SET status = 'actioned', handled_at = now(), handled_by = $2 WHERE id = $1`, [id, ADMIN]);
-        await assert.rejects(db.query(`DELETE FROM content_reports WHERE id = $1`, [id]), (e: { code?: string }) => e.code === "23001" || e.code === "23503");
+        // As the owner it is the evidence that stops it; as the app's role, the missing right.
+        await assert.rejects(db.query(`DELETE FROM content_reports WHERE id = $1`, [id]), (e: { code?: string }) => e.code === "23001" || e.code === "23503" || e.code === "42501");
       });
     });
   }

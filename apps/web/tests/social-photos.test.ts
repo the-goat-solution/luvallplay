@@ -14,10 +14,14 @@ import { GALLERY_FOLDER, ownBlob, ownStoreHost } from "../lib/photos-service.ts"
 import {
   SOCIAL_PHOTO_FOLDERS,
   SOCIAL_PHOTOS_PER_DAY,
+  UNREGISTERED_GRACE_MS,
   deleteSocialPhotos,
+  deleteUnregisteredPhotoFiles,
   postPhotoJoinSql,
   registerSocialPhoto,
   socialPhotoUploadAnswer,
+  sweepUnregisteredPhotoFiles,
+  sweepUnregisteredPhotoFilesNow,
   usablePostPhoto,
   type LockDb,
   type SocialPhotoPurpose,
@@ -252,6 +256,8 @@ describe("photos for posts and listings", { skip: !BASE_URL && !REQUIRE_DB ? "se
         // The fixture's ten Gallery photos stay (ids 1 to 10); everything a test added goes.
         await admin.query(`DELETE FROM player_photos WHERE id > 10`);
         await admin.query(`UPDATE club_members SET status = 'active'`);
+        // The upload tokens handed out (and every other counter): each test starts with none.
+        await admin.query(`DELETE FROM rate_limits`);
       });
 
       test("the connection is what the mode says", async () => {
@@ -525,6 +531,118 @@ describe("photos for posts and listings", { skip: !BASE_URL && !REQUIRE_DB ? "se
           assert.deepEqual(await ask(MIA, "social", `social-photos/${MIA}/b.jpg`), { status: 429, json: { error: "rate_limited" } }, "the day's cap is the contract's 429");
           assert.equal((await ask(MIA, "market", `market-photos/${MIA}/b.jpg`)).status, 200, "the other purpose has its own count");
         }
+      });
+
+      test("upload tokens count toward the day's cap: taking tokens and never registering stops at the cap, however many ask at once", async () => {
+        const request = new Request("https://club.test/api/upload", { method: "POST" });
+        const ask = (playerId: number, purpose: SocialPhotoPurpose, name: string) =>
+          socialPhotoUploadAnswer(db, request, playerId, { clubId: 1, purpose }, { type: "blob.generate-client-token", payload: { pathname: `${SOCIAL_PHOTO_FOLDERS[purpose]}/${playerId}/${name}.jpg`, callbackUrl: "", clientPayload: null, multipart: false } });
+        // Fifteen at once (the lock's queue holds twenty), then ten more one by one: twenty tokens in all.
+        const answers = await Promise.all(Array.from({ length: 15 }, (_, i) => ask(MIA, "social", `t${i}`)));
+        for (let i = 15; i < SOCIAL_PHOTOS_PER_DAY + 5; i++) answers.push(await ask(MIA, "social", `t${i}`));
+        assert.equal(answers.filter((a) => a.status === 200).length, SOCIAL_PHOTOS_PER_DAY);
+        assert.deepEqual(answers.filter((a) => a.status !== 200), Array(5).fill({ status: 429, json: { error: "rate_limited" } }));
+        // Nothing was registered: the tokens alone reached the cap.
+        assert.equal((await rows(`SELECT count(*)::int AS n FROM player_photos WHERE player_id = $1 AND id > 10`, [MIA]))[0].n, 0);
+        assert.deepEqual(await ask(MIA, "social", "later"), { status: 429, json: { error: "rate_limited" } });
+        // A path outside the folder is refused before anything is counted; the other purpose and other people have their own count.
+        assert.equal((await ask(MIA, "market", "m")).status, 200);
+        assert.equal((await ask(PETE, "social", "p")).status, 200);
+        // The count lasts 24 hours from the first token: once that has passed, tokens are handed out again.
+        await admin.query(`UPDATE rate_limits SET reset_at = now() - interval '1 second'`);
+        assert.equal((await ask(MIA, "social", "tomorrow")).status, 200);
+      });
+
+      test("deleteUnregisteredPhotoFiles: the files in the person's own folders that no row names go; registered, kept and other people's files stay", async () => {
+        const store = new Map<string, Date>();
+        const put = (path: string, age = 0) => {
+          store.set(`${STORE}/${path}`, new Date(Date.now() - age));
+          return `${STORE}/${path}`;
+        };
+        const listFiles = async (prefix: string) => [...store].filter(([u]) => u.startsWith(`${STORE}/${prefix}`)).map(([url, uploadedAt]) => ({ url, pathname: url.slice(STORE.length + 1), uploadedAt }));
+        const deleteFiles = async (urls: string[]) => void urls.forEach((u) => store.delete(u));
+        const registered = await photo(MIA, "social");
+        const registeredUrl = put(String((await rows(`SELECT display_url FROM player_photos WHERE id = $1`, [registered]))[0].display_url).slice(STORE.length + 1));
+        // A row kept as evidence (marked deleted) and a row in the other club still name their files.
+        const kept = await photo(MIA, "social", "approved", { deleted: true });
+        const keptUrl = put(String((await rows(`SELECT display_url FROM player_photos WHERE id = $1`, [kept]))[0].display_url).slice(STORE.length + 1));
+        const abroad = await photo(MIA, "market", "approved", { clubId: club2 });
+        const abroadUrl = put(String((await rows(`SELECT display_url FROM player_photos WHERE id = $1`, [abroad]))[0].display_url).slice(STORE.length + 1));
+        const strays = [put(`social-photos/${MIA}/never-registered.jpg`), put(`market-photos/${MIA}/refused.jpg`, 3 * UNREGISTERED_GRACE_MS)];
+        const others = [put(`social-photos/${PETE}/pete.jpg`), put(`photos/${MIA}/gallery.jpg`), put(`social-photos/${MIA}0/not-mia.jpg`)];
+        assert.deepEqual(await deleteUnregisteredPhotoFiles(db, MIA, { listFiles, deleteFiles }), { files: 2 });
+        assert.deepEqual([...store.keys()].sort(), [registeredUrl, keptUrl, abroadUrl, ...others].sort(), "only the two strays went");
+        for (const u of strays) assert.equal(store.has(u), false);
+        // Again: nothing left to remove, the store isn't asked to delete.
+        assert.deepEqual(await deleteUnregisteredPhotoFiles(db, MIA, { listFiles, deleteFiles: async () => assert.fail("nothing to delete") }), { files: 0 });
+        // The store can't delete: it says so.
+        put(`social-photos/${MIA}/another.jpg`);
+        await assert.rejects(deleteUnregisteredPhotoFiles(db, MIA, { listFiles, deleteFiles: async () => Promise.reject(new Error("the store is down")) }), /the store is down/);
+        assert.deepEqual(await deleteUnregisteredPhotoFiles(db, 0, { listFiles, deleteFiles }), { files: 0 });
+      });
+
+      test("the sweep: unregistered files more than a day old go, in every person's folder; newer ones and registered ones stay", async () => {
+        const store = new Map<string, Date>();
+        const now = new Date();
+        const put = (path: string, age: number) => {
+          store.set(`${STORE}/${path}`, new Date(now.getTime() - age));
+          return `${STORE}/${path}`;
+        };
+        const listFiles = async (prefix: string) => [...store].filter(([u]) => u.startsWith(`${STORE}/${prefix}`)).map(([url, uploadedAt]) => ({ url, pathname: url.slice(STORE.length + 1), uploadedAt }));
+        const deleted: string[] = [];
+        const deleteFiles = async (urls: string[]) => void urls.forEach((u) => (deleted.push(u), store.delete(u)));
+        const day = UNREGISTERED_GRACE_MS;
+        const urlOf = async (photoId: number) => String((await rows(`SELECT display_url FROM player_photos WHERE id = $1`, [photoId]))[0].display_url).slice(STORE.length + 1);
+        const registered = put(await urlOf(await photo(PETE, "social")), 3 * day);
+        // Another club's row, out of this connection's sight under enforce: still a registered file.
+        const abroad = put(await urlOf(await photo(SIONE, "social", "approved", { clubId: club2 })), 3 * day);
+        const old = [put(`social-photos/${MIA}/old.jpg`, day + 60_000), put(`market-photos/${PETE}/old.jpg`, 5 * day)];
+        const fresh = put(`social-photos/${MIA}/fresh.jpg`, day - 60_000);
+        const outside = [put(`photos/${MIA}/gallery.jpg`, 5 * day), put(`social-photos/loose.jpg`, 5 * day)];
+        assert.deepEqual(await sweepUnregisteredPhotoFiles(db, { listFiles, deleteFiles, now }), { checked: 4, deleted: 2 });
+        assert.deepEqual(deleted.sort(), [...old].sort());
+        assert.deepEqual([...store.keys()].sort(), [registered, abroad, fresh, ...outside].sort());
+        deleted.length = 0;
+        assert.deepEqual(await sweepUnregisteredPhotoFiles(db, { listFiles, deleteFiles, now }), { checked: 2, deleted: 0 });
+        assert.deepEqual(deleted, []);
+      });
+
+      test("the sweep runs at most once every six hours across servers, and a failure is told by its name only", async () => {
+        const listed: string[] = [];
+        const listFiles = async (prefix: string) => {
+          listed.push(prefix);
+          return [];
+        };
+        assert.deepEqual(await sweepUnregisteredPhotoFilesNow(db, { listFiles }), { ran: true, checked: 0, deleted: 0 });
+        assert.deepEqual(await sweepUnregisteredPhotoFilesNow(db, { listFiles }), { ran: false });
+        assert.deepEqual(listed, ["social-photos/", "market-photos/"]);
+        // Six hours on, it runs again; a store that fails is told by the error's name and code, never its message.
+        await admin.query(`UPDATE rate_limits SET reset_at = now() - interval '1 second'`);
+        const lines: string[] = [];
+        const real = console.error;
+        console.error = (...a: unknown[]) => void lines.push(a.map(String).join(" "));
+        try {
+          const failing = async () => Promise.reject(Object.assign(new Error(`${STORE}/social-photos/${MIA}/x.jpg is gone`), { code: "store_down" }));
+          assert.deepEqual(await sweepUnregisteredPhotoFilesNow(db, { listFiles: failing }), { ran: true, failed: "Error (store_down)" });
+        } finally {
+          console.error = real;
+        }
+        assert.deepEqual(lines, ["[social] the sweep of unregistered photo files failed: Error (store_down)"]);
+        assert.deepEqual(await sweepUnregisteredPhotoFilesNow(db, { listFiles }), { ran: false });
+      });
+
+      test("the files-known lookup reads across clubs, is the app's role's only, and gives back only what it was given", async () => {
+        const abroad = await photo(SIONE, "social", "approved", { clubId: club2 });
+        const url = String((await rows(`SELECT display_url FROM player_photos WHERE id = $1`, [abroad]))[0].display_url);
+        assert.deepEqual((await db.query(`SELECT u FROM social_photo_files_known($1::text[]) AS u`, [[url, `${STORE}/social-photos/${SIONE}/nobody.jpg`]])).rows, [{ u: url }]);
+        assert.deepEqual((await db.query(`SELECT u FROM social_photo_files_known($1::text[]) AS u`, [[]])).rows, []);
+        const grants = await rows(
+          `SELECT has_function_privilege('luvallplay_app', 'social_photo_files_known(text[])', 'EXECUTE') AS app,
+                  has_function_privilege('public', 'social_photo_files_known(text[])', 'EXECUTE') AS anyone,
+                  p.prosecdef AS definer, p.proconfig AS config
+           FROM pg_proc p WHERE p.proname = 'social_photo_files_known'`,
+        );
+        assert.deepEqual(grants, [{ app: true, anyone: false, definer: true, config: ["search_path=public, pg_temp"] }]);
       });
 
       test("deleteSocialPhotos: the person's post and listing photos go, files first; Gallery photos and other people's stay", async () => {

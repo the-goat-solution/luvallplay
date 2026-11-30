@@ -2570,6 +2570,17 @@ AS $function$
     AND m.module_id = 'social' AND m.enabled
   ORDER BY 1
 $function$;
+CREATE OR REPLACE FUNCTION public.social_photo_files_known(p_urls text[])
+ RETURNS SETOF text
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  SELECT DISTINCT f.url
+  FROM player_photos ph
+  CROSS JOIN LATERAL (VALUES (ph.display_url), (ph.original_url), (ph.thumb_url)) AS f(url)
+  WHERE f.url = ANY(p_urls)
+$function$;
 
 -- Triggers
 CREATE TRIGGER attendance_link_account BEFORE INSERT OR UPDATE OF email ON public.attendance FOR EACH ROW EXECUTE FUNCTION link_row_to_account();

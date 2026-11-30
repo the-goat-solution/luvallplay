@@ -1,0 +1,19 @@
+{
+  "change": "2026-12-social-photo-files (production run)",
+  "description": "Social plan, the whole-branch security review (lane S; migration 0027_social_photo_files): one function, social_photo_files_known(urls) (SECURITY DEFINER, callable by the app's role only), which gives back those of the given file URLs that a player_photos row names, in any club, so unregistered photo files can be found and removed; and the app's role loses DELETE on content_reports (granted by 0024 and never used). No table or column is added or removed and no row changes. Additive apart from a right taken back: no row, account, email, phone, session, role or membership may change. Live traffic keeps writing while the migration runs, so the tables below are listed as volatile.",
+  "volatile": [
+    "player_sessions",
+    "players.claimed_at",
+    "player_settings",
+    "player_events",
+    "message_threads",
+    "messages",
+    "finance_sync_state",
+    "admin_audit_log",
+    "admin_handoffs",
+    "admin_invites",
+    "auth_codes",
+    "sms_sends",
+    "usage_counters"
+  ]
+}

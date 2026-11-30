@@ -272,3 +272,54 @@ DELETE FROM drizzle.__drizzle_migrations WHERE hash = (SELECT hash FROM drizzle.
 ```
 
 Run it in one transaction (`psql -1`), after rolling the code back. Once moderators have acted, `club_id` is part of the record: don't drop it then; roll forward instead.
+
+## The fifth migration: `0027_social_photo_files` (the whole-branch security review)
+
+- **Change:** one function and one right taken back. No table or column is added or removed; no row changes.
+  - `social_photo_files_known(p_urls text[]) RETURNS SETOF text`: those of the given file URLs that a `player_photos` row names (any of its three URL columns), in any club, deleted or not. `SECURITY DEFINER` with `search_path = public, pg_temp`, as `moderation_post_photo_url` (`0026`); `EXECUTE` for `luvallplay_app` only. It answers only with URLs it was given. Deleting an account removes every file in the person's `social-photos/<id>/` and `market-photos/<id>/` folders that no row names, and the deadlines job sweeps such files once they are a day old (`lib/social/photos.ts`); under `TENANT_SCOPE=enforce` the app's connection sees one club's rows, so without this function another club's registered file would look unregistered and be removed.
+  - `REVOKE DELETE ON content_reports FROM luvallplay_app`: granted by `0024` and never used (a report is closed, not removed; account deletion empties the reporter and the details). The demo seed's `--remove` runs as the database owner.
+  - Nothing for `PLATFORM_TABLES` (no table).
+- **Command:** `node scripts/db/migrate.mjs`
+- **Expectations:** `apps/web/scripts/data-guard/expectations/2026-12-social-photo-files.json` (and `.production.json` for the live run)
+- **Number:** `0027`, the next free number in the queue (build plan §9.4), dated when written.
+- **Order:** the migration first, then the code: account deletion and the sweep call the function. Code before this change runs unchanged on a database that has it (it never deletes a report).
+
+### Result: the local rehearsal passed on synthetic data. The run on a copy of production, the schema drift suite, and the production run are still to do.
+
+**What this run was, said plainly:** 30 Nov 2026, a scratch database on this machine's **Postgres 16.15**. Not a Neon branch, not Postgres 18, not a copy of production: the test fixture's made-up accounts. Nothing touched Neon, Vercel or any production system. The command was the plain one, from a database at `0026`.
+
+| Step | Result |
+|---|---|
+| A scratch database migrated to `0026` (`node scripts/db/migrate.mjs --to 0026`), then the fixture | 106 tables, 466 rows |
+| Data guard snapshot, before | Taken (passed) |
+| `node scripts/db/migrate.mjs` | `applied 0027_social_photo_files (14 ms)` |
+| Tables, row count and a hash of every row of every table, before against after | 106 and 106, 466 and 466; identical |
+| Data guard, before against after, with the expectations | Passed: 24 accounts checked, 0 problems. Without the expectations file the result is the same |
+| Migrating a second time | **A no-op:** "Nothing to migrate: the database is up to date."; the history has 28 rows |
+| The function, as `luvallplay_app` scoped to club 1, for a photo filed under a second club (in a transaction, rolled back) | The photo's row is hidden from the role (`0` rows); `social_photo_files_known` gives that file's URL and not the made-up one beside it. `PUBLIC` may not call it |
+| The app's role on `content_reports` | `DELETE` no (it was yes before) |
+| Rollback (below), then `pg_dump -s` | The schema, grants included, equals the one before `0027`; every table's rows hash as before; the migrator applies `0027` again afterwards (5 ms) |
+| `tests/social-photos.test.ts`, `tests/social-rights.test.ts`, `tests/moderation-reports.test.ts` | Pass on Postgres 16, each database test once as the owner and once under `TENANT_SCOPE=enforce` with two clubs. Before the migration, the privilege tests in `moderation-reports` fail (the app's role could delete a report) |
+| `docs/schema/production.sql` | Changed by hand (the function): on Postgres 16 the dump after `0027` equals it once the lines that only Postgres 18 lists are set aside. Grants aren't in that file |
+| Schema drift suite, and `db:drift` | **Not run here**: they need Postgres 18 (CI runs them) |
+
+### Still to do
+
+1. The schema drift suite on Postgres 18 (CI).
+2. A run on a copy of production on Postgres 18 with the data guard before and after; the guard should report no change for any account.
+3. As for `0026`: the function relies on its owner bypassing row-level security on `player_photos`. Check `rolbypassrls` of the owner and call it as `luvallplay_app` scoped to one club for a file registered in another, before Social is switched on anywhere. **If the owner doesn't bypass it, the sweep would take another club's files for unregistered ones:** don't run the sweep (the deadlines job runs only where Moderation is on) until this is checked.
+4. The production run itself, with the owner's OK, before the code that calls the function is deployed.
+
+### Settings
+
+None.
+
+### Rollback
+
+```sql
+DROP FUNCTION social_photo_files_known(text[]);
+GRANT DELETE ON content_reports TO luvallplay_app;
+DELETE FROM drizzle.__drizzle_migrations WHERE hash = (SELECT hash FROM drizzle.__drizzle_migrations ORDER BY id DESC LIMIT 1); -- only if 0027 is the last one applied
+```
+
+Run it in one transaction (`psql -1`), after rolling the code back.

@@ -23,6 +23,13 @@
 //   And one photo is in at most one post (a unique index on the post).
 // - Their own daily cap, per person and purpose, counted and written behind
 //   the person's lock (lib/player-lock.ts) so parallel requests can't pass it.
+//   It is counted twice: over the upload tokens handed out (a counter in
+//   rate_limits) and over the photos registered. Counting registered photos
+//   alone let someone take tokens all day, upload, and never register: files
+//   nobody checked, in the public store.
+// - A file in a person's folder that no row names (uploaded, never
+//   registered) is removed with the account, and by a sweep once it is a day
+//   old (sweepUnregisteredPhotoFiles, run by the moderation deadlines job).
 // - Nobody is emailed about a held or a blocked photo. The Gallery's alert
 //   goes to the deployment's own admin list, which is not this photo's
 //   club's; the photo waits in Admin → Photos, and moderation alerts are the
@@ -40,12 +47,13 @@
 // and deleteSocialPhotos see that club's photos only.
 //
 // Takes a small `Db`, like lib/juniors/family.ts, so tests and scripts share it.
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import { err, ok, type Result } from "../moderation/result.ts";
 import { moderateImage, type ModerationResult } from "../photo-moderation.ts";
 import { ownBlob, ownStoreHost, photoUploadAnswer } from "../photos-service.ts";
 import { withPlayerLock, type LockPool } from "../player-lock.ts";
-import { publicStorage } from "../storage.ts";
+import { LIST_MAX, publicStorage, type ListedObject } from "../storage.ts";
 
 export type Db = { query: (text: string, params?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }> };
 /** A `Db` that can also hand out a connection, for the daily cap's lock (the app's `sql` is one). */
@@ -94,6 +102,13 @@ async function memberOf(db: Db, playerId: number, clubId: number): Promise<boole
 }
 
 const TODAY = `SELECT count(*)::int AS n FROM player_photos WHERE player_id = $1 AND purpose = $2 AND created_at > now() - interval '24 hours'`;
+/** The upload tokens handed out to this person for this purpose: one counter row in rate_limits, by hashed key, for 24 hours from the first. */
+const tokenKey = (playerId: number, purpose: SocialPhotoPurpose) => createHash("sha256").update(`social.photo-upload-tokens:${purpose}:${playerId}`).digest("hex");
+const TOKENS = `SELECT count FROM rate_limits WHERE key_hash = $1 AND reset_at > now()`;
+const ONE_MORE_TOKEN = `INSERT INTO rate_limits AS r (key_hash, count, reset_at) VALUES ($1, 1, now() + interval '24 hours')
+  ON CONFLICT (key_hash) DO UPDATE SET
+    count = CASE WHEN r.reset_at <= now() THEN 1 ELSE r.count + 1 END,
+    reset_at = CASE WHEN r.reset_at <= now() THEN EXCLUDED.reset_at ELSE r.reset_at END`;
 /** The refusal for the day's cap, as photoUploadAnswer passes it back. */
 const AT_THE_CAP = "Daily photo limit reached";
 /** photoUploadAnswer's refusal of a path outside the person's own folder (lib/photos-service.ts). */
@@ -103,14 +118,17 @@ const WRONG_FOLDER = "Wrong folder";
  * Answers the Blob client's upload call for a post's or a listing's photo:
  * the same answer as the Gallery's (lib/photos-service.ts), into this
  * purpose's own folder, refused for someone who isn't a member of the club
- * or who is at the day's cap. The cap is only looked at here, over the
- * photos registered so far (a file that goes over it is refused again,
- * behind the lock, when it is registered). Answers in the contract's codes
- * (`social.photoUpload`): 400 invalid, 403 not_member, 429 rate_limited,
- * 503 not_configured.
+ * or who is at the day's cap. Behind the person's lock (the same one as
+ * registering), a token is handed out only while both the tokens handed out
+ * and the photos registered in the last 24 hours are under the cap, and the
+ * token is counted before it goes. (The token count is a fixed window from
+ * the first token, so at most twice the cap can go in any 24 hours across
+ * two windows; registering still counts the last 24 hours.) Answers in the
+ * contract's codes (`social.photoUpload`): 400 invalid, 403 not_member, 429
+ * rate_limited, 503 not_configured.
  */
 export async function socialPhotoUploadAnswer(
-  db: Db,
+  db: LockDb,
   request: Request,
   playerId: number,
   input: { clubId: number; purpose: SocialPhotoPurpose },
@@ -120,7 +138,15 @@ export async function socialPhotoUploadAnswer(
   if (!(await memberOf(db, playerId, input.clubId))) return { status: 403, json: { error: "not_member" } };
   const answer = await photoUploadAnswer(request, playerId, body, {
     folder: SOCIAL_PHOTO_FOLDERS[input.purpose],
-    refuse: async () => (Number((await db.query(TODAY, [playerId, input.purpose])).rows[0]?.n ?? 0) >= SOCIAL_PHOTOS_PER_DAY ? AT_THE_CAP : null),
+    refuse: () =>
+      withPlayerLock(db, playerId, `${input.purpose}.photos`, async (tx) => {
+        const key = tokenKey(playerId, input.purpose);
+        const registered = Number((await tx.query(TODAY, [playerId, input.purpose])).rows[0]?.n ?? 0);
+        const tokens = Number((await tx.query(TOKENS, [key])).rows[0]?.count ?? 0);
+        if (registered >= SOCIAL_PHOTOS_PER_DAY || tokens >= SOCIAL_PHOTOS_PER_DAY) return AT_THE_CAP;
+        await tx.query(ONE_MORE_TOKEN, [key]);
+        return null;
+      }),
   });
   if (answer.status !== 400) return answer;
   // photoUploadAnswer answers a refusal with its words (the Gallery's pages show them). Here they become
@@ -316,4 +342,118 @@ export async function deleteSocialPhotos(db: Db, playerId: number, { only, keep 
     [playerId, mine.map((r) => Number(r.id))],
   );
   return { photos: mine.filter((r) => r.deleted_at === null).length };
+}
+
+/** Lists stored files; the default is this deployment's photo store. */
+export type FileLister = (prefix: string, max?: number) => Promise<ListedObject[]>;
+
+let saidCantList = false;
+/** This deployment's photo store's listing: nothing when no store is connected or the store can't list (said once). */
+async function listStoredFiles(prefix: string, max?: number): Promise<ListedObject[]> {
+  const storage = publicStorage();
+  if (!storage.configured()) return [];
+  if (!storage.list) {
+    if (!saidCantList) console.warn(`[social] the photo store (${storage.name}) can't list its files: unregistered photo files are not swept.`);
+    saidCantList = true;
+    return [];
+  }
+  return storage.list(prefix, max);
+}
+
+/** Which of these URLs a photo row names, in any club, deleted or not (social_photo_files_known, migration 0027). */
+async function knownFiles(db: Db, urls: string[]): Promise<Set<string>> {
+  const known = new Set<string>();
+  for (let i = 0; i < urls.length; i += 500) {
+    const { rows } = await db.query(`SELECT u FROM social_photo_files_known($1::text[]) AS u`, [urls.slice(i, i + 500)]);
+    for (const r of rows) known.add(String(r.u));
+  }
+  return known;
+}
+
+export type FolderOptions = {
+  /** Lists the store's files under a prefix. Default: this deployment's photo store. */
+  listFiles?: FileLister;
+  /** Removes the files, and throws when it can't. Default: this deployment's photo store. */
+  deleteFiles?: (urls: string[]) => Promise<void>;
+};
+
+/**
+ * Removes the files in this person's own post and listing folders that no
+ * photo row names, in any club: uploaded and never registered (or refused
+ * at registration). Deleting an account calls it after deleteSocialPhotos,
+ * on the same transaction, so the rows it removed no longer count and the
+ * files it kept (evidence, or another club's rows) still do. Throws when
+ * the store can't delete. Answers how many files went.
+ */
+export async function deleteUnregisteredPhotoFiles(db: Db, playerId: number, { listFiles = listStoredFiles, deleteFiles = deleteStoredFiles }: FolderOptions = {}): Promise<{ files: number }> {
+  if (!id(playerId)) return { files: 0 };
+  const listed: string[] = [];
+  for (const purpose of SOCIAL_PHOTO_PURPOSES) {
+    const prefix = `${SOCIAL_PHOTO_FOLDERS[purpose]}/${playerId}/`;
+    for (const f of await listFiles(prefix)) if (f.pathname.startsWith(prefix)) listed.push(f.url);
+  }
+  if (listed.length === 0) return { files: 0 };
+  const known = await knownFiles(db, listed);
+  const orphans = [...new Set(listed.filter((u) => !known.has(u)))];
+  if (orphans.length > 0) await deleteFiles(orphans);
+  return { files: orphans.length };
+}
+
+/** A file must be at least this old before the sweep removes it: an upload being registered right now is left alone. */
+export const UNREGISTERED_GRACE_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * The periodic sweep: removes files in the post and listing folders of the
+ * photo store that are more than a day old and that no photo row names, in
+ * any club. Looks at no more than `max` files of each folder a run (the
+ * store's listing; default 10,000). Throws when the store can't delete.
+ */
+export async function sweepUnregisteredPhotoFiles(
+  db: Db,
+  { listFiles = listStoredFiles, deleteFiles = deleteStoredFiles, now = new Date(), max = LIST_MAX }: FolderOptions & { now?: Date; max?: number } = {},
+): Promise<{ checked: number; deleted: number }> {
+  const before = now.getTime() - UNREGISTERED_GRACE_MS;
+  const old: string[] = [];
+  for (const purpose of SOCIAL_PHOTO_PURPOSES) {
+    const folder = `${SOCIAL_PHOTO_FOLDERS[purpose]}/`;
+    for (const f of await listFiles(folder, max)) {
+      if (f.pathname.startsWith(folder) && /^[1-9][0-9]*\//.test(f.pathname.slice(folder.length)) && f.uploadedAt.getTime() < before) old.push(f.url);
+    }
+  }
+  if (old.length === 0) return { checked: 0, deleted: 0 };
+  const known = await knownFiles(db, old);
+  const orphans = [...new Set(old.filter((u) => !known.has(u)))];
+  if (orphans.length > 0) await deleteFiles(orphans);
+  return { checked: old.length, deleted: orphans.length };
+}
+
+/** How often the sweep runs at most: the deadlines job that calls it runs every 30 minutes. */
+export const SWEEP_EVERY_MS = 6 * 60 * 60 * 1000;
+const SWEEP_KEY = createHash("sha256").update("social.photo-sweep:last-run").digest("hex");
+
+export type SweepRun = { ran: false } | { ran: true; checked: number; deleted: number } | { ran: true; failed: string };
+
+/**
+ * The sweep, at most once every SWEEP_EVERY_MS across every server (a claim
+ * in rate_limits), for a job that runs more often. Never throws: a failure
+ * is answered (its name and code, never its message: a store's message can
+ * hold a URL, which holds an account's id) and the next claim tries again.
+ */
+export async function sweepUnregisteredPhotoFilesNow(db: Db, options: FolderOptions & { now?: Date; max?: number } = {}): Promise<SweepRun> {
+  const claimed = await db.query(
+    `INSERT INTO rate_limits AS r (key_hash, count, reset_at) VALUES ($1, 1, now() + ($2::bigint * interval '1 millisecond'))
+     ON CONFLICT (key_hash) DO UPDATE SET count = 1, reset_at = EXCLUDED.reset_at WHERE r.reset_at <= now()
+     RETURNING 1 AS mine`,
+    [SWEEP_KEY, SWEEP_EVERY_MS],
+  );
+  if (claimed.rows.length === 0) return { ran: false };
+  try {
+    return { ran: true, ...(await sweepUnregisteredPhotoFiles(db, options)) };
+  } catch (e) {
+    const name = e instanceof Error ? e.name : typeof e;
+    const code = (e as { code?: unknown } | null)?.code;
+    const failed = typeof code === "string" || typeof code === "number" ? `${name} (${code})` : name;
+    console.error(`[social] the sweep of unregistered photo files failed: ${failed}`);
+    return { ran: true, failed };
+  }
 }

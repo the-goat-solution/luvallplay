@@ -10,8 +10,9 @@
 // What goes, for good (rows deleted, not marked):
 //   kudos they gave and kudos on their posts; comments they wrote and
 //   comments on their posts; their posts; follows and blocks, both ways; a
-//   club's ban of them; their post and listing photos, files included; their
-//   profile.
+//   club's ban of them; their post and listing photos, files included; any
+//   other file in their own post and listing folders of the photo store that
+//   no photo row names (uploaded and never registered); their profile.
 // What is emptied:
 //   reports they filed stay in the queue with no reporter and no details
 //   (reporter_id and details_sealed NULL); a club ban or a handled report
@@ -77,7 +78,7 @@
 // Takes a small `Db`, like lib/juniors/family.ts, so tests and scripts share it.
 import { moderationSeal, type ModerationSeal } from "../moderation/seal.ts";
 import { carrySuspensions, notSuspendedSql } from "../moderation/suspensions.ts";
-import { deleteSocialPhotos, type DeleteOptions } from "./photos.ts";
+import { deleteSocialPhotos, deleteUnregisteredPhotoFiles, type DeleteOptions, type FileLister } from "./photos.ts";
 import { socialClubsParam } from "./visible.ts";
 
 export type Db = { query: (text: string, params?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }> };
@@ -93,6 +94,8 @@ export type ForgetOptions = {
   env?: Env;
   /** Removes the photo files, and throws when it can't. Default: this deployment's photo store. */
   deleteFiles?: DeleteOptions["deleteFiles"];
+  /** Lists the photo store's files under a prefix (for the files no row names). Default: this deployment's photo store. */
+  listFiles?: FileLister;
   /** Write the person's standing suspensions against their current email and phone first. Default true; false for the pass after the account is deleted. */
   carry?: boolean;
 };
@@ -105,6 +108,8 @@ export type Forgotten = {
   unreachablePhotoIds: number[];
   /** Photos kept, file and row, because a child_safety report's evidence is about their post. Every one this account has, not only this call's. */
   retainedForEvidence: number[];
+  /** Files in their post and listing folders that no photo row named (uploaded, never registered): removed. */
+  unregisteredFiles: number;
 };
 
 // A wait this long for a row another request holds fails the deletion (the person tries again) instead of hanging.
@@ -146,7 +151,7 @@ export async function forgetSocial(db: RightsDb, playerId: number, options: Forg
   }
 }
 
-async function forgetOnce(db: RightsDb, playerId: number, { env = process.env, deleteFiles, carry = true }: ForgetOptions): Promise<Forgotten> {
+async function forgetOnce(db: RightsDb, playerId: number, { env = process.env, deleteFiles, listFiles, carry = true }: ForgetOptions): Promise<Forgotten> {
   const client = await db.connect();
   let broken: Error | undefined;
   try {
@@ -206,6 +211,8 @@ async function forgetOnce(db: RightsDb, playerId: number, { env = process.env, d
     // Last, so only the COMMIT can fail after it: the files, then the photo rows (no post points at them now).
     // Throws when the store can't: ROLLBACK.
     const { photos } = await deleteSocialPhotos(client, playerId, { deleteFiles, keep: retainedForEvidence });
+    // Then every file in their own folders that no row (in any club, kept ones included) names: uploaded, never registered.
+    const { files: unregisteredFiles } = await deleteUnregisteredPhotoFiles(client, playerId, { deleteFiles, listFiles });
     const committed = await client.query("COMMIT");
     // A transaction a failed statement aborted answers COMMIT with ROLLBACK, and no error.
     if (committed?.command !== "COMMIT") throw new Error("forgetSocial: nothing was deleted. The transaction didn't commit.");
@@ -216,7 +223,7 @@ async function forgetOnce(db: RightsDb, playerId: number, { env = process.env, d
     if (newlyRetained.length > 0) {
       console.error(`[social] account deletion: ${newlyRetained.length} post photo(s) kept, file and row, as evidence for a child-safety report: player_photos ids ${newlyRetained.sort((a, b) => a - b).join(", ")}.`);
     }
-    return { posts: posts.length, comments: comments.filter((r) => Number(r.author_id) === playerId).length, photos, unreachablePhotoIds, retainedForEvidence };
+    return { posts: posts.length, comments: comments.filter((r) => Number(r.author_id) === playerId).length, photos, unreachablePhotoIds, retainedForEvidence, unregisteredFiles };
   } catch (e) {
     await client.query("ROLLBACK").catch((rollbackError: unknown) => {
       broken = rollbackError instanceof Error ? rollbackError : new Error(String(rollbackError));

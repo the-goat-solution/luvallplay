@@ -342,7 +342,7 @@ describe("deleting an account deletes its Social data; the download includes it"
         const wasEvidence = await rows(`SELECT to_jsonb(t) AS row FROM moderation_evidence t ORDER BY report_id`);
 
         const done = await forgetSocial(db, zed);
-        assert.deepEqual(done, { posts: 4, comments: 1, photos: 2, unreachablePhotoIds: [], retainedForEvidence: [] });
+        assert.deepEqual(done, { posts: 4, comments: 1, photos: 2, unreachablePhotoIds: [], retainedForEvidence: [], unregisteredFiles: 0 });
 
         assert.deepEqual(await traces(zed, [...ZED_WORDS, s.pic.url, s.listing.url]), KEPT);
         // Their rows are deleted, not marked.
@@ -385,8 +385,8 @@ describe("deleting an account deletes its Social data; the download includes it"
         assert.deepEqual(await accountRow(zed), { email: s.zed.email, first_name: "Zedekiah", last_name: "Smashington", deleted_at: null, sessions: 1 });
 
         // Again: nothing left to do, nothing breaks. And an account with no Social data at all.
-        assert.deepEqual(await forgetSocial(db, zed), { posts: 0, comments: 0, photos: 0, unreachablePhotoIds: [], retainedForEvidence: [] });
-        assert.deepEqual(await forgetSocial(db, (await person("Nobody", "Social")).id), { posts: 0, comments: 0, photos: 0, unreachablePhotoIds: [], retainedForEvidence: [] });
+        assert.deepEqual(await forgetSocial(db, zed), { posts: 0, comments: 0, photos: 0, unreachablePhotoIds: [], retainedForEvidence: [], unregisteredFiles: 0 });
+        assert.deepEqual(await forgetSocial(db, (await person("Nobody", "Social")).id), { posts: 0, comments: 0, photos: 0, unreachablePhotoIds: [], retainedForEvidence: [], unregisteredFiles: 0 });
         await assert.rejects(() => forgetSocial(db, 0), /account id/);
         await assert.rejects(() => forgetSocial({ query: db.query } as TestDb, zed), /connect\(\)/);
       });
@@ -477,7 +477,7 @@ describe("deleting an account deletes its Social data; the download includes it"
         const plain = await person("Plain", "Texter");
         await join(plain.id, "Plain Texter");
         await rawPost(plain.id, "words only");
-        assert.deepEqual(await forgetSocial(db, plain.id), { posts: 1, comments: 0, photos: 0, unreachablePhotoIds: [], retainedForEvidence: [] });
+        assert.deepEqual(await forgetSocial(db, plain.id), { posts: 1, comments: 0, photos: 0, unreachablePhotoIds: [], retainedForEvidence: [], unregisteredFiles: 0 });
       });
 
       test("the website's delete path does the same: 500 delete_failed and still signed in when it can't, everything gone when it can", async () => {
@@ -548,6 +548,32 @@ describe("deleting an account deletes its Social data; the download includes it"
         assert.deepEqual(await traces(bo.id, ["boword", "Bo B"]), []);
       });
 
+      test("files uploaded and never registered go with the account, in their post and listing folders; other people's and the Gallery's stay", async () => {
+        const uma = await person("Uma", "Uploader");
+        await join(uma.id, "Uma U");
+        const posted = await photo(uma.id);
+        await rawPost(uma.id, null, { photoId: posted.id });
+        const gallery = await photo(uma.id, 1, "gallery");
+        const strays = [`social-photos/${uma.id}/never-registered.jpg`, `market-photos/${uma.id}/refused-at-the-cap.jpg`];
+        const others = [`social-photos/${MIA}/mia.jpg`, `photos/${uma.id}/not-a-post.jpg`];
+        for (const path of [...strays, ...others]) store.objects.set(path, { body: Buffer.from("x"), contentType: "image/jpeg" });
+        assert.deepEqual(await account.deleteAccount(asPlayer(uma)), { ok: true });
+        assert.deepEqual([...store.objects.keys()].sort(), [gallery.path, ...others].sort());
+        // The second pass, and any later one, finds nothing more.
+        assert.deepEqual(await forgetSocial(db, uma.id, { carry: false }), { posts: 0, comments: 0, photos: 0, unreachablePhotoIds: [], retainedForEvidence: [], unregisteredFiles: 0 });
+        // Counted when it removes them.
+        const vic = await person("Vic", "Uploader");
+        store.objects.set(`social-photos/${vic.id}/a.jpg`, { body: Buffer.from("x"), contentType: "image/jpeg" });
+        assert.deepEqual(await forgetSocial(db, vic.id), { posts: 0, comments: 0, photos: 0, unreachablePhotoIds: [], retainedForEvidence: [], unregisteredFiles: 1 });
+        // The store can't delete them: the deletion fails, nothing is changed, and trying again works.
+        await join(vic.id, "Vic V");
+        store.objects.set(`social-photos/${vic.id}/b.jpg`, { body: Buffer.from("x"), contentType: "image/jpeg" });
+        const before = await everything();
+        await assert.rejects(forgetSocial(db, vic.id, { deleteFiles: async () => Promise.reject(new Error("the store is down")) }), /the store is down/);
+        assert.deepEqual(await everything(), before);
+        assert.equal((await forgetSocial(db, vic.id)).unregisteredFiles, 1);
+      });
+
       test("a photo posted in another club's space: deleted with the rest when the connection can see it, reported when it can't", async () => {
         const vy = await person("Vy", "Twoclubs", [1, club2]);
         await join(vy.id, "Vy V");
@@ -565,7 +591,7 @@ describe("deleting an account deletes its Social data; the download includes it"
         // Both posts go either way: the posts table is platform-wide.
         assert.equal((await one(`SELECT count(*)::int AS n FROM social_posts WHERE author_id = $1`, [vy.id])).n, 0);
         if (mode === "off") {
-          assert.deepEqual(done, { posts: 2, comments: 0, photos: 4, unreachablePhotoIds: [], retainedForEvidence: [] });
+          assert.deepEqual(done, { posts: 2, comments: 0, photos: 4, unreachablePhotoIds: [], retainedForEvidence: [], unregisteredFiles: 0 });
           assert.equal((await one(`SELECT count(*)::int AS n FROM player_photos WHERE player_id = $1`, [vy.id])).n, 0);
           assert.deepEqual([...store.objects.keys()], []);
           assert.deepEqual(lines, []);
@@ -573,7 +599,7 @@ describe("deleting an account deletes its Social data; the download includes it"
           // The known limit. The other club's rows are out of this connection's reach: the posted one is at least
           // known by its post and reported; the two no post points at can't even be counted.
           assert.deepEqual((await db.query(`SELECT id FROM player_photos WHERE player_id = $1`, [vy.id])).rows, [], "this connection sees none of them");
-          assert.deepEqual(done, { posts: 2, comments: 0, photos: 1, unreachablePhotoIds: [there.id], retainedForEvidence: [] });
+          assert.deepEqual(done, { posts: 2, comments: 0, photos: 1, unreachablePhotoIds: [there.id], retainedForEvidence: [], unregisteredFiles: 0 });
           assert.deepEqual((await rows(`SELECT id FROM player_photos WHERE player_id = $1 ORDER BY id`, [vy.id])).map((r) => r.id), [there.id, loose.id, listing.id]);
           assert.deepEqual([...store.objects.keys()].sort(), [there.path, loose.path, listing.path].sort());
           assert.deepEqual(lines, [`[social] account deletion: 1 post photo(s) filed under another club can't be reached from this deployment and are still in the store: player_photos ids ${there.id}.`]);
@@ -628,7 +654,7 @@ describe("deleting an account deletes its Social data; the download includes it"
           "player_photos.thumb_url",
         ]);
         // Asking again (the second pass did, already) keeps them: the mark is on the row, the post is not needed.
-        assert.deepEqual(await forgetSocial(db, zed.id, { carry: false }), { posts: 0, comments: 0, photos: 0, unreachablePhotoIds: [], retainedForEvidence: [reported.id, closed.id] });
+        assert.deepEqual(await forgetSocial(db, zed.id, { carry: false }), { posts: 0, comments: 0, photos: 0, unreachablePhotoIds: [], retainedForEvidence: [reported.id, closed.id], unregisteredFiles: 0 });
         assert.deepEqual([...store.objects.keys()].sort(), [reported.path, closed.path].sort());
       });
 

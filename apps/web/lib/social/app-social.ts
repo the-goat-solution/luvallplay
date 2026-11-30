@@ -17,7 +17,7 @@
 // answer, body included, as an id nobody has (the wrapper gives the same for
 // a path id that can't be valid).
 import { SOCIAL_LIMITS, COMMUNITY_RULES_VERSION, dueBy, isReportReason, severityOf } from "@luvallplay/core/social";
-import { type AccessAsk, AppApiError, fail } from "../app-api";
+import { type AccessAsk, AppApiError, type AppSession, fail } from "../app-api";
 import { sql } from "../database";
 import type { Player } from "../player-db";
 import { block, listBlocked, unblock } from "../moderation/blocks.ts";
@@ -58,6 +58,16 @@ export async function moderationGate({ player }: AccessAsk): Promise<true | AppA
   // The Marketplace's own access check is asked here once it exists.
   return fail(404, "module_off");
 }
+
+/**
+ * The limiter's key for a pair of writes that undo each other (follow and
+ * unfollow, a post and deleting it, a comment and deleting it, kudos and
+ * taking them back): both routes count under the first one's id, the key
+ * appRoute would give that endpoint on its own, so the pair has one limit
+ * (the contract gives both the same) and not two.
+ */
+export const pairKey = (id: "social.follow" | "social.post" | "social.comment" | "social.kudos") => (ip: string, session: AppSession | null) =>
+  `app:${id}:${session ? `p${session.player.id}` : ip}`;
 
 /** A library refusal as the contract's error. */
 function refuse(code: string, statuses: Record<string, number>): AppApiError {
@@ -180,7 +190,8 @@ const socialClub = (access: SocialOn, clubId: number) => access.clubIds.includes
 export async function socialPhotoUpload(request: Request, player: Player, access: SocialOn, clubId: number, body: unknown) {
   if (!socialClub(access, clubId)) return fail(403, "not_member");
   const r = await socialPhotoUploadAnswer(sql, request, player.id, { clubId, purpose: "social" }, body);
-  if (r.status !== 200) return fail(r.status, String(r.json.error ?? "failed"));
+  // The library answers in the contract's codes (lib/social/photos.ts); a store's message never reaches here.
+  if (r.status !== 200) return fail(r.status, String(r.json.error ?? "invalid"));
   return r.json;
 }
 

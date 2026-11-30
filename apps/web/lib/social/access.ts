@@ -93,3 +93,14 @@ export async function socialAccess(db: Db, playerId: number, env: Env = process.
   const profile = r.public_id ? ownProfile(r) : null;
   return { ok: true, clubIds, profile, rulesCurrent: profile !== null && r.rules_version === COMMUNITY_RULES_VERSION };
 }
+
+/**
+ * The clubs where this person would have Social, whether or not they are
+ * suspended: for reporting only (lib/social/posts.ts, `report`), which a
+ * suspension doesn't close. Empty for no club, or no live account.
+ */
+export async function socialClubIdsDespiteSuspension(db: Db, playerId: number, env: Env = process.env): Promise<number[]> {
+  if (!Number.isInteger(playerId)) return [];
+  const { rows } = await db.query(`SELECT ARRAY(SELECT c::int FROM social_clubs_of(p.id) AS c) AS clubs FROM players p WHERE p.id = $1 AND p.deleted_at IS NULL`, [playerId]);
+  return rows[0] ? allowed(rows[0].clubs, env) : [];
+}

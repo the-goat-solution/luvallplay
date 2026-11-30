@@ -316,6 +316,9 @@ describe("posts, comments, kudos, the feed and automatic posts", { skip: !BASE_U
         "fileReport on the post": (t) => fileReport(db, seal, { reporterId: MIA, targetType: "post", targetId: t.post, reason: "spam", details: "look" }),
         "fileReport on a comment there": (t) => fileReport(db, seal, { reporterId: MIA, targetType: "comment", targetId: t.other, reason: "child_safety" }),
       };
+      // Hidden only by a block between her and the post's author: she may still report the post (and only
+      // that: the comment there is somebody else's, whom she hasn't blocked, on a post she can't see).
+      const REPORTABLE = new Set(["a post whose author blocked her", "a post whose author she blocked"]);
       for (const [what, build] of Object.entries(HIDDEN)) {
         test(`out of sight is the same as not there, for every call: ${what}`, async () => {
           await everyone();
@@ -324,12 +327,14 @@ describe("posts, comments, kudos, the feed and automatic posts", { skip: !BASE_U
           const state = () => rows(`SELECT (SELECT count(*)::int FROM social_comments WHERE state <> 'removed') AS comments, (SELECT count(*)::int FROM social_kudos) AS kudos, (SELECT count(*)::int FROM content_reports) AS reports, (SELECT count(*)::int FROM moderation_evidence) AS evidence, (SELECT string_agg(state, ',') FROM social_posts) AS posts`);
           const beforeCalls = await state();
           for (const [name, call] of Object.entries(CALLS)) {
+            if (REPORTABLE.has(what) && name === "fileReport on the post") continue;
             const answer = await call(target);
             assert.deepEqual(answer, await call(missing), name);
             assert.deepEqual(answer, name === "loadVisiblePost" ? null : NOT_FOUND, name);
           }
           assert.deepEqual(await state(), beforeCalls, "and nothing was written");
           assert.equal(ids(await feed(db, MIA)).includes(target.post), false);
+          if (REPORTABLE.has(what)) assert.equal((await CALLS["fileReport on the post"](target) as { ok: boolean }).ok, true, "a block doesn't stop a report");
         });
       }
 
@@ -950,13 +955,13 @@ describe("posts, comments, kudos, the feed and automatic posts", { skip: !BASE_U
         const b = await fileReport(db, seal, { reporterId: MIA, targetType: "comment", targetId: comment, reason: "harassment" });
         assert.ok(b.ok);
         assert.deepEqual(await report(b.value.id), { target_type: "comment", target_id: String(comment), club_id: 1, reason: "harassment", severity: "normal", queue: "club" });
-        // Your own post and your own comment; a comment you can't read (held, or from someone you blocked).
+        // Your own post and your own comment; a comment you can't read (held). One from someone you blocked can be reported.
         assert.deepEqual(await fileReport(db, seal, { reporterId: PETE, targetType: "post", targetId: post, reason: "spam" }), NOT_FOUND);
         assert.deepEqual(await fileReport(db, seal, { reporterId: TAMA, targetType: "comment", targetId: comment, reason: "spam" }), NOT_FOUND);
         const held = await rawComment(post, TAMA, "waiting", "held");
         assert.deepEqual(await fileReport(db, seal, { reporterId: QUINN, targetType: "comment", targetId: held, reason: "spam" }), NOT_FOUND);
         await blockRow(QUINN, TAMA);
-        assert.deepEqual(await fileReport(db, seal, { reporterId: QUINN, targetType: "comment", targetId: comment, reason: "spam" }), NOT_FOUND);
+        assert.equal((await fileReport(db, seal, { reporterId: QUINN, targetType: "comment", targetId: comment, reason: "spam" })).ok, true);
         for (const id of ["7", 0, -1, 1.5, null, pid(PETE)]) for (const targetType of ["post", "comment"] as const) assert.deepEqual(await fileReport(db, seal, { reporterId: MIA, targetType, targetId: id, reason: "spam" }), NOT_FOUND, `${targetType} ${id}`);
         // The author is an admin of that club: not left to the club.
         await admin.query(`INSERT INTO club_roles (tenant_id, player_id, role) VALUES (1, $1, 'admin')`, [PETE]);

@@ -94,6 +94,10 @@ async function memberOf(db: Db, playerId: number, clubId: number): Promise<boole
 }
 
 const TODAY = `SELECT count(*)::int AS n FROM player_photos WHERE player_id = $1 AND purpose = $2 AND created_at > now() - interval '24 hours'`;
+/** The refusal for the day's cap, as photoUploadAnswer passes it back. */
+const AT_THE_CAP = "Daily photo limit reached";
+/** photoUploadAnswer's refusal of a path outside the person's own folder (lib/photos-service.ts). */
+const WRONG_FOLDER = "Wrong folder";
 
 /**
  * Answers the Blob client's upload call for a post's or a listing's photo:
@@ -101,7 +105,9 @@ const TODAY = `SELECT count(*)::int AS n FROM player_photos WHERE player_id = $1
  * purpose's own folder, refused for someone who isn't a member of the club
  * or who is at the day's cap. The cap is only looked at here, over the
  * photos registered so far (a file that goes over it is refused again,
- * behind the lock, when it is registered).
+ * behind the lock, when it is registered). Answers in the contract's codes
+ * (`social.photoUpload`): 400 invalid, 403 not_member, 429 rate_limited,
+ * 503 not_configured.
  */
 export async function socialPhotoUploadAnswer(
   db: Db,
@@ -112,10 +118,18 @@ export async function socialPhotoUploadAnswer(
 ): Promise<{ status: number; json: Record<string, unknown> }> {
   if (!id(playerId) || !id(input?.clubId) || !isPurpose(input?.purpose)) return { status: 400, json: { error: "invalid" } };
   if (!(await memberOf(db, playerId, input.clubId))) return { status: 403, json: { error: "not_member" } };
-  return photoUploadAnswer(request, playerId, body, {
+  const answer = await photoUploadAnswer(request, playerId, body, {
     folder: SOCIAL_PHOTO_FOLDERS[input.purpose],
-    refuse: async () => (Number((await db.query(TODAY, [playerId, input.purpose])).rows[0]?.n ?? 0) >= SOCIAL_PHOTOS_PER_DAY ? "Daily photo limit reached" : null),
+    refuse: async () => (Number((await db.query(TODAY, [playerId, input.purpose])).rows[0]?.n ?? 0) >= SOCIAL_PHOTOS_PER_DAY ? AT_THE_CAP : null),
   });
+  if (answer.status !== 400) return answer;
+  // photoUploadAnswer answers a refusal with its words (the Gallery's pages show them). Here they become
+  // the contract's codes: the day's cap is 429 rate_limited, everything else 400 invalid. Words that aren't
+  // ours (the store's library's) go to the server's log only, never to the person.
+  const said = String(answer.json.error ?? "");
+  if (said === AT_THE_CAP) return { status: 429, json: { error: "rate_limited" } };
+  if (said !== WRONG_FOLDER) console.error(`[social] a photo upload was refused: ${said.slice(0, 200)}`);
+  return { status: 400, json: { error: "invalid" } };
 }
 
 /**

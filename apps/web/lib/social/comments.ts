@@ -47,14 +47,17 @@ const PARAM = /^\$[1-9][0-9]*$/;
  * `p` (which they can already see). Both tables must be in the query under
  * those names.
  */
-export function commentVisibleSql(viewerParam: string): string {
+export function commentVisibleSql(viewerParam: string, { report = false }: { report?: boolean } = {}): string {
   if (!PARAM.test(viewerParam)) throw new Error(`commentVisibleSql: "${viewerParam}" is not a parameter like $1.`);
+  // For a report about the comment, a block between the viewer and its author doesn't hide it: neither
+  // the viewer's own, nor (when the viewer wrote the post) the one between the post's author and the commenter.
+  const postAuthorsBlock = `NOT EXISTS (SELECT 1 FROM user_blocks pb WHERE (pb.blocker_id = p.author_id AND pb.blocked_id = c.author_id) OR (pb.blocker_id = c.author_id AND pb.blocked_id = p.author_id))`;
   return `(c.state <> 'removed'
      AND EXISTS (SELECT 1 FROM social_profiles csp JOIN players cp ON cp.id = csp.player_id AND cp.deleted_at IS NULL WHERE csp.player_id = c.author_id)
      AND (c.author_id = ${viewerParam} OR (
            c.state = 'visible'
-       AND ${notBlockedSql(viewerParam, "c.author_id")}
-       AND NOT EXISTS (SELECT 1 FROM user_blocks pb WHERE (pb.blocker_id = p.author_id AND pb.blocked_id = c.author_id) OR (pb.blocker_id = c.author_id AND pb.blocked_id = p.author_id))
+       AND ${report ? "TRUE" : notBlockedSql(viewerParam, "c.author_id")}
+       AND ${report ? `(p.author_id = ${viewerParam} OR ${postAuthorsBlock})` : postAuthorsBlock}
        AND ${notSuspendedSql("c.author_id", "social")}
        AND NOT EXISTS (SELECT 1 FROM social_club_bans ccb WHERE ccb.club_id = p.club_id AND ccb.player_id = c.author_id))))`;
 }
@@ -204,15 +207,17 @@ export async function setKudos(
 }
 
 // Reporting a comment: the reporter must be able to read it, on a post they
-// can see. The report is filed in the post's club.
+// can see, except that neither a block between the reporter and the
+// comment's author nor the reporter's own suspension hides it. The report is
+// filed in the post's club.
 registerReportTarget("comment", async (db, reporterId, id) => {
   if (!isRowId(id)) return null;
-  const found = (await db.query(`SELECT post_id FROM social_comments WHERE id = $1`, [id])).rows[0];
+  const found = (await db.query(`SELECT post_id, author_id FROM social_comments WHERE id = $1`, [id])).rows[0];
   if (!found) return null;
-  const post = await loadVisiblePost(db, reporterId, Number(found.post_id));
+  const post = await loadVisiblePost(db, reporterId, Number(found.post_id), { report: { about: Number(found.author_id) } });
   if (!post) return null;
   const { rows } = await db.query(
-    `SELECT c.id, c.author_id, c.body FROM social_comments c JOIN social_posts p ON p.id = c.post_id WHERE c.id = $2 AND ${commentVisibleSql("$1")}`,
+    `SELECT c.id, c.author_id, c.body FROM social_comments c JOIN social_posts p ON p.id = c.post_id WHERE c.id = $2 AND ${commentVisibleSql("$1", { report: true })}`,
     [reporterId, id],
   );
   const r = rows[0];

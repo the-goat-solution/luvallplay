@@ -36,7 +36,7 @@ import { err, ok, type Result } from "../moderation/result.ts";
 import { notSuspendedSql } from "../moderation/suspensions.ts";
 import type { Env } from "../juniors/switch-rule.ts";
 import { withPlayerLock, type LockPool } from "../player-lock.ts";
-import { socialAccess } from "./access.ts";
+import { socialAccess, socialClubIdsDespiteSuspension } from "./access.ts";
 import { deleteSocialPhotos, usablePostPhoto, type DeleteOptions } from "./photos.ts";
 import { socialClubsParam } from "./visible.ts";
 
@@ -76,14 +76,16 @@ const MATCH_STANDS = `(p.kind <> 'match' OR EXISTS (
  * clubs with Social on (socialAccess().clubIds, an int[]), `pilotParam`
  * socialClubsParam(). canSeePost in SQL: change one, change the other.
  */
-export function postVisibleSql(viewerParam: string, viewerClubsParam: string, pilotParam: string): string {
-  for (const p of [viewerParam, viewerClubsParam, pilotParam]) if (!PARAM.test(p)) throw new Error(`postVisibleSql: "${p}" is not a parameter like $1.`);
+export function postVisibleSql(viewerParam: string, viewerClubsParam: string, pilotParam: string, { blockOkWith }: { blockOkWith?: string } = {}): string {
+  for (const p of [viewerParam, viewerClubsParam, pilotParam, ...(blockOkWith === undefined ? [] : [blockOkWith])]) if (!PARAM.test(p)) throw new Error(`postVisibleSql: "${p}" is not a parameter like $1.`);
+  // For a report only: a block between the viewer and this account (the parameter) doesn't hide the post.
+  const notBlocked = notBlockedSql(viewerParam, "p.author_id");
   return `(p.state <> 'removed'
      AND ${MATCH_STANDS}
      AND EXISTS (SELECT 1 FROM social_clubs_of(p.author_id) AS ac(c) WHERE (${pilotParam}::int[] IS NULL OR ac.c = ANY(${pilotParam}::int[])))
      AND (p.author_id = ${viewerParam} OR (
            p.state = 'visible'
-       AND ${notBlockedSql(viewerParam, "p.author_id")}
+       AND ${blockOkWith === undefined ? notBlocked : `(p.author_id = ${blockOkWith}::int OR ${notBlocked})`}
        AND ${notSuspendedSql("p.author_id", "social")}
        AND NOT EXISTS (SELECT 1 FROM social_club_bans cb WHERE cb.club_id = p.club_id AND cb.player_id IN (${viewerParam}, p.author_id))
        AND (p.club_id = ANY(${viewerClubsParam}::int[])
@@ -112,18 +114,26 @@ export type VisiblePost = {
  * The post with this id, if `viewerId` may see it and may use Social;
  * otherwise null, whatever the reason. Everything that takes a post's id from
  * a person (comments, kudos, deleting, reporting) asks here first.
+ *
+ * `report`: for filing a report, and nothing else. The viewer's own
+ * suspension doesn't hide it (a suspension doesn't close reporting), nor
+ * does a block between the viewer and `report.about` (the account the
+ * report is about: the post's author, or a comment's). Every other reason
+ * still does.
  */
-export async function loadVisiblePost(db: Db, viewerId: number, postId: unknown, { env = process.env }: { env?: Env } = {}): Promise<VisiblePost | null> {
+export async function loadVisiblePost(db: Db, viewerId: number, postId: unknown, { env = process.env, report }: { env?: Env; report?: { about: number } } = {}): Promise<VisiblePost | null> {
   if (!isAccountId(viewerId) || !isRowId(postId)) return null;
+  if (report && !isAccountId(report.about)) return null;
   const access = await socialAccess(db, viewerId, env);
-  if (!access.ok) return null;
+  const clubIds = access.ok ? access.clubIds : report && access.code === "suspended" ? await socialClubIdsDespiteSuspension(db, viewerId, env) : null;
+  if (!clubIds || clubIds.length === 0) return null;
   const { rows } = await db.query(
     `SELECT p.id, p.author_id, p.club_id, p.kind, p.state, p.body, p.photo_id, p.created_at
      FROM social_posts p
      JOIN players a ON a.id = p.author_id AND a.deleted_at IS NULL
      JOIN social_profiles sp ON sp.player_id = p.author_id
-     WHERE p.id = $4 AND ${postVisibleSql("$1", "$2", "$3")}`,
-    [viewerId, access.clubIds, socialClubsParam(env), postId],
+     WHERE p.id = $4 AND ${postVisibleSql("$1", "$2", "$3", report ? { blockOkWith: "$5" } : {})}`,
+    [viewerId, clubIds, socialClubsParam(env), postId, ...(report ? [report.about] : [])],
   );
   const r = rows[0];
   if (!r) return null;
@@ -234,10 +244,15 @@ export async function deletePost(db: Db, authorId: number, postId: unknown, { en
   return ok(null);
 }
 
-// Reporting a post: through the same gate as reading it. The evidence copy is
-// its words and its photo's address as they are now.
+// Reporting a post: through the same gate as reading it, but neither a block
+// between the reporter and its author nor the reporter's own suspension hides
+// it (loadVisiblePost's `report`). The evidence copy is its words and its
+// photo's address as they are now.
 registerReportTarget("post", async (db, reporterId, id) => {
-  const post = await loadVisiblePost(db, reporterId, id);
+  if (!isRowId(id)) return null;
+  const found = (await db.query(`SELECT author_id FROM social_posts WHERE id = $1`, [id])).rows[0];
+  if (!found) return null;
+  const post = await loadVisiblePost(db, reporterId, id, { report: { about: Number(found.author_id) } });
   if (!post) return null;
   const photo = post.photoId === null ? null : (await db.query(`SELECT display_url FROM player_photos WHERE id = $1`, [post.photoId])).rows[0];
   return { targetId: post.id, authorId: post.authorId, clubId: post.clubId, content: { body: post.body, photoUrl: photo ? String(photo.display_url) : null } };

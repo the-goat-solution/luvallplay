@@ -351,8 +351,6 @@ describe("reports, evidence and the action log", { skip: !BASE_URL && !REQUIRE_D
           ["an account id instead of a public id", String(PETE)],
           ["a number", PETE],
           ["nothing", undefined],
-          ["someone the reporter blocked", pid(QUINN)],
-          ["someone who blocked the reporter", pid(RUA)],
           ["a suspended person", pid(PETE)],
           ["a deleted account", pid(DELETED)],
           ["a club-only profile in another club", pid(LINH)],
@@ -375,6 +373,13 @@ describe("reports, evidence and the action log", { skip: !BASE_URL && !REQUIRE_D
         assert.equal(await count("moderation_evidence"), 0);
         // Still visible to someone else: the same call from them is taken.
         value(await fileReport(db, seal, { reporterId: SIONE, targetType: "profile", targetId: pid(QUINN), reason: "spam" }));
+        // A block between the two hides nothing from a report, either way: the one blocked must be able to report the blocker.
+        value(await fileReport(db, seal, { reporterId: MIA, targetType: "profile", targetId: pid(QUINN), reason: "spam" }));
+        value(await fileReport(db, seal, { reporterId: MIA, targetType: "profile", targetId: pid(RUA), reason: "spam" }));
+        value(await fileReport(db, seal, { reporterId: RUA, targetType: "profile", targetId: pid(MIA), reason: "spam" }));
+        // But a block on top of another reason changes nothing: Pete (suspended) blocks Mia, and is still out of sight.
+        await admin.query(`INSERT INTO user_blocks (blocker_id, blocked_id) VALUES ($1, $2)`, [PETE, MIA]);
+        assert.deepEqual(await fileReport(db, seal, { reporterId: MIA, targetType: "profile", targetId: pid(PETE), reason: "spam" }), NOT_FOUND);
       });
 
       test("a reason that isn't one, and details that are too long, are refused before anything is looked up", async () => {

@@ -506,10 +506,23 @@ describe("photos for posts and listings", { skip: !BASE_URL && !REQUIRE_DB ? "se
           assert.deepEqual([good.status, good.json.type, typeof good.json.clientToken], [200, "blob.generate-client-token", "string"]);
           assert.equal((await ask(MIA, "market", `market-photos/${MIA}/a.jpg`)).status, 200);
           for (const pathname of [`photos/${MIA}/a.jpg`, `market-photos/${MIA}/a.jpg`, `social-photos/${PETE}/a.jpg`, `social-photos/${MIA}/../${PETE}/a.jpg`, `social-photos/a.jpg`]) {
-            assert.deepEqual(await ask(MIA, "social", pathname), { status: 400, json: { error: "Wrong folder" } }, pathname);
+            assert.deepEqual(await ask(MIA, "social", pathname), { status: 400, json: { error: "invalid" } }, pathname);
           }
+          // Anything else the photo store's library refuses: a fixed code, the library's words only in the server's log.
+          const logged: unknown[][] = [];
+          const log = console.error;
+          console.error = (...a: unknown[]) => void logged.push(a);
+          try {
+            for (const body of [{ type: "nonsense" }, { type: "blob.upload-completed", payload: {} }, null]) {
+              assert.deepEqual(await socialPhotoUploadAnswer(db, request, MIA, { clubId: 1, purpose: "social" }, body), { status: 400, json: { error: "invalid" } }, JSON.stringify(body));
+            }
+          } finally {
+            console.error = log;
+          }
+          assert.equal(logged.length, 3);
+          assert.match(String(logged[0][0]), /^\[social\] /);
           for (let i = 0; i < SOCIAL_PHOTOS_PER_DAY; i++) await photo(MIA, "social");
-          assert.deepEqual(await ask(MIA, "social", `social-photos/${MIA}/b.jpg`), { status: 400, json: { error: "Daily photo limit reached" } });
+          assert.deepEqual(await ask(MIA, "social", `social-photos/${MIA}/b.jpg`), { status: 429, json: { error: "rate_limited" } }, "the day's cap is the contract's 429");
           assert.equal((await ask(MIA, "market", `market-photos/${MIA}/b.jpg`)).status, 200, "the other purpose has its own count");
         }
       });

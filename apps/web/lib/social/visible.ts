@@ -7,7 +7,8 @@
 // A profile is out of sight when:
 // - the id is malformed or nobody has it;
 // - its account is deleted;
-// - either person has blocked the other;
+// - either person has blocked the other (except for a report about it: the
+//   one person blocked can still report the other, and the other way round);
 // - its person is suspended from Social (their own view of it is the only
 //   exception; whether they may use Social at all is socialAccess's call);
 // - its person has no club left with Social on (they left, or the club
@@ -73,20 +74,26 @@ const PARAM = /^\$[1-9][0-9]*$/;
  * that needs the answer inside its own statement (blocking) asks the same
  * question as loadVisibleProfile.
  */
-export function profileVisibleSql(viewerParam: string, clubsParam: string): string {
+export function profileVisibleSql(viewerParam: string, clubsParam: string, { report = false }: { report?: boolean } = {}): string {
   if (!PARAM.test(viewerParam) || !PARAM.test(clubsParam)) throw new Error(`profileVisibleSql: "${viewerParam}" and "${clubsParam}" must be parameters like $1.`);
   const allowed = (column: string) => `(${clubsParam}::int[] IS NULL OR ${column} = ANY(${clubsParam}::int[]))`;
   return `(EXISTS (SELECT 1 FROM social_clubs_of(sp.player_id) AS tc(c) WHERE ${allowed("tc.c")})
        AND EXISTS (SELECT 1 FROM social_clubs_of(${viewerParam}) AS vc(c) WHERE ${allowed("vc.c")})
        AND (sp.player_id = ${viewerParam} OR (
-             ${notBlockedSql(viewerParam, "sp.player_id")}
+             ${report ? "TRUE" : notBlockedSql(viewerParam, "sp.player_id")}
          AND ${notSuspendedSql("sp.player_id", "social")}
          AND (sp.visibility = 'everyone' OR EXISTS (
                SELECT 1 FROM social_clubs_of(${viewerParam}) AS vc(c) JOIN social_clubs_of(sp.player_id) AS tc(c) USING (c) WHERE ${allowed("c")})))))`;
 }
 
-/** The profile with this public id, if `viewerId` may see it; otherwise null, whatever the reason. */
-export async function loadVisibleProfile(db: Db, viewerId: number, publicId: unknown, env: Env = process.env): Promise<VisibleProfile | null> {
+/**
+ * The profile with this public id, if `viewerId` may see it; otherwise null, whatever the reason.
+ *
+ * `report`: for a report about this profile, and nothing else. A block
+ * between the two doesn't hide it then (someone who blocked a person must not
+ * stop that person reporting them); every other reason still does.
+ */
+export async function loadVisibleProfile(db: Db, viewerId: number, publicId: unknown, env: Env = process.env, { report = false }: { report?: boolean } = {}): Promise<VisibleProfile | null> {
   if (!Number.isInteger(viewerId) || !isPublicId(publicId)) return null;
   const { rows } = await db.query(
     `SELECT sp.player_id, sp.public_id, sp.display_name, sp.bio, sp.visibility, sp.created_at,
@@ -94,7 +101,7 @@ export async function loadVisibleProfile(db: Db, viewerId: number, publicId: unk
                   WHERE ($3::int[] IS NULL OR c = ANY($3::int[])) ORDER BY 1) AS shared
      FROM social_profiles sp
      JOIN players p ON p.id = sp.player_id AND p.deleted_at IS NULL
-     WHERE sp.public_id = $2 AND ${profileVisibleSql("$1", "$3")}`,
+     WHERE sp.public_id = $2 AND ${profileVisibleSql("$1", "$3", { report })}`,
     [viewerId, publicId, socialClubsParam(env)],
   );
   const r = rows[0];

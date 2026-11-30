@@ -7,7 +7,12 @@
 //   with (lib/social/visible.ts for a profile). One they can't see, one that
 //   doesn't exist, their own, and a kind of target nothing is registered
 //   for all answer the same `not_found`: reporting can't be used to find out
-//   whether something hidden exists.
+//   whether something hidden exists. Two exceptions, for reporting only
+//   (each loader's `report` option): a block between the reporter and the
+//   target's author doesn't hide it (a harasser who blocks first can still
+//   be reported, and the blocker can report the person they blocked), and
+//   the reporter's own suspension doesn't either (a suspension doesn't close
+//   reporting). Everything else that hides a target still does.
 // - Each kind of target has a loader (registerReportTarget). Profiles are
 //   registered here; posts and comments register theirs (Social, Task 4), as
 //   do listings and questions (the Marketplace).
@@ -87,7 +92,7 @@ export function registerReportTarget(type: TargetType, loader: TargetLoader | nu
  * A profile seen only because it is open to everyone is in no club.
  */
 const loadProfileTarget: TargetLoader = async (db, reporterId, publicId) => {
-  const profile = await loadVisibleProfile(db, reporterId, publicId);
+  const profile = await loadVisibleProfile(db, reporterId, publicId, process.env, { report: true });
   if (!profile) return null;
   // The clubs the gate itself says the two share (so never one this deployment doesn't let have Social).
   const { rows } = await db.query(

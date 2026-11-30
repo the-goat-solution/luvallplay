@@ -36,6 +36,22 @@ const routeFile = (e: Endpoint) => `${APP_DIR}${e.path.replace(/\{(\w+)\}/g, "[$
 const PARAM_VALUES: Record<string, string> = { id: "1", clubId: "1" };
 const personId = "AbCdEf123456";
 
+/** Writes that undo each other: one limit for the two (the plan gives each pair one). */
+const PAIRS = [
+  ["social.follow", "social.unfollow"],
+  ["social.post", "social.deletePost"],
+  ["social.comment", "social.deleteComment"],
+  ["social.kudos", "social.unkudos"],
+] as const;
+
+test("each pair of writes that undo each other has the same limit on both, and its routes share one count", () => {
+  for (const [a, b] of PAIRS) {
+    const [ea, eb] = [a, b].map((id) => (ENDPOINTS as Record<string, Endpoint>)[id]);
+    assert.deepEqual(ea.rateLimit, eb.rateLimit, `${a} / ${b}`);
+    for (const e of [ea, eb]) assert.match(fs.readFileSync(routeFile(e), "utf8"), new RegExp(`rateKey: pairKey\\("${a.replace(".", "\\.")}"\\)`), `${a} / ${b}: ${routeFile(e)}`);
+  }
+});
+
 test("Social's endpoints are signed-in account endpoints with no module of their own, every write's limit fails closed, and each has a route file", () => {
   const all = guarded();
   assert.ok(all.some(([id]) => id.startsWith("social.")), "there are social.* endpoints");
@@ -374,8 +390,9 @@ describe("Social's endpoints over HTTP", { skip: !BASE_URL && !REQUIRE_DB ? "set
     assert.equal(said(await report(PETE, { targetType: "post", targetId: postId, reason: "boring" })), '400 {"error":"invalid_reason"}');
     assert.equal(said(await report(PETE, { targetType: "post", targetId: postId, reason: "spam", details: "x".repeat(1001) })), '400 {"error":"details_too_long"}');
     assert.equal(said(await report(PETE, { targetType: "nonsense", targetId: postId, reason: "spam" })), '400 {"error":"bad_request"}');
-    // Out of sight (blocked), missing, malformed, or a type with nothing behind it yet: one answer.
-    await admin.query(`INSERT INTO user_blocks (blocker_id, blocked_id) VALUES ($1, $2)`, [MIA, QUINN]);
+    // Out of sight (its author is suspended), missing, malformed, or a type with nothing behind it yet: one answer.
+    // (A block alone doesn't hide a target from a report: see the next test.)
+    await admin.query(`INSERT INTO player_suspensions (player_id, scope, reason_code) VALUES ($1, 'social', 'spam')`, [MIA]);
     await join(QUINN, "Quinn Q");
     const answers = await Promise.all([
       report(QUINN, { targetType: "post", targetId: postId, reason: "spam" }),
@@ -385,8 +402,119 @@ describe("Social's endpoints over HTTP", { skip: !BASE_URL && !REQUIRE_DB ? "set
       report(QUINN, { targetType: "profile", targetId: mia, reason: "spam" }),
       report(QUINN, { targetType: "profile", targetId: personId, reason: "spam" }),
       report(QUINN, { targetType: "listing", targetId: 1, reason: "spam" }),
-    ]);
+    ]).finally(() => admin.query(`DELETE FROM player_suspensions WHERE player_id = $1`, [MIA]));
     for (const a of answers) assert.equal(said(a), '404 {"error":"not_found"}');
+  });
+
+  test("reports through a block: either of the two can still report the other, and nothing else opens; any other reason still hides", async () => {
+    process.env.SOCIAL_AVAILABILITY = "available";
+    await setSocial(true);
+    await admin.query(`TRUNCATE content_reports, moderation_evidence, moderation_actions CASCADE`);
+    await admin.query(`TRUNCATE social_follows, user_blocks, social_kudos, social_comments, social_posts, social_profiles, player_suspensions`);
+    // Mia is the harasser, Pete the person she harasses, Quinn someone else in the club.
+    const mia = String(((await join(MIA, "Smash Queen")).json.profile as Record<string, unknown>).publicId);
+    const pete = String(((await join(PETE, "Pete the Smash")).json.profile as Record<string, unknown>).publicId);
+    await join(QUINN, "Quinn Q");
+    const postOf = async (playerId: number, body: string) => Number(((await call("social.post", playerId, { body: { clubId: 1, body } })).json.post as Record<string, unknown>).id);
+    const postId = await postOf(MIA, "Look at this");
+    const commentId = Number(((await call("social.comment", MIA, { params: { id: String(postId) }, body: { body: "And this" } })).json.comment as Record<string, unknown>).id);
+    const quinnsPost = await postOf(QUINN, "Quinn's");
+    const onQuinns = Number(((await call("social.comment", MIA, { params: { id: String(quinnsPost) }, body: { body: "On Quinn's" } })).json.comment as Record<string, unknown>).id);
+    const petesPost = await postOf(PETE, "Pete's");
+    const held = await postOf(MIA, "Held one");
+    const removed = await postOf(MIA, "Removed one");
+    await admin.query(`UPDATE social_posts SET state = 'held' WHERE id = $1`, [held]);
+    await admin.query(`UPDATE social_posts SET state = 'removed' WHERE id = $1`, [removed]);
+    // Pete saw her post before she blocked him.
+    assert.ok(((await call("social.feed", PETE)).json.posts as Record<string, unknown>[]).some((p) => p.id === postId));
+    assert.equal(said(await call("moderation.block", MIA, { params: { id: pete } })), '200 {"ok":true}');
+    const report = (playerId: number, targetType: string, targetId: unknown, reason = "harassment") => call("moderation.report", playerId, { body: { targetType, targetId, reason } });
+    const missing = said(await report(PETE, "post", 987654321));
+    assert.equal(missing, '404 {"error":"not_found"}');
+
+    // Nothing but reporting opens: Pete still sees nothing of hers, and can't write to it.
+    for (const [id, params] of [["social.profile", mia], ["social.personPosts", mia], ["social.follow", mia], ["social.comments", String(postId)], ["social.comment", String(postId)], ["social.kudos", String(postId)]] as const) {
+      assert.equal(said(await call(id, PETE, { params: { id: params }, body: { body: "Hi" } })), missing, id);
+    }
+    assert.deepEqual(((await call("social.feed", PETE)).json.posts as Record<string, unknown>[]).map((p) => p.id), [petesPost, quinnsPost], "none of hers");
+    assert.deepEqual(((await call("social.comments", PETE, { params: { id: String(quinnsPost) } })).json.comments as unknown[]).length, 0, "her comment on someone else's post stays hidden");
+
+    // The one blocked can report the blocker: her profile, the post he saw, her comments.
+    assert.equal(said(await report(PETE, "profile", mia)), '201 {"ok":true}');
+    assert.equal(said(await report(PETE, "post", postId)), '201 {"ok":true}');
+    assert.equal(said(await report(PETE, "comment", commentId)), '201 {"ok":true}');
+    assert.equal(said(await report(PETE, "comment", onQuinns)), '201 {"ok":true}');
+    // And the blocker can report the one she blocked.
+    assert.equal(said(await report(MIA, "profile", pete)), '201 {"ok":true}');
+    assert.equal(said(await report(MIA, "post", petesPost)), '201 {"ok":true}');
+    assert.deepEqual(
+      (await rows(`SELECT reporter_id, target_type, target_id FROM content_reports ORDER BY id`)).map((r) => [r.reporter_id, r.target_type, Number(r.target_id)]),
+      [[PETE, "profile", MIA], [PETE, "post", postId], [PETE, "comment", commentId], [PETE, "comment", onQuinns], [MIA, "profile", PETE], [MIA, "post", petesPost]],
+    );
+
+    // Hidden for any other reason (with the block too): exactly as a missing one.
+    assert.equal(said(await report(PETE, "post", held)), missing, "held");
+    assert.equal(said(await report(PETE, "post", removed)), missing, "removed");
+    await admin.query(`INSERT INTO player_suspensions (player_id, scope, reason_code) VALUES ($1, 'social', 'spam')`, [MIA]);
+    try {
+      for (const [type, id] of [["post", postId], ["comment", commentId], ["profile", mia]] as const) assert.equal(said(await report(PETE, type, id, "spam")), missing, `${type}: author suspended`);
+    } finally {
+      await admin.query(`DELETE FROM player_suspensions WHERE player_id = $1`, [MIA]);
+    }
+    await call("social.updateProfile", PETE, { body: { visibility: "club" } });
+    await admin.query(`UPDATE club_members SET status = 'disabled' WHERE user_id = $1`, [PETE]);
+    try {
+      // Mia's own access stays; Pete's profile is now in no club of hers.
+      assert.equal(said(await report(MIA, "profile", pete, "spam")), missing, "no shared club");
+    } finally {
+      await admin.query(`UPDATE club_members SET status = 'active' WHERE user_id = $1`, [PETE]);
+    }
+    await admin.query(`UPDATE players SET deleted_at = now() WHERE id = $1`, [QUINN]);
+    try {
+      assert.equal(said(await report(PETE, "post", quinnsPost, "spam")), missing, "a deleted account");
+    } finally {
+      await admin.query(`UPDATE players SET deleted_at = NULL WHERE id = $1`, [QUINN]);
+    }
+  });
+
+  test("a suspended person can still report a post and a comment they could see; what is hidden from them stays hidden", async () => {
+    process.env.SOCIAL_AVAILABILITY = "available";
+    await setSocial(true);
+    await admin.query(`TRUNCATE content_reports, moderation_evidence, moderation_actions CASCADE`);
+    await admin.query(`TRUNCATE social_follows, user_blocks, social_kudos, social_comments, social_posts, social_profiles, player_suspensions`);
+    const mia = String(((await join(MIA, "Smash Queen")).json.profile as Record<string, unknown>).publicId);
+    await join(QUINN, "Quinn Q");
+    const postId = Number(((await call("social.post", MIA, { body: { clubId: 1, body: "Hello" } })).json.post as Record<string, unknown>).id);
+    const held = Number(((await call("social.post", MIA, { body: { clubId: 1, body: "Held" } })).json.post as Record<string, unknown>).id);
+    await admin.query(`UPDATE social_posts SET state = 'held' WHERE id = $1`, [held]);
+    const commentId = Number(((await call("social.comment", MIA, { params: { id: String(postId) }, body: { body: "Mine" } })).json.comment as Record<string, unknown>).id);
+    await admin.query(`INSERT INTO player_suspensions (player_id, scope, reason_code) VALUES ($1, 'social', 'spam')`, [QUINN]);
+    try {
+      assert.equal(said(await call("social.comments", QUINN, { params: { id: String(postId) } })), '403 {"error":"suspended"}', "reading stays closed");
+      const report = (targetType: string, targetId: unknown) => call("moderation.report", QUINN, { body: { targetType, targetId, reason: "harassment" } });
+      assert.equal(said(await report("post", postId)), '201 {"ok":true}');
+      assert.equal(said(await report("comment", commentId)), '201 {"ok":true}');
+      assert.equal(said(await report("profile", mia)), '201 {"ok":true}');
+      assert.equal(Number((await rows(`SELECT count(*)::int AS n FROM content_reports WHERE reporter_id = $1`, [QUINN]))[0].n), 3);
+      assert.equal(said(await report("post", held)), said(await report("post", 987654321)), "a held post is still out of sight");
+    } finally {
+      await admin.query(`DELETE FROM player_suspensions WHERE player_id = $1`, [QUINN]);
+    }
+  });
+
+  test("a pair of writes (follow/unfollow, post/delete, comment/delete, kudos/unkudos) shares one limit", async () => {
+    process.env.SOCIAL_AVAILABILITY = "available";
+    await setSocial(true);
+    for (const [a, b] of PAIRS) {
+      const { limit } = (ENDPOINTS as Record<string, Endpoint>)[a].rateLimit;
+      // Half on each: a bad body or a missing id answers fast, and is counted all the same.
+      for (let i = 0; i < limit; i++) assert.notEqual((await call(i % 2 ? b : a, PETE, { raw: "{" })).status, 429, `${a}/${b} call ${i + 1}`);
+      assert.equal(said(await call(a, PETE, { raw: "{" })), '429 {"error":"rate_limited"}', a);
+      assert.equal(said(await call(b, PETE, { raw: "{" })), '429 {"error":"rate_limited"}', b);
+      // Somebody else's count is their own.
+      assert.notEqual((await call(a, MIA, { raw: "{" })).status, 429, `${a}: another person`);
+    }
+    await admin.query(`DELETE FROM rate_limits`);
   });
 
   test("blocks: by public id, both ways, listed, lifted; an id nobody has answers as someone out of sight", async () => {

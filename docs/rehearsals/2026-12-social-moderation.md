@@ -323,3 +323,17 @@ DELETE FROM drizzle.__drizzle_migrations WHERE hash = (SELECT hash FROM drizzle.
 ```
 
 Run it in one transaction (`psql -1`), after rolling the code back.
+
+## On a copy of production, Postgres 18 (30 Nov 2026)
+
+A Neon branch of production, `five-foxes-test` (`br-still-flower-a7q54uzu`, made 30 Nov for the 5 Foxes test club; it is not a restore point and can be deleted when testing ends). Run with the repo's migrator through Neon's WebSocket driver (`DB_DRIVER=neon-ws`).
+
+| Step | Result |
+|---|---|
+| `migrate.mjs --status` on the fresh copy | `0000`–`0020` applied (plus production's `player_identities` from #273, not in this branch's journal); `0021`–`0026` pending |
+| `migrate.mjs` | `0021_club_plan_ids` 1.5 s, `0022_players_contact_sealed` 2.2 s, `0023_social_moderation` 7.5 s, `0024_moderation_reports` 4.8 s, `0025_player_photos_purpose` 2.7 s, `0026_moderation_photo_lookup` 2.1 s |
+| Later, `0027_social_photo_files` | 1.7 s |
+| `migrate.mjs --drift` after each run | The only difference from `docs/schema/production.sql` is production's `player_identities` table (#273, applied to production by another lane on 30 Nov and not yet in `main`) |
+| Who owns the `SECURITY DEFINER` functions, and can it see every club? | `neondb_owner`, with `rolbypassrls = true` (and not a superuser); `luvallplay_app` has `rolbypassrls = false`. So `social_clubs_of`, `shares_social_club`, `moderation_post_photo_url` and `social_photo_files_known` read across row-level security as intended, and the photo sweep's "is this file known" check sees every club's rows |
+
+Not run here: the data guard before and after (the copy then received the 5 Foxes seed, which is the point of the branch).

@@ -7,6 +7,8 @@ import { countShopOrdersToHandOver } from "./shop-db";
 import { countFailedMemberPayments } from "./db";
 import { listUnverifiedAttendance } from "./stats-db";
 import { listDayRequests } from "./day-requests";
+import { countOpenClubReports } from "./moderation/attention";
+import { sql } from "./database";
 import { MODULES, adminAttention, type AdminAttention } from "@luvallplay/modules";
 
 // What needs an admin's attention: the Today page lists these and the
@@ -18,7 +20,7 @@ import { MODULES, adminAttention, type AdminAttention } from "@luvallplay/module
 // This file only holds HOW each one is counted; tests/modules.test.ts checks
 // the two lists name the same keys.
 
-export type AttentionKey = "inbox" | "members" | "disputes" | "photos" | "checkins" | "dayRequests" | "shop" | "bank";
+export type AttentionKey = "inbox" | "members" | "disputes" | "photos" | "checkins" | "dayRequests" | "shop" | "bank" | "moderationOpen";
 
 export type AttentionItem = Omit<AdminAttention, "key"> & {
   key: AttentionKey;
@@ -38,6 +40,7 @@ export const COUNTERS: Record<AttentionKey, () => Promise<number>> = {
   dayRequests: async () => (await listDayRequests()).filter((r) => r.notifiedAt === null).length,
   shop: countShopOrdersToHandOver,
   bank: countBankToReconcile,
+  moderationOpen: () => countOpenClubReports(sql),
 };
 
 /** How many of `key` need attention. A failing count reads as 0 (it just hides). */

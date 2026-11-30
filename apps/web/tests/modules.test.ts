@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import {
   MODULES,
+  PLATFORM_CONSOLE_PAGES,
   THREE_WOLVES,
   adminMenu,
   allowedPaymentModes,
@@ -84,7 +85,9 @@ const MENU_BEFORE_A1 = [
 test("A1: the generated admin menu is exactly the hand-written one it replaced", () => {
   // The menu every club has today. Modules added since, and still hidden platform-wide (Juniors), are checked below.
   const hidden = new Set(MODULES.filter((m) => m.availability === "hidden").map((m) => m.id as string));
-  const generated = NAV_GROUPS.map((g) => ({ label: g.label, items: g.items.filter((i) => !hidden.has(i.module)).map((i) => ({ ...i, module: undefined })) }));
+  // Moderation's platform queue is a platform console page that shows only while Moderation can be on somewhere (hidden today).
+  const hiddenPlatformPages = new Set(["/admin/platform/moderation"]);
+  const generated = NAV_GROUPS.map((g) => ({ label: g.label, items: g.items.filter((i) => !hidden.has(i.module) && !hiddenPlatformPages.has(i.href)).map((i) => ({ ...i, module: undefined })) }));
   assert.deepEqual(JSON.parse(JSON.stringify(generated)), MENU_BEFORE_A1);
 });
 
@@ -92,7 +95,9 @@ test("a hidden module's menu page: Juniors has one under People, after the pages
   const people = NAV_GROUPS.find((g) => g.label === "People")!;
   const juniors = people.items.filter((i) => i.module === "juniors");
   assert.deepEqual(juniors.map((i) => [i.href, i.label]), [["/admin/juniors", "Juniors"]]);
-  assert.equal(people.items.at(-1)?.module, "juniors", "it comes last in its group");
+  const hidden = new Set(MODULES.filter((m) => m.availability === "hidden").map((m) => m.id as string));
+  assert.ok(people.items.findIndex((i) => i.module === "juniors") > people.items.findLastIndex((i) => !hidden.has(i.module)), "it comes after the pages that were there");
+  assert.deepEqual(people.items.slice(-2).map((i) => i.module), ["juniors", "moderation"], "then Moderation's queue (order 50)");
   assert.equal(routeOwner("/admin/juniors"), "juniors");
   assert.equal(routeOwner("/admin/juniors/setup"), "core", "the page that switches Juniors on is served while it is off");
 });
@@ -117,13 +122,20 @@ test("A1: the generated Today list is exactly the hand-written one it replaced, 
   assert.deepEqual(Object.keys(COUNTERS).sort(), ATTENTION.map((a) => a.key).sort());
 });
 
-test("Moderation declares its deadlines job and, until its pages exist, no menu page and no Today line", () => {
+test("Moderation: its deadlines job, the club's queue under People with its Today line, and the platform's queue in the platform console", () => {
   const m = MODULES.find((x) => x.id === "moderation")!;
   assert.deepEqual(m.crons, [{ id: "moderation-deadlines", schedule: "*/30 * * * *", path: "/api/cron/moderation-deadlines" }]);
   assert.equal(routeOwner("/api/cron/moderation-deadlines"), "moderation");
   const without = new Set(MODULES.map((x) => x.id as string).filter((id) => id !== "moderation"));
   assert.equal(blockedByModule("/api/cron/moderation-deadlines", without), "moderation", "the job stops where Moderation is off");
-  assert.deepEqual([m.admin?.nav ?? [], m.admin?.attention ?? [], m.admin?.pages ?? []], [[], [], []]);
+  assert.deepEqual(m.admin?.nav, [{ group: "People", href: "/admin/moderation", label: "Moderation", order: 50, badge: "moderationOpen" }]);
+  assert.deepEqual(m.admin?.attention?.map((a) => [a.key, a.href, a.urgency, a.sentence(1), a.sentence(3), a.action]), [
+    ["moderationOpen", "/admin/moderation", 25, "1 report to review", "3 reports to review", "Review"],
+  ]);
+  assert.equal(blockedByModule("/admin/moderation", without), "moderation", "the club's queue stops where Moderation is off");
+  // The platform's queue: platform staff only, never switched off by one club's module (it covers every club).
+  assert.deepEqual(PLATFORM_CONSOLE_PAGES.find((p) => p.href === "/admin/platform/moderation"), { group: "Club", href: "/admin/platform/moderation", label: "Moderation (all clubs)", order: 50 });
+  assert.equal(routeOwner("/admin/platform/moderation"), "platform");
   assert.deepEqual(MODULES.find((x) => x.id === "social")?.admin, undefined);
 });
 

@@ -25,3 +25,11 @@ for (const b of builds.data) {
   const v = inc.get(`preReleaseVersions:${b.relationships.preReleaseVersion.data?.id}`)?.attributes ?? {};
   console.log([`version ${v.version} (${b.attributes.version})`, `uploaded ${b.attributes.uploadedDate}`, `processing ${b.attributes.processingState}`, `expired ${b.attributes.expired}`, `encryption ${b.attributes.usesNonExemptEncryption}`, `internal ${d.internalBuildState}`, `external ${d.externalBuildState}`].join(" | "));
 }
+
+const groups = await get(`/v1/apps/${app.id}/betaGroups?fields[betaGroups]=name,isInternalGroup,hasAccessToAllBuilds,createdDate&limit=20`);
+for (const g of groups.data) {
+  const gb = await get(`/v1/betaGroups/${g.id}/builds?fields[builds]=version,uploadedDate&limit=50`);
+  const testers = await get(`/v1/betaGroups/${g.id}/betaTesters?fields[betaTesters]=state&limit=200`);
+  const versions = gb.data.map((b) => Number(b.attributes.version)).sort((a, b) => b - a);
+  console.log(`Group "${g.attributes.name}" | internal ${g.attributes.isInternalGroup} | all builds ${g.attributes.hasAccessToAllBuilds} | testers ${testers.data.length} (${[...new Set(testers.data.map((t) => t.attributes.state))].join(",")}) | builds ${versions.join(",") || "none"}`);
+}

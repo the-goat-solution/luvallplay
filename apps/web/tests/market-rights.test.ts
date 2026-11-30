@@ -147,7 +147,8 @@ describe("deleting an account deletes its Marketplace data; the download include
     await migrate(admin, { log: () => {} });
     await admin.query(SEED);
     await admin.query(`SELECT setval(pg_get_serial_sequence('players', 'id'), 800000)`);
-    await admin.query(`UPDATE tenants SET sports = '{badminton,pickleball}' WHERE slug = 'three-wolves'`);
+    // A club's listing needs the club's contact address (Task 6).
+    await admin.query(`UPDATE tenants SET sports = '{badminton,pickleball}', terms = terms || '{"contact_email": "hello@wolves.test"}'::jsonb WHERE slug = 'three-wolves'`);
     club2 = (
       await admin.query(
         `INSERT INTO tenants (slug, name, status, country, region, timezone, currency, languages, sports, payment_mode, incorporated, stripe_status, bank_details, theme, terms)

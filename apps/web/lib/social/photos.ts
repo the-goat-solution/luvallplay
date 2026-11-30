@@ -87,6 +87,12 @@ export type RegisteredPhoto = { id: number; status: "approved" | "needs_review" 
 export type RegisterOptions = {
   /** The image check, given the photo's one file. Default: lib/photo-moderation.ts. */
   moderate?: (url: string) => Promise<ModerationResult>;
+  /**
+   * Who may file a photo under the club. Default: an active member of it.
+   * Admin's club listings (Marketplace Task 6) pass the club's owners and
+   * admins, who needn't be members.
+   */
+  allowed?: (db: Db, playerId: number, clubId: number) => Promise<boolean>;
 };
 
 /** Is this person an active member of this club, as this connection sees it? */
@@ -173,14 +179,14 @@ export async function registerSocialPhoto(
   db: LockDb,
   playerId: number,
   input: SocialPhotoInput,
-  { moderate = moderateImage }: RegisterOptions = {},
+  { moderate = moderateImage, allowed = memberOf }: RegisterOptions = {},
 ): Promise<Result<RegisteredPhoto, "invalid" | "not_member" | "rate_limited" | "duplicate">> {
   const file = fileSchema.safeParse(input);
   if (!id(playerId) || !file.success || !id(input.clubId) || !isPurpose(input.purpose)) return err("invalid");
   const { url, width, height, bytes } = file.data;
   const { clubId, purpose } = input;
   if (!ownBlob(url, playerId, SOCIAL_PHOTO_FOLDERS[purpose], { host: ownStoreHost() })) return err("invalid");
-  if (!(await memberOf(db, playerId, clubId))) return err("not_member");
+  if (!(await allowed(db, playerId, clubId))) return err("not_member");
 
   // Count, then insert, one request of this person at a time. The one file
   // goes in all three columns: whichever a page reads, it is the checked one.

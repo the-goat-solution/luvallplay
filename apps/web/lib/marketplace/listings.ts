@@ -25,6 +25,19 @@
 //   can't be edited, renewed, sold or removed by its seller (`not_found`).
 // - Every by-id call answers someone else's listing, a club's listing, an id
 //   nobody has and a malformed id alike: `not_found`.
+// - A club's own listing is the club's (Task 2 after review; Admin, Task 6):
+//   its edits, renewals, sale and removal (updateClubListing,
+//   renewClubListing, markClubListingSold, removeClubListing) are for
+//   whoever is the club's owner or admin NOW (club_roles), not suspended
+//   from the Marketplace, while the club has the Marketplace (`forbidden`
+//   otherwise), never by who listed it. Another club's listing, or a
+//   player's, is `not_found`. The same rules as a player's listing
+//   otherwise, behind the club's lock (the cap's). Its photos are the
+//   rows of whoever holds the listing (seller_player_id): an admin's new
+//   photo joins them (its row moves to that account), as market_photo_states
+//   reads a listing's photos from that account only.
+// - A club's listing needs the club's contact address (terms.contact_email):
+//   its buyer is given it (lib/marketplace/contact.ts). None: `no_contact`.
 //
 // The write paths need a database that can give a connection (the lock's
 // transaction): `LockDb`, the app's `sql`. They must not be called inside
@@ -42,6 +55,7 @@ import {
 import { isClubAdmin, isClubRole } from "@luvallplay/auth";
 import { err, ok, type Result } from "../moderation/result.ts";
 import { pilotModuleOn, type Env } from "../juniors/switch-rule.ts";
+import { notSuspendedSql } from "../moderation/suspensions.ts";
 import { withPlayerLock, type LockPool } from "../player-lock.ts";
 import { marketAccess, type Db } from "./members.ts";
 import { isListingId, sellerView, type ListingDetail } from "./browse.ts";
@@ -85,14 +99,14 @@ function town(raw: unknown): string | null | false {
 }
 
 /** Whether every one of these photos may go on this listing (see the top of the file). */
-async function photosUsable(tx: Db, photoIds: number[], ownerId: number, clubId: number, listingId: number | null): Promise<boolean> {
+async function photosUsable(tx: Db, photoIds: number[], ownerIds: number[], clubId: number, listingId: number | null): Promise<boolean> {
   if (photoIds.length === 0 || !photoIds.every(isId)) return false;
   const { rows } = await tx.query(
     `SELECT count(*)::int AS n FROM player_photos ph
-     WHERE ph.id = ANY($1::int[]) AND ph.player_id = $2 AND ph.tenant_id = $3 AND ph.purpose = 'market'
+     WHERE ph.id = ANY($1::int[]) AND ph.player_id = ANY($2::int[]) AND ph.tenant_id = $3 AND ph.purpose = 'market'
        AND ph.deleted_at IS NULL AND ph.status IN ('approved', 'needs_review')
        AND NOT EXISTS (SELECT 1 FROM market_listing_photos lp WHERE lp.photo_id = ph.id AND lp.listing_id IS DISTINCT FROM $4::bigint)`,
-    [photoIds, ownerId, clubId, listingId],
+    [photoIds, ownerIds, clubId, listingId],
   );
   return Number(rows[0]?.n) === photoIds.length;
 }
@@ -119,7 +133,7 @@ async function insertListing(db: LockDb, input: NewListing): Promise<Result<numb
   try {
     const made = await withPlayerLock(db, lockId, scope, async (tx) => {
       if (Number((await tx.query(countSql, [lockId])).rows[0]?.n ?? 0) >= MARKET_LIMITS.activePerSeller) return "too_many_active" as const;
-      if (!(await photosUsable(tx, value.photoIds, ownerId, clubId, null))) return "photo_not_found" as const;
+      if (!(await photosUsable(tx, value.photoIds, [ownerId], clubId, null))) return "photo_not_found" as const;
       const { rows } = await tx.query(
         `INSERT INTO market_listings (seller_player_id, club_id, seller_club_id, sport, category, condition, title, description, search_text, price_minor, currency, city, expires_at)
          VALUES ($1, $2, CASE WHEN $3 THEN $2::int END, $4, $5, $6, $7, $8, $9, $10, $11, $12, now() + ${DAYS}) RETURNING id`,
@@ -175,7 +189,7 @@ export async function createListing(
 }
 
 /** Whether this person is an owner or admin of this club (packages/auth's rule), as this connection reads club_roles. */
-async function clubAdmin(db: Db, playerId: number, clubId: number): Promise<boolean> {
+export async function clubAdmin(db: Db, playerId: number, clubId: number): Promise<boolean> {
   const { rows } = await db.query(
     `SELECT r.role FROM club_roles r JOIN players p ON p.id = r.player_id AND p.deleted_at IS NULL WHERE r.player_id = $1 AND r.tenant_id = $2`,
     [playerId, clubId],
@@ -185,7 +199,7 @@ async function clubAdmin(db: Db, playerId: number, clubId: number): Promise<bool
 }
 
 /** Whether the club has the Marketplace on: its own row, an active club, and this deployment's switch. */
-async function clubHasMarket(db: Db, clubId: number, env: Env): Promise<boolean> {
+export async function clubHasMarket(db: Db, clubId: number, env: Env): Promise<boolean> {
   if (!pilotModuleOn("marketplace", clubId, env)) return false;
   const { rows } = await db.query(
     `SELECT 1 FROM tenant_modules m JOIN tenants t ON t.id = m.tenant_id AND t.status = 'active' WHERE m.tenant_id = $1 AND m.module_id = 'marketplace' AND m.enabled`,
@@ -194,11 +208,27 @@ async function clubHasMarket(db: Db, clubId: number, env: Env): Promise<boolean>
   return rows.length > 0;
 }
 
+/** A club's contact address as parseClubConfig (@luvallplay/core/club-config) accepts one (as contact.ts reads it). */
+const CLUB_EMAIL = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
+
+/**
+ * Whether this person may act for this club's own listings now: an owner or
+ * admin of the club (club_roles, a live account), not suspended from the
+ * Marketplace, and the club has the Marketplace. Checked on every write.
+ */
+export async function clubSeller(db: Db, actorId: number, clubId: number, env: Env = process.env): Promise<boolean> {
+  if (!isId(actorId) || !isId(clubId)) return false;
+  if (!(await clubAdmin(db, actorId, clubId)) || !(await clubHasMarket(db, clubId, env))) return false;
+  const { rows } = await db.query(`SELECT 1 FROM players p WHERE p.id = $1 AND ${notSuspendedSql("p.id", "market")}`, [actorId]);
+  return rows.length > 0;
+}
+
 /**
  * A club's own listing (the "Club" badge), made by one of the club's owners
- * or admins: `forbidden` for anyone else, for another club, and while the
- * club doesn't have the Marketplace. The photos are the person's own,
- * filed under the club. The cap of 20 is the club's.
+ * or admins: `forbidden` for anyone else, a suspended admin, another club,
+ * and while the club doesn't have the Marketplace; `no_contact` until the
+ * club has a contact address. The photos are the person's own, filed under
+ * the club. The cap of 20 is the club's.
  */
 export async function createClubListing(
   db: LockDb,
@@ -206,9 +236,10 @@ export async function createClubListing(
   clubId: number,
   input: ListingInput & { photoIds: unknown; city?: unknown },
   { env = process.env }: Options = {},
-): Promise<Result<Listing, ListingError | "forbidden" | "city_invalid" | "too_many_active" | "photo_not_found" | "invalid">> {
-  if (!isId(actorId) || !isId(clubId)) return err("forbidden");
-  if (!(await clubAdmin(db, actorId, clubId)) || !(await clubHasMarket(db, clubId, env))) return err("forbidden");
+): Promise<Result<Listing, ListingError | "forbidden" | "no_contact" | "city_invalid" | "too_many_active" | "photo_not_found" | "invalid">> {
+  if (!(await clubSeller(db, actorId, clubId, env))) return err("forbidden");
+  const contact = (await db.query(`SELECT terms->>'contact_email' AS email FROM tenants WHERE id = $1`, [clubId])).rows[0]?.email;
+  if (typeof contact !== "string" || !CLUB_EMAIL.test(contact)) return err("no_contact");
   const club = await clubTerms(db, clubId);
   if (!club) return err("forbidden");
   const checked = checkListing(input, club);
@@ -223,19 +254,39 @@ export async function createClubListing(
 type Row = Record<string, unknown>;
 
 /**
- * The seller's own player listing, locked for this transaction, while the
- * seller may still act on it: not a club's, not hidden or removed by a
- * moderator, and listed from one of their Marketplace clubs. Null otherwise.
+ * Who acts on a listing: a player on their own player listing (from one of
+ * their Marketplace clubs), or one of a club's owners and admins on the
+ * club's own listing (already checked with clubSeller).
  */
-async function lockOwn(tx: Db, sellerId: number, id: number, clubIds: number[]): Promise<Row | null> {
-  const { rows } = await tx.query(
-    `SELECT * FROM market_listings
-     WHERE id = $1 AND seller_player_id = $2 AND seller_club_id IS NULL AND hidden_at IS NULL AND NOT removed_by_moderation AND club_id = ANY($3::int[])
-     FOR UPDATE`,
-    [id, sellerId, clubIds],
-  );
+type Holder = { kind: "player"; sellerId: number; clubIds: number[] } | { kind: "club"; actorId: number; clubId: number };
+
+/** The lock each holder's writes take: the player's edits' lock, or the club's (the cap's). */
+const lockOf = (h: Holder): [number, string] => (h.kind === "player" ? [h.sellerId, "market.listings"] : [h.clubId, "market.club-listings"]);
+/** Whose view of the listing is answered (a club's: the admin acting, one of market_club_admins). */
+const viewerOf = (h: Holder): number => (h.kind === "player" ? h.sellerId : h.actorId);
+
+/**
+ * The holder's listing, locked for this transaction, while they may still
+ * act on it: not hidden or removed by a moderator; for a player, their own
+ * player listing from one of their Marketplace clubs; for a club, its own.
+ * Null otherwise.
+ */
+async function lockHeld(tx: Db, h: Holder, id: number): Promise<Row | null> {
+  const { rows } =
+    h.kind === "player"
+      ? await tx.query(
+          `SELECT * FROM market_listings
+           WHERE id = $1 AND seller_player_id = $2 AND seller_club_id IS NULL AND hidden_at IS NULL AND NOT removed_by_moderation AND club_id = ANY($3::int[])
+           FOR UPDATE`,
+          [id, h.sellerId, h.clubIds],
+        )
+      : await tx.query(`SELECT * FROM market_listings WHERE id = $1 AND seller_club_id = $2 AND hidden_at IS NULL AND NOT removed_by_moderation FOR UPDATE`, [id, h.clubId]);
   return rows[0] ?? null;
 }
+
+/** The SQL condition, on `market_listings`, that it is the holder's (params from $2: the player and their clubs, or the club). */
+const heldSql = (h: Holder) =>
+  h.kind === "player" ? `seller_player_id = $2 AND seller_club_id IS NULL AND club_id = ANY($4::int[])` : `seller_club_id = $2 AND $4::int[] IS NULL`;
 
 /** The seller may act (access, a well-formed id): the clubs to look in, or null for `not_found`. */
 async function sellerClubs(db: Db, sellerId: number, id: unknown, env: Env): Promise<number[] | null> {
@@ -246,23 +297,18 @@ async function sellerClubs(db: Db, sellerId: number, id: unknown, env: Env): Pro
 
 export type UpdateError = ListingError | "invalid" | "not_found" | "committed" | "city_invalid" | "photo_not_found";
 
-/**
- * Changes the seller's own listing. The patch may hold only
- * LISTING_PATCH_FIELDS (anything else, a status or a club included, is
- * `invalid` and nothing changes). The result is checked as a new listing
- * is. A change to the terms makes a new terms_version and withdraws every
- * waiting buyer; while a buyer is confirmed, nothing changes (`committed`).
- * An active or expired listing can be edited; a sold or removed one can't.
- */
-export async function updateListing(db: LockDb, sellerId: number, id: unknown, patch: Record<string, unknown>, { env = process.env }: Options = {}): Promise<Result<Listing, UpdateError>> {
-  if (patch === null || typeof patch !== "object" || Array.isArray(patch)) return err("invalid");
-  if (Object.keys(patch).some((k) => !(LISTING_PATCH_FIELDS as readonly string[]).includes(k))) return err("invalid");
-  const clubs = await sellerClubs(db, sellerId, id, env);
-  if (!clubs) return err("not_found");
-  const listingId = id as number;
+/** Whether a patch names only LISTING_PATCH_FIELDS. */
+function patchShape(patch: unknown): patch is Record<string, unknown> {
+  if (patch === null || typeof patch !== "object" || Array.isArray(patch)) return false;
+  return Object.keys(patch).every((k) => (LISTING_PATCH_FIELDS as readonly string[]).includes(k));
+}
+
+/** The edit itself, for either holder (see updateListing). */
+async function edit(db: LockDb, h: Holder, listingId: number, patch: Record<string, unknown>): Promise<Result<Listing, UpdateError>> {
+  const [lockId, scope] = lockOf(h);
   try {
-    const done = await withPlayerLock(db, sellerId, "market.listings", async (tx): Promise<UpdateError | null> => {
-      const row = await lockOwn(tx, sellerId, listingId, clubs);
+    const done = await withPlayerLock(db, lockId, scope, async (tx): Promise<UpdateError | null> => {
+      const row = await lockHeld(tx, h, listingId);
       if (!row || (row.status !== "active" && row.status !== "expired" && row.status !== "committed")) return "not_found";
       if (row.status === "committed") return "committed";
       const photoIds = (await tx.query(`SELECT photo_id FROM market_listing_photos WHERE listing_id = $1 ORDER BY position`, [listingId])).rows.map((r) => Number(r.photo_id));
@@ -287,7 +333,10 @@ export async function updateListing(db: LockDb, sellerId: number, id: unknown, p
       const value = checked.value;
       const before = { title: String(row.title), description: String(row.description), priceMinor: Number(row.price_minor), condition: String(row.condition), photoIds };
       const photosMoved = value.photoIds.length !== photoIds.length || value.photoIds.some((p, i) => p !== photoIds[i]);
-      if (photosMoved && !(await photosUsable(tx, value.photoIds, sellerId, Number(row.club_id), listingId))) return "photo_not_found";
+      // The listing's photos are its holder's rows; a club's admin may bring their own, which then join them.
+      const holderId = Number(row.seller_player_id);
+      const owners = h.kind === "club" && h.actorId !== holderId ? [holderId, h.actorId] : [holderId];
+      if (photosMoved && !(await photosUsable(tx, value.photoIds, owners, Number(row.club_id), listingId))) return "photo_not_found";
       const changed = termsChanged(before, {
         title: value.title,
         description: value.description,
@@ -301,7 +350,10 @@ export async function updateListing(db: LockDb, sellerId: number, id: unknown, p
          WHERE id = $1`,
         [listingId, value.title, value.description, value.searchText, value.priceMinor, value.category, value.condition, value.sport, city, nextTermsVersion(Number(row.terms_version), changed)],
       );
-      if (photosMoved) await writePhotos(tx, listingId, value.photoIds);
+      if (photosMoved) {
+        if (owners.length > 1) await tx.query(`UPDATE player_photos SET player_id = $1 WHERE id = ANY($2::int[]) AND player_id <> $1`, [holderId, value.photoIds]);
+        await writePhotos(tx, listingId, value.photoIds);
+      }
       // Buyers still waiting committed to the old terms: they are withdrawn, and told why (market_notices), in one statement.
       if (changed) {
         await tx.query(
@@ -320,7 +372,60 @@ export async function updateListing(db: LockDb, sellerId: number, id: unknown, p
     if (isCheckFailure(e)) return err("invalid");
     throw e;
   }
-  return ok(await asSeller(db, listingId, sellerId));
+  return ok(await asSeller(db, listingId, viewerOf(h)));
+}
+
+/**
+ * Changes the seller's own listing. The patch may hold only
+ * LISTING_PATCH_FIELDS (anything else, a status or a club included, is
+ * `invalid` and nothing changes). The result is checked as a new listing
+ * is. A change to the terms makes a new terms_version and withdraws every
+ * waiting buyer; while a buyer is confirmed, nothing changes (`committed`).
+ * An active or expired listing can be edited; a sold or removed one can't.
+ */
+export async function updateListing(db: LockDb, sellerId: number, id: unknown, patch: Record<string, unknown>, { env = process.env }: Options = {}): Promise<Result<Listing, UpdateError>> {
+  if (!patchShape(patch)) return err("invalid");
+  const clubs = await sellerClubs(db, sellerId, id, env);
+  if (!clubs) return err("not_found");
+  return edit(db, { kind: "player", sellerId, clubIds: clubs }, id as number, patch);
+}
+
+/** updateListing, for a club's own listing, by one of its owners or admins now (`forbidden` for anyone else). */
+export async function updateClubListing(
+  db: LockDb,
+  actorId: number,
+  clubId: number,
+  id: unknown,
+  patch: Record<string, unknown>,
+  { env = process.env }: Options = {},
+): Promise<Result<Listing, UpdateError | "forbidden">> {
+  if (!(await clubSeller(db, actorId, clubId, env))) return err("forbidden");
+  if (!patchShape(patch)) return err("invalid");
+  if (!isListingId(id)) return err("not_found");
+  return edit(db, { kind: "club", actorId, clubId }, id, patch);
+}
+
+/** The renewal itself, for either holder (see renewListing). */
+async function renew(db: LockDb, h: Holder, listingId: number): Promise<Result<Listing, "not_found" | "renewals_used" | "too_many_active">> {
+  const [lockId, scope] = lockOf(h);
+  const done = await withPlayerLock(db, lockId, scope, async (tx) => {
+    const row = await lockHeld(tx, h, listingId);
+    if (!row || (row.status !== "active" && row.status !== "expired")) return "not_found" as const;
+    if (Number(row.renewals) >= MARKET_LIMITS.renewals) return "renewals_used" as const;
+    const live = row.status === "active" && new Date(row.expires_at as string | Date).getTime() > Date.now();
+    if (!live) {
+      const others =
+        h.kind === "player"
+          ? `SELECT count(*)::int AS n FROM market_listings WHERE seller_player_id = $1 AND seller_club_id IS NULL AND id <> $2 AND ${LIVE}`
+          : `SELECT count(*)::int AS n FROM market_listings WHERE seller_club_id = $1 AND id <> $2 AND ${LIVE}`;
+      const n = Number((await tx.query(others, [lockId, listingId])).rows[0]?.n ?? 0);
+      if (n >= MARKET_LIMITS.activePerSeller) return "too_many_active" as const;
+    }
+    await tx.query(`UPDATE market_listings SET status = 'active', renewals = renewals + 1, expires_at = now() + ${DAYS}, updated_at = now() WHERE id = $1`, [listingId]);
+    return null;
+  });
+  if (done) return err(done);
+  return ok(await asSeller(db, listingId, viewerOf(h)));
 }
 
 /**
@@ -331,50 +436,71 @@ export async function updateListing(db: LockDb, sellerId: number, id: unknown, p
 export async function renewListing(db: LockDb, sellerId: number, id: unknown, { env = process.env }: Options = {}): Promise<Result<Listing, "not_found" | "renewals_used" | "too_many_active">> {
   const clubs = await sellerClubs(db, sellerId, id, env);
   if (!clubs) return err("not_found");
-  const listingId = id as number;
-  const done = await withPlayerLock(db, sellerId, "market.listings", async (tx) => {
-    const row = await lockOwn(tx, sellerId, listingId, clubs);
-    if (!row || (row.status !== "active" && row.status !== "expired")) return "not_found" as const;
-    if (Number(row.renewals) >= MARKET_LIMITS.renewals) return "renewals_used" as const;
-    const live = row.status === "active" && new Date(row.expires_at as string | Date).getTime() > Date.now();
-    if (!live) {
-      const n = Number((await tx.query(`SELECT count(*)::int AS n FROM market_listings WHERE seller_player_id = $1 AND seller_club_id IS NULL AND id <> $2 AND ${LIVE}`, [sellerId, listingId])).rows[0]?.n ?? 0);
-      if (n >= MARKET_LIMITS.activePerSeller) return "too_many_active" as const;
-    }
-    await tx.query(`UPDATE market_listings SET status = 'active', renewals = renewals + 1, expires_at = now() + ${DAYS}, updated_at = now() WHERE id = $1`, [listingId]);
-    return null;
-  });
-  if (done) return err(done);
-  return ok(await asSeller(db, listingId, sellerId));
+  return renew(db, { kind: "player", sellerId, clubIds: clubs }, id as number);
+}
+
+/** renewListing, for a club's own listing, by one of its owners or admins now. The cap is the club's. */
+export async function renewClubListing(
+  db: LockDb,
+  actorId: number,
+  clubId: number,
+  id: unknown,
+  { env = process.env }: Options = {},
+): Promise<Result<Listing, "forbidden" | "not_found" | "renewals_used" | "too_many_active">> {
+  if (!(await clubSeller(db, actorId, clubId, env))) return err("forbidden");
+  if (!isListingId(id)) return err("not_found");
+  return renew(db, { kind: "club", actorId, clubId }, id);
 }
 
 /** Ends a listing (`sold` or `removed`) and declines every buyer still waiting: one statement. */
-async function end(db: Db, sellerId: number, id: unknown, to: "sold" | "removed", from: string[], env: Env): Promise<Result<null, "not_found">> {
-  const clubs = await sellerClubs(db, sellerId, id, env);
-  if (!clubs) return err("not_found");
+async function end(db: Db, h: Holder, id: number, to: "sold" | "removed", from: string[]): Promise<Result<null, "not_found">> {
   const { rows } = await db.query(
     `WITH ended AS (
        UPDATE market_listings SET status = $3, updated_at = now()
-       WHERE id = $1 AND seller_player_id = $2 AND seller_club_id IS NULL AND hidden_at IS NULL AND NOT removed_by_moderation
-         AND club_id = ANY($4::int[]) AND status = ANY($5::text[])
+       WHERE id = $1 AND ${heldSql(h)} AND hidden_at IS NULL AND NOT removed_by_moderation AND status = ANY($5::text[])
        RETURNING id
      ), declined AS (
        UPDATE market_commitments SET state = 'declined', updated_at = now() WHERE listing_id IN (SELECT id FROM ended) AND state = 'requested'
      )
      SELECT id FROM ended`,
-    [id, sellerId, to, clubs, from],
+    [id, h.kind === "player" ? h.sellerId : h.clubId, to, h.kind === "player" ? h.clubIds : null, from],
   );
   return rows.length > 0 ? ok(null) : err("not_found");
 }
 
+const SOLD_FROM = ["active", "committed"];
+const REMOVED_FROM = ["active", "committed", "expired", "sold"];
+
+async function endOwn(db: Db, sellerId: number, id: unknown, to: "sold" | "removed", env: Env): Promise<Result<null, "not_found">> {
+  const clubs = await sellerClubs(db, sellerId, id, env);
+  if (!clubs) return err("not_found");
+  return end(db, { kind: "player", sellerId, clubIds: clubs }, id as number, to, to === "sold" ? SOLD_FROM : REMOVED_FROM);
+}
+
+async function endClubs(db: Db, actorId: number, clubId: number, id: unknown, to: "sold" | "removed", env: Env): Promise<Result<null, "forbidden" | "not_found">> {
+  if (!(await clubSeller(db, actorId, clubId, env))) return err("forbidden");
+  if (!isListingId(id)) return err("not_found");
+  return end(db, { kind: "club", actorId, clubId }, id, to, to === "sold" ? SOLD_FROM : REMOVED_FROM);
+}
+
 /** The seller marks their active or committed listing sold. */
 export function markSold(db: Db, sellerId: number, id: unknown, { env = process.env }: Options = {}): Promise<Result<null, "not_found">> {
-  return end(db, sellerId, id, "sold", ["active", "committed"], env);
+  return endOwn(db, sellerId, id, "sold", env);
 }
 
 /** The seller takes their listing down (from any state but `removed`). */
 export function removeListing(db: Db, sellerId: number, id: unknown, { env = process.env }: Options = {}): Promise<Result<null, "not_found">> {
-  return end(db, sellerId, id, "removed", ["active", "committed", "expired", "sold"], env);
+  return endOwn(db, sellerId, id, "removed", env);
+}
+
+/** markSold, for a club's own listing, by one of its owners or admins now. */
+export function markClubListingSold(db: Db, actorId: number, clubId: number, id: unknown, { env = process.env }: Options = {}): Promise<Result<null, "forbidden" | "not_found">> {
+  return endClubs(db, actorId, clubId, id, "sold", env);
+}
+
+/** removeListing, for a club's own listing, by one of its owners or admins now. */
+export function removeClubListing(db: Db, actorId: number, clubId: number, id: unknown, { env = process.env }: Options = {}): Promise<Result<null, "forbidden" | "not_found">> {
+  return endClubs(db, actorId, clubId, id, "removed", env);
 }
 
 /**

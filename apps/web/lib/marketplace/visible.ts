@@ -17,8 +17,19 @@
 // open the listing, except that their own suspension doesn't hide it, nor
 // does a block with the seller made after the listing was. The report is
 // filed in the listing's club.
+//
+// Three reports hide a listing (Task 6): once three DIFFERENT people, each
+// with the Marketplace (a live account, not suspended from it), have open
+// reports about one listing filed within 24 hours, the listing is hidden
+// (hidden_at), as a moderator's hide would, and the record says the system
+// did it (moderation_actions: no actor, reason `three_reports`). One report,
+// or two, never hides anything (a rival could hide anyone's listing). The
+// reports stay open in the queue, first when one of them is a scam or a
+// prohibited item: a moderator then confirms (hide) or restores it. A
+// restore closes those reports, so it takes three new ones to hide it again.
 import type { CommitState, ListingStatus } from "@luvallplay/core/marketplace";
-import { registerReportTarget } from "../moderation/reports.ts";
+import { registerReportTarget, type AfterFiled } from "../moderation/reports.ts";
+import { notSuspendedSql } from "../moderation/suspensions.ts";
 import type { Env } from "../juniors/switch-rule.ts";
 import { isListingId, ownSql, seenSql } from "./browse.ts";
 import { marketAccess, marketClubIdsDespiteSuspension, type Db } from "./members.ts";
@@ -80,8 +91,35 @@ export async function loadVisibleListing(db: Db, viewerId: number, id: unknown, 
   };
 }
 
-registerReportTarget("listing", async (db, reporterId, id) => {
-  const listing = await loadVisibleListing(db, reporterId, id, { report: true });
-  if (!listing) return null;
-  return { targetId: listing.id, authorId: listing.sellerId, clubId: listing.clubId, content: { title: listing.title, description: listing.description } };
-});
+/** Different people whose open reports about one listing, filed within REPORTS_WINDOW_HOURS, hide it. */
+export const REPORTS_TO_HIDE = 3;
+export const REPORTS_WINDOW_HOURS = 24;
+
+/** The step after a listing's report is filed: hide it at the third different reporter (see the top of the file). One statement. */
+export const hideAfterReports: AfterFiled = async (db, { reportId, targetId }) => {
+  await db.query(
+    `WITH reporters AS (
+       SELECT count(DISTINCT r.reporter_id)::int AS n
+       FROM content_reports r JOIN players p ON p.id = r.reporter_id AND p.deleted_at IS NULL
+       WHERE r.target_type = 'listing' AND r.target_id = $1 AND r.status = 'open'
+         AND r.created_at > now() - make_interval(hours => ${REPORTS_WINDOW_HOURS}) AND ${notSuspendedSql("p.id", "market")}
+     ), hidden AS (
+       UPDATE market_listings SET hidden_at = now()
+       WHERE id = $1 AND hidden_at IS NULL AND NOT removed_by_moderation AND (SELECT n FROM reporters) >= ${REPORTS_TO_HIDE}
+       RETURNING id
+     )
+     INSERT INTO moderation_actions (actor_id, target_type, target_id, action, reason, report_id)
+     SELECT NULL, 'listing', id, 'hide', 'three_reports', $2 FROM hidden`,
+    [targetId, reportId],
+  );
+};
+
+registerReportTarget(
+  "listing",
+  async (db, reporterId, id) => {
+    const listing = await loadVisibleListing(db, reporterId, id, { report: true });
+    if (!listing) return null;
+    return { targetId: listing.id, authorId: listing.sellerId, clubId: listing.clubId, content: { title: listing.title, description: listing.description } };
+  },
+  { afterFiled: hideAfterReports },
+);

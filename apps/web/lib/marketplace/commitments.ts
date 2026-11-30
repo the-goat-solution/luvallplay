@@ -41,8 +41,14 @@
 // - Moderation wins: the seller can't confirm, decline or release on a
 //   listing a moderator hid or removed (`not_found`). A buyer can always
 //   withdraw their own.
-// - The wrong person, a club's listing (Admin, Task 6), and an id nobody has
-//   are all `not_found`.
+// - The wrong person, a club's listing (for the player functions), and an
+//   id nobody has are all `not_found`.
+// - A club's listing (Admin, Task 6): its buyers are confirmed, declined and
+//   released by whoever is the club's owner or admin now (confirmClubBuyer,
+//   declineClubBuyer, releaseClubBuyer: `forbidden` for anyone else, a
+//   suspended admin, or while the club doesn't have the Marketplace), behind
+//   the club's lock. The same checks as a player's, except a block between
+//   the acting admin and the buyer: the listing is the club's.
 // - Notices (market_notices, in-app only): the seller is told someone wants
 //   to buy (for a club's listing, the club's current owners and admins,
 //   market_club_admins, never the admin who happened to create it); the
@@ -59,7 +65,7 @@ import { notSuspendedSql } from "../moderation/suspensions.ts";
 import type { Env } from "../juniors/switch-rule.ts";
 import { withPlayerLock } from "../player-lock.ts";
 import { isListingId } from "./browse.ts";
-import type { LockDb } from "./listings.ts";
+import { clubSeller, type LockDb } from "./listings.ts";
 import { marketAccess, type Db } from "./members.ts";
 import { addClubNotice, addNotice } from "./notices.ts";
 import { loadVisibleListing } from "./visible.ts";
@@ -159,21 +165,38 @@ async function apply(tx: Db, { listing, commitment: c }: Locked, event: CommitEv
 }
 
 /**
- * The seller's own player listing behind this commitment, and the
- * commitment, both locked (listing first). Null when either isn't there for
- * the seller: someone else's, a club's, hidden or removed by a moderator, or
- * a listing outside the seller's Marketplace clubs.
+ * Who answers buyers: a player on their own player listing (from one of
+ * their Marketplace clubs), or one of a club's owners and admins on the
+ * club's own listing (already checked with clubSeller, listings.ts).
  */
-async function lockForSeller(tx: Db, sellerId: number, commitmentId: number, clubIds: number[]): Promise<Locked | null> {
+type Side = { kind: "player"; sellerId: number; clubIds: number[] } | { kind: "club"; actorId: number; clubId: number };
+
+/** The lock the side's writes take, the one their edits take: the seller's, or the club's. */
+const lockOf = (s: Side): [number, string] => (s.kind === "player" ? [s.sellerId, "market.listings"] : [s.clubId, "market.club-listings"]);
+
+/**
+ * The side's listing behind this commitment, and the commitment, both
+ * locked (listing first). Null when either isn't there for them: someone
+ * else's (or, for a player, a club's), hidden or removed by a moderator, or
+ * a player listing outside the seller's Marketplace clubs.
+ */
+async function lockForSide(tx: Db, side: Side, commitmentId: number): Promise<Locked | null> {
   const found = (await tx.query(`SELECT listing_id FROM market_commitments WHERE id = $1`, [commitmentId])).rows[0];
   if (!found) return null;
   const listing = (
-    await tx.query(
-      `SELECT id, club_id, status, terms_version, expires_at > now() AS live FROM market_listings
-       WHERE id = $1 AND seller_player_id = $2 AND seller_club_id IS NULL AND hidden_at IS NULL AND NOT removed_by_moderation AND club_id = ANY($3::int[])
-       FOR UPDATE`,
-      [found.listing_id, sellerId, clubIds],
-    )
+    side.kind === "player"
+      ? await tx.query(
+          `SELECT id, club_id, status, terms_version, expires_at > now() AS live FROM market_listings
+           WHERE id = $1 AND seller_player_id = $2 AND seller_club_id IS NULL AND hidden_at IS NULL AND NOT removed_by_moderation AND club_id = ANY($3::int[])
+           FOR UPDATE`,
+          [found.listing_id, side.sellerId, side.clubIds],
+        )
+      : await tx.query(
+          `SELECT id, club_id, status, terms_version, expires_at > now() AS live FROM market_listings
+           WHERE id = $1 AND seller_club_id = $2 AND hidden_at IS NULL AND NOT removed_by_moderation
+           FOR UPDATE`,
+          [found.listing_id, side.clubId],
+        )
   ).rows[0];
   if (!listing) return null;
   const c = (await tx.query(`SELECT * FROM market_commitments WHERE id = $1 AND listing_id = $2 FOR UPDATE`, [commitmentId, listing.id])).rows[0];
@@ -185,26 +208,34 @@ async function sellerClubs(db: Db, sellerId: number, env: Env): Promise<number[]
   return access.ok ? access.clubIds : null;
 }
 
-/**
- * The seller accepts this buyer: one transaction, behind the listing's row
- * lock (see the top of the file). The buyer's commitment becomes
- * `confirmed`, every other waiting one `declined`, the listing `committed`.
- */
-export async function confirmBuyer(db: LockDb, sellerId: number, commitmentId: unknown, { env = process.env }: Options = {}): Promise<Result<null, "not_found" | "taken" | "terms_changed">> {
-  if (!isRowId(commitmentId)) return err("not_found");
+/** The side for a player seller, or null for `not_found`. */
+async function playerSide(db: Db, sellerId: number, env: Env): Promise<Side | null> {
   const clubs = await sellerClubs(db, sellerId, env);
-  if (!clubs) return err("not_found");
+  return clubs ? { kind: "player", sellerId, clubIds: clubs } : null;
+}
+
+/** The side for one of a club's owners and admins now, or null for `forbidden`. */
+async function clubSide(db: Db, actorId: number, clubId: number, env: Env): Promise<Side | null> {
+  return (await clubSeller(db, actorId, clubId, env)) ? { kind: "club", actorId, clubId } : null;
+}
+
+type ConfirmError = "not_found" | "taken" | "terms_changed";
+
+async function confirmFor(db: LockDb, side: Side, commitmentId: number): Promise<Result<null, ConfirmError>> {
+  const [lockId, scope] = lockOf(side);
   try {
-    const done = await withPlayerLock(db, sellerId, "market.listings", async (tx): Promise<"not_found" | "taken" | "terms_changed" | null> => {
-      const locked = await lockForSeller(tx, sellerId, commitmentId, clubs);
+    const done = await withPlayerLock(db, lockId, scope, async (tx): Promise<ConfirmError | null> => {
+      const locked = await lockForSide(tx, side, commitmentId);
       if (!locked) return "not_found";
       const { listing, commitment: c } = locked;
       const buyerId = Number(c.buyer_id);
-      // The buyer: a live account, not suspended, in no block with the seller, still in the listing's club.
+      // The buyer: a live account, not suspended, still in the listing's club, and (a player's listing) in no block
+      // with the seller. A club's listing is the club's: an admin's own blocks don't come into it.
       const buyer = await tx.query(
-        `SELECT 1 FROM players b WHERE b.id = $2 AND b.deleted_at IS NULL AND ${notSuspendedSql("b.id", "market")} AND ${notBlockedSql("$1", "b.id")}
+        `SELECT 1 FROM players b WHERE b.id = $2 AND b.deleted_at IS NULL AND ${notSuspendedSql("b.id", "market")}
+           AND ${side.kind === "player" ? notBlockedSql("$1", "b.id") : "$1::int IS NOT NULL"}
            AND EXISTS (SELECT 1 FROM market_clubs_of(b.id) mc(club_id) WHERE mc.club_id = $3)`,
-        [sellerId, buyerId, Number(listing.club_id)],
+        [side.kind === "player" ? side.sellerId : side.actorId, buyerId, Number(listing.club_id)],
       );
       if (!buyer.rows[0]) return "not_found";
       if (Number(c.terms_version) !== Number(listing.terms_version)) return "terms_changed";
@@ -222,14 +253,54 @@ export async function confirmBuyer(db: LockDb, sellerId: number, commitmentId: u
   }
 }
 
+/**
+ * The seller accepts this buyer: one transaction, behind the listing's row
+ * lock (see the top of the file). The buyer's commitment becomes
+ * `confirmed`, every other waiting one `declined`, the listing `committed`.
+ */
+export async function confirmBuyer(db: LockDb, sellerId: number, commitmentId: unknown, { env = process.env }: Options = {}): Promise<Result<null, ConfirmError>> {
+  if (!isRowId(commitmentId)) return err("not_found");
+  const side = await playerSide(db, sellerId, env);
+  return side ? confirmFor(db, side, commitmentId) : err("not_found");
+}
+
+/** confirmBuyer, for a club's own listing, by one of its owners or admins now (`forbidden` for anyone else). */
+export async function confirmClubBuyer(db: LockDb, actorId: number, clubId: number, commitmentId: unknown, { env = process.env }: Options = {}): Promise<Result<null, ConfirmError | "forbidden">> {
+  const side = await clubSide(db, actorId, clubId, env);
+  if (!side) return err("forbidden");
+  return isRowId(commitmentId) ? confirmFor(db, side, commitmentId) : err("not_found");
+}
+
+async function declineFor(db: LockDb, side: Side, commitmentId: number): Promise<Result<null, "not_found">> {
+  const [lockId, scope] = lockOf(side);
+  const done = await withPlayerLock(db, lockId, scope, async (tx) => {
+    const locked = await lockForSide(tx, side, commitmentId);
+    return locked !== null && locked.commitment.state === "requested" && (await apply(tx, locked, "decline"));
+  });
+  return done ? ok(null) : err("not_found");
+}
+
 /** The seller turns down a waiting buyer. Only a `requested` commitment on their own listing. */
 export async function declineBuyer(db: LockDb, sellerId: number, commitmentId: unknown, { env = process.env }: Options = {}): Promise<Result<null, "not_found">> {
   if (!isRowId(commitmentId)) return err("not_found");
-  const clubs = await sellerClubs(db, sellerId, env);
-  if (!clubs) return err("not_found");
-  const done = await withPlayerLock(db, sellerId, "market.listings", async (tx) => {
-    const locked = await lockForSeller(tx, sellerId, commitmentId, clubs);
-    return locked !== null && locked.commitment.state === "requested" && (await apply(tx, locked, "decline"));
+  const side = await playerSide(db, sellerId, env);
+  return side ? declineFor(db, side, commitmentId) : err("not_found");
+}
+
+/** declineBuyer, for a club's own listing, by one of its owners or admins now. */
+export async function declineClubBuyer(db: LockDb, actorId: number, clubId: number, commitmentId: unknown, { env = process.env }: Options = {}): Promise<Result<null, "forbidden" | "not_found">> {
+  const side = await clubSide(db, actorId, clubId, env);
+  if (!side) return err("forbidden");
+  return isRowId(commitmentId) ? declineFor(db, side, commitmentId) : err("not_found");
+}
+
+async function releaseFor(db: LockDb, side: Side, listingId: number): Promise<Result<null, "not_found">> {
+  const [lockId, scope] = lockOf(side);
+  const done = await withPlayerLock(db, lockId, scope, async (tx) => {
+    const confirmed = (await tx.query(`SELECT id FROM market_commitments WHERE listing_id = $1 AND state = 'confirmed'`, [listingId])).rows[0];
+    if (!confirmed) return false;
+    const locked = await lockForSide(tx, side, Number(confirmed.id));
+    return locked !== null && locked.commitment.state === "confirmed" && (await apply(tx, locked, "release"));
   });
   return done ? ok(null) : err("not_found");
 }
@@ -237,15 +308,15 @@ export async function declineBuyer(db: LockDb, sellerId: number, commitmentId: u
 /** The seller lets go of the buyer they confirmed: the listing goes back to `active` (from `committed` only). */
 export async function releaseBuyer(db: LockDb, sellerId: number, listingId: unknown, { env = process.env }: Options = {}): Promise<Result<null, "not_found">> {
   if (!isListingId(listingId)) return err("not_found");
-  const clubs = await sellerClubs(db, sellerId, env);
-  if (!clubs) return err("not_found");
-  const done = await withPlayerLock(db, sellerId, "market.listings", async (tx) => {
-    const confirmed = (await tx.query(`SELECT id FROM market_commitments WHERE listing_id = $1 AND state = 'confirmed'`, [listingId])).rows[0];
-    if (!confirmed) return false;
-    const locked = await lockForSeller(tx, sellerId, Number(confirmed.id), clubs);
-    return locked !== null && locked.commitment.state === "confirmed" && (await apply(tx, locked, "release"));
-  });
-  return done ? ok(null) : err("not_found");
+  const side = await playerSide(db, sellerId, env);
+  return side ? releaseFor(db, side, listingId) : err("not_found");
+}
+
+/** releaseBuyer, for a club's own listing, by one of its owners or admins now. */
+export async function releaseClubBuyer(db: LockDb, actorId: number, clubId: number, listingId: unknown, { env = process.env }: Options = {}): Promise<Result<null, "forbidden" | "not_found">> {
+  const side = await clubSide(db, actorId, clubId, env);
+  if (!side) return err("forbidden");
+  return isListingId(listingId) ? releaseFor(db, side, listingId) : err("not_found");
 }
 
 /**

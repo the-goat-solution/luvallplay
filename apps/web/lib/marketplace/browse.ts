@@ -356,3 +356,22 @@ export async function ownListings(db: Db, sellerId: number, { env = process.env 
   const photos = await photoStates(db, rows.map((r) => Number(r.id)), sellerId);
   return rows.map((r) => detail(r, photos.get(Number(r.id)) ?? [], true));
 }
+
+/**
+ * A club's own listings (Admin, Task 6), newest first, at most
+ * OWN_LISTINGS_SHOWN, as its seller sees each (own.status, own.hidden,
+ * photos waiting for a check), for `viewerId`, one of the club's owners or
+ * admins (the caller has checked: lib/marketplace/club.ts). Leaves out those
+ * the club removed itself and those a moderator removed.
+ */
+export async function clubOwnListings(db: Db, clubId: number, viewerId: number): Promise<ListingDetail[]> {
+  const { rows } = await db.query(
+    `SELECT ${COLUMNS} ${FROM}
+     WHERE l.seller_club_id = $1 AND NOT l.removed_by_moderation AND l.status <> 'removed'
+     ORDER BY l.created_at DESC, l.id DESC
+     LIMIT ${OWN_LISTINGS_SHOWN}`,
+    [clubId],
+  );
+  const photos = await photoStates(db, rows.map((r) => Number(r.id)), viewerId);
+  return rows.map((r) => detail(r, photos.get(Number(r.id)) ?? [], true));
+}

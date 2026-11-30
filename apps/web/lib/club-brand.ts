@@ -16,6 +16,7 @@
 //
 // Synchronous on purpose: client components use it too. No database here.
 import type { ClubConfig } from "@luvallplay/core/club-config";
+import { resolveClubTheme } from "@luvallplay/ui";
 import {
   CLUB_CONTACT_EMAIL,
   CLUB_COUNTRY,
@@ -32,6 +33,71 @@ import {
   type MembershipDay,
 } from "./constants.ts";
 import { BUILT_IN_CLUB, DeploymentSettingsError, tenantSlugSetting } from "./tenant-settings.ts";
+
+/** The colours and type an email is drawn in (lib/email-layout.ts). */
+export type EmailPalette = {
+  /** Headings, the header band. */
+  primary: string;
+  /** The footer band. */
+  primaryStrong: string;
+  /** Buttons. */
+  accent: string;
+  /** Links in the text (readable on the card). */
+  link: string;
+  /** Text on a button. */
+  onAccent: string;
+  /** The card, and the page around it. */
+  surface: string;
+  surfaceSunken: string;
+  ink: string;
+  inkMuted: string;
+  /** Text on the footer band. */
+  footerInk: string;
+  font: string;
+};
+
+/** Three Wolves' emails, exactly as they have always been drawn. */
+export const BUILT_IN_EMAIL_PALETTE: EmailPalette = Object.freeze({
+  primary: "#184467",
+  primaryStrong: "#0e2c3f",
+  accent: "#C4892A",
+  link: "#C4892A",
+  onAccent: "#fcfbf2",
+  surface: "#fcfbf2",
+  surfaceSunken: "#f2efe3",
+  ink: "#0d1b26",
+  inkMuted: "#3a526a",
+  footerInk: "#b4ccd9",
+  font: "'Montserrat','Helvetica Neue',Helvetica,Arial,sans-serif",
+}) as EmailPalette;
+
+/** A club's email palette from its stored theme: its scheme or imported brand, in the light mode. */
+export function emailPaletteOf(storedTheme: unknown, slug: string): EmailPalette {
+  const t = resolveClubTheme(storedTheme, slug).light;
+  return {
+    primary: t.primary,
+    primaryStrong: t["primary-strong"] ?? t.primary,
+    accent: t.accent,
+    // A scheme's accent is a bright highlight (lime, yellow): fine as a button, too light as text.
+    link: t.primary,
+    onAccent: t["on-accent"],
+    surface: t.surface,
+    surfaceSunken: t["surface-sunken"] ?? t.surface,
+    ink: t.ink,
+    inkMuted: t["ink-muted"],
+    footerInk: t["on-primary-strong"] ?? t["on-primary"],
+    // The club's text font where the reader has it, then the email-safe ones.
+    // Single quotes only: the font goes inside an HTML style="…" attribute.
+    font: `${t["font-text"].replace(/"/g, "'")}, Helvetica, Arial, sans-serif`,
+  };
+}
+
+/** True when the club stored a look of its own (a scheme or an imported brand). */
+function hasOwnLook(theme: unknown): boolean {
+  if (!theme || typeof theme !== "object" || Array.isArray(theme)) return false;
+  const t = theme as Record<string, unknown>;
+  return typeof t.scheme === "string" || (typeof t.light === "object" && t.light !== null);
+}
 
 /** Everything a club's wording needs: what lib/club-brand.ts answers with. */
 export type ClubBrand = {
@@ -55,6 +121,8 @@ export type ClubBrand = {
   /** Logo paths under the site for emails; empty until the club has a theme (step A3). */
   emailLogoPath: string;
   emailLogoDarkPath: string;
+  /** The colours and font of its emails. */
+  email: EmailPalette;
   /** The weekdays a membership can be for, in the club's order. */
   membershipDays: MembershipDay[];
 };
@@ -72,6 +140,7 @@ export const BUILT_IN_BRAND: ClubBrand = Object.freeze({
   contactEmail: CLUB_CONTACT_EMAIL,
   emailLogoPath: CLUB_EMAIL_LOGO_PATH,
   emailLogoDarkPath: CLUB_EMAIL_LOGO_DARK_PATH,
+  email: BUILT_IN_EMAIL_PALETTE,
   membershipDays: [...MEMBERSHIP_ACCESS_DAYS],
 }) as ClubBrand;
 
@@ -85,12 +154,20 @@ function localeOf(language: string | undefined, country: string): string {
 }
 
 /**
- * A club's brand from its settings. The place, inbox and logo have no
- * setting yet: only the built-in club has them (another club's are empty,
- * never Three Wolves').
+ * A club's brand from its settings. The inbox and place are the club's
+ * settings (the built-in club falls back to its own, any other club to none);
+ * the email logo and colours come from its theme. Never Three Wolves' for
+ * another club.
  */
 export function brandOf(config: ClubConfig): ClubBrand {
   const builtIn = config.slug === BUILT_IN_BRAND.slug;
+  const theme = config.theme;
+  const stored = theme && typeof theme === "object" && !Array.isArray(theme) ? (theme as Record<string, unknown>) : {};
+  const ownLook = hasOwnLook(theme);
+  const path = (v: unknown) => (typeof v === "string" && /^(https:\/\/|\/)[^\s"'<>]+$/.test(v) ? v : "");
+  // The email logo: the theme's own, else (another club) its main logo; Three Wolves keeps its email files.
+  const logo = path(stored.emailLogoUrl) || (builtIn ? BUILT_IN_BRAND.emailLogoPath : path(stored.logoUrl));
+  const logoDark = path(stored.emailLogoDarkUrl) || (builtIn ? BUILT_IN_BRAND.emailLogoDarkPath : logo);
   return {
     slug: config.slug,
     name: config.name,
@@ -99,10 +176,11 @@ export function brandOf(config: ClubConfig): ClubBrand {
     currency: config.currency,
     timeZone: config.timezone,
     country: config.country,
-    place: builtIn ? BUILT_IN_BRAND.place : "",
-    contactEmail: builtIn ? BUILT_IN_BRAND.contactEmail : "",
-    emailLogoPath: builtIn ? BUILT_IN_BRAND.emailLogoPath : "",
-    emailLogoDarkPath: builtIn ? BUILT_IN_BRAND.emailLogoDarkPath : "",
+    place: config.place ?? (builtIn ? BUILT_IN_BRAND.place : ""),
+    contactEmail: config.contactEmail ?? (builtIn ? BUILT_IN_BRAND.contactEmail : ""),
+    emailLogoPath: logo,
+    emailLogoDarkPath: logoDark,
+    email: builtIn && !ownLook ? BUILT_IN_EMAIL_PALETTE : emailPaletteOf(theme, config.slug),
     membershipDays: config.memberships.days as MembershipDay[],
   };
 }
@@ -119,7 +197,7 @@ function startingBrand(): ClubBrand {
     slug = "";
   }
   if (slug === BUILT_IN_CLUB) return BUILT_IN_BRAND;
-  return { ...BUILT_IN_BRAND, slug, name: slug, shortName: slug, place: "", contactEmail: "", emailLogoPath: "", emailLogoDarkPath: "" };
+  return { ...BUILT_IN_BRAND, slug, name: slug, shortName: slug, place: "", contactEmail: "", emailLogoPath: "", emailLogoDarkPath: "", email: emailPaletteOf(null, slug) };
 }
 
 let current: ClubBrand = startingBrand();

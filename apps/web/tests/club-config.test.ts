@@ -34,7 +34,7 @@ test("another club's rows give another club's settings, with nothing borrowed fr
   const { config, problems } = parseClubConfig(TENANT, MODULES, DEFAULT_CLUB_CONFIG);
   assert.deepEqual(problems, []);
   assert.deepEqual(config, {
-    tenantId: 7, slug: "synthetic-club", name: "Synthetic Club", shortName: "Synthetic Club", country: "VN", region: "han", timezone: "Asia/Ho_Chi_Minh", currency: "VND",
+    tenantId: 7, slug: "synthetic-club", name: "Synthetic Club", shortName: "Synthetic Club", contactEmail: "", place: "", theme: {}, country: "VN", region: "han", timezone: "Asia/Ho_Chi_Minh", currency: "VND",
     languages: ["vi", "en"], terms: { pointsName: "Luv Points", visionName: "Vision", alphaName: "Champion", silverName: "Contender", localized: { vi: { pointsName: "Điểm Luv", alphaName: "Nhà vô địch" } } },
     playDays: { courtsToMaxPlayers: { 1: 4, 2: 8 }, sessionCapacity: 8, casualOnlyDefaultCourts: 1, bookingWindowDays: 14, bookingCutoffHour: 20 },
     roundRobin: { miniGameMaxPlayers: 12 },
@@ -143,7 +143,11 @@ describe("club settings from the database", { skip: !BASE_URL && !REQUIRE_DB ? "
     assert.ok(stored);
     assert.deepEqual(stored.problems, []);
     assert.deepEqual(diffClubConfig(DEFAULT_CLUB_CONFIG, stored.config), []);
-    assert.deepEqual({ ...stored.config, tenantId: null }, DEFAULT_CLUB_CONFIG);
+    // The theme isn't a setting the shadow read compares: Three Wolves' stored one is its old brand record,
+    // which wears Three Wolves' own look and email palette (no scheme, no imported brand).
+    assert.deepEqual({ ...stored.config, tenantId: null, theme: {} }, DEFAULT_CLUB_CONFIG);
+    const { brandOf, BUILT_IN_BRAND } = await import("../lib/club-brand.ts");
+    assert.deepEqual(brandOf(stored.config), BUILT_IN_BRAND);
     assert.deepEqual(await compareClubConfig(c), { source: "constants", stored: true, problems: [], differences: [] });
   });
 

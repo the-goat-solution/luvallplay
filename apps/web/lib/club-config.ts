@@ -42,6 +42,9 @@ export const DEFAULT_CLUB_CONFIG: ClubConfig = {
   slug: C.CLUB_SLUG,
   name: C.CLUB_NAME,
   shortName: C.CLUB_SHORT_NAME,
+  contactEmail: C.CLUB_CONTACT_EMAIL,
+  place: C.CLUB_PLACE,
+  theme: {},
   country: C.CLUB_COUNTRY,
   region: "syd",
   timezone: C.CLUB_TIME_ZONE,
@@ -88,7 +91,7 @@ export type StoredConfig = { config: ClubConfig; problems: string[] };
 /** The club's stored settings, or null when it has none yet (tables or row missing). */
 export async function loadClubConfigFromDb(db: Db, slug = defaultTenantSlug()): Promise<StoredConfig | null> {
   try {
-    const t = await db.query(`SELECT id, slug, name, country, region, timezone, currency, languages, terms FROM tenants WHERE slug = $1`, [slug]);
+    const t = await db.query(`SELECT id, slug, name, country, region, timezone, currency, languages, terms, theme FROM tenants WHERE slug = $1`, [slug]);
     if (!t.rows[0]) return null;
     const tenant = t.rows[0] as unknown as TenantRow;
     const m = await db.query(`SELECT module_id, settings FROM tenant_modules WHERE tenant_id = $1`, [tenant.id]);

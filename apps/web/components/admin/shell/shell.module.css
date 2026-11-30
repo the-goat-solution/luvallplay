@@ -2,7 +2,7 @@
 
 .shell {
   --sidebar-w: 232px;
-  --navy: #1a2a4a;
+  --navy: var(--primary, #1a2a4a);
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   min-height: 100vh;
   background: #f6f7f9;
@@ -49,12 +49,27 @@
 
 .brandLink {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  gap: 10px;
   color: var(--navy);
   font-weight: 800;
   font-size: 17px;
   text-decoration: none;
   line-height: 1.2;
+}
+
+/* The club's logo (lib/admin-theme.ts), beside its name. */
+.brandLogo {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+  flex: none;
+}
+
+.brandText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
 
 .brandSub {
@@ -110,14 +125,16 @@
 }
 
 .item:focus-visible {
-  outline: 2px solid var(--navy);
+  outline: 2px solid var(--focus, var(--navy));
   outline-offset: 1px;
 }
 
 .itemActive,
 .itemActive:hover {
   background: var(--navy);
-  color: #fff;
+  color: var(--on-primary, #fff);
+  /* The club's accent marks where you are. */
+  box-shadow: inset 3px 0 0 var(--accent, transparent);
 }
 
 .itemLabel {

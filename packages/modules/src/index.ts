@@ -19,6 +19,7 @@ export {
   type ClubModuleState,
   type ModuleGroup,
   type ModuleManifest,
+  type ModulePlan,
   type ModuleScope,
   type PaymentMode,
   type Payments,

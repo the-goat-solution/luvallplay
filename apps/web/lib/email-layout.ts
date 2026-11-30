@@ -1,4 +1,4 @@
-import { clubContactEmail, clubEmailLogoPath, clubName, clubPlace } from "./club-brand";
+import { clubContactEmail, clubEmailLogoPath, clubName, clubPlace, currentClubBrand } from "./club-brand";
 // Shared branded HTML shell for every transactional email the app sends
 // (via lib/email.ts and lib/notify.ts). Table-based layout with inline
 // styles only — the safe subset that survives Gmail/Outlook/Apple Mail
@@ -6,15 +6,25 @@ import { clubContactEmail, clubEmailLogoPath, clubName, clubPlace } from "./club
 // own palette in app/globals.css (--navy/--cream/--bronze) so a member
 // recognizes the club immediately.
 
-const NAVY = "#184467";
-const NAVY_DARK = "#0e2c3f";
-const CREAM = "#fcfbf2";
-const CREAM_DARK = "#f2efe3";
-const BRONZE = "#C4892A";
-const TEXT_DARK = "#0d1b26";
-const TEXT_MID = "#3a526a";
-const FONT_SANS =
-  "'Montserrat','Helvetica Neue',Helvetica,Arial,sans-serif";
+// The colours and type come from the club's applied brand when an email is
+// built (lib/club-brand.ts, the club's theme): Three Wolves' navy, cream and
+// bronze for Three Wolves, another club's own scheme for another club.
+function palette() {
+  const e = currentClubBrand().email;
+  return {
+    NAVY: e.primary,
+    NAVY_DARK: e.primaryStrong,
+    CREAM: e.surface,
+    CREAM_DARK: e.surfaceSunken,
+    BRONZE: e.accent,
+    LINK: e.link,
+    ON_BRONZE: e.onAccent,
+    TEXT_DARK: e.ink,
+    TEXT_MID: e.inkMuted,
+    FOOTER_INK: e.footerInk,
+    FONT_SANS: e.font,
+  };
+}
 
 // The club's name and public inbox (the same address shown in the site
 // footer and used as the admin alert fallback, so members always land in
@@ -43,10 +53,11 @@ export function formatEmailDate(dateKey: string): string {
 // monitored and where to actually reach a human.
 // A club that hasn't given its inbox yet gets no note (never another club's address).
 export function contactFooterNote(): string {
+  const { LINK } = palette();
   const inbox = clubContactEmail();
   if (!inbox) return "";
   return paragraph(
-    `Questions? This inbox isn't monitored — email us directly at <a href="mailto:${inbox}" style="color:${BRONZE}">${inbox}</a> and we'll get back to you.`,
+    `Questions? This inbox isn't monitored — email us directly at <a href="mailto:${inbox}" style="color:${LINK}">${inbox}</a> and we'll get back to you.`,
   );
 }
 
@@ -66,16 +77,22 @@ export function getSiteUrl(): string {
   return "http://localhost:3000";
 }
 
+/** A path on this site, or a club's own https address (its theme's logo), as an email links to it. */
+export function emailAssetUrl(pathOrUrl: string): string {
+  return /^https:\/\//.test(pathOrUrl) ? pathOrUrl : `${getSiteUrl()}${pathOrUrl}`;
+}
+
 export function emailLogoUrl(): string {
-  return `${getSiteUrl()}${clubEmailLogoPath()}`;
+  return emailAssetUrl(clubEmailLogoPath());
 }
 
 export function ctaButton(label: string, href: string): string {
+  const { BRONZE, FONT_SANS, ON_BRONZE } = palette();
   return `
     <table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0">
       <tr>
         <td style="border-radius:8px;background:${BRONZE}">
-          <a href="${escapeAttr(href)}" style="display:inline-block;padding:13px 28px;font-family:${FONT_SANS};font-size:15px;font-weight:700;color:${CREAM};text-decoration:none;border-radius:8px">
+          <a href="${escapeAttr(href)}" style="display:inline-block;padding:13px 28px;font-family:${FONT_SANS};font-size:15px;font-weight:700;color:${ON_BRONZE};text-decoration:none;border-radius:8px">
             ${escapeHtml(label)}
           </a>
         </td>
@@ -89,6 +106,7 @@ export function renderEmailLayout(input: {
   preheader?: string;
   bodyHtml: string;
 }): string {
+  const { NAVY_DARK, NAVY, CREAM_DARK, CREAM, TEXT_DARK, FONT_SANS, FOOTER_INK } = palette();
   const { title, preheader, bodyHtml } = input;
   return `<!doctype html>
 <html lang="en">
@@ -123,7 +141,7 @@ export function renderEmailLayout(input: {
               </td>
             </tr>
             <tr>
-              <td style="background:${NAVY_DARK};padding:20px 32px;text-align:center;font-family:${FONT_SANS};font-size:12px;color:${"#b4ccd9"}">
+              <td style="background:${NAVY_DARK};padding:20px 32px;text-align:center;font-family:${FONT_SANS};font-size:12px;color:${FOOTER_INK}">
                 ${clubPlace() ? `${clubName()} · ${clubPlace()}` : clubName()}
               </td>
             </tr>
@@ -136,10 +154,12 @@ export function renderEmailLayout(input: {
 }
 
 export function paragraph(html: string): string {
+  const { TEXT_MID } = palette();
   return `<p style="margin:0 0 16px;color:${TEXT_MID}">${html}</p>`;
 }
 
 export function heading(text: string): string {
+  const { NAVY, FONT_SANS } = palette();
   return `<h2 style="margin:0 0 16px;font-family:${FONT_SANS};font-size:19px;font-weight:700;color:${NAVY}">${escapeHtml(text)}</h2>`;
 }
 

@@ -35,7 +35,11 @@
 //   club's; the photo waits in Admin → Photos, and moderation alerts are the
 //   moderation pages' job.
 // - Deleting removes the files FIRST and says so when it can't, so a row is
-//   never dropped while its public file is still there.
+//   never dropped while its public file is still there. The exception is a
+//   file the store can NEVER remove (no store connected, or not the store's
+//   own: UnremovableFiles): deleting an account then drops the rows anyway
+//   and reports the files for an operator, so a moved store can't block
+//   everyone's erasure for good.
 // - The path is the account's, not a club's `gallery` module: the caller has
 //   already checked Social (socialAccess) or the Marketplace. The person
 //   must still be an active member of the club the photo is filed under.
@@ -284,17 +288,85 @@ export function postPhotoJoinSql(post: string, photo: string): string {
 }
 
 /**
+ * Files the store can NEVER remove, however often it is asked: no photo
+ * store is connected (`no_store`), or the files aren't the store's own
+ * (`not_ours`: written when the deployment used another store, or another
+ * host). Asking again can't help, so an account's deletion doesn't wait for
+ * them: the rows go, and the files are reported for an operator (the
+ * callers' `filesLeft`). Any other error from a store is taken as one that
+ * may pass, and stops the caller.
+ */
+export class UnremovableFiles extends Error {
+  readonly reason: "no_store" | "not_ours";
+  readonly urls: string[];
+  constructor(reason: "no_store" | "not_ours", urls: string[]) {
+    super(reason === "no_store" ? `no photo store is connected, so ${urls.length} file(s) can't be removed.` : `${urls.length} file(s) are not in this deployment's photo store and can't be removed by it.`);
+    this.name = "UnremovableFiles";
+    this.reason = reason;
+    this.urls = urls;
+  }
+}
+
+/**
  * Removes files from this deployment's photo store and throws when it can't:
- * no store connected, a file that isn't the store's own, or the store saying
- * no. (lib/public-blob.ts's deletePublicBlobs, which the Gallery uses, logs a
- * failure and carries on; here a failure has to stop the caller.)
+ * UnremovableFiles when no store is connected or a file isn't the store's
+ * own (the store's own files are removed first), the store's error when it
+ * says no. (lib/public-blob.ts's deletePublicBlobs, which the Gallery uses,
+ * logs a failure and carries on; here a failure has to reach the caller.)
  */
 async function deleteStoredFiles(urls: string[]): Promise<void> {
   const storage = publicStorage();
-  if (!storage.configured()) throw new Error("deleteSocialPhotos: no photo store is connected, so the files can't be removed.");
+  if (!storage.configured()) throw new UnremovableFiles("no_store", urls);
   const strangers = urls.filter((u) => !storage.owns(u));
-  if (strangers.length > 0) throw new Error(`deleteSocialPhotos: ${strangers.length} file(s) are not in this deployment's photo store and can't be removed by it.`);
-  await storage.delete(urls);
+  const ours = urls.filter((u) => storage.owns(u));
+  if (ours.length > 0) await storage.delete(ours);
+  if (strangers.length > 0) throw new UnremovableFiles("not_ours", strangers);
+}
+
+/** Files of deleted photo rows that the store can never remove: what an operator needs, without a URL (a URL carries the account's id). */
+export type FilesLeft = { reason: "no_store" | "not_ours"; files: number; photoIds: number[]; hosts: string[] };
+
+const hostOf = (u: string) => {
+  try {
+    return new URL(u).host;
+  } catch {
+    return "(not a URL)";
+  }
+};
+
+/** What is left, from the store's answer and the photos' files. */
+function filesLeftFrom(e: UnremovableFiles, files: { photoId: number; url: string }[]): FilesLeft {
+  const left = new Set(e.urls);
+  return {
+    reason: e.reason,
+    files: left.size,
+    photoIds: [...new Set(files.filter((f) => left.has(f.url)).map((f) => f.photoId))].sort((a, b) => a - b),
+    hosts: [...new Set(e.urls.map(hostOf))].sort(),
+  };
+}
+
+/**
+ * Removes the files of photos whose rows are already gone (forgetMarket,
+ * after its COMMIT). Answers what the store can never remove (null when
+ * nothing is left); throws the store's error when it may pass.
+ */
+export async function removePhotoFiles(files: { photoId: number; url: string }[], deleteFiles: (urls: string[]) => Promise<void> = deleteStoredFiles): Promise<FilesLeft | null> {
+  const urls = [...new Set(files.map((f) => f.url))];
+  if (urls.length === 0) return null;
+  try {
+    await deleteFiles(urls);
+    return null;
+  } catch (e) {
+    if (e instanceof UnremovableFiles) return filesLeftFrom(e, files);
+    throw e;
+  }
+}
+
+/** The log line for files left behind: counts, the reason, the store's host and the photo ids; never a URL or a person. */
+export function filesLeftLine(area: "social" | "market", left: FilesLeft): string {
+  const what = area === "market" ? "listing photo" : "post or listing photo";
+  const why = left.reason === "no_store" ? `no photo store is connected; the files are at ${left.hosts.join(", ")}` : `not its own: ${left.hosts.join(", ")}`;
+  return `[${area}] account deletion: ${left.files} ${what} file(s) can't be removed by this deployment's photo store (${why}). The rows are gone; the files are left for an operator: player_photos ids ${left.photoIds.join(", ")}.`;
 }
 
 export type DeleteOptions = {
@@ -306,6 +378,12 @@ export type DeleteOptions = {
   keep?: number[];
   /** Removes the files, and throws when it can't. Default: this deployment's photo store. */
   deleteFiles?: (urls: string[]) => Promise<void>;
+  /**
+   * Deleting an account: files the store can NEVER remove (UnremovableFiles)
+   * don't stop the rows; the answer's `left` says which (forgetSocial reports
+   * them). Default false: they throw, like any other failure (a post's photo).
+   */
+  leaveUnremovable?: boolean;
 };
 
 /**
@@ -314,7 +392,9 @@ export type DeleteOptions = {
  *
  * The files go FIRST. If the store can't remove them this THROWS and no row
  * is touched: the caller must fail too (the account stays), and asking again
- * asks the store again. Only then do the rows go. A photo a post still
+ * asks the store again. With `leaveUnremovable`, files the store can never
+ * remove (no store, or not its own) don't stop it: the rows go, and `left`
+ * says which files stayed. Only then do the rows go. A photo a post still
  * points at can't be deleted as a row (the post's foreign key): it is marked
  * deleted, which takes it out of every read. Call this after the person's
  * posts are gone and every row goes.
@@ -323,7 +403,11 @@ export type DeleteOptions = {
  * asked of the store again each time (removing a file that is gone is not an
  * error) and are dropped once no post points at them.
  */
-export async function deleteSocialPhotos(db: Db, playerId: number, { only, among, keep = [], deleteFiles = deleteStoredFiles }: DeleteOptions = {}): Promise<{ photos: number }> {
+export async function deleteSocialPhotos(
+  db: Db,
+  playerId: number,
+  { only, among, keep = [], deleteFiles = deleteStoredFiles, leaveUnremovable = false }: DeleteOptions = {},
+): Promise<{ photos: number; left?: FilesLeft }> {
   if (!id(playerId) || (only !== undefined && !id(only))) return { photos: 0 };
   if (!Array.isArray(keep) || !keep.every(id)) throw new Error("deleteSocialPhotos: `keep` must be a list of photo ids.");
   if (among !== undefined && (!Array.isArray(among) || !among.every(id))) throw new Error("deleteSocialPhotos: `among` must be a list of photo ids.");
@@ -337,8 +421,15 @@ export async function deleteSocialPhotos(db: Db, playerId: number, { only, among
   ).rows;
   if (mine.length === 0) return { photos: 0 };
   // The three columns hold one file; a row written by hand could hold more.
-  const urls = [...new Set(mine.flatMap((r) => [r.original_url, r.display_url, r.thumb_url].map(String)))];
-  await deleteFiles(urls);
+  const files = mine.flatMap((r) => [r.original_url, r.display_url, r.thumb_url].map((u) => ({ photoId: Number(r.id), url: String(u) })));
+  let left: FilesLeft | undefined;
+  try {
+    await deleteFiles([...new Set(files.map((f) => f.url))]);
+  } catch (e) {
+    // A file the store can never remove doesn't keep an account's rows (and the person's erasure) waiting: it is reported.
+    if (!(leaveUnremovable && e instanceof UnremovableFiles)) throw e;
+    left = filesLeftFrom(e, files);
+  }
   // The files are gone. One statement: the rows no post points at are deleted, the rest marked.
   await db.query(
     `WITH mine AS (
@@ -351,7 +442,8 @@ export async function deleteSocialPhotos(db: Db, playerId: number, { only, among
      UPDATE player_photos ph SET deleted_at = now() FROM mine WHERE ph.id = mine.id AND mine.in_post AND ph.deleted_at IS NULL`,
     [playerId, mine.map((r) => Number(r.id))],
   );
-  return { photos: mine.filter((r) => r.deleted_at === null).length };
+  const photos = mine.filter((r) => r.deleted_at === null).length;
+  return left ? { photos, left } : { photos };
 }
 
 /** Lists stored files; the default is this deployment's photo store. */

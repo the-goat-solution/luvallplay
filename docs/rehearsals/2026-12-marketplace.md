@@ -174,3 +174,50 @@ DELETE FROM drizzle.__drizzle_migrations WHERE hash = (SELECT hash FROM drizzle.
 Run it in one transaction (`psql -1`), after rolling the code back.
 
 Later the same day, on the same copy: `applied 0029_market_notices (2394 ms)`, `applied 0030_market_after_review (3744 ms)`; `--drift` again shows nothing beyond production's `player_identities`.
+
+# Rehearsal: deleting an account's listing photos in every club (`0031_market_forget_photos`)
+
+Marketplace plan, Task 5 after review (lane S). One migration, after `0030`.
+
+- **Change:** one function, nothing existing altered, no row changed.
+  - `market_forget_listing_photos(player_id, listing_ids)`: for those listings that the person sells, deletes their photo list (`market_listing_photos`) and then those photos' `player_photos` rows (the person's own `market` photos that no listing uses any more), **in any club**, and gives back each deleted photo's id and file URL(s). `forgetMarket` calls it inside its transaction and removes the files after the `COMMIT`.
+  - Why: under `TENANT_SCOPE=enforce` the app's connection sees one club's `player_photos`, so the photos of a deleted person's listing in another club stayed, rows and files, and `social_photo_files_known` (`0027`) kept counting those rows, so the sweep never removed the files.
+  - `SECURITY DEFINER`, `search_path = public, pg_temp`, `EXECUTE` for `luvallplay_app` only (like `0026`, `0027`, `0028`, `0030`). It deletes only what the app could already delete from that club's own connection, and only for listings the app is deleting anyway (the market tables are platform-wide).
+- **Command:** `node scripts/db/migrate.mjs`
+- **Expectations:** `apps/web/scripts/data-guard/expectations/2026-12-market-forget-photos.json` (and `.production.json` for the live run)
+- **Number:** `0031`, the next free number in the queue, dated when written.
+- **Order:** with `0028`–`0030`, before the code that calls it (`lib/marketplace/data-rights.ts` in the same commit) is deployed. Nothing calls it while the Marketplace is hidden and nobody has a listing.
+
+## Result: the local rehearsal passed on synthetic data. The run on a copy of production, the schema drift suite, and the production run are still to do.
+
+30 Nov 2026, a scratch database on this machine's **Postgres 16.15**, the test fixture's made-up accounts. Nothing touched Neon, Vercel or production.
+
+| Step | Result |
+|---|---|
+| A scratch database migrated to `0030` (`--to 0030`), then the fixture | 113 tables |
+| Data guard snapshot, before | Taken (passed) |
+| `node scripts/db/migrate.mjs` | `applied 0031_market_forget_photos (8 ms)` |
+| Data guard, before against after, with the expectations | Passed: 24 accounts checked, 0 problems. Without the expectations file: the same |
+| Migrating a second time | A no-op: "Nothing to migrate: the database is up to date." |
+| `scripts/schema-dump.mjs` before against after | Only the new function |
+| The function as `luvallplay_app` scoped to club 1, with a second club holding a listing of account 7 with a photo filed there (in a transaction, rolled back) | The role sees 0 of the second club's photo rows; called for another seller (3) it deletes and returns nothing; for 7 it returns the photo's id and URL and, as the owner afterwards, the row is gone. `PUBLIC` may not call it |
+| Rollback (below), then `pg_dump -s` | Equal to the schema before `0031` (apart from `pg_dump`'s random `\restrict` token); the migrator then applies `0031` again (4 ms); the data guard check against the first snapshot passes |
+| `tests/market-rights.test.ts` | Under `TENANT_SCOPE=enforce` with two clubs: a person's listing in the other club goes with its photo, row and file; the grants checked |
+| `packages/db/schema.ts` | Unchanged: no table or column (Drizzle doesn't model functions) |
+| `docs/schema/production.sql` | The function added from this run's dump; nothing else changed |
+| Schema drift suite, and `db:drift` | Not run here (Postgres 18, CI) |
+
+### Still to do
+
+1. The schema drift suite on Postgres 18 (CI).
+2. `0031` on the copy of production (`five-foxes-test`) with `migrate.mjs --drift` after, and the data guard before and after; call the function there as `luvallplay_app` scoped to one club for a listing of another (in a transaction, rolled back).
+3. The production run, with the owner's OK, together with `0028`–`0030`.
+
+### Rollback
+
+```sql
+DROP FUNCTION market_forget_listing_photos(integer, bigint[]);
+DELETE FROM drizzle.__drizzle_migrations WHERE hash = (SELECT hash FROM drizzle.__drizzle_migrations ORDER BY id DESC LIMIT 1); -- only if 0031 is the last one applied
+```
+
+Run it in one transaction (`psql -1`), after rolling the code back (the code before this commit doesn't call it).

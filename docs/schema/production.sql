@@ -2727,6 +2727,37 @@ AS $function$
     AND m.module_id = 'marketplace' AND m.enabled
   ORDER BY 1
 $function$;
+CREATE OR REPLACE FUNCTION public.market_forget_listing_photos(p_player_id integer, p_listing_ids bigint[])
+ RETURNS TABLE(photo_id integer, url text)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+#variable_conflict use_column
+DECLARE
+  v_photo_ids integer[];
+BEGIN
+  WITH links AS (
+    DELETE FROM market_listing_photos lp
+    USING market_listings l
+    WHERE lp.listing_id = l.id AND l.id = ANY(p_listing_ids) AND l.seller_player_id = p_player_id
+    RETURNING lp.photo_id
+  )
+  SELECT coalesce(array_agg(links.photo_id), '{}') INTO v_photo_ids FROM links;
+
+  RETURN QUERY
+  WITH gone AS (
+    DELETE FROM player_photos ph
+    WHERE ph.id = ANY(v_photo_ids) AND ph.player_id = p_player_id AND ph.purpose = 'market'
+      AND NOT EXISTS (SELECT 1 FROM market_listing_photos x WHERE x.photo_id = ph.id)
+    RETURNING ph.id, ph.original_url, ph.display_url, ph.thumb_url
+  )
+  SELECT DISTINCT gone.id, f.u
+  FROM gone CROSS JOIN LATERAL (VALUES (gone.original_url), (gone.display_url), (gone.thumb_url)) AS f(u)
+  WHERE f.u IS NOT NULL
+  ORDER BY 1, 2;
+END
+$function$;
 CREATE OR REPLACE FUNCTION public.market_photo_states(p_listing_ids bigint[], p_viewer_id integer)
  RETURNS TABLE(listing_id bigint, "position" smallint, url text, state text)
  LANGUAGE sql

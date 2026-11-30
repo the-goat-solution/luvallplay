@@ -44,35 +44,56 @@
 //   kept for it.
 // A CLUB's listing they created (as an owner or admin, in Admin) is the
 // club's, not theirs: it stays, and moves to the club's first owner
-// (earliest granted, then lowest id; an admin when no other owner is left),
-// with its photos (player_photos.player_id; the files keep their path,
-// which carries the creator's account id). With no other owner or admin
-// left to run it, it goes like their own.
+// (earliest granted, then lowest id; an admin when no other owner is left;
+// a deleted account is never chosen), with its photos (player_photos.
+// player_id; the files keep their path, which carries the creator's account
+// id). With no other owner or admin left to run it, it goes like their own.
+// Decided here: their answers to questions on such a listing stay with it,
+// words included. An answer has no author of its own (it is the listing's
+// seller's), so it is the club's answer now, as the listing is; the club's
+// owners can still have it removed through the review queue.
 //
 // Order, and why nothing is left half done: ONE transaction on one
 // connection, the account's row locked first (FOR UPDATE, as forgetSocial),
 // so a listing, question or commitment they send at that moment waits for
-// the COMMIT. The listing photo files are removed inside it, last, before
-// COMMIT: if the store can't, it throws and every row is back. A deadlock
-// with another request on the same rows is tried again, up to three times.
+// the COMMIT. A deadlock with another request on the same rows is tried
+// again, up to three times; a row held past the 10 second lock_timeout
+// (55P03) fails it. The listing photos' ROWS go inside it
+// (market_forget_listing_photos, 0031, in every club); their FILES only
+// after the COMMIT, so a COMMIT that fails, or a statement that keeps losing
+// a deadlock, leaves every listing with its pictures. Then:
+//   - the store removes the files: done.
+//   - the store says no, for now: it throws, and the caller fails the
+//     deletion (`500 delete_failed`, the account stays, still signed in).
+//     The rows are gone already, so the files are no row's: the retry's
+//     Social pass removes them from the person's own folders
+//     (deleteUnregisteredPhotoFiles, which stops the deletion while it
+//     can't), and the periodic sweep removes any no row names after a day.
+//   - the store can NEVER remove them (no store connected, or not its own:
+//     the store moved): asking again can't help, so the deletion goes on;
+//     the files are reported (`filesLeft`, a log line with the photo ids and
+//     the store's host, never a URL or a person, and an email with the count
+//     to PLATFORM_MODERATOR_EMAILS).
 // Both delete paths call it once more after the account is deleted, for
 // anything sent while it was going.
 //
 // TENANT_SCOPE=enforce. The market tables are platform-wide, so everything
-// above is done for every club. player_photos and club_roles are a club's:
-// this connection sees one club's. A listing of theirs in ANOTHER club is
-// deleted, but its photos' rows and files can't be seen: their ids are
-// returned and logged (without the person), as forgetSocial does. A club
-// listing of ANOTHER club can't be handed over (that club's owners and its
-// photos are out of reach): it is left as it is, naming the account, and
-// its id is returned and logged. Lane T's cross-club read or a platform-side
-// job would close both; not built (Social's Task 6 release check (1)).
+// above is done for every club, and market_forget_listing_photos deletes a
+// listing's photos in any club. club_roles is a club's: this connection sees
+// one club's (app_tenant_id()). A club listing of ANOTHER club can't be
+// handed over (its owners can't be read in order, and its photos can't be
+// moved): while that club still has an owner or admin (market_club_admins,
+// 0030) it is left as it is, naming the account, and its id is returned and
+// logged (without the person); with nobody left there, it goes like their
+// own. Lane T's cross-club read or a platform-side job would close the
+// handover; not built (Social's Task 6 release check (1)).
 //
 // Takes a small `Db`, like lib/juniors/family.ts, so tests and scripts share it.
 import { listingAfterCommitEvent, type ListingStatus } from "@luvallplay/core/marketplace";
+import { sendFilesLeftAlert, type FilesLeftAlert } from "../moderation/alerts.ts";
 import { notSuspendedSql } from "../moderation/suspensions.ts";
-import { deleteSocialPhotos, type DeleteOptions } from "../social/photos.ts";
-import type { Db, RightsDb } from "../social/data-rights.ts";
+import { removePhotoFiles, type DeleteOptions } from "../social/photos.ts";
+import { tellFilesLeft, type Db, type RightsDb } from "../social/data-rights.ts";
 
 export type { RightsDb };
 
@@ -83,6 +104,8 @@ const isoOrNull = (v: unknown): string | null => (v === null || v === undefined 
 export type ForgetMarketOptions = {
   /** Removes the photo files, and throws when it can't. Default: this deployment's photo store. */
   deleteFiles?: DeleteOptions["deleteFiles"];
+  /** Tells the platform's moderators that files were left behind (counts only). Default: lib/moderation/alerts.ts's email. */
+  alert?: (alert: FilesLeftAlert) => Promise<unknown>;
 };
 
 export type MarketForgotten = {
@@ -94,14 +117,14 @@ export type MarketForgotten = {
   commitments: number;
   /** Their own notices. */
   notices: number;
-  /** Listing photos removed, rows and files. */
+  /** Listing photos removed (rows, in every club; their files after the COMMIT). */
   photos: number;
   /** Club listings they created, handed to the club's first owner. */
   clubListingsMoved: number;
-  /** Club listings of another club that this connection can't hand over (TENANT_SCOPE=enforce): left as they are. */
+  /** Club listings of another club that this connection can't hand over (TENANT_SCOPE=enforce), while that club has someone to run them: left as they are. */
   clubListingsLeft: number[];
-  /** Photos of deleted listings that this connection can't see (another club's, under TENANT_SCOPE=enforce): still in the store. */
-  unreachablePhotoIds: number[];
+  /** Files of the removed photos that the store can never remove (no store connected, or not its own): left, logged and alerted. */
+  filesLeft: number;
 };
 
 const LOCK_TIMEOUT = "10s";
@@ -111,24 +134,37 @@ const TRIES = 3;
 /**
  * Deletes everything the Marketplace holds that this person wrote or that
  * names them, except the reveal log (see the top of the file). Throws when it
- * can't finish, and then nothing has changed. Safe to call again, and for an
- * account with no Marketplace data.
+ * can't finish: before the COMMIT nothing has changed; after it (the store
+ * refusing the files for now) the rows are gone and the files are left for
+ * the retry and the sweep. Safe to call again, and for an account with no
+ * Marketplace data.
  */
 export async function forgetMarket(db: RightsDb, playerId: number, options: ForgetMarketOptions = {}): Promise<MarketForgotten> {
   if (!isId(playerId)) throw new Error("forgetMarket: the account id must be a positive whole number.");
   if (typeof (db as Partial<RightsDb>)?.connect !== "function") throw new Error("forgetMarket: the database must be able to give a connection (connect()), for the transaction.");
+  let done: Awaited<ReturnType<typeof forgetOnce>>;
   for (let attempt = 1; ; attempt++) {
     try {
-      return await forgetOnce(db, playerId, options);
+      done = await forgetOnce(db, playerId);
+      break;
     } catch (e) {
       if ((e as { code?: unknown } | null)?.code !== DEADLOCK || attempt >= TRIES) throw e;
     }
   }
+  const { forgotten, files } = done;
+  // No person in the lines: the ids are enough for whoever has to act.
+  if (forgotten.clubListingsLeft.length > 0) {
+    console.error(`[market] account deletion: ${forgotten.clubListingsLeft.length} club listing(s) of another club can't be handed to that club's owner from this deployment and still name the account: market_listings ids ${forgotten.clubListingsLeft.join(", ")}.`);
+  }
+  // The rows are committed: now the files. A store that says no for now throws (the caller fails the deletion).
+  const left = await removePhotoFiles(files, options.deleteFiles);
+  if (left) await tellFilesLeft("market", left, options.alert ?? ((a) => sendFilesLeftAlert(a)));
+  return { ...forgotten, filesLeft: left?.files ?? 0 };
 }
 
 const ids = (rows: Record<string, unknown>[], column = "id") => rows.map((r) => Number(r[column]));
 
-async function forgetOnce(db: RightsDb, playerId: number, { deleteFiles }: ForgetMarketOptions): Promise<MarketForgotten> {
+async function forgetOnce(db: RightsDb, playerId: number): Promise<{ forgotten: Omit<MarketForgotten, "filesLeft">; files: { photoId: number; url: string }[] }> {
   const client = await db.connect();
   let broken: Error | undefined;
   try {
@@ -140,16 +176,21 @@ async function forgetOnce(db: RightsDb, playerId: number, { deleteFiles }: Forge
     const own = ids((await client.query(`SELECT id FROM market_listings WHERE seller_player_id = $1 AND seller_club_id IS NULL ORDER BY id FOR UPDATE`, [playerId])).rows);
     const clubs = (await client.query(`SELECT id, seller_club_id FROM market_listings WHERE seller_player_id = $1 AND seller_club_id IS NOT NULL ORDER BY id FOR UPDATE`, [playerId])).rows;
 
+    // The club this connection is scoped to (TENANT_SCOPE=enforce), or null: every club's roles and photos are in sight.
+    const scoped = (await client.query(`SELECT app_tenant_id() AS club`)).rows[0]?.club;
+    const here = scoped === null || scoped === undefined ? null : Number(scoped);
+
     // A club's listing stays the club's: to its first owner (an admin if no other owner is left), with its photos.
     let clubListingsMoved = 0;
     const clubListingsLeft: number[] = [];
     for (const l of clubs) {
       const listingId = Number(l.id);
-      const photoIds = ids((await client.query(`SELECT photo_id FROM market_listing_photos WHERE listing_id = $1 ORDER BY position`, [listingId])).rows, "photo_id");
-      const seen = photoIds.length === 0 ? [] : ids((await client.query(`SELECT id FROM player_photos WHERE id = ANY($1::int[])`, [photoIds])).rows);
-      if (seen.length < photoIds.length) {
-        // Another club's (TENANT_SCOPE=enforce): its owners and its photos are out of reach.
-        clubListingsLeft.push(listingId);
+      const club = Number(l.seller_club_id);
+      if (here !== null && club !== here) {
+        // Another club's: its roles and photos are out of this connection's reach. Left while that club has someone to run it.
+        const others = (await client.query(`SELECT 1 FROM market_club_admins($1) AS a(id) WHERE a.id <> $2 LIMIT 1`, [club, playerId])).rows;
+        if (others.length > 0) clubListingsLeft.push(listingId);
+        else own.push(listingId);
         continue;
       }
       const heir = (
@@ -157,7 +198,7 @@ async function forgetOnce(db: RightsDb, playerId: number, { deleteFiles }: Forge
           `SELECT r.player_id FROM club_roles r JOIN players p ON p.id = r.player_id AND p.deleted_at IS NULL
            WHERE r.tenant_id = $2 AND r.role IN ('owner', 'admin') AND r.player_id <> $1
            ORDER BY (r.role = 'owner') DESC, r.granted_at, r.player_id LIMIT 1`,
-          [playerId, Number(l.seller_club_id)],
+          [playerId, club],
         )
       ).rows[0];
       if (!heir) {
@@ -165,7 +206,10 @@ async function forgetOnce(db: RightsDb, playerId: number, { deleteFiles }: Forge
         own.push(listingId);
         continue;
       }
-      await client.query(`UPDATE player_photos SET player_id = $3 WHERE id = ANY($2::int[]) AND player_id = $1`, [playerId, photoIds, Number(heir.player_id)]);
+      await client.query(
+        `UPDATE player_photos SET player_id = $3 WHERE player_id = $1 AND id IN (SELECT photo_id FROM market_listing_photos WHERE listing_id = $2)`,
+        [playerId, listingId, Number(heir.player_id)],
+      );
       await client.query(`UPDATE market_listings SET seller_player_id = $3, updated_at = now() WHERE id = $2 AND seller_player_id = $1`, [playerId, listingId, Number(heir.player_id)]);
       clubListingsMoved++;
     }
@@ -185,30 +229,22 @@ async function forgetOnce(db: RightsDb, playerId: number, { deleteFiles }: Forge
       if (next !== null && next !== l.status) await client.query(`UPDATE market_listings SET status = $2, updated_at = now() WHERE id = $1`, [Number(l.id), next]);
     }
 
-    const photoIds = own.length === 0 ? [] : ids((await client.query(`SELECT photo_id FROM market_listing_photos WHERE listing_id = ANY($1::bigint[]) ORDER BY photo_id`, [own])).rows, "photo_id");
+    // The photos of the listings that go, rows in every club (0031); their files after the COMMIT.
+    const files =
+      own.length === 0
+        ? []
+        : (await client.query(`SELECT photo_id, url FROM market_forget_listing_photos($1, $2::bigint[])`, [playerId, own])).rows.map((r) => ({ photoId: Number(r.photo_id), url: String(r.url) }));
+    const photos = new Set(files.map((f) => f.photoId)).size;
     // Theirs: nobody can ask on or commit to their own listing, so these are all on other people's.
     const commitments = (await client.query(`DELETE FROM market_commitments WHERE buyer_id = $1 RETURNING id`, [playerId])).rows.length;
     const questions = (await client.query(`DELETE FROM market_questions WHERE asker_id = $1 RETURNING id`, [playerId])).rows.length;
     const notices = (await client.query(`DELETE FROM market_notices WHERE player_id = $1 RETURNING id`, [playerId])).rows.length;
-    // The listings, and with them (ON DELETE CASCADE) their photo list and everyone's questions, commitments and notices about them.
+    // The listings, and with them (ON DELETE CASCADE) everyone's questions, commitments and notices about them.
     const listings = own.length === 0 ? 0 : (await client.query(`DELETE FROM market_listings WHERE id = ANY($1::bigint[]) RETURNING id`, [own])).rows.length;
     await client.query(`DELETE FROM market_members WHERE player_id = $1`, [playerId]);
-
-    // The photos of the deleted listings that this connection can see; the rest are another club's.
-    const seen = photoIds.length === 0 ? [] : ids((await client.query(`SELECT id FROM player_photos WHERE id = ANY($1::int[])`, [photoIds])).rows);
-    const unreachablePhotoIds = photoIds.filter((id) => !seen.includes(id));
-    // Last, so only the COMMIT can fail after it. Throws when the store can't: ROLLBACK.
-    const { photos } = seen.length === 0 ? { photos: 0 } : await deleteSocialPhotos(client, playerId, { among: seen, deleteFiles });
     const committed = await client.query("COMMIT");
     if (committed?.command !== "COMMIT") throw new Error("forgetMarket: nothing was deleted. The transaction didn't commit.");
-    // No person in either line: the ids are enough for whoever has to act.
-    if (unreachablePhotoIds.length > 0) {
-      console.error(`[market] account deletion: ${unreachablePhotoIds.length} listing photo(s) filed under another club can't be reached from this deployment and are still in the store: player_photos ids ${unreachablePhotoIds.join(", ")}.`);
-    }
-    if (clubListingsLeft.length > 0) {
-      console.error(`[market] account deletion: ${clubListingsLeft.length} club listing(s) of another club can't be handed to that club's owner from this deployment and still name the account: market_listings ids ${clubListingsLeft.join(", ")}.`);
-    }
-    return { listings, questions, commitments, notices, photos, clubListingsMoved, clubListingsLeft, unreachablePhotoIds };
+    return { forgotten: { listings, questions, commitments, notices, photos, clubListingsMoved, clubListingsLeft }, files };
   } catch (e) {
     await client.query("ROLLBACK").catch((rollbackError: unknown) => {
       broken = rollbackError instanceof Error ? rollbackError : new Error(String(rollbackError));

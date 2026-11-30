@@ -194,6 +194,12 @@ describe("deleting an account deletes its Marketplace data; the download include
     }
     assert.equal((await one(`SELECT has_table_privilege('luvallplay_app', 'market_contact_reveals', 'DELETE') AS ok`)).ok, false);
     assert.equal((await one(`SELECT has_table_privilege('luvallplay_app', 'market_contact_reveals', 'UPDATE') AS ok`)).ok, false);
+    // 0031: the listing photos of another club are deleted by a function that runs as its owner, callable by the app's role only.
+    const fn = "market_forget_listing_photos(integer, bigint[])";
+    assert.deepEqual(
+      await one(`SELECT p.prosecdef AS definer, p.proconfig AS config, has_function_privilege('luvallplay_app', $1, 'EXECUTE') AS app, has_function_privilege('public', $1, 'EXECUTE') AS anyone FROM pg_proc p WHERE p.oid = $1::regprocedure`, [fn]),
+      { definer: true, config: ["search_path=public, pg_temp"], app: true, anyone: false },
+    );
   });
 
   for (const mode of ["off", "enforce"] as const) {
@@ -295,7 +301,7 @@ describe("deleting an account deletes its Marketplace data; the download include
         assert.equal((await listNotices(db, sam)).length > 0, true);
 
         const done = await forgetMarket(db, sam);
-        assert.deepEqual(done, { listings: 2, questions: 1, commitments: 2, notices: 3, photos: 3, clubListingsMoved: 0, clubListingsLeft: [], unreachablePhotoIds: [] });
+        assert.deepEqual(done, { listings: 2, questions: 1, commitments: 2, notices: 3, photos: 3, clubListingsMoved: 0, clubListingsLeft: [], filesLeft: 0 });
 
         // Deleted, not marked.
         assert.equal(await count(`market_listings WHERE seller_player_id = $1`, [sam]), 0);
@@ -338,8 +344,8 @@ describe("deleting an account deletes its Marketplace data; the download include
         for (const w of ["Samword", "Sam the Seller", s.publicId]) assert.ok(!text.includes(w), w);
 
         // Again: nothing to do. And someone who never joined.
-        assert.deepEqual(await forgetMarket(db, sam), { listings: 0, questions: 0, commitments: 0, notices: 0, photos: 0, clubListingsMoved: 0, clubListingsLeft: [], unreachablePhotoIds: [] });
-        assert.deepEqual(await forgetMarket(db, (await person("Never", "Joined")).id), { listings: 0, questions: 0, commitments: 0, notices: 0, photos: 0, clubListingsMoved: 0, clubListingsLeft: [], unreachablePhotoIds: [] });
+        assert.deepEqual(await forgetMarket(db, sam), { listings: 0, questions: 0, commitments: 0, notices: 0, photos: 0, clubListingsMoved: 0, clubListingsLeft: [], filesLeft: 0 });
+        assert.deepEqual(await forgetMarket(db, (await person("Never", "Joined")).id), { listings: 0, questions: 0, commitments: 0, notices: 0, photos: 0, clubListingsMoved: 0, clubListingsLeft: [], filesLeft: 0 });
         await assert.rejects(() => forgetMarket(db, 0), /account id/);
         await assert.rejects(() => forgetMarket({ query: db.query } as TestDb, sam), /connect\(\)/);
         // forgetSocial, after it, takes the photo never listed.
@@ -406,13 +412,13 @@ describe("deleting an account deletes its Marketplace data; the download include
         assert.equal(await count(`market_commitments WHERE id = $1 AND state = 'requested'`, [mias]), 1);
         assert.ok((await browsed(PETE)).includes(clubListing));
         if (mode === "off") {
-          assert.deepEqual(done, { listings: 0, questions: 0, commitments: 0, notices: 1, photos: 0, clubListingsMoved: 2, clubListingsLeft: [], unreachablePhotoIds: [] });
+          assert.deepEqual(done, { listings: 0, questions: 0, commitments: 0, notices: 1, photos: 0, clubListingsMoved: 2, clubListingsLeft: [], filesLeft: 0 });
           assert.equal(await seller(elsewhere), SIONE);
           assert.equal(await photoOwner(there.id), SIONE);
           assert.deepEqual(lines, []);
         } else {
           // The other club's roles and photos are out of this connection's reach: the listing is left as it is, and said.
-          assert.deepEqual(done, { listings: 0, questions: 0, commitments: 0, notices: 1, photos: 0, clubListingsMoved: 1, clubListingsLeft: [elsewhere], unreachablePhotoIds: [] });
+          assert.deepEqual(done, { listings: 0, questions: 0, commitments: 0, notices: 1, photos: 0, clubListingsMoved: 1, clubListingsLeft: [elsewhere], filesLeft: 0 });
           assert.equal(await seller(elsewhere), ada.id);
           assert.equal(await photoOwner(there.id), ada.id);
           assert.deepEqual(lines, [`[market] account deletion: 1 club listing(s) of another club can't be handed to that club's owner from this deployment and still name the account: market_listings ids ${elsewhere}.`]);
@@ -449,16 +455,22 @@ describe("deleting an account deletes its Marketplace data; the download include
         }
       });
 
-      test("the app's real delete: Marketplace first, then Social; if the photo store can't delete, 500 delete_failed and nothing changed; trying again finishes", async () => {
+      test("the app's real delete: Marketplace first, then Social; if the photo store can't delete for now, 500 delete_failed and the account stays; trying again finishes", async () => {
         const s = await samWithEverything();
         const before = await everything();
         setPublicStorage({ ...store, delete: async (urls) => { throw Object.assign(new Error(`the store said no to ${urls.join(", ")}`), { name: "BlobError", code: "store_down" }); } });
         const lines = await quietly(async () => assert.deepEqual(await account.deleteAccount(asPlayer(s.sam)), { ok: false, status: 500, code: "delete_failed" }));
         assert.deepEqual(lines, ["[app-api] account not deleted: its Marketplace data couldn't be removed: BlobError (store_down)"]);
-        assert.deepEqual(await everything(), before);
+        // The Marketplace's rows were committed before the files were asked for; the files, Social and the account are as they were.
+        const after = await everything();
+        assert.equal(await count(`market_listings WHERE seller_player_id = $1`, [s.sam.id]), 0);
+        assert.deepEqual(after.files, before.files, "every file is still there");
+        for (const t of ["social_profiles", "social_posts", "player_suspensions"]) assert.deepEqual(after[t], before[t], t);
+        assert.equal((await accountRow(s.sam.id)).deleted_at, null);
         assert.equal((await auth.sessionForToken(s.sam.token))?.player.id, s.sam.id, "still signed in");
         setPublicStorage(store);
         // A listing's photo would stop forgetSocial: this only works because the Marketplace goes first.
+        // The listing files left behind are no row's now: Social's pass over their own folders removes them.
         assert.deepEqual(await account.deleteAccount(asPlayer(s.sam)), { ok: true });
         assert.notEqual((await accountRow(s.sam.id)).deleted_at, null);
         assert.equal(await auth.sessionForToken(s.sam.token), null);
@@ -482,7 +494,8 @@ describe("deleting an account deletes its Marketplace data; the download include
         });
         assert.deepEqual(lines, ["[profile] account not deleted: its Marketplace data couldn't be removed: Error"]);
         assert.deepEqual([refused.status, await refused.json(), refused.headers.get("set-cookie")], [500, { error: "delete_failed" }, null]);
-        assert.deepEqual(await everything(), before);
+        assert.deepEqual((await everything()).files, before.files);
+        assert.equal((await accountRow(s.sam.id)).deleted_at, null);
         setPublicStorage(store);
         const done = await website.POST(request());
         assert.equal(done.status, 200);
@@ -513,11 +526,15 @@ describe("deleting an account deletes its Marketplace data; the download include
         } as TestDb;
         await assert.rejects(() => forgetMarket(swallowing, s.sam.id, { deleteFiles: async () => {} }), /didn't commit/);
         assert.deepEqual(await everything(), before);
-        // No photo store at all: the files can't go, so nothing does.
-        setPublicStorage({ ...store, configured: () => false });
-        await assert.rejects(() => forgetMarket(db, s.sam.id), /no photo store/);
+        // The files are asked for only after the COMMIT: a COMMIT that fails, or the last statement losing three
+        // deadlocks, leaves every row and every file, so no live listing loses its pictures.
+        const commitFails = spying(db, (text) => (text === "COMMIT" ? new Error("connection lost at commit") : null));
+        await assert.rejects(() => forgetMarket(commitFails.spy, s.sam.id), /connection lost at commit/);
         assert.deepEqual(await everything(), before);
-        setPublicStorage(store);
+        const lastLoses = spying(db, (text) => (/DELETE FROM market_members/.test(text) ? Object.assign(new Error("deadlock detected"), { code: "40P01" }) : null));
+        await assert.rejects(() => forgetMarket(lastLoses.spy, s.sam.id), (e: { code?: string }) => e.code === "40P01");
+        assert.equal(lastLoses.sent.filter((q) => q === "BEGIN").length, 3);
+        assert.deepEqual(await everything(), before);
 
         const deadlock = () => Object.assign(new Error("deadlock detected"), { code: "40P01" });
         const always = spying(db, (text) => (/DELETE FROM market_commitments/.test(text) ? deadlock() : null));
@@ -531,6 +548,20 @@ describe("deleting an account deletes its Marketplace data; the download include
         const at = (re: RegExp) => twice.sent.findIndex((q) => re.test(q));
         assert.ok(at(/FROM players WHERE id = \$1 FOR UPDATE/) > at(/^BEGIN$/));
         assert.ok(at(/FROM players WHERE id = \$1 FOR UPDATE/) < at(/DELETE FROM market_listings/));
+        // And the files went once the rows were committed.
+        const lee = await person("Lee", "Later");
+        await join(lee.id, "Lee L");
+        const l = await list(lee.id);
+        const order: string[] = [];
+        const watched = spying(db);
+        await forgetMarket(watched.spy, lee.id, {
+          deleteFiles: async (urls) => {
+            order.push(watched.sent.includes("COMMIT") ? "files after the commit" : "files before the commit");
+            await store.delete(urls);
+          },
+        });
+        assert.deepEqual(order, ["files after the commit"]);
+        assert.ok(!store.objects.has(l.pics[0].path));
       });
 
       test("the export holds what they wrote and chose, and nothing written by others; other people by marketplace name and public id only", async () => {
@@ -582,6 +613,26 @@ describe("deleting an account deletes its Marketplace data; the download include
         await admin.query(`INSERT INTO player_suspensions (player_id, scope, reason_code) VALUES ($1, 'market', 'spam')`, [MIA]);
         assert.deepEqual((await exportMarket(db, sam)).contacts[0].other, { publicId: pids[MIA], displayName: null });
         await admin.query(`DELETE FROM player_suspensions WHERE player_id = $1`, [MIA]);
+        // A suspension from everything hides the name too; one from Social only doesn't; nor does a lifted one.
+        await admin.query(`INSERT INTO player_suspensions (player_id, scope, reason_code) VALUES ($1, 'all', 'spam')`, [MIA]);
+        assert.deepEqual((await exportMarket(db, sam)).contacts[0].other, { publicId: pids[MIA], displayName: null });
+        await admin.query(`DELETE FROM player_suspensions WHERE player_id = $1`, [MIA]);
+        await admin.query(`INSERT INTO player_suspensions (player_id, scope, reason_code) VALUES ($1, 'social', 'spam')`, [MIA]);
+        assert.deepEqual((await exportMarket(db, sam)).contacts[0].other, { publicId: pids[MIA], displayName: "Mia M" });
+        await admin.query(`DELETE FROM player_suspensions WHERE player_id = $1`, [MIA]);
+        // A deleted account: the public id, no name.
+        await admin.query(`UPDATE players SET deleted_at = now() WHERE id = $1`, [PETE]);
+        try {
+          assert.deepEqual((await exportMarket(db, sam)).contacts[2].other, { publicId: pids[PETE], displayName: null });
+        } finally {
+          await admin.query(`UPDATE players SET deleted_at = NULL WHERE id = $1`, [PETE]);
+        }
+        // A club's address they were given is named by the club's name, not a person.
+        await admin.query(`INSERT INTO market_contact_reveals (listing_id, viewer_id, other_club_id) VALUES ($1, $2, 1)`, [s.tamas.id, sam]);
+        const clubName = String((await one(`SELECT name FROM tenants WHERE id = 1`)).name);
+        const last = (await exportMarket(db, sam)).contacts.at(-1);
+        assert.deepEqual([last?.listingId, last?.direction, last?.other], [s.tamas.id, "you_were_given", { club: clubName }]);
+        await admin.query(`DELETE FROM market_contact_reveals WHERE viewer_id = $1 AND other_club_id = 1`, [sam]);
         // A club's listing they created is the club's, not theirs: not in their listings.
         await admin.query(`UPDATE market_listings SET seller_club_id = club_id WHERE id = $1`, [s.first.id]);
         assert.deepEqual((await exportMarket(db, sam)).listings.map((l) => l.id), [s.second.id]);
@@ -591,6 +642,177 @@ describe("deleting an account deletes its Marketplace data; the download include
         const download = await exporter.collectPlayerData((await players.getPlayerById(sam))!);
         assert.deepEqual(download.marketplace, out);
         assert.deepEqual(await exportMarket(db, (await person("Never", "Joined")).id), { member: null, listings: [], answers: [], questions: [], commitments: [], contacts: [], notices: [] });
+      });
+
+      /** A listing photo whose file is somewhere else: another store's host (the store moved), or another folder. */
+      async function photoAt(playerId: number, url: string, clubId = 1) {
+        const r = await one(
+          `INSERT INTO player_photos (tenant_id, player_id, purpose, status, original_url, display_url, thumb_url, width, height, bytes)
+           VALUES ($1, $2, 'market', 'approved', $3, $3, $3, 1200, 800, 1000) RETURNING id`,
+          [clubId, playerId, url],
+        );
+        return { id: Number(r.id), url };
+      }
+      /** A listing written as another request (or Admin) would, with these photos. */
+      async function rawListing(sellerId: number, clubId: number, photoIds: number[], club = false) {
+        const id = Number(
+          (
+            await one(
+              `INSERT INTO market_listings (seller_player_id, club_id, seller_club_id, sport, category, condition, title, search_text, price_minor, currency, expires_at)
+               VALUES ($1, $2, $3, 'badminton', 'racquets', 'new', 'Raw racquets', 'raw racquets', 500, 'NZD', now() + interval '30 days') RETURNING id`,
+              [sellerId, clubId, club ? clubId : null],
+            )
+          ).id,
+        );
+        for (const [i, p] of photoIds.entries()) await admin.query(`INSERT INTO market_listing_photos (listing_id, position, photo_id) VALUES ($1, $2, $3)`, [id, i + 1, p]);
+        return id;
+      }
+
+      test("a file the store can never remove (not the store's own, or no store connected) doesn't block the deletion: the rows go, the files are left for an operator, said with ids and counts only", async () => {
+        const lee = await person("Lee", "Leftover");
+        await join(lee.id, "Lee L");
+        const ours = await photo(lee.id);
+        const moved = await photoAt(lee.id, `https://old-store.example/files/market-photos/${lee.id}/old-d.jpg`);
+        const listing = await rawListing(lee.id, 1, [ours.id, moved.id]);
+        const alerts: unknown[] = [];
+        let done: Awaited<ReturnType<typeof forgetMarket>> | undefined;
+        const lines = await quietly(async () => {
+          done = await forgetMarket(db, lee.id, { alert: async (a) => void alerts.push(a) });
+        });
+        assert.deepEqual(done, { listings: 1, questions: 0, commitments: 0, notices: 0, photos: 2, clubListingsMoved: 0, clubListingsLeft: [], filesLeft: 1 });
+        assert.equal(await count(`market_listings WHERE id = $1`, [listing]), 0);
+        assert.equal(await count(`player_photos WHERE id = ANY($1::int[])`, [[ours.id, moved.id]]), 0);
+        assert.ok(!store.objects.has(ours.path), "the store's own file went");
+        assert.deepEqual(lines, [`[market] account deletion: 1 listing photo file(s) can't be removed by this deployment's photo store (not its own: old-store.example). The rows are gone; the files are left for an operator: player_photos ids ${moved.id}.`]);
+        assert.ok(!lines.join("").includes(String(lee.id)), "no account id in the log");
+        assert.deepEqual(alerts, [{ area: "market", files: 1, reason: "not_ours" }]);
+        // Trying again: nothing left to do, nothing said.
+        assert.deepEqual(await quietly(async () => assert.equal((await forgetMarket(db, lee.id, { alert: async (a) => void alerts.push(a) })).filesLeft, 0)), []);
+
+        // No photo store connected at all: the same, and the file stays where it is.
+        const kim = await person("Kim", "Nostore");
+        await join(kim.id, "Kim K");
+        const kims = await list(kim.id);
+        setPublicStorage({ ...store, configured: () => false });
+        try {
+          const said = await quietly(async () => {
+            done = await forgetMarket(db, kim.id, { alert: async (a) => void alerts.push(a) });
+          });
+          assert.deepEqual([done?.listings, done?.photos, done?.filesLeft], [1, 1, 1]);
+          assert.deepEqual(said, [`[market] account deletion: 1 listing photo file(s) can't be removed by this deployment's photo store (no photo store is connected; the files are at store.example). The rows are gone; the files are left for an operator: player_photos ids ${kims.pics[0].id}.`]);
+          assert.deepEqual(alerts.at(-1), { area: "market", files: 1, reason: "no_store" });
+          assert.ok(store.objects.has(kims.pics[0].path));
+          // The whole delete goes through, on the app's path too: an alert that can't be sent (no email set up) changes nothing.
+          const ned = await person("Ned", "Nostore");
+          await join(ned.id, "Ned N");
+          await list(ned.id);
+          await quietly(async () => assert.deepEqual(await account.deleteAccount(asPlayer(ned)), { ok: true }));
+          assert.notEqual((await accountRow(ned.id)).deleted_at, null);
+          assert.equal(await count(`market_listings WHERE seller_player_id = $1`, [ned.id]), 0);
+        } finally {
+          setPublicStorage(store);
+        }
+      });
+
+      test("a listing of theirs in another club goes with its photos, rows and files, in either mode", async () => {
+        const ivy = await person("Ivy", "Twoclubs", [1, club2]);
+        await join(ivy.id, "Ivy I");
+        const there = await photo(ivy.id, club2);
+        const listing = await rawListing(ivy.id, club2, [there.id]);
+        const done = await forgetMarket(db, ivy.id);
+        assert.deepEqual([done.listings, done.photos, done.filesLeft], [1, 1, 0]);
+        assert.equal(await count(`market_listings WHERE id = $1`, [listing]), 0);
+        assert.equal(await count(`player_photos WHERE id = $1`, [there.id]), 0, "the other club's row");
+        assert.ok(!store.objects.has(there.path), "and its file");
+      });
+
+      test("the heir of a club's listing: an owner before an admin, the earliest granted first, a deleted account skipped; another club's listing is never taken for a club with nobody left", async () => {
+        const roles = await rows(`SELECT tenant_id, player_id, role, granted_at FROM club_roles WHERE tenant_id = 1 ORDER BY player_id`);
+        const [leaver, oldAdmin, goneOwner, firstOwner, laterOwner] = [await person("Lea", "Leaver"), await person("Al", "Oldadmin"), await person("Gus", "Goneowner"), await person("Fay", "Firstowner"), await person("Lou", "Laterowner")];
+        await admin.query(`DELETE FROM club_roles WHERE tenant_id = 1`);
+        await admin.query(
+          `INSERT INTO club_roles (tenant_id, player_id, role, granted_at) VALUES
+             (1, $1, 'admin', '2020-01-01'), (1, $2, 'admin', '2019-01-01'), (1, $3, 'owner', '2021-01-01'), (1, $4, 'owner', '2022-01-01'), (1, $5, 'owner', '2023-01-01')`,
+          [leaver.id, oldAdmin.id, goneOwner.id, firstOwner.id, laterOwner.id],
+        );
+        await admin.query(`UPDATE players SET deleted_at = now() WHERE id = $1`, [goneOwner.id]);
+        try {
+          const pic = await photo(leaver.id);
+          const a = await rawListing(leaver.id, 1, [pic.id], true);
+          const seller = async (id: number) => (await one(`SELECT seller_player_id FROM market_listings WHERE id = $1`, [id]))?.seller_player_id;
+          // Fay: an owner, the earliest granted of the live ones (Gus, earlier, is deleted; Al, earlier still, is an admin).
+          assert.equal((await forgetMarket(db, leaver.id)).clubListingsMoved, 1);
+          assert.equal(await seller(a), firstOwner.id);
+          assert.equal((await one(`SELECT player_id FROM player_photos WHERE id = $1`, [pic.id])).player_id, firstOwner.id);
+          // Her download lists her own photos, not the one she was handed.
+          const mine = async (p: Person) => ((await exporter.collectPlayerData((await players.getPlayerById(p.id))!)).photos as unknown[]).length;
+          assert.equal(await mine(firstOwner), 0);
+          assert.equal(await mine(leaver), 0);
+          const own = await photo(firstOwner.id);
+          assert.equal(await mine(firstOwner), 1, String(own.id));
+          // With every owner gone, the earliest admin.
+          await admin.query(`DELETE FROM club_roles WHERE tenant_id = 1 AND role = 'owner'`);
+          assert.equal(await forgetMarket(db, firstOwner.id).then((d) => d.clubListingsMoved), 1);
+          assert.equal(await seller(a), oldAdmin.id);
+
+          // A photo-less club listing of ANOTHER club, which still has someone to run it.
+          const b = await rawListing(leaver.id, club2, [], true);
+          await admin.query(`INSERT INTO club_roles (tenant_id, player_id, role) VALUES ($1, $2, 'owner'), ($1, $3, 'admin')`, [club2, SIONE, leaver.id]);
+          const left = await quietly(async () => {
+            const d = await forgetMarket(db, leaver.id);
+            assert.deepEqual([d.listings, d.clubListingsMoved, d.clubListingsLeft], mode === "off" ? [0, 1, []] : [0, 0, [b]]);
+          });
+          assert.equal(await seller(b), mode === "off" ? SIONE : leaver.id, "kept, not deleted");
+          assert.equal(left.length, mode === "off" ? 0 : 1);
+          // That club with nobody else left: it goes, in either mode.
+          await admin.query(`UPDATE market_listings SET seller_player_id = $1 WHERE id = $2`, [leaver.id, b]);
+          await admin.query(`DELETE FROM club_roles WHERE tenant_id = $1 AND player_id = $2`, [club2, SIONE]);
+          const d = await forgetMarket(db, leaver.id);
+          assert.deepEqual([d.listings, d.clubListingsLeft], [1, []]);
+          assert.equal(await count(`market_listings WHERE id = $1`, [b]), 0);
+        } finally {
+          await admin.query(`DELETE FROM club_roles WHERE tenant_id = 1`);
+          await admin.query(`UPDATE players SET deleted_at = NULL WHERE id = $1`, [goneOwner.id]);
+          for (const r of roles) await admin.query(`INSERT INTO club_roles (tenant_id, player_id, role, granted_at) VALUES ($1, $2, $3, $4)`, [r.tenant_id, r.player_id, r.role, r.granted_at]);
+        }
+      });
+
+      test("a row held by another request past the lock timeout (55P03): 500 delete_failed, nothing changed", async () => {
+        const s = await samWithEverything();
+        const before = await everything();
+        const holder = new pg.Client({ connectionString: urlFor(NAME) });
+        await holder.connect();
+        try {
+          await holder.query("BEGIN");
+          await holder.query(`SELECT id FROM market_listings WHERE id = $1 FOR UPDATE`, [s.first.id]);
+          const lines = await quietly(async () => assert.deepEqual(await account.deleteAccount(asPlayer(s.sam)), { ok: false, status: 500, code: "delete_failed" }));
+          assert.deepEqual(lines, ["[app-api] account not deleted: its Marketplace data couldn't be removed: error (55P03)"]);
+          assert.deepEqual(await everything(), before);
+          assert.equal((await auth.sessionForToken(s.sam.token))?.player.id, s.sam.id, "still signed in");
+        } finally {
+          await holder.query("ROLLBACK");
+          await holder.end();
+        }
+      });
+
+      test("the second pass after the account is deleted takes a listing sent while the deletion was going", async () => {
+        const s = await samWithEverything();
+        let late = 0;
+        setPublicStorage({
+          ...store,
+          delete: async (urls) => {
+            // The first files asked for are the Marketplace's, after its COMMIT: a listing lands now, from a request let in before.
+            if (late === 0) late = await rawListing(s.sam.id, 1, []);
+            await store.delete(urls);
+          },
+        });
+        try {
+          assert.deepEqual(await account.deleteAccount(asPlayer(s.sam)), { ok: true });
+        } finally {
+          setPublicStorage(store);
+        }
+        assert.ok(late > 0);
+        assert.equal(await count(`market_listings WHERE id = $1 OR seller_player_id = $2`, [late, s.sam.id]), 0);
       });
     });
   }

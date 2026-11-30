@@ -43,6 +43,12 @@
 //     gone; the next try finishes the rows.
 // So a retry always completes, and a failure never leaves words online
 // without their account or an account without its words.
+//   - a file the store can NEVER remove (no photo store connected, or a file
+//     that isn't the store's own: written before the store moved) doesn't
+//     stop the deletion, or it would stop every retry for good: the rows go,
+//     the files stay, and they are reported (`filesLeft`, a log line with the
+//     photo ids and the store's host, and an email with the count to
+//     PLATFORM_MODERATOR_EMAILS). Every other store error stops it, as above.
 //
 // The account's row is locked for the transaction (FOR UPDATE), so a post,
 // comment or follow the person sends at the same moment, and a change of
@@ -78,7 +84,8 @@
 // Takes a small `Db`, like lib/juniors/family.ts, so tests and scripts share it.
 import { moderationSeal, type ModerationSeal } from "../moderation/seal.ts";
 import { carrySuspensions, notSuspendedSql } from "../moderation/suspensions.ts";
-import { deleteSocialPhotos, deleteUnregisteredPhotoFiles, type DeleteOptions, type FileLister } from "./photos.ts";
+import { sendFilesLeftAlert, type FilesLeftAlert } from "../moderation/alerts.ts";
+import { deleteSocialPhotos, deleteUnregisteredPhotoFiles, filesLeftLine, type DeleteOptions, type FileLister, type FilesLeft } from "./photos.ts";
 import { socialClubsParam } from "./visible.ts";
 
 export type Db = { query: (text: string, params?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }> };
@@ -98,6 +105,8 @@ export type ForgetOptions = {
   listFiles?: FileLister;
   /** Write the person's standing suspensions against their current email and phone first. Default true; false for the pass after the account is deleted. */
   carry?: boolean;
+  /** Tells the platform's moderators that files were left behind (counts only). Default: lib/moderation/alerts.ts's email. */
+  alert?: (alert: FilesLeftAlert) => Promise<unknown>;
 };
 
 export type Forgotten = {
@@ -110,6 +119,8 @@ export type Forgotten = {
   retainedForEvidence: number[];
   /** Files in their post and listing folders that no photo row named (uploaded, never registered): removed. */
   unregisteredFiles: number;
+  /** Files of their deleted photos that the store can never remove (no store connected, or not its own): left, logged and alerted. */
+  filesLeft: number;
 };
 
 // A wait this long for a row another request holds fails the deletion (the person tries again) instead of hanging.
@@ -132,6 +143,21 @@ export function errorLabel(e: unknown): string {
 }
 
 /**
+ * After an account's rows are committed: files of its photos that the store
+ * can never remove are logged (photo ids and the store's host, no URL, no
+ * person) and the platform's moderators are told how many. An alert that
+ * fails is logged by its label; the deletion stands.
+ */
+export async function tellFilesLeft(area: "social" | "market", left: FilesLeft, alert: (alert: FilesLeftAlert) => Promise<unknown>): Promise<void> {
+  console.error(filesLeftLine(area, left));
+  try {
+    await alert({ area, files: left.files, reason: left.reason });
+  } catch (e) {
+    console.error(`[${area}] the alert about photo files left behind wasn't sent: ${errorLabel(e)}`);
+  }
+}
+
+/**
  * Deletes everything Social holds that this person wrote or that names them,
  * except what moderation must keep (see the top of the file). Throws when it
  * can't finish, and then nothing has changed. Safe to call again, and for an
@@ -151,7 +177,7 @@ export async function forgetSocial(db: RightsDb, playerId: number, options: Forg
   }
 }
 
-async function forgetOnce(db: RightsDb, playerId: number, { env = process.env, deleteFiles, listFiles, carry = true }: ForgetOptions): Promise<Forgotten> {
+async function forgetOnce(db: RightsDb, playerId: number, { env = process.env, deleteFiles, listFiles, carry = true, alert = (a) => sendFilesLeftAlert(a, env) }: ForgetOptions): Promise<Forgotten> {
   const client = await db.connect();
   let broken: Error | undefined;
   try {
@@ -210,7 +236,8 @@ async function forgetOnce(db: RightsDb, playerId: number, { env = process.env, d
     await client.query(`DELETE FROM social_profiles WHERE player_id = $1`, [playerId]);
     // Last, so only the COMMIT can fail after it: the files, then the photo rows (no post points at them now).
     // Throws when the store can't: ROLLBACK.
-    const { photos } = await deleteSocialPhotos(client, playerId, { deleteFiles, keep: retainedForEvidence });
+    // A file the store can NEVER remove (no store, or not its own) doesn't stop it: the rows go, the files are reported below.
+    const { photos, left } = await deleteSocialPhotos(client, playerId, { deleteFiles, keep: retainedForEvidence, leaveUnremovable: true });
     // Then every file in their own folders that no row (in any club, kept ones included) names: uploaded, never registered.
     const { files: unregisteredFiles } = await deleteUnregisteredPhotoFiles(client, playerId, { deleteFiles, listFiles });
     const committed = await client.query("COMMIT");
@@ -223,7 +250,8 @@ async function forgetOnce(db: RightsDb, playerId: number, { env = process.env, d
     if (newlyRetained.length > 0) {
       console.error(`[social] account deletion: ${newlyRetained.length} post photo(s) kept, file and row, as evidence for a child-safety report: player_photos ids ${newlyRetained.sort((a, b) => a - b).join(", ")}.`);
     }
-    return { posts: posts.length, comments: comments.filter((r) => Number(r.author_id) === playerId).length, photos, unreachablePhotoIds, retainedForEvidence, unregisteredFiles };
+    if (left) await tellFilesLeft("social", left, alert);
+    return { posts: posts.length, comments: comments.filter((r) => Number(r.author_id) === playerId).length, photos, unreachablePhotoIds, retainedForEvidence, unregisteredFiles, filesLeft: left?.files ?? 0 };
   } catch (e) {
     await client.query("ROLLBACK").catch((rollbackError: unknown) => {
       broken = rollbackError instanceof Error ? rollbackError : new Error(String(rollbackError));

@@ -77,8 +77,14 @@ export async function collectPlayerData(player: Player): Promise<Record<string, 
        FROM rr_results WHERE lower(mg_name) = lower($1) ORDER BY session_date, draw_id;`,
       [player.minigameName ?? ""],
     ),
+    // The photos they uploaded. A post's or a listing's photo can be held by someone else than its uploader (a club's
+    // listing handed to its owner when the admin who made it left, or an admin's photo added to it): the file's path
+    // names the uploader (<folder>/<account id>/…, lib/social/photos.ts), so only those in their own folder are theirs.
     rowsOrEmpty(
-      `SELECT caption, status, created_at FROM player_photos WHERE player_id = $1 AND deleted_at IS NULL ORDER BY created_at, id;`,
+      `SELECT caption, status, created_at FROM player_photos
+       WHERE player_id = $1 AND deleted_at IS NULL
+         AND (purpose = 'gallery' OR strpos(display_url, '/' || CASE purpose WHEN 'social' THEN 'social-photos' WHEN 'market' THEN 'market-photos' END || '/' || $1 || '/') > 0)
+       ORDER BY created_at, id;`,
       [player.id],
     ),
   ]);

@@ -218,6 +218,13 @@
       "when": 1796042260691,
       "tag": "0030_market_after_review",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796048315771,
+      "tag": "0031_market_forget_photos",
+      "breakpoints": true
     }
   ]
 }

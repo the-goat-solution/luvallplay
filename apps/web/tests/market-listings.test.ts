@@ -343,6 +343,9 @@ describe("the Marketplace's tables, listings and browsing", { skip: !BASE_URL &&
         await refused({ photoIds: [] }, "photos_required");
         await refused({ city: "12 Queen Street" }, "city_invalid");
         await refused({ city: "W" }, "city_invalid");
+        // The town is screened like the title (security review L4).
+        await refused({ city: "Zalo samlee" }, "city_invalid");
+        await refused({ city: "Telegram" }, "city_invalid");
         // Photos: someone else's, a Gallery photo, another club's, refused by the check, deleted, a listing photo already in a listing.
         const others = [await photo(PETE), await photo(MIA, "approved", { purpose: "gallery" }), await photo(MIA, "approved", { clubId: club2 }), await photo(MIA, "rejected"), 99999999];
         for (const other of others) assert.deepEqual(await createListing(db, MIA, item([ph, other]), { env: ON }), { ok: false, code: "photo_not_found" }, String(other));
@@ -452,6 +455,7 @@ describe("the Marketplace's tables, listings and browsing", { skip: !BASE_URL &&
         assert.deepEqual(await updateListing(db, MIA, id, { title: "Cigarettes" }, { env: ON }), { ok: false, code: "banned_item" });
         assert.deepEqual(await updateListing(db, MIA, id, { photoIds: [await photo(PETE)] }, { env: ON }), { ok: false, code: "photo_not_found" });
         assert.deepEqual(await updateListing(db, MIA, id, { city: "Flat 2, 3 Main Rd" }, { env: ON }), { ok: false, code: "city_invalid" });
+        assert.deepEqual(await updateListing(db, MIA, id, { city: "Zаlo" }, { env: ON }), { ok: false, code: "city_invalid" });
         // Someone else, an id nobody has, something that isn't an id: all alike.
         for (const [who, which] of [[PETE, id], [MIA, 99999999], [MIA, "1" as unknown as number], [MIA, -1]] as const) {
           assert.deepEqual(await updateListing(db, who, which, { priceMinor: 1 }, { env: ON }), NOT_FOUND);

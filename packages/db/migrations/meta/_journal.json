@@ -225,6 +225,13 @@
       "when": 1796048315771,
       "tag": "0031_market_forget_photos",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1796054527375,
+      "tag": "0032_market_security_review",
+      "breakpoints": true
     }
   ]
 }

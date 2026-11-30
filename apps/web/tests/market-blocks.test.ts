@@ -267,7 +267,7 @@ describe("blocking by a Marketplace public id", { skip: !BASE_URL && !REQUIRE_DB
         assert.deepEqual((await listBlocked(db, MIA, BOTH)).length, 0);
         for (const id of [mid(PETE), mid(QUINN), newPublicId(), "nope", null]) assert.deepEqual(await unblock(db, MIA, id), OK, String(id));
         // Someone out of reach can still be unblocked by market id.
-        await admin.query(`INSERT INTO user_blocks (blocker_id, blocked_id) VALUES ($1, $2)`, [MIA, LINH]);
+        await admin.query(`INSERT INTO user_blocks (blocker_id, blocked_id, blocked_via) VALUES ($1, $2, 'market')`, [MIA, LINH]);
         assert.deepEqual((await listBlocked(db, MIA, PILOT)).map((b) => b.displayName), ["Linh Hanoi"]);
         assert.deepEqual(await unblock(db, MIA, mid(LINH)), OK);
         assert.deepEqual(await blocks(), [`${MIA}>${TAMA}`]);
@@ -295,6 +295,43 @@ describe("blocking by a Marketplace public id", { skip: !BASE_URL && !REQUIRE_DB
         // Rua has neither a Social profile nor a market id: never listed with anything.
         await admin.query(`INSERT INTO user_blocks (blocker_id, blocked_id) VALUES ($1, $2)`, [MIA, RUA]);
         assert.equal((await listBlocked(db, MIA, BOTH)).length, 2);
+      });
+
+      test("a block made by Marketplace id is listed by that id only, even when the blocker can reach the person on Social (security review M2)", async () => {
+        await moduleOn(1, "social");
+        await socialProfile(MIA, "Mia on Social");
+        await socialProfile(PETE, "Pete on Social", "everyone"); // a club mate Mia can see on Social
+        const via = async () => (await rows(`SELECT blocked_via FROM user_blocks WHERE blocker_id = $1 AND blocked_id = $2`, [MIA, PETE])).map((r) => r.blocked_via);
+        assert.deepEqual(await block(db, MIA, mid(PETE), BOTH), OK);
+        assert.deepEqual(await via(), ["market"]);
+        const listed = await listBlocked(db, MIA, BOTH);
+        assert.deepEqual(listed.map((b) => [b.publicId, b.displayName]), [[mid(PETE), "Pete Buys"]]);
+        for (const secret of [sid(PETE), "Pete on Social"]) assert.ok(!JSON.stringify(listed).includes(secret), secret);
+        // Blocking again by the Social id changes nothing: the block keeps the identity it was made with.
+        assert.deepEqual(await block(db, MIA, sid(PETE), BOTH), OK);
+        assert.deepEqual(await via(), ["market"]);
+        assert.deepEqual((await listBlocked(db, MIA, BOTH)).map((b) => b.publicId), [mid(PETE)]);
+        // Social's data download doesn't name him either: the block wasn't made there.
+        const { exportSocial } = await import("../lib/social/data-rights.ts");
+        const exported = await exportSocial(db, MIA, BOTH);
+        assert.deepEqual(exported.blocked, []);
+        // Unblocking by either id still lifts it.
+        assert.deepEqual(await unblock(db, MIA, sid(PETE)), OK);
+        assert.deepEqual(await blocks(), []);
+
+        // The other way round: made by the Social id, listed by the Social id, never the market one.
+        assert.deepEqual(await block(db, MIA, sid(PETE), BOTH), OK);
+        assert.deepEqual(await via(), ["social"]);
+        assert.deepEqual(await block(db, MIA, mid(PETE), BOTH), OK);
+        assert.deepEqual(await via(), ["social"]);
+        const social = await listBlocked(db, MIA, BOTH);
+        assert.deepEqual(social.map((b) => [b.publicId, b.displayName]), [[sid(PETE), "Pete on Social"]]);
+        for (const secret of [mid(PETE), "Pete Buys"]) assert.ok(!JSON.stringify(social).includes(secret), secret);
+        assert.deepEqual((await exportSocial(db, MIA, BOTH)).blocked.map((b) => b.publicId), [sid(PETE)]);
+        // A Social block isn't listed by the market id when the blocker has lost Social: nothing, as before.
+        assert.deepEqual((await listBlocked(db, MIA, opt)).map((b) => b.publicId), []);
+        assert.deepEqual(await unblock(db, MIA, mid(PETE)), OK);
+        assert.deepEqual(await blocks(), []);
       });
     });
   }

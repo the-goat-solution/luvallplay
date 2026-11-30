@@ -44,6 +44,8 @@
 // Production: only with TENANT_SCOPE=enforce AND APP_DATABASE_URL set AND
 // --production-ok-step-11-live, and even then the owner must approve the run
 // first (the script prints a warning). TENANT_SCOPE must be exactly "enforce".
+// --market-for is refused on production whatever the flags: it makes made-up
+// members in a club this script didn't create, a real club there.
 //
 // WHAT IT MAKES (all marked; everything is found again through the marker):
 //   - the club: tenants row "5 Foxes Badminton Club" (slug five-foxes) in
@@ -1136,6 +1138,11 @@ export async function runOnCopy(env, o, name, body) {
   if (unreadable.length) throw new Exit(2, `Refusing: ${unreadable.join("; ")}. Give the plain URL of the copy. Nothing was written.`);
   const live = stepElevenLive(env, o.productionOk);
   const refuse = (why) => {
+    // Even with step 11 live: --market-for makes made-up members (and their listings) in a club this script didn't
+    // create, which on production is a real club with real people. Never there.
+    if (live && o.marketFor?.length) {
+      throw new Exit(2, `Refusing: this looks like production (${why.join("; ")}), and --market-for would put made-up people into a real club (${o.marketFor.join(", ")}). Switch the Marketplace on there through Admin instead. Nothing was written.`);
+    }
     if (live) return;
     throw new Exit(2, `Refusing: this looks like production (${why.join("; ")}). No second club in the shared database until Phase 3 step 11 (TENANT_SCOPE=enforce with APP_DATABASE_URL) is live; run it on a copy. Nothing was written.`);
   };

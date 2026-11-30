@@ -569,7 +569,7 @@ describe("deleting an account deletes its Marketplace data; the download include
         const s = await samWithEverything();
         const sam = s.sam.id;
         const out = await exportMarket(db, sam);
-        assert.deepEqual(Object.keys(out).sort(), ["answers", "commitments", "contacts", "listings", "member", "notices", "questions"]);
+        assert.deepEqual(Object.keys(out).sort(), ["answers", "blocked", "commitments", "contacts", "listings", "member", "notices", "questions"]);
         assert.deepEqual({ ...out.member, adultConfirmedAt: null, joinedAt: null }, { publicId: s.publicId, displayName: "Sam the Seller", rulesVersion: MARKET_RULES_VERSION, adultConfirmedAt: null, joinedAt: null });
         assert.deepEqual(
           out.listings.map((l) => [l.id, l.title, l.status, l.priceMinor, l.currency, l.city, l.photoUrls.length]),
@@ -634,6 +634,19 @@ describe("deleting an account deletes its Marketplace data; the download include
         const last = (await exportMarket(db, sam)).contacts.at(-1);
         assert.deepEqual([last?.listingId, last?.direction, last?.other], [s.tamas.id, "you_were_given", { club: clubName }]);
         await admin.query(`DELETE FROM market_contact_reveals WHERE viewer_id = $1 AND other_club_id = 1`, [sam]);
+        // Their email read by an admin of a club's listing they committed to: the club is named, never the admin (security review L6).
+        await admin.query(`UPDATE market_listings SET seller_club_id = club_id WHERE id = $1`, [s.tamas.id]);
+        await admin.query(`INSERT INTO market_contact_reveals (listing_id, viewer_id, other_id) VALUES ($1, $2, $3)`, [s.tamas.id, MIA, sam]);
+        const given = (await exportMarket(db, sam)).contacts.at(-1);
+        assert.deepEqual([given?.listingId, given?.direction, given?.other], [s.tamas.id, "yours_was_given", { club: clubName }]);
+        // The admin's own download still names the buyer whose email they were given.
+        assert.deepEqual((await exportMarket(db, MIA)).contacts.at(-1)?.other, { publicId: s.publicId, displayName: "Sam the Seller" });
+        await admin.query(`DELETE FROM market_contact_reveals WHERE listing_id = $1 AND viewer_id = $2`, [s.tamas.id, MIA]);
+        await admin.query(`UPDATE market_listings SET seller_club_id = NULL WHERE id = $1`, [s.tamas.id]);
+        // People they blocked by a Marketplace id, by that id; a block made by a Social id isn't here (it's Social's).
+        await admin.query(`INSERT INTO user_blocks (blocker_id, blocked_id, blocked_via) VALUES ($1, $2, 'market'), ($1, $3, 'social')`, [sam, PETE, TAMA]);
+        assert.deepEqual((await exportMarket(db, sam)).blocked.map((b) => [b.publicId, b.displayName]), [[pids[PETE], "Pete P"]]);
+        await admin.query(`DELETE FROM user_blocks WHERE blocker_id = $1`, [sam]);
         // A club's listing they created is the club's, not theirs: not in their listings.
         await admin.query(`UPDATE market_listings SET seller_club_id = club_id WHERE id = $1`, [s.first.id]);
         assert.deepEqual((await exportMarket(db, sam)).listings.map((l) => l.id), [s.second.id]);
@@ -642,7 +655,7 @@ describe("deleting an account deletes its Marketplace data; the download include
         // "Download my data" carries it.
         const download = await exporter.collectPlayerData((await players.getPlayerById(sam))!);
         assert.deepEqual(download.marketplace, out);
-        assert.deepEqual(await exportMarket(db, (await person("Never", "Joined")).id), { member: null, listings: [], answers: [], questions: [], commitments: [], contacts: [], notices: [] });
+        assert.deepEqual(await exportMarket(db, (await person("Never", "Joined")).id), { member: null, listings: [], answers: [], questions: [], commitments: [], contacts: [], notices: [], blocked: [] });
       });
 
       /** A listing photo whose file is somewhere else: another store's host (the store moved), or another folder. */

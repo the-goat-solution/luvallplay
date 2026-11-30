@@ -295,6 +295,12 @@ export type MarketExport = {
    */
   contacts: { listingId: number; direction: "you_were_given" | "yours_was_given"; other: MarketPerson; createdAt: string }[];
   notices: { kind: string; listingId: number; createdAt: string; readAt: string | null }[];
+  /**
+   * People they blocked by a Marketplace id, by that id (and the name while
+   * in sight). Blocks made by a Social id are in Social's part, by the
+   * Social id: each block is listed by the identity it was made with.
+   */
+  blocked: { publicId: string; displayName: string | null; createdAt: string }[];
 };
 
 /**
@@ -326,16 +332,28 @@ export async function exportMarket(db: Db, playerId: number): Promise<MarketExpo
   const commitments = await q(`SELECT id, listing_id, state, terms_version, email_share_consented_at, created_at, updated_at FROM market_commitments WHERE buyer_id = $1 ORDER BY created_at, id`);
   const contacts = await q(
     `SELECT r.listing_id, CASE WHEN r.viewer_id = $1 THEN 'you_were_given' ELSE 'yours_was_given' END AS direction, r.created_at,
-            t.name AS club_name, mm.public_id,
+            coalesce(t.name, lc.name) AS club_name, mm.public_id,
             CASE WHEN o.deleted_at IS NULL AND ${notSuspendedSql("o.id", "market")} THEN mm.display_name END AS display_name
      FROM market_contact_reveals r
      LEFT JOIN players o ON o.id = CASE WHEN r.viewer_id = $1 THEN r.other_id ELSE r.viewer_id END
      LEFT JOIN market_members mm ON mm.player_id = o.id
      LEFT JOIN tenants t ON r.viewer_id = $1 AND t.id = r.other_club_id
+     -- Their email given to the admins of a club's listing: the club read it, so the club is named, never the admin.
+     LEFT JOIN market_listings cl ON r.viewer_id <> $1 AND cl.id = r.listing_id
+     LEFT JOIN tenants lc ON lc.id = cl.seller_club_id
      WHERE r.viewer_id = $1 OR r.other_id = $1
      ORDER BY r.created_at, r.id`,
   );
   const notices = await q(`SELECT kind, listing_id, created_at, read_at FROM market_notices WHERE player_id = $1 ORDER BY created_at, id`);
+  const blocked = await q(
+    `SELECT mm.public_id, b.created_at,
+            CASE WHEN o.deleted_at IS NULL AND ${notSuspendedSql("o.id", "market")} THEN mm.display_name END AS display_name
+     FROM user_blocks b
+     JOIN market_members mm ON mm.player_id = b.blocked_id
+     JOIN players o ON o.id = b.blocked_id
+     WHERE b.blocker_id = $1 AND b.blocked_via = 'market'
+     ORDER BY b.created_at, mm.public_id`,
+  );
 
   return {
     member: member
@@ -382,5 +400,6 @@ export async function exportMarket(db: Db, playerId: number): Promise<MarketExpo
       createdAt: iso(r.created_at),
     })),
     notices: notices.map((r) => ({ kind: String(r.kind), listingId: Number(r.listing_id), createdAt: iso(r.created_at), readAt: isoOrNull(r.read_at) })),
+    blocked: blocked.map((r) => ({ publicId: String(r.public_id), displayName: typeof r.display_name === "string" ? r.display_name : null, createdAt: iso(r.created_at) })),
   };
 }

@@ -1971,11 +1971,14 @@ export const user_blocks = pgTable("user_blocks", {
 	blocker_id: integer().notNull(),
 	blocked_id: integer().notNull(),
 	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	// Which public id the block was made with (0032): the blocked list shows that identity only.
+	blocked_via: text().default('social').notNull(),
 }, (table) => [
 	index("user_blocks_blocked_id_idx").using("btree", table.blocked_id.asc().nullsLast()),
 	foreignKey({ columns: [table.blocker_id], foreignColumns: [players.id], name: "user_blocks_blocker_id_fkey" }).onDelete("restrict"),
 	foreignKey({ columns: [table.blocked_id], foreignColumns: [players.id], name: "user_blocks_blocked_id_fkey" }).onDelete("restrict"),
 	primaryKey({ columns: [table.blocker_id, table.blocked_id], name: "user_blocks_pkey" }),
+	check("user_blocks_blocked_via_check", sql`blocked_via IN ('social', 'market')`),
 	check("user_blocks_not_self_check", sql`blocker_id <> blocked_id`),
 ]);
 
@@ -2132,7 +2135,8 @@ export const market_listings = pgTable("market_listings", {
 	hidden_at: timestamp({ withTimezone: true, mode: 'string' }),
 	removed_by_moderation: boolean().default(false).notNull(),
 	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),	// When terms_version last went up (0032); null: never since it was listed.
+	terms_changed_at: timestamp({ withTimezone: true, mode: 'string' }),
 }, (table) => [
 	index("market_listings_status_created_idx").using("btree", table.status.asc().nullsLast(), table.created_at.desc().nullsFirst(), table.id.desc().nullsFirst()),
 	index("market_listings_seller_status_idx").using("btree", table.seller_player_id.asc().nullsLast(), table.status.asc().nullsLast()),

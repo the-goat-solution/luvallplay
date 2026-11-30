@@ -221,3 +221,51 @@ DELETE FROM drizzle.__drizzle_migrations WHERE hash = (SELECT hash FROM drizzle.
 ```
 
 Run it in one transaction (`psql -1`), after rolling the code back (the code before this commit doesn't call it).
+
+# Rehearsal: the security review of the whole branch (`0032_market_security_review`)
+
+Marketplace plan, the whole-branch security review (lane S). One migration, after `0031`. `0028`–`0031` were already applied to a Neon copy, so they are not edited.
+
+- **Change:** two columns, one check, one backfill.
+  - `user_blocks.blocked_via text NOT NULL DEFAULT 'social'`, `CHECK (blocked_via IN ('social', 'market'))`: which public id a block was made with. `listBlocked` shows the person by that identity only, so someone blocked by their Marketplace id is never listed by their Social name and id (finding M2). Existing rows are `social`, apart from blocks of someone with a `market_members` row and no `social_profiles` row, which can only have been made by the Marketplace id: those become `market`. Production has no `market_members` row yet, so the backfill changes nothing there.
+  - `market_listings.terms_changed_at timestamptz` (nullable): when `terms_version` last went up. After a restore, the earlier reporters count towards the three-report hide again once the terms change (finding L5).
+  - Additive: no table rewrite (constant default), no grant change (the app's role has table-wide `UPDATE` on both, `0023` and `0028`).
+- **Command:** `node scripts/db/migrate.mjs`
+- **Expectations:** `apps/web/scripts/data-guard/expectations/2026-12-market-security-review.json` (and `.production.json` for the live run)
+- **Number:** `0032`, the next free number in the queue, dated when written.
+- **Order:** with `0028`–`0031`, before the code in the same commit is deployed (it writes and reads both columns).
+
+## Result: the local rehearsal passed on synthetic data. The run on a copy of production, the schema drift suite, and the production run are still to do.
+
+30 Nov 2026, a scratch database on this machine's **Postgres 16.15**, the test fixture's made-up accounts. Nothing touched Neon, Vercel or production.
+
+| Step | Result |
+|---|---|
+| A scratch database migrated to `0031` (`--to 0031`), then the fixture | 113 tables |
+| Data guard snapshot, before | Taken (passed) |
+| `node scripts/db/migrate.mjs` | `applied 0032_market_security_review (11 ms)` |
+| Data guard, before against after, with the expectations | Passed: 24 live accounts. Without the expectations file: the same |
+| Migrating a second time | A no-op: "Nothing to migrate: the database is up to date." |
+| `scripts/schema-dump.mjs` before against after | Only the two columns and the check |
+| Rollback (below), then `scripts/schema-dump.mjs` | Equal to the schema before `0032`; the migrator then applies `0032` again (7 ms); the data guard check against the first snapshot passes |
+| The backfill, rolled back with four blocks added first (of a market-only person, a person with both, a Social-only person, a person with neither) | `market`, `social`, `social`, `social` |
+| `packages/db/schema.ts` (`drizzle-kit export`) | Both columns and the check, as the migration makes them |
+| `docs/schema/production.sql` | The two columns and the check from this run's dump; the `NOT NULL` line for `user_blocks.blocked_via` that only Postgres 18 lists was written to the existing pattern, not checked against a real Postgres 18 |
+| Tests | `market-blocks.test.ts`, `market-admin.test.ts`, `market-rights.test.ts`, under `TENANT_SCOPE=off` and `enforce` with two clubs |
+| Schema drift suite, and `db:drift` | Not run here (Postgres 18, CI) |
+
+### Still to do
+
+1. The schema drift suite on Postgres 18 (CI).
+2. `0032` on the copy of production (`five-foxes-test`) with `migrate.mjs --drift` after, and the data guard before and after.
+3. The production run, with the owner's OK, together with `0028`–`0031`.
+
+### Rollback
+
+```sql
+ALTER TABLE market_listings DROP COLUMN terms_changed_at;
+ALTER TABLE user_blocks DROP COLUMN blocked_via;
+DELETE FROM drizzle.__drizzle_migrations WHERE hash = (SELECT hash FROM drizzle.__drizzle_migrations ORDER BY id DESC LIMIT 1); -- only if 0032 is the last one applied
+```
+
+Run it in one transaction (`psql -1`), after rolling the code back (the code before this commit doesn't read either column). A rollback forgets which blocks were made by a Marketplace id.

@@ -105,7 +105,9 @@ export const REPORTER_MIN_DAYS = 7;
 // Marketplace on now (market_clubs_of), with an open report filed within
 // REPORTS_WINDOW_HOURS, and who had not reported the listing before a
 // moderator's latest restore (a moderator weighed them and overruled them:
-// the same people can't hide it again, forever).
+// the same people can't hide it again), unless the seller has changed the
+// listing's terms since that restore (terms_changed_at): what the moderator
+// weighed is no longer what is shown, so everyone counts again.
 const HIDE_SQL = `WITH last_restore AS (
        SELECT max(created_at) AS at FROM moderation_actions WHERE target_type = 'listing' AND target_id = $1 AND action = 'restore'
      ), reporters AS (
@@ -119,7 +121,8 @@ const HIDE_SQL = `WITH last_restore AS (
          AND EXISTS (SELECT 1 FROM market_clubs_of(p.id) mc(club_id) WHERE mc.club_id = l.club_id)
          AND NOT EXISTS (
            SELECT 1 FROM content_reports o, last_restore lr
-           WHERE lr.at IS NOT NULL AND o.target_type = 'listing' AND o.target_id = $1 AND o.reporter_id = r.reporter_id
+           WHERE lr.at IS NOT NULL AND (l.terms_changed_at IS NULL OR l.terms_changed_at <= lr.at)
+             AND o.target_type = 'listing' AND o.target_id = $1 AND o.reporter_id = r.reporter_id
              AND (o.created_at <= lr.at OR (o.status <> 'open' AND o.handled_at <= lr.at))
          )
      ), hidden AS (

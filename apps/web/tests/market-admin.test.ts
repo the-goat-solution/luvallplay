@@ -526,6 +526,41 @@ describe("a club's listings in Admin and listings in the review queue", { skip: 
         ]);
       });
 
+      test("after a restore, the people already weighed count again once the seller changes the terms (security review L5)", async () => {
+        const id = await playerListing(MIA);
+        for (const p of [PETE, QUINN, SIONE]) assert.ok((await report(p, id, "spam")).ok);
+        const r = (await clubQueue(db, { tenantId: 1, viewerId: ADAM }, { seal })).find((i) => i.target.id === id)!;
+        assert.deepEqual(await act(db, { playerId: ADAM, tenantId: 1, platform: false }, r.reportId, "restore"), { ok: true, value: { status: "dismissed" } });
+        assert.equal((await listing(id)).hidden, false);
+        // A change that isn't to the terms (the town) doesn't bring them back.
+        assert.ok((await updateListing(db, MIA, id, { city: "Porirua" }, opt)).ok);
+        for (const p of [PETE, QUINN, SIONE]) assert.ok((await report(p, id, "scam")).ok);
+        assert.equal((await listing(id)).hidden, false, "the same listing they were overruled on");
+        // The seller edits it into something else: what the moderator weighed is gone, so they count again.
+        assert.ok((await updateListing(db, MIA, id, { description: "Now a different racquet, restrung last week." }, opt)).ok);
+        assert.equal((await rows(`SELECT terms_changed_at IS NOT NULL AS changed FROM market_listings WHERE id = $1`, [id]))[0].changed, true);
+        // Their reports are still open; the next report anyone files counts them again (without the change: one).
+        await join(RUA);
+        await admin.query(`UPDATE market_members SET created_at = now() - interval '30 days'`);
+        assert.ok((await report(RUA, id, "spam")).ok);
+        assert.equal((await listing(id)).hidden, true, "the three overruled reporters count again after the terms changed");
+        assert.deepEqual((await actions()).map((a) => [a.actor_id, a.action, a.reason]), [
+          [null, "hide", "three_reports"],
+          [ADAM, "restore", null],
+          [null, "hide", "three_reports"],
+        ]);
+      });
+
+      test("a listing's terms_changed_at is set only when its terms change", async () => {
+        const id = await playerListing(MIA);
+        const at = async () => (await rows(`SELECT terms_changed_at FROM market_listings WHERE id = $1`, [id]))[0].terms_changed_at;
+        assert.equal(await at(), null, "never changed since it was listed");
+        assert.ok((await updateListing(db, MIA, id, { city: "Porirua" }, opt)).ok);
+        assert.equal(await at(), null, "the town isn't part of the terms");
+        assert.ok((await updateListing(db, MIA, id, { priceMinor: 9000 }, opt)).ok);
+        assert.notEqual(await at(), null);
+      });
+
       test(`a reporter counts only after ${REPORTER_MIN_DAYS} days on the Marketplace and while still in the listing's club with it on`, async () => {
         assert.equal(REPORTER_MIN_DAYS, 7);
         const id = await playerListing(MIA);

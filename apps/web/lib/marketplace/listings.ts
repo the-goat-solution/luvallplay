@@ -361,7 +361,9 @@ async function edit(db: LockDb, h: Holder, listingId: number, patch: Record<stri
       });
       await tx.query(
         `UPDATE market_listings SET title = $2, description = $3, search_text = $4, price_minor = $5, category = $6, condition = $7, sport = $8, city = $9,
-           terms_version = $10, updated_at = now()
+           terms_version = $10, updated_at = now(),
+           -- When the terms last changed: after a moderator's restore, the reporters they overruled count again (visible.ts).
+           terms_changed_at = CASE WHEN $10 <> terms_version THEN now() ELSE terms_changed_at END
          WHERE id = $1`,
         [listingId, value.title, value.description, value.searchText, value.priceMinor, value.category, value.condition, value.sport, city, nextTermsVersion(Number(row.terms_version), changed)],
       );

@@ -62,6 +62,19 @@ describe("production refusal before any connection", () => {
   });
 });
 
+describe("made-up people never go into a real club on production (security review L7)", () => {
+  const url = `postgres://user:pw@${PROD_HOST}/neondb`;
+  test("with step 11 live and the flag, --market-for is still refused before any connection: it makes made-up members in a club the script didn't create", () => {
+    const live = { POSTGRES_URL: url, PRODUCTION_DATABASE_HOSTS: PROD_HOST, TENANT_SCOPE: "enforce", APP_DATABASE_URL: url };
+    for (const args of [["--apply", "--production-ok-step-11-live", "--market-for", "three-wolves"], ["--production-ok-step-11-live", "--market-for", "some-club"]]) {
+      const r = run(args, live);
+      assert.equal(r.status, 2, r.out);
+      assert.match(r.out, /--market-for/);
+      assert.match(r.out, /Nothing was written/);
+    }
+  });
+});
+
 describe("a URL whose host doesn't say where it connects is refused", () => {
   const prod = `ep-shiny-rain-a76n3kg6.ap-southeast-2.aws.neon.tech`;
   const copy = "ep-copy-branch-123.ap-southeast-2.aws.neon.tech";
@@ -190,6 +203,10 @@ describe("5 Foxes seed on a migrated database", { skip: !BASE_URL && !REQUIRE_DB
     const allowed = run(["--production-ok-step-11-live"], live);
     assert.equal(allowed.status, 0, allowed.out);
     assert.match(allowed.out, /the owner must approve/i);
+    // Even then, never --market-for (security review L7): it would put made-up members into a real club.
+    const fabricating = run(["--production-ok-step-11-live", "--market-for", "three-wolves"], live);
+    assert.equal(fabricating.status, 2, fabricating.out);
+    assert.match(fabricating.out, /--market-for/);
     assert.deepEqual(changed(pristine, await digest()), []);
   });
 

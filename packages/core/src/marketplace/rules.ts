@@ -7,6 +7,7 @@ import { cleanText } from "../social/rules.ts";
 import { screenText, type WordLists } from "../social/screen.ts";
 import { foldForSearch } from "../text-fold.ts";
 import { BANNED_EXCEPTIONS, BANNED_ITEMS, type BannedKind } from "./banned.ts";
+import { foldLookAlikes } from "./confusables.ts";
 import { contactDetail } from "./contact.ts";
 
 export const MARKET_LIMITS = {
@@ -95,10 +96,11 @@ const EXCEPTIONS = new RegExp(
  * The banned kind the text names, or null. Matched as the word screen
  * matches: whole words, any case, look-alike digits read as letters, and
  * Vietnamese with or without its diacritics. The exception phrases
- * (banned.ts) are taken out first.
+ * (banned.ts) are taken out first. Cyrillic and Greek look-alike letters,
+ * and a capital I for an l, are read as Latin ("vаpe", "cоcaine": confusables.ts).
  */
 export function bannedItem(text: string): BannedKind | null {
-  const rest = text.normalize("NFKC").replace(EXCEPTIONS, " ");
+  const rest = foldLookAlikes(text).replace(EXCEPTIONS, " ");
   for (const { kind, lists } of BANNED_LISTS) if (screenText(rest, lists) !== "ok") return kind;
   return null;
 }
@@ -124,6 +126,9 @@ export function cleanDescription(raw: unknown): string {
 
 const length = (text: string) => [...text].length;
 
+/** The word screen, with look-alike letters read as Latin first (confusables.ts). */
+const screenWords = (text: string) => screenText(foldLookAlikes(text));
+
 /**
  * The screens every public word on the Marketplace goes through: contact
  * details, then the word screen. `not_allowed` when either refuses; `held`
@@ -131,7 +136,7 @@ const length = (text: string) => [...text].length;
  */
 function screenPublic(text: string): "ok" | "hold" | "not_allowed" {
   if (contactDetail(text) !== null) return "not_allowed";
-  const screened = screenText(text);
+  const screened = screenWords(text);
   return screened === "reject" ? "not_allowed" : screened;
 }
 
@@ -184,7 +189,7 @@ export function checkListing(
   const text = [title.ok ? title.text : "", description].join("\n");
   const banned = bannedItem(text) !== null;
   if (banned) errors.push("banned_item");
-  if (contactDetail(text) !== null || (!banned && screenText(text) !== "ok")) errors.push("not_allowed");
+  if (contactDetail(text) !== null || (!banned && screenWords(text) !== "ok")) errors.push("not_allowed");
 
   if (errors.length > 0 || !title.ok) return { ok: false, errors };
   return {
@@ -246,13 +251,17 @@ const CITY_MAX = 40;
 /**
  * A town or city as it is saved: 2–40 letters, spaces, hyphens and
  * apostrophes, cleaned like other text. No digits or commas, so never a
- * street address. Null when it isn't one.
+ * street address. It is public like the title, so it goes through the same
+ * screens: no app name or handle ("Zalo samlee"), no word the screen refuses
+ * or would hold, no banned item. Null when it isn't one.
  */
 export function cleanCity(raw: unknown): string | null {
   const clean = cleanText(raw, CITY_MAX);
   if (!clean.ok) return null;
   if (!/^[\p{L}\p{M}' ’-]+$/u.test(clean.text) || !/\p{L}/u.test(clean.text)) return null;
-  return length(clean.text) >= 2 ? clean.text : null;
+  if (length(clean.text) < 2) return null;
+  if (screenPublic(clean.text) !== "ok" || bannedItem(clean.text) !== null) return null;
+  return clean.text;
 }
 
 // ── Prices ──────────────────────────────────────────────────────────────────

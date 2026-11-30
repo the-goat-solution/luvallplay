@@ -583,3 +583,89 @@ test("termsChanged compares the text as it is saved", () => {
   assert.equal(termsChanged(before, { description: "a\n\nc" }), true);
   assert.equal(termsChanged({ ...before, description: "b" }, { description: "b\n\n\n" }), false);
 });
+
+// ── Security review (whole branch) ──────────────────────────────────────────
+
+test("look-alike letters from Cyrillic and Greek, and an I for an l, don't get round the contact and banned checks", () => {
+  for (const [text, kind] of [
+    ["zаlo: samlee", "handle"], // Cyrillic а
+    ["Zаlo me", "app"],
+    ["Ζalo me", "app"], // Greek capital zeta
+    ["teIegram", "app"], // capital I for l
+    ["message me on whаtsаpp", "app"],
+    ["sam.lee@gmаil.com", "email"],
+    ["see ехample.com", "url"], // Cyrillic е and х
+    ["follow @sаmlee", "handle"],
+  ] as const) {
+    assert.equal(contactDetail(text), kind, text);
+  }
+  for (const [text, kind] of [
+    ["vаpe pen", "tobacco"], // Cyrillic а
+    ["cоcaine", "drugs"], // Cyrillic о
+    ["Vаpe pen", "tobacco"],
+    ["ϲigarettes", "tobacco"], // Greek lunate sigma
+  ] as const) {
+    assert.equal(bannedItem(text), kind, text);
+    assert.deepEqual(errorsOf(listing({ title: text })), ["banned_item"], text);
+  }
+  // Questions and answers too, and the listing's title.
+  for (const text of ["zаlo: samlee", "Ζalo me", "teIegram?", "Có zаlo không?"]) {
+    assert.deepEqual(checkMarketText(text, "question"), { ok: false, code: "not_allowed" }, text);
+    assert.deepEqual(checkMarketText(text, "answer"), { ok: false, code: "not_allowed" }, text);
+    assert.deepEqual(errorsOf(listing({ title: `Racquet, ${text}` })), ["not_allowed"], text);
+  }
+});
+
+test("Vietnamese, Korean, Chinese, Japanese and whole Russian or Greek words are left alone by the look-alike reading", () => {
+  for (const text of [
+    "Vợt Yonex Astrox 88D còn mới, giá 1.500.000đ, giao hàng tận nơi ở Hà Nội",
+    "Giày cầu lông size 42, đi 2 lần, Ưu tiên khách ở Đà Nẵng",
+    "ĐIỆN THOẠI không bán, chỉ bán vợt",
+    "배드민턴 라켓, 거의 새것",
+    "羽毛球拍，九成新",
+    "バドミントンラケット、ほぼ新品",
+    "Ракетка Yonex, почти новая",
+    "Ρακέτα σε καλή κατάσταση",
+    "iPhone case, McIntosh bag",
+  ]) {
+    assert.equal(contactDetail(text), null, text);
+    assert.equal(bannedItem(text), null, text);
+    assert.deepEqual(errorsOf(listing({ description: text })), [], text);
+    assert.equal(checkMarketText(text, "question").ok, true, text);
+  }
+});
+
+test("two groups of seven or more digits are a phone, unless they read as a model and a year", () => {
+  for (const text of ["text 9123 4567", "call 123 4567", "9123-4567", "ring 21 1234567"]) {
+    assert.equal(contactDetail(text), "phone", text);
+  }
+  for (const text of ["Victor Thruster K 9900 - 2023", "Model 2024, 100% original", "Astrox 1000 2023", "Bought 12/05/2024", "Sizes 40 41 42 43"]) {
+    assert.equal(contactDetail(text), null, text);
+  }
+});
+
+test("more apps: snapchat, discord, kakao, what's app, and line: or wa: with a handle", () => {
+  for (const [text, kind] of [
+    ["add me on snapchat", "app"],
+    ["Snap chat me", "app"],
+    ["discord: samlee", "app"],
+    ["on Discord", "app"],
+    ["kakao samlee", "app"],
+    ["Kakao talk", "app"],
+    ["what's app me", "app"],
+    ["What’s App", "app"],
+    ["line: samlee", "handle"],
+    ["LINE : sam_lee", "handle"],
+    ["wa: samlee", "handle"],
+  ] as const) {
+    assert.equal(contactDetail(text), kind, text);
+  }
+  for (const text of ["Line judge shoes, size 42", "A line of tape on the frame", "On the line, never out", "Wash at 30"]) {
+    assert.equal(contactDetail(text), null, text);
+  }
+});
+
+test("the town goes through the contact and word screens too", () => {
+  for (const city of ["Zalo samlee", "Telegram", "Zаlo", "Whatsapp", "Vape"]) assert.equal(cleanCity(city), null, city);
+  for (const city of ["Hà Nội", "Whanganui", "Te Awamutu", "Hồ Chí Minh", "Đà Nẵng", "Lower Hutt", "Coeur d'Alene"]) assert.equal(cleanCity(city), city, city);
+});

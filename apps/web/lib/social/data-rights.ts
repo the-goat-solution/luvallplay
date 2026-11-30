@@ -319,7 +319,7 @@ export async function exportSocial(db: Db, playerId: number, { env = process.env
   // profile gate itself: that hides across a block, and a blocked person's name is what this list is for.)
   const clubs = socialClubsParam(env);
   const allowed = (column: string) => `($2::int[] IS NULL OR ${column} = ANY($2::int[]))`;
-  const other = async (table: string, mine: string, theirs: string) =>
+  const other = async (table: string, mine: string, theirs: string, only = "") =>
     (
       await db.query(
         `SELECT sp.public_id, x.created_at,
@@ -330,12 +330,14 @@ export async function exportSocial(db: Db, playerId: number, { env = process.env
          FROM ${table} x
          JOIN social_profiles sp ON sp.player_id = x.${theirs}
          JOIN players pl ON pl.id = x.${theirs}
-         WHERE x.${mine} = $1 ORDER BY x.created_at, sp.public_id`,
+         WHERE x.${mine} = $1 ${only} ORDER BY x.created_at, sp.public_id`,
         [playerId, clubs],
       )
     ).rows;
   const following = await other("social_follows", "follower_id", "followee_id");
-  const blocked = await other("user_blocks", "blocker_id", "blocked_id");
+  // Only blocks made by a Social id: one made by a Marketplace id is the Marketplace's (lib/marketplace/data-rights.ts),
+  // and listing it here by the Social id would link the person's two identities (lib/moderation/blocks.ts).
+  const blocked = await other("user_blocks", "blocker_id", "blocked_id", "AND x.blocked_via = 'social'");
   const reports = await q(`SELECT id, target_type, reason, status, details_sealed, created_at FROM content_reports WHERE reporter_id = $1 ORDER BY created_at, id`);
   const clubBans = await q(`SELECT club_id, created_at FROM social_club_bans WHERE player_id = $1 ORDER BY created_at, club_id`);
   const suspensions = await q(`SELECT action, scope, until, reason_code, created_at FROM player_suspensions WHERE player_id = $1 ORDER BY id`);

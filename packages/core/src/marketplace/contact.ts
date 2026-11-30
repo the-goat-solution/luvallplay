@@ -8,6 +8,7 @@
 // what it misses (digits spelled out as words, a phone number with no 0 or +
 // written as an amount).
 import { screenText, type WordLists } from "../social/screen.ts";
+import { foldLookAlikes } from "./confusables.ts";
 
 export type ContactKind = "email" | "phone" | "url" | "handle" | "app";
 
@@ -20,6 +21,7 @@ const CONTACT_WORDS: WordLists = {
   reject: [
     "whatsapp", "whats app", "zalo", "za lo", "2alo", "messenger", "telegram", "viber", "vi ber", "signal",
     "facebook", "fb", "phây búc", "instagram", "insta", "tiktok", "tik tok", "wechat", "kakaotalk", "gmail", "hotmail",
+    "what's app", "snapchat", "snap chat", "discord", "kakao", "kakao talk", "line id",
     "phone number", "mobile number", "sđt", "số đt", "số điện thoại",
   ],
   hold: [],
@@ -55,8 +57,12 @@ const COMMA_DOMAIN = new RegExp(String.raw`(?<![\p{L}\p{N}])[a-z0-9-]{2,}[,，](
 const SHORT_LINK =
   /(?<![\p{L}\p{N}])(?:bit|tinyurl|tiny|cutt|ow|rb|goo|is|t|m|wa|fb|zalo|linktr|lnk|beacons|linkin|msng|taplink|s)\s*[.。,]\s*(?:ly|com|ee|me|gl|gy|gd|bio|ai|link|id|at|cc)\s*\/\s*[\p{L}\p{N}]/iu;
 
-/** "ig: samlee", "fb: sam.lee": a handle given after an app's short name and a colon. */
-const APP_HANDLE = /(?<![\p{L}\p{N}])(?:ig|insta|fb|tt|tiktok|zl|zalo|tele|tg)\s*[:：]\s*@?[\p{L}\p{N}_.]{2,}/iu;
+/**
+ * "ig: samlee", "fb: sam.lee", "line: samlee", "wa: samlee": a handle given
+ * after an app's short name and a colon. ("line" and "wa" are ordinary words
+ * without the colon: "line judge shoes".)
+ */
+const APP_HANDLE = /(?<![\p{L}\p{N}])(?:ig|insta|fb|tt|tiktok|zl|zalo|tele|tg|line|wa|snap|sc|kakao|kt)\s*[:：]\s*@?[\p{L}\p{N}_.]{2,}/iu;
 
 /** "@name", not the "@" inside an email address or a word ("b@g"). */
 const HANDLE = /(?:^|[^\p{L}\p{N}_.@])@[\p{L}_][\p{L}\p{N}_.]*[\p{L}\p{N}_]/u;
@@ -152,8 +158,9 @@ function innocentRun(run: string, groups: string[]): boolean {
   // A list of amounts, or an amount and a count or a year: "100.000 200.000 300.000", "1.200.000 / 2", "2024\n1.500.000".
   const pieces = text.split(/[^\d.,]+/).map((p) => p.replace(/^[.,]+|[.,]+$/g, "")).filter(Boolean);
   if (pieces.some(isGroupedAmount) && pieces.every((p) => isGroupedAmount(p) || /^(?:19|20)\d\d$/.test(p) || /^[1-9]\d?$/.test(p))) return true;
-  // Two short numbers: a model and a year ("9900 - 2023"), a year and a count. A phone has more groups, or one long one.
-  if (groups.length === 2 && groups.every((g) => g.length <= 4)) return true;
+  // Two short numbers, one a year: a model and a year ("9900 - 2023"), a year and a count. Two groups that aren't
+  // ("9123 4567", "123 4567") are a phone written in two parts.
+  if (groups.length === 2 && groups.every((g) => g.length <= 4) && groups.some((g) => /^(?:19|20)\d\d$/.test(g))) return true;
   // Years: "2024-2025", "2024 2025".
   if (groups.every((g) => /^(?:19|20)\d\d$/.test(g))) return true;
   // Small numbers in a row: sizes "40 41 42 43". Not when it starts with 0: "09 12 34 56 78".
@@ -200,10 +207,12 @@ function hasAppName(text: string): boolean {
  * digits in a run, up to six symbols or spaces between two digits; full-width
  * and other scripts' digits too; "O" and "l" inside a number; combining marks
  * and invisible fillers ignored; prices with their currency left out), and
- * the messaging apps' names (also spelled "z a l o", "zalo123").
+ * the messaging apps' names (also spelled "z a l o", "zalo123"). Cyrillic and
+ * Greek look-alike letters, and a capital I for an l, are read as the Latin
+ * letters they imitate ("zаlo", "Ζalo", "teIegram": confusables.ts).
  */
 export function contactDetail(text: string): ContactKind | null {
-  const plain = asciiDigits(text);
+  const plain = foldLookAlikes(asciiDigits(text));
   if (EMAIL.test(plain) || SPOKEN_EMAIL.test(plain) || PROVIDER_EMAIL.test(plain)) return "email";
   if (URL_SCHEME.test(plain) || DOMAIN.test(plain) || COMMA_DOMAIN.test(plain) || SHORT_LINK.test(plain)) return "url";
   if (HANDLE.test(plain) || APP_HANDLE.test(plain)) return "handle";

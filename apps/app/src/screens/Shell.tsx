@@ -9,7 +9,7 @@ import { countOpen } from "../lib/app-opens.ts";
 import { LuvallplayMark, Notice, OnLuvallplay, Splash, useLook } from "../Frame.tsx";
 import { StartupError } from "../components/StartupError.tsx";
 import { STARTUP_LIMIT_MS, startupView, type StartupView } from "../lib/startup.ts";
-import { ClubScopeProvider, useClubConfigs, useClubs, useCurrentClub, useLang, useNavKind, usePrefs, useSession, useT, useWho, useWindowClass, type Club, type ClubConfig } from "../hooks.tsx";
+import { ClubScopeProvider, useClubConfigs, useClubs, useCurrentClub, useLang, useMode, useNavEdge, useNavKind, usePrefs, useSession, useT, useWho, useWindowClass, type Club, type ClubConfig } from "../hooks.tsx";
 import { isHomePath, moduleForPath, spaceClub, tabForPath, titleKeyForPath, visibleTabs, visibleTabsAcross, type TabId } from "../lib/nav.ts";
 import { translator } from "../lib/messages.ts";
 import { applyTheme } from "../lib/theme.ts";
@@ -200,6 +200,8 @@ export function Shell() {
   const cls = useWindowClass();
   const nav = useNavKind();
   const side = nav === "side";
+  // On the leading half of a Duo's inner display the side bar stands on the leading edge, the outer one of the screen (Split View).
+  const edge = useNavEdge();
   // The side bar shows icons only: holding one shows its name, as Apple's own apps do on iPhone Duo (lifting opens it).
   const [peek, setPeek] = useState<TabId | null>(null);
   const holdTimer = useRef<number | undefined>(undefined);
@@ -218,8 +220,10 @@ export function Shell() {
       : {};
   const { pathname } = useLocation();
   // On the side layout the head and the capsules float over the page: over the floodlit stage
-  // (Arena, Leaderboard, Vision: components/Stage.tsx, always dark) they take its dark look.
-  const overStage = side && STAGE_PATHS.test(pathname);
+  // (Arena, Leaderboard, Vision: components/Stage.tsx) at night they take its dark look.
+  // By day the stage is light like the pages around it, so the capsules need no look of their own there.
+  const dark = useMode() === "dark";
+  const overStage = side && dark && STAGE_PATHS.test(pathname);
   const shellRef = useRef<HTMLDivElement>(null);
   const headRef = useRef<HTMLElement>(null);
   const navRef = useRef<HTMLElement>(null);
@@ -363,7 +367,7 @@ export function Shell() {
   const screen = waiting ? <Splash /> : <Suspense fallback={<Splash />}>{gone ? null : <Fragment key={fresh}><Outlet /></Fragment>}</Suspense>;
 
   return (
-    <div ref={shellRef} className="shell" data-scroll-restoration-id="shell" data-tabs={noClub ? "none" : undefined} data-window-class={cls} data-nav={nav} data-focus={focused ? "on" : undefined}>
+    <div ref={shellRef} className="shell" data-scroll-restoration-id="shell" data-tabs={noClub ? "none" : undefined} data-window-class={cls} data-nav={nav} data-edge={side ? edge : undefined} data-focus={focused ? "on" : undefined}>
       <a className="skip-link" href="#main">{t("skip_to_content")}</a>
       {TOUCH && (
         <Suspense fallback={null}>

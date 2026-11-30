@@ -12,7 +12,7 @@ test("the status plugin is named Status and sends what the page reads", () => {
   assert.match(page, /plugin<StatusPlugin>\("Status"\)/);
   assert.match(swift, /notifyListeners\("statusChange"/);
   assert.match(page, /addListener\("statusChange"/);
-  for (const key of ["frame", "width", "height", "x", "y"]) assert.match(swift, new RegExp(`"${key}"`), key);
+  for (const key of ["frame", "width", "height", "x", "y", "screen", "window"]) assert.match(swift, new RegExp(`"${key}"`), key);
   assert.match(swift, /statusBarManager/);
 });
 

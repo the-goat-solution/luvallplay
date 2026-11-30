@@ -172,14 +172,28 @@ export function useWindowClass(): WindowClass {
   );
 }
 
+/** Whether the phone is opened like a book: the browser's viewport segments, or the store app's fold report (<html data-fold>, lib/native/fold.ts). */
+function folded(): boolean {
+  return window.matchMedia?.("(horizontal-viewport-segments: 2)").matches === true || document.documentElement.getAttribute("data-fold") === "vertical";
+}
+
 /** The navigation for this window and screen (lib/window-class.ts navFor). */
 export function useNavKind(): NavKind {
   return useSyncExternalStore(
     (onChange) => {
       window.addEventListener("resize", onChange);
-      return () => window.removeEventListener("resize", onChange);
+      const mq = window.matchMedia?.("(horizontal-viewport-segments: 2)");
+      mq?.addEventListener?.("change", onChange);
+      // The store app tells the page about the fold by setting data-fold on <html>.
+      const watch = new MutationObserver(onChange);
+      watch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-fold"] });
+      return () => {
+        window.removeEventListener("resize", onChange);
+        mq?.removeEventListener?.("change", onChange);
+        watch.disconnect();
+      };
     },
-    () => navFor(window.innerWidth, { width: window.screen?.width ?? 0, height: window.screen?.height ?? 0 }),
+    () => navFor(window.innerWidth, { width: window.screen?.width ?? 0, height: window.screen?.height ?? 0 }, { height: window.innerHeight, folded: folded() }),
   );
 }
 

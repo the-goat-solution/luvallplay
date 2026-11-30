@@ -1,8 +1,9 @@
 // Home (the first tab): "What's next?" (docs/design/home-makeover.md). A
 // greeting; one status card (the next play day, and what needs doing: a
 // payment, a membership ending, the way in); then "Your club", under the
-// club's mark and name: the next few play days, the latest messages, the club
-// feed (with Social) and a strip of the club's shop (the full shop is /shop);
+// club's mark and name: the next few play days, the club feed (with Social)
+// and a strip of the club's shop (the full shop is /shop); the messages are
+// the shortcut under the status card, and the icon in the top bar;
 // then "Across Luvallplay", for what isn't one club's, only when there is
 // something in it. Who the person is (picture, memberships, photos,
 // settings) is My profile, their picture in the top bar.
@@ -14,7 +15,6 @@ import { AreaColumns, HomeArea } from "../components/HomeArea.tsx";
 import { nextUp } from "../lib/format.ts";
 import { homeLimits, needsAttention } from "../lib/home.ts";
 import { useMe } from "./me/data.ts";
-import { InboxPreview } from "./me/Inbox.tsx";
 import { AllClubsHome } from "./me/Home.tsx";
 import { JoinLine } from "./me/Membership.tsx";
 import { MembershipAlert } from "./me/MembershipAlert.tsx";
@@ -26,6 +26,7 @@ import { ShopStrip } from "./shop/ShopStrip.tsx";
 import { LazyFeedPreview } from "./social/LazyFeedPreview.tsx";
 import { LoadError } from "../components/LoadError.tsx";
 import { Greeting } from "../components/Greeting.tsx";
+import { QuickLinks, type Shortcut } from "../components/QuickLinks.tsx";
 
 export function HomeLoading() {
   const session = useSession();
@@ -96,6 +97,7 @@ function ClubHome() {
   const { current, config } = useCurrentClub();
   const compact = useWindowClass() === "compact";
   const limits = homeLimits(compact ? "compact" : "expanded");
+  const t = useT(config);
   if (!me.data) {
     return (
       <section className="screen stack" data-screen="nav_home" data-state={me.isError ? "error" : "loading"}>
@@ -106,19 +108,25 @@ function ClubHome() {
   const data = me.data;
   const next = nextUp(data.calendar);
   const clubs = current ? [{ club: current, config }] : [];
+  const shortcuts: Shortcut[] = [
+    { to: "/inbox", icon: "message", label: t("msg_title"), count: data.inbox.unread },
+    { to: "/membership", icon: "card", label: t("mem_title") },
+    ...(config?.modules.includes("shop") ? [{ to: "/shop", icon: "bag", label: t("shop_title") } as Shortcut] : []),
+    ...(config?.modules.includes("social") ? [{ to: "/community", icon: "comment", label: t("nav_community") } as Shortcut] : []),
+  ];
   return (
     <section className="screen stack" data-screen="nav_home" data-state="ready">
       <Greeting firstName={session.data?.player.firstName ?? data.player.firstName} />
       {data.welcome && <WelcomeNotice firstName={data.player.firstName} />}
-      <NextUp day={next}>
+      <NextUp day={next} membership={data.membership} stats={data.stats}>
         {needsAttention(data.membership) && <MembershipAlert m={data.membership} inline />}
         {!data.membership && data.join && <JoinLine join={data.join} />}
       </NextUp>
+      <QuickLinks items={shortcuts} />
       <HomeArea kind="club" clubs={clubs}>
         <AreaColumns
           compact={compact}
           days={<PlayCalendar days={data.calendar} casualPrice={data.casualPrice} limit={limits.days} skip={next?.date} />}
-          messages={<InboxPreview inbox={data.inbox} limit={limits.messages} />}
           feed={<LazyFeedPreview limit={limits.feed} clubs={current ? [current.slug] : undefined} />}
           shop={<ShopStrip clubs={clubs} />}
         />

@@ -2,34 +2,93 @@
 // next play day they're in, with "Can't make it" on a membership day, and
 // beside it (`children`) what needs doing about where they stand: a payment
 // that didn't go through, a membership ending, or the way in to a club.
+//
+// The day is on a tile as on the calendar below (the weekday and the date),
+// with a chip when it is near ("Tomorrow"), over a court drawn in lines; a
+// member also sees their days left and when it ends.
 import type { ReactNode } from "react";
-import type { PlayDay } from "./data.ts";
+import type { Me, PlayDay } from "./data.ts";
 import { useAbsence } from "./data.ts";
-import { dayLabel, timeRange } from "../../lib/format.ts";
-import { usePlace } from "./parts.tsx";
+import { dayLabel, dayTile, timeRange } from "../../lib/format.ts";
+import { daysUntil, todayAt, whenNear } from "../../lib/home.ts";
+import { daysName, planName, usePlace } from "./parts.tsx";
+import { CourtArt } from "../../components/CourtArt.tsx";
 import { ScopeTag } from "../../components/ClubTag.tsx";
+import { Icon } from "../../components/Icon.tsx";
 
-export function NextUp({ day, children }: { day: PlayDay | null; children?: ReactNode }) {
+type Membership = NonNullable<Me["membership"]>;
+
+/** A member's place in the cycle: the days left, and the plan and when it ends or renews. */
+function Standing({ m }: { m: Membership }) {
+  const { t, locale } = usePlace();
+  const when = m.status === "upcoming" ? t("mem_starts_on", { date: dayLabel(m.periodStart, locale) }) : m.autoRenews ? t("mem_renews_on", { date: dayLabel(m.periodEnd, locale) }) : t("mem_ends_on", { date: dayLabel(m.periodEnd, locale) });
+  return (
+    <dl className="hero-stats">
+      <div className="hero-stat">
+        <dt>{t("mem_days_left")}</dt>
+        <dd className="hero-stat-value">{m.daysLeft}</dd>
+      </div>
+      <div className="hero-stat">
+        <dt>{t("mem_plan_line", { plan: planName(t, m.plan), day: daysName(t, m.day) })}</dt>
+        <dd className="hero-stat-when">{when}</dd>
+      </div>
+    </dl>
+  );
+}
+
+/** What they have going: play days in a row (two or more), and their place on this month's attendance board. */
+function Going({ stats }: { stats: Me["stats"] }) {
+  const { t } = usePlace();
+  const streak = stats.streak >= 2;
+  if (!streak && !stats.monthRank) return null;
+  return (
+    <ul className="hero-chips">
+      {streak && <li className="hero-chip"><Icon name="flame" size={16} />{t("home_streak", { n: stats.streak })}</li>}
+      {stats.monthRank ? <li className="hero-chip"><Icon name="star" size={16} />{t("home_month_rank", { n: stats.monthRank })}</li> : null}
+    </ul>
+  );
+}
+
+export function NextUp({ day, membership, stats, children }: { day: PlayDay | null; membership?: Membership | null; stats?: Me["stats"] | null; children?: ReactNode }) {
   const { t, locale, timezone } = usePlace();
   const absence = useAbsence();
   const side = Array.isArray(children) ? children.some(Boolean) : !!children;
+  const tile = day ? dayTile(day.date, locale) : null;
+  const near = day ? whenNear(daysUntil(day.date, todayAt(timezone))) : null;
   return (
     <section className="card stack hero next-up" aria-labelledby="next-up-title">
+      <CourtArt />
       <div className="hero-head">
         <h2 id="next-up-title">{t("me_next_up")}</h2>
         {day && <ScopeTag />}
       </div>
       <div className={`next-up-body${side ? " has-side" : ""}`}>
         <div className="stack-tight next-up-day">
-          {!day ? (
-            <p className="muted">{t("me_next_none")}</p>
+          {!day || !tile ? (
+            <div className="next-up-empty">
+              <span className="next-tile next-tile-empty" aria-hidden="true"><Icon name="shuttle" size={26} /></span>
+              <p className="muted">{t("me_next_none")}</p>
+            </div>
           ) : (
             <>
-              <p className="next-date">{dayLabel(day.date, locale)}</p>
-              <p className="muted next-where">
-                {[timeRange(day.startTime, day.endTime, locale, timezone), day.location].filter(Boolean).join(" · ")}{" "}
-                <span className="tag">{day.booked ? t("me_next_booked") : t("me_next_included")}</span>
-              </p>
+              <div className="next-up-main">
+                <div className="next-tile" aria-hidden="true">
+                  <span className="next-tile-weekday">{tile.weekday}</span>
+                  <span className="next-tile-day">{tile.day}</span>
+                </div>
+                <div className="stack-tight next-up-text">
+                  <p className="next-date">{dayLabel(day.date, locale)}</p>
+                  <p className="muted next-where">{[timeRange(day.startTime, day.endTime, locale, timezone), day.location].filter(Boolean).join(" · ")}</p>
+                  <div className="next-tags">
+                    <span className="tag">{day.booked ? t("me_next_booked") : t("me_next_included")}</span>
+                    {near && (
+                      <span className="tag tag-near">
+                        {near.kind === "days" ? t("home_when_days", { n: near.n }) : near.kind === "today" ? t("home_when_today") : t("home_when_tomorrow")}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
               {day.absent && <p className="muted">{t("cal_absent")}</p>}
               {absence.waits(day.date) && <p className="muted small" role="status">{t("cal_queued")}</p>}
               {day.included && !day.booked && (
@@ -49,6 +108,8 @@ export function NextUp({ day, children }: { day: PlayDay | null; children?: Reac
         </div>
         {side && <div className="stack-tight next-up-side">{children}</div>}
       </div>
+      {membership && <Standing m={membership} />}
+      {stats && <Going stats={stats} />}
     </section>
   );
 }

@@ -1,6 +1,6 @@
 // The signed-in app: the club's look, its name and logo, the navigation for
 // the window's size, the club switcher, and the screen for the current tab.
-import { lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Fragment, lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "@tanstack/react-router";
 import { apiForClub, storage, store } from "../app.ts";
 import { arenaActionCount, badgeText } from "../lib/arena-badge.ts";
@@ -18,6 +18,7 @@ import { Icon, type IconName } from "../components/Icon.tsx";
 import { useUnread } from "./me/data.ts";
 import { focus } from "../lib/focus.ts";
 import { online } from "../lib/offline.ts";
+import { sendQueued } from "../lib/queue.ts";
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ArenaState } from "./arena/data.ts";
 import { useVersus } from "./arena/versus-store.ts";
@@ -26,7 +27,7 @@ import { useVersus } from "./arena/versus-store.ts";
 // Arena crossed rackets, Leaderboard a podium, Vision an eye in a camera frame.
 const TAB_ICON: Record<TabId, IconName> = { home: "home", player: "trophy", arena: "rackets", leaderboard: "podium", vision: "vision" };
 
-/** The top bar's right side: the inbox bell (unread across clubs) and the person's picture, which opens My profile. */
+/** The top bar's right side: the messages (with the unread count across clubs) and the person's picture, which opens My profile. */
 function TopActions({ clubs, t }: { clubs: Club[] | null; t: ReturnType<typeof useT> }) {
   const session = useSession();
   const unread = useUnread(clubs);
@@ -37,11 +38,11 @@ function TopActions({ clubs, t }: { clubs: Club[] | null; t: ReturnType<typeof u
       <Link
         to="/inbox"
         className="head-icon"
-        aria-label={unread > 0 ? `${t("me_inbox")}, ${t("me_inbox_unread", { n: unread })}` : t("me_inbox")}
+        aria-label={unread > 0 ? `${t("msg_title")}, ${t("me_inbox_unread", { n: unread })}` : t("msg_title")}
         activeProps={{ "aria-current": "page" }}
       >
-        <Icon name="bell" />
-        {unread > 0 && <span className="badge" aria-hidden="true">{unread > 9 ? "9+" : unread}</span>}
+        <Icon name="message" />
+        {unread > 0 && <span className="badge" aria-hidden="true">{badgeText(unread)}</span>}
       </Link>
       {/* Named by hidden text, not aria-label: the initials shown aren't words, and a label that doesn't contain what's shown confuses voice control. */}
       <Link to="/profile" className="head-avatar" activeProps={{ "aria-current": "page" }}>
@@ -158,6 +159,9 @@ const STAGE_PATHS = /^\/(arena|leaderboard|vision)(\/|$)/;
 const HOLD_MS = 450;
 
 const GetTheApp = lazy(() => import("../components/GetTheApp.tsx"));
+// Pull to refresh: only a touch screen has it, and only one loads its code (components/PullToRefresh.tsx).
+const PullToRefresh = lazy(() => import("../components/PullToRefresh.tsx"));
+const TOUCH = typeof window !== "undefined" && "ontouchstart" in window;
 
 /** On a phone's browser, every fifth open, once the store app is live: offer it (lib/get-app.ts). */
 function useAppOffer() {
@@ -216,9 +220,11 @@ export function Shell() {
   // On the side layout the head and the capsules float over the page: over the floodlit stage
   // (Arena, Leaderboard, Vision: components/Stage.tsx, always dark) they take its dark look.
   const overStage = side && STAGE_PATHS.test(pathname);
+  const shellRef = useRef<HTMLDivElement>(null);
   const headRef = useRef<HTMLElement>(null);
   const navRef = useRef<HTMLElement>(null);
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   // Signed out (here, on another tab's 401, or the token was refused): back to sign-in.
   useEffect(() => {
@@ -263,7 +269,6 @@ export function Shell() {
   // screen reader starts at its content, not at the tab that was tapped).
   const titleKey = titleKeyForPath(pathname);
   useLook(config, titleKey ? t(titleKey) : undefined);
-  const mainRef = useRef<HTMLElement>(null);
   const lastPath = useRef(pathname);
   useEffect(() => {
     if (lastPath.current === pathname) return;
@@ -294,7 +299,6 @@ export function Shell() {
     if (gone) void navigate({ to: "/home", replace: true });
   }, [gone, navigate]);
 
-  const queryClient = useQueryClient();
   // What the first screen needs and doesn't have yet: the list of clubs, and with one club its look.
   // By whether it's there, not by "pending": a failed request with no data flips back to "pending"
   // with every refetch (each screen that mounts asks again), which kept the splash up for ever.
@@ -307,6 +311,45 @@ export function Shell() {
     void queryClient.invalidateQueries({ queryKey: ["config"] });
   };
 
+  // Pull down from the top to refresh (components/PullToRefresh.tsx): everything on screen is asked for again,
+  // what waits on this device is sent, and the screen is drawn anew, which clears any control left in a state
+  // only a fresh load would. Pulling past the bottom only stretches the page, as every iPhone list does.
+  const [fresh, setFresh] = useState(0);
+  const mainRef = useRef<HTMLElement>(null);
+  // The elements are there once the shell is (not while the splash is up), so these wait for that.
+  const ready = !!prefs.token && !startupWaiting && startup !== "error";
+  const pull = {
+    shell: shellRef,
+    // On the side layout the head scrolls with the page, so the shell itself is what scrolls.
+    scroller: side ? shellRef : mainRef,
+    head: headRef,
+    side,
+    // Not while a screen has the touch to itself: the camera and the labelling tool.
+    enabled: ready && !pathname.startsWith("/vision/track") && !pathname.startsWith("/vision/label") && !focused,
+    refresh: async () => {
+      await Promise.allSettled([
+        sendQueued(queryClient),
+        // Not a query that is only there to read another's answer (skipToken), nor one switched off.
+        queryClient.refetchQueries({ type: "active", predicate: (q) => q.options.queryFn !== skipToken && !q.isDisabled() }),
+      ]);
+      setFresh((n) => n + 1);
+    },
+  };
+
+  // The side layout stacks the messages and the picture above the tabs: how tall the tabs are, as they change.
+  useLayoutEffect(() => {
+    const root = shellRef.current;
+    const nav = navRef.current;
+    if (!ready || !side || !root || !nav) return;
+    const measure = () => root.style.setProperty("--side-nav-h", `${nav.offsetHeight}px`);
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(nav);
+    return () => {
+      watch.disconnect();
+      root.style.removeProperty("--side-nav-h");
+    };
+  }, [side, ready]);
 
   if (!prefs.token) return <Splash />;
   // Wait for the list of clubs (it's saved on the device, so this is normally at once):
@@ -317,11 +360,16 @@ export function Shell() {
 
   // A club's space whose club isn't known yet (its config is loading): the mark, not another club's screen.
   const waiting = multi && !home && !space && !known;
-  const screen = waiting ? <Splash /> : <Suspense fallback={<Splash />}>{gone ? null : <Outlet />}</Suspense>;
+  const screen = waiting ? <Splash /> : <Suspense fallback={<Splash />}>{gone ? null : <Fragment key={fresh}><Outlet /></Fragment>}</Suspense>;
 
   return (
-    <div className="shell" data-scroll-restoration-id="shell" data-tabs={noClub ? "none" : undefined} data-window-class={cls} data-nav={nav} data-focus={focused ? "on" : undefined}>
+    <div ref={shellRef} className="shell" data-scroll-restoration-id="shell" data-tabs={noClub ? "none" : undefined} data-window-class={cls} data-nav={nav} data-focus={focused ? "on" : undefined}>
       <a className="skip-link" href="#main">{t("skip_to_content")}</a>
+      {TOUCH && (
+        <Suspense fallback={null}>
+          <PullToRefresh {...pull} label={t("refreshing")} />
+        </Suspense>
+      )}
       <header ref={headRef} className="shell-head" data-space={multi ? (home ? "home" : "club") : undefined}>
         {multi && home ? (
           <p className="space-title">

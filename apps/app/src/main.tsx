@@ -77,6 +77,8 @@ await Promise.race([loadLang(pickLang(store.get().lang, null, navigator.language
 if (isNative()) {
   // A foldable iPhone's fold, from the shell (WKWebView has no viewport segments): lib/native/fold.ts.
   void import("./lib/native/fold.ts").then((m) => m.startFold()).catch(() => {});
+  // The system's status column on iPhone Duo (it grows with a live activity), from the shell: lib/native/status.ts.
+  void import("./lib/native/status.ts").then((m) => m.startStatus()).catch(() => {});
   void import("./lib/native/shell.ts").then((m) => {
     m.startShell({ go: (path) => router.history.push(path), back: () => router.history.back() });
     // Notifications are on for this phone and it has a new push address: the server learns it.

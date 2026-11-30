@@ -1,3 +1,4 @@
+import type React from "react";
 import type { ReactNode } from "react";
 import { AdminLink } from "@/components/admin/AdminLink";
 import k from "./kit.module.css";
@@ -190,5 +191,61 @@ export function FormPanel({
         {children}
       </div>
     </details>
+  );
+}
+
+// ── Form fields (Track A step A4) ─────────────────────────────────────────
+// A label with its control, and an optional hint under it: exactly the
+// markup pages wrote by hand (<label class=field>Label<input class=input/>…),
+// so a page moves to these with no visible change.
+
+type FieldFrame = { label: ReactNode; hint?: ReactNode };
+
+/** A labelled control of your own (several inputs, a custom picker). */
+export function Field({ label, hint, children }: FieldFrame & { children: ReactNode }) {
+  return (
+    <label className={k.field}>
+      {label}
+      {children}
+      {hint && <span className={k.sub}>{hint}</span>}
+    </label>
+  );
+}
+
+/** A labelled text, email, number or date input. Every other prop goes to the <input>. */
+export function TextField({ label, hint, ...input }: FieldFrame & React.InputHTMLAttributes<HTMLInputElement>) {
+  return (
+    <Field label={label} hint={hint}>
+      <input {...input} className={k.input} />
+    </Field>
+  );
+}
+
+/** A labelled multi-line text box. */
+export function TextAreaField({ label, hint, ...area }: FieldFrame & React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  return (
+    <Field label={label} hint={hint}>
+      <textarea {...area} className={k.input} />
+    </Field>
+  );
+}
+
+/** A labelled choice from a list. */
+export function SelectField({
+  label,
+  hint,
+  options,
+  ...select
+}: FieldFrame & { options: readonly { value: string; label: ReactNode }[] } & React.SelectHTMLAttributes<HTMLSelectElement>) {
+  return (
+    <Field label={label} hint={hint}>
+      <select {...select} className={k.select}>
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    </Field>
   );
 }

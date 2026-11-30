@@ -81,9 +81,12 @@ function Feed({ me }: { me: SocialMe }) {
     if (hash === "write") write.current?.focus();
   }, [hash]);
 
-  // Pull to refresh: from the top of the page, a drag down past PULL_PX.
+  // Pull to refresh: from the top of the page, a drag down past PULL_PX. The page is scrolled by
+  // the shell (its content, or on iPhone Duo's outer display the shell itself), not the window.
   const onTouchStart = (e: TouchEvent) => {
-    start.current = window.scrollY <= 0 ? e.touches[0].clientY : null;
+    let scrolled = window.scrollY;
+    for (let el = e.currentTarget.parentElement; el; el = el.parentElement) scrolled += el.scrollTop;
+    start.current = scrolled <= 0 ? e.touches[0].clientY : null;
   };
   const onTouchMove = (e: TouchEvent) => {
     if (start.current !== null) setPull(Math.max(0, e.touches[0].clientY - start.current));

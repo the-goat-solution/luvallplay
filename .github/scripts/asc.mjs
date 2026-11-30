@@ -24,7 +24,7 @@ export function ascClient(env = process.env, fetchImpl = fetch) {
     if (!r.ok) throw new Error(`${method} ${path.split("?")[0]}: HTTP ${r.status} ${(await r.text()).slice(0, 300)}`);
     return r.status === 204 ? null : r.json();
   };
-  return { get: (p) => call("GET", p), post: (p, d) => call("POST", p, d), patch: (p, d) => call("PATCH", p, d) };
+  return { get: (p) => call("GET", p), post: (p, d) => call("POST", p, d), patch: (p, d) => call("PATCH", p, d), del: (p) => call("DELETE", p) };
 }
 
 export async function appId(asc, bundleId) {

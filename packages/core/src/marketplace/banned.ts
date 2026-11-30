@@ -22,6 +22,10 @@
 // - Plain words and spaces only (a hyphen or apostrophe splits words); an
 //   entry with any other symbol is skipped.
 //
+// - A phrase in BANNED_EXCEPTIONS is taken out of the text before the words
+//   are looked for, so "pistol grip" isn't a pistol. The rest of the text is
+//   still checked: "a replica jersey and a replica racquet" is refused.
+//
 // A listing with any of these words is refused with `banned_item`. Reports
 // (`prohibited_item`) and moderators catch what the words miss.
 
@@ -103,4 +107,25 @@ export const BANNED_ITEMS: readonly { kind: BannedKind; words: readonly string[]
     kind: "tickets",
     words: ["ticket", "tickets", "e ticket", "phe vé", "vé vào cửa", "vé concert", "vé ca nhạc", "vé xem phim", "vé máy bay"],
   },
+];
+
+/**
+ * Gear whose name has a banned word in it. Matched as typed, whole words,
+ * any case, a hyphen or spaces between the words. Only the phrase is
+ * forgiven: "replica" elsewhere in the same text still counts.
+ *
+ * - "replica jersey": a licensed fan copy of a team's shirt, not a fake. A
+ *   "replica racquet" (or shoe, or bag) is still counterfeit.
+ * - "wine red": a colour. "red wine" is still alcohol.
+ * - "ID card holder", "ticket holder", "ticket pocket": parts of a bag.
+ * - "voucher included", "warranty voucher": paperwork that comes with gear.
+ * - "pistol grip": a handle shape.
+ */
+export const BANNED_EXCEPTIONS: readonly string[] = [
+  "replica jersey", "replica jerseys", "replica shirt", "replica shirts", "replica kit", "replica kits",
+  "wine red", "wine colour", "wine color", "wine coloured", "wine colored",
+  "id card holder", "id card holders", "id card case", "card holder", "card holders",
+  "ticket holder", "ticket holders", "ticket pocket", "ticket pockets",
+  "voucher included", "vouchers included", "warranty voucher", "warranty vouchers",
+  "pistol grip", "pistol grips",
 ];

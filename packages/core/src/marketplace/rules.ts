@@ -5,7 +5,7 @@ import { CURRENCY_EXPONENT, isCurrency, toMinor, type Currency } from "../money.
 import { cleanText } from "../social/rules.ts";
 import { screenText, type WordLists } from "../social/screen.ts";
 import { foldForSearch } from "../text-fold.ts";
-import { BANNED_ITEMS, type BannedKind } from "./banned.ts";
+import { BANNED_EXCEPTIONS, BANNED_ITEMS, type BannedKind } from "./banned.ts";
 import { contactDetail } from "./contact.ts";
 
 export const MARKET_LIMITS = {
@@ -84,13 +84,21 @@ const BANNED_LISTS: readonly { kind: BannedKind; lists: WordLists }[] = BANNED_I
   lists: { reject: words, hold: [] },
 }));
 
+/** The exception phrases as one pattern: whole words, any case, spaces or a hyphen between them. */
+const EXCEPTIONS = new RegExp(
+  String.raw`(?<![\p{L}\p{N}])(?:${BANNED_EXCEPTIONS.map((phrase) => phrase.split(" ").join(String.raw`[\s\-‐-―]+`)).join("|")})(?![\p{L}\p{N}])`,
+  "giu",
+);
+
 /**
  * The banned kind the text names, or null. Matched as the word screen
  * matches: whole words, any case, look-alike digits read as letters, and
- * Vietnamese with or without its diacritics.
+ * Vietnamese with or without its diacritics. The exception phrases
+ * (banned.ts) are taken out first.
  */
 export function bannedItem(text: string): BannedKind | null {
-  for (const { kind, lists } of BANNED_LISTS) if (screenText(text, lists) !== "ok") return kind;
+  const rest = text.normalize("NFKC").replace(EXCEPTIONS, " ");
+  for (const { kind, lists } of BANNED_LISTS) if (screenText(rest, lists) !== "ok") return kind;
   return null;
 }
 
@@ -104,7 +112,7 @@ const LINES = /\r\n|[\n\r\v\f\u0085\u2028\u2029]/;
  * cleans (trimmed, spaces collapsed, control characters dropped), blank lines
  * at either end dropped and runs of them made one, so paragraphs survive.
  */
-function cleanDescription(raw: unknown): string {
+export function cleanDescription(raw: unknown): string {
   if (typeof raw !== "string") return "";
   const lines = raw.split(LINES).map((line) => {
     const clean = cleanText(line, Number.POSITIVE_INFINITY);

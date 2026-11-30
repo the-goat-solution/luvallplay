@@ -1,5 +1,7 @@
 // A buyer's commitment to a listing, and the terms it was made on
 // (Marketplace plan, Task 1 and Global Constraints). Pure: no I/O.
+import { cleanText } from "../social/rules.ts";
+import { cleanDescription, type ListingStatus } from "./rules.ts";
 
 /**
  * `requested`: the buyer tapped "I want to buy". `confirmed`: the seller
@@ -16,7 +18,7 @@ export type CommitEvent = (typeof COMMIT_EVENTS)[number];
 const NEXT: Record<CommitState, Partial<Record<CommitEvent, CommitState>>> = {
   requested: { confirm: "confirmed", decline: "declined", withdraw: "withdrawn" },
   // A confirmed buyer may still back out; the seller releases rather than declines.
-  // Either way the listing goes back to `active` (the database's job).
+  // Either way a `committed` listing goes back to `active`: see listingAfterCommitEvent.
   confirmed: { withdraw: "withdrawn", release: "released" },
   declined: {},
   withdrawn: {},
@@ -31,6 +33,26 @@ export function nextCommitState(current: CommitState, event: CommitEvent): Commi
 /** True for a state nothing can leave. */
 export const isFinalCommitState = (state: CommitState): boolean => COMMIT_EVENTS.every((e) => nextCommitState(state, e) === null);
 
+/**
+ * The listing's status after a commitment event, or null when the event is
+ * refused: the commitment can't take it, or a seller confirms a buyer on a
+ * listing that isn't `active`.
+ *
+ * - `confirm` takes an `active` listing to `committed`.
+ * - `withdraw` or `release` of a confirmed buyer takes a `committed` listing
+ *   back to `active`. Only from `committed`: a `sold`, `expired` or
+ *   `removed` listing stays as it is (the commitment still ends).
+ * - Anything else (a requested buyer withdrawing or declined) leaves the
+ *   listing as it was.
+ */
+export function listingAfterCommitEvent(listing: ListingStatus, commitment: CommitState, event: CommitEvent): ListingStatus | null {
+  const next = nextCommitState(commitment, event);
+  if (next === null) return null;
+  if (next === "confirmed") return listing === "active" ? "committed" : null;
+  if (commitment === "confirmed" && listing === "committed") return "active";
+  return listing;
+}
+
 // ── The terms version ───────────────────────────────────────────────────────
 
 /** What a buyer commits to. A change to any of these makes a new terms version. */
@@ -44,11 +66,20 @@ export type ListingTerms = {
   photoIds: readonly number[];
 };
 
+/** A title as `checkListing` saves it; a value that isn't a title is compared as it is. */
+function cleanTitle(raw: unknown): unknown {
+  if (typeof raw !== "string") return raw;
+  const clean = cleanText(raw, Number.POSITIVE_INFINITY);
+  return clean.ok ? clean.text : "";
+}
+
 /**
  * True when the patch changes the terms: a different title, description,
  * price, condition, or photo list (a new order counts: the first photo is
  * the one buyers see). Fields the patch leaves out, or sets to what they
- * were, don't count; nor do the category, sport or town.
+ * were, don't count; nor do the category, sport or town. The title and
+ * description are compared as `checkListing` saves them (trimmed, spaces
+ * collapsed, blank lines made one), so trailing blank lines are no change.
  */
 export function termsChanged(before: ListingTerms, patch: Partial<ListingTerms> & { readonly [field: string]: unknown }): boolean {
   return TERM_FIELDS.some((field) => {
@@ -58,6 +89,8 @@ export function termsChanged(before: ListingTerms, patch: Partial<ListingTerms> 
       const was = before.photoIds;
       return !Array.isArray(next) || next.length !== was.length || next.some((id, i) => id !== was[i]);
     }
+    if (field === "title") return cleanTitle(next) !== cleanTitle(before.title);
+    if (field === "description") return cleanDescription(next) !== cleanDescription(before.description);
     return next !== before[field];
   });
 }

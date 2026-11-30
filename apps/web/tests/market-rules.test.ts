@@ -17,6 +17,8 @@ import {
   cleanCity,
   contactDetail,
   isCurrentTerms,
+  isFinalCommitState,
+  listingAfterCommitEvent,
   nextCommitState,
   nextTermsVersion,
   parsePrice,
@@ -363,4 +365,196 @@ test("price, title, description, condition or photos change the terms; the rest 
   assert.equal(nextTermsVersion(3, false), 3);
   assert.equal(isCurrentTerms(4, 4), true);
   assert.equal(isCurrentTerms(3, 4), false);
+});
+
+// ── After review ────────────────────────────────────────────────────────────
+
+test("phone digits joined by any short run of symbols or spaces are a phone", () => {
+  for (const text of [
+    "0912    345    678",
+    "0912 -- 345 -- 678",
+    "0912/345/678",
+    "0912·345·678",
+    "0912*345*678",
+    "0912 | 345 | 678",
+    "0912,345,678",
+    "0912_345_678",
+    "0912 ~~ 345 ~~ 678",
+  ]) {
+    assert.equal(contactDetail(text), "phone", text);
+  }
+});
+
+test("invisible fillers and combining marks don't split a phone number", () => {
+  for (const text of ["0912\u034f345\u034f678", "091\u0332234\u0332567\u03328", "0912\u2800345\u2800678", "0912\u3164345678", "0912\u115f345\u1160678", "0912\uffa0345678", "0912\u2060345\u00ad678"]) {
+    assert.equal(contactDetail(text), "phone", JSON.stringify(text));
+  }
+  // The same characters don't hide an app's name either.
+  assert.equal(contactDetail("za\u0332lo"), "app");
+});
+
+test("unbroken prices and lists of prices are not phones; phones without a 0 still are", () => {
+  for (const text of [
+    "1500000",
+    "giá 2500000đ",
+    "giá 2500000 đ",
+    "1500000 dong",
+    "1500000 VND",
+    "1500000vnđ",
+    "$1500000",
+    "12000000đ",
+    "100.000 200.000 300.000",
+    "100.000, 200.000, 300.000",
+    "1.500.000₫ 900.000₫",
+    "1500000₫ 900000₫",
+    "1,500,000 VND",
+    "1.200.000 / 2 racquets",
+    "Bought 2024\n1.500.000đ",
+  ]) {
+    assert.equal(contactDetail(text), null, text);
+  }
+  for (const text of [
+    "912345678", // a VN mobile without its 0: 9 digits
+    "912345678đ", // too long for a price with a mark
+    "84912345678",
+    "21123456", // an NZ mobile without its 0: 8 digits
+    "211234567",
+    "9123456",
+    "21 123 4567",
+    "912 345 678",
+    "100.000 200.000 0912345678",
+    "0912345đ",
+  ]) {
+    assert.equal(contactDetail(text), "phone", text);
+  }
+});
+
+test("a number split between the title and the description is still a phone", () => {
+  // checkListing reads the title and description as one text, a line apart.
+  assert.deepEqual(errorsOf(listing({ title: "Racquet 0912", description: "345 678" })), ["not_allowed"]);
+  assert.deepEqual(errorsOf(listing({ title: "Astrox 88D 2024", description: "1.500.000đ, like new" })), []);
+});
+
+test("emails, links, handles and app names written around the check", () => {
+  for (const [text, kind] of [
+    ["an at yahoo dot com", "email"],
+    ["an AT yahoo DOT com", "email"],
+    ["sam at example dot com dot vn", "email"],
+    ["anh@yahoo", "email"],
+    ["anh @ gmail", "email"],
+    ["example,com", "url"],
+    ["example。com", "url"],
+    ["bit .ly/x", "url"],
+    ["bit . ly / x", "url"],
+    ["linktr.ee/x", "url"],
+    ["beacons.ai/sam", "url"],
+    ["Zá Lô", "app"],
+    ["za lo", "app"],
+    ["z a l o", "app"],
+    ["z.a.l.o", "app"],
+    ["2alo", "app"],
+    ["zalo123", "app"],
+    ["Vi ber", "app"],
+    ["Phây búc", "app"],
+    ["tiktok", "app"],
+    ["tik tok", "app"],
+    ["ig: samlee", "handle"],
+    ["IG : sam.lee", "handle"],
+  ] as const) {
+    assert.equal(contactDetail(text), kind, text);
+  }
+});
+
+test("the wider contact check leaves ordinary listing text alone", () => {
+  for (const text of [
+    "Meet at the club, pick up only",
+    "Draw a dot to mark the sweet spot",
+    "Polka dot bag, a dot com era design",
+    "Good condition. Me and my wife played twice.",
+    "Sizes: 40 / 41 / 42",
+    "Weight 85g / 4U / G5",
+    "Price: 900.000 (was 1.500.000)",
+    "Grip size G5, 88D, BG80",
+    "Model 2024, 100% original",
+    "I am selling a bag",
+    "Tension 24 lbs, 3 months old",
+    "Gửi hàng toàn quốc, giá 1.200.000đ",
+    "Giày size 42, đi 2 lần",
+    "Bought 12/05/2024",
+    "Bought 05.12.2024, used twice",
+    "Camp 15/11/2024 - 20/11/2024",
+    "Combo 3 cái 450.000đ / 1 cái 160.000đ",
+    "Mua 12/2023, giá gốc 3.200.000 VND",
+  ]) {
+    assert.equal(contactDetail(text), null, text);
+  }
+});
+
+test("banned words: gear that only sounds banned passes, the real thing doesn't", () => {
+  for (const text of [
+    "Replica jersey, size M",
+    "Replica jerseys from the 2024 Thomas Cup",
+    "Wine red shoes, size 42",
+    "Wine-red grip",
+    "ID card holder on the strap",
+    "Bag with a ticket holder and a shoe pocket",
+    "Ticket pocket on the side",
+    "Warranty voucher included",
+    "Voucher included",
+    "Pistol grip handle",
+    "Pistol grips, set of two",
+  ]) {
+    assert.equal(bannedItem(text), null, text);
+    assert.deepEqual(errorsOf(listing({ description: text })), [], text);
+  }
+  for (const [text, kind] of [
+    ["Replica Yonex racquet", "counterfeit"],
+    ["Replica jersey and a replica racquet", "counterfeit"],
+    ["Red wine, two bottles", "alcohol"],
+    ["Air pistol with a pistol grip", "weapons"],
+    ["ID card, real", "personal_data"],
+    ["Two tickets to the final, with a ticket holder", "tickets"],
+    ["Voucher for the pro shop", "gift_cards"],
+  ] as const) {
+    assert.equal(bannedItem(text), kind, text);
+  }
+});
+
+test("isFinalCommitState: declined, withdrawn and released are final", () => {
+  assert.deepEqual(
+    COMMIT_STATES.filter((s) => isFinalCommitState(s)),
+    ["declined", "withdrawn", "released"],
+  );
+});
+
+test("the listing's status after a commitment event; a sold listing never comes back", () => {
+  // Confirming takes an active listing to committed, and only an active one.
+  assert.equal(listingAfterCommitEvent("active", "requested", "confirm"), "committed");
+  for (const status of ["committed", "sold", "expired", "removed"] as const) {
+    assert.equal(listingAfterCommitEvent(status, "requested", "confirm"), null, status);
+  }
+  // A confirmed buyer withdrawing, or the seller releasing them, puts a committed listing back.
+  assert.equal(listingAfterCommitEvent("committed", "confirmed", "withdraw"), "active");
+  assert.equal(listingAfterCommitEvent("committed", "confirmed", "release"), "active");
+  // ...but never a sold, expired or removed one.
+  for (const status of ["sold", "expired", "removed"] as const) {
+    assert.equal(listingAfterCommitEvent(status, "confirmed", "withdraw"), status, status);
+    assert.equal(listingAfterCommitEvent(status, "confirmed", "release"), status, status);
+  }
+  // A requested buyer withdrawing, or being declined, leaves the listing as it was.
+  assert.equal(listingAfterCommitEvent("active", "requested", "withdraw"), "active");
+  assert.equal(listingAfterCommitEvent("committed", "requested", "decline"), "committed");
+  // An event the commitment can't take is refused.
+  assert.equal(listingAfterCommitEvent("committed", "withdrawn", "withdraw"), null);
+  assert.equal(listingAfterCommitEvent("active", "requested", "release"), null);
+});
+
+test("termsChanged compares the text as it is saved", () => {
+  const before = { title: "Astrox 88D", description: "a\n\nb", priceMinor: 12000, condition: "good", photoIds: [1] };
+  assert.equal(termsChanged(before, { description: "a\n\nb\n\n\n" }), false);
+  assert.equal(termsChanged(before, { description: "  a  \r\n\n\n\n b " }), false);
+  assert.equal(termsChanged(before, { title: "  Astrox   88D " }), false);
+  assert.equal(termsChanged(before, { description: "a\nb" }), true); // a paragraph break is part of the text
+  assert.equal(termsChanged(before, { description: "a\n\nc" }), true);
+  assert.equal(termsChanged({ ...before, description: "b" }, { description: "b\n\n\n" }), false);
 });

@@ -42,6 +42,7 @@ export async function notifyOrderPlaced(order: Order, lang?: "en" | "vi"): Promi
   const items = order.items.map((i) => i.label).join(", ");
   const vi = (lang ?? (await langFor(order.email))) === "vi";
   const cash = order.method === "cash";
+  // The player first (their choices are looked up), then the club.
   await Promise.allSettled([
     sendNotice({
       to: order.email,
@@ -54,6 +55,8 @@ export async function notifyOrderPlaced(order: Order, lang?: "en" | "vi"): Promi
         : [items, cash ? `Bring ${money(order.totalCents)} cash to your next play day. Held until ${clubDay(order.holdExpiresAt)}.` : "Collect it at your next play day."],
       cta: { label: vi ? "Xem đơn hàng" : "View my order", path: "/profile#shop" },
     }, "payment"),
+  ]);
+  await Promise.allSettled([
     sendAdminAlertEmail({
       subject: `Shop ${cash ? "reservation (cash)" : "order (paid)"}: ${order.name || order.email}`,
       heading: cash ? "New cash reservation" : "New paid order",

@@ -90,6 +90,7 @@ a.market-tile:hover .market-photo, a.market-tile:focus-visible .market-photo { b
 .market-form-photo { position: relative; display: grid; gap: 0.25rem; align-content: start; }
 .market-form-photo[data-state="uploading"] img { opacity: 0.6; }
 .market-photo-remove { position: absolute; top: 0.25rem; right: 0.25rem; background: var(--surface-raised); box-shadow: var(--shadow-1); }
+.market-photo-tools { display: flex; flex-wrap: wrap; gap: 0.25rem; align-items: center; }
 .market-form-row { display: grid; gap: 0.875rem; grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); }
 
 /* My listings. */

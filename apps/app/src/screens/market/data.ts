@@ -153,6 +153,13 @@ export function useMarketActions() {
         void refresh("browse");
       },
     }),
+    update: useMutation({
+      mutationFn: (v: { id: number; patch: Parameters<typeof api.market.update>[1] }) => api.market.update({ id: v.id }, v.patch).then((r) => r.listing),
+      onSuccess: (listing) => {
+        qc.setQueryData(["market", who, "listing", listing.id], listing);
+        listingChanged(listing.id);
+      },
+    }),
     remove: useMutation({ mutationFn: (id: number) => api.market.remove({ id }), onSuccess: (_r, id) => listingChanged(id) }),
     renew: useMutation({ mutationFn: (id: number) => api.market.renew({ id }), onSuccess: (_r, id) => listingChanged(id) }),
     sold: useMutation({ mutationFn: (id: number) => api.market.sold({ id }), onSuccess: (_r, id) => listingChanged(id) }),
@@ -204,15 +211,17 @@ export function useMarketActions() {
  * straight to the photo store through market.photoUpload's handshake (into
  * market-photos/<you>/), then registered with market.photoAdd, which runs the
  * image check. Resolves to the photo's id, its status and the stored file's
- * address (the form's preview, kept in the draft).
+ * address (the form's preview, kept in the draft). `signal` stops it (the
+ * form's Cancel, and its time limit): the upload and the check both.
  */
 export function useListingPhotoUpload() {
   const session = useSession();
-  return async (file: File, opts: { clubId: number; index: number; presigned: boolean }): Promise<{ id: number; status: "approved" | "needs_review" | "rejected"; url: string }> => {
+  return async (file: File, opts: { clubId: number; index: number; presigned: boolean; signal?: AbortSignal }): Promise<{ id: number; status: "approved" | "needs_review" | "rejected"; url: string }> => {
     const playerId = session.data?.player.id;
     if (!playerId) throw new Error("no session");
     const [blob, { prepareListingPhoto }] = await Promise.all([import("@vercel/blob/client"), import("../../lib/image-prep.ts")]);
     const prepared = await prepareListingPhoto(file);
+    opts.signal?.throwIfAborted();
     const token = store.get().token;
     const upload = opts.presigned ? blob.uploadPresigned : blob.upload;
     const ext = prepared.blob.type === "image/webp" ? "webp" : "jpg";
@@ -220,8 +229,9 @@ export function useListingPhotoUpload() {
       access: "public",
       handleUploadUrl: `${HOME_HOST || window.location.origin}${API_PREFIX}/market/clubs/${opts.clubId}/photos/upload`,
       headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      abortSignal: opts.signal,
     });
-    const r = await api.market.photoAdd({ clubId: opts.clubId }, { url: stored.url, width: prepared.width, height: prepared.height, bytes: prepared.blob.size });
+    const r = await api.market.photoAdd({ clubId: opts.clubId }, { url: stored.url, width: prepared.width, height: prepared.height, bytes: prepared.blob.size }, { signal: opts.signal });
     return { id: r.id, status: r.status, url: stored.url };
   };
 }

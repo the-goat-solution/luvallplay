@@ -57,6 +57,8 @@ export type ListingCard = {
 };
 
 export type ListingPhoto = {
+  /** The photo's id, for the seller of a player's listing only (market.update's photoIds keep it): never anyone else. */
+  id?: number;
   position: number;
   /** Null for a photo that can't be shown (refused, hidden, deleted). */
   url: string | null;
@@ -72,6 +74,8 @@ export type OwnListing = {
   hidden: boolean;
   /** "waiting": a photo waits for the image check or an admin ("Waiting for a photo check"); "refused": a photo can't be shown. */
   photoCheck: "approved" | "waiting" | "refused";
+  /** The listing's club (its photos are uploaded for it: market.photoUpload, market.photoAdd). */
+  clubId: number;
 };
 
 export type ListingDetail = ListingCard & {
@@ -139,7 +143,7 @@ export const seenSql = (viewer: string, clubs: string, options: { report?: boole
 /** The seller's own listing: every state but a moderator's removal. A club's listing is the club's, not the person's (Admin, Task 6). */
 export const ownSql = (viewer: string) => `(l.seller_player_id = ${viewer} AND l.seller_club_id IS NULL AND NOT l.removed_by_moderation)`;
 
-export const COLUMNS = `l.id, l.title, l.description, l.price_minor, l.currency, l.city, l.sport, l.category, l.condition, l.status, l.renewals,
+export const COLUMNS = `l.id, l.club_id, l.title, l.description, l.price_minor, l.currency, l.city, l.sport, l.category, l.condition, l.status, l.renewals,
   l.terms_version, l.hidden_at, l.seller_club_id, l.seller_player_id, l.created_at, l.expires_at,
   to_char(l.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_at,
   t.name AS club_name, mm.public_id AS seller_public_id, mm.display_name AS seller_name`;
@@ -152,7 +156,7 @@ export const FROM = `FROM market_listings l
 export const isListingId = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 1;
 const iso = (v: unknown) => new Date(v as string | Date).toISOString();
 
-type PhotoRow = { listingId: number; position: number; url: string | null; state: ListingPhoto["state"] };
+type PhotoRow = { listingId: number; position: number; url: string | null; state: ListingPhoto["state"]; photoId?: number };
 
 /**
  * The photos of these listings, read across clubs (market_photo_states), by
@@ -172,6 +176,21 @@ async function photoStates(db: Db, ids: number[], viewerId: number): Promise<Map
     out.set(id, list);
   }
   return out;
+}
+
+/**
+ * The seller's own photos with their ids (so the app can edit the listing and
+ * keep them): the rows of this player's own listing, by position. Rows of
+ * anyone else's listing are never read.
+ */
+async function withPhotoIds(db: Db, listingId: number, sellerId: number, photos: PhotoRow[]): Promise<PhotoRow[]> {
+  const { rows } = await db.query(
+    `SELECT lp.position, lp.photo_id FROM market_listing_photos lp JOIN market_listings l ON l.id = lp.listing_id
+     WHERE lp.listing_id = $1 AND l.seller_player_id = $2 AND l.seller_club_id IS NULL`,
+    [listingId, sellerId],
+  );
+  const ids = new Map(rows.map((r) => [Number(r.position), Number(r.photo_id)]));
+  return photos.map((p) => (ids.has(p.position) ? { ...p, photoId: ids.get(p.position) } : p));
 }
 
 function card(r: Record<string, unknown>, photos: PhotoRow[]): ListingCard {
@@ -203,14 +222,14 @@ function detail(r: Record<string, unknown>, photos: PhotoRow[], asSeller: boolea
   return {
     ...card(r, photos),
     description: String(r.description ?? ""),
-    photos: shown.map(({ position, url, state }) => ({ position, url, state })),
+    photos: shown.map(({ position, url, state, photoId }) => (asSeller && photoId !== undefined ? { id: photoId, position, url, state } : { position, url, state })),
     termsVersion: Number(r.terms_version),
     expiresAt: iso(r.expires_at),
     seller: clubListing || !r.seller_public_id ? null : { publicId: String(r.seller_public_id), displayName: String(r.seller_name) },
     unverified: !clubListing,
     mine: asSeller,
     own: asSeller
-      ? { status: r.status as ListingStatus, renewals: Number(r.renewals), hidden: r.hidden_at !== null && r.hidden_at !== undefined, photoCheck: check }
+      ? { status: r.status as ListingStatus, renewals: Number(r.renewals), hidden: r.hidden_at !== null && r.hidden_at !== undefined, photoCheck: check, clubId: Number(r.club_id) }
       : null,
     reserved: r.status === "committed" || r.status === "sold",
     commitment: asSeller ? null : commitment,
@@ -226,7 +245,7 @@ function detail(r: Record<string, unknown>, photos: PhotoRow[], asSeller: boolea
 export async function sellerView(db: Db, id: number, sellerId: number): Promise<ListingDetail | null> {
   const { rows } = await db.query(`SELECT ${COLUMNS} ${FROM} WHERE l.id = $1`, [id]);
   if (!rows[0]) return null;
-  return detail(rows[0], (await photoStates(db, [id], sellerId)).get(id) ?? [], true);
+  return detail(rows[0], await withPhotoIds(db, id, sellerId, (await photoStates(db, [id], sellerId)).get(id) ?? []), true);
 }
 
 /**
@@ -248,7 +267,8 @@ export async function getListing(db: Db, viewerId: number, id: unknown, { env = 
   );
   const r = rows[0];
   if (!r) return err("not_found");
-  return ok(detail(r, (await photoStates(db, [id], viewerId)).get(id) ?? [], r.mine === true));
+  const photos = (await photoStates(db, [id], viewerId)).get(id) ?? [];
+  return ok(detail(r, r.mine === true ? await withPhotoIds(db, id, viewerId, photos) : photos, r.mine === true));
 }
 
 export type BrowseQuery = { sport?: string; category?: Category; text?: string; city?: string; before?: string; beforeId?: number };

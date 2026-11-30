@@ -297,6 +297,17 @@ describe("the Marketplace's endpoints over HTTP", { skip: !BASE_URL && !REQUIRE_
     assert.deepEqual([(me.json.member as Record<string, unknown>).publicId, me.json.rulesCurrent], [member.publicId, true]);
     const text = JSON.stringify(me.json);
     assert.ok(!text.includes("mia.member") && !text.includes('"playerId"'), text);
+    // Luvallplay's safety contact, for Settings (a club may have the Marketplace and no Social): only when one address is set.
+    const had = process.env.SAFETY_CONTACT_EMAIL;
+    try {
+      process.env.SAFETY_CONTACT_EMAIL = "safety@luvallplay.test";
+      assert.equal((await call("market.me", MIA)).json.safetyContact, "safety@luvallplay.test");
+      delete process.env.SAFETY_CONTACT_EMAIL;
+      assert.equal("safetyContact" in (await call("market.me", MIA)).json, false);
+    } finally {
+      if (had === undefined) delete process.env.SAFETY_CONTACT_EMAIL;
+      else process.env.SAFETY_CONTACT_EMAIL = had;
+    }
   });
 
   test("a suspended person: market.me says so; every other market endpoint is 403 suspended before anything is read; reporting stays open", async () => {

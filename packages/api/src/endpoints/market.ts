@@ -77,7 +77,8 @@ export const marketEndpoints = defineEndpoints("market", {
     rateLimit: { limit: 60, windowMs: MIN },
   },
   // A public question on someone else's listing. Refusals: 400 required, too_long, not_allowed,
-  // 400 own_listing (the person's own listing); 403 not_member; 404 not_found; 429 rate_limited.
+  // 400 own_listing (the person's own listing); 400 club_listing (a club's own listing takes no questions: ask the
+  // club in its inbox); 403 not_member; 404 not_found; 429 rate_limited.
   "market.ask": {
     method: "POST", path: "/market/listings/{id}/questions", auth: "session", scope: "account",
     params: S.marketIdParams, body: S.marketTextRequest, response: S.marketQuestionResponse,

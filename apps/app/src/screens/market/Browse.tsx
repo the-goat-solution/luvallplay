@@ -12,6 +12,7 @@ import { MarketGate, MarketSkeleton } from "./Gate.tsx";
 import { ListingCard } from "./ListingCard.tsx";
 import { marketSearch, searchHasWords, sportName, type MarketMe, type MarketSearch } from "./logic.ts";
 import { useMarketT } from "./words.ts";
+import type { MarketKey } from "@luvallplay/i18n/market";
 
 export default function BrowseScreen() {
   const { t } = useMarketT();
@@ -41,11 +42,16 @@ function Browse({ me }: { me: MarketMe }) {
   };
 
   const listings = browse.data?.pages.flatMap((p) => p.listings) ?? [];
+  const category = search.category ? t(`category_${search.category}` as MarketKey) : null;
   const emptyText = search.q
     ? t("browse_empty_search", { text: search.q })
-    : search.sport
-      ? t("browse_empty", { sport: sportName(search.sport, lang) })
-      : t("browse_empty_any");
+    : category
+      ? search.sport
+        ? t("browse_empty_category_sport", { category, sport: sportName(search.sport, lang) })
+        : t("browse_empty_category", { category })
+      : search.sport
+        ? t("browse_empty", { sport: sportName(search.sport, lang) })
+        : t("browse_empty_any");
 
   return (
     <section className="screen stack market" data-screen="nav_market" data-state={browse.data || shortOnly ? "ready" : browse.isError ? "error" : "loading"}>

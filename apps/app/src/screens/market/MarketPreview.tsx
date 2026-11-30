@@ -2,11 +2,13 @@
 // home-makeover.md §3.5, §4, §5), in the "Across Luvallplay" area, after
 // the club area and its shop. Self-contained, for Home to place:
 // - no Marketplace (or suspended): nothing at all, not even the area;
-// - access, not joined: one sentence and Join;
+// - access, not joined: one sentence and Join; joined under older rules:
+//   that the rules changed, and Read the new rules;
 // - joined, nothing listed: "Nothing listed near you yet" and Sell something;
 // - otherwise the 4 newest listings for the person's sports, as tiles in a
 //   row (scrolling sideways on a phone), then Browse the market and Sell
-//   something;
+//   something. Club listings aren't among them: they are the person's own
+//   clubs' (the club shop is just above); Browse has them, with the badge;
 // - loading: the area's heading and the card's own shape; a failure:
 //   LoadError compact under the heading.
 // The area wears Luvallplay's look (HomeArea kind="across"), whatever the club's.
@@ -57,19 +59,20 @@ export function MarketPreview({ Area }: { Area: ComponentType<{ kind: "across"; 
   }
 
   if (!joined) {
+    const again = me.state === "rules";
     return area(
       <section className="card stack market-preview" aria-labelledby={titleId} data-testid="market-preview">
         {head}
-        <p className="muted">{t("preview_join_body")}</p>
+        <p className="muted">{t(again ? "join_again_intro" : "preview_join_body")}</p>
         <div>
-          <Link to="/market/$id" params={{ id: "join" }} className="button button-primary">{t("preview_join")}</Link>
+          <Link to="/market/$id" params={{ id: "join" }} className="button button-primary">{t(again ? "preview_rules_open" : "preview_join")}</Link>
         </div>
       </section>,
     );
   }
 
   // The newest for the person's sports: browse already keeps to their Marketplace clubs, whose sports they play.
-  const listings = (browse.data?.pages[0]?.listings ?? []).slice(0, SHOWN);
+  const listings = (browse.data?.pages[0]?.listings ?? []).filter((l) => !l.club).slice(0, SHOWN);
   return area(
     <section className="card stack market-preview" aria-labelledby={titleId} data-testid="market-preview">
       {head}

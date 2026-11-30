@@ -5358,6 +5358,10 @@
               "own": {
                 "t": "object",
                 "fields": {
+                  "clubId": {
+                    "t": "number",
+                    "optional": true
+                  },
                   "hidden": {
                     "t": "boolean"
                   },
@@ -5394,6 +5398,10 @@
                 "of": {
                   "t": "object",
                   "fields": {
+                    "id": {
+                      "t": "number",
+                      "optional": true
+                    },
                     "position": {
                       "t": "number"
                     },
@@ -5588,6 +5596,10 @@
               "own": {
                 "t": "object",
                 "fields": {
+                  "clubId": {
+                    "t": "number",
+                    "optional": true
+                  },
                   "hidden": {
                     "t": "boolean"
                   },
@@ -5624,6 +5636,10 @@
                 "of": {
                   "t": "object",
                   "fields": {
+                    "id": {
+                      "t": "number",
+                      "optional": true
+                    },
                     "position": {
                       "t": "number"
                     },
@@ -5794,6 +5810,10 @@
           "rulesVersion": {
             "t": "string"
           },
+          "safetyContact": {
+            "t": "string",
+            "optional": true
+          },
           "uploadMode": {
             "t": "enum",
             "values": [
@@ -5924,6 +5944,10 @@
                 "own": {
                   "t": "object",
                   "fields": {
+                    "clubId": {
+                      "t": "number",
+                      "optional": true
+                    },
                     "hidden": {
                       "t": "boolean"
                     },
@@ -5960,6 +5984,10 @@
                   "of": {
                     "t": "object",
                     "fields": {
+                      "id": {
+                        "t": "number",
+                        "optional": true
+                      },
                       "position": {
                         "t": "number"
                       },
@@ -6338,6 +6366,10 @@
               "own": {
                 "t": "object",
                 "fields": {
+                  "clubId": {
+                    "t": "number",
+                    "optional": true
+                  },
                   "hidden": {
                     "t": "boolean"
                   },
@@ -6374,6 +6406,10 @@
                 "of": {
                   "t": "object",
                   "fields": {
+                    "id": {
+                      "t": "number",
+                      "optional": true
+                    },
                     "position": {
                       "t": "number"
                     },
@@ -6570,6 +6606,10 @@
               "own": {
                 "t": "object",
                 "fields": {
+                  "clubId": {
+                    "t": "number",
+                    "optional": true
+                  },
                   "hidden": {
                     "t": "boolean"
                   },
@@ -6606,6 +6646,10 @@
                 "of": {
                   "t": "object",
                   "fields": {
+                    "id": {
+                      "t": "number",
+                      "optional": true
+                    },
                     "position": {
                       "t": "number"
                     },

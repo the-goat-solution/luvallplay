@@ -4,18 +4,10 @@
 // the listing's page). The whole tile is one link, 44px and more.
 import { Link } from "@tanstack/react-router";
 import { Icon } from "../../components/Icon.tsx";
-import { priceText, type Card } from "./logic.ts";
+import { priceText, safePhoto, type Card } from "./logic.ts";
 import type { MarketT } from "./words.ts";
 
-/** A photo address only when it is https (the store's are): anything else shows the placeholder. */
-export function safePhoto(url: string | null | undefined): string | null {
-  if (!url) return null;
-  try {
-    return new URL(url).protocol === "https:" ? url : null;
-  } catch {
-    return null;
-  }
-}
+export { safePhoto };
 
 export function ListingCard({ listing, t, eager = false }: { listing: Card; t: MarketT; eager?: boolean }) {
   const photo = safePhoto(listing.photoUrl);

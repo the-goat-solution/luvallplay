@@ -107,12 +107,14 @@ export async function listQuestions(db: Db, viewerId: number, listingId: unknown
   return ok(rows.map((r) => question(r, viewerId)));
 }
 
-export type AskError = "not_member" | "required" | "too_long" | "not_allowed" | "not_found" | "own_listing" | "rate_limited";
+export type AskError = "not_member" | "required" | "too_long" | "not_allowed" | "not_found" | "own_listing" | "club_listing" | "rate_limited";
 
 /**
  * Asks a public question on someone else's listing. The words are checked
  * first (`required`, `too_long`, `not_allowed`), which says nothing about
- * the listing; then the listing (`not_found`, `own_listing`); then the
+ * the listing; then the listing (`not_found`, `own_listing`, and
+ * `club_listing`: a club's own listing takes no questions, as nobody can
+ * answer one in public yet; buyers ask the club in its inbox); then the
  * daily cap (`rate_limited`). `state: "held"` in the answer means only the
  * asker sees it for now. `db` must be able to give a connection (the cap's lock).
  */
@@ -125,6 +127,7 @@ export async function ask(db: LockDb, askerId: number, listingId: unknown, body:
   const listing = await loadVisibleListing(db, askerId, listingId, { env });
   if (!listing) return err("not_found");
   if (listing.role === "seller" || listing.sellerId === askerId) return err("own_listing");
+  if (listing.clubListing) return err("club_listing");
   if (!listing.open && listing.status !== "committed") return err("not_found");
   const state = words.held ? "held" : "visible";
   try {

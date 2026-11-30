@@ -89,8 +89,18 @@ function OneListing({ id, me }: { id: string; me: MarketMe }) {
           )}
         </div>
       </div>
-      {/* A club's listing has no one to answer in public yet (Admin answers no questions: Task 6's follow-up), so no box to ask in. */}
-      {!l.club && <Questions listing={l} me={me} joined={joined} t={t} dialogs={dialogs} />}
+      {/* A club's listing has no one to answer in public yet (Admin answers no questions: Task 6's follow-up; the server
+          refuses them, 400 club_listing), so no box to ask in: questions go to the club's inbox. */}
+      {l.club ? (
+        <section className="card stack market-questions" data-testid="club-questions">
+          <p className="muted">{t("club_questions")}</p>
+          <div>
+            <Link to="/inbox/new" className="button">{t("club_questions_open")}</Link>
+          </div>
+        </section>
+      ) : (
+        <Questions listing={l} me={me} joined={joined} t={t} dialogs={dialogs} />
+      )}
     </section>
   );
 }
@@ -110,7 +120,6 @@ function Photos({ listing, t }: { listing: Listing; t: MarketT }) {
       {photos.map((p, i) => (
         <li key={p.position} className={p.state === "approved" ? undefined : "market-photo-waiting"}>
           <img src={safePhoto(p.url) as string} alt={t("photo_of", { n: i + 1, total: photos.length })} loading={i === 0 ? "eager" : "lazy"} decoding="async" />
-          {listing.club && i === 0 && <span className="market-club-badge">{t("club_badge")}</span>}
         </li>
       ))}
     </ul>
@@ -179,6 +188,7 @@ function ContactCard({ listingId, label, t }: { listingId: number; label: string
 function BuyerPanel({ listing, joined, t }: { listing: Listing; joined: boolean; t: MarketT }) {
   const actions = useMarketActions();
   const [asking, setAsking] = useState(false);
+  const [takingBack, setTakingBack] = useState<number | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   const action = buyerAction(listing);
   const committed = (ok: boolean, text: string) => setSaid((ok ? "ok:" : "no:") + text);
@@ -203,7 +213,7 @@ function BuyerPanel({ listing, joined, t }: { listing: Listing; joined: boolean;
       body = (
         <div className="stack-tight">
           <p className="market-state" role="status">
-            <Icon name="calendar" size={18} />
+            <Icon name="inbox" size={18} />
             <strong>{t("act_waiting")}</strong>
           </p>
           <p className="muted small">{t(listing.club ? "act_waiting_body_club" : "act_waiting_body")}</p>
@@ -221,13 +231,19 @@ function BuyerPanel({ listing, joined, t }: { listing: Listing; joined: boolean;
       );
       break;
     case "contact":
-      body = <ContactCard listingId={listing.id} label={listing.club ? t("act_contact_club") : t("act_contact_seller")} t={t} />;
+      body = (
+        <div className="stack-tight">
+          <ContactCard listingId={listing.id} label={listing.club ? t("act_contact_club") : t("act_contact_seller")} t={t} />
+          <div>
+            <button type="button" className="button button-quiet button-small" disabled={actions.withdraw.isPending} onClick={() => setTakingBack(action.commitmentId)}>
+              {t("act_withdraw_confirmed")}
+            </button>
+          </div>
+        </div>
+      );
       break;
     case "reserved":
       body = <p className="market-state"><strong>{t("act_reserved")}</strong></p>;
-      break;
-    case "sold":
-      body = <p className="market-state"><strong>{t("act_sold_out")}</strong></p>;
       break;
     case "ended":
       body = <p className="muted">{t(action.state === "declined" ? "state_declined" : action.state === "released" ? "state_released" : "state_withdrawn")}</p>;
@@ -240,6 +256,27 @@ function BuyerPanel({ listing, joined, t }: { listing: Listing; joined: boolean;
     <div className="stack-tight market-action" data-action={action.kind}>
       {body}
       {said && <p className={said.startsWith("ok:") ? "notice" : "notice notice-error"} role={said.startsWith("ok:") ? "status" : "alert"}>{said.slice(3)}</p>}
+      {takingBack !== null && (
+        <Dialog label={t("act_withdraw_confirmed_q")} onClose={() => setTakingBack(null)}>
+          <p>{t("act_withdraw_confirmed_q")}</p>
+          <div className="actions">
+            <button
+              type="button"
+              className="button button-danger"
+              disabled={actions.withdraw.isPending}
+              onClick={() =>
+                actions.withdraw.mutate(
+                  { commitmentId: takingBack, listingId: listing.id },
+                  { onSuccess: () => { setTakingBack(null); committed(true, t("act_withdrawn_done")); }, onError: (e) => { setTakingBack(null); committed(false, t(errorKey(codeOf(e)))); } },
+                )
+              }
+            >
+              {t("act_withdraw")}
+            </button>
+            <button type="button" className="button" onClick={() => setTakingBack(null)}>{t("cancel")}</button>
+          </div>
+        </Dialog>
+      )}
       {asking && (
         <CommitDialog
           listing={listing}
@@ -295,7 +332,14 @@ function OwnPanel({ listing, t }: { listing: Listing; t: MarketT }) {
       {own.photoCheck === "waiting" && <p className="notice">{t("photo_waiting")}</p>}
       {own.photoCheck === "refused" && <p className="notice notice-error">{t("photo_refused")}</p>}
       {(own.status === "committed" || own.status === "sold") && !own.hidden && <ContactCard listingId={listing.id} label={t("act_contact_buyer")} t={t} />}
-      <div>
+      {/* Committed: no edit (the server answers 409 committed); said here, with the way on. */}
+      {own.status === "committed" && <p className="muted small" data-testid="edit-locked">{t("edit_committed")}</p>}
+      <div className="actions">
+        {(own.status === "active" || own.status === "expired") && !own.hidden && (
+          <Link to="/market/$id" params={{ id: String(listing.id) }} search={{ edit: 1 } as never} className="button button-small" data-testid="market-edit">
+            {t("act_edit")}
+          </Link>
+        )}
         <Link to="/market/$id" params={{ id: "mine" }} className="button button-small">{t("my_listings")}</Link>
       </div>
     </div>

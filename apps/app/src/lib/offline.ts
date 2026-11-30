@@ -82,9 +82,22 @@ export function saveCache(client: QueryClient, storage: KeyValue, getToken: () =
     if (!SAVED.has(String(event.query.queryKey[0]))) return;
     if (!timer) timer = setTimeout(write, delayMs);
   });
+  // Leaving the page (a reload, closing the app, going to the background):
+  // a write still waiting is done now, or the next start opens a copy from
+  // before the last change ("Can't make it" shown undone, the welcome back).
+  const flush = () => {
+    if (!timer) return;
+    clearTimeout(timer);
+    write();
+  };
+  const hidden = () => void (document.visibilityState === "hidden" && flush());
+  if (typeof window !== "undefined") window.addEventListener("pagehide", flush);
+  if (typeof document !== "undefined") document.addEventListener("visibilitychange", hidden);
   return () => {
     unsubscribe();
     if (timer) clearTimeout(timer);
+    if (typeof window !== "undefined") window.removeEventListener("pagehide", flush);
+    if (typeof document !== "undefined") document.removeEventListener("visibilitychange", hidden);
   };
 }
 
@@ -142,10 +155,19 @@ export function enqueue(storage: KeyValue, item: Omit<QueuedAbsence, "kind" | "a
   put(storage, QUEUE_KEY, [...rest, { kind: "absence", at: now, ...item }]);
 }
 
-export function clearOffline(storage: KeyValue): void {
+export function clearOffline(storage: KeyValue, local: Pick<Storage, "length" | "key" | "removeItem"> | undefined = globalThis.localStorage): void {
   storage.remove(CACHE_KEY);
   storage.remove(QUEUE_KEY);
   storage.remove(DROPPED_KEY);
+  // A listing being written (screens/market/ListingForm.tsx keeps it by account): not for the phone's next person.
+  try {
+    for (let i = (local?.length ?? 0) - 1; i >= 0; i--) {
+      const key = local?.key(i);
+      if (key?.startsWith("lp.market.draft.")) local?.removeItem(key);
+    }
+  } catch {
+    // Storage refused: nothing was kept there.
+  }
   changed();
 }
 

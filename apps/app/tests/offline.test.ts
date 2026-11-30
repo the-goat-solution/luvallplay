@@ -241,3 +241,42 @@ test("a club's saved settings show at once but are checked again on every start;
   assert.equal(b.getQueryState(["config", "three-wolves"])?.isInvalidated, true, "and fetched again when a screen uses it");
   assert.equal(b.getQueryState(["me", "three-wolves", ownerOf("token-a")])?.isInvalidated, false);
 });
+
+test("signing out deletes every listing draft kept on the phone (Marketplace), and nothing else of the app's", () => {
+  const disk = new Map<string, string>([["lp.market.draft.12", "{}"], ["lp.market.draft.40", "{}"], ["lp.theme", "dark"], ["other.market.draft.1", "x"]]);
+  const local = {
+    get length() {
+      return disk.size;
+    },
+    key: (i: number) => [...disk.keys()][i] ?? null,
+    removeItem: (k: string) => void disk.delete(k),
+  };
+  clearOffline(memoryStorage(), local);
+  assert.deepEqual([...disk.keys()].sort(), ["lp.theme", "other.market.draft.1"]);
+});
+
+test("leaving the page writes a save still waiting at once (APP17's flake: a reload within the wait opened the copy from before Can't make it)", () => {
+  const storage = memoryStorage();
+  const client = new QueryClient();
+  const listeners = new Map<string, () => void>();
+  const g = globalThis as unknown as { window?: unknown; document?: unknown };
+  const had = { window: g.window, document: g.document };
+  g.window = { addEventListener: (type: string, f: () => void) => listeners.set(type, f), removeEventListener: (type: string) => listeners.delete(type) };
+  g.document = { visibilityState: "visible", addEventListener: (type: string, f: () => void) => listeners.set(`doc:${type}`, f), removeEventListener: (type: string) => listeners.delete(`doc:${type}`) };
+  try {
+    const stop = saveCache(client, storage, () => "token-a", 60_000);
+    client.setQueryData(["me", "three-wolves", ownerOf("token-a")], { absent: true });
+    assert.equal(storage.get("cache"), null, "waiting");
+    listeners.get("pagehide")?.();
+    assert.match(storage.get("cache") ?? "", /"absent":true/, "written as the page goes");
+    client.setQueryData(["me", "three-wolves", ownerOf("token-a")], { absent: false });
+    (g.document as { visibilityState: string }).visibilityState = "hidden";
+    listeners.get("doc:visibilitychange")?.();
+    assert.match(storage.get("cache") ?? "", /"absent":false/, "and as the app goes to the background");
+    stop();
+    assert.equal(listeners.size, 0, "stopping removes the listeners");
+  } finally {
+    g.window = had.window;
+    g.document = had.document;
+  }
+});

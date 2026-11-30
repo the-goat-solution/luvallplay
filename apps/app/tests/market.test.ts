@@ -9,6 +9,15 @@ import { REPORT_REASONS } from "@luvallplay/core/social";
 import { isHomePath, titleKeyForPath } from "../src/lib/nav.ts";
 import {
   buyerAction,
+  draftFromListing,
+  draftKey,
+  editChangesTerms,
+  editPatch,
+  localDay,
+  movePhoto,
+  priceInput,
+  safePhoto,
+  type Listing,
   draftIsEmpty,
   EMPTY_DRAFT,
   errorKey,
@@ -48,7 +57,7 @@ describe("the one primary action of a listing", () => {
   test("I want to buy → Waiting for the seller → Contact seller", () => {
     assert.deepEqual(buyerAction(base), { kind: "want" });
     assert.deepEqual(buyerAction({ ...base, commitment: { id: 7, state: "requested", termsVersion: 1 } }), { kind: "waiting", commitmentId: 7 });
-    assert.deepEqual(buyerAction({ ...base, reserved: true, commitment: { id: 7, state: "confirmed", termsVersion: 1 } }), { kind: "contact" });
+    assert.deepEqual(buyerAction({ ...base, reserved: true, commitment: { id: 7, state: "confirmed", termsVersion: 1 } }), { kind: "contact", commitmentId: 7 }, "an accepted buyer may still take it back");
   });
   test("someone else's accepted buyer: reserved; a request that ended stays ended (once per listing, ever); the seller's own", () => {
     assert.deepEqual(buyerAction({ ...base, reserved: true }), { kind: "reserved" });
@@ -149,3 +158,56 @@ describe("the form", () => {
     assert.ok(!/[&\r\n]/.test(link.slice("mailto:".length)));
   });
 });
+
+describe("editing a listing (Task 7a follow-ups)", () => {
+  const listing = {
+    id: 9, title: "Astrox 88D", description: "Restrung.", priceMinor: 12050, currency: "NZD", category: "racquets", condition: "good", sport: "badminton", city: "Wellington",
+    photos: [
+      { id: 31, position: 1, url: "https://x.public.blob.vercel-storage.com/a.jpg", state: "approved" },
+      { id: 32, position: 2, url: "javascript:alert(1)", state: "waiting" },
+      { id: 33, position: 3, url: null, state: "gone" },
+    ],
+    own: { status: "active", renewals: 0, hidden: false, photoCheck: "waiting", clubId: 1 },
+  } as unknown as Listing;
+
+  test("the form starts from the listing: the price as typed, photos with their ids (none that can't be kept), only https previews", () => {
+    const d = draftFromListing(listing, "en");
+    assert.equal(d.price, "120.50");
+    assert.equal(parsePrice(d.price, "NZD", "en"), 12050);
+    assert.equal(parsePrice(draftFromListing(listing, "vi").price, "NZD", "vi"), 12050);
+    assert.equal(priceInput(5000, "NZD", "en"), "50");
+    assert.equal(priceInput(250000, "VND", "vi"), "250000");
+    assert.deepEqual(d.photos.map((p) => [p.id, p.state, p.preview]), [[31, "approved", "https://x.public.blob.vercel-storage.com/a.jpg"], [32, "needs_review", ""]]);
+    assert.equal(d.clubId, 1);
+  });
+
+  test("only what changed is sent; new terms for the title, words, price, condition or photos (their order too), not for the town or category", () => {
+    const same = { title: "Astrox 88D", description: "Restrung.", priceMinor: 12050, category: "racquets", condition: "good", sport: "badminton", city: "Wellington", photoIds: [31, 32, 33] };
+    assert.deepEqual(editPatch(listing, same), {});
+    assert.deepEqual(editPatch(listing, { ...same, city: "Lower Hutt", category: "other" }), { city: "Lower Hutt", category: "other" });
+    assert.equal(editChangesTerms(editPatch(listing, { ...same, city: null })), false);
+    assert.deepEqual(editPatch(listing, { ...same, photoIds: [32, 31, 33] }), { photoIds: [32, 31, 33] });
+    assert.equal(editChangesTerms({ photoIds: [32, 31] }), true);
+    assert.equal(editChangesTerms({ priceMinor: 1 }), true);
+  });
+
+  test("photos move one place at a time; the ends stay put", () => {
+    assert.deepEqual(movePhoto(["a", "b", "c"], 2, 1), ["a", "c", "b"]);
+    assert.deepEqual(movePhoto(["a", "b", "c"], 0, -1), ["a", "b", "c"]);
+    assert.deepEqual(movePhoto(["a", "b", "c"], 0, 1), ["b", "a", "c"]);
+  });
+
+  test("a draft is kept by account; a saved preview that isn't https is dropped", () => {
+    assert.equal(draftKey(12), "market.draft.12");
+    const d = readDraft(JSON.stringify({ title: "x", photos: [{ key: "k", preview: "javascript:alert(1)", state: "approved", id: 3 }] }));
+    assert.deepEqual(d.photos, [{ key: "k", id: 3, state: "approved", preview: "" }]);
+    assert.equal(safePhoto("http://x.test/a.jpg"), null);
+  });
+
+  test("an expiry is shown on this device's day, not the UTC one", () => {
+    const iso = "2026-12-31T23:30:00.000Z";
+    const d = new Date(iso);
+    assert.equal(localDay(iso), `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`);
+  });
+});
+

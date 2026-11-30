@@ -21,6 +21,7 @@ import { type AccessAsk, AppApiError, type AppSession, fail } from "../app-api";
 import { sql } from "../database";
 import type { Player } from "../player-db";
 import { publicBlobUploadMode } from "../public-blob.ts";
+import { safetyContactOf } from "../social/app-social.ts";
 import { registerSocialPhoto, socialPhotoUploadAnswer } from "../social/photos.ts";
 import { browse, getListing, type BrowseQuery } from "./browse.ts";
 import { commit, confirmBuyer, declineBuyer, releaseBuyer, withdraw } from "./commitments.ts";
@@ -92,6 +93,8 @@ export async function marketMe(access: MarketAccess, player: Player) {
     conditions: [...CONDITIONS],
     // The app's photo picker needs the store's handshake flavour, as the Gallery learns it from photos.list.
     uploadMode: publicBlobUploadMode(),
+    // Luvallplay's published safety contact, for Settings, as social.me gives it (a club may have the Marketplace and no Social).
+    ...safetyContactOf(process.env),
   };
 }
 

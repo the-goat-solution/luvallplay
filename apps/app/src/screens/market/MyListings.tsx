@@ -9,10 +9,11 @@ import { Dialog } from "../../components/Dialog.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { LoadError } from "../../components/LoadError.tsx";
 import { dayLabel } from "../../lib/format.ts";
+import { MARKET_LIMITS } from "@luvallplay/core/marketplace";
 import { codeOf, useMarketActions, useMine, useNotices } from "./data.ts";
 import { MarketGate, MarketSkeleton } from "./Gate.tsx";
 import { safePhoto } from "./ListingCard.tsx";
-import { errorKey, noticeText, priceText, statusClass, type MineListing, type Notice } from "./logic.ts";
+import { errorKey, localDay, noticeText, priceText, statusClass, type MineListing, type Notice } from "./logic.ts";
 import { useMarketT, type MarketT } from "./words.ts";
 import type { MarketKey } from "@luvallplay/i18n/market";
 
@@ -70,6 +71,9 @@ function Mine() {
           ))}
         </ul>
       )}
+      <p className="small">
+        <Link to="/market/$id" params={{ id: "rules" }} data-testid="market-rules-link">{t("rules_link")}</Link>
+      </p>
       {ask && (
         <Dialog label={ask.text} onClose={() => setAsk(null)}>
           <p>{ask.text}</p>
@@ -114,6 +118,8 @@ function MineCard({ listing: l, t, locale, ask, say }: { listing: MineListing; t
   const done = (text: string) => ({ onSuccess: () => say(true, text), onError: (e: unknown) => say(false, t(errorKey(codeOf(e)))) });
   const open = l.commitments.filter((c) => c.state === "requested" || c.state === "confirmed");
   const live = status === "active" || status === "committed";
+  // One buyer at a time: while an accept or a turn-down is on its way, neither can be pressed again.
+  const deciding = actions.confirm.isPending || actions.decline.isPending;
   return (
     <article className="card stack market-mine-card" aria-labelledby={id} data-listing={l.id}>
       <div className="market-mine-head">
@@ -121,7 +127,7 @@ function MineCard({ listing: l, t, locale, ask, say }: { listing: MineListing; t
         <div className="row-text">
           <Link to="/market/$id" params={{ id: String(l.id) }} className="market-mine-title" id={id}>{l.title}</Link>
           <span className="market-price">{priceText(l.priceMinor, l.currency, t)}</span>
-          <span className="muted small">{t("expires", { date: dayLabel(l.expiresAt.slice(0, 10), locale) })}</span>
+          <span className="muted small">{t("expires", { date: dayLabel(localDay(l.expiresAt), locale) })}</span>
         </div>
         <span className={statusClass(status)}>{t(`status_${status}` as MarketKey)}</span>
       </div>
@@ -150,12 +156,20 @@ function MineCard({ listing: l, t, locale, ask, say }: { listing: MineListing; t
                         <button
                           type="button"
                           className="button button-primary button-small"
+                          disabled={deciding}
                           onClick={() => ask({ text: t("mine_confirm_q", { name: c.buyer.displayName }), confirm: t("act_accept"), run: () => actions.confirm.mutate({ commitmentId: c.id, listingId: l.id }, done(t("done_accept"))) })}
                         >
                           {t("act_accept")}
                         </button>
                       )}
-                      <button type="button" className="button button-small" onClick={() => actions.decline.mutate({ commitmentId: c.id, listingId: l.id }, done(t("done_decline")))}>{t("act_decline")}</button>
+                      <button
+                        type="button"
+                        className="button button-small"
+                        disabled={deciding}
+                        onClick={() => ask({ text: t("mine_decline_q", { name: c.buyer.displayName }), confirm: t("act_decline"), danger: true, run: () => actions.decline.mutate({ commitmentId: c.id, listingId: l.id }, done(t("done_decline"))) })}
+                      >
+                        {t("act_decline")}
+                      </button>
                     </span>
                   ) : (
                     <span className="actions">
@@ -176,7 +190,10 @@ function MineCard({ listing: l, t, locale, ask, say }: { listing: MineListing; t
         </div>
       )}
       <div className="actions">
-        {(status === "active" || status === "expired") && own && own.renewals < 3 && !own.hidden && (
+        {(status === "active" || status === "expired") && !own?.hidden && (
+          <Link to="/market/$id" params={{ id: String(l.id) }} search={{ edit: 1 } as never} className="button button-small">{t("act_edit")}</Link>
+        )}
+        {(status === "active" || status === "expired") && own && own.renewals < MARKET_LIMITS.renewals && !own.hidden && (
           <button type="button" className="button button-small" disabled={actions.renew.isPending} onClick={() => actions.renew.mutate(l.id, done(t("done_renew")))}>{t("act_renew")}</button>
         )}
         {live && !own?.hidden && (

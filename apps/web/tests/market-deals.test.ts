@@ -378,6 +378,25 @@ describe("the Marketplace's questions, commitments and contact button", { skip: 
         assert.deepEqual(await confirmBuyer(db, MIA, quinn, opt), OK);
       });
 
+      test("Task 7a follow-up: the seller's listing gives each photo's id (so the app's edit keeps them and can reorder); nobody else ever gets one", async () => {
+        const id = await list(MIA);
+        const second = await photo(MIA);
+        const first = Number((await rows(`SELECT photo_id FROM market_listing_photos WHERE listing_id = $1`, [id]))[0].photo_id);
+        const own = await getListing(db, MIA, id, opt);
+        assert.ok(own.ok);
+        assert.deepEqual(own.value.photos.map((p) => [p.id, p.position]), [[first, 1]]);
+        const theirs = await getListing(db, PETE, id, opt);
+        assert.ok(theirs.ok);
+        assert.deepEqual(theirs.value.photos.map((p) => "id" in p), [false], "a buyer never sees a photo id");
+        // A photo added and put first: the listing has the new order (and so new terms), with both ids.
+        const edited = await updateListing(db, MIA, id, { photoIds: [second, first] }, opt);
+        assert.ok(edited.ok, JSON.stringify(edited));
+        const after = await getListing(db, MIA, id, opt);
+        assert.ok(after.ok);
+        assert.deepEqual(after.value.photos.map((p) => p.id), [second, first]);
+        assert.equal(after.value.termsVersion, 2);
+      });
+
       test("a confirm racing an edit of the terms: either the buyer is confirmed on what they saw and the edit is refused, or the edit wins and the confirm is terms_changed", async () => {
         for (let round = 0; round < 3; round++) {
           await admin.query(`TRUNCATE market_notices, market_commitments, market_listing_photos, market_listings CASCADE`);
@@ -545,6 +564,9 @@ describe("the Marketplace's questions, commitments and contact button", { skip: 
           const made = await createClubListing(db, OLIVIA, 1, await input(), opt);
           assert.ok(made.ok, JSON.stringify(made));
           const id = made.value.id;
+          // Nobody can answer a club's listing in public yet: a question is refused (the app points to the club's inbox), and nothing is written.
+          assert.deepEqual(await ask(db, PETE, id, "Are these the 77 speed?", opt), { ok: false, code: "club_listing" });
+          assert.deepEqual(await rows(`SELECT id FROM market_questions WHERE listing_id = $1`, [id]), []);
           const pete = await committed(PETE, id);
           assert.deepEqual(await rows(`SELECT player_id FROM market_notices WHERE kind = 'wants_to_buy' ORDER BY player_id`), [{ player_id: OLIVIA }, { player_id: ADAM }]);
           // Adam is no longer an admin: the next buyer's notice doesn't reach him.

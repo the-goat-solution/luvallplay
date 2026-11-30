@@ -57,6 +57,11 @@ export const marketMeResponse = z.object({
    * Left out by older servers.
    */
   uploadMode: z.enum(["token", "presigned"]).nullable().optional(),
+  /**
+   * Luvallplay's published safety contact (the SAFETY_CONTACT_EMAIL setting), shown in Settings, as social.me
+   * gives it. Left out when the deployment hasn't set one address, and by older servers.
+   */
+  safetyContact: z.string().optional(),
 });
 
 /**
@@ -96,8 +101,11 @@ const commitState = z.enum(["requested", "confirmed", "declined", "withdrawn", "
 /** One listing, as this person sees it. */
 export const marketListing = marketListingCard.extend({
   description: z.string(),
-  /** Only the seller ever sees a photo that isn't "approved" ("Waiting for a photo check"). */
-  photos: z.array(z.object({ position: z.number().int(), url: z.string().nullable(), state: z.enum(["approved", "waiting", "gone"]) })),
+  /**
+   * Only the seller ever sees a photo that isn't "approved" ("Waiting for a photo check"). `id`: the photo's
+   * id, given to the seller of a player's own listing only (send it back in market.update's photoIds to keep it).
+   */
+  photos: z.array(z.object({ id: z.number().int().optional(), position: z.number().int(), url: z.string().nullable(), state: z.enum(["approved", "waiting", "gone"]) })),
   /** What a buyer commits to: send it back with market.commit. */
   termsVersion: z.number().int(),
   expiresAt: z.string(),
@@ -113,6 +121,8 @@ export const marketListing = marketListingCard.extend({
       renewals: z.number().int(),
       hidden: z.boolean(),
       photoCheck: z.enum(["approved", "waiting", "refused"]),
+      /** The listing's club: an edit's new photos are uploaded for it (market.photoUpload, market.photoAdd). */
+      clubId: z.number().int().optional(),
     })
     .nullable(),
   /** A buyer is confirmed (or it sold): nobody else can commit. */

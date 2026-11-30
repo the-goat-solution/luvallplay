@@ -3321,17 +3321,21 @@ describe("APP · accessibility and the page's rules", () => {
 
   test("APP51 · a payment that didn't go through shows on Home, with the way to fix it; a healthy membership shows nothing there", async () => {
     const { context } = await signedIn(PEOPLE.member.email, { bypassCSP: true });
-    const page = await context.newPage();
+    let page = await context.newPage();
     await page.goto(`${APP}/home`);
     await page.waitForSelector(ME_READY);
     assert.equal(await page.locator(".alert").count(), 0, "an active membership that renews: nothing to do");
-    await context.route(`${api}/clubs/three-wolves/me`, async (route) => {
+    await context.close();
+    // A payment that didn't go through, from a fresh start (a reload would open Me from the copy just saved on the device).
+    const failed = await signedIn(PEOPLE.member.email, { bypassCSP: true });
+    await failed.context.route(`${api}/clubs/three-wolves/me`, async (route) => {
       if (route.request().method() === "OPTIONS") return route.fallback();
       const response = await route.fetch();
       const json = await response.json();
       return route.fulfill({ response, json: { ...json, membership: { ...json.membership, status: "past_due" } } });
     });
-    await page.reload();
+    page = await failed.context.newPage();
+    await page.goto(`${APP}/home`);
     await page.waitForSelector(ME_READY);
     const alert = page.getByRole("alert").filter({ hasText: "Your last payment didn't go through" });
     await alert.waitFor();
@@ -3339,7 +3343,7 @@ describe("APP · accessibility and the page's rules", () => {
     await page.addScriptTag({ content: axeSource });
     const axe = await page.evaluate(() => window.axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] }));
     assert.deepEqual(axe.violations.map((v) => `${v.id} ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`), []);
-    await context.close();
+    await failed.context.close();
   });
 
   test("APP14 · the built page carries a strict Content-Security-Policy that names only the API host, Stripe's, the tracker's models and the photo store", async () => {
@@ -4582,6 +4586,9 @@ describe("APP · the Marketplace", () => {
       // A store connected (stood in for): market.me says how to upload, the handshake, the store's upload API, and registering.
       const handshakes = [];
       const added = [];
+      // What the image check answers next, and whether the store's upload hangs (a stalled upload, stopped by hand).
+      let checkSays = "approved";
+      let stall = false;
       const cors = { ...CORS, "access-control-allow-methods": "GET, POST, DELETE, OPTIONS" };
       await context.route(`${api}/market/me`, async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
@@ -4599,6 +4606,7 @@ describe("APP · the Marketplace", () => {
         const r = route.request();
         const open = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "PUT, POST, OPTIONS", "access-control-expose-headers": "*" };
         if (r.method() === "OPTIONS") return route.fulfill({ status: 204, headers: open });
+        if (stall) return; // never answered: the page's Stop (or its time limit) ends it
         const pathname = new URL(r.url()).searchParams.get("pathname");
         const url = `${STORE}/${pathname}`;
         return route.fulfill({ status: 200, headers: { ...open, "content-type": "application/json" }, body: JSON.stringify({ url, downloadUrl: `${url}?download=1`, pathname, contentType: "image/webp", contentDisposition: "inline" }) });
@@ -4607,6 +4615,8 @@ describe("APP · the Marketplace", () => {
         const r = route.request();
         if (r.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
         const body = r.postDataJSON();
+        if (checkSays === "down") return route.fulfill({ status: 503, headers: { ...cors, "content-type": "application/json" }, body: '{"error":"unavailable"}' });
+        if (checkSays !== "approved") return route.fulfill({ status: 200, headers: { ...cors, "content-type": "application/json" }, body: JSON.stringify({ id: 990000 + added.length, status: checkSays }) });
         added.push(body);
         const id = (await db.query(`INSERT INTO player_photos (tenant_id, player_id, purpose, status, original_url, display_url, thumb_url, width, height, bytes) VALUES (1, $1, 'market', 'approved', $2, $2, $2, $3, $4, $5) RETURNING id`, [miaId, body.url, body.width, body.height, body.bytes])).rows[0].id;
         return route.fulfill({ status: 200, headers: { ...cors, "content-type": "application/json" }, body: JSON.stringify({ id, status: "approved" }) });
@@ -4682,6 +4692,35 @@ describe("APP · the Marketplace", () => {
       await page.getByLabel("Title").waitFor();
       assert.equal(await page.getByLabel("Title").inputValue(), "Call me on 021 555 0100");
       assert.equal(await page.locator('.market-form-photo[data-state="approved"]').count(), 2);
+      // A photo the check holds back says so; one it refuses can't be used (and isn't sent); both can be taken off.
+      const one = (name) => [{ name, mimeType: "image/png", buffer: picture }];
+      checkSays = "needs_review";
+      await page.getByTestId("market-photo-library").setInputFiles(one("racquet-box.png"));
+      await page.locator(".market-form-photo").nth(2).getByText("Waiting for a photo check").waitFor();
+      await page.getByRole("button", { name: "Remove photo 3" }).click();
+      checkSays = "rejected";
+      await page.getByTestId("market-photo-library").setInputFiles(one("racquet-other.png"));
+      await page.locator(".market-form-photo").nth(2).getByText("Can't be used").waitFor();
+      await page.getByRole("button", { name: "Remove photo 3" }).click();
+      // A stalled upload doesn't lock the form: the rest still works, Stop ends it, and Try again sends the same file.
+      checkSays = "approved";
+      stall = true;
+      await page.getByTestId("market-photo-library").setInputFiles(one("racquet-strings.png"));
+      await page.locator('.market-form-photo[data-state="uploading"]').waitFor();
+      assert.equal(await page.getByLabel("Title").isEditable(), true);
+      assert.equal(await page.getByRole("button", { name: "Choose photos" }).isEnabled(), true);
+      await page.getByRole("button", { name: "Stop uploading photo 3" }).click();
+      assert.equal(await page.locator(".market-form-photo").count(), 2, "stopped and taken off");
+      // One that fails (the check can't be reached) keeps its file: Try again sends it again.
+      stall = false;
+      checkSays = "down";
+      await page.getByTestId("market-photo-library").setInputFiles(one("racquet-strings.png"));
+      await page.locator(".market-form-photo").nth(2).getByText("Didn't upload").waitFor();
+      checkSays = "approved";
+      await page.getByRole("button", { name: "Try photo 3 again" }).click();
+      await page.waitForFunction(() => document.querySelectorAll('.market-form-photo[data-state="approved"]').length === 3);
+      await page.getByRole("button", { name: "Remove photo 3" }).click();
+      added.pop();
       await page.getByRole("button", { name: "List it" }).click();
       // The server's refusal, under the title it belongs to.
       const titleHint = page.getByLabel("Title");
@@ -4733,9 +4772,9 @@ describe("APP · the Marketplace", () => {
       // Price first, then title, then town.
       assert.deepEqual((await tile(racquet).innerText()).split("\n").map((s) => s.trim()).filter(Boolean), ["$150", racquet.title, "Hamilton"]);
 
-      // Filters: a category with nothing in it says so and offers one button; the address keeps them.
+      // Filters: a category with nothing in it says so, naming it, and offers one button; the address keeps them.
       await page.getByRole("group", { name: "Category" }).getByRole("button", { name: "Bags" }).click();
-      await page.getByTestId("market-empty").getByRole("heading", { name: "Nothing listed near you yet" }).waitFor();
+      await page.getByTestId("market-empty").getByRole("heading", { name: "Nothing listed in Bags near you yet" }).waitFor();
       await page.getByTestId("market-empty").getByRole("link", { name: "List something" }).waitFor();
       assert.match(page.url(), /category=bags/);
       await page.getByRole("group", { name: "Category" }).getByRole("button", { name: "Racquets" }).click();
@@ -4868,7 +4907,9 @@ describe("APP · the Marketplace", () => {
       await page.waitForSelector(READY);
       await page.locator(".market-detail-head").getByRole("button", { name: "More actions" }).click();
       await page.getByRole("menuitem", { name: "Block Cora Sells" }).click();
+      const blockSent = page.waitForRequest((r) => /\/moderation\/blocks\/[^/]+$/.test(r.url()) && r.method() === "PUT");
       await page.getByRole("dialog", { name: "Block Cora Sells?" }).getByRole("button", { name: "Block", exact: true }).click();
+      assert.equal(decodeURIComponent((await blockSent).url().split("/").pop()), sellerOf.publicId, "blocked by her Marketplace id");
       await page.getByRole("heading", { name: "You blocked Cora Sells." }).waitFor();
       assert.equal(await page.evaluate(() => document.activeElement?.textContent), "You blocked Cora Sells.", "focus on what happened");
       const blocked = (await db.query(`SELECT count(*)::int AS n FROM user_blocks WHERE blocker_id = $1 AND blocked_id = $2`, [await idOf(PEOPLE.player.email), await idOf(PEOPLE.coach.email)])).rows[0].n;
@@ -4877,8 +4918,37 @@ describe("APP · the Marketplace", () => {
       await page.goto(`${APP}/market`);
       await page.waitForSelector(READY);
       assert.equal(await page.locator(`a[data-listing="${coras.id}"]`).count(), 0, "her listings leave browse");
+
+      // Marketplace only (Social off for the club): My profile still has Blocked people, by her Marketplace name, with Unblock;
+      // Luvallplay's safety contact (from market.me); and the Marketplace rules to read again.
+      await db.query(`UPDATE tenant_modules SET enabled = FALSE WHERE tenant_id = 1 AND module_id = 'social'`);
+      await page.goto(`${APP}/profile`);
+      const blockedCard = page.locator("section.card", { has: page.getByRole("heading", { name: "Blocked people" }) });
+      await blockedCard.getByRole("button", { name: "Show the people you blocked" }).click();
+      await blockedCard.getByText("Cora Sells").waitFor();
+      const safety = page.locator("section.card", { has: page.getByRole("heading", { name: "Report a safety concern" }) });
+      assert.equal(await safety.getByRole("link", { name: "Email safety@e2e.test" }).getAttribute("href"), "mailto:safety@e2e.test");
+      await blockedCard.getByRole("button", { name: "Unblock" }).click();
+      await blockedCard.getByRole("status").filter({ hasText: "Cora Sells is unblocked." }).waitFor();
+      await blockedCard.getByText("You haven't blocked anyone. To block someone, open the menu on their listing or question.").waitFor();
+      assert.equal((await db.query(`SELECT count(*)::int AS n FROM user_blocks WHERE blocker_id = $1`, [await idOf(PEOPLE.player.email)])).rows[0].n, 0);
+      await page.getByTestId("settings-market-rules").click();
+      await page.waitForURL(`${APP}/market/rules`);
+      await page.getByTestId("market-rules").getByRole("heading", { name: "Contact details stay out" }).waitFor();
+      await page.goto(`${APP}/market`);
+      await page.waitForSelector(READY);
+      await page.locator(`a[data-listing="${coras.id}"]`).waitFor();
+
+      // An accepted buyer may still change their mind: asked once, then the listing is for sale again.
+      await page.goto(`${APP}/market/${listing.id}`);
+      await page.waitForSelector(READY);
+      await page.getByRole("button", { name: "I don't want it any more" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Take back my request" }).click();
+      await page.getByRole("status").filter({ hasText: "Request taken back." }).waitFor();
+      assert.equal((await db.query(`SELECT status FROM market_listings WHERE id = $1`, [listing.id])).rows[0].status, "active");
       assert.deepEqual(problems.filter((p) => !/Failed to load resource/i.test(p)), []);
     } finally {
+      await db.query(`UPDATE tenant_modules SET enabled = TRUE WHERE tenant_id = 1 AND module_id = 'social'`);
       await db.query(`DELETE FROM user_blocks WHERE blocker_id = $1`, [await idOf(PEOPLE.player.email)]);
       await marketOn(false);
       await mia.context.close();
@@ -4896,7 +4966,7 @@ describe("APP · the Marketplace", () => {
       const asked = marketRequests(page);
       const code = [];
       page.on("request", (r) => {
-        if (/\/assets\/(MarketPreview|Page|Browse|ListingDetail|ListingForm|MyListings|JoinMarket|Entry|ListingCard)-[\w-]+\.js$/.test(r.url())) code.push(r.url());
+        if (/\/assets\/(MarketPreview|Page|Browse|ListingDetail|ListingForm|EditListing|MarketRules|MyListings|JoinMarket|Entry|ListingCard)-[\w-]+\.js$/.test(r.url())) code.push(r.url());
       });
       await page.goto(`${APP}/home`);
       await page.waitForSelector(ME_READY);
@@ -4907,7 +4977,8 @@ describe("APP · the Marketplace", () => {
       await page.goto(`${APP}/profile`);
       await page.waitForSelector("text=Signed in as");
       assert.equal(await page.getByText("My listings").count(), 0);
-      for (const path of ["/market", "/market/new", "/market/mine", "/market/join", "/market/42"]) {
+      assert.deepEqual(code, [], "Home and My profile fetch none of it, not even the small Page chunk");
+      for (const path of ["/market", "/market/new", "/market/mine", "/market/join", "/market/42", "/market/rules", "/market/42?edit=1"]) {
         await page.goto(`${APP}${path}`);
         await page.waitForURL(`${APP}/home`);
         await page.waitForSelector(ME_READY);
@@ -4959,6 +5030,11 @@ describe("APP · the Marketplace", () => {
       await servePictures(pete.context);
       const page = await pete.context.newPage();
       const problems = watch(page);
+      // Home's "From players" leaves the club's own listings to Browse (the club shop is just above it).
+      await page.goto(`${APP}/home`);
+      await page.waitForSelector(ME_READY);
+      await page.getByTestId("market-preview").getByRole("link", { name: "Sell something" }).waitFor();
+      assert.equal(await page.getByTestId("market-preview").locator(`a[data-listing="${id}"]`).count(), 0);
       await page.goto(`${APP}/market`);
       await page.waitForSelector(READY);
       const tile = page.locator(`.market-grid a[data-listing="${id}"]`);
@@ -4969,6 +5045,10 @@ describe("APP · the Marketplace", () => {
       await page.getByText("Listed by the club. You pay the club directly; nothing goes through Luvallplay.").waitFor();
       assert.equal(await page.getByTestId("market-unverified").count(), 0, "no unverified-seller notice on a club's listing");
       assert.equal(await page.getByRole("menuitem", { name: /^Block/ }).count(), 0);
+      assert.equal(await page.locator(".market-detail .market-club-badge").count(), 1, "the Club badge once");
+      // Nobody answers a club's listing in public yet: questions go to the club's inbox (the server refuses them too).
+      assert.equal(await page.getByTestId("club-questions").getByRole("link", { name: "Write to the club" }).getAttribute("href"), "/inbox/new");
+      assert.equal((await call("POST", `/market/listings/${id}/questions`, pete.token, { body: "Are these the 77 speed?" })).json.error, "club_listing");
       await page.getByRole("button", { name: "I want to buy" }).click();
       // A club's listing: the buyer's email goes to the club's owners and admins, and they get the club's address.
       await page.getByRole("dialog").getByTestId("commit-email").filter({ hasText: "If the club accepts, its owners and admins get your email address, and you get the club's contact address." }).waitFor();
@@ -4996,6 +5076,126 @@ describe("APP · the Marketplace", () => {
       await db.query(`UPDATE tenants SET terms = $1::jsonb WHERE id = 1`, [JSON.stringify(terms)]);
       await marketOn(false);
       await owner.context.close();
+      await pete.context.close();
+    }
+  });
+
+  test("APP76 · editing a listing in the app: the form filled from it, a photo moved to the cover and the price changed make new terms (a waiting buyer is told); a town alone doesn't; a listing with an accepted buyer says why it can't be changed", async () => {
+    await resetMarket([PEOPLE.member.email, PEOPLE.player.email]);
+    await marketOn(true);
+    const mia = await signedIn(PEOPLE.member.email);
+    const pete = await signedIn(PEOPLE.player.email);
+    try {
+      await joinAs(mia.token, "Racquet Rae");
+      await joinAs(pete.token, "Pete Buys");
+      const [first, second] = [await photoRow(PEOPLE.member.email), await photoRow(PEOPLE.member.email)];
+      const listing = await listAs(mia.token, PEOPLE.member.email, { title: "Victor Thruster K, 3U", photoIds: [first, second] });
+      assert.deepEqual(listing.photos.map((p) => p.id), [first, second], "the seller gets each photo's id");
+      const asked = await call("POST", `/market/listings/${listing.id}/commitments`, pete.token, { termsVersion: 1, consentToShareEmail: true });
+      assert.equal(asked.status, 201, JSON.stringify(asked.json));
+      assert.equal((await call("GET", `/market/listings/${listing.id}`, pete.token)).json.listing.photos.some((p) => "id" in p), false, "a buyer never does");
+      await servePictures(mia.context);
+      const page = await mia.context.newPage();
+      const problems = watch(page);
+      await page.goto(`${APP}/market/${listing.id}`);
+      await page.waitForSelector(READY);
+      await page.getByTestId("market-edit").click();
+      await page.waitForURL(`${APP}/market/${listing.id}?edit=1`);
+      await page.getByRole("heading", { name: "Edit listing" }).waitFor();
+      await page.getByTestId("form-edit-terms").waitFor();
+      assert.equal(await page.getByLabel("Title").inputValue(), "Victor Thruster K, 3U");
+      assert.equal(await page.getByLabel("Price (NZD)").inputValue(), "150");
+      assert.equal(await page.locator(".market-form-photo").count(), 2);
+      // The second photo becomes the cover; the price goes down.
+      await page.getByRole("button", { name: "Move photo 2 earlier" }).click();
+      assert.deepEqual(await page.locator(".market-form-photo").evaluateAll((els) => els.map((e) => Number(e.dataset.photo))), [second, first]);
+      await page.getByLabel("Price (NZD)").fill("140");
+      const saved = page.waitForRequest((r) => r.url().endsWith(`/market/listings/${listing.id}`) && r.method() === "PATCH");
+      await page.getByRole("button", { name: "Save" }).click();
+      assert.deepEqual((await saved).postDataJSON(), { priceMinor: 14000, photoIds: [second, first] }, "only what changed");
+      await page.waitForURL(`${APP}/market/${listing.id}`);
+      await page.waitForSelector(READY);
+      await page.getByText("$140", { exact: true }).first().waitFor();
+      const row = async () => (await db.query(`SELECT price_minor, terms_version, city FROM market_listings WHERE id = $1`, [listing.id])).rows[0];
+      assert.deepEqual(await row(), { price_minor: 14000, terms_version: 2, city: "Hamilton" });
+      const order = (await db.query(`SELECT photo_id FROM market_listing_photos WHERE listing_id = $1 ORDER BY position`, [listing.id])).rows.map((r) => r.photo_id);
+      assert.deepEqual(order, [second, first]);
+      assert.equal((await db.query(`SELECT state FROM market_commitments WHERE listing_id = $1`, [listing.id])).rows[0].state, "withdrawn", "the waiting buyer's request is taken back");
+      assert.equal((await db.query(`SELECT count(*)::int AS n FROM market_notices WHERE player_id = $1 AND kind = 'terms_changed'`, [await idOf(PEOPLE.player.email)])).rows[0].n, 1);
+
+      // The town alone: no new terms. From My listings' Edit.
+      await page.goto(`${APP}/market/mine`);
+      await page.waitForSelector(READY);
+      await page.locator(`article[data-listing="${listing.id}"]`).getByRole("link", { name: "Edit" }).click();
+      await page.getByLabel("Town or city").fill("Cambridge");
+      await page.getByRole("button", { name: "Save" }).click();
+      await page.waitForURL(`${APP}/market/${listing.id}`);
+      await page.waitForSelector(READY);
+      assert.deepEqual(await row(), { price_minor: 14000, terms_version: 2, city: "Cambridge" });
+
+      // A buyer accepted: the listing can't be changed, and the page says why where Edit was.
+      const other = await signedIn(PEOPLE.coach.email);
+      try {
+        await resetMarket([PEOPLE.coach.email]);
+        await joinAs(other.token, "Cora Buys");
+        const c = await call("POST", `/market/listings/${listing.id}/commitments`, other.token, { termsVersion: 2, consentToShareEmail: true });
+        assert.equal((await call("POST", `/market/commitments/${c.json.commitment.id}/confirm`, mia.token)).status, 200);
+      } finally {
+        await other.context.close();
+      }
+      await page.reload();
+      await page.waitForSelector(READY);
+      await page.getByTestId("market-own").getByTestId("edit-locked").filter({ hasText: "You accepted a buyer, so this listing can't be changed now." }).waitFor();
+      assert.equal(await page.getByTestId("market-edit").count(), 0);
+      await page.goto(`${APP}/market/${listing.id}?edit=1`);
+      await page.getByTestId("edit-locked").waitFor();
+      assert.equal(await page.getByLabel("Title").count(), 0, "no form");
+      assert.equal((await call("PATCH", `/market/listings/${listing.id}`, mia.token, { city: "Te Awamutu" })).json.error, "committed", "the server agrees");
+      assert.deepEqual(problems.filter((p) => !/Failed to load resource/i.test(p)), []);
+    } finally {
+      await resetMarket([PEOPLE.coach.email]);
+      await marketOn(false);
+      await mia.context.close();
+      await pete.context.close();
+    }
+  });
+
+  test("APP77 · a person a moderator paused on the Marketplace: no \"From players\" on Home, every Marketplace page says it is paused (with the way Home); once lifted, it is all back", async () => {
+    await resetMarket([PEOPLE.member.email, PEOPLE.player.email]);
+    await marketOn(true);
+    const mia = await signedIn(PEOPLE.member.email);
+    const pete = await signedIn(PEOPLE.player.email);
+    const peteId = await idOf(PEOPLE.player.email);
+    try {
+      await joinAs(mia.token, "Racquet Rae");
+      await joinAs(pete.token, "Pete Buys");
+      const listing = await listAs(mia.token, PEOPLE.member.email, { title: "Yonex shuttles, a tube" });
+      await db.query(`INSERT INTO player_suspensions (player_id, scope, reason_code) VALUES ($1, 'market', 'e2e')`, [peteId]);
+      const page = await pete.context.newPage();
+      const problems = watch(page);
+      const asked = page.waitForResponse((r) => r.url().endsWith("/market/me"));
+      await page.goto(`${APP}/home`);
+      await page.waitForSelector(ME_READY);
+      assert.equal((await (await asked).json()).access, "suspended");
+      await page.waitForTimeout(300);
+      assert.equal(await page.getByTestId("market-preview").count(), 0);
+      assert.equal(await page.getByText("Across Luvallplay").count(), 0, "no area at all");
+      for (const path of ["/market", `/market/${listing.id}`, "/market/new", "/market/mine"]) {
+        await page.goto(`${APP}${path}`);
+        await page.locator('[data-screen="nav_market"][data-state="suspended"]').getByRole("heading", { name: "Your Marketplace access is paused" }).waitFor();
+      }
+      await page.getByRole("link", { name: "Home" }).last().click();
+      await page.waitForSelector(ME_READY);
+      // Lifted: Home's card and the listing are back.
+      await db.query(`INSERT INTO player_suspensions (player_id, action, scope, reason_code) VALUES ($1, 'unsuspend', 'market', 'e2e')`, [peteId]);
+      await page.goto(`${APP}/market/${listing.id}`);
+      await page.waitForSelector(READY);
+      await page.getByRole("button", { name: "I want to buy" }).waitFor();
+      assert.deepEqual(problems.filter((p) => !/Failed to load resource|403/i.test(p)), []);
+    } finally {
+      await db.query(`DELETE FROM player_suspensions WHERE player_id = $1`, [peteId]);
+      await marketOn(false);
+      await mia.context.close();
       await pete.context.close();
     }
   });

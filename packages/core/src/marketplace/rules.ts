@@ -1,7 +1,8 @@
 // The Marketplace's listing rules (Marketplace plan, Task 1): limits, the
 // lists a listing picks from, checking a listing, questions and answers, the
 // town, and reading a typed price. Pure: no I/O.
-import { CURRENCY_EXPONENT, isCurrency, toMinor, type Currency } from "../money.ts";
+import { CURRENCY_EXPONENT, isCurrency, type Currency } from "../money.ts";
+import { toMinor } from "../money-parse.ts";
 import { cleanText } from "../social/rules.ts";
 import { screenText, type WordLists } from "../social/screen.ts";
 import { foldForSearch } from "../text-fold.ts";

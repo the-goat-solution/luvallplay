@@ -5,6 +5,7 @@
 import type { ResponseOf } from "@luvallplay/api/contract";
 import { market, type MarketKey } from "@luvallplay/i18n/market";
 import { cleanText } from "@luvallplay/core/social";
+import { CURRENCY_EXPONENT, type Currency } from "@luvallplay/core/money";
 import { money } from "../../lib/format.ts";
 import type { ReportReason } from "../social/logic.ts";
 
@@ -61,15 +62,15 @@ export type BuyerAction =
   | { kind: "own" }
   | { kind: "want" }
   | { kind: "waiting"; commitmentId: number }
-  | { kind: "contact" }
+  | { kind: "contact"; commitmentId: number }
   | { kind: "reserved" }
-  | { kind: "sold" }
   | { kind: "ended"; state: "declined" | "withdrawn" | "released" };
 
 export function buyerAction(l: Pick<Listing, "mine" | "reserved" | "commitment"> & { own?: Listing["own"] }): BuyerAction {
   if (l.mine) return { kind: "own" };
   const c = l.commitment;
-  if (c?.state === "confirmed") return { kind: "contact" };
+  // Accepted: contact the seller, or take it back (a confirmed buyer may withdraw; the listing is for sale again).
+  if (c?.state === "confirmed") return { kind: "contact", commitmentId: c.id };
   if (c?.state === "requested") return { kind: "waiting", commitmentId: c.id };
   if (c) return { kind: "ended", state: c.state };
   // A listing anyone else may open but nobody new can commit to: a buyer is confirmed (or it sold).
@@ -96,7 +97,7 @@ const ERROR_KEYS = new Set([
   "photos_required", "too_many_photos", "banned_item", "not_allowed", "city_invalid", "photo_not_found", "invalid", "not_found", "committed",
   "renewals_used", "taken", "terms_changed", "rate_limited", "not_member", "suspended", "already", "not_active", "too_many_open",
   "consent_required", "own_listing", "required", "too_long", "already_answered", "adult_required", "name_required", "name_too_long",
-  "rules_outdated",
+  "rules_outdated", "club_listing",
 ]);
 
 export function errorKey(code: string | undefined): MarketKey {
@@ -122,6 +123,33 @@ export function noticeText(n: Pick<Notice, "kind" | "title">, t: MarketT): strin
     default:
       return title;
   }
+}
+
+/** A photo address only when it is https (the store's are): anything else shows the placeholder. */
+export function safePhoto(url: string | null | undefined): string | null {
+  if (!url) return null;
+  try {
+    return new URL(url).protocol === "https:" ? url : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A date and time from the API as the day it is on this device ("2026-12-31"), for dayLabel: not the UTC day. */
+export function localDay(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso.slice(0, 10);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/** A price in minor units as the form's field shows it, so parsePrice reads it back the same ("120", "120.50"; "120,50" in Vietnamese). */
+export function priceInput(priceMinor: number, currency: string, lang: "en" | "vi"): string {
+  const exp = CURRENCY_EXPONENT[currency as Currency] ?? 2;
+  const unit = 10 ** exp;
+  const whole = Math.trunc(priceMinor / unit);
+  const fraction = priceMinor % unit;
+  return fraction === 0 ? String(whole) : `${whole}${lang === "vi" ? "," : "."}${String(fraction).padStart(exp, "0")}`;
 }
 
 /** A photo on the form: being prepared and uploaded, waiting for the check, ready, or refused. */
@@ -154,7 +182,10 @@ export function readDraft(raw: string | null): Draft {
     const d = JSON.parse(raw) as Partial<Draft>;
     const str = (v: unknown) => (typeof v === "string" ? v.slice(0, 4000) : "");
     const photos = Array.isArray(d.photos)
-      ? d.photos.filter((p): p is FormPhoto => !!p && typeof p.key === "string" && typeof p.preview === "string" && Number.isSafeInteger(p.id) && (p.state === "approved" || p.state === "needs_review")).slice(0, 6)
+      ? d.photos
+          .filter((p): p is FormPhoto => !!p && typeof p.key === "string" && typeof p.preview === "string" && Number.isSafeInteger(p.id) && (p.state === "approved" || p.state === "needs_review"))
+          .slice(0, 6)
+          .map((p) => ({ key: p.key, id: p.id, state: p.state, preview: safePhoto(p.preview) ?? "" }))
       : [];
     return {
       clubId: Number.isSafeInteger(d.clubId) ? (d.clubId as number) : null,
@@ -174,4 +205,70 @@ export function readDraft(raw: string | null): Draft {
 
 export function draftIsEmpty(d: Draft): boolean {
   return !d.title && !d.price && !d.category && !d.condition && !d.city && !d.description && d.photos.length === 0;
+}
+
+/** Where a draft is kept on this phone: by the account (a shared phone's next person never sees it); signing out deletes every one (lib/offline.ts). */
+export const draftKey = (playerId: number) => `market.draft.${playerId}`;
+
+/**
+ * The form's fields for editing a listing, from the listing as its seller
+ * sees it (photos with their ids; one without an id, or refused, can't be
+ * kept and is left off).
+ */
+export function draftFromListing(l: Listing, lang: "en" | "vi"): Draft {
+  const photos: FormPhoto[] = l.photos.flatMap((p) =>
+    p.id === undefined || p.state === "gone" ? [] : [{ key: `listing-${p.id}`, preview: safePhoto(p.url) ?? "", state: p.state === "waiting" ? ("needs_review" as const) : ("approved" as const), id: p.id }],
+  );
+  return {
+    clubId: l.own?.clubId ?? null,
+    title: l.title,
+    price: priceInput(l.priceMinor, l.currency, lang),
+    category: l.category,
+    condition: l.condition,
+    sport: l.sport,
+    city: l.city ?? "",
+    description: l.description,
+    photos,
+  };
+}
+
+/** A listing's editable fields, as market.update takes them. */
+export type ListingFields = { title: string; description: string; priceMinor: number; category: string; condition: string; sport: string; city: string | null; photoIds: number[] };
+
+/**
+ * Only what changed (market.update takes each field on its own): the server
+ * makes new terms when the title, description, price, condition or photos
+ * change (their order too), which takes back waiting buyers' requests.
+ */
+export function editPatch(l: Listing, next: ListingFields): Partial<ListingFields> {
+  const before: ListingFields = {
+    title: l.title,
+    description: l.description,
+    priceMinor: l.priceMinor,
+    category: l.category,
+    condition: l.condition,
+    sport: l.sport,
+    city: l.city,
+    photoIds: l.photos.flatMap((p) => (p.id === undefined ? [] : [p.id])),
+  };
+  const patch: Partial<ListingFields> = {};
+  for (const k of Object.keys(next) as (keyof ListingFields)[]) {
+    const same = k === "photoIds" ? next.photoIds.length === before.photoIds.length && next.photoIds.every((id, i) => id === before.photoIds[i]) : next[k] === before[k];
+    if (!same) Object.assign(patch, { [k]: next[k] });
+  }
+  return patch;
+}
+
+/** Whether an edit makes new terms (as the server decides: title, description, price, condition, photos). */
+export function editChangesTerms(patch: Partial<ListingFields>): boolean {
+  return ["title", "description", "priceMinor", "condition", "photoIds"].some((k) => k in patch);
+}
+
+/** Moves the photo at `from` one place to `to` (the first is the cover). */
+export function movePhoto<T>(photos: readonly T[], from: number, to: number): T[] {
+  if (to < 0 || to >= photos.length || from === to) return [...photos];
+  const out = [...photos];
+  const [p] = out.splice(from, 1);
+  out.splice(to, 0, p as T);
+  return out;
 }

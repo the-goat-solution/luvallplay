@@ -1,22 +1,29 @@
-// Selling something (/market/new): photos first (1 to 6, the first is the
-// cover), then title, price (in the club's currency, typed as the person
-// writes it and read with the club's country pack), category, condition,
-// sport, town and description. "No phone numbers, emails or links. Buyers
-// ask questions here." What's typed is kept on this phone until it is
-// listed, so closing the app loses nothing. Each photo is prepared on the
-// device, uploaded to the photo store and checked as it is chosen; the
-// listing goes once they have.
+// Selling something (/market/new), and editing a listing (/market/<id>?edit=1,
+// screens/market/EditListing.tsx): photos first (1 to 6, the first is the
+// cover, each can move earlier or later), then title, price (in the club's
+// currency, typed as the person writes it and read with the club's country
+// pack), category, condition, sport, town and description. "No phone
+// numbers, emails or links. Buyers ask questions here." A new listing is
+// kept on this phone, by account, until it is listed (signing out deletes
+// it: lib/offline.ts). Each photo is prepared on the device, uploaded to the
+// photo store and checked as it is chosen; one that stalls stops after
+// UPLOAD_LIMIT_MS or when its Stop is pressed, and a failed one can be tried
+// again with the same file. An edit sends only what changed (market.update);
+// the server makes new terms when it should, as the form says.
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { parsePrice } from "@luvallplay/core/marketplace";
 import type { MarketKey } from "@luvallplay/i18n/market";
 import { storage } from "../../app.ts";
 import { Icon } from "../../components/Icon.tsx";
-import { useWho } from "../../hooks.tsx";
+import { useSession } from "../../hooks.tsx";
 import { codeOf, useListingPhotoUpload, useMarketActions } from "./data.ts";
 import { MarketGate, MarketSkeleton } from "./Gate.tsx";
-import { draftIsEmpty, EMPTY_DRAFT, errorKey, readDraft, sportName, textLength, usablePhotoIds, type Draft, type FormPhoto, type MarketMe } from "./logic.ts";
+import { draftFromListing, draftIsEmpty, draftKey, editPatch, EMPTY_DRAFT, errorKey, movePhoto, readDraft, safePhoto, sportName, textLength, usablePhotoIds, type Draft, type FormPhoto, type Listing, type MarketMe } from "./logic.ts";
 import { useMarketT } from "./words.ts";
+
+/** How long one photo may take to prepare, upload and be checked before it is stopped (and can be tried again). */
+export const UPLOAD_LIMIT_MS = 90_000;
 
 export default function ListingFormScreen() {
   const { t } = useMarketT();
@@ -35,50 +42,86 @@ const FIELD_OF: Record<string, keyof Draft> = {
   photos_required: "photos", too_many_photos: "photos", photo_not_found: "photos", photos_wait: "photos",
 };
 
-function ListingForm({ me }: { me: MarketMe }) {
+export function ListingForm({ me, editing }: { me: MarketMe; editing?: Listing }) {
   const { t, lang } = useMarketT();
   const id = useId();
-  const who = useWho();
+  const playerId = useSession().data?.player.id ?? null;
   const navigate = useNavigate();
-  const { create } = useMarketActions();
+  const { create, update } = useMarketActions();
   const uploadPhoto = useListingPhotoUpload();
-  const key = `market.draft.${who ?? ""}`;
-  const [draft, setDraft] = useState<Draft>(() => readDraft(storage.get(key)));
+  // A new listing's draft, kept by account; an edit starts from the listing and keeps nothing on the phone.
+  const key = editing || playerId === null ? null : draftKey(playerId);
+  const [draft, setDraft] = useState<Draft>(() => (editing ? draftFromListing(editing, lang) : key ? readDraft(storage.get(key)) : EMPTY_DRAFT));
   const [problem, setProblem] = useState<{ code: string; text: string } | null>(null);
   const camera = useRef<HTMLInputElement>(null);
   const library = useRef<HTMLInputElement>(null);
+  // The files being uploaded or that failed (for Try again), and each upload's way to stop, by the photo's key.
+  const files = useRef(new Map<string, File>());
+  const stops = useRef(new Map<string, AbortController>());
   const [minPhotos, maxPhotos] = me.limits.photos;
-  const club = me.clubs.find((c) => c.id === draft.clubId) ?? me.clubs[0];
+  const club = editing ? (me.clubs.find((c) => c.id === editing.own?.clubId) ?? null) : (me.clubs.find((c) => c.id === draft.clubId) ?? me.clubs[0]);
   const sports = club?.sports ?? [];
   const sport = sports.includes(draft.sport) ? draft.sport : (sports[0] ?? "");
   const uploading = draft.photos.some((p) => p.state === "uploading");
+  const kept = draft.photos.filter((p) => p.state !== "failed" && p.state !== "rejected").length;
   const photosOn = me.uploadMode === "token" || me.uploadMode === "presigned";
+  const busy = create.isPending || update.isPending;
 
   // Kept on this phone as it is typed (photos only once uploaded: a preview of a file still on its way can't be).
   useEffect(() => {
+    if (!key) return;
     if (draftIsEmpty(draft)) storage.remove(key);
     else storage.set(key, JSON.stringify({ ...draft, photos: draft.photos.filter((p) => p.id !== null) }));
   }, [draft, key]);
+  // Leaving the form stops what is still uploading.
+  useEffect(() => () => stops.current.forEach((c) => c.abort()), []);
 
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
   const setPhoto = (k: string, patch: Partial<FormPhoto>) => setDraft((d) => ({ ...d, photos: d.photos.map((p) => (p.key === k ? { ...p, ...patch } : p)) }));
 
-  const pick = async (files: FileList | null) => {
-    if (!files || !club) return;
-    const room = maxPhotos - draft.photos.filter((p) => p.state !== "failed" && p.state !== "rejected").length;
-    const chosen = Array.from(files).filter((f) => f.type.startsWith("image/")).slice(0, Math.max(0, room));
-    const jobs = chosen.map((file, i) => ({ file, photo: { key: `${Date.now()}-${i}`, preview: "", state: "uploading" as const, id: null } satisfies FormPhoto }));
-    setDraft((d) => ({ ...d, clubId: club.id, photos: [...d.photos.filter((p) => p.state !== "failed" && p.state !== "rejected"), ...jobs.map((j) => j.photo)] }));
-    for (const [i, job] of jobs.entries()) {
-      try {
-        const r = await uploadPhoto(job.file, { clubId: club.id, index: i, presigned: me.uploadMode === "presigned" });
-        setPhoto(job.photo.key, { id: r.id, state: r.status, preview: r.url });
-      } catch {
-        setPhoto(job.photo.key, { state: "failed" });
-      }
+  /** One photo up (again): stopped by its Stop, by leaving, or after UPLOAD_LIMIT_MS; a failure keeps the file for Try again. */
+  const run = async (k: string, file: File, index: number) => {
+    if (!club) return;
+    const stop = new AbortController();
+    stops.current.set(k, stop);
+    const timer = window.setTimeout(() => stop.abort(), UPLOAD_LIMIT_MS);
+    setPhoto(k, { state: "uploading" });
+    try {
+      const r = await uploadPhoto(file, { clubId: club.id, index, presigned: me.uploadMode === "presigned", signal: stop.signal });
+      if (stop.signal.aborted) throw new Error("stopped");
+      files.current.delete(k);
+      setPhoto(k, { id: r.id, state: r.status, preview: safePhoto(r.url) ?? "" });
+    } catch {
+      setPhoto(k, { state: "failed" });
+    } finally {
+      window.clearTimeout(timer);
+      stops.current.delete(k);
     }
-    if (camera.current) camera.current.value = "";
-    if (library.current) library.current.value = "";
+  };
+
+  const pick = async (input: HTMLInputElement | null) => {
+    const list = input?.files;
+    if (!list || !club) return;
+    const chosen = Array.from(list).filter((f) => f.type.startsWith("image/")).slice(0, Math.max(0, maxPhotos - kept));
+    if (input) input.value = "";
+    const stamp = Date.now();
+    const jobs = chosen.map((file, i) => ({ file, photo: { key: `${stamp}-${i}`, preview: "", state: "uploading" as const, id: null } satisfies FormPhoto }));
+    for (const job of jobs) files.current.set(job.photo.key, job.file);
+    setDraft((d) => ({ ...d, clubId: club.id, photos: [...d.photos.filter((p) => p.state !== "failed" && p.state !== "rejected"), ...jobs.map((j) => j.photo)] }));
+    for (const [i, job] of jobs.entries()) await run(job.photo.key, job.file, i);
+  };
+
+  const removePhoto = (p: FormPhoto) => {
+    stops.current.get(p.key)?.abort();
+    files.current.delete(p.key);
+    setDraft((d) => ({ ...d, photos: d.photos.filter((x) => x.key !== p.key) }));
+  };
+
+  const clear = () => {
+    stops.current.forEach((c) => c.abort());
+    files.current.clear();
+    setDraft(EMPTY_DRAFT);
+    setProblem(null);
   };
 
   const submit = (e: FormEvent) => {
@@ -98,28 +141,27 @@ function ListingForm({ me }: { me: MarketMe }) {
       : null;
     if (local) return setProblem({ code: local, text: t(errorKey(local)) });
     setProblem(null);
+    const fields = { title: draft.title, description: draft.description, priceMinor: priceMinor as number, category: draft.category, condition: draft.condition, sport, city: draft.city.trim() || null, photoIds };
+    const refused = (err: unknown) => {
+      const code = codeOf(err) ?? "";
+      setProblem({ code, text: t(errorKey(code)) });
+    };
+    const opened = (listingId: number) => void navigate({ to: "/market/$id", params: { id: String(listingId) }, replace: true });
+    if (editing) {
+      const patch = editPatch(editing, fields);
+      if (Object.keys(patch).length === 0) return opened(editing.id);
+      update.mutate({ id: editing.id, patch }, { onSuccess: (listing) => opened(listing.id), onError: refused });
+      return;
+    }
     create.mutate(
-      {
-        clubId: club.id,
-        title: draft.title,
-        description: draft.description,
-        priceMinor: priceMinor as number,
-        category: draft.category,
-        condition: draft.condition,
-        sport,
-        city: draft.city.trim() || null,
-        photoIds,
-      },
+      { clubId: club.id, ...fields },
       {
         onSuccess: (listing) => {
-          storage.remove(key);
+          if (key) storage.remove(key);
           setDraft(EMPTY_DRAFT);
-          void navigate({ to: "/market/$id", params: { id: String(listing.id) }, replace: true });
+          opened(listing.id);
         },
-        onError: (err) => {
-          const code = codeOf(err) ?? "";
-          setProblem({ code, text: t(errorKey(code)) });
-        },
+        onError: refused,
       },
     );
   };
@@ -140,40 +182,63 @@ function ListingForm({ me }: { me: MarketMe }) {
   return (
     <section className="screen stack market" data-screen="nav_market" data-state="ready">
       <form className="card stack market-form" onSubmit={submit} noValidate aria-labelledby={`${id}-heading`}>
-        <h1 className="title" id={`${id}-heading`}>{t("form_title")}</h1>
+        <h1 className="title" id={`${id}-heading`}>{t(editing ? "form_edit_title" : "form_title")}</h1>
         <p className="notice market-rules-line" data-testid="form-rules">
           <Icon name="shield" size={18} />
           <span>{t("form_rules")}</span>
         </p>
+        {editing && <p className="muted small" data-testid="form-edit-terms">{t("form_edit_terms")}</p>}
 
         <fieldset className="stack-tight market-photos-field" aria-describedby={`${id}-photos`} aria-invalid={invalid("photos")}>
           <legend>{t("form_photos")}</legend>
           {draft.photos.length > 0 && (
             <ul className="market-form-photos">
               {draft.photos.map((p, i) => (
-                <li key={p.key} className="market-form-photo" data-state={p.state}>
+                <li key={p.key} className="market-form-photo" data-state={p.state} data-photo={p.id ?? undefined}>
                   <span className="market-photo">
-                    {p.preview ? <img src={p.preview} alt="" /> : <Icon name="image" size={24} />}
+                    {safePhoto(p.preview) ? <img src={safePhoto(p.preview) as string} alt="" /> : <Icon name="image" size={24} />}
                     {i === 0 && p.id !== null && <span className="market-club-badge">{t("form_photo_cover")}</span>}
                   </span>
                   {photoLabel(p) && <span className={`small ${p.state === "failed" || p.state === "rejected" ? "market-over" : "muted"}`} role="status">{photoLabel(p)}</span>}
-                  <button type="button" className="icon-button market-photo-remove" aria-label={t("form_photo_remove", { n: i + 1 })} disabled={p.state === "uploading"} onClick={() => set({ photos: draft.photos.filter((x) => x.key !== p.key) })}>
-                    <Icon name="close" size={18} />
-                  </button>
+                  <span className="market-photo-tools">
+                    {p.state === "failed" && files.current.has(p.key) && (
+                      <button type="button" className="button button-small" onClick={() => void run(p.key, files.current.get(p.key) as File, i)}>
+                        {t("form_photo_retry", { n: i + 1 })}
+                      </button>
+                    )}
+                    {p.state !== "uploading" && draft.photos.length > 1 && (
+                      <>
+                        <button type="button" className="icon-button" aria-label={t("form_photo_earlier", { n: i + 1 })} disabled={i === 0} onClick={() => set({ photos: movePhoto(draft.photos, i, i - 1) })}>
+                          <Icon name="chevronLeft" size={18} />
+                        </button>
+                        <button type="button" className="icon-button" aria-label={t("form_photo_later", { n: i + 1 })} disabled={i === draft.photos.length - 1} onClick={() => set({ photos: movePhoto(draft.photos, i, i + 1) })}>
+                          <Icon name="chevronRight" size={18} />
+                        </button>
+                      </>
+                    )}
+                    <button
+                      type="button"
+                      className="icon-button market-photo-remove"
+                      aria-label={t(p.state === "uploading" ? "form_photo_cancel" : "form_photo_remove", { n: i + 1 })}
+                      onClick={() => removePhoto(p)}
+                    >
+                      <Icon name="close" size={18} />
+                    </button>
+                  </span>
                 </li>
               ))}
             </ul>
           )}
           {photosOn ? (
             <>
-              <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={(e) => void pick(e.target.files)} data-testid="market-photo-camera" />
-              <input ref={library} type="file" accept="image/*" multiple hidden onChange={(e) => void pick(e.target.files)} data-testid="market-photo-library" />
+              <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={(e) => void pick(e.target)} data-testid="market-photo-camera" />
+              <input ref={library} type="file" accept="image/*" multiple hidden onChange={(e) => void pick(e.target)} data-testid="market-photo-library" />
               <div className="actions">
-                <button type="button" className="button" disabled={uploading || draft.photos.length >= maxPhotos} onClick={() => library.current?.click()}>
+                <button type="button" className="button" disabled={kept >= maxPhotos} onClick={() => library.current?.click()}>
                   <Icon name="image" size={20} />
                   {t("form_photos_add")}
                 </button>
-                <button type="button" className="button" disabled={uploading || draft.photos.length >= maxPhotos} onClick={() => camera.current?.click()}>{t("form_photos_take")}</button>
+                <button type="button" className="button" disabled={kept >= maxPhotos} onClick={() => camera.current?.click()}>{t("form_photos_take")}</button>
               </div>
             </>
           ) : (
@@ -182,7 +247,7 @@ function ListingForm({ me }: { me: MarketMe }) {
           {said("photos", t("form_photos_hint", { n: maxPhotos }))}
         </fieldset>
 
-        {me.clubs.length > 1 && (
+        {!editing && me.clubs.length > 1 && (
           <label className="field">
             <span>{t("form_club")}</span>
             <select value={club?.id ?? ""} disabled={draft.photos.length > 0} onChange={(e) => set({ clubId: Number(e.target.value) })}>
@@ -246,13 +311,22 @@ function ListingForm({ me }: { me: MarketMe }) {
         </label>
 
         {problem && !FIELD_OF[problem.code] && <p className="notice notice-error" role="alert">{problem.text}</p>}
-        {!draftIsEmpty(draft) && <p className="muted small" role="status">{t("form_draft")}</p>}
+        {!editing && !draftIsEmpty(draft) && <p className="muted small" role="status">{t("form_draft")}</p>}
         <div className="actions">
-          <button type="submit" className="button button-primary" disabled={create.isPending}>{create.isPending ? t("form_submitting") : t("act_list")}</button>
-          {!draftIsEmpty(draft) && (
-            <button type="button" className="button button-quiet" disabled={create.isPending || uploading} onClick={() => { setDraft(EMPTY_DRAFT); setProblem(null); }}>
-              {t("form_clear")}
-            </button>
+          {editing ? (
+            <>
+              <button type="submit" className="button button-primary" disabled={busy}>{busy ? t("form_saving") : t("act_save")}</button>
+              <button type="button" className="button button-quiet" disabled={busy} onClick={() => void navigate({ to: "/market/$id", params: { id: String(editing.id) } })}>{t("cancel")}</button>
+            </>
+          ) : (
+            <>
+              <button type="submit" className="button button-primary" disabled={busy}>{busy ? t("form_submitting") : t("act_list")}</button>
+              {!draftIsEmpty(draft) && (
+                <button type="button" className="button button-quiet" disabled={busy} onClick={clear}>
+                  {t("form_clear")}
+                </button>
+              )}
+            </>
           )}
         </div>
       </form>

@@ -741,6 +741,23 @@ const SESSION_ENDPOINTS = [
   ["POST", "/clubs/{club}/me/photos"],
   ["POST", "/clubs/{club}/me/photos/upload"],
   ["DELETE", "/clubs/{club}/me/photos/{id}"],
+  ["GET", "/social/me"],
+  ["POST", "/social/me"],
+  ["PATCH", "/social/me"],
+  ["GET", "/social/people/{id}"],
+  ["GET", "/social/people/{id}/posts"],
+  ["PUT", "/social/people/{id}/follow"],
+  ["DELETE", "/social/people/{id}/follow"],
+  ["GET", "/social/feed"],
+  ["POST", "/social/posts"],
+  ["DELETE", "/social/posts/{id}"],
+  ["GET", "/social/posts/{id}/comments"],
+  ["POST", "/social/posts/{id}/comments"],
+  ["DELETE", "/social/comments/{id}"],
+  ["PUT", "/social/posts/{id}/kudos"],
+  ["DELETE", "/social/posts/{id}/kudos"],
+  ["POST", "/social/clubs/{clubId}/photos/upload"],
+  ["POST", "/social/clubs/{clubId}/photos"],
 ];
 const POST_ENDPOINTS = ["/auth/apple", "/auth/email/start", "/auth/email/verify", "/auth/handover", "/auth/sms/start", "/auth/sms/verify"];
 const CLUB = "three-wolves";
@@ -786,6 +803,33 @@ async function seedShop(db, { cash = true } = {}) {
       }
     },
   };
+}
+
+/** Joins Social as the person with this token (a display name; club-only), unless they have. */
+async function socialJoinAs(token, displayName) {
+  const me = (await appApi("GET", "/social/me", { token })).json;
+  if (me.profile) return me.profile;
+  const r = await appApi("POST", "/social/me", { token, body: { displayName, visibility: "club", adultConfirmed: true, rulesVersion: me.rulesVersion } });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  return r.json.profile;
+}
+
+/** Someone signed in who is a member of a second club with Social, and of no other; undo() switches that club's Social off. */
+async function socialOtherClubPerson() {
+  const club = (
+    await db.query(
+      `INSERT INTO tenants (slug, name, status, country, region, timezone, currency, languages, sports, payment_mode, incorporated, stripe_status, bank_details, theme, terms)
+       SELECT 'e2e-social-elsewhere', 'Elsewhere Club', status, country, region, timezone, currency, languages, sports, payment_mode, incorporated, 'none', '{}'::jsonb, theme, terms FROM tenants WHERE slug = $1
+       ON CONFLICT (slug) DO UPDATE SET status = 'active' RETURNING id`,
+      [CLUB],
+    )
+  ).rows[0].id;
+  await db.query(`INSERT INTO tenant_modules (tenant_id, module_id, enabled) VALUES ($1, 'social', TRUE), ($1, 'moderation', TRUE) ON CONFLICT (tenant_id, module_id) DO UPDATE SET enabled = TRUE`, [club]);
+  const player = (await db.query(`INSERT INTO players (email, first_name, last_name, claimed_at) VALUES ('otto.elsewhere@e2e.test', 'Otto', 'Elsewhere', NOW()) ON CONFLICT (email) DO UPDATE SET first_name = 'Otto' RETURNING id`)).rows[0].id;
+  await db.query(`INSERT INTO club_members (tenant_id, user_id, role, status) VALUES ($1, $2, 'member', 'active') ON CONFLICT (tenant_id, user_id) DO UPDATE SET status = 'active'`, [club, player]);
+  const token = randomBytes(32).toString("base64url");
+  await db.query(`INSERT INTO player_sessions (player_id, token_hash, user_agent, expires_at) VALUES ($1, $2, 'e2e', NOW() + INTERVAL '1 day')`, [player, createHash("sha256").update(token).digest("hex")]);
+  return { token, playerId: player, clubId: club, undo: () => db.query(`UPDATE tenant_modules SET enabled = FALSE WHERE tenant_id = $1`, [club]) };
 }
 
 describe("API · the players' app API", () => {
@@ -1752,6 +1796,115 @@ describe("API · the players' app API", () => {
     }
   });
 
+  // ── Social (Social plan, Task 5). This environment opens Social for club 1 (scripts/e2e/env.mjs). ──
+
+  test("API24 · Social: an adult opts in (18+, the current rules) and posts; the post is in their feed, with comments and kudos", async () => {
+    const mia = await signedIn(PEOPLE.member.email);
+    const call = (method, path, body) => appApi(method, `/social${path}`, { token: mia.token, body });
+    try {
+      const me = await call("GET", "/me");
+      assert.equal(me.status, 200, JSON.stringify(me.json));
+      assert.deepEqual([me.json.access, me.json.clubs.map((c) => c.slug)], ["on", [CLUB]]);
+      const join = { displayName: "Smash Queen", visibility: "club", adultConfirmed: true, rulesVersion: me.json.rulesVersion };
+      const adult = await call("POST", "/me", { ...join, adultConfirmed: false });
+      assert.deepEqual([adult.status, adult.json], [400, { error: "adult_required" }]);
+      const old = await call("POST", "/me", { ...join, rulesVersion: "2000-01" });
+      assert.deepEqual([old.status, old.json], [409, { error: "rules_outdated" }]);
+      const joined = await call("POST", "/me", join);
+      assert.equal(joined.status, 200);
+      assert.match(joined.json.profile.publicId, /^[0-9A-Za-z]{12}$/);
+      assert.ok(!JSON.stringify(joined.json).includes("Member"), "the real name isn't sent");
+      const club = me.json.clubs[0].id;
+      const made = await call("POST", "/posts", { clubId: club, body: "Great games at Pioneer tonight" });
+      assert.deepEqual([made.status, made.json.post.state], [201, "visible"]);
+      const feed = await call("GET", "/feed");
+      assert.ok(feed.json.posts.some((p) => p.id === made.json.post.id && p.mine && p.author.displayName === "Smash Queen"));
+      assert.ok((await call("GET", `/feed?club=${CLUB}`)).json.posts.some((p) => p.id === made.json.post.id), "the club's own feed has it");
+      const comment = await call("POST", `/posts/${made.json.post.id}/comments`, { body: "Thanks all" });
+      assert.equal(comment.status, 201);
+      assert.deepEqual((await call("PUT", `/posts/${made.json.post.id}/kudos`)).json, { kudos: 1, kudosByMe: true });
+      assert.deepEqual((await call("GET", `/posts/${made.json.post.id}/comments`)).json.comments.map((c) => c.body), ["Thanks all"]);
+    } finally {
+      await mia.context.close();
+    }
+  });
+
+  test("API25 · Social: another adult in the same club sees a club-only post; one in another club doesn't, and gets what a missing id gets", async () => {
+    const mia = await signedIn(PEOPLE.member.email);
+    const pete = await signedIn(PEOPLE.player.email);
+    const other = await socialOtherClubPerson();
+    try {
+      await socialJoinAs(mia.token, "Smash Queen");
+      await appApi("PATCH", "/social/me", { token: mia.token, body: { visibility: "club" } });
+      const miaMe = (await appApi("GET", "/social/me", { token: mia.token })).json;
+      const publicId = miaMe.profile.publicId;
+      const post = (await appApi("POST", "/social/posts", { token: mia.token, body: { clubId: miaMe.clubs[0].id, body: "Club only, please" } })).json.post;
+      await socialJoinAs(pete.token, "Pete the Smash");
+      await socialJoinAs(other.token, "Otto Elsewhere");
+
+      // Pete, in the same club: the post, its comments, the profile.
+      assert.ok((await appApi("GET", "/social/feed", { token: pete.token })).json.posts.some((p) => p.id === post.id));
+      assert.equal((await appApi("GET", `/social/posts/${post.id}/comments`, { token: pete.token })).status, 200);
+      assert.equal((await appApi("GET", `/social/people/${publicId}`, { token: pete.token })).status, 200);
+      // The other club's person: nothing, and every by-id answer is the one a missing id gets.
+      assert.ok(!(await appApi("GET", "/social/feed", { token: other.token })).json.posts.some((p) => p.id === post.id));
+      assert.deepEqual((await appApi("GET", `/social/feed?club=${CLUB}`, { token: other.token })).json, { posts: [], next: null });
+      for (const [path, missing] of [[`/social/posts/${post.id}/comments`, "/social/posts/2147483000/comments"], [`/social/people/${publicId}`, "/social/people/AbCdEf123456"]]) {
+        const hidden = await appApi("GET", path, { token: other.token });
+        const nobody = await appApi("GET", missing, { token: other.token });
+        assert.deepEqual([hidden.status, hidden.json], [404, { error: "not_found" }], path);
+        assert.deepEqual([hidden.status, hidden.json], [nobody.status, nobody.json], path);
+      }
+      const follow = await appApi("PUT", `/social/people/${publicId}/follow`, { token: other.token });
+      assert.deepEqual([follow.status, follow.json], [404, { error: "not_found" }]);
+    } finally {
+      await other.undo();
+      await mia.context.close();
+      await pete.context.close();
+    }
+  });
+
+  test("API28 · Social off: every social and moderation endpoint answers 404 module_off, whatever is sent; the data is kept; back on, it answers again", async () => {
+    const { ENDPOINTS } = await import("../../../../packages/api/src/contract.ts");
+    const mia = await signedIn(PEOPLE.member.email);
+    const guarded = Object.entries(ENDPOINTS).filter(([id]) => id.startsWith("social.") || id.startsWith("moderation."));
+    assert.ok(guarded.length >= 17, `${guarded.length} endpoints`);
+    const fill = (path) => path.replace(/\{(\w+)\}/g, (_, k) => (k === "id" ? "AbCdEf123456" : "1"));
+    const posts = async () => (await db.query(`SELECT count(*)::int AS n FROM social_posts`)).rows[0].n;
+    const before = await posts();
+    const set = (on) => db.query(`UPDATE tenant_modules SET enabled = $1 WHERE tenant_id = 1 AND module_id IN ('social', 'moderation')`, [on]);
+    await set(false);
+    try {
+      for (const [id, e] of guarded) {
+        for (const raw of e.method === "GET" ? [undefined] : ["{", '"not a body"', "{}"]) {
+          const r = await appApi(e.method, fill(e.path), { token: mia.token, raw });
+          assert.deepEqual([r.status, r.json], [404, { error: "module_off" }], `${id} ${raw ?? ""}`);
+        }
+      }
+      assert.equal(await posts(), before, "the posts are kept");
+    } finally {
+      await set(true);
+    }
+    assert.equal((await appApi("GET", "/social/me", { token: mia.token })).status, 200);
+    await mia.context.close();
+  });
+
+  test("API29 · Social: a write past its limit is a 429 (opting in: 5 in 10 minutes)", async () => {
+    const rae = await signedIn("rae.rate@e2e.test");
+    try {
+      const me = (await appApi("GET", "/social/me", { token: rae.token })).json;
+      const statuses = [];
+      for (let i = 0; i < 6; i++) {
+        statuses.push((await appApi("POST", "/social/me", { token: rae.token, body: { displayName: "Rae", visibility: "club", adultConfirmed: true, rulesVersion: me.rulesVersion } })).status);
+      }
+      assert.deepEqual(statuses, [200, 200, 200, 200, 200, 429]);
+      const r = await appApi("POST", "/social/me", { token: rae.token, raw: "{" });
+      assert.deepEqual([r.status, r.json], [429, { error: "rate_limited" }]);
+    } finally {
+      await rae.context.close();
+    }
+  });
+
   test("API7 · the older access-key API and its shapes are untouched by the app API", async () => {
     const lb = await fetch(`${base()}/api/v1/leaderboard`);
     assert.equal(lb.status, 200);
@@ -1838,8 +1991,11 @@ describe("S · modules", () => {
     const { ENDPOINTS } = await import("../../../../packages/api/src/contract.ts");
     // A module the platform keeps hidden (Juniors, Forms & waivers) can't be switched by a row in the
     // table: it isn't skipped, it is checked the other way round below (the row says on, and it stays off).
-    const optional = MODULES.filter((m) => !m.core && m.availability !== "hidden");
-    const hidden = MODULES.filter((m) => !m.core && m.availability === "hidden");
+    // Social and its moderation are hidden too, but this environment opens them (scripts/e2e/env.mjs sets
+    // SOCIAL_AVAILABILITY, as a preview may): for them the club's row is the switch, as for any optional module.
+    const opened = new Set(["moderation", "social"]);
+    const optional = MODULES.filter((m) => !m.core && (m.availability !== "hidden" || opened.has(m.id)));
+    const hidden = MODULES.filter((m) => !m.core && m.availability === "hidden" && !opened.has(m.id));
     assert.ok(optional.length >= 16, `the registry has ${optional.length} optional modules`);
     const owner = await signedIn(PEOPLE.owner.email, DESKTOP);
     const cookie = `tw_player=${owner.token}`;

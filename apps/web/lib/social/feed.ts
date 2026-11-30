@@ -133,8 +133,8 @@ function matchOf(m: MatchRow, side: Side, authorId: number, names: Map<number, s
 
 /**
  * One page of posts. `source` is the extra condition that picks the list
- * (the feed, or one author's posts); it may use $1 (the viewer), $2 (the
- * viewer's clubs) and $6 (its own argument).
+ * (the feed, one club's space, or one author's posts); it may use $1 (the
+ * viewer), $2 (the viewer's clubs) and $6 (its own argument).
  */
 async function page(db: Db, viewerId: number, clubIds: number[], env: Env, source: string, sourceArg: unknown, cursor: FeedCursor | null, limit: number): Promise<FeedPage> {
   const { rows } = await db.query(
@@ -211,11 +211,27 @@ async function page(db: Db, viewerId: number, clubIds: number[], env: Env, sourc
  * The viewer's feed, newest first. Pass the previous page's `next` as
  * `cursor` for the page after it; `next` is null on the last page. Someone
  * who may not use Social, and a cursor that isn't one, get an empty page.
+ *
+ * `clubs` (club ids) narrows the feed to posts in those clubs' spaces, for
+ * Home's "Club feed" card. It only ever narrows: a club where the viewer has
+ * no Social is dropped, so it gives an empty page exactly as a club with no
+ * posts does (and an empty list gives an empty page, never the whole feed).
  */
-export async function feed(db: Db, viewerId: number, cursor?: FeedCursor | null, limit: number = FEED_PAGE, { env = process.env }: { env?: Env } = {}): Promise<FeedPage> {
+export async function feed(
+  db: Db,
+  viewerId: number,
+  cursor?: FeedCursor | null,
+  limit: number = FEED_PAGE,
+  { env = process.env, clubs }: { env?: Env; clubs?: number[] } = {},
+): Promise<FeedPage> {
   if (cursor !== undefined && cursor !== null && !validCursor(cursor)) return EMPTY;
   const access = await socialAccess(db, viewerId, env);
   if (!access.ok) return EMPTY;
+  if (clubs !== undefined) {
+    const only = access.clubIds.filter((id) => clubs.includes(id));
+    if (only.length === 0) return EMPTY;
+    return page(db, viewerId, access.clubIds, env, `p.club_id = ANY($6::int[])`, only, cursor ?? null, pageSize(limit));
+  }
   return page(
     db,
     viewerId,

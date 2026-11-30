@@ -24,6 +24,7 @@ import { playEndpoints } from "./endpoints/play.ts";
 import { visionEndpoints } from "./endpoints/vision.ts";
 import { photosEndpoints } from "./endpoints/photos.ts";
 import { familyEndpoints } from "./endpoints/family.ts";
+import { socialEndpoints } from "./endpoints/social.ts";
 
 export type { Auth, Endpoint } from "./endpoint.ts";
 
@@ -48,6 +49,7 @@ export const ENDPOINTS = {
   ...visionEndpoints,
   ...photosEndpoints,
   ...familyEndpoints,
+  ...socialEndpoints,
 };
 
 export type EndpointId = keyof typeof ENDPOINTS;

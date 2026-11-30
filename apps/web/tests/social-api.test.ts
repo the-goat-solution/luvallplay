@@ -1,0 +1,355 @@
+// Social plan, Task 5: the `social.*` and `moderation.*` endpoints of the
+// players' app API, through their real route files and the real wrapper
+// (lib/app-api.ts), on a real Postgres. Made-up people only.
+//
+// The contract test the plan asks for walks EVERY endpoint id with these
+// prefixes (so a new one is covered the day it is added) and expects
+// `404 module_off` when the person has no access, whatever is sent: the
+// access check runs before the limiter and before the path, the query and
+// the body are read. Then a few answers are checked end to end: the library's
+// refusals as HTTP codes, and "can't see it" answering exactly as "nobody has
+// that id".
+//
+// Needs Postgres (DATA_GUARD_TEST_URL's server). CI sets
+// DATA_GUARD_REQUIRE_DB=1, so it can't be skipped silently.
+import { test, describe, before, after } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { existsSync } from "node:fs";
+import { createHash } from "node:crypto";
+import pg from "pg";
+import { ENDPOINTS, type Endpoint } from "@luvallplay/api/contract";
+import { COMMUNITY_RULES_VERSION } from "@luvallplay/core/social";
+import { migrate } from "../scripts/db/migrate.mjs";
+
+const BASE_URL = process.env.DATA_GUARD_TEST_URL;
+const REQUIRE_DB = process.env.DATA_GUARD_REQUIRE_DB === "1";
+const NAME = `social_api_${process.pid}`;
+const SEED = fs.readFileSync(new URL("./fixtures/golden/seed.sql", import.meta.url), "utf8");
+const APP_DIR = new URL("../app/api/v1/app", import.meta.url).pathname;
+
+/** The endpoints Social's access check guards. */
+const PREFIXES = ["social.", "moderation."];
+const guarded = () => Object.entries(ENDPOINTS as Record<string, Endpoint>).filter(([id]) => PREFIXES.some((p) => id.startsWith(p)));
+const routeFile = (e: Endpoint) => `${APP_DIR}${e.path.replace(/\{(\w+)\}/g, "[$1]")}/route.ts`;
+/** A value of the right shape for each path parameter, so only access decides. */
+const PARAM_VALUES: Record<string, string> = { id: "1", clubId: "1" };
+const personId = "AbCdEf123456";
+
+test("Social's endpoints are signed-in account endpoints with no module of their own, every write's limit fails closed, and each has a route file", () => {
+  const all = guarded();
+  assert.ok(all.some(([id]) => id.startsWith("social.")), "there are social.* endpoints");
+  for (const [id, e] of all) {
+    assert.equal(e.auth, "session", id);
+    assert.equal(e.scope, "account", id);
+    assert.equal(e.module, undefined, `${id}: a module is only checked on club endpoints; Social's check is the route's access option`);
+    if (e.method !== "GET") assert.equal(e.rateLimit.failClosed, true, `${id}: a write's limit must fail closed`);
+    assert.ok(existsSync(routeFile(e)), `${id}: no route file at ${routeFile(e)}`);
+    const src = fs.readFileSync(routeFile(e), "utf8");
+    assert.match(src, /access: (socialGate|socialMeGate|moderationGate)\b/, `${id}: the route doesn't pass Social's access check`);
+  }
+});
+
+describe("Social's endpoints over HTTP", { skip: !BASE_URL && !REQUIRE_DB ? "set DATA_GUARD_TEST_URL" : false }, () => {
+  const urlFor = (db: string) => {
+    const u = new URL(BASE_URL!);
+    u.pathname = `/${db}`;
+    return u.toString();
+  };
+  const saved = { ...process.env };
+  let admin: pg.Client;
+  let database: typeof import("../lib/database.ts");
+  const sha = (s: string) => createHash("sha256").update(s).digest("hex");
+  // Golden seed accounts in Three Wolves (club 1): 3 Mia, 4 Pete, 5 Quinn.
+  const MIA = 3;
+  const PETE = 4;
+  const QUINN = 5;
+  const tokens = new Map<number, string>();
+  const rows = async (text: string, params: unknown[] = []) => (await admin.query(text, params)).rows;
+
+  type Handler = (request: Request, args: { params: Promise<Record<string, string>> }) => Promise<Response>;
+  async function handlerFor(id: string): Promise<{ e: Endpoint; handle: Handler }> {
+    const e = (ENDPOINTS as Record<string, Endpoint>)[id];
+    const mod = (await import(routeFile(e))) as Record<string, Handler>;
+    assert.equal(typeof mod[e.method], "function", `${id}: ${routeFile(e)} exports no ${e.method}`);
+    return { e, handle: mod[e.method] };
+  }
+  /** Calls endpoint `id` as `playerId`. `params` fills the path; `raw` is the body as sent. */
+  async function call(id: string, playerId: number, o: { params?: Record<string, string>; query?: string; body?: unknown; raw?: string } = {}) {
+    const { e, handle } = await handlerFor(id);
+    const params = o.params ?? Object.fromEntries([...e.path.matchAll(/\{(\w+)\}/g)].map(([, k]) => [k, PARAM_VALUES[k]]));
+    const path = e.path.replace(/\{(\w+)\}/g, (_, k: string) => encodeURIComponent(params[k] ?? ""));
+    const body = o.raw !== undefined ? o.raw : o.body !== undefined ? JSON.stringify(o.body) : e.method === "GET" ? undefined : "{}";
+    const r = await handle(
+      new Request(`http://localhost/api/v1/app${path}${o.query ? `?${o.query}` : ""}`, {
+        method: e.method,
+        headers: { authorization: `Bearer ${tokens.get(playerId)}`, "content-type": "application/json" },
+        ...(e.method === "GET" ? {} : { body }),
+      }),
+      { params: Promise.resolve(params) },
+    );
+    return { status: r.status, json: (await r.json()) as Record<string, unknown> };
+  }
+  const said = (r: { status: number; json: unknown }) => `${r.status} ${JSON.stringify(r.json)}`;
+  const counted = async (playerId: number) => Number((await rows(`SELECT count(*)::int AS n FROM rate_limits WHERE key_hash = ANY($1)`, [guarded().map(([id]) => sha(`app:${id}:p${playerId}`))]))[0].n);
+  /** Social's switch for club 1; each test starts with no requests counted. */
+  const setSocial = async (on: boolean) => {
+    await admin.query(`DELETE FROM rate_limits`);
+    await admin.query(`INSERT INTO tenant_modules (tenant_id, module_id, enabled) VALUES (1, 'social', $1), (1, 'moderation', $1) ON CONFLICT (tenant_id, module_id) DO UPDATE SET enabled = $1`, [on]);
+  };
+  const join = (playerId: number, displayName: string) =>
+    call("social.join", playerId, { body: { displayName, visibility: "club", adultConfirmed: true, rulesVersion: COMMUNITY_RULES_VERSION } });
+
+  before(async () => {
+    assert.ok(BASE_URL, "DATA_GUARD_TEST_URL must be set (DATA_GUARD_REQUIRE_DB=1)");
+    const root = new pg.Client({ connectionString: urlFor("postgres") });
+    await root.connect();
+    await root.query(`DROP DATABASE IF EXISTS ${NAME} WITH (FORCE)`);
+    await root.query(`CREATE DATABASE ${NAME}`);
+    await root.end();
+    admin = new pg.Client({ connectionString: urlFor(NAME) });
+    await admin.connect();
+    await migrate(admin, { log: () => {} });
+    await admin.query(SEED);
+    for (const id of [MIA, PETE, QUINN]) {
+      const token = `social-api-${process.pid}-${id}`;
+      tokens.set(id, token);
+      await admin.query(`INSERT INTO player_sessions (player_id, token_hash, expires_at) VALUES ($1, $2, now() + interval '1 day')`, [id, sha(token)]);
+    }
+    process.env.POSTGRES_URL = urlFor(NAME);
+    process.env.DATABASE_DRIVER = "postgres";
+    // The shared store, so "nothing was counted" can be read from the table.
+    process.env.RATE_LIMIT_STORE = "database";
+    process.env.TENANT_SLUG = "three-wolves";
+    for (const k of ["TENANT_SCOPE", "APP_DATABASE_URL", "VERCEL_ENV", "SOCIAL_PILOT_TENANTS", "SOCIAL_AVAILABILITY", "MARKET_PILOT_TENANTS", "MARKET_AVAILABILITY", "MODERATION_KEKS"]) delete process.env[k];
+    database = await import("../lib/database.ts");
+  });
+  after(async () => {
+    await database?.closeDatabase();
+    process.env = saved;
+    await admin?.end();
+    const root = new pg.Client({ connectionString: urlFor("postgres") });
+    await root.connect();
+    await root.query(`DROP DATABASE IF EXISTS ${NAME} WITH (FORCE)`);
+    await root.end();
+  });
+
+  test("access off: every endpoint answers 404 module_off, whatever is sent, and nothing is counted", async () => {
+    const bodies = ["{", '"not a body"', "[]", "{}", '{"displayName":5}'];
+    const offs: [string, () => Promise<unknown>][] = [
+      // The deployment doesn't open Social for any club (no pilot list, no availability word).
+      ["the deployment's switch", async () => (delete process.env.SOCIAL_AVAILABILITY, setSocial(true))],
+      // The deployment would, but the club's own switch is off.
+      ["the club's switch", async () => ((process.env.SOCIAL_AVAILABILITY = "available"), setSocial(false))],
+    ];
+    for (const [why, off] of offs) {
+      await off();
+      for (const [id, e] of guarded()) {
+        for (const raw of e.method === "GET" ? [undefined] : bodies) {
+          assert.equal(said(await call(id, MIA, { raw })), '404 {"error":"module_off"}', `${why}: ${id} ${raw ?? ""}`);
+        }
+        // A path parameter that can't be valid, and a query that can't either: still the access answer.
+        if (e.path.includes("{")) {
+          const params = Object.fromEntries([...e.path.matchAll(/\{(\w+)\}/g)].map(([, k]) => [k, "../x"]));
+          assert.equal(said(await call(id, MIA, { params, raw: "{" })), '404 {"error":"module_off"}', `${why}: ${id} with a bad path`);
+        }
+        if (e.query) assert.equal(said(await call(id, MIA, { query: "before=x&beforeId=-1" })), '404 {"error":"module_off"}', `${why}: ${id} with a bad query`);
+      }
+      // Far past the tightest write limit: never a 429, because nothing is counted.
+      for (let i = 0; i < 8; i++) assert.equal((await call("social.join", MIA, { raw: "{" })).status, 404);
+      assert.equal(await counted(MIA), 0, why);
+    }
+    // Someone in no club at all (an account that left): the same.
+    process.env.SOCIAL_AVAILABILITY = "available";
+    await setSocial(true);
+    await admin.query(`UPDATE club_members SET status = 'disabled' WHERE user_id = $1`, [QUINN]);
+    try {
+      for (const [id] of guarded()) assert.equal(said(await call(id, QUINN, { raw: "{" })), '404 {"error":"module_off"}', `no club: ${id}`);
+    } finally {
+      await admin.query(`UPDATE club_members SET status = 'active' WHERE user_id = $1`, [QUINN]);
+    }
+  });
+
+  test("access on: the same calls get past the check (a bad body is now a 400, not module_off)", async () => {
+    process.env.SOCIAL_AVAILABILITY = "available";
+    await setSocial(true);
+    for (const [id, e] of guarded()) {
+      const r = await call(id, PETE, { raw: '"not a body"' });
+      assert.notEqual(r.json.error, "module_off", id);
+      if (e.body) assert.equal(said(r), '400 {"error":"bad_request"}', id);
+      else assert.ok(r.status < 500, `${id}: ${said(r)}`);
+    }
+  });
+
+  test("social.me: the person's access, profile, the rules' version and their clubs; joining and its refusals", async () => {
+    process.env.SOCIAL_AVAILABILITY = "available";
+    await setSocial(true);
+    await admin.query(`DELETE FROM social_profiles WHERE player_id = $1`, [MIA]);
+    const before = await call("social.me", MIA);
+    assert.equal(before.status, 200);
+    assert.deepEqual(
+      { ...before.json, limits: undefined },
+      { access: "on", profile: null, rulesVersion: COMMUNITY_RULES_VERSION, rulesCurrent: false, clubs: [{ id: 1, slug: "three-wolves", name: (await rows(`SELECT name FROM tenants WHERE id = 1`))[0].name }], limits: undefined },
+    );
+    const body = { displayName: "Smash Queen", visibility: "club", adultConfirmed: true, rulesVersion: COMMUNITY_RULES_VERSION };
+    assert.equal(said(await call("social.join", MIA, { body: { ...body, adultConfirmed: false } })), '400 {"error":"adult_required"}');
+    assert.equal(said(await call("social.join", MIA, { body: { ...body, rulesVersion: "2000-01" } })), '409 {"error":"rules_outdated"}');
+    assert.equal(said(await call("social.join", MIA, { body: { ...body, displayName: "   " } })), '400 {"error":"name_required"}');
+    assert.equal(said(await call("social.join", MIA, { body: { ...body, displayName: "x".repeat(41) } })), '400 {"error":"name_too_long"}');
+    assert.equal(said(await call("social.updateProfile", MIA, { body: { bio: "hi" } })), '409 {"error":"not_joined"}');
+    const joined = await call("social.join", MIA, { body });
+    assert.equal(joined.status, 200);
+    const profile = joined.json.profile as Record<string, unknown>;
+    assert.deepEqual([profile.displayName, profile.visibility, profile.bio, profile.avatarUrl], ["Smash Queen", "club", null, null]);
+    assert.match(String(profile.publicId), /^[0-9A-Za-z]{12}$/);
+    const me = await call("social.me", MIA);
+    assert.deepEqual([me.json.access, (me.json.profile as Record<string, unknown>).publicId, me.json.rulesCurrent], ["on", profile.publicId, true]);
+    const updated = await call("social.updateProfile", MIA, { body: { bio: "Fridays at Pioneer", visibility: "everyone" } });
+    assert.deepEqual([updated.status, (updated.json.profile as Record<string, unknown>).bio, (updated.json.profile as Record<string, unknown>).visibility], [200, "Fridays at Pioneer", "everyone"]);
+    // Nothing sent carries the account's id or real name.
+    const text = JSON.stringify([me.json, updated.json]);
+    assert.ok(!text.includes("Golden3") && !text.includes('"id":3') && !text.includes("mia.member"), text);
+  });
+
+  test("a suspended person: social.me says so, every other social endpoint is 403 suspended before anything is read", async () => {
+    process.env.SOCIAL_AVAILABILITY = "available";
+    await setSocial(true);
+    await admin.query(`INSERT INTO player_suspensions (player_id, scope, reason_code) VALUES ($1, 'social', 'spam')`, [QUINN]);
+    try {
+      const me = await call("social.me", QUINN);
+      assert.deepEqual([me.status, me.json.access, me.json.profile, me.json.clubs], [200, "suspended", null, []]);
+      for (const [id] of guarded()) {
+        if (id === "social.me" || !id.startsWith("social.")) continue;
+        assert.equal(said(await call(id, QUINN, { raw: "{" })), '403 {"error":"suspended"}', id);
+      }
+    } finally {
+      await admin.query(`DELETE FROM player_suspensions WHERE player_id = $1`, [QUINN]);
+    }
+  });
+
+  test("posts, comments, kudos, follows and the feed answer with the library's results as HTTP codes", async () => {
+    process.env.SOCIAL_AVAILABILITY = "available";
+    await setSocial(true);
+    await admin.query(`TRUNCATE social_follows, user_blocks, social_kudos, social_comments, social_posts, social_profiles`);
+    const mia = String(((await join(MIA, "Smash Queen")).json.profile as Record<string, unknown>).publicId);
+    const pete = String(((await join(PETE, "Pete the Smash")).json.profile as Record<string, unknown>).publicId);
+
+    assert.equal(said(await call("social.post", MIA, { body: { clubId: 1, body: "  " } })), '400 {"error":"required"}');
+    assert.equal(said(await call("social.post", MIA, { body: { clubId: 1, body: "x".repeat(501) } })), '400 {"error":"too_long"}');
+    assert.equal(said(await call("social.post", MIA, { body: { clubId: 999, body: "Hello" } })), '403 {"error":"not_member"}');
+    assert.equal(said(await call("social.post", MIA, { body: { clubId: 1, body: "Hello", photoId: 424242 } })), '404 {"error":"photo_not_found"}');
+    assert.equal(said(await call("social.post", QUINN, { body: { clubId: 1, body: "Hello" } })), '409 {"error":"not_joined"}');
+    const made = await call("social.post", MIA, { body: { clubId: 1, body: "Great games tonight" } });
+    assert.equal(made.status, 201);
+    const post = made.json.post as Record<string, unknown>;
+    assert.deepEqual([post.kind, post.state], ["text", "visible"]);
+    const postId = String(post.id);
+
+    const feed = await call("social.feed", PETE);
+    assert.deepEqual([feed.status, (feed.json.posts as Record<string, unknown>[]).map((p) => p.id)], [200, [post.id]]);
+    assert.equal(said(await call("social.feed", PETE, { query: "before=2026-01-01T00:00:00Z" })), '400 {"error":"bad_request"}', "a cursor needs both halves");
+    const paged = await call("social.feed", PETE, { query: `before=${encodeURIComponent("2000-01-01T00:00:00Z")}&beforeId=1` });
+    assert.deepEqual([paged.status, paged.json.posts, paged.json.next], [200, [], null]);
+
+    const comment = await call("social.comment", PETE, { params: { id: postId }, body: { body: "Well played" } });
+    assert.equal(comment.status, 201);
+    assert.equal(said(await call("social.comment", PETE, { params: { id: postId }, body: { body: "" } })), '400 {"error":"required"}');
+    const comments = await call("social.comments", MIA, { params: { id: postId } });
+    assert.deepEqual((comments.json.comments as Record<string, unknown>[]).map((c) => [c.body, (c.author as Record<string, unknown>).publicId, c.mine]), [["Well played", pete, false]]);
+    assert.deepEqual((await call("social.kudos", PETE, { params: { id: postId } })).json, { kudos: 1, kudosByMe: true });
+    assert.deepEqual((await call("social.kudos", PETE, { params: { id: postId } })).json, { kudos: 1, kudosByMe: true });
+    assert.deepEqual((await call("social.unkudos", PETE, { params: { id: postId } })).json, { kudos: 0, kudosByMe: false });
+
+    assert.equal(said(await call("social.follow", PETE, { params: { id: mia } })), '200 {"ok":true}');
+    assert.equal(said(await call("social.follow", PETE, { params: { id: pete } })), '400 {"error":"self"}');
+    const seen = await call("social.profile", PETE, { params: { id: mia } });
+    assert.deepEqual([seen.json.profile && (seen.json.profile as Record<string, unknown>).followedByMe, (seen.json.profile as Record<string, unknown>).followers], [true, 1]);
+    assert.equal(said(await call("social.unfollow", PETE, { params: { id: mia } })), '200 {"ok":true}');
+    const theirPosts = await call("social.personPosts", PETE, { params: { id: mia } });
+    assert.deepEqual((theirPosts.json.posts as Record<string, unknown>[]).map((p) => p.id), [post.id]);
+
+    // Only the author deletes a post; a deleted one is gone like any missing one.
+    assert.equal(said(await call("social.deletePost", PETE, { params: { id: postId } })), '404 {"error":"not_found"}');
+    assert.equal(said(await call("social.deleteComment", MIA, { params: { id: String(comment.json.comment && (comment.json.comment as Record<string, unknown>).id) } })), '404 {"error":"not_found"}');
+    assert.equal(said(await call("social.deleteComment", PETE, { params: { id: String((comment.json.comment as Record<string, unknown>).id) } })), '200 {"ok":true}');
+    assert.equal(said(await call("social.deletePost", MIA, { params: { id: postId } })), '200 {"ok":true}');
+    assert.equal(said(await call("social.comments", PETE, { params: { id: postId } })), '404 {"error":"not_found"}');
+  });
+
+  test("social.feed?club= narrows the feed to those clubs' spaces and never widens it", async () => {
+    process.env.SOCIAL_AVAILABILITY = "available";
+    await setSocial(true);
+    await admin.query(`TRUNCATE social_follows, user_blocks, social_kudos, social_comments, social_posts, social_profiles`);
+    const club2 = Number(
+      (
+        await rows(
+          `INSERT INTO tenants (slug, name, status, country, region, timezone, currency, languages, sports, payment_mode, incorporated, stripe_status, bank_details, theme, terms)
+           SELECT 'hanoi-smash', 'Hanoi Smash', status, 'VN', 'han', 'Asia/Ho_Chi_Minh', 'VND', languages, sports, payment_mode, incorporated, 'none', '{}'::jsonb, theme, terms FROM tenants WHERE slug = 'three-wolves'
+           ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name RETURNING id`,
+        )
+      )[0].id,
+    );
+    await admin.query(`INSERT INTO tenant_modules (tenant_id, module_id, enabled) VALUES ($1, 'social', true), ($1, 'moderation', true) ON CONFLICT (tenant_id, module_id) DO UPDATE SET enabled = true`, [club2]);
+    await admin.query(`INSERT INTO club_members (tenant_id, user_id, role, status) VALUES ($1, $2, 'member', 'active') ON CONFLICT (tenant_id, user_id) DO UPDATE SET status = 'active'`, [club2, QUINN]);
+    await join(MIA, "Smash Queen");
+    await join(PETE, "Pete the Smash");
+    const quinn = String(((await join(QUINN, "Quinn Q")).json.profile as Record<string, unknown>).publicId);
+    await call("social.updateProfile", QUINN, { body: { visibility: "everyone" } });
+    const inClub1 = ((await call("social.post", MIA, { body: { clubId: 1, body: "Club 1 post" } })).json.post as Record<string, unknown>).id;
+    const inClub2 = ((await call("social.post", QUINN, { body: { clubId: club2, body: "Club 2 post" } })).json.post as Record<string, unknown>).id;
+    assert.equal(said(await call("social.follow", PETE, { params: { id: quinn } })), '200 {"ok":true}');
+    const ids = async (query?: string) => {
+      const r = await call("social.feed", PETE, query ? { query } : {});
+      assert.equal(r.status, 200, `${query}: ${said(r)}`);
+      return (r.json.posts as Record<string, unknown>[]).map((p) => p.id);
+    };
+    // The whole feed: Pete's club, and the person he follows in a club he isn't in.
+    assert.deepEqual(await ids(), [inClub2, inClub1]);
+    assert.deepEqual(await ids("club=three-wolves"), [inClub1]);
+    // A club where Pete has no Social: empty, exactly as a club nobody has, never the posts he could otherwise see there.
+    const elsewhere = await call("social.feed", PETE, { query: "club=hanoi-smash" });
+    const nowhere = await call("social.feed", PETE, { query: "club=no-such-club" });
+    assert.equal(said(elsewhere), '200 {"posts":[],"next":null}');
+    assert.equal(said(elsewhere), said(nowhere));
+    // Several clubs, comma-separated: only the ones open to him count.
+    assert.deepEqual(await ids("club=hanoi-smash,three-wolves"), [inClub1]);
+    // Quinn is in both clubs: narrowed to the second, he sees its post.
+    const q = await call("social.feed", QUINN, { query: "club=hanoi-smash" });
+    assert.deepEqual((q.json.posts as Record<string, unknown>[]).map((p) => p.id), [inClub2]);
+    assert.equal(said(await call("social.feed", PETE, { query: "club=Not_A_Slug" })), '400 {"error":"bad_request"}');
+  });
+
+  test("whatever the person can't see answers exactly as an id nobody has", async () => {
+    process.env.SOCIAL_AVAILABILITY = "available";
+    await setSocial(true);
+    await admin.query(`TRUNCATE social_follows, user_blocks, social_kudos, social_comments, social_posts, social_profiles`);
+    const mia = String(((await join(MIA, "Smash Queen")).json.profile as Record<string, unknown>).publicId);
+    await join(PETE, "Pete the Smash");
+    const postId = String(((await call("social.post", MIA, { body: { clubId: 1, body: "Hello" } })).json.post as Record<string, unknown>).id);
+    const held = String(((await call("social.post", MIA, { body: { clubId: 1, body: "Another" } })).json.post as Record<string, unknown>).id);
+    await admin.query(`UPDATE social_posts SET state = 'held' WHERE id = $1`, [held]);
+    await admin.query(`INSERT INTO user_blocks (blocker_id, blocked_id) VALUES ($1, $2)`, [MIA, PETE]);
+    const missing = { person: personId, post: "987654321" };
+    const byPerson = ["social.profile", "social.personPosts", "social.follow"];
+    const byPost = ["social.comments", "social.comment", "social.kudos", "social.unkudos", "social.deletePost"];
+    for (const id of byPerson) {
+      const hidden = await call(id, PETE, { params: { id: mia }, body: {} });
+      const nobody = await call(id, PETE, { params: { id: missing.person }, body: {} });
+      const malformed = await call(id, PETE, { params: { id: "not-an-id" }, body: {} });
+      assert.equal(said(hidden), '404 {"error":"not_found"}', `${id}: blocked`);
+      assert.equal(said(hidden), said(nobody), id);
+      assert.equal(said(hidden), said(malformed), id);
+    }
+    for (const id of byPost) {
+      for (const target of [postId, held]) {
+        const hidden = await call(id, PETE, { params: { id: target }, body: { body: "Nice" } });
+        const nobody = await call(id, PETE, { params: { id: missing.post }, body: { body: "Nice" } });
+        assert.equal(said(hidden), '404 {"error":"not_found"}', `${id}: post ${target}`);
+        assert.equal(said(hidden), said(nobody), id);
+      }
+    }
+    assert.equal(said(await call("social.deleteComment", PETE, { params: { id: missing.post } })), '404 {"error":"not_found"}');
+    // Unfollowing answers the same whoever the id names.
+    assert.equal(said(await call("social.unfollow", PETE, { params: { id: mia } })), said(await call("social.unfollow", PETE, { params: { id: missing.person } })));
+  });
+});

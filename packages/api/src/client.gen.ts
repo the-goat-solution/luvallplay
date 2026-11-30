@@ -254,6 +254,59 @@ export function createApi(transport: Transport) {
       order: (params: ParamsOf<"shop.order">, body: BodyOf<"shop.order">, options?: Options) =>
         transport.call("shop.order", { params, body, signal: options?.signal }) as Promise<ResponseOf<"shop.order">>,
     },
+    social: {
+      /** POST /social/posts/{id}/comments (signed in) */
+      comment: (params: ParamsOf<"social.comment">, body: BodyOf<"social.comment">, options?: Options) =>
+        transport.call("social.comment", { params, body, signal: options?.signal }) as Promise<ResponseOf<"social.comment">>,
+      /** GET /social/posts/{id}/comments (signed in) */
+      comments: (params: ParamsOf<"social.comments">, options?: Options) =>
+        transport.call("social.comments", { params, signal: options?.signal }) as Promise<ResponseOf<"social.comments">>,
+      /** DELETE /social/comments/{id} (signed in) */
+      deleteComment: (params: ParamsOf<"social.deleteComment">, options?: Options) =>
+        transport.call("social.deleteComment", { params, signal: options?.signal }) as Promise<ResponseOf<"social.deleteComment">>,
+      /** DELETE /social/posts/{id} (signed in) */
+      deletePost: (params: ParamsOf<"social.deletePost">, options?: Options) =>
+        transport.call("social.deletePost", { params, signal: options?.signal }) as Promise<ResponseOf<"social.deletePost">>,
+      /** GET /social/feed (signed in) */
+      feed: (query: QueryOf<"social.feed">, options?: Options) =>
+        transport.call("social.feed", { query, signal: options?.signal }) as Promise<ResponseOf<"social.feed">>,
+      /** PUT /social/people/{id}/follow (signed in) */
+      follow: (params: ParamsOf<"social.follow">, options?: Options) =>
+        transport.call("social.follow", { params, signal: options?.signal }) as Promise<ResponseOf<"social.follow">>,
+      /** POST /social/me (signed in) */
+      join: (body: BodyOf<"social.join">, options?: Options) =>
+        transport.call("social.join", { body, signal: options?.signal }) as Promise<ResponseOf<"social.join">>,
+      /** PUT /social/posts/{id}/kudos (signed in) */
+      kudos: (params: ParamsOf<"social.kudos">, options?: Options) =>
+        transport.call("social.kudos", { params, signal: options?.signal }) as Promise<ResponseOf<"social.kudos">>,
+      /** GET /social/me (signed in) */
+      me: (options?: Options) =>
+        transport.call("social.me", { signal: options?.signal }) as Promise<ResponseOf<"social.me">>,
+      /** GET /social/people/{id}/posts (signed in) */
+      personPosts: (params: ParamsOf<"social.personPosts">, query: QueryOf<"social.personPosts">, options?: Options) =>
+        transport.call("social.personPosts", { params, query, signal: options?.signal }) as Promise<ResponseOf<"social.personPosts">>,
+      /** POST /social/clubs/{clubId}/photos (signed in) */
+      photoAdd: (params: ParamsOf<"social.photoAdd">, body: BodyOf<"social.photoAdd">, options?: Options) =>
+        transport.call("social.photoAdd", { params, body, signal: options?.signal }) as Promise<ResponseOf<"social.photoAdd">>,
+      /** POST /social/clubs/{clubId}/photos/upload (signed in) */
+      photoUpload: (params: ParamsOf<"social.photoUpload">, body: BodyOf<"social.photoUpload">, options?: Options) =>
+        transport.call("social.photoUpload", { params, body, signal: options?.signal }) as Promise<ResponseOf<"social.photoUpload">>,
+      /** POST /social/posts (signed in) */
+      post: (body: BodyOf<"social.post">, options?: Options) =>
+        transport.call("social.post", { body, signal: options?.signal }) as Promise<ResponseOf<"social.post">>,
+      /** GET /social/people/{id} (signed in) */
+      profile: (params: ParamsOf<"social.profile">, options?: Options) =>
+        transport.call("social.profile", { params, signal: options?.signal }) as Promise<ResponseOf<"social.profile">>,
+      /** DELETE /social/people/{id}/follow (signed in) */
+      unfollow: (params: ParamsOf<"social.unfollow">, options?: Options) =>
+        transport.call("social.unfollow", { params, signal: options?.signal }) as Promise<ResponseOf<"social.unfollow">>,
+      /** DELETE /social/posts/{id}/kudos (signed in) */
+      unkudos: (params: ParamsOf<"social.unkudos">, options?: Options) =>
+        transport.call("social.unkudos", { params, signal: options?.signal }) as Promise<ResponseOf<"social.unkudos">>,
+      /** PATCH /social/me (signed in) */
+      updateProfile: (body: BodyOf<"social.updateProfile">, options?: Options) =>
+        transport.call("social.updateProfile", { body, signal: options?.signal }) as Promise<ResponseOf<"social.updateProfile">>,
+    },
     vision: {
       /** PUT /clubs/{club}/vision/stats (signed in) */
       beat: (params: ParamsOf<"vision.beat">, body: BodyOf<"vision.beat">, options?: Options) =>

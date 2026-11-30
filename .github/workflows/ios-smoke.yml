@@ -1,0 +1,73 @@
+# The store app started in the iOS simulator: screenshots and the app's own
+# log (Capacitor writes the web view's console there in a Debug build), to see
+# what a phone sees at start-up. SERVER "test" builds it like the TEST build
+# (ios-release.yml); "production" like the live one.
+name: iOS simulator start-up
+on:
+  push:
+    branches: [claude/ios-smoke]
+  workflow_dispatch:
+    inputs:
+      server:
+        type: choice
+        options: [production, test]
+        default: test
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ${{ vars.IOS_RUNNER || 'xcode-27' }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        server: [test, production]
+    steps:
+      - uses: actions/checkout@v4
+      - run: apps/native/scripts/select-xcode.sh
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: The players' app, built for the shell (${{ matrix.server }})
+        env:
+          SERVER: ${{ matrix.server }}
+          PRODUCTION_API_BASE: ${{ vars.NATIVE_API_BASE }}
+        run: |
+          if [ "$SERVER" = "test" ]; then
+            export NATIVE_API_BASE=https://tw-test.luvallplay.com NATIVE_API_HOSTS=https://foxes-test.luvallplay.com NATIVE_TEST_BUILD=1
+          else
+            export NATIVE_API_BASE="$PRODUCTION_API_BASE"
+          fi
+          pnpm --filter native web
+      - run: pnpm --filter native sync:ios
+      - name: Simulator build
+        working-directory: apps/native/ios/App
+        run: |
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO \
+            ${FOLD_API:+'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) FOLD_API'} build | tail -5
+      - name: Start it in the simulator
+        run: |
+          set -x
+          mkdir -p "$RUNNER_TEMP/out"
+          DEV=$(xcrun simctl list devices available -j | node -e 'const j=JSON.parse(require("fs").readFileSync(0));const all=Object.entries(j.devices).filter(([r])=>/iOS/.test(r)).flatMap(([r,d])=>d.map(x=>({...x,r})));const p=all.filter(d=>/^iPhone 1[5-9]|^iPhone 2/.test(d.name)).pop()||all.find(d=>/iPhone/.test(d.name));console.log(p.udid)')
+          xcrun simctl boot "$DEV" || true
+          xcrun simctl bootstatus "$DEV" -b
+          APP=$(find "$RUNNER_TEMP/dd/Build/Products" -name App.app -maxdepth 3 | head -1)
+          xcrun simctl install "$DEV" "$APP"
+          (xcrun simctl spawn "$DEV" log stream --level debug --style compact --predicate 'process == "App"' > "$RUNNER_TEMP/out/app.log" 2>&1 &)
+          sleep 2
+          xcrun simctl launch "$DEV" com.luvallplay.app
+          for t in 5 15 30 45; do sleep $([ $t = 5 ] && echo 5 || echo 15); xcrun simctl io "$DEV" screenshot "$RUNNER_TEMP/out/t$t.png"; done
+          pkill -f "log stream" || true
+          echo "===== app log (console, errors, network) ====="
+          grep -E "⚡️|\[log\]|\[error\]|\[warn\]|ERROR|Error|error|TypeError|CORS|NSURL|http|Unhandled|Exception" "$RUNNER_TEMP/out/app.log" | grep -v "SpringBoard" | head -300
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-smoke-${{ matrix.server }}
+          path: ${{ runner.temp }}/out

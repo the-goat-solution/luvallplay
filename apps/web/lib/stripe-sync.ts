@@ -1,4 +1,5 @@
 import { clubClock } from "./club";
+import { membershipDays, parseMembershipDay } from "./club-brand";
 import Stripe from "stripe";
 import { offlineInvoiceIdFromRef, paymentMethodFromRef } from "./offline-payment";
 import { linkMemberAccount } from "./player-db";
@@ -60,7 +61,7 @@ function planFromPayment(metadata: Stripe.Metadata, amount: number): MembershipT
 }
 
 function dayFrom(metadata: Stripe.Metadata): MembershipDay | null {
-  return metadata.day === "wednesday" || metadata.day === "friday" ? metadata.day : null;
+  return membershipDays().includes(metadata.day as MembershipDay) ? (metadata.day as MembershipDay) : null;
 }
 
 // The first day a membership paid at `paidAt` could start — the same rule
@@ -280,7 +281,7 @@ export async function syncMembershipsWithStripe(): Promise<StripeSyncReport> {
     if (knownIntents.has(pi.id) || pi.metadata.recurring === "true") continue;
     try {
       const plan = planFromPayment(pi.metadata, pi.amount);
-      const day = dayFrom(pi.metadata) ?? "friday";
+      const day = dayFrom(pi.metadata) ?? parseMembershipDay(null);
       const start = await earliestStart(pi.created, day);
       const end = addDays(start, spanDays[plan]);
       const email = pi.metadata.email || pi.receipt_email || "";
@@ -337,7 +338,7 @@ export async function syncMembershipsWithStripe(): Promise<StripeSyncReport> {
     const plan = sub.metadata.plan;
     if (plan !== "monthly" && plan !== "quarterly") continue; // not a membership (e.g. a donation)
     try {
-      const day = dayFrom(sub.metadata) ?? "friday";
+      const day = dayFrom(sub.metadata) ?? parseMembershipDay(null);
       const start = await earliestStart(sub.start_date, day);
       const stripeEnd =
         sub.status === "trialing" && sub.trial_end

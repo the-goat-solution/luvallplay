@@ -16,11 +16,10 @@ const TEXT_MID = "#3a526a";
 const FONT_SANS =
   "'Montserrat','Helvetica Neue',Helvetica,Arial,sans-serif";
 
-// The club's public inbox — same address shown in the site footer and used
-// as the admin alert fallback, so members always land in the one mailbox
-// that's actually read.
-export const CLUB_CONTACT_EMAIL = clubContactEmail();
-const CLUB_DISPLAY_NAME = clubName();
+// The club's name and public inbox (the same address shown in the site
+// footer and used as the admin alert fallback, so members always land in
+// the one mailbox that's actually read) are read when an email is built, so
+// they are the club's whose brand is applied (lib/club-brand.ts).
 
 // Resend sends whatever's in EMAIL_FROM/ALERT_FROM_EMAIL verbatim as the
 // From header — a bare address (no display name) shows up in a member's
@@ -29,7 +28,7 @@ const CLUB_DISPLAY_NAME = clubName();
 export function withDisplayName(rawFrom: string): string {
   const trimmed = rawFrom.trim();
   if (trimmed.includes("<") && trimmed.includes(">")) return trimmed;
-  return `${CLUB_DISPLAY_NAME} <${trimmed}>`;
+  return `${clubName()} <${trimmed}>`;
 }
 
 // Member-facing dates are stored/passed around as "YYYY-MM-DD" keys — this
@@ -42,14 +41,19 @@ export function formatEmailDate(dateKey: string): string {
 
 // Appended to every member-facing email so people know replies here aren't
 // monitored and where to actually reach a human.
+// A club that hasn't given its inbox yet gets no note (never another club's address).
 export function contactFooterNote(): string {
+  const inbox = clubContactEmail();
+  if (!inbox) return "";
   return paragraph(
-    `Questions? This inbox isn't monitored — email us directly at <a href="mailto:${CLUB_CONTACT_EMAIL}" style="color:${BRONZE}">${CLUB_CONTACT_EMAIL}</a> and we'll get back to you.`,
+    `Questions? This inbox isn't monitored — email us directly at <a href="mailto:${inbox}" style="color:${BRONZE}">${inbox}</a> and we'll get back to you.`,
   );
 }
 
 export function contactFooterNoteText(): string {
-  return `Questions? This inbox isn't monitored — email us directly at ${CLUB_CONTACT_EMAIL} and we'll get back to you.`;
+  const inbox = clubContactEmail();
+  if (!inbox) return "";
+  return `Questions? This inbox isn't monitored — email us directly at ${inbox} and we'll get back to you.`;
 }
 
 // Absolute base URL for links/images embedded in emails — a hosted image
@@ -105,12 +109,12 @@ export function renderEmailLayout(input: {
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:${CREAM};border-radius:16px;overflow:hidden;box-shadow:0 2px 16px rgba(24,68,103,.08)">
             <tr>
               <td style="background:${NAVY};padding:28px 32px;text-align:center">
-                <img
+                ${clubEmailLogoPath() ? `<img
                   src="${emailLogoUrl()}"
                   alt="${clubName()}"
                   width="72"
                   style="display:inline-block;width:72px;height:auto;border:0"
-                />
+                />` : `<span style="font-family:${FONT_SANS};font-size:20px;font-weight:700;color:${CREAM}">${escapeHtml(clubName())}</span>`}
               </td>
             </tr>
             <tr>
@@ -120,7 +124,7 @@ export function renderEmailLayout(input: {
             </tr>
             <tr>
               <td style="background:${NAVY_DARK};padding:20px 32px;text-align:center;font-family:${FONT_SANS};font-size:12px;color:${"#b4ccd9"}">
-                ${clubName()} · ${clubPlace()}
+                ${clubPlace() ? `${clubName()} · ${clubPlace()}` : clubName()}
               </td>
             </tr>
           </table>

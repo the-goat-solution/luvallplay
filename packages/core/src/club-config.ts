@@ -15,6 +15,14 @@ export type ClubConfig = {
   tenantId: number | null;
   slug: string;
   name: string;
+  /**
+   * The club's short name ("Three Wolves"): email subjects, payment
+   * descriptions, the admin's corner. Stored as `tenants.terms.short_name`
+   * (no column of its own, so no migration). Optional: a club without one
+   * uses its full name, and only the built-in club falls back to the
+   * built-in short name, so no club ever shows another club's name.
+   */
+  shortName: string;
   country: string;
   region: string;
   /** IANA time zone the club's days and cut-offs are counted in. */
@@ -117,6 +125,13 @@ function optionalWord<K extends string>(key: K, v: unknown): Partial<Record<K, s
   return typeof v === "string" && v.trim() ? ({ [key]: v.trim().slice(0, 30) } as Record<K, string>) : {};
 }
 
+/** The stored short name; else the built-in one for the built-in club only; else the club's own name. */
+function shortNameOf(tenant: TenantRow, stored: unknown, defaults: ClubConfig): string {
+  if (typeof stored === "string" && stored.trim()) return stored.trim().slice(0, 40);
+  if (tenant.slug === defaults.slug) return defaults.shortName;
+  return typeof tenant.name === "string" && tenant.name.trim() ? tenant.name.trim() : tenant.slug;
+}
+
 export function parseClubConfig(tenant: TenantRow, modules: ModuleSettingsRow[], defaults: ClubConfig): { config: ClubConfig; problems: string[] } {
   const problems: string[] = [];
   const settings = new Map(modules.map((m) => [m.module_id, isObj(m.settings) ? m.settings : {}]));
@@ -157,6 +172,7 @@ export function parseClubConfig(tenant: TenantRow, modules: ModuleSettingsRow[],
     tenantId: tenant.id,
     slug: tenant.slug,
     name: pick("tenant.name", tenant.name, str, defaults.name),
+    shortName: shortNameOf(tenant, terms.short_name, defaults),
     country: pick("tenant.country", tenant.country, (v): v is string => typeof v === "string" && /^[A-Z]{2}$/.test(v), defaults.country),
     region: pick("tenant.region", tenant.region, str, defaults.region),
     timezone: pick("tenant.timezone", tenant.timezone, validTimeZone, defaults.timezone),

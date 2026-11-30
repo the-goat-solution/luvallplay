@@ -1,3 +1,4 @@
+import { clubLocale } from "./club-brand.ts";
 import {
   CLUB_TIME_ZONE,
   BOOKING_CUTOFF_HOUR,
@@ -193,11 +194,11 @@ export function formatEventTimeRange(
     hour12: true,
     timeZone: timezone,
   };
-  const startLabel = new Intl.DateTimeFormat("en-NZ", opts).format(
+  const startLabel = new Intl.DateTimeFormat(clubLocale(), opts).format(
     new Date(start),
   );
   if (!end) return startLabel;
-  const endLabel = new Intl.DateTimeFormat("en-NZ", opts).format(new Date(end));
+  const endLabel = new Intl.DateTimeFormat(clubLocale(), opts).format(new Date(end));
   return `${startLabel} – ${endLabel}`;
 }
 

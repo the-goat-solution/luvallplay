@@ -1,4 +1,5 @@
 import { sql } from "./database";
+import { clubShortName } from "./club-brand";
 
 // Photos players share from their profile. Approved photos join the main
 // site Gallery pool. Every upload is checked by Google Cloud Vision
@@ -144,7 +145,7 @@ export async function listGalleryPhotos(limit = 300): Promise<GalleryPhoto[]> {
       thumbUrl: r.thumb_url as string,
       originalUrl: r.original_url as string,
       caption: (r.caption as string | null) ?? null,
-      credit: (r.credit as string) || "Three Wolves",
+      credit: (r.credit as string) || clubShortName(),
       featured: Boolean(r.featured),
     }));
   } catch (err) {

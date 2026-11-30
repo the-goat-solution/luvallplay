@@ -1,3 +1,4 @@
+import { clubShortName } from "@/lib/club-brand";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getPlayerFromRequest } from "@/lib/player-auth";
@@ -32,7 +33,7 @@ export async function POST(request: Request) {
   await sendAdminAlertEmail({
     subject: `Account deleted: ${player.email}`,
     heading: "A player deleted their account",
-    lines: [`${player.firstName} ${player.lastName} (${player.email}) deleted their Three Wolves account. Their payment records are kept.`],
+    lines: [`${player.firstName} ${player.lastName} (${player.email}) deleted their ${clubShortName()} account. Their payment records are kept.`],
   }).catch((err) => console.error("[profile] delete alert failed:", err));
   const response = NextResponse.json({ ok: true });
   clearPlayerCookies(response);

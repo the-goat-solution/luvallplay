@@ -2,6 +2,7 @@
 // Me → Club shop, from the same functions as app/api/profile/shop/order/**,
 // with the same payment description, metadata, idempotency key and emails.
 import { CLUB_CURRENCY } from "./constants";
+import { shopDescription } from "./club-brand";
 import { enabledModules } from "./club-modules";
 import { sql } from "./database";
 import { stripeCustomerFor } from "./membership-self-service";
@@ -69,7 +70,7 @@ export async function placeOrder(player: Player, variantId: number, method: "car
         currency: CLUB_CURRENCY,
         customerId: customer ?? undefined,
         receiptEmail: player.email,
-        description: `Three Wolves shop — ${items}`,
+        description: shopDescription(items),
         metadata: { type: "shop", orderId: String(order.id), items: items.slice(0, 450), email: player.email, firstName: player.firstName, lastName: player.lastName },
         idempotencyKey: `shop-order-${order.id}`,
       });

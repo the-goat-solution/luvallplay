@@ -39,9 +39,10 @@ export type Db = { query: (text: string, params?: unknown[]) => Promise<{ rows: 
 /** Today's constants, in the shape of a club's settings. */
 export const DEFAULT_CLUB_CONFIG: ClubConfig = {
   tenantId: null,
-  slug: "three-wolves",
-  name: "Three Wolves Badminton Club",
-  country: "NZ",
+  slug: C.CLUB_SLUG,
+  name: C.CLUB_NAME,
+  shortName: C.CLUB_SHORT_NAME,
+  country: C.CLUB_COUNTRY,
   region: "syd",
   timezone: C.CLUB_TIME_ZONE,
   currency: C.CLUB_CURRENCY,

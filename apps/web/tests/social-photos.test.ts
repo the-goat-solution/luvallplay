@@ -101,6 +101,17 @@ test("a file is the player's own only in our own store, in the folder it was upl
   assert.equal(ownBlob(`${STORE}/social-photos/3/a.jpg`, 3, "social-photos", { host: "" }), false);
 });
 
+test("Admin → Photos: changing a photo's status needs a fresh sign-in code and writes an audit row with the id and status only", () => {
+  const code = fs.readFileSync(new URL("../app/admin/(console)/photos/page.tsx", import.meta.url), "utf8").replace(/^\s*\/\/.*$/gm, "");
+  const action = code.slice(code.indexOf("async function setStatus("), code.indexOf("async function feature("));
+  const stepUp = action.indexOf(`await requireFreshAdminActor("/admin/photos", "photos.status", \`photo:\${photoId}\`)`);
+  assert.ok(stepUp > 0 && stepUp < action.indexOf("adminSetPhotoStatus("), "the fresh code is asked for before anything changes");
+  assert.doesNotMatch(action.slice(0, stepUp), /await /, "and before anything else is awaited");
+  assert.ok(action.includes(`recordAdminAction(ctx, { action: "photos.status", target: \`photo:\${photoId}\`, outcome: "ok", meta: { id: photoId, status: to } })`));
+  assert.match(action, /outcome: "refused"/, "a photo that isn't this club's is refused and recorded");
+  assert.doesNotMatch(action, /getPhotoById/, "what it is for comes from the update itself, scoped to the club");
+});
+
 test("the feed's photo join takes two table aliases and nothing else", () => {
   const join = postPhotoJoinSql("p", "ph");
   assert.match(join, /^LEFT JOIN player_photos ph ON ph\.id = p\.photo_id AND ph\.player_id = p\.author_id AND ph\.tenant_id = p\.club_id /);
@@ -304,6 +315,26 @@ describe("photos for posts and listings", { skip: !BASE_URL && !REQUIRE_DB ? "se
         assert.equal((await usablePostPhoto(db, MIA, id))?.status, "approved");
         assert.ok(!(await photosDb.listGalleryPhotos()).some((p) => p.id === id), "approved, and still not in the Gallery");
         assert.equal((await photosDb.getPhotoById(id))?.purpose, "social");
+      });
+
+      test("Admin → Photos is the deployment's club's: another club's photo is neither listed, counted, changed nor featured", async () => {
+        const abroad = await photo(SIONE, "social", "needs_review", { clubId: club2 });
+        const abroadGallery = await photo(SIONE, "gallery", "approved", { clubId: club2 });
+        const here = await photo(MIA, "social", "needs_review");
+        const waiting = await photosDb.countPhotosNeedingReview();
+        assert.equal(waiting, Number((await rows(`SELECT count(*)::int AS n FROM player_photos WHERE tenant_id = 1 AND status IN ('needs_review', 'pending') AND deleted_at IS NULL`))[0].n));
+        const listed = (await photosDb.listPhotosForAdmin("review")).map((p) => p.id);
+        assert.ok(listed.includes(here) && !listed.includes(abroad), "only this club's");
+        assert.ok(!(await photosDb.listPhotosForAdmin("approved")).some((p) => p.id === abroadGallery));
+        // Changing one: this club's answers with what it is for; another club's (or none) answers null and nothing changes.
+        assert.deepEqual(await photosDb.adminSetPhotoStatus(here, "approved"), { purpose: "social" });
+        assert.equal(await photosDb.adminSetPhotoStatus(abroad, "approved"), null);
+        assert.equal(await photosDb.adminSetPhotoStatus(987654, "approved"), null);
+        await photosDb.adminSetFeatured(abroadGallery, true);
+        assert.deepEqual(await rows(`SELECT id, status, featured FROM player_photos WHERE id = ANY($1::int[]) ORDER BY id`, [[abroad, abroadGallery]]), [
+          { id: abroad, status: "needs_review", featured: false },
+          { id: abroadGallery, status: "approved", featured: false },
+        ]);
       });
 
       test("registering: one file, in our own store and the purpose's own folder; the check reads that file and its answer is the status; no Gallery consent is stored", async () => {

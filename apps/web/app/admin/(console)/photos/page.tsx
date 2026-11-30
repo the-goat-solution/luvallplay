@@ -6,10 +6,11 @@ import adminStyles from "@/components/admin/admin.module.css";
 import { formatNz } from "@/components/admin/ui";
 import { Badge, EmptyState, Notice, PageHeader, Tabs, kit } from "@/components/admin/kit";
 import { attentionCount } from "@/lib/admin-attention";
+import { recordAdminAction } from "@/lib/admin-audit";
+import { requireFreshAdminActor } from "@/lib/admin-step-up";
 import {
   adminSetFeatured,
   adminSetPhotoStatus,
-  getPhotoById,
   listPhotosForAdmin,
   photoStorageBytes,
   type PhotoPurpose,
@@ -42,11 +43,24 @@ const CHECK_LABEL: Record<string, string> = { adult: "Adult content", racy: "Rac
 // A photo uploaded for a post or a listing is reviewed here and never joins the Gallery.
 const PURPOSE_LABEL: Record<Exclude<PhotoPurpose, "gallery">, string> = { social: "For a post", market: "For a listing" };
 
+const STATUSES: readonly PhotoStatus[] = ["approved", "hidden", "rejected"];
+
 async function setStatus(id: number, status: PhotoStatus, tab: Tab) {
   "use server";
-  // What the photo is for is read from its row, never from the form.
-  const purpose: PhotoPurpose = (await getPhotoById(id))?.purpose ?? "gallery";
-  await adminSetPhotoStatus(id, status);
+  // The id, the status and the tab come from the form's bound arguments: a person can send any. Only a whole
+  // number and a known status are written to the audit log, and the photo must be this club's
+  // (adminSetPhotoStatus checks it on the row it changes); what it is for comes from that row.
+  const photoId = Number.isSafeInteger(id) && id > 0 ? id : 0;
+  const to = STATUSES.includes(status) ? status : null;
+  const { ctx } = await requireFreshAdminActor("/admin/photos", "photos.status", `photo:${photoId}`);
+  const back = (TABS.map((t) => t.key) as string[]).includes(tab) ? tab : "review";
+  const changed = photoId && to ? await adminSetPhotoStatus(photoId, to) : null;
+  if (!changed || !to) {
+    await recordAdminAction(ctx, { action: "photos.status", target: `photo:${photoId}`, outcome: "refused", reason: "not this club's photo", meta: { id: photoId, status: to ?? "invalid" } });
+    redirect(`/admin/photos?tab=${back}&toastError=${encodeURIComponent("That photo isn't one of this club's.")}`);
+  }
+  await recordAdminAction(ctx, { action: "photos.status", target: `photo:${photoId}`, outcome: "ok", meta: { id: photoId, status: to } });
+  const purpose: PhotoPurpose = changed.purpose;
   revalidatePath("/admin/photos");
   if (purpose === "gallery") {
     revalidatePath("/");
@@ -54,9 +68,9 @@ async function setStatus(id: number, status: PhotoStatus, tab: Tab) {
   }
   const label =
     purpose === "gallery"
-      ? status === "approved" ? "Approved: it's in the Gallery." : status === "rejected" ? "Blocked." : "Hidden from the Gallery."
-      : status === "approved" ? "Approved: it can be shown." : status === "rejected" ? "Blocked." : "Hidden.";
-  redirect(`/admin/photos?tab=${tab}&toast=${encodeURIComponent(label)}`);
+      ? to === "approved" ? "Approved: it's in the Gallery." : to === "rejected" ? "Blocked." : "Hidden from the Gallery."
+      : to === "approved" ? "Approved: it can be shown." : to === "rejected" ? "Blocked." : "Hidden.";
+  redirect(`/admin/photos?tab=${back}&toast=${encodeURIComponent(label)}`);
 }
 
 async function feature(id: number, on: boolean, tab: Tab) {

@@ -1,5 +1,13 @@
 import { sql } from "./database";
 import { clubShortName } from "./club-brand";
+import { tenantSlugSetting } from "./tenant-settings";
+
+// Admin → Photos is the club's own page: it lists, counts, changes and
+// features only the photos filed under the club this deployment serves
+// (TENANT_SLUG), whatever the connection could see. Under
+// TENANT_SCOPE=enforce the connection is scoped to that club already; this
+// keeps it so where it isn't (an owner's connection, `shadow`).
+const OWN_CLUB = (n: number) => `ph.tenant_id = COALESCE(app_tenant_id(), (SELECT id FROM tenants WHERE slug = $${n}))`;
 
 // Photos players share from their profile. Approved photos join the main
 // site Gallery pool. Every upload is checked by Google Cloud Vision
@@ -178,9 +186,9 @@ export async function listPhotosForAdmin(filter: "review" | "blocked" | "approve
   const { rows } = await sql.query(
     `SELECT ph.*, p.email, trim(p.first_name || ' ' || p.last_name) AS player_name
      FROM player_photos ph JOIN players p ON p.id = ph.player_id
-     WHERE ph.status = ANY($1::text[]) AND ph.deleted_at IS NULL
+     WHERE ph.status = ANY($1::text[]) AND ph.deleted_at IS NULL AND ${OWN_CLUB(2)}
      ORDER BY ph.created_at DESC LIMIT 300;`,
-    [statuses],
+    [statuses, tenantSlugSetting()],
   );
   return rows.map((r) => ({
     ...mapPhoto(r as PhotoRow),
@@ -189,22 +197,34 @@ export async function listPhotosForAdmin(filter: "review" | "blocked" | "approve
   }));
 }
 
-/** Photos waiting for an admin, for every purpose. */
+/** This club's photos waiting for an admin, for every purpose. */
 export async function countPhotosNeedingReview(): Promise<number> {
   if (!process.env.POSTGRES_URL) return 0;
-  const { rows } = await sql`
-    SELECT count(*)::int AS n FROM player_photos WHERE status IN ('needs_review', 'pending') AND deleted_at IS NULL;
-  `;
+  const { rows } = await sql.query(
+    `SELECT count(*)::int AS n FROM player_photos ph WHERE ph.status IN ('needs_review', 'pending') AND ph.deleted_at IS NULL AND ${OWN_CLUB(1)};`,
+    [tenantSlugSetting()],
+  );
   return (rows[0]?.n as number) ?? 0;
 }
 
-export async function adminSetPhotoStatus(id: number, status: PhotoStatus): Promise<void> {
-  await sql`UPDATE player_photos SET status = ${status}, reviewed_at = NOW(), reviewed_by = 'admin' WHERE id = ${id};`;
+/**
+ * An admin's decision on one of this club's photos. Answers what the photo
+ * is for, read from the row it changed, or null when no photo of this club
+ * has that id (another club's, or none): then nothing changed.
+ */
+export async function adminSetPhotoStatus(id: number, status: PhotoStatus): Promise<{ purpose: PhotoPurpose } | null> {
+  if (!Number.isSafeInteger(id) || id < 1) return null;
+  const { rows } = await sql.query(
+    `UPDATE player_photos ph SET status = $2, reviewed_at = NOW(), reviewed_by = 'admin' WHERE ph.id = $1 AND ${OWN_CLUB(3)} RETURNING ph.purpose;`,
+    [id, status, tenantSlugSetting()],
+  );
+  return rows[0] ? { purpose: rows[0].purpose as PhotoPurpose } : null;
 }
 
-/** Featured means "first in the Gallery", so only a Gallery photo can be. */
+/** Featured means "first in the Gallery", so only a Gallery photo of this club can be. */
 export async function adminSetFeatured(id: number, featured: boolean): Promise<void> {
-  await sql`UPDATE player_photos SET featured = ${featured} WHERE id = ${id} AND purpose = 'gallery';`;
+  if (!Number.isSafeInteger(id) || id < 1) return;
+  await sql.query(`UPDATE player_photos ph SET featured = $2 WHERE ph.id = $1 AND ph.purpose = 'gallery' AND ${OWN_CLUB(3)};`, [id, featured, tenantSlugSetting()]);
 }
 
 export async function getPhotoById(id: number): Promise<Photo | null> {

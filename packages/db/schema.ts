@@ -542,7 +542,8 @@ export const memberships = pgTable("memberships", {
 	recurring: boolean().default(true).notNull(),
 	stripe_payment_intent_id: text(),
 	last_renewal_invoice_id: text(),
-	day: text().default('friday').notNull(),
+	// The club's membership day; no default (0021: it was Three Wolves' 'friday').
+	day: text().notNull(),
 	renewal_token: text(),
 	renewal_reminder_sent_at: timestamp({ withTimezone: true, mode: 'string' }),
 	renewal_of: integer(),
@@ -1377,7 +1378,8 @@ export const pricing_plans = pgTable("pricing_plans", {
 }, (table) => [
 	// The key is per club.
 	primaryKey({ columns: [table.tenant_id, table.plan_id], name: "pricing_plans_pkey"}),
-	check("pricing_plans_plan_id_check", sql`plan_id = ANY (ARRAY['casual'::text, 'fridayMonthly'::text, 'fridayQuarterly'::text, 'wednesdayMonthly'::text, 'wednesdayQuarterly'::text])`),
+	// A well-formed id, any club's (0021; it used to be Three Wolves' five).
+	check("pricing_plans_plan_id_check", sql`plan_id ~ '^[a-z][A-Za-z0-9-]*$'::text`),
 ]);
 
 export const club_settings = pgTable("club_settings", {

@@ -5,7 +5,23 @@
 - **Expectations:** `apps/web/scripts/data-guard/expectations/2026-11-phase5-apple-identities.json` (and `.production.json` for the production run)
 - **Number:** written as `0021` (after lane J's `0020_junior_deletion`); lane T's queue gives the final number at merge.
 
-## Result: the tests pass locally. The schema drift suite (Postgres 18), the run on a copy of production and the production run are CI's and lane T's, and wait for the owner's go-ahead.
+## Result: done on production 30 Nov 2026, 09:11 UTC, after a clean rehearsal on a fresh copy of production
+
+Run by lane N's session on the owner's go-ahead (30 Nov), from #273's branch with `--to 0021`, `DB_DRIVER=neon-ws`.
+
+| Check | Rehearsal (`rehearsal-0021`, a fresh copy of production `main`, 09:06 UTC) | Production (09:11 UTC) |
+|---|---|---|
+| Pending before | `0021` only | `0021` only |
+| Restore point | n/a | `pre-0021-player-identities` (`br-small-scene-a7qztbw5`, 09:10 UTC) |
+| Migration | 1.9 s | 1.9 s |
+| Data guard | 20 accounts, 0 problems; only `player_identities` added | 20 accounts, 0 problems; only `player_identities` added |
+| Drift | No schema drift | No schema drift |
+| Verify | Consistent: 69 club-owned tables, row-level security 0 without | Consistent: 69 club-owned tables, row-level security 0 without |
+| `/` and `/login` | n/a | 200 and 200 |
+
+The rehearsal copy `rehearsal-0021` (`br-restless-tooth-a7ujk2dm`) is kept until the owner names it for deletion.
+
+## Local run (before the go-ahead)
 
 Local run, 29 Nov 2026, Postgres 16 (this machine has no Postgres 18):
 
@@ -17,7 +33,7 @@ Local run, 29 Nov 2026, Postgres 16 (this machine has no Postgres 18):
 | App journeys APP-APPLE4 to 6 | Pass against a stand-in Apple server: a new person, a member linked by email, replay and forged tokens refused, deletion revoked with Apple |
 | Schema drift suite | **Not run here**: it needs Postgres 18 (CI runs it). `docs/schema/production.sql` was extended by hand in Postgres 18's form from this run's dump (the table and its sequence; nothing else changed) |
 
-**Still to do (lane T's queue):** the same run on a fresh Neon copy of production with the data guard before and after. The table is new and empty, so the guard should report no change for any account.
+The run on a fresh Neon copy of production and the production run are recorded above.
 
 ## Before the feature is used
 

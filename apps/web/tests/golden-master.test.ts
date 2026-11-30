@@ -37,7 +37,7 @@ const SEED = readFileSync(new URL("./fixtures/golden/seed.sql", import.meta.url)
 // Modules that talk to the database (every importer of lib/database.ts).
 const MODULES = [
   "db", "player-db", "player-auth", "stats-db", "arena-db", "arena-state", "match-stats-db", "messages-db",
-  "photos-db", "shop-db", "jersey-db", "finance-db", "bank-db", "casual-play-db", "mini-game-db", "day-requests",
+  "photos-db", "shop-db", "jersey-db", "finance-db", "bank-db", "casual-play-db", "mini-game-db", "mini-game-setup", "day-requests",
   "membership-self-service", "me-data", "profile-badges", "player-export", "player-merge", "wolf-vision-db",
   "webhooks", "api-v1", "admin-access", "sms",
 ] as const;
@@ -357,6 +357,13 @@ function cases(): Case[] {
     // other areas
     { mod: "casual-play-db", fn: "getCasualPlayState", args: () => [fx.nextFri] },
     { mod: "mini-game-db", fn: "getMiniGameState" },
+    { mod: "mini-game-db", fn: "activeDrawDate" },
+    { mod: "mini-game-setup", fn: "getDefaultRounds" },
+    { mod: "mini-game-setup", fn: "getDefaultRoundsSetting" },
+    { mod: "mini-game-setup", fn: "findMiniGameDay" },
+    { mod: "mini-game-setup", fn: "getMiniGameSetup" },
+    { mod: "mini-game-setup", fn: "getMiniGameDaySetup", args: () => [fx.nextFri] },
+    { mod: "mini-game-setup", fn: "getMiniGameDaySetup", args: () => [fx.lastWed], label: "lastWed" },
     { mod: "day-requests", fn: "getPausedDays" },
     { mod: "day-requests", fn: "isDayPaused", args: ["monday"] },
     { mod: "day-requests", fn: "isSessionDatePaused", args: () => [fx.nextFri] },
@@ -484,6 +491,7 @@ function cases(): Case[] {
     { mod: "arena-db", fn: "markRankSeen", args: [PETE] },
     { mod: "arena-db", fn: "syncPlayerRank", args: async (s) => [await world(s), PETE] },
     { mod: "arena-db", fn: "adminResolve", args: [5, "as_entered", "checked the video"] },
+    { mod: "arena-db", fn: "adminResolve", args: [2, "swap", ""], label: "swap" },
     { mod: "arena-db", fn: "invalidateWorld" },
     { mod: "arena-db", fn: "leavePair", args: [11] },
     { mod: "arena-db", fn: "endPlayerArena", args: [9] },
@@ -545,6 +553,10 @@ function cases(): Case[] {
     // Other areas
     { mod: "casual-play-db", fn: "runCasualPlayAction", args: () => [fx.nextFri, { type: "addGuest", name: "Golden Guest", tier: null }] },
     { mod: "casual-play-db", fn: "runCasualPlayAction", args: () => [fx.nextFri, { type: "setCourts", courts: 3 }], label: "courts" },
+    { mod: "mini-game-setup", fn: "saveDefaultRounds", args: [7, null] },
+    { mod: "mini-game-setup", fn: "rememberTiers", args: [{ "player4@golden.test": 1, "player6@golden.test": 2 }, null] },
+    { mod: "mini-game-setup", fn: "saveMiniGameDaySetup", args: () => [fx.nextFri, 5, { "player5@golden.test": 2 }, PETE] },
+    { mod: "mini-game-setup", fn: "getMiniGameDaySetup", args: () => [fx.nextFri], label: "after save" },
     { mod: "mini-game-db", fn: "createDraw" },
     { mod: "mini-game-db", fn: "lockScore", args: [2, "m1", 21, 12] },
     { mod: "day-requests", fn: "setDayPaused", args: ["friday", true] },
@@ -613,6 +625,7 @@ const NOT_COVERED: Partial<Record<ModName, Record<string, string>>> = {
   "bank-db": { isBankStatus: "value check only" },
   "casual-play-db": {},
   "mini-game-db": {},
+  "mini-game-setup": { clampRounds: "number check only", setupSummary: "arithmetic on a setup, no database" },
   "day-requests": { isWeekday: "value check only" },
   "membership-self-service": {
     formatNzDate: "date formatting only",

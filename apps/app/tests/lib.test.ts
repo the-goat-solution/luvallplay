@@ -11,7 +11,7 @@ import { TABS, tabForPath, visibleTabs } from "../src/lib/nav.ts";
 import { browserStorage, memoryStorage } from "../src/lib/storage.ts";
 import { createStore } from "../src/lib/store.ts";
 import { applyTheme, resolveMode, themeVars } from "../src/lib/theme.ts";
-import { BREAKPOINTS, navKind, windowClass } from "../src/lib/window-class.ts";
+import { BREAKPOINTS, navFor, navKind, SIDE_MIN_ASPECT, windowClass } from "../src/lib/window-class.ts";
 
 const read = (file: string) => readFileSync(new URL(file, import.meta.url), "utf8");
 
@@ -90,7 +90,23 @@ describe("window classes (build plan §4.4)", () => {
     }
   });
 
-  test("a compact window keeps the bottom bar on every screen, iPhone Duo's outer display (466) and Split View (382) included", () => {
+  test("iPhone Duo's outer display: the side bar; Split View, phones (keyboard up or not) and narrow windows keep the bottom bar", () => {
+    const OUTER = { width: 466, height: 678 };
+    assert.equal(navFor(466, OUTER), "side", "the outer display, upright");
+    assert.equal(navFor(678, { width: 678, height: 466 }), "rail", "the outer display, sideways: a medium window");
+    assert.equal(navFor(382, { width: 951, height: 669 }), "bar", "Split View on the inner display");
+    assert.equal(navFor(951, { width: 951, height: 669 }), "rail", "the inner display, open");
+    for (const phone of [{ width: 375, height: 667 }, { width: 390, height: 844 }, { width: 440, height: 956 }]) {
+      assert.equal(navFor(phone.width, phone), "bar", `${phone.width} × ${phone.height}`);
+    }
+    // The keyboard shortens the window, never the screen.
+    assert.equal(navFor(390, { width: 390, height: 844 }), "bar");
+    assert.equal(navFor(320, { width: 1024, height: 1366 }), "bar", "Slide Over on an iPad");
+    assert.equal(navFor(500, { width: 1920, height: 1080 }), "bar", "a narrow window on a computer");
+    assert.equal(navFor(0, { width: 0, height: 0 }), "bar", "no screen reported");
+    assert.equal(SIDE_MIN_ASPECT, 0.6);
+  });
+  test("the old rule still answers by width alone", () => {
     for (const width of [382, 466]) assert.equal(navKind(windowClass(width)), "bar", String(width));
   });
 
@@ -109,7 +125,7 @@ const SEMANTIC = ["primary", "on-primary", "accent", "on-accent", "surface", "su
 // nav-size and head-size: the shell's. club and on-club: components/ClubTag.tsx. The rest: per-element values set
 // inline by components/Stage.tsx and the stage screens (a confetti piece's place and colour, a meter's value, a stagger index),
 // and the fold's width on a foldable opened like a book (styles/stage.css).
-const LOCAL = ["nav-size", "head-size", "club", "on-club", "x", "delay", "turn", "drift", "c", "v", "i", "h", "fold"];
+const LOCAL = ["nav-size", "head-size", "club", "on-club", "x", "delay", "turn", "drift", "c", "v", "i", "h", "fold", "seg-0-left", "seg-0-right", "seg-0-width", "seg-1-left", "seg-1-right", "seg-1-width", "side-item", "side-pad", "side-w", "side-safe", "side-edge", "side-column", "side-status"];
 
 /** Each `animation:` (other than none) that isn't inside an @media (prefers-reduced-motion: no-preference) block. */
 function unguardedAnimations(css: string): string[] {
@@ -160,7 +176,8 @@ describe("the stylesheet's rules", () => {
     // packages/ui/src/system.css: the design system's derived tokens, scale, elevation and motion.
     const system = [...read("../../../packages/ui/src/system.css").matchAll(/^\s*--([a-z0-9-]+):/gm)].map((m) => m[1]);
     // Set on an element by components/ClubTag.tsx: a club's own colour, beside the page's theme.
-    const local = ["nav-size", "head-size", "club", "on-club"];
+    // The side capsules on iPhone Duo's outer display: their sizes and the column they float in.
+    const local = ["nav-size", "head-size", "club", "on-club", "side-item", "side-pad", "side-w", "side-safe", "side-edge", "side-column", "side-status"];
     for (const t of tokens) assert.ok(semantic.includes(t) || system.includes(t) || local.includes(t), `--${t} is not a semantic or system token`);
   });
   test("the design system's colours are derived from the semantic tokens (bar the brand mark's coral and the success green)", () => {
@@ -341,6 +358,13 @@ describe("the built page's rules", () => {
     assert.match(html, /name="theme-color"/);
     assert.match(html, /<!--csp-->/);
     assert.doesNotMatch(html, /user-scalable=no|maximum-scale/);
+  });
+  test("the CSP lets in Cloudflare's bot check only in a build with its site key (script and frame, nothing else)", () => {
+    const vite = read("../vite.config.ts");
+    assert.match(vite, /const turnstile = env\.VITE_TURNSTILE_SITE_KEY \? ` \$\{TURNSTILE\}` : "";/);
+    assert.match(vite, /`script-src 'self' 'wasm-unsafe-eval' \$\{STRIPE\.script\}\$\{turnstile\}`/);
+    assert.match(vite, /`frame-src \$\{STRIPE\.frame\}\$\{turnstile\}`/);
+    assert.equal(vite.match(/\$\{turnstile\}/g)?.length, 2);
   });
   test("vercel.json: the ignore rule, SPA fallback, no framing, long cache for hashed assets", () => {
     const v = JSON.parse(read("../vercel.json"));

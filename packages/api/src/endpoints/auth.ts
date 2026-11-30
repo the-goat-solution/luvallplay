@@ -13,6 +13,11 @@ export const authEndpoints = defineEndpoints("auth", {
     body: S.emailVerifyRequest, response: S.sessionCreatedResponse,
     rateLimit: { limit: 30, windowMs: 15 * MIN },
   },
+  "auth.handover": {
+    method: "POST", path: "/auth/handover", auth: "public", scope: "account",
+    body: S.handoverRequest, response: S.sessionCreatedResponse,
+    rateLimit: { limit: 20, windowMs: 15 * MIN },
+  },
   "auth.smsStart": {
     method: "POST", path: "/auth/sms/start", auth: "public", scope: "account",
     body: S.smsStartRequest, response: S.smsStartResponse,
@@ -21,6 +26,16 @@ export const authEndpoints = defineEndpoints("auth", {
   "auth.smsVerify": {
     method: "POST", path: "/auth/sms/verify", auth: "public", scope: "account",
     body: S.smsVerifyRequest, response: S.smsVerifyResponse,
+    rateLimit: { limit: 20, windowMs: 15 * MIN },
+  },
+  "auth.methods": {
+    method: "GET", path: "/auth/methods", auth: "public", scope: "account",
+    response: S.signInMethodsResponse,
+    rateLimit: { limit: 60, windowMs: MIN },
+  },
+  "auth.apple": {
+    method: "POST", path: "/auth/apple", auth: "public", scope: "account",
+    body: S.appleSignInRequest, response: S.sessionCreatedResponse,
     rateLimit: { limit: 20, windowMs: 15 * MIN },
   },
   "auth.session": {

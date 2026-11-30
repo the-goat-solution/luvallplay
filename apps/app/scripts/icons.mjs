@@ -18,7 +18,10 @@
 //   public/            the web app's icons (manifest, Apple touch icon, favicons)
 //   icons/ios/         the asset catalog's 1024 px masters (default, dark, tinted) and Icon Composer layers
 //   icons/android/     adaptive icon layers per density, legacy and round icons, the Play Store icon
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+//   ../native/         the store apps: the iOS app icon and launch splash, Android's launcher
+//                      icons and splashes (copied from the above; apps/native/tests/icons.test.ts
+//                      fails if they drift)
+import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 
@@ -157,6 +160,29 @@ const adaptive = `<?xml version="1.0" encoding="utf-8"?>
 write("icons/android/res/mipmap-anydpi-v26/ic_launcher.xml", adaptive);
 write("icons/android/res/mipmap-anydpi-v26/ic_launcher_round.xml", adaptive);
 
+// ── Launch splashes (the store apps) ─────────────────────────────────────────
+// The mark on the Court Green background, the same drawing as the icon, so the
+// app opens on its icon's colours. iOS: one 2732 px square that LaunchScreen
+// fills the screen with (aspect fill, so a phone sees its middle: the mark is
+// about half a phone's width). Android: one picture per orientation and density
+// (the sizes Capacitor's project uses) for Android 11 and older; 12 and newer
+// draw the icon on the background colour themselves (values/styles.xml).
+const NATIVE = path.resolve(ROOT, "../native");
+const splashes = [];
+const addSplash = (file, w, h, markWidth) => splashes.push({ file, w, h, markWidth });
+addSplash("ios/App/App/Assets.xcassets/Splash.imageset/splash-2732x2732.png", 2732, 2732, 560);
+const SPLASH_SIZES = { mdpi: [320, 480], hdpi: [480, 800], xhdpi: [720, 1280], xxhdpi: [960, 1600], xxxhdpi: [1280, 1920] };
+for (const [d, [w, h]] of Object.entries(SPLASH_SIZES)) {
+  addSplash(`android/app/src/main/res/drawable-port-${d}/splash.png`, w, h, Math.round(w * 0.42));
+  addSplash(`android/app/src/main/res/drawable-land-${d}/splash.png`, h, w, Math.round(w * 0.42));
+}
+addSplash("android/app/src/main/res/drawable/splash.png", 480, 320, 134);
+const splashSvg = ({ w, h, markWidth }) => {
+  const s = Math.max(w, h);
+  // The background is drawn on the long side's square so its light falls the same way in either orientation.
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${defs()}<rect x="${(w - s) / 2}" y="${(h - s) / 2}" width="${s}" height="${s}" fill="url(#bg-light)"/>${mark({ size: Math.min(w, h), width: markWidth, cx: w / 2, cy: h / 2 })}</svg>`;
+};
+
 // ── Render ───────────────────────────────────────────────────────────────────
 const browser = await chromium.launch();
 const page = await browser.newPage({ deviceScaleFactor: 1 });
@@ -169,7 +195,34 @@ for (const job of jobs) {
   mkdirSync(path.dirname(file), { recursive: true });
   pngs[job.file] = await page.screenshot({ path: file, omitBackground: job.transparent, clip: { x: 0, y: 0, width: job.size, height: job.size } });
 }
+for (const job of splashes) {
+  await page.setViewportSize({ width: job.w, height: job.h });
+  await page.setContent(`<html><body style="margin:0">${splashSvg(job)}</body></html>`);
+  const file = path.join(NATIVE, job.file);
+  mkdirSync(path.dirname(file), { recursive: true });
+  await page.screenshot({ path: file, clip: { x: 0, y: 0, width: job.w, height: job.h } });
+}
 await browser.close();
+
+// ── Into the store apps ──────────────────────────────────────────────────────
+// iOS: the asset catalog as made above (the default, dark and tinted icons); the splash's three scales are one picture.
+const iosIcons = path.join(NATIVE, "ios/App/App/Assets.xcassets/AppIcon.appiconset");
+rmSync(iosIcons, { recursive: true, force: true });
+mkdirSync(iosIcons, { recursive: true });
+for (const f of readdirSync(path.join(ROOT, "icons/ios/AppIcon.appiconset"))) copyFileSync(path.join(ROOT, "icons/ios/AppIcon.appiconset", f), path.join(iosIcons, f));
+const iosSplash = path.join(NATIVE, "ios/App/App/Assets.xcassets/Splash.imageset");
+for (const f of readdirSync(iosSplash)) if (f.endsWith(".png") && f !== "splash-2732x2732.png") rmSync(path.join(iosSplash, f));
+writeFileSync(
+  path.join(iosSplash, "Contents.json"),
+  `${JSON.stringify({ images: [{ idiom: "universal", filename: "splash-2732x2732.png" }], info: { version: 1, author: "xcode" } }, null, 2)}\n`,
+);
+// Android: the launcher icons per density and the adaptive icon (with its monochrome layer for themed icons).
+const androidRes = path.join(NATIVE, "android/app/src/main/res");
+for (const dir of readdirSync(path.join(ROOT, "icons/android/res"))) {
+  rmSync(path.join(androidRes, dir), { recursive: true, force: true });
+  mkdirSync(path.join(androidRes, dir), { recursive: true });
+  for (const f of readdirSync(path.join(ROOT, "icons/android/res", dir))) copyFileSync(path.join(ROOT, "icons/android/res", dir, f), path.join(androidRes, dir, f));
+}
 
 // favicon.ico: the 16 and 32 px PNGs in one file (an ICO may hold PNG images).
 const ico = (images) => {
@@ -191,4 +244,4 @@ const ico = (images) => {
   return Buffer.concat([head, ...images.map((x) => x.data)]);
 };
 writeFileSync(path.join(ROOT, "public/favicon.ico"), ico([{ size: 16, data: pngs["public/favicon-16.png"] }, { size: 32, data: pngs["public/favicon-32.png"] }]));
-console.log(`icons: ${jobs.length} PNGs, favicon.ico, SVG layers, the iOS asset catalog and Android's adaptive icon`);
+console.log(`icons: ${jobs.length} PNGs, favicon.ico, SVG layers, the iOS asset catalog and Android's adaptive icon; ${splashes.length} splashes; copied into the store apps`);

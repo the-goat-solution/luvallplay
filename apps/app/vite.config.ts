@@ -17,6 +17,11 @@ const DEFAULT_API_HOSTS = ["https://api.luvallplay.com"];
 // payment step loads it.
 const STRIPE = { script: "https://js.stripe.com", frame: "https://js.stripe.com https://hooks.stripe.com", connect: "https://api.stripe.com" };
 
+// Cloudflare Turnstile, the bot check on sign-in (cutover B1): its script and
+// its frame (Cloudflare's published CSP requirements), only in a build with a
+// site key (VITE_TURNSTILE_SITE_KEY), so the app's reach grows only then.
+const TURNSTILE = "https://challenges.cloudflare.com";
+
 // The tracker's person and pose models, downloaded on its screen only.
 const MODELS = "https://storage.googleapis.com";
 // My photos go straight to the club's photo store (Vercel Blob): its upload
@@ -36,11 +41,12 @@ function csp(env: Record<string, string>): Plugin {
     apply: "build",
     transformIndexHtml(html) {
       const hosts = apiHosts(env).join(" ");
+      const turnstile = env.VITE_TURNSTILE_SITE_KEY ? ` ${TURNSTILE}` : "";
       const policy = [
         "default-src 'self'",
         // Stripe's card form (Payment Element), loaded only on a payment step;
         // the tracker's WebAssembly runtime (served from /mediapipe).
-        `script-src 'self' 'wasm-unsafe-eval' ${STRIPE.script}`,
+        `script-src 'self' 'wasm-unsafe-eval' ${STRIPE.script}${turnstile}`,
         "style-src 'self'",
         `img-src 'self' data: blob: https: ${hosts}`,
         // The app's own fonts, and a club's fonts from wherever its website
@@ -52,7 +58,7 @@ function csp(env: Record<string, string>): Plugin {
         // The tracker's detection models (Google's MediaPipe model storage).
         `connect-src 'self' ${hosts} ${STRIPE.connect} ${MODELS} ${PHOTO_STORE}`,
         "worker-src 'self' blob:",
-        `frame-src ${STRIPE.frame}`,
+        `frame-src ${STRIPE.frame}${turnstile}`,
         "base-uri 'self'",
         "form-action 'self'",
         "object-src 'none'",
@@ -90,7 +96,13 @@ export default defineConfig(({ mode }) => {
     plugins: [react(), csp(env), serviceWorker()],
     // This build's id (lib/build.ts): what the app saved under another build isn't read back.
     define: { __APP_BUILD__: JSON.stringify((process.env.VERCEL_GIT_COMMIT_SHA ?? "").slice(0, 12) || `t${Date.now().toString(36)}`) },
-    build: { target: "es2022", sourcemap: false },
+    build: {
+      target: "es2022",
+      sourcemap: false,
+      // The router in one piece: every screen loads it, and split up by which screen
+      // uses which hook it cost the first screen most of a kilobyte in chunk overhead.
+      rolldownOptions: { output: { codeSplitting: { groups: [{ name: "router", test: /node_modules[\\/]@tanstack[\\/](react-router|router-core|history)[\\/]/ }] } } },
+    },
     server: { port: 5173, strictPort: true, proxy: { "/api": "http://localhost:3000" } },
     preview: { port: 4173, strictPort: true },
   };

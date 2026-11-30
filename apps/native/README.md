@@ -119,3 +119,21 @@ Where the file comes from in a build: the `GOOGLE_SERVICES_JSON` setting (`pnpm 
 3. Save. From the next build on `main`, the Android build has push notifications. Nothing needs to be sent to anyone, and the file is never pasted into a chat or committed.
 
 The server's own keys (`PUSH_KEKS`, `FCM_SERVICE_ACCOUNT`) go into the hosting environment settings: `docs/SETUP-push.md`.
+
+## Sign in with Apple (iOS only; off until set up)
+
+App Review asks for it because the app also signs in by email code. The iOS shell has its own small plugin on Apple's AuthenticationServices (`ios/App/App/SignInWithApple.swift`, registered in `ShellViewController.swift`) and the **Sign in with Apple** entitlement (`App.entitlements`). No package: the community plugin's Swift package is for Capacitor 7 and doesn't resolve with Capacitor 8, and Capgo's social-login plugin brings the Facebook and Google SDKs.
+
+The button appears only in the iOS store app, and only when the server says Sign in with Apple is set up (`auth.methods`). A browser and the Android app never show it and never ask.
+
+### For the owner
+
+The full steps are in [`docs/SETUP-apple-signin.md`](../../docs/SETUP-apple-signin.md). In short:
+
+1. Apple Developer → Identifiers → `com.luvallplay.app` → tick **Sign In with Apple**. **Do this before the next iOS release run**: the build now asks for the capability.
+2. Apple Developer → Keys → a new key with **Sign in with Apple** for `com.luvallplay.app`; download the `.p8` once; note its Key ID.
+3. Apple Developer → Services → **Sign in with Apple for Email Communication**: register the sending domain and from-address, so email reaches people who hide their address.
+4. Hosting environment (production): `APPLE_SIGNIN_CLIENT_IDS=com.luvallplay.app`, `APPLE_TEAM_ID=75XLUPLLJ9`, `APPLE_SIGNIN_KEY_ID`, `APPLE_SIGNIN_PRIVATE_KEY` (the `.p8` text), `APPLE_TOKEN_KEKS` (`apple1:` + `openssl rand -base64 32`). Never in a chat or the repository.
+5. Migration `player_identities` run on production (lane T's queue, your go-ahead).
+
+Until all of that, nothing changes for anyone.

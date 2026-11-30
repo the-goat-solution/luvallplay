@@ -6,17 +6,18 @@ import { useLanguage } from "@/context/LanguageContext";
 import { ModalShell } from "@/components/modals/ModalShell";
 import type { Lang } from "@/lib/i18n";
 import {
+  DEFAULT_ROUNDS,
   TEAM_LOCK_DAYS,
   WIN_POINTS,
-  buildSchedule,
-  computeStandings,
+  computePlayerStandings,
   isValidScore,
   matchResult,
-  teamName,
+  pairName,
+  roundsOf,
   type Match,
   type MiniGameState,
+  type Pair,
   type Score,
-  type Team,
 } from "@/lib/mini-game";
 
 const POLL_MS = 15_000;
@@ -25,18 +26,19 @@ const COPY = {
   en: {
     eyebrow: "Club Mini Game",
     title: "Round Robin",
-    sub: "Doubles · Every team meets every team",
+    sub: "Doubles · New partner every round",
     howLbl: "How it works",
-    how1: "Teams of two are drawn at random and balanced by skill.",
-    how2: `Once drawn, teams are locked in for ${TEAM_LOCK_DAYS} days, then the page resets for a new draw. Every team plays every other team once, one game per team each round.`,
-    how3: `Confirm each score to lock it in for good. A win earns ${WIN_POINTS} points, a loss 0. Ties on points are split by head-to-head, then point difference, then points scored.`,
+    how1: (rounds: number) =>
+      `${rounds} ${rounds === 1 ? "round" : "rounds"}, one game each per round. Every round, partners are drawn again at random and balanced by skill, and nobody gets the same partner twice while that's possible.`,
+    how2: `The next round is drawn as soon as the last score of the round before it is locked in. After ${TEAM_LOCK_DAYS} days the page resets for a new draw.`,
+    how3: `Confirm each score to lock it in for good. Both winners get ${WIN_POINTS} points, the losers 0. Standings are for each player: points, then point difference, then points scored.`,
     roster: "Players",
-    draw: "Draw Teams",
+    draw: "Start Round Robin",
     auth: {
       draw: {
-        title: "Draw the teams?",
-        body: `The teams will be locked in for ${TEAM_LOCK_DAYS} days. After that the page resets so a new draw can be made. Enter the password to continue.`,
-        confirm: "Draw & lock teams",
+        title: "Start the round robin?",
+        body: `This draws the partners for round 1. Each later round is drawn when the round before it is finished. After ${TEAM_LOCK_DAYS} days the page resets so a new draw can be made. Enter the password to continue.`,
+        confirm: "Draw round 1",
       },
     },
     password: "Password",
@@ -44,8 +46,8 @@ const COPY = {
     preview: "Preview with sample data",
     previewBanner: "Preview mode: sample data only. Nothing here is saved.",
     exitPreview: "Exit preview",
-    lockedUntil: (when: string) => `Teams locked until ${when}. The page then resets for a new draw.`,
-    teams: "The Teams",
+    lockedUntil: (when: string) => `This draw runs until ${when}. The page then resets for a new draw.`,
+    nextRound: (round: number, prev: number) => `Round ${round} is drawn with new partners when round ${prev}'s last score is locked in.`,
     standings: "Standings",
     games: "Games",
     round: "Round",
@@ -57,14 +59,20 @@ const COPY = {
     diff: "+/-",
     pts: "Pts",
     form: "Form",
-    team: "Team",
+    player: "Player",
     progress: (done: number, total: number) => `${done} of ${total} games played`,
     noDraws: "Scores can't be level",
     confirm: "Confirm score",
     locked: "Final",
     leader: "Leader",
-    champion: "Champions",
-    championSub: "Every team has met every team. Congratulations!",
+    champion: "Champion",
+    champions: "Champions",
+    championSub: (rounds: number) => (rounds === 1 ? "The round is played. Congratulations!" : `All ${rounds} rounds played. Congratulations!`),
+    fromDay: (day: string) => `Players from the mini game day on ${day}.`,
+    fromRegulars: "No mini game day today or in the next 2 days, so this uses the regulars' list.",
+    plan: (games: number, sitting: number) =>
+      `${games} ${games === 1 ? "game" : "games"} a round${sitting ? `; ${sitting} ${sitting === 1 ? "player sits" : "players sit"} out each round, taking turns` : ""}.`,
+    sittingOut: (names: string) => `Sitting out: ${names}`,
     confirmTitle: "Lock in this score?",
     confirmBody: "Once confirmed, this score is final and can't be edited.",
     confirmYes: "Lock it in",
@@ -72,8 +80,8 @@ const COPY = {
     loadError: "Couldn't load the mini game. Check your connection and try again.",
     retry: "Try again",
     errAlreadyLocked: "That score was already locked in by someone else. Showing the final result.",
-    errStale: "The teams changed since this page loaded. Showing the latest draw.",
-    officialDraw: "The teams have been officially drawn. Showing the live game.",
+    errStale: "The draw changed since this page loaded. Showing the latest draw.",
+    officialDraw: "The round robin has officially started. Showing the live game.",
     errGeneric: "Something went wrong. Please try again.",
     scoreLabel: (name: string) => `Score for ${name}`,
     syncNote: "Results are shared live with everyone who has this page open.",
@@ -81,18 +89,19 @@ const COPY = {
   vi: {
     eyebrow: "Mini Game Của CLB",
     title: "Vòng Tròn",
-    sub: "Đánh đôi · Mọi đội đều gặp nhau",
+    sub: "Đánh đôi · Mỗi vòng một đồng đội mới",
     howLbl: "Cách chơi",
-    how1: "Các đội hai người được bốc thăm ngẫu nhiên và cân bằng trình độ.",
-    how2: `Sau khi bốc thăm, đội được giữ nguyên trong ${TEAM_LOCK_DAYS} ngày, rồi trang sẽ đặt lại để bốc thăm mới. Mỗi đội gặp tất cả các đội còn lại một lần, mỗi vòng một trận.`,
-    how3: `Xác nhận tỉ số để chốt vĩnh viễn. Thắng được ${WIN_POINTS} điểm, thua 0 điểm. Bằng điểm thì xét đối đầu, rồi hiệu số, rồi tổng điểm ghi được.`,
+    how1: (rounds: number) =>
+      `${rounds} vòng, mỗi vòng mỗi người đánh một trận. Mỗi vòng đồng đội được bốc thăm lại ngẫu nhiên, cân bằng trình độ, và không ai có cùng một đồng đội hai lần khi còn có thể.`,
+    how2: `Vòng tiếp theo được bốc thăm ngay khi tỉ số cuối cùng của vòng trước được chốt. Sau ${TEAM_LOCK_DAYS} ngày trang sẽ đặt lại để bốc thăm mới.`,
+    how3: `Xác nhận tỉ số để chốt vĩnh viễn. Hai người thắng mỗi người được ${WIN_POINTS} điểm, thua 0 điểm. Xếp hạng theo từng người: điểm, rồi hiệu số, rồi tổng điểm ghi được.`,
     roster: "Người chơi",
-    draw: "Bốc Thăm Đội",
+    draw: "Bắt Đầu Vòng Tròn",
     auth: {
       draw: {
-        title: "Bốc thăm các đội?",
-        body: `Các đội sẽ được giữ nguyên trong ${TEAM_LOCK_DAYS} ngày. Sau đó trang sẽ tự đặt lại để bốc thăm mới. Nhập mật khẩu để tiếp tục.`,
-        confirm: "Bốc thăm & chốt đội",
+        title: "Bắt đầu vòng tròn?",
+        body: `Thao tác này bốc thăm đồng đội cho vòng 1. Mỗi vòng sau được bốc thăm khi vòng trước kết thúc. Sau ${TEAM_LOCK_DAYS} ngày trang sẽ tự đặt lại để bốc thăm mới. Nhập mật khẩu để tiếp tục.`,
+        confirm: "Bốc thăm vòng 1",
       },
     },
     password: "Mật khẩu",
@@ -100,8 +109,8 @@ const COPY = {
     preview: "Xem thử với dữ liệu mẫu",
     previewBanner: "Chế độ xem thử: chỉ là dữ liệu mẫu, không có gì được lưu.",
     exitPreview: "Thoát xem thử",
-    lockedUntil: (when: string) => `Đội được chốt đến ${when}. Sau đó trang sẽ đặt lại để bốc thăm mới.`,
-    teams: "Các Đội",
+    lockedUntil: (when: string) => `Lần bốc thăm này kéo dài đến ${when}. Sau đó trang sẽ đặt lại để bốc thăm mới.`,
+    nextRound: (round: number, prev: number) => `Vòng ${round} sẽ được bốc thăm với đồng đội mới khi tỉ số cuối cùng của vòng ${prev} được chốt.`,
     standings: "Bảng Xếp Hạng",
     games: "Các Trận",
     round: "Vòng",
@@ -113,14 +122,20 @@ const COPY = {
     diff: "+/-",
     pts: "Đ",
     form: "Phong độ",
-    team: "Đội",
+    player: "Người chơi",
     progress: (done: number, total: number) => `Đã đấu ${done} / ${total} trận`,
     noDraws: "Tỉ số không thể hoà",
     confirm: "Xác nhận",
     locked: "Chung cuộc",
     leader: "Dẫn đầu",
     champion: "Vô Địch",
-    championSub: "Tất cả các đội đã gặp nhau. Chúc mừng!",
+    champions: "Đồng Vô Địch",
+    championSub: (rounds: number) => (rounds === 1 ? "Đã đấu xong vòng đấu. Chúc mừng!" : `Đã đấu xong cả ${rounds} vòng. Chúc mừng!`),
+    fromDay: (day: string) => `Người chơi lấy từ ngày mini game ${day}.`,
+    fromRegulars: "Hôm nay và 2 ngày tới không có ngày mini game, nên dùng danh sách người chơi quen thuộc.",
+    plan: (games: number, sitting: number) =>
+      `Mỗi vòng ${games} trận${sitting ? `; mỗi vòng ${sitting} người nghỉ, lần lượt thay phiên` : ""}.`,
+    sittingOut: (names: string) => `Nghỉ vòng này: ${names}`,
     confirmTitle: "Chốt tỉ số này?",
     confirmBody: "Sau khi xác nhận, tỉ số là chung cuộc và không thể sửa.",
     confirmYes: "Chốt tỉ số",
@@ -128,8 +143,8 @@ const COPY = {
     loadError: "Không tải được mini game. Kiểm tra kết nối và thử lại.",
     retry: "Thử lại",
     errAlreadyLocked: "Tỉ số này đã được người khác chốt. Đang hiển thị kết quả chung cuộc.",
-    errStale: "Các đội đã thay đổi. Đang hiển thị lần bốc thăm mới nhất.",
-    officialDraw: "Các đội đã được bốc thăm chính thức. Đang hiển thị trận đấu thật.",
+    errStale: "Lần bốc thăm đã thay đổi. Đang hiển thị lần bốc thăm mới nhất.",
+    officialDraw: "Vòng tròn đã chính thức bắt đầu. Đang hiển thị trận đấu thật.",
     errGeneric: "Đã xảy ra lỗi. Vui lòng thử lại.",
     scoreLabel: (name: string) => `Tỉ số của ${name}`,
     syncNote: "Kết quả được cập nhật trực tiếp cho mọi người đang mở trang này.",
@@ -140,6 +155,13 @@ type Draft = { a: string; b: string };
 /** Organiser actions that need the password. */
 type AuthAction = "draw";
 type PendingConfirm = { match: Match; a: number; b: number };
+
+/** A club date ("2026-12-04") as "Fri 4 Dec". */
+function formatDay(dateKey: string, lang: Lang) {
+  return new Intl.DateTimeFormat(lang === "vi" ? "vi-VN" : "en-NZ", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(
+    new Date(`${dateKey}T12:00:00Z`),
+  );
+}
 
 function formatWhen(iso: string, lang: Lang) {
   return new Intl.DateTimeFormat(lang === "vi" ? "vi-VN" : "en-NZ", {
@@ -153,25 +175,38 @@ function formatWhen(iso: string, lang: Lang) {
 }
 
 /**
- * Sample draw for preview mode: teams come from the server's real draw rules
- * (nothing is saved), with the first few rounds filled in with made-up scores.
+ * Sample night for preview mode: every round comes from the server's real
+ * draw rules (nothing is saved), with the first two rounds filled in with
+ * made-up scores. Like the real game, a round only shows once the round
+ * before it is finished (see visibleMatches).
  */
-function sampleDraw(teams: Team[]): NonNullable<MiniGameState["draw"]> {
-  const matches = buildSchedule(teams);
+function sampleDraw(night: Match[]): NonNullable<MiniGameState["draw"]> {
   const scores: Record<string, Score> = {};
-  for (const m of matches.filter((m) => m.round <= 3)) {
+  for (const m of night.filter((m) => m.round <= 2)) {
     const loser = 8 + Math.floor(Math.random() * 12);
     scores[m.id] = Math.random() < 0.5 ? { a: 21, b: loser } : { a: loser, b: 21 };
   }
   const now = Date.now();
+  const rounds = roundsOf(night);
   return {
     id: 0,
-    teams,
-    matches,
+    matches: night,
+    totalMatches: night.length,
+    totalRounds: rounds.length,
     scores,
     createdAt: new Date(now).toISOString(),
     lockedUntil: new Date(now + TEAM_LOCK_DAYS * 86_400_000).toISOString(),
   };
+}
+
+/** Rounds up to and including the first one that isn't finished. */
+function visibleMatches(matches: Match[], scores: Record<string, Score>): Match[] {
+  const out: Match[] = [];
+  for (const [, games] of roundsOf(matches)) {
+    out.push(...games);
+    if (!games.every((m) => scores[m.id])) break;
+  }
+  return out;
 }
 
 function LockIcon({ size = 14 }: { size?: number }) {
@@ -193,7 +228,6 @@ export function MiniGame() {
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [pending, setPending] = useState<PendingConfirm | null>(null);
   const [authAction, setAuthAction] = useState<AuthAction | null>(null);
-  const [justDrawn, setJustDrawn] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [password, setPassword] = useState("");
   const [passwordError, setPasswordError] = useState(false);
@@ -268,7 +302,6 @@ export function MiniGame() {
     setAuthAction(null);
     if (status !== 200) return;
     setDrafts({});
-    setJustDrawn(true);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -282,7 +315,7 @@ export function MiniGame() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "preview" }),
       });
-      // 409: teams were drawn since this page loaded. The response carries
+      // 409: the real draw was made since this page loaded. The response carries
       // the live game, so show that instead of sample data.
       if (res.status === 409) {
         setState((await res.json()) as MiniGameState);
@@ -290,8 +323,8 @@ export function MiniGame() {
         return;
       }
       if (!res.ok) throw new Error(String(res.status));
-      const { teams } = (await res.json()) as { teams: Team[] };
-      setDemo(sampleDraw(teams));
+      const { matches } = (await res.json()) as { matches: Match[] };
+      setDemo(sampleDraw(matches));
     } catch {
       setNotice(c.errGeneric);
       return;
@@ -299,14 +332,12 @@ export function MiniGame() {
       setBusy(false);
     }
     setDrafts({});
-    setJustDrawn(true);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const exitPreview = () => {
     setDemo(null);
     setDrafts({});
-    setJustDrawn(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -340,37 +371,43 @@ export function MiniGame() {
     setDrafts((d) => ({ ...d, [matchId]: { ...(d[matchId] ?? { a: "", b: "" }), [side]: clean } }));
   };
 
-  // Once teams are officially drawn the live game always wins: preview mode
+  // Once the round robin has officially started the live game always wins: preview mode
   // is only ever available before the draw.
   const liveDrawId = state?.draw?.id ?? null;
   if (liveDrawId !== null && demo) {
     setDemo(null);
     setDrafts({});
     setPending(null);
-    setJustDrawn(true);
     setNotice(c.officialDraw);
   }
 
   const game = state?.draw ?? demo ?? null;
   const inPreview = !state?.draw && demo !== null;
 
-  const teamsById = useMemo(() => new Map(game?.teams.map((t) => [t.id, t]) ?? []), [game?.teams]);
+  // Preview mode holds the whole night; the live game only has the rounds
+  // drawn so far. Either way, show up to the round being played.
+  const shown = useMemo(() => (game ? visibleMatches(game.matches, game.scores) : []), [game]);
 
   const standings = useMemo(
-    () => (game ? computeStandings(game.teams, game.matches, game.scores) : []),
-    [game],
+    () => (game ? computePlayerStandings([], shown, game.scores) : []),
+    [game, shown],
   );
 
-  const rounds = useMemo(() => {
-    const map = new Map<number, Match[]>();
-    for (const m of game?.matches ?? []) map.set(m.round, [...(map.get(m.round) ?? []), m]);
-    return [...map.entries()];
-  }, [game?.matches]);
+  const rounds = useMemo(() => roundsOf(shown), [shown]);
+  /** Tonight's players not in this round's games. */
+  const sittingOutOf = (games: Match[]) => {
+    const playing = new Set(games.flatMap((m) => [...m.a, ...m.b]));
+    return (state?.players ?? []).filter((n) => !playing.has(n));
+  };
 
-  const completed = game ? game.matches.filter((m) => game.scores[m.id]).length : 0;
-  const total = game?.matches.length ?? 0;
+  const completed = game ? shown.filter((m) => game.scores[m.id]).length : 0;
+  const total = game?.totalMatches ?? 0;
   const finished = total > 0 && completed === total;
-  const teamsLocked = game ? new Date(game.lockedUntil).getTime() > now : false;
+  const drawLive = game ? new Date(game.lockedUntil).getTime() > now : false;
+  const lastRound = rounds[rounds.length - 1];
+  const waitingFor =
+    game && lastRound && lastRound[0] < game.totalRounds ? { round: lastRound[0] + 1, prev: lastRound[0] } : null;
+  const champions = finished ? standings.filter((s) => s.place === 1) : [];
 
   return (
     <div className="mg-page">
@@ -439,13 +476,19 @@ export function MiniGame() {
               <div className="mg-card mg-how">
                 <div className="section-label">{c.howLbl}</div>
                 <ol className="mg-how-list">
-                  <li>{c.how1}</li>
+                  <li>{c.how1(state.setup?.rounds ?? DEFAULT_ROUNDS)}</li>
                   <li>{c.how2}</li>
                   <li>{c.how3}</li>
                 </ol>
               </div>
               <div className="mg-card">
                 <div className="section-label">{c.roster}</div>
+                {state.setup && (
+                  <p className="mg-note mg-setup-line">
+                    {state.setup.date ? c.fromDay(formatDay(state.setup.date, lang)) : c.fromRegulars}{" "}
+                    {c.plan(state.setup.gamesPerRound, state.setup.sittingOut)}
+                  </p>
+                )}
                 <ul className="mg-roster">
                   {state.players.map((name) => (
                     <li key={name}>{name}</li>
@@ -469,42 +512,18 @@ export function MiniGame() {
             </section>
           ) : (
             <>
-              {finished && standings[0] && (
+              {champions.length > 0 && (
                 <section className="mg-champion">
                   <div className="mg-champion-trophy" aria-hidden="true">
                     <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3" />
                     </svg>
                   </div>
-                  <div className="section-label">{c.champion}</div>
-                  <h2 className="mg-champion-name">{teamName(standings[0].team)}</h2>
-                  <p>{c.championSub}</p>
+                  <div className="section-label">{champions.length > 1 ? c.champions : c.champion}</div>
+                  <h2 className="mg-champion-name">{champions.map((s) => s.name).join(" & ")}</h2>
+                  <p>{c.championSub(game.totalRounds)}</p>
                 </section>
               )}
-
-              <section className="mg-section">
-                <div className="mg-section-head">
-                  <h2 className="mg-h2">{c.teams}</h2>
-                </div>
-                {teamsLocked && (
-                  <p className="mg-lock-line">
-                    <LockIcon />
-                    {c.lockedUntil(formatWhen(game.lockedUntil, lang))}
-                  </p>
-                )}
-                <div className={`mg-teams${justDrawn ? " mg-teams-reveal" : ""}`}>
-                  {game.teams.map((team, i) => (
-                    <div key={team.id} className="mg-team" style={{ animationDelay: `${i * 70}ms` }}>
-                      <span className="mg-team-num">#{team.id}</span>
-                      <div className="mg-team-players">
-                        {team.players.map((p) => (
-                          <span key={p}>{p}</span>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </section>
 
               <div className="mg-board">
                 <section className="mg-section mg-standings-wrap">
@@ -514,7 +533,7 @@ export function MiniGame() {
                       <thead>
                         <tr>
                           <th className="mg-col-rank">#</th>
-                          <th className="mg-col-team">{c.team}</th>
+                          <th className="mg-col-team">{c.player}</th>
                           <th>{c.played}</th>
                           <th>{c.won}</th>
                           <th>{c.lost}</th>
@@ -524,9 +543,9 @@ export function MiniGame() {
                       </thead>
                       <tbody>
                         {standings.map((s, i) => {
-                          const leader = i === 0 && completed > 0;
+                          const leader = s.place === 1 && completed > 0;
                           return (
-                            <tr key={s.team.id} className={leader ? "mg-row-leader" : undefined}>
+                            <tr key={s.name} className={leader ? "mg-row-leader" : undefined}>
                               <td className="mg-col-rank">
                                 {leader ? (
                                   <span className="mg-crown" title={c.leader}>
@@ -534,12 +553,14 @@ export function MiniGame() {
                                       <path d="M3 7l4.5 4L12 4l4.5 7L21 7l-2 12H5L3 7z" />
                                     </svg>
                                   </span>
+                                ) : i > 0 && standings[i - 1].place === s.place ? (
+                                  "="
                                 ) : (
-                                  i + 1
+                                  s.place
                                 )}
                               </td>
                               <td className="mg-col-team">
-                                <div className="mg-table-team">{teamName(s.team)}</div>
+                                <div className="mg-table-team">{s.name}</div>
                                 {s.form.length > 0 && (
                                   <div className="mg-form" aria-label={c.form}>
                                     {s.form.slice(-5).map((r, j) => (
@@ -568,20 +589,27 @@ export function MiniGame() {
 
                 <section className="mg-section mg-games-wrap">
                   <h2 className="mg-h2">{c.games}</h2>
+                  {drawLive && !finished && (
+                    <p className="mg-lock-line">
+                      <LockIcon />
+                      {c.lockedUntil(formatWhen(game.lockedUntil, lang))}
+                    </p>
+                  )}
                   {rounds.map(([round, matches]) => (
-                    <div key={round} className="mg-round">
+                    <div key={round} className="mg-round mg-round-reveal">
                       <div className="mg-round-head">
                         <span>
                           {c.round} {round}
                         </span>
                       </div>
+                      {sittingOutOf(matches).length > 0 && (
+                        <p className="mg-note mg-sitting">{c.sittingOut(sittingOutOf(matches).join(", "))}</p>
+                      )}
                       <div className="mg-matches">
                         {matches.map((m) => (
                           <MatchCard
                             key={m.id}
                             match={m}
-                            teamA={teamsById.get(m.teamA)!}
-                            teamB={teamsById.get(m.teamB)!}
                             final={game.scores[m.id]}
                             draft={drafts[m.id] ?? { a: "", b: "" }}
                             busy={busy}
@@ -593,6 +621,7 @@ export function MiniGame() {
                       </div>
                     </div>
                   ))}
+                  {waitingFor && <p className="mg-note">{c.nextRound(waitingFor.round, waitingFor.prev)}</p>}
                 </section>
               </div>
             </>
@@ -666,12 +695,12 @@ export function MiniGame() {
               </div>
               {(
                 [
-                  [teamsById.get(pending.match.teamA)!, pending.a, pending.a > pending.b],
-                  [teamsById.get(pending.match.teamB)!, pending.b, pending.b > pending.a],
+                  ["a", pending.match.a, pending.a, pending.a > pending.b],
+                  ["b", pending.match.b, pending.b, pending.b > pending.a],
                 ] as const
-              ).map(([team, score, won]) => (
-                <div key={team.id} className={`mg-confirm-row${won ? " mg-confirm-won" : ""}`}>
-                  <span>{teamName(team)}</span>
+              ).map(([key, pair, score, won]) => (
+                <div key={key} className={`mg-confirm-row${won ? " mg-confirm-won" : ""}`}>
+                  <span>{pairName(pair)}</span>
                   <strong>{score}</strong>
                 </div>
               ))}
@@ -723,8 +752,6 @@ function PasswordField({
 
 function MatchCard({
   match,
-  teamA,
-  teamB,
   final,
   draft,
   busy,
@@ -733,8 +760,6 @@ function MatchCard({
   onConfirm,
 }: {
   match: Match;
-  teamA: Team;
-  teamB: Team;
   final: { a: number; b: number } | undefined;
   draft: Draft;
   busy: boolean;
@@ -747,15 +772,17 @@ function MatchCard({
   const b = draft.b === "" ? NaN : Number(draft.b);
   const draftValid = isValidScore(a, b);
   const level = draft.a !== "" && draft.a === draft.b;
-  const draftWinner = draftValid ? (a > b ? teamA.id : teamB.id) : null;
+  const draftWinner = draftValid ? (a > b ? "a" : "b") : null;
+  const resultWinner = result ? (result.winner === match.a ? "a" : "b") : null;
 
-  const side = (team: Team, key: "a" | "b") => {
-    const won = result ? result.winner === team.id : draftWinner === team.id;
-    const lost = result ? result.loser === team.id : draftWinner !== null && draftWinner !== team.id;
+  const side = (pair: Pair, key: "a" | "b") => {
+    const winner = resultWinner ?? draftWinner;
+    const won = winner === key;
+    const lost = winner !== null && winner !== key;
     return (
       <div className={`mg-side${won ? " mg-side-won" : ""}${lost ? " mg-side-lost" : ""}`}>
         <div className="mg-side-names">
-          {team.players.map((p) => (
+          {pair.map((p) => (
             <span key={p}>{p}</span>
           ))}
         </div>
@@ -770,7 +797,7 @@ function MatchCard({
             maxLength={2}
             placeholder="–"
             value={draft[key]}
-            aria-label={c.scoreLabel(teamName(team))}
+            aria-label={c.scoreLabel(pairName(pair))}
             onChange={(e) => onDraft(key, e.target.value)}
           />
         )}
@@ -791,9 +818,9 @@ function MatchCard({
           </span>
         )}
       </div>
-      {side(teamA, "a")}
+      {side(match.a, "a")}
       <div className="mg-vs">{c.vs}</div>
-      {side(teamB, "b")}
+      {side(match.b, "b")}
       {!final && (
         <>
           {level && <div className="mg-warn">{c.noDraws}</div>}

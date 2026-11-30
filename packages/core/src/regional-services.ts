@@ -135,6 +135,16 @@ export const REGIONAL_SERVICES: readonly RegionalService[] = [
     regions: { syd: sydney, han: { status: "switched-off", by: { env: "FCM_SERVICE_ACCOUNT", is: [""] }, instead: "A written decision that device addresses may go to Firebase, or a push service inside Vietnam (§6.9); until then notifications go by the other channels." } },
   },
   {
+    id: "sign-in-with-apple",
+    name: "Sign in with Apple",
+    purpose: "Signing in from the iOS store app: checking Apple's identity token, and revoking the link when an account is deleted",
+    processedIn: "Outside Vietnam",
+    personalData: ["Apple's id for the person", "the sign-in's one-time code and the refresh token Apple gives for it"],
+    packages: [],
+    hosts: ["appleid.apple.com"],
+    regions: { syd: sydney, han: { status: "switched-off", by: { env: "APPLE_SIGNIN_CLIENT_IDS", is: [""] }, instead: "A written decision that Apple's sign-in may be used there; until then the email code signs in, as on every other device." } },
+  },
+  {
     id: "google-calendar",
     name: "Google Calendar",
     purpose: "Reading the club's public session calendar",

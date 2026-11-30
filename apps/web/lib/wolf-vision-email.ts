@@ -56,7 +56,9 @@ export function renderStatsEmail(input: StatsEmailInput): { subject: string; htm
   const site = input.siteUrl.replace(/\/$/, "");
   const first = input.recipientName.trim().split(/\s+/)[0] ?? "";
   const greeting = first ? `Kia ora ${esc(first)},` : "Kia ora,";
-  const logoUrl = esc(`${site}${clubEmailLogoPath(true)}`);
+  // A path on the site, or the club's own https address (its theme's logo).
+  const logoPath = clubEmailLogoPath(true);
+  const logoUrl = esc(/^https:\/\//.test(logoPath) ? logoPath : `${site}${logoPath}`);
   const joinUrl = esc(`${site}/login`);
   const me = input.players[input.recipientIndex];
   const fastest = input.fastestShotKmh != null ? `${input.fastestShotKmh} km/h` : "–";

@@ -102,6 +102,11 @@ test("a second club's shop emails and exports say its own name, locale and curre
     slug: "kea-shuttlers",
     name: "Kea Shuttlers Sports Club",
     shortName: "Kea Shuttlers",
+    // As parsing gives another club with no inbox or place stored (packages/core club-config).
+    contactEmail: "",
+    place: "",
+    // Its own look: the Sunset Smash scheme, and its logo on its own site.
+    theme: { scheme: "sunset-smash", logoUrl: "https://kea.example/logo.png" },
     country: "AU",
     timezone: "Australia/Sydney",
     currency: "AUD",
@@ -137,6 +142,10 @@ test("a second club's shop emails and exports say its own name, locale and curre
     const placed = emails["order placed, cash (en)"][0];
     assert.match(placed.html, /Kea Shuttlers Sports Club/);
     assert.match(placed.text, /Bring \$45 cash to your next play day\. Held until Fri, 4 Dec\./);
+    // Its emails wear its scheme (burnt orange, sunny yellow) and its logo, not Three Wolves' navy and bronze.
+    assert.match(placed.html, /#c2410c/i);
+    assert.match(placed.html, /https:\/\/kea\.example\/logo\.png/);
+    for (const navyOrBronze of [/#184467/i, /#C4892A/i, /#0e2c3f/i]) assert.doesNotMatch(placed.html, navyOrBronze);
     // Kea hasn't given its inbox yet: the shop's admin alert goes nowhere rather than to Three Wolves.
     assert.equal(emails["order placed, cash (en)"].length, 1);
     assert.equal(emails.oversold.length, 0);

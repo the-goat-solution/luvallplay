@@ -55,6 +55,10 @@ jobs:
     runs-on: ${{ vars.IOS_RUNNER || 'xcode-27' }}
     timeout-minutes: 45
     steps:
+      # When this job started: the development certificate this run's signing
+      # makes is revoked at the end (asc-revoke-dev-certs.mjs).
+      - name: Start time
+        run: echo "JOB_STARTED=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
       # The newest Xcode on the runner (26 or later, as App Store Connect needs);
       # with the iOS 27.1 SDK the build is also made for iPhone Duo (FOLD_API).
@@ -156,6 +160,18 @@ jobs:
           path: ${{ runner.temp }}/export/*.ipa
           if-no-files-found: error
           retention-days: 30
+      # Automatic signing on a fresh Mac makes a new Apple Development
+      # certificate whose private key leaves with the Mac. The account allows
+      # only a few: without this, builds failed with "maximum number of
+      # certificates" (30 Nov 2026). Distribution signing doesn't use it.
+      - name: Revoke this run's development certificate
+        if: always()
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          SINCE: ${{ env.JOB_STARTED }}
+        run: node .github/scripts/asc-revoke-dev-certs.mjs || echo "::warning title=Certificate::Couldn't revoke this run's development certificate; revoke it in the Apple Developer site."
       - name: Remove the key
         if: always()
         run: rm -rf "$RUNNER_TEMP/keys"

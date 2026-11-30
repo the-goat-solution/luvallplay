@@ -28,3 +28,13 @@ test("build-web passes the extra hosts and the test flag to the app, and refuses
   assert.equal(run.status, 1);
   assert.match(run.stderr, /NATIVE_API_HOSTS: http:\/\/foxes-test\.luvallplay\.com is not an https host/);
 });
+
+test("every iOS release revokes the development certificate it made, even when it fails", () => {
+  const w = read("../../../.github/workflows/ios-release.yml");
+  assert.match(w, /JOB_STARTED=\$\(date -u \+%Y-%m-%dT%H:%M:%SZ\)/);
+  assert.match(w, /- name: Revoke this run's development certificate\n\s+if: always\(\)[\s\S]*?SINCE: \$\{\{ env\.JOB_STARTED \}\}\n\s+run: node \.github\/scripts\/asc-revoke-dev-certs\.mjs/);
+  const script = read("../../../.github/scripts/asc-revoke-dev-certs.mjs");
+  assert.match(script, /name !== "Created via API"/, "only certificates the API made");
+  assert.match(script, /certificateType !== "DEVELOPMENT"/, "never a distribution certificate");
+});
+

@@ -596,7 +596,7 @@ CREATE TABLE content_reports (
   CONSTRAINT content_reports_serious_is_platform_check CHECK (((severity <> 'serious'::text) OR (queue = 'platform'::text))),
   CONSTRAINT content_reports_severity_check CHECK ((severity = ANY (ARRAY['normal'::text, 'serious'::text]))),
   CONSTRAINT content_reports_status_check CHECK ((status = ANY (ARRAY['open'::text, 'actioned'::text, 'dismissed'::text]))),
-  CONSTRAINT content_reports_target_type_check CHECK ((target_type = ANY (ARRAY['profile'::text, 'post'::text, 'comment'::text, 'listing'::text, 'question'::text]))),
+  CONSTRAINT content_reports_target_type_check CHECK ((target_type = ANY (ARRAY['profile'::text, 'post'::text, 'comment'::text, 'listing'::text, 'question'::text, 'answer'::text]))),
   CONSTRAINT content_reports_club_id_fkey FOREIGN KEY (club_id) REFERENCES tenants(id) ON DELETE RESTRICT,
   CONSTRAINT content_reports_reporter_id_fkey FOREIGN KEY (reporter_id) REFERENCES players(id) ON DELETE RESTRICT,
   CONSTRAINT content_reports_created_at_not_null NOT NULL created_at,
@@ -1083,12 +1083,13 @@ CREATE TABLE market_contact_reveals (
   id bigint NOT NULL,
   listing_id bigint NOT NULL,
   viewer_id integer NOT NULL,
-  other_id integer NOT NULL,
+  other_id integer,
   created_at timestamp with time zone DEFAULT now() NOT NULL,
+  other_club_id integer,
+  CONSTRAINT market_contact_reveals_other_check CHECK (((other_id IS NULL) <> (other_club_id IS NULL))),
   CONSTRAINT market_contact_reveals_created_at_not_null NOT NULL created_at,
   CONSTRAINT market_contact_reveals_id_not_null NOT NULL id,
   CONSTRAINT market_contact_reveals_listing_id_not_null NOT NULL listing_id,
-  CONSTRAINT market_contact_reveals_other_id_not_null NOT NULL other_id,
   CONSTRAINT market_contact_reveals_viewer_id_not_null NOT NULL viewer_id,
   CONSTRAINT market_contact_reveals_pkey PRIMARY KEY (id)
 );
@@ -1395,7 +1396,7 @@ CREATE TABLE moderation_actions (
   club_id integer,
   CONSTRAINT moderation_actions_action_check CHECK ((action = ANY (ARRAY['hide'::text, 'restore'::text, 'remove'::text, 'suspend'::text, 'unsuspend'::text, 'club_ban'::text, 'club_unban'::text, 'dismiss'::text]))),
   CONSTRAINT moderation_actions_reason_check CHECK (((char_length(reason) >= 1) AND (char_length(reason) <= 200))),
-  CONSTRAINT moderation_actions_target_type_check CHECK ((target_type = ANY (ARRAY['profile'::text, 'post'::text, 'comment'::text, 'listing'::text, 'question'::text]))),
+  CONSTRAINT moderation_actions_target_type_check CHECK ((target_type = ANY (ARRAY['profile'::text, 'post'::text, 'comment'::text, 'listing'::text, 'question'::text, 'answer'::text]))),
   CONSTRAINT moderation_actions_report_id_fkey FOREIGN KEY (report_id) REFERENCES content_reports(id) ON DELETE RESTRICT,
   CONSTRAINT moderation_actions_action_not_null NOT NULL action,
   CONSTRAINT moderation_actions_created_at_not_null NOT NULL created_at,
@@ -2700,6 +2701,18 @@ BEGIN
   END IF;
   RETURN NEW;
 END $function$;
+CREATE OR REPLACE FUNCTION public.market_club_admins(p_club_id integer)
+ RETURNS SETOF integer
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  SELECT r.player_id
+  FROM club_roles r
+  JOIN players p ON p.id = r.player_id AND p.deleted_at IS NULL
+  WHERE r.tenant_id = p_club_id AND r.role IN ('owner', 'admin')
+  ORDER BY 1
+$function$;
 CREATE OR REPLACE FUNCTION public.market_clubs_of(p_player_id integer)
  RETURNS SETOF bigint
  LANGUAGE sql
@@ -2714,20 +2727,32 @@ AS $function$
     AND m.module_id = 'marketplace' AND m.enabled
   ORDER BY 1
 $function$;
-CREATE OR REPLACE FUNCTION public.market_photo_states(p_listing_ids bigint[])
- RETURNS TABLE(listing_id bigint, "position" smallint, photo_id integer, url text, state text)
+CREATE OR REPLACE FUNCTION public.market_photo_states(p_listing_ids bigint[], p_viewer_id integer)
+ RETURNS TABLE(listing_id bigint, "position" smallint, url text, state text)
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
-  SELECT lp.listing_id, lp.position, lp.photo_id,
-         CASE WHEN ph.status IN ('approved', 'needs_review', 'pending') THEN ph.display_url END,
+  WITH shown AS (
+    SELECT l.id, l.seller_player_id, l.club_id,
+           ((l.seller_club_id IS NULL AND l.seller_player_id = p_viewer_id)
+             OR (l.seller_club_id IS NOT NULL AND p_viewer_id IN (SELECT market_club_admins(l.seller_club_id)))) AS seller
+    FROM market_listings l
+    WHERE l.id = ANY(p_listing_ids) AND NOT l.removed_by_moderation
+  )
+  SELECT lp.listing_id, lp.position,
+         CASE WHEN ph.status = 'approved' OR (s.seller AND ph.status IN ('needs_review', 'pending')) THEN ph.display_url END,
          CASE WHEN ph.status = 'approved' THEN 'approved' WHEN ph.status IN ('needs_review', 'pending') THEN 'waiting' ELSE 'gone' END
-  FROM market_listing_photos lp
-  JOIN market_listings l ON l.id = lp.listing_id
-  LEFT JOIN player_photos ph ON ph.id = lp.photo_id AND ph.player_id = l.seller_player_id AND ph.tenant_id = l.club_id
+  FROM shown s
+  JOIN market_listings l ON l.id = s.id
+  JOIN market_listing_photos lp ON lp.listing_id = s.id
+  LEFT JOIN player_photos ph ON ph.id = lp.photo_id AND ph.player_id = s.seller_player_id AND ph.tenant_id = s.club_id
     AND ph.purpose = 'market' AND ph.deleted_at IS NULL
-  WHERE lp.listing_id = ANY(p_listing_ids)
+  WHERE s.seller
+     OR (l.hidden_at IS NULL
+         AND l.club_id IN (SELECT market_clubs_of(p_viewer_id))
+         AND (l.status IN ('active', 'committed')
+              OR (l.status = 'sold' AND EXISTS (SELECT 1 FROM market_commitments c WHERE c.listing_id = l.id AND c.buyer_id = p_viewer_id AND c.state = 'confirmed'))))
   ORDER BY lp.listing_id, lp.position
 $function$;
 CREATE OR REPLACE FUNCTION public.moderation_evidence_for_child_safety()

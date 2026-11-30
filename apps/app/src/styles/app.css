@@ -1460,7 +1460,6 @@ a.strip-orders > .icon { color: var(--ink-muted); flex: none; }
 .ptr-fill { stroke: currentColor; stroke-dasharray: var(--ptr, 0) 2; transform-box: fill-box; transform-origin: center; rotate: -90deg; }
 .shell[data-pull-ready] .ptr-ring { scale: 1.12; }
 .shell[data-pull] .shell-main > *, .shell[data-pull][data-nav="side"] .shell-head { translate: 0 var(--pull, 0px); }
-.shell[data-pull] .shell-main > * { will-change: translate; }
 /* Let go: it settles back without overshoot, the way a scroll view's own bounce does (slow at the end). */
 .shell[data-pull-release] .shell-main > *, .shell[data-pull-release][data-nav="side"] .shell-head { transition: translate 0.62s cubic-bezier(0.22, 1, 0.36, 1); }
 /* The stretch past the bottom: light along the edge, growing with it, above the tab bar when there is one. */
@@ -1497,8 +1496,6 @@ a.strip-orders > .icon { color: var(--ink-muted); flex: none; }
   /* Cards, rows and choices answer a press. */
   .card.website-link:active, .day:active { scale: 0.985; }
   .day, .card.website-link { transition: scale 0.12s ease, background var(--ease), box-shadow var(--ease), translate var(--ease); }
-  .choice input { transition: scale 0.15s ease; }
-  .choice input:active { scale: 0.88; }
 }
 @keyframes block-in { from { translate: 0 0.875rem; } }
 @keyframes pop { from { scale: 0.5; } 60% { scale: 1.18; } }
@@ -1540,12 +1537,9 @@ a.strip-orders > .icon { color: var(--ink-muted); flex: none; }
   translate: -120% 0;
 }
 .next-tile { background: linear-gradient(160deg, color-mix(in oklab, var(--accent) 82%, white), var(--accent) 55%, color-mix(in oklab, var(--accent) 86%, black)); }
-.court-art rect, .court-art path { stroke-linecap: round; }
 /* Shortcuts and cards: a top light, so they read as lit, not flat. */
 .quick-icon { background: linear-gradient(150deg, color-mix(in oklab, var(--primary) 20%, var(--surface-raised)), var(--primary-soft)); box-shadow: inset 0 1px 0 color-mix(in oklab, white 50%, transparent); }
 .quick-link { background: linear-gradient(180deg, var(--surface-raised), color-mix(in oklab, var(--surface-raised) 94%, var(--primary-soft))); }
-.home-area .card { box-shadow: var(--shadow-1), inset 0 1px 0 color-mix(in oklab, white 40%, transparent); }
-.home-area-head { letter-spacing: var(--label-tracking); }
 .home-area-head .club-badge { box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 28%, transparent); }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -1559,8 +1553,6 @@ a.strip-orders > .icon { color: var(--ink-muted); flex: none; }
   .skeleton { animation: shimmer 1.6s ease-in-out infinite; background: linear-gradient(100deg, var(--surface-sunken) 30%, color-mix(in oklab, var(--surface-sunken) 70%, var(--surface-raised)) 50%, var(--surface-sunken) 70%) 0 0 / 220% 100%; }
   /* Everything that answers a touch settles with the same easing. */
   .button, .tab, .quick-link, .chip-button, .card.website-link { transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
-  .tab:active svg { scale: 0.86; }
-  .tab svg { transition: scale 0.18s cubic-bezier(0.22, 1, 0.36, 1); }
 }
 @keyframes sheen { to { translate: 120% 0; } }
 @keyframes draw { from { stroke-dasharray: 1; stroke-dashoffset: 1; } to { stroke-dasharray: 1; stroke-dashoffset: 0; } }

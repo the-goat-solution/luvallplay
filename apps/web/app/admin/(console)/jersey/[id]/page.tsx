@@ -179,7 +179,7 @@ export default async function EditJerseyPage({
         <div style={{ display: "flex", gap: 10 }}>
           <SubmitButton
             loadingText="Saving…"
-            style={{ padding: "8px 16px", borderRadius: 6, border: "1px solid #1a2a4a", background: "#1a2a4a", color: "#fff", fontSize: 14 }}
+            style={{ padding: "8px 16px", borderRadius: 6, border: "1px solid var(--primary, #1a2a4a)", background: "var(--primary, #1a2a4a)", color: "var(--on-primary, #fff)", fontSize: 14 }}
           >
             Save changes
           </SubmitButton>

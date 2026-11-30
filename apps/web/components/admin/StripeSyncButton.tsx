@@ -46,9 +46,9 @@ export function StripeSyncButton() {
         style={{
           padding: "6px 12px",
           borderRadius: 6,
-          border: "1px solid #1a2a4a",
-          background: "#1a2a4a",
-          color: "#fff",
+          border: "1px solid var(--primary, #1a2a4a)",
+          background: "var(--primary, #1a2a4a)",
+          color: "var(--on-primary, #fff)",
           fontSize: 13,
           cursor: busy ? "default" : "pointer",
           opacity: busy ? 0.6 : 1,
@@ -81,7 +81,7 @@ export function StripeSyncButton() {
             borderRadius: 6,
             padding: "10px 14px",
             fontSize: 13,
-            color: "#1a2a4a",
+            color: "var(--primary, #1a2a4a)",
           }}
         >
           <p style={{ margin: 0, fontWeight: 600 }}>

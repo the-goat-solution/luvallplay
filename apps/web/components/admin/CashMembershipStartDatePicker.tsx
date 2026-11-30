@@ -247,7 +247,7 @@ export function CashMembershipStartDatePicker({ day }: { day: MembershipDay }) {
               justifyContent: "center",
               gap: 8,
               fontSize: 13,
-              color: "#1a2a4a",
+              color: "var(--primary, #1a2a4a)",
               fontWeight: 600,
             }}
           >
@@ -277,9 +277,9 @@ export function CashMembershipStartDatePicker({ day }: { day: MembershipDay }) {
             style={{
               padding: "4px 8px",
               borderRadius: 6,
-              border: "1px solid #1a2a4a",
+              border: "1px solid var(--primary, #1a2a4a)",
               background: "#fff",
-              color: "#1a2a4a",
+              color: "var(--primary, #1a2a4a)",
               fontSize: 12,
               cursor: "pointer",
             }}

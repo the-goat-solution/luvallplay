@@ -2098,7 +2098,7 @@ describe("API · the players' app API", () => {
     }
   });
 
-  test("API31 · deleting the account on the website takes its Social and Marketplace data with it too, and clears the cookie; a seller whose listing photo can't be removed keeps everything (500 delete_failed)", async () => {
+  test("API31 · deleting the account on the website takes its Social and Marketplace data with it too, and clears the cookie; a seller whose listing photo the store can never remove (no store here) is still erased, and the listing goes", async () => {
     const trail = await socialTrail(`social.leaver.web.${Date.now()}@e2e.test`, "Leaver Web");
     const sellerEmail = `market.seller.web.${Date.now()}@e2e.test`;
     const seller = await signedIn(sellerEmail);
@@ -2112,14 +2112,16 @@ describe("API · the players' app API", () => {
       await trail.gone();
       await market.gone();
 
-      // The harness has no photo store, so a seller's listing photo can't be removed: the Marketplace's part fails
-      // first, and nothing is deleted. The person is still signed in and the listing is still for sale.
-      const listing = await marketList(seller.token, sellerEmail, { sellerName: "Stuck Seller" });
-      const refused = await remove(seller.token);
-      assert.deepEqual([refused.status, await refused.json(), refused.headers.get("set-cookie")], [500, { error: "delete_failed" }, null]);
-      assert.equal((await appApi("GET", "/auth/session", { token: seller.token })).status, 200, "still signed in");
+      // The harness has no photo store, so the listing photo's file can never be removed. That no longer
+      // blocks erasure (Task 5, after review): the rows go, the file is left for an operator (counted in an
+      // alert, never named), and the person is signed out. Only a store failing for now still answers 500.
+      const listing = await marketList(seller.token, sellerEmail, { sellerName: "Erased Seller" });
+      const done = await remove(seller.token);
+      assert.equal(done.status, 200, await done.clone().text());
+      assert.match(done.headers.get("set-cookie") ?? "", /tw_player=;|Max-Age=0/i, "the cookie is cleared");
+      assert.notEqual((await appApi("GET", "/auth/session", { token: seller.token })).status, 200, "signed out");
       const seen = await appApi("GET", `/market/listings/${listing.id}`, { token: trail.mia.token });
-      assert.deepEqual([seen.status, seen.json.listing?.seller?.displayName], [200, "Stuck Seller"]);
+      assert.equal(seen.status, 404, "the listing went with the account");
     } finally {
       await trail.close();
       await seller.context.close();

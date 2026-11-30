@@ -361,7 +361,8 @@ describe("deleting an account deletes its Marketplace data; the download include
         // In the wrong order, forgetSocial can't delete a photo a listing still uses: it fails and every row is back,
         // but the store had already removed the file, so the live listing has lost its picture.
         const before = await everything();
-        await assert.rejects(() => forgetSocial(db, lee.id), (e: { code?: string }) => e.code === "23503");
+        // RESTRICT: Postgres 16 says 23503, Postgres 18 (CI) says 23001.
+        await assert.rejects(() => forgetSocial(db, lee.id), (e: { code?: string }) => e.code === "23001" || e.code === "23503");
         assert.deepEqual({ ...(await everything()), files: null }, { ...before, files: null });
         assert.ok(!store.objects.has(l.pics[0].path), "the file went first");
         await forgetMarket(db, lee.id);

@@ -161,6 +161,10 @@ export async function startEnv({ log = console.log } = {}) {
     SOCIAL_AVAILABILITY: "available",
     // A made-up key for the journeys only: report details are sealed with it (lib/moderation/seal.ts).
     MODERATION_KEKS: `e2e:${Buffer.from("e2e-moderation-key-not-real!!!!!").toString("base64")}`,
+    // Luvallplay's moderators (lib/moderation/alerts.ts): captured like every email here.
+    PLATFORM_MODERATOR_EMAILS: "moderators@e2e.test",
+    // The scheduler's secret, so a journey can call a job as the scheduler does.
+    CRON_SECRET: "e2e-cron-secret",
     // The proxy and the pages keep separate copies of the module switches; no cache, so a switch shows at once.
     MODULES_CACHE_MS: "0",
     ADMIN_PASSWORD: "e2e-break-glass",

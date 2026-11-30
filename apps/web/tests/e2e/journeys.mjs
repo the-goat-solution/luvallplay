@@ -1981,6 +1981,145 @@ describe("API · the players' app API", () => {
     }
   });
 
+  /** Someone new who joins Social, posts, comments on Mia's post and follows her; what the account deletion must take away. */
+  async function socialTrail(email, name) {
+    const mia = await signedIn(PEOPLE.member.email);
+    const miaProfile = await socialJoinAs(mia.token, "Smash Queen");
+    const club = (await appApi("GET", "/social/me", { token: mia.token })).json.clubs[0].id;
+    const miaPost = (await appApi("POST", "/social/posts", { token: mia.token, body: { clubId: club, body: `Who's in for Friday? ${Date.now()}` } })).json.post;
+    const leaver = await signedIn(email);
+    const leaverId = (await db.query(`SELECT id FROM players WHERE email = $1`, [email])).rows[0].id;
+    const profile = await socialJoinAs(leaver.token, name);
+    const post = (await appApi("POST", "/social/posts", { token: leaver.token, body: { clubId: club, body: `${name} was here` } })).json.post;
+    assert.equal((await appApi("POST", `/social/posts/${miaPost.id}/comments`, { token: leaver.token, body: { body: `${name} is in` } })).status, 201);
+    assert.equal((await appApi("PUT", `/social/people/${miaProfile.publicId}/follow`, { token: leaver.token })).status, 200);
+    assert.equal((await db.query(`SELECT count(*)::int AS n FROM social_follows WHERE follower_id = $1`, [leaverId])).rows[0].n, 1, "they follow her before");
+    const feedIds = async () => (await appApi("GET", "/social/feed", { token: mia.token })).json.posts.map((p) => p.id);
+    assert.ok((await feedIds()).includes(post.id), "Mia sees their post before");
+    return {
+      mia,
+      leaver,
+      async gone() {
+        assert.ok(!(await feedIds()).includes(post.id), "their post left Mia's feed");
+        const comments = (await appApi("GET", `/social/posts/${miaPost.id}/comments`, { token: mia.token })).json.comments;
+        assert.ok(!comments.some((c) => c.body === `${name} is in`), "their comment on Mia's post is gone");
+        const person = await appApi("GET", `/social/people/${profile.publicId}`, { token: mia.token });
+        assert.deepEqual([person.status, person.json], [404, { error: "not_found" }], "their profile is gone");
+        const follows = (await db.query(`SELECT count(*)::int AS n FROM social_follows WHERE follower_id = $1 OR followee_id = $1`, [leaverId])).rows[0].n;
+        assert.equal(follows, 0, "and their follow");
+        const left = (await db.query(`SELECT (SELECT count(*) FROM social_posts p JOIN players a ON a.id = p.author_id WHERE a.email LIKE 'deleted-%' AND p.body = $1)::int AS posts, (SELECT count(*) FROM social_profiles WHERE public_id = $2)::int AS profiles`, [`${name} was here`, profile.publicId])).rows[0];
+        assert.deepEqual(left, { posts: 0, profiles: 0 });
+      },
+      async close() {
+        await mia.context.close();
+        await leaver.context.close();
+      },
+    };
+  }
+
+  test("API30 · deleting the account in the app takes its Social data with it: posts, comments, follows and the profile", async () => {
+    const trail = await socialTrail(`social.leaver.app.${Date.now()}@e2e.test`, "Leaver App");
+    try {
+      const done = await appApi("POST", "/account/delete", { token: trail.leaver.token, body: { confirm: "DELETE" } });
+      assert.deepEqual([done.status, done.json], [200, { ok: true }]);
+      assert.equal((await appApi("GET", "/auth/session", { token: trail.leaver.token })).status, 401, "the old token is dead");
+      await trail.gone();
+    } finally {
+      await trail.close();
+    }
+  });
+
+  test("API31 · deleting the account on the website takes its Social data with it too, and clears the cookie", async () => {
+    const trail = await socialTrail(`social.leaver.web.${Date.now()}@e2e.test`, "Leaver Web");
+    try {
+      const r = await fetch(`${base()}/api/profile/delete`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: `tw_player=${trail.leaver.token}` },
+        body: JSON.stringify({ confirm: "DELETE" }),
+      });
+      assert.equal(r.status, 200, await r.clone().text());
+      assert.match(r.headers.get("set-cookie") ?? "", /tw_player=;|tw_player=deleted|Max-Age=0|Expires=Thu, 01 Jan 1970/i, "the cookie is cleared");
+      await trail.gone();
+    } finally {
+      await trail.close();
+    }
+  });
+
+  test("API32 · moderation (the web side of APP62): a report through the API waits in Admin → Moderation with the post in place; Hide takes it out of the feed; the action is logged by report, not by words", async () => {
+    const mia = await signedIn(PEOPLE.member.email);
+    const pete = await signedIn(PEOPLE.player.email);
+    const adam = await signedIn(PEOPLE.admin.email);
+    const owner = await signedIn(PEOPLE.owner.email, DESKTOP);
+    try {
+      await socialJoinAs(mia.token, "Smash Queen");
+      await socialJoinAs(pete.token, "Pete the Smash");
+      await socialJoinAs(adam.token, "Adam A");
+      const club = (await appApi("GET", "/social/me", { token: mia.token })).json.clubs[0].id;
+      const words = `Selling my old racket, DM me ${Date.now()}`;
+      const post = (await appApi("POST", "/social/posts", { token: mia.token, body: { clubId: club, body: words } })).json.post;
+      const reported = await appApi("POST", "/moderation/reports", { token: pete.token, body: { targetType: "post", targetId: post.id, reason: "spam", details: "Selling things in the feed" } });
+      assert.equal(reported.status, 201);
+      const reportId = Number((await db.query(`SELECT id FROM content_reports WHERE target_type = 'post' AND target_id = $1 AND status = 'open'`, [post.id])).rows[0].id);
+      const inFeed = async () => (await appApi("GET", "/social/feed", { token: pete.token })).json.posts.some((p) => p.id === post.id);
+      assert.ok(await inFeed());
+
+      // The club's queue: the post in place, the reporter's words for the admin only.
+      const page = await owner.context.newPage();
+      page.on("dialog", (d) => d.accept());
+      assert.equal((await page.goto("/admin/moderation")).status(), 200);
+      const row = page.locator("tr", { hasText: words });
+      await row.waitFor();
+      assert.match(await row.innerText(), /Spam/);
+      assert.ok((await row.innerHTML()).includes("Selling things in the feed"), "the reporter's words, folded");
+      await shot(page, "admin-moderation");
+      await clearOutbox();
+      await row.getByRole("button", { name: "Hide" }).click();
+      await page.getByText("Hidden from every feed.").waitFor();
+
+      assert.ok(!(await inFeed()), "the post left the feed");
+      assert.equal((await db.query(`SELECT state FROM social_posts WHERE id = $1`, [post.id])).rows[0].state, "hidden");
+      const ownerId = (await db.query(`SELECT id FROM players WHERE email = $1`, [PEOPLE.owner.email])).rows[0].id;
+      const logged = (await db.query(`SELECT actor_id, target_type, target_id::int AS target_id, action, report_id::int AS report_id FROM moderation_actions WHERE report_id = $1`, [reportId])).rows;
+      assert.deepEqual(logged, [{ actor_id: ownerId, target_type: "post", target_id: post.id, action: "hide", report_id: reportId }]);
+      const audit = (await db.query(`SELECT action, target, meta FROM admin_audit_log WHERE action = 'moderation.hide' ORDER BY id DESC LIMIT 1`)).rows[0];
+      assert.deepEqual([audit.action, audit.target, audit.meta.id, audit.meta.op, audit.meta.outcome], ["moderation.hide", `report:${reportId}`, reportId, "hide", "ok"]);
+      const everyAudit = JSON.stringify((await db.query(`SELECT action, target, meta FROM admin_audit_log`)).rows);
+      for (const secret of [words, "Selling things in the feed", "Smash Queen"]) assert.ok(!everyAudit.includes(secret), `the audit log never holds "${secret}"`);
+      assert.equal((await db.query(`SELECT status FROM content_reports WHERE id = $1`, [reportId])).rows[0].status, "actioned");
+
+      // A serious report is the platform's only, and its moderators are emailed (no words).
+      const pp = (await appApi("POST", "/social/posts", { token: pete.token, body: { clubId: club, body: `Pete's post ${Date.now()}` } })).json.post;
+      assert.equal((await appApi("POST", "/moderation/reports", { token: adam.token, body: { targetType: "post", targetId: pp.id, reason: "hate" } })).status, 201);
+      const mods = (await (await fetch(`${base()}/api/dev/outbox?to=moderators@e2e.test`)).json()).mail;
+      assert.equal(mods.length, 1, "one email to the platform's moderators");
+      assert.ok(!`${mods[0].text}${mods[0].html}`.includes("Pete's post"));
+      await page.goto("/admin/moderation");
+      assert.ok(!(await page.content()).includes("Pete&#x27;s post") && !(await page.content()).includes("Pete's post"), "not in the club's queue");
+      assert.equal((await page.goto("/admin/platform/moderation")).status(), 200);
+      const serious = page.locator("tr", { hasText: "Hate" });
+      await serious.waitFor();
+      await serious.getByText("Show the content").waitFor();
+      await shot(page, "admin-platform-moderation");
+
+      // The deadlines job: a club report past its deadline moves to the platform's queue.
+      const late = (await appApi("POST", "/social/posts", { token: pete.token, body: { clubId: club, body: `Late one ${Date.now()}` } })).json.post;
+      assert.equal((await appApi("POST", "/moderation/reports", { token: mia.token, body: { targetType: "post", targetId: late.id, reason: "other" } })).status, 201);
+      await db.query(`UPDATE content_reports SET due_at = now() - interval '1 minute' WHERE target_type = 'post' AND target_id = $1`, [late.id]);
+      assert.equal((await fetch(`${base()}/api/cron/moderation-deadlines`)).status, 401, "the scheduler's secret is needed");
+      const cron = await fetch(`${base()}/api/cron/moderation-deadlines`, { headers: { Authorization: "Bearer e2e-cron-secret" } });
+      assert.equal(cron.status, 200);
+      assert.ok((await cron.json()).escalated >= 1);
+      assert.equal((await db.query(`SELECT queue FROM content_reports WHERE target_type = 'post' AND target_id = $1`, [late.id])).rows[0].queue, "platform");
+      const outbox = (await (await fetch(`${base()}/api/dev/outbox`)).json()).mail;
+      assert.ok(outbox.every((m) => m.to.every((to) => to === "moderators@e2e.test")), "moderation email goes to the platform's moderators only");
+    } finally {
+      await mia.context.close();
+      await pete.context.close();
+      await adam.context.close();
+      await owner.context.close();
+    }
+  });
+
   test("API7 · the older access-key API and its shapes are untouched by the app API", async () => {
     const lb = await fetch(`${base()}/api/v1/leaderboard`);
     assert.equal(lb.status, 200);

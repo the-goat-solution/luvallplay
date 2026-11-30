@@ -199,7 +199,11 @@ test("Three Wolves' Stripe requests are the ones recorded before the payments in
   await scenario("website: join, a paused day", {}, () => createSubscription(post({ ...join, day: "wednesday" })));
   await scenario("website: join, bad request", {}, () => createSubscription(post({ ...join, plan: "yearly" })));
   // Two days ahead is inside the booking window whatever day the test runs; the date is replaced in the recording.
-  const playDate = new Date(Date.now() + 2 * 86400_000).toISOString().slice(0, 10);
+  // Two days ahead, but never a Wednesday: Wednesdays are paused without a
+  // database, so on a Monday the booking was refused and the test failed.
+  const ahead = new Date(Date.now() + 2 * 86400_000);
+  if (ahead.getUTCDay() === 3) ahead.setUTCDate(ahead.getUTCDate() + 1);
+  const playDate = ahead.toISOString().slice(0, 10);
   await scenario("website: casual session", { "paymentIntents.create": { id: "pi_c", client_secret: "pi_c_secret", amount: 1000, currency: "nzd", status: "requires_payment_method", metadata: {} } }, () => createPaymentIntent(post({ sessionDate: playDate, ...who })));
   recorded["website: casual session"] = JSON.parse(JSON.stringify(recorded["website: casual session"]).replaceAll(playDate, "<date>"));
   await scenario("website: one-off donation", { "paymentIntents.create": { id: "pi_d", client_secret: "pi_d_secret", amount: 2500, currency: "nzd", status: "requires_payment_method", metadata: {} } }, () => createDonationIntent(post({ amount: 25, ...who })));

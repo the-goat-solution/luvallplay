@@ -135,16 +135,16 @@ export function stepElevenLive(env, flag) {
 // ---------------------------------------------------------------------------
 
 const DAY_MS = 86_400_000;
-const addDays = (key, n) => new Date(Date.parse(`${key}T12:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
+export const addDays = (key, n) => new Date(Date.parse(`${key}T12:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
 const dow = (key) => new Date(`${key}T12:00:00Z`).getUTCDay();
-const at = (key, hhmm) => `${key} ${hhmm}:00 Pacific/Auckland`;
+export const at = (key, hhmm) => `${key} ${hhmm}:00 Pacific/Auckland`;
 const DAY_NUM = { tuesday: 2, thursday: 4 };
-const onOrBefore = (key, day) => {
+export const onOrBefore = (key, day) => {
   let d = key;
   while (dow(d) !== DAY_NUM[day]) d = addDays(d, -1);
   return d;
 };
-const plusMinutes = (hhmm, m) => {
+export const plusMinutes = (hhmm, m) => {
   const t = Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3)) + m;
   return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
 };
@@ -415,7 +415,7 @@ function planCounts(plan) {
 // Writing
 // ---------------------------------------------------------------------------
 
-async function insert(c, table, row, returning) {
+export async function insert(c, table, row, returning) {
   const cols = Object.keys(row);
   const { rows } = await c.query(
     `INSERT INTO ${table} (${cols.join(", ")}) VALUES (${cols.map((_, n) => `$${n + 1}`).join(", ")})${returning ? ` RETURNING ${returning}` : ""}`,
@@ -424,7 +424,7 @@ async function insert(c, table, row, returning) {
   return rows[0];
 }
 
-function moduleRow(tenantId, m, anchorTs) {
+export function moduleRow(tenantId, m, anchorTs) {
   const off = new Set(["calendar-sync", "day-requests", "bank-matching", "card-payments", "finance", "donations", "vision", "integrations", "forms-waivers", "juniors"]);
   const settings = {
     "play-days": { sessionCapacity: 18, bookingCutoffHour: 17, bookingWindowDays: 30, courtsToMaxPlayers: { 1: 6, 2: 12, 3: 18, 4: 22 }, casualOnlyDefaultCourts: 2 },
@@ -579,7 +579,7 @@ async function writeClub(c, plan) {
 
 const SEEDED_PLAYERS = `SELECT id FROM players WHERE email LIKE '%@${DOMAIN}'`;
 
-async function clubTables(c) {
+export async function clubTables(c) {
   const { rows } = await c.query(`SELECT table_name AS t FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'tenant_id' AND table_name NOT LIKE 'pv\\_%' ORDER BY 1`);
   const tables = rows.map((r) => r.t);
   // Children before parents, so the deletes never trip a foreign key.
@@ -612,7 +612,7 @@ async function counts(c, T) {
   return out;
 }
 
-const printCounts = (title, n) => {
+export const printCounts = (title, n) => {
   console.log(title);
   for (const [k, v] of Object.entries(n)) if (v) console.log(`  ${k.padEnd(22)}${v}`);
 };
@@ -658,7 +658,7 @@ async function remove(c, apply) {
 // Main
 // ---------------------------------------------------------------------------
 
-class Exit extends Error {
+export class Exit extends Error {
   constructor(code, message) {
     super(message);
     this.code = code;
@@ -683,9 +683,9 @@ function parseArgs(argv) {
 }
 
 /** JSON with keys sorted: jsonb stores keys in its own order, so compare this way. */
-const canon = (v) => JSON.stringify(v, (_, x) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a.localeCompare(b))) : x));
+export const canon = (v) => JSON.stringify(v, (_, x) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a.localeCompare(b))) : x));
 
-const nzToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "Pacific/Auckland" });
+export const nzToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "Pacific/Auckland" });
 
 async function seed(c, o) {
   const found = await readMarker(c);
@@ -774,12 +774,14 @@ async function seed(c, o) {
   console.log("Nothing was sent: no email, text or notification, and nothing queued.");
 }
 
-export async function main(argv = process.argv.slice(2), env = process.env) {
-  const o = parseArgs(argv);
-  if (o.help) {
-    console.log("See the header of scripts/db/seed-five-foxes.mjs.");
-    return;
-  }
+/**
+ * The safety rules every seed of a made-up club shares (this one and
+ * seed-review-demo.mjs): refuses production before connecting (unless step 11
+ * is live and the flag was given), refuses a database without the copy
+ * marker, then runs `body(c)` in one transaction (read-only for a dry run)
+ * under an advisory lock named `name`.
+ */
+export async function runOnCopy(env, o, name, body) {
   const url = env.POSTGRES_URL;
   if (!url) throw new Exit(2, "POSTGRES_URL is not set.");
   const reasons = productionReasons(env);
@@ -790,7 +792,7 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
   };
   if (reasons.length) refuse(reasons);
 
-  const c = await dbClient(url, "seed-five-foxes");
+  const c = await dbClient(url, name);
   await c.connect();
   try {
     await c.query(o.apply ? "BEGIN" : "BEGIN READ ONLY");
@@ -803,10 +805,9 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
     if (reasons.length && live) {
       console.warn(`WARNING: production (${reasons.join("; ")}), allowed only because step 11 is live and --production-ok-step-11-live was given. The owner must approve this run first; stop now if they haven't.`);
     }
-    if (o.apply) await c.query(`SELECT pg_advisory_xact_lock(hashtext('seed-five-foxes'))`);
+    if (o.apply) await c.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [name]);
     if (!o.apply) console.log("DRY RUN (nothing is written; add --apply to write).");
-    if (o.remove) await remove(c, o.apply);
-    else await seed(c, o);
+    await body(c);
     await c.query(o.apply ? "COMMIT" : "ROLLBACK");
   } catch (e) {
     await c.query("ROLLBACK").catch(() => {});
@@ -814,6 +815,15 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
   } finally {
     await c.end();
   }
+}
+
+export async function main(argv = process.argv.slice(2), env = process.env) {
+  const o = parseArgs(argv);
+  if (o.help) {
+    console.log("See the header of scripts/db/seed-five-foxes.mjs.");
+    return;
+  }
+  await runOnCopy(env, o, "seed-five-foxes", (c) => (o.remove ? remove(c, o.apply) : seed(c, o)));
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

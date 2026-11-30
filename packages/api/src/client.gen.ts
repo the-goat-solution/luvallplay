@@ -216,6 +216,20 @@ export function createApi(transport: Transport) {
       thread: (params: ParamsOf<"messages.thread">, options?: Options) =>
         transport.call("messages.thread", { params, signal: options?.signal }) as Promise<ResponseOf<"messages.thread">>,
     },
+    moderation: {
+      /** PUT /moderation/blocks/{id} (signed in) */
+      block: (params: ParamsOf<"moderation.block">, options?: Options) =>
+        transport.call("moderation.block", { params, signal: options?.signal }) as Promise<ResponseOf<"moderation.block">>,
+      /** GET /moderation/blocks (signed in) */
+      blocks: (options?: Options) =>
+        transport.call("moderation.blocks", { signal: options?.signal }) as Promise<ResponseOf<"moderation.blocks">>,
+      /** POST /moderation/reports (signed in) */
+      report: (body: BodyOf<"moderation.report">, options?: Options) =>
+        transport.call("moderation.report", { body, signal: options?.signal }) as Promise<ResponseOf<"moderation.report">>,
+      /** DELETE /moderation/blocks/{id} (signed in) */
+      unblock: (params: ParamsOf<"moderation.unblock">, options?: Options) =>
+        transport.call("moderation.unblock", { params, signal: options?.signal }) as Promise<ResponseOf<"moderation.unblock">>,
+    },
     photos: {
       /** POST /clubs/{club}/me/photos (signed in) */
       add: (params: ParamsOf<"photos.add">, body: BodyOf<"photos.add">, options?: Options) =>

@@ -758,6 +758,10 @@ const SESSION_ENDPOINTS = [
   ["DELETE", "/social/posts/{id}/kudos"],
   ["POST", "/social/clubs/{clubId}/photos/upload"],
   ["POST", "/social/clubs/{clubId}/photos"],
+  ["POST", "/moderation/reports"],
+  ["GET", "/moderation/blocks"],
+  ["PUT", "/moderation/blocks/{id}"],
+  ["DELETE", "/moderation/blocks/{id}"],
 ];
 const POST_ENDPOINTS = ["/auth/apple", "/auth/email/start", "/auth/email/verify", "/auth/handover", "/auth/sms/start", "/auth/sms/verify"];
 const CLUB = "three-wolves";
@@ -1864,11 +1868,83 @@ describe("API · the players' app API", () => {
     }
   });
 
+  test("API26 · blocking works both ways: neither sees the other's profile or posts, nor can comment or follow; unblocking brings them back", async () => {
+    const mia = await signedIn(PEOPLE.member.email);
+    const pete = await signedIn(PEOPLE.player.email);
+    try {
+      const miaId = (await socialJoinAs(mia.token, "Smash Queen")).publicId;
+      const peteId = (await socialJoinAs(pete.token, "Pete the Smash")).publicId;
+      const club = (await appApi("GET", "/social/me", { token: mia.token })).json.clubs[0].id;
+      const miaPost = (await appApi("POST", "/social/posts", { token: mia.token, body: { clubId: club, body: "Before the block" } })).json.post;
+      const petePost = (await appApi("POST", "/social/posts", { token: pete.token, body: { clubId: club, body: "Pete's post" } })).json.post;
+      const sees = async (token, postId) => (await appApi("GET", "/social/feed", { token })).json.posts.some((p) => p.id === postId);
+      assert.ok(await sees(pete.token, miaPost.id));
+      assert.ok(await sees(mia.token, petePost.id));
+
+      const blocked = await appApi("PUT", `/moderation/blocks/${miaId}`, { token: pete.token });
+      assert.deepEqual([blocked.status, blocked.json], [200, { ok: true }]);
+      assert.deepEqual((await appApi("GET", "/moderation/blocks", { token: pete.token })).json.blocked.map((b) => [b.publicId, b.displayName]), [[miaId, "Smash Queen"]]);
+      // Both ways: the feed, the profile, comments and follows.
+      assert.ok(!(await sees(pete.token, miaPost.id)), "the blocker no longer sees her post");
+      assert.ok(!(await sees(mia.token, petePost.id)), "the blocked person no longer sees his");
+      for (const [token, path] of [[pete.token, `/social/people/${miaId}`], [mia.token, `/social/people/${peteId}`], [mia.token, `/social/posts/${petePost.id}/comments`]]) {
+        const r = await appApi("GET", path, { token });
+        assert.deepEqual([r.status, r.json], [404, { error: "not_found" }], path);
+      }
+      const comment = await appApi("POST", `/social/posts/${petePost.id}/comments`, { token: mia.token, body: { body: "Hi" } });
+      assert.deepEqual([comment.status, comment.json], [404, { error: "not_found" }]);
+      const follow = await appApi("PUT", `/social/people/${peteId}/follow`, { token: mia.token });
+      assert.deepEqual([follow.status, follow.json], [404, { error: "not_found" }]);
+      // Blocking an id nobody has answers as blocking someone out of sight would.
+      const nobody = await appApi("PUT", "/moderation/blocks/AbCdEf123456", { token: pete.token });
+      assert.deepEqual([nobody.status, nobody.json], [404, { error: "not_found" }]);
+
+      const unblocked = await appApi("DELETE", `/moderation/blocks/${miaId}`, { token: pete.token });
+      assert.deepEqual([unblocked.status, unblocked.json], [200, { ok: true }]);
+      assert.deepEqual((await appApi("GET", "/moderation/blocks", { token: pete.token })).json.blocked, []);
+      assert.ok(await sees(pete.token, miaPost.id));
+    } finally {
+      await mia.context.close();
+      await pete.context.close();
+    }
+  });
+
+  test("API27 · a report is taken (201), and the same report again is taken the same way; a hidden or missing target is 404 not_found", async () => {
+    const mia = await signedIn(PEOPLE.member.email);
+    const pete = await signedIn(PEOPLE.player.email);
+    try {
+      await socialJoinAs(mia.token, "Smash Queen");
+      await socialJoinAs(pete.token, "Pete the Smash");
+      const club = (await appApi("GET", "/social/me", { token: mia.token })).json.clubs[0].id;
+      const post = (await appApi("POST", "/social/posts", { token: mia.token, body: { clubId: club, body: "Report me" } })).json.post;
+      const report = (body) => appApi("POST", "/moderation/reports", { token: pete.token, body });
+      const first = await report({ targetType: "post", targetId: post.id, reason: "spam", details: "Selling things" });
+      assert.deepEqual([first.status, first.json], [201, { ok: true }]);
+      const again = await report({ targetType: "post", targetId: String(post.id), reason: "spam" });
+      assert.deepEqual([again.status, again.json], [201, { ok: true }]);
+      const rows = (await db.query(`SELECT reason, status, details_sealed IS NOT NULL AS sealed FROM content_reports WHERE target_type = 'post' AND target_id = $1`, [post.id])).rows;
+      assert.deepEqual(rows, [{ reason: "spam", status: "open", sealed: true }], "one report, its details sealed");
+      const bad = await report({ targetType: "post", targetId: post.id, reason: "boring" });
+      assert.deepEqual([bad.status, bad.json], [400, { error: "invalid_reason" }]);
+      const missing = await report({ targetType: "post", targetId: 2147483000, reason: "spam" });
+      assert.deepEqual([missing.status, missing.json], [404, { error: "not_found" }]);
+      // A post the reporter can't see (held) answers exactly the same.
+      await db.query(`UPDATE social_posts SET state = 'held' WHERE id = $1`, [post.id]);
+      const hana = await signedIn(PEOPLE.hidden.email);
+      const hidden = await appApi("POST", "/moderation/reports", { token: hana.token, body: { targetType: "post", targetId: post.id, reason: "spam" } });
+      assert.deepEqual([hidden.status, hidden.json], [missing.status, missing.json]);
+      await hana.context.close();
+    } finally {
+      await mia.context.close();
+      await pete.context.close();
+    }
+  });
+
   test("API28 · Social off: every social and moderation endpoint answers 404 module_off, whatever is sent; the data is kept; back on, it answers again", async () => {
     const { ENDPOINTS } = await import("../../../../packages/api/src/contract.ts");
     const mia = await signedIn(PEOPLE.member.email);
     const guarded = Object.entries(ENDPOINTS).filter(([id]) => id.startsWith("social.") || id.startsWith("moderation."));
-    assert.ok(guarded.length >= 17, `${guarded.length} endpoints`);
+    assert.ok(guarded.length >= 21, `${guarded.length} endpoints`);
     const fill = (path) => path.replace(/\{(\w+)\}/g, (_, k) => (k === "id" ? "AbCdEf123456" : "1"));
     const posts = async () => (await db.query(`SELECT count(*)::int AS n FROM social_posts`)).rows[0].n;
     const before = await posts();

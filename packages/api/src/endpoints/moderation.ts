@@ -1,0 +1,40 @@
+// The `moderation.*` endpoints of the players' app API (Social plan, Task 5):
+// reporting and blocking, shared by Social and the Marketplace.
+//
+// Account endpoints with no module of their own: the access check
+// (lib/social/app-social.ts, `moderationGate`) asks for Social or the
+// Marketplace, after the session and before anything sent is read or
+// counted, so with both off every one answers 404 module_off. A suspension
+// doesn't close them. Every limit fails closed. Nothing here says whether
+// something the person can't see exists: 404 not_found, as for an id nobody has.
+import { defineEndpoints, MIN } from "../endpoint.ts";
+import * as S from "../schemas.ts";
+
+const write = (limit: number, windowMs: number) => ({ limit, windowMs, failClosed: true });
+
+export const moderationEndpoints = defineEndpoints("moderation", {
+  // 201 for a new report and for a repeat of the person's own open one.
+  "moderation.report": {
+    method: "POST", path: "/moderation/reports", auth: "session", scope: "account",
+    body: S.reportRequest, response: S.okResponse,
+    rateLimit: write(20, 60 * MIN),
+  },
+  // The people this person has blocked, newest first.
+  "moderation.blocks": {
+    method: "GET", path: "/moderation/blocks", auth: "session", scope: "account",
+    response: S.blocksResponse,
+    rateLimit: { limit: 30, windowMs: 10 * MIN },
+  },
+  // Blocking by public id works both ways and ends any follow between the two. Refusal: 404 not_found.
+  "moderation.block": {
+    method: "PUT", path: "/moderation/blocks/{id}", auth: "session", scope: "account",
+    params: S.blockParams, response: S.okResponse,
+    rateLimit: write(30, 10 * MIN),
+  },
+  // Always answers ok, whether or not there was a block.
+  "moderation.unblock": {
+    method: "DELETE", path: "/moderation/blocks/{id}", auth: "session", scope: "account",
+    params: S.blockParams, response: S.okResponse,
+    rateLimit: write(30, 10 * MIN),
+  },
+});

@@ -20,6 +20,9 @@ import { SOCIAL_LIMITS, COMMUNITY_RULES_VERSION } from "@luvallplay/core/social"
 import { type AccessAsk, AppApiError, fail } from "../app-api";
 import { sql } from "../database";
 import type { Player } from "../player-db";
+import { block, listBlocked, unblock } from "../moderation/blocks.ts";
+import { fileReport } from "../moderation/reports.ts";
+import { moderationSeal } from "../moderation/seal.ts";
 import { socialAccess, type SocialAccess } from "./access.ts";
 import { addComment, deleteComment, listComments, setKudos } from "./comments.ts";
 import { feed, profilePosts, type FeedCursor } from "./feed.ts";
@@ -184,4 +187,39 @@ export async function socialPhotoAdd(player: Player, access: SocialOn, clubId: n
   if (!socialClub(access, clubId)) return fail(403, "not_member");
   const r = await registerSocialPhoto(sql, player.id, { clubId, purpose: "social", ...body });
   return r.ok ? r.value : refuse(r.code, { invalid: 400, not_member: 403, rate_limited: 429, duplicate: 409 });
+}
+
+// ── Reports and blocks (moderation.*) ───────────────────────────────────────
+// Importing ./posts.ts and ./comments.ts (above) is what registers posts and
+// comments as report targets; profiles are registered by reports.ts itself.
+
+const ROW_ID = /^[1-9][0-9]{0,15}$/;
+
+export async function moderationReport(player: Player, body: { targetType: string; targetId: string | number; reason: string; details?: string | null }) {
+  // A post's or a comment's number may come as text; a profile's public id is text.
+  const targetId = body.targetType !== "profile" && typeof body.targetId === "string" && ROW_ID.test(body.targetId) ? Number(body.targetId) : body.targetId;
+  const r = await fileReport(sql, moderationSeal(), {
+    reporterId: player.id,
+    targetType: body.targetType as Parameters<typeof fileReport>[2]["targetType"],
+    targetId,
+    reason: body.reason as Parameters<typeof fileReport>[2]["reason"],
+    details: body.details ?? null,
+  });
+  // A repeat of the person's own open report is the report they already made.
+  if (r.ok || r.code === "duplicate") return { ok: true as const };
+  return refuse(r.code, { not_found: 404 });
+}
+
+export async function moderationBlocks(player: Player) {
+  return { blocked: await listBlocked(sql, player.id) };
+}
+
+export async function moderationBlock(player: Player, publicId: string) {
+  const r = await block(sql, player.id, publicId);
+  return r.ok ? { ok: true as const } : fail(404, "not_found");
+}
+
+export async function moderationUnblock(player: Player, publicId: string) {
+  await unblock(sql, player.id, publicId);
+  return { ok: true as const };
 }

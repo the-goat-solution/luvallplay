@@ -26,3 +26,4 @@ export * from "./schemas/vision.ts";
 export * from "./schemas/photos.ts";
 export * from "./schemas/family.ts";
 export * from "./schemas/social.ts";
+export * from "./schemas/moderation.ts";

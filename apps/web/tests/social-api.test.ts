@@ -222,6 +222,9 @@ describe("Social's endpoints over HTTP", { skip: !BASE_URL && !REQUIRE_DB ? "set
         if (id === "social.me" || !id.startsWith("social.")) continue;
         assert.equal(said(await call(id, QUINN, { raw: "{" })), '403 {"error":"suspended"}', id);
       }
+      // Reporting and blocking stay open to them.
+      assert.deepEqual(await call("moderation.blocks", QUINN), { status: 200, json: { blocked: [] } });
+      assert.equal(said(await call("moderation.report", QUINN, { body: { targetType: "post", targetId: 987654321, reason: "spam" } })), '404 {"error":"not_found"}');
     } finally {
       await admin.query(`DELETE FROM player_suspensions WHERE player_id = $1`, [QUINN]);
     }
@@ -351,5 +354,59 @@ describe("Social's endpoints over HTTP", { skip: !BASE_URL && !REQUIRE_DB ? "set
     assert.equal(said(await call("social.deleteComment", PETE, { params: { id: missing.post } })), '404 {"error":"not_found"}');
     // Unfollowing answers the same whoever the id names.
     assert.equal(said(await call("social.unfollow", PETE, { params: { id: mia } })), said(await call("social.unfollow", PETE, { params: { id: missing.person } })));
+  });
+  test("reports: 201 for a report and for its repeat; refusals as codes; a target out of sight answers as a missing one", async () => {
+    process.env.SOCIAL_AVAILABILITY = "available";
+    await setSocial(true);
+    await admin.query(`TRUNCATE content_reports, moderation_evidence, moderation_actions CASCADE`);
+    await admin.query(`TRUNCATE social_follows, user_blocks, social_kudos, social_comments, social_posts, social_profiles`);
+    const mia = String(((await join(MIA, "Smash Queen")).json.profile as Record<string, unknown>).publicId);
+    await join(PETE, "Pete the Smash");
+    const postId = Number(((await call("social.post", MIA, { body: { clubId: 1, body: "Hello" } })).json.post as Record<string, unknown>).id);
+    const commentId = Number(((await call("social.comment", MIA, { params: { id: String(postId) }, body: { body: "Mine" } })).json.comment as Record<string, unknown>).id);
+    const report = (playerId: number, body: Record<string, unknown>) => call("moderation.report", playerId, { body });
+
+    assert.equal(said(await report(PETE, { targetType: "post", targetId: postId, reason: "spam", details: "Selling" })), '201 {"ok":true}');
+    assert.equal(said(await report(PETE, { targetType: "post", targetId: String(postId), reason: "spam" })), '201 {"ok":true}', "a repeat (the id as text)");
+    assert.equal(said(await report(PETE, { targetType: "comment", targetId: commentId, reason: "harassment" })), '201 {"ok":true}', "comments are report targets");
+    assert.equal(said(await report(PETE, { targetType: "profile", targetId: mia, reason: "other" })), '201 {"ok":true}');
+    assert.equal(Number((await rows(`SELECT count(*)::int AS n FROM content_reports`))[0].n), 3);
+    assert.equal(said(await report(PETE, { targetType: "post", targetId: postId, reason: "boring" })), '400 {"error":"invalid_reason"}');
+    assert.equal(said(await report(PETE, { targetType: "post", targetId: postId, reason: "spam", details: "x".repeat(1001) })), '400 {"error":"details_too_long"}');
+    assert.equal(said(await report(PETE, { targetType: "nonsense", targetId: postId, reason: "spam" })), '400 {"error":"bad_request"}');
+    // Out of sight (blocked), missing, malformed, or a type with nothing behind it yet: one answer.
+    await admin.query(`INSERT INTO user_blocks (blocker_id, blocked_id) VALUES ($1, $2)`, [MIA, QUINN]);
+    await join(QUINN, "Quinn Q");
+    const answers = await Promise.all([
+      report(QUINN, { targetType: "post", targetId: postId, reason: "spam" }),
+      report(QUINN, { targetType: "post", targetId: 987654321, reason: "spam" }),
+      report(QUINN, { targetType: "post", targetId: "12abc", reason: "spam" }),
+      report(QUINN, { targetType: "comment", targetId: commentId, reason: "spam" }),
+      report(QUINN, { targetType: "profile", targetId: mia, reason: "spam" }),
+      report(QUINN, { targetType: "profile", targetId: personId, reason: "spam" }),
+      report(QUINN, { targetType: "listing", targetId: 1, reason: "spam" }),
+    ]);
+    for (const a of answers) assert.equal(said(a), '404 {"error":"not_found"}');
+  });
+
+  test("blocks: by public id, both ways, listed, lifted; an id nobody has answers as someone out of sight", async () => {
+    process.env.SOCIAL_AVAILABILITY = "available";
+    await setSocial(true);
+    await admin.query(`TRUNCATE social_follows, user_blocks, social_kudos, social_comments, social_posts, social_profiles`);
+    const mia = String(((await join(MIA, "Smash Queen")).json.profile as Record<string, unknown>).publicId);
+    const pete = String(((await join(PETE, "Pete the Smash")).json.profile as Record<string, unknown>).publicId);
+    await call("social.follow", MIA, { params: { id: pete } });
+    assert.equal(said(await call("moderation.block", PETE, { params: { id: mia } })), '200 {"ok":true}');
+    assert.equal(said(await call("moderation.block", PETE, { params: { id: mia } })), '200 {"ok":true}', "twice is once");
+    assert.equal(Number((await rows(`SELECT count(*)::int AS n FROM social_follows`))[0].n), 0, "the follow went with the block");
+    const list = await call("moderation.blocks", PETE);
+    assert.deepEqual((list.json.blocked as Record<string, unknown>[]).map((b) => [b.publicId, b.displayName]), [[mia, "Smash Queen"]]);
+    assert.equal(said(await call("social.profile", MIA, { params: { id: pete } })), '404 {"error":"not_found"}', "both ways");
+    assert.equal(said(await call("moderation.block", PETE, { params: { id: personId } })), '404 {"error":"not_found"}');
+    assert.equal(said(await call("moderation.block", PETE, { params: { id: pete } })), '404 {"error":"not_found"}', "not yourself");
+    assert.equal(said(await call("moderation.unblock", PETE, { params: { id: mia } })), '200 {"ok":true}');
+    assert.equal(said(await call("moderation.unblock", PETE, { params: { id: personId } })), '200 {"ok":true}');
+    assert.deepEqual((await call("moderation.blocks", PETE)).json, { blocked: [] });
+    assert.equal((await call("social.profile", MIA, { params: { id: pete } })).status, 200);
   });
 });

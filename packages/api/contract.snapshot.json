@@ -5706,6 +5706,117 @@
         }
       }
     },
+    "moderation.block": {
+      "method": "PUT",
+      "path": "/moderation/blocks/{id}",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "id": {
+            "t": "string"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "ok": {
+            "t": "literal",
+            "value": true
+          }
+        }
+      }
+    },
+    "moderation.blocks": {
+      "method": "GET",
+      "path": "/moderation/blocks",
+      "auth": "session",
+      "response": {
+        "t": "object",
+        "fields": {
+          "blocked": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "blockedAt": {
+                  "t": "string"
+                },
+                "displayName": {
+                  "t": "string"
+                },
+                "publicId": {
+                  "t": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "moderation.report": {
+      "method": "POST",
+      "path": "/moderation/reports",
+      "auth": "session",
+      "body": {
+        "t": "object",
+        "fields": {
+          "details": {
+            "t": "string",
+            "nullable": true,
+            "optional": true
+          },
+          "reason": {
+            "t": "string"
+          },
+          "targetId": {
+            "t": "unknown"
+          },
+          "targetType": {
+            "t": "enum",
+            "values": [
+              "profile",
+              "post",
+              "comment",
+              "listing",
+              "question"
+            ]
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "ok": {
+            "t": "literal",
+            "value": true
+          }
+        }
+      }
+    },
+    "moderation.unblock": {
+      "method": "DELETE",
+      "path": "/moderation/blocks/{id}",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "id": {
+            "t": "string"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "ok": {
+            "t": "literal",
+            "value": true
+          }
+        }
+      }
+    },
     "photos.add": {
       "method": "POST",
       "path": "/clubs/{club}/me/photos",

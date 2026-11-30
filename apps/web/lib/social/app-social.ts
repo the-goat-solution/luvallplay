@@ -89,7 +89,19 @@ export async function socialMe(access: SocialAccess) {
     rulesCurrent: on?.rulesCurrent ?? false,
     clubs,
     limits: { displayName: SOCIAL_LIMITS.displayName, bio: SOCIAL_LIMITS.bio, post: SOCIAL_LIMITS.post, comment: SOCIAL_LIMITS.comment, reportDetails: SOCIAL_LIMITS.reportDetails },
+    ...safetyContactOf(process.env),
   };
+}
+
+/**
+ * The published safety contact (SAFETY_CONTACT_EMAIL), when it is exactly one
+ * address: the same rule as the website's child-safety page
+ * (apps/site/lib/site.ts, safetyContact). Nothing otherwise: older apps and
+ * the answer's shape without it stay as they were.
+ */
+export function safetyContactOf(env: Record<string, string | undefined>): { safetyContact?: string } {
+  const own = (env.SAFETY_CONTACT_EMAIL ?? "").trim();
+  return /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(own) ? { safetyContact: own } : {};
 }
 
 export async function socialJoin(player: Player, body: { displayName: string; bio?: string | null; visibility: string; adultConfirmed: boolean; rulesVersion: string }) {

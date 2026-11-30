@@ -40,6 +40,11 @@ export const socialMeResponse = z.object({
   clubs: z.array(socialClub),
   /** Lengths, in characters, after spaces are tidied. */
   limits: z.object({ displayName: z.number().int(), bio: z.number().int(), post: z.number().int(), comment: z.number().int(), reportDetails: z.number().int() }),
+  /**
+   * Luvallplay's published safety contact (the SAFETY_CONTACT_EMAIL setting),
+   * shown in Settings. Left out when the deployment hasn't set one address.
+   */
+  safetyContact: z.string().optional(),
 });
 
 /**

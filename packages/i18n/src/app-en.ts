@@ -511,6 +511,7 @@ export const en = {
   getapp_close: "Close",
   nav_home: "Home",
   nav_profile: "My profile",
+  nav_community: "Club feed",
   greet_morning: "Good morning, {name}",
   greet_afternoon: "Good afternoon, {name}",
   greet_evening: "Good evening, {name}",

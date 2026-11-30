@@ -7103,6 +7103,10 @@
           },
           "rulesVersion": {
             "t": "string"
+          },
+          "safetyContact": {
+            "t": "string",
+            "optional": true
           }
         }
       }

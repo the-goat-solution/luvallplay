@@ -1,4 +1,5 @@
 import { enabledModules } from "@/lib/club-modules";
+import { shopDescription } from "@/lib/club-brand";
 import { sql } from "@/lib/database";
 import { NextResponse } from "next/server";
 import { CLUB_CURRENCY } from "@/lib/constants";
@@ -58,7 +59,7 @@ export async function POST(request: Request) {
         currency: CLUB_CURRENCY,
         customerId: customer ?? undefined,
         receiptEmail: player.email,
-        description: `Three Wolves shop — ${items}`,
+        description: shopDescription(items),
         metadata: { type: "shop", orderId: String(order.id), items: items.slice(0, 450), email: player.email, firstName: player.firstName, lastName: player.lastName },
         idempotencyKey: `shop-order-${order.id}`,
       });

@@ -88,3 +88,9 @@ export function termed<T extends object>(table: T, lang?: string): T {
     },
   });
 }
+
+/** The club's word for one player ("Wolf" at Three Wolves; "Player" for a club without one). */
+export function playerWord(lang?: string): string {
+  const t = currentTerms() as ReturnType<typeof currentTerms> & { playerName?: string; localized?: Record<string, { playerName?: string }> };
+  return (lang ? t.localized?.[lang]?.playerName : undefined) ?? t.playerName ?? "Player";
+}

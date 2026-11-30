@@ -1,5 +1,6 @@
 import { Badge, ConfirmButton, DataTable, FormPanel, Notice, PageHeader, Section, SelectField, TextAreaField, TextField, kit } from "@/components/admin/kit";
 import adminStyles from "@/components/admin/admin.module.css";
+import styles from "./marketplace.module.css";
 import { CATEGORIES, CONDITIONS, MARKET_LIMITS } from "@luvallplay/core/marketplace";
 import { formatMoney, isCurrency, minorToDecimal } from "@luvallplay/core/money";
 import type { Lang } from "@luvallplay/i18n";
@@ -93,8 +94,8 @@ function Item({ listing: l, lang }: { listing: ClubListing; lang: Lang }) {
   const own = l.own;
   const cover = l.photos.find((p) => p.url)?.url ?? null;
   return (
-    <div style={{ display: "flex", gap: 12 }}>
-      {cover && <img src={cover} alt="" width={64} height={64} style={{ objectFit: "cover", borderRadius: 8, background: "#eee" }} />}
+    <div className={styles.item}>
+      {cover && <img src={cover} alt="" width={64} height={64} className={styles.thumb} />}
       <div>
         <strong>{l.title}</strong> · {price(lang, l.priceMinor, l.currency)}
         <span className={kit.sub}>
@@ -211,13 +212,13 @@ function ListingForm({
   return (
     <form action={action} className={kit.formGrid} encType="multipart/form-data">
       {listing && <input type="hidden" name="id" value={listing.id} />}
-      <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
+      <fieldset className={styles.photos}>
         <legend>{t("field_photos")}</legend>
         <span className={kit.sub}>{t("field_photos_hint", { n: MARKET_LIMITS.photos[1] })}</span>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+        <div className={styles.choices}>
           {[...current.map((p) => ({ ...p, checked: true, waiting: false })), ...spare.map((p) => ({ id: p.id, url: p.url, checked: false, waiting: p.waiting }))].map((p) => (
-            <label key={p.id} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
-              {p.url ? <img src={p.url} alt="" width={64} height={64} style={{ objectFit: "cover", borderRadius: 8, background: "#eee" }} /> : <span className={kit.muted}>#{p.id}</span>}
+            <label key={p.id} className={styles.choice}>
+              {p.url ? <img src={p.url} alt="" width={64} height={64} className={styles.thumb} /> : <span className={kit.muted}>#{p.id}</span>}
               <input type="checkbox" name="photo" value={p.id} defaultChecked={p.checked} aria-label={`#${p.id}`} />
               {p.waiting && <span className={kit.sub}>{t("photo_waiting")}</span>}
             </label>

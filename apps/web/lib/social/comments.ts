@@ -51,12 +51,15 @@ export function commentVisibleSql(viewerParam: string, { report = false }: { rep
   if (!PARAM.test(viewerParam)) throw new Error(`commentVisibleSql: "${viewerParam}" is not a parameter like $1.`);
   // For a report about the comment, a block between the viewer and its author doesn't hide it: neither
   // the viewer's own, nor (when the viewer wrote the post) the one between the post's author and the commenter.
+  // Only for a comment written BEFORE that block: one written after it stays hidden, so reporting can't tell
+  // a blocked person whether the other has written since.
   const postAuthorsBlock = `NOT EXISTS (SELECT 1 FROM user_blocks pb WHERE (pb.blocker_id = p.author_id AND pb.blocked_id = c.author_id) OR (pb.blocker_id = c.author_id AND pb.blocked_id = p.author_id))`;
+  const noBlockBeforeComment = `NOT EXISTS (SELECT 1 FROM user_blocks rb WHERE ((rb.blocker_id = ${viewerParam} AND rb.blocked_id = c.author_id) OR (rb.blocker_id = c.author_id AND rb.blocked_id = ${viewerParam})) AND rb.created_at <= c.created_at)`;
   return `(c.state <> 'removed'
      AND EXISTS (SELECT 1 FROM social_profiles csp JOIN players cp ON cp.id = csp.player_id AND cp.deleted_at IS NULL WHERE csp.player_id = c.author_id)
      AND (c.author_id = ${viewerParam} OR (
            c.state = 'visible'
-       AND ${report ? "TRUE" : notBlockedSql(viewerParam, "c.author_id")}
+       AND ${report ? noBlockBeforeComment : notBlockedSql(viewerParam, "c.author_id")}
        AND ${report ? `(p.author_id = ${viewerParam} OR ${postAuthorsBlock})` : postAuthorsBlock}
        AND ${notSuspendedSql("c.author_id", "social")}
        AND NOT EXISTS (SELECT 1 FROM social_club_bans ccb WHERE ccb.club_id = p.club_id AND ccb.player_id = c.author_id))))`;

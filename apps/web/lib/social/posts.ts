@@ -78,14 +78,17 @@ const MATCH_STANDS = `(p.kind <> 'match' OR EXISTS (
  */
 export function postVisibleSql(viewerParam: string, viewerClubsParam: string, pilotParam: string, { blockOkWith }: { blockOkWith?: string } = {}): string {
   for (const p of [viewerParam, viewerClubsParam, pilotParam, ...(blockOkWith === undefined ? [] : [blockOkWith])]) if (!PARAM.test(p)) throw new Error(`postVisibleSql: "${p}" is not a parameter like $1.`);
-  // For a report only: a block between the viewer and this account (the parameter) doesn't hide the post.
+  // For a report only: a block between the viewer and this account (the parameter) doesn't hide a post made
+  // BEFORE the block. One made after it stays hidden, so reporting can't tell a blocked person whether the
+  // other has posted since (an existence oracle).
   const notBlocked = notBlockedSql(viewerParam, "p.author_id");
+  const blockedBeforePost = `EXISTS (SELECT 1 FROM user_blocks rb WHERE ((rb.blocker_id = ${viewerParam} AND rb.blocked_id = p.author_id) OR (rb.blocker_id = p.author_id AND rb.blocked_id = ${viewerParam})) AND rb.created_at <= p.created_at)`;
   return `(p.state <> 'removed'
      AND ${MATCH_STANDS}
      AND EXISTS (SELECT 1 FROM social_clubs_of(p.author_id) AS ac(c) WHERE (${pilotParam}::int[] IS NULL OR ac.c = ANY(${pilotParam}::int[])))
      AND (p.author_id = ${viewerParam} OR (
            p.state = 'visible'
-       AND ${blockOkWith === undefined ? notBlocked : `(p.author_id = ${blockOkWith}::int OR ${notBlocked})`}
+       AND ${blockOkWith === undefined ? notBlocked : `((p.author_id = ${blockOkWith}::int AND NOT ${blockedBeforePost}) OR ${notBlocked})`}
        AND ${notSuspendedSql("p.author_id", "social")}
        AND NOT EXISTS (SELECT 1 FROM social_club_bans cb WHERE cb.club_id = p.club_id AND cb.player_id IN (${viewerParam}, p.author_id))
        AND (p.club_id = ANY(${viewerClubsParam}::int[])
@@ -118,8 +121,8 @@ export type VisiblePost = {
  * `report`: for filing a report, and nothing else. The viewer's own
  * suspension doesn't hide it (a suspension doesn't close reporting), nor
  * does a block between the viewer and `report.about` (the account the
- * report is about: the post's author, or a comment's). Every other reason
- * still does.
+ * report is about: the post's author, or a comment's) for a post made
+ * before the block. Every other reason still does.
  */
 export async function loadVisiblePost(db: Db, viewerId: number, postId: unknown, { env = process.env, report }: { env?: Env; report?: { about: number } } = {}): Promise<VisiblePost | null> {
   if (!isAccountId(viewerId) || !isRowId(postId)) return null;

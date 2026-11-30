@@ -452,6 +452,19 @@ describe("Social's endpoints over HTTP", { skip: !BASE_URL && !REQUIRE_DB ? "set
       [[PETE, "profile", MIA], [PETE, "post", postId], [PETE, "comment", commentId], [PETE, "comment", onQuinns], [MIA, "profile", PETE], [MIA, "post", petesPost]],
     );
 
+    // Only what was there before the block: a post or a comment made after it answers exactly as a missing one,
+    // so a blocked person can't use reporting to find out whether the other has posted since. Profiles stay reportable.
+    const after = await postOf(MIA, "Posted after the block");
+    const afterComment = Number(((await call("social.comment", MIA, { params: { id: String(quinnsPost) }, body: { body: "Commented after the block" } })).json.comment as Record<string, unknown>).id);
+    const petesAfter = await postOf(PETE, "Pete's after the block");
+    assert.equal(said(await report(PETE, "post", after)), missing, "her post after the block");
+    assert.equal(said(await report(PETE, "comment", afterComment)), missing, "her comment after the block");
+    assert.equal(said(await report(MIA, "post", petesAfter)), missing, "the other way round too");
+    assert.equal(said(await report(PETE, "profile", mia, "spam")), '201 {"ok":true}', "her profile still can be");
+    // Someone the block isn't between still can.
+    assert.equal(said(await report(QUINN, "post", after, "spam")), '201 {"ok":true}');
+    await admin.query(`DELETE FROM content_reports WHERE target_id = ANY($1::bigint[]) AND reason = 'spam'`, [[after, MIA]]);
+
     // Hidden for any other reason (with the block too): exactly as a missing one.
     assert.equal(said(await report(PETE, "post", held)), missing, "held");
     assert.equal(said(await report(PETE, "post", removed)), missing, "removed");

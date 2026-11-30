@@ -1,0 +1,22 @@
+# One-off diagnosis (lane N): which builds App Store Connect has and whether
+# testers can install them. Runs on a push to its own branch only.
+name: App Store Connect build status
+on:
+  push:
+    branches: [claude/asc-status]
+permissions:
+  contents: read
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Builds
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: node .github/scripts/asc-builds.mjs

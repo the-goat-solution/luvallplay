@@ -1,0 +1,27 @@
+// Lists the app's latest builds in App Store Connect with their processing,
+// TestFlight and export-compliance state. Reads the API key from the
+// environment (ASC_KEY_P8, ASC_KEY_ID, ASC_ISSUER_ID); never prints it.
+import { createSign } from "node:crypto";
+const { ASC_KEY_P8, ASC_KEY_ID, ASC_ISSUER_ID, BUNDLE_ID = "com.luvallplay.app" } = process.env;
+if (!ASC_KEY_P8 || !ASC_KEY_ID || !ASC_ISSUER_ID) { console.error("ASC secrets missing"); process.exit(1); }
+const b64 = (v) => Buffer.from(typeof v === "string" ? v : JSON.stringify(v)).toString("base64url");
+const now = Math.floor(Date.now() / 1000);
+const head = b64({ alg: "ES256", kid: ASC_KEY_ID, typ: "JWT" });
+const body = b64({ iss: ASC_ISSUER_ID, iat: now, exp: now + 600, aud: "appstoreconnect-v1" });
+const sig = createSign("SHA256").update(`${head}.${body}`).sign({ key: ASC_KEY_P8, dsaEncoding: "ieee-p1363" }).toString("base64url");
+const token = `${head}.${body}.${sig}`;
+const get = async (path) => {
+  const r = await fetch(`https://api.appstoreconnect.apple.com${path}`, { headers: { Authorization: `Bearer ${token}` } });
+  if (!r.ok) throw new Error(`${path.split("?")[0]}: HTTP ${r.status} ${(await r.text()).slice(0, 300)}`);
+  return r.json();
+};
+const apps = await get(`/v1/apps?filter[bundleId]=${BUNDLE_ID}&fields[apps]=name,bundleId`);
+const app = apps.data[0];
+console.log(`App: ${app.attributes.name} (${app.id})`);
+const builds = await get(`/v1/builds?filter[app]=${app.id}&sort=-uploadedDate&limit=8&include=buildBetaDetail,preReleaseVersion&fields[builds]=version,uploadedDate,processingState,expired,usesNonExemptEncryption,buildBetaDetail,preReleaseVersion`);
+const inc = new Map((builds.included ?? []).map((x) => [`${x.type}:${x.id}`, x]));
+for (const b of builds.data) {
+  const d = inc.get(`buildBetaDetails:${b.relationships.buildBetaDetail.data?.id}`)?.attributes ?? {};
+  const v = inc.get(`preReleaseVersions:${b.relationships.preReleaseVersion.data?.id}`)?.attributes ?? {};
+  console.log([`version ${v.version} (${b.attributes.version})`, `uploaded ${b.attributes.uploadedDate}`, `processing ${b.attributes.processingState}`, `expired ${b.attributes.expired}`, `encryption ${b.attributes.usesNonExemptEncryption}`, `internal ${d.internalBuildState}`, `external ${d.externalBuildState}`].join(" | "));
+}

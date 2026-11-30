@@ -9,7 +9,7 @@ import { format, type Lang, type Messages, type Vars } from "./format.ts";
 
 const en = {
   club_title: "Moderation",
-  club_subtitle: "Reports about posts, comments and profiles in this club's space. Each one is due within 24 hours. Serious reports, and reports about the club's owners and admins, go to Luvallplay's moderators instead.",
+  club_subtitle: "Reports about posts, comments and profiles in this club's space, and about Marketplace listings, questions and answers. Each one is due within 24 hours; a scam or a prohibited item on a listing comes first and is due within 12. Serious reports, and reports about the club's owners and admins or the club's own listings, go to Luvallplay's moderators instead.",
   platform_title: "Moderation (all clubs)",
   platform_subtitle: "Serious reports (due within 12 hours) and every report past its deadline, from every club. Only Luvallplay's moderators see this page.",
   open_section: "To review ({n})",
@@ -37,6 +37,9 @@ const en = {
   type_profile: "Profile",
   type_listing: "Listing",
   type_question: "Question",
+  type_answer: "Answer",
+  urgent: "First: due in 12 hours",
+  open_listing: "Open the listing",
   serious: "Serious",
   by: "by {name}",
   removed_content: "Content removed",
@@ -85,7 +88,7 @@ const en = {
 
 const vi: Messages<keyof typeof en> = {
   club_title: "Kiểm duyệt",
-  club_subtitle: "Báo cáo về bài đăng, bình luận và hồ sơ trong không gian của câu lạc bộ. Mỗi báo cáo cần xử lý trong vòng 24 giờ. Báo cáo nghiêm trọng, và báo cáo về chủ sở hữu hoặc quản trị viên của câu lạc bộ, được chuyển cho đội kiểm duyệt của Luvallplay.",
+  club_subtitle: "Báo cáo về bài đăng, bình luận và hồ sơ trong không gian của câu lạc bộ, và về tin rao, câu hỏi và câu trả lời trên Chợ. Mỗi báo cáo cần xử lý trong vòng 24 giờ; lừa đảo hoặc hàng bị cấm trên tin rao được ưu tiên và cần xử lý trong vòng 12 giờ. Báo cáo nghiêm trọng, và báo cáo về chủ sở hữu hoặc quản trị viên của câu lạc bộ hay tin rao của chính câu lạc bộ, được chuyển cho đội kiểm duyệt của Luvallplay.",
   platform_title: "Kiểm duyệt (mọi câu lạc bộ)",
   platform_subtitle: "Báo cáo nghiêm trọng (cần xử lý trong vòng 12 giờ) và mọi báo cáo đã quá hạn, từ mọi câu lạc bộ. Chỉ đội kiểm duyệt của Luvallplay thấy trang này.",
   open_section: "Cần xem xét ({n})",
@@ -113,6 +116,9 @@ const vi: Messages<keyof typeof en> = {
   type_profile: "Hồ sơ",
   type_listing: "Tin rao",
   type_question: "Câu hỏi",
+  type_answer: "Câu trả lời",
+  urgent: "Ưu tiên: hạn 12 giờ",
+  open_listing: "Mở tin rao",
   serious: "Nghiêm trọng",
   by: "của {name}",
   removed_content: "Nội dung đã bị xóa",

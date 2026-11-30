@@ -8,6 +8,7 @@ import {
   assertStripeKeyAllowed,
   capturedOutbox,
   clearCapturedOutbox,
+  previewSignInAllowed,
   sideEffectAllowed,
   type SideEffect,
 } from "../lib/side-effects.ts";
@@ -54,6 +55,46 @@ test("email: a preview with a real Resend key captures instead of sending", asyn
     assert.equal(box.length, 2);
     assert.deepEqual(box[0].to, ["member@example.com"]);
     assert.equal(box[1].subject, "Alert");
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test("email: the one preview exception is a sign-in code to an address named in PREVIEW_SIGNIN_EMAILS", async () => {
+  const list = "Tester.One@Example.com, two@example.com";
+  // Only on a Vercel preview, only for listed addresses (exact, any case), only one recipient.
+  assert.equal(previewSignInAllowed("tester.one@example.com", { VERCEL_ENV: "preview", PREVIEW_SIGNIN_EMAILS: list }), true);
+  assert.equal(previewSignInAllowed("TWO@example.com", { VERCEL_ENV: "preview", PREVIEW_SIGNIN_EMAILS: list }), true);
+  assert.equal(previewSignInAllowed("three@example.com", { VERCEL_ENV: "preview", PREVIEW_SIGNIN_EMAILS: list }), false, "not listed");
+  assert.equal(previewSignInAllowed("one@example.com", { VERCEL_ENV: "preview", PREVIEW_SIGNIN_EMAILS: list }), false, "a part of an address is not the address");
+  assert.equal(previewSignInAllowed("tester.one@example.com", { VERCEL_ENV: "preview" }), false, "unset: no exception");
+  assert.equal(previewSignInAllowed("tester.one@example.com", { PREVIEW_SIGNIN_EMAILS: list }), false, "locally and in CI: never");
+  assert.equal(previewSignInAllowed("tester.one@example.com", { VERCEL_ENV: "development", PREVIEW_SIGNIN_EMAILS: list }), false);
+  assert.equal(previewSignInAllowed("", { VERCEL_ENV: "preview", PREVIEW_SIGNIN_EMAILS: ",," }), false, "an empty entry matches nothing");
+
+  // On such a preview, a sign-in code to a listed address goes to Resend; every other email is still captured.
+  process.env.VERCEL_ENV = "preview";
+  process.env.RESEND_API_KEY = "re_live_looking_key";
+  process.env.EMAIL_FROM = "Three Wolves <club@example.com>";
+  process.env.PREVIEW_SIGNIN_EMAILS = list;
+  const realFetch = globalThis.fetch;
+  const sent: string[] = [];
+  globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
+    sent.push(String(init?.body ?? ""));
+    return new Response(JSON.stringify({ id: "re_123" }), { status: 200, headers: { "Content-Type": "application/json" } });
+  }) as typeof fetch;
+  try {
+    const { sendLoginCodeEmail } = await import("../lib/player-email.ts");
+    const { getResend } = await import("../lib/email.ts");
+    await sendLoginCodeEmail({ to: "tester.one@example.com", code: "123456", linkUrl: null, lang: "en" });
+    await sendLoginCodeEmail({ to: "stranger@example.com", code: "654321", linkUrl: null, lang: "en" });
+    await getResend().emails.send({ from: "a@example.com", to: "tester.one@example.com", subject: "Not a code", html: "<p>x</p>", text: "x" });
+    assert.equal(sent.length, 1, "only the listed tester's code reached the network");
+    assert.match(sent[0], /tester\.one@example\.com/);
+    assert.match(sent[0], /123456/);
+    const box = capturedOutbox();
+    assert.deepEqual(box.map((m) => m.to[0]).sort(), ["stranger@example.com", "tester.one@example.com"]);
+    assert.ok(box.some((m) => m.subject === "Not a code"), "other email to a listed address is still captured");
   } finally {
     globalThis.fetch = realFetch;
   }

@@ -1971,11 +1971,14 @@ export const user_blocks = pgTable("user_blocks", {
 	blocker_id: integer().notNull(),
 	blocked_id: integer().notNull(),
 	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	// Which public id the block was made with (0032): the blocked list shows that identity only.
+	blocked_via: text().default('social').notNull(),
 }, (table) => [
 	index("user_blocks_blocked_id_idx").using("btree", table.blocked_id.asc().nullsLast()),
 	foreignKey({ columns: [table.blocker_id], foreignColumns: [players.id], name: "user_blocks_blocker_id_fkey" }).onDelete("restrict"),
 	foreignKey({ columns: [table.blocked_id], foreignColumns: [players.id], name: "user_blocks_blocked_id_fkey" }).onDelete("restrict"),
 	primaryKey({ columns: [table.blocker_id, table.blocked_id], name: "user_blocks_pkey" }),
+	check("user_blocks_blocked_via_check", sql`blocked_via IN ('social', 'market')`),
 	check("user_blocks_not_self_check", sql`blocker_id <> blocked_id`),
 ]);
 
@@ -2040,7 +2043,7 @@ export const content_reports = pgTable("content_reports", {
 	index("content_reports_target_idx").using("btree", table.target_type.asc().nullsLast(), table.target_id.asc().nullsLast()),
 	foreignKey({ columns: [table.reporter_id], foreignColumns: [players.id], name: "content_reports_reporter_id_fkey" }).onDelete("restrict"),
 	foreignKey({ columns: [table.club_id], foreignColumns: [tenants.id], name: "content_reports_club_id_fkey" }).onDelete("restrict"),
-	check("content_reports_target_type_check", sql`target_type = ANY (ARRAY['profile'::text, 'post'::text, 'comment'::text, 'listing'::text, 'question'::text])`),
+	check("content_reports_target_type_check", sql`target_type = ANY (ARRAY['profile'::text, 'post'::text, 'comment'::text, 'listing'::text, 'question'::text, 'answer'::text])`),
 	check("content_reports_reason_check", sql`reason = ANY (ARRAY['spam'::text, 'harassment'::text, 'hate'::text, 'sexual'::text, 'violence'::text, 'self_harm'::text, 'child_safety'::text, 'scam'::text, 'prohibited_item'::text, 'other'::text])`),
 	check("content_reports_severity_check", sql`severity = ANY (ARRAY['normal'::text, 'serious'::text])`),
 	check("content_reports_queue_check", sql`queue = ANY (ARRAY['club'::text, 'platform'::text])`),
@@ -2070,7 +2073,7 @@ export const moderation_actions = pgTable("moderation_actions", {
 	index("moderation_actions_target_idx").using("btree", table.target_type.asc().nullsLast(), table.target_id.asc().nullsLast(), table.id.desc().nullsFirst()),
 	index("moderation_actions_report_id_idx").using("btree", table.report_id.asc().nullsLast()).where(sql`(report_id IS NOT NULL)`),
 	foreignKey({ columns: [table.report_id], foreignColumns: [content_reports.id], name: "moderation_actions_report_id_fkey" }).onDelete("restrict"),
-	check("moderation_actions_target_type_check", sql`target_type = ANY (ARRAY['profile'::text, 'post'::text, 'comment'::text, 'listing'::text, 'question'::text])`),
+	check("moderation_actions_target_type_check", sql`target_type = ANY (ARRAY['profile'::text, 'post'::text, 'comment'::text, 'listing'::text, 'question'::text, 'answer'::text])`),
 	check("moderation_actions_action_check", sql`action = ANY (ARRAY['hide'::text, 'restore'::text, 'remove'::text, 'suspend'::text, 'unsuspend'::text, 'club_ban'::text, 'club_unban'::text, 'dismiss'::text])`),
 	check("moderation_actions_reason_check", sql`char_length(reason) >= 1 AND char_length(reason) <= 200`),
 ]);
@@ -2086,4 +2089,166 @@ export const moderation_evidence = pgTable("moderation_evidence", {
 }, (table) => [
 	foreignKey({ columns: [table.report_id], foreignColumns: [content_reports.id], name: "moderation_evidence_report_id_fkey" }).onDelete("restrict"),
 	check("moderation_evidence_sealed_check", sql`sealed ~ '^v1\\.[a-z0-9-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$'::text`),
+]);
+
+// ── The Marketplace (lane S; migration 0028). Platform-wide: no tenant_id and
+// no row-level security. club_id is the club a listing was made from;
+// seller_club_id is set only for a club's own listing. pg_trgm (the search
+// index's operator class) comes with the migration. ──
+
+// A person who joined the Marketplace. public_id and display_name are what other people see.
+export const market_members = pgTable("market_members", {
+	player_id: integer().primaryKey().notNull(),
+	public_id: text().notNull(),
+	display_name: text().notNull(),
+	adult_confirmed_at: timestamp({ withTimezone: true, mode: 'string' }).notNull(),
+	rules_version: text().notNull(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "market_members_player_id_fkey" }).onDelete("restrict"),
+	unique("market_members_public_id_key").on(table.public_id),
+	check("market_members_public_id_check", sql`public_id ~ '^[0-9A-Za-z]{12}$'::text`),
+	check("market_members_display_name_check", sql`char_length(display_name) BETWEEN 1 AND 40`),
+	check("market_members_rules_version_check", sql`char_length(rules_version) BETWEEN 1 AND 20`),
+]);
+
+// An item for sale. terms_version goes up when what a buyer commits to changes.
+export const market_listings = pgTable("market_listings", {
+	id: bigserial({ mode: "number" }).primaryKey().notNull(),
+	seller_player_id: integer().notNull(),
+	club_id: integer().notNull(),
+	seller_club_id: integer(),
+	sport: text().notNull(),
+	category: text().notNull(),
+	condition: text().notNull(),
+	title: text().notNull(),
+	description: text().default('').notNull(),
+	search_text: text().notNull(),
+	price_minor: integer().notNull(),
+	currency: text().notNull(),
+	city: text(),
+	status: text().default('active').notNull(),
+	renewals: smallint().default(0).notNull(),
+	terms_version: integer().default(1).notNull(),
+	expires_at: timestamp({ withTimezone: true, mode: 'string' }).notNull(),
+	hidden_at: timestamp({ withTimezone: true, mode: 'string' }),
+	removed_by_moderation: boolean().default(false).notNull(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),	// When terms_version last went up (0032); null: never since it was listed.
+	terms_changed_at: timestamp({ withTimezone: true, mode: 'string' }),
+}, (table) => [
+	index("market_listings_status_created_idx").using("btree", table.status.asc().nullsLast(), table.created_at.desc().nullsFirst(), table.id.desc().nullsFirst()),
+	index("market_listings_seller_status_idx").using("btree", table.seller_player_id.asc().nullsLast(), table.status.asc().nullsLast()),
+	index("market_listings_sport_category_status_idx").using("btree", table.sport.asc().nullsLast(), table.category.asc().nullsLast(), table.status.asc().nullsLast()),
+	index("market_listings_seller_club_idx").using("btree", table.seller_club_id.asc().nullsLast(), table.status.asc().nullsLast()).where(sql`(seller_club_id IS NOT NULL)`),
+	index("market_listings_expiry_idx").using("btree", table.expires_at.asc().nullsLast()).where(sql`(status = 'active'::text)`),
+	index("market_listings_search_text_trgm_idx").using("gin", table.search_text.op("gin_trgm_ops")),
+	foreignKey({ columns: [table.seller_player_id], foreignColumns: [players.id], name: "market_listings_seller_player_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.club_id], foreignColumns: [tenants.id], name: "market_listings_club_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.seller_club_id], foreignColumns: [tenants.id], name: "market_listings_seller_club_id_fkey" }).onDelete("restrict"),
+	check("market_listings_seller_club_check", sql`seller_club_id IS NULL OR seller_club_id = club_id`),
+	check("market_listings_sport_check", sql`char_length(sport) BETWEEN 1 AND 40`),
+	check("market_listings_category_check", sql`category = ANY (ARRAY['racquets'::text, 'shoes'::text, 'clothing'::text, 'bags'::text, 'balls_shuttles'::text, 'strings_grips'::text, 'training'::text, 'other'::text])`),
+	check("market_listings_condition_check", sql`condition = ANY (ARRAY['new'::text, 'like_new'::text, 'good'::text, 'fair'::text])`),
+	check("market_listings_title_check", sql`char_length(title) BETWEEN 3 AND 80`),
+	check("market_listings_description_check", sql`char_length(description) <= 2000`),
+	check("market_listings_search_text_check", sql`char_length(search_text) <= 4200`),
+	check("market_listings_price_minor_check", sql`price_minor BETWEEN 0 AND 10000000`),
+	check("market_listings_currency_check", sql`currency ~ '^[A-Z]{3}$'::text`),
+	check("market_listings_city_check", sql`char_length(city) BETWEEN 2 AND 40 AND city !~ '[0-9]'::text`),
+	check("market_listings_status_check", sql`status = ANY (ARRAY['active'::text, 'committed'::text, 'sold'::text, 'expired'::text, 'removed'::text])`),
+	check("market_listings_renewals_check", sql`renewals BETWEEN 0 AND 3`),
+	check("market_listings_terms_version_check", sql`terms_version >= 1`),
+	check("market_listings_removed_by_moderation_check", sql`NOT removed_by_moderation OR status = 'removed'::text`),
+]);
+
+// A listing's photos in order (the first is the cover). One photo, one listing.
+export const market_listing_photos = pgTable("market_listing_photos", {
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	listing_id: bigint({ mode: "number" }).notNull(),
+	position: smallint().notNull(),
+	photo_id: integer().notNull(),
+}, (table) => [
+	foreignKey({ columns: [table.listing_id], foreignColumns: [market_listings.id], name: "market_listing_photos_listing_id_fkey" }).onDelete("cascade"),
+	foreignKey({ columns: [table.photo_id], foreignColumns: [player_photos.id], name: "market_listing_photos_photo_id_fkey" }).onDelete("restrict"),
+	primaryKey({ columns: [table.listing_id, table.position], name: "market_listing_photos_pkey" }),
+	unique("market_listing_photos_photo_id_key").on(table.photo_id),
+	check("market_listing_photos_position_check", sql`"position" BETWEEN 1 AND 6`),
+]);
+
+// Public questions on a listing, and the seller's answer.
+export const market_questions = pgTable("market_questions", {
+	id: bigserial({ mode: "number" }).primaryKey().notNull(),
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	listing_id: bigint({ mode: "number" }).notNull(),
+	asker_id: integer().notNull(),
+	body: text().notNull(),
+	answer: text(),
+	answered_at: timestamp({ withTimezone: true, mode: 'string' }),
+	state: text().default('visible').notNull(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("market_questions_listing_idx").using("btree", table.listing_id.asc().nullsLast(), table.created_at.asc().nullsLast(), table.id.asc().nullsLast()),
+	index("market_questions_asker_idx").using("btree", table.asker_id.asc().nullsLast(), table.created_at.asc().nullsLast()),
+	foreignKey({ columns: [table.listing_id], foreignColumns: [market_listings.id], name: "market_questions_listing_id_fkey" }).onDelete("cascade"),
+	foreignKey({ columns: [table.asker_id], foreignColumns: [players.id], name: "market_questions_asker_id_fkey" }).onDelete("restrict"),
+	check("market_questions_body_check", sql`char_length(body) BETWEEN 1 AND 300`),
+	check("market_questions_answer_check", sql`char_length(answer) BETWEEN 1 AND 600`),
+	check("market_questions_answered_check", sql`(answer IS NULL) = (answered_at IS NULL)`),
+	check("market_questions_state_check", sql`state = ANY (ARRAY['visible'::text, 'held'::text, 'hidden'::text, 'removed'::text])`),
+]);
+
+// "I want to buy": one per buyer per listing, ever; at most one confirmed per listing.
+export const market_commitments = pgTable("market_commitments", {
+	id: bigserial({ mode: "number" }).primaryKey().notNull(),
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	listing_id: bigint({ mode: "number" }).notNull(),
+	buyer_id: integer().notNull(),
+	state: text().default('requested').notNull(),
+	terms_version: integer().notNull(),
+	email_share_consented_at: timestamp({ withTimezone: true, mode: 'string' }).notNull(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	uniqueIndex("market_commitments_one_confirmed_key").using("btree", table.listing_id.asc().nullsLast()).where(sql`(state = 'confirmed'::text)`),
+	index("market_commitments_buyer_state_idx").using("btree", table.buyer_id.asc().nullsLast(), table.state.asc().nullsLast()),
+	foreignKey({ columns: [table.listing_id], foreignColumns: [market_listings.id], name: "market_commitments_listing_id_fkey" }).onDelete("cascade"),
+	foreignKey({ columns: [table.buyer_id], foreignColumns: [players.id], name: "market_commitments_buyer_id_fkey" }).onDelete("restrict"),
+	unique("market_commitments_listing_buyer_key").on(table.listing_id, table.buyer_id),
+	check("market_commitments_state_check", sql`state = ANY (ARRAY['requested'::text, 'confirmed'::text, 'declined'::text, 'withdrawn'::text, 'released'::text])`),
+	check("market_commitments_terms_version_check", sql`terms_version >= 1`),
+]);
+
+// Each time the contact button gave someone an email. Insert only, no foreign keys: the ids outlive the listing and the accounts.
+export const market_contact_reveals = pgTable("market_contact_reveals", {
+	// The database gives the id (GENERATED ALWAYS); the app's role can't write it or created_at.
+	id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	listing_id: bigint({ mode: "number" }).notNull(),
+	viewer_id: integer().notNull(),
+	// The person whose email was given; NULL when it was a club's contact address (other_club_id, 0030).
+	other_id: integer(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	other_club_id: integer(),
+}, (table) => [
+	index("market_contact_reveals_listing_idx").using("btree", table.listing_id.asc().nullsLast()),
+	check("market_contact_reveals_other_check", sql`(other_id IS NULL) <> (other_club_id IS NULL)`),
+]);
+
+// A person's Marketplace notices (in-app only): ids and a kind, no words, names or email.
+export const market_notices = pgTable("market_notices", {
+	id: bigserial({ mode: "number" }).primaryKey().notNull(),
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	player_id: integer().notNull(),
+	kind: text().notNull(),
+	listing_id: bigint({ mode: "number" }).notNull(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	read_at: timestamp({ withTimezone: true, mode: 'string' }),
+}, (table) => [
+	index("market_notices_player_idx").using("btree", table.player_id.asc().nullsLast(), table.created_at.desc().nullsFirst(), table.id.desc().nullsFirst()),
+	index("market_notices_listing_idx").using("btree", table.listing_id.asc().nullsLast()),
+	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "market_notices_player_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.listing_id], foreignColumns: [market_listings.id], name: "market_notices_listing_id_fkey" }).onDelete("cascade"),
+	check("market_notices_kind_check", sql`kind = ANY (ARRAY['wants_to_buy'::text, 'confirmed'::text, 'answered'::text, 'terms_changed'::text])`),
 ]);

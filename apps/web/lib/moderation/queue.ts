@@ -41,10 +41,27 @@
 //   queue shows every club's reports.
 // - `remove` changes the state only: a removed post keeps its photo's file
 //   (a reported post's file may be evidence; Task 6's note).
+// - The Marketplace's targets (its plan, Task 6). A listing is shown in
+//   place (title, price, words, its cover photo) with a link to it in the
+//   players' app (PLAYER_APP_URL), its seller by marketplace name; hiding
+//   it sets market_listings.hidden_at (out of everyone's sight but its
+//   seller's, who can't change it), restoring clears it, and the platform's
+//   remove sets removed_by_moderation (for good: the listing is `removed`,
+//   waiting buyers declined). A hide also confirms an automatic hide (three
+//   reports, lib/marketplace/visible.ts), which a club may restore as its
+//   own; a club can't hide again what the platform hid (that would make the
+//   hide its own to restore). A question has a state like a comment's. An
+//   answer has none: hiding or removing it takes the answer's words off the
+//   question (the seller may answer again); there is nothing to restore. A
+//   club's own listing is never the club's to judge (as a report about its
+//   admins), and has no author (AUTHOR_SQL): no personal suspension.
+// - Order: a child-safety report first, then a prohibited-item or scam
+//   report on a listing (isUrgentReport: due in 12 hours), then by deadline.
 //
 // Takes a small `Db`, like lib/juniors/family.ts. `act` needs `connect()`
 // (one transaction): the app's `sql`, or { query, connect } in tests.
-import { type ReportReason, type ReportSeverity, type TargetType } from "@luvallplay/core/social";
+import { URGENT_LISTING_REASONS, type ReportReason, type ReportSeverity, type TargetType } from "@luvallplay/core/social";
+import { isCurrency, minorToDecimal } from "@luvallplay/core/money";
 import { ACTION_REASON_MAX, recordAction, type ModerationAction } from "./actions.ts";
 import { err, ok, type Result } from "./result.ts";
 import { moderationSeal, type ModerationSeal } from "./seal.ts";
@@ -80,9 +97,13 @@ export type QueueItem = {
     /** Its words as they are now. Null: content removed. */
     preview: string | null;
     photoUrl: string | null;
-    /** Who wrote it, by social name and public id. Null when they have no profile any more. */
+    /** Who wrote it, by social name and public id (the Marketplace's name for a listing, question or answer). Null when they have no profile any more, or for a club's own listing. */
     author: { publicId: string; displayName: string } | null;
+    /** Where it is seen: a listing (or the listing a question or answer is on) in the players' app. Null without PLAYER_APP_URL, or when it is gone. */
+    link: string | null;
   };
+  /** A prohibited-item or scam report on a listing: first in the queue, due in 12 hours. */
+  urgent: boolean;
   /** Whether the account the report is about is known (a profile, an author, or the author a child-safety copy kept): who a suspension would reach. */
   authorKnown: boolean;
   /** How many open reports there are about the same thing. */
@@ -118,20 +139,34 @@ const PLATFORM_ACTIONS: readonly ModerationAction[] = ["hide", "restore", "remov
 const AFTERWARDS: readonly ModerationAction[] = ["restore", "unsuspend"];
 
 // The account a report is about: a profile's own; a post's or comment's author while the row is
-// there; else the author a child-safety report's evidence kept.
-export const AUTHOR_SQL = `COALESCE(
+// there; else the author a child-safety report's evidence kept. None for a club's own listing, or
+// an answer on one: it is the club's, and the admin who listed it is not its author (a suspension
+// would reach their own account), so the queue offers no personal suspension; hide and remove work.
+export const AUTHOR_SQL = `CASE WHEN r.target_type = 'listing' AND EXISTS (SELECT 1 FROM market_listings x WHERE x.id = r.target_id AND x.seller_club_id IS NOT NULL) THEN NULL
+  WHEN r.target_type = 'answer' AND EXISTS (SELECT 1 FROM market_questions x JOIN market_listings xl ON xl.id = x.listing_id WHERE x.id = r.target_id AND xl.seller_club_id IS NOT NULL) THEN NULL
+  ELSE COALESCE(
     CASE r.target_type
       WHEN 'profile' THEN r.target_id::int
       WHEN 'post' THEN (SELECT x.author_id FROM social_posts x WHERE x.id = r.target_id)
       WHEN 'comment' THEN (SELECT x.author_id FROM social_comments x WHERE x.id = r.target_id)
+      WHEN 'listing' THEN (SELECT x.seller_player_id FROM market_listings x WHERE x.id = r.target_id)
+      WHEN 'question' THEN (SELECT x.asker_id FROM market_questions x WHERE x.id = r.target_id)
+      WHEN 'answer' THEN (SELECT xl.seller_player_id FROM market_questions x JOIN market_listings xl ON xl.id = x.listing_id WHERE x.id = r.target_id)
     END,
-    (SELECT e.author_player_id FROM moderation_evidence e WHERE e.report_id = r.id))`;
+    (SELECT e.author_player_id FROM moderation_evidence e WHERE e.report_id = r.id)) END`;
 
 // Whether the report is about someone the club's admins must not judge: the person looking, or an
 // owner or admin of the report's club now (either table saying so is enough).
-export const ABOUT_STAFF_SQL = (viewer: string) => `(a.author_id IS NOT NULL AND (a.author_id = ${viewer}
+// A club's own listing, and an answer its admins wrote on one, are the club's: never the club's to judge either.
+export const ABOUT_STAFF_SQL = (viewer: string) => `((a.author_id IS NOT NULL AND (a.author_id = ${viewer}
     OR EXISTS (SELECT 1 FROM club_roles cr WHERE cr.tenant_id = r.club_id AND cr.player_id = a.author_id AND cr.role IN ('owner', 'admin'))
-    OR EXISTS (SELECT 1 FROM club_members cm WHERE cm.tenant_id = r.club_id AND cm.user_id = a.author_id AND cm.role IN ('owner', 'admin'))))`;
+    OR EXISTS (SELECT 1 FROM club_members cm WHERE cm.tenant_id = r.club_id AND cm.user_id = a.author_id AND cm.role IN ('owner', 'admin'))))
+  OR (r.target_type = 'listing' AND EXISTS (SELECT 1 FROM market_listings sl WHERE sl.id = r.target_id AND sl.seller_club_id IS NOT NULL))
+  OR (r.target_type = 'answer' AND EXISTS (SELECT 1 FROM market_questions sq JOIN market_listings sl ON sl.id = sq.listing_id WHERE sq.id = r.target_id AND sl.seller_club_id IS NOT NULL)))`;
+
+// Whether a report goes first (isUrgentReport in @luvallplay/core/social), and the queues' order.
+const URGENT_SQL = `(r.target_type = 'listing' AND r.reason IN (${URGENT_LISTING_REASONS.map((x) => `'${x}'`).join(", ")}))`;
+const ORDER_SQL = `CASE WHEN r.reason = 'child_safety' THEN 0 WHEN ${URGENT_SQL} THEN 1 ELSE 2 END, r.due_at, r.id`;
 
 // Whether this connection can read the club's roles at all (TENANT_SCOPE=enforce shows one club's).
 const ROLES_READABLE_SQL = (club: string) => `(NOT row_security_active('club_roles') OR app_tenant_id() = ${club})`;
@@ -142,8 +177,15 @@ const SELECT = `
          p.state AS post_state, p.kind AS post_kind, p.body AS post_body, CASE WHEN p.photo_id IS NOT NULL THEN moderation_post_photo_url(p.id) END AS photo_url,
          c.state AS comment_state, c.body AS comment_body,
          tp.display_name AS profile_name, tp.bio AS profile_bio,
-         au.public_id AS author_public_id, au.display_name AS author_name,
+         CASE WHEN r.target_type IN ('listing', 'question', 'answer') THEN am.public_id ELSE au.public_id END AS author_public_id,
+         CASE WHEN r.target_type IN ('listing', 'question', 'answer') THEN am.display_name ELSE au.display_name END AS author_name,
          ap.deleted_at IS NOT NULL AS author_deleted,
+         ${URGENT_SQL} AS urgent,
+         ml.id AS listing_id, ml.title AS listing_title, ml.description AS listing_description, ml.price_minor AS listing_price, ml.currency AS listing_currency,
+         ml.status AS listing_status, ml.hidden_at IS NOT NULL AS listing_hidden, ml.removed_by_moderation AS listing_removed, ml.seller_club_id AS listing_club,
+         (SELECT ph.display_url FROM market_listing_photos lp JOIN player_photos ph ON ph.id = lp.photo_id AND ph.deleted_at IS NULL AND ph.status IN ('approved', 'needs_review')
+           WHERE lp.listing_id = ml.id ORDER BY lp.position LIMIT 1) AS listing_photo,
+         mq.state AS question_state, mq.body AS question_body, mq.answer AS question_answer, mq.listing_id AS question_listing,
          (SELECT count(*)::int FROM content_reports o WHERE o.target_type = r.target_type AND o.target_id = r.target_id AND o.status = 'open') AS reports
   FROM content_reports r
   CROSS JOIN LATERAL (SELECT ${AUTHOR_SQL} AS author_id) a
@@ -152,10 +194,31 @@ const SELECT = `
   LEFT JOIN social_posts p ON r.target_type = 'post' AND p.id = r.target_id
   LEFT JOIN social_comments c ON r.target_type = 'comment' AND c.id = r.target_id
   LEFT JOIN social_profiles tp ON r.target_type = 'profile' AND tp.player_id = r.target_id
+  LEFT JOIN market_questions mq ON r.target_type IN ('question', 'answer') AND mq.id = r.target_id
+  LEFT JOIN market_listings ml ON (r.target_type = 'listing' AND ml.id = r.target_id) OR (r.target_type IN ('question', 'answer') AND ml.id = mq.listing_id)
   LEFT JOIN players ap ON ap.id = a.author_id
-  LEFT JOIN social_profiles au ON au.player_id = a.author_id AND ap.deleted_at IS NULL`;
+  LEFT JOIN social_profiles au ON au.player_id = a.author_id AND ap.deleted_at IS NULL
+  LEFT JOIN market_members am ON am.player_id = a.author_id AND ap.deleted_at IS NULL AND (r.target_type <> 'listing' OR ml.seller_club_id IS NULL)`;
 
 const AUTO_POST: Record<string, string> = { match: "A match result", rank_up: "A rank-up", photo: "A photo" };
+
+/** The players' app's origin (PLAYER_APP_URL, as lib/app-handover.ts reads it: https, or http on this machine), or null. */
+function playerAppOrigin(value = process.env.PLAYER_APP_URL): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    const local = url.hostname === "localhost" || url.hostname === "127.0.0.1";
+    if ((url.protocol !== "https:" && !(local && url.protocol === "http:")) || url.username || url.password) return null;
+    return url.origin;
+  } catch {
+    return null;
+  }
+}
+
+/** A listing's price for the moderator: the amount and the currency's code (no locale needed); unknown currency, the minor units. */
+function listingPrice(minor: number, currency: string): string {
+  return isCurrency(currency) ? `${minorToDecimal(minor, currency)} ${currency}` : `${minor} ${currency}`;
+}
 
 function open(seal: ModerationSeal, fn: () => string): string | null {
   try {
@@ -184,8 +247,27 @@ function toItem(row: Record<string, unknown>, seal: ModerationSeal, { words, evi
     if (state !== "removed" && !gone) preview = String(row.comment_body);
   } else if (type === "profile" && row.profile_name && !gone) {
     preview = row.profile_bio ? `${row.profile_name} · ${row.profile_bio}` : String(row.profile_name);
+  } else if (type === "listing" && row.listing_id !== null && row.listing_id !== undefined) {
+    // A club's listing stays when its lister's account goes; a player's goes with them (Task 5).
+    const clubs = row.listing_club !== null && row.listing_club !== undefined;
+    state = row.listing_removed === true ? "removed" : row.listing_hidden === true ? "hidden" : "visible";
+    if (state !== "removed" && row.listing_status !== "removed" && (clubs || !gone)) {
+      preview = `${String(row.listing_title)} · ${listingPrice(Number(row.listing_price), String(row.listing_currency))}\n${String(row.listing_description ?? "")}`.trim();
+      photoUrl = (row.listing_photo as string | null) ?? null;
+    } else if (row.listing_status === "removed" && state !== "removed") state = null;
+  } else if (type === "question" && row.question_state) {
+    state = row.question_state as TargetState;
+    if (state !== "removed" && !gone) preview = String(row.question_body);
+  } else if (type === "answer" && row.question_state) {
+    // An answer has no state of its own: there while its words are, and its question isn't removed.
+    const there = row.question_answer !== null && row.question_answer !== undefined && row.question_state !== "removed";
+    state = there ? "visible" : null;
+    if (there && !gone) preview = String(row.question_answer);
   }
-  if (gone) state = null;
+  if (gone && type !== "listing") state = null;
+  const listingId = row.listing_id === null || row.listing_id === undefined ? null : Number(row.listing_id);
+  const app = playerAppOrigin();
+  const link = (type === "listing" || type === "question" || type === "answer") && listingId !== null && preview !== null && app ? `${app}/market/${listingId}` : null;
   const sealedDetails = typeof row.details_sealed === "string" ? row.details_sealed : null;
   const sealedEvidence = typeof row.evidence_sealed === "string" ? row.evidence_sealed : null;
   return {
@@ -207,7 +289,9 @@ function toItem(row: Record<string, unknown>, seal: ModerationSeal, { words, evi
       preview,
       photoUrl,
       author: row.author_public_id ? { publicId: String(row.author_public_id), displayName: String(row.author_name) } : null,
+      link,
     },
+    urgent: row.urgent === true,
     authorKnown: row.author_id !== null && row.author_id !== undefined,
     reports: Number(row.reports ?? 0),
     details: words && sealedDetails ? open(seal, () => seal.open(id, sealedDetails)) : null,
@@ -236,7 +320,7 @@ export async function clubQueue(db: Db, who: { tenantId: number; viewerId: numbe
   const { rows } = await db.query(
     `${SELECT.replace("SELECT r.id,", `SELECT ${ABOUT_STAFF_SQL("$2")} AS about_staff, r.id,`)}
      WHERE r.queue = 'club' AND r.club_id = $1 AND r.status = 'open' AND ${ROLES_READABLE_SQL("$1")}
-     ORDER BY r.due_at, r.id LIMIT ${SHOWN}`,
+     ORDER BY ${ORDER_SQL} LIMIT ${SHOWN}`,
     [who.tenantId, who.viewerId],
   );
   const notTheirs = rows.filter((row) => row.about_staff === true).map((row) => Number(row.id));
@@ -259,7 +343,7 @@ export async function platformQueue(db: Db, who: { viewerId: number; platform: b
     `${SELECT}
      WHERE ${handled ? `r.status <> 'open' AND r.handled_at > now() - make_interval(days => ${HANDLED_DAYS})` : `r.status = 'open' AND (r.queue = 'platform' OR r.due_at <= now())`}
        AND a.author_id IS DISTINCT FROM $1::int
-     ORDER BY ${handled ? "r.handled_at DESC, r.id DESC" : "r.due_at, r.id"} LIMIT ${SHOWN}`,
+     ORDER BY ${handled ? "r.handled_at DESC, r.id DESC" : ORDER_SQL} LIMIT ${SHOWN}`,
     [who.viewerId],
   );
   return rows.map((row) => toItem(row, seal, { words: !handled, evidence: !handled }));
@@ -334,26 +418,71 @@ export async function act(
 
     const targetType = row.target_type as TargetType;
     const targetId = Number(row.target_id);
-    const table = targetType === "post" ? "social_posts" : targetType === "comment" ? "social_comments" : null;
+    // A listing's row next, before anything is decided: the three-report hide (lib/marketplace/visible.ts)
+    // takes it first too, so the two never act on what the other is changing.
+    if (targetType === "listing") await tx.query(`SELECT id FROM market_listings WHERE id = $1 FOR UPDATE`, [targetId]);
+    const table = targetType === "post" ? "social_posts" : targetType === "comment" ? "social_comments" : targetType === "question" ? "market_questions" : null;
     let recordAs: { type: TargetType; id: number } = { type: targetType, id: targetId };
 
     if (action === "hide" || action === "remove" || action === "restore") {
-      if (!table) return err("invalid");
+      if (!table && targetType !== "listing" && targetType !== "answer") return err("invalid");
+      if (targetType === "answer" && action === "restore") return err("invalid");
       if (action === "restore" && asClub) {
-        // Not what the platform decided: the latest hide or removal must be this club's own.
-        const target = (await tx.query(`SELECT state FROM ${table} WHERE id = $1 FOR UPDATE`, [targetId])).rows[0];
-        if (!target || target.state !== "hidden") return err("invalid");
+        // Not what the platform decided: the latest hide or removal must be this club's own (or the system's, three reports).
+        const state =
+          targetType === "listing"
+            ? (
+                await tx.query(
+                  `SELECT CASE WHEN removed_by_moderation THEN 'removed' WHEN hidden_at IS NOT NULL THEN 'hidden' ELSE 'visible' END AS state FROM market_listings WHERE id = $1 FOR UPDATE`,
+                  [targetId],
+                )
+              ).rows[0]?.state
+            : (await tx.query(`SELECT state FROM ${table} WHERE id = $1 FOR UPDATE`, [targetId])).rows[0]?.state;
+        if (state !== "hidden") return err("invalid");
         const latest = (
           await tx.query(
-            `SELECT club_id FROM moderation_actions WHERE target_type = $1 AND target_id = $2 AND action IN ('hide', 'remove') ORDER BY id DESC LIMIT 1`,
+            `SELECT club_id, actor_id FROM moderation_actions WHERE target_type = $1 AND target_id = $2 AND action IN ('hide', 'remove') ORDER BY id DESC LIMIT 1`,
             [targetType, targetId],
           )
         ).rows[0];
-        if (!latest || latest.club_id === null || Number(latest.club_id) !== actor.tenantId) return err("forbidden");
+        const systems = latest && latest.actor_id === null && latest.club_id === null && targetType === "listing";
+        if (!latest || (!systems && (latest.club_id === null || Number(latest.club_id) !== actor.tenantId))) return err("forbidden");
       }
-      const from = action === "restore" ? `'hidden'` : action === "hide" ? `'visible', 'held'` : `'visible', 'held', 'hidden'`;
-      const to = action === "restore" ? "visible" : action === "hide" ? "hidden" : "removed";
-      const changed = await tx.query(`UPDATE ${table} SET state = $2 WHERE id = $1 AND state IN (${from}) RETURNING id`, [targetId, to]);
+      if (action === "hide" && asClub && targetType === "listing") {
+        // Hiding again what is already hidden writes a hide of this club's, which it could later restore: only over the system's own hide (three reports).
+        const hidden = (await tx.query(`SELECT hidden_at IS NOT NULL AS hidden FROM market_listings WHERE id = $1`, [targetId])).rows[0]?.hidden === true;
+        if (hidden) {
+          const latest = (
+            await tx.query(`SELECT club_id, actor_id FROM moderation_actions WHERE target_type = 'listing' AND target_id = $1 AND action IN ('hide', 'remove') ORDER BY id DESC LIMIT 1`, [targetId])
+          ).rows[0];
+          if (!latest || latest.actor_id !== null || latest.club_id !== null) return err("forbidden");
+        }
+      }
+      let changed: { rows: Record<string, unknown>[] };
+      if (targetType === "listing") {
+        // Hide: out of sight (and confirms a hide the three reports made); remove: for good; restore: back.
+        changed =
+          action === "hide"
+            ? await tx.query(`UPDATE market_listings SET hidden_at = coalesce(hidden_at, now()), updated_at = now() WHERE id = $1 AND NOT removed_by_moderation AND status <> 'removed' RETURNING id`, [targetId])
+            : action === "restore"
+              ? await tx.query(`UPDATE market_listings SET hidden_at = NULL, updated_at = now() WHERE id = $1 AND hidden_at IS NOT NULL AND NOT removed_by_moderation RETURNING id`, [targetId])
+              : await tx.query(
+                  `WITH gone AS (
+                     UPDATE market_listings SET removed_by_moderation = true, status = 'removed', updated_at = now() WHERE id = $1 AND NOT removed_by_moderation RETURNING id
+                   ), declined AS (
+                     UPDATE market_commitments SET state = 'declined', updated_at = now() WHERE listing_id IN (SELECT id FROM gone) AND state = 'requested'
+                   )
+                   SELECT id FROM gone`,
+                  [targetId],
+                );
+      } else if (targetType === "answer") {
+        // An answer has no state: its words come off the question, which stays (the seller may answer again).
+        changed = await tx.query(`UPDATE market_questions SET answer = NULL, answered_at = NULL WHERE id = $1 AND answer IS NOT NULL AND state <> 'removed' RETURNING id`, [targetId]);
+      } else {
+        const from = action === "restore" ? `'hidden'` : action === "hide" ? `'visible', 'held'` : `'visible', 'held', 'hidden'`;
+        const to = action === "restore" ? "visible" : action === "hide" ? "hidden" : "removed";
+        changed = await tx.query(`UPDATE ${table} SET state = $2 WHERE id = $1 AND state IN (${from}) RETURNING id`, [targetId, to]);
+      }
       if (changed.rows.length === 0) return err("invalid");
     } else if (action === "suspend") {
       if (days !== 7 && days !== 30 && days !== null) return err("invalid");

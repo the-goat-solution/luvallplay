@@ -24,6 +24,26 @@ export function sideEffectAllowed(_kind: SideEffect, env: Env = process.env): bo
   return isProductionDeployment(env);
 }
 
+/**
+ * The one exception, for a test copy that named people must sign in to: on a
+ * Vercel **preview**, a sign-in code to an address listed exactly in
+ * PREVIEW_SIGNIN_EMAILS (comma-separated, any case) really sends. Nothing else
+ * changes: every other email (to anyone, listed or not), SMS, push, payments,
+ * calendar and bank calls stay captured or off. Unset (the default) means no
+ * exception, and it is never on locally or in CI (VERCEL_ENV must be
+ * "preview"). Production sends anyway.
+ */
+export function previewSignInAllowed(to: string, env: Env = process.env): boolean {
+  if (env.VERCEL_ENV !== "preview") return false;
+  const address = to.trim().toLowerCase();
+  if (!address) return false;
+  const listed = (env.PREVIEW_SIGNIN_EMAILS ?? "")
+    .split(",")
+    .map((a) => a.trim().toLowerCase())
+    .filter(Boolean);
+  return listed.includes(address);
+}
+
 // ---------------------------------------------------------------------------
 // Captured email. Outside production every email lands in this in-memory
 // outbox instead of going to Resend. Playwright journeys read sign-in codes

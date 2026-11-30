@@ -24,6 +24,7 @@ import { PlayCalendar } from "./me/PlayCalendar.tsx";
 import { WelcomeNotice } from "./me/Welcome.tsx";
 import { ShopStrip } from "./shop/ShopStrip.tsx";
 import { LazyFeedPreview } from "./social/LazyFeedPreview.tsx";
+import { LazyMarketPreview } from "./market/LazyMarketPreview.tsx";
 import { LoadError } from "../components/LoadError.tsx";
 import { Greeting } from "../components/Greeting.tsx";
 import { QuickLinks, type Shortcut } from "../components/QuickLinks.tsx";
@@ -131,8 +132,9 @@ function ClubHome() {
           shop={<ShopStrip clubs={clubs} />}
         />
       </HomeArea>
-      {/* Marketplace Task 7: MarketPreview ("From players") goes here, for people with access. */}
-      <HomeArea kind="across">{null}</HomeArea>
+      {/* "Across Luvallplay": From players (the Marketplace), after the club area and its shop; it brings
+          its own area, so without the Marketplace there is none (screens/market/LazyMarketPreview.tsx). */}
+      <LazyMarketPreview />
     </section>
   );
 }

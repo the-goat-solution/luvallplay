@@ -48,6 +48,7 @@ export function QueueTable({
           render: (i) => (
             <>
               <strong>{t(`reason_${i.reason}` as ModerationKey)}</strong> {i.severity === "serious" && <Badge tone="bad">{t("serious")}</Badge>}
+              {i.urgent && <Badge tone="bad">{t("urgent")}</Badge>}
               <span className={kit.sub}>
                 {t(`type_${i.target.type}` as ModerationKey)} · #{i.reportId}
                 {platform && <> · {i.clubName ?? t("no_club")}</>}
@@ -76,6 +77,11 @@ export function QueueTable({
                   {i.target.photoUrl && (
                     <a href={i.target.photoUrl} target="_blank" rel="noreferrer noopener">
                       {t("photo")}
+                    </a>
+                  )}{" "}
+                  {i.target.link && (
+                    <a href={i.target.link} target="_blank" rel="noreferrer noopener">
+                      {t("open_listing")}
                     </a>
                   )}
                 </>
@@ -127,9 +133,11 @@ export function QueueTable({
 function Actions({ item, lang, platform, handled, action }: { item: QueueItem; lang: Lang; platform: boolean; handled: boolean; action: (formData: FormData) => Promise<void> }) {
   const t = (key: ModerationKey, vars?: Record<string, string | number>) => mt(lang, key, vars);
   const name = item.target.author?.displayName ?? t("someone");
-  const hideable = (item.target.type === "post" || item.target.type === "comment") && (item.target.state === "visible" || item.target.state === "held");
-  const hidden = item.target.state === "hidden";
-  const removable = platform && (item.target.type === "post" || item.target.type === "comment") && item.target.state !== null && item.target.state !== "removed";
+  const content = item.target.type !== "profile";
+  // A listing hidden by three reports is confirmed with Hide (or brought back with Restore); an answer has no state to restore.
+  const hideable = content && (item.target.state === "visible" || item.target.state === "held" || (item.target.type === "listing" && item.target.state === "hidden"));
+  const hidden = item.target.state === "hidden" && item.target.type !== "answer";
+  const removable = platform && content && item.target.state !== null && item.target.state !== "removed";
   const button = (op: string, key: ModerationKey) => (
     <button type="submit" name="op" value={op} className={kit.btnSecondary}>
       {t(key)}

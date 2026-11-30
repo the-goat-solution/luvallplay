@@ -38,6 +38,7 @@ const en = {
   nav_juniors: "Juniors",
   nav_moderation: "Moderation",
   nav_moderation_all_clubs: "Moderation (all clubs)",
+  nav_club_listings: "Club listings",
   nav_platform_staff: "Platform staff",
   nav_system_check: "System check",
   // Words every page uses
@@ -898,6 +899,7 @@ const vi: Messages<keyof typeof en> = {
   nav_juniors: "Thiếu niên",
   nav_moderation: "Kiểm duyệt",
   nav_moderation_all_clubs: "Kiểm duyệt (mọi câu lạc bộ)",
+  nav_club_listings: "Đồ câu lạc bộ rao bán",
   nav_platform_staff: "Nhân sự nền tảng",
   nav_system_check: "Kiểm tra hệ thống",
   common_save: "Lưu",

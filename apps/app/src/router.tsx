@@ -76,12 +76,19 @@ const communityRules = createRoute({ getParentRoute: () => shell, path: "/commun
 const communityPerson = createRoute({ getParentRoute: () => shell, path: "/community/people/$id", component: lazyRouteComponent(() => import("./screens/social/SocialProfile.tsx")) });
 // One post with its comments (links to one post: Home's card, "See your post", a post's time).
 const communityPost = createRoute({ getParentRoute: () => shell, path: "/community/posts/$id", component: lazyRouteComponent(() => import("./screens/social/PostPage.tsx")) });
+// The Marketplace (Marketplace plan, Task 7): pages of Home, outside the tab bar, reached from Home's
+// "From players" card and My profile: /market (Browse), and /market/<id>, a listing or /market/new,
+// /mine, /join. One small chunk picks the page (screens/market/Page.tsx), so the first screen carries
+// none of the pages' own lists of chunks; each page reads its own address. Without the Marketplace, Home.
+const marketScreen = lazyRouteComponent(() => import("./screens/market/Page.tsx"));
+const market = createRoute({ getParentRoute: () => shell, path: "/market", component: marketScreen });
+const marketPage = createRoute({ getParentRoute: () => shell, path: "/market/$id", component: marketScreen });
 // The club shop, opened out from Home's strip: every product with its sizes and ways to pay, and your
 // orders (screens/Shop.tsx). Home's page; ?club=<slug> narrows it to one club when there are several.
 const shop = createRoute({ getParentRoute: () => shell, path: "/shop", validateSearch: clubSearch, component: lazyRouteComponent(() => import("./screens/Shop.tsx")) });
 const settings = createRoute({ getParentRoute: () => shell, path: "/settings", beforeLoad: () => { throw redirect({ to: "/profile", hash: "settings", replace: true }); } });
 
-const routeTree = root.addChildren([index, signIn, invite, handover, shell.addChildren([home, me, profile, player, arena, leaderboard, vision, visionLabel, visionTrack, settings, welcome, membership, family, inbox, inboxNew, inboxThread, community, communityJoin, communityRules, communityPerson, communityPost, shop])]);
+const routeTree = root.addChildren([index, signIn, invite, handover, shell.addChildren([home, me, profile, player, arena, leaderboard, vision, visionLabel, visionTrack, settings, welcome, membership, family, inbox, inboxNew, inboxThread, community, communityJoin, communityRules, communityPerson, communityPost, market, marketPage, shop])]);
 
 export const router = createRouter({
   routeTree,

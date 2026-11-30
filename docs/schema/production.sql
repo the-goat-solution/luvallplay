@@ -587,6 +587,7 @@ CREATE TABLE content_reports (
   handled_by integer,
   handled_at timestamp with time zone,
   created_at timestamp with time zone DEFAULT now() NOT NULL,
+  escalation_alerted_at timestamp with time zone,
   CONSTRAINT content_reports_club_queue_has_club_check CHECK (((queue <> 'club'::text) OR (club_id IS NOT NULL))),
   CONSTRAINT content_reports_details_sealed_check CHECK ((details_sealed ~ '^v1\.[a-z0-9-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$'::text)),
   CONSTRAINT content_reports_handled_check CHECK (((status = 'open'::text) = (handled_at IS NULL))),
@@ -1200,6 +1201,7 @@ CREATE TABLE moderation_actions (
   reason text,
   report_id bigint,
   created_at timestamp with time zone DEFAULT now() NOT NULL,
+  club_id integer,
   CONSTRAINT moderation_actions_action_check CHECK ((action = ANY (ARRAY['hide'::text, 'restore'::text, 'remove'::text, 'suspend'::text, 'unsuspend'::text, 'club_ban'::text, 'club_unban'::text, 'dismiss'::text]))),
   CONSTRAINT moderation_actions_reason_check CHECK (((char_length(reason) >= 1) AND (char_length(reason) <= 200))),
   CONSTRAINT moderation_actions_target_type_check CHECK ((target_type = ANY (ARRAY['profile'::text, 'post'::text, 'comment'::text, 'listing'::text, 'question'::text]))),
@@ -2512,6 +2514,18 @@ BEGIN
   END IF;
   RETURN NULL;
 END $function$;
+CREATE OR REPLACE FUNCTION public.moderation_post_photo_url(p_post_id bigint)
+ RETURNS text
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  SELECT ph.display_url
+  FROM social_posts p
+  JOIN player_photos ph ON ph.id = p.photo_id AND ph.deleted_at IS NULL
+  WHERE p.id = p_post_id
+    AND EXISTS (SELECT 1 FROM content_reports r WHERE r.target_type = 'post' AND r.target_id = p.id)
+$function$;
 CREATE OR REPLACE FUNCTION public.player_photos_purpose_is_fixed()
  RETURNS trigger
  LANGUAGE plpgsql

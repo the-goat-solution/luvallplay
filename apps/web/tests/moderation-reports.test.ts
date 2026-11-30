@@ -189,7 +189,7 @@ describe("reports, evidence and the action log", { skip: !BASE_URL && !REQUIRE_D
        GROUP BY 1 ORDER BY 1`,
     );
     assert.deepEqual(writable, [
-      { t: "moderation_actions", cols: ["action", "actor_id", "reason", "report_id", "target_id", "target_type"] },
+      { t: "moderation_actions", cols: ["action", "actor_id", "club_id", "reason", "report_id", "target_id", "target_type"] },
       { t: "moderation_evidence", cols: ["author_player_id", "report_id", "sealed"] },
     ]);
     assert.equal((await rows(`SELECT attidentity FROM pg_attribute WHERE attrelid = 'moderation_actions'::regclass AND attname = 'id'`))[0].attidentity, "a");
@@ -200,7 +200,7 @@ describe("reports, evidence and the action log", { skip: !BASE_URL && !REQUIRE_D
        GROUP BY 1 ORDER BY 1`,
       [tables],
     );
-    assert.deepEqual(changeable, [{ t: "content_reports", cols: ["alerted_at", "details_sealed", "due_at", "handled_at", "handled_by", "queue", "reason", "reporter_id", "severity", "status"] }]);
+    assert.deepEqual(changeable, [{ t: "content_reports", cols: ["alerted_at", "details_sealed", "due_at", "escalation_alerted_at", "handled_at", "handled_by", "queue", "reason", "reporter_id", "severity", "status"] }]);
     // Keys to accounts: only the reporter's, and it is RESTRICT (tests/account-fks.test.ts).
     const fks = await rows(
       `SELECT conrelid::regclass::text AS t, conname, confrelid::regclass::text AS f, confdeltype FROM pg_constraint

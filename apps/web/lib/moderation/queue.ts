@@ -32,7 +32,13 @@
 //   dismiss and switch a person off in their club; removing for good,
 //   suspending (every club) and lifting a suspension are the platform's.
 //   Restoring and lifting also work on a report already closed: they put a
-//   decision right.
+//   decision right. A club's admins may restore only what their own club's
+//   admins hid: when the latest hide or removal of the thing was a platform
+//   moderator's (moderation_actions.club_id is null), it is `forbidden`, so a
+//   club can't undo the platform through an older report of its own.
+// - A photo post's picture is read through moderation_post_photo_url (0026,
+//   SECURITY DEFINER): player_photos is a club's table, and the platform's
+//   queue shows every club's reports.
 // - `remove` changes the state only: a removed post keeps its photo's file
 //   (a reported post's file may be evidence; Task 6's note).
 //
@@ -97,6 +103,8 @@ export type QueueOptions = {
 export type Actor = { playerId: number; tenantId: number | null; platform: boolean };
 export type ActOptions = { reason?: string | null; days?: 7 | 30 | null; env?: Env };
 export type ActError = "not_found" | "forbidden" | "invalid";
+/** `tryAct`'s answer when `act` threw: nothing was written (the transaction was rolled back). */
+export type TryActError = ActError | "error";
 
 const isId = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v > 0;
 const iso = (v: unknown): string => new Date(v as string | Date).toISOString();
@@ -111,7 +119,7 @@ const AFTERWARDS: readonly ModerationAction[] = ["restore", "unsuspend"];
 
 // The account a report is about: a profile's own; a post's or comment's author while the row is
 // there; else the author a child-safety report's evidence kept.
-const AUTHOR_SQL = `COALESCE(
+export const AUTHOR_SQL = `COALESCE(
     CASE r.target_type
       WHEN 'profile' THEN r.target_id::int
       WHEN 'post' THEN (SELECT x.author_id FROM social_posts x WHERE x.id = r.target_id)
@@ -121,7 +129,7 @@ const AUTHOR_SQL = `COALESCE(
 
 // Whether the report is about someone the club's admins must not judge: the person looking, or an
 // owner or admin of the report's club now (either table saying so is enough).
-const ABOUT_STAFF_SQL = (viewer: string) => `(a.author_id IS NOT NULL AND (a.author_id = ${viewer}
+export const ABOUT_STAFF_SQL = (viewer: string) => `(a.author_id IS NOT NULL AND (a.author_id = ${viewer}
     OR EXISTS (SELECT 1 FROM club_roles cr WHERE cr.tenant_id = r.club_id AND cr.player_id = a.author_id AND cr.role IN ('owner', 'admin'))
     OR EXISTS (SELECT 1 FROM club_members cm WHERE cm.tenant_id = r.club_id AND cm.user_id = a.author_id AND cm.role IN ('owner', 'admin'))))`;
 
@@ -131,7 +139,7 @@ const ROLES_READABLE_SQL = (club: string) => `(NOT row_security_active('club_rol
 const SELECT = `
   SELECT r.id, r.reason, r.severity, r.queue, r.status, r.club_id, t.name AS club_name, r.created_at, r.due_at, r.due_at <= now() AS overdue, floor(extract(epoch FROM r.due_at - now()) / 60)::int AS minutes_left,
          r.target_type, r.target_id, r.details_sealed, ev.sealed AS evidence_sealed, a.author_id,
-         p.state AS post_state, p.kind AS post_kind, p.body AS post_body, ph.display_url AS photo_url,
+         p.state AS post_state, p.kind AS post_kind, p.body AS post_body, CASE WHEN p.photo_id IS NOT NULL THEN moderation_post_photo_url(p.id) END AS photo_url,
          c.state AS comment_state, c.body AS comment_body,
          tp.display_name AS profile_name, tp.bio AS profile_bio,
          au.public_id AS author_public_id, au.display_name AS author_name,
@@ -142,7 +150,6 @@ const SELECT = `
   LEFT JOIN tenants t ON t.id = r.club_id
   LEFT JOIN moderation_evidence ev ON ev.report_id = r.id
   LEFT JOIN social_posts p ON r.target_type = 'post' AND p.id = r.target_id
-  LEFT JOIN player_photos ph ON ph.id = p.photo_id AND ph.deleted_at IS NULL
   LEFT JOIN social_comments c ON r.target_type = 'comment' AND c.id = r.target_id
   LEFT JOIN social_profiles tp ON r.target_type = 'profile' AND tp.player_id = r.target_id
   LEFT JOIN players ap ON ap.id = a.author_id
@@ -332,6 +339,18 @@ export async function act(
 
     if (action === "hide" || action === "remove" || action === "restore") {
       if (!table) return err("invalid");
+      if (action === "restore" && asClub) {
+        // Not what the platform decided: the latest hide or removal must be this club's own.
+        const target = (await tx.query(`SELECT state FROM ${table} WHERE id = $1 FOR UPDATE`, [targetId])).rows[0];
+        if (!target || target.state !== "hidden") return err("invalid");
+        const latest = (
+          await tx.query(
+            `SELECT club_id FROM moderation_actions WHERE target_type = $1 AND target_id = $2 AND action IN ('hide', 'remove') ORDER BY id DESC LIMIT 1`,
+            [targetType, targetId],
+          )
+        ).rows[0];
+        if (!latest || latest.club_id === null || Number(latest.club_id) !== actor.tenantId) return err("forbidden");
+      }
       const from = action === "restore" ? `'hidden'` : action === "hide" ? `'visible', 'held'` : `'visible', 'held', 'hidden'`;
       const to = action === "restore" ? "visible" : action === "hide" ? "hidden" : "removed";
       const changed = await tx.query(`UPDATE ${table} SET state = $2 WHERE id = $1 AND state IN (${from}) RETURNING id`, [targetId, to]);
@@ -365,9 +384,31 @@ export async function act(
         [reportId, targetType, targetId, status, actor.playerId, asClub ? actor.tenantId : null],
       );
     }
-    await recordAction(tx, { actorId: actor.playerId, targetType: recordAs.type, targetId: recordAs.id, action, reason: cleanReason, reportId });
+    await recordAction(tx, { actorId: actor.playerId, targetType: recordAs.type, targetId: recordAs.id, action, reason: cleanReason, reportId, clubId: asClub ? actor.tenantId : null });
     return ok({ status: isOpen ? status : (row.status as "actioned" | "dismissed") });
   });
+}
+
+/**
+ * `act`, for a page's form: never throws. A database or code error is
+ * logged with the report and the action only (never its message, which may
+ * quote what was written) and answered `error`; the transaction was rolled
+ * back, so nothing was written.
+ */
+export async function tryAct(
+  db: TxDb,
+  actor: Actor,
+  reportId: number,
+  action: ModerationAction,
+  options: ActOptions = {},
+): Promise<Result<{ status: "actioned" | "dismissed" }, TryActError>> {
+  try {
+    return await act(db, actor, reportId, action, options);
+  } catch (e) {
+    const code = e && typeof e === "object" && "code" in e && typeof e.code === "string" ? e.code : e instanceof Error ? e.name : "unknown";
+    console.error(`[moderation] an action failed: report:${Number.isSafeInteger(reportId) ? reportId : "?"} ${String(action).slice(0, 20)} (${code.slice(0, 40)})`);
+    return err("error");
+  }
 }
 
 /**

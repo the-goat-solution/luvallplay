@@ -9,6 +9,9 @@
 //   details, a name, an email or a phone number.
 // - A person is the target type "profile" with the account's id, as in
 //   content_reports.
+// - club_id (0026) says whose decision it was: the club whose admin acted,
+//   or null for a platform moderator. A club may restore only what its own
+//   admins hid (lib/moderation/queue.ts).
 // - A wrong action, target or reason here is the caller's mistake, not a
 //   person's: it throws, before anything is written.
 //
@@ -34,6 +37,8 @@ export type ActionInput = {
   /** A short code or sentence. Never the content. */
   reason?: string | null;
   reportId?: number | null;
+  /** The club whose admin acted (from the club's queue). Null or absent: a platform moderator, or the system. */
+  clubId?: number | null;
 };
 
 const id = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v > 0;
@@ -46,6 +51,7 @@ export async function recordAction(db: Db, input: ActionInput): Promise<void> {
   if (!id(input.targetId)) throw refuse("the target needs its id");
   if (input.actorId !== null && !id(input.actorId)) throw refuse("the actor is an account id, or null for the system");
   if (input.reportId != null && !id(input.reportId)) throw refuse("the report is named by its id");
+  if (input.clubId != null && !id(input.clubId)) throw refuse("the club is named by its id");
   let reason: string | null = null;
   if (input.reason != null && input.reason !== "") {
     const cleaned = cleanText(input.reason, ACTION_REASON_MAX);
@@ -53,12 +59,13 @@ export async function recordAction(db: Db, input: ActionInput): Promise<void> {
     if (!cleaned.ok && typeof input.reason !== "string") throw refuse("the reason is text");
     reason = cleaned.ok ? cleaned.text : null;
   }
-  await db.query(`INSERT INTO moderation_actions (actor_id, target_type, target_id, action, reason, report_id) VALUES ($1, $2, $3, $4, $5, $6)`, [
+  await db.query(`INSERT INTO moderation_actions (actor_id, target_type, target_id, action, reason, report_id, club_id) VALUES ($1, $2, $3, $4, $5, $6, $7)`, [
     input.actorId,
     input.targetType,
     input.targetId,
     input.action,
     reason,
     input.reportId ?? null,
+    input.clubId ?? null,
   ]);
 }

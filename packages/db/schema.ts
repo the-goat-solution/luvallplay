@@ -2031,6 +2031,8 @@ export const content_reports = pgTable("content_reports", {
 	handled_by: integer(),
 	handled_at: timestamp({ withTimezone: true, mode: 'string' }),
 	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	// The moderators were emailed that it went past its deadline (0026).
+	escalation_alerted_at: timestamp({ withTimezone: true, mode: 'string' }),
 }, (table) => [
 	uniqueIndex("content_reports_one_open_idx").using("btree", table.reporter_id.asc().nullsLast(), table.target_type.asc().nullsLast(), table.target_id.asc().nullsLast()).where(sql`(status = 'open'::text)`),
 	index("content_reports_status_due_idx").using("btree", table.status.asc().nullsLast(), table.due_at.asc().nullsLast()),
@@ -2062,6 +2064,8 @@ export const moderation_actions = pgTable("moderation_actions", {
 	reason: text(),
 	report_id: bigint({ mode: "number" }),
 	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	// The club whose admin acted; null: a platform moderator (or the system) (0026).
+	club_id: integer(),
 }, (table) => [
 	index("moderation_actions_target_idx").using("btree", table.target_type.asc().nullsLast(), table.target_id.asc().nullsLast(), table.id.desc().nullsFirst()),
 	index("moderation_actions_report_id_idx").using("btree", table.report_id.asc().nullsLast()).where(sql`(report_id IS NOT NULL)`),

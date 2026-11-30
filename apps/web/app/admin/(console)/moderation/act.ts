@@ -5,13 +5,14 @@
 // H8, lib/admin-step-up.ts), and writes two records: the moderation log row
 // (`act`, lib/moderation/queue.ts) and an admin audit row that names the
 // report and the action only (moderationAuditRecord): never the content,
-// the reporter's words, or the moderator's note.
+// the reporter's words, or the moderator's note. An action that fails with
+// an error still writes the audit row (refused, reason "error").
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import type { Lang } from "@luvallplay/i18n";
 import { mt, type ModerationKey } from "@luvallplay/i18n/moderation";
 import { MODERATION_ACTIONS, type ModerationAction } from "@/lib/moderation/actions";
-import { act, moderationAuditRecord } from "@/lib/moderation/queue";
+import { moderationAuditRecord, tryAct } from "@/lib/moderation/queue";
 import { recordAdminAction } from "@/lib/admin-audit";
 import { requireFreshAdminActor } from "@/lib/admin-step-up";
 import { sql } from "@/lib/database";
@@ -40,8 +41,10 @@ export async function moderate(formData: FormData, where: { path: string; platfo
   const actor = where.platform
     ? { playerId: ctx.player.id, tenantId: null, platform: ctx.access.platformAdmin }
     : { playerId: ctx.player.id, tenantId: where.tenantId, platform: false };
-  const result = await act(sql, actor, reportId, action, { reason: String(formData.get("note") ?? ""), days });
+  // tryAct never throws: an error is answered `error` (logged without its words, nothing written),
+  // audited as refused, and shown as the invalid-error message, never a 500.
+  const result = await tryAct(sql, actor, reportId, action, { reason: String(formData.get("note") ?? ""), days });
   await recordAdminAction(ctx, moderationAuditRecord(reportId, action, result));
-  if (!result.ok) return back("toastError", `err_${result.code}`);
+  if (!result.ok) return back("toastError", result.code === "error" ? "err_invalid" : `err_${result.code}`);
   return back("toast", `done_${action}` as ModerationKey);
 }

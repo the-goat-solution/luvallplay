@@ -20,7 +20,7 @@ import { loadVisiblePost } from "../lib/social/posts.ts";
 import "../lib/social/comments.ts";
 import { feed } from "../lib/social/feed.ts";
 import { forgetSocial } from "../lib/social/data-rights.ts";
-import { act, clubQueue, moderationAuditRecord, platformQueue, type QueueItem } from "../lib/moderation/queue.ts";
+import { act, clubQueue, moderationAuditRecord, platformQueue, tryAct, type QueueItem } from "../lib/moderation/queue.ts";
 import { runModerationDeadlines, type DeadlineAlert } from "../lib/moderation/deadlines.ts";
 import { moderatorRecipients, sendModerationAlert } from "../lib/moderation/alerts.ts";
 import { capturedOutbox, clearCapturedOutbox } from "../lib/side-effects.ts";
@@ -115,6 +115,34 @@ test("the audit row of a moderator's action names the report and the action, not
     reason: "forbidden",
     meta: { id: 13, op: "suspend" },
   });
+});
+
+test("an action that throws is answered `error` (never a 500), logged without its words, and audited as refused", async (t) => {
+  const logged = t.mock.method(console, "error", () => {});
+  const broken = {
+    query: async () => ({ rows: [] }),
+    connect: async () => {
+      throw new Error("connection lost while reading 'Mia's private words'");
+    },
+  };
+  const result = await tryAct(broken, { playerId: 2, tenantId: 1, platform: false }, 12, "hide");
+  assert.deepEqual(result, { ok: false, code: "error" });
+  assert.deepEqual(moderationAuditRecord(12, "hide", result), { action: "moderation.hide", target: "report:12", outcome: "refused", reason: "error", meta: { id: 12, op: "hide" } });
+  assert.equal(logged.mock.callCount(), 1);
+  const said = logged.mock.calls[0].arguments.map((a) => (typeof a === "string" ? a : JSON.stringify(a))).join(" ");
+  assert.match(said, /report:12/);
+  assert.ok(!said.includes("private words"), said);
+});
+
+test("the pages' server actions: an error is caught and audited; the platform's refuses while Moderation can't be on anywhere, as its page does", () => {
+  const code = (rel: string) => fs.readFileSync(path.join(WEB, rel), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+  const shared = code("app/admin/(console)/moderation/act.ts");
+  assert.match(shared, /await tryAct\(/, "the form uses tryAct, which never throws");
+  assert.doesNotMatch(shared, /await act\(/);
+  assert.match(shared, /"error" \? "err_invalid"/, "an error is shown as the invalid-error message");
+  const platform = code("app/admin/(console)/platform/moderation/page.tsx");
+  const action = platform.slice(platform.indexOf("async function run("), platform.indexOf("export default"));
+  assert.match(action, /"use server";\s*if \(!moderationAnywhere\(\)\) notFound\(\);/, "the action checks first, like the page");
 });
 
 describe("review queues, moderators' actions and the deadlines job", { skip: !BASE_URL && !REQUIRE_DB ? "set DATA_GUARD_TEST_URL" : false }, () => {
@@ -233,6 +261,23 @@ describe("review queues, moderators' actions and the deadlines job", { skip: !BA
     await root.connect();
     await root.query(`DROP DATABASE IF EXISTS ${NAME} WITH (FORCE)`);
     await root.end();
+  });
+
+  test("migration 0026: the photo lookup runs as its owner with a fixed search path, only the app's role may call it; the app may write the two new columns and no more", async () => {
+    assert.deepEqual(
+      await rows(
+        `SELECT p.proname, p.prosecdef, p.proconfig::text AS config, pg_get_function_result(p.oid) AS returns,
+                has_function_privilege('luvallplay_app', p.oid, 'EXECUTE') AS app, has_function_privilege('public', p.oid, 'EXECUTE') AS anyone
+         FROM pg_proc p WHERE p.proname = 'moderation_post_photo_url'`,
+      ),
+      [{ proname: "moderation_post_photo_url", prosecdef: true, config: `{"search_path=public, pg_temp"}`, returns: "text", app: true, anyone: false }],
+    );
+    const can = async (table: string, column: string, right: string) =>
+      (await rows(`SELECT has_column_privilege('luvallplay_app', $1, $2, $3) AS ok`, [table, column, right]))[0].ok;
+    assert.equal(await can("moderation_actions", "club_id", "INSERT"), true);
+    assert.equal(await can("moderation_actions", "club_id", "UPDATE"), false, "the record stays insert only");
+    assert.equal(await can("content_reports", "escalation_alerted_at", "UPDATE"), true);
+    assert.equal(await can("content_reports", "club_id", "UPDATE"), false);
   });
 
   for (const mode of ["off", "enforce"] as const) {
@@ -471,6 +516,98 @@ describe("review queues, moderators' actions and the deadlines job", { skip: !BA
         assert.equal((await rows(`SELECT state FROM social_comments WHERE id = $1`, [c]))[0].state, "hidden");
       });
 
+      test("a club admin can't undo the platform: restore works only on what this club's own admins hid", async () => {
+        const state = async (id: number) => (await rows(`SELECT state FROM social_posts WHERE id = $1`, [id]))[0].state;
+        // The club dismisses a spam report; a serious report about the same post goes to the platform, which hides it.
+        const miaPost = await post(MIA, 1, "Something serious");
+        const spam = value(await fileReport(db, seal, { reporterId: PETE, targetType: "post", targetId: miaPost, reason: "spam" })).id;
+        assert.deepEqual(value(await act(db, clubAdmin(), spam, "dismiss")), { status: "dismissed" });
+        const hate = value(await fileReport(db, seal, { reporterId: QUINN, targetType: "post", targetId: miaPost, reason: "hate" })).id;
+        assert.deepEqual(value(await act(db, platformAdmin(), hate, "hide")), { status: "actioned" });
+        // The club admin still has the dismissed report in the handled list: restoring through it is refused.
+        assert.deepEqual(await act(db, clubAdmin(), spam, "restore"), FORBIDDEN);
+        assert.deepEqual(await act(db, clubAdmin(OLIVIA), spam, "restore"), FORBIDDEN, "the owner, as a club admin, neither");
+        assert.equal(await state(miaPost), "hidden");
+
+        // An overdue club report, shown on the platform's queue before the job moves it: the platform hides it.
+        const petePost = await post(PETE, 1, "Overdue");
+        const overdue = await rawReport({ reporter: QUINN, target: petePost, club: 1, createdAgo: 25 * HOUR, dueIn: -HOUR });
+        assert.ok(ids(await platformQueue(db, { viewerId: OLIVIA, platform: true })).includes(overdue));
+        assert.deepEqual(value(await act(db, platformAdmin(), overdue, "hide")), { status: "actioned" });
+        assert.equal((await report(overdue)).queue, "club", "still in the club's queue, closed");
+        assert.deepEqual(await act(db, clubAdmin(), overdue, "restore"), FORBIDDEN);
+        assert.equal(await state(petePost), "hidden");
+        assert.deepEqual(
+          (await actions()).map((a) => [a.action, a.report_id]),
+          [["dismiss", spam], ["hide", hate], ["hide", overdue]],
+          "nothing written by the refusals",
+        );
+        // Each action row says whose it was: the club's (its id) or the platform's (null).
+        assert.deepEqual((await rows(`SELECT club_id FROM moderation_actions ORDER BY id`)).map((r) => r.club_id), [1, null, null]);
+
+        // The club hides, the platform removes for good: the latest decision is the platform's, so no restore.
+        const quinnPost = await post(QUINN, 1, "Hidden by the club first");
+        const r1 = value(await fileReport(db, seal, { reporterId: PETE, targetType: "post", targetId: quinnPost, reason: "spam" })).id;
+        assert.deepEqual(value(await act(db, clubAdmin(), r1, "hide")), { status: "actioned" });
+        // The platform can restore what the club hid, and the club can then hide and restore again.
+        const r2 = await rawReport({ reporter: TAMA, target: quinnPost, club: 1, queue: "platform" });
+        assert.deepEqual(value(await act(db, platformAdmin(), r2, "restore")), { status: "dismissed" });
+        assert.equal(await state(quinnPost), "visible");
+        const r3 = value(await fileReport(db, seal, { reporterId: SIONE, targetType: "post", targetId: quinnPost, reason: "spam" })).id;
+        assert.deepEqual(value(await act(db, clubAdmin(), r3, "hide")), { status: "actioned" });
+        assert.deepEqual(value(await act(db, clubAdmin(), r1, "restore")), { status: "actioned" }, "the latest hide is this club's");
+        assert.equal(await state(quinnPost), "visible");
+      });
+
+      test("the platform's queue shows a reported photo post's picture from any club (a cross-club lookup, the photo's URL only)", async () => {
+        const photo = async (tenantId: number, playerId: number, url: string) =>
+          Number(
+            (
+              await rows(
+                `INSERT INTO player_photos (tenant_id, player_id, purpose, status, original_url, display_url, thumb_url) VALUES ($1, $2, 'social', 'approved', $3, $3, $3) RETURNING id`,
+                [tenantId, playerId, url],
+              )
+            )[0].id,
+          );
+        const photoPost = async (authorId: number, clubId: number, photoId: number) =>
+          Number((await rows(`INSERT INTO social_posts (author_id, club_id, kind, body, photo_id) VALUES ($1, $2, 'photo', 'Net play', $3) RETURNING id`, [authorId, clubId, photoId]))[0].id);
+        const hanoiUrl = `https://photos.test/hanoi-${n++}.jpg`;
+        const wolvesUrl = `https://photos.test/wolves-${n++}.jpg`;
+        const linhPost = await photoPost(LINH, club2, await photo(club2, LINH, hanoiUrl));
+        const miaPost = await photoPost(MIA, 1, await photo(1, MIA, wolvesUrl));
+        const unreported = await photoPost(LINH, club2, await photo(club2, LINH, `https://photos.test/hanoi-${n++}.jpg`));
+        const there = await rawReport({ reporter: NAM, target: linhPost, club: club2, reason: "sexual" });
+        const here = await rawReport({ reporter: PETE, target: miaPost, club: 1 });
+
+        const platform = await platformQueue(db, { viewerId: OLIVIA, platform: true });
+        assert.deepEqual(platform.map((i) => [i.reportId, i.target.photoUrl]), [[there, hanoiUrl]], "another club's photo, under TENANT_SCOPE=enforce too");
+        assert.deepEqual((await clubQueue(db, { tenantId: 1, viewerId: ADAM })).map((i) => [i.reportId, i.target.photoUrl]), [[here, wolvesUrl]]);
+        // The lookup answers for a photo on a reported post only, and only its URL.
+        const lookup = async (postId: number) => (await db.query(`SELECT moderation_post_photo_url($1) AS url`, [postId])).rows[0].url;
+        assert.equal(await lookup(linhPost), hanoiUrl);
+        assert.equal(await lookup(unreported), null, "not reported: nothing");
+        assert.equal(await lookup(2_000_000_000), null);
+        // A deleted photo shows nothing.
+        await admin.query(`UPDATE player_photos SET deleted_at = now() WHERE display_url = $1`, [hanoiUrl]);
+        assert.equal(await lookup(linhPost), null);
+      });
+
+      test("the Moderation badge counts the club's queue as its admin sees it: never reports about the admin looking or the club's owners and admins", async () => {
+        const { countOpenClubReports } = await import("../lib/moderation/attention.ts");
+        await rawReport({ reporter: PETE, target: await post(ADAM, 1, "Adam's"), club: 1 });
+        await rawReport({ reporter: QUINN, type: "profile", target: OLIVIA, club: 1 });
+        await rawReport({ reporter: TAMA, target: await post(MIA, 1, "Mia's"), club: 1 });
+        await rawReport({ reporter: PETE, target: await post(QUINN, 1, "Quinn's"), club: 1 });
+        assert.equal(await countOpenClubReports(db, "three-wolves", ADAM), 2, "Mia's and Quinn's");
+        assert.equal(await countOpenClubReports(db, "three-wolves", QUINN), 1, "a viewer never counts a report about themselves");
+        assert.equal(await countOpenClubReports(db, "three-wolves", null), 2, "no viewer known: the club's staff are still left out");
+        assert.equal(
+          await countOpenClubReports(db, "three-wolves", ADAM),
+          (await clubQueue(db, { tenantId: 1, viewerId: ADAM })).length,
+          "the badge and the queue agree",
+        );
+      });
+
       test("a club admin dismisses and switches a person off in the club; removing and suspending are the platform's; a reason is short", async () => {
         const miaPost = await post(MIA, 1, "Mia again");
         const r = value(await fileReport(db, seal, { reporterId: PETE, targetType: "post", targetId: miaPost, reason: "spam" })).id;
@@ -574,6 +711,50 @@ describe("review queues, moderators' actions and the deadlines job", { skip: !BA
         assert.equal((await report(again)).alerted_at, null);
         await assert.rejects(() => runModerationDeadlines(db, { send: async () => { throw new Error("mail down"); } }), /mail down/);
         assert.equal((await report(again)).alerted_at, null);
+      });
+
+      test("the deadlines job: a report past its deadline whose email failed is in the next run's email, once", async () => {
+        const late = await rawReport({ reporter: PETE, target: await post(MIA, 1), club: 1, createdAgo: 25 * HOUR, dueIn: -HOUR });
+        assert.deepEqual(await runModerationDeadlines(db, { send: async () => false }), { escalated: 1, alerted: 0, sent: false });
+        assert.equal((await report(late)).queue, "platform", "the move stays");
+        assert.equal((await report(late)).escalation_alerted_at, null);
+        await assert.rejects(() => runModerationDeadlines(db, { send: async () => { throw new Error("mail down"); } }), /mail down/);
+        assert.equal((await report(late)).escalation_alerted_at, null);
+
+        const sent: DeadlineAlert[] = [];
+        const fake = async (alert: DeadlineAlert) => (sent.push(alert), true);
+        assert.deepEqual(await runModerationDeadlines(db, { send: fake }), { escalated: 0, alerted: 1, sent: true });
+        assert.deepEqual(sent.map((a) => a.escalated.map((r) => r.id)), [[late]], "told now, though the move was an earlier run's");
+        assert.ok((await report(late)).escalation_alerted_at);
+        assert.deepEqual(await runModerationDeadlines(db, { send: fake }), { escalated: 0, alerted: 0, sent: false });
+        assert.equal(sent.length, 1, "and only once");
+        // A serious report past its deadline was never a club's: it isn't listed as moved.
+        await rawReport({ reporter: QUINN, target: await post(PETE, 1), club: 1, reason: "hate", createdAgo: 13 * HOUR, dueIn: -HOUR });
+        await runModerationDeadlines(db, { send: fake });
+        assert.deepEqual(sent.at(-1)!.escalated, []);
+      });
+
+      test("the deadlines job with no moderator address: the moves are made, nothing is marked, and a warning gives the counts", async (t) => {
+        const target = await post(MIA, 1, "Words that stay out of logs");
+        const late = await rawReport({ reporter: PETE, target, club: 1, createdAgo: 25 * HOUR, dueIn: -HOUR });
+        const nearing = await rawReport({ reporter: QUINN, target, club: 1, createdAgo: 20 * HOUR, dueIn: 4 * HOUR });
+        const warn = t.mock.method(console, "warn", () => {});
+        let called = 0;
+        await withEnv({ PLATFORM_MODERATOR_EMAILS: undefined }, async () => {
+          assert.deepEqual(await runModerationDeadlines(db, { send: async () => (called++, true) }), { escalated: 1, alerted: 0, sent: false });
+        });
+        assert.equal(called, 0, "no email is attempted");
+        assert.equal((await report(late)).queue, "platform");
+        for (const id of [late, nearing]) {
+          const r = await report(id);
+          assert.deepEqual([r.alerted_at, r.escalation_alerted_at], [null, null], `${id} not marked`);
+        }
+        assert.equal(warn.mock.callCount(), 1);
+        const said = warn.mock.calls[0].arguments.map(String).join(" ");
+        assert.match(said, /PLATFORM_MODERATOR_EMAILS/);
+        assert.match(said, /1 moved/);
+        assert.match(said, /2 near or past/);
+        assert.ok(!said.includes("#") && !said.includes("Words"), "counts only: no report numbers, no content");
       });
 
       test("the deadlines job's real email: the platform's moderators, never the club's alert list", async () => {

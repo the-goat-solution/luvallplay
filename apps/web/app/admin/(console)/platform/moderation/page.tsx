@@ -30,6 +30,7 @@ const PATH = "/admin/platform/moderation";
 
 async function run(formData: FormData) {
   "use server";
+  if (!moderationAnywhere()) notFound();
   await moderate(formData, { path: PATH, platform: true, tenantId: null, lang: await adminLang() });
 }
 

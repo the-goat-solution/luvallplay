@@ -217,3 +217,58 @@ Run it in one transaction (`psql -1`). Roll the code back first: the Gallery's q
 ### After the review: `0024` edited in place
 
 `0024` had been applied nowhere but local scratch databases, so it was edited in place (its journal date is unchanged), 27 Nov 2026: the trigger, `player_photos_file_key` and `social_posts_photo_id_key` were added. The whole rehearsal above was run again from a fresh database at `0023` with the migration as it now is, and the table shows that run: the same counts and hashes, the data guard passed, a second run applied nothing, the rollback (with its five new lines) gives back the schema of before, and it is refused once a `social` row exists. **A local database that ran the first `0024` will refuse to migrate** ("changed after it was applied"): recreate it. The tests make fresh databases.
+
+## The fourth migration: `0026_moderation_photo_lookup` (Task 7, after review)
+
+- **Change:** two new, empty columns and one function. No table is added or removed; nothing existing changes.
+  - `moderation_actions.club_id integer`: whose decision an action was, the club whose admin acted from the club's queue, or `NULL` for a platform moderator (or the system). A club's admin may restore only what that club's own admins hid; when the latest hide or removal was the platform's, the club's restore is refused (`lib/moderation/queue.ts`). The table stays insert only: the app's role gains `INSERT (club_id)` and nothing else. No foreign key, as for `actor_id`.
+  - `content_reports.escalation_alerted_at timestamptz`: the moderators were emailed that the report went past its deadline. The deadlines job sets it when its email goes and takes it back when the email fails, so the next run sends it again (before, a moved report whose email failed was never mentioned again). The app's role gains `UPDATE (escalation_alerted_at)`.
+  - `moderation_post_photo_url(post_id bigint) RETURNS text`: the display URL of the photo of a post that has a report, and nothing else (`NULL` for a post nobody reported, a deleted photo, an id nobody has). `SECURITY DEFINER` with `search_path = public, pg_temp`, as `social_clubs_of` (`0023`) and `link_account_to_rows` (`0007`); `EXECUTE` for `luvallplay_app` only. `player_photos` is a club's table (row-level security), so under `TENANT_SCOPE=enforce` the platform's queue showed no photo from another club; it now reads them through this function.
+  - Both tables are platform-wide (no `tenant_id`, no row-level security): nothing for `PLATFORM_TABLES`.
+- **Command:** `node scripts/db/migrate.mjs`
+- **Expectations:** `apps/web/scripts/data-guard/expectations/2026-12-moderation-photo-lookup.json` (and `.production.json` for the live run)
+- **Number:** `0026`, the next free number in the queue (build plan §9.4), dated when written.
+- **Order:** the migration first, then the code: the queue's query calls the function and `act` writes `club_id`. Code before this change runs unchanged on a database that has it.
+
+### Result: the local rehearsal passed on synthetic data. The run on a copy of production, the schema drift suite, and the production run are still to do.
+
+**What this run was, said plainly:** 30 Nov 2026, a scratch database on this machine's **Postgres 16.15**. Not a Neon branch, not Postgres 18, not a copy of production: the test fixture's made-up accounts. Nothing touched Neon, Vercel or any production system. The command was the plain one, from a database at `0025`.
+
+| Step | Result |
+|---|---|
+| A scratch database migrated to `0025` (`node scripts/db/migrate.mjs --to 0025`), then the fixture | 106 tables, 466 rows |
+| Data guard snapshot, before | Taken (passed) |
+| `node scripts/db/migrate.mjs` | `applied 0026_moderation_photo_lookup (6 ms)` |
+| Tables, row count and a hash of every row of every table, before against after | 106 and 106; identical |
+| Data guard, before against after, with the expectations | Passed: 24 accounts checked, 0 problems. Without the expectations file the result is the same |
+| Migrating a second time | **A no-op:** "Nothing to migrate: the database is up to date."; the history has 27 rows |
+| The function, as `luvallplay_app` scoped to club 1, for a photo post in another club (in a transaction, rolled back) | The photo's row is hidden from the role (`0` rows); `moderation_post_photo_url` gives `NULL` before a report exists and the URL once one does. `PUBLIC` may not call it |
+| The app's role on the new columns | `INSERT` on `moderation_actions.club_id` yes, `UPDATE` no; `UPDATE` on `content_reports.escalation_alerted_at` yes |
+| Rollback (below), then a schema dump | The schema equals the one before `0026`, every table's rows hash as before; the migrator applies `0026` again afterwards (11 ms) |
+| `tests/moderation-queue.test.ts` | 41 of 41 on Postgres 16, each database test once as the owner and once under `TENANT_SCOPE=enforce` with two clubs (the photo test fails under enforce alone with the old join, and passes with the function) |
+| `docs/schema/production.sql` | Changed by hand (the two columns, the function): on Postgres 16 the dump after `0026` equals it once the `NOT NULL` constraint lines that only Postgres 18 lists are set aside. Neither new column is `NOT NULL`, so no such line was added |
+| Schema drift suite, and `db:drift` | **Not run here**: they need Postgres 18 (CI runs them) |
+
+### Still to do
+
+1. The schema drift suite on Postgres 18 (CI).
+2. A run on a copy of production on Postgres 18 with the data guard before and after. Both tables are empty in production; the guard should report no change for any account.
+3. The same check as item 3 of the first migration's list, for this function too: it relies on its owner bypassing row-level security on `player_photos` (enabled and forced). Check `rolbypassrls` of the owner and call the function as `luvallplay_app` scoped to one club for a reported photo post in another, before Social is switched on anywhere.
+4. The production run itself, with the owner's OK, before the code that calls the function is deployed.
+
+### Settings
+
+None.
+
+### Rollback
+
+While no club has restored or hidden anything since the migration (nothing writes `club_id` until Social is on for a pilot club):
+
+```sql
+DROP FUNCTION moderation_post_photo_url(bigint);
+ALTER TABLE content_reports DROP COLUMN escalation_alerted_at;
+ALTER TABLE moderation_actions DROP COLUMN club_id;
+DELETE FROM drizzle.__drizzle_migrations WHERE hash = (SELECT hash FROM drizzle.__drizzle_migrations ORDER BY id DESC LIMIT 1); -- only if 0026 is the last one applied
+```
+
+Run it in one transaction (`psql -1`), after rolling the code back. Once moderators have acted, `club_id` is part of the record: don't drop it then; roll forward instead.

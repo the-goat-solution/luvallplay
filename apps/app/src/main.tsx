@@ -57,6 +57,11 @@ startQueue(queryClient);
 // and stores reject apps that offer to install themselves).
 if (!isNative()) watchInstall();
 
+// A store test build (it talks to the test copy, not the live clubs) says so on every screen.
+if (import.meta.env.VITE_TEST_BUILD === "1") {
+  void Promise.all([import("./lib/test-build.ts"), import("./styles/test-build.css")]).then(([m]) => m.showTestRibbon(document)).catch(() => {});
+}
+
 // The app shell from this device when there's no connection (public/sw.js). Built pages only.
 if (import.meta.env.PROD && "serviceWorker" in navigator && !isNative()) {
   window.addEventListener("load", () => void navigator.serviceWorker.register("/sw.js").catch(() => {}));

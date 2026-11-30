@@ -4408,4 +4408,101 @@ describe("APP · the club feed (Social)", () => {
       await again.context.close();
     }
   });
+
+  test("APP70 · the store review demo: the seed's demo account signs in by email code, finds the Club feed on Home, joins, sees the seeded posts and match results, reports a post and blocks its author", async () => {
+    // The seed, run as an operator runs it (scripts/db/seed-review-demo.mjs): on a copy only, so the copy marker first.
+    const seedEnv = { ...process.env, POSTGRES_URL: env.dbUrl, PRODUCTION_DATABASE_HOSTS: "ep-shiny-rain-a76n3kg6.ap-southeast-2.aws.neon.tech", SOCIAL_PILOT_TENANTS: "" };
+    for (const k of ["VERCEL_ENV", "TENANT_SCOPE", "APP_DATABASE_URL"]) delete seedEnv[k];
+    const runSeed = (...args) => {
+      const r = spawnSync(process.execPath, ["--no-warnings", "--import", "./tests/register.mjs", "scripts/db/seed-review-demo.mjs", ...args], { cwd: WEB_DIR, encoding: "utf8", env: seedEnv });
+      assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`);
+      return r.stdout;
+    };
+    const DEMO = "app.reviewer@review.example";
+    await db.query(`INSERT INTO player_settings (key, value) VALUES ('database_copy', 'e2e harness, APP70') ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`);
+    const context = await browser.newContext({ viewport: PHONE, serviceWorkers: "block" });
+    let review;
+    try {
+      const out = runSeed("--apply");
+      const clubId = (await db.query(`SELECT id FROM tenants WHERE slug = 'review-demo'`)).rows[0].id;
+      assert.match(out, new RegExp(`SOCIAL_PILOT_TENANTS=${clubId}\\b`), "the setting the review deployment needs");
+      // The review deployment: the same build and database, serving the demo club (a deployment answers for its own
+      // club only), with Social on for it through the pilot list. The app's API calls go there.
+      const { startSecondServer } = await import(path.join(WEB_DIR, "scripts/e2e/env.mjs"));
+      review = await startSecondServer(env.serverEnv, { TENANT_SLUG: "review-demo", CLUB_SETTINGS_SOURCE: "database", SOCIAL_PILOT_TENANTS: String(clubId) });
+      await context.route(new RegExp(`^${env.base.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/api/v1/app/`), async (route) => {
+        const response = await route.fetch({ url: route.request().url().replace(env.base, review.base) });
+        return route.fulfill({ response });
+      });
+
+      // Signing in as the review notes say: the address, then the code from the email.
+      const page = await context.newPage();
+      const problems = watch(page);
+      await page.goto(`${APP}/signin`);
+      await page.getByLabel("Email").fill(DEMO);
+      await page.getByRole("button", { name: "Send my code" }).click();
+      await page.waitForSelector("text=Check your email");
+      let code;
+      for (let i = 0; i < 40 && !code; i++) {
+        const { mail } = await (await fetch(`${review.base}/api/dev/outbox?to=${encodeURIComponent(DEMO)}`)).json();
+        code = mail.at(-1) && `${mail.at(-1).subject} ${mail.at(-1).text}`.match(/\b(\d{6})\b/)?.[1];
+        if (!code) await new Promise((r) => setTimeout(r, 250));
+      }
+      assert.ok(code, "the code was emailed (captured, never sent)");
+      await page.getByLabel("6-digit code").fill(code);
+      await page.getByRole("button", { name: "Sign in" }).click();
+      await page.waitForURL(`${APP}/home`);
+      await page.waitForSelector(ME_READY);
+
+      // Home → "Your club" → the Club feed card: not joined yet, so one sentence and Join.
+      const card = page.locator(".home-area-club section.feed-preview");
+      await card.getByRole("heading", { name: "Club feed" }).waitFor();
+      await card.getByText("Share your Arena games and rank-ups with your club, and see theirs.").waitFor();
+      await card.getByRole("link", { name: "Join" }).click();
+      await page.waitForURL(`${APP}/community/join`);
+      assert.equal(await page.getByLabel("Display name").inputValue(), "App R.");
+      await page.getByLabel("I'm 18 or older").check();
+      await page.getByLabel("I agree to the community rules").check();
+      await page.getByRole("button", { name: "Join", exact: true }).click();
+      await page.waitForURL(`${APP}/community`);
+      await page.waitForSelector(FEED_READY);
+
+      // The seeded feed: the members' posts, a match result with its score, comments and kudos.
+      const water = "Left a blue water bottle at the hall on Tuesday. Has anyone seen it?";
+      await postCard(page, water).waitFor();
+      await postCard(page, "Anyone keen for doubles drills before club night on Thursday?").waitFor();
+      await postCard(page, "21–15").first().waitFor();
+      assert.ok((await page.locator("article.social-post").count()) >= 6, "a feed with something in it");
+      await page.getByRole("button", { name: /^\d+ comments?$/ }).first().waitFor();
+
+      // Report: the ⋯ menu on a post, the sheet with its reasons, sent.
+      const card2 = postCard(page, water);
+      await card2.getByRole("button", { name: "More actions" }).click();
+      await page.getByRole("menuitem", { name: "Report" }).click();
+      const sheet = page.getByRole("dialog", { name: "Report this post" });
+      await sheet.getByRole("button", { name: "Spam or advertising" }).click();
+      await sheet.getByRole("button", { name: "Send report" }).click();
+      await sheet.getByRole("status").filter({ hasText: "Thanks. A moderator will look at it within 24 hours." }).waitFor();
+      const demoId = (await db.query(`SELECT id FROM players WHERE email = $1 AND deleted_at IS NULL`, [DEMO])).rows[0].id;
+      const reports = (await db.query(`SELECT reason, queue, club_id FROM content_reports WHERE reporter_id = $1`, [demoId])).rows;
+      assert.deepEqual(reports, [{ reason: "spam", queue: "club", club_id: clubId }], "in the demo club's own queue");
+
+      // Block: from the same sheet; every post of hers leaves the feed.
+      await sheet.getByRole("button", { name: "Block Aroha K too" }).click();
+      await page.getByRole("dialog", { name: "Block Aroha K?" }).getByRole("button", { name: "Block", exact: true }).click();
+      await page.getByRole("status").filter({ hasText: "Aroha K is blocked." }).waitFor();
+      await card2.waitFor({ state: "detached" });
+      const blocks = (await db.query(`SELECT count(*)::int AS n FROM user_blocks b JOIN players p ON p.id = b.blocked_id WHERE b.blocker_id = $1 AND p.email = 'aroha.king@review.example'`, [demoId])).rows[0].n;
+      assert.equal(blocks, 1);
+      assert.deepEqual(problems, []);
+    } finally {
+      await context.unrouteAll({ behavior: "ignoreErrors" });
+      await context.close();
+      review?.stop();
+      // The seed takes away everything, what the reviewer did with it too.
+      runSeed("--remove", "--apply");
+      await db.query(`DELETE FROM player_settings WHERE key = 'database_copy'`);
+    }
+    assert.equal((await db.query(`SELECT count(*)::int AS n FROM players WHERE email LIKE '%@review.example'`)).rows[0].n, 0);
+  });
 });

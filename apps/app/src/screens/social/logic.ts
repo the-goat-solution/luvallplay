@@ -1,0 +1,133 @@
+// Social's pure parts: what social.me means for a screen, a post in words,
+// and the feed's pages after an action. No React, no API: tested on their
+// own (tests/social.test.ts).
+import type { ResponseOf } from "@luvallplay/api/contract";
+import type { SocialKey } from "@luvallplay/i18n/social";
+
+export type SocialMe = ResponseOf<"social.me">;
+export type FeedPage = ResponseOf<"social.feed">;
+export type Post = FeedPage["posts"][number];
+export type Comment = ResponseOf<"social.comments">["comments"][number];
+export type Person = ResponseOf<"social.profile">["profile"];
+/** The feed as an infinite query holds it. */
+export type FeedPages = { pages: FeedPage[]; pageParams: unknown[] };
+export type SocialT = (key: SocialKey, vars?: Record<string, string | number>) => string;
+
+/**
+ * What a screen shows: "off" (no access: nothing of Social anywhere; a deep
+ * link goes Home), "loading", "error", "suspended", "join" (no profile),
+ * "rules" (joined under older rules: agree again), "on".
+ */
+export type SocialState = "loading" | "off" | "error" | "suspended" | "join" | "rules" | "on";
+
+export function socialState(me: SocialMe | undefined, error: unknown): SocialState {
+  if (me) {
+    if (me.access === "suspended") return "suspended";
+    if (!me.profile) return "join";
+    return me.rulesCurrent ? "on" : "rules";
+  }
+  if (!error) return "loading";
+  return (error as { status?: number }).status === 404 ? "off" : "error";
+}
+
+/** Up to two letters for a person's picture (pictures are initials only for now). */
+export function personInitials(name: string): string {
+  const words = name.trim().split(/\s+/).filter((w) => /^[\p{L}\p{N}]/u.test(w));
+  return words.slice(0, 2).map((w) => [...w][0].toLocaleUpperCase()).join("") || "?";
+}
+
+/** The name the join screen starts with: first name and last initial ("Mia M."), within the 40-character limit. */
+export function defaultDisplayName(first: string, last: string): string {
+  const f = first.trim();
+  const l = [...last.trim()][0];
+  const name = f && l ? `${f} ${l.toLocaleUpperCase()}.` : f;
+  return [...name].slice(0, 40).join("");
+}
+
+/** A score as the club writes it: en dashes between the points ("21–17, 19–21"). */
+export function scoreText(score: string): string {
+  return score.replace(/(\d)\s*-\s*(\d)/g, "$1–$2");
+}
+
+/** Who played and how it went: "Sam and Tui beat Alex and Kim", "Sam won a match". Only names the person can see. */
+export function matchLine(post: Post, t: SocialT): string {
+  const m = post.match;
+  const who = m?.partner ? t("pair", { a: post.author.displayName, b: m.partner }) : post.author.displayName;
+  const named = (m?.opponents ?? []).filter((n): n is string => !!n);
+  const them =
+    named.length >= 2 ? t("pair", { a: named[0], b: named[1] }) : named.length === 1 && (m?.opponents.length ?? 0) > 1 ? t("with_partner", { name: named[0] }) : named[0];
+  if (them) return t(m?.won ? "match_beat" : "match_lost_to", { who, them });
+  return t(m?.won ? "match_won" : "match_played", { who });
+}
+
+/** One line for the Home card: "Sam beat Alex 21–17, 21–19", "Tui reached Gold", "Sam: Good games". */
+export function postLine(post: Post, t: SocialT, rank: (index: number) => string): string {
+  if (post.kind === "match") return [matchLine(post, t), post.match?.score ? scoreText(post.match.score) : ""].filter(Boolean).join(" ");
+  if (post.kind === "rank_up") return t("rank_up", { who: post.author.displayName, rank: rank(post.rankIndex ?? 0) });
+  return post.body ? `${post.author.displayName}: ${post.body}` : post.author.displayName;
+}
+
+/** How long ago, short: "just now", "5 min", "2 h", "yesterday", then the date in the person's way of writing it. */
+export function ago(iso: string, now: number, t: SocialT, locale: string): string {
+  const at = Date.parse(iso);
+  const s = Math.max(0, (now - at) / 1000);
+  if (s < 60) return t("time_now");
+  if (s < 3600) return t("time_min", { n: Math.floor(s / 60) });
+  if (s < 24 * 3600) return t("time_h", { n: Math.floor(s / 3600) });
+  if (s < 48 * 3600) return t("time_yesterday");
+  const d = new Date(at);
+  return d.toLocaleDateString(locale, new Date(now).getFullYear() === d.getFullYear() ? { day: "numeric", month: "short" } : { day: "numeric", month: "short", year: "numeric" });
+}
+
+/**
+ * The feed's `club` filter for some clubs: undefined for every club; null for
+ * none at all (nothing to ask for; an empty filter must never mean everything).
+ */
+export function feedClubParam(clubs: readonly string[] | undefined): string | undefined | null {
+  if (!clubs) return undefined;
+  if (clubs.length === 0) return null;
+  return [...new Set(clubs)].sort().join(",");
+}
+
+function mapPosts(data: FeedPages | undefined, f: (posts: Post[]) => Post[]): FeedPages | undefined {
+  return data && { ...data, pages: data.pages.map((p) => ({ ...p, posts: f(p.posts) })) };
+}
+
+/** After blocking someone: none of their posts in any page. */
+export function withoutAuthor(data: FeedPages | undefined, publicId: string): FeedPages | undefined {
+  return mapPosts(data, (posts) => posts.filter((p) => p.author.publicId !== publicId));
+}
+
+/** After deleting a post. */
+export function withoutPost(data: FeedPages | undefined, id: number): FeedPages | undefined {
+  return mapPosts(data, (posts) => posts.filter((p) => p.id !== id));
+}
+
+/** Kudos as the server now counts them. */
+export function withKudos(data: FeedPages | undefined, id: number, k: { kudos: number; kudosByMe: boolean }): FeedPages | undefined {
+  return mapPosts(data, (posts) => posts.map((p) => (p.id === id ? { ...p, ...k } : p)));
+}
+
+/** A post's comment count after one is added or deleted. */
+export function withComments(data: FeedPages | undefined, id: number, delta: number): FeedPages | undefined {
+  return mapPosts(data, (posts) => posts.map((p) => (p.id === id ? { ...p, comments: Math.max(0, p.comments + delta) } : p)));
+}
+
+/** What a post, a comment or a person can be reported for (the Marketplace adds prohibited_item). */
+export const SOCIAL_REPORT_REASONS = ["harassment", "hate", "sexual", "violence", "self_harm", "child_safety", "spam", "scam", "other"] as const;
+export type ReportReason = (typeof SOCIAL_REPORT_REASONS)[number] | "prohibited_item";
+
+/** The reasons that go to Luvallplay's own moderators within 12 hours (core's severityOf; tested equal). */
+const SERIOUS: readonly string[] = ["child_safety", "sexual", "self_harm", "violence", "hate"];
+export function isSerious(reason: string): boolean {
+  return SERIOUS.includes(reason);
+}
+
+const ERROR_KEYS = new Set<string>([
+  "adult_required", "name_required", "name_too_long", "bio_too_long", "required", "too_long", "not_allowed", "rules_outdated",
+  "not_member", "not_joined", "not_found", "rate_limited", "suspended", "self",
+]);
+/** The words for a refusal's code, or the general ones. */
+export function errorKey(code: string | undefined): SocialKey {
+  return code && ERROR_KEYS.has(code) ? (`err_${code}` as SocialKey) : "err_generic";
+}

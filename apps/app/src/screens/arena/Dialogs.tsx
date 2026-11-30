@@ -6,6 +6,7 @@ import { errorCode, pairTitle, useArenaAction, type ArenaState, type Challenge }
 import type { ArenaT } from "./words.ts";
 import { Icon } from "../../components/Icon.tsx";
 import { Dialog } from "../../components/Dialog.tsx";
+import { SharedToFeed } from "../social/SharedToFeed.tsx";
 export { Dialog };
 import { RankIcon } from "../../components/RankIcon.tsx";
 import { Confetti, CountUp, Meter, Rays, Sticker, buzz } from "../../components/Stage.tsx";
@@ -128,6 +129,7 @@ export function AfterGame({ a, me, t, rank, onError }: { a: After; me: NonNullab
           <span className="muted small">{next ? t("to_next", { n: Math.max(0, next.wp - me.rank.wpTotal), rank: rank(LADDER.indexOf(next)) }) : t("top")}</span>
         </div>
       </div>
+      <SharedToFeed />
       <fieldset className="stack">
         <legend>{t("keep_q")}</legend>
         <div className="actions">

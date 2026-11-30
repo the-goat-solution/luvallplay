@@ -1,0 +1,20 @@
+// Social's own words (packages/i18n, the `social` namespace), and the
+// person's way of writing dates and times.
+import { useMemo } from "react";
+import { format } from "@luvallplay/i18n/format";
+import { social } from "@luvallplay/i18n/social";
+import { LADDER, rankName } from "@luvallplay/core/ranks";
+import { useLang } from "../../hooks.tsx";
+import { deviceCountry, localeOf } from "../../lib/format.ts";
+import type { SocialT } from "./logic.ts";
+
+export type { SocialT };
+
+export function useSocialT(): { t: SocialT; lang: "en" | "vi"; locale: string; rank: (index: number) => string } {
+  const lang = useLang();
+  return useMemo(() => {
+    const t: SocialT = (key, vars) => format(social[lang][key], vars, lang);
+    const rank = (index: number) => rankName(LADDER[Math.max(0, Math.min(LADDER.length - 1, index))], lang);
+    return { t, lang, locale: localeOf(lang, deviceCountry()), rank };
+  }, [lang]);
+}

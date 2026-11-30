@@ -1,0 +1,83 @@
+/* The club feed (screens/social) and the menus and sheets it opens
+   (components/OverflowMenu.tsx, ReportSheet.tsx). Layout only, on the
+   app's tokens: no new colours. Luvallplay's coral (--brand-heart, the
+   rally-coral of build plan §7.1) marks one social moment only: kudos given.
+   Loaded with the screens that use it, not with the app's first screen. */
+
+.social-head { align-items: center; }
+.social-head h1 { margin: 0; }
+.social-pull:empty { display: none; }
+.social-posts { gap: 1rem; }
+.social-more { display: flex; justify-content: center; min-height: 3rem; }
+
+.social-avatar {
+  display: inline-grid; place-items: center; flex: none;
+  width: 2.75rem; height: 2.75rem; border-radius: 50%;
+  background: var(--primary-soft); color: var(--primary);
+  font-weight: 700; font-size: var(--text-sm); letter-spacing: 0.02em;
+}
+.social-avatar-lg { width: 4rem; height: 4rem; font-size: var(--text-lg); }
+
+.social-post-head, .social-profile-head { display: flex; align-items: center; gap: 0.75rem; }
+.social-post-head .row-text, .social-profile-head .row-text { flex: 1 1 auto; }
+.social-name { color: var(--heading); font-weight: 700; text-decoration: none; }
+.social-name:hover { text-decoration: underline; text-underline-offset: 0.2em; }
+.social-profile-head h1 { margin: 0; overflow-wrap: anywhere; }
+
+.social-match { display: grid; gap: 0.125rem; }
+.social-score { margin: 0; font-family: var(--font-display); font-size: var(--title-md); font-weight: 700; letter-spacing: 0.02em; line-height: 1.1; color: var(--heading); }
+.social-match-line, .social-rank { margin: 0; font-weight: 600; }
+.social-rank .icon { color: var(--accent); }
+.social-body, .social-comment-body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.social-photo { display: block; width: 100%; height: auto; max-height: 32rem; object-fit: cover; border-radius: var(--radius-md); background: var(--surface-sunken); }
+
+.social-post-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.social-action {
+  display: inline-flex; align-items: center; gap: 0.375rem; min-height: 2.75rem; padding: 0.375rem 0.875rem;
+  border: 1px solid var(--line); border-radius: var(--radius-pill); background: transparent;
+  color: var(--heading); font: inherit; font-weight: 600; font-size: var(--text-sm); cursor: pointer;
+  transition: background var(--ease), color var(--ease);
+}
+.social-action:hover:not(:disabled) { background: var(--surface-sunken); }
+.social-kudos[aria-pressed="true"] { color: var(--ink); }
+.social-kudos[aria-pressed="true"] .icon { color: var(--brand-heart); fill: currentColor; }
+
+.social-comments { border-top: 1px solid var(--line); padding-top: 0.75rem; }
+.social-comment { align-items: flex-start; }
+.social-comment-form { display: grid; gap: 0.5rem; }
+.social-comments-skeleton { min-height: 3rem; border-radius: var(--radius-sm); }
+
+.social-composer-row { justify-content: space-between; align-items: flex-end; }
+.social-composer-club { flex: 1 1 10rem; }
+
+.social-post-skeleton { min-height: 9rem; }
+.feed-preview-skeleton { min-height: 2.75rem; border-radius: var(--radius-sm); list-style: none; }
+
+.social-rules-list { margin: 0; padding-left: 1.25rem; display: grid; gap: 0.75rem; }
+.social-rules-list p { margin: 0.125rem 0 0; }
+.social-rule-title { margin: 0; font-size: var(--text-md); letter-spacing: normal; text-transform: none; }
+.social-rules-open { align-self: flex-start; padding-inline: 0; }
+.social-rules-dialog { max-height: 85vh; overflow-y: auto; }
+
+/* The "···" menu. */
+.overflow-menu { position: relative; flex: none; }
+.overflow-menu-list {
+  position: absolute; right: 0; top: calc(100% + 0.25rem); z-index: 20; min-width: 12rem; margin: 0; padding: 0.25rem;
+  list-style: none; background: var(--surface-raised); border: 1px solid var(--card-border); border-radius: var(--radius-md); box-shadow: var(--shadow-2);
+}
+.overflow-menu-item {
+  display: block; width: 100%; min-height: 2.75rem; padding: 0.5rem 0.75rem; border: 0; border-radius: var(--radius-sm);
+  background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer;
+}
+.overflow-menu-item:hover, .overflow-menu-item:focus-visible { background: var(--surface-sunken); }
+.overflow-menu-danger { color: var(--danger); }
+
+/* Reporting: the reasons as rows, each one tap. */
+.report-reasons li { border-top: 1px solid var(--line); }
+.report-reason {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; width: 100%; min-height: 3rem; padding: 0.5rem 0;
+  border: 0; background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer;
+}
+.report-reason:hover { color: var(--heading); }
+.report-reason .icon { color: var(--ink-muted); flex: none; }

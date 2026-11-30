@@ -101,7 +101,10 @@ export default defineConfig(({ mode }) => {
       sourcemap: false,
       // The router in one piece: every screen loads it, and split up by which screen
       // uses which hook it cost the first screen most of a kilobyte in chunk overhead.
-      rolldownOptions: { output: { codeSplitting: { groups: [{ name: "router", test: /node_modules[\\/]@tanstack[\\/](react-router|router-core|history)[\\/]/ }] } } },
+      // The same for the app's own small modules every first screen needs (the frame,
+      // icons, club tags, formatting, the sign-in helpers): as a dozen shared chunks
+      // they cost about 2 KB more than as one (checked with `pnpm budget`).
+      rolldownOptions: { output: { codeSplitting: { groups: [{ name: "router", test: /node_modules[\\/]@tanstack[\\/](react-router|router-core|history)[\\/]/ }, { name: "shell", test: /apps[\\/]app[\\/]src[\\/](lib[\\/](next-path|board-search|signin-errors|install|focus|format|native[\\/]platform)|components[\\/](ClubTag|Icon)|Frame|screens[\\/]arena[\\/]versus-store)\.tsx?$/ }] } } },
     },
     server: { port: 5173, strictPort: true, proxy: { "/api": "http://localhost:3000" } },
     preview: { port: 4173, strictPort: true },

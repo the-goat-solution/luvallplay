@@ -35,15 +35,20 @@ export function titleKeyForPath(pathname: string): AppKey | null {
   if (tab) return tab.label;
   if (/^\/(profile|settings)(\/|$)/.test(pathname)) return "nav_profile";
   if (/^\/inbox(\/|$)/.test(pathname)) return "msg_title";
+  if (/^\/community(\/|$)/.test(pathname)) return "nav_community";
   if (pathname === "/membership") return "mem_title";
   return null;
 }
 
 // ── Several clubs (hooks.tsx explains the idea) ──────────────────────────
 
-/** Home: the person's own pages, for all their clubs at once. Everything else belongs to one club. */
+/**
+ * Home: the person's own pages, for all their clubs at once (the club feed,
+ * /community, is too: it spans the person's Social clubs). Everything else
+ * belongs to one club.
+ */
 export function isHomePath(pathname: string): boolean {
-  return pathname === "/" || pathname === "/home" || pathname === "/me" || pathname === "/welcome" || /^\/(inbox|settings|profile)(\/|$)/.test(pathname);
+  return pathname === "/" || pathname === "/home" || pathname === "/me" || pathname === "/welcome" || /^\/(inbox|settings|profile|community)(\/|$)/.test(pathname);
 }
 
 /** The module a club space needs (Arena, Leaderboard: "arena"; Vision: "vision"), or null when every club has it. */

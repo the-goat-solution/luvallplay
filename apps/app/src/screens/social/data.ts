@@ -1,0 +1,195 @@
+// Social's data: account endpoints (a person's Social spans their clubs), so
+// they go to the home API host, as Settings' account calls do. Nothing here
+// is saved on the device for offline use (lib/offline.ts saves only what it
+// names): other people's posts stay on the server.
+//
+// Without access every social.* call answers 404 module_off: social.me's
+// answer is what decides whether anything of Social shows.
+import { useEffect, useState } from "react";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { api } from "../../app.ts";
+import { useClubConfigs, useClubs, useWho } from "../../hooks.tsx";
+import { feedClubParam, socialState, withComments, withKudos, withoutAuthor, withoutPost, type FeedPage, type FeedPages, type Post, type ReportReason, type SocialState } from "./logic.ts";
+
+const noRetryOn = (codes: number[]) => (count: number, err: unknown) => !codes.includes((err as { status?: number }).status ?? 0) && count < 2;
+
+/**
+ * The person's Social: whether they have it, their profile and clubs. Asked
+ * only when one of their clubs has Social on (its config lists the module),
+ * so nobody else's app ever calls a Social endpoint.
+ */
+export function useSocialMe() {
+  const who = useWho();
+  const clubs = useClubs().data?.clubs ?? null;
+  const configs = useClubConfigs(clubs);
+  const anyClub = configs.some((c) => !!c?.modules.includes("social"));
+  const known = clubs !== null && configs.every((c) => c !== null);
+  const query = useQuery({
+    queryKey: ["social", who, "me"],
+    queryFn: ({ signal }) => api.social.me({ signal }),
+    enabled: !!who && anyClub,
+    staleTime: 60_000,
+    retry: noRetryOn([403, 404]),
+  });
+  const state: SocialState = !who ? "off" : anyClub ? socialState(query.data, query.error) : known ? "off" : "loading";
+  return { ...query, state };
+}
+
+type Cursor = { before: string; beforeId: number } | null;
+const pageQuery = (cursor: Cursor) => (cursor ? { before: cursor.before, beforeId: cursor.beforeId } : {});
+
+/** The feed, newest first, a page at a time. `clubs` narrows it to those clubs' spaces (the Home card). */
+export function useFeed(opts: { clubs?: readonly string[]; enabled?: boolean } = {}) {
+  const who = useWho();
+  const club = feedClubParam(opts.clubs);
+  return useInfiniteQuery({
+    queryKey: ["social", who, "feed", club ?? "all"],
+    queryFn: ({ signal, pageParam }) => api.social.feed({ ...pageQuery(pageParam), ...(club ? { club } : {}) }, { signal }),
+    initialPageParam: null as Cursor,
+    getNextPageParam: (last: FeedPage) => last.next,
+    enabled: !!who && club !== null && opts.enabled !== false,
+    staleTime: 30_000,
+    retry: noRetryOn([403, 404]),
+  });
+}
+
+/** One person's posts. */
+export function usePersonPosts(id: string, enabled = true) {
+  const who = useWho();
+  return useInfiniteQuery({
+    queryKey: ["social", who, "person-posts", id],
+    queryFn: ({ signal, pageParam }) => api.social.personPosts({ id }, pageQuery(pageParam), { signal }),
+    initialPageParam: null as Cursor,
+    getNextPageParam: (last: FeedPage) => last.next,
+    enabled: !!who && enabled,
+    retry: noRetryOn([403, 404]),
+  });
+}
+
+export function usePerson(id: string, enabled = true) {
+  const who = useWho();
+  return useQuery({
+    queryKey: ["social", who, "person", id],
+    queryFn: ({ signal }) => api.social.profile({ id }, { signal }).then((r) => r.profile),
+    enabled: !!who && enabled,
+    retry: noRetryOn([403, 404]),
+  });
+}
+
+export function useComments(postId: number, enabled: boolean) {
+  const who = useWho();
+  return useQuery({
+    queryKey: ["social", who, "comments", postId],
+    queryFn: ({ signal }) => api.social.comments({ id: postId }, { signal }).then((r) => r.comments),
+    enabled: !!who && enabled,
+    retry: noRetryOn([403, 404]),
+  });
+}
+
+export function useBlocked(enabled: boolean) {
+  const who = useWho();
+  return useQuery({
+    queryKey: ["social", who, "blocks"],
+    queryFn: ({ signal }) => api.moderation.blocks({ signal }).then((r) => r.blocked),
+    enabled: !!who && enabled,
+    retry: noRetryOn([403, 404]),
+  });
+}
+
+/** Every page of posts this person has open (the feed, Home's card, profiles). */
+function updatePages(qc: QueryClient, who: string | null, f: (d: FeedPages | undefined) => FeedPages | undefined) {
+  for (const kind of ["feed", "person-posts"]) qc.setQueriesData<FeedPages>({ queryKey: ["social", who, kind] }, f);
+}
+
+/** A short tap the hand can feel, where the phone can, unless the person asked for less motion. */
+export function tapFeedback(): void {
+  try {
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    navigator.vibrate?.(12);
+  } catch {
+    // Not allowed here.
+  }
+}
+
+export function useSocialActions() {
+  const who = useWho();
+  const qc = useQueryClient();
+  const refreshAll = () => qc.invalidateQueries({ queryKey: ["social", who] });
+  return {
+    join: useMutation({
+      mutationFn: (v: { displayName: string; visibility: "club" | "everyone"; adultConfirmed: boolean; rulesVersion: string }) => api.social.join(v),
+      onSuccess: () => refreshAll(),
+    }),
+    post: useMutation({
+      mutationFn: (v: { clubId: number; body: string }) => api.social.post(v),
+      onSuccess: () => qc.invalidateQueries({ queryKey: ["social", who, "feed"] }),
+    }),
+    deletePost: useMutation({
+      mutationFn: (id: number) => api.social.deletePost({ id }),
+      onSuccess: (_r, id) => {
+        updatePages(qc, who, (d) => withoutPost(d, id));
+        void qc.invalidateQueries({ queryKey: ["social", who, "feed"] });
+      },
+    }),
+    kudos: useMutation({
+      mutationFn: (v: { post: Post; on: boolean }) => (v.on ? api.social.kudos({ id: v.post.id }) : api.social.unkudos({ id: v.post.id })),
+      onMutate: ({ post, on }) => {
+        if (on) tapFeedback();
+        const kudos = post.kudos + (on && !post.kudosByMe ? 1 : 0) - (!on && post.kudosByMe ? 1 : 0);
+        updatePages(qc, who, (d) => withKudos(d, post.id, { kudos: Math.max(0, kudos), kudosByMe: on }));
+      },
+      onSuccess: (k, { post }) => updatePages(qc, who, (d) => withKudos(d, post.id, k)),
+      onError: (_e, { post }) => updatePages(qc, who, (d) => withKudos(d, post.id, { kudos: post.kudos, kudosByMe: post.kudosByMe })),
+    }),
+    comment: useMutation({
+      mutationFn: (v: { postId: number; body: string }) => api.social.comment({ id: v.postId }, { body: v.body }),
+      onSuccess: (_r, v) => {
+        updatePages(qc, who, (d) => withComments(d, v.postId, 1));
+        void qc.invalidateQueries({ queryKey: ["social", who, "comments", v.postId] });
+      },
+    }),
+    deleteComment: useMutation({
+      mutationFn: (v: { id: number; postId: number }) => api.social.deleteComment({ id: v.id }),
+      onSuccess: (_r, v) => {
+        updatePages(qc, who, (d) => withComments(d, v.postId, -1));
+        void qc.invalidateQueries({ queryKey: ["social", who, "comments", v.postId] });
+      },
+    }),
+    follow: useMutation({
+      mutationFn: (v: { id: string; on: boolean }) => (v.on ? api.social.follow({ id: v.id }) : api.social.unfollow({ id: v.id })),
+      onSuccess: (_r, v) => {
+        void qc.invalidateQueries({ queryKey: ["social", who, "person", v.id] });
+        void qc.invalidateQueries({ queryKey: ["social", who, "feed"] });
+      },
+    }),
+    report: useMutation({
+      mutationFn: (v: { targetType: "post" | "comment" | "profile"; targetId: string | number; reason: ReportReason; details: string | null }) => api.moderation.report(v),
+    }),
+    block: useMutation({
+      mutationFn: (publicId: string) => api.moderation.block({ id: publicId }),
+      onSuccess: (_r, publicId) => {
+        updatePages(qc, who, (d) => withoutAuthor(d, publicId));
+        void refreshAll();
+      },
+    }),
+    unblock: useMutation({
+      mutationFn: (publicId: string) => api.moderation.unblock({ id: publicId }),
+      onSuccess: () => refreshAll(),
+    }),
+  };
+}
+
+/** A refusal's code (the API's error), for the words to show. */
+export function codeOf(err: unknown): string | undefined {
+  return (err as { code?: string } | null)?.code;
+}
+
+/** The time, a minute at a time: "5 min" ages while the screen is open. */
+export function useNow(): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+  return now;
+}

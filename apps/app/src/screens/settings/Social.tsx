@@ -1,0 +1,85 @@
+// Social's part of Settings, only for someone who has Social: the people
+// they blocked (each with Unblock), and where to report a safety concern
+// (Luvallplay's published contact, SAFETY_CONTACT_EMAIL, when the server
+// gives one, and the public child-safety standards page).
+import { useId, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { LoadError } from "../../components/LoadError.tsx";
+import { Icon } from "../../components/Icon.tsx";
+import { useBlocked, useSocialActions, useSocialMe } from "../social/data.ts";
+import { useSocialT } from "../social/words.ts";
+
+export function SocialSettings() {
+  const me = useSocialMe();
+  if (me.state === "off" || me.state === "loading" || me.state === "error") return null;
+  return (
+    <>
+      <BlockedPeople />
+      <SafetyContact contact={me.data?.safetyContact ?? null} />
+    </>
+  );
+}
+
+function BlockedPeople() {
+  const { t, locale } = useSocialT();
+  const id = useId();
+  const blocked = useBlocked(true);
+  const { unblock } = useSocialActions();
+  const [done, setDone] = useState<string | null>(null);
+  return (
+    <section className="card stack" aria-labelledby={id}>
+      <h2 id={id}>{t("settings_blocked")}</h2>
+      {!blocked.data ? (
+        blocked.isError ? <LoadError compact onRetry={() => void blocked.refetch()} /> : <div className="skeleton skeleton-short" aria-busy="true" />
+      ) : blocked.data.length === 0 ? (
+        <>
+          <p className="muted">{t("settings_blocked_none")}</p>
+          <div>
+            <Link to="/community" className="button">{t("settings_blocked_open")}</Link>
+          </div>
+        </>
+      ) : (
+        <ul className="rows">
+          {blocked.data.map((b) => (
+            <li key={b.publicId} className="row">
+              <span className="row-text">
+                <strong>{b.displayName}</strong>
+                <span className="muted small">{t("blocked_since", { date: new Date(b.blockedAt).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" }) })}</span>
+              </span>
+              <button
+                type="button"
+                className="button button-small"
+                disabled={unblock.isPending}
+                onClick={() => unblock.mutate(b.publicId, { onSuccess: () => setDone(t("unblocked_done", { name: b.displayName })) })}
+              >
+                {t("unblock")}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {done && <p className="muted small" role="status">{done}</p>}
+    </section>
+  );
+}
+
+function SafetyContact({ contact }: { contact: string | null }) {
+  const { t, lang } = useSocialT();
+  const id = useId();
+  return (
+    <section className="card stack" aria-labelledby={id}>
+      <h2 id={id} className="icon-title"><Icon name="shield" size={18} />{t("safety_title")}</h2>
+      <p>{t("safety_body")}</p>
+      <div className="actions">
+        {contact && (
+          <a className="button" href={`mailto:${contact}`}>
+            {t("safety_email", { email: contact })}
+          </a>
+        )}
+        <a className="button button-quiet" href={`https://luvallplay.com/${lang}/safety/child-safety`} target="_blank" rel="noopener noreferrer">
+          {t("safety_page")}
+        </a>
+      </div>
+    </section>
+  );
+}

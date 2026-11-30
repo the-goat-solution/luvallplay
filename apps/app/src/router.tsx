@@ -68,9 +68,15 @@ const membership = createRoute({ getParentRoute: () => shell, path: "/membership
 const family = createRoute({ getParentRoute: () => shell, path: "/family", component: lazyRouteComponent(() => import("./screens/Family.tsx")) });
 const visionTrack = createRoute({ getParentRoute: () => shell, path: "/vision/track", component: lazyRouteComponent(() => import("./screens/VisionTrack.tsx")) });
 const visionLabel = createRoute({ getParentRoute: () => shell, path: "/vision/label", component: lazyRouteComponent(() => import("./screens/VisionLabel.tsx")) });
+// The club feed (Social): pages of Home, outside the tab bar, reached from Home's card. Without
+// Social each page goes Home (screens/social/Gate.tsx), as an address the app doesn't have does.
+const community = createRoute({ getParentRoute: () => shell, path: "/community", component: lazyRouteComponent(() => import("./screens/social/Feed.tsx")) });
+const communityJoin = createRoute({ getParentRoute: () => shell, path: "/community/join", component: lazyRouteComponent(() => import("./screens/social/JoinSocial.tsx")) });
+const communityRules = createRoute({ getParentRoute: () => shell, path: "/community/rules", component: lazyRouteComponent(() => import("./screens/social/CommunityRules.tsx")) });
+const communityPerson = createRoute({ getParentRoute: () => shell, path: "/community/people/$id", component: lazyRouteComponent(() => import("./screens/social/SocialProfile.tsx")) });
 const settings = createRoute({ getParentRoute: () => shell, path: "/settings", beforeLoad: () => { throw redirect({ to: "/profile", hash: "settings", replace: true }); } });
 
-const routeTree = root.addChildren([index, signIn, invite, handover, shell.addChildren([home, me, profile, player, arena, leaderboard, vision, visionLabel, visionTrack, settings, welcome, membership, family, inbox, inboxNew, inboxThread])]);
+const routeTree = root.addChildren([index, signIn, invite, handover, shell.addChildren([home, me, profile, player, arena, leaderboard, vision, visionLabel, visionTrack, settings, welcome, membership, family, inbox, inboxNew, inboxThread, community, communityJoin, communityRules, communityPerson])]);
 
 export const router = createRouter({
   routeTree,

@@ -1,0 +1,94 @@
+// One post in the club feed or on a profile: who, where and when; a match's
+// score as the headline, a rank-up, or the person's words; kudos and
+// comments; and the "···" menu (Report and Block, or Delete for your own).
+import { useId, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { OverflowMenu, type MenuItem } from "../../components/OverflowMenu.tsx";
+import { Icon } from "../../components/Icon.tsx";
+import { Comments } from "./Comments.tsx";
+import { useSocialActions } from "./data.ts";
+import { ago, matchLine, personInitials, scoreText, type Post } from "./logic.ts";
+import { useSocialT } from "./words.ts";
+import type { SocialDialogs } from "./Dialogs.tsx";
+
+export function Avatar({ name, size = "md" }: { name: string; size?: "md" | "lg" }) {
+  return (
+    <span className={`social-avatar social-avatar-${size}`} aria-hidden="true">
+      {personInitials(name)}
+    </span>
+  );
+}
+
+export function PostCard({ post, dialogs, showClub, now }: { post: Post; dialogs: SocialDialogs; showClub: boolean; now: number }) {
+  const { t, locale, rank } = useSocialT();
+  const actions = useSocialActions();
+  const [open, setOpen] = useState(false);
+  const titleId = useId();
+  const commentsId = useId();
+  const name = post.author.displayName;
+
+  const menu: MenuItem[] = post.mine
+    ? [{ label: t("delete"), danger: true, onSelect: () => dialogs.confirmDelete({ kind: "post", id: post.id }) }]
+    : [
+        { label: t("report"), onSelect: () => dialogs.report({ type: "post", id: post.id, title: t("report_post"), author: post.author }) },
+        { label: t("block", { name }), danger: true, onSelect: () => dialogs.block(post.author) },
+      ];
+
+  return (
+    <article className={`card stack social-post social-post-${post.kind}`} id={`post-${post.id}`} aria-labelledby={titleId}>
+      <header className="social-post-head">
+        <Avatar name={name} />
+        <span className="row-text">
+          <Link to="/community/people/$id" params={{ id: post.author.publicId }} className="social-name" id={titleId}>
+            {name}
+          </Link>
+          <span className="muted small">
+            {showClub && <>{post.club.name} · </>}
+            <time dateTime={post.createdAt}>{ago(post.createdAt, now, t, locale)}</time>
+          </span>
+        </span>
+        <OverflowMenu label={t("more")} items={menu} />
+      </header>
+
+      {post.kind === "match" && (
+        <div className="social-match">
+          <p className="social-score">{post.match?.score ? scoreText(post.match.score) : t("match_no_score")}</p>
+          <p className="social-match-line">{matchLine(post, t)}</p>
+        </div>
+      )}
+      {post.kind === "rank_up" && (
+        <p className="social-rank icon-line">
+          <Icon name="rankUp" size={22} />
+          <span>{t("rank_up", { who: name, rank: rank(post.rankIndex ?? 0) })}</span>
+        </p>
+      )}
+      {post.photoUrl && <img className="social-photo" src={post.photoUrl} alt="" width={post.photoWidth ?? undefined} height={post.photoHeight ?? undefined} loading="lazy" decoding="async" />}
+      {post.body && <p className="social-body">{post.body}</p>}
+      {post.state === "held" && <p className="notice">{t("state_held")}</p>}
+      {post.state === "hidden" && <p className="notice notice-error">{t("state_hidden")}</p>}
+
+      <div className="social-post-actions">
+        {post.state === "visible" && (
+          <button
+            type="button"
+            className="social-action social-kudos"
+            aria-pressed={post.kudosByMe}
+            aria-label={`${t("kudos_give")} (${t(post.kudos === 1 ? "kudos_count_one" : "kudos_count", { n: post.kudos })})`}
+            disabled={actions.kudos.isPending}
+            onClick={() => actions.kudos.mutate({ post, on: !post.kudosByMe })}
+          >
+            <Icon name="heart" size={20} />
+            <span aria-hidden="true">{post.kudos}</span>
+          </button>
+        )}
+        <button type="button" className="social-action" aria-expanded={open} aria-controls={commentsId} onClick={() => setOpen((o) => !o)}>
+          <Icon name="comment" size={20} />
+          <span>{post.comments === 0 ? t("comments_none_btn") : t(post.comments === 1 ? "comments_one" : "comments_n", { n: post.comments })}</span>
+        </button>
+      </div>
+      <div id={commentsId} hidden={!open}>
+        {open && <Comments post={post} dialogs={dialogs} now={now} />}
+      </div>
+    </article>
+  );
+}

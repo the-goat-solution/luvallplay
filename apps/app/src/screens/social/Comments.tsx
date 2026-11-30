@@ -1,0 +1,75 @@
+// A post's comments, oldest first, and the box to add one. Each comment has
+// the same "···" menu as a post.
+import { useState, type FormEvent } from "react";
+import { Link } from "@tanstack/react-router";
+import { LoadError } from "../../components/LoadError.tsx";
+import { OverflowMenu } from "../../components/OverflowMenu.tsx";
+import { codeOf, useComments, useSocialActions, useSocialMe } from "./data.ts";
+import { ago, errorKey, type Post } from "./logic.ts";
+import { useSocialT } from "./words.ts";
+import type { SocialDialogs } from "./Dialogs.tsx";
+
+export function Comments({ post, dialogs, now }: { post: Post; dialogs: SocialDialogs; now: number }) {
+  const { t, locale } = useSocialT();
+  const comments = useComments(post.id, true);
+  const actions = useSocialActions();
+  const max = useSocialMe().data?.limits.comment ?? 300;
+  const [draft, setDraft] = useState("");
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const body = draft.trim();
+    if (!body) return;
+    actions.comment.mutate({ postId: post.id, body }, { onSuccess: () => setDraft("") });
+  };
+
+  return (
+    <section className="stack social-comments" aria-label={t("comments_title")}>
+      {!comments.data ? (
+        comments.isError ? <LoadError compact onRetry={() => void comments.refetch()} /> : <div className="skeleton social-comments-skeleton" aria-busy="true"><span className="visually-hidden">{t("loading")}</span></div>
+      ) : comments.data.length === 0 ? (
+        <p className="muted small">{t("comments_none")}</p>
+      ) : (
+        <ul className="rows social-comment-list">
+          {comments.data.map((c) => (
+            <li key={c.id} className="row social-comment">
+              <span className="row-text">
+                <span className="small">
+                  <Link to="/community/people/$id" params={{ id: c.author.publicId }} className="social-name">{c.author.displayName}</Link>
+                  <span className="muted"> · <time dateTime={c.createdAt}>{ago(c.createdAt, now, t, locale)}</time></span>
+                </span>
+                <span className="social-comment-body">{c.body}</span>
+                {c.state !== "visible" && <span className="muted small">{t(c.state === "held" ? "state_held" : "state_hidden")}</span>}
+              </span>
+              <OverflowMenu
+                label={t("more")}
+                items={
+                  c.mine
+                    ? [{ label: t("delete"), danger: true, onSelect: () => dialogs.confirmDelete({ kind: "comment", id: c.id, postId: post.id }) }]
+                    : [
+                        { label: t("report"), onSelect: () => dialogs.report({ type: "comment", id: c.id, title: t("report_comment"), author: c.author }) },
+                        { label: t("block", { name: c.author.displayName }), danger: true, onSelect: () => dialogs.block(c.author) },
+                      ]
+                }
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+      {post.state === "visible" && (
+        <form className="social-comment-form" onSubmit={submit}>
+          <label className="field">
+            <span className="visually-hidden">{t("comment_label")}</span>
+            <textarea value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={t("comment_label")} maxLength={max} rows={2} required />
+          </label>
+          {actions.comment.isError && <p className="notice notice-error" role="alert">{t(errorKey(codeOf(actions.comment.error)))}</p>}
+          <div>
+            <button type="submit" className="button button-small" disabled={actions.comment.isPending || !draft.trim()}>
+              {actions.comment.isPending ? t("comment_sending") : t("comment_send")}
+            </button>
+          </div>
+        </form>
+      )}
+    </section>
+  );
+}

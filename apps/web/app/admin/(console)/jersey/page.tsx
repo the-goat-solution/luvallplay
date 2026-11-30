@@ -74,7 +74,7 @@ const nz = (iso: string | null) =>
     : "";
 
 const btn = { padding: "3px 8px", borderRadius: 6, border: "1px solid #ccc", background: "#fff", color: "#333", fontSize: 12 } as const;
-const btnPrimary = { ...btn, border: "1px solid #1a2a4a", background: "#1a2a4a", color: "#fff" } as const;
+const btnPrimary = { ...btn, border: "1px solid var(--primary, #1a2a4a)", background: "var(--primary, #1a2a4a)", color: "var(--on-primary, #fff)" } as const;
 const cell = { padding: "6px 8px", verticalAlign: "top" } as const;
 
 const STATUS_STYLE: Record<string, { bg: string; fg: string; label: string }> = {
@@ -88,7 +88,7 @@ function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div style={{ border: "1px solid #e3e3e3", borderRadius: 8, padding: "10px 14px", minWidth: 120 }}>
       <div style={{ fontSize: 12, color: "#666" }}>{label}</div>
-      <div style={{ fontSize: 20, fontWeight: 700, color: "#1a2a4a" }}>{value}</div>
+      <div style={{ fontSize: 20, fontWeight: 700, color: "var(--primary, #1a2a4a)" }}>{value}</div>
     </div>
   );
 }
@@ -207,7 +207,7 @@ export default async function JerseyAdminPage() {
           <div style={{ marginBottom: 16, display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
             <AdminLink
               href="/admin/jersey/new"
-              style={{ padding: "7px 14px", borderRadius: 7, border: "1px solid #1a2a4a", background: "#1a2a4a", color: "#fff", fontSize: 13, fontWeight: 600, textDecoration: "none", display: "inline-block" }}
+              style={{ padding: "7px 14px", borderRadius: 7, border: "1px solid var(--primary, #1a2a4a)", background: "var(--primary, #1a2a4a)", color: "var(--on-primary, #fff)", fontSize: 13, fontWeight: 600, textDecoration: "none", display: "inline-block" }}
             >
               + Add registration
             </AdminLink>

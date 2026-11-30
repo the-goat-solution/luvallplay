@@ -28,7 +28,7 @@
 // following check it).
 //
 // The cross-club questions go through the database's social_clubs_of
-// (migration 0022), so this works under TENANT_SCOPE=enforce.
+// (migration 0023), so this works under TENANT_SCOPE=enforce.
 import type { SocialVisibility } from "@luvallplay/core/social";
 import { notBlockedSql } from "../moderation/blocks.ts";
 import { notSuspendedSql } from "../moderation/suspensions.ts";

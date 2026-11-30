@@ -1163,9 +1163,13 @@ export async function countArenaActions(playerId: number): Promise<number> {
 // Admin
 // ---------------------------------------------------------------------------
 
-export async function adminResolve(id: number, outcome: "posting" | "accepting" | "void" | "as_entered", reason: string): Promise<void> {
+export type AdminOutcome = "posting" | "accepting" | "void" | "as_entered" | "swap";
+
+export async function adminResolve(id: number, outcome: AdminOutcome, reason: string): Promise<void> {
   const c = await getChallenge(id);
-  if (outcome === "void") {
+  if (outcome === "swap") {
+    await swapScore(c);
+  } else if (outcome === "void") {
     await sql.query(`UPDATE ${T.challenges} SET status = 'void', void_reason = $2 WHERE id = $1;`, [id, reason.trim().slice(0, 300) || "Voided by an admin"]);
   } else if (outcome === "as_entered") {
     await sql.query(`UPDATE ${T.challenges} SET status = 'completed', resolved_by_admin = TRUE, completed_at = coalesce(completed_at, NOW()) WHERE id = $1;`, [id]);
@@ -1181,6 +1185,43 @@ export async function adminResolve(id: number, outcome: "posting" | "accepting" 
   }
   refresh();
   if (outcome !== "void") socialLater(() => postConfirmedMatch(sql, id));
+}
+
+/**
+ * Fixes a score entered the wrong way round (e.g. 21–19 saved as 19–21): the
+ * two pairs' scores trade places and the other pair becomes the winner.
+ * Points are worked out from the records, so they follow on their own; the
+ * four players' stored peak rank is set back to what their points earn now,
+ * so a rank reached only through the wrong win doesn't stay (as in
+ * recalculateAllPoints).
+ */
+async function swapScore(c: ChallengeRow): Promise<void> {
+  if (c.status !== "completed" && c.status !== "disputed") throw new ArenaError("not_swappable");
+  if (c.retiredBy || c.scorePosting === null || c.scoreAccepting === null) throw new ArenaError("not_swappable");
+  if (!c.acceptingPlayers) throw new ArenaError("not_swappable");
+  const { rowCount } = await sql.query(
+    `UPDATE ${T.challenges}
+     SET score_posting = score_accepting, score_accepting = score_posting,
+         status = 'completed', resolved_by_admin = TRUE, completed_at = coalesce(completed_at, NOW())
+     WHERE id = $1 AND status IN ('completed', 'disputed') AND retired_by IS NULL
+       AND score_posting = $2 AND score_accepting = $3;`,
+    [c.id, c.scorePosting, c.scoreAccepting],
+  );
+  // Someone else changed it first (e.g. a second click): leave it as it is.
+  if (!rowCount) return;
+  invalidateWorld();
+  const world = await loadWorld({ skipSync: true });
+  for (const playerId of [...c.postingPlayers, ...c.acceptingPlayers]) {
+    const r = world.ranks.get(playerId);
+    if (!r) continue;
+    const earned = indexForWp(r.wpTotal);
+    await sql.query(
+      `UPDATE ${T.ranks} SET peak_index = $2, seen_index = LEAST(seen_index, $2), updated_at = NOW()
+       WHERE player_id = $1 AND peak_index > $2;`,
+      [playerId, earned],
+    );
+  }
+  invalidateWorld();
 }
 
 export async function countDisputes(): Promise<number> {

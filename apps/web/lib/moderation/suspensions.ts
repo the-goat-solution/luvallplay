@@ -1,5 +1,5 @@
 // Suspensions: a moderator closes Social, the Marketplace, or both to a
-// person (table player_suspensions, migration 0022).
+// person (table player_suspensions, migration 0023).
 //
 // Rules of this file:
 // - Rows are only ever added. The app's database role can't change or delete

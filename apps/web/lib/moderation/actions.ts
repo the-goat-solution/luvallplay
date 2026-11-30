@@ -1,5 +1,5 @@
 // The record of what moderators did (table moderation_actions, migration
-// 0023), shared by Social and the Marketplace.
+// 0024), shared by Social and the Marketplace.
 //
 // Rules of this file:
 // - One row for every action. Rows are only ever added: the app's database

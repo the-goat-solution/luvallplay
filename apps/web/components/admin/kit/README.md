@@ -18,6 +18,7 @@ Use these instead of inline styles, so every page looks and behaves the same.
 | `Badge` | Statuses, in plain words, with a tone |
 | `Notice` | A warning or error on the page |
 | `EmptyState` | An empty list, saying what to do next |
+| `TextField`, `TextAreaField`, `SelectField`, `Field` | A labelled control with an optional `hint` (the same markup as the hand-written `<label className={kit.field}>`, so moving to them changes nothing on screen) |
 | `kit.table` (+ `data-label` on each `td`) | Tables that turn into cards on phones |
 | `kit.btn` / `btnSecondary` / `btnDanger` | Buttons and button-looking links |
 | `SubmitButton` with `confirmMessage` | Any action that changes or removes something |
@@ -31,3 +32,9 @@ Use these instead of inline styles, so every page looks and behaves the same.
 5. Human words only: no env var names, file paths, raw status codes or ISO dates. Developer details live on System check.
 6. Feedback comes back as a toast (`?toast=` / `?toastError=`, read once by the frame). Errors on the page use `Notice`; empty lists use `EmptyState`.
 7. Everything works one-handed on a phone: 44px tap targets, tables become cards, nothing scrolls sideways.
+
+## Inline styles only go down
+
+`tests/admin-kit.test.ts` counts the `style={{…}}` objects in the admin. A page
+you touch moves its styles into the kit; lower `INLINE_STYLES_ALLOWED` in the
+same change. The number can never go up.

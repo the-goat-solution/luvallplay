@@ -1,6 +1,6 @@
 import { clubClock } from "./club";
 import { db, sql } from "./database";
-import { addDays } from "./db";
+import { addDays, membershipDayOfDateSql } from "./db";
 import { getClubToday } from "./dates";
 
 // Club shop: the jersey now, more merchandise later. Nothing here is
@@ -449,7 +449,7 @@ export async function cashHoldUntil(email: string): Promise<{ until: Date; playD
        UNION ALL
        SELECT s.date AS d FROM sessions s JOIN memberships m
          ON lower(trim(m.email)) = $1 AND m.status = 'active'
-        AND m.day = CASE EXTRACT(DOW FROM s.date) WHEN 5 THEN 'friday' WHEN 3 THEN 'wednesday' END
+        AND m.day = ${membershipDayOfDateSql("s.date")}
         AND m.period_start <= s.date AND (m.period_end >= s.date OR (m.recurring AND NOT m.cancel_at_period_end))
        WHERE s.date >= $2::date AND s.date <= $3::date AND s.google_event_id IS NOT NULL
      ) x;`,

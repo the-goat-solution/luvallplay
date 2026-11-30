@@ -1,11 +1,12 @@
 import { sql } from "./database";
+import { clubShortName } from "./club-brand";
 
 // Photos players share from their profile. Approved photos join the main
 // site Gallery pool. Every upload is checked by Google Cloud Vision
 // SafeSearch first (lib/photo-moderation.ts); anything unchecked or doubtful
 // waits for an admin, and blocked photos never appear anywhere public.
 //
-// A photo also says what it is for (`purpose`, migration 0024): the Gallery
+// A photo also says what it is for (`purpose`, migration 0025): the Gallery
 // (every photo shared from a profile), a Social post or a Marketplace
 // listing. Everything about the Gallery here (the public pool, "my photos",
 // the 20 a day, a player's own delete, featuring) reads Gallery photos only.
@@ -159,7 +160,7 @@ export async function listGalleryPhotos(limit = 300): Promise<GalleryPhoto[]> {
       thumbUrl: r.thumb_url as string,
       originalUrl: r.original_url as string,
       caption: (r.caption as string | null) ?? null,
-      credit: (r.credit as string) || "Three Wolves",
+      credit: (r.credit as string) || clubShortName(),
       featured: Boolean(r.featured),
     }));
   } catch (err) {

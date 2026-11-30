@@ -9,7 +9,7 @@ import { langs, loadLang, pickLang, translator, type Lang, type T } from "./lib/
 import type { Prefs } from "./lib/store.ts";
 import { resolveMode, type Mode } from "./lib/theme.ts";
 import { withProductRules } from "./lib/modules.ts";
-import { windowClass, type WindowClass } from "./lib/window-class.ts";
+import { navFor, windowClass, type NavKind, type WindowClass } from "./lib/window-class.ts";
 
 export type ClubConfig = ResponseOf<"clubs.config">;
 export type Club = ResponseOf<"clubs.list">["clubs"][number];
@@ -145,6 +145,17 @@ export function useWindowClass(): WindowClass {
       return () => window.removeEventListener("resize", onChange);
     },
     () => windowClass(window.innerWidth),
+  );
+}
+
+/** The navigation for this window and screen (lib/window-class.ts navFor). */
+export function useNavKind(): NavKind {
+  return useSyncExternalStore(
+    (onChange) => {
+      window.addEventListener("resize", onChange);
+      return () => window.removeEventListener("resize", onChange);
+    },
+    () => navFor(window.innerWidth, { width: window.screen?.width ?? 0, height: window.screen?.height ?? 0 }),
   );
 }
 

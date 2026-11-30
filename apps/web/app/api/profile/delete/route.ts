@@ -1,3 +1,4 @@
+import { clubShortName } from "@/lib/club-brand";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getPlayerFromRequest } from "@/lib/player-auth";
@@ -10,6 +11,7 @@ import { db } from "@/lib/admin-access";
 import { sql } from "@/lib/database";
 import { errorLabel, forgetSocial } from "@/lib/social/data-rights";
 import { isLastOwner } from "@/lib/admin-roles";
+import { forgetAppleSignIn } from "@/lib/app-apple";
 import { forgetPushDevices } from "@/lib/app-push";
 
 const bodySchema = z.object({ confirm: z.literal("DELETE") });
@@ -40,10 +42,11 @@ export async function POST(request: Request) {
   // Once more, now that no request of theirs can sign in: anything sent while the account was going.
   await forgetSocial(sql, player.id, { carry: false }).catch((err) => console.error(`[profile] second Social sweep failed: ${errorLabel(err)}`));
   await forgetPushDevices(player.id, { all: true });
+  await forgetAppleSignIn(player.id);
   await sendAdminAlertEmail({
     subject: `Account deleted: ${player.email}`,
     heading: "A player deleted their account",
-    lines: [`${player.firstName} ${player.lastName} (${player.email}) deleted their Three Wolves account. Their payment records are kept.`],
+    lines: [`${player.firstName} ${player.lastName} (${player.email}) deleted their ${clubShortName()} account. Their payment records are kept.`],
   }).catch((err) => console.error("[profile] delete alert failed:", err));
   const response = NextResponse.json({ ok: true });
   clearPlayerCookies(response);

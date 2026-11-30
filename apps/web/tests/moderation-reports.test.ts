@@ -1,6 +1,6 @@
 // Social plan, Task 2b: reports (lib/moderation/reports.ts), their sealing
 // (seal.ts), the evidence kept for child-safety reports, the append-only
-// action log (actions.ts) and migration 0023's tables. Against a real
+// action log (actions.ts) and migration 0024's tables. Against a real
 // Postgres, with two clubs, once as the database owner (TENANT_SCOPE=off) and
 // once as the app's role for one club (TENANT_SCOPE=enforce). Made-up people
 // only.

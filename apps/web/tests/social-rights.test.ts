@@ -30,12 +30,12 @@ const key = () => randomBytes(32).toString("base64");
 type TxClient = { query: (text: string, params?: unknown[]) => Promise<{ rows: Record<string, unknown>[]; command?: string }>; release(destroy?: Error | boolean): void };
 type TestDb = { query: (text: string, params?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }>; connect: () => Promise<TxClient> };
 
-// Every table a migration from 0022 on creates (Social, moderation, and whatever comes next: the Marketplace's
+// Every table a migration from 0023 on creates (Social, moderation, and whatever comes next: the Marketplace's
 // tables are searched the day their migration lands, with nothing to add here), read from the migrations themselves.
 const MIGRATIONS = new URL("../../../packages/db/migrations/", import.meta.url);
 const TABLES = fs
   .readdirSync(MIGRATIONS)
-  .filter((f) => /^\d{4}_.*\.sql$/.test(f) && Number(f.slice(0, 4)) >= 22)
+  .filter((f) => /^\d{4}_.*\.sql$/.test(f) && Number(f.slice(0, 4)) >= 23)
   .sort()
   .flatMap((f) => [...fs.readFileSync(new URL(f, MIGRATIONS), "utf8").matchAll(/^CREATE TABLE (?:IF NOT EXISTS )?(?:public\.)?"?([a-z_0-9]+)"?/gm)].map((m) => m[1]));
 // Sealed columns, and how each opens: the search reads inside them too.

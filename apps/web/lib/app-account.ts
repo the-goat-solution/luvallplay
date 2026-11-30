@@ -5,6 +5,7 @@ import { audit, db as adminDb } from "./admin-access";
 import { createHandoff, getAccess, hasAdminAccess, isLastOwner, isStepUpFresh } from "./admin-roles";
 import { endPlayerArena } from "./arena-db";
 import type { AppSession } from "./app-api";
+import { forgetAppleSignIn } from "./app-apple";
 import { forgetPushDevices } from "./app-push";
 import { sql } from "./database";
 import { deletePlayerAccount, setPlayerAvatar } from "./player-db";
@@ -98,6 +99,7 @@ export async function deleteAccount(player: AppSession["player"]): Promise<{ ok:
   // Once more, now that no request of theirs can sign in: anything sent while the account was going.
   await forgetSocial(sql, player.id, { carry: false }).catch((err) => console.error(`[app-api] second Social sweep failed: ${errorLabel(err)}`));
   await forgetPushDevices(player.id, { all: true });
+  await forgetAppleSignIn(player.id);
   refreshLeaderboard();
   await sendAdminAlertEmail({
     subject: `Account deleted: ${player.email}`,

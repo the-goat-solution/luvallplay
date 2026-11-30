@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { Notice, PageHeader, Section, kit } from "@/components/admin/kit";
+import { Notice, PageHeader, Section, TextAreaField, TextField, kit } from "@/components/admin/kit";
 import { SubmitButton } from "@/components/admin/SubmitButton";
 import adminStyles from "@/components/admin/admin.module.css";
 import { audit, requireAdminActor } from "@/lib/admin-access";
@@ -15,6 +15,8 @@ import {
 import { PRICES, SESSION_CAPACITY, type PlanId } from "@/lib/constants";
 import type { CmsPricingPlan } from "@/lib/pricing-plans";
 import { clubCurrencyCode, weekdayName } from "@/lib/club-brand";
+import { DEFAULT_ROUNDS, MAX_ROUNDS } from "@/lib/mini-game";
+import { getDefaultRoundsSetting, saveDefaultRounds } from "@/lib/mini-game-setup";
 
 // Admin → Settings: the club's business config, moved out of Sanity into the
 // database (Phase 2 PR 6). Pricing plans (names, descriptions, prices,
@@ -85,6 +87,7 @@ async function savePlan(formData: FormData) {
 const settingsSchema = z.object({
   maxCasualSpots: z.union([z.literal(""), z.coerce.number().int().min(1).max(200)]),
   bookingLockDays: z.union([z.literal(""), z.coerce.number().int().min(0).max(365)]),
+  miniGameRounds: z.union([z.literal(""), z.coerce.number().int().min(1, "Mini game rounds: at least 1").max(MAX_ROUNDS, `Mini game rounds: at most ${MAX_ROUNDS}`)]).optional(),
 });
 
 async function saveSettings(formData: FormData) {
@@ -97,7 +100,9 @@ async function saveSettings(formData: FormData) {
   const lock = parsed.data.bookingLockDays === "" ? null : parsed.data.bookingLockDays;
   await saveClubSetting("max_casual_spots", spots, actor);
   await saveClubSetting("booking_lock_days", lock, actor);
-  await audit(ctx, { action: "settings.club_saved", target: "club_settings", meta: { max_casual_spots: spots, booking_lock_days: lock } });
+  const rounds = parsed.data.miniGameRounds === "" || parsed.data.miniGameRounds === undefined ? null : parsed.data.miniGameRounds;
+  await saveDefaultRounds(rounds, actor);
+  await audit(ctx, { action: "settings.club_saved", target: "club_settings", meta: { max_casual_spots: spots, booking_lock_days: lock, mini_game_rounds: rounds } });
   revalidatePath("/");
   revalidatePath(PATH);
   back("toast", "Settings saved.");
@@ -111,18 +116,18 @@ function PlanForm({ plan }: { plan: CmsPricingPlan & { sort: number } }) {
       <input type="hidden" name="planId" value={plan.planId} />
       <h3 style={{ margin: "0 0 8px", fontSize: 15 }}>{planLabel(plan.planId)}</h3>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 10 }}>
-        <label className={kit.field}>Name (English)<input name="nameEn" defaultValue={loc(plan.name, "en")} className={kit.input} /></label>
-        <label className={kit.field}>Name (Vietnamese)<input name="nameVi" defaultValue={loc(plan.name, "vi")} className={kit.input} /></label>
-        <label className={kit.field}>Description (English)<input name="descEn" defaultValue={loc(plan.description, "en")} className={kit.input} /></label>
-        <label className={kit.field}>Description (Vietnamese)<input name="descVi" defaultValue={loc(plan.description, "vi")} className={kit.input} /></label>
-        <label className={kit.field}>Period label (English)<input name="periodEn" defaultValue={loc(plan.periodLabel, "en")} className={kit.input} /></label>
-        <label className={kit.field}>Period label (Vietnamese)<input name="periodVi" defaultValue={loc(plan.periodLabel, "vi")} className={kit.input} /></label>
-        <label className={kit.field}>Price ({clubCurrencyCode()})<input name="price" inputMode="decimal" defaultValue={plan.priceNzd ?? ""} placeholder={String(PRICES[plan.planId])} className={kit.input} /></label>
-        <label className={kit.field}>Stripe price id<input name="stripePriceId" defaultValue={plan.stripePriceId ?? ""} placeholder="price_…" className={kit.input} /></label>
-        <label className={kit.field}>Order<input name="sort" inputMode="numeric" defaultValue={plan.sort} className={kit.input} /></label>
+        <TextField label="Name (English)" name="nameEn" defaultValue={loc(plan.name, "en")} />
+        <TextField label="Name (Vietnamese)" name="nameVi" defaultValue={loc(plan.name, "vi")} />
+        <TextField label="Description (English)" name="descEn" defaultValue={loc(plan.description, "en")} />
+        <TextField label="Description (Vietnamese)" name="descVi" defaultValue={loc(plan.description, "vi")} />
+        <TextField label="Period label (English)" name="periodEn" defaultValue={loc(plan.periodLabel, "en")} />
+        <TextField label="Period label (Vietnamese)" name="periodVi" defaultValue={loc(plan.periodLabel, "vi")} />
+        <TextField label={<>Price ({clubCurrencyCode()})</>} name="price" inputMode="decimal" defaultValue={plan.priceNzd ?? ""} placeholder={String(PRICES[plan.planId])} />
+        <TextField label="Stripe price id" name="stripePriceId" defaultValue={plan.stripePriceId ?? ""} placeholder="price_…" />
+        <TextField label="Order" name="sort" inputMode="numeric" defaultValue={plan.sort} />
         <label style={{ alignSelf: "end" }}><input type="checkbox" name="featured" defaultChecked={Boolean(plan.featured)} /> Featured</label>
-        <label className={kit.field}>Features, one per line (English)<textarea name="featuresEn" rows={5} defaultValue={(plan.features ?? []).map((f) => f.en ?? "").join("\n")} className={kit.input} /></label>
-        <label className={kit.field}>Features, one per line (Vietnamese)<textarea name="featuresVi" rows={5} defaultValue={(plan.features ?? []).map((f) => f.vi ?? "").join("\n")} className={kit.input} /></label>
+        <TextAreaField label="Features, one per line (English)" name="featuresEn" rows={5} defaultValue={(plan.features ?? []).map((f) => f.en ?? "").join("\n")} />
+        <TextAreaField label="Features, one per line (Vietnamese)" name="featuresVi" rows={5} defaultValue={(plan.features ?? []).map((f) => f.vi ?? "").join("\n")} />
       </div>
       <p style={{ color: "#666", fontSize: 12, margin: "6px 0" }}>Empty fields use the site&apos;s built-in text. The Stripe price id is used only when the matching STRIPE_PRICE_* setting isn&apos;t set in Vercel.</p>
       <SubmitButton className={kit.btn}>Save {planLabel(plan.planId)}</SubmitButton>
@@ -134,6 +139,7 @@ export default async function SettingsPage() {
   const plans = await listPricingPlansForAdmin();
   const spots = await loadClubSetting<number>("max_casual_spots");
   const lock = await loadClubSetting<number>("booking_lock_days");
+  const rounds = { value: await getDefaultRoundsSetting() };
   return (
     <div className={adminStyles.page}>
       <PageHeader title="Pricing & settings" subtitle="Pricing plans and session settings. These used to be edited in Sanity; they now live here." />
@@ -145,8 +151,19 @@ export default async function SettingsPage() {
         <>
           <Section title="Session settings">
             <form action={saveSettings} style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "end" }}>
-              <label className={kit.field}>Players per session (casual spots = this minus members)<input name="maxCasualSpots" inputMode="numeric" defaultValue={spots.value ?? ""} placeholder={String(SESSION_CAPACITY)} className={kit.input} /></label>
-              <label className={kit.field}>Booking lock (days)<input name="bookingLockDays" inputMode="numeric" defaultValue={lock.value ?? ""} className={kit.input} /></label>
+              <TextField label="Players per session (casual spots = this minus members)" name="maxCasualSpots" inputMode="numeric" defaultValue={spots.value ?? ""} placeholder={String(SESSION_CAPACITY)} />
+              <TextField label="Booking lock (days)" name="bookingLockDays" inputMode="numeric" defaultValue={lock.value ?? ""} />
+              <TextField
+                label={<>Mini game rounds (games per player, 1–{MAX_ROUNDS})</>}
+                hint="The default for each mini game day; change one day on Admin → Play days."
+                name="miniGameRounds"
+                type="number"
+                min={1}
+                max={MAX_ROUNDS}
+                inputMode="numeric"
+                defaultValue={rounds.value ?? ""}
+                placeholder={String(DEFAULT_ROUNDS)}
+              />
               <SubmitButton className={kit.btn}>Save settings</SubmitButton>
             </form>
           </Section>

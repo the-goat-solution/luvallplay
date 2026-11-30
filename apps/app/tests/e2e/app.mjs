@@ -50,6 +50,8 @@ let api;
 before(async () => {
   // The API allows this origin, exactly as APP_ORIGINS will in production.
   process.env.APP_ORIGINS = APP;
+  // The players' app address (cutover B2 and B4): the website hands members over to this app, and player emails link here.
+  process.env.PLAYER_APP_URL = APP;
   // Juniors is hidden platform-wide (Phase 3b ships dark). The test server offers it, as a preview would;
   // it stays off for the club until a journey switches it on (the Family journeys).
   process.env.JUNIORS_AVAILABILITY = "available";
@@ -273,9 +275,9 @@ describe("APP · the Luvallplay frame and the club's look (decision AM)", () => 
     assert.deepEqual(await look(page), { primary: COURT_GREEN, look: "luvallplay", mode: "light", lang: "en" });
     assert.equal(await page.evaluate(() => localStorage.getItem("lp.token")), null);
     assert.equal((await fetch(`${api}/auth/session`, { headers: { Authorization: `Bearer ${token}` } })).status, 401, "the session ended on the server too");
-    // Signed out means signed out: the app's screens send you to sign-in.
+    // Signed out means signed out: the app's screens send you to sign-in, which then opens the screen asked for (cutover B3).
     await page.goto(`${APP}/settings`);
-    await page.waitForURL(`${APP}/signin`);
+    await page.waitForURL(`${APP}/signin?next=%2Fsettings`);
     assert.deepEqual(problems, [], "no console errors (CSP, CORS) on the way");
     await context.close();
   });
@@ -3261,13 +3263,14 @@ describe("APP · accessibility and the page's rules", () => {
 // pages only behind feature flags (Device Posture and Viewport Segments), so
 // the fold is emulated here in Chromium (DevTools' display features); the
 // sizes are the displays' in points (outer about 466 × 678, inner 951 × 669
-// opened like a book). A compact window keeps the bottom bar (a rail there
-// squeezes the page); the inner display has the rail, as any window 600px+. A last check on a real device is still worth doing.
+// opened like a book). The outer display has the side bar on its trailing
+// edge, icons only, as Apple's apps do there; Split View keeps the bottom bar;
+// the inner display has the rail, as any window 600px+. A last check on a real device is still worth doing.
 describe("APP · iPhone Duo", () => {
   const FOLD = 24;
   const POSES = [
-    // The outer display and Split View are compact windows: the bottom bar, so the page keeps its width.
-    { name: "outer display", viewport: { width: 466, height: 678 }, nav: "bar" },
+    // The outer display: the side bar (icons only, trailing edge). Split View, a compact window narrower than its screen: the bottom bar.
+    { name: "outer display", viewport: { width: 466, height: 678 }, nav: "side" },
     { name: "outer display, sideways", viewport: { width: 678, height: 466 }, nav: "rail" },
     { name: "inner display", viewport: { width: 951, height: 669 }, nav: "rail" },
     { name: "inner display, upright", viewport: { width: 669, height: 951 }, nav: "rail" },
@@ -3290,6 +3293,141 @@ describe("APP · iPhone Duo", () => {
     await cdp.send("Emulation.setDisplayFeaturesOverride", { features: [p.fold] });
     await cdp.send("Emulation.setDevicePostureOverride", { posture: { type: "folded" } }).catch(() => {});
   }
+
+  test("APP-DUO-SIDE · the outer display, as Apple's apps and Instagram: the logo heading the page, the bell and picture in a capsule below the status corner, the tabs in a capsule at the bottom right; a held tab shows its name", async () => {
+    // Two outer displays: no insets reported (as a browser), and iPhone Duo's own as iOS reports it
+    // (458 × 667pt, the status in an 83pt column on the right, the home indicator below):
+    // the capsules sit in that column, centred under the status, as Apple's apps and Instagram.
+    const DEVICES = [
+      { name: "no insets", size: { width: 466, height: 678 }, insets: null },
+      { name: "iPhone Duo", size: { width: 458, height: 667 }, insets: { top: 0, right: 83, bottom: 21, left: 0 } },
+    ];
+    let OUTER = DEVICES[0].size;
+    let INSETS = null;
+    const withInsets = async (context, page) => {
+      if (!INSETS) return;
+      const cdp = await context.newCDPSession(page);
+      await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: INSETS });
+    };
+    const shots = process.env.E2E_SHOTS;
+    const box = (page, sel) => page.locator(sel).first().boundingBox();
+    const check = async (page, where) => {
+      const problems = [];
+      assert.equal(await page.locator(".shell").getAttribute("data-nav"), "side", where);
+      // No top bar: the head is the page's own, with the club's logo at the top left.
+      const head = await page.evaluate(() => getComputedStyle(document.querySelector(".shell-head")).backgroundColor);
+      if (!/rgba\(0, 0, 0, 0\)|transparent/.test(head)) problems.push(`${where}: the head has a bar (${head})`);
+      const logo = await box(page, ".shell-head .club-logo, .shell-head .mark, .shell-head svg");
+      if (!logo || logo.x > 40 || logo.y > 80) problems.push(`${where}: no logo at the top left (${JSON.stringify(logo)})`);
+      // The two capsules on the trailing edge: actions below the status corner, tabs at the bottom, apart.
+      const actions = await box(page, ".top-actions");
+      const tabs = await box(page, ".shell-nav");
+      if (OUTER.width - (actions.x + actions.width) > 24 || OUTER.width - (tabs.x + tabs.width) > 24) problems.push(`${where}: a capsule isn't on the right edge`);
+      if (actions.y < 160) problems.push(`${where}: the bell and picture are in the status corner (top ${actions.y})`);
+      if (OUTER.height - (tabs.y + tabs.height) > 32) problems.push(`${where}: the tabs aren't at the bottom (${JSON.stringify(tabs)})`);
+      if (actions.y + actions.height > tabs.y - 8) problems.push(`${where}: the capsules touch`);
+      if (tabs.width > 72 || actions.width > 72) problems.push(`${where}: a capsule is too wide`);
+      if (INSETS) {
+        // In the status column, centred under the status; the page stops at the column's edge.
+        const centre = OUTER.width - INSETS.right / 2;
+        for (const [what, b] of [["the bell and picture", actions], ["the tabs", tabs]]) {
+          if (Math.abs(b.x + b.width / 2 - centre) > 3) problems.push(`${where}: ${what} not centred in the status column (${b.x + b.width / 2} vs ${centre})`);
+        }
+        const main = await box(page, ".shell-main");
+        const pad = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector(".shell-main")).paddingRight));
+        if (Math.abs(main.x + main.width - pad - (OUTER.width - INSETS.right)) > 1) problems.push(`${where}: the page doesn't stop at the status column (${main.x + main.width - pad})`);
+      }
+      // Nothing of the page under the capsules' column; no sideways scroll.
+      const left = Math.min(actions.x, tabs.x);
+      const under = await page.evaluate((l) => [...document.querySelectorAll(".shell-main .card, .shell-main button, .shell-main a, .shell-main h1")].filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.right > l - 2; }).map((el) => el.textContent.trim().slice(0, 20)), left);
+      if (under.length) problems.push(`${where}: under the capsules: ${under.slice(0, 3).join(" | ")}`);
+      if ((await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)) > 1) problems.push(`${where}: scrolls sideways`);
+      // Over the floodlit stage the capsule wears the stage's own (the club's dark) colours.
+      const colours = await page.evaluate(() => {
+        const stage = document.querySelector(".stage");
+        const nav = document.querySelector(".shell-nav");
+        return stage ? { stage: getComputedStyle(stage).getPropertyValue("--primary").trim(), nav: getComputedStyle(nav).getPropertyValue("--primary").trim() } : null;
+      });
+      if (colours && colours.stage !== colours.nav) problems.push(`${where}: the tabs' colour ${colours.nav} isn't the stage's ${colours.stage}`);
+      return problems;
+    };
+    const problems = [];
+    for (const device of DEVICES) {
+    OUTER = device.size;
+    INSETS = device.insets;
+    for (const scheme of ["light", "dark"]) {
+      const { context } = await signedIn(PEOPLE.member.email, { viewport: OUTER, screen: OUTER, hasTouch: true, isMobile: true, deviceScaleFactor: 2, colorScheme: scheme });
+      const page = await context.newPage();
+      await withInsets(context, page);
+      const errors = watch(page);
+      try {
+        for (const [route, ready] of [["/home", ME_READY], ["/arena", '[data-screen="nav_arena"][data-state="ready"]'], ["/leaderboard", '[data-screen="nav_leaderboard"][data-state="ready"]'], ["/vision", '[data-screen="nav_vision"][data-state="ready"]'], ["/profile", PROFILE_READY], ["/inbox", ".thread-link, .inbox-empty, [data-screen='inbox']"]]) {
+          await page.goto(`${APP}${route}`);
+          await page.waitForSelector(ready);
+          await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))));
+          problems.push(...(await check(page, `${route} (${device.name}, ${scheme})`)));
+          if (shots) await page.screenshot({ path: path.join(shots, `duo-outer-${device.insets ? "device" : "plain"}-${scheme}${route.replace(/\//g, "-")}.png`) });
+        }
+        if (scheme === "light") {
+          // Every tab a 44pt target, icons only, its name still there for screen readers; the current one filled.
+          await page.goto(`${APP}/home`);
+          await page.waitForSelector(ME_READY);
+          const tabs = page.locator(".shell-nav .tab");
+          for (let i = 0; i < (await tabs.count()); i++) {
+            const b = await tabs.nth(i).boundingBox();
+            if (b.width < 44 || b.height < 44) problems.push(`tab ${i}: ${b.width} × ${b.height}`);
+            if ((await tabs.nth(i).locator(".tab-label").boundingBox()).width > 1) problems.push(`tab ${i}: shows its label`);
+            if (!(await tabs.nth(i).locator(".tab-label").textContent()).trim()) problems.push(`tab ${i}: no name for screen readers`);
+          }
+          const current = await page.locator('.shell-nav .tab[aria-current="page"]').evaluate((el) => getComputedStyle(el).backgroundColor);
+          if (/rgba\(0, 0, 0, 0\)/.test(current)) problems.push("the current tab isn't filled");
+          // Hold Leaderboard: its name beside it, to the left; lifting hides it; a tap opens it.
+          const lb = page.locator(".shell-nav .tab", { hasText: "Leaderboard" });
+          await lb.dispatchEvent("pointerdown", { pointerType: "touch", isPrimary: true });
+          await page.waitForTimeout(700);
+          const peek = lb.locator(".tab-peek");
+          if (!(await peek.isVisible())) problems.push("a held tab shows no name");
+          else {
+            const pb = await peek.boundingBox();
+            const nb = await box(page, ".shell-nav");
+            if (pb.x + pb.width > nb.x || pb.x < 0) problems.push(`the name isn't beside the capsule: ${JSON.stringify(pb)}`);
+            if (shots) await page.screenshot({ path: path.join(shots, `duo-outer-${device.insets ? "device" : "plain"}-light-held.png`) });
+          }
+          await lb.dispatchEvent("pointerup", { pointerType: "touch", isPrimary: true });
+          if (await peek.isVisible()) problems.push("the name stays after lifting");
+          await lb.tap();
+          await page.waitForURL(`${APP}/leaderboard`);
+          // Large text: the capsules keep their size and place; the page still fits.
+          await page.goto(`${APP}/home`);
+          await page.waitForSelector(ME_READY);
+          await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+          problems.push(...(await check(page, "/home at 200% text")));
+        }
+        problems.push(...errors.map((e) => `${device.name}, ${scheme}: ${e}`));
+      } finally {
+        await context.close();
+      }
+    }
+    }
+    OUTER = DEVICES[0].size;
+    INSETS = null;
+    // A near-square screen too short for both capsules: the bell and the picture stay in the head's row, the tabs at the bottom right.
+    const SQUARE = { width: 466, height: 560 };
+    const sq = await signedIn(PEOPLE.member.email, { viewport: SQUARE, screen: SQUARE, hasTouch: true, isMobile: true });
+    const sp = await sq.context.newPage();
+    try {
+      await sp.goto(`${APP}/home`);
+      await sp.waitForSelector(ME_READY);
+      assert.equal(await sp.locator(".shell").getAttribute("data-nav"), "side");
+      const actions = await box(sp, ".top-actions");
+      const tabs = await box(sp, ".shell-nav");
+      if (actions.y > 80) problems.push(`near-square: the bell and picture should be in the head (${actions.y})`);
+      if (actions.y + actions.height > tabs.y) problems.push("near-square: overlap");
+    } finally {
+      await sq.context.close();
+    }
+    assert.deepEqual(problems, []);
+  });
 
   test("APP-DUO · each pose: no sideways scroll, the tabs where Apple puts bars, 44px targets, nothing on the fold, a dialog on one half, and axe", async () => {
     const problems = [];
@@ -3351,5 +3489,316 @@ describe("APP · iPhone Duo", () => {
       await context.close();
     }
     assert.deepEqual(problems, []);
+  });
+});
+
+// The cutover's fixes (phase-4-cutover.md §3): B3 the screen asked for, B2 the
+// handover from the website, and the small gaps (the Arena tab's count, the
+// Leaderboard's board in the address, the club's website, the shop's photos
+// and size guide).
+describe("APP · the cutover's fixes", () => {
+  test("CUT1 · B3: a screen opened signed out opens after the code", async () => {
+    const context = await browser.newContext({ viewport: PHONE, serviceWorkers: "block" });
+    const page = await context.newPage();
+    const problems = watch(page);
+    try {
+      await page.goto(`${APP}/inbox`);
+      await page.waitForURL(`${APP}/signin?next=%2Finbox`);
+      // Someone who hasn't just asked for a code in another journey (the per-email limits stay on).
+      await page.getByLabel("Email").fill(PEOPLE.admin.email);
+      await page.getByRole("button", { name: "Send my code" }).click();
+      await page.getByLabel(/code/i).first().fill(await outboxCode(PEOPLE.admin.email));
+      await page.getByRole("button", { name: /Sign in|Verify/ }).click();
+      await page.waitForURL(`${APP}/inbox`);
+      assert.deepEqual(problems, []);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("CUT2 · B2: signed in on the website, the app opens signed in at the screen asked for; the token works once", async () => {
+    const webToken = await sessionToken(PEOPLE.member.email);
+    const context = await browser.newContext({ viewport: PHONE, serviceWorkers: "block" });
+    await context.addCookies([{ name: "tw_player", value: webToken, url: env.base }]);
+    const page = await context.newPage();
+    const problems = watch(page);
+    try {
+      const hops = [];
+      page.on("framenavigated", (f) => f === page.mainFrame() && hops.push(f.url()));
+      await page.goto(`${env.base}/app-handover?to=${encodeURIComponent("/leaderboard")}`);
+      await page.waitForURL(`${APP}/leaderboard`);
+      await page.waitForSelector('[data-screen="nav_leaderboard"][data-state="ready"]');
+      const handoverHop = hops.find((u) => u.startsWith(`${APP}/handover`));
+      assert.ok(handoverHop, `through the app's /handover: ${hops.join(" → ")}`);
+      assert.equal(new URL(handoverHop).search, "", "the token is never in the query string");
+      const token = new URL(handoverHop).hash.match(/t=([^&]+)/)[1];
+      assert.equal(await page.evaluate(() => location.hash), "", "and leaves the address");
+      assert.ok(await page.evaluate(() => localStorage.getItem("lp.token")), "the app has its own session");
+
+      // The same link again, in a fresh app: refused, so the app's sign-in, keeping the screen.
+      const again = await browser.newContext({ viewport: PHONE, serviceWorkers: "block" });
+      const p2 = await again.newPage();
+      await p2.goto(`${APP}/handover#t=${token}&to=%2Fleaderboard`);
+      await p2.waitForURL(`${APP}/signin?next=%2Fleaderboard`);
+      await again.close();
+      assert.deepEqual(problems, []);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("CUT3 · the Arena tab's red count: a team-up request to answer", async () => {
+    const act = async (token, body) => {
+      const r = await fetch(`${api}/clubs/three-wolves/arena`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const json = await r.json();
+      if (!r.ok) throw new Error(`${body.action}: ${r.status} ${json.error}`);
+      return json;
+    };
+    const cora = await signedIn(PEOPLE.coach.email);
+    const pete = await signedIn(PEOPLE.player.email);
+    for (const t of [cora.token, pete.token]) await act(t, { action: "pair_leave" }).catch(() => {});
+    const page = await cora.context.newPage();
+    const problems = watch(page);
+    try {
+      await page.goto(`${APP}/home`);
+      await page.waitForSelector(ME_READY);
+      const arenaTab = page.locator(".shell-nav .tab", { hasText: "Arena" });
+      assert.equal(await arenaTab.locator(".tab-badge").count(), 0, "nothing waiting yet");
+      const { code } = await act(cora.token, { action: "pair_code" });
+      await act(pete.token, { action: "pair_enter", code: code.code });
+      await page.reload();
+      await page.waitForSelector(ME_READY);
+      await arenaTab.locator(".tab-badge").waitFor({ timeout: 15000 });
+      assert.equal((await arenaTab.locator(".tab-badge").textContent()).trim(), "1");
+      assert.match(await arenaTab.textContent(), /1 waiting for you/, "named for screen readers");
+      assert.deepEqual(problems, []);
+    } finally {
+      await act(pete.token, { action: "pair_cancel" }).catch(() => {});
+      await cora.context.close();
+      await pete.context.close();
+    }
+  });
+
+  test("CUT4 · the Leaderboard's board is in the address: kept on reload, Back steps back", async () => {
+    const { context } = await signedIn(PEOPLE.member.email);
+    const page = await context.newPage();
+    const problems = watch(page);
+    const READY = '[data-screen="nav_leaderboard"][data-state="ready"]';
+    try {
+      await page.goto(`${APP}/leaderboard`);
+      await page.waitForSelector(READY);
+      await page.getByRole("button", { name: "Quarter", exact: true }).click();
+      await page.waitForURL(/\/leaderboard\?period=quarter$/);
+      await page.locator(".chip-button", { hasText: "Play days" }).click();
+      await page.waitForURL(/period=quarter/);
+      await page.waitForURL(/source=play/);
+      await page.reload();
+      await page.waitForSelector(READY);
+      assert.equal(await page.getByRole("button", { name: "Quarter", exact: true }).getAttribute("aria-pressed"), "true");
+      await page.waitForFunction(() => document.querySelector(".chip-button[aria-pressed='true']")?.textContent === "Play days");
+      await page.goBack();
+      await page.goBack();
+      await page.waitForURL(`${APP}/leaderboard`);
+      assert.equal(await page.getByRole("button", { name: "All time" }).getAttribute("aria-pressed"), "true");
+      await page.goto(`${APP}/leaderboard?period=decade&source=secret`);
+      await page.waitForSelector(READY);
+      assert.equal(await page.getByRole("button", { name: "All time" }).getAttribute("aria-pressed"), "true", "an unknown board is the default");
+      assert.deepEqual(problems, []);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("CUT5 · My profile: a row back to the club's website", async () => {
+    const { context } = await signedIn(PEOPLE.member.email);
+    const base = await realConfig();
+    await serveJson(context, `${api}/clubs/three-wolves/config`, () => ({ ...base, club: { ...base.club, webUrl: "https://club.example" } }));
+    const page = await context.newPage();
+    try {
+      await page.goto(`${APP}/profile`);
+      const row = page.locator('[data-entry="website"]');
+      await row.waitFor();
+      assert.equal(await row.getAttribute("href"), "https://club.example/");
+      assert.equal(await row.getAttribute("target"), "_blank");
+      assert.match(await row.textContent(), /Three Wolves.*website/);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("CUT6 · the shop: a photo full screen (‹ › and Escape), and the size guide for the fit chosen", async () => {
+    const shop = await seedShop(db);
+    await db.query(`UPDATE shop_products SET images = $2, size_chart_men = $3 WHERE id = $1`, [shop.product, JSON.stringify(["https://img.example/tee-1.png", "https://img.example/tee-2.png"]), "https://img.example/chart-men.png"]);
+    const { context } = await signedIn(PEOPLE.player.email);
+    const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==", "base64");
+    await context.route("https://img.example/**", (route) => route.fulfill({ status: 200, contentType: "image/png", body: png }));
+    const page = await context.newPage();
+    const problems = watch(page);
+    try {
+      await page.goto(`${APP}/me`);
+      await page.waitForSelector(ME_READY);
+      const tee = page.locator("article.product", { hasText: "E2E Tee" });
+      await tee.waitFor();
+      const opener = tee.getByRole("button", { name: "View photo 2 larger" });
+      await opener.click();
+      const viewer = page.locator("dialog.photo-viewer[open]");
+      await viewer.waitFor();
+      assert.match(await viewer.locator(".viewer-count").textContent(), /2 \/ 2/);
+      await viewer.getByRole("button", { name: "Next photo" }).click();
+      await page.waitForFunction(() => document.querySelector(".viewer-count")?.textContent?.includes("1 / 2"));
+      const box = await viewer.boundingBox();
+      assert.ok(box.width >= PHONE.width - 1 && box.height >= PHONE.height - 1, `full screen: ${JSON.stringify(box)}`);
+      await page.keyboard.press("Escape");
+      await viewer.waitFor({ state: "detached" });
+      assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "View photo 2 larger", "focus back on the photo");
+
+      await tee.getByRole("button", { name: "Size guide" }).click();
+      const guide = page.getByRole("dialog", { name: "Size guide" });
+      await guide.waitFor();
+      assert.equal(await guide.locator("img.size-chart").getAttribute("src"), "https://img.example/chart-men.png");
+      await guide.getByRole("button", { name: "Close" }).click();
+      await tee.getByRole("button", { name: "Women's", exact: true }).click();
+      await tee.getByRole("button", { name: "Size guide" }).click();
+      await page.getByRole("dialog", { name: "Size guide" }).getByText("Size guide coming soon").waitFor();
+      assert.deepEqual(problems, []);
+    } finally {
+      await context.close();
+      await shop.undo();
+    }
+  });
+});
+
+describe("APP · Sign in with Apple (build plan §4.8, step 12)", () => {
+  /**
+   * A stand-in for the iOS (or Android) store app's shell: what Capacitor puts
+   * on the page, with a SignInWithApple plugin that answers as `answer` says
+   * and records what it was asked.
+   */
+  async function storeApp(context, platform, answer) {
+    await context.addInitScript(
+      ({ platform, answer }) => {
+        window.__appleAsked = [];
+        const plugins = {};
+        if (answer) {
+          plugins.SignInWithApple = {
+            authorize: async (options) => {
+              window.__appleAsked.push(options);
+              if (answer === "cancel") throw Object.assign(new Error("Closed by the person."), { code: "canceled" });
+              if (answer === "fail") throw Object.assign(new Error("Sign in with Apple didn't finish."), { code: "failed" });
+              return { identityToken: "eyJhbGciOiJSUzI1NiIsImtpZCI6IngifQ.e30.c2lnbmF0dXJl", authorizationCode: "c0de", givenName: "Mia", familyName: "Tran" };
+            },
+          };
+        }
+        window.Capacitor = { isNativePlatform: () => true, getPlatform: () => platform, Plugins: plugins };
+      },
+      { platform, answer },
+    );
+  }
+  /** Counts the app's calls to auth.methods; `apple` set: answers it as a server set up for Apple would. */
+  async function methods(context, apple) {
+    const seen = { calls: 0 };
+    await context.route(`${api}/auth/methods`, async (route) => {
+      if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
+      seen.calls++;
+      if (apple === undefined) return route.fallback();
+      return route.fulfill({ status: 200, headers: { ...CORS, "content-type": "application/json", "cache-control": "no-store" }, body: JSON.stringify({ apple }) });
+    });
+    return seen;
+  }
+  const emailReady = (page) => page.getByRole("button", { name: "Send my code" }).waitFor();
+
+  test("APP-APPLE1 · only the iOS store app, and only when the server is set up: a browser and Android never ask; this server isn't set up, so no button", async () => {
+    for (const [name, platform, apple] of [["a browser", null, true], ["the Android app", "android", true], ["the iOS app without the plugin", "ios-no-plugin", true], ["the iOS app, server not set up", "ios", undefined]]) {
+      const context = await browser.newContext({ viewport: PHONE, serviceWorkers: "block" });
+      if (platform === "ios-no-plugin") await storeApp(context, "ios", null);
+      else if (platform) await storeApp(context, platform, "cancel");
+      const seen = await methods(context, apple);
+      const page = await context.newPage();
+      const problems = watch(page);
+      await page.goto(`${APP}/signin`);
+      await emailReady(page);
+      if (platform === "ios") await page.waitForResponse((r) => r.url().endsWith("/auth/methods") && r.request().method() === "GET");
+      await page.waitForTimeout(300);
+      assert.equal(await page.locator('[data-signin="apple"]').count(), 0, name);
+      assert.equal(seen.calls, platform === "ios" ? 1 : 0, `${name}: asks the server only in the iOS app`);
+      assert.deepEqual(problems, [], name);
+      await context.close();
+    }
+  });
+
+  test("APP-APPLE2 · the button as Apple asks: above the email, as tall, as wide and as round as Send my code; black on light, white on dark, Apple's logo and the system font; in Vietnamese Apple's own words", async () => {
+    const dir = process.env.E2E_SHOTS;
+    if (dir) mkdirSync(dir, { recursive: true });
+    for (const [colorScheme, locale, viewport, wide] of [["light", "en-NZ", PHONE], ["dark", "en-NZ", PHONE], ["light", "vi-VN", PHONE], ["light", "en-NZ", { width: 320, height: 568 }], ["dark", "en-NZ", { width: 466, height: 678 }], ["light", "vi-VN", { width: 320, height: 568 }, "wide font"]]) {
+      const context = await browser.newContext({ viewport, colorScheme, locale, serviceWorkers: "block", deviceScaleFactor: dir ? 2 : 1 });
+      await storeApp(context, "ios", "cancel");
+      await methods(context, true);
+      const page = await context.newPage();
+      const problems = watch(page);
+      // A system font wider than Apple's (as on a Linux machine): the title still fits on one line.
+      // Added to the app's own stylesheet (the page's CSP allows no inline style).
+      if (wide) {
+        await context.route(/\/assets\/index-[^/]+\.css$/, async (route) => {
+          const response = await route.fetch();
+          return route.fulfill({ response, body: `${await response.text()}\n.button-apple { font-family: "DejaVu Sans", sans-serif !important; }` });
+        });
+      }
+      await page.goto(`${APP}/signin`);
+      const apple = page.locator('[data-signin="apple"]');
+      await apple.waitFor();
+      const label = locale === "vi-VN" ? "Đăng nhập bằng Apple" : "Sign in with Apple";
+      assert.equal((await apple.innerText()).trim(), label);
+      const email = page.locator('form button[type="submit"]');
+      const [a, e] = [await apple.boundingBox(), await email.boundingBox()];
+      assert.ok(a.y < e.y, "above the email sign-in, so nobody scrolls to find it");
+      assert.equal(Math.round(a.height), Math.round(e.height), "as tall");
+      assert.equal(Math.round(a.width), Math.round(e.width), "as wide");
+      assert.ok(a.height >= 44, "Apple's minimum height");
+      assert.ok(a.y + a.height <= viewport.height, `on screen without scrolling at ${viewport.width}×${viewport.height}`);
+      const style = await apple.evaluate((el) => {
+        const s = getComputedStyle(el);
+        return { bg: s.backgroundColor, fg: s.color, radius: s.borderTopLeftRadius, font: s.fontFamily, size: parseFloat(s.fontSize), height: el.getBoundingClientRect().height };
+      });
+      const emailRadius = await email.evaluate((el) => getComputedStyle(el).borderTopLeftRadius);
+      assert.equal(style.radius, emailRadius, "the same corners");
+      assert.deepEqual([style.bg, style.fg], colorScheme === "dark" ? ["rgb(255, 255, 255)", "rgb(0, 0, 0)"] : ["rgb(0, 0, 0)", "rgb(255, 255, 255)"], colorScheme);
+      if (!wide) assert.match(style.font, /^-apple-system, system-ui/);
+      // Apple's title is about 43% of the height; where it doesn't fit (a narrow phone, a wide font) it gets smaller, never wraps.
+      assert.ok(style.size / style.height <= 0.45 && style.size / style.height >= 0.25, `the title's size for the height (${style.size}/${style.height})`);
+      assert.ok(await apple.locator("span").evaluate((el) => el.scrollWidth <= el.clientWidth + 1), "the title fits on one line, whole");
+      assert.equal(await apple.locator("svg path").count(), 1, "Apple's logo");
+      assert.equal(await apple.locator("svg").getAttribute("aria-hidden"), "true", "the name says it, the logo is decoration");
+      if (dir) await page.screenshot({ path: `${dir}/signin-apple-${colorScheme}-${locale}-${viewport.width}${wide ? "-wide" : ""}.png`, fullPage: true });
+      assert.deepEqual(problems, []);
+      await context.close();
+    }
+  });
+
+  test("APP-APPLE3 · closing Apple's sheet says nothing; a failure and a server that isn't set up say so calmly, and the email sign-in still works", async () => {
+    for (const answer of ["cancel", "fail", "token"]) {
+      const context = await browser.newContext({ viewport: PHONE, serviceWorkers: "block" });
+      await storeApp(context, "ios", answer);
+      await methods(context, true);
+      const page = await context.newPage();
+      await page.goto(`${APP}/signin`);
+      const apple = page.locator('[data-signin="apple"]');
+      await apple.click();
+      const asked = await page.evaluate(() => window.__appleAsked);
+      assert.equal(asked.length, 1);
+      assert.match(asked[0].nonce, /^[0-9a-f]{64}$/, "Apple is given the nonce's SHA-256");
+      if (answer === "cancel") {
+        await page.waitForFunction(() => !document.querySelector('[data-signin="apple"]').disabled);
+        assert.equal(await page.locator(".notice-error").count(), 0, "a cancel isn't an error");
+      } else {
+        // "token": the real server is asked, and isn't set up for Apple: it says so (404 not_available).
+        const words = answer === "fail" ? "Sign in with Apple didn't work this time" : "Sign in with Apple isn't available right now";
+        await page.locator(".notice-error", { hasText: words }).waitFor();
+        assert.equal(await apple.isEnabled(), true, "can try again");
+      }
+      assert.equal(await page.evaluate(() => localStorage.getItem("lp.token")), null, "nobody signed in");
+      await page.getByLabel("Email").fill(PEOPLE.member.email);
+      assert.equal(await page.getByRole("button", { name: "Send my code" }).isEnabled(), true, "the email sign-in is untouched");
+      await context.close();
+    }
   });
 });

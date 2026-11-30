@@ -152,29 +152,36 @@
     {
       "idx": 21,
       "version": "7",
-      "when": 1795723284958,
-      "tag": "0021_players_contact_sealed",
+      "when": 1796009649103,
+      "tag": "0021_club_plan_ids",
       "breakpoints": true
     },
     {
       "idx": 22,
       "version": "7",
-      "when": 1795770019447,
-      "tag": "0022_social_moderation",
+      "when": 1796023464711,
+      "tag": "0022_players_contact_sealed",
       "breakpoints": true
     },
     {
       "idx": 23,
       "version": "7",
-      "when": 1795770759979,
-      "tag": "0023_moderation_reports",
+      "when": 1796023901772,
+      "tag": "0023_social_moderation",
       "breakpoints": true
     },
     {
       "idx": 24,
       "version": "7",
-      "when": 1795773018388,
-      "tag": "0024_player_photos_purpose",
+      "when": 1796023902772,
+      "tag": "0024_moderation_reports",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796023903772,
+      "tag": "0025_player_photos_purpose",
       "breakpoints": true
     }
   ]

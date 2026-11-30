@@ -723,7 +723,7 @@ describe("posts, comments, kudos, the feed and automatic posts", { skip: !BASE_U
         assert.deepEqual(profile, (await rows(`SELECT id FROM social_posts WHERE author_id = $1 ORDER BY created_at DESC, id DESC`, [PETE])).map((r) => Number(r.id)));
       });
 
-      test("the feed's query walks the indexes of 0022 in order: no sort, and the cursor is an index condition", async () => {
+      test("the feed's query walks the indexes of 0023 in order: no sort, and the cursor is an index condition", async () => {
         await everyone();
         await rawPost(PETE, 1);
         // Enough rows that the planner has a reason to choose.

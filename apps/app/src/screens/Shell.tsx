@@ -1,18 +1,19 @@
 // The signed-in app: the club's look, its name and logo, the navigation for
 // the window's size, the club switcher, and the screen for the current tab.
-import { lazy, Suspense, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "@tanstack/react-router";
-import { storage, store } from "../app.ts";
+import { apiForClub, storage, store } from "../app.ts";
+import { arenaActionCount, badgeText } from "../lib/arena-badge.ts";
 import { platformOf, storeLinks, storeToOffer } from "../lib/get-app.ts";
 import { countOpen } from "../lib/app-opens.ts";
 import { LuvallplayMark, Notice, OnLuvallplay, Splash, useLook } from "../Frame.tsx";
-import { ClubScopeProvider, useClubConfigs, useClubs, useCurrentClub, useLang, usePrefs, useSession, useT, useWho, useWindowClass, type Club, type ClubConfig } from "../hooks.tsx";
+import { ClubScopeProvider, useClubConfigs, useClubs, useCurrentClub, useLang, useNavKind, usePrefs, useSession, useT, useWho, useWindowClass, type Club, type ClubConfig } from "../hooks.tsx";
 import { isHomePath, moduleForPath, spaceClub, tabForPath, titleKeyForPath, visibleTabs, visibleTabsAcross, type TabId } from "../lib/nav.ts";
 import { translator } from "../lib/messages.ts";
+import { applyTheme } from "../lib/theme.ts";
 import { ClubBadge } from "../components/ClubTag.tsx";
 import { Icon, type IconName } from "../components/Icon.tsx";
 import { useUnread } from "./me/data.ts";
-import { navKind } from "../lib/window-class.ts";
 import { focus } from "../lib/focus.ts";
 import { online } from "../lib/offline.ts";
 import { skipToken, useQuery } from "@tanstack/react-query";
@@ -126,6 +127,34 @@ function MatchPill({ slug, who, t }: { slug: string | null; who: string | null; 
   );
 }
 
+/**
+ * The Arena tab's red count (lib/arena-badge.ts). On the Arena, from the board
+ * its screen polls (read only, never fetched here). Elsewhere, its own read
+ * once a minute and on return: a key of its own, so it isn't kept offline as
+ * the board is and never stands in for the Arena screen's own answer.
+ */
+function useArenaCount(club: Club | null, who: string | null, on: boolean, onArena: boolean): number {
+  const slug = club?.slug ?? null;
+  const shown = useQuery<ArenaState>({ queryKey: ["arena", slug, who], queryFn: skipToken });
+  const away = useQuery<ArenaState>({
+    queryKey: ["arena-count", slug, who],
+    queryFn: ({ signal }) => apiForClub(club?.apiBase).arena.state({ club: club!.slug }, { signal }),
+    enabled: on && !onArena && !!club && !!who,
+    staleTime: 60_000,
+    refetchInterval: 60_000,
+    // A count that can't load is left out quietly; no retries.
+    retry: false,
+  });
+  if (!on) return 0;
+  return arenaActionCount(onArena ? (shown.data ?? away.data) : (away.data ?? shown.data));
+}
+
+/** The screens drawn on the floodlit stage (components/Stage.tsx). */
+const STAGE_PATHS = /^\/(arena|leaderboard|vision)(\/|$)/;
+
+/** How long a press on a side-bar icon is held before its name shows (Apple's long press is about half a second). */
+const HOLD_MS = 450;
+
 const GetTheApp = lazy(() => import("../components/GetTheApp.tsx"));
 
 /** On a phone's browser, every fifth open, once the store app is live: offer it (lib/get-app.ts). */
@@ -163,7 +192,30 @@ export function Shell() {
   const clubsQuery = useClubs();
   const lang = useLang();
   const cls = useWindowClass();
+  const nav = useNavKind();
+  const side = nav === "side";
+  // The side bar shows icons only: holding one shows its name, as Apple's own apps do on iPhone Duo (lifting opens it).
+  const [peek, setPeek] = useState<TabId | null>(null);
+  const holdTimer = useRef<number | undefined>(undefined);
+  const hold = (id: TabId) =>
+    side
+      ? {
+          onPointerDown: (e: React.PointerEvent) => {
+            if (e.pointerType === "mouse") return;
+            window.clearTimeout(holdTimer.current);
+            holdTimer.current = window.setTimeout(() => setPeek(id), HOLD_MS);
+          },
+          onPointerUp: () => { window.clearTimeout(holdTimer.current); setPeek(null); },
+          onPointerCancel: () => { window.clearTimeout(holdTimer.current); setPeek(null); },
+          onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+        }
+      : {};
   const { pathname } = useLocation();
+  // On the side layout the head and the capsules float over the page: over the floodlit stage
+  // (Arena, Leaderboard, Vision: components/Stage.tsx, always dark) they take its dark look.
+  const overStage = side && STAGE_PATHS.test(pathname);
+  const headRef = useRef<HTMLElement>(null);
+  const navRef = useRef<HTMLElement>(null);
   const navigate = useNavigate();
 
   // Signed out (here, on another tab's 401, or the token was refused): back to sign-in.
@@ -187,6 +239,23 @@ export function Shell() {
   const space = multi && !home ? spaceClub(list, modulesOf, prefs.club, moduleForPath(pathname)) : null;
   const scopeClub = multi ? space : current;
   const config = multi ? (space ? configOf(space) : null) : currentConfig;
+  // On the side layout the head and the tab capsule float over the page. Over the floodlit
+  // stage (Arena, Leaderboard, Vision: always dark) they wear the club's dark look, as the
+  // stage itself does (components/Stage.tsx); elsewhere the page's own. After every render:
+  // the elements only exist once the shell is up.
+  const stageTheme = config?.theme ?? null;
+  useLayoutEffect(() => {
+    for (const el of [headRef.current, navRef.current]) {
+      if (!el) continue;
+      if (overStage) {
+        el.setAttribute("data-look-scope", "");
+        applyTheme(el, stageTheme, "dark");
+      } else if (el.hasAttribute("data-look-scope")) {
+        applyTheme(el, null, "dark");
+        for (const a of ["data-look-scope", "data-theme", "data-look", "data-theme-vars"]) el.removeAttribute(a);
+      }
+    }
+  });
   const t = useT(config);
   // The tab's title names the screen, and a new screen takes the focus (so a
   // screen reader starts at its content, not at the tab that was tapped).
@@ -218,6 +287,7 @@ export function Shell() {
   // The Arena's "your match is on" pill: the club whose Arena would open.
   const arenaClub = multi ? spaceClub(list, modulesOf, prefs.club, "arena") : current;
   const arenaOn = !!arenaClub && !!(multi ? configOf(arenaClub) : currentConfig)?.modules.includes("arena");
+  const arenaCount = useArenaCount(arenaClub ?? null, who, arenaOn, pathname.startsWith("/arena"));
   useEffect(() => {
     if (gone) void navigate({ to: "/home", replace: true });
   }, [gone, navigate]);
@@ -232,9 +302,9 @@ export function Shell() {
   const screen = waiting ? <Splash /> : <Suspense fallback={<Splash />}>{gone ? null : <Outlet />}</Suspense>;
 
   return (
-    <div className="shell" data-tabs={noClub ? "none" : undefined} data-window-class={cls} data-nav={navKind(cls)} data-focus={focused ? "on" : undefined}>
+    <div className="shell" data-tabs={noClub ? "none" : undefined} data-window-class={cls} data-nav={nav} data-focus={focused ? "on" : undefined}>
       <a className="skip-link" href="#main">{t("skip_to_content")}</a>
-      <header className="shell-head" data-space={multi ? (home ? "home" : "club") : undefined}>
+      <header ref={headRef} className="shell-head" data-space={multi ? (home ? "home" : "club") : undefined}>
         {multi && home ? (
           <p className="space-title">
             <LuvallplayMark size={30} brand />
@@ -251,13 +321,20 @@ export function Shell() {
         <TopActions clubs={clubs} t={t} />
       </header>
       {!noClub && (
-        <nav className="shell-nav" aria-label={t("nav_label")}>
+        <nav ref={navRef} className="shell-nav" aria-label={t("nav_label")}>
           <ul>
             {tabs.map((tab) => (
               <li key={tab.id}>
-                <Link to={tab.path} className="tab" activeProps={{ "aria-current": "page" }}>
+                <Link to={tab.path} className="tab" activeProps={{ "aria-current": "page" }} data-peek={peek === tab.id ? "" : undefined} {...hold(tab.id)}>
                   <Icon name={TAB_ICON[tab.id]} />
-                  <span>{tabLabel(tab)}</span>
+                  <span className="tab-label">{tabLabel(tab)}</span>
+                  {side && <span className="tab-peek" aria-hidden="true">{tabLabel(tab)}</span>}
+                  {tab.id === "arena" && arenaCount > 0 && (
+                    <>
+                      <span className="badge tab-badge" aria-hidden="true">{badgeText(arenaCount)}</span>
+                      <span className="visually-hidden">{t("nav_arena_waiting", { n: arenaCount })}</span>
+                    </>
+                  )}
                 </Link>
               </li>
             ))}

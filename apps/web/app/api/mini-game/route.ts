@@ -1,7 +1,8 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { createDraw, getMiniGameState, lockScore } from "@/lib/mini-game-db";
-import { drawTeams } from "@/lib/mini-game-roster";
+import { previewNight } from "@/lib/mini-game-roster";
+import { getMiniGameSetup } from "@/lib/mini-game-setup";
 import { checkRateLimit, getClientIp } from "@/lib/security";
 
 export const dynamic = "force-dynamic";
@@ -52,15 +53,17 @@ export async function POST(request: Request) {
 
   if (!process.env.POSTGRES_URL) return unavailable();
 
-  // Sample teams for preview mode, drawn by the real tier rules but never
-  // saved, and only before the official draw: once teams exist, everyone
+  // A sample night for preview mode, drawn by the real tier rules but never
+  // saved, and only before the official draw: once a draw exists, everyone
   // gets the live game (409 + current state) instead.
   if (body.action === "preview") {
     const state = await getMiniGameState();
     if (state.draw) {
       return NextResponse.json(state, { status: 409, headers: NO_STORE });
     }
-    return NextResponse.json({ teams: drawTeams() }, { headers: NO_STORE });
+    const setup = await getMiniGameSetup();
+    if (setup.players.length < 4) return NextResponse.json({ error: "Not enough players" }, { status: 422, headers: NO_STORE });
+    return NextResponse.json({ matches: previewNight(setup.players, setup.rounds) }, { headers: NO_STORE });
   }
 
   if (body.action !== "score" && !passwordMatches(body.password)) {
@@ -71,9 +74,11 @@ export async function POST(request: Request) {
   }
 
   switch (body.action) {
-    case "draw":
-      await createDraw();
-      return stateResponse();
+    case "draw": {
+      const result = await createDraw();
+      // 422: fewer than 4 players on the mini game day's list.
+      return stateResponse(result === "too-few" ? 422 : 200);
+    }
 
     case "score": {
       const result = await lockScore(

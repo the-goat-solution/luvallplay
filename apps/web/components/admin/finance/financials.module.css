@@ -12,7 +12,7 @@
   --green-bg: #ecfdf3;
   --red: #b42318;
   --red-bg: #fef3f2;
-  --navy: #1a2a4a; /* the admin kit navy: one navy across admin */
+  --navy: var(--primary, #1a2a4a); /* the admin kit navy: one navy across admin */
 
   color: var(--ink);
   font-size: 14px;
@@ -147,7 +147,7 @@
 
 .segmentActive {
   background: var(--navy);
-  color: #fff;
+  color: var(--on-primary, #fff);
 }
 
 .segmentReceived.segmentActive {
@@ -231,7 +231,7 @@
 .buttonPrimary {
   border: 1px solid var(--navy);
   background: var(--navy);
-  color: #fff;
+  color: var(--on-primary, #fff);
 }
 
 .buttonGhost {
@@ -616,7 +616,7 @@
 
 .extLink {
   font-size: 12px;
-  color: #1e5a8a;
+  color: var(--primary, #1e5a8a);
   white-space: nowrap;
 }
 
@@ -643,7 +643,7 @@
   font: inherit;
   font-size: 12px;
   font-weight: 600;
-  color: #1e5a8a;
+  color: var(--primary, #1e5a8a);
   cursor: pointer;
   text-decoration: none;
   border-radius: 5px;

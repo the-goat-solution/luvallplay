@@ -1,4 +1,4 @@
-// Social plan, Task 4 (the photo groundwork, lane H): migration 0024's
+// Social plan, Task 4 (the photo groundwork, lane H): migration 0025's
 // `purpose` column, the Gallery's reads that must not see a post's photo
 // (lib/photos-db.ts), and the account's own photo path for posts and
 // listings (lib/social/photos.ts). Against a real Postgres, with two clubs,
@@ -189,7 +189,7 @@ describe("photos for posts and listings", { skip: !BASE_URL && !REQUIRE_DB ? "se
     await root.end();
   });
 
-  test("0024: every photo so far is a Gallery photo; the purpose is one of three; only a Gallery photo needs the Gallery's consent", async () => {
+  test("0025: every photo so far is a Gallery photo; the purpose is one of three; only a Gallery photo needs the Gallery's consent", async () => {
     assert.deepEqual(await rows(`SELECT purpose, count(*)::int AS n FROM player_photos GROUP BY 1`), [{ purpose: "gallery", n: 10 }]);
     const column = (await rows(`SELECT column_default, is_nullable FROM information_schema.columns WHERE table_name = 'player_photos' AND column_name = 'purpose'`))[0];
     assert.deepEqual(column, { column_default: "'gallery'::text", is_nullable: "NO" });
@@ -205,7 +205,7 @@ describe("photos for posts and listings", { skip: !BASE_URL && !REQUIRE_DB ? "se
     assert.deepEqual(await rows(`SELECT policyname FROM pg_policies WHERE tablename = 'player_photos'`), [{ policyname: "tenant_isolation" }]);
   });
 
-  test("0024: a photo's purpose never changes; one file is one photo for posts and listings; one photo is in at most one post", async () => {
+  test("0025: a photo's purpose never changes; one file is one photo for posts and listings; one photo is in at most one post", async () => {
     try {
       // Not even the owner can move a photo between the Gallery and a post.
       for (const [id, to] of [[1, "social"], [1, "market"]] as const) await assert.rejects(admin.query(`UPDATE player_photos SET purpose = $2 WHERE id = $1`, [id, to]), /purpose cannot be changed/);

@@ -24,7 +24,7 @@
 .nextDate {
   font-size: 20px;
   font-weight: 800;
-  color: #1a2a4a;
+  color: var(--primary, #1a2a4a);
 }
 
 .nextMeta {
@@ -65,8 +65,8 @@
 
 .primary {
   padding: 0 16px;
-  background: #1a2a4a;
-  color: #fff;
+  background: var(--primary, #1a2a4a);
+  color: var(--on-primary, #fff);
 }
 
 .chip {
@@ -80,7 +80,7 @@
 
 .chip:hover,
 .quickLink:hover {
-  border-color: #1a2a4a;
+  border-color: var(--primary, #1a2a4a);
 }
 
 .todo {
@@ -111,7 +111,7 @@
   align-items: center;
   justify-content: center;
   background: #eef2f7;
-  color: #1a2a4a;
+  color: var(--primary, #1a2a4a);
   font-weight: 800;
   font-size: 15px;
 }
@@ -129,7 +129,7 @@
 
 .todoAction {
   padding: 0 12px;
-  color: #1a2a4a;
+  color: var(--primary, #1a2a4a);
   background: #f3f5f8;
 }
 
@@ -148,7 +148,7 @@
   min-height: 48px;
   border: 1px solid #dfe3ea;
   background: #fafbfc;
-  color: #1a2a4a;
+  color: var(--primary, #1a2a4a);
   white-space: normal;
 }
 

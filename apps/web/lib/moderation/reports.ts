@@ -1,6 +1,6 @@
 // Reports: a person tells the moderators about a profile, a post or a
 // comment (later a listing or a question). Shared by Social and the
-// Marketplace. Table content_reports, migration 0023.
+// Marketplace. Table content_reports, migration 0024.
 //
 // Rules of this file:
 // - A target is loaded through the same gate the reporter would view it

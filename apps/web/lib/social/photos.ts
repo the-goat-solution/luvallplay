@@ -1,7 +1,7 @@
 // Photos for Social posts and Marketplace listings.
 //
 // They are rows of player_photos, like a Gallery photo, with their own
-// `purpose` ('social' or 'market', migration 0024). The same image check
+// `purpose` ('social' or 'market', migration 0025). The same image check
 // reads every one (lib/photo-moderation.ts) and a held one waits in the same
 // admin review (Admin → Photos). What differs from the Gallery's photos
 // (lib/photos-service.ts):

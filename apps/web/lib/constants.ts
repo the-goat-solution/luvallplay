@@ -15,6 +15,8 @@ export const CLUB_NAME = "Three Wolves Badminton Club";
 export const CLUB_SHORT_NAME = "Three Wolves";
 export const CLUB_SLUG = "three-wolves";
 export const CLUB_LOCALE = "en-NZ";
+// The ISO country the club is in: the built-in value of its `country` setting.
+export const CLUB_COUNTRY = "NZ";
 // Where the club is, as its emails' footers say it, and the inbox people can write to.
 export const CLUB_PLACE = "Christchurch, NZ";
 export const CLUB_CONTACT_EMAIL = "threewolvesbadminton@gmail.com";

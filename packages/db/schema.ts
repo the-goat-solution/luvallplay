@@ -542,7 +542,8 @@ export const memberships = pgTable("memberships", {
 	recurring: boolean().default(true).notNull(),
 	stripe_payment_intent_id: text(),
 	last_renewal_invoice_id: text(),
-	day: text().default('friday').notNull(),
+	// The club's membership day; no default (0021: it was Three Wolves' 'friday').
+	day: text().notNull(),
 	renewal_token: text(),
 	renewal_reminder_sent_at: timestamp({ withTimezone: true, mode: 'string' }),
 	renewal_of: integer(),
@@ -621,7 +622,7 @@ export const player_photos = pgTable("player_photos", {
 	safesearch: jsonb(),
 	caption: text(),
 	featured: boolean().default(false).notNull(),
-	// The "share this in the Gallery" tick. Empty only for a post's or a listing's photo (0024).
+	// The "share this in the Gallery" tick. Empty only for a post's or a listing's photo (0025).
 	consent_at: timestamp({ withTimezone: true, mode: 'string' }),
 	reviewed_at: timestamp({ withTimezone: true, mode: 'string' }),
 	reviewed_by: text(),
@@ -629,12 +630,12 @@ export const player_photos = pgTable("player_photos", {
 	deleted_at: timestamp({ withTimezone: true, mode: 'string' }),
 	// Phase 3 step 2: the club that owns the row. Nullable with a default until step 10.
 	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull().references(() => tenants.id, { onDelete: "restrict" }),
-	// 0024: what the photo is for. Only 'gallery' photos join the Gallery.
+	// 0025: what the photo is for. Only 'gallery' photos join the Gallery.
 	purpose: text().default('gallery').notNull(),
 }, (table) => [
 	index("player_photos_player_idx").using("btree", table.player_id.asc().nullsLast(), table.created_at.desc().nullsFirst()),
 	index("player_photos_status_idx").using("btree", table.status.asc().nullsLast(), table.created_at.desc().nullsFirst()),
-	// 0024: one stored file is one photo, for posts and listings (not the Gallery's rows).
+	// 0025: one stored file is one photo, for posts and listings (not the Gallery's rows).
 	uniqueIndex("player_photos_file_key").using("btree", table.display_url.asc().nullsLast()).where(sql`(purpose <> 'gallery'::text)`),
 	foreignKey({
 			columns: [table.player_id],
@@ -1394,7 +1395,8 @@ export const pricing_plans = pgTable("pricing_plans", {
 }, (table) => [
 	// The key is per club.
 	primaryKey({ columns: [table.tenant_id, table.plan_id], name: "pricing_plans_pkey"}),
-	check("pricing_plans_plan_id_check", sql`plan_id = ANY (ARRAY['casual'::text, 'fridayMonthly'::text, 'fridayQuarterly'::text, 'wednesdayMonthly'::text, 'wednesdayQuarterly'::text])`),
+	// A well-formed id, any club's (0021; it used to be Three Wolves' five).
+	check("pricing_plans_plan_id_check", sql`plan_id ~ '^[a-z][A-Za-z0-9-]*$'::text`),
 ]);
 
 export const club_settings = pgTable("club_settings", {
@@ -1853,7 +1855,7 @@ export const usage_counters = pgTable("usage_counters", {
 	check("usage_counters_quantity_check", sql`quantity >= 0`),
 ]);
 
-// ── Social and moderation (lane S; migration 0022). Platform-wide: no
+// ── Social and moderation (lane S; migration 0023). Platform-wide: no
 // tenant_id and no row-level security. A row in one club's space says so in
 // club_id. ──
 
@@ -1907,7 +1909,7 @@ export const social_posts = pgTable("social_posts", {
 	index("social_posts_author_created_idx").using("btree", table.author_id.asc().nullsLast(), table.created_at.desc().nullsFirst(), table.id.desc().nullsFirst()),
 	// One post per side of a match, whoever of the pair writes it.
 	uniqueIndex("social_posts_match_ref_key").using("btree", table.ref_key.asc().nullsLast()).where(sql`(kind = 'match'::text)`),
-	// 0024: one photo is in at most one post.
+	// 0025: one photo is in at most one post.
 	uniqueIndex("social_posts_photo_id_key").using("btree", table.photo_id.asc().nullsLast()).where(sql`(photo_id IS NOT NULL)`),
 	foreignKey({ columns: [table.author_id], foreignColumns: [players.id], name: "social_posts_author_id_fkey" }).onDelete("restrict"),
 	foreignKey({ columns: [table.club_id], foreignColumns: [tenants.id], name: "social_posts_club_id_fkey" }).onDelete("restrict"),

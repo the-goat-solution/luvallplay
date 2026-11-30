@@ -1,5 +1,7 @@
 # Rehearsal: the Social tables, blocks and suspensions (`0022_social_moderation`), then reports, actions and evidence (`0023_moderation_reports`)
 
+> **Numbers after the merge with `main` (30 Nov):** `main` took `0021` (club plan ids) and the encryption build took `0022` (sealed phone numbers), so these three are now **`0023_social_moderation`, `0024_moderation_reports` and `0025_player_photos_purpose`**, dated at the merge. The runs below were made under their old numbers; the SQL is unchanged. A database that applied them under the old numbers must roll them back (SQL below) before migrating again.
+
 Three migrations, one note. `0022` first; `0023` is under "The second migration" below, and `0024_player_photos_purpose` (lane H's column on `player_photos`) under "The third migration".
 
 - **Change:** eight new, empty tables and two functions. Nothing existing is altered.

@@ -1,5 +1,5 @@
 // Social plan, Task 2a: blocks and suspensions (lib/moderation), who can see
-// a profile (lib/social/visible.ts), and migration 0022's tables and its two
+// a profile (lib/social/visible.ts), and migration 0023's tables and its two
 // cross-club functions. Against a real Postgres, with two clubs, once as the
 // database owner (TENANT_SCOPE=off) and once as the app's role for one club
 // (TENANT_SCOPE=enforce). Made-up people only.
@@ -164,7 +164,7 @@ describe("blocks, suspensions and the social tables", { skip: !BASE_URL && !REQU
     );
     assert.deepEqual(writable.map((r) => r.c), ["action", "created_by", "email_index", "index_kid", "phone_index", "player_id", "reason_code", "scope", "until"]);
     assert.equal((await rows(`SELECT attidentity FROM pg_attribute WHERE attrelid = 'player_suspensions'::regclass AND attname = 'id'`))[0].attidentity, "a");
-    // The report, action and evidence tables are migration 0023's: tests/moderation-reports.test.ts.
+    // The report, action and evidence tables are migration 0024's: tests/moderation-reports.test.ts.
   });
 
   test("the two cross-club functions run as their owner with a fixed search path, and only the app's role may call them", async () => {

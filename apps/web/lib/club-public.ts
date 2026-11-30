@@ -7,10 +7,13 @@ import type { ClubConfig } from "@luvallplay/core/club-config";
 import { MODULES, blockedByModule } from "@luvallplay/modules";
 import { CLUB_CURRENCY, CLUB_TERMS, MINI_GAME_MAX_PLAYERS, SESSION_CAPACITY } from "./constants.ts";
 import { DEFAULT_CLUB_CLOCK, type ClubClock } from "./dates.ts";
+import { BUILT_IN_BRAND, brandOf, type ClubBrand } from "./club-brand.ts";
 
 export type PublicClub = {
   clock: ClubClock;
   currency: string;
+  /** The club's name, short name, locale and days (lib/club-brand.ts). */
+  brand: ClubBrand;
   /** The club's own names for points and the match tracker. */
   terms: {
     pointsName: string; visionName: string; alphaName: string; silverName: string;
@@ -30,6 +33,7 @@ const OPEN_MODULE_IDS: string[] = MODULES.filter((m) => m.availability !== "hidd
 export const DEFAULT_PUBLIC_CLUB: PublicClub = {
   clock: DEFAULT_CLUB_CLOCK,
   currency: CLUB_CURRENCY,
+  brand: BUILT_IN_BRAND,
   terms: {
     pointsName: CLUB_TERMS.pointsName, visionName: CLUB_TERMS.visionName, alphaName: CLUB_TERMS.alphaName, silverName: CLUB_TERMS.silverName,
     playerName: CLUB_TERMS.playerName, playersName: CLUB_TERMS.playersName, pairName: CLUB_TERMS.pairName,
@@ -52,6 +56,7 @@ export function publicClub(config: ClubConfig, enabled?: ReadonlySet<string>): P
   return {
     clock: clockOf(config),
     currency: config.currency,
+    brand: brandOf(config),
     terms: config.terms,
     sessionCapacity: config.playDays.sessionCapacity,
     miniGameMaxPlayers: config.roundRobin.miniGameMaxPlayers,

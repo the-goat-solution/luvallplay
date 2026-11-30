@@ -4,7 +4,14 @@ import { sql } from "./database";
 import { MEMBERSHIP_DAY_TO_DOW } from "./constants";
 import { getPlayerSetting, setPlayerSetting } from "./player-db";
 import { getClubToday } from "./dates";
-import { computeStandings, type Match, type Score, type Team } from "./mini-game";
+import {
+  computeLegacyStandings,
+  computePlayerStandings,
+  isLegacyDraw,
+  type LegacyTeam,
+  type Match,
+  type Score,
+} from "./mini-game";
 import { PLAYER_NAMES } from "./mini-game-roster";
 import { emitToPlayers } from "./webhooks";
 import {
@@ -137,12 +144,62 @@ export async function recordBoardAttendance(
 // Round robin (mini game)
 // ---------------------------------------------------------------------------
 
-type DrawData = { id: number; teams: Team[]; matches: Match[]; createdAt: Date };
+type DrawData = { id: number; teams: LegacyTeam[]; matches: unknown[]; createdAt: Date };
 
 async function drawDate(drawId: number, createdAt: Date): Promise<string> {
   const { rows } = await sql`SELECT min(locked_at) AS t FROM mini_game_scores WHERE draw_id = ${drawId};`;
   const t = (rows[0]?.t as Date | null) ?? createdAt;
   return getClubToday(new Date(t)).dateKey;
+}
+
+/** One player's night, as rr_results stores it. */
+type PlayerNight = {
+  name: string;
+  /** The fixed team's number; 0 when partners rotate. */
+  teamId: number;
+  won: number;
+  lost: number;
+  pointsFor: number;
+  pointsAgainst: number;
+  points: number;
+  place: number;
+};
+
+/**
+ * Each player's result for a draw, and how many places there were. Partners
+ * rotate in today's draws, so places are out of the players; draws with
+ * fixed teams keep their team results (places out of the teams), so
+ * recalculating never rewrites history.
+ */
+function drawNights(draw: DrawData, scores: Record<string, Score>): { nights: PlayerNight[]; places: number } {
+  if (isLegacyDraw(draw.matches)) {
+    const standings = computeLegacyStandings(draw.teams, draw.matches, scores);
+    const nights = standings.flatMap((s, index) =>
+      s.team.players.map((name) => ({
+        name,
+        teamId: s.team.id,
+        won: s.won,
+        lost: s.lost,
+        pointsFor: s.pointsFor,
+        pointsAgainst: s.pointsAgainst,
+        points: s.points,
+        place: index + 1,
+      })),
+    );
+    return { nights, places: standings.length };
+  }
+  const standings = computePlayerStandings([], draw.matches as Match[], scores);
+  const nights = standings.map((s) => ({
+    name: s.name,
+    teamId: 0,
+    won: s.won,
+    lost: s.lost,
+    pointsFor: s.pointsFor,
+    pointsAgainst: s.pointsAgainst,
+    points: s.points,
+    place: s.place,
+  }));
+  return { nights, places: standings.length };
 }
 
 /** Writes (or rewrites) every player's result for one draw. */
@@ -153,8 +210,8 @@ export async function storeDrawResults(drawId: number): Promise<number> {
   if (!drawRows[0]) return 0;
   const draw: DrawData = {
     id: drawRows[0].id as number,
-    teams: drawRows[0].teams as Team[],
-    matches: drawRows[0].matches as Match[],
+    teams: drawRows[0].teams as LegacyTeam[],
+    matches: drawRows[0].matches as unknown[],
     createdAt: drawRows[0].created_at as Date,
   };
   const { rows: scoreRows } = await sql`
@@ -164,22 +221,20 @@ export async function storeDrawResults(drawId: number): Promise<number> {
   const scores: Record<string, Score> = {};
   for (const r of scoreRows) scores[r.match_id as string] = { a: r.score_a as number, b: r.score_b as number };
 
-  const standings = computeStandings(draw.teams, draw.matches, scores);
+  const { nights, places } = drawNights(draw, scores);
   const date = await drawDate(draw.id, draw.createdAt);
   await sql`DELETE FROM rr_results WHERE draw_id = ${draw.id};`;
   let written = 0;
-  for (const [index, s] of standings.entries()) {
-    for (const name of s.team.players) {
-      await sql`
-        INSERT INTO rr_results (draw_id, mg_name, session_date, team_id, wins, losses, points_for, points_against, rr_points, finish_place, teams_count)
-        VALUES (${draw.id}, ${name}, ${date}, ${s.team.id}, ${s.won}, ${s.lost}, ${s.pointsFor}, ${s.pointsAgainst}, ${s.points}, ${index + 1}, ${standings.length})
-        ON CONFLICT (draw_id, mg_name) DO NOTHING;
-      `;
-      written++;
-    }
+  for (const n of nights) {
+    await sql`
+      INSERT INTO rr_results (draw_id, mg_name, session_date, team_id, wins, losses, points_for, points_against, rr_points, finish_place, teams_count)
+      VALUES (${draw.id}, ${n.name}, ${date}, ${n.teamId}, ${n.won}, ${n.lost}, ${n.pointsFor}, ${n.pointsAgainst}, ${n.points}, ${n.place}, ${places})
+      ON CONFLICT (draw_id, mg_name) DO NOTHING;
+    `;
+    written++;
   }
   // Everyone in the draw who has a linked account played that day.
-  const names = draw.teams.flatMap((t) => t.players.map((n) => n.toLowerCase()));
+  const names = nights.map((n) => n.name.toLowerCase());
   const { rows: linked } = await sql.query(
     `SELECT email FROM players WHERE lower(minigame_name) = ANY($1::text[]) AND deleted_at IS NULL;`,
     [names],
@@ -193,10 +248,10 @@ export async function storeDrawResults(drawId: number): Promise<number> {
   const nameByEmail = new Map(linkedNames.map((r) => [r.email as string, (r.minigame_name as string).toLowerCase()]));
   await emitToPlayers([...nameByEmail.keys()], "round_robin.result", (email) => {
     const name = nameByEmail.get(email);
-    const index = standings.findIndex((s) => s.team.players.some((p) => p.toLowerCase() === name));
-    const s = standings[index];
-    return s
-      ? { date, placing: index + 1, teams: standings.length, wins: s.won, losses: s.lost, rrPoints: s.points, pointsFor: s.pointsFor, pointsAgainst: s.pointsAgainst }
+    const n = nights.find((x) => x.name.toLowerCase() === name);
+    // "teams" is how many places there were (players, or teams for draws with fixed teams).
+    return n
+      ? { date, placing: n.place, teams: places, wins: n.won, losses: n.lost, rrPoints: n.points, pointsFor: n.pointsFor, pointsAgainst: n.pointsAgainst }
       : { date };
   });
   return written;
@@ -208,8 +263,12 @@ export async function listMinigameNameMatches(): Promise<NameMatch[]> {
   if (!process.env.POSTGRES_URL) return [];
   const names = new Set<string>(PLAYER_NAMES);
   try {
-    const { rows } = await sql`SELECT teams FROM mini_game_draws;`;
-    for (const r of rows) for (const t of r.teams as Team[]) t.players.forEach((n) => names.add(n));
+    const { rows } = await sql`SELECT teams, matches FROM mini_game_draws;`;
+    for (const r of rows) {
+      // Fixed-teams draws list their players in teams; rotating draws in each game.
+      if (Array.isArray(r.teams)) for (const t of r.teams as LegacyTeam[]) t.players.forEach((n) => names.add(n));
+      if (!isLegacyDraw(r.matches as unknown[])) for (const m of r.matches as Match[]) [...m.a, ...m.b].forEach((n) => names.add(n));
+    }
   } catch (err) {
     if ((err as { code?: string }).code !== "42P01") throw err;
   }

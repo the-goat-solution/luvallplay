@@ -1,3 +1,4 @@
+import { playerLink } from "./player-links";
 import { meteredResend } from "./usage-hooks";
 import { CLUB_TIME_ZONE } from "./constants";
 import { Resend } from "resend";
@@ -18,7 +19,7 @@ import {
   withDisplayName,
 } from "./email-layout";
 import { clubMoney } from "./money";
-import { clubAmountWithCode, clubContactEmail, clubLocale, clubName, clubShortName, weekdayName } from "./club-brand";
+import { clubAmountWithCode, clubContactEmail, clubLocale, clubName, clubShortName, currentClubBrand, weekdayName } from "./club-brand";
 
 let resend: Resend | null = null;
 
@@ -95,7 +96,7 @@ export async function sendRosterEmail(
     ${paragraph(`<strong>${roster.length}</strong> player${roster.length === 1 ? "" : "s"} signed up.`)}
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-size:13px">
       <thead>
-        <tr style="text-align:left;border-bottom:2px solid #184467">
+        <tr style="text-align:left;border-bottom:2px solid ${currentClubBrand().email.primary}">
           <th style="padding:8px 10px">Name</th><th style="padding:8px 10px">Email</th><th style="padding:8px 10px">Phone</th><th style="padding:8px 10px">Type</th>
         </tr>
       </thead>
@@ -354,7 +355,7 @@ export async function sendMembershipReminderEmail(
     otherDates.length > 0
       ? `
         ${paragraph(`Your other remaining ${dayName} sessions this membership period:`)}
-        <ul style="margin:0 0 16px;padding-left:20px;color:#3a526a">
+        <ul style="margin:0 0 16px;padding-left:20px;color:${currentClubBrand().email.inkMuted}">
           ${otherDates.map((d) => `<li style="margin-bottom:4px">${escapeHtml(formatEmailDate(d))}</li>`).join("")}
         </ul>
       `
@@ -410,7 +411,8 @@ export async function sendCasualBookingConfirmationEmail(
     ? `at ${input.sessionTime}, ${location}`
     : location;
 
-  const accountUrl = `${getSiteUrl()}/login?email=${encodeURIComponent(to)}&next=/profile`;
+  // Once player emails go to the app (lib/player-links.ts): its sign-in, which makes the account.
+  const accountUrl = playerLink("/signin", `${getSiteUrl()}/login?email=${encodeURIComponent(to)}&next=/profile`);
   const bodyHtml = `
     ${heading("You're confirmed!")}
     ${paragraph(`Hi ${escapeHtml(input.firstName)}, you're booked in for play on <strong>${escapeHtml(displayDate)}</strong>, ${whenWhere}.`)}
@@ -855,9 +857,9 @@ export async function sendJerseyRegistrationEmail(input: {
     ${heading(T.h)}
     ${paragraph(T.intro)}
     ${paragraph(`<strong>${escapeHtml(BANK_ACCOUNT_NAME)}</strong><br/>${escapeHtml(BANK_ACCOUNT_NUMBER)}`)}
-    <div style="margin:8px 0 20px;padding:18px;text-align:center;background:#fff;border:2px dashed #C4892A;border-radius:12px">
-      <div style="font-size:13px;color:#3a526a">${T.codeLabel}</div>
-      <div style="font-size:38px;font-weight:800;letter-spacing:.2em;color:#184467">${code}</div>
+    <div style="margin:8px 0 20px;padding:18px;text-align:center;background:#fff;border:2px dashed ${currentClubBrand().email.accent};border-radius:12px">
+      <div style="font-size:13px;color:${currentClubBrand().email.inkMuted}">${T.codeLabel}</div>
+      <div style="font-size:38px;font-weight:800;letter-spacing:.2em;color:${currentClubBrand().email.primary}">${code}</div>
     </div>
     ${paragraph(T.must)}
     ${holdNote ? paragraph(holdNote) : ""}

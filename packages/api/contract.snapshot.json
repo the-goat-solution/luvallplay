@@ -6928,6 +6928,135 @@
         }
       }
     },
+    "social.getPost": {
+      "method": "GET",
+      "path": "/social/posts/{id}",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "post": {
+            "t": "object",
+            "fields": {
+              "author": {
+                "t": "object",
+                "fields": {
+                  "avatarUrl": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "displayName": {
+                    "t": "string"
+                  },
+                  "publicId": {
+                    "t": "string"
+                  }
+                }
+              },
+              "body": {
+                "t": "string",
+                "nullable": true
+              },
+              "club": {
+                "t": "object",
+                "fields": {
+                  "name": {
+                    "t": "string"
+                  },
+                  "slug": {
+                    "t": "string"
+                  }
+                }
+              },
+              "comments": {
+                "t": "number"
+              },
+              "createdAt": {
+                "t": "string"
+              },
+              "id": {
+                "t": "number"
+              },
+              "kind": {
+                "t": "enum",
+                "values": [
+                  "match",
+                  "rank_up",
+                  "photo",
+                  "text"
+                ]
+              },
+              "kudos": {
+                "t": "number"
+              },
+              "kudosByMe": {
+                "t": "boolean"
+              },
+              "match": {
+                "t": "object",
+                "fields": {
+                  "opponents": {
+                    "t": "array",
+                    "of": {
+                      "t": "string"
+                    }
+                  },
+                  "partner": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "score": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "won": {
+                    "t": "boolean"
+                  }
+                },
+                "optional": true
+              },
+              "mine": {
+                "t": "boolean"
+              },
+              "photoHeight": {
+                "t": "number",
+                "nullable": true,
+                "optional": true
+              },
+              "photoUrl": {
+                "t": "string",
+                "optional": true
+              },
+              "photoWidth": {
+                "t": "number",
+                "nullable": true,
+                "optional": true
+              },
+              "rankIndex": {
+                "t": "number",
+                "optional": true
+              },
+              "state": {
+                "t": "enum",
+                "values": [
+                  "visible",
+                  "held",
+                  "hidden"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
     "social.join": {
       "method": "POST",
       "path": "/social/me",

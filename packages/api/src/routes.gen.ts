@@ -87,6 +87,7 @@ export const ROUTES = {
   "social.deletePost": { method: "DELETE", path: "/social/posts/{id}", auth: "session" },
   "social.feed": { method: "GET", path: "/social/feed", auth: "session" },
   "social.follow": { method: "PUT", path: "/social/people/{id}/follow", auth: "session" },
+  "social.getPost": { method: "GET", path: "/social/posts/{id}", auth: "session" },
   "social.join": { method: "POST", path: "/social/me", auth: "session" },
   "social.kudos": { method: "PUT", path: "/social/posts/{id}/kudos", auth: "session" },
   "social.me": { method: "GET", path: "/social/me", auth: "session" },

@@ -750,6 +750,7 @@ const SESSION_ENDPOINTS = [
   ["DELETE", "/social/people/{id}/follow"],
   ["GET", "/social/feed"],
   ["POST", "/social/posts"],
+  ["GET", "/social/posts/{id}"],
   ["DELETE", "/social/posts/{id}"],
   ["GET", "/social/posts/{id}/comments"],
   ["POST", "/social/posts/{id}/comments"],
@@ -1849,11 +1850,12 @@ describe("API · the players' app API", () => {
       // Pete, in the same club: the post, its comments, the profile.
       assert.ok((await appApi("GET", "/social/feed", { token: pete.token })).json.posts.some((p) => p.id === post.id));
       assert.equal((await appApi("GET", `/social/posts/${post.id}/comments`, { token: pete.token })).status, 200);
+      assert.equal((await appApi("GET", `/social/posts/${post.id}`, { token: pete.token })).json.post?.body, "Club only, please", "the post on its own");
       assert.equal((await appApi("GET", `/social/people/${publicId}`, { token: pete.token })).status, 200);
       // The other club's person: nothing, and every by-id answer is the one a missing id gets.
       assert.ok(!(await appApi("GET", "/social/feed", { token: other.token })).json.posts.some((p) => p.id === post.id));
       assert.deepEqual((await appApi("GET", `/social/feed?club=${CLUB}`, { token: other.token })).json, { posts: [], next: null });
-      for (const [path, missing] of [[`/social/posts/${post.id}/comments`, "/social/posts/2147483000/comments"], [`/social/people/${publicId}`, "/social/people/AbCdEf123456"]]) {
+      for (const [path, missing] of [[`/social/posts/${post.id}`, "/social/posts/2147483000"], [`/social/posts/${post.id}/comments`, "/social/posts/2147483000/comments"], [`/social/people/${publicId}`, "/social/people/AbCdEf123456"]]) {
         const hidden = await appApi("GET", path, { token: other.token });
         const nobody = await appApi("GET", missing, { token: other.token });
         assert.deepEqual([hidden.status, hidden.json], [404, { error: "not_found" }], path);

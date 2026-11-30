@@ -257,3 +257,17 @@ export async function profilePosts(db: Db, viewerId: number, publicId: unknown, 
   if (cursor !== undefined && cursor !== null && !validCursor(cursor)) return ok(EMPTY);
   return ok(await page(db, viewerId, access.clubIds, env, `p.author_id = $6::int`, profile.playerId, cursor ?? null, pageSize(limit)));
 }
+
+/**
+ * One post, for its own page: the same rule and the same shape as the feed.
+ * `not_found` for a post the viewer can't see (held, hidden or removed when
+ * it isn't theirs, another club's, a blocked or suspended author, a deleted
+ * account, a match no longer completed), exactly as for an id nobody has.
+ */
+export async function onePost(db: Db, viewerId: number, postId: unknown, { env = process.env }: { env?: Env } = {}): Promise<Result<FeedPost, "not_found">> {
+  if (typeof postId !== "number" || !Number.isSafeInteger(postId) || postId < 1) return err("not_found");
+  const access = await socialAccess(db, viewerId, env);
+  if (!access.ok) return err("not_found");
+  const { posts } = await page(db, viewerId, access.clubIds, env, `p.id = $6::bigint`, postId, null, 1);
+  return posts[0] ? ok(posts[0]) : err("not_found");
+}

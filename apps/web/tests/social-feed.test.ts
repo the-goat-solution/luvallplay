@@ -15,7 +15,7 @@ import { moderationSeal } from "../lib/moderation/seal.ts";
 import { newPublicId } from "../lib/social/public-id.ts";
 import { POSTS_PER_DAY, createPost, deletePost, loadVisiblePost, postVisibleSql } from "../lib/social/posts.ts";
 import { COMMENTS_PER_DAY, addComment, commentVisibleSql, deleteComment, kudosCountedSql, listComments, setKudos } from "../lib/social/comments.ts";
-import { feed, profilePosts, type FeedCursor, type FeedPost } from "../lib/social/feed.ts";
+import { feed, onePost, profilePosts, type FeedCursor, type FeedPost } from "../lib/social/feed.ts";
 import { AUTO_POSTS_PER_DAY, postConfirmedMatch, postRankUp } from "../lib/social/auto-posts.ts";
 
 const BASE_URL = process.env.DATA_GUARD_TEST_URL;
@@ -306,6 +306,7 @@ describe("posts, comments, kudos, the feed and automatic posts", { skip: !BASE_U
       }
       const CALLS: Record<string, (t: { post: number; own: number; other: number }) => Promise<unknown>> = {
         loadVisiblePost: (t) => loadVisiblePost(db, MIA, t.post),
+        onePost: (t) => onePost(db, MIA, t.post),
         addComment: (t) => addComment(db, MIA, t.post, "Well played"),
         listComments: (t) => listComments(db, MIA, t.post),
         "deleteComment (her own comment there)": (t) => deleteComment(db, MIA, t.own),
@@ -342,6 +343,9 @@ describe("posts, comments, kudos, the feed and automatic posts", { skip: !BASE_U
         await everyone();
         const t = await hiddenPost(PETE, 1, TAMA, async () => {});
         assert.equal((await loadVisiblePost(db, MIA, t.post))?.id, t.post);
+        const one = await onePost(db, MIA, t.post);
+        assert.ok(one.ok && one.value.id === t.post && !one.value.mine, "one post, as the feed shows it");
+        assert.deepEqual(one.ok && (await feed(db, MIA)).posts.find((p) => p.id === t.post), one.ok && one.value, "the same shape as in the feed");
         assert.equal((await addComment(db, MIA, t.post, "Well played")).ok, true);
         assert.equal((await listComments(db, MIA, t.post)).ok, true);
         assert.equal((await setKudos(db, MIA, t.post, true)).ok, true);

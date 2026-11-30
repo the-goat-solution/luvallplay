@@ -350,7 +350,7 @@ describe("Social's endpoints over HTTP", { skip: !BASE_URL && !REQUIRE_DB ? "set
     await admin.query(`INSERT INTO user_blocks (blocker_id, blocked_id) VALUES ($1, $2)`, [MIA, PETE]);
     const missing = { person: personId, post: "987654321" };
     const byPerson = ["social.profile", "social.personPosts", "social.follow"];
-    const byPost = ["social.comments", "social.comment", "social.kudos", "social.unkudos", "social.deletePost"];
+    const byPost = ["social.getPost", "social.comments", "social.comment", "social.kudos", "social.unkudos", "social.deletePost"];
     for (const id of byPerson) {
       const hidden = await call(id, PETE, { params: { id: mia }, body: {} });
       const nobody = await call(id, PETE, { params: { id: missing.person }, body: {} });

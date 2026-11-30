@@ -121,6 +121,8 @@ export const socialPost = z.object({
   createdAt: z.string(),
   mine: z.boolean(),
 });
+/** One post (social.getPost), as the feed shows it. */
+export const socialOnePostResponse = z.object({ post: socialPost });
 export const socialFeedResponse = z.object({
   posts: z.array(socialPost),
   next: z.object({ before: z.string(), beforeId: z.number().int() }).nullable(),

@@ -62,6 +62,12 @@ export const socialEndpoints = defineEndpoints("social", {
     body: S.socialPostRequest, response: S.socialCreatedPostResponse,
     rateLimit: write(10, 10 * MIN),
   },
+  // One post, for its own page (a link to one post): 404 not_found for one the person can't see.
+  "social.getPost": {
+    method: "GET", path: "/social/posts/{id}", auth: "session", scope: "account",
+    params: S.socialPostParams, response: S.socialOnePostResponse,
+    rateLimit: { limit: 60, windowMs: MIN },
+  },
   "social.deletePost": {
     method: "DELETE", path: "/social/posts/{id}", auth: "session", scope: "account",
     params: S.socialPostParams, response: S.okResponse,

@@ -287,6 +287,9 @@ export function createApi(transport: Transport) {
       /** PUT /social/people/{id}/follow (signed in) */
       follow: (params: ParamsOf<"social.follow">, options?: Options) =>
         transport.call("social.follow", { params, signal: options?.signal }) as Promise<ResponseOf<"social.follow">>,
+      /** GET /social/posts/{id} (signed in) */
+      getPost: (params: ParamsOf<"social.getPost">, options?: Options) =>
+        transport.call("social.getPost", { params, signal: options?.signal }) as Promise<ResponseOf<"social.getPost">>,
       /** POST /social/me (signed in) */
       join: (body: BodyOf<"social.join">, options?: Options) =>
         transport.call("social.join", { body, signal: options?.signal }) as Promise<ResponseOf<"social.join">>,

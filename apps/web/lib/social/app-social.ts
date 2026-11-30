@@ -26,7 +26,7 @@ import { fileReport } from "../moderation/reports.ts";
 import { moderationSeal } from "../moderation/seal.ts";
 import { socialAccess, type SocialAccess } from "./access.ts";
 import { addComment, deleteComment, listComments, setKudos } from "./comments.ts";
-import { feed, profilePosts, type FeedCursor } from "./feed.ts";
+import { feed, onePost, profilePosts, type FeedCursor } from "./feed.ts";
 import { follow, unfollow } from "./follows.ts";
 import { registerSocialPhoto, socialPhotoUploadAnswer } from "./photos.ts";
 import { createPost, deletePost } from "./posts.ts";
@@ -167,6 +167,11 @@ export async function socialPersonPosts(player: Player, publicId: string, query:
 export async function socialCreatePost(player: Player, body: { clubId: number; body?: string | null; photoId?: number | null }) {
   const r = await createPost(sql, player.id, body);
   return r.ok ? { post: r.value } : refuse(r.code, { not_member: 403, not_joined: 409, photo_not_found: 404, rate_limited: 429 });
+}
+
+export async function socialGetPost(player: Player, postId: number) {
+  const r = await onePost(sql, player.id, postId);
+  return r.ok ? { post: r.value } : fail(404, "not_found");
 }
 
 export async function socialDeletePost(player: Player, postId: number) {

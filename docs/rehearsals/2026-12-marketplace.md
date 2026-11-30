@@ -57,3 +57,14 @@ DELETE FROM drizzle.__drizzle_migrations WHERE hash = (SELECT hash FROM drizzle.
 ```
 
 Run it in one transaction (`psql -1`), after rolling the code back.
+
+## On a copy of production, Postgres 18 (30 Nov 2026)
+
+On `five-foxes-test`, a Neon branch of production that already had `0021`–`0027` and the 5 Foxes seed (see `docs/rehearsals/2026-12-social-moderation.md`, last section), with the repo's migrator through `DB_DRIVER=neon-ws`:
+
+| Step | Result |
+|---|---|
+| `migrate.mjs` | `applied 0028_marketplace (6962 ms)`, `CREATE EXTENSION pg_trgm` included: Neon's owner role may create it |
+| `migrate.mjs --drift` | No difference from `docs/schema/production.sql` apart from production's own `player_identities` (#273, not yet in `main`) |
+
+Not run here: the data guard before and after.

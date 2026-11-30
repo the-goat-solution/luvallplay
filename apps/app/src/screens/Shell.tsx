@@ -7,6 +7,8 @@ import { arenaActionCount, badgeText } from "../lib/arena-badge.ts";
 import { platformOf, storeLinks, storeToOffer } from "../lib/get-app.ts";
 import { countOpen } from "../lib/app-opens.ts";
 import { LuvallplayMark, Notice, OnLuvallplay, Splash, useLook } from "../Frame.tsx";
+import { StartupError } from "../components/StartupError.tsx";
+import { STARTUP_LIMIT_MS, startupView, type StartupView } from "../lib/startup.ts";
 import { ClubScopeProvider, useClubConfigs, useClubs, useCurrentClub, useLang, useNavKind, usePrefs, useSession, useT, useWho, useWindowClass, type Club, type ClubConfig } from "../hooks.tsx";
 import { isHomePath, moduleForPath, spaceClub, tabForPath, titleKeyForPath, visibleTabs, visibleTabsAcross, type TabId } from "../lib/nav.ts";
 import { translator } from "../lib/messages.ts";
@@ -16,7 +18,7 @@ import { Icon, type IconName } from "../components/Icon.tsx";
 import { useUnread } from "./me/data.ts";
 import { focus } from "../lib/focus.ts";
 import { online } from "../lib/offline.ts";
-import { skipToken, useQuery } from "@tanstack/react-query";
+import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ArenaState } from "./arena/data.ts";
 import { useVersus } from "./arena/versus-store.ts";
 
@@ -187,7 +189,7 @@ export function Shell() {
   const focused = useSyncExternalStore(focus.subscribe, focus.get);
   const connected = useSyncExternalStore(online.subscribe, online.get);
   const session = useSession();
-  const { clubs, current, config: currentConfig, loading } = useCurrentClub();
+  const { clubs, current, config: currentConfig, loading, errors: startupErrors } = useCurrentClub();
   const configs = useClubConfigs(clubs);
   const clubsQuery = useClubs();
   const lang = useLang();
@@ -292,10 +294,26 @@ export function Shell() {
     if (gone) void navigate({ to: "/home", replace: true });
   }, [gone, navigate]);
 
+  const queryClient = useQueryClient();
+  // What the first screen needs and doesn't have yet: the list of clubs, and with one club its look.
+  // By whether it's there, not by "pending": a failed request with no data flips back to "pending"
+  // with every refetch (each screen that mounts asks again), which kept the splash up for ever.
+  const startupWaiting = !!prefs.token && (!clubsQuery.data || (!multi && !!current && !currentConfig));
+  const [retried, setRetried] = useState({ attempt: 0, errors: 0 });
+  const startup = useStartupView(startupWaiting, startupErrors > retried.errors, retried.attempt);
+  const retryStartup = () => {
+    setRetried((r) => ({ attempt: r.attempt + 1, errors: startupErrors }));
+    void clubsQuery.refetch();
+    void queryClient.invalidateQueries({ queryKey: ["config"] });
+  };
+
+
   if (!prefs.token) return <Splash />;
   // Wait for the list of clubs (it's saved on the device, so this is normally at once):
   // one club or several decides what Home is, and nothing should flip after it shows.
-  if (clubsQuery.isPending || (!multi && !currentConfig && loading)) return <Splash />;
+  // Never for ever (lib/startup.ts): failed, or too long, and it says so, with Try again and Sign out.
+  if (startup === "error") return <StartupError onRetry={retryStartup} />;
+  if (startupWaiting) return <Splash />;
 
   // A club's space whose club isn't known yet (its config is loading): the mark, not another club's screen.
   const waiting = multi && !home && !space && !known;
@@ -366,3 +384,22 @@ export function Shell() {
     </div>
   );
 }
+
+/** The splash, or "couldn't open" once it failed or waited too long (lib/startup.ts). */
+function useStartupView(waiting: boolean, failed: boolean, attempt: number): StartupView {
+  const [since, setSince] = useState<number | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!waiting) {
+      setSince(null);
+      return;
+    }
+    const start = Date.now();
+    setSince(start);
+    setNow(start);
+    const timer = window.setTimeout(() => setNow(Date.now()), STARTUP_LIMIT_MS);
+    return () => window.clearTimeout(timer);
+  }, [waiting, attempt]);
+  return startupView({ waiting, failed, waitedMs: since === null ? 0 : now - since });
+}
+

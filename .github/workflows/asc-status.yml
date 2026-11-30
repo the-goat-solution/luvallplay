@@ -20,3 +20,10 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
         run: node .github/scripts/asc-builds.mjs
+      - name: Revoke CI's development certificates (one-off, owner's OK 30 Nov)
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ALL: "1"
+        run: node .github/scripts/asc-revoke-dev-certs.mjs

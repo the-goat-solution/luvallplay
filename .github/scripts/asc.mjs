@@ -1,0 +1,34 @@
+// A small App Store Connect API client for the release workflows. The key
+// comes from the environment (ASC_KEY_P8, ASC_KEY_ID, ASC_ISSUER_ID, the same
+// secrets as the signed build) and is never printed; errors show Apple's
+// status and message only.
+import { createSign } from "node:crypto";
+
+export function ascClient(env = process.env, fetchImpl = fetch) {
+  const { ASC_KEY_P8, ASC_KEY_ID, ASC_ISSUER_ID } = env;
+  if (!ASC_KEY_P8 || !ASC_KEY_ID || !ASC_ISSUER_ID) throw new Error("ASC_KEY_P8, ASC_KEY_ID and ASC_ISSUER_ID must all be set.");
+  const b64 = (v) => Buffer.from(typeof v === "string" ? v : JSON.stringify(v)).toString("base64url");
+  const token = () => {
+    const now = Math.floor(Date.now() / 1000);
+    const head = b64({ alg: "ES256", kid: ASC_KEY_ID, typ: "JWT" });
+    const body = b64({ iss: ASC_ISSUER_ID, iat: now, exp: now + 600, aud: "appstoreconnect-v1" });
+    const sig = createSign("SHA256").update(`${head}.${body}`).sign({ key: ASC_KEY_P8, dsaEncoding: "ieee-p1363" }).toString("base64url");
+    return `${head}.${body}.${sig}`;
+  };
+  const call = async (method, path, data) => {
+    const r = await fetchImpl(`https://api.appstoreconnect.apple.com${path}`, {
+      method,
+      headers: { Authorization: `Bearer ${token()}`, ...(data ? { "Content-Type": "application/json" } : {}) },
+      body: data ? JSON.stringify(data) : undefined,
+    });
+    if (!r.ok) throw new Error(`${method} ${path.split("?")[0]}: HTTP ${r.status} ${(await r.text()).slice(0, 300)}`);
+    return r.status === 204 ? null : r.json();
+  };
+  return { get: (p) => call("GET", p), post: (p, d) => call("POST", p, d), patch: (p, d) => call("PATCH", p, d), del: (p) => call("DELETE", p) };
+}
+
+export async function appId(asc, bundleId) {
+  const apps = await asc.get(`/v1/apps?filter[bundleId]=${encodeURIComponent(bundleId)}&fields[apps]=name,bundleId`);
+  if (!apps.data[0]) throw new Error(`No app with bundle id ${bundleId}.`);
+  return apps.data[0].id;
+}

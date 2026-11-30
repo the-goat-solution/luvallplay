@@ -23,7 +23,8 @@ export const moderationEndpoints = defineEndpoints("moderation", {
   "moderation.blocks": {
     method: "GET", path: "/moderation/blocks", auth: "session", scope: "account",
     response: S.blocksResponse,
-    rateLimit: { limit: 30, windowMs: 10 * MIN },
+    // A read, asked each time Settings opens for someone with Social: a page-load budget, not the writes' 30 a 10 minutes.
+    rateLimit: { limit: 120, windowMs: MIN },
   },
   // Blocking by public id works both ways and ends any follow between the two. Refusal: 404 not_found.
   "moderation.block": {

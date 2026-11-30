@@ -3162,6 +3162,58 @@ describe("APP · layout (build plan §4.4)", () => {
   });
 
   // The owner, on iPhone Duo's inner display upright and sideways: "the nav bar moves with scrolling".
+  // TestFlight build 13 (30 Nov 2026) stayed on the splash: with a saved session and start-up calls
+  // that fail at the network, every remount refetched the clubs and put them back to "pending", so
+  // the splash waited for ever. It now says it couldn't open (lib/startup.ts), with Try again and
+  // Sign out, and Try again works once the server answers.
+  test("APP-STARTUP · a server that can't be reached never leaves the app on the splash: Try again, and Sign out to sign-in", async () => {
+    const { context } = await signedIn(PEOPLE.member.email);
+    const page = await context.newPage();
+    try {
+      const unreachable = (route) => route.abort("connectionrefused");
+      const apiCalls = new RegExp(`^${api.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/(auth/session|clubs)`);
+      await context.route(apiCalls, unreachable);
+      const t0 = Date.now();
+      await page.goto(`${APP}/home`);
+      const error = page.getByTestId("startup-error");
+      await error.waitFor({ timeout: 20_000 });
+      assert.ok(Date.now() - t0 < 20_000, "the error comes within the start-up limit");
+      assert.equal(await page.locator(".splash:not(.startup-error)").count(), 0, "no splash left behind it");
+      assert.equal(await error.getAttribute("role"), "alert");
+      // Try again while still unreachable: the splash, then the error again (not stuck).
+      await error.getByRole("button", { name: "Try again" }).click();
+      await error.waitFor({ timeout: 20_000 });
+      // The server answers again: Try again opens Home.
+      await context.unroute(apiCalls, unreachable);
+      await error.getByRole("button", { name: "Try again" }).click();
+      await page.waitForSelector(ME_READY, { timeout: 20_000 });
+      // Now something is saved: unreachable again, the saved Home opens (offline), not the error.
+      await page.waitForTimeout(1500); // the offline copy is saved 800 ms after a change (lib/offline.ts)
+      await context.route(apiCalls, unreachable);
+      await page.reload();
+      await page.waitForSelector(".shell", { timeout: 20_000 });
+      await page.waitForTimeout(4000);
+      assert.equal(await page.getByTestId("startup-error").count(), 0, "a saved copy stands in");
+      assert.ok(await page.locator(".shell").isVisible(), "the app's shell, from the saved copy");
+    } finally {
+      await context.close();
+    }
+    // Nothing saved and a session the app can't use: Sign out always leads back to sign-in.
+    const fresh = await signedIn(PEOPLE.member.email);
+    const page2 = await fresh.context.newPage();
+    try {
+      await fresh.context.route(new RegExp(`^${api.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/(auth/session|clubs)`), (route) => route.abort("connectionrefused"));
+      await page2.goto(`${APP}/home`);
+      const error = page2.getByTestId("startup-error");
+      await error.waitFor({ timeout: 20_000 });
+      await error.getByRole("button", { name: "Sign out" }).click();
+      await page2.waitForURL(/\/signin/, { timeout: 10_000 });
+      assert.equal(await page2.evaluate(() => localStorage.getItem("lp.token")), null, "the token is gone");
+    } finally {
+      await fresh.context.close();
+    }
+  });
+
   // The whole page scrolled, so the bar and rail were in the page's own scroll: on iOS its rubber band
   // carries sticky things (the top bar, the rail) with it, and with the fold (the rail's height: 100%
   // of the page) the rail scrolled away outright. The shell is now the window's height and only the

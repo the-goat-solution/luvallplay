@@ -17,6 +17,7 @@ export const en = {
   cal_dropped: "Your change for {date} couldn't be saved. The calendar shows what the club has.",
   crash_title: "Something went wrong",
   crash_text: "This screen couldn't be shown. Try again, or reload the app.",
+  startup_error: "We couldn't reach your club. Check your connection and try again, or sign out and sign in again.",
   crash_reload: "Reload the app",
   install_title: "Install the app",
   install_text: "Keep {brand} on your home screen: it opens like an app, and what you saw last opens without a connection.",

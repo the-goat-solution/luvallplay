@@ -1356,6 +1356,10 @@ a.strip-orders > .icon { color: var(--ink-muted); flex: none; }
 .skeleton-hero { min-height: 12rem; }
 .skeleton-line { height: 1rem; width: min(14rem, 60%); border-radius: var(--radius-xs); }
 
+/* The app couldn't open (components/StartupError.tsx): the splash's mark, still, with what to do. */
+.startup-error { align-content: center; gap: 1rem; text-align: center; padding: 1.5rem; color: var(--ink); }
+.startup-error .mark { animation: none; }
+.startup-error .actions { justify-content: center; }
 /* ── Home, with more to look at (the status card, the shortcuts) ───────────── */
 /* The status card: the day on a tile, over a court drawn in lines. */
 .next-up { position: relative; overflow: hidden; isolation: isolate; }

@@ -141,7 +141,10 @@ export function useCurrentClub() {
   // Before the list arrives, the stored choice already gives the look.
   const slug = current?.slug ?? chosen;
   const config = useClubConfig(slug, current?.apiBase);
-  return { clubs: list, current, slug, config: config.data ?? null, loading: clubs.isPending || (!!slug && config.isPending) };
+  // How many times the clubs or the club's config failed: the splash counts the failures since the
+  // last Try again (screens/Shell.tsx), since "pending" alone flips back with every refetch.
+  const errors = clubs.errorUpdateCount + (slug ? config.errorUpdateCount : 0);
+  return { clubs: list, current, slug, config: config.data ?? null, loading: clubs.isPending || (!!slug && config.isPending), errors };
 }
 
 export function useSystemDark(): boolean {

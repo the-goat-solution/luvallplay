@@ -211,6 +211,13 @@ export async function clubHasMarket(db: Db, clubId: number, env: Env): Promise<b
 /** A club's contact address as parseClubConfig (@luvallplay/core/club-config) accepts one (as contact.ts reads it). */
 const CLUB_EMAIL = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
 
+/** Whether the club has a contact address a club listing can give its buyers (what createClubListing requires; the Admin page asks the same). */
+export async function clubHasContact(db: Db, clubId: number): Promise<boolean> {
+  if (!isId(clubId)) return false;
+  const contact = (await db.query(`SELECT terms->>'contact_email' AS email FROM tenants WHERE id = $1`, [clubId])).rows[0]?.email;
+  return typeof contact === "string" && CLUB_EMAIL.test(contact);
+}
+
 /**
  * Whether this person may act for this club's own listings now: an owner or
  * admin of the club (club_roles, a live account), not suspended from the
@@ -238,8 +245,7 @@ export async function createClubListing(
   { env = process.env }: Options = {},
 ): Promise<Result<Listing, ListingError | "forbidden" | "no_contact" | "city_invalid" | "too_many_active" | "photo_not_found" | "invalid">> {
   if (!(await clubSeller(db, actorId, clubId, env))) return err("forbidden");
-  const contact = (await db.query(`SELECT terms->>'contact_email' AS email FROM tenants WHERE id = $1`, [clubId])).rows[0]?.email;
-  if (typeof contact !== "string" || !CLUB_EMAIL.test(contact)) return err("no_contact");
+  if (!(await clubHasContact(db, clubId))) return err("no_contact");
   const club = await clubTerms(db, clubId);
   if (!club) return err("forbidden");
   const checked = checkListing(input, club);
@@ -333,10 +339,19 @@ async function edit(db: LockDb, h: Holder, listingId: number, patch: Record<stri
       const value = checked.value;
       const before = { title: String(row.title), description: String(row.description), priceMinor: Number(row.price_minor), condition: String(row.condition), photoIds };
       const photosMoved = value.photoIds.length !== photoIds.length || value.photoIds.some((p, i) => p !== photoIds[i]);
-      // The listing's photos are its holder's rows; a club's admin may bring their own, which then join them.
+      // The listing's photos are its holder's rows. A club's admin may keep those already on it and bring their
+      // own, which then join them; never the holder's other photos (the holder's spare ones are the holder's to use).
       const holderId = Number(row.seller_player_id);
-      const owners = h.kind === "club" && h.actorId !== holderId ? [holderId, h.actorId] : [holderId];
-      if (photosMoved && !(await photosUsable(tx, value.photoIds, owners, Number(row.club_id), listingId))) return "photo_not_found";
+      const joining = h.kind === "club" && h.actorId !== holderId;
+      if (photosMoved) {
+        const kept = value.photoIds.filter((p) => photoIds.includes(p));
+        const added = value.photoIds.filter((p) => !photoIds.includes(p));
+        const clubId = Number(row.club_id);
+        const usable =
+          (kept.length === 0 || (await photosUsable(tx, kept, [holderId], clubId, listingId))) &&
+          (added.length === 0 || (await photosUsable(tx, added, [joining ? h.actorId : holderId], clubId, listingId)));
+        if (!usable) return "photo_not_found";
+      }
       const changed = termsChanged(before, {
         title: value.title,
         description: value.description,
@@ -351,7 +366,7 @@ async function edit(db: LockDb, h: Holder, listingId: number, patch: Record<stri
         [listingId, value.title, value.description, value.searchText, value.priceMinor, value.category, value.condition, value.sport, city, nextTermsVersion(Number(row.terms_version), changed)],
       );
       if (photosMoved) {
-        if (owners.length > 1) await tx.query(`UPDATE player_photos SET player_id = $1 WHERE id = ANY($2::int[]) AND player_id <> $1`, [holderId, value.photoIds]);
+        if (joining) await tx.query(`UPDATE player_photos SET player_id = $1 WHERE id = ANY($2::int[]) AND player_id <> $1`, [holderId, value.photoIds]);
         await writePhotos(tx, listingId, value.photoIds);
       }
       // Buyers still waiting committed to the old terms: they are withdrawn, and told why (market_notices), in one statement.

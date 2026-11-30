@@ -9,6 +9,7 @@ import { currentAdmin } from "@/lib/admin-access";
 import { adminLang } from "@/lib/admin-lang";
 import { sql } from "@/lib/database";
 import { clubListings, sparePhotos, type ClubListing, type SparePhoto } from "@/lib/marketplace/club";
+import { clubHasContact } from "@/lib/marketplace/listings";
 import { defaultTenantSlug } from "@/lib/tenant-members";
 import { deploymentClubId } from "../moderation/act";
 import { ContactButton } from "./contact-button";
@@ -36,9 +37,10 @@ export const dynamic = "force-dynamic";
 type Club = { currency: string; sports: string[]; contact: boolean };
 
 async function clubOf(clubId: number): Promise<Club | null> {
-  const r = (await sql.query(`SELECT currency, sports, terms->>'contact_email' AS contact FROM tenants WHERE id = $1`, [clubId])).rows[0];
+  const r = (await sql.query(`SELECT currency, sports FROM tenants WHERE id = $1`, [clubId])).rows[0];
   if (!r) return null;
-  return { currency: String(r.currency), sports: Array.isArray(r.sports) ? r.sports.map(String) : [], contact: typeof r.contact === "string" && r.contact.includes("@") };
+  // The same check createClubListing makes, so the form is shown exactly when a listing can be made.
+  return { currency: String(r.currency), sports: Array.isArray(r.sports) ? r.sports.map(String) : [], contact: await clubHasContact(sql, clubId) };
 }
 
 function price(lang: Lang, minor: number, currency: string): string {
@@ -207,7 +209,7 @@ function ListingForm({
   listing?: ClubListing;
 }) {
   const t = (key: MarketKey, vars?: Record<string, string | number>) => mk(lang, key, vars);
-  const current = listing ? listing.photoIds.map((id, i) => ({ id, url: listing.photos[i]?.url ?? null })) : [];
+  const current = listing ? listing.editPhotos : [];
   const priceText = listing && isCurrency(listing.currency) ? minorToDecimal(listing.priceMinor, listing.currency) : "";
   return (
     <form action={action} className={kit.formGrid} encType="multipart/form-data">

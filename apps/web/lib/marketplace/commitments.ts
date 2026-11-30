@@ -221,10 +221,13 @@ async function clubSide(db: Db, actorId: number, clubId: number, env: Env): Prom
 
 type ConfirmError = "not_found" | "taken" | "terms_changed";
 
-async function confirmFor(db: LockDb, side: Side, commitmentId: number): Promise<Result<null, ConfirmError>> {
+/** What confirm and decline answer: the commitment's own listing (the Admin page audits it, not a form's id). */
+export type Decided = { listingId: number };
+
+async function confirmFor(db: LockDb, side: Side, commitmentId: number): Promise<Result<Decided, ConfirmError>> {
   const [lockId, scope] = lockOf(side);
   try {
-    const done = await withPlayerLock(db, lockId, scope, async (tx): Promise<ConfirmError | null> => {
+    const done = await withPlayerLock(db, lockId, scope, async (tx): Promise<ConfirmError | Decided> => {
       const locked = await lockForSide(tx, side, commitmentId);
       if (!locked) return "not_found";
       const { listing, commitment: c } = locked;
@@ -243,9 +246,9 @@ async function confirmFor(db: LockDb, side: Side, commitmentId: number): Promise
       if (!(await apply(tx, locked, "confirm"))) return "taken";
       await tx.query(`UPDATE market_commitments SET state = 'declined', updated_at = now() WHERE listing_id = $1 AND state = 'requested' AND id <> $2`, [listing.id, c.id]);
       await addNotice(tx, buyerId, "confirmed", Number(listing.id));
-      return null;
+      return { listingId: Number(listing.id) };
     });
-    return done ? err(done) : ok(null);
+    return typeof done === "string" ? err(done) : ok(done);
   } catch (e) {
     // The backstop: another transaction confirmed a buyer on this listing first.
     if ((e as { code?: string } | null)?.code === UNIQUE) return err("taken");
@@ -261,34 +264,39 @@ async function confirmFor(db: LockDb, side: Side, commitmentId: number): Promise
 export async function confirmBuyer(db: LockDb, sellerId: number, commitmentId: unknown, { env = process.env }: Options = {}): Promise<Result<null, ConfirmError>> {
   if (!isRowId(commitmentId)) return err("not_found");
   const side = await playerSide(db, sellerId, env);
-  return side ? confirmFor(db, side, commitmentId) : err("not_found");
+  if (!side) return err("not_found");
+  const done = await confirmFor(db, side, commitmentId);
+  return done.ok ? ok(null) : done;
 }
 
 /** confirmBuyer, for a club's own listing, by one of its owners or admins now (`forbidden` for anyone else). */
-export async function confirmClubBuyer(db: LockDb, actorId: number, clubId: number, commitmentId: unknown, { env = process.env }: Options = {}): Promise<Result<null, ConfirmError | "forbidden">> {
+export async function confirmClubBuyer(db: LockDb, actorId: number, clubId: number, commitmentId: unknown, { env = process.env }: Options = {}): Promise<Result<Decided, ConfirmError | "forbidden">> {
   const side = await clubSide(db, actorId, clubId, env);
   if (!side) return err("forbidden");
   return isRowId(commitmentId) ? confirmFor(db, side, commitmentId) : err("not_found");
 }
 
-async function declineFor(db: LockDb, side: Side, commitmentId: number): Promise<Result<null, "not_found">> {
+async function declineFor(db: LockDb, side: Side, commitmentId: number): Promise<Result<Decided, "not_found">> {
   const [lockId, scope] = lockOf(side);
-  const done = await withPlayerLock(db, lockId, scope, async (tx) => {
+  const done = await withPlayerLock(db, lockId, scope, async (tx): Promise<Decided | null> => {
     const locked = await lockForSide(tx, side, commitmentId);
-    return locked !== null && locked.commitment.state === "requested" && (await apply(tx, locked, "decline"));
+    const declined = locked !== null && locked.commitment.state === "requested" && (await apply(tx, locked, "decline"));
+    return declined ? { listingId: Number(locked.listing.id) } : null;
   });
-  return done ? ok(null) : err("not_found");
+  return done ? ok(done) : err("not_found");
 }
 
 /** The seller turns down a waiting buyer. Only a `requested` commitment on their own listing. */
 export async function declineBuyer(db: LockDb, sellerId: number, commitmentId: unknown, { env = process.env }: Options = {}): Promise<Result<null, "not_found">> {
   if (!isRowId(commitmentId)) return err("not_found");
   const side = await playerSide(db, sellerId, env);
-  return side ? declineFor(db, side, commitmentId) : err("not_found");
+  if (!side) return err("not_found");
+  const done = await declineFor(db, side, commitmentId);
+  return done.ok ? ok(null) : done;
 }
 
 /** declineBuyer, for a club's own listing, by one of its owners or admins now. */
-export async function declineClubBuyer(db: LockDb, actorId: number, clubId: number, commitmentId: unknown, { env = process.env }: Options = {}): Promise<Result<null, "forbidden" | "not_found">> {
+export async function declineClubBuyer(db: LockDb, actorId: number, clubId: number, commitmentId: unknown, { env = process.env }: Options = {}): Promise<Result<Decided, "forbidden" | "not_found">> {
   const side = await clubSide(db, actorId, clubId, env);
   if (!side) return err("forbidden");
   return isRowId(commitmentId) ? declineFor(db, side, commitmentId) : err("not_found");

@@ -37,6 +37,7 @@ import { commit, confirmClubBuyer, declineClubBuyer, releaseClubBuyer } from "..
 import { contactFor } from "../lib/marketplace/contact.ts";
 import { listNotices } from "../lib/marketplace/notices.ts";
 import { clubContact, clubListings, marketAuditRecord } from "../lib/marketplace/club.ts";
+import { REPORTER_MIN_DAYS, hideAfterReports } from "../lib/marketplace/visible.ts";
 
 const BASE_URL = process.env.DATA_GUARD_TEST_URL;
 const REQUIRE_DB = process.env.DATA_GUARD_REQUIRE_DB === "1";
@@ -57,6 +58,8 @@ test("the audit row of a club listing's action names the listing by id, never it
   assert.deepEqual(refused, { action: "market.confirm", target: "listing:42", outcome: "refused", reason: "taken", meta: { id: 42, commitmentId: 7 } });
   const made = marketAuditRecord("market.create", null, { ok: false, code: "banned_item" });
   assert.deepEqual(made, { action: "market.create", target: "listing:new", outcome: "refused", reason: "banned_item", meta: {} });
+  // A missing or malformed id on anything but a new listing is audited as invalid, never as a new listing.
+  assert.deepEqual(marketAuditRecord("market.renew", null, { ok: false, code: "invalid" }), { action: "market.renew", target: "listing:invalid", outcome: "refused", reason: "invalid", meta: {} });
   assert.ok(!JSON.stringify(ok).includes("Yonex"));
 });
 
@@ -73,6 +76,22 @@ test("the Admin page writes only through step-up, the club's library and the aud
   // The words a person types never reach an audit row: the record takes ids only.
   assert.ok(!/recordAdminAction\([^)]*title/.test(actions));
   assert.ok(!/recordAdminAction\([^)]*description/.test(actions));
+  // Confirm and decline audit the listing the library answers with (the commitment's), not the form's id.
+  for (const name of ["confirmAction", "declineAction"]) {
+    const body = actions.slice(actions.indexOf(`export async function ${name}`)).split("\nexport ")[0];
+    assert.ok(!/idOf\(formData, "id"\)/.test(body), name);
+    assert.match(body, /result\.value\.listingId/, name);
+  }
+  // The contact address is checked as the library checks it, before any file is uploaded.
+  assert.ok(!/includes\("@"\)/.test(page));
+  assert.match(page, /clubHasContact|isClubContactEmail/);
+  const create = actions.slice(actions.indexOf("export async function createAction")).split("\nexport ")[0];
+  assert.ok(create.indexOf("clubHasContact(") > -1 && create.indexOf("clubHasContact(") < create.indexOf("photosOf("), "the address before the upload");
+  // Thumbnails are matched to their photo by id, not by position.
+  assert.ok(!/photos\[i\]/.test(page));
+  // The page's styles use the admin's tokens, no colour of their own.
+  const css = fs.readFileSync(`${WEB}app/admin/(console)/marketplace/marketplace.module.css`, "utf8");
+  assert.ok(!/#[0-9a-f]{3,8}\b(?![^(]*\))/i.test(css), "no hard-coded colour outside a var() fallback");
 });
 
 describe("a club's listings in Admin and listings in the review queue", { skip: !BASE_URL && !REQUIRE_DB ? "set DATA_GUARD_TEST_URL" : false }, () => {
@@ -93,6 +112,10 @@ describe("a club's listings in Admin and listings in the review queue", { skip: 
   const QUINN = 5;
   const SIONE = 7;
   const TAMA = 8;
+  // Three more in club 1, for reports after a restore.
+  const RUA = 6;
+  const UMA = 9;
+  const VIC = 10;
   const KEYS = { CONTACT_INDEX_KEYS: `i1:${key()}`, MODERATION_KEKS: `m1:${key()}` };
   const ON = { MARKET_AVAILABILITY: "available", ...KEYS };
   const opt = { env: ON };
@@ -221,6 +244,8 @@ describe("a club's listings in Admin and listings in the review queue", { skip: 
         await marketOn(1);
         await marketOn(club2);
         for (const p of [MIA, PETE, QUINN, SIONE, TAMA]) await join(p);
+        // Members long enough for their reports to count (REPORTER_MIN_DAYS); a test that needs a new one says so.
+        await admin.query(`UPDATE market_members SET created_at = now() - interval '30 days'`);
       });
 
       test("a club's listing: any of the club's owners and admins edits, renews, sells and removes it; another club's admin, a member and the player paths can't", async () => {
@@ -287,6 +312,14 @@ describe("a club's listings in Admin and listings in the review queue", { skip: 
         assert.deepEqual(await browsed(PETE), [id]);
         // Someone else's photo is not theirs to use.
         assert.deepEqual(await updateClubListing(db, ADAM, 1, id, { photoIds: [await photo(MIA)] }, opt), { ok: false, code: "photo_not_found" });
+        // Nor the listing's holder's spare ones (Olivia's, on no listing): only the admin's own, and those already on it.
+        const olivias = await photo(OLIVIA);
+        assert.deepEqual(await updateClubListing(db, ADAM, 1, id, { photoIds: [adams, olivias] }, opt), { ok: false, code: "photo_not_found" });
+        const more = await photo(ADAM);
+        const kept = await updateClubListing(db, ADAM, 1, id, { photoIds: [adams, more] }, opt);
+        assert.ok(kept.ok, JSON.stringify(kept));
+        // Olivia, the holder, may still add her own.
+        assert.ok((await updateClubListing(db, OLIVIA, 1, id, { photoIds: [adams, more, olivias] }, opt)).ok);
       });
 
       test("buyers: the club's admins see them, confirm, decline and release; contact gives the acting admin the buyer's email and logs that admin", async () => {
@@ -306,8 +339,8 @@ describe("a club's listings in Admin and listings in the review queue", { skip: 
         assert.deepEqual(await confirmClubBuyer(db, TAMA, club2, pete, opt), otherClub);
         assert.deepEqual(await confirmClubBuyer(db, MIA, 1, pete, opt), FORBIDDEN);
         assert.deepEqual(await clubContact(db, ADAM, 1, id, opt), NOT_FOUND, "nobody confirmed yet");
-        assert.deepEqual(await declineClubBuyer(db, ADAM, 1, quinn, opt), OK);
-        assert.deepEqual(await confirmClubBuyer(db, ADAM, 1, pete, opt), OK);
+        assert.deepEqual(await declineClubBuyer(db, ADAM, 1, quinn, opt), { ok: true, value: { listingId: id } });
+        assert.deepEqual(await confirmClubBuyer(db, ADAM, 1, pete, opt), { ok: true, value: { listingId: id } });
         assert.equal((await listing(id)).status, "committed");
         assert.deepEqual((await listNotices(db, PETE)).map((x) => x.kind), ["confirmed"]);
         // Confirmed: the buyer gets the club's address, the acting admin the buyer's.
@@ -465,6 +498,138 @@ describe("a club's listings in Admin and listings in the review queue", { skip: 
             ["question", "restore"],
           ],
         );
+      });
+
+      test("after a moderator restores a listing, the people already weighed can't hide it again; three new ones can", async () => {
+        const id = await playerListing(MIA);
+        for (const p of [PETE, QUINN, SIONE]) assert.ok((await report(p, id, "spam")).ok);
+        assert.equal((await listing(id)).hidden, true);
+        const r = (await clubQueue(db, { tenantId: 1, viewerId: ADAM }, { seal })).find((i) => i.target.id === id)!;
+        assert.deepEqual(await act(db, { playerId: ADAM, tenantId: 1, platform: false }, r.reportId, "restore"), { ok: true, value: { status: "dismissed" } });
+        assert.equal((await listing(id)).hidden, false);
+        // The same three again: each report is taken (a moderator sees it), but none of them hides anything now.
+        for (const p of [PETE, QUINN, SIONE]) assert.ok((await report(p, id, "scam")).ok);
+        assert.equal((await listing(id)).hidden, false, "the three a moderator overruled");
+        for (const p of [RUA, UMA]) await join(p);
+        await admin.query(`UPDATE market_members SET created_at = now() - interval '30 days'`);
+        assert.ok((await report(RUA, id, "spam")).ok);
+        assert.ok((await report(UMA, id, "spam")).ok);
+        assert.equal((await listing(id)).hidden, false, "two new people");
+        await join(VIC);
+        await admin.query(`UPDATE market_members SET created_at = now() - interval '30 days' WHERE player_id = $1`, [VIC]);
+        assert.ok((await report(VIC, id, "spam")).ok);
+        assert.equal((await listing(id)).hidden, true, "three people not counted before");
+        assert.deepEqual((await actions()).map((a) => [a.actor_id, a.action, a.reason]), [
+          [null, "hide", "three_reports"],
+          [ADAM, "restore", null],
+          [null, "hide", "three_reports"],
+        ]);
+      });
+
+      test(`a reporter counts only after ${REPORTER_MIN_DAYS} days on the Marketplace and while still in the listing's club with it on`, async () => {
+        assert.equal(REPORTER_MIN_DAYS, 7);
+        const id = await playerListing(MIA);
+        assert.ok((await report(PETE, id, "spam")).ok);
+        assert.ok((await report(SIONE, id, "spam")).ok);
+        // Sione leaves Three Wolves (still in Hanoi Smash, which has the Marketplace).
+        await admin.query(`UPDATE club_members SET status = 'disabled' WHERE tenant_id = 1 AND user_id = $1`, [SIONE]);
+        // Rua joined the Marketplace minutes ago.
+        await join(RUA);
+        assert.ok((await report(RUA, id, "spam")).ok);
+        assert.equal((await listing(id)).hidden, false, "a new account and someone who left the club");
+        await admin.query(`UPDATE market_members SET created_at = now() - make_interval(days => ${REPORTER_MIN_DAYS - 1}) WHERE player_id = $1`, [RUA]);
+        const quinns = await report(QUINN, id, "spam");
+        assert.ok(quinns.ok);
+        assert.equal((await listing(id)).hidden, false, `${REPORTER_MIN_DAYS - 1} days is not enough`);
+        await admin.query(`UPDATE market_members SET created_at = now() - make_interval(days => ${REPORTER_MIN_DAYS + 1}) WHERE player_id = $1`, [RUA]);
+        await admin.query(`UPDATE club_members SET status = 'active' WHERE tenant_id = 1 AND user_id = $1`, [SIONE]);
+        // The Marketplace off for the listing's club: nobody counts.
+        await admin.query(`UPDATE tenant_modules SET enabled = false WHERE tenant_id = 1 AND module_id = 'marketplace'`);
+        await hideAfterReports(db, { reportId: quinns.value.id, targetId: id });
+        assert.equal((await listing(id)).hidden, false, "nobody is in the listing's club with the Marketplace on");
+        await marketOn(1);
+        await hideAfterReports(db, { reportId: quinns.value.id, targetId: id });
+        assert.equal((await listing(id)).hidden, true, "Pete, Quinn, Rua (now 8 days) and Sione (back)");
+      });
+
+      test("a report on a club's listing names no author: no personal suspension; hide and remove still work", async () => {
+        const id = await clubListing(OLIVIA);
+        const r = await report(PETE, id, "prohibited_item");
+        const cs = await report(QUINN, id, "child_safety");
+        assert.ok(r.ok && cs.ok);
+        const platform = { playerId: 999, tenantId: null, platform: true };
+        const items = (await platformQueue(db, { viewerId: 999, platform: true }, { seal })).filter((i) => i.target.id === id);
+        assert.equal(items.length, 2);
+        for (const i of items) assert.deepEqual([i.authorKnown, i.target.author], [false, null], i.reason);
+        assert.deepEqual(await act(db, platform, r.value.id, "suspend", { days: 7 }), { ok: false, code: "invalid" });
+        assert.deepEqual(await act(db, platform, cs.value.id, "suspend", { days: null }), { ok: false, code: "invalid" });
+        assert.deepEqual(await rows(`SELECT player_id FROM player_suspensions`), [], "the admin who listed it is not touched");
+        assert.deepEqual(await act(db, platform, r.value.id, "hide"), { ok: true, value: { status: "actioned" } });
+        assert.equal((await listing(id)).hidden, true);
+        const again = await report(PETE, await clubListing(ADAM), "scam");
+        assert.ok(again.ok);
+        assert.deepEqual(await act(db, platform, again.value.id, "remove"), { ok: true, value: { status: "actioned" } });
+      });
+
+      test("a club can't hide again what the platform hid (so it can't restore it later); it may confirm the system's hide", async () => {
+        const id = await playerListing(MIA);
+        const pete = await report(PETE, id, "spam");
+        assert.ok(pete.ok);
+        // The platform hides it (through a report of its own).
+        await admin.query(`UPDATE market_listings SET hidden_at = now() WHERE id = $1`, [id]);
+        await admin.query(`INSERT INTO moderation_actions (actor_id, target_type, target_id, action) VALUES (999, 'listing', $1, 'hide')`, [id]);
+        const asAdam = { playerId: ADAM, tenantId: 1, platform: false };
+        assert.deepEqual(await act(db, asAdam, pete.value.id, "hide"), FORBIDDEN);
+        assert.deepEqual(await act(db, asAdam, pete.value.id, "restore"), FORBIDDEN);
+        assert.equal((await rows(`SELECT count(*)::int AS n FROM moderation_actions WHERE club_id = 1`))[0].n, 0);
+        // The system's hide (three reports) is the club's to confirm.
+        const other = await playerListing(MIA);
+        for (const p of [PETE, QUINN, SIONE]) assert.ok((await report(p, other, "spam")).ok);
+        assert.equal((await listing(other)).hidden, true);
+        const first = (await clubQueue(db, { tenantId: 1, viewerId: ADAM }, { seal })).find((i) => i.target.id === other)!;
+        assert.deepEqual(await act(db, asAdam, first.reportId, "hide"), { ok: true, value: { status: "actioned" } });
+      });
+
+      test("confirm and decline audit the commitment's own listing, whatever id the form sent", async () => {
+        const a = await clubListing(OLIVIA);
+        const b = await clubListing(OLIVIA);
+        const pete = await committed(PETE, b);
+        const quinn = await committed(QUINN, b);
+        assert.deepEqual(await declineClubBuyer(db, ADAM, 1, quinn, opt), { ok: true, value: { listingId: b } });
+        assert.deepEqual(await confirmClubBuyer(db, ADAM, 1, pete, opt), { ok: true, value: { listingId: b } });
+        assert.notEqual(a, b);
+        assert.deepEqual(await confirmClubBuyer(db, ADAM, 1, 999999, opt), NOT_FOUND);
+      });
+
+      test("a moderator's decision in flight is seen by the hide: the third report waits for it, then counts what it left open", async () => {
+        const id = await playerListing(MIA);
+        assert.ok((await report(PETE, id, "spam")).ok);
+        assert.ok((await report(QUINN, id, "spam")).ok);
+        // A moderator's transaction (as act does): the listing's row first, then the reports closed and the action written.
+        const held = new pg.Client({ connectionString: urlFor(NAME) });
+        await held.connect();
+        try {
+          await held.query("BEGIN");
+          await held.query(`SELECT id FROM market_listings WHERE id = $1 FOR UPDATE`, [id]);
+          await held.query(`UPDATE content_reports SET status = 'dismissed', handled_by = $2, handled_at = now() WHERE target_type = 'listing' AND target_id = $1 AND status = 'open'`, [id, ADAM]);
+          await held.query(`INSERT INTO moderation_actions (actor_id, target_type, target_id, action, club_id) VALUES ($2, 'listing', $1, 'dismiss', 1)`, [id, ADAM]);
+          let settled = false;
+          const third = report(SIONE, id, "spam").finally(() => {
+            settled = true;
+          });
+          // Wait until the hide is waiting for the row (or, without the lock, has finished).
+          for (let i = 0; i < 100 && !settled; i++) {
+            const waiting = await rows(`SELECT 1 FROM pg_stat_activity WHERE datname = $1 AND wait_event_type = 'Lock'`, [NAME]);
+            if (waiting.length) break;
+            await new Promise((r) => setTimeout(r, 20));
+          }
+          assert.equal(settled, false, "the hide waits for the moderator");
+          await held.query("COMMIT");
+          assert.ok((await third).ok);
+        } finally {
+          await held.end();
+        }
+        assert.equal((await listing(id)).hidden, false, "Pete's and Quinn's were dismissed: one open report hides nothing");
       });
     });
   }

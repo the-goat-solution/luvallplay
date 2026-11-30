@@ -36,8 +36,11 @@ export type ClubBuyer = {
   buyer: { publicId: string; displayName: string };
 };
 
-/** A club's listing as its admins see it, with the buyers still open on it and its photos' ids in order (for the edit form). */
-export type ClubListing = ListingDetail & { commitments: ClubBuyer[]; photoIds: number[] };
+/** One of a club listing's photos for the edit form, by its id: its file while there is one to show (null when gone). */
+export type ClubListingPhoto = { id: number; url: string | null };
+
+/** A club's listing as its admins see it, with the buyers still open on it and its photos in order, by id (for the edit form). */
+export type ClubListing = ListingDetail & { commitments: ClubBuyer[]; photoIds: number[]; editPhotos: ClubListingPhoto[] };
 
 /** A listing photo of the admin's own, filed under the club and on no listing yet: one the create and edit forms offer. */
 export type SparePhoto = { id: number; url: string; waiting: boolean };
@@ -80,12 +83,27 @@ export async function clubListings(db: Db, actorId: number, clubId: number, { en
       byListing.set(id, list);
     }
   }
-  const photoIds = new Map<number, number[]>();
+  // Each photo id with its own file, joined in the database (never paired with ListingDetail.photos by array index).
+  const photos = new Map<number, ClubListingPhoto[]>();
   if (listings.length) {
-    const { rows } = await db.query(`SELECT listing_id, photo_id FROM market_listing_photos WHERE listing_id = ANY($1::bigint[]) ORDER BY listing_id, position`, [listings.map((l) => l.id)]);
-    for (const r of rows) photoIds.set(Number(r.listing_id), [...(photoIds.get(Number(r.listing_id)) ?? []), Number(r.photo_id)]);
+    const { rows } = await db.query(
+      `SELECT lp.listing_id, lp.photo_id, ps.url, ps.state
+       FROM market_listing_photos lp
+       LEFT JOIN market_photo_states($1::bigint[], $2::int) ps ON ps.listing_id = lp.listing_id AND ps.position = lp.position
+       WHERE lp.listing_id = ANY($1::bigint[]) ORDER BY lp.listing_id, lp.position`,
+      [listings.map((l) => l.id), actorId],
+    );
+    for (const r of rows) {
+      const url = r.state === "approved" || r.state === "waiting" ? ((r.url as string | null) ?? null) : null;
+      photos.set(Number(r.listing_id), [...(photos.get(Number(r.listing_id)) ?? []), { id: Number(r.photo_id), url }]);
+    }
   }
-  return ok(listings.map((l) => ({ ...l, commitments: byListing.get(l.id) ?? [], photoIds: photoIds.get(l.id) ?? [] })));
+  return ok(
+    listings.map((l) => {
+      const editPhotos = photos.get(l.id) ?? [];
+      return { ...l, commitments: byListing.get(l.id) ?? [], photoIds: editPhotos.map((p) => p.id), editPhotos };
+    }),
+  );
 }
 
 /** How many spare photos the forms offer, newest first. */
@@ -156,7 +174,9 @@ export type MarketAuditAction =
 
 /**
  * The admin audit row (lib/admin-audit.ts, recordAdminAction) for one of
- * the page's actions: the listing by id (`listing:new` before it has one),
+ * the page's actions: the listing by id (`listing:new` for a listing being
+ * made; `listing:invalid` when any other action named no listing, or a
+ * malformed one),
  * the outcome, the code it was refused with, and ids only in `meta`. Never
  * the listing's words, a price, a buyer's name or an email.
  */
@@ -171,7 +191,7 @@ export function marketAuditRecord(
   for (const [k, v] of Object.entries(ids)) if (typeof v === "number" && Number.isSafeInteger(v)) meta[k] = v;
   return {
     action,
-    target: `listing:${listingId ?? "new"}`,
+    target: `listing:${listingId ?? (action === "market.create" ? "new" : "invalid")}`,
     outcome: result.ok ? "ok" : "refused",
     ...(result.ok ? {} : { reason: result.code }),
     meta,

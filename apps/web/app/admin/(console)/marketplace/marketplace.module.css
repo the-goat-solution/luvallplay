@@ -9,7 +9,7 @@
   height: 64px;
   object-fit: cover;
   border-radius: 8px;
-  background: #eee;
+  background: color-mix(in srgb, var(--primary, #1a2a4a) 8%, transparent);
 }
 
 .photos {

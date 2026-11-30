@@ -49,10 +49,12 @@
 //   remove sets removed_by_moderation (for good: the listing is `removed`,
 //   waiting buyers declined). A hide also confirms an automatic hide (three
 //   reports, lib/marketplace/visible.ts), which a club may restore as its
-//   own. A question has a state like a comment's. An answer has none: hiding
-//   or removing it takes the answer's words off the question (the seller may
-//   answer again); there is nothing to restore. A club's own listing is
-//   never the club's to judge (as a report about its admins).
+//   own; a club can't hide again what the platform hid (that would make the
+//   hide its own to restore). A question has a state like a comment's. An
+//   answer has none: hiding or removing it takes the answer's words off the
+//   question (the seller may answer again); there is nothing to restore. A
+//   club's own listing is never the club's to judge (as a report about its
+//   admins), and has no author (AUTHOR_SQL): no personal suspension.
 // - Order: a child-safety report first, then a prohibited-item or scam
 //   report on a listing (isUrgentReport: due in 12 hours), then by deadline.
 //
@@ -137,8 +139,12 @@ const PLATFORM_ACTIONS: readonly ModerationAction[] = ["hide", "restore", "remov
 const AFTERWARDS: readonly ModerationAction[] = ["restore", "unsuspend"];
 
 // The account a report is about: a profile's own; a post's or comment's author while the row is
-// there; else the author a child-safety report's evidence kept.
-export const AUTHOR_SQL = `COALESCE(
+// there; else the author a child-safety report's evidence kept. None for a club's own listing, or
+// an answer on one: it is the club's, and the admin who listed it is not its author (a suspension
+// would reach their own account), so the queue offers no personal suspension; hide and remove work.
+export const AUTHOR_SQL = `CASE WHEN r.target_type = 'listing' AND EXISTS (SELECT 1 FROM market_listings x WHERE x.id = r.target_id AND x.seller_club_id IS NOT NULL) THEN NULL
+  WHEN r.target_type = 'answer' AND EXISTS (SELECT 1 FROM market_questions x JOIN market_listings xl ON xl.id = x.listing_id WHERE x.id = r.target_id AND xl.seller_club_id IS NOT NULL) THEN NULL
+  ELSE COALESCE(
     CASE r.target_type
       WHEN 'profile' THEN r.target_id::int
       WHEN 'post' THEN (SELECT x.author_id FROM social_posts x WHERE x.id = r.target_id)
@@ -147,7 +153,7 @@ export const AUTHOR_SQL = `COALESCE(
       WHEN 'question' THEN (SELECT x.asker_id FROM market_questions x WHERE x.id = r.target_id)
       WHEN 'answer' THEN (SELECT xl.seller_player_id FROM market_questions x JOIN market_listings xl ON xl.id = x.listing_id WHERE x.id = r.target_id)
     END,
-    (SELECT e.author_player_id FROM moderation_evidence e WHERE e.report_id = r.id))`;
+    (SELECT e.author_player_id FROM moderation_evidence e WHERE e.report_id = r.id)) END`;
 
 // Whether the report is about someone the club's admins must not judge: the person looking, or an
 // owner or admin of the report's club now (either table saying so is enough).
@@ -412,6 +418,9 @@ export async function act(
 
     const targetType = row.target_type as TargetType;
     const targetId = Number(row.target_id);
+    // A listing's row next, before anything is decided: the three-report hide (lib/marketplace/visible.ts)
+    // takes it first too, so the two never act on what the other is changing.
+    if (targetType === "listing") await tx.query(`SELECT id FROM market_listings WHERE id = $1 FOR UPDATE`, [targetId]);
     const table = targetType === "post" ? "social_posts" : targetType === "comment" ? "social_comments" : targetType === "question" ? "market_questions" : null;
     let recordAs: { type: TargetType; id: number } = { type: targetType, id: targetId };
 
@@ -438,6 +447,16 @@ export async function act(
         ).rows[0];
         const systems = latest && latest.actor_id === null && latest.club_id === null && targetType === "listing";
         if (!latest || (!systems && (latest.club_id === null || Number(latest.club_id) !== actor.tenantId))) return err("forbidden");
+      }
+      if (action === "hide" && asClub && targetType === "listing") {
+        // Hiding again what is already hidden writes a hide of this club's, which it could later restore: only over the system's own hide (three reports).
+        const hidden = (await tx.query(`SELECT hidden_at IS NOT NULL AS hidden FROM market_listings WHERE id = $1`, [targetId])).rows[0]?.hidden === true;
+        if (hidden) {
+          const latest = (
+            await tx.query(`SELECT club_id, actor_id FROM moderation_actions WHERE target_type = 'listing' AND target_id = $1 AND action IN ('hide', 'remove') ORDER BY id DESC LIMIT 1`, [targetId])
+          ).rows[0];
+          if (!latest || latest.actor_id !== null || latest.club_id !== null) return err("forbidden");
+        }
       }
       let changed: { rows: Record<string, unknown>[] };
       if (targetType === "listing") {

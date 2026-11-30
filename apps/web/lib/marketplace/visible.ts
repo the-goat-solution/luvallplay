@@ -25,8 +25,11 @@
 // did it (moderation_actions: no actor, reason `three_reports`). One report,
 // or two, never hides anything (a rival could hide anyone's listing). The
 // reports stay open in the queue, first when one of them is a scam or a
-// prohibited item: a moderator then confirms (hide) or restores it. A
-// restore closes those reports, so it takes three new ones to hide it again.
+// prohibited item: a moderator then confirms (hide) or restores it. After a
+// restore it takes three people who had not reported it before (a
+// moderator overruled those). Only people on the Marketplace for
+// REPORTER_MIN_DAYS, and still in the listing's club with it on, count, so
+// three accounts made minutes ago can't hide anything.
 import type { CommitState, ListingStatus } from "@luvallplay/core/marketplace";
 import { registerReportTarget, type AfterFiled } from "../moderation/reports.ts";
 import { notSuspendedSql } from "../moderation/suspensions.ts";
@@ -94,24 +97,66 @@ export async function loadVisibleListing(db: Db, viewerId: number, id: unknown, 
 /** Different people whose open reports about one listing, filed within REPORTS_WINDOW_HOURS, hide it. */
 export const REPORTS_TO_HIDE = 3;
 export const REPORTS_WINDOW_HOURS = 24;
+/** How long someone must have been on the Marketplace before their report counts towards a hide. */
+export const REPORTER_MIN_DAYS = 7;
 
-/** The step after a listing's report is filed: hide it at the third different reporter (see the top of the file). One statement. */
-export const hideAfterReports: AfterFiled = async (db, { reportId, targetId }) => {
-  await db.query(
-    `WITH reporters AS (
+// Who counts towards the hide: a live account, not suspended from the
+// Marketplace, on it for REPORTER_MIN_DAYS, in the listing's club with the
+// Marketplace on now (market_clubs_of), with an open report filed within
+// REPORTS_WINDOW_HOURS, and who had not reported the listing before a
+// moderator's latest restore (a moderator weighed them and overruled them:
+// the same people can't hide it again, forever).
+const HIDE_SQL = `WITH last_restore AS (
+       SELECT max(created_at) AS at FROM moderation_actions WHERE target_type = 'listing' AND target_id = $1 AND action = 'restore'
+     ), reporters AS (
        SELECT count(DISTINCT r.reporter_id)::int AS n
-       FROM content_reports r JOIN players p ON p.id = r.reporter_id AND p.deleted_at IS NULL
+       FROM content_reports r
+       JOIN market_listings l ON l.id = r.target_id
+       JOIN players p ON p.id = r.reporter_id AND p.deleted_at IS NULL
+       JOIN market_members mm ON mm.player_id = p.id AND mm.created_at <= now() - make_interval(days => ${REPORTER_MIN_DAYS})
        WHERE r.target_type = 'listing' AND r.target_id = $1 AND r.status = 'open'
          AND r.created_at > now() - make_interval(hours => ${REPORTS_WINDOW_HOURS}) AND ${notSuspendedSql("p.id", "market")}
+         AND EXISTS (SELECT 1 FROM market_clubs_of(p.id) mc(club_id) WHERE mc.club_id = l.club_id)
+         AND NOT EXISTS (
+           SELECT 1 FROM content_reports o, last_restore lr
+           WHERE lr.at IS NOT NULL AND o.target_type = 'listing' AND o.target_id = $1 AND o.reporter_id = r.reporter_id
+             AND (o.created_at <= lr.at OR (o.status <> 'open' AND o.handled_at <= lr.at))
+         )
      ), hidden AS (
        UPDATE market_listings SET hidden_at = now()
        WHERE id = $1 AND hidden_at IS NULL AND NOT removed_by_moderation AND (SELECT n FROM reporters) >= ${REPORTS_TO_HIDE}
        RETURNING id
      )
      INSERT INTO moderation_actions (actor_id, target_type, target_id, action, reason, report_id)
-     SELECT NULL, 'listing', id, 'hide', 'three_reports', $2 FROM hidden`,
-    [targetId, reportId],
-  );
+     SELECT NULL, 'listing', id, 'hide', 'three_reports', $2 FROM hidden`;
+
+/**
+ * The step after a listing's report is filed: hide it at the third
+ * different reporter who counts (see HIDE_SQL and the top of the file).
+ * In one transaction that takes the listing's row first, as a moderator's
+ * action on it does (lib/moderation/queue.ts, act): a decision in flight
+ * (a restore, a dismissal) is waited for, and the count then sees what it
+ * closed, rather than counting reports it is closing and hiding again.
+ */
+export const hideAfterReports: AfterFiled = async (db, { reportId, targetId }) => {
+  const pool = db as Db & { connect?: () => Promise<Db & { release(destroy?: Error | boolean): void }> };
+  if (typeof pool.connect !== "function") {
+    await db.query(HIDE_SQL, [targetId, reportId]);
+    return;
+  }
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query(`SELECT id FROM market_listings WHERE id = $1 FOR UPDATE`, [targetId]);
+    // A new statement: it sees whatever the moderator's transaction committed while this one waited.
+    await client.query(HIDE_SQL, [targetId, reportId]);
+    await client.query("COMMIT");
+  } catch (e) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw e;
+  } finally {
+    client.release();
+  }
 };
 
 registerReportTarget(

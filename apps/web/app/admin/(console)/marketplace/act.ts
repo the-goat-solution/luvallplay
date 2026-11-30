@@ -5,7 +5,10 @@
 // minutes (audit H8, lib/admin-step-up.ts), or nothing is done and the
 // person goes to the code screen. Every action writes an audit row after it
 // runs (lib/admin-audit.ts) through marketAuditRecord: the listing (and
-// buyer or photo) by id, the outcome and the refusal's code. Never the
+// buyer or photo) by id, the outcome and the refusal's code. A form naming
+// no listing, or a malformed id, is audited as `listing:invalid` and does
+// nothing; confirm and decline audit the listing of the commitment named
+// (the library's answer), never an id the form sent. Never the
 // listing's words, its price, a buyer's name or an email. The middleware's
 // own row keeps only allow-listed fields (`id`, `category`, `price`: no
 // words either).
@@ -24,7 +27,7 @@ import { adminLang } from "@/lib/admin-lang";
 import { sql } from "@/lib/database";
 import { publicBlobConfigured, uploadPublicImage } from "@/lib/public-blob";
 import { registerSocialPhoto, SOCIAL_PHOTO_FOLDERS } from "@/lib/social/photos";
-import { clubAdmin, clubSeller, createClubListing, markClubListingSold, removeClubListing, renewClubListing, updateClubListing } from "@/lib/marketplace/listings";
+import { clubAdmin, clubHasContact, clubSeller, createClubListing, markClubListingSold, removeClubListing, renewClubListing, updateClubListing } from "@/lib/marketplace/listings";
 import { confirmClubBuyer, declineClubBuyer, releaseClubBuyer } from "@/lib/marketplace/commitments";
 import { clubContact, marketAuditRecord, type MarketAuditAction } from "@/lib/marketplace/club";
 import type { Contact } from "@/lib/marketplace/contact";
@@ -80,14 +83,22 @@ const idOf = (formData: FormData, name: string): number | null => {
   return ID.test(raw) ? Number(raw) : null;
 };
 
-/** The club, the person (fresh code), and the audit row's writer, for one action on `target`. */
-async function begin(action: MarketAuditAction, listingId: number | null) {
-  const { ctx } = await requireFreshAdminActor(PATH, action, `listing:${listingId ?? "new"}`);
+/**
+ * The club, the person (fresh code), and the audit row's writer, for one
+ * action on a listing (`listing:new` only for a listing being made; a
+ * missing or malformed id is `listing:invalid`). `target` overrides what the
+ * step-up refusal names (confirm and decline name the commitment: the
+ * listing is the library's answer).
+ */
+async function begin(action: MarketAuditAction, listingId: number | null, target?: string) {
+  const { ctx } = await requireFreshAdminActor(PATH, action, target ?? marketAuditRecord(action, listingId, { ok: true, value: null }).target);
   const clubId = await deploymentClubId(defaultTenantSlug());
   const audit = (result: Result<unknown, string>, id: number | null = listingId, ids: { commitmentId?: number; photoId?: number } = {}) =>
     recordAdminAction(ctx, marketAuditRecord(action, id, result, ids));
   return { ctx, clubId: clubId ?? 0, audit };
 }
+
+const INVALID = { ok: false, code: "invalid" } as const;
 
 /** The club's currency and the admin's language, for reading a typed price. */
 async function priceOf(raw: FormDataEntryValue | null, clubId: number): Promise<number> {
@@ -123,10 +134,15 @@ async function photosOf(formData: FormData, actorId: number, clubId: number): Pr
 
 export async function createAction(formData: FormData): Promise<void> {
   const { ctx, clubId, audit } = await begin("market.create", null);
-  // The upload is the person's own work: only for someone who may act for the club.
+  // The upload is the person's own work: only for someone who may act for the club, and only once the
+  // club has the contact address a listing needs (checked as createClubListing does), so no file is stored for nothing.
   if (!(await clubSeller(sql, ctx.player.id, clubId))) {
     await audit({ ok: false, code: "forbidden" });
     return back("toastError", "err_forbidden");
+  }
+  if (!(await clubHasContact(sql, clubId))) {
+    await audit({ ok: false, code: "no_contact" });
+    return back("toastError", "err_no_contact");
   }
   const photos = await photosOf(formData, ctx.player.id, clubId);
   if ("error" in photos) {
@@ -142,6 +158,10 @@ export async function createAction(formData: FormData): Promise<void> {
 export async function updateAction(formData: FormData): Promise<void> {
   const id = idOf(formData, "id");
   const { ctx, clubId, audit } = await begin("market.update", id);
+  if (id === null) {
+    await audit(INVALID);
+    return back("toastError", "err_invalid");
+  }
   if (!(await clubSeller(sql, ctx.player.id, clubId))) {
     await audit({ ok: false, code: "forbidden" });
     return back("toastError", "err_forbidden");
@@ -162,6 +182,10 @@ export async function updateAction(formData: FormData): Promise<void> {
 export async function renewAction(formData: FormData): Promise<void> {
   const id = idOf(formData, "id");
   const { ctx, clubId, audit } = await begin("market.renew", id);
+  if (id === null) {
+    await audit(INVALID);
+    return back("toastError", "err_invalid");
+  }
   const result = await renewClubListing(sql, ctx.player.id, clubId, id);
   await audit(result);
   return answer(result, "done_renew");
@@ -170,6 +194,10 @@ export async function renewAction(formData: FormData): Promise<void> {
 export async function soldAction(formData: FormData): Promise<void> {
   const id = idOf(formData, "id");
   const { ctx, clubId, audit } = await begin("market.sold", id);
+  if (id === null) {
+    await audit(INVALID);
+    return back("toastError", "err_invalid");
+  }
   const result = await markClubListingSold(sql, ctx.player.id, clubId, id);
   await audit(result);
   return answer(result, "done_sold");
@@ -178,32 +206,47 @@ export async function soldAction(formData: FormData): Promise<void> {
 export async function removeAction(formData: FormData): Promise<void> {
   const id = idOf(formData, "id");
   const { ctx, clubId, audit } = await begin("market.remove", id);
+  if (id === null) {
+    await audit(INVALID);
+    return back("toastError", "err_invalid");
+  }
   const result = await removeClubListing(sql, ctx.player.id, clubId, id);
   await audit(result);
   return answer(result, "done_remove");
 }
 
+// Confirm and decline name a commitment; the listing audited is the commitment's own, as the library answers it.
 export async function confirmAction(formData: FormData): Promise<void> {
-  const id = idOf(formData, "id");
-  const commitmentId = idOf(formData, "commitmentId") ?? undefined;
-  const { ctx, clubId, audit } = await begin("market.confirm", id);
+  const commitmentId = idOf(formData, "commitmentId");
+  const { ctx, clubId, audit } = await begin("market.confirm", null, `commitment:${commitmentId ?? "invalid"}`);
+  if (commitmentId === null) {
+    await audit(INVALID);
+    return back("toastError", "err_invalid");
+  }
   const result = await confirmClubBuyer(sql, ctx.player.id, clubId, commitmentId);
-  await audit(result, id, { commitmentId });
+  await audit(result, result.ok ? result.value.listingId : null, { commitmentId });
   return answer(result, "done_confirm");
 }
 
 export async function declineAction(formData: FormData): Promise<void> {
-  const id = idOf(formData, "id");
-  const commitmentId = idOf(formData, "commitmentId") ?? undefined;
-  const { ctx, clubId, audit } = await begin("market.decline", id);
+  const commitmentId = idOf(formData, "commitmentId");
+  const { ctx, clubId, audit } = await begin("market.decline", null, `commitment:${commitmentId ?? "invalid"}`);
+  if (commitmentId === null) {
+    await audit(INVALID);
+    return back("toastError", "err_invalid");
+  }
   const result = await declineClubBuyer(sql, ctx.player.id, clubId, commitmentId);
-  await audit(result, id, { commitmentId });
+  await audit(result, result.ok ? result.value.listingId : null, { commitmentId });
   return answer(result, "done_decline");
 }
 
 export async function releaseAction(formData: FormData): Promise<void> {
   const id = idOf(formData, "id");
   const { ctx, clubId, audit } = await begin("market.release", id);
+  if (id === null) {
+    await audit(INVALID);
+    return back("toastError", "err_invalid");
+  }
   const result = await releaseClubBuyer(sql, ctx.player.id, clubId, id);
   await audit(result);
   return answer(result, "done_release");
@@ -220,6 +263,10 @@ export type ContactState = { ok: true; contact: Contact } | { ok: false; message
 export async function contactAction(_state: ContactState, formData: FormData): Promise<ContactState> {
   const id = idOf(formData, "id");
   const { ctx, clubId, audit } = await begin("market.contact", id);
+  if (id === null) {
+    await audit(INVALID);
+    return { ok: false, message: mk(await adminLang(), "err_not_found") };
+  }
   const result = await clubContact(sql, ctx.player.id, clubId, id);
   await audit(result);
   if (result.ok) return { ok: true, contact: result.value };

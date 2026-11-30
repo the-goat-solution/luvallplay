@@ -208,7 +208,8 @@ try {
           await page.waitForTimeout(600);
           // The whole page in one window as tall as it is, so the tab bar sits at the bottom
           // where a person sees it, not across the middle as a full-page capture leaves it.
-          const height = await page.evaluate(() => document.documentElement.scrollHeight);
+          // Only the shell's content scrolls (styles/app.css): the window grows by what it holds below.
+          const height = await page.evaluate(() => window.innerHeight + Math.max(0, ...[".shell", ".shell-main"].map((sel) => { const el = document.querySelector(sel); return el ? el.scrollHeight - el.clientHeight : 0; })));
           await page.setViewportSize({ width: viewport.width, height: Math.max(viewport.height, height) });
           await page.waitForTimeout(300);
           const file = path.join(DIR, `${device}-${colorScheme}-${lang}-${clubs}.png`);

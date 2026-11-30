@@ -31,6 +31,9 @@ import { follow, unfollow } from "./follows.ts";
 import { registerSocialPhoto, socialPhotoUploadAnswer } from "./photos.ts";
 import { createPost, deletePost } from "./posts.ts";
 import { getProfile, joinSocial, updateProfile } from "./profiles.ts";
+// Registers listings and questions as report targets (Marketplace plan, Task 3).
+import "../marketplace/visible.ts";
+import "../marketplace/questions.ts";
 
 export type SocialOn = Extract<SocialAccess, { ok: true }>;
 
@@ -220,7 +223,9 @@ export async function socialPhotoAdd(player: Player, access: SocialOn, clubId: n
 
 // ── Reports and blocks (moderation.*) ───────────────────────────────────────
 // Importing ./posts.ts and ./comments.ts (above) is what registers posts and
-// comments as report targets; profiles are registered by reports.ts itself.
+// comments as report targets, and ../marketplace/visible.ts and
+// questions.ts listings and questions; profiles are registered by
+// reports.ts itself.
 
 const ROW_ID = /^[1-9][0-9]{0,15}$/;
 

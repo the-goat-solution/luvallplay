@@ -17,7 +17,8 @@
 //   `committed`.
 // - Terms can't change under a buyer. A change to the title, description,
 //   price, condition or photos (their order too) makes a new terms_version
-//   and withdraws every buyer still waiting (`requested`). While a buyer is
+//   and withdraws every buyer still waiting (`requested`), with a notice
+//   to each (lib/marketplace/notices.ts). While a buyer is
 //   confirmed (the listing `committed`) nothing can be edited: `committed`
 //   until the seller releases them (Task 3).
 // - Moderation wins over the seller: a listing a moderator hid or removed
@@ -295,8 +296,16 @@ export async function updateListing(db: LockDb, sellerId: number, id: unknown, p
         [listingId, value.title, value.description, value.searchText, value.priceMinor, value.category, value.condition, value.sport, city, nextTermsVersion(Number(row.terms_version), changed)],
       );
       if (photosMoved) await writePhotos(tx, listingId, value.photoIds);
-      // Buyers still waiting committed to the old terms: they are withdrawn (Task 3 tells them, in its notices).
-      if (changed) await tx.query(`UPDATE market_commitments SET state = 'withdrawn', updated_at = now() WHERE listing_id = $1 AND state = 'requested'`, [listingId]);
+      // Buyers still waiting committed to the old terms: they are withdrawn, and told why (market_notices), in one statement.
+      if (changed) {
+        await tx.query(
+          `WITH withdrawn AS (
+             UPDATE market_commitments SET state = 'withdrawn', updated_at = now() WHERE listing_id = $1 AND state = 'requested' RETURNING buyer_id
+           )
+           INSERT INTO market_notices (player_id, kind, listing_id) SELECT buyer_id, 'terms_changed', $1 FROM withdrawn`,
+          [listingId],
+        );
+      }
       return null;
     });
     if (done) return err(done);

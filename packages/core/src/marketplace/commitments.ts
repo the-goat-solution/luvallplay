@@ -100,3 +100,15 @@ export const nextTermsVersion = (current: number, changed: boolean): number => (
 
 /** A seller can confirm a buyer only on the terms the buyer saw. */
 export const isCurrentTerms = (commitmentVersion: number, listingVersion: number): boolean => commitmentVersion === listingVersion;
+
+// ── The contact step ────────────────────────────────────────────────────────
+
+/**
+ * The `mailto:` link the app opens from the contact button. The API sends
+ * the address and the subject as JSON (never a link), and both are encoded
+ * here as one value each, so a title holding "&cc=", "?body=" or a line
+ * break can't add a recipient, a body or a header.
+ */
+export function contactMailto(email: string, subject: string): string {
+  return `mailto:${encodeURIComponent(email).replace(/%40/g, "@")}?subject=${encodeURIComponent(subject)}`;
+}

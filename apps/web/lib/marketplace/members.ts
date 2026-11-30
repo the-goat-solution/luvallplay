@@ -80,6 +80,20 @@ export async function marketAccess(db: Db, playerId: number, env: Env = process.
   return { ok: true, clubIds, member, rulesCurrent: member && r.rules_version === MARKET_RULES_VERSION };
 }
 
+/**
+ * The person's Marketplace clubs even while they are suspended: for filing a
+ * report only (a suspension doesn't close reporting). Empty for an account
+ * that isn't there or has no club with the Marketplace.
+ */
+export async function marketClubIdsDespiteSuspension(db: Db, playerId: number, env: Env = process.env): Promise<number[]> {
+  if (!Number.isInteger(playerId)) return [];
+  const { rows } = await db.query(
+    `SELECT ARRAY(SELECT c::int FROM market_clubs_of(p.id) AS c) AS clubs FROM players p WHERE p.id = $1 AND p.deleted_at IS NULL`,
+    [playerId],
+  );
+  return rows[0] ? allowed(rows[0].clubs, env) : [];
+}
+
 /** A display name as it is saved: cleaned, and refused when the word screen says anything but "ok" or it carries contact details. */
 function checkName(raw: unknown): Result<string, "name_required" | "name_too_long" | "not_allowed"> {
   const name = cleanText(raw, MARKET_NAME_MAX);

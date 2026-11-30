@@ -68,3 +68,44 @@ On `five-foxes-test`, a Neon branch of production that already had `0021`–`002
 | `migrate.mjs --drift` | No difference from `docs/schema/production.sql` apart from production's own `player_identities` (#273, not yet in `main`) |
 
 Not run here: the data guard before and after.
+
+# Rehearsal: the Marketplace's notices (`0029_market_notices`)
+
+Marketplace plan, Task 3 (lane S). One migration, after `0028` (which was already applied to a Neon copy, so it is not edited).
+
+- **Change:** one new, empty table, `market_notices` (a person's in-app Marketplace notices: `wants_to_buy`, `confirmed`, `answered`, `terms_changed`; a kind and a listing id, no words, names or email), its two indexes, and `SELECT, INSERT, UPDATE, DELETE` plus the sequence for `luvallplay_app`. Platform-wide like the other `market_*` tables (no `tenant_id`, no row-level security, in `PLATFORM_TABLES`). Nothing existing is altered.
+- **Command:** `node scripts/db/migrate.mjs`
+- **Expectations:** `apps/web/scripts/data-guard/expectations/2026-12-market-notices.json` (and `.production.json` for the live run)
+- **Hidden:** nothing writes the table until a club is on the Marketplace pilot list; no endpoint exists yet (Task 4).
+- **Order:** the migration before the code that writes it (Task 3's library has no caller until Task 4).
+
+## Result: the local rehearsal passed on synthetic data. The run on a copy of production, the schema drift suite, and the production run are still to do.
+
+30 Nov 2026, a scratch database on this machine's **Postgres 16**, the test fixture's made-up accounts. Nothing touched Neon, Vercel or production.
+
+| Step | Result |
+|---|---|
+| A scratch database migrated to `0028` (`--to 0028`), then the fixture | 112 tables |
+| Data guard snapshot, before | Taken (passed) |
+| `node scripts/db/migrate.mjs` | `applied 0029_market_notices (11 ms)` |
+| Data guard, before against after, with the expectations | Passed: 24 accounts checked, 0 problems; it reports `market_notices` as new and nothing else |
+| Migrating a second time | A no-op: "Nothing to migrate: the database is up to date." |
+| Rollback (below), then `pg_dump -s` | Equal to the schema before `0029`; the migrator then applies `0029` again (12 ms) |
+| `tests/market-deals.test.ts` | 32 of 32 pass, each database test once as the owner and once under `TENANT_SCOPE=enforce` with two clubs |
+| `docs/schema/production.sql` | The table, its indexes and its sequence added from this run's `scripts/schema-dump.mjs` output; the `NOT NULL` constraint lines that only Postgres 18 lists were written to the existing pattern and have not been checked against a real Postgres 18 |
+| Schema drift suite, and `db:drift` | Not run here (Postgres 18, CI) |
+
+### Still to do
+
+1. The schema drift suite on Postgres 18 (CI).
+2. `0029` on the copy of production (`five-foxes-test`), with `migrate.mjs --drift` after, and the data guard before and after.
+3. The production run, with the owner's OK, together with or after `0028`, before the code that writes the table is deployed.
+
+### Rollback
+
+```sql
+DROP TABLE market_notices;
+DELETE FROM drizzle.__drizzle_migrations WHERE hash = (SELECT hash FROM drizzle.__drizzle_migrations ORDER BY id DESC LIMIT 1); -- only if 0029 is the last one applied
+```
+
+Run it in one transaction (`psql -1`), after rolling the code back.

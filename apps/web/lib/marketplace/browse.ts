@@ -1,9 +1,11 @@
 // Browsing the Marketplace and reading one listing (Marketplace plan, Task 2).
 //
-// One rule for who sees a listing, in SQL (visibleSql), used by browse and
-// by getListing. Someone other than the seller sees a listing only while:
+// One rule for who sees a listing, in SQL (visibleSql), used by browse.
+// Someone other than the seller sees a listing in browse only while:
 // - it is `active`, its date hasn't passed, and no moderator has hidden it
-//   (a moderator's removal makes it `removed`);
+//   (a moderator's removal makes it `removed`). Opening one listing
+//   (getListing, and Task 3's deal gate, seenSql) also shows a `committed`
+//   one (reserved), and a `sold` one to its confirmed buyer;
 // - it was listed from one of the viewer's Marketplace clubs (marketAccess:
 //   the club's row and this deployment's switch). A person's market is their
 //   clubs' market;
@@ -26,7 +28,7 @@
 // instead), never an account id, a real name or an email.
 //
 // Takes a small `Db`, like lib/juniors/family.ts, so tests and scripts share it.
-import { cleanCity, isCategory, type Category, type Condition, type ListingStatus } from "@luvallplay/core/marketplace";
+import { cleanCity, isCategory, type Category, type CommitState, type Condition, type ListingStatus } from "@luvallplay/core/marketplace";
 import { foldForSearch, sqlFold } from "@luvallplay/core/text-fold";
 import { err, ok, type Result } from "../moderation/result.ts";
 import { notBlockedSql } from "../moderation/blocks.ts";
@@ -86,25 +88,57 @@ export type ListingDetail = ListingCard & {
   mine: boolean;
   /** Only for the seller; null for everyone else. */
   own: OwnListing | null;
+  /** A buyer has been confirmed (or the item is sold to one): no one else can commit. */
+  reserved: boolean;
+  /** The viewer's own commitment to buy this listing, if they made one (Task 3). Null for the seller. */
+  commitment: { id: number; state: CommitState; termsVersion: number } | null;
 };
 
-/** A listing as everyone but its seller may see it. `$1` is the viewer, `$2` the viewer's Marketplace clubs (int[]). */
-const visibleSql = (viewer: string, clubs: string) => `l.status = 'active' AND l.expires_at > now() AND l.hidden_at IS NULL
+/**
+ * What every viewer but the seller needs of a listing, whatever its status:
+ * not hidden by a moderator, listed from one of the viewer's Marketplace
+ * clubs, its seller a live account, not suspended, a member of that club
+ * (for a player's listing), and every photo approved. `$1`-style `viewer`
+ * is the viewer, `clubs` the viewer's Marketplace clubs (int[]).
+ *
+ * `report` (for filing a report, and nothing else): a block between the two
+ * hides only a listing made after it, so a blocked person can still report
+ * what they saw and reporting can't tell them whether the other has listed
+ * anything since.
+ */
+const baseSql = (viewer: string, clubs: string, { report = false }: { report?: boolean } = {}) => `l.hidden_at IS NULL
     AND l.club_id = ANY(${clubs}::int[])
     AND sp.deleted_at IS NULL
     AND ${notSuspendedSql("l.seller_player_id", "market")}
-    AND ${notBlockedSql(viewer, "l.seller_player_id")}
+    AND ${
+      report
+        ? `NOT EXISTS (SELECT 1 FROM user_blocks rb WHERE ((rb.blocker_id = ${viewer} AND rb.blocked_id = l.seller_player_id) OR (rb.blocker_id = l.seller_player_id AND rb.blocked_id = ${viewer})) AND rb.created_at <= l.created_at)`
+        : notBlockedSql(viewer, "l.seller_player_id")
+    }
     AND (l.seller_club_id IS NOT NULL OR EXISTS (SELECT 1 FROM market_clubs_of(l.seller_player_id) mc(club_id) WHERE mc.club_id = l.club_id))
     AND (SELECT bool_and(ps.state = 'approved') FROM market_photo_states(ARRAY[l.id]) ps) IS TRUE`;
 
-/** The seller's own listing: every state but a moderator's removal. A club's listing is the club's, not the person's (Admin, Task 6). */
-const ownSql = (viewer: string) => `(l.seller_player_id = ${viewer} AND l.seller_club_id IS NULL AND NOT l.removed_by_moderation)`;
+/** A listing in browse: active, its date to come, and baseSql. */
+export const visibleSql = (viewer: string, clubs: string) => `l.status = 'active' AND l.expires_at > now() AND ${baseSql(viewer, clubs)}`;
 
-const COLUMNS = `l.id, l.title, l.description, l.price_minor, l.currency, l.city, l.sport, l.category, l.condition, l.status, l.renewals,
+/**
+ * A listing one viewer (not its seller) may open (getListing, and the deal
+ * gate loadVisibleListing): baseSql, and either in browse, or `committed`
+ * (reserved: a buyer was confirmed; it shows as such), or `sold` to this
+ * viewer (their commitment confirmed, so the two can still reach each other).
+ */
+export const seenSql = (viewer: string, clubs: string, options: { report?: boolean } = {}) => `${baseSql(viewer, clubs, options)}
+    AND ((l.status = 'active' AND l.expires_at > now()) OR l.status = 'committed'
+      OR (l.status = 'sold' AND EXISTS (SELECT 1 FROM market_commitments dc WHERE dc.listing_id = l.id AND dc.buyer_id = ${viewer} AND dc.state = 'confirmed')))`;
+
+/** The seller's own listing: every state but a moderator's removal. A club's listing is the club's, not the person's (Admin, Task 6). */
+export const ownSql = (viewer: string) => `(l.seller_player_id = ${viewer} AND l.seller_club_id IS NULL AND NOT l.removed_by_moderation)`;
+
+export const COLUMNS = `l.id, l.title, l.description, l.price_minor, l.currency, l.city, l.sport, l.category, l.condition, l.status, l.renewals,
   l.terms_version, l.hidden_at, l.seller_club_id, l.seller_player_id, l.created_at, l.expires_at,
   to_char(l.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_at,
   t.name AS club_name, mm.public_id AS seller_public_id, mm.display_name AS seller_name`;
-const FROM = `FROM market_listings l
+export const FROM = `FROM market_listings l
   JOIN players sp ON sp.id = l.seller_player_id
   LEFT JOIN tenants t ON t.id = l.seller_club_id
   LEFT JOIN market_members mm ON mm.player_id = l.seller_player_id AND l.seller_club_id IS NULL`;
@@ -148,6 +182,10 @@ function card(r: Record<string, unknown>, photos: PhotoRow[]): ListingCard {
 }
 
 function detail(r: Record<string, unknown>, photos: PhotoRow[], asSeller: boolean): ListingDetail {
+  const commitment =
+    r.commitment_id === null || r.commitment_id === undefined
+      ? null
+      : { id: Number(r.commitment_id), state: r.commitment_state as CommitState, termsVersion: Number(r.commitment_terms) };
   const clubListing = r.seller_club_id !== null && r.seller_club_id !== undefined;
   const shown = asSeller ? photos : photos.filter((p) => p.state === "approved");
   const check: OwnListing["photoCheck"] =
@@ -164,6 +202,8 @@ function detail(r: Record<string, unknown>, photos: PhotoRow[], asSeller: boolea
     own: asSeller
       ? { status: r.status as ListingStatus, renewals: Number(r.renewals), hidden: r.hidden_at !== null && r.hidden_at !== undefined, photoCheck: check }
       : null,
+    reserved: r.status === "committed" || r.status === "sold",
+    commitment: asSeller ? null : commitment,
   };
 }
 
@@ -179,18 +219,20 @@ export async function sellerView(db: Db, id: number): Promise<ListingDetail | nu
 }
 
 /**
- * One listing, for this viewer: someone else's while visibleSql allows it,
- * their own in every state but a moderator's removal. Anything else, a
- * malformed id included, is `not_found`, the same answer as an id nobody
- * has. A viewer without the Marketplace sees nothing.
+ * One listing, for this viewer: someone else's while seenSql allows it
+ * (in browse, reserved, or sold to them), their own in every state but a
+ * moderator's removal. Anything else, a malformed id included, is
+ * `not_found`, the same answer as an id nobody has. A viewer without the
+ * Marketplace sees nothing.
  */
 export async function getListing(db: Db, viewerId: number, id: unknown, { env = process.env }: { env?: Env } = {}): Promise<Result<ListingDetail, "not_found">> {
   if (!isListingId(id)) return err("not_found");
   const access = await marketAccess(db, viewerId, env);
   if (!access.ok) return err("not_found");
   const { rows } = await db.query(
-    `SELECT ${COLUMNS}, ${ownSql("$1")} AS mine ${FROM}
-     WHERE l.id = $3 AND (${ownSql("$1")} OR (${visibleSql("$1", "$2")}))`,
+    `SELECT ${COLUMNS}, ${ownSql("$1")} AS mine, vc.id AS commitment_id, vc.state AS commitment_state, vc.terms_version AS commitment_terms ${FROM}
+     LEFT JOIN market_commitments vc ON vc.listing_id = l.id AND vc.buyer_id = $1
+     WHERE l.id = $3 AND (${ownSql("$1")} OR (${seenSql("$1", "$2")}))`,
     [viewerId, access.clubIds, id],
   );
   const r = rows[0];

@@ -150,7 +150,8 @@ describe("the Marketplace's tables, listings and browsing", { skip: !BASE_URL &&
     );
     assert.deepEqual(
       tables,
-      ["market_commitments", "market_contact_reveals", "market_listing_photos", "market_listings", "market_members", "market_questions"].map((t) => ({ t, rls: false, tenant: false })),
+      // market_notices is 0029's (Task 3).
+      ["market_commitments", "market_contact_reveals", "market_listing_photos", "market_listings", "market_members", "market_notices", "market_questions"].map((t) => ({ t, rls: false, tenant: false })),
     );
     const index = (await rows(`SELECT indexdef FROM pg_indexes WHERE indexname = 'market_listings_search_text_trgm_idx'`))[0];
     assert.match(String(index.indexdef), /USING gin \(search_text gin_trgm_ops\)/);

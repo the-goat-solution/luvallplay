@@ -3,7 +3,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { format } from "@luvallplay/i18n/format";
 import { social, RULE_COUNT, RULES_VERSION, type SocialKey } from "@luvallplay/i18n/social";
-import { COMMUNITY_RULES_VERSION, REPORT_REASONS, severityOf } from "@luvallplay/core/social";
+import { COMMUNITY_RULES_VERSION, REPORT_REASONS, cleanText, severityOf } from "@luvallplay/core/social";
 import { isHomePath, titleKeyForPath } from "../src/lib/nav.ts";
 import {
   ago,
@@ -14,8 +14,10 @@ import {
   matchLine,
   personInitials,
   postLine,
+  safePhotoUrl,
   SOCIAL_REPORT_REASONS,
   socialState,
+  textLength,
   withKudos,
   withoutAuthor,
   withoutPost,
@@ -44,7 +46,7 @@ const pages = (...lists: Post[][]): FeedPages => ({ pages: lists.map((posts, i) 
 
 describe("Social: the club feed's pages belong to Home", () => {
   test("/community and its pages are Home's, with the feed's title; nothing like it is", () => {
-    for (const p of ["/community", "/community/join", "/community/rules", "/community/people/AbCdEf123456"]) {
+    for (const p of ["/community", "/community/join", "/community/rules", "/community/people/AbCdEf123456", "/community/posts/42"]) {
       assert.equal(isHomePath(p), true, p);
       assert.equal(titleKeyForPath(p), "nav_community", p);
     }
@@ -143,5 +145,23 @@ describe("Social: reports and refusals", () => {
     }
     for (const lang of ["en", "vi"] as const) for (const [k, v] of Object.entries(social[lang])) assert.doesNotMatch(v, /\p{Extended_Pictographic}/u, `${lang}.${k}`);
     assert.deepEqual(Object.keys(social.vi).sort(), Object.keys(social.en).sort());
+  });
+});
+
+describe("Social: what the person types and what the server shows", () => {
+  test("a length is counted as the server counts it (code points, after spaces are tidied)", () => {
+    const samples = ["Hi", "  Great   games\ntonight ", "Chúc mừng", "Chu\u0301c mu\u031bø\u0300ng", "🏸🏸🏸", "👍🏽 well played", "a\u00a0\u00a0b", "\t\n", "", "x".repeat(500)];
+    for (const s of samples) {
+      const server = cleanText(s, 10_000);
+      assert.equal(textLength(s), server.ok ? [...server.text].length : 0, JSON.stringify(s));
+    }
+    // An emoji is one character, not two UTF-16 units: 300 of them fit a 300-character comment.
+    assert.equal(textLength("🏸".repeat(300)), 300);
+    assert.equal(cleanText("🏸".repeat(300), 300).ok, true);
+  });
+
+  test("a post's photo is shown only from an https address", () => {
+    assert.equal(safePhotoUrl("https://store.public.blob.vercel-storage.com/social-photos/3/a.jpg"), "https://store.public.blob.vercel-storage.com/social-photos/3/a.jpg");
+    for (const bad of ["http://example.com/a.jpg", "javascript:alert(1)", "data:image/png;base64,AAAA", "//example.com/a.jpg", "/a.jpg", "not a url", "", undefined]) assert.equal(safePhotoUrl(bad), null, String(bad));
   });
 });

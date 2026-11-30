@@ -172,3 +172,5 @@ DELETE FROM drizzle.__drizzle_migrations WHERE hash = (SELECT hash FROM drizzle.
 ```
 
 Run it in one transaction (`psql -1`), after rolling the code back.
+
+Later the same day, on the same copy: `applied 0029_market_notices (2394 ms)`, `applied 0030_market_after_review (3744 ms)`; `--drift` again shows nothing beyond production's `player_identities`.

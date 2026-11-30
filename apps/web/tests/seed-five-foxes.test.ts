@@ -9,6 +9,8 @@ import fs from "node:fs";
 import { spawnSync } from "node:child_process";
 import pg from "pg";
 import { migrate } from "../scripts/db/migrate.mjs";
+import { browse } from "../lib/marketplace/browse.ts";
+import { listQuestions } from "../lib/marketplace/questions.ts";
 
 const BASE_URL = process.env.DATA_GUARD_TEST_URL;
 const REQUIRE_DB = process.env.DATA_GUARD_REQUIRE_DB === "1";
@@ -22,7 +24,7 @@ const OUTBOX_TABLES = ["auth_codes", "sms_sends", "membership_reminders_sent", "
 type Run = { status: number | null; out: string };
 function run(args: string[], env: Record<string, string | undefined>): Run {
   const clean: Record<string, string | undefined> = { ...process.env };
-  for (const k of ["VERCEL_ENV", "TENANT_SCOPE", "APP_DATABASE_URL", "DB_DRIVER", "PRODUCTION_DATABASE_HOSTS", "POSTGRES_URL", "DATABASE_URL_VAR", "SOCIAL_PILOT_TENANTS"]) delete clean[k];
+  for (const k of ["VERCEL_ENV", "TENANT_SCOPE", "APP_DATABASE_URL", "DB_DRIVER", "PRODUCTION_DATABASE_HOSTS", "POSTGRES_URL", "DATABASE_URL_VAR", "SOCIAL_PILOT_TENANTS", "MARKET_PILOT_TENANTS"]) delete clean[k];
   const r = spawnSync(process.execPath, ["--no-warnings", "--import", "./tests/register.mjs", SCRIPT, ...args], { encoding: "utf8", env: { ...clean, ...env } });
   return { status: r.status, out: `${r.stdout}\n${r.stderr}` };
 }
@@ -171,10 +173,12 @@ describe("5 Foxes seed on a migrated database", { skip: !BASE_URL && !REQUIRE_DB
     await c.query(`INSERT INTO player_settings (key, value) VALUES ('database_copy', 'test copy for seed-five-foxes')`);
     pristine = await digest();
     ownerRows = await ownerSnapshot();
-    const r = run([...owners, "--social-for", "three-wolves"], env());
+    const r = run([...owners, "--social-for", "three-wolves", "--market-for", "three-wolves"], env());
     assert.equal(r.status, 0, r.out);
     assert.match(r.out, /DRY RUN/);
     assert.match(r.out, /players\s+25/);
+    assert.match(r.out, /market_listings\s+\d+/);
+    assert.match(r.out, /three-wolves \(club 1\): would switch the Marketplace and Moderation on, with 3 made-up members and their 3 listings/);
     assert.match(r.out, /nobody@golden\.test: no account with this email, skipped/);
     assert.deepEqual(changed(pristine, await digest()), []);
   });
@@ -191,7 +195,7 @@ describe("5 Foxes seed on a migrated database", { skip: !BASE_URL && !REQUIRE_DB
 
   test("--apply creates the club, 25 members on @foxes.example and the owners' memberships, and sends nothing", async () => {
     const outboxBefore = await Promise.all(OUTBOX_TABLES.map(async (t) => Number((await rows(`SELECT count(*) FROM ${t}`))[0].count)));
-    const r = run(["--apply", ...owners, "--social-for", "three-wolves"], env());
+    const r = run(["--apply", ...owners, "--social-for", "three-wolves", "--market-for", "three-wolves"], env());
     assert.equal(r.status, 0, r.out);
     const [club] = await rows(`SELECT * FROM tenants WHERE slug = 'five-foxes'`);
     assert.ok(club, r.out);
@@ -201,7 +205,7 @@ describe("5 Foxes seed on a migrated database", { skip: !BASE_URL && !REQUIRE_DB
     assert.equal(club.theme.scheme, "sunset-smash");
     assert.match(club.terms.contact_email, /@foxes\.example$/);
 
-    const people = await rows(`SELECT * FROM players WHERE email LIKE '%@foxes.example' ORDER BY id`);
+    const people = await rows(`SELECT * FROM players WHERE email LIKE '%@foxes.example' AND id IN (SELECT user_id FROM club_members WHERE tenant_id = $1) ORDER BY id`, [foxesId]);
     assert.equal(people.length, 25);
     for (const p of people) {
       assert.equal(p.phone, null);
@@ -263,24 +267,111 @@ describe("5 Foxes seed on a migrated database", { skip: !BASE_URL && !REQUIRE_DB
     assert.ok(Number((await rows(`SELECT count(*) FROM shop_orders WHERE tenant_id = $1`, [foxesId]))[0].count) >= 3);
     const threads = Number((await rows(`SELECT count(*) FROM message_threads WHERE tenant_id = $1`, [foxesId]))[0].count);
     assert.ok(threads >= 2 && threads <= 4);
-    const mods = await rows(`SELECT t.slug, m.module_id FROM tenant_modules m JOIN tenants t ON t.id = m.tenant_id WHERE m.module_id IN ('social', 'moderation') AND m.enabled ORDER BY 1, 2`);
-    assert.deepEqual(mods.map((m) => `${m.slug}/${m.module_id}`), ["five-foxes/moderation", "five-foxes/social", "three-wolves/moderation", "three-wolves/social"]);
+    const mods = await rows(`SELECT t.slug, m.module_id FROM tenant_modules m JOIN tenants t ON t.id = m.tenant_id WHERE m.module_id IN ('social', 'moderation', 'marketplace') AND m.enabled ORDER BY 1, 2`);
+    assert.deepEqual(mods.map((m) => `${m.slug}/${m.module_id}`), ["five-foxes/marketplace", "five-foxes/moderation", "five-foxes/social", "three-wolves/marketplace", "three-wolves/moderation", "three-wolves/social"]);
     assert.match(r.out, new RegExp(`SOCIAL_PILOT_TENANTS=1,${foxesId}`));
+    assert.match(r.out, new RegExp(`MARKET_PILOT_TENANTS=1,${foxesId}\\b`));
 
     // Nothing queued, sent or signed in.
     const outboxAfter = await Promise.all(OUTBOX_TABLES.map(async (t) => Number((await rows(`SELECT count(*) FROM ${t}`))[0].count)));
     assert.deepEqual(outboxAfter, outboxBefore);
   });
 
+  test("the Marketplace: 5 Foxes listings by made-up members, a club listing, questions, one open request; Three Wolves listings by made-up members only", async () => {
+    const listings = await rows(
+      `SELECT l.*, p.email AS seller_email, t.slug FROM market_listings l JOIN players p ON p.id = l.seller_player_id JOIN tenants t ON t.id = l.club_id ORDER BY l.id`,
+    );
+    const foxes = listings.filter((l) => l.club_id === foxesId);
+    const wolves = listings.filter((l) => l.slug === "three-wolves");
+    assert.equal(foxes.length + wolves.length, listings.length, "no listing anywhere else");
+    // Every seller is made up, whichever club: no real account (the owners, Three Wolves' own people) sells anything.
+    assert.ok(listings.every((l) => l.seller_email.endsWith("@foxes.example")), listings.map((l) => l.seller_email).join(", "));
+    assert.ok(foxes.length >= 7, `${foxes.length} 5 Foxes listings`);
+    assert.ok(wolves.length >= 2 && wolves.length <= 3, `${wolves.length} Three Wolves listings`);
+    for (const cat of ["racquets", "shoes", "bags", "balls_shuttles", "strings_grips"]) assert.ok(foxes.some((l) => l.category === cat), cat);
+    const towns = new Set(["Whanganui", "Marton", "Bulls", "Hāwera", "Waverley", "Raetihi", "Feilding"]);
+    for (const l of foxes) assert.ok(towns.has(l.city), `${l.title}: ${l.city}`);
+    for (const l of listings) {
+      assert.equal(l.status, "active");
+      assert.equal(l.currency, "NZD");
+      assert.ok(new Date(l.expires_at).getTime() > Date.now() + 14 * 86_400_000, `${l.title} lasts a while yet`);
+    }
+    // One club listing (the Club badge): the club's contact is hello@foxes.example.
+    const club = foxes.filter((l) => l.seller_club_id !== null);
+    assert.equal(club.length, 1);
+    assert.equal(club[0].seller_club_id, foxesId);
+    assert.equal((await rows(`SELECT terms->>'contact_email' AS e FROM tenants WHERE id = $1`, [foxesId]))[0].e, "hello@foxes.example");
+    assert.equal(wolves.filter((l) => l.seller_club_id !== null).length, 0);
+    // Photos: rows only, each the seller's own approved listing photo filed under the listing's club.
+    const photos = await rows(
+      `SELECT lp.listing_id, ph.player_id, ph.tenant_id, ph.purpose, ph.status, l.seller_player_id, l.club_id
+       FROM market_listing_photos lp JOIN player_photos ph ON ph.id = lp.photo_id JOIN market_listings l ON l.id = lp.listing_id`,
+    );
+    for (const l of listings) assert.ok(photos.some((p) => Number(p.listing_id) === Number(l.id)), `${l.title} has a photo`);
+    assert.ok(photos.every((p) => p.player_id === p.seller_player_id && p.tenant_id === p.club_id && p.purpose === "market" && p.status === "approved"));
+    // Questions with answers, and one open request between two made-up members.
+    const qs = await rows(`SELECT q.*, l.club_id FROM market_questions q JOIN market_listings l ON l.id = q.listing_id`);
+    assert.ok(qs.filter((q) => q.club_id === foxesId && q.answer).length >= 2);
+    assert.ok(qs.every((q) => q.state === "visible"));
+    const deals = await rows(`SELECT c.*, p.email FROM market_commitments c JOIN players p ON p.id = c.buyer_id`);
+    assert.equal(deals.length, 1);
+    assert.equal(deals[0].state, "requested");
+    assert.match(deals[0].email, /@foxes\.example$/);
+    // The made-up Three Wolves sellers: members of Three Wolves only, kept off its boards.
+    const wolfSellers = await rows(
+      `SELECT p.email, array_agg(t.slug ORDER BY t.slug) AS clubs, bool_and(cm.leaderboard_visible) AS shown FROM players p JOIN club_members cm ON cm.user_id = p.id JOIN tenants t ON t.id = cm.tenant_id
+       WHERE p.id IN (SELECT seller_player_id FROM market_listings WHERE club_id = 1) GROUP BY p.email`,
+    );
+    assert.ok(wolfSellers.length >= 2);
+    for (const s of wolfSellers) {
+      assert.deepEqual(s.clubs, ["three-wolves"], s.email);
+      assert.equal(s.shown, false, s.email);
+    }
+    // The owners added with --member-email have nothing in the Marketplace.
+    assert.equal(Number((await rows(`SELECT count(*) FROM market_members mm JOIN players p ON p.id = mm.player_id WHERE lower(p.email) IN ($1, $2)`, [OWNER_A, OWNER_B]))[0].count), 0);
+
+    // As the app reads it: an owner in both clubs sees both clubs' listings; the question and its answer show.
+    const [ownerA] = await rows(`SELECT id FROM players WHERE email = $1`, [OWNER_A]);
+    const prod = { VERCEL_ENV: "production", MARKET_PILOT_TENANTS: `1,${foxesId}` };
+    const page = await browse(c, ownerA.id, {}, { env: prod, limit: 50 });
+    assert.equal(page.listings.length, listings.length, "every seeded listing passes the app's own visibility rule");
+    assert.ok(page.listings.some((l) => l.club?.name === "5 Foxes Badminton Club"));
+    const asked = qs.find((q) => q.answer);
+    const shown = await listQuestions(c, ownerA.id, Number(asked.listing_id), { env: prod });
+    assert.ok(shown.ok && shown.value.some((q) => q.answer), "the answer shows");
+    assert.equal((await browse(c, ownerA.id, {}, { env: { VERCEL_ENV: "production", MARKET_PILOT_TENANTS: "" } })).listings.length, 0, "nothing without the pilot list");
+  });
+
+  test("a club seeded before the Marketplace gets its listings on the next --apply, once", async () => {
+    const before = await rows(`SELECT count(*)::int AS n FROM market_listings WHERE club_id = $1`, [foxesId]);
+    // As an older seed left it: no market rows for 5 Foxes, and no "market" in the marker.
+    await c.query(`DELETE FROM market_listings WHERE club_id = $1`, [foxesId]);
+    await c.query(`DELETE FROM player_photos WHERE tenant_id = $1 AND purpose = 'market'`, [foxesId]);
+    await c.query(`DELETE FROM market_members WHERE player_id IN (SELECT user_id FROM club_members WHERE tenant_id = $1)`, [foxesId]);
+    await c.query(`UPDATE club_settings SET value = value - 'market' WHERE tenant_id = $1 AND key = 'seed.five-foxes'`, [foxesId]);
+    const r = run(["--apply", ...owners, "--social-for", "three-wolves", "--market-for", "three-wolves"], env());
+    assert.equal(r.status, 0, r.out);
+    assert.match(r.out, /already seeded/);
+    assert.deepEqual(await rows(`SELECT count(*)::int AS n FROM market_listings WHERE club_id = $1`, [foxesId]), before);
+  });
+
   test("a second --apply changes nothing at all", async () => {
     const d = await digest();
-    const r = run(["--apply", ...owners, "--social-for", "three-wolves"], env());
+    const r = run(["--apply", ...owners, "--social-for", "three-wolves", "--market-for", "three-wolves"], env());
     assert.equal(r.status, 0, r.out);
     assert.match(r.out, /already seeded/);
     assert.deepEqual(changed(d, await digest()), []);
   });
 
-  test("--remove is a dry run by default; --remove --apply takes away exactly what the seed made", async () => {
+  test("--remove is a dry run by default; --remove --apply takes away exactly what the seed made, the Three Wolves listings and switches too", async () => {
+    // What people on the copy leave behind: an owner joins, asks, asks to buy, reports a listing, and is given a contact.
+    const [ownerA] = await rows(`SELECT id FROM players WHERE email = $1`, [OWNER_A]);
+    const [wolfListing] = await rows(`SELECT id, seller_player_id FROM market_listings WHERE club_id = 1 ORDER BY id LIMIT 1`);
+    await c.query(`INSERT INTO market_members (player_id, public_id, display_name, adult_confirmed_at, rules_version) VALUES ($1, 'OwnerApublic', 'Olivia O', now(), '2026-12')`, [ownerA.id]);
+    await c.query(`INSERT INTO market_questions (listing_id, asker_id, body) VALUES ($1, $2, 'Still available?')`, [wolfListing.id, ownerA.id]);
+    await c.query(`INSERT INTO market_commitments (listing_id, buyer_id, terms_version, email_share_consented_at) VALUES ($1, $2, 1, now())`, [wolfListing.id, ownerA.id]);
+    await c.query(`INSERT INTO market_contact_reveals (listing_id, viewer_id, other_id) VALUES ($1, $2, $3)`, [wolfListing.id, ownerA.id, wolfListing.seller_player_id]);
+    await c.query(`INSERT INTO content_reports (reporter_id, target_type, target_id, reason, severity, queue, club_id, due_at) VALUES ($1, 'listing', $2, 'scam', 'normal', 'club', 1, now() + interval '24 hours')`, [ownerA.id, wolfListing.id]);
     const d = await digest();
     const dry = run(["--remove"], env());
     assert.equal(dry.status, 0, dry.out);
@@ -288,6 +379,9 @@ describe("5 Foxes seed on a migrated database", { skip: !BASE_URL && !REQUIRE_DB
     assert.deepEqual(changed(d, await digest()), []);
     const r = run(["--remove", "--apply"], env());
     assert.equal(r.status, 0, r.out);
+    // The owner's own Marketplace membership is theirs, as their social profile is: it stays, and is all that's left.
+    assert.deepEqual(changed(pristine, await digest()), ["market_members"]);
+    await c.query(`DELETE FROM market_members WHERE player_id = $1`, [ownerA.id]);
     assert.deepEqual(changed(pristine, await digest()), [], "every table is back as it was before the seed");
     assert.equal(await ownerSnapshot(), ownerRows);
     const again = run(["--remove", "--apply"], env());

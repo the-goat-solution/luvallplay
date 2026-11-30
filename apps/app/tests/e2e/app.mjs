@@ -885,7 +885,7 @@ describe("APP · the inbox", () => {
       assert.match(await page.locator(".inbox-detail").textContent(), /Choose a conversation/);
       await page.getByRole("link", { name: "New message" }).click();
       await page.getByLabel("Subject").fill("Jersey size");
-      await page.getByLabel("Message").fill("Do you have XL?");
+      await page.getByLabel("Message", { exact: true }).fill("Do you have XL?");
       await fetch(`${env.base}/api/dev/outbox`, { method: "DELETE" });
       await page.getByRole("button", { name: "Send" }).click();
       await page.waitForURL(/\/inbox\/\d+$/);
@@ -3172,12 +3172,13 @@ describe("APP · layout (build plan §4.4)", () => {
       { name: "iPad upright", viewport: { width: 820, height: 1180 }, nav: "rail" },
       { name: "iPad sideways", viewport: { width: 1180, height: 820 }, nav: "rail" },
       { name: "iPad Pro sideways", viewport: { width: 1366, height: 1024 }, nav: "sidebar" },
-      { name: "iPhone Duo inner, sideways", viewport: { width: 951, height: 669 }, nav: "rail" },
+      // Held sideways, either Duo display has the side bar on the trailing edge (as upright on the outer display).
+      { name: "iPhone Duo inner, sideways", viewport: { width: 951, height: 669 }, nav: "side" },
       { name: "iPhone Duo inner, upright", viewport: { width: 669, height: 951 }, nav: "rail" },
       // As the iOS shell's fold plugin reports it (lib/native/fold.ts): data-fold and the segments on <html>.
       { name: "iPhone Duo inner, opened like a book", viewport: { width: 951, height: 669 }, nav: "rail", fold: FOLD_VARS },
       { name: "iPhone Duo outer", viewport: { width: 466, height: 678 }, nav: "side" },
-      { name: "iPhone Duo outer, sideways", viewport: { width: 678, height: 466 }, nav: "rail" },
+      { name: "iPhone Duo outer, sideways", viewport: { width: 678, height: 466 }, nav: "side" },
       { name: "a larger fold, upright", viewport: { width: 1024, height: 1280 }, nav: "rail" },
       { name: "a larger fold, sideways", viewport: { width: 1280, height: 1024 }, nav: "sidebar" },
     ];
@@ -3214,7 +3215,8 @@ describe("APP · layout (build plan §4.4)", () => {
               nav: box(".shell-nav"),
               tab: box(".shell-nav .tab"),
               // On the outer display the head scrolls with the page by design; its bell and picture float.
-              fixed: side ? box(".top-actions") : box(".shell-head"),
+              // On a screen too short for both capsules (under 600px tall) they sit in the head's row and scroll with it.
+              fixed: side ? (innerHeight > 600 ? box(".top-actions") : null) : box(".shell-head"),
               content: document.querySelector(".screen").getBoundingClientRect().y,
             };
           }, side);
@@ -3490,6 +3492,8 @@ describe("APP · accessibility and the page's rules", () => {
       const json = await response.json();
       return route.fulfill({ response, json: { ...json, membership: { ...json.membership, status: "past_due" } } });
     });
+    // The saved copy of the screen (written as the page is left) would open fresh: this reload is to be answered by the club.
+    await page.evaluate(() => window.addEventListener("pagehide", () => localStorage.removeItem("lp.cache")));
     await page.reload();
     await page.waitForSelector(ME_READY);
     const alert = page.getByRole("alert").filter({ hasText: "Your last payment didn't go through" });

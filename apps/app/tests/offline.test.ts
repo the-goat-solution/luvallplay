@@ -12,6 +12,18 @@ import { createStore } from "../src/lib/store.ts";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+test("a change not written yet is written when the page is left, so a reload opens on it", async () => {
+  const storage = memoryStorage();
+  const client = new QueryClient();
+  const page = new EventTarget();
+  const stop = saveCache(client, storage, () => "token-a", 60_000, undefined, page);
+  client.setQueryData(["me", "club", ownerOf("token-a")], { welcome: false });
+  assert.equal(storage.get("cache"), null, "not yet: the write waits");
+  page.dispatchEvent(new Event("pagehide"));
+  assert.ok((storage.get("cache") ?? "").includes('"welcome":false'), "written at once on leaving");
+  stop();
+});
+
 test("the saved screens: the named queries only, back for the same person, not for another or after a week", async () => {
   const storage = memoryStorage();
   const a = new QueryClient();

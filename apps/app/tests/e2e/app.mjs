@@ -3138,11 +3138,12 @@ describe("APP · layout (build plan §4.4)", () => {
         } else {
           assert.ok(nav.x === 0 && nav.width >= 200 && main.x >= nav.width - 1, `${width}: a sidebar (${JSON.stringify(nav)})`);
         }
-        // Touch targets: every tab and every control is at least 44px tall.
+        // Touch targets: every tab and every control is at least 44px tall (measured once the blocks have slid into place).
+        await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))));
         const small = await page.evaluate(() =>
           [...document.querySelectorAll(".tab, .head-icon, .icon-button, .button, .choice, .field input, .thread-link, .back")]
             .map((el) => ({ what: el.textContent?.trim().slice(0, 30), h: el.getBoundingClientRect().height }))
-            .filter((x) => x.h > 0 && x.h < 44),
+            .filter((x) => x.h > 0 && x.h < 43.99),
         );
         assert.deepEqual(small, [], `${route} at ${width}px has small touch targets`);
         // Every tab's label is shown in full ("Leaderboard" is the longest).

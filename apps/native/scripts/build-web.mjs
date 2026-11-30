@@ -15,6 +15,17 @@ if (!/^https:\/\/[^\s/]+$/.test(apiBase)) {
   console.error("Set NATIVE_API_BASE to the public API host (https://…, no path): the store app can't use its own origin.");
   process.exit(1);
 }
+// A test build (ios-release.yml with server "test"): more API hosts the app may
+// call (the second club's host), and a TEST ribbon on every screen.
+const apiHosts = (process.env.NATIVE_API_HOSTS ?? "").split(/[\s,]+/).map((h) => h.replace(/\/+$/, "")).filter(Boolean);
+for (const host of apiHosts) {
+  if (!/^https:\/\/[^\s/]+$/.test(host)) {
+    console.error(`NATIVE_API_HOSTS: ${host} is not an https host (no path).`);
+    process.exit(1);
+  }
+}
+const testBuild = process.env.NATIVE_TEST_BUILD === "1";
+if (testBuild) console.log(`Test build: API ${apiBase}${apiHosts.length ? ` and ${apiHosts.join(", ")}` : ""}, with the TEST ribbon.`);
 const appDir = path.resolve(import.meta.dirname, "..", "..", "app");
 const out = path.resolve(import.meta.dirname, "..", "www");
 // Push notifications are in the build only when the Firebase project's file is
@@ -25,6 +36,6 @@ console.log(push ? "Push notifications: on (google-services.json found)." : "Pus
 const build = spawnSync("npx", ["vite", "build", "--outDir", out, "--emptyOutDir"], {
   cwd: appDir,
   stdio: "inherit",
-  env: { ...process.env, VITE_API_BASE: apiBase, VITE_PUSH: push ? "1" : "" },
+  env: { ...process.env, VITE_API_BASE: apiBase, VITE_API_HOSTS: apiHosts.join(","), VITE_TEST_BUILD: testBuild ? "1" : "", VITE_PUSH: push ? "1" : "" },
 });
 process.exit(build.status ?? 1);

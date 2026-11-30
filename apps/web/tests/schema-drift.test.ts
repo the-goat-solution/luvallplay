@@ -113,6 +113,8 @@ describe("schema drift", { skip: !BASE_URL && !REQUIRE_DB ? "set DATA_GUARD_TEST
       await withClient(url, async (c) => {
         // tenant_id's default calls this function, which a Drizzle schema can't describe (migration 0007 creates it).
         await c.query(`CREATE FUNCTION app_tenant_id() RETURNS integer LANGUAGE sql STABLE AS $fn$ SELECT NULLIF(current_setting('app.tenant_id', true), '')::integer $fn$`);
+        // The Marketplace's search index uses pg_trgm's operator class, which migration 0028 installs and a Drizzle schema can't.
+        await c.query(`CREATE EXTENSION IF NOT EXISTS pg_trgm`);
         for (const s of text.split("--> statement-breakpoint").map((x) => x.trim()).filter(Boolean)) await c.query(s);
       });
       // Migrations after the baseline change the schema; only compare to the

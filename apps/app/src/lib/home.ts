@@ -63,10 +63,31 @@ export function needsAttention(m: { status: string; autoRenews: boolean; next: u
 // ── Home's shape (docs/design/home-makeover.md §3–§5) ─────────────────────
 
 /** How many rows each Home card shows: fewer on a phone (compact), more once there's room. */
-export type HomeLimits = { days: number; messages: number; feed: number };
+export type HomeLimits = { days: number; feed: number };
 
 export function homeLimits(windowClass: "compact" | "medium" | "expanded" | "large"): HomeLimits {
-  return windowClass === "compact" ? { days: 3, messages: 2, feed: 2 } : { days: 5, messages: 3, feed: 3 };
+  return windowClass === "compact" ? { days: 3, feed: 2 } : { days: 5, feed: 3 };
+}
+
+/** Today's date at a club ("2026-12-04"), in the club's own time zone, as its play days are written. A zone the device doesn't know reads as UTC. */
+export function todayAt(timezone: string, now = new Date()): string {
+  try {
+    return new Intl.DateTimeFormat("en-CA", { timeZone: timezone || "UTC", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+  } catch {
+    return now.toISOString().slice(0, 10);
+  }
+}
+
+/** Whole days from one club date to another ("2026-12-04" − "2026-12-01" = 3); negative when it has passed. */
+export function daysUntil(dateKey: string, todayKey: string): number {
+  return Math.round((Date.parse(`${dateKey}T00:00:00Z`) - Date.parse(`${todayKey}T00:00:00Z`)) / 86_400_000);
+}
+
+/** How near a play day is, for the status card's chip: today, tomorrow, or in 2 to 6 days; further off, or past, nothing (the date says it). */
+export function whenNear(days: number): { kind: "today" | "tomorrow" } | { kind: "days"; n: number } | null {
+  if (days === 0) return { kind: "today" };
+  if (days === 1) return { kind: "tomorrow" };
+  return days >= 2 && days <= 6 ? { kind: "days", n: days } : null;
 }
 
 /**

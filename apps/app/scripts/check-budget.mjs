@@ -15,7 +15,9 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import path from "node:path";
 
-const BUDGET_KB = { js: 150, css: 16, fonts: 150 };
+// js: 152 (was 150) for Home's richer status card and shortcuts, the Duo sideways layout and the pull gestures'
+// loader (about 1.6 KB gzipped; the gesture code itself is a separate chunk, loaded on a touch screen only).
+const BUDGET_KB = { js: 152, css: 16, fonts: 150 };
 const dist = path.resolve(import.meta.dirname, "..", process.argv[2] ?? "dist");
 const html = readFileSync(path.join(dist, "index.html"), "utf8");
 const kb = (file) => gzipSync(readFileSync(path.join(dist, file)), { level: 9 }).length / 1024;

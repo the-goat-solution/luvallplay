@@ -49,6 +49,8 @@ const ICONS = {
   more: ["c 5.5 12 1", "c 12 12 1", "c 18.5 12 1"],
   // Kudos on a post (the club feed).
   heart: ["M12 20.5S4 15.6 4 9.6A4.4 4.4 0 0 1 12 7a4.4 4.4 0 0 1 8 2.6c0 6-8 10.9-8 10.9Z"],
+  // A speech bubble with two lines of text (messages: the top bar's link to the inbox).
+  message: ["M5.5 4h13A1.5 1.5 0 0 1 20 5.5v10a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 3.5V17A1.5 1.5 0 0 1 4 15.5v-10A1.5 1.5 0 0 1 5.5 4Z", "M8 9h8", "M8 12.5h5"],
   // A speech bubble (comments).
   comment: ["M5.5 4h13A1.5 1.5 0 0 1 20 5.5v10a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 3.5V17A1.5 1.5 0 0 1 4 15.5v-10A1.5 1.5 0 0 1 5.5 4Z"],
 } as const;

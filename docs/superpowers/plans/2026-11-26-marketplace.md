@@ -300,3 +300,15 @@ What the build really made, where it differs from the text above. Later tasks fo
 - **For Task 5 (`forgetMarket`):** `market_listing_photos.photo_id` is `RESTRICT`, and `forgetSocial` (already in both delete paths) calls `deleteSocialPhotos`, which removes `market` photo rows too. So **`forgetMarket` must run before `forgetSocial`** and delete the listings first; until Task 5 is wired, deleting the account of someone with a listing would fail (none can exist: no endpoint, Marketplace hidden).
 - **Tests first:** `tests/market-listings.test.ts` was written and run red (no modules), then green. Five changes were then made to the code one at a time and undone (no photo check in browse, no block filter, editing while committed, no club check on create, no lock on the cap): each failed.
 - **Checks (30 Nov, local Postgres 16):** packages typecheck clean (10 packages); web typecheck clean; eslint 0 warnings; `api compat` compatible (85 endpoints, unchanged: no endpoint here); `web test` 1578 tests, 1568 pass, 0 fail, 10 cancelled (schema drift, Postgres 18); `tests/market-listings.test.ts` 37 of 37. Not run: the drift suite and `db:drift` (Postgres 18), e2e (no endpoint yet).
+
+**Task 1, after review** (`ba1335c`)
+- Phone digits may be joined by up to six of any non-alphanumeric characters, line breaks included, so a number split across title and description is refused. Combining marks and invisible fillers are ignored.
+- These are not phones:
+  - a price of up to 8 digits with a currency mark (`2500000đ`, `1500000 dong`, `$1500000`);
+  - an unbroken round amount ending in `000`;
+  - lists of grouped amounts;
+  - dates or date ranges.
+- Contact checks also catch "x at y dot com", "x@gmail", `x,com`, spaced shortener links, `ig:` handles, "z a l o", "zalo123", "2alo", "za lo", "Vi ber", "Phây búc" and "tiktok". Not caught, on purpose: bare "example dot com" ("a dot com era") and `ig` without a colon.
+- `BANNED_EXCEPTIONS` forgives only its phrases ("replica jersey", "wine red", "pistol grip", …); "replica racquet" is still counterfeit.
+- **Task 3 changes listing status only through `listingAfterCommitEvent`:** confirm needs `active`, and withdraw or release reactivates only from `committed`, never from `sold`.
+- `termsChanged` compares the title and description after cleaning (`cleanDescription` is exported from `rules.ts`).

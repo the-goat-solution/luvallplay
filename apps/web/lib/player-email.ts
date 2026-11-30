@@ -14,6 +14,7 @@ import {
 import type { Lang } from "./i18n";
 import { renderWelcomeEmail } from "./welcome-email-template";
 import { clubContactEmail, clubShortName, currentClubBrand } from "./club-brand";
+import { isReviewAccountEmail } from "./review-signin";
 
 // Emails for player accounts. Same branded layout as every other club email
 // (lib/email-layout.ts).
@@ -63,6 +64,8 @@ export async function sendLoginCodeEmail(input: {
   linkUrl: string | null;
   lang: Lang;
 }): Promise<void> {
+  // The store review account signs in with its fixed code (lib/review-signin.ts): no email to send.
+  if (isReviewAccountEmail(input.to)) return;
   const t = codeText()[input.lang];
   const codeBlock = `<div style="margin:8px 0 20px;font-size:34px;font-weight:700;letter-spacing:10px;color:${currentClubBrand().email.primary};font-family:'Courier New',monospace">${escapeHtml(input.code)}</div>`;
   const bodyHtml = `

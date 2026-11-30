@@ -55,6 +55,7 @@ function roleErrorMessage(t: T, err: unknown): string {
     if (err.code === "invalid_email") return t("adm_err_email");
     if (err.code === "invalid_role") return t("adm_err_role");
     if (err.code === "not_found") return t("adm_err_not_found");
+    if (err.code === "review_account") return t("adm_err_review_account");
   }
   console.error("[admin] role change failed:", err);
   return t("adm_err_generic");

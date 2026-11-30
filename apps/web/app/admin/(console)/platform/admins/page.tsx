@@ -32,7 +32,14 @@ async function addPlatformAdmin(formData: FormData) {
   try {
     added = await setPlatformAdmin(db, actor, Number(rows[0].id), true);
   } catch (err) {
-    back("toastError", err instanceof RoleError && err.code === "forbidden" ? "Only platform admins can do this." : "Something went wrong.");
+    back(
+      "toastError",
+      err instanceof RoleError && err.code === "forbidden"
+        ? "Only platform admins can do this."
+        : err instanceof RoleError && err.code === "review_account"
+          ? "The app store review account can't be a platform admin."
+          : "Something went wrong.",
+    );
   }
   back("toast", added ? `${email} is now a platform admin.` : `${email} already was.`);
 }

@@ -396,3 +396,13 @@ What the build really made, where it differs from the text above. Later tasks fo
 - `user_blocks` doesn't record where a block was made, so someone reachable both ways is listed by their Social identity. A block whose blocker lost Social, of someone with no market identity, is left off the list until Social returns.
 - `400 own_listing` is documented on `market.ask` and `market.commit`.
 - Tests: `tests/market-blocks.test.ts`.
+
+**Task 5, after review** (`9a136eb`; migration `0031_market_forget_photos`)
+- **Photos in every club:** `forgetMarket` deletes the leaver's listing photo rows in every club through `market_forget_listing_photos` (`SECURITY DEFINER`, app role only), then removes the files **after** `COMMIT`. A failed commit or three deadlocks leave every picture in place.
+- **Store failures:**
+  - A store failing for now still gives `500 delete_failed`; the files no row names are then removed by the retry's Social pass or the sweep.
+  - A file the store can never remove (no store, URL not ours) no longer blocks erasure in either the Marketplace or the Social pass. It gives `filesLeft`, a log line with ids and host, and an email with the count to `PLATFORM_MODERATOR_EMAILS`.
+- **Club listings under `enforce`:** another club's listing is left while it has an owner or admin, and deleted otherwise.
+- **Data download:** "Download my data" lists only photos the person uploaded.
+- **Decided:** a leaver's answers on a club listing keep their words; an answer belongs to the listing, which is now the club's.
+- **Rehearsals:** locally on Postgres 16, then on the production copy (Postgres 18) on 30 Nov: applied cleanly, with no drift beyond production's `player_identities`.

@@ -416,6 +416,26 @@ export const social = defineModule({
   liveActivity: "posts and follows",
 });
 
+/**
+ * Sport gear between players (Marketplace plan). Its daily job expires
+ * listings past their 30 days. The club's own listings page
+ * (/admin/marketplace, "Club listings") is declared with the page itself
+ * (Marketplace plan, Task 6): a declared page must exist.
+ */
+export const marketplace = defineModule({
+  id: "marketplace",
+  scope: "global",
+  group: "global",
+  // Reports about listings, questions and answers, and blocks, need the queue.
+  requires: ["moderation"],
+  payments: "none",
+  plan: "free",
+  availability: "hidden",
+  name: { en: "Marketplace", vi: "Chợ đồ thể thao" },
+  crons: [{ id: "market-expire", schedule: "0 15 * * *", path: "/api/cron/market-expire" }],
+  liveActivity: "active listings and buyers waiting for a reply",
+});
+
 /** The core first, then every optional module in catalogue order, then the global modules (§8). */
 export const MODULES = [
   home,
@@ -444,6 +464,7 @@ export const MODULES = [
   juniors,
   moderation,
   social,
+  marketplace,
 ] as const;
 
 export type ModuleId = (typeof MODULES)[number]["id"];

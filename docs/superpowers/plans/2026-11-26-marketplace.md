@@ -232,9 +232,12 @@ Reports and blocks use the Social plan's `moderation.*` endpoints (target types 
 Before starting: reuse the `ui-consistency:finding-patterns` checklist from Social Task 8, and look again at `screens/shop` (the club shop's existing cards and prices).
 
 **Files:**
-- Create: `apps/app/src/screens/discover/market/Browse.tsx`, `ListingCard.tsx`, `ListingDetail.tsx`, `ListingForm.tsx`, `MyListings.tsx`, `JoinMarket.tsx`, `data.ts`
+- **Placement (owner, 30 Nov 2026): on Home, next to the club shop; not a tab.** The reasons are the Social plan's (Task 8): five tabs is the limit, and Discover doesn't exist. Home already sells the club's own gear (`ShopSection`), so players' listings sit right below it.
+- Create: `apps/app/src/screens/market/MarketPreview.tsx`, the Home card. Its heading is "From players": the 4 newest listings for the player's sports as `ListingCard`s in a row, then two buttons, "Browse the market" (to `/market`) and "Sell something" (to `/market/new`). It renders nothing without Marketplace access, like `ShopSection`. If the player has access but hasn't joined, it shows one sentence and a "Join" button. With no listings yet, it shows "Nothing listed near you yet" and "Sell something". Loading uses its own skeleton. An error is `LoadError compact`.
+- Modify: `apps/app/src/screens/Home.tsx` (`ClubHome`: `MarketPreview` right after `ShopSection`), `apps/app/src/screens/me/Home.tsx` (`AllClubsHome`: the same), `apps/app/src/lib/nav.ts` (`isHomePath` and `titleKeyForPath` know `/market`), the profile page (a "My listings" link to `/market/mine`).
+- Create: `apps/app/src/screens/market/Browse.tsx`, `ListingCard.tsx`, `ListingDetail.tsx`, `ListingForm.tsx`, `MyListings.tsx`, `JoinMarket.tsx`, `data.ts`
 - Reuse: `components/ReportSheet.tsx`, `components/OverflowMenu.tsx` (Social Task 8), the photo picker (Android Photo Picker, iOS PHPicker, as Profile uses)
-- Modify: `apps/app/src/router.tsx` (lazy routes under `/discover/market`), `packages/i18n` (namespace `market`), the review demo seed (a few believable listings: "Yonex Astrox 88D, 4U, restrung in October", "Court shoes, size 42, worn twice"), `docs/plans/store/marketplace-review-notes.md`, the privacy and Data safety answers (listings and photos as user content; email shared with a confirmed trade partner, at the user's action)
+- Modify: `apps/app/src/router.tsx` (lazy routes `/market`, `/market/new`, `/market/mine`, `/market/$id`, under the shell like `/inbox`), `packages/i18n` (namespace `market`), the review demo seed (a few believable listings: "Yonex Astrox 88D, 4U, restrung in October", "Court shoes, size 42, worn twice"), `docs/plans/store/marketplace-review-notes.md`, the privacy and Data safety answers (listings and photos as user content; email shared with a confirmed trade partner, at the user's action)
 - Test: journeys APP69–APP72
 
 **What each screen shows:**
@@ -251,7 +254,7 @@ Before starting: reuse the `ui-consistency:finding-patterns` checklist from Soci
 - [ ] **Step 1: Failing journeys:** APP69 join and list with two photos; APP70 browse, filter, ask; APP71 commit, the seller confirms, and "Contact seller" opens a `mailto:` link; APP72 module off: no Marketplace entry and deep links show not-found.
 - [ ] **Step 2–4:** Run, implement, run.
 - [ ] **Step 5: Verify the look** as in Social Task 8 Step 5 (`ui-consistency:verifying`, screenshots on phone and tablet, light and dark, English and Vietnamese, `ui-design-review:review`, `vectorlab-ux-skills:anti-slop`). Fix every finding marked important.
-- [ ] **Step 6: Commit** `feat(app): the Marketplace under Discover, with review notes and demo listings`
+- [ ] **Step 6: Commit** `feat(app): the Marketplace from Home, next to the club shop, with review notes and demo listings`
 
 ---
 

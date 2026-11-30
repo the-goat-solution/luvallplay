@@ -15,7 +15,9 @@
 // - only owners and platform admins manage admins;
 // - the last owner can't be removed or demoted (one statement, owner rows
 //   locked, so two owners demoting each other at once can't both win);
-// - every change writes an audit row.
+// - every change writes an audit row;
+// - the store review account (lib/review-signin.ts) never holds a role: it
+//   can't be granted one, and any row it has anyway gives no access.
 
 import crypto from "node:crypto";
 
@@ -34,6 +36,7 @@ import {
   normalizeEmail,
 } from "@luvallplay/auth";
 import { defaultTenantSlug, mirrorClubMember } from "./tenant-members.ts";
+import { isReviewAccountEmail } from "./review-signin.ts";
 
 // Roles, invites and the audit log belong to a club (audit C6). Every
 // statement here names the club itself, whatever TENANT_SCOPE says: an
@@ -83,17 +86,19 @@ function isMissingTable(err: unknown): boolean {
  */
 export async function getAccess(db: Db, playerId: number, email?: string | null): Promise<Access> {
   try {
+    // The store review account never gets admin, whatever rows say (lib/review-signin.ts).
+    if (isReviewAccountEmail(email)) return NO_ACCESS;
     // Phase 3: club_roles stays the source; club_members mirrors it.
     if (email && (await acceptPendingInvite(db, playerId, email))) await mirrorClubMember(db, playerId);
     const { rows } = await db.query(
-      `SELECT
+      `SELECT p.email,
          (SELECT r.role FROM club_roles r WHERE r.player_id = p.id AND r.tenant_id = ${club(2)}) AS role,
          EXISTS (SELECT 1 FROM platform_admins a WHERE a.player_id = p.id) AS platform
        FROM players p WHERE p.id = $1 AND p.deleted_at IS NULL;`,
       [playerId, defaultTenantSlug()],
     );
     const row = rows[0];
-    if (!row) return NO_ACCESS;
+    if (!row || isReviewAccountEmail(row.email as string | null)) return NO_ACCESS;
     return { role: isClubRole(row.role) ? row.role : null, platformAdmin: row.platform === true };
   } catch (err) {
     if (isMissingTable(err)) return NO_ACCESS;
@@ -213,7 +218,7 @@ export async function isLastOwner(db: Db, playerId: number): Promise<boolean> {
 // Changing roles
 // ---------------------------------------------------------------------------
 
-export type RoleErrorCode = "forbidden" | "last_owner" | "invalid_role" | "invalid_email" | "not_found" | "self";
+export type RoleErrorCode = "forbidden" | "last_owner" | "invalid_role" | "invalid_email" | "not_found" | "self" | "review_account";
 
 export class RoleError extends Error {
   code: RoleErrorCode;
@@ -234,6 +239,12 @@ function assertCanManage(actor: Actor): void {
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/** The store review account can't be given any role (lib/review-signin.ts). */
+async function refuseReviewAccount(db: Db, playerId: number): Promise<void> {
+  const { rows } = await db.query(`SELECT email FROM players WHERE id = $1;`, [playerId]);
+  if (isReviewAccountEmail(rows[0]?.email as string | null | undefined)) throw new RoleError("review_account", "The store review account can't hold a role.");
+}
+
 export type SetRoleResult =
   | { kind: "granted"; playerId: number; previousRole: ClubRole | null; role: ClubRole }
   | { kind: "unchanged"; playerId: number; role: ClubRole }
@@ -249,6 +260,7 @@ export async function setRoleByEmail(db: Db, actor: Actor, input: { email: strin
   if (!isClubRole(input.role)) throw new RoleError("invalid_role");
   const email = normalizeEmail(input.email);
   if (!EMAIL_RE.test(email) || email.length > 254) throw new RoleError("invalid_email");
+  if (isReviewAccountEmail(email)) throw new RoleError("review_account", "The store review account can't hold a role.");
   const role = input.role;
   const { actorPlayerId, actorKind } = actorFields(actor);
 
@@ -277,6 +289,7 @@ export async function setRoleByEmail(db: Db, actor: Actor, input: { email: strin
 export async function setRoleForPlayer(db: Db, actor: Actor, playerId: number, role: ClubRole): Promise<SetRoleResult> {
   assertCanManage(actor);
   if (!isClubRole(role)) throw new RoleError("invalid_role");
+  await refuseReviewAccount(db, playerId);
   const { actorPlayerId, actorKind } = actorFields(actor);
 
   const slug = defaultTenantSlug();
@@ -360,6 +373,7 @@ export async function revokeInvite(db: Db, actor: Actor, inviteId: number): Prom
 export async function setPlatformAdmin(db: Db, actor: Actor, playerId: number, on: boolean): Promise<boolean> {
   if (actor.kind === "player" && !actor.access.platformAdmin) throw new RoleError("forbidden");
   if (actor.kind === "player" && !on && actor.playerId === playerId) throw new RoleError("self", "You can't remove your own platform access.");
+  if (on) await refuseReviewAccount(db, playerId);
   const { actorPlayerId, actorKind } = actorFields(actor);
   if (on) {
     const { rows } = await db.query(

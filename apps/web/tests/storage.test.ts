@@ -31,6 +31,13 @@ test("Vercel Blob: not configured without credentials, and it never deletes a UR
   assert.equal(s.owns("https://abc123.public.blob.vercel-storage.com/avatars/1/a.jpg"), true);
   assert.equal(s.owns("https://evil.example/x.blob.vercel-storage.com"), false);
   await s.delete(["https://someone-else.example/a.jpg"]); // nothing of ours: no network call, no error
+  assert.deepEqual(await none.list!("social-photos/1/"), [], "no store connected: nothing to list, no network call");
+});
+
+test("memory storage lists a file a test put in by hand as stored long ago", async () => {
+  const s = memoryStorage("https://files.test");
+  s.objects.set("social-photos/3/old.jpg", { body: Buffer.from("x"), contentType: "image/jpeg" });
+  assert.deepEqual(await s.list!("social-photos/3/"), [{ url: "https://files.test/social-photos/3/old.jpg", pathname: "social-photos/3/old.jpg", uploadedAt: new Date(0) }]);
 });
 
 test("the provider is chosen by STORAGE_DRIVER, and an unknown one stops", () => {

@@ -22,10 +22,12 @@
 //     own signed reads.
 // tests/storage.test.ts keeps the list of files allowed to import the
 // provider's library, so a new direct use can't slip in.
-import { del, put } from "@vercel/blob";
+import { del, list, put } from "@vercel/blob";
 import { s3Storage } from "./storage-s3";
 
 export type StoredObject = { url: string; pathname: string };
+/** A stored file as a listing gives it. */
+export type ListedObject = StoredObject & { uploadedAt: Date };
 
 export type PutOptions = {
   contentType: string;
@@ -43,7 +45,17 @@ export interface ObjectStorage {
   owns(url: string): boolean;
   /** Deletes objects by URL. URLs the provider doesn't own are ignored. */
   delete(urls: string[]): Promise<void>;
+  /**
+   * The stored files whose path starts with `prefix`, at most `max` of them
+   * (default 10,000), in no promised order. Optional: a provider without it
+   * can't be swept (Social's photo folders, lib/social/photos.ts). Vercel
+   * Blob and memory have it; the S3-compatible provider doesn't yet.
+   */
+  list?(prefix: string, max?: number): Promise<ListedObject[]>;
 }
+
+/** The most files one listing gives, unless the caller says. */
+export const LIST_MAX = 10_000;
 
 // ── Vercel Blob ─────────────────────────────────────────────────────────────
 
@@ -76,15 +88,29 @@ export function vercelBlobStorage(auth: () => VercelAuth | null = vercelPublicAu
       if (!a || ours.length === 0) return;
       await del(ours, a);
     },
+    async list(prefix, max = LIST_MAX) {
+      const a = auth();
+      if (!a) return [];
+      const found: ListedObject[] = [];
+      let cursor: string | undefined;
+      do {
+        const page = await list({ prefix, cursor, limit: Math.min(1000, max - found.length), ...a });
+        for (const b of page.blobs) found.push({ url: b.url, pathname: b.pathname, uploadedAt: new Date(b.uploadedAt) });
+        cursor = page.hasMore ? page.cursor : undefined;
+      } while (cursor && found.length < max);
+      return found.slice(0, max);
+    },
   };
 }
 
 // ── Memory (tests) ──────────────────────────────────────────────────────────
 
-export type MemoryStorage = ObjectStorage & { objects: Map<string, { body: Buffer; contentType: string }> };
+/** A file held in memory. `uploadedAt` missing (a test's own entry) lists as long ago. */
+export type MemoryObject = { body: Buffer; contentType: string; uploadedAt?: Date };
+export type MemoryStorage = ObjectStorage & { objects: Map<string, MemoryObject> };
 
 export function memoryStorage(origin = "https://files.test"): MemoryStorage {
-  const objects = new Map<string, { body: Buffer; contentType: string }>();
+  const objects = new Map<string, MemoryObject>();
   let n = 0;
   const owns = (url: string) => url.startsWith(`${origin}/`);
   return {
@@ -95,12 +121,18 @@ export function memoryStorage(origin = "https://files.test"): MemoryStorage {
       const clean = pathname.replace(/^\/+/, "");
       const dot = clean.lastIndexOf(".");
       const unique = (options.uniqueName ?? true) ? `${dot > 0 ? clean.slice(0, dot) : clean}-${(++n).toString(36).padStart(6, "0")}${dot > 0 ? clean.slice(dot) : ""}` : clean;
-      objects.set(unique, { body, contentType: options.contentType });
+      objects.set(unique, { body, contentType: options.contentType, uploadedAt: new Date() });
       return { url: `${origin}/${unique}`, pathname: unique };
     },
     owns,
     async delete(urls) {
       for (const url of urls) if (owns(url)) objects.delete(url.slice(origin.length + 1));
+    },
+    async list(prefix, max = LIST_MAX) {
+      return [...objects.entries()]
+        .filter(([path]) => path.startsWith(prefix))
+        .slice(0, max)
+        .map(([path, o]) => ({ url: `${origin}/${path}`, pathname: path, uploadedAt: o.uploadedAt ?? new Date(0) }));
     },
   };
 }

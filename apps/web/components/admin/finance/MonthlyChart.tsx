@@ -15,7 +15,8 @@ type Month = { month: string; receivedCents: number; spentCents: number };
 // each month, the tooltip and the table view all carry it too.
 const RECEIVED = "#2a78d6";
 const SPENT = "#eb6834";
-const NET = "#1a2a4a";
+// The club's primary colour (lib/admin-theme.ts). In style, not an SVG attribute: attributes don't read var().
+const NET = "var(--primary, #1a2a4a)";
 const GRID = "#e6e7ea";
 const SURFACE = "#ffffff";
 
@@ -117,9 +118,9 @@ export function MonthlyChart({ months, title }: { months: Month[]; title: string
             );
           })}
 
-          <polyline points={netPoints} fill="none" stroke={NET} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+          <polyline points={netPoints} fill="none" style={{ stroke: NET }} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
           {nets.map((n, i) => (
-            <circle key={i} cx={center(i)} cy={y(n)} r={hover === i ? 5 : 4} fill={NET} stroke={SURFACE} strokeWidth={2} />
+            <circle key={i} cx={center(i)} cy={y(n)} r={hover === i ? 5 : 4} style={{ fill: NET }} stroke={SURFACE} strokeWidth={2} />
           ))}
 
           {/* Full-height hit targets, one per month — wider than the marks. */}

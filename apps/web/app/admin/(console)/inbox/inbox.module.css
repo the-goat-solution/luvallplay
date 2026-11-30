@@ -77,8 +77,8 @@
 }
 .mine {
   justify-self: end;
-  background: #1a2a4a;
-  color: #fff;
+  background: var(--primary, #1a2a4a);
+  color: var(--on-primary, #fff);
 }
 .theirs {
   justify-self: start;

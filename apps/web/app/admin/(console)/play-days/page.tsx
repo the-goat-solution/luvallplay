@@ -677,7 +677,7 @@ export default async function PlayDaysAdminPage({
                               {p.phone ? ` · ${p.phone}` : ""}
                             </span>
                             {p.fillIn && (
-                              <span className={kit.sub} style={{ color: "#1a2a4a", marginTop: 4 }}>
+                              <span className={kit.sub} style={{ color: "var(--primary, #1a2a4a)", marginTop: 4 }}>
                                 {t("play_standin")} <strong>{p.fillIn.name}</strong> ({p.fillIn.email}
                                 {p.fillIn.phone ? ` · ${p.fillIn.phone}` : ""})
                               </span>

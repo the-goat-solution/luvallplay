@@ -7,6 +7,7 @@ import { attentionCount } from "@/lib/admin-attention";
 import { enabledModules } from "@/lib/club-modules";
 import { sql } from "@/lib/database";
 import { blockedByModule } from "@luvallplay/modules";
+import { adminTheme } from "@/lib/admin-theme";
 
 // Every admin page (except the app handoff) sits
 // in this frame: the grouped sidebar, badges for what needs attention, and
@@ -25,11 +26,14 @@ export default async function AdminConsoleLayout({ children }: { children: React
   const entries = await Promise.all([...shown].map(async (key) => [key, await attentionCount(key)] as const));
   const badges = Object.fromEntries(entries) as Partial<Record<BadgeKey, number>>;
 
+  // The club's colours and logo (Track A step A3, lib/admin-theme.ts).
+  const theme = await adminTheme();
+
   const who =
     ctx?.kind === "player" ? `${ctx.player.firstName} ${ctx.player.lastName}`.trim() || ctx.player.email : null;
 
   return (
-    <AdminShell groups={groups} badges={badges} who={who} lang={ctx?.player.lang ?? "en"}>
+    <AdminShell groups={groups} badges={badges} who={who} lang={ctx?.player.lang ?? "en"} theme={theme}>
       {children}
     </AdminShell>
   );

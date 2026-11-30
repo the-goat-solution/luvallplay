@@ -25,5 +25,12 @@ jobs:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          SINCE: "2026-11-30T18:58:16Z"
+          SINCE: "2026-11-30T18:40:00Z"
         run: node .github/scripts/asc-revoke-dev-certs.mjs
+      - name: Build 12's export-compliance answer (owner's answer, as builds 3-10)
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          BUILD_NUMBER: "12"
+        run: node .github/scripts/asc-set-encryption.mjs

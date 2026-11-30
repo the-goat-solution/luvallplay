@@ -1,9 +1,10 @@
 import { clubBrand } from "./club";
-import { clubDate, currentClubBrand } from "./club-brand";
+import { clubDate, clubShortName, currentClubBrand } from "./club-brand";
 import { sendAdminAlertEmail, sendPlayerNoticeEmail } from "./player-email";
 import { cashOrdersExpiringSoon, markReminderSent, releaseExpiredHolds, type Order } from "./shop-db";
 import { getPlayerByEmail } from "./player-db";
 import { clubMoney } from "./money";
+import { notifyPlayerByEmail, type NotifyKind } from "./notify-player";
 
 // Shop emails. Best effort: a failed email never undoes an order.
 // They are in the club's words, locale and currency (lib/club-brand.ts):
@@ -23,6 +24,14 @@ function clubDay(iso: string | null): string {
   return clubDate(iso, { weekday: "short", day: "numeric", month: "short" });
 }
 
+type Notice = Parameters<typeof sendPlayerNoticeEmail>[0];
+
+/** The player's own choices: Inbox and push always (per their settings), the email only if they want it. */
+async function sendNotice(notice: Notice, kind: NotifyKind): Promise<void> {
+  const sent = await notifyPlayerByEmail(notice.to, { kind, clubName: clubShortName(), title: notice.heading, body: notice.lines.join(" ") });
+  if (sent.email) await sendPlayerNoticeEmail(notice);
+}
+
 async function langFor(email: string): Promise<"en" | "vi"> {
   return (await getPlayerByEmail(email).catch(() => null))?.lang ?? "en";
 }
@@ -34,7 +43,7 @@ export async function notifyOrderPlaced(order: Order, lang?: "en" | "vi"): Promi
   const vi = (lang ?? (await langFor(order.email))) === "vi";
   const cash = order.method === "cash";
   await Promise.allSettled([
-    sendPlayerNoticeEmail({
+    sendNotice({
       to: order.email,
       subject: vi
         ? cash ? "Đã giữ hàng cho bạn: trả tiền mặt tại buổi chơi" : "Cảm ơn bạn! Đơn hàng đã thanh toán"
@@ -44,7 +53,7 @@ export async function notifyOrderPlaced(order: Order, lang?: "en" | "vi"): Promi
         ? [items, cash ? `Mang ${money(order.totalCents)} tiền mặt đến buổi chơi tiếp theo. Giữ đến ${clubDay(order.holdExpiresAt)}.` : "Nhận hàng tại buổi chơi tiếp theo của bạn."]
         : [items, cash ? `Bring ${money(order.totalCents)} cash to your next play day. Held until ${clubDay(order.holdExpiresAt)}.` : "Collect it at your next play day."],
       cta: { label: vi ? "Xem đơn hàng" : "View my order", path: "/profile#shop" },
-    }),
+    }, "payment"),
     sendAdminAlertEmail({
       subject: `Shop ${cash ? "reservation (cash)" : "order (paid)"}: ${order.name || order.email}`,
       heading: cash ? "New cash reservation" : "New paid order",
@@ -66,8 +75,6 @@ export async function notifyOversold(order: Order): Promise<void> {
     cta: { label: "Open shop orders", path: "/admin/shop" },
   }).catch((err) => console.error("[shop] oversold alert failed:", err));
 }
-
-type Notice = Parameters<typeof sendPlayerNoticeEmail>[0];
 
 /** A cash reservation lapsing within a day. */
 export function shopReminderEmail(o: Order, vi: boolean): Notice {
@@ -105,7 +112,7 @@ export async function runShopDailyUpkeep(): Promise<{ reminded: number; released
   for (const o of await cashOrdersExpiringSoon()) {
     const vi = (await langFor(o.email)) === "vi";
     try {
-      await sendPlayerNoticeEmail(shopReminderEmail(o, vi));
+      await sendNotice(shopReminderEmail(o, vi), "reminder");
       await markReminderSent(o.id);
       reminded++;
     } catch (err) {
@@ -115,7 +122,7 @@ export async function runShopDailyUpkeep(): Promise<{ reminded: number; released
   const released = await releaseExpiredHolds();
   for (const o of released) {
     const vi = (await langFor(o.email)) === "vi";
-    await sendPlayerNoticeEmail(shopReleasedEmail(o, vi)).catch(() => {});
+    await sendNotice(shopReleasedEmail(o, vi), "reminder").catch(() => {});
   }
   return { reminded, released: released.length };
 }

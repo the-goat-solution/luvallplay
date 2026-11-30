@@ -47,6 +47,7 @@ test("the message: the club's name, a short line, and only a path inside the app
     notification: { title: "Three Wolves", body: "Friday is on" },
     data: { path: "/inbox/12?club=three-wolves" },
     android: { priority: "high" },
+    apns: { headers: { "apns-priority": "10" }, payload: { aps: { sound: "default" } } },
   });
   for (const path of [undefined, "", "https://evil.example", "//evil.example", "inbox"]) assert.equal("data" in fcmMessage(note([], path), "tok"), false, String(path));
 });

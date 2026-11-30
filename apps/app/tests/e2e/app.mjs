@@ -859,7 +859,7 @@ describe("APP · the inbox", () => {
       const saved = await db.query(`SELECT body FROM messages WHERE thread_id = $1 AND sender = 'player'`, [id]);
       assert.deepEqual(saved.rows.map((r) => r.body), ["Thanks, see you there"]);
       // Back to the list: read now, and the bell has nothing unread.
-      await page.getByRole("link", { name: "All messages" }).click();
+      await page.locator(".shell-head").getByRole("link", { name: "Back to Messages" }).click();
       await page.waitForURL(`${APP}/inbox`);
       assert.equal(await page.locator(".thread.unread").count(), 0);
       assert.match(await page.locator(".thread-preview").first().textContent(), /^You: Thanks, see you there/);

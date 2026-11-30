@@ -55,7 +55,6 @@ function Profile({ id, me }: { id: string; me: SocialMe }) {
   const joined = new Date(p.joinedAt).toLocaleDateString(locale, { month: "long", year: "numeric" });
   return (
     <section className="screen stack social" data-screen="nav_community" data-state="ready">
-      <Link to="/community" className="back">{t("back_to_feed")}</Link>
       {element}
       <div className="card stack social-profile">
         <div className="social-profile-head">

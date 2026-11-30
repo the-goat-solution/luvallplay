@@ -9,7 +9,8 @@
 # Signing is automatic through the App Store Connect API key (Admin role: Apple's
 # cloud signing refuses App Manager keys); no certificate or profile files are kept in the repository. Secrets
 # (set by the owner): ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (the AuthKey .p8
-# file's contents). Variable: NATIVE_API_BASE, shared with the Android build.
+# file's contents), and for push notifications GOOGLE_SERVICE_INFO_PLIST (the
+# Firebase iOS app's GoogleService-Info.plist; without it the build has no push). Variable: NATIVE_API_BASE, shared with the Android build.
 #
 # server "test" (default "production"): a TEST build for previewing what is
 # still off in production (Social, the Marketplace). The app talks to the
@@ -71,8 +72,17 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter native typecheck && pnpm --filter native test
+      # Push notifications: the Firebase project's iOS file, written from the
+      # GOOGLE_SERVICE_INFO_PLIST secret (a file for another app stops the build;
+      # no secret means a build without push, said in the log). The same file is
+      # what makes the web build below turn push on (NATIVE_PLATFORM=ios).
+      - name: The Firebase file for push notifications, from its secret
+        env:
+          GOOGLE_SERVICE_INFO_PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
+        run: pnpm --filter native google-service-info
       - name: The players' app, built for the shell
         env:
+          NATIVE_PLATFORM: ios
           SERVER: ${{ inputs.server || 'production' }}
           PRODUCTION_API_BASE: ${{ vars.NATIVE_API_BASE }}
         run: |

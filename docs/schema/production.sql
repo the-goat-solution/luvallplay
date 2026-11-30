@@ -1229,6 +1229,19 @@ CREATE TABLE moderation_evidence (
   CONSTRAINT moderation_evidence_pkey PRIMARY KEY (report_id)
 );
 
+CREATE TABLE notify_channels (
+  player_id integer NOT NULL,
+  email boolean DEFAULT true NOT NULL,
+  inapp boolean DEFAULT true NOT NULL,
+  updated_at timestamp with time zone DEFAULT now() NOT NULL,
+  CONSTRAINT notify_channels_player_id_fkey FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT notify_channels_email_not_null NOT NULL email,
+  CONSTRAINT notify_channels_inapp_not_null NOT NULL inapp,
+  CONSTRAINT notify_channels_player_id_not_null NOT NULL player_id,
+  CONSTRAINT notify_channels_updated_at_not_null NOT NULL updated_at,
+  CONSTRAINT notify_channels_pkey PRIMARY KEY (player_id)
+);
+
 CREATE TABLE plans (
   id text NOT NULL,
   name text NOT NULL,

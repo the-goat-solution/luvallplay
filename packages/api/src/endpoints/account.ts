@@ -80,4 +80,15 @@ export const accountEndpoints = defineEndpoints("account", {
     body: S.pushKindsRequest, response: S.pushKindsResponse,
     rateLimit: { limit: 30, windowMs: MIN },
   },
+  // How the person is notified: by email, in the app's Inbox. (Push has its own endpoints above.)
+  "account.notifyChannels": {
+    method: "GET", path: "/account/notify-channels", auth: "session", scope: "account",
+    response: S.notifyChannels,
+    rateLimit: { limit: 60, windowMs: MIN },
+  },
+  "account.setNotifyChannels": {
+    method: "POST", path: "/account/notify-channels", auth: "session", scope: "account",
+    body: S.notifyChannelsRequest, response: S.notifyChannels,
+    rateLimit: { limit: 30, windowMs: MIN },
+  },
 });

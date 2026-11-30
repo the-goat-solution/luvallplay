@@ -5,8 +5,11 @@
 // builds failed ("maximum number of certificates", 30 Nov 2026).
 //
 //   SINCE=<ISO time the job started> node .github/scripts/asc-revoke-dev-certs.mjs
-//     revokes only development certificates "Created via API" since then
-//     (a certificate's expiry is one year after it was made)
+//     revokes only development certificates "Created via API" since then.
+//     Apple dates a certificate a few minutes before it is made (its expiry is
+//     a year after that date: run 12 on 30 Nov started 18:58:16 and its
+//     certificate expires 18:50:35 a year on), so the window opens 30 minutes
+//     before the job started.
 //   ALL=1 node .github/scripts/asc-revoke-dev-certs.mjs
 //     revokes every development certificate "Created via API" (a one-off clean-up)
 //
@@ -20,6 +23,7 @@ if (!SINCE && ALL !== "1") {
   process.exit(1);
 }
 const YEAR = 365 * 24 * 60 * 60 * 1000;
+export const BACKDATE_MS = 30 * 60_000;
 const sinceMs = SINCE ? Date.parse(SINCE) : 0;
 if (SINCE && Number.isNaN(sinceMs)) {
   console.error(`SINCE is not a time: ${SINCE}`);
@@ -31,8 +35,8 @@ const mine = certs.data.filter((c) => {
   const name = c.attributes.displayName ?? c.attributes.name ?? "";
   if (c.attributes.certificateType !== "DEVELOPMENT" || name !== "Created via API") return false;
   if (ALL === "1") return true;
-  // Made at or after the job started, give or take two minutes of clock difference.
-  return Date.parse(c.attributes.expirationDate) - YEAR >= sinceMs - 2 * 60_000;
+  // Dated at most 30 minutes before the job started (see above).
+  return Date.parse(c.attributes.expirationDate) - YEAR >= sinceMs - BACKDATE_MS;
 });
 let failed = 0;
 for (const c of mine) {

@@ -38,3 +38,14 @@ test("every iOS release revokes the development certificate it made, even when i
   assert.match(script, /certificateType !== "DEVELOPMENT"/, "never a distribution certificate");
 });
 
+test("a certificate Apple dated before the job started is still this run's (30-minute window)", () => {
+  const script = read("../../../.github/scripts/asc-revoke-dev-certs.mjs");
+  assert.match(script, /BACKDATE_MS = 30 \* 60_000/);
+  assert.match(script, /- YEAR >= sinceMs - BACKDATE_MS/);
+});
+
+test("the app declares it uses no non-exempt encryption, so TestFlight builds don't wait on the question", () => {
+  const plist = read("../ios/App/App/Info.plist");
+  assert.match(plist, /<key>ITSAppUsesNonExemptEncryption<\/key>\n\t<false\/>/);
+});
+

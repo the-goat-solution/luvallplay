@@ -52,20 +52,21 @@ jobs:
             ${FOLD_API:+'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) FOLD_API'} build | tail -5
       - name: Start it in the simulator
         run: |
-          set -x
-          mkdir -p "$RUNNER_TEMP/out"
+          mkdir -p "$RUNNER_TEMP/out"; OUT="$RUNNER_TEMP/out"
           DEV=$(xcrun simctl list devices available -j | node -e 'const j=JSON.parse(require("fs").readFileSync(0));const all=Object.entries(j.devices).filter(([r])=>/iOS/.test(r)).flatMap(([r,d])=>d.map(x=>({...x,r})));const p=all.filter(d=>/^iPhone 1[5-9]|^iPhone 2/.test(d.name)).pop()||all.find(d=>/iPhone/.test(d.name));console.log(p.udid)')
           xcrun simctl boot "$DEV" || true
-          xcrun simctl bootstatus "$DEV" -b
+          xcrun simctl bootstatus "$DEV" -b >/dev/null
           APP=$(find "$RUNNER_TEMP/dd/Build/Products" -name App.app -maxdepth 3 | head -1)
           xcrun simctl install "$DEV" "$APP"
-          (xcrun simctl spawn "$DEV" log stream --level debug --style compact --predicate 'process == "App"' > "$RUNNER_TEMP/out/app.log" 2>&1 &)
-          sleep 2
-          xcrun simctl launch "$DEV" com.luvallplay.app
-          for t in 5 15 30 45; do sleep $([ $t = 5 ] && echo 5 || echo 15); xcrun simctl io "$DEV" screenshot "$RUNNER_TEMP/out/t$t.png"; done
-          pkill -f "log stream" || true
-          echo "===== app log (console, errors, network) ====="
-          grep -E "⚡️|\[log\]|\[error\]|\[warn\]|ERROR|Error|error|TypeError|CORS|NSURL|http|Unhandled|Exception" "$RUNNER_TEMP/out/app.log" | grep -v "SpringBoard" | head -300
+          START=$(date "+%Y-%m-%d %H:%M:%S")
+          xcrun simctl launch --terminate-running-process --stdout="$OUT/stdout.log" --stderr="$OUT/stderr.log" "$DEV" com.luvallplay.app
+          for t in 5 20 40; do sleep $([ $t = 5 ] && echo 5 || echo 20); xcrun simctl io "$DEV" screenshot "$OUT/t$t.png" >/dev/null 2>&1; done
+          xcrun simctl spawn "$DEV" log show --start "$START" --style compact --predicate 'process == "App"' > "$OUT/system.log" 2>&1 || true
+          echo "===== stdout (Capacitor and the web view's console) ====="; cat "$OUT/stdout.log" | cut -c1-400 | head -200
+          echo "===== stderr ====="; cat "$OUT/stderr.log" | cut -c1-400 | head -100
+          echo "===== system log: errors, network, web content ====="
+          grep -iE "error|fail|denied|refused|nsurl|tls|ssl|cors|blocked|WebContent|navigation|http" "$OUT/system.log" | cut -c1-300 | head -150
+          for t in 5 20 40; do sips -Z 360 -s format jpeg -s formatOptions 40 "$OUT/t$t.png" --out "$OUT/s$t.jpg" >/dev/null; echo "===== SCREENSHOT t=$t base64 ====="; base64 -i "$OUT/s$t.jpg" | tr -d '\n'; echo; echo "===== END SCREENSHOT ====="; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:

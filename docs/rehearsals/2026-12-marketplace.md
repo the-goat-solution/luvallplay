@@ -269,3 +269,5 @@ DELETE FROM drizzle.__drizzle_migrations WHERE hash = (SELECT hash FROM drizzle.
 ```
 
 Run it in one transaction (`psql -1`), after rolling the code back (the code before this commit doesn't read either column). A rollback forgets which blocks were made by a Marketplace id.
+
+`0032_market_security_review` on the same copy (30 Nov): applied in 2148 ms; `--drift` shows nothing beyond production's `player_identities`, so the `production.sql` line that only Postgres 18 lists matches.

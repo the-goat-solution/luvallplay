@@ -1,22 +1,29 @@
-// Home (the first tab): "What's next?" A greeting, the next play day, the
-// calendar, messages from the club, its shop, and the way in for someone
-// who isn't a member yet. Who the person is (picture, memberships, photos,
+// Home (the first tab): "What's next?" (docs/design/home-makeover.md). A
+// greeting; one status card (the next play day, and what needs doing: a
+// payment, a membership ending, the way in); then "Your club", under the
+// club's mark and name: the next few play days, the latest messages, the club
+// feed (with Social) and a strip of the club's shop (the full shop is /shop);
+// then "Across Luvallplay", for what isn't one club's, only when there is
+// something in it. Who the person is (picture, memberships, photos,
 // settings) is My profile, their picture in the top bar.
 //
 // One club: that club's Home. Several: every club together (me/Home.tsx).
-import { useClubs, useLang, useSession, useT } from "../hooks.tsx";
+import { useClubs, useCurrentClub, useLang, useSession, useT, useWindowClass } from "../hooks.tsx";
 import { Icon } from "../components/Icon.tsx";
+import { AreaColumns, HomeArea } from "../components/HomeArea.tsx";
 import { nextUp } from "../lib/format.ts";
+import { homeLimits, needsAttention } from "../lib/home.ts";
 import { useMe } from "./me/data.ts";
 import { InboxPreview } from "./me/Inbox.tsx";
 import { AllClubsHome } from "./me/Home.tsx";
-import { JoinCard } from "./me/Membership.tsx";
+import { JoinLine } from "./me/Membership.tsx";
 import { MembershipAlert } from "./me/MembershipAlert.tsx";
 import { NextUp } from "./me/NextUp.tsx";
 import { usePlace } from "./me/parts.tsx";
 import { PlayCalendar } from "./me/PlayCalendar.tsx";
-import { WelcomeCard } from "./me/Welcome.tsx";
-import { ShopSection } from "./shop/ShopSection.tsx";
+import { WelcomeNotice } from "./me/Welcome.tsx";
+import { ShopStrip } from "./shop/ShopStrip.tsx";
+import { LazyFeedPreview } from "./social/LazyFeedPreview.tsx";
 import { LoadError } from "../components/LoadError.tsx";
 import { Greeting } from "../components/Greeting.tsx";
 
@@ -30,18 +37,23 @@ export function HomeLoading() {
   );
 }
 
-function HomeSkeleton() {
+/** Home's shape while it loads: the status card, the club area's heading, three cards. */
+export function HomeSkeleton() {
   const { t } = usePlace();
   return (
     <>
       <p className="visually-hidden" role="status">{t("loading")}</p>
-      <div className="me-grid" aria-hidden="true">
-        <div className="stack">
-          <div className="card skeleton skeleton-short" />
-          <div className="card skeleton skeleton-tall" />
-        </div>
-        <div className="stack">
-          <div className="card skeleton skeleton-short" />
+      <div className="stack" aria-hidden="true">
+        <div className="card skeleton skeleton-hero" />
+        <div className="skeleton skeleton-line" />
+        <div className="me-grid">
+          <div className="stack">
+            <div className="card skeleton skeleton-short" />
+            <div className="card skeleton skeleton-short" />
+          </div>
+          <div className="stack">
+            <div className="card skeleton skeleton-short" />
+          </div>
         </div>
       </div>
     </>
@@ -81,6 +93,9 @@ function NoClub() {
 function ClubHome() {
   const me = useMe();
   const session = useSession();
+  const { current, config } = useCurrentClub();
+  const compact = useWindowClass() === "compact";
+  const limits = homeLimits(compact ? "compact" : "expanded");
   if (!me.data) {
     return (
       <section className="screen stack" data-screen="nav_home" data-state={me.isError ? "error" : "loading"}>
@@ -89,22 +104,27 @@ function ClubHome() {
     );
   }
   const data = me.data;
+  const next = nextUp(data.calendar);
+  const clubs = current ? [{ club: current, config }] : [];
   return (
     <section className="screen stack" data-screen="nav_home" data-state="ready">
       <Greeting firstName={session.data?.player.firstName ?? data.player.firstName} />
-      <MembershipAlert m={data.membership} />
-      <div className="me-grid">
-        <div className="stack">
-          <NextUp day={nextUp(data.calendar)} />
-          {!data.membership && data.join && <JoinCard join={data.join} />}
-          <PlayCalendar days={data.calendar} casualPrice={data.casualPrice} />
-        </div>
-        <div className="stack">
-          <InboxPreview inbox={data.inbox} />
-          {data.welcome && <WelcomeCard firstName={data.player.firstName} />}
-          <ShopSection />
-        </div>
-      </div>
+      {data.welcome && <WelcomeNotice firstName={data.player.firstName} />}
+      <NextUp day={next}>
+        {needsAttention(data.membership) && <MembershipAlert m={data.membership} inline />}
+        {!data.membership && data.join && <JoinLine join={data.join} />}
+      </NextUp>
+      <HomeArea kind="club" clubs={clubs}>
+        <AreaColumns
+          compact={compact}
+          days={<PlayCalendar days={data.calendar} casualPrice={data.casualPrice} limit={limits.days} skip={next?.date} />}
+          messages={<InboxPreview inbox={data.inbox} limit={limits.messages} />}
+          feed={<LazyFeedPreview limit={limits.feed} clubs={current ? [current.slug] : undefined} />}
+          shop={<ShopStrip clubs={clubs} />}
+        />
+      </HomeArea>
+      {/* Marketplace Task 7: MarketPreview ("From players") goes here, for people with access. */}
+      <HomeArea kind="across">{null}</HomeArea>
     </section>
   );
 }

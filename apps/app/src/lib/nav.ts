@@ -37,6 +37,7 @@ export function titleKeyForPath(pathname: string): AppKey | null {
   if (/^\/inbox(\/|$)/.test(pathname)) return "msg_title";
   if (/^\/community(\/|$)/.test(pathname)) return "nav_community";
   if (pathname === "/membership") return "mem_title";
+  if (pathname === "/shop") return "shop_title";
   return null;
 }
 
@@ -44,11 +45,11 @@ export function titleKeyForPath(pathname: string): AppKey | null {
 
 /**
  * Home: the person's own pages, for all their clubs at once (the club feed,
- * /community, is too: it spans the person's Social clubs). Everything else
- * belongs to one club.
+ * /community, is too: it spans the person's Social clubs; and /shop, Home's
+ * strip opened out, one section per club). Everything else belongs to one club.
  */
 export function isHomePath(pathname: string): boolean {
-  return pathname === "/" || pathname === "/home" || pathname === "/me" || pathname === "/welcome" || /^\/(inbox|settings|profile|community)(\/|$)/.test(pathname);
+  return pathname === "/" || pathname === "/home" || pathname === "/me" || pathname === "/welcome" || pathname === "/shop" || /^\/(inbox|settings|profile|community)(\/|$)/.test(pathname);
 }
 
 /** The module a club space needs (Arena, Leaderboard: "arena"; Vision: "vision"), or null when every club has it. */

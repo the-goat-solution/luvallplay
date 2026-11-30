@@ -2,7 +2,8 @@
 // payment that didn't go through, or a membership about to end that won't
 // renew (within two weeks). Everything else about the membership is in My
 // profile. With several clubs it carries its club's tag and opens that
-// club's Membership page.
+// club's Membership page. Inside Home's status card (`inline`) it takes the
+// card's own notice look.
 import { Link } from "@tanstack/react-router";
 import { useEnterClub } from "../../hooks.tsx";
 import { dayLabel } from "../../lib/format.ts";
@@ -12,13 +13,13 @@ import { usePlace } from "./parts.tsx";
 import type { Me } from "./data.ts";
 import { needsAttention } from "../../lib/home.ts";
 
-export function MembershipAlert({ m }: { m: Me["membership"] }) {
+export function MembershipAlert({ m, inline = false }: { m: Me["membership"]; inline?: boolean }) {
   const { t, locale } = usePlace();
   const enter = useEnterClub();
   const kind = needsAttention(m);
   if (!kind || !m) return null;
   return (
-    <div className={`notice alert alert-${kind}`} role={kind === "past_due" ? "alert" : "status"}>
+    <div className={`notice alert ${inline ? "alert-inline" : `alert-${kind}`}`} role={kind === "past_due" ? "alert" : "status"}>
       <ScopeTag quiet />
       <p className="icon-line alert-text">
         <Icon name={kind === "past_due" ? "card" : "calendar"} size={20} />

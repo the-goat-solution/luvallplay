@@ -1,8 +1,8 @@
 // Several clubs: the navigation rules and Home's merging (src/lib/nav.ts, src/lib/home.ts).
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { isHomePath, moduleForPath, spaceClub, visibleTabsAcross } from "../src/lib/nav.ts";
-import { initials, latestThreads, mergeCalendars, nextAcross, partOfDay } from "../src/lib/home.ts";
+import { isHomePath, moduleForPath, spaceClub, titleKeyForPath, visibleTabsAcross } from "../src/lib/nav.ts";
+import { areaShown, firstOf, homeLimits, initials, latestThreads, limitRows, mergeCalendars, nextAcross, openOrders, partOfDay, stripTiles } from "../src/lib/home.ts";
 
 // Start times are instants (UTC here); "19:00" is short for that time on the day.
 const day = (date: string, extra: Partial<{ startTime: string | null; paused: boolean; booked: boolean; included: boolean }> = {}) => {
@@ -79,5 +79,54 @@ describe("several clubs: Home brings their Me together", () => {
 describe("Home's greeting", () => {
   test("morning from 5 until noon, afternoon until 6pm, evening the rest", () => {
     assert.deepEqual([0, 4, 5, 11, 12, 17, 18, 23].map(partOfDay), ["evening", "evening", "morning", "morning", "afternoon", "afternoon", "evening", "evening"]);
+  });
+});
+
+describe("Home's shape (docs/design/home-makeover.md)", () => {
+  test("/shop is Home's page (the full club shop, from Home's strip), with the shop's name as its title", () => {
+    assert.equal(isHomePath("/shop"), true);
+    assert.equal(isHomePath("/shops"), false);
+    assert.equal(titleKeyForPath("/shop"), "shop_title");
+    assert.equal(moduleForPath("/shop"), null);
+  });
+
+  test("rows: 3 play days and 2 messages and posts on a phone, 5 and 3 once there's room", () => {
+    assert.deepEqual(homeLimits("compact"), { days: 3, messages: 2, feed: 2 });
+    for (const c of ["medium", "expanded", "large"] as const) assert.deepEqual(homeLimits(c), { days: 5, messages: 3, feed: 3 });
+  });
+
+  test("the calendar: N rows without the status card's day; Show all gives every row; nothing to expand when it all fits", () => {
+    const rows = ["d1", "d2", "d3", "d4", "d5"];
+    const skip = (r: string) => r === "d1";
+    assert.deepEqual(limitRows(rows, { limit: 3, skip }), { shown: ["d2", "d3", "d4"], more: true });
+    assert.deepEqual(limitRows(rows, { limit: 3, skip, expanded: true }), { shown: rows, more: true }, "expanded: every row, the status card's too");
+    assert.deepEqual(limitRows(["d1", "d2"], { limit: 3 }), { shown: ["d1", "d2"], more: false });
+    assert.deepEqual(limitRows(["d1", "d2"], { limit: 3, skip }), { shown: ["d2"], more: true }, "the skipped day is behind Show all");
+    assert.deepEqual(limitRows(["d1"], { limit: 3, skip }), { shown: ["d1"], more: false }, "only the status card's day: shown rather than an empty card");
+    assert.deepEqual(limitRows([], { limit: 3 }), { shown: [], more: false });
+    assert.deepEqual(limitRows(rows, {}), { shown: rows, more: false }, "no limit (Membership's own calendar): everything");
+  });
+
+  test("join lines: at most two, then how many more", () => {
+    assert.deepEqual(firstOf(["a", "b", "c", "d"], 2), { shown: ["a", "b"], more: 2 });
+    assert.deepEqual(firstOf(["a"], 2), { shown: ["a"], more: 0 });
+  });
+
+  test("the shop strip: first photo, the person's language, sold out last; open orders are reserved or paid", () => {
+    const p = (id: number, available: number, images: string[] = [`/p${id}.webp`, "/back.webp"]) => ({ id, nameEn: `Tee ${id}`, nameVi: id === 2 ? "" : `Áo ${id}`, priceCents: 3500, images, available });
+    assert.deepEqual(stripTiles([p(1, 0), p(2, 3), p(3, 1, [])], "vi"), [
+      { id: 2, name: "Tee 2", priceCents: 3500, image: "/p2.webp", soldOut: false },
+      { id: 3, name: "Áo 3", priceCents: 3500, image: null, soldOut: false },
+      { id: 1, name: "Áo 1", priceCents: 3500, image: "/p1.webp", soldOut: true },
+    ]);
+    assert.equal(stripTiles([p(1, 2)], "en")[0].name, "Tee 1");
+    const o = (id: number, status: string) => ({ id, status });
+    assert.deepEqual(openOrders([o(1, "reserved_cash"), o(2, "paid"), o(3, "collected"), o(4, "cancelled"), o(5, "pending_payment"), o(6, "expired")]).map((x) => x.id), [1, 2]);
+  });
+
+  test("an area shows only with a block in it: Across Luvallplay is hidden while it has nothing", () => {
+    assert.equal(areaShown([]), false);
+    assert.equal(areaShown([null, false, undefined]), false);
+    assert.equal(areaShown([null, "From players"]), true);
   });
 });

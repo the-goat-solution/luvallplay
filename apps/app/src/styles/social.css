@@ -81,3 +81,5 @@
 }
 .report-reason:hover { color: var(--heading); }
 .report-reason .icon { color: var(--ink-muted); flex: none; }
+/* Home's card: a post's line may take two lines before it is cut (a phone shows little of it on one). */
+.feed-preview .thread-preview { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }

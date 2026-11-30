@@ -74,9 +74,12 @@ const community = createRoute({ getParentRoute: () => shell, path: "/community",
 const communityJoin = createRoute({ getParentRoute: () => shell, path: "/community/join", component: lazyRouteComponent(() => import("./screens/social/JoinSocial.tsx")) });
 const communityRules = createRoute({ getParentRoute: () => shell, path: "/community/rules", component: lazyRouteComponent(() => import("./screens/social/CommunityRules.tsx")) });
 const communityPerson = createRoute({ getParentRoute: () => shell, path: "/community/people/$id", component: lazyRouteComponent(() => import("./screens/social/SocialProfile.tsx")) });
+// The club shop, opened out from Home's strip: every product with its sizes and ways to pay, and your
+// orders (screens/Shop.tsx). Home's page; ?club=<slug> narrows it to one club when there are several.
+const shop = createRoute({ getParentRoute: () => shell, path: "/shop", validateSearch: clubSearch, component: lazyRouteComponent(() => import("./screens/Shop.tsx")) });
 const settings = createRoute({ getParentRoute: () => shell, path: "/settings", beforeLoad: () => { throw redirect({ to: "/profile", hash: "settings", replace: true }); } });
 
-const routeTree = root.addChildren([index, signIn, invite, handover, shell.addChildren([home, me, profile, player, arena, leaderboard, vision, visionLabel, visionTrack, settings, welcome, membership, family, inbox, inboxNew, inboxThread, community, communityJoin, communityRules, communityPerson])]);
+const routeTree = root.addChildren([index, signIn, invite, handover, shell.addChildren([home, me, profile, player, arena, leaderboard, vision, visionLabel, visionTrack, settings, welcome, membership, family, inbox, inboxNew, inboxThread, community, communityJoin, communityRules, communityPerson, shop])]);
 
 export const router = createRouter({
   routeTree,

@@ -216,3 +216,26 @@ Accessibility: each area is a `<section>` landmark with its `h2`. Card titles st
 - **No emoji icons, no generic "community hub" copy.** Area labels use the club's real name and logo, and the Luvallplay mark.
 - **Empty states say what to do next and give one button.** An empty global area isn't shown at all.
 - **Real content in screenshots** (seeded club names, play days, shop items, listings such as "Yonex Astrox 88D, 4U").
+
+## 9. Review (after the build, 30 Nov 2026)
+
+Built as above (Social plan Task 8b). Screenshots: `docs/design/home-makeover/before/` (the code before) and `after/` (this build), by `apps/app/tests/e2e/home-shots.mjs`: phone 390×844 and tablet 1024×1366, light and dark, English and Vietnamese, one club (Three Wolves) and two (plus the synthetic Harbour Smash, in its own maroon). Seeded: Mia's membership Fridays and the Wednesdays with casual spots over five weeks, three conversations, three products and a cash reservation, Social with three posts. Each image is the whole page in a window as tall as it (so the tab bar sits at the bottom). The review was done by hand against §3–§8 and the security index's anti-AI-look rules, the way `ui-design-review` and `anti-slop` would (neither skill is installed here).
+
+**What changed, measured on the images:** phone, one club: 4,587px before, 1,753px after (about 7.3 screens of 630px down to 2.8). Phone, two clubs: 7,023px before, 2,042px after. Tablet, one club: 3,084px before; after, the whole page fits the 1,366px screen. Tablet, two clubs: 4,396px before, one screen after. Vietnamese adds 30–40px on a phone.
+
+| # | Finding | Weight | Done |
+|---|---|---|---|
+| 1 | The shop strip opened scrolled to its end with two clubs: the second club's tiles arrived first, and when the first club's were put in front, scroll snapping (and scroll anchoring) kept the strip on the tile it was on | important | the strip waits (its skeleton) until every club shown has answered, then appears whole; `overflow-anchor: none` as well |
+| 2 | Header actions looked different: "Show all (n)" (a button) underlined, "Open inbox", "Open feed" and "See all" (links) not | important | links in a card header underlined like the button |
+| 3 | The Club feed's lines were cut after three or four words on a phone ("Cora C.: Footwork drill from…") | important | two lines before the cut (`social.css`, Home's card only) |
+| 4 | Full-page captures put the fixed tab bar across the middle of the page and hid a calendar row | important (for review) | the script makes the window as tall as the page; both sets re-shot |
+| 4b | At 200% text on a 320px phone the status card's "Included in your membership" tag (kept on one line) pushed the page sideways (APP11, and APP-DUO-SIDE's centring) | important | the tag may wrap |
+| 5 | The status card on a tablet with nothing beside the day leaves its right half empty | minor | left: the hero keeps one shape at every state, and the right half fills with an alert or a join line when there is one |
+| 6 | On a phone a calendar row's time ("6:30 pm – 8:30 pm") wraps beside the Book button, so each row is about 100–120px | minor | left: `DayRow` is unchanged by design (booking, absences, the offline queue); three rows still fit with the status card in about 1.4 screens |
+| 7 | The club area's header is two lines on a phone with a long club name ("THREE WOLVES BADMINTON CLUB · YOUR CLUB") | minor | left: it wraps cleanly, the mark stays beside it; a short name ("Harbour Smash") is one line |
+| 8 | Tablet, two clubs: the left column (5 days and the strip) ends about 240px below the right | minor | left: about even, as §3.3 expected |
+| 9 | A strip tile's quiet club tag is cut ("Three Wolv…") with two clubs | minor | left: the badge's colour and initials still tell the clubs apart; the full name is on /shop |
+
+**Checked and fine:** one hero per screen (the welcome is a notice, the second gradient is gone, no emoji); no new colours, fonts or gradients (only layout CSS on existing tokens); `rally-coral` only in the mark's heart; dark mode: the quiet tags, the hero's notices and the lime Join button keep their contrast (the journeys' axe runs pass); Vietnamese wraps without overflow ("Còn 12 chỗ", "Xem tất cả (13)", "Thành viên từ $40 / 4 tuần · Thứ Ba"); every target is 44px or more (the header actions are `.button-small`, tiles and rows at least 2.75rem); the copy is the club's (real names, dates, prices), with no "community hub" words. With two clubs and one chosen, the club area wears that club's colours over Luvallplay's page (checked by APP67).
+
+**Not in the images:** "Across Luvallplay" never shows (nobody has the Marketplace yet; `HomeArea` renders nothing without a block, as §3.5 asks; `MarketPreview` goes in `Home.tsx` and `me/Home.tsx` where the comment says); the loading skeleton and the empty states (no days; no messages: one line and "Write to the club") are not in the images and were not looked at separately; the journeys cover a newcomer's status card and welcome (APP18) and Home failing to load (APP21).

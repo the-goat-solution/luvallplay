@@ -107,8 +107,9 @@ export const ROUTE_OWNERS: readonly (readonly [prefix: string, owner: RouteOwner
   ["/api/cron/moderation-deadlines", "moderation"],
   // A club's review queue. The platform's (/admin/platform/moderation) is the platform console's.
   ["/admin/moderation", "moderation"],
-  // The Marketplace's daily expiry. Its admin page (/admin/marketplace) is claimed with the page (Task 6).
+  // The Marketplace's daily expiry, and the club's own listings (Task 6).
   ["/api/cron/market-expire", "marketplace"],
+  ["/admin/marketplace", "marketplace"],
 ];
 
 const matches = (prefix: string, path: string) => prefix === "/" ? path === "/" : path === prefix || path.startsWith(`${prefix}/`);

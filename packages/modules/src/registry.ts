@@ -432,6 +432,8 @@ export const marketplace = defineModule({
   plan: "free",
   availability: "hidden",
   name: { en: "Marketplace", vi: "Chợ đồ thể thao" },
+  // The club's own listings (Task 6): its owners and admins sell the club's gear, with the Club badge.
+  admin: { nav: [{ group: "Club", href: "/admin/marketplace", label: "Club listings", order: 60 }] },
   crons: [{ id: "market-expire", schedule: "0 15 * * *", path: "/api/cron/market-expire" }],
   liveActivity: "active listings and buyers waiting for a reply",
 });

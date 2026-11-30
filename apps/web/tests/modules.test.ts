@@ -203,7 +203,7 @@ test("Social, Moderation and the Marketplace are hidden platform-wide: the ordin
   assert.match((canTurnOff(MODULES, "moderation", { ...ctx, enabled: ["marketplace", "moderation"] }) as { reason: string }).reason, /Marketplace needs Moderation/);
 });
 
-test("the Marketplace: global and hidden, its daily expiry job only; its admin page (club listings) comes with Admin's Task 6", () => {
+test("the Marketplace: global and hidden, its daily expiry job, and the club's own listings under Club, only for a club with it on", () => {
   const m = MODULES.find((x) => x.id === "marketplace")!;
   assert.deepEqual([m.scope, m.group, m.availability, m.payments, m.plan], ["global", "global", "hidden", "none", "free"]);
   assert.deepEqual(m.name, { en: "Marketplace", vi: "Chợ đồ thể thao" });
@@ -211,8 +211,13 @@ test("the Marketplace: global and hidden, its daily expiry job only; its admin p
   assert.equal(routeOwner("/api/cron/market-expire"), "marketplace");
   const without = new Set(MODULES.map((x) => x.id as string).filter((id) => id !== "marketplace"));
   assert.equal(blockedByModule("/api/cron/market-expire", without), "marketplace", "the job stops where the Marketplace is off");
-  // No menu item until the page exists (a declared page must exist: the test below).
-  assert.equal(m.admin, undefined);
+  // Task 6: the club's own listings, after the Club group's pages that were there.
+  assert.deepEqual(m.admin?.nav, [{ group: "Club", href: "/admin/marketplace", label: "Club listings", order: 60 }]);
+  assert.equal(m.admin?.attention, undefined, "no Today line");
+  assert.equal(routeOwner("/admin/marketplace"), "marketplace");
+  assert.equal(blockedByModule("/admin/marketplace", without), "marketplace", "the page stops where the Marketplace is off");
+  const club = NAV_GROUPS.find((g) => g.label === "Club")!;
+  assert.equal(club.items.at(-1)?.href, "/admin/marketplace", "last in Club");
 });
 
 test("Three Wolves: online payments, every optional module on (not the hidden ones), and every one of them allowed", () => {

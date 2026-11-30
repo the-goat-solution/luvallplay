@@ -204,6 +204,13 @@
       "when": 1796039642397,
       "tag": "0028_marketplace",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796040747648,
+      "tag": "0029_market_notices",
+      "breakpoints": true
     }
   ]
 }

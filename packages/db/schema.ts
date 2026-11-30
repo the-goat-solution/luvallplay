@@ -2228,3 +2228,20 @@ export const market_contact_reveals = pgTable("market_contact_reveals", {
 }, (table) => [
 	index("market_contact_reveals_listing_idx").using("btree", table.listing_id.asc().nullsLast()),
 ]);
+
+// A person's Marketplace notices (in-app only): ids and a kind, no words, names or email.
+export const market_notices = pgTable("market_notices", {
+	id: bigserial({ mode: "number" }).primaryKey().notNull(),
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	player_id: integer().notNull(),
+	kind: text().notNull(),
+	listing_id: bigint({ mode: "number" }).notNull(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	read_at: timestamp({ withTimezone: true, mode: 'string' }),
+}, (table) => [
+	index("market_notices_player_idx").using("btree", table.player_id.asc().nullsLast(), table.created_at.desc().nullsFirst(), table.id.desc().nullsFirst()),
+	index("market_notices_listing_idx").using("btree", table.listing_id.asc().nullsLast()),
+	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "market_notices_player_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.listing_id], foreignColumns: [market_listings.id], name: "market_notices_listing_id_fkey" }).onDelete("cascade"),
+	check("market_notices_kind_check", sql`kind = ANY (ARRAY['wants_to_buy'::text, 'confirmed'::text, 'answered'::text, 'terms_changed'::text])`),
+]);

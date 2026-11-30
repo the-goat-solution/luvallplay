@@ -93,6 +93,7 @@ export const PLATFORM_TABLES = [
   "market_listing_photos",
   "market_listings", // an item for sale, seen across clubs (club_id; seller_club_id for a club's own listing)
   "market_members", // a person who joined the Marketplace (18+, the rules, a display name)
+  "market_notices", // a person's Marketplace notices, in-app only (ids and a kind)
   "market_questions", // public questions on a listing, and the seller's answers
   "moderation_actions", // what a moderator did, by id (insert only)
   "moderation_evidence", // a sealed copy of the content of a child-safety report (insert only)

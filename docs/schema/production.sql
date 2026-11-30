@@ -1197,6 +1197,26 @@ CREATE TABLE market_members (
   CONSTRAINT market_members_public_id_key UNIQUE (public_id)
 );
 
+CREATE TABLE market_notices (
+  id bigint DEFAULT nextval('market_notices_id_seq'::regclass) NOT NULL,
+  player_id integer NOT NULL,
+  kind text NOT NULL,
+  listing_id bigint NOT NULL,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  read_at timestamp with time zone,
+  CONSTRAINT market_notices_kind_check CHECK ((kind = ANY (ARRAY['wants_to_buy'::text, 'confirmed'::text, 'answered'::text, 'terms_changed'::text]))),
+  CONSTRAINT market_notices_listing_id_fkey FOREIGN KEY (listing_id) REFERENCES market_listings(id) ON DELETE CASCADE,
+  CONSTRAINT market_notices_player_id_fkey FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT market_notices_created_at_not_null NOT NULL created_at,
+  CONSTRAINT market_notices_id_not_null NOT NULL id,
+  CONSTRAINT market_notices_kind_not_null NOT NULL kind,
+  CONSTRAINT market_notices_listing_id_not_null NOT NULL listing_id,
+  CONSTRAINT market_notices_player_id_not_null NOT NULL player_id,
+  CONSTRAINT market_notices_pkey PRIMARY KEY (id)
+);
+CREATE INDEX market_notices_listing_idx ON public.market_notices USING btree (listing_id);
+CREATE INDEX market_notices_player_idx ON public.market_notices USING btree (player_id, created_at DESC, id DESC);
+
 CREATE TABLE market_questions (
   id bigint DEFAULT nextval('market_questions_id_seq'::regclass) NOT NULL,
   listing_id bigint NOT NULL,
@@ -2590,6 +2610,7 @@ CREATE SEQUENCE junior_safety_checks_id_seq AS integer OWNED BY junior_safety_ch
 CREATE SEQUENCE market_commitments_id_seq AS bigint OWNED BY market_commitments.id;
 CREATE SEQUENCE market_contact_reveals_id_seq AS bigint OWNED BY market_contact_reveals.id;
 CREATE SEQUENCE market_listings_id_seq AS bigint OWNED BY market_listings.id;
+CREATE SEQUENCE market_notices_id_seq AS bigint OWNED BY market_notices.id;
 CREATE SEQUENCE market_questions_id_seq AS bigint OWNED BY market_questions.id;
 CREATE SEQUENCE memberships_id_seq AS integer OWNED BY memberships.id;
 CREATE SEQUENCE message_threads_id_seq AS integer OWNED BY message_threads.id;

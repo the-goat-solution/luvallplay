@@ -117,9 +117,18 @@ function stripComments(src: string): string {
     .replace(/^\s*\/\/.*$/gm, "");
 }
 
-/** SQL in template literals keeps its words, but its placeholders ($1) aren't prices. */
+/**
+ * SQL keeps its words, but its placeholders ($1) aren't prices: in a quoted
+ * string that holds SQL, one that is only a placeholder ("$2", a parameter's
+ * name), and a comparison with one (`phone_index_kid = $1`).
+ */
 function hideSqlPlaceholders(src: string): string {
-  return src.replace(/`(?:[^`\\]|\\[\s\S])*`/g, (m) => (/\b(SELECT|INSERT INTO|UPDATE|DELETE FROM|WHERE|RETURNING)\b/.test(m) ? m.replace(/\$\d/g, "#n") : m));
+  const sql = /\b(SELECT|INSERT INTO|UPDATE|DELETE FROM|WHERE|RETURNING)\b/;
+  return src
+    .replace(/`(?:[^`\\]|\\[\s\S])*`/g, (m) => (sql.test(m) ? m.replace(/\$\d/g, "#n") : m))
+    .replace(/"\$\d+"/g, '"#n"')
+    .replace(/"(?:[^"\\\n]|\\.)*"/g, (m) => (sql.test(m) ? m.replace(/\$\d/g, "#n") : m))
+    .replace(/([\w)]\s*[=<>]=?\s+)\$(\d)/g, "$1#n");
 }
 
 /** Every line that names a club, by file (relative to apps/web). */

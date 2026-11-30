@@ -1,0 +1,271 @@
+// Browsing the Marketplace and reading one listing (Marketplace plan, Task 2).
+//
+// One rule for who sees a listing, in SQL (visibleSql), used by browse and
+// by getListing. Someone other than the seller sees a listing only while:
+// - it is `active`, its date hasn't passed, and no moderator has hidden it
+//   (a moderator's removal makes it `removed`);
+// - it was listed from one of the viewer's Marketplace clubs (marketAccess:
+//   the club's row and this deployment's switch). A person's market is their
+//   clubs' market;
+// - its seller is a live account, not suspended from the Marketplace, and in
+//   no block with the viewer either way; a player's listing also needs its
+//   seller still a member of that club with the Marketplace on (read across
+//   clubs through market_clubs_of);
+// - it has at least one photo, and every one is approved: still the seller's
+//   own listing photo, filed under the listing's club, not deleted (read
+//   across clubs through market_photo_states). Checked on every read, so a
+//   photo an admin hides later takes the listing out at once.
+//
+// The seller sees their own listings in every state but one: a moderator's
+// removal (removed_by_moderation) is gone for them too, as a removed post is
+// for its author. A hidden one shows as hidden, and photos waiting for a
+// check show as "Waiting for a photo check" (`own.photoCheck`).
+//
+// What goes to a person: the listing, its seller's marketplace display name
+// and public id (null for a club's listing, which shows the club's name
+// instead), never an account id, a real name or an email.
+//
+// Takes a small `Db`, like lib/juniors/family.ts, so tests and scripts share it.
+import { cleanCity, isCategory, type Category, type Condition, type ListingStatus } from "@luvallplay/core/marketplace";
+import { foldForSearch, sqlFold } from "@luvallplay/core/text-fold";
+import { err, ok, type Result } from "../moderation/result.ts";
+import { notBlockedSql } from "../moderation/blocks.ts";
+import { notSuspendedSql } from "../moderation/suspensions.ts";
+import type { Env } from "../juniors/switch-rule.ts";
+import { marketAccess, type Db } from "./members.ts";
+
+export type { Db };
+
+export type Cursor = { before: string; beforeId: number };
+
+/** A listing in a list: price first, then title, then town. `club` is the "Club" badge of a club's own listing. */
+export type ListingCard = {
+  id: number;
+  title: string;
+  priceMinor: number;
+  currency: string;
+  city: string | null;
+  sport: string;
+  category: Category;
+  condition: Condition;
+  /** The cover: the first photo. */
+  photoUrl: string | null;
+  club: { name: string } | null;
+  createdAt: string;
+};
+
+export type ListingPhoto = {
+  position: number;
+  /** Null for a photo that can't be shown (refused, hidden, deleted). */
+  url: string | null;
+  /** Only the seller ever sees anything but "approved". */
+  state: "approved" | "waiting" | "gone";
+};
+
+/** What only the seller sees of their own listing. */
+export type OwnListing = {
+  status: ListingStatus;
+  renewals: number;
+  /** A moderator hid it: out of everyone else's sight until a moderator restores it. */
+  hidden: boolean;
+  /** "waiting": a photo waits for the image check or an admin ("Waiting for a photo check"); "refused": a photo can't be shown. */
+  photoCheck: "approved" | "waiting" | "refused";
+};
+
+export type ListingDetail = ListingCard & {
+  description: string;
+  photos: ListingPhoto[];
+  /** What a buyer commits to (Task 3): a change to the terms makes a new one. */
+  termsVersion: number;
+  expiresAt: string;
+  /** A player's listing: who sells it. Null for a club's listing (`club` names the club). */
+  seller: { publicId: string; displayName: string } | null;
+  /** A player's listing: the "Luvallplay doesn't check sellers or items" notice is shown. */
+  unverified: boolean;
+  /** The viewer is the seller. */
+  mine: boolean;
+  /** Only for the seller; null for everyone else. */
+  own: OwnListing | null;
+};
+
+/** A listing as everyone but its seller may see it. `$1` is the viewer, `$2` the viewer's Marketplace clubs (int[]). */
+const visibleSql = (viewer: string, clubs: string) => `l.status = 'active' AND l.expires_at > now() AND l.hidden_at IS NULL
+    AND l.club_id = ANY(${clubs}::int[])
+    AND sp.deleted_at IS NULL
+    AND ${notSuspendedSql("l.seller_player_id", "market")}
+    AND ${notBlockedSql(viewer, "l.seller_player_id")}
+    AND (l.seller_club_id IS NOT NULL OR EXISTS (SELECT 1 FROM market_clubs_of(l.seller_player_id) mc(club_id) WHERE mc.club_id = l.club_id))
+    AND (SELECT bool_and(ps.state = 'approved') FROM market_photo_states(ARRAY[l.id]) ps) IS TRUE`;
+
+/** The seller's own listing: every state but a moderator's removal. A club's listing is the club's, not the person's (Admin, Task 6). */
+const ownSql = (viewer: string) => `(l.seller_player_id = ${viewer} AND l.seller_club_id IS NULL AND NOT l.removed_by_moderation)`;
+
+const COLUMNS = `l.id, l.title, l.description, l.price_minor, l.currency, l.city, l.sport, l.category, l.condition, l.status, l.renewals,
+  l.terms_version, l.hidden_at, l.seller_club_id, l.seller_player_id, l.created_at, l.expires_at,
+  to_char(l.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_at,
+  t.name AS club_name, mm.public_id AS seller_public_id, mm.display_name AS seller_name`;
+const FROM = `FROM market_listings l
+  JOIN players sp ON sp.id = l.seller_player_id
+  LEFT JOIN tenants t ON t.id = l.seller_club_id
+  LEFT JOIN market_members mm ON mm.player_id = l.seller_player_id AND l.seller_club_id IS NULL`;
+
+/** A listing id: a positive whole number (bigserial, read as a safe integer). */
+export const isListingId = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 1;
+const iso = (v: unknown) => new Date(v as string | Date).toISOString();
+
+type PhotoRow = { listingId: number; position: number; url: string | null; state: ListingPhoto["state"] };
+
+/** The photos of these listings, read across clubs (market_photo_states), by listing. */
+async function photoStates(db: Db, ids: number[]): Promise<Map<number, PhotoRow[]>> {
+  const out = new Map<number, PhotoRow[]>();
+  if (ids.length === 0) return out;
+  const { rows } = await db.query(`SELECT listing_id, position, url, state FROM market_photo_states($1::bigint[])`, [ids]);
+  for (const r of rows) {
+    const id = Number(r.listing_id);
+    const state = r.state === "approved" || r.state === "waiting" ? r.state : "gone";
+    const list = out.get(id) ?? [];
+    list.push({ listingId: id, position: Number(r.position), url: state === "gone" ? null : (r.url as string | null), state });
+    out.set(id, list);
+  }
+  return out;
+}
+
+function card(r: Record<string, unknown>, photos: PhotoRow[]): ListingCard {
+  const cover = photos.find((p) => p.state === "approved") ?? null;
+  return {
+    id: Number(r.id),
+    title: String(r.title),
+    priceMinor: Number(r.price_minor),
+    currency: String(r.currency),
+    city: r.city === null || r.city === undefined ? null : String(r.city),
+    sport: String(r.sport),
+    category: r.category as Category,
+    condition: r.condition as Condition,
+    photoUrl: cover?.url ?? null,
+    club: r.seller_club_id === null || r.seller_club_id === undefined ? null : { name: String(r.club_name) },
+    createdAt: iso(r.created_at),
+  };
+}
+
+function detail(r: Record<string, unknown>, photos: PhotoRow[], asSeller: boolean): ListingDetail {
+  const clubListing = r.seller_club_id !== null && r.seller_club_id !== undefined;
+  const shown = asSeller ? photos : photos.filter((p) => p.state === "approved");
+  const check: OwnListing["photoCheck"] =
+    photos.length === 0 || photos.some((p) => p.state === "gone") ? "refused" : photos.some((p) => p.state === "waiting") ? "waiting" : "approved";
+  return {
+    ...card(r, photos),
+    description: String(r.description ?? ""),
+    photos: shown.map(({ position, url, state }) => ({ position, url, state })),
+    termsVersion: Number(r.terms_version),
+    expiresAt: iso(r.expires_at),
+    seller: clubListing || !r.seller_public_id ? null : { publicId: String(r.seller_public_id), displayName: String(r.seller_name) },
+    unverified: !clubListing,
+    mine: asSeller,
+    own: asSeller
+      ? { status: r.status as ListingStatus, renewals: Number(r.renewals), hidden: r.hidden_at !== null && r.hidden_at !== undefined, photoCheck: check }
+      : null,
+  };
+}
+
+/**
+ * One listing as the seller sees it, whatever its state (for the write
+ * paths in listings.ts, which have already checked that the caller may).
+ * Null when there is no such listing.
+ */
+export async function sellerView(db: Db, id: number): Promise<ListingDetail | null> {
+  const { rows } = await db.query(`SELECT ${COLUMNS} ${FROM} WHERE l.id = $1`, [id]);
+  if (!rows[0]) return null;
+  return detail(rows[0], (await photoStates(db, [id])).get(id) ?? [], true);
+}
+
+/**
+ * One listing, for this viewer: someone else's while visibleSql allows it,
+ * their own in every state but a moderator's removal. Anything else, a
+ * malformed id included, is `not_found`, the same answer as an id nobody
+ * has. A viewer without the Marketplace sees nothing.
+ */
+export async function getListing(db: Db, viewerId: number, id: unknown, { env = process.env }: { env?: Env } = {}): Promise<Result<ListingDetail, "not_found">> {
+  if (!isListingId(id)) return err("not_found");
+  const access = await marketAccess(db, viewerId, env);
+  if (!access.ok) return err("not_found");
+  const { rows } = await db.query(
+    `SELECT ${COLUMNS}, ${ownSql("$1")} AS mine ${FROM}
+     WHERE l.id = $3 AND (${ownSql("$1")} OR (${visibleSql("$1", "$2")}))`,
+    [viewerId, access.clubIds, id],
+  );
+  const r = rows[0];
+  if (!r) return err("not_found");
+  return ok(detail(r, (await photoStates(db, [id])).get(id) ?? [], r.mine === true));
+}
+
+export type BrowseQuery = { sport?: string; category?: Category; text?: string; city?: string; before?: string; beforeId?: number };
+
+/** The page size: 20 unless the caller says (1 to 50). */
+export const BROWSE_PAGE = 20;
+const MAX_WORDS = 8;
+// A cursor's time as the query hands it out: microseconds, UTC.
+const CURSOR_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$/;
+
+/** `\`, `%` and `_` stand for themselves in a LIKE pattern (ESCAPE '\'). */
+const likeEscape = (word: string) => word.replace(/[\\%_]/g, (c) => `\\${c}`);
+
+const EMPTY = { listings: [] as ListingCard[], next: null as Cursor | null };
+
+/**
+ * Active listings this viewer may see (visibleSql), newest first, a page at
+ * a time. Filters: a sport, a category, a town (any case, accents or not),
+ * and words: every word typed must be in the title or description (folded,
+ * so "vot" finds "vợt"; `%`, `_` and `\` match only themselves). A cursor
+ * is the last card's `next`. Anything that can't be read (an unknown
+ * category, a town that isn't one, a broken cursor) gives an empty page.
+ */
+export async function browse(
+  db: Db,
+  viewerId: number,
+  q: BrowseQuery = {},
+  { env = process.env, limit = BROWSE_PAGE }: { env?: Env; limit?: number } = {},
+): Promise<{ listings: ListingCard[]; next: Cursor | null }> {
+  const access = await marketAccess(db, viewerId, env);
+  if (!access.ok) return EMPTY;
+  const size = Number.isInteger(limit) ? Math.min(Math.max(limit, 1), 50) : BROWSE_PAGE;
+  const params: unknown[] = [viewerId, access.clubIds];
+  const where: string[] = [];
+  const add = (value: unknown) => `$${params.push(value)}`;
+
+  if (q.sport !== undefined) {
+    if (typeof q.sport !== "string") return EMPTY;
+    where.push(`l.sport = ${add(q.sport)}`);
+  }
+  if (q.category !== undefined) {
+    if (!isCategory(q.category)) return EMPTY;
+    where.push(`l.category = ${add(q.category)}`);
+  }
+  if (q.city !== undefined) {
+    const city = cleanCity(q.city);
+    if (city === null) return EMPTY;
+    where.push(`${sqlFold("l.city")} = ${add(foldForSearch(city))}`);
+  }
+  if (q.text !== undefined) {
+    if (typeof q.text !== "string") return EMPTY;
+    const words = foldForSearch(q.text).split(" ").filter(Boolean).slice(0, MAX_WORDS);
+    for (const word of words) where.push(`l.search_text ILIKE '%' || ${add(likeEscape(word))} || '%' ESCAPE '\\'`);
+  }
+  if (q.before !== undefined || q.beforeId !== undefined) {
+    if (typeof q.before !== "string" || !CURSOR_TIME.test(q.before) || Number.isNaN(Date.parse(q.before)) || !isListingId(q.beforeId)) return EMPTY;
+    where.push(`(l.created_at, l.id) < (${add(q.before)}::timestamptz, ${add(q.beforeId)}::bigint)`);
+  }
+  const { rows } = await db.query(
+    `SELECT ${COLUMNS} ${FROM}
+     WHERE ${visibleSql("$1", "$2")}${where.map((w) => `\n       AND ${w}`).join("")}
+     ORDER BY l.created_at DESC, l.id DESC
+     LIMIT ${size + 1}`,
+    params,
+  );
+  const page = rows.slice(0, size);
+  const photos = await photoStates(db, page.map((r) => Number(r.id)));
+  const listings = page.map((r) => card(r, photos.get(Number(r.id)) ?? []));
+  const last = page[page.length - 1];
+  const next = rows.length > size && last ? { before: String(last.cursor_at), beforeId: Number(last.id) } : null;
+  return { listings, next };
+}
+

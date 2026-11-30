@@ -421,13 +421,19 @@ html[data-theme="dark"] .button-apple { background: white; border-color: white; 
 }
 
 /* iPhone Duo's outer display (and a screen its shape, lib/window-class.ts),
-   laid out as Apple's own apps and Instagram do there: no top bar (the
-   club's logo and name head the page and scroll with it), the top-right
-   corner left to the system's status capsule, and two floating glass
-   capsules on the trailing edge: the bell and the picture just below the
-   status, the tabs at the bottom, icons only, the current one on a filled
-   circle. Holding a tab shows its name beside it (Shell.tsx); hover and
-   keyboard focus do too, and the names stay in the page for screen readers. */
+   and either display held sideways, laid out as Apple's own apps and
+   Instagram do there: no top bar (the club's logo and name head the page and
+   scroll with it), the whole top of the trailing edge left to the system's
+   status capsule, and two floating glass capsules below it on the trailing
+   edge, stacked up from the bottom: the tabs, and just above them the
+   messages and the picture. Icons only, the current tab on a filled circle.
+   Holding a tab shows its name beside it (Shell.tsx); hover and keyboard
+   focus do too, and the names stay in the page for screen readers.
+
+   The system's status capsule grows (a live activity, a call, a connection
+   in progress) and a web view is not told how far, so nothing of the app
+   sits under it: the capsules are placed from the bottom, where the system
+   puts nothing, and the room above them is the status's to grow into. */
 .tab-peek { display: none; }
 .shell[data-nav="side"] {
   --side-item: 46px;
@@ -442,8 +448,12 @@ html[data-theme="dark"] .button-apple { background: white; border-color: white; 
   --side-edge: max(10px, calc((var(--side-safe) - var(--side-w)) / 2));
   /* What the page keeps clear on the right: the status column, or the capsules and their margins. */
   --side-column: max(var(--side-safe), calc(var(--side-w) + 20px));
-  /* The status takes the column's top (to about 165pt on the outer display): the first capsule starts below it. */
-  --side-status: max(168px, calc(env(safe-area-inset-top) + 16px));
+  /* The capsules stand on the bottom edge (clear of the home indicator). */
+  --side-bottom: max(14px, env(safe-area-inset-bottom));
+  /* The tab capsule's height, measured by the shell (Shell.tsx) as the tabs change; this is five tabs. */
+  --side-nav-h: calc(5 * var(--side-item) + 4 * 4px + 2 * var(--side-pad) + 2px);
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: 0;
   grid-template-areas: "head" "main";
   /* The head scrolls with the page here, so the shell itself is the scroller (the window's
      height still), with the two capsules fixed over it. It doesn't bounce: a bounce could carry
@@ -475,8 +485,14 @@ html[data-theme="dark"] .button-apple { background: white; border-color: white; 
   backdrop-filter: saturate(1.6) blur(18px);
   box-shadow: var(--shadow-2);
 }
-.shell[data-nav="side"] .top-actions { top: var(--side-status); z-index: 30; }
-.shell[data-nav="side"] .shell-nav { inset: auto var(--side-edge) max(14px, env(safe-area-inset-bottom)) auto; z-index: 20; }
+.shell[data-nav="side"] .top-actions { top: auto; bottom: calc(var(--side-bottom) + var(--side-nav-h) + 8px); z-index: 30; }
+/* The shell reports the system's status column (lib/native/status.ts): the messages and picture then stand just under it,
+   wherever it ends now, and never lower than still leaves the tabs their place. Without a report, above the tabs, as above. */
+:root[data-status="rail"] .shell[data-nav="side"] .top-actions {
+  top: min(calc(var(--status-bottom) + 8px), calc(100dvh - var(--side-bottom) - var(--side-nav-h) - 8px - 108px));
+  bottom: auto; transition: top 0.3s cubic-bezier(0.2, 0, 0, 1);
+}
+.shell[data-nav="side"] .shell-nav { grid-area: auto; inset: auto var(--side-edge) var(--side-bottom) auto; z-index: 20; overflow: visible; }
 
 .shell[data-nav="side"] .head-icon { width: var(--side-item); height: var(--side-item); color: var(--ink); }
 .shell[data-nav="side"] .head-icon:hover, .shell[data-nav="side"] .head-icon[aria-current="page"] { background: var(--surface-sunken); }
@@ -612,10 +628,13 @@ a.button { display: inline-flex; align-items: center; justify-content: center; g
   transition: background var(--ease);
 }
 .icon-button:hover { background: var(--surface-sunken); }
+/* The red count on an icon. The number is centred in the circle both ways (the box is border-box: a line-height as tall
+   as the box, with its border inside, put the digits two pixels low). */
 .badge {
   position: absolute; top: -0.25rem; right: -0.25rem; min-width: 1.25rem; height: 1.25rem; padding: 0 0.25rem;
+  display: inline-flex; align-items: center; justify-content: center;
   border-radius: var(--radius-pill); background: var(--danger); color: var(--surface-raised); border: 2px solid var(--surface);
-  font-size: 0.6875rem; font-weight: 700; line-height: 1.25rem; text-align: center;
+  font-size: 0.6875rem; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: 0;
 }
 .skeleton { background: var(--surface-sunken); border-color: transparent; box-shadow: none; }
 .skeleton-short { min-height: 7rem; }
@@ -758,10 +777,15 @@ a.button { display: inline-flex; align-items: center; justify-content: center; g
 .day-action { flex: none; max-width: 50%; text-align: right; }
 .day-action .button:not(.button-primary) { background: transparent; border-color: transparent; padding-inline: 0.75rem; }
 .day-action .button:not(.button-primary):hover { background: var(--surface-raised); }
-/* Narrow phones: the action goes under the text rather than squeezing it. */
-@container screen (max-width: 22rem) {
-  .day { flex-wrap: wrap; }
-  .day-action { flex-basis: 100%; max-width: none; text-align: left; padding-left: min(4rem, 20%); }
+/* A narrow list (any phone, once the card's padding is taken off): the action goes under the text, in line with it,
+   rather than squeezing the text to a few words beside it. A container query on the list itself: a screen's width says
+   nothing about the width a card's rows get (a card's padding, the side bar's column, a half of a foldable). */
+.days { container-type: inline-size; container-name: days; }
+@container days (max-width: 26rem) {
+  .day { flex-wrap: wrap; row-gap: 0.375rem; padding-block: 0.625rem; }
+  .day-action { flex-basis: 100%; max-width: none; text-align: left; padding-left: 3.875rem; }
+  /* The quiet action ("Can't make it") is a button under the text here, not words beside it. */
+  .day-action .button:not(.button-primary) { background: var(--surface-raised); border-color: var(--line); padding-inline: 0.875rem; }
 }
 
 .threads { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.25rem; }
@@ -1297,7 +1321,8 @@ progress { width: 100%; height: 0.5rem; accent-color: var(--primary); }
   .next-up-body.has-side { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.25rem; align-items: start; }
 }
 .next-up-side { gap: 0.5rem; }
-.next-where .tag { display: inline-block; max-width: 100%; margin-left: 0.25rem; white-space: normal; }
+.next-tags { display: flex; flex-wrap: wrap; gap: 0.375rem; margin-top: 0.125rem; }
+.next-tags .tag { max-width: 100%; white-space: normal; }
 .next-up-action { margin-top: 0.375rem; }
 .alert-inline { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; padding: 0.75rem 0.875rem; }
 .alert-inline .club-tag { flex-basis: 100%; }
@@ -1330,3 +1355,143 @@ a.strip-orders > .icon { color: var(--ink-muted); flex: none; }
 /* Loading: the shapes to come. */
 .skeleton-hero { min-height: 12rem; }
 .skeleton-line { height: 1rem; width: min(14rem, 60%); border-radius: var(--radius-xs); }
+
+/* The app couldn't open (components/StartupError.tsx): the splash's mark, still, with what to do. */
+.startup-error { align-content: center; gap: 1rem; text-align: center; padding: 1.5rem; color: var(--ink); }
+.startup-error .mark { animation: none; }
+.startup-error .actions { justify-content: center; }
+/* ── Home, with more to look at (the status card, the shortcuts) ───────────── */
+/* The status card: the day on a tile, over a court drawn in lines. */
+.next-up { position: relative; overflow: hidden; isolation: isolate; }
+.next-up > :not(.court-art) { position: relative; z-index: 1; }
+.court-art {
+  position: absolute; z-index: 0; right: -1.75rem; bottom: -0.875rem; width: min(16rem, 74%); height: auto;
+  color: var(--on-primary-strong); opacity: 0.13; rotate: -8deg; pointer-events: none;
+}
+.next-up-main { display: flex; align-items: flex-start; gap: 0.875rem; min-width: 0; }
+.next-up-empty { display: flex; align-items: center; gap: 0.875rem; min-width: 0; }
+.next-up-text { min-width: 0; }
+.next-tile {
+  flex: none; width: 3.75rem; padding: 0.5rem 0 0.4375rem; border-radius: var(--radius-md);
+  display: flex; flex-direction: column; align-items: center;
+  background: var(--accent); color: var(--on-accent);
+  box-shadow: 0 6px 14px color-mix(in srgb, var(--primary-strong) 45%, transparent);
+}
+.next-tile-weekday { font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; line-height: 1.3; }
+.next-tile-day { font-family: var(--font-display); font-size: 1.875rem; font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.next-tile-empty { height: 3.75rem; justify-content: center; background: color-mix(in oklab, var(--on-primary-strong) 14%, transparent); color: var(--on-primary-strong); box-shadow: none; }
+.hero .tag.tag-near { background: var(--accent); color: var(--on-accent); }
+/* A member's place in the cycle, on the card. */
+.hero-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.625rem; margin: 0; }
+.hero-stat {
+  display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 0.125rem; min-width: 0;
+  padding: 0.625rem 0.75rem; border-radius: var(--radius-md); background: color-mix(in oklab, var(--on-primary-strong) 11%, transparent);
+}
+.hero-stat dt { font-size: var(--text-xs); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; line-height: 1.35; color: var(--on-primary-strong-muted); overflow-wrap: break-word; hyphens: auto; }
+.hero-stat dd { margin: 0; color: var(--on-primary-strong); }
+.hero-stat-value { font-family: var(--font-display); font-size: 1.875rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.hero-stat-when { font-weight: 700; line-height: 1.3; }
+
+.hero-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.hero-chip {
+  display: inline-flex; align-items: center; gap: 0.375rem; padding: 0.3125rem 0.75rem 0.3125rem 0.625rem; border-radius: var(--radius-pill);
+  background: color-mix(in oklab, var(--on-primary-strong) 14%, transparent); color: var(--on-primary-strong);
+  font-size: var(--text-sm); font-weight: 600; line-height: 1.3;
+}
+.hero-chip .icon { color: var(--accent); flex: none; }
+
+/* Shortcuts: round icons for the places that aren't tabs. */
+.quick-links { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.625rem; }
+.quick-link {
+  display: flex; flex-direction: column; align-items: center; gap: 0.375rem; min-width: 0; min-height: 4.5rem;
+  padding: 0.75rem 0.25rem 0.625rem; border-radius: var(--radius-lg);
+  background: var(--surface-raised); border: 1px solid var(--card-border); box-shadow: var(--shadow-1);
+  color: var(--heading); text-decoration: none;
+  transition: box-shadow var(--ease), translate var(--ease), scale 0.12s ease;
+}
+.quick-link:active { scale: 0.96; }
+.quick-icon {
+  position: relative; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 50%;
+  background: var(--primary-soft); color: var(--primary);
+  transition: background var(--ease), color var(--ease), scale 0.2s ease;
+}
+.quick-link:active .quick-icon { background: var(--primary); color: var(--on-primary); }
+.quick-icon .badge { top: -0.1875rem; right: -0.3125rem; border-color: var(--surface-raised); }
+.quick-label { font-size: var(--text-sm); font-weight: 600; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
+@media (hover: hover) {
+  .quick-link:hover { translate: 0 -2px; box-shadow: var(--shadow-2); }
+  .quick-link:hover .quick-icon { background: var(--primary); color: var(--on-primary); }
+}
+/* Wide enough (a tablet, a foldable's half): a shortcut is an icon beside its name, not over it. */
+@container screen (min-width: 36rem) {
+  .quick-link { flex-direction: row; justify-content: center; gap: 0.75rem; min-height: 4rem; padding: 0.625rem 0.75rem; }
+  .quick-label { text-align: start; }
+}
+/* A column with nothing in it (no club feed, no shop) isn't kept: the other one takes the width. */
+.me-grid > .stack:empty { display: none; }
+.me-grid:has(> .stack:empty) { grid-template-columns: minmax(0, 1fr); }
+
+/* My profile: back to the club's website. */
+.website-link {
+  display: flex; align-items: center; gap: 0.875rem; min-height: 4rem; padding: 0.875rem 1rem;
+  color: var(--ink); text-decoration: none;
+  transition: box-shadow var(--ease), translate var(--ease);
+}
+.website-icon { flex: none; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 50%; background: var(--primary-soft); color: var(--primary); }
+.website-text { flex: 1; min-width: 0; display: grid; gap: 0.125rem; }
+.website-text strong { color: var(--heading); overflow-wrap: anywhere; }
+.website-go { flex: none; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 50%; background: var(--surface-sunken); color: var(--ink-muted); transition: background var(--ease), color var(--ease); }
+.website-link:active .website-go { background: var(--primary); color: var(--on-primary); }
+@media (hover: hover) {
+  .website-link:hover { box-shadow: var(--shadow-2); translate: 0 -1px; }
+  .website-link:hover .website-go { background: var(--primary); color: var(--on-primary); }
+}
+
+/* ── Pull to refresh, and the stretch at the bottom (components/PullToRefresh.tsx) ──
+   The shell's `--pull` is how far the page is dragged (down is positive); the content follows it (translate only
+   while a pull is on, so nothing is moved or made a containing block the rest of the time). The ring is under the top bar. */
+.ptr {
+  position: fixed; z-index: 15; top: var(--ptr-top, 0px); left: 0; right: 0;
+  height: max(0px, var(--pull, 0px)); display: grid; place-items: center; overflow: hidden; pointer-events: none; opacity: 0;
+}
+.shell[data-pull="top"] .ptr, .shell[data-pull="refreshing"] .ptr { opacity: 1; }
+.ptr-ring { color: var(--primary); opacity: var(--ptr, 0); rotate: calc(var(--ptr, 0) * 270deg); scale: calc(0.6 + var(--ptr, 0) * 0.4); transition: scale 0.18s ease; }
+.ptr-track { stroke: var(--line); }
+.ptr-fill { stroke: currentColor; stroke-dasharray: var(--ptr, 0) 2; transform-box: fill-box; transform-origin: center; rotate: -90deg; }
+.shell[data-pull-ready] .ptr-ring { scale: 1.12; }
+.shell[data-pull] .shell-main > *, .shell[data-pull][data-nav="side"] .shell-head { translate: 0 var(--pull, 0px); }
+.shell[data-pull-release] .shell-main > *, .shell[data-pull-release][data-nav="side"] .shell-head { transition: translate 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.1); }
+/* The wide, held state while it works. */
+.shell[data-pull="refreshing"] .ptr-fill { stroke-dasharray: 0.7 2; }
+
+/* ── Small movements: things arrive and answer a touch, and none of it when motion isn't welcome ── */
+@media (prefers-reduced-motion: no-preference) {
+  /* On Home and My profile the blocks slide up one after another. Movement only: nothing fades or scales, so what a
+     screen reader, a contrast check or a layout measure sees is the finished page from the first frame. */
+  .screen[data-screen="nav_home"] > *, .home-area > *, .screen.profile > * { animation: block-in 0.46s cubic-bezier(0.2, 0, 0, 1) backwards; }
+  .screen[data-screen="nav_home"] > :nth-child(2), .screen.profile > :nth-child(2), .home-area > :nth-child(2) { animation-delay: 50ms; }
+  .screen[data-screen="nav_home"] > :nth-child(3), .screen.profile > :nth-child(3), .home-area > :nth-child(3) { animation-delay: 100ms; }
+  .screen[data-screen="nav_home"] > :nth-child(4), .screen.profile > :nth-child(4), .home-area > :nth-child(4) { animation-delay: 150ms; }
+  .screen[data-screen="nav_home"] > :nth-child(5), .screen.profile > :nth-child(5) { animation-delay: 200ms; }
+  .screen[data-screen="nav_home"] > :nth-child(n+6), .screen.profile > :nth-child(n+6) { animation-delay: 250ms; }
+  /* The tab you chose, and a count that has just arrived, pop. */
+  .tab[aria-current="page"] svg { animation: pop 0.42s cubic-bezier(0.3, 1.6, 0.5, 1); }
+  .badge { animation: pop 0.38s cubic-bezier(0.3, 1.6, 0.5, 1) backwards; }
+  .day-text .icon-line .icon { animation: pop 0.4s cubic-bezier(0.3, 1.6, 0.5, 1) backwards; }
+  /* The shuttle waits on the card with no day: a slow bob. */
+  .next-tile-empty .icon { animation: bob 2.6s ease-in-out infinite; }
+  /* A court drifts in behind the status card. */
+  .court-art { animation: court-in 0.9s cubic-bezier(0.2, 0, 0, 1) backwards; }
+  /* Refreshing: the ring turns. */
+  .shell[data-pull="refreshing"] .ptr-ring { animation: ptr-spin 0.85s linear infinite; }
+  /* Cards, rows and choices answer a press. */
+  .card.website-link:active, .day:active { scale: 0.985; }
+  .day, .card.website-link { transition: scale 0.12s ease, background var(--ease), box-shadow var(--ease), translate var(--ease); }
+  .choice input { transition: scale 0.15s ease; }
+  .choice input:active { scale: 0.88; }
+}
+@keyframes block-in { from { translate: 0 0.875rem; } }
+@keyframes pop { from { scale: 0.5; } 60% { scale: 1.18; } }
+@keyframes bob { 50% { translate: 0 -4px; rotate: 6deg; } }
+@keyframes court-in { from { opacity: 0; translate: 1.5rem 0.75rem; } }
+@keyframes ptr-spin { to { rotate: 360deg; } }

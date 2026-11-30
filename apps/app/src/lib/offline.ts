@@ -57,7 +57,7 @@ export function restoreCache(client: QueryClient, storage: KeyValue, token: stri
 }
 
 /** Keeps the saved screens up to date. Returns the unsubscribe. */
-export function saveCache(client: QueryClient, storage: KeyValue, getToken: () => string | null, delayMs = 800, build = BUILD_ID): () => void {
+export function saveCache(client: QueryClient, storage: KeyValue, getToken: () => string | null, delayMs = 800, build = BUILD_ID, page: EventTarget | null = typeof window === "undefined" ? null : window): () => void {
   let timer: ReturnType<typeof setTimeout> | null = null;
   const write = () => {
     timer = null;
@@ -82,22 +82,23 @@ export function saveCache(client: QueryClient, storage: KeyValue, getToken: () =
     if (!SAVED.has(String(event.query.queryKey[0]))) return;
     if (!timer) timer = setTimeout(write, delayMs);
   });
-  // Leaving the page (a reload, closing the app, going to the background):
-  // a write still waiting is done now, or the next start opens a copy from
-  // before the last change ("Can't make it" shown undone, the welcome back).
+  // A change that hasn't been written yet is written the moment the page is left (a reload, the app put away), so what
+  // was just done (a welcome dismissed, a name saved) is what opens next, not the copy from before it.
   const flush = () => {
     if (!timer) return;
     clearTimeout(timer);
     write();
   };
-  const hidden = () => void (document.visibilityState === "hidden" && flush());
-  if (typeof window !== "undefined") window.addEventListener("pagehide", flush);
-  if (typeof document !== "undefined") document.addEventListener("visibilitychange", hidden);
+  const hidden = () => {
+    if (typeof document !== "undefined" && document.visibilityState === "hidden") flush();
+  };
+  page?.addEventListener("pagehide", flush);
+  page?.addEventListener("visibilitychange", hidden);
   return () => {
     unsubscribe();
+    page?.removeEventListener("pagehide", flush);
+    page?.removeEventListener("visibilitychange", hidden);
     if (timer) clearTimeout(timer);
-    if (typeof window !== "undefined") window.removeEventListener("pagehide", flush);
-    if (typeof document !== "undefined") document.removeEventListener("visibilitychange", hidden);
   };
 }
 

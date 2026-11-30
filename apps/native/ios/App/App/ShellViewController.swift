@@ -10,19 +10,75 @@ import Capacitor
 /// (`UIView.reservedRegions(kind: .division)`, iOS 27.1) and the page turns
 /// them into the same CSS it uses in a browser (apps/app/src/lib/native/fold.ts).
 ///
+/// The `Status` plugin tells the page where the system's status area is (on
+/// iPhone Duo's displays a column on the trailing edge that grows with a live
+/// activity or a call), so the page's floating controls stand just under it
+/// (apps/app/src/lib/native/status.ts). It uses only long-standing UIKit
+/// (`UIWindowScene.statusBarManager`), so it is on every build.
+///
 /// The fold code needs the iOS 27.1 SDK. It compiles only when the build says
 /// so (`SWIFT_ACTIVE_COMPILATION_CONDITIONS=FOLD_API`, set by the iOS workflows
 /// when the Xcode in use has that SDK), so a build with an older Xcode is
 /// unchanged. Without it the page gets no `Fold` plugin and ignores the fold.
 class ShellViewController: CAPBridgeViewController {
+    private let status = StatusPlugin()
+    private var statusTimer: Timer?
+
     #if FOLD_API
     private let fold = FoldPlugin()
     #endif
+
+    // The status area changes while the page is open (a live activity starts, a call, a connection in progress)
+    // and UIKit has no callback for it that reaches here on every OS, so it is read on layout, when the safe area
+    // moves, and twice a second while the shell is on screen; only a change is sent.
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        publishStatus()
+    }
+
+    override func viewSafeAreaInsetsDidChange() {
+        super.viewSafeAreaInsetsDidChange()
+        publishStatus()
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        publishStatus()
+        statusTimer?.invalidate()
+        statusTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in self?.publishStatus() }
+    }
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        statusTimer?.invalidate()
+        statusTimer = nil
+    }
+
+    /// The status bar's frame in the page's own coordinates (points, which are CSS pixels), and where the page's window
+    /// sits on the screen: iPhone Duo's inner display can be held sideways whole, or shared with another app in
+    /// Split View, and the page puts its side bar on the edge of the half it has (apps/app/src/lib/window-class.ts seatOf).
+    private func publishStatus() {
+        guard let scene = view.window?.windowScene, let manager = scene.statusBarManager else { return }
+        // The manager's frame is in the window's (screen's) space.
+        let frame = view.convert(manager.statusBarFrame, from: nil)
+        // The screen as it is turned now, and this view in it.
+        let screen = scene.screen
+        let window = view.convert(view.bounds, to: screen.coordinateSpace)
+        status.publish([
+            "frame": ["x": Double(frame.minX), "y": Double(frame.minY), "width": Double(frame.width), "height": Double(frame.height)],
+            "width": Double(view.bounds.width),
+            "height": Double(view.bounds.height),
+            "screen": ["width": Double(screen.bounds.width), "height": Double(screen.bounds.height)],
+            "window": ["x": Double(window.minX), "y": Double(window.minY), "width": Double(window.width), "height": Double(window.height)],
+        ])
+    }
 
     override func capacitorDidLoad() {
         super.capacitorDidLoad()
         // Sign in with Apple (SignInWithApple.swift): on every build.
         bridge?.registerPluginInstance(SignInWithApplePlugin())
+        // The system's status area (StatusPlugin below): on every build.
+        bridge?.registerPluginInstance(status)
 
         #if FOLD_API
         bridge?.registerPluginInstance(fold)
@@ -107,3 +163,25 @@ final class FoldProbeView: UIView {
     }
 }
 #endif
+
+/// Tells the page the system's status area and where its window sits (`{ frame, width, height, screen, window }`, in points).
+@objc(StatusPlugin)
+public final class StatusPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "StatusPlugin"
+    public let jsName = "Status"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "get", returnType: CAPPluginReturnPromise),
+    ]
+
+    private var report: [String: Any] = ["frame": ["x": 0.0, "y": 0.0, "width": 0.0, "height": 0.0], "width": 0.0, "height": 0.0]
+
+    @objc func get(_ call: CAPPluginCall) {
+        call.resolve(report)
+    }
+
+    func publish(_ next: [String: Any]) {
+        guard !NSDictionary(dictionary: next).isEqual(to: report) else { return }
+        report = next
+        notifyListeners("statusChange", data: next)
+    }
+}

@@ -86,15 +86,16 @@ export function HomeArea(props: (ClubArea | AcrossArea) & { children: ReactNode 
 
 /**
  * The club area's cards: on a phone one column, from what to act on soon to
- * browsing (play days, messages, the club feed, the shop); with more room two
- * columns, the shop under the calendar so they come out about even.
+ * browsing (play days, the club feed, the shop); with more room two columns,
+ * the play days on the left and the feed and the shop beside them, so they
+ * come out about even. A column with nothing in it (a club without Social or
+ * a shop) isn't kept: the days take the width (.me-grid:has(> .stack:empty)).
  */
-export function AreaColumns({ compact, days, messages, feed, shop }: { compact: boolean; days: ReactNode; messages: ReactNode; feed: ReactNode; shop: ReactNode }) {
+export function AreaColumns({ compact, days, feed, shop }: { compact: boolean; days: ReactNode; feed: ReactNode; shop: ReactNode }) {
   if (compact) {
     return (
       <>
         {days}
-        {messages}
         {feed}
         {shop}
       </>
@@ -102,13 +103,10 @@ export function AreaColumns({ compact, days, messages, feed, shop }: { compact: 
   }
   return (
     <div className="me-grid">
+      <div className="stack">{days}</div>
       <div className="stack">
-        {days}
-        {shop}
-      </div>
-      <div className="stack">
-        {messages}
         {feed}
+        {shop}
       </div>
     </div>
   );

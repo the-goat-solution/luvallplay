@@ -122,7 +122,7 @@ export default function ProfileScreen() {
     if (window.location.hash === "#settings") document.getElementById("settings")?.scrollIntoView();
   }, []);
   return (
-    <section className="screen stack profile" data-screen="nav_profile">
+    <section className="screen stack profile" data-screen="nav_profile" data-split="">
       <Head pill={pill} />
       <Memberships clubs={clubs} multi={multi} results={results} />
       {/* One row per club that has Juniors on; nothing otherwise (screens/family). */}

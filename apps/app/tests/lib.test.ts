@@ -11,7 +11,7 @@ import { TABS, tabForPath, visibleTabs } from "../src/lib/nav.ts";
 import { browserStorage, memoryStorage } from "../src/lib/storage.ts";
 import { createStore } from "../src/lib/store.ts";
 import { applyTheme, resolveMode, themeVars } from "../src/lib/theme.ts";
-import { BREAKPOINTS, navFor, navKind, SIDE_MIN_ASPECT, windowClass } from "../src/lib/window-class.ts";
+import { BREAKPOINTS, duoLandscape, navEdge, navFor, navKind, parseSeat, SIDE_MIN_ASPECT, seatName, seatOf, windowClass } from "../src/lib/window-class.ts";
 
 const read = (file: string) => readFileSync(new URL(file, import.meta.url), "utf8");
 
@@ -93,9 +93,9 @@ describe("window classes (build plan §4.4)", () => {
   test("iPhone Duo's outer display: the side bar; Split View, phones (keyboard up or not) and narrow windows keep the bottom bar", () => {
     const OUTER = { width: 466, height: 678 };
     assert.equal(navFor(466, OUTER), "side", "the outer display, upright");
-    assert.equal(navFor(678, { width: 678, height: 466 }), "rail", "the outer display, sideways: a medium window");
+    assert.equal(navFor(678, { width: 678, height: 466 }), "rail", "the outer display, sideways: a medium window, when the window's height isn't known");
     assert.equal(navFor(382, { width: 951, height: 669 }), "bar", "Split View on the inner display");
-    assert.equal(navFor(951, { width: 951, height: 669 }), "rail", "the inner display, open");
+    assert.equal(navFor(951, { width: 951, height: 669 }), "rail", "the inner display, open: a medium window, when the window's height isn't known");
     for (const phone of [{ width: 375, height: 667 }, { width: 390, height: 844 }, { width: 440, height: 956 }]) {
       assert.equal(navFor(phone.width, phone), "bar", `${phone.width} × ${phone.height}`);
     }
@@ -105,6 +105,49 @@ describe("window classes (build plan §4.4)", () => {
     assert.equal(navFor(500, { width: 1920, height: 1080 }), "bar", "a narrow window on a computer");
     assert.equal(navFor(0, { width: 0, height: 0 }), "bar", "no screen reported");
     assert.equal(SIDE_MIN_ASPECT, 0.6);
+  });
+  test("iPhone Duo held sideways (either display): the same side bar, on the trailing edge; a book, Split View and other screens keep theirs", () => {
+    const at = (width: number, height: number, screen: { width: number; height: number }, folded = false) => navFor(width, screen, { height, folded });
+    assert.equal(at(678, 466, { width: 678, height: 466 }), "side", "the outer display, sideways (a browser that turns the screen)");
+    assert.equal(at(678, 466, { width: 466, height: 678 }), "side", "the outer display, sideways (iOS keeps the screen upright)");
+    assert.equal(at(951, 669, { width: 951, height: 669 }), "side", "the inner display, open flat and sideways");
+    assert.equal(at(951, 669, { width: 669, height: 951 }), "side", "the inner display, sideways (screen upright)");
+    assert.equal(at(951, 669, { width: 951, height: 669 }, true), "rail", "opened like a book: nothing may sit across the hinge, so its own layout");
+    assert.equal(at(669, 951, { width: 669, height: 951 }), "rail", "the inner display, upright: a medium window");
+    assert.equal(at(951, 580, { width: 951, height: 669 }), "side", "the keyboard shortens the window, not the screen");
+    assert.equal(at(382, 669, { width: 951, height: 669 }), "bar", "Split View, half the inner display");
+    for (const ipad of [{ width: 1024, height: 768 }, { width: 1180, height: 820 }, { width: 1194, height: 834 }, { width: 1366, height: 1024 }]) {
+      assert.equal(at(ipad.width, ipad.height, ipad), navKind(windowClass(ipad.width)), `an iPad ${ipad.width} × ${ipad.height} keeps its rail or sidebar`);
+    }
+    assert.equal(duoLandscape(951, 669, { width: 0, height: 0 }), false, "no screen reported");
+  });
+  test("where the window sits on a Duo display, from the shell's report: the whole screen, or the leading or trailing half", () => {
+    const place = (screen: { width: number; height: number }, x: number, width: number) => ({ screen, window: { x, width } });
+    const inner = { width: 951, height: 669 };
+    assert.deepEqual(seatOf(place(inner, 0, 951)), { display: "inner", landscape: true, part: "full" });
+    assert.deepEqual(seatOf(place(inner, 0, 475)), { display: "inner", landscape: true, part: "start" });
+    assert.deepEqual(seatOf(place(inner, 476, 475)), { display: "inner", landscape: true, part: "end" });
+    assert.deepEqual(seatOf(place({ width: 669, height: 951 }, 0, 669)), { display: "inner", landscape: false, part: "full" });
+    assert.deepEqual(seatOf(place({ width: 678, height: 466 }, 0, 678)), { display: "outer", landscape: true, part: "full" });
+    assert.equal(seatOf(place({ width: 1180, height: 820 }, 0, 1180)), null, "an iPad isn't a Duo");
+    assert.equal(seatOf(place(inner, 0, 700)), null, "neither the whole screen nor a half");
+    assert.equal(seatOf(null), null);
+    for (const s of [seatOf(place(inner, 476, 475)), seatOf(place(inner, 0, 951))]) assert.deepEqual(parseSeat(seatName(s!)), s);
+    assert.equal(parseSeat("nonsense"), null);
+    assert.equal(navEdge({ display: "inner", landscape: true, part: "start" }), "start");
+    assert.equal(navEdge({ display: "inner", landscape: true, part: "end" }), "end");
+    assert.equal(navEdge(null), "end");
+  });
+  test("a Duo held sideways has the side bar on the inner display whole or in either half (and opened like a book), and on the outer one; upright and other screens keep theirs", () => {
+    const inner = { width: 951, height: 669 };
+    const seat = (x: number, width: number, screen = inner) => seatOf({ screen, window: { x, width } });
+    const nav = (width: number, s: ReturnType<typeof seat>, folded = false) => navFor(width, inner, { height: 669, folded, seat: s });
+    assert.equal(nav(951, seat(0, 951)), "side", "flat, sideways");
+    assert.equal(nav(951, seat(0, 951), true), "side", "opened like a book: the bar leaves the first screen for the trailing edge");
+    assert.equal(nav(475, seat(0, 475)), "side", "the leading half (Split View)");
+    assert.equal(nav(475, seat(476, 475)), "side", "the trailing half");
+    assert.equal(navFor(669, { width: 669, height: 951 }, { height: 951, folded: false, seat: seat(0, 669, { width: 669, height: 951 }) }), "rail", "upright: its rail");
+    assert.equal(navFor(390, { width: 390, height: 844 }, { height: 844, folded: false, seat: null }), "bar");
   });
   test("the old rule still answers by width alone", () => {
     for (const width of [382, 466]) assert.equal(navKind(windowClass(width)), "bar", String(width));
@@ -125,7 +168,7 @@ const SEMANTIC = ["primary", "on-primary", "accent", "on-accent", "surface", "su
 // nav-size and head-size: the shell's. club and on-club: components/ClubTag.tsx. The rest: per-element values set
 // inline by components/Stage.tsx and the stage screens (a confetti piece's place and colour, a meter's value, a stagger index),
 // and the fold's width on a foldable opened like a book (styles/stage.css).
-const LOCAL = ["nav-size", "head-size", "club", "on-club", "x", "delay", "turn", "drift", "c", "v", "i", "h", "fold", "seg-0-left", "seg-0-right", "seg-0-width", "seg-1-left", "seg-1-right", "seg-1-width", "side-item", "side-pad", "side-w", "side-safe", "side-edge", "side-column", "side-status"];
+const LOCAL = ["nav-size", "head-size", "club", "on-club", "x", "delay", "turn", "drift", "c", "v", "i", "h", "fold", "seg-0-left", "seg-0-right", "seg-0-width", "seg-1-left", "seg-1-right", "seg-1-width", "side-item", "side-pad", "side-w", "side-safe", "side-edge", "side-column", "side-bottom", "side-nav-h", "pull", "pull-n", "ptr", "ptr-top", "status-bottom"];
 
 /** Each `animation:` (other than none) that isn't inside an @media (prefers-reduced-motion: no-preference) block. */
 function unguardedAnimations(css: string): string[] {
@@ -177,7 +220,7 @@ describe("the stylesheet's rules", () => {
     const system = [...read("../../../packages/ui/src/system.css").matchAll(/^\s*--([a-z0-9-]+):/gm)].map((m) => m[1]);
     // Set on an element by components/ClubTag.tsx: a club's own colour, beside the page's theme.
     // The side capsules on iPhone Duo's outer display: their sizes and the column they float in.
-    const local = ["nav-size", "head-size", "club", "on-club", "side-item", "side-pad", "side-w", "side-safe", "side-edge", "side-column", "side-status"];
+    const local = ["nav-size", "head-size", "club", "on-club", "side-item", "side-pad", "side-w", "side-safe", "side-edge", "side-column", "side-bottom", "side-nav-h", "pull", "pull-n", "ptr", "ptr-top", "status-bottom"];
     for (const t of tokens) assert.ok(semantic.includes(t) || system.includes(t) || local.includes(t), `--${t} is not a semantic or system token`);
   });
   test("the design system's colours are derived from the semantic tokens (bar the brand mark's coral and the success green)", () => {

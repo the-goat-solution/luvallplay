@@ -57,7 +57,7 @@ export function restoreCache(client: QueryClient, storage: KeyValue, token: stri
 }
 
 /** Keeps the saved screens up to date. Returns the unsubscribe. */
-export function saveCache(client: QueryClient, storage: KeyValue, getToken: () => string | null, delayMs = 800, build = BUILD_ID): () => void {
+export function saveCache(client: QueryClient, storage: KeyValue, getToken: () => string | null, delayMs = 800, build = BUILD_ID, page: EventTarget | null = typeof window === "undefined" ? null : window): () => void {
   let timer: ReturnType<typeof setTimeout> | null = null;
   const write = () => {
     timer = null;
@@ -82,8 +82,22 @@ export function saveCache(client: QueryClient, storage: KeyValue, getToken: () =
     if (!SAVED.has(String(event.query.queryKey[0]))) return;
     if (!timer) timer = setTimeout(write, delayMs);
   });
+  // A change that hasn't been written yet is written the moment the page is left (a reload, the app put away), so what
+  // was just done (a welcome dismissed, a name saved) is what opens next, not the copy from before it.
+  const flush = () => {
+    if (!timer) return;
+    clearTimeout(timer);
+    write();
+  };
+  const hidden = () => {
+    if (typeof document !== "undefined" && document.visibilityState === "hidden") flush();
+  };
+  page?.addEventListener("pagehide", flush);
+  page?.addEventListener("visibilitychange", hidden);
   return () => {
     unsubscribe();
+    page?.removeEventListener("pagehide", flush);
+    page?.removeEventListener("visibilitychange", hidden);
     if (timer) clearTimeout(timer);
   };
 }

@@ -33,3 +33,7 @@ for (const g of groups.data) {
   const versions = gb.data.map((b) => Number(b.attributes.version)).sort((a, b) => b - a);
   console.log(`Group "${g.attributes.name}" | internal ${g.attributes.isInternalGroup} | all builds ${g.attributes.hasAccessToAllBuilds} | testers ${testers.data.length} (${[...new Set(testers.data.map((t) => t.attributes.state))].join(",")}) | builds ${versions.join(",") || "none"}`);
 }
+
+const certs = await get(`/v1/certificates?limit=200&fields[certificates]=name,certificateType,displayName,expirationDate,platform`);
+console.log(`Certificates: ${certs.data.length}`);
+for (const c of certs.data) console.log(`Cert ${c.id} | ${c.attributes.certificateType} | ${c.attributes.displayName ?? c.attributes.name} | expires ${c.attributes.expirationDate}`);

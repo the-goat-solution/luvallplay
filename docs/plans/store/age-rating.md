@@ -9,12 +9,12 @@ The answers that change once Social is in the reviewed build, for **Play Console
 | Question | Answer with Social | Changed from lane N's sheet? |
 |---|---|---|
 | Category | **Social networking** if Play offers it for an app with a feed, profiles and follows; else "All other app types" with the same answers below | Yes |
-| Do users interact or exchange content? | **Yes**: posts, comments, photos, profiles | Wider |
+| Do users interact or exchange content? | **Yes**: posts, comments, profiles (and post photos, which the server holds but the app can't make yet) | Wider |
 | Is user-generated content moderated? | **Yes**: a text filter, an image check on every photo, report on every item, block, a review queue with 24-hour and 12-hour deadlines | New |
-| Can users report content and block other users? | **Yes** (the ⋯ menu on every post, comment and profile). **Check on the build** | Was an OWNER CHECK |
+| Can users report content and block other users? | **Yes**: "More actions" (⋯) on every post, comment and profile → Report, Block (checked on the built screens, journeys APP65 and APP70) | Was an OWNER CHECK |
 | Can users communicate privately (direct messages)? | **No** in Social. (The club inbox carries messages from the club to its members; answer for that as lane N's sheet does) | No |
 | Does the app share the user's location with other users? | **No** | No |
-| Unrestricted web access (is it a browser, or can users post links others open)? | **No**. It isn't a browser. **Check on the build (Task 8)** that an address typed into a post or comment is shown as plain text and not made into a link; if it is a link, say so here and re-read Play's definition | No |
+| Unrestricted web access (is it a browser, or can users post links others open)? | **No**. It isn't a browser, and an address typed into a post or comment is shown as plain text, never a link (checked 30 Nov 2026: `PostCard.tsx` and `Comments.tsx` render the words as text). If a later build makes them links, say so here and re-read Play's definition | No |
 | Violence, sexual content, profanity, drugs, gambling, hate in the app's **own** content | **No** to each. The community rules forbid them in what people post, and the questionnaire asks about user content separately | No |
 | Digital purchases | As lane N's sheet. Social sells nothing | No |
 | Directed at children? | **No** | No |

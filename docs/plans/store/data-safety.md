@@ -2,11 +2,13 @@
 
 What Social adds to **Play Console → App content → Data safety** and to **App Store Connect → App Privacy**. The sheet for everything the app already collects is lane N's [`docs/store/data-safety.md`](../../store/data-safety.md) (the Android app as built on 26 Nov 2026). This file does not repeat it: it lists the rows Social adds or widens. **The two must be submitted as one form**, so lane N's sheet is updated in the same release that puts Social in the build (a `[lane N]` change).
 
-Written 27 Nov 2026 from the Social plan and the code built so far (migrations `0022`–`0024`, `apps/web/lib/social`, `apps/web/lib/moderation`). Re-check each row against the build before submitting.
+Written 27 Nov 2026 from the Social plan and the code built so far (migrations `0022`–`0024`, `apps/web/lib/social`, `apps/web/lib/moderation`); checked again on 30 Nov 2026 against the built screens (Tasks 4–8c) and the iOS privacy manifest. Re-check each row against the build before submitting.
 
 ## The short answer
 
 Social adds **user content: posts, photos and comments**. It is **linked to the account**, **not used for tracking**, **not shared** with anyone but our own service providers, and used for **app functionality** only. Nothing is sold; there are no ads and no advertising id.
+
+**Photos, in this build.** The app's composer posts words only (Social Task 8c: photo posts from the app wait on the photo store's handshake). The server can hold a post photo and the feed shows one, so the declaration below includes them; photos are already declared for the Gallery, so the photo rows only widen.
 
 ## What Social stores
 
@@ -55,7 +57,7 @@ Overview questions: unchanged. Deletion: the in-app delete and the public web pa
 
 "Data Used to Track You": **none**. No App Tracking Transparency prompt.
 
-**The privacy manifest** (`PrivacyInfo.xcprivacy`) does not exist yet: `apps/native` has no `ios/` project. When lane N adds it, the collected-data list gains `NSPrivacyCollectedDataTypePhotosorVideos` and `NSPrivacyCollectedDataTypeOtherUserContent`, each linked, not tracking, purpose `NSPrivacyCollectedDataTypePurposeAppFunctionality`. **To confirm with lane N** when the file is written.
+**The privacy manifest** (`apps/native/ios/App/App/PrivacyInfo.xcprivacy`, lane N's) already listed email address, name, photos or videos and device id. Social's lines were added on 30 Nov 2026 (a `[lane N]` commit): `NSPrivacyCollectedDataTypeOtherUserContent` (posts, comments, bio, reports) and `NSPrivacyCollectedDataTypeUserID` (the public id), each linked, not tracking, purpose `NSPrivacyCollectedDataTypePurposeAppFunctionality`. Photos or videos and the name were there already. Product interaction (follows, kudos) is left out of the manifest until lane N decides how the existing bookings and match rows are declared (the table above).
 
 ## Service providers that touch Social data
 
@@ -74,4 +76,4 @@ The app's privacy policy isn't published yet (the website's notice covers the we
 
 - **Lane N:** the rows marked above; that `docs/store/data-safety.md` gains these lines in the Social release; the privacy manifest.
 - **Lane H:** the Vision SafeSearch line.
-- **Before submitting:** Tasks 4–8 of the Social plan were not finished when this was written. Check the tables and the delete path (`forgetSocial`, Task 6) against this sheet once they are.
+- **Before submitting:** the delete path (`forgetSocial`, Task 6) was built after this sheet was first written; check its tables against "What Social stores" before submitting.

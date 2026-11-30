@@ -16,11 +16,12 @@
 // they decide by. Anything the person can't see is 404 not_found, the same
 // answer, body included, as an id nobody has (the wrapper gives the same for
 // a path id that can't be valid).
-import { SOCIAL_LIMITS, COMMUNITY_RULES_VERSION } from "@luvallplay/core/social";
+import { SOCIAL_LIMITS, COMMUNITY_RULES_VERSION, dueBy, isReportReason, severityOf } from "@luvallplay/core/social";
 import { type AccessAsk, AppApiError, fail } from "../app-api";
 import { sql } from "../database";
 import type { Player } from "../player-db";
 import { block, listBlocked, unblock } from "../moderation/blocks.ts";
+import { sendModerationAlert } from "../moderation/alerts.ts";
 import { fileReport } from "../moderation/reports.ts";
 import { moderationSeal } from "../moderation/seal.ts";
 import { socialAccess, type SocialAccess } from "./access.ts";
@@ -205,6 +206,13 @@ export async function moderationReport(player: Player, body: { targetType: strin
     reason: body.reason as Parameters<typeof fileReport>[2]["reason"],
     details: body.details ?? null,
   });
+  // A new serious report: the platform's moderators are told at once (its reason and number, never words).
+  // A failed email doesn't fail the report: the deadlines job alerts again at three quarters of its 12 hours.
+  if (r.ok && isReportReason(body.reason) && severityOf(body.reason) === "serious") {
+    await sendModerationAlert({ serious: [{ id: r.value.id, reason: body.reason, dueAt: dueBy(new Date(), "serious").toISOString() }], nearing: [], escalated: [] }).catch((e) =>
+      console.error(`[moderation] the serious-report email failed: ${(e as Error)?.name ?? "Error"}`),
+    );
+  }
   // A repeat of the person's own open report is the report they already made.
   if (r.ok || r.code === "duplicate") return { ok: true as const };
   return refuse(r.code, { not_found: 404 });

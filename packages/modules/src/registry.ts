@@ -393,10 +393,12 @@ export const moderation = defineModule({
   plan: "free",
   availability: "hidden",
   name: { en: "Moderation", vi: "Kiểm duyệt" },
-  // Its admin pages (a club's queue at /admin/moderation, the platform's at
-  // /admin/platform/moderation), the menu item and the Today line
-  // ("moderationOpen", urgency 25) are declared when the pages exist: a
-  // manifest names only what the app really serves.
+  // A club's queue. The platform's (/admin/platform/moderation) is the
+  // platform console's: PLATFORM_CONSOLE_PAGES below.
+  admin: {
+    nav: [{ group: "People", href: "/admin/moderation", label: "Moderation", order: 50, badge: "moderationOpen" }],
+    attention: [{ key: "moderationOpen", href: "/admin/moderation", urgency: 25, sentence: (n) => `${count(n, "report", "reports")} to review`, action: "Review" }],
+  },
   crons: [{ id: "moderation-deadlines", schedule: "*/30 * * * *", path: "/api/cron/moderation-deadlines" }],
   liveActivity: "open reports",
 });

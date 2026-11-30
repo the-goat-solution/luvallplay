@@ -105,6 +105,8 @@ export const ROUTE_OWNERS: readonly (readonly [prefix: string, owner: RouteOwner
   ["/api/mcp", "integrations"],
   ["/api/cron/webhook-retries", "integrations"],
   ["/api/cron/moderation-deadlines", "moderation"],
+  // A club's review queue. The platform's (/admin/platform/moderation) is the platform console's.
+  ["/admin/moderation", "moderation"],
 ];
 
 const matches = (prefix: string, path: string) => prefix === "/" ? path === "/" : path === prefix || path.startsWith(`${prefix}/`);

@@ -32,11 +32,11 @@ When the report was filed, in the same statement:
 
 ## Steps
 
-**1. Suspend first, then look.** Before opening anything, suspend the reported account across all clubs (Platform → Moderation → Suspend; start with 30 days, it can be made permanent or lifted). This stops further contact while you work. The person is not told why. If the report is plainly mistaken (see step 5), lift the suspension the same day.
+**1. Suspend first, then look.** Before opening anything, suspend the reported account across all clubs: Admin → Club → **Moderation (all clubs)** (`/admin/platform/moderation`), the report's row, choose **30 days**, **Suspend from every club**. It can be made permanent later (suspend again with **For good**: a longer suspension is added, never shortened) or lifted (**Lift the suspension**, on the report's row under "Handled in the last 14 days"). The button needs a sign-in code from the last five minutes. The suspension closes Social and the Marketplace (scope `all`) and works even when the person has deleted their account: it uses the account id the sealed copy kept. This stops further contact while you work. The person is not told why. If the report is plainly mistaken (see step 5), lift the suspension the same day.
 
-**2. Hide the content.** Use **Hide**, not Remove, until step 4 is done: hiding takes it out of every feed at once and keeps the row and any photo file where the authority may need them. **To confirm when Task 7 is built:** that Remove on a photo post does not delete the stored file while a child-safety report on it is open.
+**2. Hide the content.** Use **Hide**, not Remove, until step 4 is done: hiding takes it out of every feed at once and keeps the row and any photo file where the authority may need them. (Confirmed in Task 7: **Remove** changes the post's state only and never deletes the stored photo file either, so a removed post's file is still there for the authority. The author deleting the post themselves does delete the file: decision 8.)
 
-**3. Look at as little as needed.** The target is shown blurred until you choose to look. Open the evidence copy only if the report's reason and the surrounding facts don't already tell you what to do. One person looks, once. See "Never" below.
+**3. Look at as little as needed.** A serious report's content is folded away until you choose to look (**Show the content**), and the sealed copy is folded under **The sealed copy kept when it was reported**; it is opened only on the platform page, for the moderator viewing it, and never in a log, an export or the audit log. Open the evidence copy only if the report's reason and the surrounding facts don't already tell you what to do. One person looks, once. See "Never" below.
 
 **4. Report to the authority.** The child-safety lead makes the report, the same day, and writes down the reference number they are given.
 
@@ -70,7 +70,7 @@ Give the authority what it asks for, through the channel it gives. The sealed ev
 
 ## The record
 
-Every action above writes one row to **`moderation_actions`**: who acted (the moderator's account id), on what (type and id), which action (`hide`, `suspend`, `remove`, `restore`, `unsuspend`, `dismiss`), a short reason of at most 200 characters, the report, and the time set by the database. Rows are append-only: the app's database role can insert and read them and can't update or delete them.
+Every action above writes one row to **`moderation_actions`**: who acted (the moderator's account id), on what (type and id), which action (`hide`, `suspend`, `remove`, `restore`, `unsuspend`, `dismiss`), a short reason of at most 200 characters (the **Note for the log** box on the row), the report, and the time set by the database. Rows are append-only: the app's database role can insert and read them and can't update or delete them. The admin audit log gets one row too, naming only the report and the action (`moderation.suspend`, `report:<id>`): never the content, the reporter's words or the note.
 
 In the reason, write codes, not content: for example `child_safety: suspended pending authority`, `child_safety: reported to DIA, ref <number>`, `child_safety: mistaken report, restored`.
 
@@ -87,9 +87,11 @@ Deleting an account deletes the person's posts, comments and photos. It does **n
 - **Not covered: a post the author deletes themselves** before deleting the account (or without deleting it). Deleting a post removes its photo's file at once, reported or not. That is the post-delete path's (decision 8 below, with Remove).
 - Under `TENANT_SCOPE=enforce` a photo filed under another club isn't touched at all by the deletion, so it stays as well.
 
-## What isn't built yet (27 Nov 2026)
+## What is built (30 Nov 2026, Social plan Task 7)
 
-The tables, the sealing, the 12-hour deadline and the routing to the platform queue exist (migrations `0022`, `0023`; `apps/web/lib/moderation`). The platform review page, the suspend button, the blur, opening the evidence copy and the deadline emails are Social plan Task 7. Until they exist, this process can't be run, and Social must not be on for any real club.
+- **The platform review page** (`/admin/platform/moderation`, platform staff only): serious reports, reports about a club's owners and admins, and every overdue report from every club; hide, restore, remove, dismiss, suspend (7 days, 30 days, for good) and lift. The content folded, the sealed copy opened on request.
+- **The emails** go to `PLATFORM_MODERATOR_EMAILS` only (never a club's alert list), with the report's number, reason, deadline and a link, never words: one when a serious report is filed, and the deadlines job's (every 30 minutes) at 75% of a deadline and when an overdue club report is moved to the platform. **`PLATFORM_MODERATOR_EMAILS` must be set before Social is on for any club**: with it empty nothing is sent and there is no fallback.
+- **Not built:** reporting to the authority is done by hand (step 4); the players' app screens (reporting from the app) are Task 8. Until a lead is named (decision 1) and Task 8 is in a build, Social must not be on for any real club.
 
 ## Open decisions
 
@@ -102,5 +104,5 @@ The tables, the sealing, the 12-hour deadline and the routing to the platform qu
 | 5 | Vietnam: the reporting channel and the platform's duties | Counsel |
 | 6 | NCMEC CyberTipline: whether to register and report | Counsel |
 | 7 | Where the authority's references are kept outside the app | Owner |
-| 8 | Whether Remove, and the author's own delete of a post, keep a photo's file while a child-safety report has evidence about it (account deletion does) | Lane S, Task 7 and Task 4 |
+| 8 | Whether the author's own delete of a post keeps a photo's file while a child-safety report has evidence about it (account deletion does; a moderator's Remove does, decided in Task 7) | Lane S, Task 4 |
 | 9 | How long a kept photo file is held, who deletes it, and moving kept files to a private store | Counsel and owner; lane S to build |

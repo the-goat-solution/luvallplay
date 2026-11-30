@@ -23,6 +23,16 @@ export type ClubConfig = {
    * built-in short name, so no club ever shows another club's name.
    */
   shortName: string;
+  /**
+   * The club's public inbox and where it is ("Christchurch, NZ"), as emails
+   * say them. Stored as `tenants.terms.contact_email` and `tenants.terms.place`
+   * (no migration). Optional: a club without them gets none, and only the
+   * built-in club falls back to the built-in ones.
+   */
+  contactEmail?: string;
+  place?: string;
+  /** tenants.theme as stored: the club's look (packages/ui resolveClubTheme). Not compared by diffClubConfig. */
+  theme?: unknown;
   country: string;
   region: string;
   /** IANA time zone the club's days and cut-offs are counted in. */
@@ -69,6 +79,8 @@ export type TenantRow = {
   currency: string;
   languages: string[] | null;
   terms: unknown;
+  /** tenants.theme; absent when the query didn't read it. */
+  theme?: unknown;
 };
 export type ModuleSettingsRow = { module_id: string; settings: unknown };
 
@@ -126,6 +138,12 @@ function optionalWord<K extends string>(key: K, v: unknown): Partial<Record<K, s
 }
 
 /** The stored short name; else the built-in one for the built-in club only; else the club's own name. */
+/** A stored contact word (inbox, place); else the built-in one for the built-in club only; else none. */
+function contactOf(tenant: TenantRow, stored: unknown, builtIn: string | undefined, ok: (v: string) => boolean, defaults: ClubConfig): string {
+  if (typeof stored === "string" && stored.trim() && ok(stored.trim())) return stored.trim().slice(0, 120);
+  return tenant.slug === defaults.slug ? (builtIn ?? "") : "";
+}
+
 function shortNameOf(tenant: TenantRow, stored: unknown, defaults: ClubConfig): string {
   if (typeof stored === "string" && stored.trim()) return stored.trim().slice(0, 40);
   if (tenant.slug === defaults.slug) return defaults.shortName;
@@ -173,6 +191,9 @@ export function parseClubConfig(tenant: TenantRow, modules: ModuleSettingsRow[],
     slug: tenant.slug,
     name: pick("tenant.name", tenant.name, str, defaults.name),
     shortName: shortNameOf(tenant, terms.short_name, defaults),
+    contactEmail: contactOf(tenant, terms.contact_email, defaults.contactEmail, (v) => /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(v), defaults),
+    place: contactOf(tenant, terms.place, defaults.place, (v) => !/[<>]/.test(v), defaults),
+    theme: tenant.theme ?? defaults.theme,
     country: pick("tenant.country", tenant.country, (v): v is string => typeof v === "string" && /^[A-Z]{2}$/.test(v), defaults.country),
     region: pick("tenant.region", tenant.region, str, defaults.region),
     timezone: pick("tenant.timezone", tenant.timezone, validTimeZone, defaults.timezone),
@@ -246,9 +267,10 @@ export function diffClubConfig(a: ClubConfig, b: ClubConfig): string[] {
     }
     if (canonical(x) !== canonical(y)) out.push(`${path}: ${canonical(x)} → ${canonical(y)}`);
   };
-  const { tenantId: _a, slug: _b, ...restA } = a;
-  const { tenantId: _c, slug: _d, ...restB } = b;
-  void _a, _b, _c, _d;
+  // The theme is the club's look, read where it's used (packages/ui); it isn't a setting the shadow read compares.
+  const { tenantId: _a, slug: _b, theme: _e, ...restA } = a;
+  const { tenantId: _c, slug: _d, theme: _f, ...restB } = b;
+  void _a, _b, _c, _d, _e, _f;
   walk("", restA, restB, false);
   return out;
 }

@@ -13,7 +13,7 @@ import {
 } from "./email-layout";
 import type { Lang } from "./i18n";
 import { renderWelcomeEmail } from "./welcome-email-template";
-import { clubContactEmail, clubShortName } from "./club-brand";
+import { clubContactEmail, clubShortName, currentClubBrand } from "./club-brand";
 
 // Emails for player accounts. Same branded layout as every other club email
 // (lib/email-layout.ts).
@@ -64,7 +64,7 @@ export async function sendLoginCodeEmail(input: {
   lang: Lang;
 }): Promise<void> {
   const t = codeText()[input.lang];
-  const codeBlock = `<div style="margin:8px 0 20px;font-size:34px;font-weight:700;letter-spacing:10px;color:#184467;font-family:'Courier New',monospace">${escapeHtml(input.code)}</div>`;
+  const codeBlock = `<div style="margin:8px 0 20px;font-size:34px;font-weight:700;letter-spacing:10px;color:${currentClubBrand().email.primary};font-family:'Courier New',monospace">${escapeHtml(input.code)}</div>`;
   const bodyHtml = `
     ${heading(t.heading)}
     ${paragraph(t.intro)}

@@ -111,10 +111,46 @@ const hostOf = (url) => {
   }
 };
 
+// Connection-string parameters that change where the driver really connects,
+// past the host the URL shows: pg-connection-string takes `host` (and
+// `hostaddr`) from the query over the URL's own host, and Neon reads the
+// endpoint from `options=endpoint%3D…`. A URL carrying any of them can't be
+// judged by its host, so it is refused.
+const OVERRIDE_PARAMS = ["host", "hostaddr", "options"];
+
+/**
+ * Why this connection URL can't be judged by the host it shows (empty: it
+ * can). A query parameter that moves the connection; a password that names
+ * a Neon endpoint (`endpoint=<id>;…` or `endpoint=<id>$…`); a URL that names
+ * no host (the driver would use PGHOST) or can't be read.
+ */
+export function connectionUrlProblems(name, url) {
+  if (!url) return [];
+  let u;
+  try {
+    u = new URL(url);
+  } catch {
+    return [`${name} can't be read as a URL`];
+  }
+  const problems = [];
+  const keys = [...new Set([...u.searchParams.keys()].map((k) => k.toLowerCase()))];
+  for (const k of keys.filter((k) => OVERRIDE_PARAMS.includes(k))) problems.push(`${name} carries a "${k}" parameter, which can send the connection somewhere other than its host`);
+  let password = u.password;
+  try {
+    password = decodeURIComponent(u.password);
+  } catch {
+    // Keep it as written.
+  }
+  if (/^endpoint=/i.test(password)) problems.push(`${name} names a Neon endpoint in its password`);
+  if (!u.hostname) problems.push(`${name} names no host (the driver would use PGHOST)`);
+  return problems;
+}
+
 /** Why this target looks like production (empty: it doesn't). Before any connection. */
 export function productionReasons(env) {
   const reasons = [];
   if (env.VERCEL_ENV === "production") reasons.push("VERCEL_ENV=production");
+  for (const name of ["POSTGRES_URL", "APP_DATABASE_URL"]) reasons.push(...connectionUrlProblems(name, env[name]));
   for (const name of ["POSTGRES_URL", "APP_DATABASE_URL"]) {
     const host = hostOf(env[name]);
     if (host && KNOWN_PRODUCTION_ENDPOINTS.includes(databaseEndpoint(host))) reasons.push(`${name} is the production database (${databaseEndpoint(host)})`);
@@ -785,6 +821,9 @@ export async function runOnCopy(env, o, name, body) {
   const url = env.POSTGRES_URL;
   if (!url) throw new Exit(2, "POSTGRES_URL is not set.");
   const reasons = productionReasons(env);
+  // A URL whose host doesn't say where it connects is refused even with step 11 live: nothing about it can be proved.
+  const unreadable = ["POSTGRES_URL", "APP_DATABASE_URL"].flatMap((name) => connectionUrlProblems(name, env[name]));
+  if (unreadable.length) throw new Exit(2, `Refusing: ${unreadable.join("; ")}. Give the plain URL of the copy. Nothing was written.`);
   const live = stepElevenLive(env, o.productionOk);
   const refuse = (why) => {
     if (live) return;

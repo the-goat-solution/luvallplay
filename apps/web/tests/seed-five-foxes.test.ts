@@ -60,6 +60,42 @@ describe("production refusal before any connection", () => {
   });
 });
 
+describe("a URL whose host doesn't say where it connects is refused", () => {
+  const prod = `ep-shiny-rain-a76n3kg6.ap-southeast-2.aws.neon.tech`;
+  const copy = "ep-copy-branch-123.ap-southeast-2.aws.neon.tech";
+  const base = { PRODUCTION_DATABASE_HOSTS: PROD_HOST };
+  test("pg-connection-string's host and hostaddr, and Neon's endpoint option, are refused before any connection, even with step 11 live", () => {
+    for (const url of [
+      `postgres://user:pw@${copy}/neondb?host=${prod}`,
+      `postgres://user:pw@${copy}/neondb?sslmode=require&HOST=${prod}`,
+      `postgres://user:pw@${copy}/neondb?hostaddr=203.0.113.7`,
+      `postgres://user:pw@${copy}/neondb?options=endpoint%3Dep-shiny-rain-a76n3kg6`,
+      `postgres://user:${encodeURIComponent("endpoint=ep-shiny-rain-a76n3kg6;pw")}@${copy}/neondb`,
+      `postgres://user:endpoint=ep-shiny-rain-a76n3kg6$pw@${copy}/neondb`,
+      `postgres:///neondb`,
+    ]) {
+      for (const env of [{ ...base, POSTGRES_URL: url }, { ...base, POSTGRES_URL: `postgres://postgres:postgres@localhost:5432/nowhere`, APP_DATABASE_URL: url }]) {
+        const r = run(["--apply", "--production-ok-step-11-live"], { ...env, TENANT_SCOPE: "enforce", APP_DATABASE_URL: env.APP_DATABASE_URL ?? `postgres://app:pw@${copy}/neondb` });
+        assert.equal(r.status, 2, `${url}: ${r.out}`);
+        assert.match(r.out, /Refusing: (POSTGRES_URL|APP_DATABASE_URL) (carries a "(host|hostaddr|options)" parameter|names a Neon endpoint in its password|names no host)/, url);
+        assert.match(r.out, /Nothing was written/);
+      }
+    }
+  });
+  test("each is named as a reason, and a plain URL has none of them", async () => {
+    const { connectionUrlProblems, productionReasons } = await import("../scripts/db/seed-five-foxes.mjs");
+    assert.deepEqual(connectionUrlProblems("POSTGRES_URL", `postgres://user:pw@${copy}/neondb?sslmode=require&application_name=seed`), []);
+    assert.deepEqual(connectionUrlProblems("POSTGRES_URL", undefined), []);
+    assert.deepEqual(connectionUrlProblems("POSTGRES_URL", `postgres://user:pw@${copy}/neondb?host=${prod}&options=x`), [
+      'POSTGRES_URL carries a "host" parameter, which can send the connection somewhere other than its host',
+      'POSTGRES_URL carries a "options" parameter, which can send the connection somewhere other than its host',
+    ]);
+    assert.deepEqual(connectionUrlProblems("APP_DATABASE_URL", "not a url"), ["APP_DATABASE_URL can't be read as a URL"]);
+    assert.ok(productionReasons({ ...base, POSTGRES_URL: `postgres://user:pw@${copy}/neondb?hostaddr=1.2.3.4` }).some((r: string) => r.includes('"hostaddr"')));
+    assert.deepEqual(productionReasons({ ...base, POSTGRES_URL: `postgres://user:pw@${copy}/neondb?sslmode=require` }), []);
+  });
+});
+
 describe("5 Foxes seed on a migrated database", { skip: !BASE_URL && !REQUIRE_DB ? "set DATA_GUARD_TEST_URL" : false }, () => {
   let c: pg.Client;
   let dbUrl = "";

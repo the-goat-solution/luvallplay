@@ -94,6 +94,9 @@ export const router = createRouter({
   routeTree,
   defaultPreload: "intent",
   scrollRestoration: true,
+  // The page doesn't scroll, the shell's content does (styles/app.css): a new screen starts at its
+  // top, and going back restores where it was (an element that scrolled is remembered by its id).
+  scrollToTopSelectors: ['[data-scroll-restoration-id="main"]', '[data-scroll-restoration-id="shell"]'],
   // An address the app doesn't have: to the start (Me, or sign-in). A redirect
   // thrown here isn't caught (it showed the router's bare error page).
   defaultNotFoundComponent: () => <Navigate to="/" replace />,

@@ -10,7 +10,16 @@
 # cloud signing refuses App Manager keys); no certificate or profile files are kept in the repository. Secrets
 # (set by the owner): ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (the AuthKey .p8
 # file's contents). Variable: NATIVE_API_BASE, shared with the Android build.
+#
+# server "test" (default "production"): a TEST build for previewing what is
+# still off in production (Social, the Marketplace). The app talks to the
+# test copy of the clubs (the 5 Foxes test club and Three Wolves' copy, docs/
+# plans/five-foxes-test-club.md), never to the live clubs; every screen shows
+# a TEST ribbon, and TestFlight's "What to Test" note starts with "(test)".
+# Same app and bundle id, so its build number follows the run number like
+# every other build.
 name: iOS release
+run-name: iOS release (${{ inputs.server || 'production' }}${{ inputs.upload && ', upload' || '' }})
 
 on:
   workflow_dispatch:
@@ -19,6 +28,11 @@ on:
         description: "Upload to TestFlight (off means only build and sign)"
         type: boolean
         default: false
+      server:
+        description: "Which clubs the app talks to: production (the live clubs) or test (the test copy, with a TEST ribbon)"
+        type: choice
+        options: [production, test]
+        default: production
 
 concurrency:
   group: ios-release
@@ -30,6 +44,9 @@ permissions:
 env:
   TEAM_ID: 75XLUPLLJ9
   BUNDLE_ID: com.luvallplay.app
+  # The test copy's hosts (Vercel previews of preview/test-three-wolves and preview/test-five-foxes).
+  TEST_API_BASE: https://tw-test.luvallplay.com
+  TEST_API_HOSTS: https://foxes-test.luvallplay.com
 
 jobs:
   archive:
@@ -38,6 +55,10 @@ jobs:
     runs-on: ${{ vars.IOS_RUNNER || 'xcode-27' }}
     timeout-minutes: 45
     steps:
+      # When this job started: the development certificate this run's signing
+      # makes is revoked at the end (asc-revoke-dev-certs.mjs).
+      - name: Start time
+        run: echo "JOB_STARTED=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
       # The newest Xcode on the runner (26 or later, as App Store Connect needs);
       # with the iOS 27.1 SDK the build is also made for iPhone Duo (FOLD_API).
@@ -52,8 +73,14 @@ jobs:
       - run: pnpm --filter native typecheck && pnpm --filter native test
       - name: The players' app, built for the shell
         env:
-          NATIVE_API_BASE: ${{ vars.NATIVE_API_BASE }}
+          SERVER: ${{ inputs.server || 'production' }}
+          PRODUCTION_API_BASE: ${{ vars.NATIVE_API_BASE }}
         run: |
+          if [ "$SERVER" = "test" ]; then
+            export NATIVE_API_BASE="$TEST_API_BASE" NATIVE_API_HOSTS="$TEST_API_HOSTS" NATIVE_TEST_BUILD=1
+          else
+            export NATIVE_API_BASE="$PRODUCTION_API_BASE"
+          fi
           if [ -z "$NATIVE_API_BASE" ]; then
             echo "::error title=NATIVE_API_BASE::Set the repository variable NATIVE_API_BASE (the public API host)."
             exit 1
@@ -133,6 +160,47 @@ jobs:
           path: ${{ runner.temp }}/export/*.ipa
           if-no-files-found: error
           retention-days: 30
+      # Automatic signing on a fresh Mac makes a new Apple Development
+      # certificate whose private key leaves with the Mac. The account allows
+      # only a few: without this, builds failed with "maximum number of
+      # certificates" (30 Nov 2026). Distribution signing doesn't use it.
+      - name: Revoke this run's development certificate
+        if: always()
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          SINCE: ${{ env.JOB_STARTED }}
+        run: node .github/scripts/asc-revoke-dev-certs.mjs || echo "::warning title=Certificate::Couldn't revoke this run's development certificate; revoke it in the Apple Developer site."
       - name: Remove the key
         if: always()
         run: rm -rf "$RUNNER_TEMP/keys"
+
+  # TestFlight's "What to Test" note, once Apple has the build (a few minutes
+  # after the upload): which clubs it talks to and the commit. A test build's
+  # note starts "(test)". On Linux, so the wait doesn't hold a Mac.
+  what-to-test:
+    name: TestFlight "What to Test" note
+    needs: archive
+    if: ${{ inputs.upload }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The note
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          BUILD_NUMBER: ${{ github.run_number }}
+          SERVER: ${{ inputs.server || 'production' }}
+        run: |
+          if [ "$SERVER" = "test" ]; then
+            NOTE="(test) Test build. It talks to the test clubs (Three Wolves' test copy and 5 Foxes), not the live app, and shows a TEST ribbon on every screen. Preview the new Home and the club feed here. From $GITHUB_REF_NAME ($GITHUB_SHA)."
+          else
+            NOTE="Production build from $GITHUB_REF_NAME ($GITHUB_SHA)."
+          fi
+          NOTE="$NOTE" node .github/scripts/asc-what-to-test.mjs

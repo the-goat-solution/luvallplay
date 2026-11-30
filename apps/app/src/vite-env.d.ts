@@ -12,4 +12,6 @@ interface ImportMetaEnv {
   readonly VITE_APP_STORE_URL?: string;
   /** The app's Google Play page (https://play.google.com/store/apps/details?id=...). Set once the Android app is live. */
   readonly VITE_PLAY_STORE_URL?: string;
+  /** "1" in a store test build (apps/native, server "test"): a TEST ribbon on every screen. */
+  readonly VITE_TEST_BUILD?: string;
 }

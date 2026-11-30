@@ -302,7 +302,7 @@ export function Shell() {
   const screen = waiting ? <Splash /> : <Suspense fallback={<Splash />}>{gone ? null : <Outlet />}</Suspense>;
 
   return (
-    <div className="shell" data-tabs={noClub ? "none" : undefined} data-window-class={cls} data-nav={nav} data-focus={focused ? "on" : undefined}>
+    <div className="shell" data-scroll-restoration-id="shell" data-tabs={noClub ? "none" : undefined} data-window-class={cls} data-nav={nav} data-focus={focused ? "on" : undefined}>
       <a className="skip-link" href="#main">{t("skip_to_content")}</a>
       <header ref={headRef} className="shell-head" data-space={multi ? (home ? "home" : "club") : undefined}>
         {multi && home ? (
@@ -341,7 +341,7 @@ export function Shell() {
           </ul>
         </nav>
       )}
-      <main className="shell-main" id="main" tabIndex={-1} ref={mainRef}>
+      <main className="shell-main" id="main" data-scroll-restoration-id="main" tabIndex={-1} ref={mainRef}>
         {arenaOn && !pathname.startsWith("/arena") && <MatchPill slug={arenaClub?.slug ?? null} who={who} t={t} />}
         {prefs.needsDetails && !onWelcome && (
           <Notice>

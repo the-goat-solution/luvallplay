@@ -160,6 +160,35 @@ const SHOP_READY = '[data-screen="shop"][data-state="ready"]';
 /** My profile with the membership loaded (the pill says what it is). */
 const PROFILE_READY = '[data-screen="nav_profile"] .profile-head .pill';
 
+/** How far anything scrolls sideways: the page, or the shell and its content, which hold the page's scroll (styles/app.css). */
+const sideways = (page) =>
+  page.evaluate(() =>
+    Math.max(
+      document.documentElement.scrollWidth - window.innerWidth,
+      ...[".shell", ".shell-main"].map((sel) => {
+        const el = document.querySelector(sel);
+        return el ? el.scrollWidth - el.clientWidth : 0;
+      }),
+    ),
+  );
+
+/** A whole-page screenshot: only the shell's content scrolls, so the window is made as tall as the content first. */
+async function wholePage(page, options) {
+  const extra = await page.evaluate(() =>
+    Math.max(0, ...[".shell", ".shell-main"].map((sel) => {
+      const el = document.querySelector(sel);
+      return el ? el.scrollHeight - el.clientHeight : 0;
+    })),
+  );
+  const viewport = page.viewportSize();
+  if (extra > 0) {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height + extra });
+    await page.waitForTimeout(150);
+  }
+  await page.screenshot({ ...options, fullPage: true });
+  if (extra > 0) await page.setViewportSize(viewport);
+}
+
 /** Console errors and failed requests, so a CSP or CORS refusal fails the journey. */
 function watch(page) {
   const problems = [];
@@ -912,7 +941,7 @@ describe("APP · screenshots", () => {
           await page.goto(`${APP}/me`);
           await page.waitForSelector(ME_READY);
           await page.waitForTimeout(200);
-          await page.screenshot({ path: `${dir}/me-${who}-${colorScheme}-${width}.png`, fullPage: true });
+          await wholePage(page, { path: `${dir}/me-${who}-${colorScheme}-${width}.png` });
           await context.close();
         }
       }
@@ -946,7 +975,7 @@ describe("APP · screenshots", () => {
         await page.goto(`${APP}${route}`);
         await page.waitForSelector(ready);
         await page.waitForTimeout(250);
-        await page.screenshot({ path: `${dir}/${route.slice(1).replace(/\//g, "-")}-${width}${colorScheme === "dark" ? "-dark" : ""}.png`, fullPage: true });
+        await wholePage(page, { path: `${dir}/${route.slice(1).replace(/\//g, "-")}-${width}${colorScheme === "dark" ? "-dark" : ""}.png` });
       }
       await context.close();
     }
@@ -3082,7 +3111,7 @@ describe("APP · offline and installing (build plan §4.1)", () => {
 });
 
 describe("APP · layout (build plan §4.4)", () => {
-  const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  const overflow = sideways;
 
   test("APP10 · five widths: no sideways scroll, and the right navigation for each window class", async () => {
     const { context } = await signedIn(PEOPLE.member.email);
@@ -3124,6 +3153,131 @@ describe("APP · layout (build plan §4.4)", () => {
     const stacked = await page.locator(".panes > *").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().x)));
     assert.equal(new Set(stacked).size, 1, "one column on a phone");
     await context.close();
+  });
+
+  // The owner, on iPhone Duo's inner display upright and sideways: "the nav bar moves with scrolling".
+  // The whole page scrolled, so the bar and rail were in the page's own scroll: on iOS its rubber band
+  // carries sticky things (the top bar, the rail) with it, and with the fold (the rail's height: 100%
+  // of the page) the rail scrolled away outright. The shell is now the window's height and only the
+  // content scrolls; the bar, rail or sidebar is outside that scroll.
+  test("APP-NAV-FIXED · the tab bar, rail or sidebar stays put while only the content scrolls (phone, iPad, iPhone Duo inner and outer, both ways up)", async () => {
+    const FOLD_VARS = { "--seg-0-left": "0px", "--seg-0-right": "463px", "--seg-0-width": "463px", "--seg-1-left": "487px", "--seg-1-right": "951px", "--seg-1-width": "464px" };
+    const SIZES = [
+      { name: "phone", viewport: { width: 390, height: 844 }, nav: "bar" },
+      { name: "iPad upright", viewport: { width: 820, height: 1180 }, nav: "rail" },
+      { name: "iPad sideways", viewport: { width: 1180, height: 820 }, nav: "rail" },
+      { name: "iPad Pro sideways", viewport: { width: 1366, height: 1024 }, nav: "sidebar" },
+      { name: "iPhone Duo inner, sideways", viewport: { width: 951, height: 669 }, nav: "rail" },
+      { name: "iPhone Duo inner, upright", viewport: { width: 669, height: 951 }, nav: "rail" },
+      // As the iOS shell's fold plugin reports it (lib/native/fold.ts): data-fold and the segments on <html>.
+      { name: "iPhone Duo inner, opened like a book", viewport: { width: 951, height: 669 }, nav: "rail", fold: FOLD_VARS },
+      { name: "iPhone Duo outer", viewport: { width: 466, height: 678 }, nav: "side" },
+      { name: "iPhone Duo outer, sideways", viewport: { width: 678, height: 466 }, nav: "rail" },
+      { name: "a larger fold, upright", viewport: { width: 1024, height: 1280 }, nav: "rail" },
+      { name: "a larger fold, sideways", viewport: { width: 1280, height: 1024 }, nav: "sidebar" },
+    ];
+    const shots = process.env.E2E_NAV_SHOTS;
+    const problems = [];
+    for (const s of SIZES) {
+      const { context } = await signedIn(PEOPLE.member.email, { viewport: s.viewport, screen: s.viewport });
+      const page = await context.newPage();
+      try {
+        await page.goto(`${APP}/home`);
+        await page.waitForSelector(ME_READY);
+        if (s.fold) {
+          await page.evaluate((vars) => {
+            for (const [k, v] of Object.entries(vars)) document.documentElement.style.setProperty(k, v);
+            document.documentElement.setAttribute("data-fold", "vertical");
+          }, s.fold);
+        }
+        assert.equal(await page.locator(".shell").getAttribute("data-nav"), s.nav, s.name);
+        // A long page whatever the club has on Home today.
+        await page.evaluate(() => {
+          const filler = document.createElement("div");
+          filler.style.height = "3000px";
+          filler.setAttribute("aria-hidden", "true");
+          document.querySelector(".screen").append(filler);
+        });
+        const side = s.nav === "side";
+        const measure = () =>
+          page.evaluate((side) => {
+            const box = (sel) => {
+              const b = document.querySelector(sel)?.getBoundingClientRect();
+              return b ? [b.x, b.y, b.width, b.height].map((n) => Math.round(n * 10) / 10).join(",") : null;
+            };
+            return {
+              nav: box(".shell-nav"),
+              tab: box(".shell-nav .tab"),
+              // On the outer display the head scrolls with the page by design; its bell and picture float.
+              fixed: side ? box(".top-actions") : box(".shell-head"),
+              content: document.querySelector(".screen").getBoundingClientRect().y,
+            };
+          }, side);
+        const where = (step) => `${s.name} (${s.viewport.width}×${s.viewport.height}, ${s.nav}): ${step}`;
+        const start = await measure();
+        if (shots) await page.screenshot({ path: path.join(shots, `${s.name.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}-${s.viewport.width}x${s.viewport.height}-top.png`) });
+        const same = (now, step) => {
+          for (const k of ["nav", "tab", "fixed"]) if (now[k] !== start[k]) problems.push(where(`${step}: ${k} moved from ${start[k]} to ${now[k]}`));
+        };
+        // 1. A wheel (a finger's scroll) over the content.
+        const main = await page.locator(".shell-main").boundingBox();
+        await page.mouse.move(main.x + main.width / 2, Math.min(main.y + main.height, s.viewport.height) / 2 + 40);
+        await page.mouse.wheel(0, 900);
+        await page.waitForTimeout(400);
+        const wheeled = await measure();
+        if (start.content - wheeled.content < 100) problems.push(where(`the wheel didn't scroll the content (${start.content} → ${wheeled.content})`));
+        same(wheeled, "after the wheel");
+        // 2. To the very end, however the page scrolls (the window, or an element of the shell).
+        await page.evaluate(() => {
+          window.scrollTo(0, 1e6);
+          for (let el = document.querySelector(".screen"); el; el = el.parentElement) el.scrollTop = 1e6;
+        });
+        await page.waitForTimeout(200);
+        const end = await measure();
+        if (wheeled.content - end.content < 100) problems.push(where(`scrolling to the end didn't move the content (${wheeled.content} → ${end.content})`));
+        same(end, "at the end");
+        if (shots) await page.screenshot({ path: path.join(shots, `${s.name.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}-${s.viewport.width}x${s.viewport.height}-end.png`) });
+        // 3. Past the end and back past the top (what an overscroll can do in a browser).
+        await page.mouse.wheel(0, 4000);
+        await page.waitForTimeout(200);
+        same(await measure(), "past the end");
+        await page.mouse.wheel(0, -20000);
+        await page.waitForTimeout(400);
+        const back = await measure();
+        same(back, "back at the top");
+        if (Math.abs(back.content - start.content) > 1) problems.push(where(`back at the top, the content is at ${back.content}, not ${start.content}`));
+        // 4. iOS's rubber band, which a desktop browser can't show: it moves everything in the page's own
+        // scroll (and the content of a scrolling element). So the page itself mustn't scroll, the content
+        // must scroll in an element, and the bar must be outside that element, or fixed in one that
+        // doesn't bounce.
+        const shape = await page.evaluate(() => {
+          const nav = document.querySelector(".shell-nav");
+          let scroller = null;
+          for (let el = document.querySelector(".screen").parentElement; el && el !== document.body; el = el.parentElement) {
+            if (/(auto|scroll)/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight + 1) {
+              scroller = el;
+              break;
+            }
+          }
+          const doc = document.scrollingElement;
+          return {
+            pageScrolls: doc.scrollHeight - doc.clientHeight,
+            scroller: scroller ? `${scroller.tagName.toLowerCase()}.${[...scroller.classList].join(".")}` : null,
+            navInside: !!scroller?.contains(nav),
+            navFixed: getComputedStyle(nav).position === "fixed",
+            bounces: scroller ? getComputedStyle(scroller).overscrollBehaviorY !== "none" : null,
+            rootBounces: getComputedStyle(document.documentElement).overscrollBehaviorY !== "none",
+          };
+        });
+        if (shape.pageScrolls > 1) problems.push(where(`the page itself scrolls (by ${shape.pageScrolls}px), so iOS's rubber band moves the bar`));
+        if (!shape.scroller) problems.push(where("no element of the shell scrolls the content"));
+        else if (shape.navInside && !(shape.navFixed && !shape.bounces)) problems.push(where(`the bar is inside the scroller (${shape.scroller}) and moves with its bounce`));
+        if (shape.rootBounces) problems.push(where("the page itself can still bounce (overscroll-behavior on <html>)"));
+      } finally {
+        await context.close();
+      }
+    }
+    assert.deepEqual(problems, []);
   });
 
   test("APP10 · sign-in and an invite link at five widths: no sideways scroll", async () => {
@@ -3478,7 +3632,7 @@ describe("APP · iPhone Duo", () => {
       const left = Math.min(actions.x, tabs.x);
       const under = await page.evaluate((l) => [...document.querySelectorAll(".shell-main .card, .shell-main button, .shell-main a, .shell-main h1")].filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.right > l - 2; }).map((el) => el.textContent.trim().slice(0, 20)), left);
       if (under.length) problems.push(`${where}: under the capsules: ${under.slice(0, 3).join(" | ")}`);
-      if ((await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)) > 1) problems.push(`${where}: scrolls sideways`);
+      if ((await sideways(page)) > 1) problems.push(`${where}: scrolls sideways`);
       // Over the floodlit stage the capsule wears the stage's own (the club's dark) colours.
       const colours = await page.evaluate(() => {
         const stage = document.querySelector(".stage");
@@ -3581,8 +3735,8 @@ describe("APP · iPhone Duo", () => {
           book: matchMedia("(horizontal-viewport-segments: 2)").matches,
           laptop: matchMedia("(vertical-viewport-segments: 2)").matches,
           nav: document.querySelector(".shell")?.getAttribute("data-nav"),
-          sideways: document.documentElement.scrollWidth - window.innerWidth,
         }));
+        seen.sideways = await sideways(page);
         if (p.fold) assert.ok(p.fold.orientation === "vertical" ? seen.book : seen.laptop, `${where}: the emulated fold is seen`);
         if (seen.sideways > 1) problems.push(`${where}: scrolls sideways by ${seen.sideways}px`);
         if (!route.startsWith("/vision/track") && seen.nav !== p.nav) problems.push(`${where}: tabs as a ${seen.nav}, not a ${p.nav}`);

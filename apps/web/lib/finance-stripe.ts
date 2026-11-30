@@ -1,4 +1,6 @@
 import { clubClock } from "./club";
+import { membershipDays, weekdayName } from "./club-brand";
+import type { MembershipDay } from "./constants";
 import type Stripe from "stripe";
 import { clubCurrencyLower } from "./money";
 import { getStripe } from "./stripe";
@@ -64,7 +66,6 @@ function dateKeyFromUnix(seconds: number, timezone: string): string {
 }
 
 const TIER_LABEL: Record<string, string> = { monthly: "Monthly", quarterly: "Quarterly" };
-const DAY_LABEL: Record<string, string> = { friday: "Friday", wednesday: "Wednesday" };
 
 function shortDate(key: string | undefined): string {
   if (!key || !/^\d{4}-\d{2}-\d{2}$/.test(key)) return "";
@@ -101,7 +102,7 @@ function describeFromMetadata(
   // app/api/create-subscription), one-time and cash ones carry both.
   if (meta.type === "membership" || meta.plan) {
     const tier = TIER_LABEL[meta.plan ?? ""] ?? "";
-    const day = DAY_LABEL[meta.day ?? ""];
+    const day = membershipDays().includes(meta.day as MembershipDay) ? weekdayName(meta.day!) : undefined;
     let name = `${tier ? `${tier} membership` : "Membership"}${day ? ` (${day})` : ""}`;
     if (renewal) name += " — renewal";
     else if (meta.recurring === "false") name += " — one-time";

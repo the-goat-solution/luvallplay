@@ -596,6 +596,7 @@ const NOT_COVERED: Partial<Record<ModName, Record<string, string>>> = {
   db: {
     memberNotAbsentSql: "builds SQL text only",
     membershipCoversDateSql: "builds SQL text only",
+    membershipDayOfDateSql: "builds SQL text only",
     projectedPeriodEndSql: "builds SQL text only",
     addDays: "date arithmetic only",
     claimSessionSpot: "takes a transaction's connection; run through reserveBookingSlotOnce (covered) and on its own in tests/session-spot.test.ts",

@@ -1,3 +1,4 @@
+import { clubSlug } from "@/lib/club-brand";
 import { NextResponse } from "next/server";
 import { getPlayerFromRequest } from "@/lib/player-auth";
 import { collectPlayerData } from "@/lib/player-export";
@@ -11,7 +12,7 @@ export async function GET(request: Request) {
   return new NextResponse(JSON.stringify(data, null, 2), {
     headers: {
       "Content-Type": "application/json; charset=utf-8",
-      "Content-Disposition": `attachment; filename="three-wolves-my-data.json"`,
+      "Content-Disposition": `attachment; filename="${clubSlug()}-my-data.json"`,
       "Cache-Control": "no-store",
     },
   });

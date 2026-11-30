@@ -1,4 +1,5 @@
 import { sql } from "./database";
+import { playerWord } from "./club-terms";
 import {
   ARENA_SANDBOX,
   MIN_GAME_MINUTES,
@@ -98,14 +99,16 @@ export type ArenaState = {
 
 export async function buildArenaState(viewer: { id: number } | null, opts: { maxAgeMs?: number } = {}): Promise<ArenaState> {
   const world = opts.maxAgeMs ? await loadWorldCached(opts.maxAgeMs) : await loadWorld();
+  // What the club calls a player ("Wolf"), for someone who keeps their name hidden.
+  const anonymous = playerWord();
   const chip = (id: number): PlayerChip => {
     const p = world.players.get(id);
     const r = world.ranks.get(id);
     const hidden = !viewer && p && !p.visible;
     return {
       id,
-      name: hidden || !p ? "Wolf" : p.name,
-      initials: hidden || !p ? "W" : p.initials,
+      name: hidden || !p ? anonymous : p.name,
+      initials: hidden || !p ? anonymous.charAt(0) : p.initials,
       rank: r?.shown ?? 0,
       seat: r?.seat ?? null,
       tarnishing: r?.tarnishing ?? false,

@@ -34,7 +34,7 @@ test("another club's rows give another club's settings, with nothing borrowed fr
   const { config, problems } = parseClubConfig(TENANT, MODULES, DEFAULT_CLUB_CONFIG);
   assert.deepEqual(problems, []);
   assert.deepEqual(config, {
-    tenantId: 7, slug: "synthetic-club", name: "Synthetic Club", country: "VN", region: "han", timezone: "Asia/Ho_Chi_Minh", currency: "VND",
+    tenantId: 7, slug: "synthetic-club", name: "Synthetic Club", shortName: "Synthetic Club", country: "VN", region: "han", timezone: "Asia/Ho_Chi_Minh", currency: "VND",
     languages: ["vi", "en"], terms: { pointsName: "Luv Points", visionName: "Vision", alphaName: "Champion", silverName: "Contender", localized: { vi: { pointsName: "Điểm Luv", alphaName: "Nhà vô địch" } } },
     playDays: { courtsToMaxPlayers: { 1: 4, 2: 8 }, sessionCapacity: 8, casualOnlyDefaultCourts: 1, bookingWindowDays: 14, bookingCutoffHour: 20 },
     roundRobin: { miniGameMaxPlayers: 12 },

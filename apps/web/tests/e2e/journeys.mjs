@@ -2024,6 +2024,7 @@ describe("API · the players' app API", () => {
     return {
       mia,
       leaver,
+      email,
       async gone() {
         assert.ok(!(await feedIds()).includes(post.id), "their post left Mia's feed");
         const comments = (await appApi("GET", `/social/posts/${miaPost.id}/comments`, { token: mia.token })).json.comments;
@@ -2042,31 +2043,86 @@ describe("API · the players' app API", () => {
     };
   }
 
-  test("API30 · deleting the account in the app takes its Social data with it: posts, comments, follows and the profile", async () => {
+  /**
+   * The leaver in the Marketplace too (Marketplace plan, Task 5): they join,
+   * ask on Mia's listing (she answers) and commit to it; with `confirmed`,
+   * Mia confirms them and the two are given each other's email. What the
+   * account deletion must take away, and what it must give back to Mia.
+   */
+  async function marketTrail(trail, name, { confirmed }) {
+    const listing = await marketList(trail.mia.token, PEOPLE.member.email, { sellerName: "Mia Sells" });
+    const leaverId = (await db.query(`SELECT id FROM players WHERE email = $1`, [trail.email])).rows[0].id;
+    await marketJoinAs(trail.leaver.token, `${name} Buys`);
+    const asked = await appApi("POST", `/market/listings/${listing.id}/questions`, { token: trail.leaver.token, body: { body: `${name} asks: is it strung?` } });
+    assert.equal(asked.status, 201, JSON.stringify(asked.json));
+    assert.equal((await appApi("PUT", `/market/questions/${asked.json.question.id}/answer`, { token: trail.mia.token, body: { body: "Yes, at 24 lbs." } })).status, 200);
+    const committed = await appApi("POST", `/market/listings/${listing.id}/commitments`, { token: trail.leaver.token, body: { termsVersion: listing.termsVersion, consentToShareEmail: true } });
+    assert.equal(committed.status, 201, JSON.stringify(committed.json));
+    if (confirmed) {
+      assert.equal((await appApi("POST", `/market/commitments/${committed.json.commitment.id}/confirm`, { token: trail.mia.token })).status, 200);
+      assert.equal((await appApi("POST", `/market/listings/${listing.id}/contact`, { token: trail.mia.token })).json.email, trail.email);
+      assert.equal((await appApi("POST", `/market/listings/${listing.id}/contact`, { token: trail.leaver.token })).status, 200);
+    }
+    const reveals = async () => (await db.query(`SELECT count(*)::int AS n FROM market_contact_reveals WHERE listing_id = $1`, [listing.id])).rows[0].n;
+    const logged = await reveals();
+    return {
+      async gone() {
+        const questions = (await appApi("GET", `/market/listings/${listing.id}/questions`, { token: trail.mia.token })).json.questions;
+        assert.ok(!questions.some((q) => q.body.startsWith(name)), "their question (and Mia's answer to it) is gone");
+        const mine = (await appApi("GET", "/market/mine", { token: trail.mia.token })).json.listings.find((l) => l.id === listing.id);
+        assert.deepEqual([mine.own.status, mine.commitments], ["active", []], "Mia's listing is on sale again, with no buyer");
+        const contact = await appApi("POST", `/market/listings/${listing.id}/contact`, { token: trail.mia.token });
+        assert.deepEqual([contact.status, contact.json], [404, { error: "not_found" }], "nobody's email to give");
+        const left = (await db.query(
+          `SELECT (SELECT count(*) FROM market_members WHERE player_id = $1)::int AS members, (SELECT count(*) FROM market_questions WHERE asker_id = $1)::int AS questions,
+                  (SELECT count(*) FROM market_commitments WHERE buyer_id = $1)::int AS commitments, (SELECT count(*) FROM market_notices WHERE player_id = $1)::int AS notices`,
+          [leaverId],
+        )).rows[0];
+        assert.deepEqual(left, { members: 0, questions: 0, commitments: 0, notices: 0 });
+        assert.equal(await reveals(), logged, "the contact log keeps its rows (ids only)");
+      },
+    };
+  }
+
+  test("API30 · deleting the account in the app takes its Social and Marketplace data with it: posts, comments, follows, the profile, questions, commitments and the membership", async () => {
     const trail = await socialTrail(`social.leaver.app.${Date.now()}@e2e.test`, "Leaver App");
     try {
+      const market = await marketTrail(trail, "Leaver App", { confirmed: true });
       const done = await appApi("POST", "/account/delete", { token: trail.leaver.token, body: { confirm: "DELETE" } });
       assert.deepEqual([done.status, done.json], [200, { ok: true }]);
       assert.equal((await appApi("GET", "/auth/session", { token: trail.leaver.token })).status, 401, "the old token is dead");
       await trail.gone();
+      await market.gone();
     } finally {
       await trail.close();
     }
   });
 
-  test("API31 · deleting the account on the website takes its Social data with it too, and clears the cookie", async () => {
+  test("API31 · deleting the account on the website takes its Social and Marketplace data with it too, and clears the cookie; a seller whose listing photo can't be removed keeps everything (500 delete_failed)", async () => {
     const trail = await socialTrail(`social.leaver.web.${Date.now()}@e2e.test`, "Leaver Web");
+    const sellerEmail = `market.seller.web.${Date.now()}@e2e.test`;
+    const seller = await signedIn(sellerEmail);
     try {
-      const r = await fetch(`${base()}/api/profile/delete`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Cookie: `tw_player=${trail.leaver.token}` },
-        body: JSON.stringify({ confirm: "DELETE" }),
-      });
+      const market = await marketTrail(trail, "Leaver Web", { confirmed: false });
+      const remove = (token) =>
+        fetch(`${base()}/api/profile/delete`, { method: "POST", headers: { "Content-Type": "application/json", Cookie: `tw_player=${token}` }, body: JSON.stringify({ confirm: "DELETE" }) });
+      const r = await remove(trail.leaver.token);
       assert.equal(r.status, 200, await r.clone().text());
       assert.match(r.headers.get("set-cookie") ?? "", /tw_player=;|tw_player=deleted|Max-Age=0|Expires=Thu, 01 Jan 1970/i, "the cookie is cleared");
       await trail.gone();
+      await market.gone();
+
+      // The harness has no photo store, so a seller's listing photo can't be removed: the Marketplace's part fails
+      // first, and nothing is deleted. The person is still signed in and the listing is still for sale.
+      const listing = await marketList(seller.token, sellerEmail, { sellerName: "Stuck Seller" });
+      const refused = await remove(seller.token);
+      assert.deepEqual([refused.status, await refused.json(), refused.headers.get("set-cookie")], [500, { error: "delete_failed" }, null]);
+      assert.equal((await appApi("GET", "/auth/session", { token: seller.token })).status, 200, "still signed in");
+      const seen = await appApi("GET", `/market/listings/${listing.id}`, { token: trail.mia.token });
+      assert.deepEqual([seen.status, seen.json.listing?.seller?.displayName], [200, "Stuck Seller"]);
     } finally {
       await trail.close();
+      await seller.context.close();
     }
   });
 

@@ -1,6 +1,7 @@
 import { arenaExport } from "./arena-db";
 import { sql } from "./database";
 import type { Player } from "./player-db";
+import { exportMarket, type MarketExport } from "./marketplace/data-rights";
 import { exportSocial, type SocialExport } from "./social/data-rights";
 
 // Everything the club holds about a player, for "Download my data". Tables
@@ -22,6 +23,16 @@ async function rowsOrEmpty(query: string, params: unknown[]): Promise<Record<str
 async function socialOrNull(playerId: number): Promise<SocialExport | null> {
   try {
     return await exportSocial(sql, playerId);
+  } catch (err) {
+    if ((err as { code?: string }).code === "42P01") return null;
+    throw err;
+  }
+}
+
+/** Their Marketplace data (lib/marketplace/data-rights.ts), or null where the Marketplace's tables aren't set up. */
+async function marketOrNull(playerId: number): Promise<MarketExport | null> {
+  try {
+    return await exportMarket(sql, playerId);
   } catch (err) {
     if ((err as { code?: string }).code === "42P01") return null;
     throw err;
@@ -96,5 +107,7 @@ export async function collectPlayerData(player: Player): Promise<Record<string, 
     challenges: await arenaExport(player.id).catch(() => null),
     // Their own profile, posts, comments, follows, blocks and reports; nothing anyone else wrote.
     social: await socialOrNull(player.id),
+    // Their own listings, questions, answers, commitments, contact log and notices; nothing anyone else wrote.
+    marketplace: await marketOrNull(player.id),
   };
 }

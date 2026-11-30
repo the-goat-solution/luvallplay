@@ -98,14 +98,17 @@ export function useClubConfigs(clubs: readonly Club[] | null): (ClubConfig | nul
 }
 
 /**
- * Whether one of the person's clubs has Social on (its config lists the
- * module): the lazy Social pieces (Home's card, Settings' part, the Arena's
- * line) fetch their code only then, so nobody else downloads it.
+ * Whether one of the person's clubs has `module` on (its config lists it):
+ * the lazy Social pieces (Home's card, Settings' part, the Arena's line) and
+ * the Marketplace's (Home's "From players", My profile's "My listings")
+ * fetch their code only then, so nobody else downloads it.
  */
-export function useAnySocialClub(): boolean {
+export function useAnyClubWith(module: "social" | "marketplace"): boolean {
   const clubs = useClubs().data?.clubs ?? null;
-  return useClubConfigs(clubs).some((c) => !!c?.modules.includes("social"));
+  return useClubConfigs(clubs).some((c) => !!c?.modules.includes(module));
 }
+
+export const useAnySocialClub = (): boolean => useAnyClubWith("social");
 
 /** The same, and whether one of them couldn't be read (so a screen waiting on them can say so, not wait for ever). */
 export function useClubConfigStates(clubs: readonly Club[] | null): { configs: (ClubConfig | null)[]; failed: boolean; retry: () => void } {

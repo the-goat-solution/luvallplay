@@ -505,6 +505,7 @@ export const vi: Messages<AppKey> = {
   nav_home: "Trang chủ",
   nav_profile: "Hồ sơ của tôi",
   nav_community: "Bảng tin câu lạc bộ",
+  nav_market: "Chợ",
   greet_morning: "Chào buổi sáng, {name}",
   greet_afternoon: "Chào buổi chiều, {name}",
   greet_evening: "Chào buổi tối, {name}",

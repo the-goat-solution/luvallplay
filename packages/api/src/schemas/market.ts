@@ -51,6 +51,12 @@ export const marketMeResponse = z.object({
   }),
   categories: z.array(z.string()),
   conditions: z.array(z.string()),
+  /**
+   * How the app uploads a listing photo to the photo store (market.photoUpload): with a client token
+   * or a presigned URL, as the store is set up; null when no store is connected (no new photos).
+   * Left out by older servers.
+   */
+  uploadMode: z.enum(["token", "presigned"]).nullable().optional(),
 });
 
 /**

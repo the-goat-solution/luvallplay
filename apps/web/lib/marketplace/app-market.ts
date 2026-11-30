@@ -20,6 +20,7 @@ import { CATEGORIES, CONDITIONS, MARKET_LIMITS, MARKET_RULES_VERSION } from "@lu
 import { type AccessAsk, AppApiError, type AppSession, fail } from "../app-api";
 import { sql } from "../database";
 import type { Player } from "../player-db";
+import { publicBlobUploadMode } from "../public-blob.ts";
 import { registerSocialPhoto, socialPhotoUploadAnswer } from "../social/photos.ts";
 import { browse, getListing, type BrowseQuery } from "./browse.ts";
 import { commit, confirmBuyer, declineBuyer, releaseBuyer, withdraw } from "./commitments.ts";
@@ -89,6 +90,8 @@ export async function marketMe(access: MarketAccess, player: Player) {
     limits: { ...MARKET_LIMITS, title: [...MARKET_LIMITS.title], photos: [...MARKET_LIMITS.photos], displayName: MARKET_NAME_MAX },
     categories: [...CATEGORIES],
     conditions: [...CONDITIONS],
+    // The app's photo picker needs the store's handshake flavour, as the Gallery learns it from photos.list.
+    uploadMode: publicBlobUploadMode(),
   };
 }
 

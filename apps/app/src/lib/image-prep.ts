@@ -56,3 +56,18 @@ export async function preparePhoto(file: File): Promise<PreparedPhoto> {
     bitmap.close();
   }
 }
+
+/**
+ * A listing's photo (the Marketplace keeps one file a photo): the ~1600px
+ * display copy only, drawn afresh, so nothing of the original's metadata
+ * (GPS location included) goes with it.
+ */
+export async function prepareListingPhoto(file: File): Promise<{ blob: Blob; width: number; height: number }> {
+  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+  try {
+    const canvas = draw(bitmap, 1600);
+    return { blob: await encode(canvas), width: canvas.width, height: canvas.height };
+  } finally {
+    bitmap.close();
+  }
+}

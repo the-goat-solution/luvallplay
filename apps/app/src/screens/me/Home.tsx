@@ -33,6 +33,7 @@ import { MessagesCard } from "./Inbox.tsx";
 import { WelcomeNotice } from "./Welcome.tsx";
 import { ShopStrip } from "../shop/ShopStrip.tsx";
 import { LazyFeedPreview } from "../social/LazyFeedPreview.tsx";
+import { LazyMarketPreview } from "../market/LazyMarketPreview.tsx";
 
 type T = ReturnType<typeof useT>;
 type Loaded = { club: Club; config: ClubConfig | null; me: Me };
@@ -157,8 +158,9 @@ export function AllClubsHome({ clubs }: { clubs: Club[] }) {
           shop={<ShopStrip clubs={area} />}
         />
       </HomeArea>
-      {/* Marketplace Task 7: MarketPreview ("From players") goes here, for people with access. */}
-      <HomeArea kind="across">{null}</HomeArea>
+      {/* "Across Luvallplay": From players (the Marketplace), after the club area and its shop; it brings
+          its own area, so without the Marketplace there is none (screens/market/LazyMarketPreview.tsx). */}
+      <LazyMarketPreview />
     </section>
   );
 }

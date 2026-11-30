@@ -80,6 +80,10 @@ before(async () => {
   browser = await chromium.launch();
   db = new pg.Client({ connectionString: env.dbUrl });
   await db.connect();
+  // The Marketplace is a hidden module: the harness writes club 1's row on (for the web journeys), and here
+  // it starts off, as for every club outside the pilot list, so Home is what most people see. The
+  // Marketplace's own journeys (APP71–APP75) switch it on and back off.
+  await db.query(`UPDATE tenant_modules SET enabled = FALSE WHERE tenant_id = 1 AND module_id = 'marketplace'`);
 });
 
 after(async () => {
@@ -4504,5 +4508,495 @@ describe("APP · the club feed (Social)", () => {
       await db.query(`DELETE FROM player_settings WHERE key = 'database_copy'`);
     }
     assert.equal((await db.query(`SELECT count(*)::int AS n FROM players WHERE email LIKE '%@review.example'`)).rows[0].n, 0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The Marketplace (Marketplace plan, Task 7a). It starts off for club 1 here
+// (see before()); each journey switches it on and back off. The harness has
+// no photo store: APP71 stands in for the store's handshake and upload API
+// (as APP41 does for My photos) and for market.photoAdd, which writes the
+// approved photo row the upload and the image check would leave (as the web
+// journeys API33–API38 do); the other journeys write their listings' photo
+// rows straight into player_photos. Pictures from the store are served a
+// small PNG, so the tiles show one.
+// ---------------------------------------------------------------------------
+
+describe("APP · the Marketplace", () => {
+  const RULES = "2026-12";
+  const STORE = "https://e2estore.public.blob.vercel-storage.com";
+  const idOf = async (email) => (await db.query(`SELECT id FROM players WHERE email = $1 AND deleted_at IS NULL`, [email])).rows[0].id;
+  const call = async (method, p, token, body) => {
+    const r = await fetch(`${api}${p}`, { method, headers: { Authorization: `Bearer ${token}`, ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    return { status: r.status, json: await r.json().catch(() => ({})), headers: r.headers };
+  };
+  const marketOn = (on) => db.query(`UPDATE tenant_modules SET enabled = $1 WHERE tenant_id = 1 AND module_id = 'marketplace'`, [on]);
+  /** Nothing of these people's Marketplace left from an earlier journey (or run). */
+  const resetMarket = async (emails) => {
+    const ids = (await db.query(`SELECT id FROM players WHERE email = ANY($1)`, [emails])).rows.map((r) => r.id);
+    const listings = (await db.query(`SELECT id FROM market_listings WHERE seller_player_id = ANY($1)`, [ids])).rows.map((r) => r.id);
+    await db.query(`DELETE FROM market_notices WHERE player_id = ANY($1) OR listing_id = ANY($2)`, [ids, listings]);
+    await db.query(`DELETE FROM market_commitments WHERE buyer_id = ANY($1) OR listing_id = ANY($2)`, [ids, listings]);
+    await db.query(`DELETE FROM market_questions WHERE asker_id = ANY($1) OR listing_id = ANY($2)`, [ids, listings]);
+    await db.query(`DELETE FROM market_listings WHERE id = ANY($1)`, [listings]);
+    await db.query(`DELETE FROM player_photos WHERE player_id = ANY($1) AND purpose = 'market'`, [ids]);
+    await db.query(`DELETE FROM market_members WHERE player_id = ANY($1)`, [ids]);
+    await db.query(`DELETE FROM user_blocks WHERE blocker_id = ANY($1) OR blocked_id = ANY($1)`, [ids]);
+  };
+  const joinAs = async (token, name) => {
+    const r = await call("POST", "/market/me", token, { adultConfirmed: true, rulesVersion: RULES, displayName: name });
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    return r.json.member;
+  };
+  let photos = 0;
+  /** An approved listing photo of this person's in club 1, as the upload and the image check leave it. */
+  const photoRow = async (email) => {
+    const url = `${STORE}/market-photos/${await idOf(email)}/${Date.now()}-${++photos}.webp`;
+    return (await db.query(`INSERT INTO player_photos (tenant_id, player_id, purpose, status, original_url, display_url, thumb_url, width, height, bytes) SELECT 1, id, 'market', 'approved', $1, $1, $1, 800, 800, 1000 FROM players WHERE email = $2 RETURNING id`, [url, email])).rows[0].id;
+  };
+  const listAs = async (token, email, body = {}) => {
+    const r = await call("POST", "/market/listings", token, { clubId: 1, title: "Yonex Astrox 88D, 4U, restrung in October", description: "Light scuffs on the frame. Grip replaced last month.", priceMinor: 15000, category: "racquets", condition: "good", sport: "badminton", city: "Hamilton", photoIds: [await photoRow(email)], ...body });
+    assert.equal(r.status, 201, JSON.stringify(r.json));
+    return r.json.listing;
+  };
+  /** The store's pictures, as a small green square (the page's own CSP is untouched: it allows https images). */
+  const servePictures = async (context) => {
+    const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEklEQVR4nGNgaGBgYGBgYGAAAAkqAQGnxfoVAAAAAElFTkSuQmCC", "base64");
+    await context.route(`${STORE}/**`, (route) => route.fulfill({ status: 200, headers: { "content-type": "image/png", "access-control-allow-origin": "*" }, body: png }));
+  };
+  const READY = '[data-screen="nav_market"][data-state="ready"]';
+  const marketRequests = (page) => {
+    const asked = [];
+    page.on("request", (r) => {
+      if (/\/api\/v1\/app\/market\//.test(r.url())) asked.push(`${r.method()} ${new URL(r.url()).pathname}`);
+    });
+    return asked;
+  };
+
+  test("APP71 · join from Home's \"From players\" card (18+ and the rules can't be skipped), then list with two photos: uploaded to the store and checked, the draft kept through a reload, a phone number refused under the title", async () => {
+    await resetMarket([PEOPLE.member.email]);
+    await marketOn(true);
+    const { context } = await signedIn(PEOPLE.member.email);
+    const miaId = await idOf(PEOPLE.member.email);
+    try {
+      // A store connected (stood in for): market.me says how to upload, the handshake, the store's upload API, and registering.
+      const handshakes = [];
+      const added = [];
+      const cors = { ...CORS, "access-control-allow-methods": "GET, POST, DELETE, OPTIONS" };
+      await context.route(`${api}/market/me`, async (route) => {
+        if (route.request().method() !== "GET") return route.fallback();
+        const response = await route.fetch();
+        const json = await response.json();
+        return route.fulfill({ response, json: { ...json, uploadMode: "token" } });
+      });
+      await context.route(`${api}/market/clubs/1/photos/upload`, async (route) => {
+        const r = route.request();
+        if (r.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+        handshakes.push({ body: r.postDataJSON(), auth: r.headers()["authorization"] });
+        return route.fulfill({ status: 200, headers: { ...cors, "content-type": "application/json" }, body: JSON.stringify({ type: "blob.generate-client-token", clientToken: "vercel_blob_client_e2estore_dGVzdA" }) });
+      });
+      await context.route("https://vercel.com/api/blob/**", async (route) => {
+        const r = route.request();
+        const open = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "PUT, POST, OPTIONS", "access-control-expose-headers": "*" };
+        if (r.method() === "OPTIONS") return route.fulfill({ status: 204, headers: open });
+        const pathname = new URL(r.url()).searchParams.get("pathname");
+        const url = `${STORE}/${pathname}`;
+        return route.fulfill({ status: 200, headers: { ...open, "content-type": "application/json" }, body: JSON.stringify({ url, downloadUrl: `${url}?download=1`, pathname, contentType: "image/webp", contentDisposition: "inline" }) });
+      });
+      await context.route(`${api}/market/clubs/1/photos`, async (route) => {
+        const r = route.request();
+        if (r.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+        const body = r.postDataJSON();
+        added.push(body);
+        const id = (await db.query(`INSERT INTO player_photos (tenant_id, player_id, purpose, status, original_url, display_url, thumb_url, width, height, bytes) VALUES (1, $1, 'market', 'approved', $2, $2, $2, $3, $4, $5) RETURNING id`, [miaId, body.url, body.width, body.height, body.bytes])).rows[0].id;
+        return route.fulfill({ status: 200, headers: { ...cors, "content-type": "application/json" }, body: JSON.stringify({ id, status: "approved" }) });
+      });
+      await servePictures(context);
+
+      const page = await context.newPage();
+      const problems = watch(page);
+      await page.goto(`${APP}/home`);
+      await page.waitForSelector(ME_READY);
+      // Across Luvallplay, after the club area: one sentence and Join.
+      const across = page.getByRole("region", { name: "Across Luvallplay" });
+      const card = across.getByTestId("market-preview");
+      await card.getByRole("heading", { name: "From players" }).waitFor();
+      assert.equal(await page.evaluate(() => [...document.querySelectorAll(".home-area")].map((a) => a.classList.contains("home-area-across")).join()), "false,true", "after the club area");
+      await card.getByRole("link", { name: "Join the Marketplace" }).click();
+      await page.waitForURL(`${APP}/market/join`);
+      await page.getByRole("heading", { name: "Join the Marketplace" }).waitFor();
+      assert.equal(await page.title(), "Marketplace · Three Wolves Badminton Club · Luvallplay");
+      await page.getByLabel("Your name on the Marketplace").fill("Racquet Rae");
+      await page.getByRole("button", { name: "Join", exact: true }).click();
+      await page.getByRole("alert").filter({ hasText: "Tick the box to confirm you're 18 or older." }).waitFor();
+      await page.getByLabel("I'm 18 or older.").check();
+      await page.getByRole("button", { name: "Join", exact: true }).click();
+      await page.getByRole("alert").filter({ hasText: "Tick the box to agree to the Marketplace rules." }).waitFor();
+      // The rules open without leaving the form, and agreeing there ticks the box.
+      await page.getByRole("button", { name: "Read the Marketplace rules" }).click();
+      const rules = page.getByRole("dialog", { name: "Marketplace rules" });
+      await rules.getByRole("heading", { name: "Contact details stay out" }).waitFor();
+      await rules.getByRole("button", { name: "I agree to the Marketplace rules." }).click();
+      assert.equal(await page.getByLabel("I agree to the Marketplace rules.").isChecked(), true);
+      assert.equal(await page.getByLabel("Your name on the Marketplace").inputValue(), "Racquet Rae", "the form kept what was typed");
+      await page.getByRole("button", { name: "Join", exact: true }).click();
+      await page.waitForURL(`${APP}/market`);
+      const member = (await db.query(`SELECT display_name, rules_version FROM market_members WHERE player_id = $1`, [miaId])).rows[0];
+      assert.deepEqual([member.display_name, member.rules_version], ["Racquet Rae", RULES]);
+
+      // Sell something: the rules line first, photos first.
+      await page.getByRole("link", { name: "Sell something" }).click();
+      await page.waitForURL(`${APP}/market/new`);
+      await page.getByTestId("form-rules").filter({ hasText: "No phone numbers, emails or links. Buyers ask questions here." }).waitFor();
+      const picture = Buffer.from(
+        await page.evaluate(() => {
+          const c = document.createElement("canvas");
+          c.width = 120;
+          c.height = 90;
+          const x = c.getContext("2d");
+          x.fillStyle = "#284";
+          x.fillRect(0, 0, 120, 90);
+          return c.toDataURL("image/png").split(",")[1];
+        }),
+        "base64",
+      );
+      await page.getByTestId("market-photo-library").setInputFiles([
+        { name: "racquet-front.png", mimeType: "image/png", buffer: picture },
+        { name: "racquet-grip.png", mimeType: "image/png", buffer: picture },
+      ]);
+      await page.waitForFunction(() => document.querySelectorAll('.market-form-photo[data-state="approved"]').length === 2);
+      assert.equal(handshakes.length, 2, "one file a photo");
+      assert.ok(handshakes.every((h) => /^Bearer /.test(h.auth ?? "") && h.body.payload.pathname.startsWith(`market-photos/${miaId}/`)), "into the person's own folder, with the session");
+      assert.deepEqual(added.map((a) => [a.width, a.height]), [[120, 90], [120, 90]]);
+      await page.getByText("Cover", { exact: true }).waitFor();
+
+      await page.getByLabel("Title").fill("Call me on 021 555 0100");
+      await page.getByLabel("Price (NZD)").fill("150");
+      await page.getByLabel("Category").selectOption("racquets");
+      await page.getByLabel("Condition").selectOption("good");
+      await page.getByLabel("Town or city").fill("Hamilton");
+      await page.getByLabel("Description").fill("Restrung in October. Light scuffs on the frame.");
+      // Kept on the phone: a reload (or the app closing) loses nothing, photos included.
+      await page.waitForTimeout(300);
+      await page.reload();
+      await page.getByLabel("Title").waitFor();
+      assert.equal(await page.getByLabel("Title").inputValue(), "Call me on 021 555 0100");
+      assert.equal(await page.locator('.market-form-photo[data-state="approved"]').count(), 2);
+      await page.getByRole("button", { name: "List it" }).click();
+      // The server's refusal, under the title it belongs to.
+      const titleHint = page.getByLabel("Title");
+      await page.getByRole("alert").filter({ hasText: "Keep contact details out of the listing" }).waitFor();
+      assert.equal(await titleHint.getAttribute("aria-invalid"), "true");
+      await titleHint.fill("Yonex Astrox 88D, 4U, restrung in October");
+      await page.getByRole("button", { name: "List it" }).click();
+      await page.waitForURL(/\/market\/\d+$/);
+      await page.waitForSelector(READY);
+      await page.getByRole("heading", { name: "Yonex Astrox 88D, 4U, restrung in October" }).waitFor();
+      await page.getByText("$150", { exact: true }).first().waitFor();
+      await page.getByTestId("market-own").getByText("For sale").waitFor();
+      const id = Number(page.url().split("/").pop());
+      const row = (await db.query(`SELECT seller_club_id, price_minor, city FROM market_listings WHERE id = $1`, [id])).rows[0];
+      assert.deepEqual([row.seller_club_id, row.price_minor, row.city], [null, 15000, "Hamilton"]);
+      const order = (await db.query(`SELECT p.display_url FROM market_listing_photos lp JOIN player_photos p ON p.id = lp.photo_id WHERE lp.listing_id = $1 ORDER BY lp.position`, [id])).rows.map((r) => r.display_url);
+      assert.deepEqual(order, added.map((a) => a.url), "two photos, in the order chosen");
+      assert.deepEqual(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("lp.market.draft."))), [], "the draft is gone once listed");
+
+      // Home's card now shows it.
+      await page.goto(`${APP}/home`);
+      await page.waitForSelector(ME_READY);
+      await page.getByTestId("market-preview").locator(`a[data-listing="${id}"]`).waitFor();
+      assert.deepEqual(problems.filter((p) => !/Failed to load resource/i.test(p)), []);
+    } finally {
+      await marketOn(false);
+      await context.close();
+    }
+  });
+
+  test("APP72 · browse, filter and search; open a listing (the unverified-seller notice, the seller's Marketplace name); ask in public (contact details refused); the seller answers; the asker is told; report a listing in two taps", async () => {
+    await resetMarket([PEOPLE.member.email, PEOPLE.player.email]);
+    await marketOn(true);
+    const mia = await signedIn(PEOPLE.member.email);
+    const pete = await signedIn(PEOPLE.player.email);
+    try {
+      await joinAs(mia.token, "Racquet Rae");
+      await joinAs(pete.token, "Pete Buys");
+      const racquet = await listAs(mia.token, PEOPLE.member.email);
+      const shoes = await listAs(mia.token, PEOPLE.member.email, { title: "Court shoes, size 42, worn twice", category: "shoes", condition: "like_new", priceMinor: 4000, description: "Too small for me." });
+      await servePictures(pete.context);
+      const page = await pete.context.newPage();
+      const problems = watch(page);
+      await page.goto(`${APP}/market`);
+      await page.waitForSelector(READY);
+      const tile = (l) => page.locator(`.market-grid a[data-listing="${l.id}"]`);
+      await tile(racquet).waitFor();
+      await tile(shoes).waitFor();
+      // Price first, then title, then town.
+      assert.deepEqual((await tile(racquet).innerText()).split("\n").map((s) => s.trim()).filter(Boolean), ["$150", racquet.title, "Hamilton"]);
+
+      // Filters: a category with nothing in it says so and offers one button; the address keeps them.
+      await page.getByRole("group", { name: "Category" }).getByRole("button", { name: "Bags" }).click();
+      await page.getByTestId("market-empty").getByRole("heading", { name: "Nothing listed near you yet" }).waitFor();
+      await page.getByTestId("market-empty").getByRole("link", { name: "List something" }).waitFor();
+      assert.match(page.url(), /category=bags/);
+      await page.getByRole("group", { name: "Category" }).getByRole("button", { name: "Racquets" }).click();
+      await tile(racquet).waitFor();
+      assert.equal(await tile(shoes).count(), 0);
+      await page.getByRole("group", { name: "Category" }).getByRole("button", { name: "Everything" }).click();
+      await page.getByLabel("Search listings").fill("size 42");
+      await page.getByRole("button", { name: "Search", exact: true }).click();
+      await tile(shoes).waitFor();
+      await tile(racquet).waitFor({ state: "detached" });
+      await page.getByLabel("Search listings").fill("áo");
+      await page.getByRole("button", { name: "Search", exact: true }).click();
+      await page.getByTestId("market-empty").getByText("Words of three letters or more.").waitFor();
+
+      // The listing: the notice, the seller by their Marketplace name only.
+      await page.goto(`${APP}/market/${racquet.id}`);
+      await page.waitForSelector(READY);
+      await page.getByTestId("market-unverified").filter({ hasText: "Luvallplay doesn't check sellers or items. Meet in a public place and check the item before you pay." }).waitFor();
+      await page.getByText("Sold by Racquet Rae").waitFor();
+      assert.equal(await page.getByText(PEOPLE.member.email).count(), 0);
+      assert.equal(await page.getByText("Mia Member").count(), 0);
+
+      // Asking in public.
+      const ask = page.getByLabel("Ask the seller");
+      await ask.fill("Message me on zalo please");
+      await page.getByRole("button", { name: "Ask", exact: true }).click();
+      await page.getByRole("alert").filter({ hasText: "Keep contact details out of the listing" }).waitFor();
+      await ask.fill("Is the grip original?");
+      await page.getByRole("button", { name: "Ask", exact: true }).click();
+      await page.getByRole("status").filter({ hasText: "Asked. The answer will show here." }).waitFor();
+      const q = page.locator(".market-q", { hasText: "Is the grip original?" });
+      await q.getByText("Pete Buys asked").waitFor();
+
+      // The seller answers on her own listing's page.
+      const sellerPage = await mia.context.newPage();
+      await sellerPage.goto(`${APP}/market/${racquet.id}`);
+      await sellerPage.waitForSelector(READY);
+      const theirs = sellerPage.locator(".market-q", { hasText: "Is the grip original?" });
+      await theirs.getByLabel("Your answer").fill("Yes, the original Yonex grip.");
+      await theirs.getByRole("button", { name: "Answer", exact: true }).click();
+      await theirs.getByText("Yes, the original Yonex grip.").waitFor();
+
+      // The asker sees it, and My listings says so.
+      await page.reload();
+      await page.waitForSelector(READY);
+      await q.getByText("Yes, the original Yonex grip.").waitFor();
+      await page.goto(`${APP}/market/mine`);
+      await page.getByRole("link", { name: `Your question about ${racquet.title} has an answer` }).waitFor();
+
+      // Report the listing: the menu, a reason, send.
+      await page.goto(`${APP}/market/${shoes.id}`);
+      await page.waitForSelector(READY);
+      await page.locator(".market-detail-head").getByRole("button", { name: "More actions" }).click();
+      await page.getByRole("menuitem", { name: "Report listing" }).click();
+      const sheet = page.getByRole("dialog", { name: "Report this listing" });
+      await sheet.getByRole("button", { name: "Selling something that isn't allowed" }).click();
+      await sheet.getByRole("button", { name: "Send report" }).click();
+      await sheet.getByRole("status").waitFor();
+      const report = (await db.query(`SELECT reason FROM content_reports WHERE target_type = 'listing' AND target_id = $1`, [String(shoes.id)])).rows;
+      assert.deepEqual(report.map((r) => r.reason), ["prohibited_item"]);
+      await sheet.getByRole("button", { name: "Close" }).click();
+      assert.deepEqual(problems.filter((p) => !/Failed to load resource/i.test(p)), []);
+    } finally {
+      await db.query(`DELETE FROM content_reports WHERE target_type IN ('listing', 'question', 'answer')`);
+      await marketOn(false);
+      await mia.context.close();
+      await pete.context.close();
+    }
+  });
+
+  test("APP73 · \"I want to buy\" says the email sentence first and sends consent; the seller accepts in My listings; \"Contact seller\" gives a mailto: link to the seller, and the seller's \"Contact buyer\" one to the buyer; blocking from the menu by Marketplace id", async () => {
+    await resetMarket([PEOPLE.member.email, PEOPLE.player.email, PEOPLE.coach.email]);
+    await marketOn(true);
+    const mia = await signedIn(PEOPLE.member.email);
+    const pete = await signedIn(PEOPLE.player.email);
+    const cora = await signedIn(PEOPLE.coach.email);
+    try {
+      await joinAs(mia.token, "Racquet Rae");
+      await joinAs(pete.token, "Pete Buys");
+      const sellerOf = await joinAs(cora.token, "Cora Sells");
+      const listing = await listAs(mia.token, PEOPLE.member.email, { title: "Yonex bag & a tube of shuttles", category: "bags", priceMinor: 6000 });
+      const page = await pete.context.newPage();
+      const problems = watch(page);
+      await page.goto(`${APP}/market/${listing.id}`);
+      await page.waitForSelector(READY);
+      await page.getByRole("button", { name: "I want to buy" }).click();
+      const dialog = page.getByRole("dialog", { name: `Ask to buy ${listing.title}?` });
+      await dialog.getByTestId("commit-email").filter({ hasText: "If the seller accepts, they'll get your email address, and you'll get theirs." }).waitFor();
+      const sent = page.waitForRequest((r) => r.url().endsWith(`/market/listings/${listing.id}/commitments`) && r.method() === "POST");
+      await dialog.getByRole("button", { name: "Send my request" }).click();
+      assert.deepEqual((await sent).postDataJSON(), { termsVersion: listing.termsVersion, consentToShareEmail: true });
+      await page.getByText("Waiting for the seller").waitFor();
+      const commitment = (await db.query(`SELECT state, email_share_consented_at IS NOT NULL AS consent FROM market_commitments WHERE listing_id = $1`, [listing.id])).rows[0];
+      assert.deepEqual(commitment, { state: "requested", consent: true });
+
+      // The seller accepts in My listings.
+      const sellerPage = await mia.context.newPage();
+      await sellerPage.goto(`${APP}/market/mine`);
+      await sellerPage.waitForSelector(READY);
+      const card = sellerPage.locator(`article[data-listing="${listing.id}"]`);
+      const buyer = card.locator(".market-buyer", { hasText: "Pete Buys" });
+      await buyer.getByText("Wants to buy").waitFor();
+      await buyer.getByRole("button", { name: "Accept" }).click();
+      await sellerPage.getByRole("dialog").getByRole("button", { name: "Accept" }).click();
+      await sellerPage.getByRole("status").filter({ hasText: "Buyer accepted. You can now write to each other." }).waitFor();
+      await card.getByText("Reserved").waitFor();
+
+      // The buyer: Contact seller, a mailto: built in the app (each part encoded).
+      await page.reload();
+      await page.waitForSelector(READY);
+      await page.getByRole("button", { name: "Contact seller" }).click();
+      const write = page.getByTestId("market-contact").getByRole("link", { name: "Write to Racquet Rae" });
+      await write.waitFor();
+      assert.equal(await write.getAttribute("href"), `mailto:${PEOPLE.member.email}?subject=${encodeURIComponent(`About your listing: ${listing.title}`)}`);
+      assert.ok(!(await write.getAttribute("href")).includes("&"), "a title's & can't add a field");
+
+      // The seller: Contact buyer from the listing.
+      await sellerPage.goto(`${APP}/market/${listing.id}`);
+      await sellerPage.waitForSelector(READY);
+      await sellerPage.getByTestId("market-own").getByRole("button", { name: "Contact buyer" }).click();
+      const toBuyer = sellerPage.getByTestId("market-contact").getByRole("link", { name: "Write to Pete Buys" });
+      await toBuyer.waitFor();
+      assert.match(await toBuyer.getAttribute("href"), new RegExp(`^mailto:${PEOPLE.player.email.replace(".", "\\.")}\\?subject=About%20my%20listing`));
+      const reveals = (await db.query(`SELECT count(*)::int AS n FROM market_contact_reveals WHERE listing_id = $1`, [listing.id])).rows[0].n;
+      assert.equal(reveals, 2, "every reveal is logged");
+
+      // Blocking from a listing's menu, by the seller's Marketplace id (Pete has Social too, but Cora is blocked as a Marketplace member).
+      const coras = await listAs(cora.token, PEOPLE.coach.email, { title: "Wilson tennis balls, 3 tubes", category: "balls_shuttles", priceMinor: 1500 });
+      await page.goto(`${APP}/market/${coras.id}`);
+      await page.waitForSelector(READY);
+      await page.locator(".market-detail-head").getByRole("button", { name: "More actions" }).click();
+      await page.getByRole("menuitem", { name: "Block Cora Sells" }).click();
+      await page.getByRole("dialog", { name: "Block Cora Sells?" }).getByRole("button", { name: "Block", exact: true }).click();
+      await page.getByRole("heading", { name: "You blocked Cora Sells." }).waitFor();
+      assert.equal(await page.evaluate(() => document.activeElement?.textContent), "You blocked Cora Sells.", "focus on what happened");
+      const blocked = (await db.query(`SELECT count(*)::int AS n FROM user_blocks WHERE blocker_id = $1 AND blocked_id = $2`, [await idOf(PEOPLE.player.email), await idOf(PEOPLE.coach.email)])).rows[0].n;
+      assert.equal(blocked, 1);
+      assert.equal(sellerOf.publicId.length > 0, true);
+      await page.goto(`${APP}/market`);
+      await page.waitForSelector(READY);
+      assert.equal(await page.locator(`a[data-listing="${coras.id}"]`).count(), 0, "her listings leave browse");
+      assert.deepEqual(problems.filter((p) => !/Failed to load resource/i.test(p)), []);
+    } finally {
+      await db.query(`DELETE FROM user_blocks WHERE blocker_id = $1`, [await idOf(PEOPLE.player.email)]);
+      await marketOn(false);
+      await mia.context.close();
+      await pete.context.close();
+      await cora.context.close();
+    }
+  });
+
+  test("APP74 · the Marketplace off for the club: no \"From players\", no Across Luvallplay, no My listings, none of its code downloaded, no Marketplace request, and every /market address lands on Home", async () => {
+    await marketOn(false);
+    const { context, token } = await signedIn(PEOPLE.member.email);
+    try {
+      const page = await context.newPage();
+      const problems = watch(page);
+      const asked = marketRequests(page);
+      const code = [];
+      page.on("request", (r) => {
+        if (/\/assets\/(MarketPreview|Page|Browse|ListingDetail|ListingForm|MyListings|JoinMarket|Entry|ListingCard)-[\w-]+\.js$/.test(r.url())) code.push(r.url());
+      });
+      await page.goto(`${APP}/home`);
+      await page.waitForSelector(ME_READY);
+      await page.locator(".home-area").first().waitFor();
+      assert.equal(await page.getByText("Across Luvallplay").count(), 0);
+      assert.equal(await page.getByText("From players").count(), 0);
+      assert.equal(await page.locator('a[href^="/market"]').count(), 0);
+      await page.goto(`${APP}/profile`);
+      await page.waitForSelector("text=Signed in as");
+      assert.equal(await page.getByText("My listings").count(), 0);
+      for (const path of ["/market", "/market/new", "/market/mine", "/market/join", "/market/42"]) {
+        await page.goto(`${APP}${path}`);
+        await page.waitForURL(`${APP}/home`);
+        await page.waitForSelector(ME_READY);
+      }
+      assert.deepEqual(asked, [], "no Marketplace request");
+      assert.deepEqual(code.filter((u) => !/\/Page-/.test(u)), [], "none of the Marketplace's screens downloaded");
+      // The server agrees.
+      assert.deepEqual(await call("GET", "/market/me", token).then((r) => [r.status, r.json]), [404, { error: "module_off" }]);
+      assert.deepEqual(problems.filter((p) => !/Failed to load resource/i.test(p)), []);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("APP75 · a club's own listing in the app (the app side of the plan's APP68, API38's web side): the Club badge and no unverified notice; commit; the owner accepts in Admin; \"Contact the club\" gives the club's address", async () => {
+    await resetMarket([PEOPLE.owner.email, PEOPLE.player.email]);
+    await marketOn(true);
+    const owner = await signedIn(PEOPLE.owner.email, { viewport: { width: 1200, height: 900 } });
+    const pete = await signedIn(PEOPLE.player.email);
+    const terms = (await db.query(`SELECT terms FROM tenants WHERE id = 1`)).rows[0].terms;
+    await db.query(`UPDATE tenants SET terms = terms || '{"contact_email": "club.desk@e2e.test"}'::jsonb WHERE id = 1`);
+    try {
+      const clubName = (await db.query(`SELECT name FROM tenants WHERE id = 1`)).rows[0].name;
+      const photoId = await photoRow(PEOPLE.owner.email);
+      // No run of digits in the title: seven or more read as a phone number.
+      const title = `Club shuttles, a tube of twelve (${randomBytes(3).toString("hex").replace(/\d/g, "x")})`;
+      // The owner lists it in Admin → Club listings (a fresh session: no code screen).
+      await owner.context.addCookies([{ name: "tw_player", value: owner.token, url: env.base }]);
+      const admin = await owner.context.newPage();
+      admin.on("dialog", (d) => d.accept());
+      assert.equal((await admin.goto(`${env.base}/admin/marketplace`)).status(), 200);
+      await admin.locator("nav a[href='/admin/marketplace']").first().waitFor();
+      await admin.waitForLoadState("networkidle");
+      await admin.locator("#new > summary").click();
+      const form = admin.locator("#new form");
+      await form.locator(`input[name=photo][value="${photoId}"]`).check();
+      await form.locator("input[name=title]").fill(title);
+      await form.locator("input[name=price]").fill("25");
+      await form.locator("select[name=category]").selectOption("balls_shuttles");
+      await form.locator("select[name=condition]").selectOption("new");
+      await form.locator("input[name=city]").fill("Hamilton");
+      await form.locator("textarea[name=description]").fill("Unused, from the club's own stock.");
+      await form.getByRole("button", { name: "List it" }).click();
+      await admin.getByText("Listed.", { exact: true }).waitFor();
+      const id = (await db.query(`SELECT id::int AS id FROM market_listings WHERE title = $1`, [title])).rows[0].id;
+
+      // The member: the Club badge on the tile and the page, the club named, no unverified notice; commits.
+      await joinAs(pete.token, "Pete Buys");
+      await servePictures(pete.context);
+      const page = await pete.context.newPage();
+      const problems = watch(page);
+      await page.goto(`${APP}/market`);
+      await page.waitForSelector(READY);
+      const tile = page.locator(`.market-grid a[data-listing="${id}"]`);
+      await tile.locator(".market-club-badge", { hasText: "Club" }).waitFor();
+      await tile.click();
+      await page.waitForSelector(READY);
+      await page.getByText(`Sold by ${clubName}`).waitFor();
+      await page.getByText("Listed by the club. You pay the club directly; nothing goes through Luvallplay.").waitFor();
+      assert.equal(await page.getByTestId("market-unverified").count(), 0, "no unverified-seller notice on a club's listing");
+      assert.equal(await page.getByRole("menuitem", { name: /^Block/ }).count(), 0);
+      await page.getByRole("button", { name: "I want to buy" }).click();
+      // A club's listing: the buyer's email goes to the club's owners and admins, and they get the club's address.
+      await page.getByRole("dialog").getByTestId("commit-email").filter({ hasText: "If the club accepts, its owners and admins get your email address, and you get the club's contact address." }).waitFor();
+      await page.getByRole("dialog").getByRole("button", { name: "Send my request" }).click();
+      await page.getByText("Waiting for the seller").waitFor();
+
+      // The owner accepts in Admin.
+      await admin.goto(`${env.base}/admin/marketplace`);
+      await admin.waitForLoadState("networkidle");
+      const row = admin.locator("tr", { hasText: title });
+      await row.getByText("Pete Buys").waitFor();
+      await row.getByRole("button", { name: "Confirm" }).click();
+      await admin.getByText("Buyer confirmed. They can now write to the club.").waitFor();
+
+      // The member's contact button gives the club's address and name, never a person's.
+      await page.reload();
+      await page.waitForSelector(READY);
+      await page.getByRole("button", { name: "Contact the club" }).click();
+      const write = page.getByTestId("market-contact").getByRole("link", { name: `Write to ${clubName}` });
+      await write.waitFor();
+      assert.match(await write.getAttribute("href"), /^mailto:club\.desk@e2e\.test\?subject=About%20your%20listing%3A%20Club%20shuttles/);
+      assert.equal(await page.getByText(PEOPLE.owner.email).count(), 0, "never the lister's own email");
+      assert.deepEqual(problems.filter((p) => !/Failed to load resource/i.test(p)), []);
+    } finally {
+      await db.query(`UPDATE tenants SET terms = $1::jsonb WHERE id = 1`, [JSON.stringify(terms)]);
+      await marketOn(false);
+      await owner.context.close();
+      await pete.context.close();
+    }
   });
 });

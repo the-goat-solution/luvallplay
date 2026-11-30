@@ -107,7 +107,8 @@ export function AllClubsHome({ clubs }: { clubs: Club[] }) {
   ];
 
   return (
-    <section className="screen stack" data-screen="nav_home" data-state="ready" data-home="clubs">
+    <section className="screen stack" data-screen="nav_home" data-state="ready" data-home="clubs" data-split="">
+      <div className="home-lead">
       <div className="home-top">
         <Greeting firstName={session.data?.player.firstName ?? all[0].me.player.firstName} />
         <Filter clubs={clubs} configs={configs} chosen={chosen} t={t} />
@@ -150,6 +151,7 @@ export function AllClubsHome({ clubs }: { clubs: Club[] }) {
         </NextUp>
       </Scoped>
       <QuickLinks items={shortcuts} />
+      </div>
       <HomeArea kind="club" clubs={area} look={look}>
         <AreaColumns
           compact={compact}

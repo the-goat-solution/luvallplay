@@ -115,14 +115,16 @@ function ClubHome() {
     ...(config?.modules.includes("social") ? [{ to: "/community", icon: "comment", label: t("nav_community") } as Shortcut] : []),
   ];
   return (
-    <section className="screen stack" data-screen="nav_home" data-state="ready">
-      <Greeting firstName={session.data?.player.firstName ?? data.player.firstName} />
-      {data.welcome && <WelcomeNotice firstName={data.player.firstName} />}
-      <NextUp day={next} membership={data.membership} stats={data.stats}>
-        {needsAttention(data.membership) && <MembershipAlert m={data.membership} inline />}
-        {!data.membership && data.join && <JoinLine join={data.join} />}
-      </NextUp>
-      <QuickLinks items={shortcuts} />
+    <section className="screen stack" data-screen="nav_home" data-state="ready" data-split="">
+      <div className="home-lead">
+        <Greeting firstName={session.data?.player.firstName ?? data.player.firstName} />
+        {data.welcome && <WelcomeNotice firstName={data.player.firstName} />}
+        <NextUp day={next} membership={data.membership} stats={data.stats}>
+          {needsAttention(data.membership) && <MembershipAlert m={data.membership} inline />}
+          {!data.membership && data.join && <JoinLine join={data.join} />}
+        </NextUp>
+        <QuickLinks items={shortcuts} />
+      </div>
       <HomeArea kind="club" clubs={clubs}>
         <AreaColumns
           compact={compact}

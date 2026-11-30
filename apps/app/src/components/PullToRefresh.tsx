@@ -66,6 +66,8 @@ function PullRing({ refreshing, label }: { refreshing: boolean; label: string })
           <circle className="ptr-fill" cx="12" cy="12" r="9" pathLength="1" />
         </svg>
       </div>
+      {/* The stretch past the bottom: a soft light along the edge that grows with it. */}
+      <div className="ptr-glow" aria-hidden="true" />
       <p className="visually-hidden" role="status">{refreshing ? label : ""}</p>
     </>
   );

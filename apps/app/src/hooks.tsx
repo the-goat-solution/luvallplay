@@ -9,7 +9,7 @@ import { langs, loadLang, pickLang, translator, type Lang, type T } from "./lib/
 import type { Prefs } from "./lib/store.ts";
 import { resolveMode, type Mode } from "./lib/theme.ts";
 import { withProductRules } from "./lib/modules.ts";
-import { navFor, windowClass, type NavKind, type WindowClass } from "./lib/window-class.ts";
+import { navEdge, navFor, parseSeat, windowClass, type NavKind, type WindowClass } from "./lib/window-class.ts";
 
 export type ClubConfig = ResponseOf<"clubs.config">;
 export type Club = ResponseOf<"clubs.list">["clubs"][number];
@@ -177,6 +177,11 @@ function folded(): boolean {
   return window.matchMedia?.("(horizontal-viewport-segments: 2)").matches === true || document.documentElement.getAttribute("data-fold") === "vertical";
 }
 
+/** Where the window sits on a Duo display, as the shell reported it (<html data-seat>, lib/native/status.ts); null elsewhere. */
+function seat() {
+  return parseSeat(document.documentElement.getAttribute("data-seat"));
+}
+
 /** The navigation for this window and screen (lib/window-class.ts navFor). */
 export function useNavKind(): NavKind {
   return useSyncExternalStore(
@@ -186,14 +191,26 @@ export function useNavKind(): NavKind {
       mq?.addEventListener?.("change", onChange);
       // The store app tells the page about the fold by setting data-fold on <html>.
       const watch = new MutationObserver(onChange);
-      watch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-fold"] });
+      watch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-fold", "data-seat"] });
       return () => {
         window.removeEventListener("resize", onChange);
         mq?.removeEventListener?.("change", onChange);
         watch.disconnect();
       };
     },
-    () => navFor(window.innerWidth, { width: window.screen?.width ?? 0, height: window.screen?.height ?? 0 }, { height: window.innerHeight, folded: folded() }),
+    () => navFor(window.innerWidth, { width: window.screen?.width ?? 0, height: window.screen?.height ?? 0 }, { height: window.innerHeight, folded: folded(), seat: seat() }),
+  );
+}
+
+/** The side bar's edge: leading for the leading half of a Duo's inner display, else trailing. */
+export function useNavEdge(): "start" | "end" {
+  return useSyncExternalStore(
+    (onChange) => {
+      const watch = new MutationObserver(onChange);
+      watch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-seat"] });
+      return () => watch.disconnect();
+    },
+    () => navEdge(seat()),
   );
 }
 

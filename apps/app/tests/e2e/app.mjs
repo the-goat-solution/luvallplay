@@ -3842,6 +3842,46 @@ describe("APP · iPhone Duo", () => {
     }
     assert.deepEqual(problems, []);
   });
+
+  test("APP-DUO-SEAT · the inner display held sideways, whole or shared: the bar on the trailing edge (the leading edge in the leading half), the book's first screen free of it, Home on both halves", async () => {
+    // The shell reports where the window sits (lib/native/status.ts sets <html data-seat>); here the page is told the same way.
+    const SEATS = [
+      { name: "whole, flat", seat: "inner-land-full", viewport: { width: 951, height: 669 }, edge: "end" },
+      { name: "the leading half (Split View)", seat: "inner-land-start", viewport: { width: 475, height: 669 }, edge: "start" },
+      { name: "the trailing half (Split View)", seat: "inner-land-end", viewport: { width: 475, height: 669 }, edge: "end" },
+      { name: "opened like a book", seat: "inner-land-full", viewport: { width: 951, height: 669 }, edge: "end", fold: { orientation: "vertical", offset: 463, maskLength: FOLD } },
+    ];
+    const problems = [];
+    for (const p of SEATS) {
+      const { context } = await signedIn(PEOPLE.member.email, { viewport: p.viewport, screen: p.viewport, bypassCSP: true });
+      const page = await context.newPage();
+      await pose(context, page, p);
+      await page.goto(`${APP}/home`);
+      await page.waitForSelector(ME_READY);
+      await page.evaluate((s) => document.documentElement.setAttribute("data-seat", s), p.seat);
+      await page.waitForFunction((edge) => document.querySelector(".shell")?.getAttribute("data-nav") === "side" && document.querySelector(".shell")?.getAttribute("data-edge") === edge, p.edge);
+      await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))));
+      const where = p.name;
+      const nav = await page.locator(".shell-nav").boundingBox();
+      const width = p.viewport.width;
+      if (p.edge === "start" ? nav.x > 24 : width - (nav.x + nav.width) > 24) problems.push(`${where}: the bar isn't on the ${p.edge} edge (${JSON.stringify(nav)})`);
+      const main = await page.locator(".shell-main .screen").boundingBox();
+      if (p.edge === "start" ? main.x < nav.x + nav.width : main.x + main.width > nav.x + 1) problems.push(`${where}: the page runs under the bar (${JSON.stringify(main)} vs ${JSON.stringify(nav)})`);
+      if ((await sideways(page)) > 1) problems.push(`${where}: scrolls sideways`);
+      if (p.fold) {
+        // Nothing across the hinge; the status card on the first screen, the days on the second.
+        const across = await page.evaluate(({ from, to }) =>
+          [...document.querySelectorAll(".shell-main .card, .shell-main a, .shell-main button")].filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.left < to && r.right > from; }).map((el) => el.textContent?.trim().slice(0, 20)).slice(0, 4),
+          { from: p.fold.offset, to: p.fold.offset + FOLD });
+        if (across.length) problems.push(`${where}: across the hinge: ${across.join(" | ")}`);
+        const status = await page.locator(".next-up").boundingBox();
+        const days = await page.locator(".home-area").boundingBox();
+        if (status.x + status.width > p.fold.offset || days.x < p.fold.offset + FOLD) problems.push(`${where}: Home isn't on both halves (${JSON.stringify(status)} / ${JSON.stringify(days)})`);
+      }
+      await context.close();
+    }
+    assert.deepEqual(problems, []);
+  });
 });
 
 // The cutover's fixes (phase-4-cutover.md §3): B3 the screen asked for, B2 the

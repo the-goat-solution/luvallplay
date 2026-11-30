@@ -54,15 +54,22 @@ class ShellViewController: CAPBridgeViewController {
         statusTimer = nil
     }
 
-    /// The status bar's frame in the page's own coordinates (points, which are CSS pixels).
+    /// The status bar's frame in the page's own coordinates (points, which are CSS pixels), and where the page's window
+    /// sits on the screen: iPhone Duo's inner display can be held sideways whole, or shared with another app in
+    /// Split View, and the page puts its side bar on the edge of the half it has (apps/app/src/lib/window-class.ts seatOf).
     private func publishStatus() {
         guard let scene = view.window?.windowScene, let manager = scene.statusBarManager else { return }
         // The manager's frame is in the window's (screen's) space.
         let frame = view.convert(manager.statusBarFrame, from: nil)
+        // The screen as it is turned now, and this view in it.
+        let screen = scene.screen
+        let window = view.convert(view.bounds, to: screen.coordinateSpace)
         status.publish([
             "frame": ["x": Double(frame.minX), "y": Double(frame.minY), "width": Double(frame.width), "height": Double(frame.height)],
             "width": Double(view.bounds.width),
             "height": Double(view.bounds.height),
+            "screen": ["width": Double(screen.bounds.width), "height": Double(screen.bounds.height)],
+            "window": ["x": Double(window.minX), "y": Double(window.minY), "width": Double(window.width), "height": Double(window.height)],
         ])
     }
 
@@ -157,7 +164,7 @@ final class FoldProbeView: UIView {
 }
 #endif
 
-/// Tells the page the system's status area (`{ frame: { x, y, width, height }, width, height }`, in points).
+/// Tells the page the system's status area and where its window sits (`{ frame, width, height, screen, window }`, in points).
 @objc(StatusPlugin)
 public final class StatusPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "StatusPlugin"

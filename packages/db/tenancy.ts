@@ -90,6 +90,7 @@ export const PLATFORM_TABLES = [
   "plans", // what Luvallplay offers, per country and sport
   "platform_admins",
   "player_events", // account events (sign-in, install)
+  "player_identities", // which Apple ID belongs to which account (the refresh token sealed)
   "player_sessions",
   "push_devices", // a person's phones that asked for notifications (the address sealed)
   "push_prefs", // which kinds of notification a person asked for

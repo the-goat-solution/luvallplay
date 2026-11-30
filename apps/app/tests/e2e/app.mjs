@@ -13,7 +13,8 @@
 import { test, before, after, describe } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, createPublicKey, generateKeyPairSync, randomBytes, sign, verify } from "node:crypto";
+import { createServer } from "node:http";
 import { mkdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -39,6 +40,57 @@ const NAV_AT = { 320: "bar", 375: "bar", 382: "bar", 466: "bar", 600: "rail", 84
 const PHONE = { width: 375, height: 812 };
 const STORE = { ios: "https://apps.apple.com/app/luvallplay/id0000000000", android: "https://play.google.com/store/apps/details?id=com.luvallplay.app" };
 
+// A stand-in for Apple's three addresses (keys, token, revoke) on a loopback port: the only kind of
+// address the server lets replace Apple's (APPLE_ID_BASE). Its own made-up keys; nothing talks to Apple.
+const APPLE_RSA = generateKeyPairSync("rsa", { modulusLength: 2048 });
+const APPLE_EC = generateKeyPairSync("ec", { namedCurve: "P-256" });
+const APPLE_JWK = { ...APPLE_RSA.publicKey.export({ format: "jwk" }), kid: "e2e-apple-1", alg: "RS256", use: "sig" };
+const appleSeen = { tokens: [], revoked: [] };
+let appleServer;
+/** An identity token as Apple signs it, for this sign-in's nonce (Apple is given its SHA-256). */
+function mintAppleToken(claims) {
+  const b64 = (v) => Buffer.from(JSON.stringify(v)).toString("base64url");
+  const now = Math.floor(Date.now() / 1000);
+  const head = b64({ alg: "RS256", kid: "e2e-apple-1" });
+  const body = b64({ iss: "https://appleid.apple.com", aud: "com.luvallplay.app", iat: now, exp: now + 600, email_verified: "true", ...claims });
+  return `${head}.${body}.${sign("RSA-SHA256", Buffer.from(`${head}.${body}`), APPLE_RSA.privateKey).toString("base64url")}`;
+}
+async function startApple() {
+  appleServer = createServer(async (req, res) => {
+    let raw = "";
+    for await (const chunk of req) raw += chunk;
+    const form = new URLSearchParams(raw);
+    const json = (status, body) => {
+      res.writeHead(status, { "content-type": "application/json" });
+      res.end(JSON.stringify(body));
+    };
+    if (req.url === "/auth/keys") return json(200, { keys: [APPLE_JWK] });
+    // The client secret must be an ES256 JWT for our team and app, signed with the team's key.
+    const [h, p, sig] = (form.get("client_secret") ?? "").split(".");
+    const claims = p ? JSON.parse(Buffer.from(p, "base64url").toString()) : {};
+    const good = !!sig && verify("sha256", Buffer.from(`${h}.${p}`), { key: createPublicKey(APPLE_EC.privateKey), dsaEncoding: "ieee-p1363" }, Buffer.from(sig, "base64url")) && claims.iss === "75XLUPLLJ9" && claims.sub === "com.luvallplay.app" && form.get("client_id") === "com.luvallplay.app";
+    if (!good) return json(400, { error: "invalid_client" });
+    if (req.url === "/auth/token") {
+      const refresh = `r.e2e.${randomBytes(8).toString("hex")}`;
+      appleSeen.tokens.push({ code: form.get("code"), refresh });
+      return json(200, { access_token: "a.e2e", token_type: "Bearer", expires_in: 3600, refresh_token: refresh, id_token: "x" });
+    }
+    if (req.url === "/auth/revoke") {
+      appleSeen.revoked.push(form.get("token"));
+      return json(200, {});
+    }
+    json(404, {});
+  });
+  await new Promise((r) => appleServer.listen(0, "127.0.0.1", r));
+  // The server reads these when it starts (scripts/e2e/env.mjs passes them on). Made-up values only.
+  process.env.APPLE_ID_BASE = `http://127.0.0.1:${appleServer.address().port}`;
+  process.env.APPLE_SIGNIN_CLIENT_IDS = "com.luvallplay.app";
+  process.env.APPLE_TEAM_ID = "75XLUPLLJ9";
+  process.env.APPLE_SIGNIN_KEY_ID = "E2EKEY0001";
+  process.env.APPLE_SIGNIN_PRIVATE_KEY = APPLE_EC.privateKey.export({ format: "pem", type: "pkcs8" }).toString();
+  process.env.APPLE_TOKEN_KEKS = `e2e:${Buffer.alloc(32, 9).toString("base64")}`;
+}
+
 let env;
 let PEOPLE;
 let JOIN_CLUB_SQL;
@@ -57,6 +109,8 @@ before(async () => {
   process.env.JUNIORS_AVAILABILITY = "available";
   // A throwaway key so a made-up child's medical note can be encrypted in these journeys.
   process.env.JUNIORS_KEKS = `e2e:${Buffer.alloc(32, 7).toString("base64")}`;
+  // Sign in with Apple is set up on this server, against the stand-in above.
+  await startApple();
   process.chdir(WEB_DIR); // the environment script runs the web app's own scripts
   const e2e = await import(path.join(WEB_DIR, "scripts/e2e/env.mjs"));
   PEOPLE = e2e.PEOPLE;
@@ -87,6 +141,7 @@ after(async () => {
     process.kill(-preview.pid, "SIGTERM");
   } catch {}
   env?.stop();
+  appleServer?.close();
 });
 
 // ---------------------------------------------------------------------------
@@ -3707,8 +3762,8 @@ describe("APP · Sign in with Apple (build plan §4.8, step 12)", () => {
   }
   const emailReady = (page) => page.getByRole("button", { name: "Send my code" }).waitFor();
 
-  test("APP-APPLE1 · only the iOS store app, and only when the server is set up: a browser and Android never ask; this server isn't set up, so no button", async () => {
-    for (const [name, platform, apple] of [["a browser", null, true], ["the Android app", "android", true], ["the iOS app without the plugin", "ios-no-plugin", true], ["the iOS app, server not set up", "ios", undefined]]) {
+  test("APP-APPLE1 · only the iOS store app, and only when the server is set up: a browser and Android never ask; a server that isn't set up shows no button", async () => {
+    for (const [name, platform, apple] of [["a browser", null, true], ["the Android app", "android", true], ["the iOS app without the plugin", "ios-no-plugin", true], ["the iOS app, server not set up", "ios", false]]) {
       const context = await browser.newContext({ viewport: PHONE, serviceWorkers: "block" });
       if (platform === "ios-no-plugin") await storeApp(context, "ios", null);
       else if (platform) await storeApp(context, platform, "cancel");
@@ -3717,7 +3772,8 @@ describe("APP · Sign in with Apple (build plan §4.8, step 12)", () => {
       const problems = watch(page);
       await page.goto(`${APP}/signin`);
       await emailReady(page);
-      if (platform === "ios") await page.waitForResponse((r) => r.url().endsWith("/auth/methods") && r.request().method() === "GET");
+      // The iOS app asks once (its button's chunk loads first); give the others the same time to (wrongly) ask.
+      for (let i = 0; i < 40 && platform === "ios" && seen.calls === 0; i++) await page.waitForTimeout(100);
       await page.waitForTimeout(300);
       assert.equal(await page.locator('[data-signin="apple"]').count(), 0, name);
       assert.equal(seen.calls, platform === "ios" ? 1 : 0, `${name}: asks the server only in the iOS app`);
@@ -3790,8 +3846,8 @@ describe("APP · Sign in with Apple (build plan §4.8, step 12)", () => {
         await page.waitForFunction(() => !document.querySelector('[data-signin="apple"]').disabled);
         assert.equal(await page.locator(".notice-error").count(), 0, "a cancel isn't an error");
       } else {
-        // "token": the real server is asked, and isn't set up for Apple: it says so (404 not_available).
-        const words = answer === "fail" ? "Sign in with Apple didn't work this time" : "Sign in with Apple isn't available right now";
+        // "token": the real server is asked, and refuses a token Apple didn't sign (400 apple_invalid).
+        const words = "Sign in with Apple didn't work this time";
         await page.locator(".notice-error", { hasText: words }).waitFor();
         assert.equal(await apple.isEnabled(), true, "can try again");
       }
@@ -3800,5 +3856,121 @@ describe("APP · Sign in with Apple (build plan §4.8, step 12)", () => {
       assert.equal(await page.getByRole("button", { name: "Send my code" }).isEnabled(), true, "the email sign-in is untouched");
       await context.close();
     }
+  });
+
+  /** The iOS store app whose plugin answers as Apple would for this person (`claims`), recording the nonces Apple was given. */
+  async function appleSignsIn(context, claims, name = {}) {
+    await context.exposeFunction("__appleMint", (nonce) => mintAppleToken({ ...claims, nonce }));
+    await context.addInitScript((name) => {
+      window.__appleAsked = [];
+      window.Capacitor = {
+        isNativePlatform: () => true,
+        getPlatform: () => "ios",
+        Plugins: {
+          SignInWithApple: {
+            authorize: async ({ nonce }) => {
+              window.__appleAsked.push(nonce);
+              return { identityToken: await window.__appleMint(nonce), authorizationCode: `code-${window.__appleAsked.length}`, ...name };
+            },
+          },
+        },
+      };
+    }, name);
+  }
+
+  test("APP-APPLE4 · a new person signs in with Apple (a hidden address): an account in the club with Apple's first-time name, the link kept sealed; next time the same account, the name kept", async () => {
+    const sub = `001122.e2e${Date.now()}.0001`;
+    const relay = `e2e${Date.now()}@privaterelay.appleid.com`;
+    const context = await browser.newContext({ viewport: PHONE, serviceWorkers: "block" });
+    await appleSignsIn(context, { sub, email: relay, is_private_email: "true" }, { givenName: "Ana", familyName: "Lee" });
+    const page = await context.newPage();
+    const problems = watch(page);
+    await page.goto(`${APP}/signin`);
+    await page.locator('[data-signin="apple"]').click();
+    await page.waitForSelector(ME_READY);
+    const [account] = (await db.query(`SELECT id, email, first_name, last_name FROM players WHERE email = $1 AND deleted_at IS NULL`, [relay])).rows;
+    assert.deepEqual({ ...account, id: 0 }, { id: 0, email: relay, first_name: "Ana", last_name: "Lee" }, "named from Apple, so no name question");
+    assert.equal((await db.query(`SELECT count(*)::int AS n FROM club_members WHERE user_id = $1`, [account.id])).rows[0].n, 1, "in the club, as an email sign-up is");
+    const [link] = (await db.query(`SELECT player_id, subject, client_id, refresh_token_sealed FROM player_identities WHERE subject = $1`, [sub])).rows;
+    assert.equal(link.player_id, account.id);
+    assert.equal(link.client_id, "com.luvallplay.app");
+    assert.match(link.refresh_token_sealed, /^v1\.e2e\./, "sealed");
+    assert.ok(appleSeen.tokens.some((t) => t.code === "code-1" && !link.refresh_token_sealed.includes(t.refresh)), "the code was swapped; the token isn't readable in the row");
+    assert.equal((await db.query(`SELECT detail FROM player_events WHERE player_id = $1 AND event = 'apple_signin'`, [account.id])).rows.map((r) => r.detail).join(), "new");
+    assert.deepEqual(problems, []);
+    await context.close();
+
+    // Again on another phone: Apple sends no name now; the same account, the name as it was.
+    const again = await browser.newContext({ viewport: PHONE, serviceWorkers: "block" });
+    await appleSignsIn(again, { sub, email: relay, is_private_email: "true" });
+    const p2 = await again.newPage();
+    await p2.goto(`${APP}/signin`);
+    await p2.locator('[data-signin="apple"]').click();
+    await p2.waitForSelector(ME_READY);
+    assert.equal((await db.query(`SELECT count(*)::int AS n FROM players WHERE email = $1`, [relay])).rows[0].n, 1, "no second account");
+    assert.equal((await db.query(`SELECT first_name FROM players WHERE id = $1`, [account.id])).rows[0].first_name, "Ana");
+    await again.close();
+  });
+
+  test("APP-APPLE5 · a member's verified email links Apple to their own account; a token used once, or not Apple's, is refused; an unverified email is never trusted", async () => {
+    const sub = `001122.e2emember${Date.now()}.0002`;
+    const context = await browser.newContext({ viewport: PHONE, serviceWorkers: "block" });
+    await appleSignsIn(context, { sub, email: PEOPLE.member.email.toUpperCase() });
+    const page = await context.newPage();
+    await page.goto(`${APP}/signin`);
+    const asked = page.waitForRequest((r) => r.url().endsWith("/auth/apple") && r.method() === "POST");
+    await page.locator('[data-signin="apple"]').click();
+    const sent = (await asked).postDataJSON();
+    await page.waitForSelector(ME_READY);
+    const member = (await db.query(`SELECT id FROM players WHERE email = $1`, [PEOPLE.member.email])).rows[0].id;
+    assert.equal((await db.query(`SELECT player_id FROM player_identities WHERE subject = $1`, [sub])).rows[0].player_id, member, "the member's own account");
+    assert.equal(createHash("sha256").update(sent.nonce).digest("hex"), (await page.evaluate(() => window.__appleAsked))[0], "Apple was given the nonce's hash, the server the nonce");
+    await context.close();
+
+    // The same token again (copied from the request): refused.
+    const replay = await fetch(`${api}/auth/apple`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(sent) });
+    assert.equal(replay.status, 400);
+    assert.deepEqual(await replay.json(), { error: "apple_invalid" });
+    // Apple's token with a nonce that isn't this one's, a token for another app, an expired one: refused.
+    const nonce = randomBytes(32).toString("base64url");
+    const hashed = createHash("sha256").update(nonce).digest("hex");
+    for (const claims of [{ nonce: createHash("sha256").update("other").digest("hex") }, { nonce: hashed, aud: "com.example.other" }, { nonce: hashed, exp: Math.floor(Date.now() / 1000) - 300 }]) {
+      const r = await fetch(`${api}/auth/apple`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ identityToken: mintAppleToken({ sub: `${sub}.x`, email: "x@e2e.test", ...claims }), nonce }) });
+      assert.equal(r.status, 400, JSON.stringify(claims));
+    }
+    // An email Apple doesn't vouch for: never matched to the member, and no account made from it.
+    const before = (await db.query(`SELECT count(*)::int AS n FROM players`)).rows[0].n;
+    const unverified = await fetch(`${api}/auth/apple`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ identityToken: mintAppleToken({ sub: `${sub}.unverified`, email: PEOPLE.member.email, email_verified: "false", nonce: hashed }), nonce }) });
+    assert.equal(unverified.status, 400);
+    assert.deepEqual(await unverified.json(), { error: "apple_no_email" });
+    assert.equal((await db.query(`SELECT count(*)::int AS n FROM players`)).rows[0].n, before);
+    assert.equal((await db.query(`SELECT count(*)::int AS n FROM player_identities WHERE subject = $1`, [`${sub}.unverified`])).rows[0].n, 0);
+  });
+
+  test("APP-APPLE6 · deleting the account revokes the link with Apple and forgets it; signing in with Apple again makes a new account", async () => {
+    const sub = `001122.e2edelete${Date.now()}.0003`;
+    const email = `apple.delete.${Date.now()}@e2e.test`;
+    const context = await browser.newContext({ viewport: PHONE, serviceWorkers: "block" });
+    await appleSignsIn(context, { sub, email }, { givenName: "Dee", familyName: "Leted" });
+    const page = await context.newPage();
+    await page.goto(`${APP}/signin`);
+    await page.locator('[data-signin="apple"]').click();
+    await page.waitForSelector(ME_READY);
+    const id = (await db.query(`SELECT id FROM players WHERE email = $1`, [email])).rows[0].id;
+    const kept = appleSeen.tokens.at(-1).refresh;
+    await page.goto(`${APP}/settings`);
+    await page.getByRole("button", { name: "Delete my account", exact: true }).click();
+    await page.getByRole("button", { name: "Yes, delete my account" }).click();
+    await page.waitForURL(`${APP}/signin`);
+    assert.ok((await db.query(`SELECT deleted_at FROM players WHERE id = $1`, [id])).rows[0].deleted_at);
+    assert.ok(appleSeen.revoked.includes(kept), "Apple was told, with the refresh token it gave");
+    assert.equal((await db.query(`SELECT count(*)::int AS n FROM player_identities WHERE player_id = $1 OR subject = $2`, [id, sub])).rows[0].n, 0, "the link is gone");
+    assert.equal((await db.query(`SELECT detail FROM player_events WHERE player_id = $1 AND event = 'apple_unlinked'`, [id])).rows[0]?.detail, "account_deleted");
+
+    await page.locator('[data-signin="apple"]').click();
+    await page.waitForSelector(ME_READY);
+    const fresh = (await db.query(`SELECT id FROM players WHERE email = $1 AND deleted_at IS NULL`, [email])).rows[0].id;
+    assert.notEqual(fresh, id, "a new account, not the deleted one");
+    await context.close();
   });
 });

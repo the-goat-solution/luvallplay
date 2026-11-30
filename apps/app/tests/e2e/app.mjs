@@ -143,8 +143,16 @@ const look = (page) =>
 
 const tabLabels = (page) => page.locator(".shell-nav .tab span").allTextContents();
 
+/** Home's calendar shows the next few days; "Show all (n)" opens out the five weeks (docs/design/home-makeover.md). */
+async function showAllDays(page) {
+  const more = page.getByRole("region", { name: "Play calendar" }).getByRole("button", { name: /^Show all \(\d+\)$/ });
+  if ((await more.count()) && (await more.getAttribute("aria-expanded")) === "false") await more.click();
+}
+
 /** The Me screen with its data (not the loading skeleton). */
 const ME_READY = '[data-screen="nav_home"][data-state="ready"]';
+/** The club shop page (/shop) with the clubs' configs known. */
+const SHOP_READY = '[data-screen="shop"][data-state="ready"]';
 /** My profile with the membership loaded (the pill says what it is). */
 const PROFILE_READY = '[data-screen="nav_profile"] .profile-head .pill';
 
@@ -393,6 +401,7 @@ describe("APP · the Luvallplay frame and the club's look (decision AM)", () => 
     assert.equal(await page.locator(".membership").count(), 0);
     assert.match(await page.locator(".join").textContent(), /Harbour Smash/);
     // One calendar: both clubs' days, each row its club's, the Harbour days bookable there.
+    await showAllDays(page);
     const days = page.locator(".days .day");
     const clubOfRow = await days.evaluateAll((rows) => rows.map((r) => r.querySelector(".club-tag-name")?.textContent));
     assert.ok(clubOfRow.includes("Harbour Smash") && clubOfRow.includes("Three Wolves Badminton Club"), JSON.stringify(clubOfRow));
@@ -562,11 +571,16 @@ describe("APP · Me (the home tab)", () => {
     assert.match(await nextCard.textContent(), /Included in your membership/);
     assert.equal(await page.locator(".membership").count(), 0, "the membership is in My profile");
     assert.equal(await page.locator(".join").count(), 0, "no join card for a member");
-    // Calendar: every play day, her Fridays marked as hers.
+    // Calendar: the next few days (not the one Next up shows); Show all opens out every play day, by month, her Fridays marked as hers.
+    assert.ok((await page.locator(".day").count()) <= 3);
+    assert.equal(await page.locator(".month").count(), 0);
+    await page.getByRole("button", { name: `Show all (${data.calendar.length})` }).click();
+    assert.equal(await page.getByRole("button", { name: "Show less" }).getAttribute("aria-expanded"), "true");
     assert.equal(await page.locator(".day").count(), data.calendar.length);
     assert.equal(await page.locator(".day-yours").count(), data.calendar.filter((d) => d.included && !d.absent).length);
     assert.ok((await page.locator(".month").count()) >= 1);
-    // Inbox: the club's unread message, opening in the app's inbox; so does the bell.
+    // Inbox: the club's unread message, opening in the app's inbox; so does the bell and the card's header.
+    assert.equal(await page.getByRole("region", { name: "Messages" }).getByRole("link", { name: "Open inbox" }).getAttribute("href"), "/inbox");
     const thread = page.locator(".thread.unread").first();
     assert.match(await thread.textContent(), /Welcome to Fridays/);
     assert.equal(await thread.locator("a").getAttribute("href"), `/inbox/${data.inbox.latest[0].id}`);
@@ -604,6 +618,7 @@ describe("APP · Me (the home tab)", () => {
       for (let i = 0; i < 20 && (await absentRow()) === 0; i++) await page.waitForTimeout(150);
       assert.equal(await absentRow(), 1, "saved on the server");
       // The calendar row for that day agrees, and the day isn't marked as hers any more.
+      await showAllDays(page);
       const row = page.locator(".day", { hasText: "You said you can't come" });
       assert.equal(await row.count(), 1);
       await page.reload();
@@ -637,6 +652,7 @@ describe("APP · Me (the home tab)", () => {
     await nextCard.getByRole("button", { name: "Can't make it" }).click();
     await nextCard.getByRole("button", { name: "I can come after all" }).waitFor();
     await nextCard.getByRole("status").filter({ hasText: "Saved on this device" }).waitFor();
+    await showAllDays(page);
     assert.equal(await page.locator(".day", { hasText: "You said you can't come" }).count(), 1);
     assert.match(await page.evaluate(() => localStorage.getItem("lp.queue")), /"absent":true/);
     await page.reload();
@@ -657,6 +673,7 @@ describe("APP · Me (the home tab)", () => {
     await page.evaluate(() => window.dispatchEvent(new Event("online")));
     await calendar.getByRole("alert").filter({ hasText: "couldn't be saved" }).waitFor();
     await nextCard.getByRole("button", { name: "Can't make it" }).waitFor();
+    await showAllDays(page);
     assert.equal(await page.locator(".day", { hasText: "You said you can't come" }).count(), 0);
     assert.equal(await page.evaluate(() => localStorage.getItem("lp.queue")), null);
     await calendar.getByRole("alert").getByRole("button", { name: "Close" }).click();
@@ -688,7 +705,7 @@ describe("APP · Me (the home tab)", () => {
     await context.close();
   });
 
-  test("APP18 · not a member: the join card in the club's money, the welcome card, and Done keeps it away", async () => {
+  test("APP18 · not a member: the way in on the status card, in the club's money (the plans on /membership); the welcome, and Done keeps it away", async () => {
     const { context, token } = await signedIn(PEOPLE.player.email);
     const { rows } = await db.query(`SELECT id, welcome_card_dismissed_at FROM players WHERE email = $1`, [PEOPLE.player.email]);
     const page = await context.newPage();
@@ -696,13 +713,16 @@ describe("APP · Me (the home tab)", () => {
       await page.goto(`${APP}/me`);
       await page.waitForSelector(ME_READY);
       assert.equal(await page.locator(".membership").count(), 0);
-      const join = page.locator(".join");
-      assert.match(await join.textContent(), /Become a member/);
-      assert.match(await join.textContent(), /\$33\s*\/ 4 weeks/);
-      assert.match(await join.textContent(), /\$85\s*\/ 12 weeks/);
-      assert.match(await join.locator(".plan-best").textContent(), /Best value/);
-      assert.equal(await join.getByRole("link", { name: /Choose your plan/ }).getAttribute("href"), "/membership");
-      assert.match(await page.getByRole("region", { name: "Next up" }).textContent(), /Nothing booked yet/);
+      const nextCard = page.getByRole("region", { name: "Next up" });
+      const join = nextCard.locator(".join");
+      assert.match(await join.textContent(), /Membership from \$33(\.00)?\s*\/ 4 weeks · Fridays/);
+      assert.equal(await join.getByRole("link", { name: "Join" }).getAttribute("href"), "/membership");
+      assert.equal(await page.locator(".plan").count(), 0, "the plans themselves are on /membership");
+      assert.match(await nextCard.textContent(), /Nothing booked yet/);
+      // The welcome is a notice under the greeting (no second hero), with no emoji.
+      assert.match(await page.locator(".welcome h2").textContent(), /^Welcome, Pete!$/);
+      assert.equal(await page.locator(".welcome.hero, .hero.welcome").count(), 0);
+      await showAllDays(page);
       // A day with casual spots offers a booking, in the club's money.
       const casual = (await (await fetch(`${api}/clubs/three-wolves/me`, { headers: { Authorization: `Bearer ${token}` } })).json()).calendar.filter((d) => !d.included && !d.booked && d.bookable && !d.paused && !d.closed && d.spots > 0);
       assert.equal(await page.getByRole("button", { name: /^Book · \$10/ }).count(), casual.length, "Book on every day with casual spots, in the club's money");
@@ -1650,14 +1670,24 @@ async function withStripe(context) {
 
 describe("APP · the club shop", () => {
 
-  test("APP37 · the shop on Me: fits and sizes with stock, a cash reservation and its cancelling, and paying by card through Stripe's form", async () => {
+  test("APP37 · the shop: Home's strip opens it on /shop; fits and sizes with stock, a cash reservation and its cancelling, and paying by card through Stripe's form", async () => {
     const shop = await seedShop(db);
     const { context } = await signedIn(PEOPLE.player.email);
     const page = await context.newPage();
     const problems = watch(page);
     try {
-      await page.goto(`${APP}/me`);
+      await page.goto(`${APP}/home`);
       await page.waitForSelector(ME_READY);
+      // Home: a strip of tiles, each opening its product on /shop; no sizes or paying on Home.
+      const strip = page.getByRole("region", { name: "Club shop" });
+      const tile = strip.getByRole("link", { name: /E2E Tee/ });
+      await tile.waitFor();
+      assert.equal(await page.locator("article.product").count(), 0, "the full shop is its own page");
+      assert.equal(await tile.getAttribute("href"), `/shop#product-${shop.product}`);
+      await tile.click();
+      await page.waitForURL(`${APP}/shop#product-${shop.product}`);
+      await page.waitForSelector(SHOP_READY);
+      assert.equal(await page.title(), "Club shop · Three Wolves Badminton Club · Luvallplay");
       const tee = page.locator("article.product", { hasText: "E2E Tee" });
       await tee.waitFor();
       assert.match(await tee.textContent(), /\$45(\.00)?/);
@@ -1695,7 +1725,7 @@ describe("APP · the club shop", () => {
       // on its way (they're written a moment after a change) would put it back.
       await page.addInitScript(() => localStorage.removeItem("lp.cache"));
       await page.reload();
-      await page.waitForSelector(ME_READY);
+      await page.waitForSelector(SHOP_READY);
       await tee.getByRole("button", { name: /M · 2 left/ }).click();
       await tee.getByRole("button", { name: /^Pay by card · \$45(\.00)?$/ }).click();
       const dialog = page.getByRole("dialog", { name: "Pay by card" });
@@ -1708,6 +1738,91 @@ describe("APP · the club shop", () => {
     } finally {
       await shop.undo();
       await context.close();
+    }
+  });
+});
+
+describe("APP · Home's two areas (docs/design/home-makeover.md)", () => {
+  test("APP67 · Home: one status card, then \"Your club\" under the club's name (play days, messages, the club feed only with Social, the shop strip); no Across Luvallplay while it has nothing; /shop sells as before; several clubs narrowed to one wear that club's colours", async () => {
+    const shop = await seedShop(db);
+    const { context } = await signedIn(PEOPLE.member.email);
+    const page = await context.newPage();
+    const problems = watch(page);
+    try {
+      await page.goto(`${APP}/home`);
+      await page.waitForSelector(ME_READY);
+      assert.equal(await page.locator(".hero").count(), 1, "one hero: the status card");
+      const area = page.getByRole("region", { name: /^Three Wolves Badminton Club\W+Your club$/ });
+      await area.waitFor();
+      assert.match(await area.locator(".home-area-head").textContent(), /^Three Wolves Badminton Club\b.*Your club$/, "the club's name over its area");
+      assert.equal(await area.locator(".home-area-head .club-badge").count(), 1, "and its mark");
+      // Inside it, from what to act on soon to browsing (a phone: one column).
+      await area.getByRole("region", { name: "Club feed" }).waitFor();
+      await area.getByRole("region", { name: "Club shop" }).getByRole("link", { name: /E2E Tee/ }).waitFor();
+      const order = await area.locator("section.card h2").allTextContents();
+      assert.deepEqual(order.slice(0, 4), ["Play calendar", "Messages", "Club feed", "Club shop"]);
+      // Two messages on a phone, the inbox in the card's header.
+      assert.ok((await area.getByRole("region", { name: "Messages" }).locator(".thread").count()) <= 2);
+      // Nothing of Luvallplay's own to show (no Marketplace yet): no area, no "coming soon".
+      assert.equal(await page.getByText("Across Luvallplay").count(), 0);
+      assert.equal(await page.locator(".home-area-across").count(), 0);
+
+      // /shop sells as before: a cash reservation, then cancelled.
+      await area.getByRole("region", { name: "Club shop" }).getByRole("link", { name: "See all" }).click();
+      await page.waitForURL(`${APP}/shop`);
+      await page.waitForSelector(SHOP_READY);
+      const tee = page.locator("article.product", { hasText: "E2E Tee" });
+      await tee.getByRole("button", { name: "Men's", exact: true }).click();
+      await tee.getByRole("button", { name: /M · 2 left/ }).click();
+      await tee.getByRole("button", { name: "Reserve & pay cash at a play day" }).click();
+      await tee.getByRole("status").filter({ hasText: /Reserved! Bring \$45(\.00)? cash/ }).waitFor();
+      // Home's strip says so in one line.
+      await page.getByRole("link", { name: "Home" }).first().click();
+      await page.waitForSelector(ME_READY);
+      await page.getByRole("region", { name: "Club shop" }).getByText(/^Your order: E2E Tee/).waitFor();
+      await page.goto(`${APP}/shop`);
+      await page.waitForSelector(SHOP_READY);
+      await page.getByRole("button", { name: "Cancel reservation" }).click();
+      await page.getByRole("heading", { name: "Your orders" }).waitFor({ state: "detached" });
+
+      // Social off for the club: no Club feed card, and no Social request.
+      await db.query(`UPDATE tenant_modules SET enabled = FALSE WHERE tenant_id = 1 AND module_id = 'social'`);
+      const asked = [];
+      page.on("request", (r) => {
+        if (/\/api\/v1\/app\/social\//.test(r.url())) asked.push(r.url());
+      });
+      await page.addInitScript(() => localStorage.removeItem("lp.cache"));
+      await page.goto(`${APP}/home`);
+      await page.waitForSelector(ME_READY);
+      await page.getByRole("region", { name: "Club shop" }).waitFor();
+      assert.equal(await page.getByRole("region", { name: "Club feed" }).count(), 0);
+      assert.deepEqual(asked, []);
+      assert.deepEqual(problems, []);
+    } finally {
+      await db.query(`UPDATE tenant_modules SET enabled = TRUE WHERE tenant_id = 1 AND module_id = 'social'`);
+      await shop.undo();
+      await context.close();
+    }
+
+    // Several clubs: "Your clubs" in Luvallplay's look; narrowed to one, its area wears that club's colours.
+    const two = await signedIn(PEOPLE.member.email);
+    await withSecondClub(two.context);
+    const p2 = await two.context.newPage();
+    try {
+      await p2.goto(`${APP}/home`);
+      await p2.waitForSelector(`${ME_READY}[data-home="clubs"]`);
+      const clubsArea = p2.getByRole("region", { name: "Your clubs" });
+      await clubsArea.waitFor();
+      assert.equal(await clubsArea.getAttribute("data-look-scope"), null);
+      await p2.getByRole("group", { name: "Show" }).getByRole("button", { name: "Harbour Smash" }).click();
+      const one = p2.getByRole("region", { name: /^Harbour Smash\W+Your club$/ });
+      await one.waitFor();
+      assert.equal(await one.getAttribute("data-look-scope"), "");
+      await p2.waitForFunction(() => getComputedStyle(document.querySelector(".home-area-club")).getPropertyValue("--primary").trim().toLowerCase() === "#7a1f3d");
+      assert.equal((await look(p2)).primary, COURT_GREEN, "the page itself stays Luvallplay's");
+      await p2.getByRole("group", { name: "Show" }).getByRole("button", { name: "All clubs" }).click();
+    } finally {
+      await two.context.close();
     }
   });
 });
@@ -1797,7 +1912,7 @@ describe("APP · membership and casual booking", () => {
         assert.match(booked.date, /^\d{4}-\d{2}-\d{2}$/);
       }
 
-      await page.getByRole("link", { name: "Choose your plan" }).click();
+      await page.getByRole("region", { name: "Next up" }).getByRole("link", { name: "Join" }).click();
       await page.waitForURL(`${APP}/membership`);
       await page.getByRole("heading", { name: "Become a member" }).waitFor();
       await page.getByRole("button", { name: /^Monthly/ }).click();
@@ -3637,8 +3752,8 @@ describe("APP · the cutover's fixes", () => {
     const page = await context.newPage();
     const problems = watch(page);
     try {
-      await page.goto(`${APP}/me`);
-      await page.waitForSelector(ME_READY);
+      await page.goto(`${APP}/shop`);
+      await page.waitForSelector(SHOP_READY);
       const tee = page.locator("article.product", { hasText: "E2E Tee" });
       await tee.waitFor();
       const opener = tee.getByRole("button", { name: "View photo 2 larger" });

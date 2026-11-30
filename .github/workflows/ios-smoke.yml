@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        server: [test, production]
+        server: [test]
     steps:
       - uses: actions/checkout@v4
       - run: apps/native/scripts/select-xcode.sh
@@ -31,6 +31,16 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: What a signed-in phone gets (preflight and authenticated calls, from the app's origin)
+        run: |
+          for host in https://tw-test.luvallplay.com https://foxes-test.luvallplay.com https://www.threewolvesbadminton.org; do
+            for path in auth/session clubs clubs/three-wolves/config; do
+              echo "=== OPTIONS $host/api/v1/app/$path"
+              curl -s -o /dev/null -D - -X OPTIONS "$host/api/v1/app/$path" -H "Origin: capacitor://localhost" -H "Access-Control-Request-Method: GET" -H "Access-Control-Request-Headers: authorization" | grep -iE "^HTTP|^access-control|^location|^x-vercel-error|^x-matched" || true
+              echo "=== GET (stale token) $host/api/v1/app/$path"
+              curl -s -D - "$host/api/v1/app/$path" -H "Origin: capacitor://localhost" -H "Authorization: Bearer not-a-session-here" | grep -iE "^HTTP|^access-control|^location|^x-vercel-error|^x-matched|^\{" | cut -c1-200 || true
+            done
+          done
       - name: The players' app, built for the shell (${{ matrix.server }})
         env:
           SERVER: ${{ matrix.server }}

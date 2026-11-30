@@ -17,7 +17,8 @@ export const socialEndpoints = defineEndpoints("social", {
   "social.me": {
     method: "GET", path: "/social/me", auth: "session", scope: "account",
     response: S.socialMeResponse,
-    rateLimit: { limit: 60, windowMs: MIN },
+    // Asked on every page load where a club has Social (Arena, Settings, Home's card), as me.home is: the same budget.
+    rateLimit: { limit: 120, windowMs: MIN },
   },
   "social.join": {
     method: "POST", path: "/social/me", auth: "session", scope: "account",

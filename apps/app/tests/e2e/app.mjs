@@ -435,9 +435,10 @@ describe("APP · the Luvallplay frame and the club's look (decision AM)", () => 
     const clubOfRow = await days.evaluateAll((rows) => rows.map((r) => r.querySelector(".club-tag-name")?.textContent));
     assert.ok(clubOfRow.includes("Harbour Smash") && clubOfRow.includes("Three Wolves Badminton Club"), JSON.stringify(clubOfRow));
     assert.equal(await days.filter({ hasText: "Harbour Smash" }).first().getByRole("button", { name: /^Book · \$10/ }).count(), 1, "Harbour's price, in its money");
-    // Messages from both, the bell counts both.
-    assert.match(await page.locator(".threads").first().textContent(), /New courts on Tuesdays[\s\S]*Welcome to Fridays|Welcome to Fridays[\s\S]*New courts on Tuesdays/);
-    assert.equal(await page.locator(".top-actions .badge").textContent(), "2", "the bell counts both clubs");
+    // Messages from both: the messages icon counts both, and so does the shortcut under the status card (Home has no Messages card).
+    assert.equal(await page.locator(".top-actions .badge").textContent(), "2", "the messages icon counts both clubs");
+    assert.equal(await page.locator(".quick-links .badge").textContent(), "2", "and so does the shortcut");
+    assert.equal(await page.locator(".threads").count(), 0, "no Messages card on Home");
     assert.equal(await page.locator('[id]').evaluateAll((els) => { const ids = els.map((e) => e.id); return ids.length - new Set(ids).size; }), 0, "no id twice on the page");
 
     // Narrowed to one club: only its things; kept after a reload.
@@ -587,10 +588,10 @@ describe("APP · Me (the home tab)", () => {
     await page.goto(`${APP}/me`);
     await page.waitForSelector(ME_READY);
     const data = await meFor(token);
-    // The greeting (no picture on Home: it's in the top bar), and the bell with the unread count.
+    // The greeting (no picture on Home: it's in the top bar), and the messages icon with the unread count.
     assert.match(await page.locator(".greeting h1").textContent(), /^Good (morning|afternoon|evening), Mia$/);
     assert.equal(await page.locator("[data-screen=nav_home] .avatar").count(), 0);
-    assert.equal(await page.locator(".top-actions .head-icon").getAttribute("aria-label"), `Inbox, ${data.inbox.unread} unread`);
+    assert.equal(await page.locator(".top-actions .head-icon").getAttribute("aria-label"), `Messages, ${data.inbox.unread} unread`);
     assert.equal(await page.locator(".top-actions .head-avatar").getAttribute("href"), "/profile");
     // Next up: her first Friday, included in her membership.
     const next = data.calendar.find((d) => !d.paused && (d.booked || d.included));
@@ -608,11 +609,15 @@ describe("APP · Me (the home tab)", () => {
     assert.equal(await page.locator(".day").count(), data.calendar.length);
     assert.equal(await page.locator(".day-yours").count(), data.calendar.filter((d) => d.included && !d.absent).length);
     assert.ok((await page.locator(".month").count()) >= 1);
-    // Inbox: the club's unread message, opening in the app's inbox; so does the bell and the card's header.
-    assert.equal(await page.getByRole("region", { name: "Messages" }).getByRole("link", { name: "Open inbox" }).getAttribute("href"), "/inbox");
-    const thread = page.locator(".thread.unread").first();
-    assert.match(await thread.textContent(), /Welcome to Fridays/);
-    assert.equal(await thread.locator("a").getAttribute("href"), `/inbox/${data.inbox.latest[0].id}`);
+    // The status card shows her standing as a member: days left, and the plan with when it ends.
+    assert.equal(await nextCard.locator(".hero-stat-value").textContent(), String(data.membership.daysLeft));
+    assert.ok((await nextCard.locator(".court-art").count()) === 1, "the court drawn behind it");
+    // Messages: no card on Home; the shortcut under the status card (with the unread count) and the icon in the top bar open the inbox.
+    assert.equal(await page.locator(".threads").count(), 0);
+    assert.equal(await page.getByRole("region", { name: "Messages" }).count(), 0);
+    const shortcut = page.locator(".quick-links").getByRole("link", { name: /^Messages/ });
+    assert.equal(await shortcut.getAttribute("href"), "/inbox");
+    assert.match(await shortcut.textContent(), data.inbox.unread > 0 ? new RegExp(String(data.inbox.unread)) : /Messages/);
     assert.equal(await page.locator(".top-actions .head-icon").getAttribute("href"), "/inbox");
     assert.equal(await page.locator(".welcome").count(), 0);
     // My profile (her picture in the top bar): name, the membership pill, and the membership: plan and day, status, days left, Manage.
@@ -836,6 +841,9 @@ describe("APP · the inbox", () => {
     try {
       await page.goto(`${APP}/me`);
       await page.waitForSelector(ME_READY);
+      // Home has no list of messages: the shortcut opens the inbox, and the unread conversation opens from there.
+      await page.locator(".quick-links").getByRole("link", { name: /^Messages/ }).click();
+      await page.waitForURL(`${APP}/inbox`);
       await page.locator(".thread.unread a").first().click();
       await page.waitForURL(`${APP}/inbox/${id}`);
       await page.getByRole("heading", { name: "Welcome to Fridays", level: 2 }).waitFor();
@@ -857,7 +865,7 @@ describe("APP · the inbox", () => {
       assert.match(await page.locator(".thread-preview").first().textContent(), /^You: Thanks, see you there/);
       await page.locator(".shell-nav").getByRole("link", { name: "Home", exact: true }).click();
       await page.waitForSelector(ME_READY);
-      await page.waitForFunction(() => document.querySelector(".top-actions .head-icon")?.getAttribute("aria-label") === "Inbox");
+      await page.waitForFunction(() => document.querySelector(".top-actions .head-icon")?.getAttribute("aria-label") === "Messages");
       assert.deepEqual(problems, []);
     } finally {
       await restore(id);
@@ -1221,7 +1229,8 @@ describe("APP · settings: the account", () => {
     await context.close();
   });
 
-  test("APP31 · connected apps: a key made, shown once, disconnected; a webhook refused, added and removed", async () => {
+  // Connected apps is hidden from My profile for now (screens/Settings.tsx): the journey waits for it to come back.
+  test.skip("APP31 · connected apps: a key made, shown once, disconnected; a webhook refused, added and removed", async () => {
     const { context } = await signedIn(PEOPLE.player.email, { viewport: { width: 900, height: 1000 } });
     const page = await context.newPage();
     const peteId = (await db.query(`SELECT id FROM players WHERE email = $1`, [PEOPLE.player.email])).rows[0].id;
@@ -1801,9 +1810,9 @@ describe("APP · Home's two areas (docs/design/home-makeover.md)", () => {
       await area.getByRole("region", { name: "Club feed" }).waitFor();
       await area.getByRole("region", { name: "Club shop" }).getByRole("link", { name: /E2E Tee/ }).waitFor();
       const order = await area.locator("section.card h2").allTextContents();
-      assert.deepEqual(order.slice(0, 4), ["Play calendar", "Messages", "Club feed", "Club shop"]);
-      // Two messages on a phone, the inbox in the card's header.
-      assert.ok((await area.getByRole("region", { name: "Messages" }).locator(".thread").count()) <= 2);
+      assert.deepEqual(order.slice(0, 3), ["Play calendar", "Club feed", "Club shop"]);
+      // The messages are not a card on Home: a shortcut under the status card, and the icon in the top bar.
+      assert.equal(await area.getByRole("region", { name: "Messages" }).count(), 0);
       // Nothing of Luvallplay's own to show (no Marketplace yet): no area, no "coming soon".
       assert.equal(await page.getByText("Across Luvallplay").count(), 0);
       assert.equal(await page.locator(".home-area-across").count(), 0);
@@ -3548,14 +3557,16 @@ describe("APP · accessibility and the page's rules", () => {
 // sizes are the displays' in points (outer about 466 × 678, inner 951 × 669
 // opened like a book). The outer display has the side bar on its trailing
 // edge, icons only, as Apple's apps do there; Split View keeps the bottom bar;
-// the inner display has the rail, as any window 600px+. A last check on a real device is still worth doing.
+// the inner display held upright has the rail, as any window 600px+, and held sideways (like the outer
+// one sideways) the same side bar as the outer display. A last check on a real device is still worth doing.
 describe("APP · iPhone Duo", () => {
   const FOLD = 24;
   const POSES = [
     // The outer display: the side bar (icons only, trailing edge). Split View, a compact window narrower than its screen: the bottom bar.
     { name: "outer display", viewport: { width: 466, height: 678 }, nav: "side" },
-    { name: "outer display, sideways", viewport: { width: 678, height: 466 }, nav: "rail" },
-    { name: "inner display", viewport: { width: 951, height: 669 }, nav: "rail" },
+    // Held sideways, either display keeps the tabs on the trailing edge (flush with the system's status), as upright; a book keeps its own layout.
+    { name: "outer display, sideways", viewport: { width: 678, height: 466 }, nav: "side" },
+    { name: "inner display", viewport: { width: 951, height: 669 }, nav: "side" },
     { name: "inner display, upright", viewport: { width: 669, height: 951 }, nav: "rail" },
     { name: "Split View, half the inner display", viewport: { width: 382, height: 669 }, screen: { width: 951, height: 669 }, nav: "bar" },
     { name: "folded like a book", viewport: { width: 951, height: 669 }, nav: "rail", fold: { orientation: "vertical", offset: 463, maskLength: FOLD } },
@@ -3577,7 +3588,7 @@ describe("APP · iPhone Duo", () => {
     await cdp.send("Emulation.setDevicePostureOverride", { posture: { type: "folded" } }).catch(() => {});
   }
 
-  test("APP-DUO-SIDE · the outer display, as Apple's apps and Instagram: the logo heading the page, the bell and picture in a capsule below the status corner, the tabs in a capsule at the bottom right; a held tab shows its name", async () => {
+  test("APP-DUO-SIDE · the outer display, as Apple's apps and Instagram: the logo heading the page, the tabs in a capsule at the bottom right with the messages and picture in one just above it (the whole top of the edge left to the system's status, which grows); a held tab shows its name", async () => {
     // Two outer displays: no insets reported (as a browser), and iPhone Duo's own as iOS reports it
     // (458 × 667pt, the status in an 83pt column on the right, the home indicator below):
     // the capsules sit in that column, centred under the status, as Apple's apps and Instagram.
@@ -3606,7 +3617,8 @@ describe("APP · iPhone Duo", () => {
       const actions = await box(page, ".top-actions");
       const tabs = await box(page, ".shell-nav");
       if (OUTER.width - (actions.x + actions.width) > 24 || OUTER.width - (tabs.x + tabs.width) > 24) problems.push(`${where}: a capsule isn't on the right edge`);
-      if (actions.y < 160) problems.push(`${where}: the bell and picture are in the status corner (top ${actions.y})`);
+      // The system's status capsule grows (a live activity: about 210pt tall) and the page isn't told: nothing of the app sits where it grows.
+      if (actions.y < 240) problems.push(`${where}: the messages and picture are where the status grows (top ${actions.y})`);
       if (OUTER.height - (tabs.y + tabs.height) > 32) problems.push(`${where}: the tabs aren't at the bottom (${JSON.stringify(tabs)})`);
       if (actions.y + actions.height > tabs.y - 8) problems.push(`${where}: the capsules touch`);
       if (tabs.width > 72 || actions.width > 72) problems.push(`${where}: a capsule is too wide`);

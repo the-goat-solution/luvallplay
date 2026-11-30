@@ -3,6 +3,7 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import { sql } from "./database";
 import { PLAYER_COLUMNS, mapPlayer, normalizeAccountEmail, type Player, type PlayerRow } from "./player-db";
+import { reviewCodeMatches } from "./review-signin";
 
 // Player sign-in: a random session token in an httpOnly cookie, stored only
 // as a SHA-256 hash, with a 90-day expiry that slides forward with use.
@@ -215,7 +216,12 @@ export async function verifyEmailCode(rawEmail: string, rawCode: string): Promis
     return { ok: false, reason: rows[0]?.live ? "too_many_attempts" : "expired" };
   }
 
-  if (code.length !== 6 || !safeEqualHex(hmac(`${email}:${code}`), row.code_hash as string)) {
+  // The emailed code, or for the store review address only, its fixed review
+  // code (lib/review-signin.ts). Either way the try was claimed above, so the
+  // same limits apply.
+  const emailed = code.length === 6 && safeEqualHex(hmac(`${email}:${code}`), row.code_hash as string);
+  const review = !emailed && code.length === 6 && reviewCodeMatches(email, code);
+  if (!emailed && !review) {
     return { ok: false, reason: (row.attempts as number) >= CODE_MAX_ATTEMPTS ? "too_many_attempts" : "invalid" };
   }
   // Single use: only the request that flips consumed_at wins.
@@ -223,6 +229,7 @@ export async function verifyEmailCode(rawEmail: string, rawCode: string): Promis
     UPDATE auth_codes SET consumed_at = NOW() WHERE id = ${row.id} AND consumed_at IS NULL;
   `;
   if (!rowCount) return { ok: false, reason: "expired" };
+  if (review) console.info("[auth] store review sign-in code used");
   return { ok: true, email };
 }
 

@@ -57,6 +57,8 @@ before(async () => {
   process.env.JUNIORS_AVAILABILITY = "available";
   // A throwaway key so a made-up child's medical note can be encrypted in these journeys.
   process.env.JUNIORS_KEKS = `e2e:${Buffer.alloc(32, 7).toString("base64")}`;
+  // Luvallplay's published safety contact (Social): Settings shows it to people with Social (APP65).
+  process.env.SAFETY_CONTACT_EMAIL = "safety@e2e.test";
   process.chdir(WEB_DIR); // the environment script runs the web app's own scripts
   const e2e = await import(path.join(WEB_DIR, "scripts/e2e/env.mjs"));
   PEOPLE = e2e.PEOPLE;
@@ -3798,6 +3800,274 @@ describe("APP · Sign in with Apple (build plan §4.8, step 12)", () => {
       assert.equal(await page.evaluate(() => localStorage.getItem("lp.token")), null, "nobody signed in");
       await page.getByLabel("Email").fill(PEOPLE.member.email);
       assert.equal(await page.getByRole("button", { name: "Send my code" }).isEnabled(), true, "the email sign-in is untouched");
+      await context.close();
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Social (Social plan, Task 8): the club feed's pages, reporting, blocking
+// and moderation, from the app. The harness switches Social on for Three
+// Wolves (apps/web/scripts/e2e/env.mjs); APP66 switches it off.
+// ---------------------------------------------------------------------------
+
+describe("APP · the club feed (Social)", () => {
+  const RULES = "2026-12";
+  const idOf = async (email) => (await db.query(`SELECT id FROM players WHERE email = $1 AND deleted_at IS NULL`, [email])).rows[0].id;
+  const call = async (method, p, token, body) => {
+    const r = await fetch(`${api}${p}`, { method, headers: { Authorization: `Bearer ${token}`, ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    return { status: r.status, json: await r.json().catch(() => ({})) };
+  };
+  /** Joins Social as `name` through the API (what the Join screen sends). */
+  const joinAs = async (token, name) => {
+    const now = (await call("GET", "/social/me", token)).json;
+    if (now.profile?.displayName === name && now.rulesCurrent) return now.profile;
+    const r = await call("POST", "/social/me", token, { displayName: name, visibility: "club", adultConfirmed: true, rulesVersion: RULES });
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    return r.json.profile;
+  };
+  const postAs = async (token, body) => {
+    const clubId = (await call("GET", "/social/me", token)).json.clubs[0].id;
+    const r = await call("POST", "/social/posts", token, { clubId, body });
+    assert.equal(r.status, 201, JSON.stringify(r.json));
+    return r.json.post;
+  };
+  const FEED_READY = '[data-screen="nav_community"][data-state="ready"]';
+  const postCard = (page, words) => page.locator("article.social-post", { hasText: words });
+
+  test("APP63 · joining: from the feed's address to Join; the 18+ box and the rules can't be skipped; the rules open without leaving the form", async () => {
+    await db.query(`DELETE FROM social_profiles WHERE player_id = $1`, [await idOf(PEOPLE.coach.email)]);
+    const { context } = await signedIn(PEOPLE.coach.email);
+    try {
+      const page = await context.newPage();
+      const problems = watch(page);
+      await page.goto(`${APP}/community`);
+      await page.waitForURL(`${APP}/community/join`);
+      await page.getByRole("heading", { name: "Join the club feed" }).waitFor();
+      assert.equal(await page.title(), "Club feed · Three Wolves Badminton Club · Luvallplay");
+      assert.equal(await page.getByLabel("Display name").inputValue(), "Cora C.", "first name and last initial to start with");
+      assert.equal(await page.getByLabel("Club members").isChecked(), true, "club members only, unless they choose");
+
+      await page.getByRole("button", { name: "Join", exact: true }).click();
+      await page.getByRole("alert").filter({ hasText: "Tick the box to confirm you're 18 or older." }).waitFor();
+      await page.getByLabel("I'm 18 or older").check();
+      await page.getByRole("button", { name: "Join", exact: true }).click();
+      await page.getByRole("alert").filter({ hasText: "Tick the box to agree to the community rules." }).waitFor();
+      assert.equal((await db.query(`SELECT count(*)::int AS n FROM social_profiles WHERE player_id = $1`, [await idOf(PEOPLE.coach.email)])).rows[0].n, 0, "nobody joined yet");
+
+      // The rules over the form: their version and date, the ten of them; agreeing there ticks the box.
+      await page.getByLabel("Display name").fill("Cora on court");
+      await page.getByRole("button", { name: "Read the community rules" }).click();
+      const rules = page.getByRole("dialog", { name: "Community rules" });
+      await rules.getByText(/^Version 2026-12, in force from .*2026$/).waitFor();
+      assert.equal(await rules.locator("ol > li").count(), 10);
+      await rules.getByRole("button", { name: "I agree to the community rules" }).click();
+      assert.equal(await page.getByLabel("I agree to the community rules").isChecked(), true);
+      assert.equal(await page.getByLabel("Display name").inputValue(), "Cora on court", "what was typed is still there");
+
+      await page.getByRole("button", { name: "Join", exact: true }).click();
+      await page.waitForURL(`${APP}/community`);
+      await page.waitForSelector(FEED_READY);
+      await page.getByRole("heading", { name: "Club feed", level: 1 }).waitFor();
+      const row = (await db.query(`SELECT display_name, visibility, rules_version, adult_confirmed_at IS NOT NULL AS adult FROM social_profiles WHERE player_id = $1`, [await idOf(PEOPLE.coach.email)])).rows[0];
+      assert.deepEqual(row, { display_name: "Cora on court", visibility: "club", rules_version: RULES, adult: true });
+      // Joined: Join sends them to the feed; the rules page is a page of its own too.
+      await page.goto(`${APP}/community/join`);
+      await page.waitForURL(`${APP}/community`);
+      await page.goto(`${APP}/community/rules`);
+      await page.getByRole("heading", { name: "Community rules", level: 1 }).waitFor();
+      assert.deepEqual(problems, []);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("APP64 · posting: write a post, see it in the feed, give it kudos, delete it", async () => {
+    const { context, token } = await signedIn(PEOPLE.member.email);
+    try {
+      await joinAs(token, "Smash Queen");
+      const page = await context.newPage();
+      const problems = watch(page);
+      await page.goto(`${APP}/community`);
+      await page.waitForSelector(FEED_READY);
+      const words = `Friday's doubles went to three games ${Date.now()}`;
+      await page.getByLabel("Share something with your club").fill(words);
+      await page.getByRole("button", { name: "Post", exact: true }).click();
+      const card = postCard(page, words);
+      await card.waitFor();
+      await card.getByRole("link", { name: "Smash Queen" }).waitFor();
+      const id = Number((await card.getAttribute("id")).replace("post-", ""));
+      assert.equal((await db.query(`SELECT state FROM social_posts WHERE id = $1`, [id])).rows[0].state, "visible");
+
+      // Kudos: pressed, counted, and kept on the server.
+      const kudos = card.getByRole("button", { name: /^Give kudos/ });
+      await kudos.click();
+      await page.waitForFunction((sel) => document.querySelector(sel)?.getAttribute("aria-pressed") === "true", `#post-${id} .social-kudos`);
+      await page.waitForFunction((sel) => document.querySelector(sel)?.textContent?.trim() === "1", `#post-${id} .social-kudos`);
+
+      await card.getByRole("button", { name: "More actions" }).click();
+      assert.equal(await page.getByRole("menuitem", { name: "Report" }).count(), 0, "nobody reports their own post");
+      await page.getByRole("menuitem", { name: "Delete" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
+      await card.waitFor({ state: "detached" });
+      await page.getByRole("status").filter({ hasText: "Deleted." }).waitFor();
+      assert.equal((await db.query(`SELECT state FROM social_posts WHERE id = $1`, [id])).rows[0]?.state ?? "gone", "removed");
+      await page.reload();
+      await page.waitForSelector(FEED_READY);
+      assert.equal(await postCard(page, words).count(), 0, "still gone after a reload");
+      assert.deepEqual(problems, []);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("APP65 · reporting a post takes two taps; blocking its author takes their posts out of the feed; Settings lists them, with the safety contact", async () => {
+    const mia = await signedIn(PEOPLE.member.email);
+    const pete = await signedIn(PEOPLE.player.email);
+    try {
+      const miaProfile = await joinAs(mia.token, "Smash Queen");
+      await joinAs(pete.token, "Pete the Smash");
+      const words = `Selling my old racket, message me ${Date.now()}`;
+      const older = `Who's up for Tuesday? ${Date.now()}`;
+      await postAs(mia.token, older);
+      const post = await postAs(mia.token, words);
+
+      const page = await pete.context.newPage();
+      const problems = watch(page);
+      await page.goto(`${APP}/community`);
+      await page.waitForSelector(FEED_READY);
+      const card = postCard(page, words);
+      await card.waitFor();
+      await card.getByRole("button", { name: "More actions" }).click();
+      await page.getByRole("menuitem", { name: "Report" }).click();
+      const sheet = page.getByRole("dialog", { name: "Report this post" });
+      // Tap one: the reason. Tap two: send (the details are optional).
+      await sheet.getByRole("button", { name: "Spam or advertising" }).click();
+      await sheet.getByRole("button", { name: "Send report" }).click();
+      await sheet.getByRole("status").filter({ hasText: "Thanks. A moderator will look at it within 24 hours." }).waitFor();
+      const reports = (await db.query(`SELECT reason, queue, details_sealed FROM content_reports WHERE target_type = 'post' AND target_id = $1 AND reporter_id = $2`, [post.id, await idOf(PEOPLE.player.email)])).rows;
+      assert.deepEqual(reports, [{ reason: "spam", queue: "club", details_sealed: null }]);
+
+      // Then block her, from the same sheet: said plainly first.
+      await sheet.getByRole("button", { name: "Block Smash Queen too" }).click();
+      const confirm = page.getByRole("dialog", { name: "Block Smash Queen?" });
+      await confirm.getByText(/They aren't told/).waitFor();
+      await confirm.getByRole("button", { name: "Block", exact: true }).click();
+      await page.getByRole("status").filter({ hasText: "Smash Queen is blocked." }).waitFor();
+      await card.waitFor({ state: "detached" });
+      assert.equal(await postCard(page, older).count(), 0, "every post of hers left the feed");
+      await page.reload();
+      await page.waitForSelector(FEED_READY);
+      assert.equal(await postCard(page, words).count() + (await postCard(page, older).count()), 0, "and stays out");
+      const feed = (await call("GET", "/social/feed", pete.token)).json.posts;
+      assert.ok(!feed.some((p) => p.author.publicId === miaProfile.publicId), "the server agrees");
+      assert.deepEqual(problems, []);
+      // Her page reads as nobody's (the browser logs its 404, which is the answer).
+      await page.goto(`${APP}/community/people/${miaProfile.publicId}`);
+      await page.getByText("This profile isn't available.").waitFor();
+      problems.length = 0;
+
+      // Settings: the person blocked, Unblock, and where to report a safety concern.
+      await page.goto(`${APP}/profile`);
+      const blocked = page.locator("section.card", { has: page.getByRole("heading", { name: "Blocked people" }) });
+      await blocked.getByText("Smash Queen").waitFor();
+      const safety = page.locator("section.card", { has: page.getByRole("heading", { name: "Report a safety concern" }) });
+      assert.equal(await safety.getByRole("link", { name: "Email safety@e2e.test" }).getAttribute("href"), "mailto:safety@e2e.test");
+      await blocked.getByRole("button", { name: "Unblock" }).click();
+      await blocked.getByRole("status").filter({ hasText: "Smash Queen is unblocked." }).waitFor();
+      await blocked.getByText("You haven't blocked anyone.").waitFor();
+      assert.ok((await call("GET", "/social/feed", pete.token)).json.posts.some((p) => p.id === post.id), "her posts are back for him");
+      assert.deepEqual(problems, []);
+    } finally {
+      await mia.context.close();
+      await pete.context.close();
+    }
+  });
+
+  test("APP62 · a report from the app waits in Admin → Moderation; Hide takes the post out of the feed, and the action is logged", async () => {
+    const mia = await signedIn(PEOPLE.member.email);
+    const pete = await signedIn(PEOPLE.player.email);
+    const owner = await signedIn(PEOPLE.owner.email, { viewport: { width: 1200, height: 900 } });
+    try {
+      await joinAs(mia.token, "Smash Queen");
+      await joinAs(pete.token, "Pete the Smash");
+      const words = `Cheap shuttles, DM me ${Date.now()}`;
+      const post = await postAs(mia.token, words);
+
+      const page = await pete.context.newPage();
+      await page.goto(`${APP}/community`);
+      await page.waitForSelector(FEED_READY);
+      const card = postCard(page, words);
+      await card.getByRole("button", { name: "More actions" }).click();
+      await page.getByRole("menuitem", { name: "Report" }).click();
+      const sheet = page.getByRole("dialog", { name: "Report this post" });
+      await sheet.getByRole("button", { name: "Spam or advertising" }).click();
+      await sheet.getByLabel("Anything the moderator should know? (optional)").fill("Selling in the club feed");
+      await sheet.getByRole("button", { name: "Send report" }).click();
+      await sheet.getByRole("status").waitFor();
+      await sheet.getByRole("button", { name: "Close" }).click();
+      const reportId = Number((await db.query(`SELECT id FROM content_reports WHERE target_type = 'post' AND target_id = $1 AND status = 'open'`, [post.id])).rows[0].id);
+
+      // The club's owner, on the website's admin (a fresh session, so no code screen).
+      await owner.context.addCookies([{ name: "tw_player", value: owner.token, url: env.base }]);
+      const admin = await owner.context.newPage();
+      admin.on("dialog", (d) => d.accept());
+      assert.equal((await admin.goto(`${env.base}/admin/moderation`)).status(), 200);
+      const row = admin.locator("tr", { hasText: words });
+      await row.waitFor();
+      assert.match(await row.innerText(), /Spam/);
+      assert.ok((await row.innerHTML()).includes("Selling in the club feed"), "the reporter's words, for the moderator");
+      await row.getByRole("button", { name: "Hide" }).click();
+      await admin.getByText("Hidden from every feed.").waitFor();
+
+      await page.reload();
+      await page.waitForSelector(FEED_READY);
+      assert.equal(await postCard(page, words).count(), 0, "the post left the reporter's feed");
+      assert.equal((await db.query(`SELECT state FROM social_posts WHERE id = $1`, [post.id])).rows[0].state, "hidden");
+      const ownerId = await idOf(PEOPLE.owner.email);
+      const logged = (await db.query(`SELECT actor_id, target_type, target_id::int AS target_id, action FROM moderation_actions WHERE report_id = $1`, [reportId])).rows;
+      assert.deepEqual(logged, [{ actor_id: ownerId, target_type: "post", target_id: post.id, action: "hide" }]);
+      assert.equal((await db.query(`SELECT status FROM content_reports WHERE id = $1`, [reportId])).rows[0].status, "actioned");
+
+      // The author still sees her own post, and why.
+      const hers = await mia.context.newPage();
+      await hers.goto(`${APP}/community`);
+      await hers.waitForSelector(FEED_READY);
+      await postCard(hers, words).getByText("A moderator hid this. Only you can see it.").waitFor();
+    } finally {
+      await mia.context.close();
+      await pete.context.close();
+      await owner.context.close();
+    }
+  });
+
+  test("APP66 · Social off for the club: no Social anywhere in the app, and its addresses land on Home", async () => {
+    const { context, token } = await signedIn(PEOPLE.member.email);
+    await joinAs(token, "Smash Queen");
+    await db.query(`UPDATE tenant_modules SET enabled = FALSE WHERE tenant_id = 1 AND module_id = 'social'`);
+    try {
+      const page = await context.newPage();
+      const problems = watch(page);
+      const asked = [];
+      page.on("request", (r) => {
+        if (/\/api\/v1\/app\/(social|moderation)\//.test(r.url())) asked.push(r.url());
+      });
+      await page.goto(`${APP}/home`);
+      await page.waitForSelector(ME_READY);
+      assert.equal(await page.locator('a[href^="/community"]').count(), 0, "no way into the club feed on Home");
+      await page.goto(`${APP}/profile`);
+      await page.waitForSelector("text=Signed in as");
+      for (const heading of ["Blocked people", "Report a safety concern"]) assert.equal(await page.getByRole("heading", { name: heading }).count(), 0, heading);
+      for (const p of ["/community", "/community/join", "/community/rules", "/community/people/AAAAAAAAAAAA"]) {
+        await page.goto(`${APP}${p}`);
+        await page.waitForURL(`${APP}/home`);
+        await page.waitForSelector(ME_READY);
+      }
+      assert.deepEqual(asked, [], "the app never asks a Social endpoint");
+      assert.equal((await call("GET", "/social/me", token)).status, 404, "and the server answers module_off");
+      assert.deepEqual(problems, []);
+    } finally {
+      await db.query(`UPDATE tenant_modules SET enabled = TRUE WHERE tenant_id = 1 AND module_id = 'social'`);
       await context.close();
     }
   });

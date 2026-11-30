@@ -76,6 +76,8 @@ export const marketEndpoints = defineEndpoints("market", {
     params: S.marketIdParams, response: S.marketQuestionsResponse,
     rateLimit: { limit: 60, windowMs: MIN },
   },
+  // A public question on someone else's listing. Refusals: 400 required, too_long, not_allowed,
+  // 400 own_listing (the person's own listing); 403 not_member; 404 not_found; 429 rate_limited.
   "market.ask": {
     method: "POST", path: "/market/listings/{id}/questions", auth: "session", scope: "account",
     params: S.marketIdParams, body: S.marketTextRequest, response: S.marketQuestionResponse,
@@ -87,6 +89,8 @@ export const marketEndpoints = defineEndpoints("market", {
     rateLimit: write(60, MIN),
   },
   // The buyer's two (commit, withdraw) share one count; so do the seller's three (confirm, decline, release).
+  // Refusals: 400 consent_required, 400 own_listing (the person's own listing); 403 not_member;
+  // 404 not_found; 409 not_active, terms_changed, already, too_many_open.
   "market.commit": {
     method: "POST", path: "/market/listings/{id}/commitments", auth: "session", scope: "account",
     params: S.marketIdParams, body: S.marketCommitRequest, response: S.marketCommitResponse,

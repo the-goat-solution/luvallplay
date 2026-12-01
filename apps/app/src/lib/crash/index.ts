@@ -17,7 +17,8 @@ const reporter = createCrashReporter({
   release: BUILD_ID,
   native: isNative(),
   target: window,
-  load: (options) => import("./sentry.ts").then((m) => m.startSentry(options)),
+  // The env check is replaced at build time: a build without a DSN doesn't contain Sentry at all.
+  load: (options) => (import.meta.env.VITE_SENTRY_DSN ? import("./sentry.ts").then((m) => m.startSentry(options)) : Promise.reject(new Error("no DSN"))),
   idle,
 });
 

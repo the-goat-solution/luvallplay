@@ -330,7 +330,7 @@ describe("the two member emails", () => {
     assert.equal(e.subject, "Three Wolves is moving into the Luvallplay app");
     assert.equal(e.replyTo, "threewolvesbadminton@gmail.com");
     assert.match(e.text, /^Hi Hana,/);
-    for (const s of ["apps.apple.com/nz/app/luvallplay", "play.google.com/store/apps/details", "app.luvallplay.com", "this email address", "Share My Email", "Hide My Email", "threewolvesbadminton.org", "reply to this email"]) {
+    for (const s of ["apps.apple.com/nz/app/luvallplay", "play.google.com/store/apps/details", "app.luvallplay.com", "this email address", "Share My Email", "Hide My Email", "Open in the app", "threewolvesbadminton.org", "reply to this email"]) {
       assert.ok(e.text.includes(s), s);
       assert.ok(e.html.includes(s), s);
     }

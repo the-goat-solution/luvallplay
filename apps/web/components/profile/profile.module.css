@@ -1428,3 +1428,41 @@
 .mainFocus {
   min-height: 100dvh;
 }
+
+/* ---------- "Moving to the app" banner (AppBanner.tsx), the welcome card's navy ---------- */
+.appBanner {
+  background: var(--navy);
+  color: var(--cream);
+  margin-bottom: 16px;
+}
+.appBannerTitle {
+  font-family: var(--font-display);
+  font-size: 21px;
+  margin: 0 0 6px;
+  color: var(--cream);
+}
+.appBannerLine {
+  margin: 0 0 14px;
+  font-size: 14.5px;
+  line-height: 1.5;
+  opacity: 0.85;
+}
+.appBannerStores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+}
+.appBannerStores > * {
+  flex: 1 1 140px;
+}
+.appBannerBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+}
+.appBannerDismiss {
+  color: var(--cream);
+  margin-top: 6px;
+}

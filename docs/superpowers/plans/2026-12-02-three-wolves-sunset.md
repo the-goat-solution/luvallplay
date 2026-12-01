@@ -257,6 +257,8 @@ Facts (phase-4 §5): the website's session is the `tw_player` cookie on `www.thr
 >
 > Sign in with **this email address** and the 6-digit code we send you. If you choose "Sign in with Apple", pick **Share My Email**: "Hide My Email" makes a new, empty account that can't see your membership.
 >
+> Signed in on our website already? Tap **Open in the app** on My profile and you'll arrive signed in.
+>
 > For now, My profile on threewolvesbadminton.org works as before. In a few weeks it will open the app instead, and we'll email you a few days before. The club website, sign-ups and the schedule stay where they are.
 >
 > Questions? Just reply to this email, or ask any of us at the next session.
@@ -277,6 +279,8 @@ Facts (phase-4 §5): the website's session is the `tw_player` cookie on `www.thr
 >
 > Hãy đăng nhập bằng **chính địa chỉ email này** và mã 6 số chúng tôi gửi cho bạn. Nếu chọn "Đăng nhập bằng Apple", hãy chọn **Chia sẻ email của tôi** (Share My Email); "Ẩn email của tôi" (Hide My Email) sẽ tạo một tài khoản mới, trống, không thấy được thẻ thành viên của bạn.
 >
+> Bạn đang đăng nhập trên trang web của câu lạc bộ? Bấm **Mở trong ứng dụng** ở mục Hồ sơ của tôi, bạn sẽ vào thẳng ứng dụng mà không cần đăng nhập lại.
+>
 > Hiện tại, mục Hồ sơ của tôi trên threewolvesbadminton.org vẫn dùng được như cũ. Vài tuần nữa, mục này sẽ mở ứng dụng, và chúng tôi sẽ email cho bạn vài ngày trước đó. Trang web câu lạc bộ, đăng ký và lịch chơi vẫn ở chỗ cũ.
 >
 > Có thắc mắc? Chỉ cần trả lời email này, hoặc hỏi chúng tôi ở buổi chơi tới.
@@ -285,7 +289,7 @@ Facts (phase-4 §5): the website's session is the `tw_player` cookie on `www.thr
 >
 > [Mở Luvallplay]
 
-(The 2 Dec draft's line "Signed in on our website already? Tap Open in the app on My profile" is left out until that banner, T1.1, is built. "Wolf Vision" is the club's own word, filled from its settings.)
+("Wolf Vision" is the club's own word, filled from its settings. The "Open in the app" line points at the banner on My profile, T1.1.)
 
 ### Email 2 — "pages move", 2–3 days before stage 2
 

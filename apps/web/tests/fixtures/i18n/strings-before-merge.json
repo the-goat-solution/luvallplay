@@ -240,7 +240,8 @@
    "getapp_title": "The club in your pocket",
    "getapp_sub": "Book play days, follow the leaderboard and message the club from the Luvallplay app.",
    "getapp_appstore": "Download on the App Store",
-   "getapp_play": "Get it on Google Play"
+   "getapp_play": "Get it on Google Play",
+   "nav_open_app": "Open the app"
   },
   "vi": {
    "nav_about": "Giới Thiệu",
@@ -482,7 +483,8 @@
    "getapp_title": "Câu lạc bộ trong túi bạn",
    "getapp_sub": "Đặt buổi chơi, xem bảng xếp hạng và nhắn tin cho câu lạc bộ ngay trong ứng dụng Luvallplay.",
    "getapp_appstore": "Tải trên App Store",
-   "getapp_play": "Tải trên Google Play"
+   "getapp_play": "Tải trên Google Play",
+   "nav_open_app": "Mở ứng dụng"
   }
  },
  "profile": {
@@ -945,7 +947,12 @@
    "settings_admin_hint": "Members, play days, money and admins.",
    "settings_connected_apps": "Connected apps",
    "settings_install": "Install the app",
-   "settings_account": "Account"
+   "settings_account": "Account",
+   "app_banner_title": "Three Wolves is moving to the Luvallplay app",
+   "app_banner_line": "Everything here is in the app too. You stay signed in.",
+   "app_banner_open": "Open in the app",
+   "app_banner_dismiss": "Not today",
+   "app_banner_stores": "Get the app"
   },
   "vi": {
    "login_title": "Đăng nhập Three Wolves",
@@ -1406,7 +1413,12 @@
    "settings_admin_hint": "Thành viên, ngày chơi, tài chính và quản trị viên.",
    "settings_connected_apps": "Ứng dụng kết nối",
    "settings_install": "Cài ứng dụng",
-   "settings_account": "Tài khoản"
+   "settings_account": "Tài khoản",
+   "app_banner_title": "Three Wolves đang chuyển sang ứng dụng Luvallplay",
+   "app_banner_line": "Mọi thứ ở đây đều có trong ứng dụng. Bạn vẫn được đăng nhập.",
+   "app_banner_open": "Mở trong ứng dụng",
+   "app_banner_dismiss": "Để sau",
+   "app_banner_stores": "Tải ứng dụng"
   }
  },
  "arena": {

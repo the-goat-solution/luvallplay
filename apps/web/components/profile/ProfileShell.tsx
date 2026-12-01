@@ -9,6 +9,7 @@ import { useProfileT, type ProfileKey } from "@/lib/profile-i18n";
 import type { Lang } from "@/lib/i18n";
 import { LangSync } from "./LangToggle";
 import { InstallGuide } from "./InstallGuide";
+import { AppBanner } from "./AppBanner";
 import { SignOutForm } from "./SignOutForm";
 import { ProfileFocusContext } from "./focus";
 import { isTrial } from "@/lib/wolf-vision-trial";
@@ -363,7 +364,10 @@ export function ProfileShell({
           </nav>
         )}
 
-        <main className={focus ? styles.mainFocus : styles.main}>{children}</main>
+        <main className={focus ? styles.mainFocus : styles.main}>
+          {!focus && <AppBanner />}
+          {children}
+        </main>
         {!focus && !pathname?.startsWith("/profile/arena") && <MatchPill id={liveMatchId} />}
         {!focus && <InstallGuide autoShow={showInstallGuide} />}
       </div>

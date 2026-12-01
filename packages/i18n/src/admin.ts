@@ -915,6 +915,12 @@ const en = {
   audit_col_result: "Result",
   audit_see_all: "See the full audit log",
   audit_tz_note: "Times are in the club's time zone.",
+  // 403 and 404 pages inside the admin (W7 7.1)
+  err403_title: "No admin access",
+  err403_body: "Your account doesn't have access to this part of admin. A club owner can give you access under {where} in the menu.",
+  err404_title: "Page not found",
+  err404_body: "This page doesn't exist, or it has moved. Use the menu to find what you need.",
+  err_back_to_today: "Back to Today",
 } as const;
 
 const vi: Messages<keyof typeof en> = {
@@ -1817,6 +1823,12 @@ const vi: Messages<keyof typeof en> = {
   audit_col_result: "Kết quả",
   audit_see_all: "Xem toàn bộ nhật ký kiểm tra",
   audit_tz_note: "Giờ theo múi giờ của câu lạc bộ.",
+  // 403 and 404 pages inside the admin (W7 7.1)
+  err403_title: "Không có quyền vào trang quản trị",
+  err403_body: "Tài khoản của bạn không có quyền vào phần quản trị này. Chủ câu lạc bộ có thể cấp quyền cho bạn tại {where} trong menu.",
+  err404_title: "Không tìm thấy trang",
+  err404_body: "Trang này không tồn tại hoặc đã được chuyển đi. Hãy dùng menu để tìm mục bạn cần.",
+  err_back_to_today: "Về trang Hôm nay",
 };
 
 export const admin = { en, vi };

@@ -1,0 +1,97 @@
+# The App Store listing, pushed to App Store Connect through its API (store
+# plan Task 6.2, "optional automation"), started by the owner from the Actions
+# tab ("Run workflow"); never on a push.
+#
+# - apply off (default): a DRY RUN. Parses docs/store/app-store-en.md and
+#   app-store-vi.md, checks every length limit, makes the screenshots, and
+#   compares each field with App Store Connect (reads only). The log says,
+#   field by field, what would change. Nothing is written.
+# - apply on: writes it: finds (or creates) the editable version, sets the
+#   app information (name, subtitle, privacy URL) and the version page
+#   (description, keywords, promotional text, support and marketing URLs,
+#   What's New) for en-US and vi, and replaces the iPhone 6.9" and iPad 13"
+#   screenshot sets.
+# - screenshots off: leaves the pictures alone.
+#
+# Not done here, by hand in App Store Connect: App Privacy, Age Rating, App
+# Review information, the build, and the Play Console forms.
+#
+# Same secrets as the iOS release: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8. The
+# key is only ever read from the environment and never printed.
+name: Store listing
+run-name: Store listing (${{ inputs.apply && 'apply' || 'dry run' }}${{ inputs.screenshots && ', screenshots' || '' }})
+
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: "Write to App Store Connect (off means a dry run that only prints what would change)"
+        type: boolean
+        default: false
+      screenshots:
+        description: "Also make and replace the iPhone 6.9 and iPad 13 inch screenshots (en and vi)"
+        type: boolean
+        default: true
+      version:
+        description: "The App Store version to fill in (created if it does not exist)"
+        type: string
+        default: "1.0.0"
+      iphone_display_type:
+        description: "App Store Connect's display type for the iPhone 6.9 inch pictures"
+        type: choice
+        options: [APP_IPHONE_67, APP_IPHONE_69]
+        default: APP_IPHONE_67
+
+concurrency:
+  group: store-listing
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  BUNDLE_ID: com.luvallplay.app
+
+jobs:
+  listing:
+    name: Store listing
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # The parser, the limits and the request building, with no network.
+      - name: Tests
+        run: pnpm --filter native test
+      # iPhone 6.9" and iPad 13" pictures, English and Vietnamese, from the demo club (no server is contacted).
+      - name: Browser for the screenshots
+        if: ${{ inputs.screenshots }}
+        run: |
+          npm install -g playwright@1
+          playwright install --with-deps chromium
+          echo "NODE_PATH=$(npm root -g)" >> "$GITHUB_ENV"
+      - name: Screenshots
+        if: ${{ inputs.screenshots }}
+        run: |
+          pnpm --filter native exec node scripts/store-screenshots.mjs --only ios --out "$RUNNER_TEMP/store-shots"
+          echo "SCREENSHOT_DIR=$RUNNER_TEMP/store-shots" >> "$GITHUB_ENV"
+      - name: The listing (dry run unless apply is on)
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          APPLY: ${{ inputs.apply }}
+          SCREENSHOTS: ${{ inputs.screenshots }}
+          VERSION: ${{ inputs.version }}
+          ASC_IPHONE_DISPLAY_TYPE: ${{ inputs.iphone_display_type }}
+        run: |
+          if [ -z "$ASC_KEY_P8" ] || [ -z "$ASC_KEY_ID" ] || [ -z "$ASC_ISSUER_ID" ]; then
+            echo "::error title=App Store Connect::ASC_KEY_P8, ASC_KEY_ID and ASC_ISSUER_ID must all be set."
+            exit 1
+          fi
+          node .github/scripts/asc-store-listing.mjs

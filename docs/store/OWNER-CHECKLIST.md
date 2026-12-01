@@ -178,7 +178,7 @@ Tell Claude "open the pull request". GitHub then runs every check, including som
 |---|---|
 | App Store Connect → App Privacy | `docs/store/app-privacy-apple.md` |
 | App Store Connect → Age Rating | `docs/plans/store/age-rating.md` (17+ because of Social) |
-| App Store Connect → the version page (name, subtitle, description, keywords, URLs, What's New) | `docs/store/app-store-en.md`, `app-store-vi.md` |
+| App Store Connect → the version page (name, subtitle, description, keywords, URLs, What's New) | **Claude can run the Store listing workflow** (Actions → Store listing: a dry run first, then `apply`) from `docs/store/app-store-en.md`, `app-store-vi.md`; or paste by hand |
 | App Store Connect → App Review Information | Sign-in: the review address and the **fixed code** (from the password manager); notes: the "Review notes" section of `app-store-en.md` |
 | Play Console → Main store listing (en-AU and vi) | `docs/store/listing-en-AU.md`, `listing-vi.md` |
 | Play → App content → Data safety | `docs/store/data-safety.md` |
@@ -186,7 +186,9 @@ Tell Claude "open the pull request". GitHub then runs every check, including som
 | Play → App content → Target audience | 18 and over (Social), per `age-rating.md` |
 | Play → App content → Child safety standards | the standards page URL and `safety@luvallplay.com`, per `age-rating.md` |
 | Play → App content → App access | the review address and the fixed code |
-| Screenshots | the zip Claude sent: `ios/<lang>/iphone-6.9` and `ipad-13`; `android/<lang>/phone`, `tablet-7`, `tablet-10`, and `feature-graphic.png` |
+| Screenshots | iOS (`iphone-6.9`, `ipad-13`): **Claude can run the Store listing workflow**, which makes and uploads them. Play (`android/<lang>/phone`, `tablet-7`, `tablet-10`, `feature-graphic.png`): the zip Claude sent, by hand |
+
+The Store listing workflow covers only the App Store version page, app information and iOS screenshots. **App Privacy, Age Rating, App Review Information and all the Play Console forms stay manual** (you attest them).
 
 ### C3. Submit and release
 

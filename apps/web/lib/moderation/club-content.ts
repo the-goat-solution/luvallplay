@@ -40,6 +40,7 @@
 import { DISPLAY_NAME_SQL } from "@luvallplay/core/stats-periods";
 import { BOARD_FEED_RESULTS, BOARD_STATUSES_FOR_EVERYONE, BOARD_STATUSES_FOR_PLAYERS } from "../arena-board-rules.ts";
 import { registerReportTarget, type Db, type TargetLoader } from "./reports.ts";
+import { isMissingTable } from "./optional-table.ts";
 import { err, ok, type Result } from "./result.ts";
 
 const isId = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v > 0 && v <= 2147483647;
@@ -183,13 +184,20 @@ export async function unblockInClub(db: Db, { clubId, blockerId, blockedId }: Cl
  */
 export async function listClubBlocks(db: Db, { clubId, playerId }: { clubId: number; playerId: number }): Promise<BlockedPlayer[]> {
   if (!isId(clubId) || !isId(playerId)) return [];
-  const { rows } = await db.query(
-    `SELECT p.id, CASE WHEN ${SEEN("p", "$1", "$2")} THEN ${DISPLAY_NAME_SQL} END AS name, b.created_at
-     FROM player_blocks b JOIN players p ON p.id = b.blocked_id AND p.deleted_at IS NULL
-     WHERE b.tenant_id = $1 AND b.blocker_id = $2
-     ORDER BY b.created_at DESC, p.id DESC LIMIT 500`,
-    [clubId, playerId],
-  );
+  let rows: Record<string, unknown>[];
+  try {
+    ({ rows } = await db.query(
+      `SELECT p.id, CASE WHEN ${SEEN("p", "$1", "$2")} THEN ${DISPLAY_NAME_SQL} END AS name, b.created_at
+       FROM player_blocks b JOIN players p ON p.id = b.blocked_id AND p.deleted_at IS NULL
+       WHERE b.tenant_id = $1 AND b.blocker_id = $2
+       ORDER BY b.created_at DESC, p.id DESC LIMIT 500`,
+      [clubId, playerId],
+    ));
+  } catch (e) {
+    // Migration 0029 isn't applied to this database yet: no club blocks.
+    if (!isMissingTable(e)) throw e;
+    return [];
+  }
   return rows.map((r) => ({ playerId: Number(r.id), name: r.name === null ? null : String(r.name), blockedAt: new Date(r.created_at as string | Date).toISOString() }));
 }
 
@@ -205,12 +213,21 @@ export type Hidden = { all: ReadonlySet<number>; here: ReadonlySet<number>; soci
 
 export async function hiddenFrom(db: Db, { clubId, viewerId }: { clubId: number | null; viewerId: number }): Promise<Hidden> {
   if (!isId(viewerId)) return { all: new Set(), here: new Set(), socialMine: new Set() };
-  const { rows } = await db.query(
-    `SELECT blocked_id AS id, 'here' AS why FROM player_blocks WHERE tenant_id = $1 AND blocker_id = $2
-     UNION ALL SELECT blocked_id, 'social_mine' FROM user_blocks WHERE blocker_id = $2
-     UNION ALL SELECT blocker_id, 'social_theirs' FROM user_blocks WHERE blocked_id = $2`,
-    [isId(clubId) ? clubId : null, viewerId],
-  );
+  const social = `SELECT blocked_id AS id, 'social_mine' AS why FROM user_blocks WHERE blocker_id = $1
+     UNION ALL SELECT blocker_id, 'social_theirs' FROM user_blocks WHERE blocked_id = $1`;
+  let rows: Record<string, unknown>[];
+  try {
+    ({ rows } = await db.query(
+      `SELECT blocked_id AS id, 'here' AS why FROM player_blocks WHERE tenant_id = $1 AND blocker_id = $2
+       UNION ALL SELECT blocked_id, 'social_mine' FROM user_blocks WHERE blocker_id = $2
+       UNION ALL SELECT blocker_id, 'social_theirs' FROM user_blocks WHERE blocked_id = $2`,
+      [isId(clubId) ? clubId : null, viewerId],
+    ));
+  } catch (e) {
+    // Migration 0029 isn't applied to this database yet: nobody has blocked anyone in a club, and Social's blocks still hide.
+    if (!isMissingTable(e)) throw e;
+    ({ rows } = await db.query(social, [viewerId]));
+  }
   const of = (why: string) => new Set(rows.filter((r) => r.why === why).map((r) => Number(r.id)));
   return { all: new Set(rows.map((r) => Number(r.id))), here: of("here"), socialMine: of("social_mine") };
 }

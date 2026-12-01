@@ -72,7 +72,7 @@ const en = {
     whatTitle: "What happens",
     what: [
       "Your profile and sign-in are removed, and every device is signed out.",
-      "Your club memberships end. Payment records stay with the club, because the club is required to keep them.",
+      "A membership that renews automatically keeps renewing until you or your club cancel it. Cancel it first under Membership. Payment records stay with the club, because the club is required to keep them.",
       "If you are the only owner of a club, hand the club over first. We can’t delete the account until then.",
       "There is no undo. To use Luvallplay again you would create a new account.",
     ],
@@ -236,7 +236,7 @@ const vi: Messages = {
     whatTitle: "Điều gì xảy ra",
     what: [
       "Hồ sơ và đăng nhập của bạn bị xoá, và mọi thiết bị đều bị đăng xuất.",
-      "Tư cách thành viên các câu lạc bộ kết thúc. Hồ sơ thanh toán vẫn ở lại câu lạc bộ, vì câu lạc bộ có nghĩa vụ lưu giữ.",
+      "Gói thành viên tự động gia hạn vẫn tiếp tục gia hạn cho đến khi bạn hoặc câu lạc bộ huỷ. Hãy huỷ trước trong mục Gói thành viên. Hồ sơ thanh toán vẫn ở lại câu lạc bộ, vì câu lạc bộ có nghĩa vụ lưu giữ.",
       "Nếu bạn là chủ duy nhất của một câu lạc bộ, hãy bàn giao câu lạc bộ trước. Chúng tôi chưa thể xoá tài khoản cho đến lúc đó.",
       "Không thể hoàn tác. Muốn dùng lại Luvallplay, bạn sẽ tạo tài khoản mới.",
     ],

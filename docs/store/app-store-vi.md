@@ -56,9 +56,9 @@ Luvallplay dành cho câu lạc bộ ở mọi quy mô. Hãy nhờ câu lạc b�
 Dành cho người từ 18 tuổi trở lên. Câu hỏi hoặc lo ngại về an toàn: hello@luvallplay.com và safety@luvallplay.com.
 ```
 
-## Từ khóa (tối đa 100, cách nhau bằng dấu phẩy, không có dấu cách sau dấu phẩy)
+## Từ khóa (tối đa 100 byte, cách nhau bằng dấu phẩy, không có dấu cách sau dấu phẩy)
 ```
-cầu lông,câu lạc bộ,thể thao,đặt sân,thành viên,bảng xếp hạng,trận đấu,đánh đôi,vợt,badminton,club
+cầu lông,câu lạc bộ,thể thao,đặt sân,thành viên,bảng xếp hạng,badminton,vợt
 ```
 
 ## Có gì mới (tối đa 4000)

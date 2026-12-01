@@ -61,6 +61,10 @@ jobs:
       # makes is revoked at the end (asc-revoke-dev-certs.mjs).
       - name: Start time
         run: echo "JOB_STARTED=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
+      # The run number * 10 plus the attempt (GitHub expressions have no
+      # arithmetic, so the shell works it out).
+      - name: The build number
+        run: echo "BUILD_NUMBER=$((GITHUB_RUN_NUMBER * 10 + GITHUB_RUN_ATTEMPT))" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
       # The newest Xcode on the runner (26 or later, as App Store Connect needs);
       # with the iOS 27.1 SDK the build is also made for iPhone Duo (FOLD_API).
@@ -140,7 +144,7 @@ jobs:
             -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             DEVELOPMENT_TEAM="$TEAM_ID" \
             MARKETING_VERSION="$VERSION" \
-            CURRENT_PROJECT_VERSION="${{ github.run_number * 10 + github.run_attempt }}" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
             ${FOLD_API:+'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) FOLD_API'} \
             archive
       - name: The signed app carries its entitlements
@@ -209,6 +213,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      - name: The build number
+        run: echo "BUILD_NUMBER=$((GITHUB_RUN_NUMBER * 10 + GITHUB_RUN_ATTEMPT))" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
@@ -218,7 +224,6 @@ jobs:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          BUILD_NUMBER: ${{ github.run_number * 10 + github.run_attempt }}
           SERVER: ${{ inputs.server || 'production' }}
         run: |
           if [ "$SERVER" = "test" ]; then

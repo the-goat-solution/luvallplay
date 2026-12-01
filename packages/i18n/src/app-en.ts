@@ -612,11 +612,15 @@ export const en = {
   sf_block: "Block {name}",
   sf_unblock: "Unblock {name}",
   sf_block_title: "Block {name}?",
-  sf_block_body: "You won't see their challenge notes, pair name or photo in this club. They aren't told. You can unblock them from their card on the Leaderboard.",
+  sf_block_body: "You won't see their challenge notes, pair name or photo in this club. They aren't told. You can unblock them in Settings.",
   sf_block_confirm: "Block",
   sf_blocked_done: "{name} is blocked.",
   sf_unblocked_done: "{name} is unblocked.",
   sf_failed: "That didn't go through. Try again.",
+  sf_settings_title: "Players you blocked in {club}",
+  sf_settings_body: "You don't see their challenge notes, pair name or photo in this club.",
+  sf_blocked_since: "Blocked {date}",
+  sf_unblock_short: "Unblock",
 } as const;
 
 export type AppKey = keyof typeof en;

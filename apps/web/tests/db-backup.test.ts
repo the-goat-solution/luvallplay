@@ -275,3 +275,49 @@ test("the drill needs the owner's key file on the command line (never the enviro
 test("the drill needs a backup to exist", async () => {
   assert.equal(await drillWith({}, []), 1);
 });
+
+// U13: the decrypted dump must not outlive a failed branch delete, and a
+// pooled connection (which can't hold a dump's snapshot) is refused plainly.
+test("the decrypted temp directory is removed in its own step, even when the branch delete fails", async () => {
+  const ok = drillSteps({ cleanup: async () => { /* recorded below */ } });
+  const order = ok.order;
+  ok.steps.cleanup = async () => { order.push("cleanup"); };
+  assert.equal(await drillWith(ok.steps), 0);
+  assert.deepEqual(order.slice(-3), ["delete", "cleanup", "record:true"]);
+
+  const bad = drillSteps({ deleteBranch: async () => { throw new Error("neon 500"); } });
+  bad.steps.cleanup = async () => { bad.order.push("cleanup"); };
+  assert.equal(await drillWith(bad.steps), 1);
+  assert.ok(bad.order.includes("cleanup"), "the plain dump is removed although the branch could not be deleted");
+  assert.ok(bad.order.indexOf("cleanup") < bad.order.indexOf("record:false"));
+
+  const early = drillSteps({ download: async () => { throw new Error("no counts file"); } });
+  early.steps.cleanup = async () => { early.order.push("cleanup"); };
+  assert.equal(await drillWith(early.steps), 1);
+  assert.ok(early.order.includes("cleanup"), "and when the run failed half-way");
+
+  const src = fs.readFileSync(path.resolve(import.meta.dirname, "../scripts/db/restore-drill.mjs"), "utf8");
+  const deleteBranch = src.slice(src.indexOf("async deleteBranch"), src.indexOf("async cleanup"));
+  assert.doesNotMatch(deleteBranch, /rmSync/, "deleteBranch only deletes the branch");
+});
+
+test("a pooled database address (-pooler) is refused with a plain message, by the backup and by the drill", async () => {
+  const pooled = "postgres://ro:pw@ep-cool-123-pooler.ap-southeast-2.aws.neon.tech/db";
+  const { deps, log } = fakes();
+  assert.equal(await run(["--apply"], { ...env, BACKUP_DATABASE_URL: pooled }, deps), 2);
+  assert.match(log.join("\n"), /pooled|-pooler/i);
+  assert.ok(!log.join("\n").includes("pw"), "no password in the message");
+  assert.equal(deps.blob.puts.length, 0);
+  // A dry run says so too: it is a setting that can never work.
+  const dry = fakes();
+  assert.equal(await run([], { ...env, BACKUP_DATABASE_URL: pooled }, dry.deps), 2);
+  // The direct address of the same endpoint is fine.
+  const direct = fakes();
+  assert.equal(await run(["--apply"], { ...env, BACKUP_DATABASE_URL: pooled.replace("-pooler", "") }, direct.deps), 0);
+
+  const t = drillSteps({ createBranch: async () => { return { id: "br-1", url: pooled }; } });
+  t.steps.cleanup = async () => { t.order.push("cleanup"); };
+  assert.equal(await drillWith(t.steps), 1);
+  assert.ok(!t.order.includes("download") && !t.order.includes("restore"), "nothing is restored through a pooler");
+  assert.ok(t.order.includes("delete") && t.order.includes("cleanup"));
+});

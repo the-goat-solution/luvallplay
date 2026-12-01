@@ -30,7 +30,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { PREFIX, backupDate, countsName } from "./backup.mjs";
+import { PREFIX, backupDate, countsName, pooledUrlProblem } from "./backup.mjs";
 
 const require = createRequire(import.meta.url);
 const pg = require("pg");
@@ -159,6 +159,9 @@ function defaultSteps(env, ctx) {
     },
     async deleteBranch(branch) {
       await neon(env.NEON_API_KEY, "DELETE", `/projects/${pid}/branches/${encodeURIComponent(branch.id)}`);
+    },
+    // The decrypted dump and counts. Its own step: it runs whether or not the branch could be deleted.
+    async cleanup() {
       if (ctx.dir) fs.rmSync(ctx.dir, { recursive: true, force: true });
     },
     async writeRecord(r) {
@@ -215,6 +218,8 @@ export async function run(argv, env, deps = {}) {
   const result = { date: now.toISOString().slice(0, 10), backup: backup.pathname, branch: name, passed: false, notes: [], error: "" };
   try {
     branch = await steps.createBranch(name);
+    const pooled = pooledUrlProblem(branch.url);
+    if (pooled) throw new Error(`The temporary branch's address: ${pooled}`);
     const { expected } = await steps.download(backup, blobs);
     const restored = await steps.restore(branch, identity);
     const cmp = compareCounts(expected, await steps.restoredCounts(restored));
@@ -226,12 +231,22 @@ export async function run(argv, env, deps = {}) {
   } catch (err) {
     result.error = String(err.message).slice(0, 300);
   } finally {
-    if (branch) {
+    try {
+      if (branch) {
+        try {
+          await steps.deleteBranch(branch);
+        } catch (err) {
+          result.passed = false;
+          result.error += ` Branch ${name} was NOT deleted (${err.message}): delete it by hand.`;
+        }
+      }
+    } finally {
+      // The decrypted dump never stays behind, whatever happened to the branch.
       try {
-        await steps.deleteBranch(branch);
+        await steps.cleanup?.();
       } catch (err) {
         result.passed = false;
-        result.error += ` Branch ${name} was NOT deleted (${err.message}): delete it by hand.`;
+        result.error += ` The temporary files were NOT removed (${err.message}): remove the restore-drill-* folder in the temp directory by hand.`;
       }
     }
     await steps.writeRecord(result);

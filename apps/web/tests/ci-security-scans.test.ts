@@ -25,6 +25,31 @@ test("CI audits the production dependencies at high severity, on every pull requ
   assert.match(audit, /continue-on-error: true/);
 });
 
+test("the audit ignores only the Sanity CLI chain's advisories, each explained, with a review date", () => {
+  // pnpm 10 reads auditConfig from pnpm-workspace.yaml.
+  assert.match(read("../../../package.json"), /"packageManager": "pnpm@10\./);
+  assert.doesNotMatch(read("../../../package.json"), /auditConfig|ignoreGhsas/, "one place only");
+  const ws = read("../../../pnpm-workspace.yaml");
+  const block = ws.slice(ws.indexOf("auditConfig:"));
+  assert.ok(ws.includes("auditConfig:\n  ignoreGhsas:\n"), "auditConfig.ignoreGhsas in pnpm-workspace.yaml");
+  const ids = [...block.matchAll(/^\s+- (GHSA-[a-z0-9-]+)\s*$/gm)].map((m) => m[1]).sort();
+  assert.deepEqual(ids, [
+    "GHSA-5j98-mcp5-4vw2", // glob
+    "GHSA-7q85-xj36-vmfc", // adm-zip
+    "GHSA-8238-w5pm-2374", // adm-zip
+    "GHSA-hrh2-vp3x-79xf", // decompress
+    "GHSA-j5f4-cc29-5x44", // adm-zip
+    "GHSA-mp2f-45pm-3cg9", // decompress
+    "GHSA-rcw4-f5rp-g42v", // adm-zip
+    "GHSA-xcpc-8h2w-3j85", // adm-zip
+  ]);
+  // Never the web runtime's own advisories (zod's is fixed by upgrading, not ignored).
+  assert.doesNotMatch(block, /GHSA-mrhx-c7xc-m3w5/);
+  for (const words of ["apps/site-studio > sanity > @sanity/cli", "none of it is in the web app's", "Review by 2027-03-01", "decompress", "adm-zip", "glob"]) {
+    assert.ok(block.includes(words), `the comment says: ${words}`);
+  }
+});
+
 test("CI scans for secrets with the gitleaks CLI at a pinned version, never a licensed marketplace action", () => {
   assert.doesNotMatch(ci, /uses: [^\n]*gitleaks/i, "no gitleaks marketplace action");
   assert.doesNotMatch(ci, /GITLEAKS_LICENSE/);

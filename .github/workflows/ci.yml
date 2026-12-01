@@ -148,13 +148,16 @@ jobs:
       # High and critical advisories in the production dependencies of every
       # workspace package (reads the lockfile; nothing is installed).
       #
-      # Not blocking yet. On 1 Dec 2026 the lockfile already carries some:
-      # zod below 4.6.6 (apps/web, and apps/app through @vercel/blob), and
-      # decompress, adm-zip and glob through the site Studio's Sanity CLI.
-      # The step lists them in this log on every run instead of hiding them.
-      # The ratchet: once those are upgraded and this step passes, the
-      # continue-on-error line goes, and from then on any new high or
-      # critical advisory fails the build.
+      # The Sanity CLI chain's advisories (Studio tooling, no fix reachable)
+      # are ignored in pnpm-workspace.yaml, each with its reason and a
+      # review date. One advisory is left, and it is why the step is not
+      # blocking yet: zod GHSA-mrhx-c7xc-m3w5, fixed only in zod 4.6.6.
+      # apps/web and packages/api use zod 3 directly (and @vercel/cli-config
+      # pins zod 4.1.11), so the fix is the zod 3 → 4 migration, which
+      # changes the API contract's shape reader. The step lists it in this
+      # log on every run instead of hiding it. The ratchet: once zod is on
+      # 4.6.6 or later and this step passes, the continue-on-error line goes,
+      # and from then on any new high or critical advisory fails the build.
       - name: Dependency audit (production, high and critical)
         continue-on-error: true
         run: pnpm audit --prod --audit-level high

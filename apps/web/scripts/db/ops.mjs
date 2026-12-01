@@ -163,6 +163,42 @@ export function backupPasswordResetStatements(password, salt) {
 }
 export const backupPasswordResetStatementsForPrint = () => backupPasswordResetStatements("x".repeat(32)).map((st) => st.replace(/PASSWORD '[^']*'/, `PASSWORD '${VERIFIER_PLACEHOLDER}'`));
 
+/**
+ * Everything backup_ro may be or own, in one row. A pre-existing backup_ro is only reset when this
+ * is exactly "a read-only backup login": see backupRoleProblems.
+ */
+export const BACKUP_ROLE_AUDIT_SQL = q(`
+SELECT b.rolcanlogin, b.rolsuper, b.rolcreaterole, b.rolcreatedb, b.rolreplication, b.rolbypassrls,
+       (SELECT coalesce(array_agg(r.rolname::text ORDER BY r.rolname), '{}'::text[]) FROM pg_auth_members am JOIN pg_roles r ON r.oid = am.roleid WHERE am.member = b.oid) AS member_of,
+       (SELECT count(*) FROM pg_class c, aclexplode(c.relacl) a WHERE a.grantee = b.oid AND a.privilege_type <> 'SELECT')::int AS non_select_table_grants,
+       (SELECT count(*) FROM pg_attribute x, aclexplode(x.attacl) a WHERE a.grantee = b.oid AND a.privilege_type <> 'SELECT')::int AS non_select_column_grants,
+       (SELECT count(*) FROM pg_namespace n, aclexplode(n.nspacl) a WHERE a.grantee = b.oid AND a.privilege_type <> 'USAGE')::int AS non_usage_schema_grants,
+       ((SELECT count(*) FROM pg_class WHERE relowner = b.oid) + (SELECT count(*) FROM pg_proc WHERE proowner = b.oid)
+         + (SELECT count(*) FROM pg_namespace WHERE nspowner = b.oid) + (SELECT count(*) FROM pg_type WHERE typowner = b.oid))::int AS owned_objects,
+       has_schema_privilege(b.oid, 'public', 'CREATE') AS can_create_in_public,
+       has_database_privilege(b.oid, current_database(), 'CREATE') AS can_create_in_database
+FROM pg_roles b WHERE b.rolname = 'backup_ro'`);
+
+/** What is wrong with an existing backup_ro, as plain sentences (empty = it is a clean read-only backup login). */
+export function backupRoleProblems(a) {
+  if (!a) return ["its privileges could not be read"];
+  const bad = [];
+  if (a.rolcanlogin !== true) bad.push("it cannot log in");
+  for (const [k, label] of [["rolsuper", "SUPERUSER"], ["rolcreaterole", "CREATEROLE"], ["rolcreatedb", "CREATEDB"], ["rolreplication", "REPLICATION"]]) if (a[k] !== false) bad.push(`it has ${label}`);
+  if (a.rolbypassrls !== true) bad.push("it does not have BYPASSRLS");
+  const member = Array.isArray(a.member_of) ? a.member_of : String(a.member_of ?? "").replace(/[{}]/g, "").split(",").filter(Boolean);
+  if (member.length !== 1 || member[0] !== "pg_read_all_data") bad.push(`it is a member of [${member.join(", ") || "nothing"}] instead of exactly [pg_read_all_data]`);
+  if (a.non_select_table_grants !== 0) bad.push(`it has ${a.non_select_table_grants} table privilege(s) other than SELECT`);
+  if (a.non_select_column_grants !== 0) bad.push(`it has ${a.non_select_column_grants} column privilege(s) other than SELECT`);
+  if (a.non_usage_schema_grants !== 0) bad.push(`it has ${a.non_usage_schema_grants} schema privilege(s) other than USAGE`);
+  if (a.owned_objects !== 0) bad.push(`it owns ${a.owned_objects} object(s)`);
+  if (a.can_create_in_public !== false) bad.push("it can CREATE in schema public");
+  if (a.can_create_in_database !== false) bad.push("it can CREATE in the database");
+  return bad;
+}
+CHECK_QUERIES.push({ title: "backup_ro privileges audit (a clean backup login: login, BYPASSRLS, member of exactly pg_read_all_data, nothing else, owns nothing)", sql: BACKUP_ROLE_AUDIT_SQL, emptyText: "backup_ro does not exist" });
+export const BACKUP_ROLE_FIX = "To fix: in the Neon SQL editor run DROP ROLE backup_ro; (first REASSIGN OWNED BY backup_ro TO <the owner role>; and DROP OWNED BY backup_ro; if it owns objects or has grants), then run backup-role to create a clean one.";
+
 /** backup-password-reset preflight: how backup_ro is set now, and whether the connected role can alter it (facts only). */
 export const BACKUP_ROLE_NOW_SQL = q(`
 SELECT b.rolname, b.rolcanlogin, b.rolbypassrls, b.rolsuper, b.rolconnlimit AS connection_limit,
@@ -241,7 +277,11 @@ async function runCheck({ client, out }) {
       if (title === "Connected role") role = rows[0];
       if (title.startsWith("Backup role")) backup = rows[0];
       out(`== ${title}`);
-      out(table(rows, emptyText));
+      out(table(rows.map((r) => (Array.isArray(r.member_of) ? { ...r, member_of: r.member_of.join(",") } : r)), emptyText));
+      if (title.startsWith("backup_ro privileges audit") && rows[0]) {
+        const problems = backupRoleProblems(rows[0]);
+        out(problems.length ? `WARNING: backup_ro is not a clean read-only backup login: ${problems.join("; ")}. ${BACKUP_ROLE_FIX}` : "backup_ro is a clean read-only backup login.");
+      }
       out("");
     }
     if (role && !role.rolsuper && !role.rolbypassrls) out("WARNING: the connected role is neither a superuser nor BYPASSRLS: rows above may be filtered by row-level security.");
@@ -309,6 +349,18 @@ async function runSocial({ operation, mode, client, out }) {
   out(`Done: ${operation}. This writes no admin_audit_log row: this run's summary is the record. The Vercel SOCIAL_PILOT_TENANTS setting is separate (not part of this operation).`);
 }
 
+/** Which properties of a login proof are wrong (empty when it is fine). */
+export function proofFailures(p) {
+  if (!p) return ["no proof row"];
+  const bad = [];
+  if (p.who !== "backup_ro") bad.push("current_user is not backup_ro");
+  if (p.bypassrls !== true) bad.push("not BYPASSRLS");
+  if (p.read_only !== "on") bad.push("default_transaction_read_only is not on");
+  if (p.can_create_in_public !== false) bad.push("can CREATE in public");
+  if (p.can_create_in_database !== false) bad.push("can CREATE in the database");
+  return bad;
+}
+
 /** The login as backup_ro must be BYPASSRLS, read-only, and unable to create anything. */
 export const proofOk = (p) =>
   Boolean(p) && !p.error && p.who === "backup_ro" && p.bypassrls === true && p.read_only === "on" && p.can_create_in_public === false && p.can_create_in_database === false;
@@ -338,6 +390,7 @@ function handOver(file, url, out) {
 async function runBackupPasswordReset({ mode, client, out, env, connect }) {
   const now = (await readOnly(client, () => client.query(BACKUP_ROLE_NOW_SQL))).rows[0];
   const facts = (await readOnly(client, () => client.query(BACKUP_ALTER_FACTS_SQL))).rows[0];
+  const audit = now ? (await readOnly(client, () => client.query(BACKUP_ROLE_AUDIT_SQL))).rows[0] : undefined;
   out(`${mode === "apply" ? "SQL that runs" : "SQL that would run"} (one transaction):`);
   for (const st of backupPasswordResetStatementsForPrint()) out(`${st};`);
   out("");
@@ -350,12 +403,18 @@ async function runBackupPasswordReset({ mode, client, out, env, connect }) {
   out("backup_ro now:");
   out(table([now]));
   out("");
+  out("backup_ro privileges (everything it may be or own):");
+  out(table(audit ? [{ ...audit, member_of: Array.isArray(audit.member_of) ? audit.member_of.join(",") : audit.member_of }] : []));
+  const problems = backupRoleProblems(audit);
+  out(problems.length ? `NOT a clean backup login: ${problems.join("; ")}. Apply would refuse. ${BACKUP_ROLE_FIX}` : "backup_ro is a clean read-only backup login (login, BYPASSRLS, member of exactly pg_read_all_data, no other privileges, owns nothing).");
+  out("");
   if (facts) out(`Can ${facts.role_name} alter it? superuser: ${facts.rolsuper}; CREATEROLE: ${facts.rolcreaterole}; has ADMIN on backup_ro: ${facts.has_admin_on_backup_ro}; roles with ADMIN on backup_ro: ${facts.roles_with_admin_on_backup_ro ?? "(none)"}. ${facts.rolsuper || (facts.rolcreaterole && facts.has_admin_on_backup_ro) ? "Looks possible." : "Postgres may refuse (needs a superuser, or CREATEROLE with ADMIN on the role)."}`);
   out("The old password, if anyone has it, stops working immediately. Nothing else uses backup_ro yet (BACKUP_DATABASE_URL was never set).");
   if (mode !== "apply") {
     out("Dry run: nothing was changed. Run again with apply on, confirm set to backup-password-reset and your age public key.");
     return;
   }
+  if (problems.length) throw new Error(`backup_ro is not a clean read-only backup login (${problems.join("; ")}); refusing. Nothing was changed. ${BACKUP_ROLE_FIX}`);
   const password = env.BACKUP_ROLE_PASSWORD ?? "";
   const statements = backupPasswordResetStatements(password);
   const file = env.BACKUP_URL_FILE;
@@ -376,8 +435,13 @@ async function runBackupPasswordReset({ mode, client, out, env, connect }) {
   const proof = await proveLogin(connect, url, password);
   if (!proofOk(proof)) {
     // The role existed before: it is left in place (not dropped), and no file is written.
-    out(`Login check FAILED${proof?.error ? `: ${proof.error}` : ""}. backup_ro was NOT removed (it existed before) and no connection string was written. Run \`check\` to see its state.`);
-    throw new Error("backup_ro did not prove to be BYPASSRLS, read-only and unable to create objects after the reset; no connection string was written. The new password is set but nobody has it: run backup-password-reset again.");
+    if (proof?.error) {
+      out(`Login check FAILED: ${proof.error}. backup_ro was NOT removed (it existed before) and no connection string was written.`);
+      throw new Error("backup_ro could not be logged in with the new password; no connection string was written. The new password is set but nobody has it: run backup-password-reset again.");
+    }
+    const wrong = proofFailures(proof).join("; ");
+    out(`Login check FAILED: ${wrong}. backup_ro was NOT removed (it existed before) and no connection string was written. Run \`check\` to see its state.`);
+    throw new Error(`backup_ro logged in but is not a safe backup login (${wrong}); no connection string was written. The new password is set but nobody has it. Run check, fix the role (see the runbook, 13.5), then run again.`);
   }
   out("Login check: backup_ro logs in, BYPASSRLS = true, default_transaction_read_only = on, cannot CREATE in public or in the database.");
   handOver(file, url, out);

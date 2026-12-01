@@ -23,6 +23,8 @@
 // platform-wide, so one deployment's run covers every club.
 import type { ReportReason } from "@luvallplay/core/social";
 import { moderatorRecipients, sendModerationAlert, type AlertedReport, type ModerationAlert } from "./alerts.ts";
+// The same moment the platform's queue starts listing a club's report (queue.ts).
+import { PLATFORM_SEES_AT } from "./queue.ts";
 
 export type Db = { query: (text: string, params?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }> };
 export type DeadlineAlert = ModerationAlert;
@@ -34,7 +36,7 @@ export type DeadlineRun = { escalated: number; alerted: number; sent: boolean };
 const reported = (rows: Record<string, unknown>[]): AlertedReport[] =>
   rows.map((r) => ({ id: Number(r.id), reason: r.reason as ReportReason, dueAt: new Date(r.due_at as string | Date).toISOString() })).sort((a, b) => a.id - b.id);
 
-const NEARING = `status = 'open' AND alerted_at IS NULL AND $1::timestamptz >= created_at + (due_at - created_at) * 0.75`;
+const NEARING = `status = 'open' AND alerted_at IS NULL AND $1::timestamptz >= created_at + (due_at - created_at) * ${PLATFORM_SEES_AT}`;
 const PAST_UNTOLD = `status = 'open' AND severity = 'normal' AND club_id IS NOT NULL AND due_at <= $1::timestamptz AND escalation_alerted_at IS NULL`;
 
 export async function runModerationDeadlines(

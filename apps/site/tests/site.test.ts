@@ -128,4 +128,15 @@ test("the child-safety contact: its own setting, else the general contact, else 
   assert.equal(safetyContact(s, { SAFETY_CONTACT_EMAIL: "see the website" }), "hello@example.test");
   assert.equal(safetyContact(s, { SAFETY_CONTACT_EMAIL: "a@b.test, c@d.test" }), "hello@example.test");
   assert.equal(safetyContact({}, {}), undefined);
+  // The site's own safety address (Site settings) comes before the general contact.
+  const both = { contactEmail: "hello@example.test", safetyEmail: "safety@example.test" };
+  assert.equal(safetyContact(both, {}), "safety@example.test");
+  assert.equal(safetyContact(both, { SAFETY_CONTACT_EMAIL: "lead@example.test" }), "lead@example.test");
+  assert.equal(safetyContact({ contactEmail: "hello@example.test", safetyEmail: "not an address" }, {}), "hello@example.test");
+});
+
+test("the seeded contacts are Luvallplay's role mailboxes", () => {
+  assert.equal(settings.contactEmail, "hello@luvallplay.com");
+  assert.equal(settings.safetyEmail, "safety@luvallplay.com");
+  assert.equal(safetyContact(settings, {}), "safety@luvallplay.com");
 });

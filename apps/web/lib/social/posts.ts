@@ -21,7 +21,9 @@
 // - the club must be one of the author's clubs with Social on, and the author
 //   not banned there (`not_member` either way);
 // - the text is cleaned and screened: `reject` refuses it, `hold` saves the
-//   post `held` (only its author sees it until a moderator looks);
+//   post `held`: only its author sees it, for good. Nothing lists held posts
+//   for a moderator, nobody else can see one to report it, and no action
+//   makes one visible (the app's words say so: state_held, compose_held);
 // - a photo must be the author's own post photo, filed under the same club
 //   and in no other post; one still waiting for an admin keeps the post held;
 // - a post needs words unless it has a photo;

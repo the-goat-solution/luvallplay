@@ -146,6 +146,7 @@ test("robots, sitemap, 404, language redirect, Open Graph images", async () => {
   const sitemap = await (await fetch(`${BASE}/sitemap.xml`)).text();
   for (const l of LANGS) assert.match(sitemap, new RegExp(`/${l}/help/what-is-luvallplay</loc>`));
   for (const l of LANGS) assert.match(sitemap, new RegExp(`/${l}/safety/child-safety</loc>`));
+  for (const l of LANGS) for (const p of ["support", "delete-account"]) assert.match(sitemap, new RegExp(`/${l}/${p}</loc>`));
   for (const l of LANGS) {
     const res = await fetch(`${BASE}/${l}/no-such-page`);
     assert.equal(res.status, 404);
@@ -183,7 +184,7 @@ test("the language switch is remembered, and `lang` is the only cookie", async (
 });
 
 test("axe: no violations, both languages, light and dark, phone and desktop", { timeout: 240000 }, async () => {
-  const paths = ["", "/vision", "/for-clubs", "/find-a-club", "/pricing", "/about", "/help", "/help/what-is-luvallplay", "/contact", "/waitlist", "/privacy", "/safety/child-safety", "/no-such-page"];
+  const paths = ["", "/vision", "/for-clubs", "/find-a-club", "/pricing", "/about", "/help", "/help/what-is-luvallplay", "/contact", "/waitlist", "/privacy", "/safety/child-safety", "/support", "/delete-account", "/no-such-page"];
   const problems = [];
   for (const scheme of ["light", "dark"]) {
     for (const lang of LANGS) {
@@ -208,7 +209,7 @@ test("layout: no sideways scroll at any width, in either language (and screensho
       for (const scheme of SHOTS ? ["light", "dark"] : ["light"]) {
         const ctx = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: "reduce", colorScheme: scheme });
         const page = await ctx.newPage();
-        for (const p of ["", "/for-clubs", "/help", "/waitlist", "/privacy"]) {
+        for (const p of ["", "/for-clubs", "/help", "/waitlist", "/privacy", "/support", "/delete-account"]) {
           await page.goto(`${BASE}/${lang}${p}`);
           const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
           if (over > 1) problems.push(`/${lang}${p} at ${width}px overflows by ${over}px`);
@@ -281,6 +282,48 @@ test("club finder: sport chips, accent-aware search, the empty state, keyboard",
   await page.getByText("Chưa có câu lạc bộ nào ở đó").waitFor();
   await ctx.close();
 });
+
+// The delete-account page, both languages, against a stand-in for the players' app API
+// (the page calls it from the browser; the real endpoints are covered by apps/web's API
+// journeys). With a real backend, run it with the page built for that API base.
+for (const lang of LANGS) {
+  test(`delete account (${lang}): email, code, typed confirmation in the person's language, one delete with the proved person's token`, async () => {
+    const API = "https://www.threewolvesbadminton.org/api/v1/app";
+    const calls = [];
+    const word = lang === "vi" ? "xoá" : "delete";
+    const ctx = await browser.newContext();
+    const page = await ctx.newPage();
+    await page.route(`${API}/**`, async (route) => {
+      const req = route.request();
+      const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type", "content-type": "application/json" };
+      if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+      const path = new URL(req.url()).pathname.replace("/api/v1/app", "");
+      calls.push({ path, auth: req.headers().authorization, body: req.postDataJSON() });
+      const body = path === "/auth/email/verify" ? { ok: true, token: "tok-ann", needsDetails: false, phoneTaken: false } : { ok: true };
+      return route.fulfill({ status: 200, headers, body: JSON.stringify(body) });
+    });
+    await page.goto(`${BASE}/${lang}/delete-account`);
+    await page.getByRole("textbox").first().fill("ann@example.test");
+    await page.locator("button[type=submit]").click();
+    await page.locator("input[name=code]").fill("123456");
+    await page.locator("button[type=submit]").click();
+    const confirm = page.locator("input[name=confirm]");
+    await confirm.fill("nope");
+    assert.equal(await page.locator("button[type=submit]").isDisabled(), true, "not the word: nothing to press");
+    await confirm.fill(lang === "vi" ? "DELETE" : "xoá");
+    assert.equal(await page.locator("button[type=submit]").isDisabled(), true, "the other language's word is not accepted");
+    await confirm.fill(word);
+    await page.locator("button[type=submit]").click();
+    await page.locator("[role=status]").waitFor();
+    assert.deepEqual(calls.map((c) => c.path), ["/auth/email/start", "/auth/email/verify", "/account/delete"]);
+    assert.equal(calls[2].auth, "Bearer tok-ann");
+    assert.deepEqual(calls[2].body, { confirm: "DELETE" });
+    assert.equal(calls[0].auth, undefined);
+    const stored = await page.evaluate(() => JSON.stringify([localStorage, sessionStorage, document.cookie]));
+    assert.ok(!stored.includes("tok-ann"), "the token is kept in memory only");
+    await ctx.close();
+  });
+}
 
 test("home page budgets: JavaScript and total weight", async () => {
   const ctx = await browser.newContext();

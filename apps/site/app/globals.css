@@ -556,6 +556,10 @@ a.card:hover, .card.lift:hover { transform: translateY(-6px); box-shadow: var(--
 .pick input { width: 20px; height: 20px; margin: 0; accent-color: #0e6b4f; }
 .pick:has(input:checked) { border-color: var(--court-green); background: var(--tint); }
 .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.form-error { color: var(--danger); font-weight: 600; font-size: 15px; line-height: 24px; }
+.btn-danger { background: var(--danger); color: #fff; }
+.btn-danger:disabled { opacity: 0.5; cursor: not-allowed; }
+.steps { padding-left: 22px; display: flex; flex-direction: column; gap: 6px; }
 .form-foot { font-size: 14px; color: var(--ink-muted); }
 .aside { display: flex; flex-direction: column; gap: 16px; }
 .aside .psec { padding: 24px; }

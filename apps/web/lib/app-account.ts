@@ -1,7 +1,7 @@
 // The players' app's account settings (/api/v1/app/account/...): the same
 // changes the website's Settings page makes, from the same functions.
 import { revalidateTag } from "next/cache";
-import { forgetAccountData, forgetAvatar } from "./account-data";
+import { finishAccountData, forgetAccountData, forgetAvatar } from "./account-data";
 import { audit, db as adminDb } from "./admin-access";
 import { createHandoff, getAccess, hasAdminAccess, isLastOwner, isStepUpFresh } from "./admin-roles";
 import { endPlayerArena } from "./arena-db";
@@ -115,7 +115,8 @@ export async function deleteAccount(player: AppSession["player"]): Promise<{ ok:
   await forgetPushDevices(player.id, { all: true });
   await forgetAppleSignIn(player.id);
   // Last, the final pass: also the event forgetAppleSignIn records, and the notification choices (only now the account row is scrubbed).
-  await forgetAccountData(sql, player, { asClub: runAsClub, final: true }).catch((err) => console.error(`[app-api] second account-data sweep failed: ${errorLabel(err)}`));
+  // Never throws; a failure is logged as needing action (lib/account-data.ts).
+  await finishAccountData(sql, player, { asClub: runAsClub });
   refreshLeaderboard();
   await sendAdminAlertEmail({
     subject: `Account deleted: ${player.email}`,

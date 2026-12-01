@@ -41,7 +41,8 @@ export async function GET(request: Request) {
   // Account deletions whose photo files the store couldn't remove at the time (lib/account-data.ts), in every
   // club of the database (a deletion marks rows in all of them, not only this region's active clubs). The Gallery
   // files always (they finish a deletion the person asked for, on rows it marked); the recorded profile pictures
-  // only with HOUSEKEEPING_APPLY=1, counted otherwise. Never throws.
+  // only with HOUSEKEEPING_APPLY=1, counted otherwise. Never throws; a part that failed makes the run a failed one (503).
   const deletedAccounts = await sweepDeletedAccounts(sql, { asClub: runAsClub, apply });
-  return NextResponse.json({ apply, platform, clubs, deletedAccounts }, { status: cronStatus(clubs) });
+  const status = cronStatus([...clubs, { club: "deleted-accounts", ran: true, result: { failed: deletedAccounts.failed.length > 0 } }]);
+  return NextResponse.json({ apply, platform, clubs, deletedAccounts }, { status });
 }

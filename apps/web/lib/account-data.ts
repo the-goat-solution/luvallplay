@@ -84,7 +84,8 @@
 // moves a duplicate's picture onto the kept account: lib/player-merge.ts).
 // A file the store couldn't remove is recorded for the retry: a player_photos
 // row (purpose 'gallery', status hidden, deleted_at set: out of every read;
-// caption AVATAR_PENDING; the three URL columns hold the one URL). The
+// caption AVATAR_PENDING; the three URL columns hold the one URL), and so is
+// one kept only because sealed evidence couldn't be opened to say. The
 // housekeeping job retries only recorded URLs, checks the same protections
 // again, and removes files only when HOUSEKEEPING_APPLY=1 (count only
 // otherwise). Nothing lists the store's folders.
@@ -224,6 +225,9 @@ async function forgetClubRows(tx: TxClient, clubId: number, playerId: number, em
   add("casual_play_profiles", await changed(tx, `DELETE FROM casual_play_profiles WHERE tenant_id = $2 AND ${mine}`, [...p, email]));
   // Past absences go. Future ones stay for the kept membership's roster (see the top of the file), linked to this account
   // so the housekeeping rule finds them once the account is deleted (user_id alone: the link trigger fires only on email).
+  // Deleting the account row unlinks them again (link_account_to_rows, 0005), and no column marks them as a deleted
+  // account's afterwards (the email is the person's real one, as the membership's): only the FINAL pass, after the
+  // account row is scrubbed, links them for good. If it fails, finishAccountData logs it as needing action.
   add("player_absences", await changed(tx, `DELETE FROM player_absences WHERE tenant_id = $2 AND session_date < current_date AND ${mine}`, [...p, email]));
   await tx.query(`UPDATE player_absences SET user_id = $1 WHERE tenant_id = $2 AND session_date >= current_date AND user_id IS NULL AND lower(trim(email)) = $3`, [...p, email]);
   add("api_tokens", await changed(tx, `DELETE FROM api_tokens WHERE tenant_id = $2 AND player_id = $1`, p));
@@ -287,23 +291,26 @@ function folderAccount(url: string): number | null {
   return m && isId(Number(m[1])) ? Number(m[1]) : null;
 }
 
+/** What sealed avatar evidence says: the picture URLs it holds, or that one couldn't be opened (the error's name and code). */
+type PictureEvidence = { urls: Set<string> } | { unopened: string };
+
 /**
- * The profile-picture URLs that sealed child-safety evidence holds, or
- * "unknown" when one can't be opened (no key, a key rotated away): then
- * every picture counts as protected. Read once per call.
+ * The profile-picture URLs that sealed child-safety evidence holds, or, when
+ * one can't be opened (no key, a key rotated away), the error's label: then
+ * every picture counts as protected until it can be. Read once per call.
  */
-async function evidencePictureUrls(db: Db, seal: ModerationSeal): Promise<Set<string> | "unknown"> {
+async function evidencePictureUrls(db: Db, seal: ModerationSeal): Promise<PictureEvidence> {
   const { rows } = await db.query(`SELECT e.report_id, e.sealed FROM moderation_evidence e JOIN content_reports r ON r.id = e.report_id WHERE r.target_type = 'avatar'`);
   const urls = new Set<string>();
   for (const r of rows) {
     try {
       const content = (JSON.parse(seal.openEvidence(Number(r.report_id), String(r.sealed))) as { content?: { avatarUrl?: unknown } }).content;
       if (typeof content?.avatarUrl === "string") urls.add(content.avatarUrl);
-    } catch {
-      return "unknown";
+    } catch (e) {
+      return { unopened: errorLabel(e) };
     }
   }
-  return urls;
+  return { urls };
 }
 
 /**
@@ -311,11 +318,13 @@ async function evidencePictureUrls(db: Db, seal: ModerationSeal): Promise<Set<st
  * still points at the URL; a child-safety report (that reason, or sealed
  * evidence) is about the picture or the profile of the account it was taken
  * from or of the account its folder is named for; sealed evidence names one
- * of those accounts as its author; or sealed evidence holds this URL (or
- * can't be opened to say).
+ * of those accounts as its author (a report about something the person
+ * posted: the picture is the identifier the authorities would want, and
+ * nothing else keeps it); or sealed evidence holds this URL (or can't be
+ * opened to say).
  */
-async function pictureProtected(db: Db, url: string, accountIds: number[], evidence: Set<string> | "unknown"): Promise<boolean> {
-  if (evidence === "unknown" || evidence.has(url)) return true;
+async function pictureProtected(db: Db, url: string, accountIds: number[], evidence: PictureEvidence): Promise<boolean> {
+  if ("unopened" in evidence || evidence.urls.has(url)) return true;
   const ids = [...new Set(accountIds.filter(isId))];
   const { rows } = await db.query(
     `SELECT EXISTS (SELECT 1 FROM players WHERE avatar_url = $1)
@@ -332,14 +341,15 @@ export type AvatarOptions = { deleteFiles?: DeleteFiles; seal?: ModerationSeal }
 /**
  * The profile picture an account just lost (setPlayerAvatar(id, null)
  * answered its URL), at its deletion: the file is removed unless it must
- * stay (pictureProtected). A file the store couldn't remove is recorded for
- * the housekeeping job's retry. Never throws: if the check itself fails, the
- * file stays (a leftover file is less harm than lost evidence) and the URL is
- * recorded, so the retry decides.
+ * stay (pictureProtected). Recorded for the housekeeping job's retry, which
+ * asks again every run: a file the store couldn't remove, a check that
+ * failed, and a picture kept only because sealed evidence couldn't be opened
+ * (it may turn out not to be the one). Never throws; in doubt the file stays
+ * (a leftover file is less harm than lost evidence).
  */
 export async function forgetAvatar(db: Db, playerId: number, url: string | null | undefined, { deleteFiles = deleteStoredFiles, seal = moderationSeal() }: AvatarOptions = {}): Promise<"none" | "deleted" | "kept" | "pending"> {
   if (!url || !isId(playerId)) return "none";
-  const record = async (why: string): Promise<"pending" | "kept"> => {
+  const record = async (said: string): Promise<"pending" | "kept"> => {
     try {
       await db.query(
         `INSERT INTO player_photos (tenant_id, player_id, purpose, status, original_url, display_url, thumb_url, caption, consent_at, deleted_at, bytes)
@@ -347,18 +357,21 @@ export async function forgetAvatar(db: Db, playerId: number, url: string | null 
          WHERE NOT EXISTS (SELECT 1 FROM player_photos x WHERE x.caption = $4 AND x.display_url = $2)`,
         [playerId, url, defaultTenantSlug(), AVATAR_PENDING],
       );
-      console.error(`[account] account deletion: the profile picture's file couldn't be removed (${why}); the housekeeping job tries again.`);
+      console.error(said);
       return "pending";
     } catch (e) {
-      console.error(`[account] account deletion: the profile picture's file couldn't be removed (${why}) nor recorded for a retry (${errorLabel(e)}).`);
+      console.error(`${said} It couldn't be recorded for the retry either (${errorLabel(e)}).`);
       return "kept";
     }
   };
+  const failed = (why: string) => `[account] account deletion: the profile picture's file couldn't be removed (${why}); the housekeeping job tries again.`;
   let keep: boolean;
   try {
-    keep = await pictureProtected(db, url, [playerId, folderAccount(url) ?? 0], await evidencePictureUrls(db, seal));
+    const evidence = await evidencePictureUrls(db, seal);
+    if ("unopened" in evidence) return record(`[account] account deletion: the profile picture's file is kept for retry: evidence could not be opened (${evidence.unopened}).`);
+    keep = await pictureProtected(db, url, [playerId, folderAccount(url) ?? 0], evidence);
   } catch (e) {
-    return record(errorLabel(e));
+    return record(failed(errorLabel(e)));
   }
   if (keep) {
     console.error("[account] account deletion: the profile picture's file is kept: a child-safety report or another account refers to it.");
@@ -368,7 +381,26 @@ export async function forgetAvatar(db: Db, playerId: number, url: string | null 
     await deleteFiles([url]);
     return "deleted";
   } catch (e) {
-    return record(errorLabel(e));
+    return record(failed(errorLabel(e)));
+  }
+}
+
+/**
+ * The final pass (forgetAccountData with `final: true`), once the account row
+ * is scrubbed. Never throws. It is the only pass that removes the
+ * notification choices and that links the kept future absences to the
+ * deleted account (the account row's deletion unlinks them: migration 0005,
+ * link_account_to_rows); nothing else can find those absences afterwards, as
+ * no column says they were this account's. So a failure is logged as needing
+ * action, by the account id only: running this again for it finishes.
+ */
+export async function finishAccountData(db: TxDb, player: { id: number; email: string }, { asClub, deleteFiles }: Omit<AccountDataOptions, "final">): Promise<void> {
+  try {
+    await forgetAccountData(db, player, { asClub, deleteFiles, final: true });
+  } catch (e) {
+    console.error(
+      `[account] account deletion: the final pass failed (${errorLabel(e)}); needs action: run it again for account id ${Number(player?.id)} (until then its notification choices stay and its future absences aren't linked to it).`,
+    );
   }
 }
 
@@ -410,7 +442,7 @@ export async function sweepDeletedAccounts(db: Db, { asClub, apply, deleteFiles 
     console.error(`[account] the sweep of deleted accounts' photo files failed (${errorLabel(e)}); the next run tries again.`);
     return out;
   }
-  let evidence: Set<string> | "unknown" | null = null;
+  let evidence: PictureEvidence | null = null;
   for (const club of clubs) {
     try {
       await asClub(club.slug, async () => {

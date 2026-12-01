@@ -12,7 +12,7 @@ import { errorLabel, forgetSocial } from "@/lib/social/data-rights";
 import { isLastOwner } from "@/lib/admin-roles";
 import { forgetAppleSignIn } from "@/lib/app-apple";
 import { forgetPushDevices } from "@/lib/app-push";
-import { forgetAccountData, forgetAvatar } from "@/lib/account-data";
+import { finishAccountData, forgetAccountData, forgetAvatar } from "@/lib/account-data";
 import { runAsClub } from "@/lib/tenant-context";
 
 const bodySchema = z.object({ confirm: z.literal("DELETE") });
@@ -53,7 +53,8 @@ export async function POST(request: Request) {
   await forgetPushDevices(player.id, { all: true });
   await forgetAppleSignIn(player.id);
   // Last, the final pass: also the event forgetAppleSignIn records, and the notification choices (only now the account row is scrubbed).
-  await forgetAccountData(sql, player, { asClub: runAsClub, final: true }).catch((err) => console.error(`[profile] second account-data sweep failed: ${errorLabel(err)}`));
+  // Never throws; a failure is logged as needing action (lib/account-data.ts).
+  await finishAccountData(sql, player, { asClub: runAsClub });
   await sendAdminAlertEmail({
     subject: `Account deleted: ${player.email}`,
     heading: "A player deleted their account",

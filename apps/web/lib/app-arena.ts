@@ -25,14 +25,21 @@ import {
   respondPairRequest,
 } from "./arena-db";
 import { buildArenaState, type ArenaState } from "./arena-state";
+import { sql } from "./database";
+import { hiddenFrom, hideInArena } from "./moderation/club-content.ts";
 
 export type ArenaAction = BodyOf<"arena.action">;
 type Code = { code: string; expiresAt: string } | null;
 export type ArenaResult = { ok: true; code: Code; state: ArenaState } | { ok: false; code: string };
 
-/** The board as this person sees it; polling may get a copy up to 3 s old (their own status is always fresh). */
-export function arenaState(playerId: number): Promise<ArenaState> {
-  return buildArenaState({ id: playerId }, { maxAgeMs: 3000 });
+/**
+ * The board as this person sees it; polling may get a copy up to 3 s old
+ * (their own status is always fresh). Players they blocked in the club (or
+ * in Social) show without their pair's name and their challenges' notes.
+ */
+export async function arenaState(playerId: number, clubId: number | null): Promise<ArenaState> {
+  const [state, hidden] = await Promise.all([buildArenaState({ id: playerId }, { maxAgeMs: 3000 }), hiddenFrom(sql, { clubId, viewerId: playerId })]);
+  return hideInArena(state, hidden);
 }
 
 async function run(playerId: number, a: ArenaAction): Promise<Code> {
@@ -60,12 +67,13 @@ async function run(playerId: number, a: ArenaAction): Promise<Code> {
 }
 
 /** One action, then the fresh board. A rule the Arena refuses comes back as its code (409). */
-export async function arenaAction(playerId: number, action: ArenaAction): Promise<ArenaResult> {
+export async function arenaAction(playerId: number, clubId: number | null, action: ArenaAction): Promise<ArenaResult> {
   invalidateWorld();
   try {
     const code = await run(playerId, action);
     invalidateWorld();
-    return { ok: true, code: code ?? null, state: await buildArenaState({ id: playerId }) };
+    const [state, hidden] = await Promise.all([buildArenaState({ id: playerId }), hiddenFrom(sql, { clubId, viewerId: playerId })]);
+    return { ok: true, code: code ?? null, state: hideInArena(state, hidden) };
   } catch (err) {
     invalidateWorld();
     if (err instanceof ArenaError) return { ok: false, code: err.code };

@@ -4894,6 +4894,9 @@
                 "t": "string",
                 "nullable": true
               },
+              "blocked": {
+                "t": "boolean"
+              },
               "form": {
                 "t": "array",
                 "of": {
@@ -6238,6 +6241,138 @@
                 "t": "number"
               }
             }
+          }
+        }
+      }
+    },
+    "safety.block": {
+      "method": "PUT",
+      "path": "/clubs/{club}/blocks/{id}",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          },
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "ok": {
+            "t": "literal",
+            "value": true
+          }
+        }
+      }
+    },
+    "safety.blocks": {
+      "method": "GET",
+      "path": "/clubs/{club}/blocks",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "blocked": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "blockedAt": {
+                  "t": "string"
+                },
+                "name": {
+                  "t": "string"
+                },
+                "playerId": {
+                  "t": "number"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "safety.report": {
+      "method": "POST",
+      "path": "/clubs/{club}/reports",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          }
+        }
+      },
+      "body": {
+        "t": "object",
+        "fields": {
+          "details": {
+            "t": "string",
+            "nullable": true,
+            "optional": true
+          },
+          "reason": {
+            "t": "string"
+          },
+          "targetId": {
+            "t": "number"
+          },
+          "targetType": {
+            "t": "enum",
+            "values": [
+              "arena_note",
+              "pair_name",
+              "avatar",
+              "gallery_photo"
+            ]
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "ok": {
+            "t": "literal",
+            "value": true
+          }
+        }
+      }
+    },
+    "safety.unblock": {
+      "method": "DELETE",
+      "path": "/clubs/{club}/blocks/{id}",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          },
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "ok": {
+            "t": "literal",
+            "value": true
           }
         }
       }

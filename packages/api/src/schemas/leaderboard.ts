@@ -62,5 +62,7 @@ export const playerCardResponse = z.object({
     /** Their pair's open challenge: "Challenge" accepts it. */
     openChallengeId: z.number().int().nullable(),
     partner: z.boolean(),
+    /** You blocked them in this club (or in Social): their photo isn't sent, and the card offers Unblock. */
+    blocked: z.boolean(),
   }),
 });

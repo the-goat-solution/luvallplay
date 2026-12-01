@@ -8,8 +8,9 @@
 import { test, describe, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import pg from "pg";
+import { ENDPOINTS, type Endpoint } from "@luvallplay/api/contract";
 import { CLUB_TARGET_TYPES } from "@luvallplay/core/social";
 import { migrate } from "../scripts/db/migrate.mjs";
 import { fileReport } from "../lib/moderation/reports.ts";
@@ -233,6 +234,101 @@ describe("reports and blocks outside Social", { skip: !BASE_URL && !REQUIRE_DB ?
     assert.deepEqual(await rows(`SELECT * FROM moderation_club_target('arena_note', $1)`, [OPEN_NOTE]), []);
     assert.equal((await rows(`SELECT moderation_take_down('arena_note', $1) AS done`, [OPEN_NOTE]))[0].done, false);
     assert.equal((await rows(`SELECT note FROM arena_challenges WHERE id = $1`, [OPEN_NOTE]))[0].note, "anyone?");
+  });
+
+  describe("the safety.* endpoints, through their route files and the real wrapper", () => {
+    const sha = (s: string) => createHash("sha256").update(s).digest("hex");
+    const tokens = new Map<number, string>();
+    type Handler = (request: Request, args: { params: Promise<Record<string, string>> }) => Promise<Response>;
+    const APP_DIR = new URL("../app/api/v1/app", import.meta.url).pathname;
+    async function call(id: string, playerId: number, o: { club?: string; id?: string; body?: unknown } = {}) {
+      const e = (ENDPOINTS as Record<string, Endpoint>)[id];
+      const mod = (await import(`${APP_DIR}${e.path.replace(/\{(\w+)\}/g, "[$1]")}/route.ts`)) as Record<string, Handler>;
+      const params: Record<string, string> = { club: o.club ?? "three-wolves", ...(o.id ? { id: o.id } : {}) };
+      const path = e.path.replace(/\{(\w+)\}/g, (_, k: string) => encodeURIComponent(params[k] ?? ""));
+      const r = await mod[e.method](
+        new Request(`http://localhost/api/v1/app${path}`, {
+          method: e.method,
+          headers: { authorization: `Bearer ${tokens.get(playerId)}`, "content-type": "application/json" },
+          ...(e.method === "GET" ? {} : { body: JSON.stringify(o.body ?? {}) }),
+        }),
+        { params: Promise.resolve(params) },
+      );
+      return `${r.status} ${JSON.stringify(await r.json())}`;
+    }
+    const moderationOn = (on: boolean) =>
+      admin.query(`INSERT INTO tenant_modules (tenant_id, module_id, enabled) VALUES (1, 'moderation', $1) ON CONFLICT (tenant_id, module_id) DO UPDATE SET enabled = $1`, [on]);
+
+    before(async () => {
+      for (const id of [MIA, PETE, LINH]) {
+        const token = `report-targets-${process.pid}-${id}`;
+        tokens.set(id, token);
+        await admin.query(`INSERT INTO player_sessions (player_id, token_hash, expires_at) VALUES ($1, $2, now() + interval '1 day')`, [id, sha(token)]);
+      }
+      await database.closeDatabase();
+      process.env.TENANT_SCOPE = "enforce";
+      // Moderation is on for the club only where Social (or the Marketplace) may be: here, every club may.
+      process.env.SOCIAL_AVAILABILITY = "available";
+    });
+    after(() => {
+      delete process.env.SOCIAL_AVAILABILITY;
+    });
+    beforeEach(async () => {
+      await admin.query(`TRUNCATE moderation_evidence, moderation_actions, content_reports, player_blocks, rate_limits`);
+      await admin.query(`UPDATE arena_challenges SET note = 'anyone?' WHERE id = $1`, [OPEN_NOTE]);
+    });
+
+    test("a member reports each kind with no Social at all; the club's queue when its Moderation is on, the platform's when it isn't", async () => {
+      await moderationOn(true);
+      (await import("../lib/club-modules.ts")).resetClubModulesCache();
+      const body = { targetType: "arena_note", targetId: OPEN_NOTE, reason: "harassment", details: "Rude" };
+      assert.equal(await call("safety.report", MIA, { body }), '201 {"ok":true}');
+      assert.equal(await call("safety.report", MIA, { body }), '201 {"ok":true}', "a repeat is the same report");
+      for (const [targetType, targetId] of [["pair_name", FAST_FOURS], ["avatar", RUA], ["gallery_photo", PHOTO]] as const) {
+        assert.equal(await call("safety.report", MIA, { body: { targetType, targetId, reason: "spam" } }), '201 {"ok":true}', targetType);
+      }
+      assert.deepEqual((await rows(`SELECT DISTINCT queue, club_id FROM content_reports`)), [{ queue: "club", club_id: 1 }]);
+      await moderationOn(false);
+      (await import("../lib/club-modules.ts")).resetClubModulesCache();
+      assert.equal(await call("safety.report", PETE, { body }), '201 {"ok":true}');
+      assert.equal((await rows(`SELECT queue FROM content_reports WHERE reporter_id = $1`, [PETE]))[0].queue, "platform", "nobody would see it in the club's queue");
+    });
+
+    test("scoped to the club: another club's content, someone outside it, another club's address, Social's kinds and bad numbers are refused", async () => {
+      assert.equal(await call("safety.report", MIA, { body: { targetType: "arena_note", targetId: HANOI_NOTE, reason: "spam" } }), '404 {"error":"not_found"}');
+      assert.equal(await call("safety.report", MIA, { body: { targetType: "gallery_photo", targetId: HANOI_PHOTO, reason: "spam" } }), '404 {"error":"not_found"}');
+      assert.equal(await call("safety.report", LINH, { body: { targetType: "arena_note", targetId: OPEN_NOTE, reason: "spam" } }), '404 {"error":"not_found"}');
+      assert.equal(await call("safety.report", LINH, { club: "hanoi-smash", body: { targetType: "arena_note", targetId: HANOI_NOTE, reason: "spam" } }), '404 {"error":"club_not_found"}', "one club per deployment");
+      assert.equal(await call("safety.report", MIA, { body: { targetType: "post", targetId: 1, reason: "spam" } }), '400 {"error":"bad_request"}', "Social's kinds go through moderation.report");
+      assert.equal(await call("safety.report", MIA, { body: { targetType: "arena_note", targetId: "3", reason: "spam" } }), '400 {"error":"bad_request"}');
+      assert.equal(await call("safety.report", MIA, { body: { targetType: "arena_note", targetId: OPEN_NOTE, reason: "boring" } }), '400 {"error":"invalid_reason"}');
+      assert.equal(await call("safety.report", MIA, { body: { targetType: "arena_note", targetId: OPEN_NOTE, reason: "spam", details: "x".repeat(1001) } }), '400 {"error":"details_too_long"}');
+      assert.equal(Number((await rows(`SELECT count(*) AS n FROM content_reports`))[0].n), 0);
+    });
+
+    test("blocking: put on, listed, hidden from the Arena, the Leaderboard and the card, then lifted", async () => {
+      await admin.query(`UPDATE players SET avatar_url = 'https://blob.test/av' || id WHERE id = $1`, [RUA]);
+      assert.equal(await call("safety.block", MIA, { id: String(RUA) }), '200 {"ok":true}');
+      assert.equal(await call("safety.block", MIA, { id: String(LINH) }), '404 {"error":"not_found"}', "not in the club");
+      assert.equal(await call("safety.block", MIA, { id: "x" }), '404 {"error":"not_found"}');
+      const list = JSON.parse((await call("safety.blocks", MIA)).slice(4));
+      assert.deepEqual(list.blocked.map((b: { playerId: number; name: string }) => [b.playerId, b.name]), [[RUA, "Rua G."]]);
+
+      const { arenaState } = await import("../lib/app-arena.ts");
+      const { playerCard } = await import("../lib/app-leaderboard.ts");
+      const state = await arenaState(MIA, 1);
+      const open = state.open.find((c) => c.id === OPEN_NOTE)!;
+      assert.equal(open.note, null, "Rua's note is hidden from Mia");
+      assert.equal((await arenaState(PETE, 1)).open.find((c) => c.id === OPEN_NOTE)!.note, "anyone?", "and nobody else");
+      const card = (await playerCard(MIA, 1, RUA))!;
+      assert.deepEqual([card.avatarUrl, card.blocked], [null, true]);
+      assert.deepEqual([(await playerCard(PETE, 1, RUA))!.avatarUrl, (await playerCard(PETE, 1, RUA))!.blocked], [`https://blob.test/av${RUA}`, false]);
+
+      assert.equal(await call("safety.unblock", MIA, { id: String(RUA) }), '200 {"ok":true}');
+      assert.equal(await call("safety.unblock", MIA, { id: String(RUA) }), '200 {"ok":true}', "again: the same");
+      assert.equal(await call("safety.blocks", MIA), '200 {"blocked":[]}');
+      assert.equal((await arenaState(MIA, 1)).open.find((c) => c.id === OPEN_NOTE)!.note, "anyone?");
+    });
   });
 
   for (const mode of ["off", "enforce"] as const) {

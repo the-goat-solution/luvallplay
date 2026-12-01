@@ -3,7 +3,8 @@
 # deliberate step (test plan §4.4), so every run REHEARSES first:
 #
 # 1. A temporary Neon branch is made as a copy of production
-#    (rehearsal-<to>-<run id>), with its own database address.
+#    (rehearsal-<to>-<run id>-<attempt>), with its own database address, for
+#    production's own role and database.
 # 2. On the copy: list the migrations, take a data guard snapshot, apply the
 #    pending ones up to and including `to` one at a time (each followed by a
 #    data guard comparison against its expectations file), check the schema
@@ -14,11 +15,15 @@
 # - apply off (default): stops after the rehearsal. Production is not touched.
 # - apply on: only if the rehearsal passed, applies the same migrations to
 #   production, one at a time as the migration script does (each in its own
-#   transaction with short timeouts), then lists them again.
+#   transaction with short timeouts), then lists them again. The production
+#   run itself has no data guard (as before): the rehearsal is the guard.
 #
 # Needs: the repository secrets PRODUCTION_DATABASE_URL (production's DIRECT,
 # not pooled, connection string) and NEON_API_KEY, and the repository variable
 # NEON_PROJECT_ID. None of them, nor the copy's connection string, is printed.
+# NEON_API_KEY is given only to the steps that create and delete the copy, and
+# PRODUCTION_DATABASE_URL only to the step that creates the copy (to read the
+# role and database names from it) and to the production steps.
 name: Production database migration
 run-name: Production database migration (${{ inputs.apply && 'apply' || 'rehearse only' }}, to ${{ inputs.to }})
 
@@ -41,19 +46,24 @@ concurrency:
 permissions:
   contents: read
 
+defaults:
+  run:
+    # bash -eo pipefail: a failing command on the left of a pipe fails the step.
+    shell: bash
+
 jobs:
   migrate:
     name: Rehearse, then production
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
       NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
-      # Makes migrate.mjs refuse production's address unless --production is given.
+      # Makes migrate.mjs refuse production's address unless --production is given;
+      # the rehearsal helper uses it to find production's branch.
       PRODUCTION_DATABASE_HOSTS: ep-shiny-rain-a76n3kg6.ap-southeast-2.aws.neon.tech
       TO: ${{ inputs.to }}
       APPLY: ${{ inputs.apply }}
-      REHEARSAL_BRANCH: rehearsal-${{ inputs.to }}-${{ github.run_id }}
+      REHEARSAL_BRANCH: rehearsal-${{ inputs.to }}-${{ github.run_id }}-${{ github.run_attempt }}
       WORK: ${{ github.workspace }}/.rehearsal
     steps:
       - uses: actions/checkout@v4
@@ -66,18 +76,20 @@ jobs:
 
       - name: Inputs and secrets are there
         env:
-          PRODUCTION_DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+          NEON_KEY_PRESENT: ${{ secrets.NEON_API_KEY != '' }}
+          PRODUCTION_URL_PRESENT: ${{ secrets.PRODUCTION_DATABASE_URL != '' }}
         run: |
+          set -euo pipefail
           if ! [[ "$TO" =~ ^[0-9]{4}$ ]]; then
             echo "::error title=to::'to' must be a migration number such as 0029."
             exit 1
           fi
-          if [ -z "$NEON_API_KEY" ] || [ -z "$NEON_PROJECT_ID" ]; then
+          if [ "$NEON_KEY_PRESENT" != "true" ] || [ -z "$NEON_PROJECT_ID" ]; then
             echo "::error title=Neon::Add the repository secret NEON_API_KEY and the repository variable NEON_PROJECT_ID (the rehearsal needs them)."
             exit 1
           fi
-          if [ "$APPLY" = "true" ] && [ -z "$PRODUCTION_DATABASE_URL" ]; then
-            echo "::error title=PRODUCTION_DATABASE_URL::Add the repository secret PRODUCTION_DATABASE_URL (production's direct connection string)."
+          if [ "$PRODUCTION_URL_PRESENT" != "true" ]; then
+            echo "::error title=PRODUCTION_DATABASE_URL::Add the repository secret PRODUCTION_DATABASE_URL (production's direct connection string; the rehearsal copies its role and database)."
             exit 1
           fi
           mkdir -p "$WORK"
@@ -89,23 +101,38 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Rehearsal, 1. make a copy of production
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          # Only read by the helper for production's role and database names.
+          PRODUCTION_DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
         run: |
-          node scripts/neon/rehearsal-branch.mjs create --name "$REHEARSAL_BRANCH" --uri-file "$WORK/uri"
+          set -euo pipefail
+          node scripts/neon/rehearsal-branch.mjs create --name "$REHEARSAL_BRANCH" --uri-file "$WORK/uri" | tee "$WORK/create.txt"
           echo "::add-mask::$(cat "$WORK/uri")"
+          echo "- $(grep '^Created ' "$WORK/create.txt")" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Rehearsal, 2. migrations before
+      - name: Rehearsal, 2. the copy answers, the role is allowed to migrate, migrations before
         working-directory: apps/web
         env:
           # A new branch's database wakes up on the first connection: try a few times.
           ATTEMPTS: "6"
         run: |
-          export POSTGRES_URL="$(cat "$WORK/uri")"
+          set -euo pipefail
+          POSTGRES_URL="$(cat "$WORK/uri")"
+          export POSTGRES_URL
           for i in $(seq 1 "$ATTEMPTS"); do
             if node scripts/db/migrate.mjs --status > "$WORK/status-before.txt"; then break; fi
             if [ "$i" = "$ATTEMPTS" ]; then echo "::error title=Rehearsal::The copy did not answer."; exit 1; fi
             sleep 10
           done
           cat "$WORK/status-before.txt"
+          ok="$(psql "$POSTGRES_URL" -Atc "SELECT (rolsuper OR rolbypassrls) FROM pg_roles WHERE rolname = current_user")"
+          if [ "$ok" != "t" ]; then
+            echo "::error title=Role::The copy's role is neither a superuser nor BYPASSRLS, so 0029 (and the data guard) cannot run as it. Production's role needs the same fix; check it before going on."
+            echo "- **Role check failed**: neither superuser nor BYPASSRLS" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "- Role check: superuser or BYPASSRLS" >> "$GITHUB_STEP_SUMMARY"
           node ../../scripts/neon/rehearsal-branch.mjs plan --to "$TO" --status-file "$WORK/status-before.txt" > "$WORK/plan.tsv"
           {
             echo ""
@@ -119,7 +146,9 @@ jobs:
       - name: Rehearsal, 3. apply on the copy, each migration checked by the data guard
         working-directory: apps/web
         run: |
-          export POSTGRES_URL="$(cat "$WORK/uri")"
+          set -euo pipefail
+          POSTGRES_URL="$(cat "$WORK/uri")"
+          export POSTGRES_URL
           if [ ! -s "$WORK/plan.tsv" ]; then
             echo "Nothing is pending up to $TO on the copy: nothing to rehearse."
             echo "- Applied on the copy: none (already applied up to $TO)" >> "$GITHUB_STEP_SUMMARY"
@@ -143,7 +172,9 @@ jobs:
         name: Rehearsal, 4. schema against docs/schema/production.sql, and migrations after
         working-directory: apps/web
         run: |
-          export POSTGRES_URL="$(cat "$WORK/uri")"
+          set -euo pipefail
+          POSTGRES_URL="$(cat "$WORK/uri")"
+          export POSTGRES_URL
           node scripts/db/migrate.mjs --status | tee "$WORK/status-after.txt"
           {
             echo ""
@@ -152,13 +183,20 @@ jobs:
             cat "$WORK/status-after.txt"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-          drift=0
-          node scripts/db/migrate.mjs --drift || drift=1
-          if [ "$drift" = 1 ] && grep -q '^pending' "$WORK/status-after.txt"; then
+          # --drift exits 1 both for a difference and for an error (no connection); only the first prints "Schema drift against".
+          code=0
+          node scripts/db/migrate.mjs --drift > "$WORK/drift.txt" 2>&1 || code=$?
+          cat "$WORK/drift.txt"
+          if [ "$code" != 0 ] && ! grep -q '^Schema drift against' "$WORK/drift.txt"; then
+            echo "::error title=Schema check::The schema check itself failed (not a drift); read the log."
+            echo "- Schema check: **ERROR** (blocking)" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          if [ "$code" != 0 ] && grep -q '^pending' "$WORK/status-after.txt"; then
             # Later migrations are still pending, so the live schema is expected to differ from the dump of "everything applied".
             echo "::warning title=Schema drift::The copy differs from docs/schema/production.sql, but migrations after $TO are still pending; read the log."
             echo "- Schema check: differs, with later migrations still pending (not blocking; read the log)" >> "$GITHUB_STEP_SUMMARY"
-          elif [ "$drift" = 1 ]; then
+          elif [ "$code" != 0 ]; then
             echo "::error title=Schema drift::The copy after the migrations differs from docs/schema/production.sql."
             echo "- Schema check: **DRIFT** (blocking)" >> "$GITHUB_STEP_SUMMARY"
             exit 1
@@ -169,10 +207,18 @@ jobs:
 
       - name: Rehearsal, 5. delete the copy
         if: ${{ always() }}
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
         run: |
+          set -uo pipefail
+          rm -f "$WORK/uri"
           # Tolerant: a failed delete must not block or hide the rehearsal's result; the weekly housekeeping removes it after 7 days.
-          if node scripts/neon/rehearsal-branch.mjs delete --name "$REHEARSAL_BRANCH"; then
-            echo "- Copy \`$REHEARSAL_BRANCH\`: deleted" >> "$GITHUB_STEP_SUMMARY"
+          if node scripts/neon/rehearsal-branch.mjs delete --name "$REHEARSAL_BRANCH" | tee "$WORK/delete.txt"; then
+            if grep -q 'does not exist' "$WORK/delete.txt"; then
+              echo "- Copy \`$REHEARSAL_BRANCH\`: no copy existed, nothing to delete" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "- Copy \`$REHEARSAL_BRANCH\`: deleted" >> "$GITHUB_STEP_SUMMARY"
+            fi
           else
             echo "::warning title=Rehearsal branch::Could not delete $REHEARSAL_BRANCH; delete it in Neon (the weekly housekeeping removes it after 7 days)."
             echo "- Copy \`$REHEARSAL_BRANCH\`: NOT deleted, remove it in Neon" >> "$GITHUB_STEP_SUMMARY"
@@ -183,6 +229,7 @@ jobs:
         env:
           PASSED: ${{ steps.checked.outputs.passed }}
         run: |
+          set -euo pipefail
           if [ "$PASSED" = "true" ]; then
             echo "- **Rehearsal: passed**" >> "$GITHUB_STEP_SUMMARY"
             [ "$APPLY" = "true" ] || echo "- Production was not touched. Run again with apply on to migrate production." >> "$GITHUB_STEP_SUMMARY"
@@ -195,25 +242,35 @@ jobs:
         working-directory: apps/web
         env:
           POSTGRES_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
-        run: node scripts/db/migrate.mjs --status
+        run: |
+          set -euo pipefail
+          node scripts/db/migrate.mjs --status
 
       - name: Production, apply
         if: ${{ inputs.apply && steps.checked.outputs.passed == 'true' }}
         working-directory: apps/web
         env:
           POSTGRES_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
-        run: node scripts/db/migrate.mjs --production --to "$TO"
+        run: |
+          set -euo pipefail
+          if node scripts/db/migrate.mjs --production --to "$TO"; then
+            echo "- Production: applied up to $TO" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "- **Production: the apply FAILED.** Read the log; each migration runs in its own transaction, so one that failed changed nothing." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
 
       - name: Production, migrations now
-        if: ${{ inputs.apply && steps.checked.outputs.passed == 'true' }}
+        if: ${{ !cancelled() && inputs.apply && steps.checked.outputs.passed == 'true' }}
         working-directory: apps/web
         env:
           POSTGRES_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
         run: |
+          set -euo pipefail
           node scripts/db/migrate.mjs --status | tee "$WORK/status-production.txt"
           {
             echo ""
-            echo "### Production after applying"
+            echo "### Production now"
             echo '```'
             cat "$WORK/status-production.txt"
             echo '```'

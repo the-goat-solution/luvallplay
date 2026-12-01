@@ -1,11 +1,12 @@
 // Production migration rehearsal helper (store launch U20). Used by
 // .github/workflows/db-migrate-production.yml; nothing here runs on its own.
 //
-//   node scripts/neon/rehearsal-branch.mjs create --name rehearsal-0029-123 --uri-file /tmp/uri
-//        Creates a Neon branch (a copy of the primary/production branch with its
-//        own read-write endpoint) and writes its DIRECT connection string to
-//        --uri-file (mode 600). The string is never printed. Prints the branch id.
-//   node scripts/neon/rehearsal-branch.mjs delete --name rehearsal-0029-123
+//   node scripts/neon/rehearsal-branch.mjs create --name rehearsal-0029-123-1 --uri-file /tmp/uri
+//        Creates a Neon branch as a copy of production's branch (the branch
+//        that owns production's endpoint) with its own read-write endpoint, and
+//        writes its DIRECT connection string, for production's own role and
+//        database, to --uri-file (mode 600). The string is never printed.
+//   node scripts/neon/rehearsal-branch.mjs delete --name rehearsal-0029-123-1
 //        Deletes that branch if it exists; a missing branch is fine. Only names
 //        starting rehearsal- are ever deleted, never a protected branch.
 //   node scripts/neon/rehearsal-branch.mjs plan --to 0029 --status-file status.txt
@@ -13,8 +14,11 @@
 //        pending migrations up to --to as "<tag><TAB><expectations file>".
 //        Fails when a pending migration has no expectations file (no guessing).
 //
-// Env: NEON_API_KEY, NEON_PROJECT_ID; optional PRODUCTION_DATABASE_HOSTS (a
-// comma list: create refuses a branch whose host is one of them).
+// Env: NEON_API_KEY, NEON_PROJECT_ID, PRODUCTION_DATABASE_HOSTS (production's
+// endpoint host: its first label is the endpoint id whose branch is copied, and
+// create refuses a copy whose host is one of them). The role and database come
+// from PRODUCTION_DATABASE_URL (read only for its user and database name, never
+// printed), else NEON_ROLE_NAME / NEON_DATABASE_NAME, else neondb_owner / neondb.
 
 import { chmodSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -33,18 +37,56 @@ const EXPECTATION_OVERRIDES = {
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const EXPECTATIONS_DIR = path.resolve(here, "../../apps/web/scripts/data-guard/expectations");
 
-async function api(fetchImpl, key, method, route, body) {
-  const res = await fetchImpl(`${API}${route}`, {
-    method,
-    headers: { Authorization: `Bearer ${key}`, Accept: "application/json", ...(body ? { "Content-Type": "application/json" } : {}) },
-    ...(body ? { body: JSON.stringify(body) } : {}),
-  });
-  if (!res.ok) throw new Error(`${method} ${route.replace(/\?.*/, "")} -> ${res.status}`);
-  return res.json();
+const RETRY_TRIES = 5;
+const retryable = (status) => status === 423 || status >= 500;
+const defaultSleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** A Neon call. Retries 423 (project busy) and 5xx with a doubling wait (2s, 4s, ...). */
+async function api(fetchImpl, key, method, route, body, sleep = defaultSleep) {
+  for (let attempt = 1; ; attempt++) {
+    const res = await fetchImpl(`${API}${route}`, {
+      method,
+      headers: { Authorization: `Bearer ${key}`, Accept: "application/json", ...(body ? { "Content-Type": "application/json" } : {}) },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+    if (res.ok) return res.json();
+    if (retryable(res.status) && attempt < RETRY_TRIES) {
+      await sleep(2000 * 2 ** (attempt - 1));
+      continue;
+    }
+    let detail = "";
+    try {
+      const j = JSON.parse(await res.text());
+      if (typeof j?.message === "string") detail = `: ${j.message}`;
+    } catch {
+      /* no JSON body */
+    }
+    throw new Error(`${method} ${route.replace(/\?.*/, "")} -> ${res.status}${detail}`);
+  }
 }
 
-export function rehearsalName(to, runId) {
-  return `${REHEARSAL_PREFIX}${String(to).replace(/[^A-Za-z0-9_-]/g, "")}-${String(runId).replace(/[^A-Za-z0-9_-]/g, "")}`;
+/** The role and database the copy is made for: production's own, else NEON_ROLE_NAME / NEON_DATABASE_NAME, else the defaults. */
+export function roleAndDatabase(env) {
+  const raw = env.PRODUCTION_DATABASE_URL;
+  if (raw) {
+    try {
+      const u = new URL(raw);
+      const role = decodeURIComponent(u.username);
+      const database = decodeURIComponent(u.pathname.replace(/^\//, ""));
+      if (role && database) return { role, database, source: "PRODUCTION_DATABASE_URL" };
+    } catch {
+      /* fall through */
+    }
+  }
+  if (env.NEON_ROLE_NAME || env.NEON_DATABASE_NAME) {
+    return { role: env.NEON_ROLE_NAME || "neondb_owner", database: env.NEON_DATABASE_NAME || "neondb", source: "NEON_ROLE_NAME / NEON_DATABASE_NAME" };
+  }
+  return { role: "neondb_owner", database: "neondb", source: "defaults (neondb_owner, neondb)" };
+}
+
+export function rehearsalName(to, runId, attempt = "") {
+  const clean = (v) => String(v).replace(/[^A-Za-z0-9_-]/g, "");
+  return `${REHEARSAL_PREFIX}${clean(to)}-${clean(runId)}${attempt === "" ? "" : `-${clean(attempt)}`}`;
 }
 
 /** The host of a connection string, lower case ("" when it cannot be read). */
@@ -56,51 +98,57 @@ export function hostOf(uri) {
   }
 }
 
+/** The endpoint id in a host name: its first label without -pooler. */
 const bare = (host) => host.split(".")[0].replace(/-pooler$/, "");
 
-/** The direct (not pooled) connection string of a created branch, or throws. */
-export function directUri(created) {
-  const uris = (created?.connection_uris ?? []).map((u) => u?.connection_uri).filter(Boolean);
-  if (!uris.length) throw new Error("Neon returned no connection string for the new branch.");
-  const u = new URL(uris[0]);
+/** A connection string with the pooler removed from its host. */
+export function directUri(uri) {
+  if (!uri) throw new Error("Neon returned no connection string for the new branch.");
+  const u = new URL(uri);
   u.hostname = u.hostname.replace("-pooler", "");
   return u.toString();
 }
 
-/** Creates the copy. Returns { id, name, uri }. */
-export async function createBranch({ fetchImpl = fetch, key, project, name, productionHosts = [] }) {
-  if (!name.startsWith(REHEARSAL_PREFIX)) throw new Error(`A rehearsal branch must be named ${REHEARSAL_PREFIX}*.`);
-  const pid = encodeURIComponent(project);
-  const { branches } = await api(fetchImpl, key, "GET", `/projects/${pid}/branches`);
-  if ((branches ?? []).some((b) => b.name === name)) throw new Error(`A branch named ${name} already exists.`);
-  const parent = (branches ?? []).find((b) => b.primary || b.default);
-  if (!parent) throw new Error("No primary branch found to copy.");
-  const created = await api(fetchImpl, key, "POST", `/projects/${pid}/branches`, {
-    branch: { name, parent_id: parent.id },
-    endpoints: [{ type: "read_write" }],
-  });
-  const id = created?.branch?.id;
-  if (!id) throw new Error("Neon did not return the new branch.");
-  const uri = directUri(created);
-  const host = bare(hostOf(uri));
-  if (productionHosts.map((h) => bare(h.trim().toLowerCase())).filter(Boolean).includes(host)) {
-    // Never hand the workflow production's own address as "the copy".
-    await deleteBranchByName({ fetchImpl, key, project, name });
-    throw new Error("The new branch's host is a production host; it was deleted and nothing was rehearsed.");
-  }
-  return { id, name, uri };
-}
-
 /** Deletes a rehearsal branch by name. Returns true when one was deleted, false when none existed. */
-export async function deleteBranchByName({ fetchImpl = fetch, key, project, name }) {
+export async function deleteBranchByName({ fetchImpl = fetch, key, project, name, sleep }) {
   if (!name.startsWith(REHEARSAL_PREFIX)) throw new Error(`Only ${REHEARSAL_PREFIX}* branches are deleted here.`);
   const pid = encodeURIComponent(project);
-  const { branches } = await api(fetchImpl, key, "GET", `/projects/${pid}/branches`);
+  const { branches } = await api(fetchImpl, key, "GET", `/projects/${pid}/branches`, undefined, sleep);
   const found = (branches ?? []).find((b) => b.name === name);
   if (!found) return false;
   if (isProtected(found)) throw new Error(`${name} is protected; not deleting it.`);
-  await api(fetchImpl, key, "DELETE", `/projects/${pid}/branches/${encodeURIComponent(found.id)}`);
+  await api(fetchImpl, key, "DELETE", `/projects/${pid}/branches/${encodeURIComponent(found.id)}`, undefined, sleep);
   return true;
+}
+
+/**
+ * Creates the copy of the branch that production's endpoint belongs to, for the
+ * role and database production uses. Returns { id, name, uri, role, source }.
+ */
+export async function createBranch({ fetchImpl = fetch, key, project, name, productionHosts = [], role, database, source = "", sleep }) {
+  if (!name.startsWith(REHEARSAL_PREFIX)) throw new Error(`A rehearsal branch must be named ${REHEARSAL_PREFIX}*.`);
+  const pid = encodeURIComponent(project);
+  const prodNames = productionHosts.map((h) => bare(h.trim().toLowerCase())).filter(Boolean);
+  if (!prodNames.length) throw new Error("PRODUCTION_DATABASE_HOSTS is needed to find production's branch.");
+  const { branches } = await api(fetchImpl, key, "GET", `/projects/${pid}/branches`, undefined, sleep);
+  if ((branches ?? []).some((b) => b.name === name)) throw new Error(`A branch named ${name} already exists.`);
+  const { endpoints } = await api(fetchImpl, key, "GET", `/projects/${pid}/endpoints`, undefined, sleep);
+  const prod = (endpoints ?? []).find((e) => prodNames.includes(String(e.id ?? "").toLowerCase()));
+  if (!prod?.branch_id) throw new Error("No endpoint matches PRODUCTION_DATABASE_HOSTS; cannot tell which branch is production.");
+  const created = await api(fetchImpl, key, "POST", `/projects/${pid}/branches`, { branch: { name, parent_id: prod.branch_id }, endpoints: [{ type: "read_write" }] }, sleep);
+  const id = created?.branch?.id;
+  if (!id) throw new Error("Neon did not return the new branch.");
+  try {
+    const q = new URLSearchParams({ branch_id: id, database_name: database, role_name: role });
+    const c = await api(fetchImpl, key, "GET", `/projects/${pid}/connection_uri?${q}`, undefined, sleep);
+    const uri = directUri(c?.uri);
+    if (prodNames.includes(bare(hostOf(uri)))) throw new Error("The new branch's host is a production host; it was deleted and nothing was rehearsed.");
+    return { id, name, uri, role, source };
+  } catch (err) {
+    // Do not leave a half-made copy behind.
+    await deleteBranchByName({ fetchImpl, key, project, name, sleep }).catch(() => {});
+    throw err;
+  }
 }
 
 /** tag -> expectations file name (not the .production one: a copy has no live traffic). */
@@ -138,7 +186,7 @@ function arg(argv, name) {
 }
 
 /** Returns the exit code. */
-export async function run(argv, env, { fetchImpl = fetch, out = console.log } = {}) {
+export async function run(argv, env, { fetchImpl = fetch, out = console.log, sleep } = {}) {
   const [cmd] = argv;
   try {
     if (cmd === "plan") {
@@ -160,14 +208,17 @@ export async function run(argv, env, { fetchImpl = fetch, out = console.log } = 
       const file = arg(argv, "uri-file");
       if (!file) throw new Error("--uri-file is required.");
       const productionHosts = (env.PRODUCTION_DATABASE_HOSTS ?? "").split(",");
-      const b = await createBranch({ fetchImpl, key, project, name, productionHosts });
+      const { role, database, source } = roleAndDatabase(env);
+      const b = await createBranch({ fetchImpl, key, project, name, productionHosts, role, database, source, sleep });
       writeFileSync(file, b.uri, { mode: 0o600 });
       chmodSync(file, 0o600);
-      out(`Created ${b.name} (${b.id}).`);
+      const pw = new URL(b.uri).password;
+      if (pw) out(`::add-mask::${decodeURIComponent(pw)}`);
+      out(`Created ${b.name} (${b.id}) for role ${role}, taken from ${source}.`);
       return 0;
     }
     if (cmd === "delete") {
-      const gone = await deleteBranchByName({ fetchImpl, key, project, name });
+      const gone = await deleteBranchByName({ fetchImpl, key, project, name, sleep });
       out(gone ? `Deleted ${name}.` : `${name} does not exist; nothing to delete.`);
       return 0;
     }

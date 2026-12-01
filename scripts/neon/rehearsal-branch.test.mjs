@@ -5,81 +5,136 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { createBranch, deleteBranchByName, directUri, planMigrations, rehearsalName, run } from "./rehearsal-branch.mjs";
+import { createBranch, deleteBranchByName, directUri, planMigrations, rehearsalName, roleAndDatabase, run } from "./rehearsal-branch.mjs";
 
-const SECRET_URI = "postgresql://owner:s3cret@ep-copy-1-pooler.ap-southeast-2.aws.neon.tech/neondb?sslmode=require";
-const env = { NEON_API_KEY: "k", NEON_PROJECT_ID: "proj-1" };
+const SECRET_URI = "postgresql://prod_role:s3cret@ep-copy-1-pooler.ap-southeast-2.aws.neon.tech/proddb?sslmode=require";
+const PROD_HOST = "ep-prod-1.ap-southeast-2.aws.neon.tech";
+const env = { NEON_API_KEY: "k", NEON_PROJECT_ID: "proj-1", PRODUCTION_DATABASE_HOSTS: PROD_HOST };
+const noSleep = async () => {};
 
-function mockNeon({ branches = [{ id: "br-main", name: "main", primary: true }], createStatus = 201, deleteStatus = 200, uri = SECRET_URI } = {}) {
+/** statuses: per "METHOD path-suffix" a list of statuses to answer before success. */
+function mockNeon({ branches = [{ id: "br-main", name: "main", primary: true }], endpoints = [{ id: "ep-prod-1", branch_id: "br-prod" }], uri = SECRET_URI, failures = {} } = {}) {
   const calls = [];
+  const left = { ...failures };
   const fetchImpl = async (url, init = {}) => {
     const method = init.method ?? "GET";
     const u = new URL(url);
-    calls.push({ method, path: u.pathname, body: init.body ? JSON.parse(init.body) : undefined, auth: init.headers?.Authorization });
-    if (method === "GET") return Response.json({ branches });
-    if (method === "POST") {
-      if (createStatus !== 201) return new Response("no", { status: createStatus });
-      return Response.json({ branch: { id: "br-new", name: "x" }, connection_uris: [{ connection_uri: uri }] }, { status: 201 });
+    calls.push({ method, path: u.pathname, search: u.search, body: init.body ? JSON.parse(init.body) : undefined, auth: init.headers?.Authorization });
+    const fk = Object.keys(left).find((k) => `${method} ${u.pathname}`.endsWith(k) && left[k].length);
+    if (fk) {
+      const status = left[fk].shift();
+      return new Response(JSON.stringify({ message: `Neon says ${status}` }), { status });
     }
-    if (method === "DELETE") return new Response("{}", { status: deleteStatus });
+    if (method === "GET" && u.pathname.endsWith("/branches")) return Response.json({ branches });
+    if (method === "GET" && u.pathname.endsWith("/endpoints")) return Response.json({ endpoints });
+    if (method === "GET" && u.pathname.endsWith("/connection_uri")) return Response.json({ uri });
+    if (method === "POST") return Response.json({ branch: { id: "br-new", name: "x" } }, { status: 201 });
+    if (method === "DELETE") return new Response("{}", { status: 200 });
     return new Response("nope", { status: 404 });
   };
   return { fetchImpl, calls };
 }
+const base = { key: "k", project: "proj-1", productionHosts: [PROD_HOST], role: "prod_role", database: "proddb", sleep: noSleep };
 
-test("name: rehearsal-<to>-<run id>, nothing odd in it", () => {
-  assert.equal(rehearsalName("0029", 123456), "rehearsal-0029-123456");
+test("name: rehearsal-<to>-<run id>-<attempt>, nothing odd in it", () => {
+  assert.equal(rehearsalName("0029", 123456, 2), "rehearsal-0029-123456-2");
   assert.equal(rehearsalName("00 29;", "1/2"), "rehearsal-0029-12");
 });
 
-test("create copies the primary branch with a read-write endpoint and returns the DIRECT uri", async () => {
+test("role and database: from the production url, else the vars, else the defaults", () => {
+  assert.deepEqual(roleAndDatabase({ PRODUCTION_DATABASE_URL: "postgresql://my_role:pw@h.example/mydb?sslmode=require" }), { role: "my_role", database: "mydb", source: "PRODUCTION_DATABASE_URL" });
+  assert.deepEqual(roleAndDatabase({ NEON_ROLE_NAME: "r", NEON_DATABASE_NAME: "d" }), { role: "r", database: "d", source: "NEON_ROLE_NAME / NEON_DATABASE_NAME" });
+  const d = roleAndDatabase({ PRODUCTION_DATABASE_URL: "not a url" });
+  assert.equal(d.role, "neondb_owner");
+  assert.equal(d.database, "neondb");
+  assert.match(d.source, /defaults/);
+});
+
+test("create copies production's branch (found by its endpoint), asks for the uri for production's role and database, and returns it DIRECT", async () => {
   const { fetchImpl, calls } = mockNeon();
-  const b = await createBranch({ fetchImpl, key: "k", project: "proj-1", name: "rehearsal-0029-1" });
+  const b = await createBranch({ ...base, fetchImpl, name: "rehearsal-0029-1-1" });
   assert.equal(b.id, "br-new");
   assert.ok(!b.uri.includes("-pooler"));
   assert.match(b.uri, /ep-copy-1\.ap-southeast-2/);
   const post = calls.find((c) => c.method === "POST");
   assert.equal(post.path, "/api/v2/projects/proj-1/branches");
-  assert.equal(post.body.branch.parent_id, "br-main");
-  assert.equal(post.body.branch.name, "rehearsal-0029-1");
+  assert.equal(post.body.branch.parent_id, "br-prod");
+  assert.equal(post.body.branch.name, "rehearsal-0029-1-1");
   assert.deepEqual(post.body.endpoints, [{ type: "read_write" }]);
+  const get = calls.find((c) => c.path.endsWith("/connection_uri"));
+  const q = new URLSearchParams(get.search);
+  assert.equal(q.get("branch_id"), "br-new");
+  assert.equal(q.get("database_name"), "proddb");
+  assert.equal(q.get("role_name"), "prod_role");
   assert.ok(calls.every((c) => c.auth === "Bearer k"));
 });
 
-test("create refuses names that are not rehearsal-*, an existing name, and no primary", async () => {
-  await assert.rejects(createBranch({ fetchImpl: mockNeon().fetchImpl, key: "k", project: "p", name: "main" }), /rehearsal-/);
-  const dup = mockNeon({ branches: [{ id: "a", name: "rehearsal-x-1" }, { id: "m", name: "main", primary: true }] });
-  await assert.rejects(createBranch({ fetchImpl: dup.fetchImpl, key: "k", project: "p", name: "rehearsal-x-1" }), /already exists/);
-  const none = mockNeon({ branches: [{ id: "a", name: "foo" }] });
-  await assert.rejects(createBranch({ fetchImpl: none.fetchImpl, key: "k", project: "p", name: "rehearsal-x-2" }), /primary/);
+test("a pooled production host still finds the endpoint", async () => {
+  const { fetchImpl, calls } = mockNeon();
+  await createBranch({ ...base, fetchImpl, name: "rehearsal-x-1", productionHosts: ["ep-prod-1-pooler.ap-southeast-2.aws.neon.tech"] });
+  assert.equal(calls.find((c) => c.method === "POST").body.branch.parent_id, "br-prod");
+});
+
+test("create fails when no endpoint matches production, with nothing created", async () => {
+  const { fetchImpl, calls } = mockNeon({ endpoints: [{ id: "ep-other", branch_id: "br-x" }] });
+  await assert.rejects(createBranch({ ...base, fetchImpl, name: "rehearsal-x-1" }), /No endpoint matches/);
+  assert.equal(calls.filter((c) => c.method === "POST").length, 0);
+  await assert.rejects(createBranch({ ...base, fetchImpl, name: "rehearsal-x-1", productionHosts: [] }), /PRODUCTION_DATABASE_HOSTS/);
+});
+
+test("create refuses names that are not rehearsal-* and an existing name", async () => {
+  await assert.rejects(createBranch({ ...base, fetchImpl: mockNeon().fetchImpl, name: "main" }), /rehearsal-/);
+  const dup = mockNeon({ branches: [{ id: "a", name: "rehearsal-x-1" }] });
+  await assert.rejects(createBranch({ ...base, fetchImpl: dup.fetchImpl, name: "rehearsal-x-1" }), /already exists/);
 });
 
 test("a copy whose host is a production host is deleted and refused", async () => {
   const calls = [];
   const fetchImpl = async (url, init = {}) => {
     const method = init.method ?? "GET";
+    const p = new URL(url).pathname;
     calls.push(method);
-    if (method === "GET") {
-      const created = calls.includes("POST");
-      return Response.json({ branches: [{ id: "br-main", name: "main", primary: true }, ...(created ? [{ id: "br-new", name: "rehearsal-x-1" }] : [])] });
-    }
-    if (method === "POST") return Response.json({ branch: { id: "br-new" }, connection_uris: [{ connection_uri: SECRET_URI }] }, { status: 201 });
+    if (method === "GET" && p.endsWith("/branches")) return Response.json({ branches: calls.includes("POST") ? [{ id: "br-new", name: "rehearsal-x-1" }] : [] });
+    if (method === "GET" && p.endsWith("/endpoints")) return Response.json({ endpoints: [{ id: "ep-prod-1", branch_id: "br-prod" }] });
+    if (method === "GET") return Response.json({ uri: `postgresql://u:p@${PROD_HOST}/d` });
+    if (method === "POST") return Response.json({ branch: { id: "br-new" } }, { status: 201 });
     return new Response("{}");
   };
-  await assert.rejects(createBranch({ fetchImpl, key: "k", project: "p", name: "rehearsal-x-1", productionHosts: ["ep-copy-1.ap-southeast-2.aws.neon.tech"] }), /production host/);
+  await assert.rejects(createBranch({ ...base, fetchImpl, name: "rehearsal-x-1" }), /production host/);
   assert.ok(calls.includes("DELETE"));
 });
 
 test("directUri needs a uri", () => {
-  assert.throws(() => directUri({ connection_uris: [] }), /no connection string/);
+  assert.throws(() => directUri(undefined), /no connection string/);
 });
 
-test("delete removes the named rehearsal branch, and a missing one is fine", async () => {
-  const m = mockNeon({ branches: [{ id: "br-r", name: "rehearsal-0029-1" }] });
-  assert.equal(await deleteBranchByName({ fetchImpl: m.fetchImpl, key: "k", project: "p", name: "rehearsal-0029-1" }), true);
-  assert.deepEqual(m.calls.filter((c) => c.method === "DELETE").map((c) => c.path), ["/api/v2/projects/p/branches/br-r"]);
+test("423 and 5xx are retried with a doubling wait, then it works", async () => {
+  const waits = [];
+  const m = mockNeon({ failures: { "POST /api/v2/projects/proj-1/branches": [423, 503], "GET /api/v2/projects/proj-1/endpoints": [500] } });
+  const b = await createBranch({ ...base, fetchImpl: m.fetchImpl, name: "rehearsal-x-1", sleep: async (ms) => waits.push(ms) });
+  assert.equal(b.id, "br-new");
+  assert.deepEqual(waits, [2000, 2000, 4000]);
+  assert.equal(m.calls.filter((c) => c.method === "POST").length, 3);
+});
+
+test("a 4xx is not retried, and the error carries Neon's message but no secret", async () => {
+  const m = mockNeon({ failures: { "POST /api/v2/projects/proj-1/branches": [400] } });
+  await assert.rejects(createBranch({ ...base, fetchImpl: m.fetchImpl, name: "rehearsal-x-1" }), (e) => /-> 400: Neon says 400/.test(e.message) && !/s3cret/.test(e.message));
+  assert.equal(m.calls.filter((c) => c.method === "POST").length, 1);
+});
+
+test("giving up after 5 tries reports the last status and message", async () => {
+  const m = mockNeon({ failures: { "GET /api/v2/projects/proj-1/endpoints": [423, 423, 423, 423, 423] } });
+  await assert.rejects(createBranch({ ...base, fetchImpl: m.fetchImpl, name: "rehearsal-x-1" }), /-> 423: Neon says 423/);
+  assert.equal(m.calls.filter((c) => c.path.endsWith("/endpoints")).length, 5);
+});
+
+test("delete removes the named rehearsal branch (retried when busy), and a missing one is fine", async () => {
+  const m = mockNeon({ branches: [{ id: "br-r", name: "rehearsal-0029-1" }], failures: { "DELETE /api/v2/projects/p/branches/br-r": [423] } });
+  assert.equal(await deleteBranchByName({ fetchImpl: m.fetchImpl, key: "k", project: "p", name: "rehearsal-0029-1", sleep: noSleep }), true);
+  assert.equal(m.calls.filter((c) => c.method === "DELETE").length, 2);
   const none = mockNeon({ branches: [] });
-  assert.equal(await deleteBranchByName({ fetchImpl: none.fetchImpl, key: "k", project: "p", name: "rehearsal-0029-1" }), false);
+  assert.equal(await deleteBranchByName({ fetchImpl: none.fetchImpl, key: "k", project: "p", name: "rehearsal-0029-1", sleep: noSleep }), false);
   assert.equal(none.calls.filter((c) => c.method === "DELETE").length, 0);
 });
 
@@ -93,25 +148,27 @@ test("delete never touches a non-rehearsal or protected branch", async () => {
 test("run: a failed create exits 1, the later delete (by name) still works, and no secret is printed", async () => {
   const lines = [];
   const out = (s) => lines.push(s);
-  const failing = mockNeon({ createStatus: 500 });
-  const dir = mkdtempSync(path.join(tmpdir(), "rb-"));
-  const file = path.join(dir, "uri");
-  assert.equal(await run(["create", "--name", "rehearsal-0029-9", "--uri-file", file], env, { fetchImpl: failing.fetchImpl, out }), 1);
-  const del = mockNeon({ branches: [{ id: "br-r", name: "rehearsal-0029-9" }] });
-  assert.equal(await run(["delete", "--name", "rehearsal-0029-9"], env, { fetchImpl: del.fetchImpl, out }), 0);
+  const failing = mockNeon({ failures: { "POST /api/v2/projects/proj-1/branches": [400] } });
+  const file = path.join(mkdtempSync(path.join(tmpdir(), "rb-")), "uri");
+  assert.equal(await run(["create", "--name", "rehearsal-0029-9-1", "--uri-file", file], env, { fetchImpl: failing.fetchImpl, out, sleep: noSleep }), 1);
+  const del = mockNeon({ branches: [{ id: "br-r", name: "rehearsal-0029-9-1" }] });
+  assert.equal(await run(["delete", "--name", "rehearsal-0029-9-1"], env, { fetchImpl: del.fetchImpl, out, sleep: noSleep }), 0);
   assert.equal(del.calls.filter((c) => c.method === "DELETE").length, 1);
   assert.doesNotMatch(lines.join("\n"), /s3cret|neon\.tech/);
 });
 
-test("run create writes the uri to a private file and prints no secret", async () => {
+test("run create writes the uri to a private file; the only line with the password is the mask command", async () => {
   const lines = [];
-  const dir = mkdtempSync(path.join(tmpdir(), "rb-"));
-  const file = path.join(dir, "uri");
+  const file = path.join(mkdtempSync(path.join(tmpdir(), "rb-")), "uri");
   const { fetchImpl } = mockNeon();
-  assert.equal(await run(["create", "--name", "rehearsal-0029-2", "--uri-file", file], env, { fetchImpl, out: (s) => lines.push(s) }), 0);
-  assert.match(readFileSync(file, "utf8"), /^postgresql:\/\/owner:s3cret@ep-copy-1\./);
+  const withProd = { ...env, PRODUCTION_DATABASE_URL: "postgresql://prod_role:pw@ep-prod-1.ap-southeast-2.aws.neon.tech/proddb" };
+  assert.equal(await run(["create", "--name", "rehearsal-0029-2-1", "--uri-file", file], withProd, { fetchImpl, out: (s) => lines.push(s), sleep: noSleep }), 0);
+  assert.match(readFileSync(file, "utf8"), /^postgresql:\/\/prod_role:s3cret@ep-copy-1\./);
   assert.equal(statSync(file).mode & 0o777, 0o600);
-  assert.doesNotMatch(lines.join("\n"), /s3cret|neon\.tech/);
+  assert.ok(lines.includes("::add-mask::s3cret"));
+  const rest = lines.filter((l) => !l.startsWith("::add-mask::")).join("\n");
+  assert.doesNotMatch(rest, /s3cret|neon\.tech/);
+  assert.match(rest, /PRODUCTION_DATABASE_URL/);
 });
 
 test("run without a key makes no call", async () => {

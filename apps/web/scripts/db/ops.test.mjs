@@ -8,6 +8,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import {
   CHECK_QUERIES,
+  backupPasswordResetStatements,
+  backupPasswordResetStatementsForPrint,
   GateError,
   OPERATIONS,
   SOCIAL_OFF_SQL,
@@ -63,7 +65,7 @@ const writes = (log) => log.filter((s) => /^(INSERT|UPDATE|CREATE|GRANT|ALTER|DR
 
 test("gate: check always reads; others dry-run unless apply AND the exact confirm", () => {
   assert.equal(gate({ operation: "check", apply: true, confirm: "nope" }), "read");
-  for (const op of ["social-on", "social-off", "backup-role"]) {
+  for (const op of ["social-on", "social-off", "backup-role", "backup-password-reset"]) {
     assert.equal(gate({ operation: op }), "dry-run");
     assert.equal(gate({ operation: op, apply: false, confirm: op }), "dry-run");
     assert.equal(gate({ operation: op, apply: true, confirm: op }), "apply");
@@ -72,7 +74,7 @@ test("gate: check always reads; others dry-run unless apply AND the exact confir
     }
   }
   assert.throws(() => gate({ operation: "drop-everything", apply: true, confirm: "drop-everything" }), GateError);
-  assert.deepEqual(OPERATIONS, ["check", "social-on", "social-off", "backup-role"]);
+  assert.deepEqual(OPERATIONS, ["check", "social-on", "social-off", "backup-role", "backup-password-reset"]);
 });
 
 test("a refused apply runs no statement at all", async () => {
@@ -405,6 +407,159 @@ test("backup-role apply: a login that cannot connect leaves nothing behind eithe
   assert.ok(client.log.includes("DROP ROLE backup_ro"));
   assert.ok(!existsSync(file));
   assert.ok(!o.text().includes(PW));
+});
+
+// ---- backup-password-reset
+const NOW = [/FROM pg_roles b WHERE b\.rolname = 'backup_ro'/, [{ rolname: "backup_ro", rolcanlogin: true, rolbypassrls: true, rolsuper: false, connection_limit: -1, default_read_only: true, reads_all_data: true, can_create_in_public: false, can_create_in_database: false }]];
+const FACTS = [/AS has_admin_on_backup_ro/, [{ role_name: "neondb_owner", rolsuper: false, rolcreaterole: true, has_admin_on_backup_ro: true, roles_with_admin_on_backup_ro: "neondb_owner" }]];
+const CLEAN = { rolcanlogin: true, rolsuper: false, rolcreaterole: false, rolcreatedb: false, rolreplication: false, rolbypassrls: true, member_of: ["pg_read_all_data"], non_select_table_grants: 0, non_select_column_grants: 0, non_usage_schema_grants: 0, owned_objects: 0, can_create_in_public: false, can_create_in_database: false };
+const AUDIT = [/AS non_select_table_grants/, [CLEAN]];
+const resetArgs =(extra = {}) => ({ operation: "backup-password-reset", apply: true, confirm: "backup-password-reset", ...extra });
+
+test("backup-password-reset: the SQL is the password verifier, the connection limit and the read-only default, nothing else", () => {
+  const st = backupPasswordResetStatements(PW, Buffer.alloc(16, 3));
+  assert.equal(st[0], `ALTER ROLE backup_ro PASSWORD '${scramVerifier(PW, Buffer.alloc(16, 3))}'`);
+  assert.deepEqual(st.slice(1), ["ALTER ROLE backup_ro CONNECTION LIMIT 3", "ALTER ROLE backup_ro SET default_transaction_read_only = on"]);
+  assert.ok(!st.join("\n").includes(PW));
+  assert.ok(!/BYPASSRLS|GRANT|REVOKE|DROP|CREATE/i.test(st.join("\n")));
+  assert.match(backupPasswordResetStatementsForPrint()[0], /PASSWORD '<SCRAM-SHA-256 verifier/);
+  assert.throws(() => backupPasswordResetStatements("short"), /32 to 128/);
+});
+
+test("backup-password-reset: refuses when backup_ro does not exist (dry run says so, apply throws), and changes nothing", async () => {
+  const { env } = backupEnv();
+  const dry = collect();
+  await runOperation({ operation: "backup-password-reset", client: mockClient(), env, out: dry.out });
+  assert.match(dry.text(), /backup_ro does not exist: there is nothing to reset/);
+  const client = mockClient();
+  await assert.rejects(runOperation({ ...resetArgs(), client, env, ...goodLogin(), out() {} }), /does not exist; refusing/);
+  assert.equal(writes(client.log).length, 0);
+  assert.ok(!existsSync(env.BACKUP_URL_FILE));
+});
+
+test("backup-password-reset: dry run shows the role's flags and who can alter it, and changes nothing", async () => {
+  const { env } = backupEnv();
+  const client = mockClient([AUDIT, NOW, FACTS]);
+  const o = collect();
+  await runOperation({ operation: "backup-password-reset", client, env, out: o.out });
+  assert.match(o.text(), /rolcanlogin +rolbypassrls/);
+  assert.match(o.text(), /connection_limit/);
+  assert.match(o.text(), /Can neondb_owner alter it\? superuser: false; CREATEROLE: true; has ADMIN on backup_ro: true; roles with ADMIN on backup_ro: neondb_owner\. Looks possible/);
+  assert.match(o.text(), /old password, if anyone has it, stops working immediately/);
+  assert.match(o.text(), /Dry run: nothing was changed/);
+  assert.equal(writes(client.log).length, 0);
+  assert.ok(!client.log.includes("COMMIT"));
+  const weak = collect();
+  await runOperation({ operation: "backup-password-reset", env, out: weak.out, client: mockClient([NOW, [/AS has_admin_on_backup_ro/, [{ role_name: "x", rolsuper: false, rolcreaterole: true, has_admin_on_backup_ro: false, roles_with_admin_on_backup_ro: null }]]]) });
+  assert.match(weak.text(), /Postgres may refuse/);
+});
+
+test("backup-password-reset: apply alters only the password, limit and default in one transaction, proves the login, writes a private file, never prints the password", async () => {
+  const { file, env } = backupEnv();
+  const client = mockClient([AUDIT, NOW, FACTS]);
+  const o = collect();
+  const connected = [];
+  await runOperation({ ...resetArgs(), client, env, out: o.out, connect: async (url) => (connected.push(url), await goodLogin().connect()) });
+  const w = writes(client.log);
+  assert.match(w[0], /^ALTER ROLE backup_ro PASSWORD 'SCRAM-SHA-256\$4096:[^']+'$/);
+  assert.deepEqual(w.slice(1), ["ALTER ROLE backup_ro CONNECTION LIMIT 3", "ALTER ROLE backup_ro SET default_transaction_read_only = on"]);
+  assert.equal(client.log.at(-1), "COMMIT");
+  assert.ok(!client.log.some((x) => /DROP|GRANT|BYPASSRLS/.test(x)));
+  assert.ok(client.log.every((x) => !x.includes(PW)));
+  assert.equal(new URL(connected[0]).username, "backup_ro");
+  assert.ok(!o.text().includes(PW) && !o.text().includes("postgresql://"));
+  assert.equal(readFileSync(file, "utf8"), connected[0]);
+  assert.equal(statSync(file).mode & 0o777, 0o600);
+});
+
+test("backup-password-reset: a failed proof keeps the role (no DROP), writes no file, and says so", async () => {
+  for (const proof of [{ ...GOOD_PROOF, bypassrls: false }, { ...GOOD_PROOF, read_only: "off" }, { ...GOOD_PROOF, can_create_in_public: true }, { ...GOOD_PROOF, can_create_in_database: true }, { error: `password authentication failed for ${PW}` }]) {
+    const { file, env } = backupEnv();
+    const client = mockClient([AUDIT, NOW, FACTS]);
+    const o = collect();
+    const connect = proof.error ? async () => ({ connect: async () => { throw new Error(proof.error); }, end: async () => {} }) : async () => mockClient([[/current_user AS who/, [proof]]]);
+    await assert.rejects(runOperation({ ...resetArgs(), client, env, connect, out: o.out }), /no connection string was written/);
+    assert.ok(!client.log.some((x) => /DROP/.test(x)), "the role existed before: never dropped");
+    assert.ok(!existsSync(file));
+    assert.match(o.text(), /backup_ro was NOT removed/);
+    assert.ok(!o.text().includes(PW));
+  }
+});
+
+test("backup-password-reset: a failed ALTER is rolled back, nothing is written, and the error hides the password", async () => {
+  const { file, env } = backupEnv();
+  const client = mockClient([AUDIT, NOW, FACTS, [/^ALTER ROLE backup_ro PASSWORD/, new Error(`permission denied ${PW}\nDETAIL`)]]);
+  await assert.rejects(runOperation({ ...resetArgs(), client, env, ...goodLogin(), out() {} }), (err) => /rolled back/.test(err.message) && !err.message.includes(PW));
+  assert.equal(client.log.at(-1), "ROLLBACK");
+  assert.ok(!existsSync(file));
+});
+
+test("backup-password-reset: gating needs apply and the exact confirm; a wrong confirm runs no statement", async () => {
+  const client = mockClient([AUDIT, NOW, FACTS]);
+  await assert.rejects(runOperation({ ...resetArgs({ confirm: "backup-role" }), client, out() {} }), GateError);
+  assert.equal(client.log.length, 0);
+});
+
+const DIRTY = [
+  ["cannot log in", { rolcanlogin: false }, /cannot log in/],
+  ["superuser", { rolsuper: true }, /SUPERUSER/],
+  ["createrole", { rolcreaterole: true }, /CREATEROLE/],
+  ["createdb", { rolcreatedb: true }, /CREATEDB/],
+  ["replication", { rolreplication: true }, /REPLICATION/],
+  ["no bypassrls", { rolbypassrls: false }, /does not have BYPASSRLS/],
+  ["extra role (neon_superuser)", { member_of: ["neon_superuser", "pg_read_all_data"] }, /neon_superuser, pg_read_all_data\] instead of exactly/],
+  ["no pg_read_all_data", { member_of: [] }, /member of \[nothing\]/],
+  ["a different single role", { member_of: ["pg_monitor"] }, /\[pg_monitor\]/],
+  ["table write grant", { non_select_table_grants: 2 }, /2 table privilege/],
+  ["column write grant", { non_select_column_grants: 1 }, /1 column privilege/],
+  ["schema CREATE grant", { non_usage_schema_grants: 1 }, /1 schema privilege/],
+  ["owns objects", { owned_objects: 3 }, /owns 3 object/],
+  ["create in public", { can_create_in_public: true }, /CREATE in schema public/],
+  ["create in database", { can_create_in_database: true }, /CREATE in the database/],
+];
+
+for (const [label, change, re] of DIRTY) {
+  test(`backup-password-reset: ${label} alone makes apply refuse with zero writes and a fix, and the dry run says so`, async () => {
+    const dirty = [/AS non_select_table_grants/, [{ ...CLEAN, ...change }]];
+    const { file, env } = backupEnv();
+    const client = mockClient([dirty, NOW, FACTS]);
+    await assert.rejects(runOperation({ ...resetArgs(), client, env, ...goodLogin(), out() {} }), (err) => re.test(err.message) && /Nothing was changed/.test(err.message) && /DROP ROLE backup_ro/.test(err.message) && /backup-role/.test(err.message));
+    assert.equal(client.log.includes("BEGIN"), false);
+    assert.equal(writes(client.log).length, 0);
+    assert.ok(!existsSync(file));
+    const o = collect();
+    await runOperation({ operation: "backup-password-reset", client: mockClient([dirty, NOW, FACTS]), env, out: o.out });
+    assert.match(o.text(), re);
+    assert.match(o.text(), /NOT a clean backup login/);
+    assert.match(o.text(), /Apply would refuse/);
+  });
+}
+
+test("backup-password-reset: a clean role is reported as clean, and the audit also shows in check", async () => {
+  const o = collect();
+  await runOperation({ operation: "backup-password-reset", client: mockClient([AUDIT, NOW, FACTS]), env: backupEnv().env, out: o.out });
+  assert.match(o.text(), /backup_ro is a clean read-only backup login/);
+  assert.match(o.text(), /member_of/);
+  const c = collect();
+  await runOperation({ operation: "check", client: mockClient([AUDIT]), out: c.out });
+  assert.match(c.text(), /== backup_ro privileges audit/);
+  assert.match(c.text(), /backup_ro is a clean read-only backup login\./);
+  const d = collect();
+  await runOperation({ operation: "check", client: mockClient([[/AS non_select_table_grants/, [{ ...CLEAN, member_of: ["neon_superuser", "pg_read_all_data"] }]]]), out: d.out });
+  assert.match(d.text(), /WARNING: backup_ro is not a clean read-only backup login: .*neon_superuser/);
+  assert.match(CHECK_QUERIES.map((x) => x.sql).join("\n"), /aclexplode\(c\.relacl\)[\s\S]*aclexplode\(x\.attacl\)[\s\S]*aclexplode\(n\.nspacl\)/);
+});
+
+test("backup-password-reset: 'run again' only for a login error; a property failure names the property and points to check", async () => {
+  const { env } = backupEnv();
+  const loginError = collect();
+  await assert.rejects(runOperation({ ...resetArgs(), client: mockClient([AUDIT, NOW, FACTS]), env, connect: async () => ({ connect: async () => { throw new Error("connection refused"); }, end: async () => {} }), out: loginError.out }), /run backup-password-reset again/);
+  const prop = collect();
+  await assert.rejects(
+    runOperation({ ...resetArgs(), client: mockClient([AUDIT, NOW, FACTS]), env: backupEnv().env, connect: async () => mockClient([[/current_user AS who/, [{ ...GOOD_PROOF, can_create_in_public: true, read_only: "off" }]]]), out: prop.out }),
+    (err) => /can CREATE in public; |default_transaction_read_only is not on/.test(err.message) && /Run check/.test(err.message) && !/run backup-password-reset again/.test(err.message),
+  );
+  assert.match(prop.text(), /Login check FAILED: default_transaction_read_only is not on; can CREATE in public/);
 });
 
 test("table formats rows, nulls and dates, and the empty case", () => {

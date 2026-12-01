@@ -26,6 +26,11 @@
 # connection string is printed. Its own concurrency group; with apply on it also
 # refuses to start while a production migration run is in progress or queued.
 #
+# - backup-password-reset: for a backup_ro that already exists but whose password nobody
+#   has. Sets a new password (the old one stops working at once), the connection limit
+#   and the read-only default; nothing else. Hands the connection string over exactly
+#   like backup-role (age-encrypted artifact, 1 day).
+#
 # Runs only from main or claude/pensive-dirac-j0r4ll (the first step fails otherwise).
 name: Production database operations
 run-name: Production database operations (${{ inputs.operation }}, ${{ inputs.operation == 'check' && 'read only' || (inputs.apply && 'apply' || 'dry run') }})
@@ -42,6 +47,7 @@ on:
           - social-on
           - social-off
           - backup-role
+          - backup-password-reset
       apply:
         description: "Change production (off means a dry run; check ignores it)"
         type: boolean
@@ -51,7 +57,7 @@ on:
         type: string
         default: ""
       age_recipient:
-        description: "backup-role only: your age PUBLIC key (age1...), to encrypt the new connection string to"
+        description: "backup-role and backup-password-reset only: your age PUBLIC key (age1...), to encrypt the new connection string to"
         type: string
         default: ""
 
@@ -112,7 +118,7 @@ jobs:
             echo "::error title=confirm::apply is on, so confirm must be exactly: $OPERATION. Nothing was run."
             exit 1
           fi
-          if [ "$OPERATION" = "backup-role" ] && [ "$APPLY" = "true" ]; then
+          if { [ "$OPERATION" = "backup-role" ] || [ "$OPERATION" = "backup-password-reset" ]; } && [ "$APPLY" = "true" ]; then
             if ! [[ "$AGE_RECIPIENT" =~ ^age1[a-z0-9]{58}$ ]]; then
               echo "::error title=age_recipient::age_recipient must be your age PUBLIC key (age1 followed by 58 letters and digits). Never paste a private key. Nothing was run."
               exit 1
@@ -144,7 +150,7 @@ jobs:
           done
 
       - name: Age works with this recipient (before any production change)
-        if: ${{ inputs.operation == 'backup-role' && inputs.apply && inputs.confirm == 'backup-role' }}
+        if: ${{ (inputs.operation == 'backup-role' || inputs.operation == 'backup-password-reset') && inputs.apply && inputs.confirm == inputs.operation }}
         env:
           AGE_RECIPIENT: ${{ inputs.age_recipient }}
         run: |
@@ -162,7 +168,7 @@ jobs:
           set -euo pipefail
           flags=()
           if [ "$APPLY" = "true" ]; then flags+=(--apply --confirm "$CONFIRM"); fi
-          if [ "$OPERATION" = "backup-role" ] && [ "$APPLY" = "true" ]; then
+          if { [ "$OPERATION" = "backup-role" ] || [ "$OPERATION" = "backup-password-reset" ]; } && [ "$APPLY" = "true" ]; then
             # Made here, masked at once, handed to the script through its environment only.
             BACKUP_ROLE_PASSWORD="$(openssl rand -hex 24)"
             echo "::add-mask::$BACKUP_ROLE_PASSWORD"

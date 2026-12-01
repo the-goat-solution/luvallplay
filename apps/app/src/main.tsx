@@ -18,6 +18,7 @@ import { api, storage, store } from "./app.ts";
 import { watchInstall } from "./lib/install.ts";
 import { clearOffline, restoreCache, saveCache } from "./lib/offline.ts";
 import { startQueue } from "./lib/queue.ts";
+import { startCrashReporting } from "./lib/crash/index.ts";
 import { isNative } from "./lib/native/platform.ts";
 import { loadLang, pickLang } from "./lib/messages.ts";
 import { resolveMode } from "./lib/theme.ts";
@@ -85,6 +86,9 @@ if (isNative()) {
     if (store.get().token) void import("./lib/native/push-device.ts").then((p) => p.refreshPush({ storage, server: { register: (v) => api.account.pushDevice(v), remove: (v) => api.account.pushRemoveDevice(v) } })).catch(() => {});
   });
 }
+
+// Crash reports (off without VITE_SENTRY_DSN): Sentry loads once the browser is idle, after the first screen.
+startCrashReporting();
 
 createRoot(document.getElementById("root") as HTMLElement).render(
   <StrictMode>

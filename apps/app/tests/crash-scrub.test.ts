@@ -91,7 +91,7 @@ test("the options keep 1.0's promises: no PII, no tracing, no replay, no profili
   assert.equal(o.profilesSampleRate, 0);
   assert.equal(o.replaysSessionSampleRate, 0);
   assert.equal(o.replaysOnErrorSampleRate, 0);
-  assert.equal(o.autoSessionTracking, false);
+  assert.equal(o.enableAutoSessionTracking, false);
   assert.equal(o.release, "r1");
   assert.equal(o.beforeSend, scrubEvent);
   assert.equal(o.beforeBreadcrumb, scrubBreadcrumb);

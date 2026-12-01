@@ -169,7 +169,7 @@ export type CrashOptions = {
   profilesSampleRate: 0;
   replaysSessionSampleRate: 0;
   replaysOnErrorSampleRate: 0;
-  autoSessionTracking: false;
+  enableAutoSessionTracking: false;
   maxBreadcrumbs: number;
   attachStacktrace: true;
   beforeSend: typeof scrubEvent;
@@ -191,7 +191,7 @@ export function crashOptions(input: { dsn: string | undefined | null; release: s
     profilesSampleRate: 0,
     replaysSessionSampleRate: 0,
     replaysOnErrorSampleRate: 0,
-    autoSessionTracking: false,
+    enableAutoSessionTracking: false,
     maxBreadcrumbs: 20,
     attachStacktrace: true,
     beforeSend: scrubEvent,

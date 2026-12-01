@@ -263,6 +263,7 @@ export function Shell() {
   const headRef = useRef<HTMLElement>(null);
   const navRef = useRef<HTMLElement>(null);
   const navigate = useNavigate();
+  const router = useRouter();
   const queryClient = useQueryClient();
 
   // Signed out (here, on another tab's 401, or the token was refused): back to sign-in.
@@ -388,12 +389,14 @@ export function Shell() {
     void pushNav({
       tabs: tabs.map((x) => ({ id: x.id, label: tabLabel(x), symbol: TAB_SYMBOL[x.id], badge: x.id === "arena" ? arenaCount : 0 })),
       selected: here?.id ?? null,
+      title: titleKey ? t(titleKey) : (config?.club.name ?? t("brand")),
+      back: back ? { label: t(back.parent) } : null,
       messages: { badge: unreadAll, label: t("msg_title") },
       profile: { label: t("nav_profile"), initials: navInitials, avatarUrl: avatar?.avatarUrl ?? null },
       visible: !focused && !pathname.startsWith("/vision/track"),
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [native, ready, tabKey, here?.id, arenaCount, unreadAll, navInitials, avatar?.avatarUrl, focused, pathname, lang]);
+  }, [native, ready, tabKey, here?.id, arenaCount, unreadAll, navInitials, avatar?.avatarUrl, focused, pathname, lang, titleKey, back?.parent, config?.club.name]);
   useEffect(() => {
     if (!native) return;
     return onNavEvents({
@@ -403,8 +406,14 @@ export function Shell() {
       },
       onMessages: () => void navigate({ to: "/inbox" }),
       onProfile: () => void navigate({ to: "/profile" }),
+      // Back, as the page's own button does it: the screen the person came from, else the one this belongs under.
+      onBack: () => {
+        if (!back) return;
+        if (router.history.canGoBack()) router.history.back();
+        else void navigate({ to: back.to as "/home" });
+      },
     });
-  }, [native, navigate]);
+  }, [native, navigate, back, router]);
 
   // The side layout stacks the messages and the picture above the tabs: how tall the tabs are, as they change.
   useLayoutEffect(() => {

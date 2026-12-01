@@ -1,34 +1,36 @@
 import UIKit
 import Capacitor
 
-/// The system's own navigation controls on iPhone Duo (a foldable iPhone), for the page
-/// (apps/app/src/lib/native/nav.ts): a standard `UITabBar` for the app's tabs, and a standard
-/// `UINavigationBar` holding the messages and profile buttons (`UIBarButtonItem`s). On every other
-/// device the plugin answers `available: false` and builds nothing, so the page keeps its own bars.
+/// The system's own navigation on iPhone Duo (a foldable iPhone), for the page (apps/app/src/lib/native/nav.ts).
 ///
-/// "Is this a Duo" is decided the way the page decides it (apps/app/src/lib/window-class.ts DUO_DISPLAYS):
-/// the screen the window is on is one of the phone's two displays by size (the outer one, about 466 x 678
-/// points, or the inner one opened flat, about 669 x 951, either way up). No new OS API is needed for that,
-/// so this file is on every build, like `Status`.
+/// Apple's guidance for iPhone Duo is to use the system containers, `UITabBarController` and
+/// `UINavigationController`, because they place and adapt their bars themselves: the tab bar goes where the system
+/// wants it for the display and posture (bottom, or vertical), the navigation bar stands below the status area, and
+/// both give the views inside them the right safe area. A hand-made bar added over the page can do none of that, so
+/// this plugin does not draw bars: on a Duo it makes the window's root a real tab bar controller whose pages are
+/// navigation controllers, and hosts the page's web view inside the selected one.
 ///
-/// The bars are added to the app's window above the web view, which is the view controller's whole view.
-/// Added to the window (not to the web view) their own safe area is the system's alone. The room they take
-/// is given to the page as `additionalSafeAreaInsets` on the shell's view controller, so the page's
-/// `env(safe-area-inset-*)` already includes it, and is also reported as `insets` (the part the bars add on
-/// top of the system's own safe area, in points).
+/// - Tabs: each of the page's tabs is a tab of the controller (title and SF Symbol, with its count).
+/// - Top bar (the selected tab's navigation bar): the screen's title; on the leading side a Back button when the
+///   page has a screen to go back to; on the trailing side the person's picture (or initials) and the messages
+///   button with its unread count.
+/// - Room: the web view fills each page's view, under the bars, so the bars' room reaches the page as the web
+///   view's own safe area (`env(safe-area-inset-*)`), whichever way the system lays them out. The page keeps no
+///   bars of its own while this is on (Shell.tsx).
 ///
-/// While the phone is open like a book (a vertical fold, reported by `Fold`) the bars keep to the segment
-/// on the trailing side of the fold, never across the hinge. With the fold flat or horizontal (the phone
-/// set down like a laptop) the tab bar is on the bottom edge and the top bar on the top edge, which are the
-/// lower and the upper segment there.
+/// "Is this a Duo" is decided the way the page decides it (apps/app/src/lib/window-class.ts DUO_DISPLAYS): the
+/// screen is one of the phone's two displays by size (the outer one about 466 x 678 points, the inner one opened
+/// flat about 669 x 951, either way up). On every other device the plugin answers `available: false` and builds
+/// nothing, and the page keeps its own bars. It needs no fold API, so it is on every build, like `Status`.
 ///
 /// Methods:
-/// - `get()` resolves `{ available, insets: { top, bottom, leading, trailing } }`.
-/// - `set({ tabs: [{ id, label, symbol, badge? }], selected, messages: { badge, label }, profile: { label, initials, avatarUrl? }, visible })`
+/// - `get()` resolves `{ available, insets: { top, bottom, leading, trailing } }` (the web view's safe area).
+/// - `set({ tabs: [{ id, label, symbol, badge? }], selected, title, back: { label } | null,
+///          messages: { badge, label }, profile: { label, initials, avatarUrl? }, visible })`
 ///   updates the bars and resolves the same report.
-/// Events: `tabSelected { id }`, `messagesTapped`, `profileTapped`, `navChange { available, insets }`.
+/// Events: `tabSelected { id }`, `backTapped`, `messagesTapped`, `profileTapped`, `navChange { available, insets }`.
 @objc(NavPlugin)
-public final class NavPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarDelegate, UINavigationBarDelegate {
+public final class NavPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarControllerDelegate {
     public let identifier = "NavPlugin"
     public let jsName = "Nav"
     public let pluginMethods: [CAPPluginMethod] = [
@@ -42,12 +44,14 @@ public final class NavPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarDelegate, UIN
         let id: String
         let label: String
         let symbol: String
-        let badge: Int
     }
 
     private struct Config {
         var tabs: [Tab] = []
+        var badges: [Int] = []
         var selected: String?
+        var title = ""
+        var backLabel: String?
         var messagesBadge = 0
         var messagesLabel = ""
         var profileLabel = ""
@@ -59,24 +63,12 @@ public final class NavPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarDelegate, UIN
     // All of the state below is used on the main thread only (plugin methods hop there first).
     private var config: Config?
     private var lastReport: [String: Any]?
-    private var relayoutScheduled = false
-    /// The fold's vertical division, as the leading edge the bars must keep to (points, in the window's space); 0 when there is none.
-    private var leadingConfine: CGFloat = 0
-
-    // MARK: The bars (made when first needed, on a Duo only)
-
-    private let bottomBar = UITabBar()
-    private let topBar = UINavigationBar()
-    private let navItem = UINavigationItem()
-    private let messagesButton = UIButton(type: .system)
-    private let messagesBadgeLabel = UILabel()
-    private let profileButton = UIButton(type: .custom)
-    private var installed = false
-    private var tabLeading: NSLayoutConstraint?
-    private var navLeading: NSLayoutConstraint?
-    private var tabIds: [String] = []
+    private var tabController: UITabBarController?
+    private var navigators: [UINavigationController] = []
     private var shownTabs: [Tab] = []
+    private var tabIds: [String] = []
     private var shownAvatar: URL?
+    private var avatarImage: UIImage?
 
     // MARK: Is this a Duo
 
@@ -90,7 +82,13 @@ public final class NavPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarDelegate, UIN
         return duoDisplays.contains { abs(short - $0.0) <= duoTolerance && abs(long - $0.1) <= duoTolerance }
     }
 
-    private var host: UIViewController? { bridge?.viewController }
+    /// The shell's view controller, which holds the web view. It is kept by the plugin, since the window's root changes.
+    private var webHost: UIViewController?
+    private var host: UIViewController? {
+        if let h = webHost { return h }
+        webHost = bridge?.viewController
+        return webHost
+    }
 
     private var screen: UIScreen? {
         if let s = host?.view.window?.windowScene?.screen { return s }
@@ -114,9 +112,12 @@ public final class NavPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarDelegate, UIN
         var next = Config()
         for entry in call.getArray("tabs", JSObject.self) ?? [] {
             guard let id = entry["id"] as? String, !id.isEmpty else { continue }
-            next.tabs.append(Tab(id: id, label: entry["label"] as? String ?? id, symbol: entry["symbol"] as? String ?? "circle", badge: NavPlugin.count(entry["badge"])))
+            next.tabs.append(Tab(id: id, label: entry["label"] as? String ?? id, symbol: entry["symbol"] as? String ?? "circle"))
+            next.badges.append(NavPlugin.count(entry["badge"]))
         }
         next.selected = call.getString("selected")
+        next.title = call.getString("title") ?? ""
+        if let back = call.getObject("back") { next.backLabel = back["label"] as? String ?? "" }
         if let messages = call.getObject("messages") {
             next.messagesBadge = NavPlugin.count(messages["badge"])
             next.messagesLabel = messages["label"] as? String ?? ""
@@ -132,7 +133,6 @@ public final class NavPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarDelegate, UIN
             guard let self = self else { return }
             self.config = next
             self.applyConfig()
-            self.scheduleRelayout()
             call.resolve(self.report())
         }
     }
@@ -146,152 +146,150 @@ public final class NavPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarDelegate, UIN
 
     // MARK: Called by the shell's view controller (main thread)
 
-    /// The shell laid out (rotation, Split View, the fold, a new window): the bars' room may have changed.
+    /// The shell laid out (rotation, Split View, the fold, a new window): the safe area the page sees may have changed.
     func hostDidLayout() {
-        if config != nil { applyConfig() }
-        scheduleRelayout()
+        publishIfChanged()
     }
 
-    /// The fold's report (`Fold` plugin: `{ divisions: [{ x, y, width, height }], width, height }`), in the page's own coordinates.
-    func foldChanged(_ report: [String: Any]) {
-        DispatchQueue.main.async { [weak self] in
-            guard let self = self else { return }
-            var edge: CGFloat = 0
-            let width = (report["width"] as? Double) ?? 0
-            for case let d as [String: Double] in (report["divisions"] as? [Any]) ?? [] {
-                let x = d["x"] ?? 0, w = d["width"] ?? 0, h = d["height"] ?? 0
-                // A division running top to bottom (a book) that doesn't touch the screen's edges.
-                if w > 0, h >= w, x > 0, x + w < width {
-                    let point = CGPoint(x: x + w, y: 0)
-                    if let view = self.host?.view, let window = view.window { edge = max(0, view.convert(point, to: window).x) } else { edge = x + w }
-                    break
-                }
-            }
-            if edge != self.leadingConfine {
-                self.leadingConfine = edge
-                self.tabLeading?.constant = edge
-                self.navLeading?.constant = edge
-                self.scheduleRelayout()
-            }
+    // MARK: The containers (made when first needed, on a Duo only)
+
+    /// A tab's page: an empty view the web view is placed in while the tab is selected.
+    private final class Page: UIViewController {
+        override func loadView() {
+            let v = UIView()
+            v.backgroundColor = .clear
+            view = v
         }
     }
 
-    // MARK: Building and updating the bars
-
-    private func install(in window: UIWindow) {
-        guard !installed else { return }
-        installed = true
-
-        bottomBar.delegate = self
-        bottomBar.translatesAutoresizingMaskIntoConstraints = false
-        topBar.delegate = self
-        topBar.translatesAutoresizingMaskIntoConstraints = false
-
-        messagesButton.setImage(UIImage(systemName: "message"), for: .normal)
-        messagesButton.addTarget(self, action: #selector(messagesPressed), for: .touchUpInside)
-        messagesButton.translatesAutoresizingMaskIntoConstraints = false
-        messagesBadgeLabel.font = UIFont.systemFont(ofSize: 11, weight: .bold)
-        messagesBadgeLabel.textColor = .white
-        messagesBadgeLabel.backgroundColor = .systemRed
-        messagesBadgeLabel.textAlignment = .center
-        messagesBadgeLabel.layer.cornerRadius = 8
-        messagesBadgeLabel.clipsToBounds = true
-        messagesBadgeLabel.isHidden = true
-        messagesBadgeLabel.isUserInteractionEnabled = false
-        messagesBadgeLabel.translatesAutoresizingMaskIntoConstraints = false
-        messagesButton.addSubview(messagesBadgeLabel)
-        NSLayoutConstraint.activate([
-            messagesButton.widthAnchor.constraint(equalToConstant: 44),
-            messagesButton.heightAnchor.constraint(equalToConstant: 44),
-            messagesBadgeLabel.heightAnchor.constraint(equalToConstant: 16),
-            messagesBadgeLabel.widthAnchor.constraint(greaterThanOrEqualToConstant: 16),
-            messagesBadgeLabel.centerXAnchor.constraint(equalTo: messagesButton.centerXAnchor, constant: 10),
-            messagesBadgeLabel.centerYAnchor.constraint(equalTo: messagesButton.centerYAnchor, constant: -10),
-        ])
-
-        profileButton.addTarget(self, action: #selector(profilePressed), for: .touchUpInside)
-        profileButton.titleLabel?.font = UIFont.systemFont(ofSize: 13, weight: .semibold)
-        profileButton.setTitleColor(.label, for: .normal)
-        profileButton.backgroundColor = .secondarySystemFill
-        profileButton.layer.cornerRadius = 16
-        profileButton.clipsToBounds = true
-        profileButton.imageView?.contentMode = .scaleAspectFill
-        profileButton.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([
-            profileButton.widthAnchor.constraint(equalToConstant: 32),
-            profileButton.heightAnchor.constraint(equalToConstant: 32),
-        ])
-
-        // The first item is the rightmost: profile at the edge, messages beside it.
-        navItem.rightBarButtonItems = [UIBarButtonItem(customView: profileButton), UIBarButtonItem(customView: messagesButton)]
-        topBar.setItems([navItem], animated: false)
-
-        window.addSubview(bottomBar)
-        window.addSubview(topBar)
-        let tabLead = bottomBar.leadingAnchor.constraint(equalTo: window.leadingAnchor, constant: leadingConfine)
-        let navLead = topBar.leadingAnchor.constraint(equalTo: window.leadingAnchor, constant: leadingConfine)
-        tabLeading = tabLead
-        navLeading = navLead
-        NSLayoutConstraint.activate([
-            tabLead,
-            bottomBar.trailingAnchor.constraint(equalTo: window.trailingAnchor),
-            bottomBar.bottomAnchor.constraint(equalTo: window.bottomAnchor),
-            navLead,
-            topBar.trailingAnchor.constraint(equalTo: window.trailingAnchor),
-            topBar.topAnchor.constraint(equalTo: window.safeAreaLayoutGuide.topAnchor),
-        ])
+    private func installContainer(in window: UIWindow) -> UITabBarController? {
+        if let existing = tabController { return existing }
+        guard host != nil else { return nil }
+        let tabs = UITabBarController()
+        tabs.delegate = self
+        tabController = tabs
+        // The window's root becomes the tab bar controller; the shell's view controller (kept above) moves inside it.
+        window.rootViewController = tabs
+        return tabs
     }
 
-    /// Shows what the page asked for, or nothing when this isn't a Duo or the page hid the bars.
+    /// Puts the web view in `page`, under the bars (its edges are the page's, so the bars' room is its safe area).
+    private func attach(to page: UIViewController) {
+        guard let web = host, web.parent !== page else { return }
+        detach()
+        page.addChild(web)
+        web.view.translatesAutoresizingMaskIntoConstraints = false
+        page.view.addSubview(web.view)
+        NSLayoutConstraint.activate([
+            web.view.leadingAnchor.constraint(equalTo: page.view.leadingAnchor),
+            web.view.trailingAnchor.constraint(equalTo: page.view.trailingAnchor),
+            web.view.topAnchor.constraint(equalTo: page.view.topAnchor),
+            web.view.bottomAnchor.constraint(equalTo: page.view.bottomAnchor),
+        ])
+        web.didMove(toParent: page)
+    }
+
+    private func detach() {
+        guard let web = host, web.parent != nil else { return }
+        web.willMove(toParent: nil)
+        web.view.removeFromSuperview()
+        web.removeFromParent()
+    }
+
+    private func selectedPage(of tabs: UITabBarController) -> UIViewController? {
+        (tabs.selectedViewController as? UINavigationController)?.viewControllers.first
+    }
+
+    // MARK: Showing what the page asked for
+
     private func applyConfig() {
-        guard let config = config, available, let window = host?.view.window else {
-            if installed {
-                bottomBar.isHidden = true
-                topBar.isHidden = true
-            }
-            return
-        }
-        install(in: window)
-        bottomBar.isHidden = !config.visible || config.tabs.isEmpty
-        topBar.isHidden = !config.visible
+        guard let config = config, available, let window = host?.view.window ?? UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.windows.first }).first else { return }
+        guard let tabs = installContainer(in: window) else { return }
 
         // Tabs: rebuilt only when their labels or symbols changed (a rebuild would flicker the bar).
         if config.tabs != shownTabs {
+            // The web view is taken out first: the old pages go away.
+            detach()
             shownTabs = config.tabs
             tabIds = config.tabs.map { $0.id }
-            let items = config.tabs.enumerated().map { index, tab -> UITabBarItem in
-                let item = UITabBarItem(title: tab.label, image: UIImage(systemName: tab.symbol), tag: index)
-                item.accessibilityLabel = tab.label
-                item.badgeValue = tab.badge > 0 ? (tab.badge > 99 ? "99+" : String(tab.badge)) : nil
-                return item
+            navigators = config.tabs.enumerated().map { index, tab in
+                let nav = UINavigationController(rootViewController: Page())
+                nav.tabBarItem = UITabBarItem(title: tab.label, image: UIImage(systemName: tab.symbol), tag: index)
+                nav.tabBarItem.accessibilityLabel = tab.label
+                return nav
             }
-            bottomBar.setItems(items, animated: false)
+            // A tab bar controller needs at least one page: before the page has tabs, there is one holding the web view.
+            tabs.setViewControllers(navigators.isEmpty ? [UINavigationController(rootViewController: Page())] : navigators, animated: false)
         }
-        if let items = bottomBar.items {
-            for (index, tab) in config.tabs.enumerated() where index < items.count {
-                items[index].badgeValue = tab.badge > 0 ? (tab.badge > 99 ? "99+" : String(tab.badge)) : nil
-            }
-            var item: UITabBarItem?
-            if let id = config.selected, let index = tabIds.firstIndex(of: id), index < items.count { item = items[index] }
-            if bottomBar.selectedItem !== item { bottomBar.selectedItem = item }
+        if (tabs.viewControllers ?? []).isEmpty {
+            tabs.setViewControllers([UINavigationController(rootViewController: Page())], animated: false)
+        }
+        for (index, nav) in navigators.enumerated() where index < config.badges.count {
+            let n = config.badges[index]
+            nav.tabBarItem.badgeValue = n > 0 ? (n > 99 ? "99+" : String(n)) : nil
+        }
+        if let id = config.selected, let index = tabIds.firstIndex(of: id), index < (tabs.viewControllers?.count ?? 0), tabs.selectedIndex != index {
+            tabs.selectedIndex = index
         }
 
-        // Messages.
-        messagesButton.accessibilityLabel = config.messagesLabel
-        messagesButton.accessibilityValue = config.messagesBadge > 0 ? String(config.messagesBadge) : nil
-        messagesBadgeLabel.isHidden = config.messagesBadge <= 0
-        messagesBadgeLabel.text = config.messagesBadge > 99 ? " 99+ " : (config.messagesBadge > 9 ? " \(config.messagesBadge) " : "\(config.messagesBadge)")
-
-        // Profile: the picture when it loads, else the initials.
-        profileButton.accessibilityLabel = config.profileLabel
+        // The bars, shown or hidden (a full-screen page hides them).
+        tabs.tabBar.isHidden = !config.visible || config.tabs.isEmpty
+        for nav in tabs.viewControllers?.compactMap({ $0 as? UINavigationController }) ?? [] {
+            nav.setNavigationBarHidden(!config.visible, animated: false)
+            nav.navigationBar.prefersLargeTitles = false
+            if let page = nav.viewControllers.first { fill(page.navigationItem, config) }
+        }
+        if let page = selectedPage(of: tabs) { attach(to: page) }
         if shownAvatar != config.avatarURL {
             shownAvatar = config.avatarURL
-            profileButton.setImage(nil, for: .normal)
-            profileButton.setTitle(config.profileInitials, for: .normal)
+            avatarImage = nil
             if let url = config.avatarURL { loadAvatar(url) }
-        } else if profileButton.image(for: .normal) == nil {
-            profileButton.setTitle(config.profileInitials, for: .normal)
         }
+        publishIfChanged()
+    }
+
+    /// The trailing buttons (the picture, then the messages, outermost first), the title, and Back on the leading side.
+    private func fill(_ item: UINavigationItem, _ config: Config) {
+        item.title = config.title
+
+        let messages = UIBarButtonItem(image: UIImage(systemName: "message"), style: .plain, target: self, action: #selector(messagesPressed))
+        messages.accessibilityLabel = config.messagesLabel
+        messages.accessibilityValue = config.messagesBadge > 0 ? String(config.messagesBadge) : nil
+        if #available(iOS 26.0, *) {
+            messages.badge = config.messagesBadge > 0 ? .count(config.messagesBadge) : nil
+        }
+
+        let profile = UIBarButtonItem(image: profileImage(config), style: .plain, target: self, action: #selector(profilePressed))
+        profile.accessibilityLabel = config.profileLabel
+        item.rightBarButtonItems = [profile, messages]
+
+        if let label = config.backLabel {
+            let back = UIBarButtonItem(title: label, image: UIImage(systemName: "chevron.backward"), target: self, action: #selector(backPressed), menu: nil)
+            back.accessibilityLabel = label
+            item.leftBarButtonItem = back
+        } else {
+            item.leftBarButtonItem = nil
+        }
+    }
+
+    /// A round picture for the profile button: the person's photo when it has loaded, else their initials.
+    private func profileImage(_ config: Config) -> UIImage {
+        let size = CGSize(width: 30, height: 30)
+        let image = UIGraphicsImageRenderer(size: size).image { context in
+            let rect = CGRect(origin: .zero, size: size)
+            UIBezierPath(ovalIn: rect).addClip()
+            if let photo = avatarImage {
+                photo.draw(in: rect)
+            } else {
+                UIColor.secondarySystemFill.setFill()
+                context.fill(rect)
+                let text = config.profileInitials as NSString
+                let attributes: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 13, weight: .semibold), .foregroundColor: UIColor.label]
+                let box = text.size(withAttributes: attributes)
+                text.draw(at: CGPoint(x: (size.width - box.width) / 2, y: (size.height - box.height) / 2), withAttributes: attributes)
+            }
+        }
+        return image.withRenderingMode(.alwaysOriginal)
     }
 
     private func loadAvatar(_ url: URL) {
@@ -299,42 +297,10 @@ public final class NavPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarDelegate, UIN
             guard let data = data, let image = UIImage(data: data) else { return }
             DispatchQueue.main.async {
                 guard let self = self, self.shownAvatar == url else { return }
-                self.profileButton.setImage(image.withRenderingMode(.alwaysOriginal), for: .normal)
-                self.profileButton.setTitle(nil, for: .normal)
+                self.avatarImage = image
+                self.applyConfig()
             }
         }.resume()
-    }
-
-    // MARK: The room the bars take
-
-    private var insets: UIEdgeInsets = .zero
-
-    private func scheduleRelayout() {
-        guard !relayoutScheduled else { return }
-        relayoutScheduled = true
-        // After the layout pass that asked for it: measuring needs the bars' frames to be current.
-        DispatchQueue.main.async { [weak self] in
-            self?.relayoutScheduled = false
-            self?.relayout()
-        }
-    }
-
-    private func relayout() {
-        var next = UIEdgeInsets.zero
-        if installed, available, let window = host?.view.window, config != nil {
-            window.layoutIfNeeded()
-            // What each bar adds on top of the system's own safe area: the tab bar's frame includes the home
-            // indicator's strip, and the top bar sits below the status area.
-            if !bottomBar.isHidden { next.bottom = max(0, bottomBar.frame.height - bottomBar.safeAreaInsets.bottom) }
-            if !topBar.isHidden { next.top = max(0, topBar.frame.height) }
-        }
-        next = UIEdgeInsets(top: round(next.top * 100) / 100, left: next.left, bottom: round(next.bottom * 100) / 100, right: next.right)
-        if next != insets {
-            insets = next
-        }
-        // The page's env(safe-area-inset-*) follows, with nothing for the page to add.
-        if let host = host, host.additionalSafeAreaInsets != insets { host.additionalSafeAreaInsets = insets }
-        publishIfChanged()
     }
 
     // MARK: Reports and events
@@ -343,8 +309,10 @@ public final class NavPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarDelegate, UIN
         ["top": Double(i.top), "bottom": Double(i.bottom), "leading": Double(i.left), "trailing": Double(i.right)]
     }
 
+    /// The web view's safe area, which holds the room the system's bars take.
     private func report() -> [String: Any] {
-        ["available": available, "insets": NavPlugin.insetsDictionary(insets)]
+        let insets = (host?.view.superview != nil ? host?.view.safeAreaInsets : nil) ?? .zero
+        return ["available": available, "insets": NavPlugin.insetsDictionary(insets)]
     }
 
     private func publishIfChanged() {
@@ -356,9 +324,11 @@ public final class NavPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarDelegate, UIN
 
     // MARK: Taps
 
-    public func tabBar(_ tabBar: UITabBar, didSelect item: UITabBarItem) {
-        guard item.tag >= 0, item.tag < tabIds.count else { return }
-        notifyListeners("tabSelected", data: ["id": tabIds[item.tag]])
+    /// A tab was tapped: the web view moves into its page (so the bar above it is that page's), and the page is told.
+    public func tabBarController(_ tabBarController: UITabBarController, didSelect viewController: UIViewController) {
+        if let page = (viewController as? UINavigationController)?.viewControllers.first { attach(to: page) }
+        guard let index = tabBarController.viewControllers?.firstIndex(of: viewController), index < tabIds.count else { return }
+        notifyListeners("tabSelected", data: ["id": tabIds[index]])
     }
 
     @objc private func messagesPressed() {
@@ -369,8 +339,7 @@ public final class NavPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarDelegate, UIN
         notifyListeners("profileTapped", data: nil)
     }
 
-    // The top bar extends its background under the status area, like a navigation controller's.
-    public func position(for bar: UIBarPositioning) -> UIBarPosition {
-        .topAttached
+    @objc private func backPressed() {
+        notifyListeners("backTapped", data: nil)
     }
 }

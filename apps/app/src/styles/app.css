@@ -1483,7 +1483,13 @@ a.strip-orders > .icon { color: var(--ink-muted); flex: none; }
 
 /* iPhone Duo with the system's own bars (Shell.tsx, lib/native/nav.ts): they take their room from the safe area, so the page keeps none for its own tab bar. */
 .shell[data-native-nav] { --nav-size: 0px; }
-.shell[data-native-nav] .shell-main { padding-bottom: max(1.25rem, env(safe-area-inset-bottom)); }
+/* The system's navigation bar is the top bar (Back, the title, the picture and messages): the page draws none, and its
+   content starts below the bar, whose height (and the vertical tab bar's width on a side) is in the safe area. */
+.shell[data-native-nav] .shell-head { display: none; }
+.shell[data-native-nav] .shell-main {
+  padding-top: calc(env(safe-area-inset-top) + 0.75rem);
+  padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+}
 
 /* ── Scrolling that feels like the phone's own ──
    On a touch screen the content's scroller (.shell-main, or the shell itself on the side layout) always has a little
@@ -1505,7 +1511,7 @@ a.strip-orders > .icon { color: var(--ink-muted); flex: none; }
    The shell's `--pull` is how far the page is dragged (down is positive); the content follows it (translate only
    while a pull is on, so nothing is moved or made a containing block the rest of the time). The ring is under the top bar. */
 .ptr {
-  position: fixed; z-index: 15; top: var(--ptr-top, 0px); left: 0; right: 0;
+  position: fixed; z-index: 15; top: max(var(--ptr-top, 0px), env(safe-area-inset-top)); left: 0; right: 0;
   height: max(0px, var(--pull, 0px)); display: grid; place-items: center; overflow: hidden; pointer-events: none; opacity: 0;
 }
 .shell[data-pull="top"] .ptr, .shell[data-pull="refreshing"] .ptr { opacity: 1; }
@@ -1570,13 +1576,6 @@ a.strip-orders > .icon { color: var(--ink-muted); flex: none; }
   mask-image: linear-gradient(180deg, transparent, black 14%, black 40%, transparent);
 }
 .greeting { position: relative; }
-.greeting h1 { padding-right: 3.25rem; }
-.greeting-shuttle {
-  position: absolute; right: 0; top: 0.5rem; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 50%;
-  background: linear-gradient(145deg, color-mix(in oklab, var(--accent) 30%, var(--surface-raised)), color-mix(in oklab, var(--accent) 12%, var(--surface-raised)));
-  color: var(--ink); box-shadow: 0 0.375rem 0.875rem -0.375rem color-mix(in oklab, var(--accent) 60%, transparent), inset 0 1px 0 color-mix(in oklab, white 55%, transparent);
-  rotate: -12deg;
-}
 /* The status card: a second light low on the left, and a glint along the top edge. */
 .next-up {
   background:
@@ -1602,15 +1601,8 @@ a.strip-orders > .icon { color: var(--ink-muted); flex: none; }
   /* The court draws itself. */
   .court-art path:not(.court-net) { animation: draw 1.6s 0.15s cubic-bezier(0.4, 0, 0.2, 1) backwards; }
   .court-art rect { animation: draw 1.2s cubic-bezier(0.4, 0, 0.2, 1) backwards; }
-  .greeting-shuttle { animation: drift 5s ease-in-out infinite; }
-  /* Loading shows a light passing over the shapes, not a blink. */
-  .skeleton { animation: shimmer 1.6s ease-in-out infinite; background: linear-gradient(100deg, var(--surface-sunken) 30%, color-mix(in oklab, var(--surface-sunken) 70%, var(--surface-raised)) 50%, var(--surface-sunken) 70%) 0 0 / 220% 100%; }
-  /* Everything that answers a touch settles with the same easing. */
-  .button, .tab, .quick-link, .chip-button, .card.website-link { transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
-}
-@keyframes sheen { to { translate: 120% 0; } }
+  @keyframes sheen { to { translate: 120% 0; } }
 @keyframes draw { from { stroke-dasharray: 1; stroke-dashoffset: 1; } to { stroke-dasharray: 1; stroke-dashoffset: 0; } }
-@keyframes drift { 50% { translate: 0 -3px; rotate: -4deg; } }
 @keyframes shimmer { from { background-position: 120% 0; } to { background-position: -120% 0; } }
 
 /* ── The side bar on the other edge: the leading half of a Duo's inner display (Split View) ────────────────

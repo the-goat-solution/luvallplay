@@ -16,22 +16,26 @@ test("the plugin is named Nav, as the page asks for it, with the methods and eve
     assert.match(nav, new RegExp(`CAPPluginMethod\\(name: "${method}"`), method);
     assert.match(nav, new RegExp(`@objc func ${method}\\(_ call: CAPPluginCall\\)`), method);
   }
-  for (const event of ["tabSelected", "messagesTapped", "profileTapped", "navChange"]) {
+  for (const event of ["tabSelected", "backTapped", "messagesTapped", "profileTapped", "navChange"]) {
     assert.match(nav, new RegExp(`notifyListeners\\("${event}"`), `Swift sends ${event}`);
     assert.match(page, new RegExp(`"${event}"`), `the page listens to ${event}`);
   }
   // What `set` reads and what the reports hold.
-  for (const key of ["tabs", "selected", "messages", "profile", "visible", "label", "symbol", "badge", "initials", "avatarUrl", "available", "insets", "top", "bottom", "leading", "trailing"]) {
+  for (const key of ["tabs", "selected", "title", "back", "messages", "profile", "visible", "label", "symbol", "badge", "initials", "avatarUrl", "available", "insets", "top", "bottom", "leading", "trailing"]) {
     assert.match(nav, new RegExp(`"${key}"`), key);
   }
 });
 
-test("it uses the system's controls and builds them only on a Duo", () => {
-  assert.match(nav, /UITabBar\(\)/);
-  assert.match(nav, /UINavigationBar\(\)/);
-  assert.match(nav, /UIBarButtonItem\(customView:/);
+test("it is the system's own containers, not bars of its own: a tab bar controller of navigation controllers hosting the web view", () => {
+  // Apple's guidance for iPhone Duo: system containers adapt (the vertical tab bar, the safe areas); a hand-made bar can't.
+  assert.match(nav, /UITabBarController\(\)/);
+  assert.match(nav, /UINavigationController\(rootViewController:/);
+  assert.match(nav, /UITabBarControllerDelegate/);
+  assert.match(nav, /window\.rootViewController = tabs/);
+  assert.match(nav, /page\.addChild\(web\)/, "the web view is hosted inside the selected page");
+  assert.match(nav, /UIBarButtonItem\(/);
   assert.match(nav, /UIImage\(systemName:/);
-  assert.match(nav, /additionalSafeAreaInsets/);
+  assert.doesNotMatch(nav, /UITabBar\(\)|UINavigationBar\(\)|window\.addSubview|additionalSafeAreaInsets/, "no bar drawn over the page, no safe area faked");
   // The same two displays the page's seat logic knows (apps/app/src/lib/window-class.ts DUO_DISPLAYS).
   const pageDisplays = read("../../app/src/lib/window-class.ts").match(/DUO_DISPLAYS[^=]*=\s*\[\[(\d+), (\d+)\], \[(\d+), (\d+)\]\]/)?.slice(1).map(Number);
   assert.deepEqual(pageDisplays, [466, 678, 669, 951]);
@@ -39,12 +43,11 @@ test("it uses the system's controls and builds them only on a Duo", () => {
   assert.match(nav, /guard let config = config, available,/, "nothing is built where this isn't a Duo");
 });
 
-test("it is registered on every build (not behind the fold flag), told when the shell lays out and of the fold", () => {
+test("it is registered on every build (not behind the fold flag) and told when the shell lays out", () => {
   const outside = shell.replace(/#if FOLD_API[\s\S]*?#endif/g, "");
   assert.match(outside, /registerPluginInstance\(nav\)/);
   assert.match(outside, /nav\.hostDidLayout\(\)/);
-  assert.match(shell, /fold\.onChange = \{ \[weak self\] report in self\?\.nav\.foldChanged\(report\) \}/);
-  assert.doesNotMatch(nav, /FOLD_API|reservedRegions/, "no fold API in this file: it gets the fold from the Fold plugin's report");
+  assert.doesNotMatch(nav, /FOLD_API|reservedRegions/, "no fold API in this file: the system containers handle the hinge");
 });
 
 test("the Swift file is in the Xcode project, in the app's sources, once", () => {

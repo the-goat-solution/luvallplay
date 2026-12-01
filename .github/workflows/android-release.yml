@@ -18,6 +18,7 @@
 #   GOOGLE_SERVICES_JSON  - the Firebase file (the same secret ci.yml uses)
 #   PLAY_SERVICE_ACCOUNT_JSON - only for the upload
 # Variable: NATIVE_API_BASE - the public API host the app talks to.
+# Variable: SENTRY_DSN_APP - the Sentry DSN for crash reports (not secret). Unset: no crash reports in the build.
 name: Android release
 
 on:
@@ -105,6 +106,7 @@ jobs:
           pnpm --filter native web
         env:
           NATIVE_API_BASE: ${{ vars.NATIVE_API_BASE }}
+          SENTRY_DSN_APP: ${{ vars.SENTRY_DSN_APP }}
       - run: pnpm --filter native sync:android
         if: env.HAVE_KEY == 'true'
       - name: Release bundle, signed with the upload key

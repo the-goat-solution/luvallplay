@@ -42,6 +42,11 @@ const EXPECTED_TYPES: Record<string, { linked: boolean }> = {
   // person: not linked. W4 checks this against Sentry's own SDK manifest.
   NSPrivacyCollectedDataTypeCrashData: { linked: false },
   NSPrivacyCollectedDataTypeOtherDiagnosticData: { linked: false },
+  // Sentry's own manifest (sentry-cocoa 9.28.0, shipped in @sentry/capacitor 4.6.0)
+  // declares Performance Data as well, not linked, App Functionality. We send
+  // none (no tracing, no app-hang or start-up timing), but the declaration
+  // follows the SDK's so the two never disagree (store plan Task 4.1).
+  NSPrivacyCollectedDataTypePerformanceData: { linked: false },
 };
 
 type Collected = { type: string; linked: boolean; tracking: boolean; purposes: string[] };
@@ -114,4 +119,24 @@ test("every data-map row names source files that exist and processors that are l
     for (const file of f.sources) assert.ok(existsSync(new URL(file, REPO)), `${f.id}: ${file} doesn't exist`);
     for (const p of f.processors) assert.ok(processors.has(p), `${f.id}: processor ${p} isn't in the processors list`);
   }
+});
+
+test("the required-reason APIs Sentry's iOS SDK uses are declared (its manifest is not merged for a static library)", () => {
+  // sentry-cocoa 9.28.0 PrivacyInfo.xcprivacy: UserDefaults CA92.1, SystemBootTime 35F9.1, FileTimestamp C617.1.
+  for (const [category, reason] of [
+    ["NSPrivacyAccessedAPICategoryUserDefaults", "CA92.1"],
+    ["NSPrivacyAccessedAPICategorySystemBootTime", "35F9.1"],
+    ["NSPrivacyAccessedAPICategoryFileTimestamp", "C617.1"],
+  ]) {
+    assert.match(plist, new RegExp(`<string>${category}</string>\\s*<key>NSPrivacyAccessedAPITypeReasons</key>\\s*<array>(?:<string>[^<]+</string>)*<string>${reason.replace(".", "\\.")}</string>`), `${category} ${reason}`);
+  }
+});
+
+test("Sentry is in the data map for the store build, not linked, and its code is named", () => {
+  const row = map.fields.find((f) => f.id === "diagnostics.crash");
+  assert.ok(row);
+  assert.equal(row.inStoreBuild, true);
+  assert.equal(row.linked, false);
+  assert.ok(row.apple.includes("NSPrivacyCollectedDataTypePerformanceData"));
+  assert.ok(row.sources.includes("packages/core/src/crash-config.ts"));
 });

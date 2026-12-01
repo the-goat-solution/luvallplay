@@ -1230,9 +1230,11 @@
       "data": "Crash and error reports: the error, device model, system and app version",
       "stored": "At Sentry, not in our database",
       "storage": "not-stored",
-      "status": "planned: store plan W4 Task 4.1, in the 1.0 release",
+      "status": "built (store plan W4 Task 4.1); off until the DSN settings are added (VITE_SENTRY_DSN for the app project, SENTRY_DSN_APP for the store builds)",
       "sources": [
-        "docs/superpowers/plans/2026-12-01-store-launch.md"
+        "packages/core/src/crash-config.ts",
+        "apps/app/src/lib/crash/sentry.ts",
+        "apps/web/instrumentation.ts"
       ],
       "collectedIn": [
         "app",
@@ -1243,7 +1245,8 @@
       "purpose": "Finding and fixing crashes. Not shared, not used for advertising.",
       "apple": [
         "NSPrivacyCollectedDataTypeCrashData",
-        "NSPrivacyCollectedDataTypeOtherDiagnosticData"
+        "NSPrivacyCollectedDataTypeOtherDiagnosticData",
+        "NSPrivacyCollectedDataTypePerformanceData"
       ],
       "play": [
         "App info and performance: Crash logs",
@@ -1255,7 +1258,7 @@
       ],
       "retention": "[[OWNER: confirm Sentry's retention on the plan chosen]].",
       "onAccountDeletion": "not linked to the account",
-      "notes": "W4 must check this against the privacy manifest that ships in Sentry's iOS SDK and against what the SDK is configured to send (no user id, no performance tracing). If tracing is on, add PerformanceData; if a user id is attached, make it linked."
+      "notes": "Checked against the manifest in sentry-cocoa 9.28.0 (the SDK inside @sentry/capacitor 4.6.0): it declares Crash Data, Performance Data and Other Diagnostic Data, all not linked, App Functionality, so ours does too. We send no performance data: no tracing, no profiling, no replay, no session pings, no app-hang tracking, no user (setUser is never called), no IP. The JavaScript reports are scrubbed in packages/core/src/crash-config.ts; the native crash reporter (iOS, Android) sends its own report outside that scrubber (device model, system and app version, the crash stack). OWNER CHECK on a real device before submitting: a test crash arrives with no user and no IP."
     },
     {
       "id": "web.forms",

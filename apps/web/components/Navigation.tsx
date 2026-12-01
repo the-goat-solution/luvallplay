@@ -48,7 +48,7 @@ export function Navigation() {
           <div className="nav-inner">
             <a href="#hero" className="nav-logo">
               <img
-                src="/uploads/Three wolves logo transparent.svg"
+                src="/uploads/three-wolves-logo-transparent.svg"
                 alt="Three Wolves"
                 style={{ display: "none" }}
               />

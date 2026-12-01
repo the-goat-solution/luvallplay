@@ -59,7 +59,8 @@ function themeColors() {
 }
 
 function displayFont(): string {
-  const v = getComputedStyle(document.documentElement).getPropertyValue("--font-display").trim();
+  const style = getComputedStyle(document.documentElement);
+  const v = (style.getPropertyValue("--club-font-display") || style.getPropertyValue("--font-display")).trim();
   return v || "Georgia, serif";
 }
 

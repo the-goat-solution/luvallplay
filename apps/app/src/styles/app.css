@@ -90,6 +90,18 @@ img { max-width: 100%; height: auto; }
 fieldset.card > legend { padding: 0; float: left; width: 100%; margin-bottom: 0; }
 fieldset.card > legend + * { clear: both; }
 
+/* ── Whose font ────────────────────────────────────────────────────────
+   --font-display and --font-text are Luvallplay's, always (packages/ui tokens.css): the profile, settings, messages,
+   sign-in, buttons, forms, the tab bar, every card of the app. A club's own faces (lib/theme.ts keeps them under
+   their own names) are worn only by what belongs to the club: its name in the top bar, its hero card, its badge and
+   tag, and the floodlit stage of its Arena, Leaderboard and Vision. Inside these the two variables mean the club's,
+   so everything written with them follows. A club with no font of its own keeps ours. */
+.shell-head .club-name, .hero, .stage, .club-tag, .club-badge {
+  --font-display: var(--club-font-display, var(--brand-font-display));
+  --font-text: var(--club-font-text, var(--brand-font-text));
+}
+.hero, .stage { font-family: var(--font-text); }
+
 /* A hero card: the deep brand colour (the website's "Next up"). */
 .hero {
   background:

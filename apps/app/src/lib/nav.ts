@@ -67,12 +67,12 @@ export function backTarget(pathname: string): BackTarget | null {
 }
 
 /**
- * The screens that belong to the person, not to a club: their profile and settings, the messages, and the club feed.
+ * The screens that belong to the person, not to a club: their profile and settings, the messages, the club feed and the welcome that asks their name.
  * With one club they wear Luvallplay's look, as they do with several, and the club's own pages (Home, its tabs, the
  * shop) wear the club's. This is the one place that says which is which.
  */
 export function isGenericPath(pathname: string): boolean {
-  return /^\/(profile|settings|inbox|community)(\/|$)/.test(pathname);
+  return /^\/(profile|settings|inbox|community|welcome)(\/|$)/.test(pathname);
 }
 
 /**

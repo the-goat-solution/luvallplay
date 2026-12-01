@@ -1,6 +1,7 @@
 // Back on every screen that isn't a tab or Home, which screens wear Luvallplay's look with one club, the club's sport
 // mark, and which touch screens keep the system's own scrolling (lib/nav.ts, lib/sport.ts, lib/pull.ts).
 import { test, describe } from "node:test";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { backTarget, isFocusPath, isGenericPath, TABS } from "../src/lib/nav.ts";
 import { clubSportIcon, sportIcon } from "../src/lib/sport.ts";
@@ -33,8 +34,8 @@ describe("back", () => {
 
 describe("the person's own screens", () => {
   test("profile, settings, messages and the club feed are Luvallplay's; the club's own pages are the club's", () => {
-    for (const p of ["/profile", "/settings", "/inbox", "/inbox/4", "/community", "/community/posts/1"]) assert.equal(isGenericPath(p), true, p);
-    for (const p of ["/home", "/player", "/arena", "/shop", "/membership", "/family", "/welcome", "/inboxes", "/profiles"]) assert.equal(isGenericPath(p), false, p);
+    for (const p of ["/profile", "/settings", "/inbox", "/inbox/4", "/community", "/community/posts/1", "/welcome"]) assert.equal(isGenericPath(p), true, p);
+    for (const p of ["/home", "/player", "/arena", "/shop", "/membership", "/family", "/inboxes", "/profiles"]) assert.equal(isGenericPath(p), false, p);
   });
 });
 
@@ -68,5 +69,16 @@ describe("the pages the top buttons open", () => {
   test("Messages, My profile and Settings are pages of their own; tabs, Home and the rest are not", () => {
     for (const p of ["/inbox", "/inbox/4", "/inbox/new", "/profile", "/settings", "/membership", "/family", "/shop"]) assert.equal(isFocusPath(p), true, p);
     for (const p of ["/home", "/player", "/arena", "/community", "/community/rules", "/vision/track", "/profiles", "/inboxes", "/shopping"]) assert.equal(isFocusPath(p), false, p);
+  });
+});
+
+describe("whose font", () => {
+  const css = readFileSync(new URL("../src/styles/app.css", import.meta.url), "utf8");
+  test("a club's faces are worn only by the club's own surfaces: its name, hero, badge, tag and stage", () => {
+    const uses = css.split("\n").filter((l) => l.includes("--club-font"));
+    assert.equal(uses.length, 2, "only the one rule that hands them to the club's surfaces reads them");
+    const rule = css.match(/([^{}]*)\{\s*--font-display: var\(--club-font-display/)?.[1] ?? "";
+    for (const sel of [".shell-head .club-name", ".hero", ".stage", ".club-tag", ".club-badge"]) assert.ok(rule.includes(sel), sel);
+    for (const generic of [".card", ".button", ".tab", ".shell {", "body", ".page-title", ".greeting"]) assert.ok(!rule.includes(generic), `${generic} stays Luvallplay's`);
   });
 });

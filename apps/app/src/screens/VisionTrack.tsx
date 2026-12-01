@@ -71,7 +71,7 @@ function readOverlayLook(el: HTMLElement): Partial<OverlayTheme> {
     panelSoft: colour("color-mix(in srgb, var(--stage) 72%, transparent)"),
     muted: colour("var(--ink-muted)"),
     sans: font("var(--font-text)"),
-    display: font("var(--font-display)"),
+    display: font("var(--club-font-display, var(--font-display))"),
   };
   probe.remove();
   return look;

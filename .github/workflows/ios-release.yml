@@ -66,7 +66,7 @@ jobs:
       - name: The build number
         run: echo "BUILD_NUMBER=$((GITHUB_RUN_NUMBER * 10 + GITHUB_RUN_ATTEMPT))" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
-      # The newest Xcode on the runner (26 or later, as App Store Connect needs);
+      # The newest Xcode on the runner (27 or later, as App Store Connect needs from April 2027);
       # with the iOS 27.1 SDK the build is also made for iPhone Duo (FOLD_API).
       - name: The newest Xcode on the runner
         run: apps/native/scripts/select-xcode.sh

@@ -173,11 +173,16 @@ export function ManageCard({ m, state, cardUpdated }: { m: Member; state: Member
         )}
       </div>
       <div className="stack-tight">
-        {m.manageable && m.plan === "monthly" && !b?.pendingChange && (
-          <button type="button" className="button button-accent" onClick={() => setSheet("upgrade")}><Icon name="star" size={18} />{t("mem_upgrade")}</button>
-        )}
-        {m.manageable && otherDay && !state.pausedDays.includes(otherDay) && (
-          <button type="button" className="button" onClick={() => setSheet("day")}>{t("mem_change_day")}</button>
+        {/* Plan changes in one row, not stacked full-width bars. */}
+        {((m.manageable && m.plan === "monthly" && !b?.pendingChange) || (m.manageable && otherDay && !state.pausedDays.includes(otherDay))) && (
+          <div className="actions">
+            {m.manageable && m.plan === "monthly" && !b?.pendingChange && (
+              <button type="button" className="button button-accent" onClick={() => setSheet("upgrade")}><Icon name="star" size={18} />{t("mem_upgrade")}</button>
+            )}
+            {m.manageable && otherDay && !state.pausedDays.includes(otherDay) && (
+              <button type="button" className="button" onClick={() => setSheet("day")}>{t("mem_change_day")}</button>
+            )}
+          </div>
         )}
         {offer.action === "pay_overdue" && (
           <button type="button" className="button button-primary" disabled={action.isPending} onClick={payOverdue}>{action.isPending ? t("processing") : t("mem_pay_overdue")}</button>

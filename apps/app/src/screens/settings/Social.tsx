@@ -38,7 +38,7 @@ function BlockedPeople() {
     <section className="card stack" aria-labelledby={id} id="blocked-people">
       <h2 id={id}>{t("settings_blocked")}</h2>
       <div>
-        <button type="button" className="button" aria-expanded={open} aria-controls={`${id}-list`} onClick={() => setOpen((o) => !o)}>
+        <button type="button" className="button button-quiet" aria-expanded={open} aria-controls={`${id}-list`} onClick={() => setOpen((o) => !o)}>
           {open ? t("settings_blocked_hide") : t("settings_blocked_show")}
         </button>
       </div>

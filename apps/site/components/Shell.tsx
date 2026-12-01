@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Icon } from "./icons";
 import { ThemeSwitch } from "./ThemeSwitch";
 import { t } from "@/lib/messages";
-import { ctaTarget, href, notYetLive } from "@/lib/site";
+import { appUrl, ctaTarget, href, notYetLive } from "@/lib/site";
 import type { Content, Lang } from "@/lib/types";
 
 type Props = { lang: Lang; path: string; content: Content; children: ReactNode; mainId?: string };
@@ -24,9 +24,10 @@ export function Shell({ lang, path, content, children, mainId = "main" }: Props)
   const other: Lang = lang === "en" ? "vi" : "en";
   const { ticker } = content.home;
   const startClub = ctaTarget("startClub", lang, content.settings);
+  const login = appUrl();
   const links: [string, string, boolean?][] = [
     ["/for-clubs", m.nav.forClubs],
-    ["/#features", m.nav.inside],
+    ["/availability", m.availability.nav],
     ["/pricing", m.nav.pricing],
     ["/vision", m.nav.vision, true],
     ["/find-a-club", m.nav.findClub],
@@ -59,11 +60,13 @@ export function Shell({ lang, path, content, children, mainId = "main" }: Props)
             <a href={href(lang, "/")} aria-label={m.home}><Logo /></a>
             <div className="nav-desktop">{nav("d")}</div>
             <div className="hdr-cta">
+              <a className="btn btn-secondary btn-sm btn-login" href={login}>{m.nav.logIn}</a>
               <a className="btn btn-primary btn-getapp" href={startClub.href}>{m.nav.startClub}</a>
               <details className="menu">
                 <summary><Icon name="menu" size={20} />{m.nav.menu}</summary>
                 <div className="menu-panel">
                   {nav("m")}
+                  <a className="btn btn-secondary" style={{ width: "100%", marginTop: 8 }} href={login}>{m.nav.logIn}</a>
                   <a className="btn btn-primary" style={{ width: "100%", marginTop: 8 }} href={startClub.href}>{m.nav.startClub}</a>
                 </div>
               </details>

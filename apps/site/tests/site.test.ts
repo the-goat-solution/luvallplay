@@ -1,13 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
-import { ctaTarget, fold, indexingAllowed, originFor, safetyContact } from "../lib/site.ts";
+import { appUrl, ctaTarget, fold, indexingAllowed, originFor, safetyContact } from "../lib/site.ts";
 import { pickLang } from "../proxy.ts";
 import { parseSubmission, rateBucket } from "../lib/forms.ts";
 import { emailAllowed } from "../lib/email.ts";
 import { markdownToBlocks } from "../lib/markdown.ts";
 import { assemble } from "../lib/content.ts";
 import { validSignature } from "../app/api/revalidate/route.ts";
+import { t } from "../lib/messages.ts";
 import { settings } from "../content/site-content.ts";
 import type { Doc } from "../lib/types.ts";
 
@@ -139,4 +140,20 @@ test("the seeded contacts are Luvallplay's role mailboxes", () => {
   assert.equal(settings.contactEmail, "hello@luvallplay.com");
   assert.equal(settings.safetyEmail, "safety@luvallplay.com");
   assert.equal(safetyContact(settings, {}), "safety@luvallplay.com");
+});
+
+test("the Log in / Sign up button leads to the players' app, with a safe default", () => {
+  assert.equal(appUrl({}), "https://app.luvallplay.com");
+  assert.equal(appUrl({ NEXT_PUBLIC_APP_URL: "  " }), "https://app.luvallplay.com");
+  assert.equal(appUrl({ NEXT_PUBLIC_APP_URL: "javascript:alert(1)" }), "https://app.luvallplay.com");
+  assert.equal(appUrl({ NEXT_PUBLIC_APP_URL: "http://evil.example" }), "https://app.luvallplay.com");
+  assert.equal(appUrl({ NEXT_PUBLIC_APP_URL: "https://staging.luvallplay.com/" }), "https://staging.luvallplay.com");
+  assert.equal(appUrl({ NEXT_PUBLIC_APP_URL: "http://localhost:5173" }), "http://localhost:5173");
+});
+
+test("the nav says What’s live (not What’s inside) and has the login button, in both languages", () => {
+  assert.equal(t("en").availability.nav, "What’s live");
+  assert.equal(t("en").nav.logIn, "Log in / Sign up");
+  assert.equal(t("vi").nav.logIn, "Đăng nhập / Đăng ký");
+  assert.ok(!("inside" in t("en").nav) && !("inside" in t("vi").nav));
 });

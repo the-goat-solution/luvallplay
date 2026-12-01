@@ -12,7 +12,7 @@ import { createHash, randomBytes } from "node:crypto";
 import pg from "pg";
 import { ENDPOINTS, type Endpoint } from "@luvallplay/api/contract";
 import { CLUB_TARGET_TYPES } from "@luvallplay/core/social";
-import { migrate } from "../scripts/db/migrate.mjs";
+import { loadMigrations, migrate } from "../scripts/db/migrate.mjs";
 import { fileReport } from "../lib/moderation/reports.ts";
 import { moderationSeal } from "../lib/moderation/seal.ts";
 import { act, clubQueue, platformQueue } from "../lib/moderation/queue.ts";
@@ -65,8 +65,13 @@ describe("what a block hides", () => {
     assert.deepEqual(hideOnBoard(rows, new Set([6])), [{ playerId: 6, avatarUrl: null, name: "Rua" }, { playerId: 4, avatarUrl: "https://blob.test/a4", name: "Pete" }]);
     assert.equal(rows[0].avatarUrl, "https://blob.test/a6", "the cached board isn't changed in place");
     const card = { id: 6, avatarUrl: "https://blob.test/a6", name: "Rua" };
-    assert.deepEqual(hideOnCard(card, new Set([6])), { id: 6, avatarUrl: null, name: "Rua", blocked: true });
-    assert.deepEqual(hideOnCard(card, new Set([4])), { id: 6, avatarUrl: "https://blob.test/a6", name: "Rua", blocked: false });
+    const hidden = (here: number[], socialMine: number[] = [], socialTheirs: number[] = []) => ({ all: new Set([...here, ...socialMine, ...socialTheirs]), here: new Set(here), socialMine: new Set(socialMine) });
+    assert.deepEqual(hideOnCard(card, hidden([6])), { id: 6, avatarUrl: null, name: "Rua", blocked: true, blockedInSocial: false });
+    assert.deepEqual(hideOnCard(card, hidden([4])), { id: 6, avatarUrl: "https://blob.test/a6", name: "Rua", blocked: false, blockedInSocial: false });
+    // Blocked in Social only: hidden here too, but lifted only in Social (the card says so, and offers no Unblock of its own).
+    assert.deepEqual(hideOnCard(card, hidden([], [6])), { id: 6, avatarUrl: null, name: "Rua", blocked: false, blockedInSocial: true });
+    // They blocked the viewer in Social (a Social block works both ways): hidden, and nothing to lift from here.
+    assert.deepEqual(hideOnCard(card, hidden([], [], [6])), { id: 6, avatarUrl: null, name: "Rua", blocked: false, blockedInSocial: false });
   });
 });
 
@@ -232,8 +237,41 @@ describe("reports and blocks outside Social", { skip: !BASE_URL && !REQUIRE_DB ?
     ]);
     // Nothing reported: neither function answers or changes anything.
     assert.deepEqual(await rows(`SELECT * FROM moderation_club_target('arena_note', $1)`, [OPEN_NOTE]), []);
-    assert.equal((await rows(`SELECT moderation_take_down('arena_note', $1) AS done`, [OPEN_NOTE]))[0].done, false);
+    const takeDown = async (reportId: number, type: string, id: number) => (await rows(`SELECT moderation_take_down($1, $2, $3) AS done`, [reportId, type, id]))[0].done;
+    assert.equal(await takeDown(1, "arena_note", OPEN_NOTE), false);
+    // The take-down names the report it acts on, and that report must be open and about exactly this target.
+    const reported = Number(
+      (await rows(`INSERT INTO content_reports (target_type, target_id, club_id, reason, severity, queue, due_at) VALUES ('arena_note', $1, 1, 'spam', 'normal', 'club', now()) RETURNING id`, [OPEN_NOTE]))[0].id,
+    );
+    const other = Number(
+      (await rows(`INSERT INTO content_reports (target_type, target_id, club_id, reason, severity, queue, due_at) VALUES ('pair_name', $1, 1, 'spam', 'normal', 'club', now()) RETURNING id`, [FAST_FOURS]))[0].id,
+    );
+    assert.equal(await takeDown(other, "arena_note", OPEN_NOTE), false, "another target's report");
+    assert.equal(await takeDown(reported, "pair_name", OPEN_NOTE), false, "the right id under another kind");
+    assert.equal(await takeDown(reported, "arena_note", NO_NOTE), false, "the right kind, another id");
+    await admin.query(`UPDATE content_reports SET status = 'dismissed', handled_at = now() WHERE id = $1`, [reported]);
+    assert.equal(await takeDown(reported, "arena_note", OPEN_NOTE), false, "a closed report");
     assert.equal((await rows(`SELECT note FROM arena_challenges WHERE id = $1`, [OPEN_NOTE]))[0].note, "anyone?");
+    await admin.query(`UPDATE content_reports SET status = 'open', handled_at = NULL WHERE id = $1`, [reported]);
+    assert.equal(await takeDown(reported, "arena_note", OPEN_NOTE), true, "its own open report");
+    assert.equal((await rows(`SELECT note FROM arena_challenges WHERE id = $1`, [OPEN_NOTE]))[0].note, null);
+    await admin.query(`UPDATE arena_challenges SET note = 'anyone?' WHERE id = $1`, [OPEN_NOTE]);
+    await admin.query(`TRUNCATE moderation_evidence, moderation_actions, content_reports`);
+  });
+
+  test("migration 0029 refuses to run as a role that row-level security binds (its functions would quietly see one club)", async () => {
+    const guard = loadMigrations().find((m) => m.tag === "0029_club_content_reports")!.statements[0];
+    assert.match(guard, /rolbypassrls/, "the first statement is the guard");
+    await admin.query(`DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'u7_plain_owner') THEN CREATE ROLE u7_plain_owner NOLOGIN; END IF; END $$`);
+    await admin.query("BEGIN");
+    try {
+      await admin.query("SET LOCAL ROLE u7_plain_owner");
+      await assert.rejects(admin.query(guard), /0029 must run as a role with BYPASSRLS/);
+    } finally {
+      await admin.query("ROLLBACK");
+    }
+    // As this database's owner (a superuser here, BYPASSRLS on production): it passes.
+    await admin.query(guard);
   });
 
   describe("the safety.* endpoints, through their route files and the real wrapper", () => {
@@ -287,7 +325,9 @@ describe("reports and blocks outside Social", { skip: !BASE_URL && !REQUIRE_DB ?
       for (const [targetType, targetId] of [["pair_name", FAST_FOURS], ["avatar", RUA], ["gallery_photo", PHOTO]] as const) {
         assert.equal(await call("safety.report", MIA, { body: { targetType, targetId, reason: "spam" } }), '201 {"ok":true}', targetType);
       }
-      assert.deepEqual((await rows(`SELECT DISTINCT queue, club_id FROM content_reports`)), [{ queue: "club", club_id: 1 }]);
+      assert.deepEqual(await rows(`SELECT DISTINCT queue, club_id FROM content_reports WHERE target_type <> 'avatar'`), [{ queue: "club", club_id: 1 }]);
+      // A player's photo is one picture in every club: only Luvallplay's moderators decide, even with the club's queue open.
+      assert.deepEqual(await rows(`SELECT queue, severity, club_id FROM content_reports WHERE target_type = 'avatar'`), [{ queue: "platform", severity: "normal", club_id: 1 }]);
       await moderationOn(false);
       (await import("../lib/club-modules.ts")).resetClubModulesCache();
       assert.equal(await call("safety.report", PETE, { body }), '201 {"ok":true}');
@@ -320,12 +360,15 @@ describe("reports and blocks outside Social", { skip: !BASE_URL && !REQUIRE_DB ?
       const open = state.open.find((c) => c.id === OPEN_NOTE)!;
       assert.equal(open.note, null, "Rua's note is hidden from Mia");
       assert.equal((await arenaState(PETE, 1)).open.find((c) => c.id === OPEN_NOTE)!.note, "anyone?", "and nobody else");
+      // Mia can't see Sione's name on the board (he hides from it), but he is in the Arena with Rua: blockable, and named.
+      assert.equal(await call("safety.block", MIA, { id: String(SIONE) }), '200 {"ok":true}');
       const card = (await playerCard(MIA, 1, RUA))!;
       assert.deepEqual([card.avatarUrl, card.blocked], [null, true]);
       assert.deepEqual([(await playerCard(PETE, 1, RUA))!.avatarUrl, (await playerCard(PETE, 1, RUA))!.blocked], [`https://blob.test/av${RUA}`, false]);
 
       assert.equal(await call("safety.unblock", MIA, { id: String(RUA) }), '200 {"ok":true}');
       assert.equal(await call("safety.unblock", MIA, { id: String(RUA) }), '200 {"ok":true}', "again: the same");
+      assert.equal(await call("safety.unblock", MIA, { id: String(SIONE) }), '200 {"ok":true}');
       assert.equal(await call("safety.blocks", MIA), '200 {"blocked":[]}');
       assert.equal((await arenaState(MIA, 1)).open.find((c) => c.id === OPEN_NOTE)!.note, "anyone?");
     });
@@ -396,17 +439,21 @@ describe("reports and blocks outside Social", { skip: !BASE_URL && !REQUIRE_DB ?
         assert.equal((await report(bosses.id)).queue, "platform", "never left to a club whose admin may have named it");
       });
 
-      test("a player's photo: reported by the account's id, in the club; never your own, a hidden player's, a deleted one's or someone outside the club", async () => {
-        const { id } = value(await file(MIA, "avatar", RUA));
+      test("a player's photo: reported by the account's id, in the club, always to Luvallplay's moderators; never your own, a hidden player's, a deleted one's or someone outside the club", async () => {
+        // The photo is one picture in every club the player is in: a club's admin never decides it, even with its queue open.
+        const { id } = value(await file(MIA, "avatar", RUA, { clubQueue: true }));
         const r = await report(id);
-        assert.deepEqual([r.target_type, Number(r.target_id), r.queue, r.club_id], ["avatar", RUA, "club", 1]);
+        assert.deepEqual([r.target_type, Number(r.target_id), r.queue, r.severity, r.club_id], ["avatar", RUA, "platform", "normal", 1]);
+        assert.deepEqual(await clubQueue(db, { tenantId: 1, viewerId: ADMIN }, { seal }), [], "nothing in the club's queue");
+        assert.deepEqual(await act(db, { playerId: ADMIN, tenantId: 1, platform: false }, id, "hide"), NOT_FOUND, "nor can its admin act on it");
+        assert.equal((await rows(`SELECT avatar_url FROM players WHERE id = $1`, [RUA]))[0].avatar_url, `https://blob.test/av${RUA}`);
         assert.deepEqual(await file(MIA, "avatar", MIA), NOT_FOUND, "your own");
         assert.deepEqual(await file(MIA, "avatar", SIONE), NOT_FOUND, "someone who hides from the leaderboard (their card is not found too)");
         assert.deepEqual(await file(MIA, "avatar", DELETED), NOT_FOUND, "a deleted account");
         assert.deepEqual(await file(MIA, "avatar", LINH), NOT_FOUND, "someone in another club only");
         assert.deepEqual(await file(MIA, "avatar", 8), NOT_FOUND, "someone with no photo");
         const owner = value(await file(MIA, "avatar", PETE));
-        assert.equal((await report(owner.id)).queue, "club");
+        assert.equal((await report(owner.id)).queue, "platform");
         await admin.query(`UPDATE players SET avatar_url = 'https://blob.test/owner' WHERE id = $1`, [OWNER]);
         const aboutOwner = value(await file(MIA, "avatar", OWNER));
         assert.equal((await report(aboutOwner.id)).queue, "platform", "about the club's owner");
@@ -463,20 +510,69 @@ describe("reports and blocks outside Social", { skip: !BASE_URL && !REQUIRE_DB ?
         assert.deepEqual(await block(MIA, LINH, club2), NOT_FOUND, "another club, asked from this one");
         const stored = await rows(`SELECT tenant_id, blocker_id, blocked_id FROM player_blocks ORDER BY blocked_id`);
         assert.deepEqual(stored, [{ tenant_id: 1, blocker_id: MIA, blocked_id: PETE }, { tenant_id: 1, blocker_id: MIA, blocked_id: RUA }]);
+        await admin.query(`TRUNCATE player_blocks`);
+      });
+
+      test("blocking can't be used to find people the blocker couldn't see: only a visible active member, or someone whose words are in the club's Arena", async () => {
+        const block = (blockedId: number) => blockInClub(db, { clubId: 1, blockerId: MIA, blockedId });
+        // Seed: 14 and 21 hide from the leaderboard and have no Arena pair or challenge; 13 is a visible member with none.
+        await admin.query(`UPDATE club_members SET status = 'disabled' WHERE tenant_id = 1 AND user_id IN (13, 11)`);
+        assert.deepEqual(await block(14), NOT_FOUND, "hides from the leaderboard, nothing in the Arena");
+        assert.deepEqual(await block(21), NOT_FOUND);
+        assert.deepEqual(await block(13), NOT_FOUND, "a former member with nothing in the Arena");
+        assert.deepEqual(await block(SIONE), { ok: true, value: null }, "hides from the leaderboard, but his pair and its note are on the Arena: his name is already shown there");
+        assert.deepEqual(await block(11), { ok: true, value: null }, "a former member whose pair is still on the Arena");
+        assert.deepEqual(await block(12), { ok: true, value: null }, "a visible member");
+        // Probing ids one after another names nobody the blocker couldn't already see.
+        for (let id = 1; id <= 30; id++) await block(id);
+        const visible = (await rows(
+          `SELECT p.id FROM players p WHERE p.deleted_at IS NULL AND p.id <> $1 AND (
+             EXISTS (SELECT 1 FROM club_members m WHERE m.tenant_id = 1 AND m.user_id = p.id AND m.status = 'active' AND p.leaderboard_visible)
+             OR EXISTS (SELECT 1 FROM arena_pairs a WHERE a.tenant_id = 1 AND p.id IN (a.player_low, a.player_high))
+             OR EXISTS (SELECT 1 FROM arena_challenges c WHERE c.tenant_id = 1 AND p.id IN (c.p1, c.p2, c.a1, c.a2)))
+           ORDER BY 1`,
+          [MIA],
+        )).map((r) => Number(r.id));
+        assert.deepEqual((await rows(`SELECT blocked_id FROM player_blocks WHERE blocker_id = $1 ORDER BY 1`, [MIA])).map((r) => Number(r.blocked_id)), visible);
+        // Someone blocked while visible who then hides (and has no Arena words) is listed without a name.
+        await admin.query(`TRUNCATE player_blocks`);
+        await admin.query(`UPDATE club_members SET status = 'active' WHERE tenant_id = 1 AND user_id = 13`);
+        assert.deepEqual(await block(13), { ok: true, value: null });
+        await block(SIONE);
+        await admin.query(`UPDATE players SET leaderboard_visible = FALSE WHERE id = 13`);
+        try {
+          const list = await listClubBlocks(db, { clubId: 1, playerId: MIA });
+          assert.deepEqual(list.map((b) => [b.playerId, b.name]), [[SIONE, "Sione G."], [13, null]], "no name the card would hide; still listed, so the block can be lifted");
+        } finally {
+          await admin.query(`UPDATE players SET leaderboard_visible = TRUE WHERE id = 13`);
+        }
+        await admin.query(`UPDATE club_members SET status = 'disabled' WHERE tenant_id = 1 AND user_id = 13`);
+        assert.deepEqual((await listClubBlocks(db, { clubId: 1, playerId: MIA })).map((b) => [b.playerId, b.name]), [[SIONE, "Sione G."], [13, null]], "nor a former member's");
+        await admin.query(`TRUNCATE player_blocks`);
+      });
+
+      test("blocks listed and lifted; hidden in both directions of a Social block", async () => {
+        const block = (blockerId: number, blockedId: unknown) => blockInClub(db, { clubId: 1, blockerId, blockedId });
+        await block(MIA, RUA);
+        await block(MIA, PETE);
 
         const list = await listClubBlocks(db, { clubId: 1, playerId: MIA });
         assert.deepEqual(list.map((b) => [b.playerId, b.name]), [[PETE, "Pete G."], [RUA, "Rua G."]], "newest first, by the name the board shows");
         assert.ok(list.every((b) => !Number.isNaN(Date.parse(b.blockedAt))));
-        assert.deepEqual([...(await hiddenFrom(db, { clubId: 1, viewerId: MIA }))].sort(), [PETE, RUA].sort());
-        assert.deepEqual([...(await hiddenFrom(db, { clubId: 1, viewerId: RUA }))], [], "one way: Rua still sees Mia's");
+        const sorted = (s: ReadonlySet<number>) => [...s].sort((a, b) => a - b);
+        assert.deepEqual(sorted((await hiddenFrom(db, { clubId: 1, viewerId: MIA })).all), [PETE, RUA]);
+        assert.deepEqual(sorted((await hiddenFrom(db, { clubId: 1, viewerId: RUA })).all), [], "one way: Rua still sees Mia's");
         assert.deepEqual(await listClubBlocks(db, { clubId: club2, playerId: MIA }), [], "another club's list, from this one");
 
         assert.deepEqual(await unblockInClub(db, { clubId: 1, blockerId: MIA, blockedId: RUA }), { ok: true, value: null });
         assert.deepEqual(await unblockInClub(db, { clubId: 1, blockerId: MIA, blockedId: RUA }), { ok: true, value: null }, "again: the same");
-        assert.deepEqual([...(await hiddenFrom(db, { clubId: 1, viewerId: MIA }))], [PETE]);
-        // Someone Mia blocked in Social is hidden here too.
+        assert.deepEqual(sorted((await hiddenFrom(db, { clubId: 1, viewerId: MIA })).all), [PETE]);
+        // A Social block works both ways: both of the two are hidden from each other here too. Only the blocker lifts it, in Social.
         await admin.query(`INSERT INTO user_blocks (blocker_id, blocked_id) VALUES ($1, $2)`, [MIA, SIONE]);
-        assert.deepEqual([...(await hiddenFrom(db, { clubId: 1, viewerId: MIA }))].sort(), [PETE, SIONE].sort());
+        const mia = await hiddenFrom(db, { clubId: 1, viewerId: MIA });
+        assert.deepEqual([sorted(mia.all), sorted(mia.here), sorted(mia.socialMine)], [[PETE, SIONE], [PETE], [SIONE]]);
+        const sione = await hiddenFrom(db, { clubId: 1, viewerId: SIONE });
+        assert.deepEqual([sorted(sione.all), sorted(sione.here), sorted(sione.socialMine)], [[MIA], [], []]);
 
         // Deleting an account takes its blocks with it, both ways (as Social's: lib/social/data-rights.ts).
         await blockInClub(db, { clubId: 1, blockerId: PETE, blockedId: RUA });

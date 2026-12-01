@@ -18,9 +18,16 @@ type Person = { playerId: number; name: string };
 export type SafetyAsk =
   | { kind: "report"; type: ClubTarget; id: number; title: string; block: Person | null }
   | ({ kind: "block" } & Person)
-  | ({ kind: "unblock" } & Person);
+  | ({ kind: "unblock" } & Person)
+  /** Blocked in the club feed (Social): lifted only there, so this opens Settings. */
+  | { kind: "social" };
 export type SafetyItem = { label: string; ask: SafetyAsk; danger?: boolean };
 type T = (key: AppKey, vars?: Record<string, string | number>) => string;
+
+/** A blocked player's name, or "a player" when the server no longer names them (hidden from the board, or gone). */
+export function blockedName(b: { name: string | null }, t: T): string {
+  return b.name ?? t("sf_someone");
+}
 
 type PairLike = { id: number; name: string | null; players: readonly { id: number; name: string }[] };
 type ChallengeLike = { id: number; note: string | null; posting: PairLike; accepting: PairLike | null };
@@ -46,7 +53,7 @@ export function challengeItems(c: ChallengeLike, meId: number | null, t: T): Saf
 }
 
 /** A player's card: report their photo (then offer to block), block or unblock. */
-export function cardItems(card: { id: number; name: string; avatarUrl: string | null; isMe: boolean; blocked?: boolean }, t: T): SafetyItem[] {
+export function cardItems(card: { id: number; name: string; avatarUrl: string | null; isMe: boolean; blocked?: boolean; blockedInSocial?: boolean }, t: T): SafetyItem[] {
   if (card.isMe) return [];
   const who = { playerId: card.id, name: card.name };
   const items: SafetyItem[] = [];
@@ -57,7 +64,9 @@ export function cardItems(card: { id: number; name: string; avatarUrl: string | 
   items.push(
     card.blocked
       ? { label: t("sf_unblock", { name: card.name }), ask: { kind: "unblock", ...who } }
-      : { label: t("sf_block", { name: card.name }), ask: { kind: "block", ...who }, danger: true },
+      : card.blockedInSocial
+        ? { label: t("sf_social_blocked"), ask: { kind: "social" } }
+        : { label: t("sf_block", { name: card.name }), ask: { kind: "block", ...who }, danger: true },
   );
   return items;
 }

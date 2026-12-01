@@ -6,6 +6,7 @@
 // done; the boards are fetched again so what was hidden goes at once.
 import { lazy, Suspense, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
 import { apiForClub } from "../../app.ts";
 import { Dialog } from "../../components/Dialog.tsx";
 import { OverflowMenu } from "../../components/OverflowMenu.tsx";
@@ -56,6 +57,7 @@ export function useSafety(): { ask: (a: SafetyAsk) => void; element: ReactNode }
   const { current, slug, config } = useCurrentClub();
   const t = useT(config);
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const api = apiForClub(current?.apiBase);
   const club = slug as string;
   const [report, setReport] = useState<Extract<SafetyAsk, { kind: "report" }> | null>(null);
@@ -91,6 +93,8 @@ export function useSafety(): { ask: (a: SafetyAsk) => void; element: ReactNode }
   const ask = (a: SafetyAsk) => {
     if (a.kind === "report") setReport(a);
     else if (a.kind === "block") setBlock(a);
+    // A club-feed block is lifted in Social's part of Settings (its "Blocked people").
+    else if (a.kind === "social") void navigate({ to: "/profile", hash: "blocked-people" });
     else void change(a, false);
   };
 

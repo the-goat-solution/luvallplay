@@ -39,7 +39,7 @@ export type ArenaResult = { ok: true; code: Code; state: ArenaState } | { ok: fa
  */
 export async function arenaState(playerId: number, clubId: number | null): Promise<ArenaState> {
   const [state, hidden] = await Promise.all([buildArenaState({ id: playerId }, { maxAgeMs: 3000 }), hiddenFrom(sql, { clubId, viewerId: playerId })]);
-  return hideInArena(state, hidden);
+  return hideInArena(state, hidden.all);
 }
 
 async function run(playerId: number, a: ArenaAction): Promise<Code> {
@@ -73,7 +73,7 @@ export async function arenaAction(playerId: number, clubId: number | null, actio
     const code = await run(playerId, action);
     invalidateWorld();
     const [state, hidden] = await Promise.all([buildArenaState({ id: playerId }), hiddenFrom(sql, { clubId, viewerId: playerId })]);
-    return { ok: true, code: code ?? null, state: hideInArena(state, hidden) };
+    return { ok: true, code: code ?? null, state: hideInArena(state, hidden.all) };
   } catch (err) {
     invalidateWorld();
     if (err instanceof ArenaError) return { ok: false, code: err.code };

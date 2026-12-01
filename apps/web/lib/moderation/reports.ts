@@ -34,7 +34,9 @@
 //   note, a pair's name, a player's photo, a Gallery photo:
 //   lib/moderation/club-content.ts) "about" is everyone it may be about (both
 //   of a pair), and a report made in a club whose own queue isn't open
-//   (`clubQueue: false`, its Moderation module off) goes to the platform.
+//   (`clubQueue: false`, its Moderation module off) goes to the platform. So
+//   does every report about a player's photo (`platformOnly`): it is the
+//   same picture in every club, so only Luvallplay's moderators decide it.
 // - One open report per reporter per target. A repeat is `duplicate` (the
 //   app shows it as success), also when two arrive at once. A repeat that is
 //   no more serious changes nothing. One that is more serious (a serious
@@ -78,6 +80,12 @@ export type ReportTarget = {
    * pair's name names both of the pair: which of them chose it isn't kept.
    */
   people?: number[];
+  /**
+   * Only Luvallplay's moderators may decide it, whatever the reason: it is
+   * the same thing in every club (a player's photo), so one club's admins
+   * must not take it down for all.
+   */
+  platformOnly?: boolean;
 };
 
 /** Where the report is being made: the club whose screen it came from (club content), or none (Social). */
@@ -180,7 +188,8 @@ export async function fileReport(db: Db, seal: ModerationSeal, input: ReportInpu
 
   const severity = severityOf(reason);
   const people = (target.people ?? (target.authorId === null ? [] : [target.authorId])).filter(isId);
-  const clubQueueOpen = input.clubQueue !== false;
+  // A club's own queue only when it is open and the target is the club's alone to decide.
+  const clubQueueOpen = input.clubQueue !== false && target.platformOnly !== true;
   const sealedDetails = (reportId: number) => (details !== null && canSeal ? seal.seal(reportId, details) : null);
   const sealedEvidence = (reportId: number) =>
     reason === "child_safety" && canSeal ? seal.sealEvidence(reportId, JSON.stringify({ targetType: input.targetType, targetId: target.targetId, content: target.content })) : null;

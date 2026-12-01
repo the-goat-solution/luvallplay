@@ -7,6 +7,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiForClub } from "../../app.ts";
 import { useCurrentClub, useLang, useT, useWho } from "../../hooks.tsx";
 import { deviceCountry, localeOf } from "../../lib/format.ts";
+import { blockedName } from "../safety/logic.ts";
 
 export function ClubBlocksCard() {
   const { current, slug, config } = useCurrentClub();
@@ -41,7 +42,7 @@ export function ClubBlocksCard() {
       <p className="muted">{t("sf_settings_body")}</p>
       {list.length > 0 && (
         <ul className="rows">
-          {list.map((b) => (
+          {list.map((b) => ({ ...b, name: blockedName(b, t) })).map((b) => (
             <li key={b.playerId} className="row">
               <span className="row-text">
                 <strong>{b.name}</strong>

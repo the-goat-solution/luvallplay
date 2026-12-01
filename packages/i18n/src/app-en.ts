@@ -621,6 +621,8 @@ export const en = {
   sf_settings_body: "You don't see their challenge notes, pair name or photo in this club.",
   sf_blocked_since: "Blocked {date}",
   sf_unblock_short: "Unblock",
+  sf_someone: "A player",
+  sf_social_blocked: "Blocked in the club feed: unblock in Settings",
 } as const;
 
 export type AppKey = keyof typeof en;

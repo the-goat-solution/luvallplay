@@ -11,7 +11,9 @@
 //                  pair (which of them named it isn't kept).
 // - avatar         a player's photo, by the account's id; only of someone
 //                  in the club whose card the reporter could open (not
-//                  hidden from the leaderboard).
+//                  hidden from the leaderboard). Always Luvallplay's
+//                  moderators' to decide (platformOnly): it is the same
+//                  picture in every club the player is in.
 // - gallery_photo  an approved Gallery photo, by its id.
 //
 // Rules of this file:
@@ -25,7 +27,11 @@
 // - A block here is one way and quiet: the blocker no longer sees the other
 //   player's challenge notes, pair name or photo in this club. Names and
 //   ranks stay: who someone is isn't something they wrote. Nobody is told.
-//   People the viewer blocked in Social (user_blocks) are hidden here too.
+//   Only someone the blocker can already see can be blocked (SEEN below), so
+//   blocking can't find hidden or former members; and the list of blocks
+//   names only people who are still seen. A Social block (user_blocks) works
+//   both ways, so both of its two are hidden from each other here too; only
+//   its blocker can lift it, in Social.
 // - Hiding is done on the way out (hideInArena, hideOnBoard, hideOnCard),
 //   on a copy: the Arena's world and the board are cached and shared by
 //   every viewer.
@@ -41,6 +47,18 @@ const isId = (v: unknown): v is number => typeof v === "number" && Number.isSafe
 const MEMBER = (who: string, club: string) =>
   `EXISTS (SELECT 1 FROM club_members cm JOIN players cp ON cp.id = cm.user_id AND cp.deleted_at IS NULL
            WHERE cm.tenant_id = ${club} AND cm.user_id = ${who} AND cm.status = 'active')`;
+
+/**
+ * Player `who` is someone a member of club `club` already sees there: a live
+ * account that is an active member shown on the leaderboard (as the player
+ * card is), or whose words are in the club's Arena (a pair or a challenge
+ * of theirs, where the board names them). `p` is the players row's alias.
+ */
+const SEEN = (p: string, club: string) =>
+  `(${p}.deleted_at IS NULL AND (
+     (${p}.leaderboard_visible AND EXISTS (SELECT 1 FROM club_members sm WHERE sm.tenant_id = ${club} AND sm.user_id = ${p}.id AND sm.status = 'active'))
+     OR EXISTS (SELECT 1 FROM arena_pairs sa WHERE sa.tenant_id = ${club} AND ${p}.id IN (sa.player_low, sa.player_high))
+     OR EXISTS (SELECT 1 FROM arena_challenges sc WHERE sc.tenant_id = ${club} AND ${p}.id IN (sc.p1, sc.p2, sc.a1, sc.a2))))`;
 
 /** The loaders' common start: a number, a club, a reporter. */
 function loader(load: (db: Db, reporterId: number, id: number, clubId: number) => Promise<Awaited<ReturnType<TargetLoader>>>): TargetLoader {
@@ -87,7 +105,7 @@ registerReportTarget(
         [reporterId, id, clubId],
       )
     ).rows[0];
-    return row ? { targetId: Number(row.id), authorId: Number(row.id), clubId, content: { avatarUrl: String(row.avatar_url) } } : null;
+    return row ? { targetId: Number(row.id), authorId: Number(row.id), clubId, content: { avatarUrl: String(row.avatar_url) }, platformOnly: true } : null;
   }),
 );
 
@@ -111,21 +129,22 @@ registerReportTarget(
 // ── Blocks in one club ──────────────────────────────────────────────────────
 
 export type ClubBlock = { blockerId: number; blockedId: unknown; clubId: number };
-export type BlockedPlayer = { playerId: number; name: string; blockedAt: string };
+/** `name` is null for someone the blocker no longer sees in the club (hidden from the board, or gone, with nothing in the Arena). */
+export type BlockedPlayer = { playerId: number; name: string | null; blockedAt: string };
 
 /**
- * Blocks someone in this club: any account with a membership here, never
- * yourself or a deleted account. Again is the same answer. `not_found` for
- * anyone else, and for a blocker who isn't an active member here.
+ * Blocks someone in this club whom the blocker already sees there (SEEN),
+ * never yourself. Again is the same answer. `not_found` for anyone else (a
+ * hidden or former member with nothing in the Arena, another club's, a
+ * deleted account, an id nobody has), and for a blocker who isn't an active
+ * member here: blocking can't be used to find who exists.
  */
 export async function blockInClub(db: Db, { clubId, blockerId, blockedId }: ClubBlock): Promise<Result<null, "not_found">> {
   if (!isId(clubId) || !isId(blockerId) || !isId(blockedId) || blockerId === blockedId) return err("not_found");
   const { rows } = await db.query(
     `WITH who AS (
        SELECT b.id FROM players b
-       WHERE b.id = $3 AND b.deleted_at IS NULL
-         AND EXISTS (SELECT 1 FROM club_members bm WHERE bm.tenant_id = $1 AND bm.user_id = b.id)
-         AND ${MEMBER("$2", "$1")}
+       WHERE b.id = $3 AND ${SEEN("b", "$1")} AND ${MEMBER("$2", "$1")}
      ), added AS (
        INSERT INTO player_blocks (tenant_id, blocker_id, blocked_id) SELECT $1, $2, who.id FROM who
        ON CONFLICT (tenant_id, blocker_id, blocked_id) DO NOTHING
@@ -144,28 +163,44 @@ export async function unblockInClub(db: Db, { clubId, blockerId, blockedId }: Cl
   return ok(null);
 }
 
-/** The players this person blocked in this club, newest first, by the name the board shows. Deleted accounts aren't listed. */
+/**
+ * The players this person blocked in this club, newest first, so each can
+ * be lifted. Named as the board names them while the blocker still sees
+ * them (SEEN); otherwise no name (the card would hide it too). Deleted
+ * accounts aren't listed.
+ */
 export async function listClubBlocks(db: Db, { clubId, playerId }: { clubId: number; playerId: number }): Promise<BlockedPlayer[]> {
   if (!isId(clubId) || !isId(playerId)) return [];
   const { rows } = await db.query(
-    `SELECT p.id, ${DISPLAY_NAME_SQL} AS name, b.created_at
+    `SELECT p.id, CASE WHEN ${SEEN("p", "$1")} THEN ${DISPLAY_NAME_SQL} END AS name, b.created_at
      FROM player_blocks b JOIN players p ON p.id = b.blocked_id AND p.deleted_at IS NULL
      WHERE b.tenant_id = $1 AND b.blocker_id = $2
      ORDER BY b.created_at DESC, p.id DESC LIMIT 500`,
     [clubId, playerId],
   );
-  return rows.map((r) => ({ playerId: Number(r.id), name: String(r.name), blockedAt: new Date(r.created_at as string | Date).toISOString() }));
+  return rows.map((r) => ({ playerId: Number(r.id), name: r.name === null ? null : String(r.name), blockedAt: new Date(r.created_at as string | Date).toISOString() }));
 }
 
-/** Everyone whose notes, pair name and photo this viewer doesn't see in this club: their blocks here, and in Social. */
-export async function hiddenFrom(db: Db, { clubId, viewerId }: { clubId: number | null; viewerId: number }): Promise<Set<number>> {
-  if (!isId(viewerId)) return new Set();
+/**
+ * Who is hidden from one viewer in one club, and why:
+ * - `all`: everyone whose notes, pair name and photo they don't see;
+ * - `here`: the people they blocked in this club (they can lift those here);
+ * - `socialMine`: the people they blocked in Social (lifted only in Social).
+ * The rest of `all` blocked the viewer in Social: a Social block works both
+ * ways, and only its blocker can lift it.
+ */
+export type Hidden = { all: ReadonlySet<number>; here: ReadonlySet<number>; socialMine: ReadonlySet<number> };
+
+export async function hiddenFrom(db: Db, { clubId, viewerId }: { clubId: number | null; viewerId: number }): Promise<Hidden> {
+  if (!isId(viewerId)) return { all: new Set(), here: new Set(), socialMine: new Set() };
   const { rows } = await db.query(
-    `SELECT blocked_id FROM player_blocks WHERE tenant_id = $1 AND blocker_id = $2
-     UNION SELECT blocked_id FROM user_blocks WHERE blocker_id = $2`,
+    `SELECT blocked_id AS id, 'here' AS why FROM player_blocks WHERE tenant_id = $1 AND blocker_id = $2
+     UNION ALL SELECT blocked_id, 'social_mine' FROM user_blocks WHERE blocker_id = $2
+     UNION ALL SELECT blocker_id, 'social_theirs' FROM user_blocks WHERE blocked_id = $2`,
     [isId(clubId) ? clubId : null, viewerId],
   );
-  return new Set(rows.map((r) => Number(r.blocked_id)));
+  const of = (why: string) => new Set(rows.filter((r) => r.why === why).map((r) => Number(r.id)));
+  return { all: new Set(rows.map((r) => Number(r.id))), here: of("here"), socialMine: of("social_mine") };
 }
 
 // ── Hiding on the way out ───────────────────────────────────────────────────
@@ -205,8 +240,13 @@ export function hideOnBoard<R extends { playerId: number; avatarUrl: string | nu
   return rows.map((r) => (hidden.has(r.playerId) ? { ...r, avatarUrl: null } : r));
 }
 
-/** A player's card: their photo left out when hidden, and whether this viewer blocked them (so the card offers Unblock). */
-export function hideOnCard<C extends { id: number; avatarUrl: string | null }>(card: C, hidden: ReadonlySet<number>): C & { blocked: boolean } {
-  const blocked = hidden.has(card.id);
-  return { ...card, avatarUrl: blocked ? null : card.avatarUrl, blocked };
+/**
+ * A player's card: their photo left out when hidden; `blocked` when this
+ * viewer blocked them in the club (the card offers Unblock), and
+ * `blockedInSocial` when the viewer blocked them in Social only (the card
+ * says to lift it there).
+ */
+export function hideOnCard<C extends { id: number; avatarUrl: string | null }>(card: C, hidden: Hidden): C & { blocked: boolean; blockedInSocial: boolean } {
+  const blocked = hidden.here.has(card.id);
+  return { ...card, avatarUrl: hidden.all.has(card.id) ? null : card.avatarUrl, blocked, blockedInSocial: !blocked && hidden.socialMine.has(card.id) };
 }

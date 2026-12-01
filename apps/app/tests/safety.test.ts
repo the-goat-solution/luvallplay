@@ -7,7 +7,7 @@ import { format } from "@luvallplay/i18n/format";
 import { en, type AppKey } from "@luvallplay/i18n/app-en";
 import { vi } from "@luvallplay/i18n/app-vi";
 import { CLUB_TARGET_TYPES } from "@luvallplay/core/social";
-import { CLUB_TARGETS, cardItems, challengeItems, pairItems } from "../src/screens/safety/logic.ts";
+import { CLUB_TARGETS, blockedName, cardItems, challengeItems, pairItems } from "../src/screens/safety/logic.ts";
 
 const t = (key: AppKey, vars?: Record<string, string | number>) => format(en[key], vars, "en");
 const chip = (id: number, name: string) => ({ id, name });
@@ -48,6 +48,20 @@ describe("the ··· menus", () => {
     assert.deepEqual(labels(cardItems({ ...card, avatarUrl: null }, t)), ["Block Rua"], "no photo, nothing to report");
     assert.deepEqual(cardItems({ ...card, avatarUrl: null, blocked: true }, t).map((i) => i.ask), [{ kind: "unblock", playerId: 6, name: "Rua" }]);
     assert.deepEqual(cardItems({ ...card, isMe: true }, t), []);
+  });
+
+  test("blocked in the club feed only: no Unblock here (it would lift nothing), the way to lift it in Settings instead", () => {
+    const card = { id: 6, name: "Rua", avatarUrl: null, isMe: false, blocked: false, blockedInSocial: true };
+    const items = cardItems(card, t);
+    assert.deepEqual(labels(items), ["Blocked in the club feed: unblock in Settings"]);
+    assert.deepEqual(items[0].ask, { kind: "social" });
+    // Blocked here as well: Unblock lifts this club's block (the Social one stays, as Social says).
+    assert.deepEqual(labels(cardItems({ ...card, blocked: true }, t)), ["Unblock Rua"]);
+  });
+
+  test("a blocked player nobody can see any more is still listed, as \"a player\"", () => {
+    assert.equal(blockedName({ name: null }, t), "A player");
+    assert.equal(blockedName({ name: "Rua G." }, t), "Rua G.");
   });
 });
 

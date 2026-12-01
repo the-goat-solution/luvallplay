@@ -17,7 +17,7 @@ export async function pointsBoard(player: Player, clubId: number | null, q: Quer
   const sel = selectBoard(q, getClubToday(new Date(), await clubClock()).dateKey);
   // The cached board is everyone's: hidden photos are left out of a copy.
   const [board, hidden] = await Promise.all([cachedBoard(sel.source, sel.period, sel.range.key), hiddenFrom(sql, { clubId, viewerId: player.id })]);
-  const rows = hideOnBoard(board, hidden);
+  const rows = hideOnBoard(board, hidden.all);
   // Someone who hides sees only their own rank (the opt-out is respected).
   let hiddenRank: number | null = null;
   if (!player.leaderboardVisible) {

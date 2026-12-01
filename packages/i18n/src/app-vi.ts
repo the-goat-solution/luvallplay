@@ -614,4 +614,6 @@ export const vi: Messages<AppKey> = {
   sf_settings_body: "Bạn không thấy ghi chú thách đấu, tên cặp hay ảnh của họ trong câu lạc bộ này.",
   sf_blocked_since: "Đã chặn ngày {date}",
   sf_unblock_short: "Bỏ chặn",
+  sf_someone: "Một người chơi",
+  sf_social_blocked: "Đã chặn trong bảng tin câu lạc bộ: bỏ chặn trong Cài đặt",
 };

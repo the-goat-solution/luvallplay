@@ -15,6 +15,8 @@ import {
   formatDollars,
 } from "@/lib/jersey";
 import { getJerseyRegistration, updateJerseyRegistration } from "@/lib/jersey-db";
+import { adminText } from "@/lib/admin-lang";
+import type { AdminKey } from "@luvallplay/i18n/admin";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +29,7 @@ function fail(id: number, message: string): never {
 async function save(id: number, formData: FormData) {
   "use server";
   await requireAdminActor("/admin/jersey");
+  const { t } = await adminText();
   const text = (k: string) => String(formData.get(k) ?? "").trim();
   const firstName = text("firstName");
   const lastName = text("lastName");
@@ -34,10 +37,10 @@ async function save(id: number, formData: FormData) {
   const phone = text("phone");
   const size = text("size");
 
-  if (!firstName || !lastName) fail(id, "First and last name are required.");
-  if (!EMAIL_RE.test(email)) fail(id, "Please enter a valid email address.");
-  if (phone && phone.length < 6) fail(id, "That phone number looks too short. Leave it empty if there isn't one.");
-  if (!(JERSEY_SIZES as readonly string[]).includes(size)) fail(id, "Pick a size.");
+  if (!firstName || !lastName) fail(id, t("jx_err_names"));
+  if (!EMAIL_RE.test(email)) fail(id, t("jx_err_email"));
+  if (phone && phone.length < 6) fail(id, t("jx_err_phone_edit"));
+  if (!(JERSEY_SIZES as readonly string[]).includes(size)) fail(id, t("jx_err_size"));
 
   // The printing option: a name (required if printing) plus an optional
   // number or country.
@@ -48,12 +51,12 @@ async function save(id: number, formData: FormData) {
   let printNumber: number | null = null;
   if (printName && printKind === "number" && numberRaw !== "") {
     const n = Number(numberRaw);
-    if (!Number.isInteger(n) || n < 0 || n > 99) fail(id, "The number must be a whole number from 0 to 99.");
+    if (!Number.isInteger(n) || n < 0 || n > 99) fail(id, t("jx_err_number"));
     printNumber = n;
   }
   const printCountry = printName && printKind === "country" && country ? country.slice(0, PRINT_COUNTRY_MAX) : null;
   if (!printName && (numberRaw !== "" || country)) {
-    fail(id, "A number or country can only be printed with a name. Add the name, or clear both.");
+    fail(id, t("jx_err_print"));
   }
 
   const result = await updateJerseyRegistration(id, {
@@ -70,12 +73,12 @@ async function save(id: number, formData: FormData) {
     fail(
       id,
       result.reason === "duplicate_email"
-        ? "Another live registration already uses that email address."
-        : "That registration no longer exists.",
+        ? t("jx_err_duplicate")
+        : t("jx_err_gone"),
     );
   }
   revalidatePath("/admin/jersey");
-  redirect(`/admin/jersey?toast=${encodeURIComponent(`Saved ${firstName} ${lastName}.`)}`);
+  redirect(`/admin/jersey?toast=${encodeURIComponent(t("jx_done_saved", { name: `${firstName} ${lastName}` }))}`);
 }
 
 const input = {
@@ -96,6 +99,7 @@ export default async function EditJerseyPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ error?: string }>;
 }) {
+  const { t } = await adminText();
   const { id: idRaw } = await params;
   const { error } = await searchParams;
   const id = Number(idRaw);
@@ -108,9 +112,9 @@ export default async function EditJerseyPage({
 
   return (
     <div className={adminStyles.page}>
-      <h1 className={adminStyles.title}>Edit registration {r.refCode ?? "(free entry)"}</h1>
+      <h1 className={adminStyles.title}>{t("jx_edit_title", { code: r.refCode ?? t("jx_free_entry") })}</h1>
       <p className={adminStyles.subtitle}>
-        Status: {r.status}. Registered by {r.firstName} {r.lastName}. The reference code and payment details can&apos;t be changed here.
+        {t("jx_edit_sub", { status: r.status, name: `${r.firstName} ${r.lastName}` })}
       </p>
 
       <form action={save.bind(null, r.id)} style={{ maxWidth: 560 }}>
@@ -122,25 +126,25 @@ export default async function EditJerseyPage({
 
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
           <div style={field}>
-            <label style={label} htmlFor="firstName">First name</label>
+            <label style={label} htmlFor="firstName">{t("jx_f_first")}</label>
             <input id="firstName" name="firstName" required maxLength={80} defaultValue={r.firstName} style={input} />
           </div>
           <div style={field}>
-            <label style={label} htmlFor="lastName">Last name</label>
+            <label style={label} htmlFor="lastName">{t("jx_f_last")}</label>
             <input id="lastName" name="lastName" required maxLength={80} defaultValue={r.lastName} style={input} />
           </div>
         </div>
         <div style={field}>
-          <label style={label} htmlFor="email">Email</label>
+          <label style={label} htmlFor="email">{t("adm_col_email")}</label>
           <input id="email" name="email" type="email" required maxLength={200} defaultValue={r.email} style={input} />
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
           <div style={field}>
-            <label style={label} htmlFor="phone">Phone (optional)</label>
+            <label style={label} htmlFor="phone">{t("jx_f_phone")}</label>
             <input id="phone" name="phone" type="tel" maxLength={30} defaultValue={r.phone} style={input} />
           </div>
           <div style={field}>
-            <label style={label} htmlFor="size">Size</label>
+            <label style={label} htmlFor="size">{t("jx_col_size")}</label>
             <select id="size" name="size" defaultValue={r.size} style={input}>
               {JERSEY_SIZES.map((s) => (
                 <option key={s} value={s}>{s}</option>
@@ -150,46 +154,51 @@ export default async function EditJerseyPage({
         </div>
 
         <fieldset style={{ border: "1px solid #e3e3e3", borderRadius: 8, padding: "12px 14px", margin: "6px 0 16px" }}>
-          <legend style={{ fontSize: 13, fontWeight: 600, padding: "0 6px" }}>Printing on the back (+{formatDollars(PRINT_CENTS)})</legend>
+          <legend style={{ fontSize: 13, fontWeight: 600, padding: "0 6px" }}>{t("jx_print", { price: formatDollars(PRINT_CENTS) })}</legend>
           <div style={field}>
-            <label style={label} htmlFor="printName">Name (leave empty for no printing)</label>
+            <label style={label} htmlFor="printName">{t("jx_f_print_name")}</label>
             <input id="printName" name="printName" maxLength={PRINT_NAME_MAX} defaultValue={r.printName ?? ""} style={input} />
           </div>
           <div style={{ display: "flex", gap: 16, marginBottom: 10, fontSize: 14 }}>
-            <label><input type="radio" name="printKind" value="number" defaultChecked={kind === "number"} /> Number</label>
-            <label><input type="radio" name="printKind" value="country" defaultChecked={kind === "country"} /> Country</label>
+            <label><input type="radio" name="printKind" value="number" defaultChecked={kind === "number"} /> {t("jx_number")}</label>
+            <label><input type="radio" name="printKind" value="country" defaultChecked={kind === "country"} /> {t("jx_country")}</label>
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
             <div>
-              <label style={label} htmlFor="printNumber">Number (0–99)</label>
+              <label style={label} htmlFor="printNumber">{t("jx_f_number")}</label>
               <input id="printNumber" name="printNumber" type="number" min={0} max={99} defaultValue={r.printNumber ?? ""} style={input} />
             </div>
             <div>
-              <label style={label} htmlFor="printCountry">Country</label>
+              <label style={label} htmlFor="printCountry">{t("jx_country")}</label>
               <input id="printCountry" name="printCountry" maxLength={PRINT_COUNTRY_MAX} defaultValue={r.printCountry ?? ""} style={input} />
             </div>
           </div>
         </fieldset>
 
         <p style={{ fontSize: 13, color: "#666", margin: "0 0 16px" }}>
-          {r.paidBy === "free" ? "This is a free entry: no code and no payment, whatever the printing option." : null}
-          {r.paidBy === "free" ? null : <>Price follows the printing option: {formatDollars(base)}{r.earlyBird ? " (early bird)" : ""} without printing,{" "}
-          {formatDollars(base + PRINT_CENTS)} with printing. Currently {formatDollars(r.priceCents)}
-          {r.status === "paid" && r.paidCents !== null ? `; ${formatDollars(r.paidCents)} already paid` : ""}.</>}
+          {r.paidBy === "free" ? t("jx_free_note") : null}
+          {r.paidBy === "free"
+            ? null
+            : t("jx_price_note", {
+                base: `${formatDollars(base)}${r.earlyBird ? ` (${t("jx_early_bird").toLowerCase()})` : ""}`,
+                withPrint: formatDollars(base + PRINT_CENTS),
+                now: formatDollars(r.priceCents),
+                paid: r.status === "paid" && r.paidCents !== null ? t("jx_already_paid", { amount: formatDollars(r.paidCents) }) : "",
+              })}
         </p>
 
         <div style={{ display: "flex", gap: 10 }}>
           <SubmitButton
-            loadingText="Saving…"
+            loadingText={t("common_saving")}
             style={{ padding: "8px 16px", borderRadius: 6, border: "1px solid var(--primary, #1a2a4a)", background: "var(--primary, #1a2a4a)", color: "var(--on-primary, #fff)", fontSize: 14 }}
           >
-            Save changes
+            {t("jx_save_changes")}
           </SubmitButton>
           <Link
             href="/admin/jersey"
             style={{ padding: "8px 16px", borderRadius: 6, border: "1px solid #ccc", background: "#fff", color: "#333", fontSize: 14, textDecoration: "none" }}
           >
-            Cancel
+            {t("common_cancel")}
           </Link>
         </div>
       </form>

@@ -9,6 +9,8 @@ import { currentAdmin, db } from "@/lib/admin-access";
 import { requireFreshAdminActor } from "@/lib/admin-step-up";
 import { recordAdminAction, type AuditOutcome } from "@/lib/admin-audit";
 import { listClubModules, setClubModule, setModuleLock, type ModuleRow } from "@/lib/club-modules";
+import { adminText } from "@/lib/admin-lang";
+import type { AdminKey } from "@luvallplay/i18n/admin";
 
 // Admin → Settings → Modules (build plan §6.2.3; Phase 3 step 5).
 //
@@ -27,12 +29,12 @@ export const dynamic = "force-dynamic";
 
 const PATH = "/admin/settings/modules";
 
-const GROUP_TITLE: Record<ModuleGroup, string> = {
-  core: "Core (always on)",
-  run: "Run your club",
-  money: "Money",
-  engage: "Engage players",
-  global: "Global",
+const GROUP_TITLE: Record<ModuleGroup, AdminKey> = {
+  core: "mod_group_core",
+  run: "mod_group_run",
+  money: "mod_group_money",
+  engage: "mod_group_engage",
+  global: "mod_group_global",
 };
 const GROUP_ORDER: ModuleGroup[] = ["core", "run", "money", "engage", "global"];
 
@@ -48,9 +50,10 @@ async function switchModule(formData: FormData) {
   const moduleId = String(formData.get("moduleId") ?? "");
   // A sensitive action: needs a code entered in the last five minutes (H8).
   const { ctx } = await requireFreshAdminActor(PATH, "module.switch", `module:${moduleId}`);
-  if (!canManageAdmins(ctx.access)) back("toastError", "Only owners can switch modules.");
+  const { t, lang } = await adminText();
+  if (!canManageAdmins(ctx.access)) back("toastError", t("mod_err_owners"));
   const on = formData.get("on") === "1";
-  const name = MODULES.find((m) => m.id === moduleId)?.name.en ?? moduleId;
+  const name = MODULES.find((m) => m.id === moduleId)?.name[lang] ?? moduleId;
   // The switch's own audit row, with what happened (the proxy's row only says someone tried).
   const record = (outcome: AuditOutcome, extra: { reason?: string; changed?: boolean } = {}) =>
     recordAdminAction(ctx, { action: "module.switch", target: `module:${moduleId}`, outcome, reason: extra.reason, meta: { on, ...(extra.changed === undefined ? {} : { changed: extra.changed }) } });
@@ -67,12 +70,12 @@ async function switchModule(formData: FormData) {
       back("toastError", result.reason);
     }
     await record("ok", { changed: result.changed });
-    message = result.changed ? `${name} is now ${on ? "on" : "off"}.${on ? "" : " Its data is kept."}` : "No change.";
+    message = result.changed ? t(on ? "mod_now_on" : "mod_now_off", { name }) : t("mod_no_change");
   } catch (err) {
     if (err && typeof err === "object" && "digest" in err) throw err; // redirect()
     console.error("[admin] module switch failed:", err);
     await record("failed");
-    back("toastError", "Something went wrong. Nothing was changed.");
+    back("toastError", t("adm_err_generic"));
   }
   back("toast", message);
 }
@@ -82,10 +85,11 @@ async function lockModule(formData: FormData) {
   "use server";
   const moduleId = String(formData.get("moduleId") ?? "");
   const { ctx } = await requireFreshAdminActor(PATH, "module.lock", `module:${moduleId}`);
-  if (!ctx.access.platformAdmin) back("toastError", "Only Luvallplay staff can lock a module.");
+  const { t, lang } = await adminText();
+  if (!ctx.access.platformAdmin) back("toastError", t("mod_err_staff"));
   const raw = String(formData.get("lock") ?? "");
   const lock = raw === "on" || raw === "off" ? raw : null;
-  const name = MODULES.find((m) => m.id === moduleId)?.name.en ?? moduleId;
+  const name = MODULES.find((m) => m.id === moduleId)?.name[lang] ?? moduleId;
   const record = (outcome: AuditOutcome, extra: { reason?: string; changed?: boolean } = {}) =>
     recordAdminAction(ctx, { action: "module.lock", target: `module:${moduleId}`, outcome, reason: extra.reason, meta: { lock: lock ?? "unlocked", ...(extra.changed === undefined ? {} : { changed: extra.changed }) } });
   let message: string;
@@ -96,17 +100,18 @@ async function lockModule(formData: FormData) {
       back("toastError", result.reason);
     }
     await record("ok", { changed: result.changed });
-    message = !result.changed ? "No change." : lock ? `${name} is locked ${lock}.` : `${name} is unlocked.`;
+    message = !result.changed ? t("mod_no_change") : lock ? t(lock === "on" ? "mod_locked_on" : "mod_locked_off", { name }) : t("mod_unlocked", { name });
   } catch (err) {
     if (err && typeof err === "object" && "digest" in err) throw err; // redirect()
     console.error("[admin] module lock failed:", err);
     await record("failed");
-    back("toastError", "Something went wrong. Nothing was changed.");
+    back("toastError", t("adm_err_generic"));
   }
   back("toast", message);
 }
 
 export default async function ModulesPage() {
+  const { t, lang } = await adminText();
   const ctx = await currentAdmin();
   const canSwitch = ctx?.kind === "player" && canManageAdmins(ctx.access);
   const isStaff = ctx?.kind === "player" && ctx.access.platformAdmin;
@@ -116,18 +121,18 @@ export default async function ModulesPage() {
   return (
     <div className={adminStyles.page}>
       <PageHeader
-        title="Modules"
-        subtitle="What the club has switched on. Switching a module off hides its pages, stops its scheduled jobs and keeps its data; switching it back on brings everything back."
+        title={t("mod_title")}
+        subtitle={t("mod_subtitle")}
       />
-      {!rows && <Notice>The club&apos;s modules can&apos;t be read right now, so every module counts as on.</Notice>}
-      {rows && !canSwitch && <Notice>Only owners (and platform admins) can switch modules. You can see the list.</Notice>}
+      {!rows && <Notice>{t("mod_unreadable")}</Notice>}
+      {rows && !canSwitch && <Notice>{t("mod_readonly")}</Notice>}
 
       {GROUP_ORDER.map((group) => {
         // A module the platform keeps hidden isn't offered to clubs yet.
         const modules = MODULES.filter((m) => m.group === group && m.availability !== "hidden");
         if (modules.length === 0) return null;
         return (
-          <Section key={group} title={GROUP_TITLE[group]}>
+          <Section key={group} title={t(GROUP_TITLE[group])}>
             <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 10 }}>
               {modules.map((m) => {
                 const s = state.get(m.id);
@@ -136,10 +141,10 @@ export default async function ModulesPage() {
                 return (
                   <li key={m.id} style={{ display: "flex", gap: 12, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}>
                     <span style={{ display: "inline-flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                      <strong>{m.name.en}</strong>
-                      <Badge tone={on ? "good" : "default"}>{on ? "on" : "off"}</Badge>
-                      {s?.locked && <Badge>locked by Luvallplay{s.lockReason ? `: ${s.lockReason}` : ""}</Badge>}
-                      {m.requires?.length ? <small>needs {m.requires.map((d) => MODULES.find((x) => x.id === d)?.name.en ?? d).join(", ")}</small> : null}
+                      <strong>{m.name[lang]}</strong>
+                      <Badge tone={on ? "good" : "default"}>{on ? t("mod_on") : t("mod_off")}</Badge>
+                      {s?.locked && <Badge>{t("mod_locked_by")}{s.lockReason ? `: ${s.lockReason}` : ""}</Badge>}
+                      {m.requires?.length ? <small>{t("mod_needs", { list: m.requires.map((d) => MODULES.find((x) => x.id === d)?.name[lang] ?? d).join(", ") })}</small> : null}
                     </span>
                     {rows && isStaff && !m.core && (
                       <form action={lockModule} style={{ display: "inline-flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
@@ -148,15 +153,15 @@ export default async function ModulesPage() {
                           <input type="hidden" name="lock" value="" />
                         ) : (
                           <>
-                            <select name="lock" defaultValue="off" aria-label={`Lock ${m.name.en}`} className={kit.input}>
-                              <option value="off">Lock off</option>
-                              <option value="on">Lock on</option>
+                            <select name="lock" defaultValue="off" aria-label={t("mod_lock_aria", { name: m.name[lang] })} className={kit.input}>
+                              <option value="off">{t("mod_lock_off")}</option>
+                              <option value="on">{t("mod_lock_on")}</option>
                             </select>
-                            <input name="reason" placeholder="Why (owners see this)" maxLength={200} required className={kit.input} />
+                            <input name="reason" placeholder={t("mod_lock_why")} maxLength={200} required className={kit.input} />
                           </>
                         )}
-                        <SubmitButton loadingText="Saving…" className={kit.btn}>
-                          {s?.locked ? "Unlock" : "Lock"}
+                        <SubmitButton loadingText={t("common_saving")} className={kit.btn}>
+                          {s?.locked ? t("mod_unlock") : t("mod_lock")}
                         </SubmitButton>
                       </form>
                     )}
@@ -164,8 +169,8 @@ export default async function ModulesPage() {
                       <form action={switchModule}>
                         <input type="hidden" name="moduleId" value={m.id} />
                         <input type="hidden" name="on" value={on ? "0" : "1"} />
-                        <SubmitButton loadingText="Saving…" className={kit.btn}>
-                          {on ? "Switch off" : "Switch on"}
+                        <SubmitButton loadingText={t("common_saving")} className={kit.btn}>
+                          {on ? t("mod_switch_off") : t("mod_switch_on")}
                         </SubmitButton>
                       </form>
                     )}

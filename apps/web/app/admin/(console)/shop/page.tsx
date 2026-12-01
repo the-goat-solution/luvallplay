@@ -29,6 +29,10 @@ import { clubMajor, clubMinor, clubMoney, clubCurrencyLower } from "@/lib/money"
 import { recordAdminAction, type AuditOutcome } from "@/lib/admin-audit";
 import { requireFreshAdminActor } from "@/lib/admin-step-up";
 import { shopDescription } from "@/lib/club-brand";
+import { adminText } from "@/lib/admin-lang";
+import type { AdminKey } from "@luvallplay/i18n/admin";
+
+type T = Awaited<ReturnType<typeof adminText>>["t"];
 
 export const dynamic = "force-dynamic";
 
@@ -63,17 +67,18 @@ async function recordCashInStripe(order: Order): Promise<string | null> {
 async function cashCollected(orderId: number) {
   "use server";
   await requireAdminActor("/admin/shop");
+  const { t } = await adminText();
   const order = await getOrder(orderId);
-  if (!order || order.status !== "reserved_cash") back("toastError", "That reservation isn't waiting for cash any more.");
+  if (!order || order.status !== "reserved_cash") back("toastError", t("shop_err_not_cash"));
   let invoiceId: string | null = null;
   try {
     invoiceId = await recordCashInStripe(order);
   } catch (err) {
-    back("toastError", `Couldn't record the cash in Stripe: ${(err as Error).message}`);
+    back("toastError", t("shop_err_stripe_cash", { error: (err as Error).message }));
   }
   await markCashPaidAndCollected(orderId, invoiceId);
   revalidatePath("/admin/shop");
-  back("toast", `Order #${orderId}: cash received and handed over.`);
+  back("toast", t("shop_done_cash", { id: orderId }));
 }
 
 async function collected(orderId: number) {
@@ -81,7 +86,8 @@ async function collected(orderId: number) {
   await requireAdminActor("/admin/shop");
   await markCollected(orderId);
   revalidatePath("/admin/shop");
-  back("toast", `Order #${orderId} handed over.`);
+  const { t } = await adminText();
+  back("toast", t("shop_done_collected", { id: orderId }));
 }
 
 async function cancel(orderId: number) {
@@ -89,37 +95,40 @@ async function cancel(orderId: number) {
   await requireAdminActor("/admin/shop");
   const ok = await cancelOrder(orderId);
   revalidatePath("/admin/shop");
-  if (!ok) back("toastError", "Only unpaid reservations can be cancelled. Use Refund for paid orders.");
-  back("toast", `Reservation #${orderId} cancelled; the item is back in stock.`);
+  const { t } = await adminText();
+  if (!ok) back("toastError", t("shop_err_cancel"));
+  back("toast", t("shop_done_cancel", { id: orderId }));
 }
 
 async function refund(orderId: number) {
   "use server";
   // A refund needs a code entered in the last five minutes (H8), and leaves its own audit row (H7).
   const { ctx } = await requireFreshAdminActor("/admin/shop", "shop.refund", `order:${orderId}`);
+  const { t } = await adminText();
   const record = (outcome: AuditOutcome, reason?: string) => recordAdminAction(ctx, { action: "shop.refund", target: `order:${orderId}`, outcome, reason });
   const order = await getOrder(orderId);
   if (!order || !order.stripePaymentIntentId) {
     await record("refused", "not a card order");
-    back("toastError", "Only card orders can be refunded here. Refund cash in person.");
+    back("toastError", t("shop_err_card_only"));
   }
   try {
     await getStripe().refunds.create({ payment_intent: order.stripePaymentIntentId });
   } catch (err) {
     await record("failed", "the payment provider refused the refund");
-    back("toastError", `Stripe refund failed: ${(err as Error).message}`);
+    back("toastError", t("shop_err_refund", { error: (err as Error).message }));
   }
   await markRefunded(orderId);
   await record("ok");
   revalidatePath("/admin/shop");
-  back("toast", `Order #${orderId} refunded.`);
+  back("toast", t("shop_done_refund", { id: orderId }));
 }
 
 async function saveStock(productId: number, formData: FormData) {
   "use server";
   await requireFreshAdminActor("/admin/shop", "shop.stock_saved", `product:${productId}`);
+  const { t } = await adminText();
   const product = await getProduct(productId);
-  if (!product) back("toastError", "Product not found.", "", "products");
+  if (!product) back("toastError", t("shop_err_no_product"), "", "products");
   let changed = 0;
   for (const v of product.variants) {
     const raw = formData.get(`stock_${v.id}`);
@@ -133,15 +142,16 @@ async function saveStock(productId: number, formData: FormData) {
   }
   revalidatePath("/admin/shop");
   revalidatePath("/profile");
-  back("toast", changed ? `Stock updated (${changed} size${changed === 1 ? "" : "s"}).` : "No stock changes.", "", "products");
+  back("toast", changed ? t(changed === 1 ? "shop_stock_one" : "shop_stock_many", { n: changed }) : t("shop_stock_none"), "", "products");
 }
 
 async function saveProductAction(productId: number | null, formData: FormData) {
   "use server";
   await requireFreshAdminActor("/admin/shop", "shop.product_saved", `product:${productId ?? "new"}`);
+  const { t } = await adminText();
   const nameEn = String(formData.get("nameEn") ?? "").trim();
   const price = Number(formData.get("price"));
-  if (!nameEn || !Number.isFinite(price) || price <= 0) back("toastError", "A name and a price are needed.", "", "products");
+  if (!nameEn || !Number.isFinite(price) || price <= 0) back("toastError", t("shop_err_name_price"), "", "products");
   const existing = productId ? await getProduct(productId) : null;
   let images = String(formData.get("images") ?? "")
     .split("\n")
@@ -170,14 +180,15 @@ async function saveProductAction(productId: number | null, formData: FormData) {
   });
   revalidatePath("/admin/shop");
   revalidatePath("/profile");
-  back("toast", productId ? "Product saved." : "Product added. Enter its stock below.", `#product-${id}`, "products");
+  back("toast", t(productId ? "shop_product_saved" : "shop_product_added"), `#product-${id}`, "products");
 }
 
 async function uploadSizeChart(productId: number, fit: "men" | "women", formData: FormData) {
   "use server";
   await requireAdminActor("/admin/shop");
+  const { t } = await adminText();
   const file = formData.get("chart");
-  if (!(file instanceof File) || file.size === 0) back("toastError", "Choose an image first.", "", "products");
+  if (!(file instanceof File) || file.size === 0) back("toastError", t("shop_err_choose_image"), "", "products");
   let url: string;
   try {
     url = await uploadPublicImage(file, `size-charts/${productId}`);
@@ -186,7 +197,7 @@ async function uploadSizeChart(productId: number, fit: "men" | "women", formData
   }
   await setSizeChart(productId, fit, url);
   revalidatePath("/admin/shop");
-  back("toast", `${fit === "men" ? "Men's" : "Women's"} size chart uploaded.`, "", "products");
+  back("toast", t(fit === "men" ? "shop_chart_men_up" : "shop_chart_women_up"), "", "products");
 }
 
 async function removeSizeChart(productId: number, fit: "men" | "women") {
@@ -194,21 +205,22 @@ async function removeSizeChart(productId: number, fit: "men" | "women") {
   await requireAdminActor("/admin/shop");
   await setSizeChart(productId, fit, null);
   revalidatePath("/admin/shop");
-  back("toast", "Size chart removed.", "", "products");
+  const { t } = await adminText();
+  back("toast", t("shop_chart_removed"), "", "products");
 }
 
-const STATUS: Record<string, { label: string; tone: BadgeTone }> = {
-  reserved_cash: { label: "Pay cash at pickup", tone: "warn" },
-  paid: { label: "Paid by card, to hand over", tone: "good" },
-  collected: { label: "Collected", tone: "default" },
-  cancelled: { label: "Cancelled", tone: "default" },
-  expired: { label: "Reservation expired", tone: "default" },
-  refunded: { label: "Refunded", tone: "bad" },
+const STATUS: Record<string, { label: AdminKey; tone: BadgeTone }> = {
+  reserved_cash: { label: "shop_st_reserved_cash", tone: "warn" },
+  paid: { label: "shop_st_paid", tone: "good" },
+  collected: { label: "shop_st_collected", tone: "default" },
+  cancelled: { label: "shop_st_cancelled", tone: "default" },
+  expired: { label: "shop_st_expired", tone: "default" },
+  refunded: { label: "shop_st_refunded", tone: "bad" },
 };
 
-function StockGrid({ product }: { product: Product }) {
+function StockGrid({ product, t }: { product: Product; t: T }) {
   const fits: string[] = product.hasFit ? [...FITS] : ["unisex"];
-  const sizes: string[] = product.hasSizes ? [...SIZES] : ["One size"];
+  const sizes: string[] = product.hasSizes ? [...SIZES] : [t("shop_one_size")];
   const find = (fit: string, size: string) => product.variants.find((v) => v.fit === fit && v.size === size);
   return (
     <form action={saveStock.bind(null, product.id)}>
@@ -227,7 +239,7 @@ function StockGrid({ product }: { product: Product }) {
           <tbody>
             {fits.map((fit) => (
               <tr key={fit} style={{ borderTop: "1px solid #eee" }}>
-                <th style={{ padding: "6px 8px", textAlign: "left" }}>{fit === "men" ? "Men's" : fit === "women" ? "Women's" : "Stock"}</th>
+                <th style={{ padding: "6px 8px", textAlign: "left" }}>{fit === "men" ? t("shop_mens") : fit === "women" ? t("shop_womens") : t("shop_stock")}</th>
                 {sizes.map((size) => {
                   const v = find(fit, size);
                   if (!v) return <td key={size} style={{ padding: "6px 8px" }} />;
@@ -241,11 +253,11 @@ function StockGrid({ product }: { product: Product }) {
                         defaultValue={v.stock}
                         inputMode="numeric"
                         className={kit.input} style={{ width: 64, textAlign: "center" }}
-                        aria-label={`${fit} ${size} stock`}
+                        aria-label={t("shop_stock_aria", { fit: fit === "men" ? t("shop_mens") : fit === "women" ? t("shop_womens") : t("shop_stock"), size })}
                       />
                       <div style={{ fontSize: 11, color: "#888", marginTop: 3, whiteSpace: "nowrap" }}>
-                        {v.reserved > 0 ? `${v.reserved} reserved · ` : ""}
-                        {v.sold} sold
+                        {v.reserved > 0 ? `${t("shop_n_reserved", { n: v.reserved })} · ` : ""}
+                        {t("shop_n_sold", { n: v.sold })}
                       </div>
                     </td>
                   );
@@ -256,55 +268,55 @@ function StockGrid({ product }: { product: Product }) {
         </table>
       </div>
       <p style={{ color: "#888", fontSize: 12, margin: "6px 0 10px" }}>
-        Stock = units on hand, not yet sold. “Reserved” units are held for a checkout or a cash reservation and can&apos;t be removed. Orange = 2 or fewer left.
+        {t("shop_stock_note")}
       </p>
-      <SubmitButton loadingText="Saving…" className={kit.btn}>
-        Save stock
+      <SubmitButton loadingText={t("common_saving")} className={kit.btn}>
+        {t("shop_save_stock")}
       </SubmitButton>
     </form>
   );
 }
 
-function ProductForm({ product }: { product: Product | null }) {
+function ProductForm({ product, t }: { product: Product | null; t: T }) {
   return (
     <form action={saveProductAction.bind(null, product?.id ?? null)} style={{ display: "grid", gap: 8, maxWidth: 640 }}>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-        <input name="nameEn" defaultValue={product?.nameEn} placeholder="Name (English)" required className={kit.input} />
-        <input name="nameVi" defaultValue={product?.nameVi} placeholder="Name (Vietnamese)" className={kit.input} />
+        <input name="nameEn" defaultValue={product?.nameEn} placeholder={t("set_f_name_en")} required className={kit.input} />
+        <input name="nameVi" defaultValue={product?.nameVi} placeholder={t("set_f_name_vi")} className={kit.input} />
       </div>
-      <textarea name="descEn" defaultValue={product?.descEn} placeholder="Description (English)" rows={3} className={kit.input} style={{ fontFamily: "inherit" }} />
-      <textarea name="descVi" defaultValue={product?.descVi} placeholder="Description (Vietnamese)" rows={3} className={kit.input} style={{ fontFamily: "inherit" }} />
+      <textarea name="descEn" defaultValue={product?.descEn} placeholder={t("set_f_desc_en")} rows={3} className={kit.input} style={{ fontFamily: "inherit" }} />
+      <textarea name="descVi" defaultValue={product?.descVi} placeholder={t("set_f_desc_vi")} rows={3} className={kit.input} style={{ fontFamily: "inherit" }} />
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center", fontSize: 13 }}>
         <label>
-          Price $ <input name="price" type="number" step="0.01" min="0.5" defaultValue={product ? clubMajor(product.priceCents) : ""} required className={kit.input} style={{ width: 90 }} />
+          {t("shop_price")} <input name="price" type="number" step="0.01" min="0.5" defaultValue={product ? clubMajor(product.priceCents) : ""} required className={kit.input} style={{ width: 90 }} />
         </label>
         <label>
-          Display order <input name="sort" type="number" defaultValue={product?.sort ?? 0} className={kit.input} style={{ width: 60 }} />
+          {t("shop_display_order")} <input name="sort" type="number" defaultValue={product?.sort ?? 0} className={kit.input} style={{ width: 60 }} />
         </label>
         <label>
-          <input name="hasFit" type="checkbox" defaultChecked={product?.hasFit ?? true} /> Men&apos;s / Women&apos;s
+          <input name="hasFit" type="checkbox" defaultChecked={product?.hasFit ?? true} /> {t("shop_has_fit")}
         </label>
         <label>
-          <input name="hasSizes" type="checkbox" defaultChecked={product?.hasSizes ?? true} /> Sizes S–3XL
+          <input name="hasSizes" type="checkbox" defaultChecked={product?.hasSizes ?? true} /> {t("shop_has_sizes")}
         </label>
         <label>
-          <input name="active" type="checkbox" defaultChecked={product?.active ?? true} /> On sale
+          <input name="active" type="checkbox" defaultChecked={product?.active ?? true} /> {t("shop_on_sale")}
         </label>
       </div>
       <label style={{ fontSize: 13 }}>
-        Photos (one URL per line, first is the main photo)
+        {t("shop_photos")}
         <textarea name="images" defaultValue={product?.images.join("\n")} rows={3} className={kit.input} style={{ width: "100%", fontFamily: "monospace", fontSize: 12 }} />
       </label>
       {publicBlobConfigured() ? (
         <label style={{ fontSize: 13 }}>
-          Add a photo: <input name="upload" type="file" accept="image/*" />
+          {t("shop_add_photo")} <input name="upload" type="file" accept="image/*" />
         </label>
       ) : (
-        <p style={{ fontSize: 12, color: "#888", margin: 0 }}>Photo uploads need the public Blob store (connected with the prefix PHOTO); until then paste image URLs.</p>
+        <p style={{ fontSize: 12, color: "#888", margin: 0 }}>{t("shop_uploads_off")}</p>
       )}
       <div>
-        <SubmitButton loadingText="Saving…" className={kit.btn}>
-          {product ? "Save product" : "Add product"}
+        <SubmitButton loadingText={t("common_saving")} className={kit.btn}>
+          {product ? t("shop_save_product") : t("shop_add_product")}
         </SubmitButton>
       </div>
     </form>
@@ -313,13 +325,14 @@ function ProductForm({ product }: { product: Product | null }) {
 
 export default async function ShopAdminPage({ searchParams }: { searchParams: Promise<{ tab?: string; orders?: string; edit?: string }> }) {
   const { tab: tabParam, orders: rawFilter, edit } = await searchParams;
+  const { t } = await adminText();
   const filter = rawFilter === "collected" || rawFilter === "all" ? rawFilter : "open";
   const tab = tabParam === "products" || edit ? "products" : "orders";
   if (!process.env.POSTGRES_URL) {
     return (
       <div className={adminStyles.page}>
-        <PageHeader title="Shop" />
-        <EmptyState>Database is not configured.</EmptyState>
+        <PageHeader title={t("nav_shop")} />
+        <EmptyState>{t("play_no_db")}</EmptyState>
       </div>
     );
   }
@@ -329,44 +342,44 @@ export default async function ShopAdminPage({ searchParams }: { searchParams: Pr
   return (
     <div className={adminStyles.page}>
       <PageHeader
-        title="Shop"
-        subtitle="The club jersey and merchandise, sold in the Membership tab of the player profile. Players pay by card online, or reserve and pay cash at a play day."
+        title={t("nav_shop")}
+        subtitle={t("shop_subtitle")}
         actions={
           tab === "orders" ? (
             <a href={`/api/admin/shop/export?orders=${filter}`} className={kit.btnSecondary}>
-              ⤓ Export to Excel
+              {t("fin_export")}
             </a>
           ) : (
             <AdminLink href="/admin/shop?tab=products&edit=new#new" className={kit.btn}>
-              ＋ Add a product
+              {t("shop_add_a_product")}
             </AdminLink>
           )
         }
       />
       <Tabs
-        label="Shop"
+        label={t("nav_shop")}
         current={tab}
         items={[
-          { key: "orders", label: "Orders", href: "/admin/shop", count: toHandOver.length },
-          { key: "products", label: "Products", href: "/admin/shop?tab=products", count: products.length },
+          { key: "orders", label: t("shop_tab_orders"), href: "/admin/shop", count: toHandOver.length },
+          { key: "products", label: t("shop_tab_products"), href: "/admin/shop?tab=products", count: products.length },
         ]}
       />
 
       {tab === "orders" && (
         <>
-          <nav className={kit.rowActions} aria-label="Orders" style={{ marginBottom: 12 }}>
+          <nav className={kit.rowActions} aria-label={t("shop_tab_orders")} style={{ marginBottom: 12 }}>
             {(["open", "collected", "all"] as const).map((f) => (
               <AdminLink key={f} href={f === "open" ? "/admin/shop" : `/admin/shop?orders=${f}`} current={f === filter} className={f === filter ? kit.btn : kit.btnSecondary}>
-                {f === "open" ? "To hand over" : f === "collected" ? "Collected" : "All"}
+                {f === "open" ? t("shop_f_open") : f === "collected" ? t("shop_st_collected") : t("shop_f_all")}
               </AdminLink>
             ))}
           </nav>
           {orders.length === 0 ? (
-            <EmptyState>{filter === "open" ? "Nothing to hand over." : "No orders here."}</EmptyState>
+            <EmptyState>{filter === "open" ? t("shop_none_open") : t("shop_none")}</EmptyState>
           ) : (
             <div style={{ display: "grid", gap: 8 }}>
               {orders.map((o) => {
-                const st = STATUS[o.status] ?? { label: o.status, tone: "default" as BadgeTone };
+                const st = STATUS[o.status] ? { label: t(STATUS[o.status].label), tone: STATUS[o.status].tone } : { label: o.status, tone: "default" as BadgeTone };
                 return (
                   <div key={o.id} className={kit.section} style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", marginBottom: 0 }}>
                     <div style={{ flex: "1 1 260px", minWidth: 0 }}>
@@ -377,9 +390,9 @@ export default async function ShopAdminPage({ searchParams }: { searchParams: Pr
                         {o.items.map((i) => i.label).join(", ")} · {money(o.totalCents)}
                       </div>
                       <div className={kit.muted} style={{ marginTop: 2 }}>
-                        Ordered {formatNz(o.createdAt, true)}
-                        {o.status === "reserved_cash" && o.holdExpiresAt ? ` · reserved until ${formatNz(o.holdExpiresAt, true)}` : ""}
-                        {o.collectedAt ? ` · collected ${formatNz(o.collectedAt)}` : ""}
+                        {t("shop_ordered", { when: formatNz(o.createdAt, true) })}
+                        {o.status === "reserved_cash" && o.holdExpiresAt ? ` · ${t("shop_reserved_until", { when: formatNz(o.holdExpiresAt, true) })}` : ""}
+                        {o.collectedAt ? ` · ${t("shop_collected_on", { when: formatNz(o.collectedAt) })}` : ""}
                       </div>
                     </div>
                     <div className={kit.rowActions}>
@@ -388,30 +401,30 @@ export default async function ShopAdminPage({ searchParams }: { searchParams: Pr
                           <form action={cashCollected.bind(null, o.id)}>
                             <SubmitButton
                               className={kit.btn}
-                              loadingText="Saving…"
-                              confirmMessage={`Took ${money(o.totalCents)} cash from ${o.name || o.email} and handed the item over?`}
+                              loadingText={t("common_saving")}
+                              confirmMessage={t("shop_confirm_cash", { amount: money(o.totalCents), who: o.name || o.email })}
                             >
-                              Took cash and handed over
+                              {t("shop_took_cash")}
                             </SubmitButton>
                           </form>
                           <form action={cancel.bind(null, o.id)}>
-                            <SubmitButton className={kit.btnSecondary} loadingText="Cancelling…" confirmMessage="Cancel this reservation and put the item back in stock?">
-                              Cancel reservation
+                            <SubmitButton className={kit.btnSecondary} loadingText={t("shop_cancelling")} confirmMessage={t("shop_confirm_cancel")}>
+                              {t("shop_cancel_reservation")}
                             </SubmitButton>
                           </form>
                         </>
                       )}
                       {o.status === "paid" && (
                         <form action={collected.bind(null, o.id)}>
-                          <SubmitButton className={kit.btn} loadingText="Saving…" confirmMessage={`Handed the item over to ${o.name || o.email}?`}>
-                            Handed over
+                          <SubmitButton className={kit.btn} loadingText={t("common_saving")} confirmMessage={t("shop_confirm_handed", { who: o.name || o.email })}>
+                            {t("shop_handed_over")}
                           </SubmitButton>
                         </form>
                       )}
                       {(o.status === "paid" || o.status === "collected") && o.method === "card" && (
                         <form action={refund.bind(null, o.id)}>
-                          <SubmitButton className={kit.btnDanger} loadingText="Refunding…" confirmMessage={`Refund ${money(o.totalCents)} to ${o.name || o.email}'s card?`}>
-                            Refund
+                          <SubmitButton className={kit.btnDanger} loadingText={t("shop_refunding")} confirmMessage={t("shop_confirm_refund", { amount: money(o.totalCents), who: o.name || o.email })}>
+                            {t("shop_refund")}
                           </SubmitButton>
                         </form>
                       )}
@@ -428,67 +441,67 @@ export default async function ShopAdminPage({ searchParams }: { searchParams: Pr
         <>
           {editing === "new" && (
             <section className={kit.section} id="new">
-              <h2 className={kit.sectionTitle}>New product</h2>
-              <ProductForm product={null} />
+              <h2 className={kit.sectionTitle}>{t("shop_new_product")}</h2>
+              <ProductForm product={null} t={t} />
             </section>
           )}
-          {products.length === 0 && editing !== "new" ? <EmptyState>No products yet. Use “Add a product”.</EmptyState> : null}
+          {products.length === 0 && editing !== "new" ? <EmptyState>{t("shop_no_products")}</EmptyState> : null}
           {products.map((p) => (
             <section key={p.id} id={`product-${p.id}`} className={kit.section}>
               <div style={{ display: "flex", gap: 14, alignItems: "flex-start", flexWrap: "wrap" }}>
                 {p.images[0] && <img src={p.images[0]} alt="" width={96} height={96} style={{ objectFit: "cover", borderRadius: 8, background: "#eee" }} />}
                 <div style={{ flex: 1, minWidth: 200 }}>
                   <h2 className={kit.sectionTitle} style={{ marginBottom: 4 }}>
-                    {p.nameEn} {!p.active && <Badge>Not on sale</Badge>} {p.active && p.available === 0 && <Badge tone="bad">Sold out: hidden from players</Badge>}
+                    {p.nameEn} {!p.active && <Badge>{t("shop_not_on_sale")}</Badge>} {p.active && p.available === 0 && <Badge tone="bad">{t("shop_sold_out")}</Badge>}
                   </h2>
                   <div className={kit.muted} style={{ fontSize: 13 }}>
-                    {money(p.priceCents)} · {p.available} available · {p.variants.reduce((sum, v) => sum + v.sold, 0)} sold
+                    {money(p.priceCents)} · {t("shop_n_available", { n: p.available })} · {t("shop_n_sold", { n: p.variants.reduce((sum, v) => sum + v.sold, 0) })}
                   </div>
                   <AdminLink
                     href={editing === p.id ? "/admin/shop?tab=products" : `/admin/shop?tab=products&edit=${p.id}#product-${p.id}`}
                     className={kit.btnSecondary}
                     style={{ marginTop: 8 }}
                   >
-                    {editing === p.id ? "Close editor" : "Edit details and photos"}
+                    {editing === p.id ? t("shop_close_editor") : t("shop_edit_details")}
                   </AdminLink>
                 </div>
               </div>
               {editing === p.id && (
                 <div style={{ marginTop: 12 }}>
-                  <h3 style={{ fontSize: 14, margin: "0 0 6px" }}>Details</h3>
-                  <ProductForm product={p} />
+                  <h3 style={{ fontSize: 14, margin: "0 0 6px" }}>{t("shop_details")}</h3>
+                  <ProductForm product={p} t={t} />
                 </div>
               )}
-              <h3 style={{ fontSize: 14, margin: "16px 0 6px" }}>Sizes and stock</h3>
-              <StockGrid product={p} />
+              <h3 style={{ fontSize: 14, margin: "16px 0 6px" }}>{t("shop_sizes_stock")}</h3>
+              <StockGrid product={p} t={t} />
               {p.hasFit && (
                 <>
-                  <h3 style={{ fontSize: 14, margin: "16px 0 6px" }}>Size charts</h3>
+                  <h3 style={{ fontSize: 14, margin: "16px 0 6px" }}>{t("shop_size_charts")}</h3>
                   <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
                     {(["men", "women"] as const).map((fit) => {
                       const url = fit === "men" ? p.sizeChartMen : p.sizeChartWomen;
                       return (
                         <div key={fit} style={{ fontSize: 13 }}>
-                          <strong>{fit === "men" ? "Men's" : "Women's"}:</strong>{" "}
+                          <strong>{fit === "men" ? t("shop_mens") : t("shop_womens")}:</strong>{" "}
                           {url ? (
                             <>
                               <a href={url} target="_blank" rel="noopener">
-                                view
+                                {t("shop_view")}
                               </a>{" "}
                               <form action={removeSizeChart.bind(null, p.id, fit)} style={{ display: "inline" }}>
-                                <SubmitButton className={kit.btnSecondary} loadingText="Removing…" confirmMessage="Remove this size chart?">
-                                  Remove
+                                <SubmitButton className={kit.btnSecondary} loadingText={t("shop_removing")} confirmMessage={t("shop_confirm_remove_chart")}>
+                                  {t("play_remove")}
                                 </SubmitButton>
                               </form>
                             </>
                           ) : (
-                            <span className={kit.muted}>none yet (players see “Size guide coming soon”)</span>
+                            <span className={kit.muted}>{t("shop_chart_none")}</span>
                           )}
                           {publicBlobConfigured() && (
                             <form action={uploadSizeChart.bind(null, p.id, fit)} style={{ display: "flex", gap: 6, marginTop: 6 }}>
                               <input name="chart" type="file" accept="image/*" required />
-                              <SubmitButton className={kit.btnSecondary} loadingText="Uploading…">
-                                Upload
+                              <SubmitButton className={kit.btnSecondary} loadingText={t("shop_uploading")}>
+                                {t("shop_upload")}
                               </SubmitButton>
                             </form>
                           )}

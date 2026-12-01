@@ -18,6 +18,11 @@ import type { CmsPricingPlan } from "@/lib/pricing-plans";
 import { clubCurrencyCode, weekdayName } from "@/lib/club-brand";
 import { DEFAULT_ROUNDS, MAX_ROUNDS } from "@/lib/mini-game";
 import { getDefaultRoundsSetting, saveDefaultRounds } from "@/lib/mini-game-setup";
+import { adminText } from "@/lib/admin-lang";
+import { admin, at, type AdminKey } from "@luvallplay/i18n/admin";
+import type { Lang } from "@luvallplay/i18n";
+
+type T = Awaited<ReturnType<typeof adminText>>["t"];
 
 // Admin → Settings: the club's business config, moved out of Sanity into the
 // database (Phase 2 PR 6). Pricing plans (names, descriptions, prices,
@@ -30,9 +35,10 @@ export const dynamic = "force-dynamic";
 const PATH = "/admin/settings";
 
 /** "Monthly (Friday)" from a plan id like "fridayMonthly": the weekday comes from the id, not from a list typed here. */
-function planLabel(id: PlanId): string {
+function planLabel(id: PlanId, lang: Lang): string {
+  const day = (d: string) => (`weekday_${d}` in admin.en ? at(lang, `weekday_${d}` as AdminKey) : weekdayName(d));
   const m = /^([a-z]+)(Monthly|Quarterly)$/.exec(id);
-  return m ? `${m[2]} (${weekdayName(m[1])})` : weekdayName(id);
+  return m ? at(lang, m[2] === "Monthly" ? "set_plan_monthly" : "set_plan_quarterly", { day: day(m[1]) }) : day(id);
 }
 
 function back(param: "toast" | "toastError", message: string): never {
@@ -40,7 +46,7 @@ function back(param: "toast" | "toastError", message: string): never {
 }
 
 const text = (max: number) => z.string().max(max).default("");
-const planSchema = z.object({
+const planSchemaFor = (t: T) => z.object({
   planId: z.enum(PLAN_IDS as [PlanId, ...PlanId[]]),
   nameEn: text(80),
   nameVi: text(80),
@@ -52,7 +58,7 @@ const planSchema = z.object({
   featured: z.enum(["on"]).optional(),
   featuresEn: text(2000),
   featuresVi: text(2000),
-  stripePriceId: z.union([z.literal(""), z.string().regex(/^price_[A-Za-z0-9]{6,}$/, "Stripe price ids look like price_…")]),
+  stripePriceId: z.union([z.literal(""), z.string().regex(/^price_[A-Za-z0-9]{6,}$/, t("set_err_price_id"))]),
   sort: z.coerce.number().int().min(0).max(100),
 });
 
@@ -63,8 +69,9 @@ async function savePlan(formData: FormData) {
   // The refusal row names the plan only when it is one of ours (never free text).
   const planId = String(formData.get("planId") ?? "");
   const { ctx } = await requireFreshAdminActor(PATH, "settings.pricing_plan_saved", (PLAN_IDS as string[]).includes(planId) ? planId : undefined);
-  const parsed = planSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) back("toastError", parsed.error.issues[0]?.message ?? "Check the form.");
+  const { t, lang } = await adminText();
+  const parsed = planSchemaFor(t).safeParse(Object.fromEntries(formData));
+  if (!parsed.success) back("toastError", parsed.error.issues[0]?.message ?? t("set_err_form"));
   const p = parsed.data;
   const en = lines(p.featuresEn);
   const vi = lines(p.featuresVi);
@@ -86,20 +93,21 @@ async function savePlan(formData: FormData) {
   await audit(ctx, { action: "settings.pricing_plan_saved", target: p.planId, meta: { price: p.price, stripePriceId: p.stripePriceId || null } });
   revalidatePath("/");
   revalidatePath(PATH);
-  back("toast", `${planLabel(p.planId)} saved.`);
+  back("toast", t("set_plan_saved", { plan: planLabel(p.planId, lang) }));
 }
 
-const settingsSchema = z.object({
+const settingsSchemaFor = (t: T) => z.object({
   maxCasualSpots: z.union([z.literal(""), z.coerce.number().int().min(1).max(200)]),
   bookingLockDays: z.union([z.literal(""), z.coerce.number().int().min(0).max(365)]),
-  miniGameRounds: z.union([z.literal(""), z.coerce.number().int().min(1, "Mini game rounds: at least 1").max(MAX_ROUNDS, `Mini game rounds: at most ${MAX_ROUNDS}`)]).optional(),
+  miniGameRounds: z.union([z.literal(""), z.coerce.number().int().min(1, t("set_err_rounds_min")).max(MAX_ROUNDS, t("set_err_rounds_max", { max: MAX_ROUNDS }))]).optional(),
 });
 
 async function saveSettings(formData: FormData) {
   "use server";
   const { ctx } = await requireFreshAdminActor(PATH, "settings.club_saved", "club_settings");
-  const parsed = settingsSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) back("toastError", parsed.error.issues[0]?.message ?? "Check the form.");
+  const { t } = await adminText();
+  const parsed = settingsSchemaFor(t).safeParse(Object.fromEntries(formData));
+  if (!parsed.success) back("toastError", parsed.error.issues[0]?.message ?? t("set_err_form"));
   const actor = ctx.kind === "player" ? ctx.player.id : null;
   const spots = parsed.data.maxCasualSpots === "" ? null : parsed.data.maxCasualSpots;
   const lock = parsed.data.bookingLockDays === "" ? null : parsed.data.bookingLockDays;
@@ -110,57 +118,59 @@ async function saveSettings(formData: FormData) {
   await audit(ctx, { action: "settings.club_saved", target: "club_settings", meta: { max_casual_spots: spots, booking_lock_days: lock, mini_game_rounds: rounds } });
   revalidatePath("/");
   revalidatePath(PATH);
-  back("toast", "Settings saved.");
+  back("toast", t("set_saved"));
 }
 
 const loc = (v: { en?: string; vi?: string } | undefined, k: "en" | "vi") => v?.[k] ?? "";
 
-function PlanForm({ plan }: { plan: CmsPricingPlan & { sort: number } }) {
+function PlanForm({ plan, t, lang }: { plan: CmsPricingPlan & { sort: number }; t: T; lang: Lang }) {
+  const label = planLabel(plan.planId, lang);
   return (
     <form action={savePlan} style={{ borderTop: "1px solid #eee", paddingTop: 12, marginTop: 12 }}>
       <input type="hidden" name="planId" value={plan.planId} />
-      <h3 style={{ margin: "0 0 8px", fontSize: 15 }}>{planLabel(plan.planId)}</h3>
+      <h3 style={{ margin: "0 0 8px", fontSize: 15 }}>{label}</h3>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 10 }}>
-        <TextField label="Name (English)" name="nameEn" defaultValue={loc(plan.name, "en")} />
-        <TextField label="Name (Vietnamese)" name="nameVi" defaultValue={loc(plan.name, "vi")} />
-        <TextField label="Description (English)" name="descEn" defaultValue={loc(plan.description, "en")} />
-        <TextField label="Description (Vietnamese)" name="descVi" defaultValue={loc(plan.description, "vi")} />
-        <TextField label="Period label (English)" name="periodEn" defaultValue={loc(plan.periodLabel, "en")} />
-        <TextField label="Period label (Vietnamese)" name="periodVi" defaultValue={loc(plan.periodLabel, "vi")} />
-        <TextField label={<>Price ({clubCurrencyCode()})</>} name="price" inputMode="decimal" defaultValue={plan.priceNzd ?? ""} placeholder={String(PRICES[plan.planId])} />
-        <TextField label="Stripe price id" name="stripePriceId" defaultValue={plan.stripePriceId ?? ""} placeholder="price_…" />
-        <TextField label="Order" name="sort" inputMode="numeric" defaultValue={plan.sort} />
-        <label style={{ alignSelf: "end" }}><input type="checkbox" name="featured" defaultChecked={Boolean(plan.featured)} /> Featured</label>
-        <TextAreaField label="Features, one per line (English)" name="featuresEn" rows={5} defaultValue={(plan.features ?? []).map((f) => f.en ?? "").join("\n")} />
-        <TextAreaField label="Features, one per line (Vietnamese)" name="featuresVi" rows={5} defaultValue={(plan.features ?? []).map((f) => f.vi ?? "").join("\n")} />
+        <TextField label={t("set_f_name_en")} name="nameEn" defaultValue={loc(plan.name, "en")} />
+        <TextField label={t("set_f_name_vi")} name="nameVi" defaultValue={loc(plan.name, "vi")} />
+        <TextField label={t("set_f_desc_en")} name="descEn" defaultValue={loc(plan.description, "en")} />
+        <TextField label={t("set_f_desc_vi")} name="descVi" defaultValue={loc(plan.description, "vi")} />
+        <TextField label={t("set_f_period_en")} name="periodEn" defaultValue={loc(plan.periodLabel, "en")} />
+        <TextField label={t("set_f_period_vi")} name="periodVi" defaultValue={loc(plan.periodLabel, "vi")} />
+        <TextField label={t("set_f_price", { code: clubCurrencyCode() })} name="price" inputMode="decimal" defaultValue={plan.priceNzd ?? ""} placeholder={String(PRICES[plan.planId])} />
+        <TextField label={t("set_f_stripe_price")} name="stripePriceId" defaultValue={plan.stripePriceId ?? ""} placeholder="price_…" />
+        <TextField label={t("set_f_order")} name="sort" inputMode="numeric" defaultValue={plan.sort} />
+        <label style={{ alignSelf: "end" }}><input type="checkbox" name="featured" defaultChecked={Boolean(plan.featured)} /> {t("ph_featured")}</label>
+        <TextAreaField label={t("set_f_features_en")} name="featuresEn" rows={5} defaultValue={(plan.features ?? []).map((f) => f.en ?? "").join("\n")} />
+        <TextAreaField label={t("set_f_features_vi")} name="featuresVi" rows={5} defaultValue={(plan.features ?? []).map((f) => f.vi ?? "").join("\n")} />
       </div>
-      <p style={{ color: "#666", fontSize: 12, margin: "6px 0" }}>Empty fields use the site&apos;s built-in text. The Stripe price id is used only when the matching STRIPE_PRICE_* setting isn&apos;t set in Vercel.</p>
-      <SubmitButton className={kit.btn}>Save {planLabel(plan.planId)}</SubmitButton>
+      <p style={{ color: "#666", fontSize: 12, margin: "6px 0" }}>{t("set_plan_note")}</p>
+      <SubmitButton className={kit.btn} loadingText={t("common_saving")}>{t("set_save_plan", { plan: label })}</SubmitButton>
     </form>
   );
 }
 
 export default async function SettingsPage() {
+  const { t, lang } = await adminText();
   const plans = await listPricingPlansForAdmin();
   const spots = await loadClubSetting<number>("max_casual_spots");
   const lock = await loadClubSetting<number>("booking_lock_days");
   const rounds = { value: await getDefaultRoundsSetting() };
   return (
     <div className={adminStyles.page}>
-      <PageHeader title="Pricing & settings" subtitle="Pricing plans and session settings. These used to be edited in Sanity; they now live here." />
+      <PageHeader title={t("nav_pricing_settings")} subtitle={t("set_subtitle")} />
       <p>
-        <a href="/admin/settings/modules">Modules →</a> what the club has switched on.
+        <a href="/admin/settings/modules">{t("set_modules_link")}</a> {t("set_modules_what")}
       </p>
-      {!plans && <Notice>The settings tables haven&apos;t been created on this database yet (migration 0002). Until then the site keeps reading these values from Sanity.</Notice>}
+      {!plans && <Notice>{t("set_no_tables")}</Notice>}
       {plans && (
         <>
-          <Section title="Session settings">
+          <Section title={t("set_session_title")}>
             <form action={saveSettings} style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "end" }}>
-              <TextField label="Players per session (casual spots = this minus members)" name="maxCasualSpots" inputMode="numeric" defaultValue={spots.value ?? ""} placeholder={String(SESSION_CAPACITY)} />
-              <TextField label="Booking lock (days)" name="bookingLockDays" inputMode="numeric" defaultValue={lock.value ?? ""} />
+              <TextField label={t("set_f_capacity")} name="maxCasualSpots" inputMode="numeric" defaultValue={spots.value ?? ""} placeholder={String(SESSION_CAPACITY)} />
+              <TextField label={t("set_f_lock")} name="bookingLockDays" inputMode="numeric" defaultValue={lock.value ?? ""} />
               <TextField
-                label={<>Mini game rounds (games per player, 1–{MAX_ROUNDS})</>}
-                hint="The default for each mini game day; change one day on Admin → Play days."
+                label={t("set_f_rounds", { max: MAX_ROUNDS })}
+                hint={t("set_f_rounds_hint")}
                 name="miniGameRounds"
                 type="number"
                 min={1}
@@ -169,11 +179,11 @@ export default async function SettingsPage() {
                 defaultValue={rounds.value ?? ""}
                 placeholder={String(DEFAULT_ROUNDS)}
               />
-              <SubmitButton className={kit.btn}>Save settings</SubmitButton>
+              <SubmitButton className={kit.btn} loadingText={t("common_saving")}>{t("set_save")}</SubmitButton>
             </form>
           </Section>
-          <Section title="Pricing plans">
-            <div>{plans.map((p) => <PlanForm key={p.planId} plan={p} />)}</div>
+          <Section title={t("set_plans_title")}>
+            <div>{plans.map((p) => <PlanForm key={p.planId} plan={p} t={t} lang={lang} />)}</div>
           </Section>
         </>
       )}

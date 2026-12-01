@@ -8,6 +8,8 @@ import { Badge, EmptyState, Notice, PageHeader, Tabs, kit } from "@/components/a
 import { attentionCount } from "@/lib/admin-attention";
 import { recordAdminAction } from "@/lib/admin-audit";
 import { requireFreshAdminActor } from "@/lib/admin-step-up";
+import { adminText } from "@/lib/admin-lang";
+import type { AdminKey } from "@luvallplay/i18n/admin";
 import {
   adminSetFeatured,
   adminSetPhotoStatus,
@@ -20,28 +22,28 @@ import {
 export const dynamic = "force-dynamic";
 
 const TABS = [
-  { key: "review", label: "Needs review" },
-  { key: "approved", label: "In the Gallery" },
-  { key: "hidden", label: "Hidden" },
-  { key: "blocked", label: "Blocked" },
-] as const;
+  { key: "review", label: "ph_tab_review" },
+  { key: "approved", label: "ph_tab_approved" },
+  { key: "hidden", label: "ph_tab_hidden" },
+  { key: "blocked", label: "ph_tab_blocked" },
+] as const satisfies readonly { key: string; label: AdminKey }[];
 type Tab = (typeof TABS)[number]["key"];
 
 // Free Hobby allowance for Vercel Blob; switch to Cloudflare R2 past ~700 MB
 // (System check has the details).
 const STORAGE_FREE_BYTES = 1024 * 1024 * 1024;
 
-const LIKELIHOOD: Record<string, string> = {
-  VERY_UNLIKELY: "very unlikely",
-  UNLIKELY: "unlikely",
-  POSSIBLE: "possible",
-  LIKELY: "likely",
-  VERY_LIKELY: "very likely",
-  UNKNOWN: "unknown",
+const LIKELIHOOD: Record<string, AdminKey> = {
+  VERY_UNLIKELY: "ph_lk_very_unlikely",
+  UNLIKELY: "ph_lk_unlikely",
+  POSSIBLE: "ph_lk_possible",
+  LIKELY: "ph_lk_likely",
+  VERY_LIKELY: "ph_lk_very_likely",
+  UNKNOWN: "ph_lk_unknown",
 };
-const CHECK_LABEL: Record<string, string> = { adult: "Adult content", racy: "Racy", violence: "Violence" };
+const CHECK_LABEL: Record<string, AdminKey> = { adult: "ph_chk_adult", racy: "ph_chk_racy", violence: "ph_chk_violence" };
 // A photo uploaded for a post or a listing is reviewed here and never joins the Gallery.
-const PURPOSE_LABEL: Record<Exclude<PhotoPurpose, "gallery">, string> = { social: "For a post", market: "For a listing" };
+const PURPOSE_LABEL: Record<Exclude<PhotoPurpose, "gallery">, AdminKey> = { social: "ph_for_post", market: "ph_for_listing" };
 
 const STATUSES: readonly PhotoStatus[] = ["approved", "hidden", "rejected"];
 
@@ -53,11 +55,12 @@ async function setStatus(id: number, status: PhotoStatus, tab: Tab) {
   const photoId = Number.isSafeInteger(id) && id > 0 ? id : 0;
   const to = STATUSES.includes(status) ? status : null;
   const { ctx } = await requireFreshAdminActor("/admin/photos", "photos.status", `photo:${photoId}`);
+  const { t } = await adminText();
   const back = (TABS.map((t) => t.key) as string[]).includes(tab) ? tab : "review";
   const changed = photoId && to ? await adminSetPhotoStatus(photoId, to) : null;
   if (!changed || !to) {
     await recordAdminAction(ctx, { action: "photos.status", target: `photo:${photoId}`, outcome: "refused", reason: "not this club's photo", meta: { id: photoId, status: to ?? "invalid" } });
-    redirect(`/admin/photos?tab=${back}&toastError=${encodeURIComponent("That photo isn't one of this club's.")}`);
+    redirect(`/admin/photos?tab=${back}&toastError=${encodeURIComponent(t("ph_err_not_club"))}`);
   }
   await recordAdminAction(ctx, { action: "photos.status", target: `photo:${photoId}`, outcome: "ok", meta: { id: photoId, status: to } });
   const purpose: PhotoPurpose = changed.purpose;
@@ -66,10 +69,11 @@ async function setStatus(id: number, status: PhotoStatus, tab: Tab) {
     revalidatePath("/");
     revalidatePath("/gallery");
   }
-  const label =
+  const label = t(
     purpose === "gallery"
-      ? to === "approved" ? "Approved: it's in the Gallery." : to === "rejected" ? "Blocked." : "Hidden from the Gallery."
-      : to === "approved" ? "Approved: it can be shown." : to === "rejected" ? "Blocked." : "Hidden.";
+      ? to === "approved" ? "ph_done_gal_approved" : to === "rejected" ? "ph_done_blocked" : "ph_done_gal_hidden"
+      : to === "approved" ? "ph_done_approved" : to === "rejected" ? "ph_done_blocked" : "ph_done_hidden",
+  );
   redirect(`/admin/photos?tab=${back}&toast=${encodeURIComponent(label)}`);
 }
 
@@ -77,7 +81,8 @@ async function feature(id: number, on: boolean, tab: Tab) {
   "use server";
   await adminSetFeatured(id, on);
   revalidatePath("/");
-  redirect(`/admin/photos?tab=${tab}&toast=${encodeURIComponent(on ? "Featured: shown first in the Gallery." : "No longer featured.")}`);
+  const { t } = await adminText();
+  redirect(`/admin/photos?tab=${tab}&toast=${encodeURIComponent(t(on ? "ph_done_featured" : "ph_done_unfeatured"))}`);
 }
 
 function mb(bytes: number) {
@@ -86,44 +91,46 @@ function mb(bytes: number) {
 
 export default async function PhotosAdminPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const { tab: rawTab } = await searchParams;
+  const { t } = await adminText();
   const tab: Tab = (TABS.map((t) => t.key) as string[]).includes(rawTab ?? "") ? (rawTab as Tab) : "review";
   if (!process.env.POSTGRES_URL) {
     return (
       <div className={adminStyles.page}>
-        <PageHeader title="Photos" />
-        <EmptyState>Database is not configured.</EmptyState>
+        <PageHeader title={t("nav_photos")} />
+        <EmptyState>{t("play_no_db")}</EmptyState>
       </div>
     );
   }
   const [photos, used, toReview] = await Promise.all([listPhotosForAdmin(tab), photoStorageBytes(), attentionCount("photos")]);
   const pct = Math.round((used / STORAGE_FREE_BYTES) * 100);
   const EMPTY: Record<Tab, string> = {
-    review: "Nothing waiting for review.",
-    approved: "No photos in the Gallery yet.",
-    hidden: "No hidden photos.",
-    blocked: "No blocked photos.",
+    review: t("ph_empty_review"),
+    approved: t("ph_empty_approved"),
+    hidden: t("ph_empty_hidden"),
+    blocked: t("ph_empty_blocked"),
   };
 
   return (
     <div className={adminStyles.page}>
       <PageHeader
-        title="Photos"
-        subtitle="Photos players share from their profile. An automatic safety check sends clear ones straight to the Gallery; doubtful ones wait here for you."
+        title={t("nav_photos")}
+        subtitle={t("ph_subtitle")}
       />
       {pct > 70 && (
         <Notice>
-          Photo storage is {pct}% full ({mb(used)} of the free 1 GB). See <AdminLink href="/admin/setup">System check</AdminLink> for what to do.
+          {t("ph_storage_a", { pct, used: mb(used) })}
+          <AdminLink href="/admin/setup">{t("nav_system_check")}</AdminLink>
+          {t("ph_storage_b")}
         </Notice>
       )}
 
       <Tabs
-        label="Photos"
+        label={t("nav_photos")}
         current={tab}
-        items={TABS.map((t) => ({ key: t.key, label: t.label, href: `/admin/photos?tab=${t.key}`, count: t.key === "review" ? toReview : undefined }))}
+        items={TABS.map((tb) => ({ key: tb.key, label: t(tb.label), href: `/admin/photos?tab=${tb.key}`, count: tb.key === "review" ? toReview : undefined }))}
       />
       <p className={kit.muted} style={{ fontSize: 13, marginTop: -6 }}>
-        <strong>Hidden</strong>: taken out of the Gallery by an admin. <strong>Blocked</strong>: flagged as inappropriate; the uploader can&apos;t see it in
-        the Gallery and it stays blurred here.
+        <strong>{t("ph_tab_hidden")}</strong>: {t("ph_note_hidden")} <strong>{t("ph_tab_blocked")}</strong>: {t("ph_note_blocked")}
       </p>
 
       {photos.length === 0 ? (
@@ -150,18 +157,18 @@ export default async function PhotosAdminPage({ searchParams }: { searchParams: 
                   />
                 </a>
                 <div style={{ fontSize: 13, marginTop: 8 }}>
-                  <strong>{ph.playerName}</strong> {ph.featured && <Badge tone="warn">Featured</Badge>}
-                  {ph.purpose !== "gallery" && <Badge>{PURPOSE_LABEL[ph.purpose]}</Badge>}
+                  <strong>{ph.playerName}</strong> {ph.featured && <Badge tone="warn">{t("ph_featured")}</Badge>}
+                  {ph.purpose !== "gallery" && <Badge>{t(PURPOSE_LABEL[ph.purpose])}</Badge>}
                   <span className={kit.sub}>{formatNz(ph.createdAt, true)}</span>
                   {ph.caption && <div style={{ color: "#555", marginTop: 4 }}>&ldquo;{ph.caption}&rdquo;</div>}
                   {checks.length > 0 && (
                     <details style={{ marginTop: 4 }}>
                       <summary className={kit.muted} style={{ cursor: "pointer" }}>
-                        Why is it here?
+                        {t("ph_why")}
                       </summary>
                       <div className={kit.muted} style={{ marginTop: 4 }}>
-                        Safety check:{" "}
-                        {checks.map(([k, v]) => `${CHECK_LABEL[k]} ${LIKELIHOOD[String(v)] ?? String(v).toLowerCase()}`).join(" · ")}
+                        {t("ph_safety")}{" "}
+                        {checks.map(([k, v]) => `${t(CHECK_LABEL[k])} ${LIKELIHOOD[String(v)] ? t(LIKELIHOOD[String(v)]) : String(v).toLowerCase()}`).join(" · ")}
                       </div>
                     </details>
                   )}
@@ -171,16 +178,16 @@ export default async function PhotosAdminPage({ searchParams }: { searchParams: 
                     <form action={setStatus.bind(null, ph.id, "approved", tab)}>
                       <SubmitButton
                         className={kit.btn}
-                        loadingText="Saving…"
+                        loadingText={t("common_saving")}
                         confirmMessage={
                           ph.status !== "rejected"
                             ? undefined
                             : ph.purpose === "gallery"
-                              ? "This photo was blocked as inappropriate. Put it in the Gallery anyway?"
-                              : "This photo was blocked as inappropriate. Approve it anyway?"
+                              ? t("ph_confirm_blocked_gal")
+                              : t("ph_confirm_blocked_other")
                         }
                       >
-                        Approve
+                        {t("ph_approve")}
                       </SubmitButton>
                     </form>
                   )}
@@ -188,34 +195,34 @@ export default async function PhotosAdminPage({ searchParams }: { searchParams: 
                     <>
                       {ph.purpose === "gallery" && (
                         <form action={feature.bind(null, ph.id, !ph.featured, tab)}>
-                          <SubmitButton className={kit.btnSecondary} loadingText="Saving…">
-                            {ph.featured ? "Unfeature" : "Feature"}
+                          <SubmitButton className={kit.btnSecondary} loadingText={t("common_saving")}>
+                            {ph.featured ? t("ph_unfeature") : t("ph_feature")}
                           </SubmitButton>
                         </form>
                       )}
                       <form action={setStatus.bind(null, ph.id, "hidden", tab)}>
                         <SubmitButton
                           className={kit.btnSecondary}
-                          loadingText="Saving…"
-                          confirmMessage={ph.purpose === "gallery" ? "Take this photo out of the Gallery?" : "Hide this photo? It drops out of the post or listing it is in."}
+                          loadingText={t("common_saving")}
+                          confirmMessage={ph.purpose === "gallery" ? t("ph_confirm_hide_gal") : t("ph_confirm_hide_other")}
                         >
-                          Hide
+                          {t("ph_hide")}
                         </SubmitButton>
                       </form>
                     </>
                   )}
                   {ph.status !== "rejected" && (
                     <form action={setStatus.bind(null, ph.id, "rejected", tab)}>
-                      <SubmitButton className={kit.btnDanger} loadingText="Saving…" confirmMessage="Block this photo as inappropriate?">
-                        Block
+                      <SubmitButton className={kit.btnDanger} loadingText={t("common_saving")} confirmMessage={t("ph_confirm_block")}>
+                        {t("ph_block")}
                       </SubmitButton>
                     </form>
                   )}
                   <AdminLink
-                    href={`/admin/inbox?to=${encodeURIComponent(ph.playerEmail)}&subject=${encodeURIComponent("About a photo you shared")}#new`}
+                    href={`/admin/inbox?to=${encodeURIComponent(ph.playerEmail)}&subject=${encodeURIComponent(t("ph_msg_subject"))}#new`}
                     className={kit.btnSecondary}
                   >
-                    Message uploader
+                    {t("ph_msg_uploader")}
                   </AdminLink>
                 </div>
               </div>

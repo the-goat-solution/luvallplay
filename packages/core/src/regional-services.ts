@@ -152,7 +152,7 @@ export const REGIONAL_SERVICES: readonly RegionalService[] = [
     purpose: "Crash and error reports from the server, the website and the apps (store plan Task 4.1)",
     processedIn: "Outside Vietnam (the region chosen when the Sentry account was created)",
     // The app sends no user details and scrubs what it sends (packages/core/src/crash-config.ts); the
-    // crash library's own identifiers are removed in the plugin patch and by the Sentry project's rules.
+    // crash library's own identifiers are removed by the scrubber (JavaScript errors), by the plugin patch (native crashes) and, as a backstop, by the Sentry project's rules.
     // What remains is the error, a stack, device model and system and app version, a page path with ids
     // replaced, and an IP address on arrival unless the project is set to discard it.
     personalData: ["the technical details of a crash (error text, device model, system and app version, a page path without ids)", "the sender's IP address on arrival, unless the Sentry project discards it"],

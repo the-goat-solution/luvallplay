@@ -26,5 +26,7 @@ const reporter = createCrashReporter({
 export const listenForCrashes = reporter.listen;
 /** Call once, after the first render has been asked for. */
 export const startCrashReporting = reporter.start;
+/** Wraps start-up work: if it throws, crash reporting starts anyway. */
+export const guardStartup = reporter.guard;
 /** An error the app caught and showed (the "Something went wrong" screen). */
 export const reportCrash = reporter.report;

@@ -64,25 +64,37 @@ export function createCrashReporter(deps: Deps) {
     }
   };
 
-  return {
-    /** First thing the page does: catch errors raised while it starts up. Loads nothing. */
-    listen(): void {
-      if (!deps.dsn || queue) return;
-      queue = startEarlyQueue(deps.target);
-    },
-    /** After the first render was asked for: load Sentry when the browser is idle, and hand over what was caught. */
-    start(): void {
-      if (!deps.dsn || state !== "off") return;
-      state = "waiting";
-      queue ??= startEarlyQueue(deps.target);
-      finished = new Promise<void>((resolve) => deps.idle(() => void run(resolve)));
-    },
-    /** An error the app caught itself (components/Crash.tsx). */
-    report(error: unknown): void {
-      if (state === "on") sink?.capture(error);
-      else if (state === "waiting" || (state === "off" && queue)) queue?.push(error);
-    },
-    state: () => state,
-    settled: () => finished,
-  };
+  /** First thing the page does: catch errors raised while it starts up. Loads nothing. */
+  function listen(): void {
+    if (!deps.dsn || queue) return;
+    queue = startEarlyQueue(deps.target);
+  }
+  /** After the first render was asked for: load Sentry when the browser is idle, and hand over what was caught. */
+  function start(): void {
+    if (!deps.dsn || state !== "off") return;
+    state = "waiting";
+    queue ??= startEarlyQueue(deps.target);
+    finished = new Promise<void>((resolve) => deps.idle(() => void run(resolve)));
+  }
+  /** An error the app caught itself (components/Crash.tsx). */
+  function report(error: unknown): void {
+    if (state === "on") sink?.capture(error);
+    else if (state === "waiting" || (state === "off" && queue)) queue?.push(error);
+  }
+  /**
+   * Start-up work before the first render (the secret store, the language file). If it throws, crash
+   * reporting starts anyway, so the error and whatever was queued are sent, and the error goes on.
+   */
+  async function guard<T>(work: () => Promise<T>): Promise<T> {
+    try {
+      return await work();
+    } catch (error) {
+      listen();
+      report(error);
+      start();
+      throw error;
+    }
+  }
+
+  return { listen, start, report, guard, state: () => state, settled: () => finished };
 }

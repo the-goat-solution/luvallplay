@@ -75,7 +75,7 @@ test("no session pings and no trace headers from the server either", async () =>
   assert.deepEqual(options?.tracePropagationTargets, []);
   const out = options?.integrations([{ name: "Http" }, { name: "BrowserSession" }, { name: "Dedupe" }]) ?? [];
   assert.deepEqual(out.map((i) => i.name), ["Http", "Dedupe"]);
-  assert.deepEqual(out[0].opts, { sessions: false });
+  assert.deepEqual(out[0].opts, { sessions: false, disableIncomingRequestSpans: true });
 });
 
 test("the keys that must never be sent are the same list everywhere", () => {

@@ -52,3 +52,24 @@ test("a six-digit code next to the word code or mã is removed from messages", (
   assert.ok(!/481516|234567|998877/.test(JSON.stringify(out)));
   assert.match(String(out?.message), /code/);
 });
+
+// Fix round 2
+test("the crash library's install id and device_app_hash are dropped from contexts", () => {
+  const out = scrubEvent({ contexts: { device: { id: "0b9f-install-id", model: "Pixel 8", family: "Pixel", name: "Jo's Pixel" }, app: { device_app_hash: "abcdef0123", app_version: "1.0", app_name: "Luvallplay" } } });
+  const text = JSON.stringify(out);
+  assert.ok(!text.includes("0b9f-install-id") && !text.includes("abcdef0123") && !text.includes("Jo's Pixel"));
+  assert.ok(!text.includes("device_app_hash"));
+  assert.equal(out?.contexts?.device?.model, "Pixel 8");
+});
+
+test("os, runtime, browser, device family and app names stay; the device's own name goes", () => {
+  const out = scrubEvent({ contexts: { os: { name: "iOS", version: "26.1" }, runtime: { name: "WebKit" }, browser: { name: "Safari" }, device: { family: "iPhone", model: "iPhone15,2", name: "Jo's iPhone" }, app: { app_name: "Luvallplay" } } });
+  assert.deepEqual(out?.contexts, { os: { name: "iOS", version: "26.1" }, runtime: { name: "WebKit" }, browser: { name: "Safari" }, device: { family: "iPhone", model: "iPhone15,2", name: "[Filtered]" }, app: { app_name: "Luvallplay" } });
+});
+
+test("dates and versions in text are not rewritten; ids in URL paths are, also before a dot, dash or underscore", () => {
+  const out = scrubEvent({ message: "On 12/01/2026 the server said HTTP/2 500 for /players/123.json and /inbox/42_old" });
+  assert.equal(out?.message, "On 12/01/2026 the server said HTTP/2 500 for /players/:id.json and /inbox/:id_old");
+  assert.equal(scrubUrl("https://x.example/clubs/7"), "https://x.example/clubs/:id");
+  assert.equal(scrubUrl("/players/123.json"), "/players/:id.json");
+});

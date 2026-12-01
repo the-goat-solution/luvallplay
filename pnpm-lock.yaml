@@ -9,7 +9,7 @@ overrides:
 
 patchedDependencies:
   '@sentry/capacitor@4.6.0':
-    hash: fe449b2afe25ce2097c14d1fbc1c18e9a2d60614c158144aff76aa32a851fa37
+    hash: d3631b3e9598d41890ae69c1a211025a37ffd4e821e4df5a19f64cfe2c28e794
     path: patches/@sentry__capacitor@4.6.0.patch
 
 importers:
@@ -45,7 +45,7 @@ importers:
         version: link:../../packages/vision
       '@sentry/capacitor':
         specifier: 4.6.0
-        version: 4.6.0(patch_hash=fe449b2afe25ce2097c14d1fbc1c18e9a2d60614c158144aff76aa32a851fa37)(@capacitor/core@8.6.3)(@sentry/react@10.76.2(react@19.3.1))
+        version: 4.6.0(patch_hash=d3631b3e9598d41890ae69c1a211025a37ffd4e821e4df5a19f64cfe2c28e794)(@capacitor/core@8.6.3)(@sentry/react@10.76.2(react@19.3.1))
       '@sentry/react':
         specifier: 10.76.2
         version: 10.76.2(react@19.3.1)
@@ -124,7 +124,7 @@ importers:
         version: 8.0.3(@capacitor/core@8.6.3)
       '@sentry/capacitor':
         specifier: 4.6.0
-        version: 4.6.0(patch_hash=fe449b2afe25ce2097c14d1fbc1c18e9a2d60614c158144aff76aa32a851fa37)(@capacitor/core@8.6.3)(@sentry/react@10.76.2(react@19.3.1))
+        version: 4.6.0(patch_hash=d3631b3e9598d41890ae69c1a211025a37ffd4e821e4df5a19f64cfe2c28e794)(@capacitor/core@8.6.3)(@sentry/react@10.76.2(react@19.3.1))
       capacitor-secure-storage-plugin:
         specifier: ^0.14.2
         version: 0.14.2(@capacitor/core@8.6.3)
@@ -11182,7 +11182,7 @@ snapshots:
     optionalDependencies:
       rollup: 4.68.8
 
-  '@sentry/capacitor@4.6.0(patch_hash=fe449b2afe25ce2097c14d1fbc1c18e9a2d60614c158144aff76aa32a851fa37)(@capacitor/core@8.6.3)(@sentry/react@10.76.2(react@19.3.1))':
+  '@sentry/capacitor@4.6.0(patch_hash=d3631b3e9598d41890ae69c1a211025a37ffd4e821e4df5a19f64cfe2c28e794)(@capacitor/core@8.6.3)(@sentry/react@10.76.2(react@19.3.1))':
     dependencies:
       '@capacitor/core': 8.6.3
       '@sentry/browser': 10.76.2

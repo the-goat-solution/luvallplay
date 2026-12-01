@@ -41,6 +41,14 @@ test("the patched native code strips the user and the device_app_hash from every
   const java = read(`${PLUGIN}android/src/main/java/io/sentry/capacitor/SentryCapacitor.java`);
   assert.match(java, /event\.setUser\(null\)/);
   assert.match(java, /setDeviceAppHash\(null\)/);
+  // Android's SDK also writes the install id into contexts.device.id.
+  assert.match(java, /getContexts\(\)\.getDevice\(\) != null[\s\S]{0,80}getContexts\(\)\.getDevice\(\)\.setId\(null\)/);
+});
+
+test("the patch file is clean: only the four files we change", () => {
+  const patch = read(`${ROOT}patches/@sentry__capacitor@4.6.0.patch`);
+  const files = [...patch.matchAll(/^diff --git a\/(\S+)/gm)].map((m) => m[1]).sort();
+  assert.deepEqual(files, ["android/src/main/java/io/sentry/capacitor/SentryCapacitor.java", "dist/build/nativeOptions.js", "dist/esm/nativeOptions.js", "ios/Sources/SentryCapacitorPlugin/SentryCapacitorPlugin.swift"]);
 });
 
 test("Android: session tracking is off in the manifest too, as a backstop", () => {
@@ -58,6 +66,9 @@ test("the store sheets make only the claim the code and the Sentry project setti
   const map = read(`${ROOT}docs/store/data-map.json`);
   assert.match(map, /Prevent Storing of IP Addresses/);
   assert.match(map, /device_app_hash/);
+  assert.match(map, /contexts\.device\.id/);
+  assert.match(read(`${ROOT}docs/store/app-privacy-apple.md`), /contexts\.device\.id/);
+  assert.doesNotMatch(map, /removes them on the phone as well/);
 });
 
 test("the app asks for no native sessions", () => {

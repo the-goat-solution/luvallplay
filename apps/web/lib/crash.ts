@@ -40,7 +40,7 @@ export type CrashSdk = {
   init(options: Record<string, unknown>): unknown;
   captureException(error: unknown): unknown;
   /** The server's HTTP integration (absent in the browser build). */
-  httpIntegration?(options: { sessions: boolean }): { name: string };
+  httpIntegration?(options: { sessions: boolean; disableIncomingRequestSpans: boolean }): { name: string };
   captureRequestError(error: unknown, request: { path: string; method: string; headers: Record<string, never> }, context: Record<string, unknown>): unknown;
 };
 type Deps = { env?: Env; load?: () => Promise<CrashSdk> };
@@ -53,7 +53,7 @@ function sdkOptions(options: CrashOptions, sdk: CrashSdk): Record<string, unknow
     integrations: (defaults: { name: string }[]) => {
       const wanted = defaults.filter((i) => !UNWANTED_INTEGRATIONS.has(i.name));
       // On the server, the HTTP integration counts each request as a session (a usage ping): off.
-      return sdk.httpIntegration ? wanted.map((i) => (i.name === "Http" ? (sdk.httpIntegration as NonNullable<CrashSdk["httpIntegration"]>)({ sessions: false }) : i)) : wanted;
+      return sdk.httpIntegration ? wanted.map((i) => (i.name === "Http" ? (sdk.httpIntegration as NonNullable<CrashSdk["httpIntegration"]>)({ sessions: false, disableIncomingRequestSpans: true }) : i)) : wanted;
     },
   };
 }

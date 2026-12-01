@@ -1,11 +1,8 @@
-diff --git a/CHANGELOG.md b/CHANGELOG.md
-deleted file mode 100644
-index e9a458a2d2531472ec532ce547d0fd774f6e5cbb..0000000000000000000000000000000000000000
 diff --git a/android/src/main/java/io/sentry/capacitor/SentryCapacitor.java b/android/src/main/java/io/sentry/capacitor/SentryCapacitor.java
-index 9cda3fad77327e5768e603d2ba7be39c7ab31880..f2435f2b4fa4f02da05b3f1a298e3d7fe687a06d 100644
+index 9cda3fad77327e5768e603d2ba7be39c7ab31880..4f5674804068a6f891ffb31b336ecf8624bcafcd 100644
 --- a/android/src/main/java/io/sentry/capacitor/SentryCapacitor.java
 +++ b/android/src/main/java/io/sentry/capacitor/SentryCapacitor.java
-@@ -140,6 +140,12 @@ public class SentryCapacitor extends Plugin {
+@@ -140,6 +140,16 @@ public class SentryCapacitor extends Plugin {
                      (event, hint) -> {
                          setEventOriginTag(event);
                          addPackages(event, options.getSdkVersion());
@@ -14,6 +11,10 @@ index 9cda3fad77327e5768e603d2ba7be39c7ab31880..f2435f2b4fa4f02da05b3f1a298e3d7f
 +                        event.setUser(null);
 +                        if (event.getContexts().getApp() != null) {
 +                            event.getContexts().getApp().setDeviceAppHash(null);
++                        }
++                        // The same install id is also written into contexts.device.id.
++                        if (event.getContexts().getDevice() != null) {
++                            event.getContexts().getDevice().setId(null);
 +                        }
  
                          return event;

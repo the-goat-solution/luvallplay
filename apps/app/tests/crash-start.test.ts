@@ -99,6 +99,23 @@ test("listen() catches errors from the very start, before anything is scheduled;
   assert.deepEqual(captured.map((e) => (e as Error).message), ["early"]);
 });
 
+test("if start-up throws before the first render, crash reporting starts anyway and sends the error", async () => {
+  const win = fakeWindow();
+  const captured: unknown[] = [];
+  const reporter = createCrashReporter({ dsn: DSN, release: "r", native: false, target: win, load: async () => ({ capture: (e) => void captured.push(e) }), idle: (run) => run() });
+  reporter.listen();
+  await assert.rejects(() => reporter.guard(async () => Promise.reject(new Error("secure storage failed"))), /secure storage failed/);
+  await reporter.settled();
+  assert.equal(reporter.state(), "on");
+  assert.deepEqual(captured.map((e) => (e as Error).message), ["secure storage failed"]);
+});
+
+test("guard passes the value through when nothing fails, and starts nothing", async () => {
+  const reporter = createCrashReporter({ dsn: DSN, release: "r", native: false, target: fakeWindow(), load: async () => ({ capture() {} }), idle: () => {} });
+  assert.equal(await reporter.guard(async () => 7), 7);
+  assert.equal(reporter.state(), "off");
+});
+
 test("without a DSN listen() does nothing", () => {
   const win = fakeWindow();
   const reporter = createCrashReporter({ dsn: "", release: "r", native: false, target: win, load: async () => ({ capture() {} }), idle: (run) => run() });

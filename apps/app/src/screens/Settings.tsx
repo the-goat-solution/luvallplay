@@ -8,7 +8,11 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { api, storage, store } from "../app.ts";
 import { takePushToken } from "../lib/native/push-device.ts";
-import { useClubs, useCurrentClub, useLang, usePrefs, useSession, useT } from "../hooks.tsx";
+import { BUILD_ID } from "../lib/build.ts";
+import { legalUrls } from "../lib/legal.ts";
+import { useAnySocialClub, useClubs, useCurrentClub, useLang, usePrefs, useSession, useT } from "../hooks.tsx";
+import { Link } from "@tanstack/react-router";
+import { OutsideLink } from "../components/OutsideLink.tsx";
 import { AccountCards } from "./settings/Account.tsx";
 import { ClubAdmin } from "./settings/ClubAdmin.tsx";
 import { InstallCard } from "./settings/Install.tsx";
@@ -82,6 +86,7 @@ export function SettingsSections() {
         {multi
           ? clubs.filter((c) => c.canOpenAdmin).map((c) => <ClubAdmin key={c.slug} clubName={c.name} email={session.data?.player.email} apiBase={c.apiBase} />)
           : current?.canOpenAdmin && <ClubAdmin clubName={current.name} email={session.data?.player.email} />}
+        <AboutCard t={t} lang={lang} />
         <div className="card stack">
           <h2>{t("settings_account")}</h2>
           {session.data && <p className="muted">{t("settings_signed_in_as", { email: session.data.player.email })}</p>}
@@ -94,6 +99,28 @@ export function SettingsSections() {
           <p className="muted" id="sign-out-all-hint">{t("settings_sign_out_all_hint")}</p>
         </div>
       </div>
+    </section>
+  );
+}
+
+/** About: the legal and support pages (luvallplay.com, in the person's language), the rules where Social is on, and this build. */
+function AboutCard({ t, lang }: { t: ReturnType<typeof useT>; lang: "en" | "vi" }) {
+  const urls = legalUrls(lang);
+  const social = useAnySocialClub();
+  return (
+    <section className="card stack" aria-labelledby="settings-about-title" data-screen="settings_about">
+      <h2 id="settings-about-title">{t("about_title")}</h2>
+      <ul className="stack-tight">
+        <li><OutsideLink href={urls.privacy}>{t("about_privacy")}</OutsideLink></li>
+        <li><OutsideLink href={urls.terms}>{t("about_terms")}</OutsideLink></li>
+        {social && <li><Link to="/community/rules">{t("about_rules")}</Link></li>}
+        <li><OutsideLink href={urls.support}>{t("about_support")}</OutsideLink></li>
+        <li>
+          <OutsideLink href={urls.deleteAccount}>{t("about_delete")}</OutsideLink>
+          <p className="muted small">{t("about_delete_hint")}</p>
+        </li>
+      </ul>
+      <p className="muted small">{t("about_version", { version: BUILD_ID })}</p>
     </section>
   );
 }

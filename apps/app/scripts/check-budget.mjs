@@ -10,7 +10,11 @@
 //
 // Other screens are separate chunks and are reported, not counted.
 //
-//   pnpm --filter app build && pnpm --filter app budget [dist-dir]
+//   BUILD_ID=budget pnpm --filter app build && pnpm --filter app budget [dist-dir]
+//
+// Build with BUILD_ID=budget (CI does): the build's id is in the entry script,
+// and a different id each time moves its gzipped size by a few bytes, enough to
+// flip a result that sits on the limit (build-id.ts).
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import path from "node:path";

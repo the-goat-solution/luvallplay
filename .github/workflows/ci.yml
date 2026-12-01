@@ -300,6 +300,9 @@ jobs:
       - name: Tests (theme, window classes, tabs and modules, storage, messages in both languages)
         run: pnpm --filter app test
       - name: Build
+        env:
+          # A fixed build id: a different one each run moves the entry script's gzipped size by a few bytes.
+          BUILD_ID: budget
         run: pnpm --filter app build
       - name: Performance budget (app shell at most 150 KB gzipped JavaScript)
         run: pnpm --filter app budget

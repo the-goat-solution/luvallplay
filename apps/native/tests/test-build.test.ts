@@ -14,7 +14,9 @@ test("the iOS release has a server choice that defaults to production, and test 
   assert.match(w, /TEST_API_HOSTS: https:\/\/foxes-test\.luvallplay\.com/);
   assert.match(w, /if \[ "\$SERVER" = "test" \]; then\n\s+export NATIVE_API_BASE="\$TEST_API_BASE" NATIVE_API_HOSTS="\$TEST_API_HOSTS" NATIVE_TEST_BUILD=1\n\s+else\n\s+export NATIVE_API_BASE="\$PRODUCTION_API_BASE"/);
   assert.match(w, /NOTE="\(test\) Test build\./);
-  assert.match(w, /CURRENT_PROJECT_VERSION="\$\{\{ github\.run_number \* 10 \+ github\.run_attempt \}\}"/, "the build number follows the run number and attempt");
+  assert.match(w, /CURRENT_PROJECT_VERSION="\$BUILD_NUMBER"/, "the archive uses the build number");
+  assert.match(w, /echo "BUILD_NUMBER=\$\(\(GITHUB_RUN_NUMBER \* 10 \+ GITHUB_RUN_ATTEMPT\)\)" >> "\$GITHUB_ENV"/, "the build number follows the run number and attempt (shell arithmetic: expressions have none)");
+  assert.doesNotMatch(w, /github\.run_number \*/, "no arithmetic inside a GitHub expression");
   assert.match(w, /what-to-test:\n[\s\S]*needs: archive\n\s+if: \$\{\{ inputs\.upload \}\}/);
 });
 
@@ -56,7 +58,9 @@ test("the marketing version comes from package.json (1.0.0); the build number is
   const android = read("../../../.github/workflows/android-release.yml");
   assert.match(ios, /MARKETING_VERSION="\$VERSION"/);
   assert.match(ios, /VERSION=\$\(node -p "require\('\.\/apps\/native\/package\.json'\)\.version"\)/);
-  assert.match(android, /ANDROID_VERSION_CODE: \$\{\{ github\.run_number \* 10 \+ github\.run_attempt \}\}/);
+  assert.match(android, /ANDROID_VERSION_CODE: \$\{\{ env\.BUILD_NUMBER \}\}/);
+  assert.match(android, /echo "BUILD_NUMBER=\$\(\(GITHUB_RUN_NUMBER \* 10 \+ GITHUB_RUN_ATTEMPT\)\)" >> "\$GITHUB_ENV"/);
+  assert.doesNotMatch(android, /github\.run_number \*/, "no arithmetic inside a GitHub expression");
   assert.match(android, /ANDROID_VERSION_NAME: \$\{\{ steps\.version\.outputs\.name \}\}/);
   const gradle = read("../android/app/build.gradle");
   assert.match(gradle, /versionName System\.getenv\("ANDROID_VERSION_NAME"\) \?: "1\.0\.0"/);

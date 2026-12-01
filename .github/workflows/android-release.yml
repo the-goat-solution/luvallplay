@@ -56,6 +56,11 @@ jobs:
           if [ "$HAVE_KEY" != "true" ]; then
             echo "::notice title=Android release::The upload key secrets aren't set yet, so no bundle was built. Steps for the owner: apps/native/README.md → 'For the owner: the first Play build'."
           fi
+      # Play needs each upload's version code to be higher than the last: the
+      # run number * 10 plus the attempt, so a re-run never repeats one.
+      # (GitHub expressions have no arithmetic, so the shell works it out.)
+      - name: The build number
+        run: echo "BUILD_NUMBER=$((GITHUB_RUN_NUMBER * 10 + GITHUB_RUN_ATTEMPT))" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         if: env.HAVE_KEY == 'true'
       - uses: pnpm/action-setup@v4
@@ -124,9 +129,7 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          # Play needs each upload's version code to be higher than the last:
-          # the run number * 10 plus the attempt, so a re-run never repeats one.
-          ANDROID_VERSION_CODE: ${{ github.run_number * 10 + github.run_attempt }}
+          ANDROID_VERSION_CODE: ${{ env.BUILD_NUMBER }}
           ANDROID_VERSION_NAME: ${{ steps.version.outputs.name }}
       - name: Is the bundle signed, and with which key? (a certificate fingerprint is public)
         if: env.HAVE_KEY == 'true'
@@ -134,7 +137,7 @@ jobs:
           AAB=apps/native/android/app/build/outputs/bundle/release/app-release.aab
           keytool -printcert -jarfile "$AAB" | tee "$RUNNER_TEMP/cert.txt"
           grep -q 'SHA256:' "$RUNNER_TEMP/cert.txt" || { echo "::error::The bundle isn't signed."; exit 1; }
-          { echo '### Upload key of this bundle'; echo; echo "Play Console → App integrity → App signing → 'Upload key certificate' must show this SHA-256:"; echo; echo '```'; grep 'SHA256:' "$RUNNER_TEMP/cert.txt"; echo '```'; echo; echo "Version: ${{ steps.version.outputs.name }}, version code: ${{ github.run_number * 10 + github.run_attempt }}"; } >> "$GITHUB_STEP_SUMMARY"
+          { echo '### Upload key of this bundle'; echo; echo "Play Console → App integrity → App signing → 'Upload key certificate' must show this SHA-256:"; echo; echo '```'; grep 'SHA256:' "$RUNNER_TEMP/cert.txt"; echo '```'; echo; echo "Version: ${{ steps.version.outputs.name }}, version code: $BUILD_NUMBER"; } >> "$GITHUB_STEP_SUMMARY"
       - name: The bundle (the "android-release-aab" artifact)
         if: env.HAVE_KEY == 'true'
         uses: actions/upload-artifact@v4

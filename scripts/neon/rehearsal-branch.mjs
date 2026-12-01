@@ -49,7 +49,7 @@ const retryable = (status) => status === 423 || status >= 500;
 const defaultSleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** A Neon call. Retries 423 (project busy) and 5xx with a doubling wait (2s, 4s, ...). */
-async function api(fetchImpl, key, method, route, body, sleep = defaultSleep) {
+async function api(fetchImpl, key, method, route, body, sleep = defaultSleep, retry5xx = true) {
   for (let attempt = 1; ; attempt++) {
     const res = await fetchImpl(`${API}${route}`, {
       method,
@@ -57,7 +57,7 @@ async function api(fetchImpl, key, method, route, body, sleep = defaultSleep) {
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
     if (res.ok) return res.json();
-    if (retryable(res.status) && attempt < RETRY_TRIES) {
+    if ((retry5xx ? retryable(res.status) : res.status === 423) && attempt < RETRY_TRIES) {
       await sleep(2000 * 2 ** (attempt - 1));
       continue;
     }
@@ -183,9 +183,24 @@ export async function createRestorePoint({ fetchImpl = fetch, key, project, name
   const parentName = (branches ?? []).find((b) => b.id === parent.id)?.name ?? parent.id;
   if (!apply) return { created: false, name, parentId: parent.id, parentName };
   // No "endpoints" key: Neon makes the branch without a compute endpoint.
-  const made = await api(fetchImpl, key, "POST", `/projects/${pid}/branches`, { branch: { name, parent_id: parent.id } }, sleep);
-  const id = made?.branch?.id;
-  if (!id) throw new Error("Neon did not return the new branch.");
+  // The POST is not retried on a 5xx (only on 423, which Neon sends before it starts): a retry could make a second branch.
+  let id;
+  try {
+    const made = await api(fetchImpl, key, "POST", `/projects/${pid}/branches`, { branch: { name, parent_id: parent.id } }, sleep, false);
+    id = made?.branch?.id;
+    if (!id) throw new Error("Neon did not return the new branch.");
+  } catch (err) {
+    // Say whether the branch exists after all, so nobody has to guess.
+    let found = "could not check whether it exists; look in the Neon console";
+    try {
+      const again = await api(fetchImpl, key, "GET", `/projects/${pid}/branches`, undefined, sleep);
+      const hit = (again.branches ?? []).find((b) => b.name === name);
+      found = hit ? `the branch ${name} DOES exist now (${hit.id}); check it in the Neon console before running this again` : `the branch ${name} does not exist`;
+    } catch {
+      /* keep the generic text */
+    }
+    throw new Error(`${err.message}; ${found}.`);
+  }
   return { created: true, name, id, parentId: parent.id, parentName };
 }
 

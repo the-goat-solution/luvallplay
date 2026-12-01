@@ -245,3 +245,32 @@ test("restore point via run: dry run by default, --apply creates, output has no 
   assert.ok(!lines.join("\n").includes("s3cret"));
   assert.equal(await run(["restore-point", "--name", "nope", "--apply"], env, { fetchImpl: mockNeon().fetchImpl, out: (s) => lines.push(s), sleep: noSleep }), 1);
 });
+
+test("restore point: a 5xx on the POST is not retried; the error says whether the branch exists after all", async () => {
+  for (const [exists, re] of [[false, /does not exist/], [true, /DOES exist now \(br-late\)/]]) {
+    const { fetchImpl, calls } = mockNeon();
+    let posted = false;
+    const wrapped = async (url, init = {}) => {
+      if ((init.method ?? "GET") === "POST") {
+        posted = true;
+        calls.push({ method: "POST", path: new URL(url).pathname });
+        return new Response(JSON.stringify({ message: "gateway timeout" }), { status: 504 });
+      }
+      if (posted && exists && new URL(url).pathname.endsWith("/branches")) return Response.json({ branches: [{ id: "br-late", name: "restore-0029" }] });
+      return fetchImpl(url, init);
+    };
+    await assert.rejects(createRestorePoint({ ...base, fetchImpl: wrapped, name: "restore-0029", apply: true }), (err) => {
+      assert.match(err.message, /504: gateway timeout/);
+      assert.match(err.message, re);
+      return true;
+    });
+    assert.equal(calls.filter((c) => c.method === "POST").length, 1);
+  }
+});
+
+test("restore point: a 423 (project busy) on the POST is still retried", async () => {
+  const { fetchImpl, calls } = mockNeon({ failures: { "POST /api/v2/projects/proj-1/branches": [423] } });
+  const r = await createRestorePoint({ ...base, fetchImpl, name: "restore-0029", apply: true });
+  assert.equal(r.created, true);
+  assert.equal(calls.filter((c) => c.method === "POST").length, 2);
+});

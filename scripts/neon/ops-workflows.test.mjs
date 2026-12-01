@@ -72,7 +72,8 @@ test("production ops: operations are a fixed choice, apply defaults to off, conf
   assert.match(ops.text, /operation:\n(?: {8}.*\n)*? {8}type: choice\n(?: {8}.*\n)*? {8}options:\n {10}- check\n {10}- social-on\n {10}- social-off\n {10}- backup-role\n/);
   assert.match(ops.text, /apply:\n(?: {8}.*\n)*? {8}default: false/);
   assert.match(ops.text, /confirm:\n(?: {8}.*\n)*? {8}type: string/);
-  assert.match(ops.text, /group: production-database-migration/);
+  assert.match(ops.text, /^  group: production-database-ops$/m);
+  assert.doesNotMatch(ops.text, /group: production-database-migration/);
   assert.match(ops.text, /cancel-in-progress: false/);
 });
 
@@ -128,6 +129,54 @@ test("production ops: the plain text is removed whatever happened, and the owner
   assert.ok(rm.script.includes('rm -rf "$WORK/url"'));
   assert.ok(ops.text.includes("gh run download ${GITHUB_RUN_ID} -R ${GITHUB_REPOSITORY} -n backup-database-url-${GITHUB_RUN_ID} -D /tmp/backup-url"));
   assert.ok(ops.text.includes("age -d -i luvallplay-backup-key.txt /tmp/backup-url/backup-database-url.age | gh secret set BACKUP_DATABASE_URL -R ${GITHUB_REPOSITORY}"));
+});
+
+const ALLOWED = "${{ !(github.ref == 'refs/heads/main' || github.ref == 'refs/heads/claude/pensive-dirac-j0r4ll') }}";
+for (const [label, w] of [["restore point", restore], ["production ops", ops]]) {
+  test(`${label}: the first step fails (not a silent skip) unless the ref is main or the reviewed branch, and nothing runs before it`, () => {
+    const first = w.steps[0];
+    assert.equal(first.name, "Allowed branch");
+    assert.equal(first.cond, ALLOWED);
+    assert.match(first.body, /REF: \$\{\{ github\.ref \}\}/);
+    assert.match(first.script, /exit 1\s*$/);
+    assert.doesNotMatch(first.script, /\$\{\{/);
+    // No job-level `if:` that would skip the job silently.
+    assert.doesNotMatch(w.text, /^ {4}if: /m);
+  });
+}
+
+test("production ops: age is installed and the recipient proven BEFORE the operation step (and so before any production change)", () => {
+  const names = ops.steps.map((s) => s.name);
+  const iAge = names.findIndex((n) => n.startsWith("Age works"));
+  const iOp = names.indexOf("Operation on production");
+  const iEnc = names.findIndex((n) => n.startsWith("Encrypt"));
+  assert.ok(iAge > 0 && iAge < iOp && iOp < iEnc, names.join(" | "));
+  const age = ops.steps[iAge];
+  assert.equal(age.cond, "${{ inputs.operation == 'backup-role' && inputs.apply && inputs.confirm == 'backup-role' }}");
+  assert.ok(age.script.includes("apt-get install -y -qq age"));
+  assert.ok(age.script.includes('printf test | age -r "$AGE_RECIPIENT" > /dev/null'));
+  assert.doesNotMatch(age.body, /secrets\.|POSTGRES_URL/);
+  assert.doesNotMatch(ops.steps[iEnc].script, /apt-get/);
+});
+
+test("production ops: with apply on, a running or queued production migration stops it before the operation; read with actions: read only", () => {
+  const names = ops.steps.map((s) => s.name);
+  const i = names.indexOf("No production migration is running");
+  assert.ok(i > 0 && i < names.indexOf("Operation on production"));
+  const s = ops.steps[i];
+  assert.equal(s.cond, "${{ inputs.operation != 'check' && inputs.apply }}");
+  assert.ok(s.script.includes("for status in in_progress queued; do"));
+  assert.ok(s.script.includes("--workflow db-migrate-production.yml"));
+  assert.match(s.body, /GH_TOKEN: \$\{\{ github\.token \}\}/);
+  assert.match(ops.text, /^permissions:\n {2}contents: read\n(?: {2}#.*\n)? {2}actions: read\n/m);
+  assert.doesNotMatch(ops.text, /(write|admin)$/m);
+});
+
+test("production ops: the artifact step runs only when the operation succeeded and wrote the file (url_written only with exit code 0)", () => {
+  const op = ops.named("Operation on production")[0];
+  assert.ok(op.script.includes('if [ "$code" = 0 ] && [ -f "$WORK/url/backup-database-url" ]; then echo "url_written=true" >> "$GITHUB_OUTPUT"; fi'));
+  assert.equal(op.script.split("url_written").length - 1, 1);
+  assert.equal(ops.text.split("url_written == 'true'").length - 1, 2);
 });
 
 test("production ops: the summary gets the output even when the operation fails, and the exit code is kept", () => {

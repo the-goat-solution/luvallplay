@@ -1,6 +1,7 @@
 // Tests for the fixed production operations (ops.mjs). A mock client stands in
 // for Postgres: nothing here reaches a database. Plain node --test, no packages.
 import { test } from "node:test";
+import { createHash, createHmac, pbkdf2Sync } from "node:crypto";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, statSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -15,6 +16,8 @@ import {
   backupConnectionString,
   backupRoleStatements,
   backupRoleStatementsForPrint,
+  proofOk,
+  scramVerifier,
   gate,
   runOperation,
   table,
@@ -24,7 +27,15 @@ const PW = "A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6";
 const PROD_URL = "postgresql://neondb_owner:prod-secret@ep-shiny-pooler.ap-southeast-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require";
 
 /** A client that records every statement; `answers` maps a regex to rows (or a function) for matching SQL. */
-function mockClient(answers = []) {
+// What a healthy production answers to the preflight questions, unless a test says otherwise.
+const BASE_ANSWERS = [
+  [/\(rolsuper OR rolbypassrls\) AS ok/, [{ ok: true }]],
+  [/^SELECT id FROM tenants WHERE slug/, [{ id: 1 }]],
+  [/AS can_grant_pg_read_all_data/, [{ role_name: "neondb_owner", rolsuper: false, rolcreaterole: true, rolbypassrls: true, can_grant_pg_read_all_data: true }]],
+];
+
+function mockClient(given = []) {
+  const answers = [...given, ...BASE_ANSWERS];
   const log = [];
   const client = {
     log,
@@ -90,11 +101,14 @@ test("the SQL is exactly the reviewed text (runbook / social-switch page)", () =
       "  AND module_id IN ('social', 'moderation')",
     ].join("\n"),
   );
-  assert.deepEqual(backupRoleStatements(PW), [
-    `CREATE ROLE backup_ro LOGIN BYPASSRLS PASSWORD '${PW}'`,
+  const st = backupRoleStatements(PW, Buffer.alloc(16, 7));
+  assert.equal(st[0], `CREATE ROLE backup_ro LOGIN BYPASSRLS PASSWORD '${scramVerifier(PW, Buffer.alloc(16, 7))}'`);
+  assert.deepEqual(st.slice(1), [
     "GRANT pg_read_all_data TO backup_ro",
     "ALTER ROLE backup_ro SET default_transaction_read_only = on",
+    "ALTER ROLE backup_ro CONNECTION LIMIT 3",
   ]);
+  assert.ok(!st.join("\n").includes(PW), "the plain password is never in the SQL");
 });
 
 test("check: only SELECTs, inside a READ ONLY transaction that is rolled back, ignoring apply", async () => {
@@ -129,7 +143,7 @@ test("check queries are scoped: pricing only for three-wolves, definer functions
   assert.match(sql, /tenant_id = \(SELECT id FROM tenants WHERE slug = 'three-wolves'\)/);
   assert.match(sql, /n\.nspname = 'public' AND p\.prosecdef/);
   assert.match(sql, /rolname = 'backup_ro'/);
-  assert.ok(CHECK_QUERIES.every((c) => !/\b(INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|GRANT)\b/i.test(c.sql)));
+  assert.ok(CHECK_QUERIES.every((c) => !/\b(INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|GRANT)\b/i.test(c.sql.replace(/'[^']*'/g, "''"))));
 });
 
 for (const [operation, sql, wantEnabled] of [
@@ -178,10 +192,105 @@ for (const [operation, sql, wantEnabled] of [
   });
 }
 
-test("social-off with no rows at all is fine (nothing to switch off)", async () => {
+test("social-off with no rows at all is a success that says so, after the role and club checks", async () => {
   const client = mockClient();
-  await runOperation({ operation: "social-off", apply: true, confirm: "social-off", client, out() {} });
+  const o = collect();
+  await runOperation({ operation: "social-off", apply: true, confirm: "social-off", client, out: o.out });
+  assert.match(o.text(), /^0 rows: nothing was on$/m);
   assert.equal(client.log.at(-1), "COMMIT");
+  assert.deepEqual(writes(client.log), []);
+  const iRole = client.log.findIndex((x) => /rolsuper OR rolbypassrls/.test(x));
+  const iTenant = client.log.findIndex((x) => /^SELECT id FROM tenants WHERE slug/.test(x));
+  const iRows = client.log.findIndex((x) => /FROM tenant_modules tm/.test(x));
+  assert.ok(iRole > 0 && iTenant > iRole && iRows > iTenant);
+});
+
+for (const operation of ["social-on", "social-off"]) {
+  test(`${operation}: apply refuses (rolled back, no write) when the role cannot bypass RLS, or the club is missing`, async () => {
+    for (const [answers, re] of [
+      [[[/\(rolsuper OR rolbypassrls\) AS ok/, [{ ok: false }]]], /neither a superuser nor BYPASSRLS/],
+      [[[/^SELECT id FROM tenants WHERE slug/, []]], /No tenant with slug 'three-wolves'/],
+    ]) {
+      const client = mockClient(answers);
+      await assert.rejects(runOperation({ operation, apply: true, confirm: operation, client, out() {} }), re);
+      assert.equal(client.log.at(-1), "ROLLBACK");
+      assert.equal(writes(client.log).length, 0);
+      assert.ok(!client.log.includes("COMMIT"));
+    }
+  });
+}
+
+test("a locked row stops the switch: social-on refuses a row locked off, social-off a row locked on", async () => {
+  for (const [operation, locked] of [["social-on", "off"], ["social-off", "on"]]) {
+    const client = mockClient([[/FROM tenant_modules tm/, [{ module_id: "social", enabled: operation === "social-off", locked }]]]);
+    await assert.rejects(runOperation({ operation, apply: true, confirm: operation, client, out() {} }), new RegExp(`locked '${locked}'`));
+    assert.equal(writes(client.log).length, 0);
+    assert.equal(client.log.at(-1), "ROLLBACK");
+  }
+  assert.match(SOCIAL_ROWS_SQL, /tm\.locked/);
+});
+
+test("a failing ROLLBACK does not hide the original error", async () => {
+  const client = mockClient([[/\(rolsuper OR rolbypassrls\) AS ok/, [{ ok: false }]], [/^ROLLBACK/, new Error("connection lost")]]);
+  await assert.rejects(runOperation({ operation: "social-on", apply: true, confirm: "social-on", client, out() {} }), /neither a superuser nor BYPASSRLS/);
+});
+
+test("dry runs show the preflight: role and club", async () => {
+  const o = collect();
+  await runOperation({ operation: "social-on", client: mockClient(), out: o.out });
+  assert.match(o.text(), /Preflight: the role is a superuser or BYPASSRLS: yes; the club 'three-wolves' exists: yes/);
+  const bad = collect();
+  await runOperation({ operation: "social-on", client: mockClient([[/^SELECT id FROM tenants WHERE slug/, []]]), out: bad.out });
+  assert.match(bad.text(), /exists: NO \(apply would refuse\)/);
+});
+
+test("SCRAM verifier: format, deterministic for a salt, and re-derivable from the password", () => {
+  const salt = Buffer.from("W22ZaJ0SNY7soEsUEjb6gQ==", "base64");
+  const v = scramVerifier("pencil", salt);
+  const m = /^SCRAM-SHA-256\$(\d+):([^$]+)\$([^:]+):(.+)$/.exec(v);
+  assert.equal(m[1], "4096");
+  assert.equal(m[2], "W22ZaJ0SNY7soEsUEjb6gQ==");
+  // Server side of RFC 5802: a client that knows the password proves it by a ClientKey whose hash is StoredKey.
+  const salted = pbkdf2Sync("pencil", salt, 4096, 32, "sha256");
+  const clientKey = createHmac("sha256", salted).update("Client Key").digest();
+  assert.equal(createHash("sha256").update(clientKey).digest("base64"), m[3]);
+  assert.equal(createHmac("sha256", salted).update("Server Key").digest("base64"), m[4]);
+  const wrong = pbkdf2Sync("pencil2", salt, 4096, 32, "sha256");
+  assert.notEqual(createHash("sha256").update(createHmac("sha256", wrong).update("Client Key").digest()).digest("base64"), m[3]);
+  assert.notEqual(scramVerifier(PW), scramVerifier(PW), "a fresh random salt each time");
+  assert.match(scramVerifier(PW), /^SCRAM-SHA-256\$4096:[A-Za-z0-9+/=]{24}\$[A-Za-z0-9+/=]{44}:[A-Za-z0-9+/=]{44}$/);
+  assert.ok(!scramVerifier(PW).includes("'"));
+});
+
+test("proofOk needs BYPASSRLS, read only, and no CREATE in public or the database", () => {
+  const good = { who: "backup_ro", bypassrls: true, read_only: "on", can_create_in_public: false, can_create_in_database: false };
+  assert.equal(proofOk(good), true);
+  for (const bad of [{ bypassrls: false }, { read_only: "off" }, { can_create_in_public: true }, { can_create_in_database: true }, { who: "x" }, { can_create_in_public: undefined }, { error: "x" }]) {
+    assert.equal(proofOk({ ...good, ...bad }), false, JSON.stringify(bad));
+  }
+  assert.equal(proofOk(undefined), false);
+});
+
+test("backup-role dry run says whether the connected role can do it", async () => {
+  const { env } = backupEnv();
+  const o = collect();
+  await runOperation({ operation: "backup-role", client: mockClient(), env, out: o.out });
+  assert.match(o.text(), /Can neondb_owner do this\? superuser: false; CREATEROLE: true; BYPASSRLS: true; may grant pg_read_all_data: true\. Looks possible/);
+  const no = collect();
+  const weak = [[/AS can_grant_pg_read_all_data/, [{ role_name: "x", rolsuper: false, rolcreaterole: false, rolbypassrls: false, can_grant_pg_read_all_data: false }]]];
+  await runOperation({ operation: "backup-role", client: mockClient(weak), env, out: no.out });
+  assert.match(no.text(), /may be refused by Postgres/);
+  assert.match(o.text(), /CONNECTION LIMIT 3/);
+  assert.match(o.text(), /PASSWORD '<SCRAM-SHA-256 verifier/);
+});
+
+test("check warns about a backup_ro that can create objects", async () => {
+  const client = mockClient([[/rolname = 'backup_ro'\s*$/m, [{ rolname: "backup_ro", rolbypassrls: true, default_read_only: true, can_create_in_public: true, can_create_in_database: false }]]]);
+  const o = collect();
+  await runOperation({ operation: "check", client, out: o.out });
+  assert.match(o.text(), /WARNING: backup_ro can create objects/);
+  assert.match(CHECK_QUERIES.map((c) => c.sql).join("\n"), /has_function_privilege\('backup_ro', p\.oid, 'EXECUTE'\)/);
+  assert.match(CHECK_QUERIES.map((c) => c.sql).join("\n"), /has_schema_privilege\(r\.rolname, 'public', 'CREATE'\).*\n.*has_database_privilege\(r\.rolname, current_database\(\), 'CREATE'\)/);
 });
 
 test("backup connection string: backup_ro, production's direct host and database, no pooler, plain sslmode", () => {
@@ -200,21 +309,22 @@ test("backup password: only 32 to 128 letters and digits (nothing that could bre
     assert.throws(() => backupRoleStatements(bad), /32 to 128 letters and digits/, bad);
   }
   assert.ok(!backupRoleStatementsForPrint().join("\n").includes("xxxxxxxx"));
-  assert.match(backupRoleStatementsForPrint()[0], /PASSWORD '<a long random password/);
+  assert.match(backupRoleStatementsForPrint()[0], /PASSWORD '<SCRAM-SHA-256 verifier/);
 });
 
 function backupEnv() {
   const dir = mkdtempSync(path.join(tmpdir(), "ops-"));
   return { file: path.join(dir, "url"), env: { POSTGRES_URL: PROD_URL, BACKUP_ROLE_PASSWORD: PW, BACKUP_URL_FILE: path.join(dir, "url") } };
 }
-const goodLogin = () => ({ connect: async () => mockClient([[/current_user AS who/, [{ who: "backup_ro", bypassrls: true, read_only: "on" }]]]) });
+const GOOD_PROOF = { who: "backup_ro", bypassrls: true, read_only: "on", can_create_in_public: false, can_create_in_database: false };
+const goodLogin = () => ({ connect: async () => mockClient([[/current_user AS who/, [GOOD_PROOF]]]) });
 
 test("backup-role dry run: SQL printed without the password, whether it exists is read, nothing written, no file", async () => {
   const { file, env } = backupEnv();
   const client = mockClient();
   const o = collect();
   await runOperation({ operation: "backup-role", apply: false, client, env, out: o.out });
-  assert.match(o.text(), /CREATE ROLE backup_ro LOGIN BYPASSRLS PASSWORD '<a long random password/);
+  assert.match(o.text(), /CREATE ROLE backup_ro LOGIN BYPASSRLS PASSWORD '<SCRAM-SHA-256 verifier/);
   assert.match(o.text(), /backup_ro does not exist yet/);
   assert.ok(!o.text().includes(PW));
   assert.equal(writes(client.log).length, 0);
@@ -235,7 +345,9 @@ test("backup-role apply: creates the role in one transaction, proves the login, 
     out: o.out,
     connect: async (url) => (connected.push(url), (await goodLogin().connect())),
   });
-  assert.deepEqual(writes(client.log), backupRoleStatements(PW));
+  const w = writes(client.log);
+  assert.match(w[0], /^CREATE ROLE backup_ro LOGIN BYPASSRLS PASSWORD 'SCRAM-SHA-256\$4096:[^']+'$/);
+  assert.deepEqual(w.slice(1), backupRoleStatements(PW).slice(1));
   assert.ok(client.log.includes("BEGIN") && client.log.at(-1) === "COMMIT");
   assert.equal(connected.length, 1);
   assert.equal(new URL(connected[0]).username, "backup_ro");
@@ -268,7 +380,7 @@ test("backup-role apply: a failed create is rolled back and the error does not c
 });
 
 test("backup-role apply: a login that is not BYPASSRLS and read-only removes the role again and writes no file", async () => {
-  for (const proof of [{ who: "backup_ro", bypassrls: false, read_only: "on" }, { who: "backup_ro", bypassrls: true, read_only: "off" }]) {
+  for (const proof of [{ ...GOOD_PROOF, bypassrls: false }, { ...GOOD_PROOF, read_only: "off" }, { ...GOOD_PROOF, can_create_in_public: true }, { ...GOOD_PROOF, can_create_in_database: true }]) {
     const { file, env } = backupEnv();
     const client = mockClient();
     const o = collect();

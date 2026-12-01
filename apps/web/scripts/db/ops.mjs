@@ -22,6 +22,7 @@
 //
 // Env: POSTGRES_URL (production's direct connection string).
 
+import { createHash, createHmac, pbkdf2Sync, randomBytes } from "node:crypto";
 import { chmodSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -35,7 +36,7 @@ const q = (text) => text.replace(/^\n/, "").replace(/\n\s*$/, "");
 
 /** The rows a Social switch touches, for the club by its slug only. */
 export const SOCIAL_ROWS_SQL = q(`
-SELECT t.id AS tenant_id, t.slug, tm.module_id, tm.enabled, tm.enabled_at, tm.updated_at
+SELECT t.id AS tenant_id, t.slug, tm.module_id, tm.enabled, tm.enabled_at, tm.locked, tm.updated_at
 FROM tenant_modules tm
 JOIN tenants t ON t.id = tm.tenant_id
 WHERE t.slug = 'three-wolves' AND tm.module_id IN ('moderation', 'social')
@@ -81,7 +82,8 @@ ORDER BY p.sort`),
   {
     title: "SECURITY DEFINER functions in public, and whether their owner bypasses row-level security",
     sql: q(`
-SELECT p.proname AS function_name, pg_get_function_identity_arguments(p.oid) AS arguments, o.rolname AS owner, o.rolsuper AS owner_superuser, o.rolbypassrls AS owner_bypassrls
+SELECT p.proname AS function_name, pg_get_function_identity_arguments(p.oid) AS arguments, o.rolname AS owner, o.rolsuper AS owner_superuser, o.rolbypassrls AS owner_bypassrls,
+       CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'backup_ro') THEN has_function_privilege('backup_ro', p.oid, 'EXECUTE') END AS backup_ro_can_execute
 FROM pg_proc p
 JOIN pg_namespace n ON n.oid = p.pronamespace
 JOIN pg_roles o ON o.oid = p.proowner
@@ -91,27 +93,60 @@ ORDER BY p.proname, arguments`),
   { title: "Backup role backup_ro", sql: q(`
 SELECT r.rolname, r.rolcanlogin, r.rolbypassrls,
        COALESCE('default_transaction_read_only=on' = ANY (r.rolconfig), FALSE) AS default_read_only,
-       pg_has_role(r.rolname, 'pg_read_all_data', 'member') AS reads_all_data
+       pg_has_role(r.rolname, 'pg_read_all_data', 'member') AS reads_all_data,
+       r.rolconnlimit AS connection_limit,
+       has_schema_privilege(r.rolname, 'public', 'CREATE') AS can_create_in_public,
+       has_database_privilege(r.rolname, current_database(), 'CREATE') AS can_create_in_database
 FROM pg_roles r
 WHERE r.rolname = 'backup_ro'`), emptyText: "backup_ro does not exist" },
 ];
 
 const BACKUP_ROLE_EXISTS_SQL = q(`SELECT 1 FROM pg_roles WHERE rolname = 'backup_ro'`);
-export const PASSWORD_PATTERN = /^[A-Za-z0-9]{32,128}$/;
-const PASSWORD_PLACEHOLDER = "<a long random password, generated in the job and never printed>";
+/** Can the connected role create a BYPASSRLS login and grant pg_read_all_data? (printed in the dry run; PG 16+ rules.) */
+export const BACKUP_ROLE_PREFLIGHT_SQL = q(`
+SELECT current_user AS role_name, r.rolsuper, r.rolcreaterole, r.rolbypassrls,
+       pg_has_role(current_user, 'pg_read_all_data', 'USAGE WITH ADMIN OPTION') AS can_grant_pg_read_all_data
+FROM pg_roles r WHERE r.rolname = current_user`);
+/** Social apply preconditions: the role bypasses row-level security, and the club exists. */
+export const ROLE_BYPASS_SQL = q(`SELECT (rolsuper OR rolbypassrls) AS ok FROM pg_roles WHERE rolname = current_user`);
+export const TENANT_EXISTS_SQL = q(`SELECT id FROM tenants WHERE slug = 'three-wolves'`);
+/** What the backup_ro login must prove about itself. */
+export const BACKUP_PROOF_SQL = q(`
+SELECT current_user AS who,
+       (SELECT rolbypassrls FROM pg_roles WHERE rolname = current_user) AS bypassrls,
+       current_setting('default_transaction_read_only') AS read_only,
+       has_schema_privilege('public', 'CREATE') AS can_create_in_public,
+       has_database_privilege(current_database(), 'CREATE') AS can_create_in_database`);
 
-/** docs/plans/phase-3-runbook.md §13.5. The password is a literal: only letters and digits are accepted, so it cannot break out of the quotes. */
-export function backupRoleStatements(password) {
+export const PASSWORD_PATTERN = /^[A-Za-z0-9]{32,128}$/;
+const VERIFIER_PLACEHOLDER = "<SCRAM-SHA-256 verifier of a random password made in the job; the password is never printed>";
+const SCRAM_ITERATIONS = 4096;
+
+/** A SCRAM-SHA-256 verifier for Postgres (RFC 5802 / 7677), so the plain password never reaches the server's statement log. */
+export function scramVerifier(password, salt = randomBytes(16), iterations = SCRAM_ITERATIONS) {
+  const hmac = (key, data) => createHmac("sha256", key).update(data).digest();
+  const salted = pbkdf2Sync(Buffer.from(String(password).normalize("NFKC"), "utf8"), salt, iterations, 32, "sha256");
+  const storedKey = createHash("sha256").update(hmac(salted, "Client Key")).digest();
+  const serverKey = hmac(salted, "Server Key");
+  return `SCRAM-SHA-256$${iterations}:${salt.toString("base64")}$${storedKey.toString("base64")}:${serverKey.toString("base64")}`;
+}
+
+/**
+ * docs/plans/phase-3-runbook.md §13.5, plus a connection limit. The password (letters and digits only) is
+ * sent as a SCRAM-SHA-256 verifier; its characters (base64, $, :) cannot break out of the quotes.
+ */
+export function backupRoleStatements(password, salt) {
   if (!PASSWORD_PATTERN.test(String(password))) throw new Error("The backup password must be 32 to 128 letters and digits.");
   return [
-    `CREATE ROLE backup_ro LOGIN BYPASSRLS PASSWORD '${password}'`,
+    `CREATE ROLE backup_ro LOGIN BYPASSRLS PASSWORD '${scramVerifier(password, salt)}'`,
     "GRANT pg_read_all_data TO backup_ro",
     "ALTER ROLE backup_ro SET default_transaction_read_only = on",
+    "ALTER ROLE backup_ro CONNECTION LIMIT 3",
   ];
 }
 
-/** The same statements with the password hidden, for printing. */
-export const backupRoleStatementsForPrint = () => backupRoleStatements("x".repeat(32)).map((s) => s.replace("x".repeat(32), PASSWORD_PLACEHOLDER));
+/** The same statements with the verifier hidden, for printing. */
+export const backupRoleStatementsForPrint = () => backupRoleStatements("x".repeat(32)).map((s) => s.replace(/PASSWORD '[^']*'/, `PASSWORD '${VERIFIER_PLACEHOLDER}'`));
 
 const DROP_BACKUP_ROLE = ["DROP ROLE backup_ro"];
 
@@ -152,40 +187,58 @@ export function table(rows, emptyText = "(no rows)") {
 
 // ---- operations ------------------------------------------------------------
 
+/** ROLLBACK that can never hide the error that made us roll back. */
+const rollback = (client) => client.query("ROLLBACK").catch(() => {});
+
 async function readOnly(client, fn) {
   await client.query("BEGIN READ ONLY");
   try {
     return await fn();
   } finally {
-    await client.query("ROLLBACK");
+    await rollback(client);
   }
 }
 
 async function runCheck({ client, out }) {
   await readOnly(client, async () => {
     let role;
+    let backup;
     for (const { title, sql, emptyText } of CHECK_QUERIES) {
       const { rows } = await client.query(sql);
       if (title === "Connected role") role = rows[0];
+      if (title.startsWith("Backup role")) backup = rows[0];
       out(`== ${title}`);
       out(table(rows, emptyText));
       out("");
     }
     if (role && !role.rolsuper && !role.rolbypassrls) out("WARNING: the connected role is neither a superuser nor BYPASSRLS: rows above may be filtered by row-level security.");
+    if (backup && (backup.can_create_in_public !== false || backup.can_create_in_database !== false)) out("WARNING: backup_ro can create objects (in public or in the database). It must be read-only.");
+    if (backup && (backup.rolbypassrls !== true || backup.default_read_only !== true)) out("WARNING: backup_ro is not BYPASSRLS and default read-only; backup.mjs will refuse it.");
   });
   out("Migration status: see the next step (migrate.mjs --status).");
+}
+
+/** Role and club checks for the social switches. Never throws; returns what it found. */
+async function socialPreflight(client) {
+  const role = (await client.query(ROLE_BYPASS_SQL)).rows[0];
+  const tenant = (await client.query(TENANT_EXISTS_SQL)).rows[0];
+  return { roleOk: role?.ok === true, tenantOk: Boolean(tenant) };
 }
 
 async function runSocial({ operation, mode, client, out }) {
   const sql = operation === "social-on" ? SOCIAL_ON_SQL : SOCIAL_OFF_SQL;
   const wantEnabled = operation === "social-on";
+  // A row locked the other way would make the switch lie (an admin pinned it).
+  const lockedAgainst = wantEnabled ? "off" : "on";
   out(`SQL that ${mode === "apply" ? "runs" : "would run"} (for the club with slug '${TENANT_SLUG}' only):`);
   out(sql);
   out("");
   if (mode !== "apply") {
-    const before = await readOnly(client, () => client.query(SOCIAL_ROWS_SQL));
+    const { pre, before } = await readOnly(client, async () => ({ pre: await socialPreflight(client), before: await client.query(SOCIAL_ROWS_SQL) }));
+    out(`Preflight: the role is a superuser or BYPASSRLS: ${pre.roleOk ? "yes" : "NO (apply would refuse)"}; the club '${TENANT_SLUG}' exists: ${pre.tenantOk ? "yes" : "NO (apply would refuse)"}`);
     out("Rows now:");
     out(table(before.rows, "(no social/moderation rows for this club yet)"));
+    if (before.rows.some((r) => r.locked === lockedAgainst)) out(`NOTE: a row is locked '${lockedAgainst}'; apply would refuse.`);
     out("");
     out("Dry run: nothing was changed. Run again with apply on and confirm set to the operation name.");
     return;
@@ -194,31 +247,50 @@ async function runSocial({ operation, mode, client, out }) {
   try {
     await client.query("SET LOCAL lock_timeout = '5s'");
     await client.query("SET LOCAL statement_timeout = '30s'");
+    const pre = await socialPreflight(client);
+    if (!pre.roleOk) throw new Error("The connected role is neither a superuser nor BYPASSRLS, so row-level security could hide or block the rows; rolled back, nothing changed.");
+    if (!pre.tenantOk) throw new Error(`No tenant with slug '${TENANT_SLUG}' exists; rolled back, nothing changed.`);
     const before = await client.query(SOCIAL_ROWS_SQL);
     out("Before:");
     out(table(before.rows, "(no rows)"));
-    const done = await client.query(sql);
-    const after = await client.query(SOCIAL_ROWS_SQL);
-    out("");
-    out(`After (${done.rowCount ?? "?"} row(s) written):`);
-    out(table(after.rows, "(no rows)"));
-    const ok = (wantEnabled ? after.rows.length === 2 : true) && after.rows.every((r) => r.enabled === wantEnabled);
-    if (!ok) throw new Error(`Expected ${wantEnabled ? "exactly the two rows (moderation, social)" : "every row"} to read enabled = ${wantEnabled}; rolled back, nothing changed.`);
+    const locked = before.rows.filter((r) => r.locked === lockedAgainst).map((r) => r.module_id);
+    if (locked.length) throw new Error(`${locked.join(", ")} is locked '${lockedAgainst}' (tenant_modules.locked), so this switch cannot work; rolled back, nothing changed.`);
+    if (!wantEnabled && before.rows.length === 0) {
+      out("");
+      out("0 rows: nothing was on");
+    } else {
+      const done = await client.query(sql);
+      const after = await client.query(SOCIAL_ROWS_SQL);
+      out("");
+      out(`After (${done.rowCount ?? "?"} row(s) written):`);
+      out(table(after.rows, "(no rows)"));
+      const ok = (wantEnabled ? after.rows.length === 2 : true) && after.rows.every((r) => r.enabled === wantEnabled);
+      if (!ok) throw new Error(`Expected ${wantEnabled ? "exactly the two rows (moderation, social)" : "every row"} to read enabled = ${wantEnabled}; rolled back, nothing changed.`);
+    }
     await client.query("COMMIT");
   } catch (err) {
-    await client.query("ROLLBACK");
+    await rollback(client);
     throw err;
   }
   out("");
-  out(`Done: ${operation}. The Vercel SOCIAL_PILOT_TENANTS setting is separate (not part of this operation).`);
+  out(`Done: ${operation}. This writes no admin_audit_log row: this run's summary is the record. The Vercel SOCIAL_PILOT_TENANTS setting is separate (not part of this operation).`);
 }
+
+/** The login as backup_ro must be BYPASSRLS, read-only, and unable to create anything. */
+export const proofOk = (p) =>
+  Boolean(p) && !p.error && p.who === "backup_ro" && p.bypassrls === true && p.read_only === "on" && p.can_create_in_public === false && p.can_create_in_database === false;
 
 async function runBackupRole({ mode, client, out, env, connect }) {
   const existing = await readOnly(client, () => client.query(BACKUP_ROLE_EXISTS_SQL));
   const exists = existing.rows.length > 0;
+  const me = (await readOnly(client, () => client.query(BACKUP_ROLE_PREFLIGHT_SQL))).rows[0];
   out("SQL that " + (mode === "apply" ? "runs" : "would run") + " (one transaction):");
   for (const s of backupRoleStatementsForPrint()) out(`${s};`);
   out("");
+  if (me) {
+    const can = me.rolsuper === true || (me.rolcreaterole === true && me.rolbypassrls === true && me.can_grant_pg_read_all_data === true);
+    out(`Can ${me.role_name} do this? superuser: ${me.rolsuper}; CREATEROLE: ${me.rolcreaterole}; BYPASSRLS: ${me.rolbypassrls}; may grant pg_read_all_data: ${me.can_grant_pg_read_all_data}. ${can ? "Looks possible." : "This role may be refused by Postgres (creating a BYPASSRLS login needs a superuser, or on Neon a role with CREATEROLE and BYPASSRLS)."}`);
+  }
   out(exists ? "backup_ro already exists: nothing to create. (Run `check` to see how it is set up.)" : "backup_ro does not exist yet.");
   if (mode !== "apply") {
     out("Dry run: nothing was changed. Run again with apply on and confirm set to backup-role.");
@@ -237,8 +309,8 @@ async function runBackupRole({ mode, client, out, env, connect }) {
     for (const s of statements) await client.query(s);
     await client.query("COMMIT");
   } catch (err) {
-    await client.query("ROLLBACK");
-    // Never echo the statement: it holds the password.
+    await rollback(client);
+    // Never echo the statement: it holds the verifier.
     throw new Error(`Creating backup_ro failed and was rolled back: ${String(err.message).split("\n")[0].replaceAll(password, "***")}`);
   }
   out("backup_ro created.");
@@ -248,19 +320,19 @@ async function runBackupRole({ mode, client, out, env, connect }) {
     const c = await connect(url);
     await c.connect();
     try {
-      proof = (await c.query("SELECT current_user AS who, (SELECT rolbypassrls FROM pg_roles WHERE rolname = current_user) AS bypassrls, current_setting('default_transaction_read_only') AS read_only")).rows[0];
+      proof = (await c.query(BACKUP_PROOF_SQL)).rows[0];
     } finally {
-      await c.end();
+      await c.end().catch(() => {});
     }
   } catch (err) {
     proof = { error: String(err.message).split("\n")[0].replaceAll(password, "***") };
   }
-  if (!proof || proof.error || proof.who !== "backup_ro" || proof.bypassrls !== true || proof.read_only !== "on") {
+  if (!proofOk(proof)) {
     out(`Login check FAILED${proof?.error ? `: ${proof.error}` : ""}. Removing backup_ro again so the operation can be repeated.`);
     for (const s of DROP_BACKUP_ROLE) await client.query(s);
-    throw new Error("backup_ro could not log in as BYPASSRLS and read-only; it was removed again. No connection string was written.");
+    throw new Error("backup_ro could not log in as BYPASSRLS, read-only and unable to create objects; it was removed again. No connection string was written.");
   }
-  out("Login check: backup_ro logs in, BYPASSRLS = true, default_transaction_read_only = on.");
+  out("Login check: backup_ro logs in, BYPASSRLS = true, default_transaction_read_only = on, cannot CREATE in public or in the database.");
   writeFileSync(file, url, { mode: 0o600 });
   chmodSync(file, 0o600);
   out("The connection string was written to a private file for encryption; it is not printed here.");

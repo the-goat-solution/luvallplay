@@ -13,6 +13,9 @@
 # restore-* branches older than 7 days; put "keep" in the name (restore-0029-keep)
 # to stop that.
 #
+# Runs only from main or claude/pensive-dirac-j0r4ll (the first step fails otherwise).
+# A restore point counts toward the Neon Free plan's 10 branches per project.
+#
 # Needs: the repository secret NEON_API_KEY and the repository variable
 # NEON_PROJECT_ID. It needs no database connection string, and prints none.
 # NEON_API_KEY is given only to the one step that calls Neon.
@@ -55,6 +58,16 @@ jobs:
       RESTORE_NAME: ${{ inputs.name }}
       APPLY: ${{ inputs.apply }}
     steps:
+      - name: Allowed branch
+        # Reviewed branches only: this creates a branch in the production project. A failing step, not a silent skip.
+        if: ${{ !(github.ref == 'refs/heads/main' || github.ref == 'refs/heads/claude/pensive-dirac-j0r4ll') }}
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          echo "::error title=Branch::$REF is not an allowed branch. Run this workflow from main or claude/pensive-dirac-j0r4ll (the reviewed branches). Nothing was run."
+          exit 1
+
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:

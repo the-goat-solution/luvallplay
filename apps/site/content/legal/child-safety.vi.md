@@ -1,7 +1,7 @@
 ---
 title: "Tiêu chuẩn an toàn trẻ em"
 summary: "Luvallplay không cho phép bất kỳ hình thức xâm hại hay bóc lột tình dục trẻ em nào. Những gì bị cấm, cách báo cáo và nơi liên hệ."
-updated: 2026-11-27
+updated: 2026-12-01
 ---
 
 Trang này nêu các tiêu chuẩn của Luvallplay về phòng chống xâm hại và bóc lột tình dục trẻ em. Các tiêu chuẩn này áp dụng cho mọi người dùng ứng dụng Luvallplay, ở mọi câu lạc bộ và mọi quốc gia.
@@ -22,21 +22,27 @@ Trang này nêu các tiêu chuẩn của Luvallplay về phòng chống xâm h�
 
 ## Cách báo cáo
 
-- Trong ứng dụng, mỗi bài đăng, bình luận và hồ sơ đều có một menu với mục **Báo cáo**. Hãy chọn "An toàn trẻ em". Bạn cũng có thể chặn người đó.
+- Trong ứng dụng, mỗi bài đăng, bình luận và hồ sơ đều có một menu với mục **Báo cáo**. Hãy chọn "An toàn của trẻ em". Bạn cũng có thể chặn người đó.
 - Bạn không cần tài khoản để báo cho chúng tôi. Hãy gửi email tới {{safetyEmail}} hoặc dùng [trang liên hệ](/contact).
 - Xin đừng lưu, chuyển tiếp hay đăng lại tài liệu đó, kể cả để báo cáo. Hãy cho chúng tôi biết bạn thấy nó ở đâu, chúng tôi sẽ tìm.
 - Nếu một trẻ em đang gặp nguy hiểm ngay lúc này, hãy gọi cảnh sát trước: 111 ở New Zealand, 113 ở Việt Nam. Tổng đài bảo vệ trẻ em của Việt Nam là 111.
 
+## Chúng tôi phản hồi nhanh đến đâu
+
+- Báo cáo về an toàn của trẻ em được chuyển tới đội kiểm duyệt của chính Luvallplay, không bao giờ tới câu lạc bộ. Chúng tôi xem xét trong vòng 12 giờ.
+- Báo cáo về nội dung tình dục, bạo lực, tự làm hại bản thân hay thù ghét cũng được chuyển tới đội kiểm duyệt của chính Luvallplay, và chúng tôi cũng xem xét trong vòng 12 giờ.
+- Mọi báo cáo khác gửi từ ứng dụng được xem xét trong vòng 24 giờ.
+- Email gửi tới {{safetyEmail}} do người phụ trách an toàn trẻ em của Luvallplay và người dự phòng đọc, cũng là những người xử lý các báo cáo về an toàn trẻ em gửi từ ứng dụng.
+
 ## Chúng tôi làm gì với một báo cáo
 
-1. Báo cáo về an toàn trẻ em được chuyển tới đội kiểm duyệt của chính Luvallplay, không bao giờ tới câu lạc bộ. Chúng tôi xem xét trong vòng 12 giờ.
-2. Chúng tôi đình chỉ tài khoản và gỡ nội dung trong lúc xem xét.
-3. Chúng tôi giữ một bản sao được niêm phong của nội dung bị báo cáo để có thể giao cho cơ quan chức năng. Bản sao này vẫn được giữ kể cả khi tài khoản bị xoá.
-4. Chúng tôi báo tài liệu xâm hại tình dục trẻ em cho cơ quan có thẩm quyền ở quốc gia liên quan.
-5. Chúng tôi không bao giờ cho người bị báo cáo biết ai đã báo cáo.
+1. Chúng tôi đình chỉ tài khoản và gỡ nội dung trong lúc xem xét.
+2. Chúng tôi giữ một bản sao được niêm phong của nội dung bị báo cáo để có thể giao cho cơ quan chức năng. Bản sao này vẫn được giữ kể cả khi tài khoản bị xoá.
+3. Chúng tôi báo tài liệu xâm hại tình dục trẻ em cho cơ quan có thẩm quyền ở quốc gia liên quan.
+4. Chúng tôi không bao giờ cho người bị báo cáo biết ai đã báo cáo.
 
 ## Liên hệ
 
-Đầu mối liên hệ về an toàn trẻ em của Luvallplay là {{safetyEmail}}.
+Đầu mối liên hệ về an toàn trẻ em của Luvallplay là {{safetyEmail}}. Với các việc khác, hãy viết cho {{contactEmail}}.
 
 Luvallplay do {{company}} vận hành, địa chỉ: {{address}}.

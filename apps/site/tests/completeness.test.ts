@@ -101,8 +101,10 @@ test("the child-safety standards page says what Play asks for, in both languages
   assert.ok(doc, "content/legal/child-safety.{en,vi}.md");
   assert.equal(legalPath("child-safety"), "/safety/child-safety");
   const says: Record<"en" | "vi", RegExp[]> = {
-    en: [/child sexual abuse/i, /18 or older/i, /\bReport\b/, /\{\{safetyEmail\}\}/],
-    vi: [/xâm hại tình dục trẻ em/i, /18 tuổi/i, /Báo cáo/, /\{\{safetyEmail\}\}/],
+    // The response times are the code's deadlines (REPORT_DUE_HOURS: 12 for serious reports, 24 for
+    // the rest), and the reason to pick is the app's own label (packages/i18n social.ts, reason_child_safety).
+    en: [/child sexual abuse/i, /18 or older/i, /\bReport\b/, /\{\{safetyEmail\}\}/, /within 12 hours/, /within 24 hours/, /"A child's safety"/],
+    vi: [/xâm hại tình dục trẻ em/i, /18 tuổi/i, /Báo cáo/, /\{\{safetyEmail\}\}/, /trong vòng 12 giờ/, /trong vòng 24 giờ/, /"An toàn của trẻ em"/],
   };
   for (const lang of ["en", "vi"] as const) {
     const text = blocksToText(doc.body[lang]);

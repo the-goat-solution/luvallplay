@@ -58,15 +58,20 @@ export function legalPath(slug: LegalSlug): string {
   return slug === "child-safety" ? "/safety/child-safety" : `/${slug}`;
 }
 
+const ONE_ADDRESS = /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/;
+
 /**
  * The address for child-safety concerns: SAFETY_CONTACT_EMAIL (the setting
  * the app's Help screen also shows) when it holds one address, else the
- * site's general contact. Undefined when there is neither: the page then
- * points at the contact form.
+ * site's own safety address (Site settings), else the site's general
+ * contact. Undefined when there is none: the page then points at the
+ * contact form.
  */
-export function safetyContact(settings: Pick<SiteSettings, "contactEmail">, env: Env = process.env): string | undefined {
+export function safetyContact(settings: Pick<SiteSettings, "contactEmail" | "safetyEmail">, env: Env = process.env): string | undefined {
   const own = (env.SAFETY_CONTACT_EMAIL ?? "").trim();
-  if (/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(own)) return own;
+  if (ONE_ADDRESS.test(own)) return own;
+  const site = (settings.safetyEmail ?? "").trim();
+  if (ONE_ADDRESS.test(site)) return site;
   return settings.contactEmail || undefined;
 }
 

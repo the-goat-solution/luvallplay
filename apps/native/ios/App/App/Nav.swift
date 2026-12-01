@@ -264,7 +264,13 @@ public final class NavPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarControllerDel
         item.rightBarButtonItems = [profile, messages]
 
         if let label = config.backLabel {
-            let back = UIBarButtonItem(title: label, image: UIImage(systemName: "chevron.backward"), target: self, action: #selector(backPressed), menu: nil)
+            let back: UIBarButtonItem
+            if #available(iOS 16.0, *) {
+                // The arrow and the name of the screen it leads to, as the system's own Back.
+                back = UIBarButtonItem(title: label, image: UIImage(systemName: "chevron.backward"), target: self, action: #selector(backPressed), menu: nil)
+            } else {
+                back = UIBarButtonItem(image: UIImage(systemName: "chevron.backward"), style: .plain, target: self, action: #selector(backPressed))
+            }
             back.accessibilityLabel = label
             item.leftBarButtonItem = back
         } else {

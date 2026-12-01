@@ -3,7 +3,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { format } from "@luvallplay/i18n/format";
 import { social, RULE_COUNT, RULES_VERSION, type SocialKey } from "@luvallplay/i18n/social";
-import { COMMUNITY_RULES_VERSION, REPORT_REASONS, cleanText, severityOf } from "@luvallplay/core/social";
+import { COMMUNITY_RULES_VERSION, REPORT_DUE_HOURS, REPORT_REASONS, cleanText, severityOf } from "@luvallplay/core/social";
 import { isHomePath, titleKeyForPath } from "../src/lib/nav.ts";
 import {
   ago,
@@ -145,6 +145,18 @@ describe("Social: reports and refusals", () => {
     }
     for (const lang of ["en", "vi"] as const) for (const [k, v] of Object.entries(social[lang])) assert.doesNotMatch(v, /\p{Extended_Pictographic}/u, `${lang}.${k}`);
     assert.deepEqual(Object.keys(social.vi).sort(), Object.keys(social.en).sort());
+  });
+  test("the rules say adults only, give the response times the server's deadlines use, and where to ask again", () => {
+    const hours = { en: (n: number) => `within ${n} hours`, vi: (n: number) => `trong vòng ${n} giờ` };
+    for (const lang of ["en", "vi"] as const) {
+      const w = social[lang];
+      assert.match(w.rule_3, /18/, `${lang}: rule 3 says 18`);
+      for (const n of [REPORT_DUE_HOURS.serious, REPORT_DUE_HOURS.normal]) assert.ok(w.rules_times.includes(hours[lang](n)), `${lang}: rules_times says ${hours[lang](n)}`);
+      // The appeal names the safety contact when the server gives one, and the safety team when it doesn't.
+      assert.ok(w.rules_appeal.includes("{email}"), `${lang}: rules_appeal has {email}`);
+      assert.ok(!w.rules_appeal_plain.includes("{"), `${lang}: rules_appeal_plain has no placeholder`);
+      assert.equal(format(w.rules_appeal, { email: "safety@example.test" }).includes("safety@example.test"), true);
+    }
   });
 });
 

@@ -7,6 +7,7 @@ import {
   DEFAULT_WORD_LISTS,
   POST_KINDS,
   POST_STATES,
+  REPORT_DUE_HOURS,
   REPORT_REASONS,
   SOCIAL_LIMITS,
   SOCIAL_VISIBILITIES,
@@ -20,6 +21,8 @@ import {
   type CanSeePostInput,
 } from "@luvallplay/core/social";
 import { foldForSearch } from "@luvallplay/core/text-fold";
+import { social } from "@luvallplay/i18n/social";
+import { AFTERWARDS, HANDLED_DAYS, SUSPENSION_DAYS } from "../lib/moderation/queue.ts";
 
 // ── Limits and cleaning ─────────────────────────────────────────────────────
 
@@ -388,4 +391,40 @@ test("serious reasons are due in 12 hours, others in 24", () => {
   const created = new Date("2026-12-31T20:30:00Z");
   assert.equal(dueBy(created, "serious").toISOString(), "2027-01-01T08:30:00.000Z");
   assert.equal(created.toISOString(), "2026-12-31T20:30:00.000Z");
+});
+
+// ── The community rules promise only what moderation does ───────────────────
+// The in-app rules (packages/i18n social.ts) are published promises. These
+// pin their numbers and lists to the code that keeps them.
+
+test("the community rules' times, serious reasons, suspension lengths and appeal window are the code's", () => {
+  // Which reports are serious (12 hours, Luvallplay's moderators): the rules name exactly these.
+  const named: Record<string, [string, string]> = {
+    child_safety: ["a child's safety", "an toàn của trẻ em"],
+    sexual: ["sexual content", "nội dung tình dục"],
+    violence: ["violence", "bạo lực"],
+    self_harm: ["self-harm", "tự làm hại bản thân"],
+    hate: ["hate", "thù ghét"],
+  };
+  assert.deepEqual(REPORT_REASONS.filter((r) => severityOf(r) === "serious").sort(), Object.keys(named).sort());
+  for (const [en, vi] of Object.values(named)) {
+    assert.ok(social.en.rules_times.toLowerCase().includes(en), `en rules_times names ${en}`);
+    assert.ok(social.vi.rules_times.toLowerCase().includes(vi), `vi rules_times names ${vi}`);
+  }
+  for (const n of [REPORT_DUE_HOURS.serious, REPORT_DUE_HOURS.normal]) {
+    assert.ok(social.en.rules_times.includes(`within ${n} hours`), `en: within ${n} hours`);
+    assert.ok(social.vi.rules_times.includes(`trong vòng ${n} giờ`), `vi: trong vòng ${n} giờ`);
+  }
+  // How long a suspension lasts: what a platform moderator can choose (queue.ts, act).
+  const [a, b] = SUSPENSION_DAYS;
+  assert.ok(social.en.rules_enforce.includes(`for ${a} days, ${b} days or for good`), "en: the suspension lengths");
+  assert.ok(social.vi.rules_enforce.includes(`${a} ngày, ${b} ngày hoặc vĩnh viễn`), "vi: the suspension lengths");
+  // Asking again: a decision can be put right while its report is in the handled list (queue.ts).
+  for (const key of ["rules_appeal", "rules_appeal_plain"] as const) {
+    assert.ok(social.en[key].includes(`within ${HANDLED_DAYS} days`), `en ${key}: ${HANDLED_DAYS} days`);
+    assert.ok(social.vi[key].includes(`trong vòng ${HANDLED_DAYS} ngày`), `vi ${key}: ${HANDLED_DAYS} ngày`);
+  }
+  // What the rules say an appeal can undo (put back what was hidden, lift a suspension)
+  // is exactly what can still be done once a report is closed.
+  assert.deepEqual([...AFTERWARDS].sort(), ["restore", "unsuspend"]);
 });

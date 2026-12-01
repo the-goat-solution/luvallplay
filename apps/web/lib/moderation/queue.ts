@@ -108,14 +108,18 @@ export type TryActError = ActError | "error";
 
 const isId = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v > 0;
 const iso = (v: unknown): string => new Date(v as string | Date).toISOString();
-const HANDLED_DAYS = 14;
+/** How long a handled report stays in the handled list, where a decision can be put right. The community rules give it as the time to ask again. */
+export const HANDLED_DAYS = 14;
 const SHOWN = 200;
+/** The suspension lengths a platform moderator can choose, besides "for good". The community rules name them. */
+export const SUSPENSION_DAYS = [7, 30] as const;
+const isSuspensionDays = (v: unknown): v is (typeof SUSPENSION_DAYS)[number] => (SUSPENSION_DAYS as readonly unknown[]).includes(v);
 
 /** What a club's admins may do; the platform's moderators may do these and remove and suspend. */
 const CLUB_ACTIONS: readonly ModerationAction[] = ["hide", "restore", "dismiss", "club_ban"];
 const PLATFORM_ACTIONS: readonly ModerationAction[] = ["hide", "restore", "remove", "dismiss", "suspend", "unsuspend"];
 /** What can still be done once a report is closed: putting a decision right. */
-const AFTERWARDS: readonly ModerationAction[] = ["restore", "unsuspend"];
+export const AFTERWARDS: readonly ModerationAction[] = ["restore", "unsuspend"];
 
 // The account a report is about: a profile's own; a post's or comment's author while the row is
 // there; else the author a child-safety report's evidence kept.
@@ -356,7 +360,7 @@ export async function act(
       const changed = await tx.query(`UPDATE ${table} SET state = $2 WHERE id = $1 AND state IN (${from}) RETURNING id`, [targetId, to]);
       if (changed.rows.length === 0) return err("invalid");
     } else if (action === "suspend") {
-      if (days !== 7 && days !== 30 && days !== null) return err("invalid");
+      if (days !== null && !isSuspensionDays(days)) return err("invalid");
       if (authorId === null) return err("invalid");
       const until = days === null ? null : new Date(Date.now() + days * 24 * 60 * 60 * 1000);
       const s = await suspend(tx, { playerId: authorId, scope: "all", until, reasonCode: String(row.reason), actorId: actor.playerId }, env);

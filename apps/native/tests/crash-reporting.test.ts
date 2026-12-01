@@ -23,9 +23,11 @@ test("a good https DSN goes through; a malformed one stops the build rather than
   assert.throws(() => appDsn({ SENTRY_DSN_APP: "https://abc@host.example/1; script-src *" }), /SENTRY_DSN_APP/);
 });
 
-test("both release workflows pass the repository variable to the app build, and the pull-request builds don't", () => {
+test("both release workflows pass the repository variable (or the luvallplay-app project's public DSN) to the app build, and the pull-request builds don't", () => {
   for (const file of ["android-release.yml", "ios-release.yml"]) {
-    assert.match(read(`../../../.github/workflows/${file}`), /SENTRY_DSN_APP:\s*\$\{\{\s*vars\.SENTRY_DSN_APP\s*\}\}/, file);
+    const m = read(`../../../.github/workflows/${file}`).match(/SENTRY_DSN_APP:\s*\$\{\{\s*vars\.SENTRY_DSN_APP\s*\|\|\s*'([^']+)'\s*\}\}/);
+    assert.ok(m, file);
+    assert.equal(appDsn({ SENTRY_DSN_APP: m[1] }), m[1], `${file}: the default passes the same DSN check as the variable`);
   }
   assert.doesNotMatch(read("../../../.github/workflows/ci.yml"), /SENTRY_DSN_APP/);
 });

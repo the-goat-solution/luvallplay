@@ -11,7 +11,7 @@
 # (set by the owner): ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (the AuthKey .p8
 # file's contents), and for push notifications GOOGLE_SERVICE_INFO_PLIST (the
 # Firebase iOS app's GoogleService-Info.plist; without it the build has no push). Variable: NATIVE_API_BASE, shared with the Android build.
-# Variable: SENTRY_DSN_APP (crash reports; not secret; unset = none), shared too.
+# Variable: SENTRY_DSN_APP (crash reports; not secret; unset = the luvallplay-app project's DSN below), shared too.
 #
 # server "test" (default "production"): a TEST build for previewing what is
 # still off in production (Social, the Marketplace). The app talks to the
@@ -100,7 +100,7 @@ jobs:
           NATIVE_PLATFORM: ios
           SERVER: ${{ inputs.server || 'production' }}
           PRODUCTION_API_BASE: ${{ vars.NATIVE_API_BASE }}
-          SENTRY_DSN_APP: ${{ vars.SENTRY_DSN_APP }}
+          SENTRY_DSN_APP: ${{ vars.SENTRY_DSN_APP || 'https://58b0d7bc16bff49a23bed6ca3fb66f8f@o4512523692736512.ingest.us.sentry.io/4512528327704576' }}
         run: |
           if [ "$SERVER" = "test" ]; then
             export NATIVE_API_BASE="$TEST_API_BASE" NATIVE_API_HOSTS="$TEST_API_HOSTS" NATIVE_TEST_BUILD=1

@@ -6,11 +6,14 @@ import { AchievementIcon, RankIcon } from "../../components/RankIcon.tsx";
 import { ACHIEVEMENTS, ITEMS, LADDER, LEAGUES, nextRank } from "@luvallplay/core/ranks";
 import type { ArenaState } from "../arena/data.ts";
 import { useArenaT } from "../arena/words.ts";
+import { InfoTip } from "../../components/InfoTip.tsx";
+import { useCurrentClub, useT } from "../../hooks.tsx";
 
 type Me = NonNullable<ArenaState["me"]>;
 
 export function RankCard({ me, locale }: { me: Me; locale: string }) {
   const { t, rank: name, lang } = useArenaT();
+  const app = useT(useCurrentClub().config);
   const r = me.rank;
   const current = LADDER[r.shown];
   const next = nextRank(Math.min(r.earned, LADDER.length - 1));
@@ -19,7 +22,7 @@ export function RankCard({ me, locale }: { me: Me; locale: string }) {
   return (
     <>
       <section className="card stack rank-card" aria-labelledby="rank-title">
-        <h2 id="rank-title">{t("wp_title")}</h2>
+        <h2 id="rank-title">{t("wp_title")}<InfoTip label={app("info_label")}>{t("how_body")}</InfoTip></h2>
         <div className="rank-hero">
           <RankIcon index={r.shown} tarnished={r.tarnishing} px={92} />
         <div className="stack-tight">
@@ -42,10 +45,9 @@ export function RankCard({ me, locale }: { me: Me; locale: string }) {
             <div key={k} className="stat"><dt>{t(k)}</dt><dd className="stat-value">{v}</dd></div>
           ))}
         </dl>
-        <p className="muted small"><strong>{t("how_title")}.</strong> {t("how_body")}</p>
       </section>
       <section className="card stack" aria-labelledby="kit-title">
-        <h2 id="kit-title">{t("kit_bag")}</h2>
+        <h2 id="kit-title">{t("kit_bag")}<InfoTip label={app("info_label")}>{t("kit_bag_body")}</InfoTip></h2>
         <ul className="kit">
           {kit.map((k) => (
             <li key={k.index}>
@@ -56,7 +58,7 @@ export function RankCard({ me, locale }: { me: Me; locale: string }) {
             </li>
           ))}
         </ul>
-        <p className="muted small" aria-live="polite">{picked !== null ? `${name(picked)} · ${LADDER[picked].wp} WP` : t("kit_bag_body")}</p>
+        <p className="muted small" aria-live="polite">{picked !== null ? `${name(picked)} · ${LADDER[picked].wp} WP` : ""}</p>
       </section>
       <section className="card stack" aria-labelledby="ach-title">
         <h2 id="ach-title">{t("achievements")}</h2>
@@ -81,12 +83,12 @@ export function RankCard({ me, locale }: { me: Me; locale: string }) {
 
 export function RankLadder({ me }: { me: Me | null }) {
   const { t, lang } = useArenaT();
+  const app = useT(useCurrentClub().config);
   const tiers = LADDER.filter((r, i) => i === 0 || LADDER[i - 1].item !== r.item);
   const mine = me ? LADDER[me.rank.shown].item : null;
   return (
     <section className="card stack" aria-labelledby="ladder-title">
-      <h2 id="ladder-title">{t("ranks_title")}</h2>
-      <p className="muted small">{t("ranks_sub")}</p>
+      <h2 id="ladder-title">{t("ranks_title")}<InfoTip label={app("info_label")}>{t("ranks_sub")}</InfoTip></h2>
       <ol className="rows ladder">
         {[...tiers].reverse().map((r) => (
           <li key={r.index} className={`row${r.item === mine ? " ladder-here" : ""}`} aria-current={r.item === mine ? "true" : undefined}>

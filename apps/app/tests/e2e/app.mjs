@@ -1645,7 +1645,7 @@ describe("APP · the Player tab", () => {
       await page.getByRole("heading", { name: "Wolf Points", level: 2 }).waitFor();
       await page.getByRole("heading", { name: "Kit bag" }).waitFor();
       await page.getByRole("heading", { name: "Achievements" }).waitFor();
-      const allTime = page.locator(".stat", { hasText: "Play days · All time" });
+      const allTime = page.locator("[aria-labelledby=days-title] .stat", { hasText: "All time" });
       assert.equal(await allTime.locator("dd").textContent(), String(stats.attended.lifetime));
       assert.match(await page.locator(".stat-feature dd").textContent(), new RegExp(`${stats.streak.current}$`));
       await page.getByRole("img", { name: "Last 26 weeks" }).waitFor();

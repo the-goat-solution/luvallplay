@@ -15,7 +15,8 @@ export const STEP_UP_MAX_AGE_MS = 12 * 60 * 60 * 1000;
 
 /**
  * Sensitive actions (switching modules, changing or removing admins, refunds
- * and cancellations, exports, platform grants) need a code entered within
+ * and cancellations, exports, platform grants, free months, payment
+ * retries, the Stripe sync, pricing and session settings) need a code entered within
  * this long, however recent the admin sign-in is (audit H8, 25 Nov 2026).
  */
 export const ACTION_STEP_UP_MAX_AGE_MS = 5 * 60 * 1000;

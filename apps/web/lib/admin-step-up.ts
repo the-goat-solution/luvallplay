@@ -3,7 +3,9 @@
 // last five minutes (ACTION_STEP_UP_MAX_AGE_MS in @luvallplay/auth):
 //
 //   switching or locking a module · adding, changing or removing an admin ·
-//   platform staff · refunds and membership cancellations · exports
+//   platform staff · refunds and membership cancellations · exports ·
+//   free months, payment retries and the Stripe sync · pricing plans and
+//   session settings (store launch, task 3.1)
 //
 // When the code is older, nothing is done: the person is sent to the code
 // screen and comes back to the page they were on, and the audit log gets a

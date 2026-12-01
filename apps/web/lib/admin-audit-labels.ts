@@ -27,6 +27,8 @@ const LABELS: Record<string, string> = {
   "export.jersey": "Downloaded the jersey export",
   "finance.receipt_view": "Opened a receipt",
   "shop.refund": "Refunded a shop order",
+  "settings.pricing_plan_saved": "Saved a pricing plan",
+  "settings.club_saved": "Saved the session settings",
 };
 
 const OUTCOME: Record<string, string> = { refused: "not done", failed: "failed" };

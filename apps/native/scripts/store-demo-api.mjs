@@ -166,8 +166,10 @@ export function demoApi({ now, lang, apiBase }) {
   }));
   const board = {
     source: "all",
-    period: "month",
-    range: { period: "month", key: today.slice(0, 7), start: `${today.slice(0, 7)}-01`, end: null },
+    // All time: the board the app opens on (apps/app/src/lib/board-search.ts), shaped as
+    // packages/core/src/stats-periods.ts answers it, so the heading matches the pressed button.
+    period: "lifetime",
+    range: { period: "lifetime", key: "all", start: null, end: null },
     prevKey: null,
     nextKey: null,
     isCurrent: true,

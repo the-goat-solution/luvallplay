@@ -618,7 +618,7 @@ const NOT_COVERED: Partial<Record<ModName, Record<string, string>>> = {
     weekKey: "re-exported pure helper",
   },
   "arena-db": { nzEndOfDay: "date helper" },
-  "messages-db": {},
+  "messages-db": { appendNotification: "writes the per-person Notifications thread with the same statements as the thread functions covered above; run by the journeys (tests/e2e/journeys.mjs) and tests/notify-player.test.ts" },
   "photos-db": {},
   "shop-db": { endOfClubDay: "date helper" },
   "jersey-db": {},

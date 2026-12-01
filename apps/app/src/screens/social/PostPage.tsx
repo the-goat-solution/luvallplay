@@ -53,7 +53,6 @@ function OnePost({ id, me }: { id: string; me: SocialMe }) {
   const mine = new Set(me.clubs.map((c) => c.slug));
   return (
     <section className="screen stack social" data-screen="nav_community" data-state="ready">
-      <Link to="/community" className="back">{t("back_to_feed")}</Link>
       <h1 className="visually-hidden" tabIndex={-1}>{t("post_title")}</h1>
       {element}
       <PostCard post={post.data} dialogs={dialogs} now={now} showClub={me.clubs.length > 1 || !mine.has(post.data.club.slug)} openComments />

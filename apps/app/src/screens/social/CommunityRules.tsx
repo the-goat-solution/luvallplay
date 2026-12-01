@@ -40,7 +40,6 @@ export default function CommunityRulesScreen() {
     <SocialGate need="access" skeleton={<SocialSkeleton title={t("rules_title")} cards={1} />}>
       {(me) => (
         <section className="screen stack social" data-screen="nav_community" data-state="ready">
-          <Link to={me.profile ? "/community" : "/community/join"} className="back">{me.profile ? t("back_to_feed") : t("join_title")}</Link>
           <div className="card stack">
             <h1 className="title">{t("rules_title")}</h1>
             <RulesText safetyContact={me.safetyContact} />

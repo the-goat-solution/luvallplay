@@ -16,12 +16,16 @@ import Capacitor
 /// (apps/app/src/lib/native/status.ts). It uses only long-standing UIKit
 /// (`UIWindowScene.statusBarManager`), so it is on every build.
 ///
+/// The `Nav` plugin (Nav.swift) gives iPhone Duo the system's own tab bar and top bar (apps/app/src/lib/native/nav.ts);
+/// anywhere else it reports "not available" and builds nothing. It is on every build, like `Status`.
+///
 /// The fold code needs the iOS 27.1 SDK. It compiles only when the build says
 /// so (`SWIFT_ACTIVE_COMPILATION_CONDITIONS=FOLD_API`, set by the iOS workflows
 /// when the Xcode in use has that SDK), so a build with an older Xcode is
 /// unchanged. Without it the page gets no `Fold` plugin and ignores the fold.
 class ShellViewController: CAPBridgeViewController {
     private let status = StatusPlugin()
+    private let nav = NavPlugin()
     private var statusTimer: Timer?
 
     #if FOLD_API
@@ -34,6 +38,7 @@ class ShellViewController: CAPBridgeViewController {
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         publishStatus()
+        nav.hostDidLayout()
     }
 
     override func viewSafeAreaInsetsDidChange() {
@@ -79,6 +84,8 @@ class ShellViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(SignInWithApplePlugin())
         // The system's status area (StatusPlugin below): on every build.
         bridge?.registerPluginInstance(status)
+        // The system's tab bar and top bar on iPhone Duo (Nav.swift): on every build, and active only on a Duo.
+        bridge?.registerPluginInstance(nav)
 
         #if FOLD_API
         bridge?.registerPluginInstance(fold)
@@ -116,6 +123,8 @@ public final class FoldPlugin: CAPPlugin, CAPBridgedPlugin {
 
     /// `{ divisions: [{ x, y, width, height }], width, height }`, in points (CSS pixels).
     private var report: [String: Any] = ["divisions": [[String: Double]](), "width": 0.0, "height": 0.0]
+    /// Told of each change too (the shell passes it on to the `Nav` plugin).
+    var onChange: (([String: Any]) -> Void)?
 
     @objc func get(_ call: CAPPluginCall) {
         call.resolve(report)
@@ -125,6 +134,7 @@ public final class FoldPlugin: CAPPlugin, CAPBridgedPlugin {
         guard !NSDictionary(dictionary: next).isEqual(to: report) else { return }
         report = next
         notifyListeners("foldChange", data: next)
+        onChange?(next)
     }
 }
 

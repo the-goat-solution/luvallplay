@@ -1,4 +1,7 @@
-import { clubClock } from "@/lib/club";
+import { clubBrand, clubClock } from "@/lib/club";
+import { clubShortName } from "@/lib/club-brand";
+import { formatEmailDate } from "@/lib/email-layout";
+import { notifyPlayerByEmail } from "@/lib/notify-player";
 import { getOrder, markOrderPaidByCard } from "@/lib/shop-db";
 import { payments } from "@/lib/payments";
 import { offlineMethodFromSource, offlinePaymentRef } from "@/lib/offline-payment";
@@ -31,6 +34,18 @@ const MEMBERSHIP_PRICE_CENTS: Record<"monthly" | "quarterly", number> = {
 };
 
 export const runtime = "nodejs";
+
+/**
+ * A payment notice by the person's own choices: Inbox and push (per their
+ * settings) here, and whether they want the email (true: send it). Never throws.
+ */
+async function paymentNotice(email: string, title: string, body: string): Promise<boolean> {
+  await clubBrand().catch(() => undefined);
+  return (await notifyPlayerByEmail(email, { kind: "payment", clubName: clubShortName(), title, body })).email;
+}
+
+const membershipNotice = (activated: { email: string; periodEnd: string | null }) =>
+  paymentNotice(activated.email, "Membership confirmed", `Your membership is active${activated.periodEnd ? ` until ${formatEmailDate(activated.periodEnd)}` : ""}.`);
 
 export async function POST(request: Request) {
   const stripe = getStripe();
@@ -83,7 +98,7 @@ export async function POST(request: Request) {
             const sessionTime = session?.eventStartTime
               ? formatEventTimeRange(session.eventStartTime, session.eventEndTime)
               : null;
-            await sendCasualBookingConfirmationEmail(customerEmail, {
+            if (await paymentNotice(customerEmail, "Spot booked", `You're booked for ${formatEmailDate(sessionDate)}${sessionTime ? ` at ${sessionTime}` : ""}.`)) await sendCasualBookingConfirmationEmail(customerEmail, {
               firstName: pi.metadata.firstName ?? "",
               sessionDate,
               sessionTime,
@@ -115,7 +130,7 @@ export async function POST(request: Request) {
           }
 
           if (customerEmail) {
-            await sendCasualBookingFullRefundEmail(customerEmail, {
+            if (await paymentNotice(customerEmail, "Your payment was refunded", `${formatEmailDate(sessionDate)} filled up before your payment arrived, so you were refunded.`)) await sendCasualBookingFullRefundEmail(customerEmail, {
               firstName: pi.metadata.firstName ?? "",
               sessionDate,
               amountNzd: clubMajor(pi.amount),
@@ -159,7 +174,7 @@ export async function POST(request: Request) {
       }
       if (activated?.periodStart && activated.periodEnd) {
         const { dateKey: clubToday } = getClubToday(new Date(), await clubClock());
-        await sendMembershipConfirmationEmail(activated.email, {
+        if (await membershipNotice(activated)) await sendMembershipConfirmationEmail(activated.email, {
           firstName: activated.name,
           plan: activated.plan,
           day: activated.day,
@@ -267,7 +282,7 @@ export async function POST(request: Request) {
         await applyMembershipRenewal(subId, invoice.id);
       } else if (activated?.periodStart && activated.periodEnd && activated.periodEnd >= activated.periodStart) {
         const { dateKey: clubToday } = getClubToday(new Date(), await clubClock());
-        await sendMembershipConfirmationEmail(activated.email, {
+        if (await membershipNotice(activated)) await sendMembershipConfirmationEmail(activated.email, {
           firstName: activated.name,
           plan: activated.plan,
           day: activated.day,
@@ -312,7 +327,7 @@ export async function POST(request: Request) {
       }
       if (activated?.periodStart && activated.periodEnd) {
         const { dateKey: clubToday } = getClubToday(new Date(), await clubClock());
-        await sendMembershipConfirmationEmail(activated.email, {
+        if (await membershipNotice(activated)) await sendMembershipConfirmationEmail(activated.email, {
           firstName: activated.name,
           plan: activated.plan,
           day: activated.day,

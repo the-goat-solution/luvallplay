@@ -141,6 +141,8 @@ const look = (page) =>
     lang: document.documentElement.lang,
   }));
 
+const pick = (o, keys) => Object.fromEntries(keys.map((k) => [k, o[k]]));
+
 const tabLabels = (page) => page.locator(".shell-nav .tab span").allTextContents();
 
 /** Home's calendar shows the next few days; "Show all (n)" opens out the five weeks (docs/design/home-makeover.md). */
@@ -859,7 +861,7 @@ describe("APP · the inbox", () => {
       const saved = await db.query(`SELECT body FROM messages WHERE thread_id = $1 AND sender = 'player'`, [id]);
       assert.deepEqual(saved.rows.map((r) => r.body), ["Thanks, see you there"]);
       // Back to the list: read now, and the bell has nothing unread.
-      await page.getByRole("link", { name: "All messages" }).click();
+      await page.locator(".shell-head").getByRole("link", { name: "Back to Messages" }).click();
       await page.waitForURL(`${APP}/inbox`);
       assert.equal(await page.locator(".thread.unread").count(), 0);
       assert.match(await page.locator(".thread-preview").first().textContent(), /^You: Thanks, see you there/);
@@ -996,7 +998,9 @@ describe("APP · settings", () => {
     await page.waitForSelector("text=Cài đặt");
     assert.deepEqual(await tabLabels(page), ["Trang chủ", "Người chơi", "Đấu trường", "Xếp hạng", "Wolf Vision"]);
     assert.equal((await look(page)).lang, "vi");
-    assert.match(await page.locator(".shell-foot").textContent(), /trên Luvallplay/);
+    // Settings is the person's own screen: Luvallplay's look, so no "on Luvallplay" footer under a club's.
+    assert.equal(await page.locator(".shell-foot").count(), 0);
+    assert.equal((await look(page)).look, "luvallplay");
     await page.reload();
     await page.waitForSelector("text=Cài đặt");
     await page.getByLabel("English").check();
@@ -1014,21 +1018,28 @@ describe("APP · settings", () => {
     await context.close();
   });
 
-  test("APP8 · appearance: dark is the club's dark theme, follows the device by default, and is remembered", async () => {
+  test("APP8 · appearance: dark is the club's dark theme on the club's pages (Luvallplay's own on the person's), follows the device by default, and is remembered", async () => {
     const { context } = await signedIn(PEOPLE.member.email, { colorScheme: "dark" });
     const page = await context.newPage();
     await page.goto(`${APP}/settings`);
     await page.waitForSelector("text=Signed in as");
-    assert.deepEqual(await look(page), { primary: NAVY_DARK_MODE, look: "club", mode: "dark", lang: "en" }, "the device is dark");
+    // Settings is the person's own screen: Luvallplay's look, in the device's mode.
+    assert.deepEqual(pick(await look(page), ["look", "mode", "lang"]), { look: "luvallplay", mode: "dark", lang: "en" }, "the device is dark");
     await page.getByLabel("Light").check();
-    await page.waitForFunction((navy) => getComputedStyle(document.documentElement).getPropertyValue("--primary").trim().toLowerCase() === navy, NAVY);
-    assert.equal((await look(page)).mode, "light");
+    await page.waitForFunction(() => document.documentElement.getAttribute("data-theme") === "light");
     await page.reload();
     await page.waitForSelector("text=Signed in as");
     assert.equal((await look(page)).mode, "light");
+    // The club's pages wear the club's colours, light.
+    await page.goto(`${APP}/home`);
+    await page.waitForFunction((navy) => getComputedStyle(document.documentElement).getPropertyValue("--primary").trim().toLowerCase() === navy, NAVY);
+    assert.equal((await look(page)).look, "club");
+    await page.goto(`${APP}/settings`);
+    await page.waitForSelector("text=Signed in as");
     await page.getByLabel("Dark").check();
     await page.waitForFunction(() => document.documentElement.getAttribute("data-theme") === "dark");
-    assert.equal((await look(page)).primary, NAVY_DARK_MODE);
+    await page.goto(`${APP}/home`);
+    await page.waitForFunction((navy) => getComputedStyle(document.documentElement).getPropertyValue("--primary").trim().toLowerCase() === navy, NAVY_DARK_MODE);
     await context.close();
   });
 
@@ -4286,7 +4297,7 @@ describe("APP · the club feed (Social)", () => {
       await page.goto(`${APP}/community`);
       await page.waitForURL(`${APP}/community/join`);
       await page.getByRole("heading", { name: "Join the club feed" }).waitFor();
-      assert.equal(await page.title(), "Club feed · Three Wolves Badminton Club · Luvallplay");
+      assert.equal(await page.title(), "Club feed · Luvallplay");
       assert.equal(await page.getByLabel("Display name").inputValue(), "Cora C.", "first name and last initial to start with");
       assert.equal(await page.getByLabel("Club members").isChecked(), true, "club members only, unless they choose");
 
@@ -4374,7 +4385,7 @@ describe("APP · the club feed (Social)", () => {
       await page.getByRole("status").getByRole("link", { name: "See your post" }).click();
       await page.waitForURL(`${APP}/community/posts/${id}`);
       await page.waitForSelector(FEED_READY);
-      assert.equal(await page.title(), "Club feed · Three Wolves Badminton Club · Luvallplay");
+      assert.equal(await page.title(), "Club feed · Luvallplay");
       const single = postCard(page, words);
       await single.getByText("No comments yet. Be the first to say well played.").waitFor();
       await single.getByLabel("Add a comment").fill("Good games, all of you");
@@ -4392,7 +4403,7 @@ describe("APP · the club feed (Social)", () => {
       assert.equal(await commentRow(), "removed");
 
       // Back in the feed: delete the post.
-      await page.getByRole("link", { name: "Back to the feed" }).click();
+      await page.locator(".shell-head").getByRole("link", { name: "Back to Club feed" }).click();
       await page.waitForSelector(FEED_READY);
       await card.getByRole("button", { name: "More actions" }).click();
       assert.equal(await page.getByRole("menuitem", { name: "Report" }).count(), 0, "nobody reports their own post");

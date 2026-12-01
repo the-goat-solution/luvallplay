@@ -65,3 +65,13 @@ export function mayPull(target: { closest(selector: string): unknown } | null): 
   if (!target) return false;
   return !target.closest("dialog, [role='dialog'], [data-no-pull], input, textarea, select, canvas, [contenteditable='true']");
 }
+
+/**
+ * Whether this is an Apple touch screen (iPhone, iPad, or an iPad that says it is a Mac). There the page's own
+ * scroller already rubber-bands, springs back and keeps its momentum the way the system's lists do, and reports how far
+ * it is pulled past the top as a negative scrollTop; so pull to refresh only reads that (lib/pull-native.ts) and never
+ * takes the touch over. Elsewhere (Android, a desktop browser with touch) the pull is drawn by lib/pull-gesture.ts.
+ */
+export function appleTouch(userAgent: string, platform: string, touchPoints: number): boolean {
+  return /iPhone|iPad|iPod/.test(userAgent) || (platform === "MacIntel" && touchPoints > 1);
+}

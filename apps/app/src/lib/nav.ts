@@ -38,7 +38,41 @@ export function titleKeyForPath(pathname: string): AppKey | null {
   if (/^\/community(\/|$)/.test(pathname)) return "nav_community";
   if (pathname === "/membership") return "mem_title";
   if (pathname === "/shop") return "shop_title";
+  if (pathname === "/family") return "nav_family";
   return null;
+}
+
+// ── Back: every screen that isn't a tab or Home has a way back ───────────
+
+export type BackTarget = { to: string; parent: AppKey };
+
+/**
+ * The screen a page opens from, for the top bar's Back button (Shell.tsx), which shows its name as iOS's own bars do (‹ Home). Back goes to the screen the person came from when there is one (the router's history), else to this parent,
+ * so a link from outside the app (a notification, an email) still has a way back inside. Tabs and Home have none:
+ * they are where you start. `parent` names the screen Back leads to, for its accessible name.
+ */
+export function backTarget(pathname: string): BackTarget | null {
+  const p = pathname.replace(/\/+$/, "") || "/";
+  if (p === "/community") return { to: "/home", parent: "nav_home" };
+  if (/^\/community\/(join|rules|people\/[^/]+|posts\/[^/]+)$/.test(p)) return { to: "/community", parent: "nav_community" };
+  if (p === "/shop") return { to: "/home", parent: "nav_home" };
+  if (p === "/inbox") return { to: "/home", parent: "nav_home" };
+  if (/^\/inbox\/[^/]+$/.test(p)) return { to: "/inbox", parent: "msg_title" };
+  if (p === "/profile") return { to: "/home", parent: "nav_home" };
+  if (p === "/membership") return { to: "/profile", parent: "nav_profile" };
+  if (p === "/family") return { to: "/profile", parent: "nav_profile" };
+  if (p === "/welcome") return { to: "/home", parent: "nav_home" };
+  if (p === "/vision/track" || p === "/vision/label") return { to: "/vision", parent: "nav_vision" };
+  return null;
+}
+
+/**
+ * The screens that belong to the person, not to a club: their profile and settings, the messages, and the club feed.
+ * With one club they wear Luvallplay's look, as they do with several, and the club's own pages (Home, its tabs, the
+ * shop) wear the club's. This is the one place that says which is which.
+ */
+export function isGenericPath(pathname: string): boolean {
+  return /^\/(profile|settings|inbox|community)(\/|$)/.test(pathname);
 }
 
 // ── Several clubs (hooks.tsx explains the idea) ──────────────────────────

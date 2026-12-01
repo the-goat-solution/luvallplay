@@ -330,6 +330,18 @@ html[data-theme="dark"] .button-apple { background: white; border-color: white; 
 }
 .head-icon:hover, .head-icon[aria-current="page"] { background: color-mix(in oklab, var(--on-primary-strong) 16%, transparent); }
 
+/* Back (Shell.tsx BackButton): the system's own place for it, the top bar's leading edge, a chevron and the name of the
+   screen it leads to (‹ Home), as iOS's bars do. */
+.head-back {
+  display: inline-flex; align-items: center; gap: 0.125rem; flex: 0 1 auto; min-height: 44px; min-width: 44px; max-width: 60%;
+  margin-left: -0.5rem; padding: 0 0.625rem 0 0.25rem; border-radius: var(--radius-pill);
+  color: var(--on-primary-strong); font-size: var(--text-md); font-weight: 600; text-decoration: none;
+  transition: background var(--ease);
+}
+.head-back:active, .head-back:hover { background: color-mix(in oklab, var(--on-primary-strong) 16%, transparent); }
+.head-back-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.head-fill { flex: 1; }
+
 /* Focus is moved here on a new screen (Shell.tsx): a place to read from, not a control to ring. */
 .shell-main:focus { outline: none; }
 .shell-main {
@@ -352,7 +364,8 @@ html[data-theme="dark"] .button-apple { background: white; border-color: white; 
 .screen.profile { gap: 1.5rem; }
 /* A back link belongs to the title under it. */
 .screen > .back + h1 { margin-top: -0.5rem; }
-.shell-foot { margin-top: auto; padding-top: 1rem; }
+/* "on Luvallplay": room above, and below it the same again, clear of the tab bar, the home indicator and the window's edge. */
+.shell-foot { margin-top: auto; padding-top: 1.5rem; padding-bottom: 1.25rem; }
 
 /* Compact: a bottom tab bar, frosted, the current tab marked from the top edge. Fixed over the
    bottom of the content, which scrolls under it (.shell-main's padding keeps its end clear). */
@@ -457,7 +470,7 @@ html[data-theme="dark"] .button-apple { background: white; border-color: white; 
   grid-template-areas: "head" "main";
   /* The head scrolls with the page here, so the shell itself is the scroller (the window's
      height still), with the two capsules fixed over it. It doesn't bounce: a bounce could carry
-     what it holds. */
+     what it holds (tests/e2e APP-NAV-FIXED holds this). */
   grid-template-rows: auto 1fr;
   overflow: hidden auto;
   overscroll-behavior: none;
@@ -496,6 +509,9 @@ html[data-theme="dark"] .button-apple { background: white; border-color: white; 
 
 .shell[data-nav="side"] .head-icon { width: var(--side-item); height: var(--side-item); color: var(--ink); }
 .shell[data-nav="side"] .head-icon:hover, .shell[data-nav="side"] .head-icon[aria-current="page"] { background: var(--surface-sunken); }
+/* On the side layout the head scrolls with the page: Back sits on the page's own colour. */
+.shell[data-nav="side"] .head-back { color: var(--heading); }
+.shell[data-nav="side"] .head-back:hover, .shell[data-nav="side"] .head-back:active { background: var(--surface-sunken); }
 .shell[data-nav="side"] .head-avatar { width: var(--side-item); height: var(--side-item); box-shadow: none; }
 .shell[data-nav="side"] .head-avatar:hover, .shell[data-nav="side"] .head-avatar[aria-current="page"] { box-shadow: 0 0 0 2px var(--primary); }
 .shell[data-nav="side"] .top-actions .badge { top: 0.125rem; right: 0.125rem; border-color: var(--surface-raised); }
@@ -1114,6 +1130,23 @@ progress { width: 100%; height: 0.5rem; accent-color: var(--primary); }
 }
 .club-badge-logo { background: white; padding: 0.0625rem; }
 .club-badge img { width: 100%; height: 100%; object-fit: contain; }
+/* The crest with the club's sport at its lower right, caption-sized (components/ClubTag.tsx SportMark). */
+.club-mark { position: relative; display: inline-flex; flex: none; }
+.sport-mark {
+  position: absolute; right: -0.1875rem; bottom: -0.1875rem;
+  display: grid; place-items: center; box-sizing: border-box;
+  width: max(0.875rem, 40%); aspect-ratio: 1; border-radius: 50%;
+  background: var(--surface-raised); color: var(--primary);
+  box-shadow: 0 0 0 1.5px var(--surface-raised), var(--shadow-1);
+  pointer-events: none;
+}
+.sport-mark .icon { width: 72%; height: 72%; stroke-width: 2.4; }
+.shell-head .sport-mark { background: var(--on-primary-strong); color: var(--primary-strong); box-shadow: 0 0 0 1.5px var(--primary-strong); }
+.club-mark-logo { width: min(2.5rem, 44px); height: min(2.5rem, 44px); }
+.club-mark-logo .club-logo { width: 100%; height: 100%; }
+/* A tiny badge (a tag's quiet one, stacked avatars) carries no sport: it would be a smudge. */
+.club-tag-quiet .sport-mark, .home-area-badges .sport-mark { display: none; }
+
 .club-badge-head { width: 2.5rem; height: 2.5rem; font-size: 0.875rem; box-shadow: none; background: var(--on-primary-strong); color: var(--primary-strong); }
 .club-tag {
   display: inline-flex; align-items: center; gap: 0.4375rem; min-width: 0; max-width: 100%;
@@ -1337,7 +1370,8 @@ progress { width: 100%; height: 0.5rem; accent-color: var(--primary); }
 .home-area-head { display: flex; align-items: center; gap: 0.5rem; min-width: 0; margin: 0; line-height: 1.35; }
 .home-area-head .club-badge { width: 1.5rem; height: 1.5rem; font-size: 0.5625rem; }
 .home-area-badges { display: inline-flex; flex: none; }
-.home-area-badges .club-badge + .club-badge { margin-left: -0.5rem; box-shadow: 0 0 0 2px var(--surface); }
+.home-area-badges .club-mark + .club-mark { margin-left: -0.5rem; }
+.home-area-badges .club-mark + .club-mark .club-badge { box-shadow: 0 0 0 2px var(--surface); }
 /* The shop strip: tiles that scroll sideways. */
 .strip { overflow-anchor: none; list-style: none; margin: 0; padding: 0.125rem 0 0.25rem; display: flex; gap: 0.75rem; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; }
 .strip::-webkit-scrollbar { display: none; }
@@ -1447,15 +1481,47 @@ a.strip-orders > .icon { color: var(--ink-muted); flex: none; }
   .website-link:hover .website-go { background: var(--primary); color: var(--on-primary); }
 }
 
+/* iPhone Duo with the system's own bars (Shell.tsx, lib/native/nav.ts): they take their room from the safe area, so the page keeps none for its own tab bar. */
+.shell[data-native-nav] { --nav-size: 0px; }
+/* The system's navigation bar is the top bar (Back, the title, the picture and messages): the page draws none, and its
+   content starts below the bar, whose height (and the vertical tab bar's width on a side) is in the safe area. */
+.shell[data-native-nav] .shell-head { display: none; }
+.shell[data-native-nav] .shell-main {
+  padding-top: calc(env(safe-area-inset-top) + 0.75rem);
+  padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+}
+/* On a tab's own screen the bar is only the buttons floating at the trailing edge (no bar behind them, no title), so the
+   screen's heading takes that row beside them instead of leaving it empty: the content starts at the top of the safe area
+   (the bar's height, which the shell reports, is taken back), and the heading keeps clear of the buttons. Inner screens
+   (Back) keep the full strip. */
+.shell[data-native-top="overlap"] .shell-main { padding-top: max(0.5rem, calc(env(safe-area-inset-top) - var(--native-bar-h, 0px) + 0.5rem)); }
+.shell[data-native-top="overlap"] :is(.greeting, .screen h1) { padding-inline-end: var(--native-pill-w, 7rem); }
+
+/* ── Scrolling that feels like the phone's own ──
+   On a touch screen the content's scroller (.shell-main, or the shell itself on the side layout) always has a little
+   to scroll, so it rubber-bands at both ends and springs back like the system's lists even when a screen is short
+   (a scroller whose content fits doesn't bounce on iOS; an absolutely placed 1px box just past its edge makes it
+   scrollable without adding anything to see). Momentum scrolling is on, and the bars and controls aren't selectable or
+   given the long-press callout, as in a native app. Pull to refresh only reads the bounce (lib/pull-native.ts). */
+@media (hover: none) and (pointer: coarse) {
+  .shell-main, .shell[data-nav="side"] { -webkit-overflow-scrolling: touch; scroll-behavior: auto; }
+  .shell-main::after, .shell[data-nav="side"]::after {
+    content: ""; position: absolute; left: 0; top: calc(100% + 1px); width: 1px; height: 1px; pointer-events: none;
+  }
+  .shell-head, .shell-nav, .top-actions, .tab, .head-icon, .head-avatar, .button, button, summary, .back {
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  }
+}
+
 /* ── Pull to refresh, and the stretch at the bottom (components/PullToRefresh.tsx) ──
    The shell's `--pull` is how far the page is dragged (down is positive); the content follows it (translate only
    while a pull is on, so nothing is moved or made a containing block the rest of the time). The ring is under the top bar. */
 .ptr {
-  position: fixed; z-index: 15; top: var(--ptr-top, 0px); left: 0; right: 0;
+  position: fixed; z-index: 15; top: max(var(--ptr-top, 0px), env(safe-area-inset-top)); left: 0; right: 0;
   height: max(0px, var(--pull, 0px)); display: grid; place-items: center; overflow: hidden; pointer-events: none; opacity: 0;
 }
 .shell[data-pull="top"] .ptr, .shell[data-pull="refreshing"] .ptr { opacity: 1; }
-.ptr-ring { color: var(--primary); opacity: var(--ptr, 0); rotate: calc(var(--ptr, 0) * 270deg); scale: calc(0.6 + var(--ptr, 0) * 0.4); transition: scale 0.18s ease; }
+.ptr-ring { color: var(--primary); border-radius: 50%; padding: 6px; box-sizing: content-box; background: var(--surface-raised); box-shadow: var(--shadow-1); opacity: var(--ptr, 0); rotate: calc(var(--ptr, 0) * 270deg); scale: calc(0.6 + var(--ptr, 0) * 0.4); transition: scale 0.18s ease; }
 .ptr-track { stroke: var(--line); }
 .ptr-fill { stroke: currentColor; stroke-dasharray: var(--ptr, 0) 2; transform-box: fill-box; transform-origin: center; rotate: -90deg; }
 .shell[data-pull-ready] .ptr-ring { scale: 1.12; }
@@ -1506,23 +1572,29 @@ a.strip-orders > .icon { color: var(--ink-muted); flex: none; }
 /* ── Home, a little more light ─────────────────────────────────────────────
    Colour only from the club's tokens, mixed at low strength; nothing moves but a slow sheen once and the court's lines
    drawing themselves; all of it inside prefers-reduced-motion: no-preference where it moves. */
-/* A wash of the club's colours behind the top of the page, fading into the ground. */
-.screen[data-screen="nav_home"] { position: relative; isolation: isolate; }
-.screen[data-screen="nav_home"]::before {
-  content: ""; position: absolute; z-index: -1; left: -1rem; right: -1rem; top: -1.5rem; height: 26rem; pointer-events: none;
+/* Home's ground: from edge to edge of the window (it is the shell's, not the screen's, so it reaches under the bars and the
+   notch), the club's colours as soft light from three sides over a faint court's worth of lines, and a slow glow that
+   drifts. Colour only from the club's tokens, mixed at low strength, so any club and either mode reads as itself. */
+.shell[data-page="home"] { isolation: isolate; }
+.shell[data-page="home"]::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background:
-    radial-gradient(60% 70% at 100% 0%, color-mix(in oklab, var(--accent) 22%, transparent), transparent 70%),
-    radial-gradient(70% 80% at 0% 10%, color-mix(in oklab, var(--primary) 14%, transparent), transparent 72%);
-  mask-image: linear-gradient(180deg, transparent, black 14%, black 40%, transparent);
+    radial-gradient(60% 42% at 108% -4%, color-mix(in oklab, var(--accent) 28%, transparent), transparent 70%),
+    radial-gradient(62% 46% at -12% 16%, color-mix(in oklab, var(--primary) 20%, transparent), transparent 70%),
+    radial-gradient(80% 50% at 50% 118%, color-mix(in oklab, var(--primary) 16%, transparent), transparent 72%),
+    repeating-linear-gradient(118deg, transparent 0 2.75rem, color-mix(in oklab, var(--primary) 4.5%, transparent) 2.75rem 2.8125rem),
+    var(--surface);
 }
+.shell[data-page="home"]::after {
+  content: ""; position: fixed; z-index: -1; pointer-events: none; width: 70vmax; height: 70vmax; left: 15vmax; top: 18vh;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--accent) 13%, transparent), transparent);
+  opacity: 0.9;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .shell[data-page="home"]::after { animation: home-glow 26s ease-in-out infinite alternate; }
+}
+@keyframes home-glow { from { translate: -12vmax -6vh; } to { translate: 10vmax 12vh; } }
 .greeting { position: relative; }
-.greeting h1 { padding-right: 3.25rem; }
-.greeting-shuttle {
-  position: absolute; right: 0; top: 0.5rem; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 50%;
-  background: linear-gradient(145deg, color-mix(in oklab, var(--accent) 30%, var(--surface-raised)), color-mix(in oklab, var(--accent) 12%, var(--surface-raised)));
-  color: var(--ink); box-shadow: 0 0.375rem 0.875rem -0.375rem color-mix(in oklab, var(--accent) 60%, transparent), inset 0 1px 0 color-mix(in oklab, white 55%, transparent);
-  rotate: -12deg;
-}
 /* The status card: a second light low on the left, and a glint along the top edge. */
 .next-up {
   background:
@@ -1548,15 +1620,8 @@ a.strip-orders > .icon { color: var(--ink-muted); flex: none; }
   /* The court draws itself. */
   .court-art path:not(.court-net) { animation: draw 1.6s 0.15s cubic-bezier(0.4, 0, 0.2, 1) backwards; }
   .court-art rect { animation: draw 1.2s cubic-bezier(0.4, 0, 0.2, 1) backwards; }
-  .greeting-shuttle { animation: drift 5s ease-in-out infinite; }
-  /* Loading shows a light passing over the shapes, not a blink. */
-  .skeleton { animation: shimmer 1.6s ease-in-out infinite; background: linear-gradient(100deg, var(--surface-sunken) 30%, color-mix(in oklab, var(--surface-sunken) 70%, var(--surface-raised)) 50%, var(--surface-sunken) 70%) 0 0 / 220% 100%; }
-  /* Everything that answers a touch settles with the same easing. */
-  .button, .tab, .quick-link, .chip-button, .card.website-link { transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
-}
-@keyframes sheen { to { translate: 120% 0; } }
+  @keyframes sheen { to { translate: 120% 0; } }
 @keyframes draw { from { stroke-dasharray: 1; stroke-dashoffset: 1; } to { stroke-dasharray: 1; stroke-dashoffset: 0; } }
-@keyframes drift { 50% { translate: 0 -3px; rotate: -4deg; } }
 @keyframes shimmer { from { background-position: 120% 0; } to { background-position: -120% 0; } }
 
 /* ── The side bar on the other edge: the leading half of a Duo's inner display (Split View) ────────────────

@@ -434,6 +434,7 @@ jobs:
         run: pnpm --filter native web
         env:
           NATIVE_API_BASE: https://api.luvallplay.com
+          NATIVE_PLATFORM: ios
       - run: pnpm --filter native sync:ios
       - name: Simulator build (no signing)
         working-directory: apps/native/ios/App

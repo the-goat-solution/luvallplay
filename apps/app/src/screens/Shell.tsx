@@ -1,7 +1,7 @@
 // The signed-in app: the club's look, its name and logo, the navigation for
 // the window's size, the club switcher, and the screen for the current tab.
 import { Fragment, lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Link, Outlet, useLocation, useNavigate } from "@tanstack/react-router";
+import { Link, Outlet, useCanGoBack, useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import { apiForClub, storage, store } from "../app.ts";
 import { arenaActionCount, badgeText } from "../lib/arena-badge.ts";
 import { platformOf, storeLinks, storeToOffer } from "../lib/get-app.ts";
@@ -10,10 +10,10 @@ import { LuvallplayMark, Notice, OnLuvallplay, Splash, useLook } from "../Frame.
 import { StartupError } from "../components/StartupError.tsx";
 import { STARTUP_LIMIT_MS, startupView, type StartupView } from "../lib/startup.ts";
 import { ClubScopeProvider, useClubConfigs, useClubs, useCurrentClub, useLang, useMode, useNavEdge, useNavKind, usePrefs, useSession, useT, useWho, useWindowClass, type Club, type ClubConfig } from "../hooks.tsx";
-import { isHomePath, moduleForPath, spaceClub, tabForPath, titleKeyForPath, visibleTabs, visibleTabsAcross, type TabId } from "../lib/nav.ts";
+import { backTarget, isGenericPath, isHomePath, moduleForPath, spaceClub, tabForPath, TABS, titleKeyForPath, visibleTabs, visibleTabsAcross, type BackTarget, type TabId } from "../lib/nav.ts";
 import { translator } from "../lib/messages.ts";
 import { applyTheme } from "../lib/theme.ts";
-import { ClubBadge } from "../components/ClubTag.tsx";
+import { ClubBadge, ClubLogo } from "../components/ClubTag.tsx";
 import { Icon, type IconName } from "../components/Icon.tsx";
 import { useUnread } from "./me/data.ts";
 import { focus } from "../lib/focus.ts";
@@ -22,6 +22,13 @@ import { sendQueued } from "../lib/queue.ts";
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ArenaState } from "./arena/data.ts";
 import { useVersus } from "./arena/versus-store.ts";
+import { cssToHex, onNavEvents, pushNav, startNav } from "../lib/native/nav.ts";
+
+// iPhone Duo's native bars (lib/native/nav.ts): where the shell has them, the page draws neither its tab bar nor its
+// messages and picture; the system's own do that. Everywhere else the report says "not available".
+const navStore = startNav();
+// The SF Symbol for each tab on those bars.
+const TAB_SYMBOL: Record<TabId, string> = { home: "house", player: "trophy", arena: "sportscourt", leaderboard: "chart.bar", vision: "eye" };
 
 // Each tab's picture (components/Icon.tsx): Home a house, Player a trophy,
 // Arena crossed rackets, Leaderboard a podium, Vision an eye in a camera frame.
@@ -54,6 +61,31 @@ function TopActions({ clubs, t }: { clubs: Club[] | null; t: ReturnType<typeof u
 }
 
 /**
+ * The top bar's Back, on every screen that isn't a tab or Home (lib/nav.ts backTarget): back to the screen the person
+ * came from, as the system's own bars do, and when there is none (a link from a notification or an email opened it)
+ * to the screen it belongs under. Always a real link, so it works with the keyboard, a long press and a screen reader.
+ */
+function BackButton({ target, t }: { target: BackTarget; t: ReturnType<typeof useT> }) {
+  const router = useRouter();
+  const canGoBack = useCanGoBack();
+  return (
+    <Link
+      to={target.to as "/home"}
+      className="head-back"
+      aria-label={t("nav_back_to", { page: t(target.parent) })}
+      onClick={(e) => {
+        if (!canGoBack || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        router.history.back();
+      }}
+    >
+      <Icon name="chevronLeft" size={26} />
+      <span className="head-back-label" aria-hidden="true">{t(target.parent)}</span>
+    </Link>
+  );
+}
+
+/**
  * In a club's space (with two or more clubs): the club's crest and name in
  * the top bar, a button that lists the clubs that have this space, to show
  * another. The choice is kept for the next time.
@@ -79,7 +111,7 @@ function SpacePicker({ clubs, current, configOf, module }: { clubs: Club[]; curr
   const config = configOf(current);
   const head = (
     <>
-      {config?.theme.logoUrl ? <img className="club-logo" src={config.theme.logoUrl} alt="" width={40} height={40} /> : <ClubBadge club={current} config={config} size="head" />}
+      {config?.theme.logoUrl ? <ClubLogo config={config} /> : <ClubBadge club={current} config={config} size="head" />}
       <span className="club-name">{current.name}</span>
     </>
   );
@@ -198,8 +230,12 @@ export function Shell() {
   const clubsQuery = useClubs();
   const lang = useLang();
   const cls = useWindowClass();
+  const navReport = useSyncExternalStore(navStore.subscribe, navStore.get);
+  const native = navReport.available;
+  // The native bars are a bottom tab bar: never the web's side bar beside them.
   const nav = useNavKind();
-  const side = nav === "side";
+  const side = nav === "side" && !native;
+  const unreadAll = useUnread(useClubs().data?.clubs ?? null);
   // On the leading half of a Duo's inner display the side bar stands on the leading edge, the outer one of the screen (Split View).
   const edge = useNavEdge();
   // The side bar shows icons only: holding one shows its name, as Apple's own apps do on iPhone Duo (lifting opens it).
@@ -228,6 +264,7 @@ export function Shell() {
   const headRef = useRef<HTMLElement>(null);
   const navRef = useRef<HTMLElement>(null);
   const navigate = useNavigate();
+  const router = useRouter();
   const queryClient = useQueryClient();
 
   // Signed out (here, on another tab's 401, or the token was refused): back to sign-in.
@@ -246,11 +283,14 @@ export function Shell() {
   const list = clubs ?? [];
   const multi = list.length > 1;
   const home = isHomePath(pathname);
+  // With one club the person's own screens (profile, settings, messages, the club feed) still wear Luvallplay's look,
+  // as they do with several; the club's own (Home, its tabs, the shop, membership) wear the club's.
+  const generic = !multi && isGenericPath(pathname);
   const configOf = (c: Club): ClubConfig | null => configs[list.indexOf(c)] ?? null;
   const modulesOf = (c: Club) => configOf(c)?.modules ?? null;
   const space = multi && !home ? spaceClub(list, modulesOf, prefs.club, moduleForPath(pathname)) : null;
   const scopeClub = multi ? space : current;
-  const config = multi ? (space ? configOf(space) : null) : currentConfig;
+  const config = multi ? (space ? configOf(space) : null) : generic ? null : currentConfig;
   // On the side layout the head and the tab capsule float over the page. Over the floodlit
   // stage (Arena, Leaderboard, Vision: always dark) they wear the club's dark look, as the
   // stage itself does (components/Stage.tsx); elsewhere the page's own. After every render:
@@ -287,11 +327,12 @@ export function Shell() {
   const tabs = noClub ? [] : multi ? visibleTabsAcross(list.map(modulesOf)) : visibleTabs(currentConfig ? currentConfig.modules : null);
   // Each tab in its club's words ("Wolf Vision" is a club's name for Vision).
   const tabLabel = (tab: (typeof tabs)[number]) => {
-    if (!multi) return t(tab.label);
+    if (!multi) return translator(lang, currentConfig?.terms ?? null)(tab.label);
     const target = spaceClub(list, modulesOf, prefs.club, tab.module);
     return translator(lang, (target && configOf(target)?.terms) || null)(tab.label);
   };
   const here = tabForPath(pathname);
+  const back = backTarget(pathname);
   // A screen of a module the club (or, with several, every club) has off doesn't exist.
   const known = multi ? configs.length > 0 && configs.every((c) => c !== null) : !!currentConfig;
   const gone = (noClub && !home) || (known && !!here && !tabs.some((x) => x.id === here.id));
@@ -340,6 +381,52 @@ export function Shell() {
     },
   };
 
+  // On a Duo: hand the tabs, the messages count and the picture to the native bars, and follow their taps.
+  const avatar = session.data?.player;
+  const navInitials = avatar ? `${avatar.firstName.trim()[0] ?? ""}${avatar.lastName.trim()[0] ?? ""}`.toUpperCase() || (avatar.displayName.trim()[0] ?? "").toUpperCase() : "";
+  const tabKey = tabs.map((x) => `${x.id}:${tabLabel(x)}`).join("|");
+  useEffect(() => {
+    if (!native || !ready) return;
+    void pushNav({
+      tabs: tabs.map((x) => ({ id: x.id, label: tabLabel(x), symbol: TAB_SYMBOL[x.id], badge: x.id === "arena" ? arenaCount : 0 })),
+      selected: here?.id ?? null,
+      title: titleKey ? t(titleKey) : (config?.club.name ?? t("brand")),
+      back: back ? { label: t(back.parent) } : null,
+      active: /^\/inbox(\/|$)/.test(pathname) ? "messages" : /^\/(profile|settings)(\/|$)/.test(pathname) ? "profile" : null,
+      // The page's own colours (read after the look is applied), so the bars and what shows beside them match it.
+      tint: cssToHex(getComputedStyle(document.documentElement).getPropertyValue("--primary")),
+      background: cssToHex(getComputedStyle(document.body).backgroundColor),
+      messages: { badge: unreadAll, label: t("msg_title") },
+      profile: { label: t("nav_profile"), initials: navInitials, avatarUrl: avatar?.avatarUrl ?? null },
+      visible: !focused && !pathname.startsWith("/vision/track"),
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [native, ready, tabKey, here?.id, arenaCount, unreadAll, navInitials, avatar?.avatarUrl, focused, pathname, lang, titleKey, back?.parent, config?.club.name, dark, config?.theme]);
+  // How tall the system's top bar is, for the page's first heading to share its row (styles/app.css data-native-top).
+  useLayoutEffect(() => {
+    const el = shellRef.current;
+    if (!el || !native) return;
+    el.style.setProperty("--native-bar-h", `${navReport.barTop}px`);
+    return () => void el.style.removeProperty("--native-bar-h");
+  }, [native, navReport.barTop, ready]);
+  useEffect(() => {
+    if (!native) return;
+    return onNavEvents({
+      onTab: (id) => {
+        const tab = TABS.find((x) => x.id === id);
+        if (tab) void navigate({ to: tab.path });
+      },
+      onMessages: () => void navigate({ to: "/inbox" }),
+      onProfile: () => void navigate({ to: "/profile" }),
+      // Back, as the page's own button does it: the screen the person came from, else the one this belongs under.
+      onBack: () => {
+        if (!back) return;
+        if (router.history.canGoBack()) router.history.back();
+        else void navigate({ to: back.to as "/home" });
+      },
+    });
+  }, [native, navigate, back, router]);
+
   // The side layout stacks the messages and the picture above the tabs: how tall the tabs are, as they change.
   useLayoutEffect(() => {
     const root = shellRef.current;
@@ -367,15 +454,18 @@ export function Shell() {
   const screen = waiting ? <Splash /> : <Suspense fallback={<Splash />}>{gone ? null : <Fragment key={fresh}><Outlet /></Fragment>}</Suspense>;
 
   return (
-    <div ref={shellRef} className="shell" data-scroll-restoration-id="shell" data-tabs={noClub ? "none" : undefined} data-window-class={cls} data-nav={nav} data-edge={side ? edge : undefined} data-focus={focused ? "on" : undefined}>
+    <div ref={shellRef} className="shell" data-scroll-restoration-id="shell" data-tabs={noClub ? "none" : undefined} data-window-class={cls} data-nav={native ? "bar" : nav} data-native-nav={native ? "" : undefined} data-native-top={native ? (here && !back ? "overlap" : "clear") : undefined} data-page={pathname === "/home" ? "home" : undefined} data-edge={side ? edge : undefined} data-focus={focused ? "on" : undefined}>
       <a className="skip-link" href="#main">{t("skip_to_content")}</a>
       {TOUCH && (
         <Suspense fallback={null}>
           <PullToRefresh {...pull} label={t("refreshing")} />
         </Suspense>
       )}
-      <header ref={headRef} className="shell-head" data-space={multi ? (home ? "home" : "club") : undefined}>
-        {multi && home ? (
+      <header ref={headRef} className="shell-head" data-space={multi ? (home ? "home" : "club") : undefined} data-back={back ? "" : undefined}>
+        {back && <BackButton target={back} t={t} />}
+        {back ? (
+          <span className="head-fill" />
+        ) : multi && home ? (
           <p className="space-title">
             <LuvallplayMark size={30} brand />
             <span className="club-name">{t("brand")}</span>
@@ -384,13 +474,13 @@ export function Shell() {
           <SpacePicker clubs={list} current={space} configOf={configOf} module={moduleForPath(pathname)} />
         ) : (
           <>
-            {config?.theme.logoUrl ? <img className="club-logo" src={config.theme.logoUrl} alt="" width={40} height={40} /> : !config && <LuvallplayMark size={30} brand />}
+            {config?.theme.logoUrl ? <ClubLogo config={config} /> : !config && <LuvallplayMark size={30} brand />}
             <p className="club-name">{config?.club.name ?? t("brand")}</p>
           </>
         )}
-        <TopActions clubs={clubs} t={t} />
+        {!native && <TopActions clubs={clubs} t={t} />}
       </header>
-      {!noClub && (
+      {!noClub && !native && (
         <nav ref={navRef} className="shell-nav" aria-label={t("nav_label")}>
           <ul>
             {tabs.map((tab) => (

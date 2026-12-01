@@ -10,6 +10,7 @@
 // from the touch, not through React: a drag is not a render. The ring that
 // fills as you pull is `.ptr`, drawn here.
 import { useEffect, useRef, useState, type RefObject } from "react";
+import { appleTouch } from "../lib/pull.ts";
 
 type Options = {
   /** The shell: the variables and `data-pull` are set on it. */
@@ -46,8 +47,10 @@ function usePullToRefresh({ shell, scroller, head, side, enabled, refresh, onBus
     if (!root || !box || !enabled || !("ontouchstart" in window)) return;
     let off: (() => void) | null = null;
     let gone = false;
-    void import("../lib/pull-gesture.ts").then((m) => {
-      if (!gone) off = m.attachPull({ root, box, head, latest });
+    // Apple touch screens keep the system's own scrolling and bounce (lib/pull-native.ts); elsewhere the pull is drawn.
+    const apple = appleTouch(navigator.userAgent, navigator.platform, navigator.maxTouchPoints);
+    void (apple ? import("../lib/pull-native.ts").then((m) => m.attachNativePull) : import("../lib/pull-gesture.ts").then((m) => m.attachPull)).then((attach) => {
+      if (!gone) off = attach({ root, box, head, latest });
     });
     return () => {
       gone = true;

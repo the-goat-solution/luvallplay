@@ -9,7 +9,9 @@ import {
 } from "./db";
 import { getClubToday } from "./dates";
 import { sendMembershipRenewalReminderEmail } from "./email";
-import { getSiteUrl } from "./email-layout";
+import { formatEmailDate, getSiteUrl } from "./email-layout";
+import { clubShortName } from "./club-brand";
+import { notifyPlayerByEmail } from "./notify-player";
 
 // How many days before a one-time membership's end date its renewal reminder
 // (and with it, the member's renewal link) goes out.
@@ -49,6 +51,15 @@ export async function sendRenewalReminders(): Promise<{
     // failed send so tomorrow's run retries.
     if (!(await claimRenewalReminder(m.id, token))) continue;
     try {
+      // The person's own choices: Inbox and push, and whether they want the email.
+      const notice = await notifyPlayerByEmail(m.email, {
+        kind: "reminder",
+        clubName: clubShortName(),
+        title: "Your membership is ending soon",
+        body: `It ends on ${formatEmailDate(m.periodEnd)}. Renew or turn on auto-renew in your membership.`,
+        path: "/membership",
+      });
+      if (!notice.email) continue;
       await sendMembershipRenewalReminderEmail(m.email, {
         firstName: m.firstName || m.name,
         plan: m.plan,

@@ -1,46 +1,49 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { AdminKey } from "@luvallplay/i18n/admin";
+import { useAdminText } from "@/components/admin/AdminLang";
 
-type Reading = Record<string, string>;
+type Reading = [label: string, value: string][];
 
-function layoutFor(w: number, h: number): string {
+function layoutFor(w: number, h: number): AdminKey {
   const landscape = w > h;
-  if (landscape && h <= 500) return "Wide & short: trailing rail, 4-column stats";
-  if (w >= 1024) return "Large: leading sidebar";
-  if (w >= 600) return landscape ? "Tablet width, landscape: two panes + trailing rail" : "Tablet width, portrait: two panes + top tab bar";
-  return "Phone: one column + bottom tab bar";
+  if (landscape && h <= 500) return "dc_layout_wide_short";
+  if (w >= 1024) return "dc_layout_large";
+  if (w >= 600) return landscape ? "dc_layout_tablet_land" : "dc_layout_tablet_port";
+  return "dc_layout_phone";
 }
 
 export function DeviceCheck() {
   const probe = useRef<HTMLDivElement>(null);
-  const [reading, setReading] = useState<Reading>({});
+  const { t } = useAdminText();
+  const [reading, setReading] = useState<Reading>([]);
 
   useEffect(() => {
     const read = () => {
       const cs = probe.current ? getComputedStyle(probe.current) : null;
       const vv = window.visualViewport;
       const segments = (window as Window & { viewport?: { segments?: DOMRect[] } }).viewport?.segments;
-      const mq = (q: string) => (window.matchMedia(q).matches ? "yes" : "no");
-      setReading({
-        "Layout used": layoutFor(window.innerWidth, window.innerHeight),
-        "Width × height (CSS px)": `${window.innerWidth} × ${window.innerHeight}`,
-        "Visual viewport": vv ? `${Math.round(vv.width)} × ${Math.round(vv.height)} (scale ${vv.scale.toFixed(2)})` : "n/a",
-        "Screen": `${screen.width} × ${screen.height}`,
-        "Pixel ratio": String(window.devicePixelRatio),
-        "Orientation": mq("(orientation: landscape)") === "yes" ? "landscape" : "portrait",
-        "Safe area (top, right, bottom, left)": cs
-          ? [cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft].join(", ")
-          : "n/a",
-        "Running as home-screen app": mq("(display-mode: standalone)") === "yes" || (navigator as Navigator & { standalone?: boolean }).standalone ? "yes" : "no",
-        "Touch (coarse pointer)": mq("(pointer: coarse)"),
-        "Hover available": mq("(hover: hover)"),
-        "Fold reported (horizontal segments: 2)": mq("(horizontal-viewport-segments: 2)"),
-        "Fold reported (vertical segments: 2)": mq("(vertical-viewport-segments: 2)"),
-        "Viewport segments": segments ? segments.map((s) => `${Math.round(s.x)},${Math.round(s.y)} ${Math.round(s.width)}×${Math.round(s.height)}`).join(" | ") : "not reported",
-        "Reduced motion": mq("(prefers-reduced-motion: reduce)"),
-        "User agent": navigator.userAgent,
-      });
+      const mq = (q: string) => (window.matchMedia(q).matches ? t("common_yes") : t("common_no"));
+      const yes = t("common_yes");
+      const na = t("dc_na");
+      setReading([
+        [t("dc_row_layout"), t(layoutFor(window.innerWidth, window.innerHeight))],
+        [t("dc_row_size"), `${window.innerWidth} × ${window.innerHeight}`],
+        [t("dc_row_visual"), vv ? t("dc_visual", { w: Math.round(vv.width), h: Math.round(vv.height), scale: vv.scale.toFixed(2) }) : na],
+        [t("dc_row_screen"), `${screen.width} × ${screen.height}`],
+        [t("dc_row_ratio"), String(window.devicePixelRatio)],
+        [t("dc_row_orientation"), window.matchMedia("(orientation: landscape)").matches ? t("dc_landscape") : t("dc_portrait")],
+        [t("dc_row_safe"), cs ? [cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft].join(", ") : na],
+        [t("dc_row_standalone"), window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone ? yes : t("common_no")],
+        [t("dc_row_touch"), mq("(pointer: coarse)")],
+        [t("dc_row_hover"), mq("(hover: hover)")],
+        [t("dc_row_fold_h"), mq("(horizontal-viewport-segments: 2)")],
+        [t("dc_row_fold_v"), mq("(vertical-viewport-segments: 2)")],
+        [t("dc_row_segments"), segments ? segments.map((s) => `${Math.round(s.x)},${Math.round(s.y)} ${Math.round(s.width)}×${Math.round(s.height)}`).join(" | ") : t("dc_not_reported")],
+        [t("dc_row_motion"), mq("(prefers-reduced-motion: reduce)")],
+        [t("dc_row_ua"), navigator.userAgent],
+      ]);
     };
     read();
     window.addEventListener("resize", read);
@@ -51,6 +54,7 @@ export function DeviceCheck() {
       window.visualViewport?.removeEventListener("resize", read);
       window.removeEventListener("orientationchange", read);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- t only depends on the language, which doesn't change while the page is open
   }, []);
 
   return (
@@ -69,7 +73,7 @@ export function DeviceCheck() {
       />
       <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
         <tbody>
-          {Object.entries(reading).map(([k, v]) => (
+          {reading.map(([k, v]) => (
             <tr key={k} style={{ borderBottom: "1px solid #eee" }}>
               <th style={{ textAlign: "left", padding: "8px 8px 8px 0", verticalAlign: "top", width: "40%", fontWeight: 600 }}>{k}</th>
               <td style={{ padding: 8, wordBreak: "break-word" }}>{v}</td>

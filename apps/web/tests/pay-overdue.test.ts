@@ -15,7 +15,7 @@ const { stripeProvider } = await import("../lib/payments/stripe-provider.ts");
 type Invoice = { id: string; status: string; customer: string; subscription: string; hosted_invoice_url: string | null };
 
 /** `subCustomer`: the customer the subscription belongs to. */
-function useStripe(invoices: Invoice[], subCustomer = "cus_a") {
+function stubStripe(invoices: Invoice[], subCustomer = "cus_a") {
   const calls: unknown[][] = [];
   const client = {
     invoices: {
@@ -44,27 +44,27 @@ function quietWarn() {
 }
 
 test("own past-due membership with an open invoice: Stripe's hosted url, asked for the open invoices of that subscription only", async () => {
-  const calls = useStripe([open]);
+  const calls = stubStripe([open]);
   assert.equal(await selfService.payOverdueUrl(player, member()), open.hosted_invoice_url);
   assert.deepEqual(calls, [[{ subscription: "sub_a", status: "open", limit: 1 }]]);
 });
 
 test("paid or no open invoice: nothing_to_pay", async () => {
-  useStripe([{ ...open, status: "paid" }]);
+  stubStripe([{ ...open, status: "paid" }]);
   await assert.rejects(selfService.payOverdueUrl(player, member()), { code: "nothing_to_pay" });
-  useStripe([]);
+  stubStripe([]);
   await assert.rejects(selfService.payOverdueUrl(player, member()), { code: "nothing_to_pay" });
-  useStripe([{ ...open, hosted_invoice_url: null }]);
+  stubStripe([{ ...open, hosted_invoice_url: null }]);
   await assert.rejects(selfService.payOverdueUrl(player, member()), { code: "nothing_to_pay" });
 });
 
 test("a player whose saved customer differs from the subscription's (after a merge) still gets their bill", async () => {
-  useStripe([{ ...open, customer: "cus_old" }], "cus_old");
+  stubStripe([{ ...open, customer: "cus_old" }], "cus_old");
   assert.equal(await selfService.payOverdueUrl(player, member()), open.hosted_invoice_url);
 });
 
 test("an invoice of another customer than the subscription's: contact_club, logged with ids only", async () => {
-  useStripe([{ ...open, customer: "cus_other" }]);
+  stubStripe([{ ...open, customer: "cus_other" }]);
   const w = quietWarn();
   try {
     await assert.rejects(selfService.payOverdueUrl(player, member()), { code: "contact_club" });
@@ -80,7 +80,7 @@ test("a page that isn't Stripe's invoice page is never returned", async () => {
   const w = quietWarn();
   try {
     for (const url of ["https://evil.example.com/i/1", "http://invoice.stripe.com/i/1", "https://invoice.stripe.com.evil.com/i/1", "javascript:alert(1)"]) {
-      useStripe([{ ...open, hosted_invoice_url: url }]);
+      stubStripe([{ ...open, hosted_invoice_url: url }]);
       await assert.rejects(selfService.payOverdueUrl(player, member()), { code: "contact_club" }, url);
     }
   } finally {
@@ -89,7 +89,7 @@ test("a page that isn't Stripe's invoice page is never returned", async () => {
 });
 
 test("not past due, one-time or without a subscription: nothing_to_pay, and Stripe is not asked", async () => {
-  const calls = useStripe([open]);
+  const calls = stubStripe([open]);
   for (const m of [member({ status: "active" }), member({ recurring: false }), member({ stripeSubscriptionId: null })]) {
     await assert.rejects(selfService.payOverdueUrl(player, m), { code: "nothing_to_pay" });
   }

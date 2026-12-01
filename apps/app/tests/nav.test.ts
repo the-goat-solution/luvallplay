@@ -7,12 +7,15 @@ const state: NavState = {
   tabs: [{ id: "home", label: "Home", symbol: "house" }, { id: "arena", label: "Arena", symbol: "sportscourt", badge: 2 }],
   selected: "home",
   title: "Home",
+  active: null,
+  tint: "#0e6b4f",
+  background: "#f6f8f7",
   back: null,
   messages: { badge: 3, label: "Messages" },
   profile: { label: "Profile", initials: "AB", avatarUrl: null },
   visible: true,
 };
-const duo: NavReport = { available: true, insets: { top: 44, bottom: 49, leading: 0, trailing: 0 } };
+const duo: NavReport = { available: true, insets: { top: 44, bottom: 49, leading: 0, trailing: 0 }, barTop: 44 };
 
 function fake(report: NavReport = duo) {
   const listeners: Record<string, (x?: unknown) => void> = {};
@@ -33,8 +36,10 @@ test("a report is made safe: not available unless the shell says so, and insets 
   assert.equal(normalizeNav(undefined), NO_NAV);
   assert.equal(normalizeNav({ available: false, insets: { top: 9 } }), NO_NAV);
   assert.equal(normalizeNav({ available: "yes" }), NO_NAV);
-  assert.deepEqual(normalizeNav({ available: true, insets: { top: 44, bottom: -3, leading: "x", trailing: NaN } }), { available: true, insets: { top: 44, bottom: 0, leading: 0, trailing: 0 } });
-  assert.deepEqual(normalizeNav({ available: true }), { available: true, insets: { top: 0, bottom: 0, leading: 0, trailing: 0 } });
+  assert.deepEqual(normalizeNav({ available: true, insets: { top: 44, bottom: -3, leading: "x", trailing: NaN } }), { available: true, insets: { top: 44, bottom: 0, leading: 0, trailing: 0 }, barTop: 0 });
+  assert.deepEqual(normalizeNav({ available: true }), { available: true, insets: { top: 0, bottom: 0, leading: 0, trailing: 0 }, barTop: 0 });
+  assert.equal(normalizeNav({ available: true, barTop: 44 }).barTop, 44, "the top bar's height is kept");
+  assert.equal(normalizeNav({ available: true, barTop: -4 }).barTop, 0);
 });
 
 test("without the plugin (a browser, Android, an ordinary iPhone) nothing is available and nothing is sent", async () => {

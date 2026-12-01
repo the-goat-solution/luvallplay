@@ -51,6 +51,9 @@ public final class NavPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarControllerDel
         var badges: [Int] = []
         var selected: String?
         var title = ""
+        var active: String?
+        var tint: UIColor?
+        var background: UIColor?
         var backLabel: String?
         var messagesBadge = 0
         var messagesLabel = ""
@@ -104,7 +107,7 @@ public final class NavPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarControllerDel
 
     @objc func get(_ call: CAPPluginCall) {
         DispatchQueue.main.async { [weak self] in
-            call.resolve(self?.report() ?? ["available": false, "insets": NavPlugin.insetsDictionary(.zero)])
+            call.resolve(self?.report() ?? ["available": false, "insets": NavPlugin.insetsDictionary(.zero), "barTop": 0.0])
         }
     }
 
@@ -117,6 +120,9 @@ public final class NavPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarControllerDel
         }
         next.selected = call.getString("selected")
         next.title = call.getString("title") ?? ""
+        next.active = call.getString("active")
+        next.tint = NavPlugin.color(call.getString("tint"))
+        next.background = NavPlugin.color(call.getString("background"))
         if let back = call.getObject("back") { next.backLabel = back["label"] as? String ?? "" }
         if let messages = call.getObject("messages") {
             next.messagesBadge = NavPlugin.count(messages["badge"])
@@ -144,6 +150,14 @@ public final class NavPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarControllerDel
         return 0
     }
 
+    /// "#rrggbb" from the page, or nil.
+    private static func color(_ text: String?) -> UIColor? {
+        guard var hex = text?.trimmingCharacters(in: .whitespaces), hex.hasPrefix("#") else { return nil }
+        hex.removeFirst()
+        guard hex.count == 6, let value = UInt32(hex, radix: 16) else { return nil }
+        return UIColor(red: CGFloat((value >> 16) & 0xff) / 255, green: CGFloat((value >> 8) & 0xff) / 255, blue: CGFloat(value & 0xff) / 255, alpha: 1)
+    }
+
     // MARK: Called by the shell's view controller (main thread)
 
     /// The shell laid out (rotation, Split View, the fold, a new window): the safe area the page sees may have changed.
@@ -159,6 +173,13 @@ public final class NavPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarControllerDel
             let v = UIView()
             v.backgroundColor = .clear
             view = v
+        }
+
+        override func viewDidLoad() {
+            super.viewDidLoad()
+            // The page runs under the bars (they are glass), so its ground reaches the edges and the bars' room is its safe area.
+            edgesForExtendedLayout = .all
+            extendedLayoutIncludesOpaqueBars = true
         }
     }
 
@@ -232,11 +253,30 @@ public final class NavPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarControllerDel
             tabs.selectedIndex = index
         }
 
+        // The page's own colours, so nothing under or beside the bars shows another ground, and the bars take its main colour.
+        if let ground = config.background {
+            window.backgroundColor = ground
+            tabs.view.backgroundColor = ground
+            for nav in navigators { nav.view.backgroundColor = ground; nav.viewControllers.first?.view.backgroundColor = ground }
+            host?.view.backgroundColor = ground
+        }
+        if let tint = config.tint {
+            tabs.tabBar.tintColor = tint
+            for nav in navigators { nav.navigationBar.tintColor = tint }
+        }
+
         // The bars, shown or hidden (a full-screen page hides them).
         tabs.tabBar.isHidden = !config.visible || config.tabs.isEmpty
         for nav in tabs.viewControllers?.compactMap({ $0 as? UINavigationController }) ?? [] {
             nav.setNavigationBarHidden(!config.visible, animated: false)
             nav.navigationBar.prefersLargeTitles = false
+            // No bar behind the buttons: they float over the page (glass on newer iOS), and the page's own heading sits in this row.
+            let clear = UINavigationBarAppearance()
+            clear.configureWithTransparentBackground()
+            nav.navigationBar.standardAppearance = clear
+            nav.navigationBar.scrollEdgeAppearance = clear
+            nav.navigationBar.compactAppearance = clear
+            nav.navigationBar.isTranslucent = true
             if let page = nav.viewControllers.first { fill(page.navigationItem, config) }
         }
         if let page = selectedPage(of: tabs) { attach(to: page) }
@@ -250,17 +290,25 @@ public final class NavPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarControllerDel
 
     /// The trailing buttons (the picture, then the messages, outermost first), the title, and Back on the leading side.
     private func fill(_ item: UINavigationItem, _ config: Config) {
-        item.title = config.title
+        // No title in the bar: the page's own heading is the title (and the bar draws nothing behind the buttons).
+        item.title = nil
+        item.accessibilityLabel = config.title
+        let onMessages = config.active == "messages"
+        let onProfile = config.active == "profile"
 
-        let messages = UIBarButtonItem(image: UIImage(systemName: "message"), style: .plain, target: self, action: #selector(messagesPressed))
+        let messages = UIBarButtonItem(image: UIImage(systemName: onMessages ? "message.fill" : "message"), style: .plain, target: self, action: #selector(messagesPressed))
         messages.accessibilityLabel = config.messagesLabel
         messages.accessibilityValue = config.messagesBadge > 0 ? String(config.messagesBadge) : nil
         if #available(iOS 26.0, *) {
             messages.badge = config.messagesBadge > 0 ? .count(config.messagesBadge) : nil
         }
 
-        let profile = UIBarButtonItem(image: profileImage(config), style: .plain, target: self, action: #selector(profilePressed))
+        messages.isSelected = onMessages
+        let profile = UIBarButtonItem(image: profileImage(config, ring: onProfile), style: .plain, target: self, action: #selector(profilePressed))
+        profile.isSelected = onProfile
         profile.accessibilityLabel = config.profileLabel
+        profile.accessibilityTraits = onProfile ? .selected : []
+        messages.accessibilityTraits = onMessages ? .selected : []
         item.rightBarButtonItems = [profile, messages]
 
         if let label = config.backLabel {
@@ -279,7 +327,7 @@ public final class NavPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarControllerDel
     }
 
     /// A round picture for the profile button: the person's photo when it has loaded, else their initials.
-    private func profileImage(_ config: Config) -> UIImage {
+    private func profileImage(_ config: Config, ring: Bool) -> UIImage {
         let size = CGSize(width: 30, height: 30)
         let image = UIGraphicsImageRenderer(size: size).image { context in
             let rect = CGRect(origin: .zero, size: size)
@@ -293,6 +341,13 @@ public final class NavPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarControllerDel
                 let attributes: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 13, weight: .semibold), .foregroundColor: UIColor.label]
                 let box = text.size(withAttributes: attributes)
                 text.draw(at: CGPoint(x: (size.width - box.width) / 2, y: (size.height - box.height) / 2), withAttributes: attributes)
+            }
+            // The screen being shown is this one: a ring in the page's main colour, so it reads as selected.
+            if ring {
+                (config.tint ?? UIColor.tintColor).setStroke()
+                let path = UIBezierPath(ovalIn: rect.insetBy(dx: 1.5, dy: 1.5))
+                path.lineWidth = 3
+                path.stroke()
             }
         }
         return image.withRenderingMode(.alwaysOriginal)
@@ -318,7 +373,9 @@ public final class NavPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarControllerDel
     /// The web view's safe area, which holds the room the system's bars take.
     private func report() -> [String: Any] {
         let insets = (host?.view.superview != nil ? host?.view.safeAreaInsets : nil) ?? .zero
-        return ["available": available, "insets": NavPlugin.insetsDictionary(insets)]
+        // The system's top bar below the status area: the room at the top that is the bar's, which the page's heading shares.
+        let barTop: CGFloat = (tabController?.selectedViewController as? UINavigationController).map { $0.navigationBar.isHidden ? 0 : $0.navigationBar.frame.height } ?? 0
+        return ["available": available, "insets": NavPlugin.insetsDictionary(insets), "barTop": Double(barTop)]
     }
 
     private func publishIfChanged() {

@@ -1490,6 +1490,12 @@ a.strip-orders > .icon { color: var(--ink-muted); flex: none; }
   padding-top: calc(env(safe-area-inset-top) + 0.75rem);
   padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
 }
+/* On a tab's own screen the bar is only the buttons floating at the trailing edge (no bar behind them, no title), so the
+   screen's heading takes that row beside them instead of leaving it empty: the content starts at the top of the safe area
+   (the bar's height, which the shell reports, is taken back), and the heading keeps clear of the buttons. Inner screens
+   (Back) keep the full strip. */
+.shell[data-native-top="overlap"] .shell-main { padding-top: max(0.5rem, calc(env(safe-area-inset-top) - var(--native-bar-h, 0px) + 0.5rem)); }
+.shell[data-native-top="overlap"] :is(.greeting, .screen h1) { padding-inline-end: var(--native-pill-w, 7rem); }
 
 /* ── Scrolling that feels like the phone's own ──
    On a touch screen the content's scroller (.shell-main, or the shell itself on the side layout) always has a little
@@ -1566,15 +1572,28 @@ a.strip-orders > .icon { color: var(--ink-muted); flex: none; }
 /* ── Home, a little more light ─────────────────────────────────────────────
    Colour only from the club's tokens, mixed at low strength; nothing moves but a slow sheen once and the court's lines
    drawing themselves; all of it inside prefers-reduced-motion: no-preference where it moves. */
-/* A wash of the club's colours behind the top of the page, fading into the ground. */
-.screen[data-screen="nav_home"] { position: relative; isolation: isolate; }
-.screen[data-screen="nav_home"]::before {
-  content: ""; position: absolute; z-index: -1; left: -1rem; right: -1rem; top: -1.5rem; height: 26rem; pointer-events: none;
+/* Home's ground: from edge to edge of the window (it is the shell's, not the screen's, so it reaches under the bars and the
+   notch), the club's colours as soft light from three sides over a faint court's worth of lines, and a slow glow that
+   drifts. Colour only from the club's tokens, mixed at low strength, so any club and either mode reads as itself. */
+.shell[data-page="home"] { isolation: isolate; }
+.shell[data-page="home"]::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background:
-    radial-gradient(60% 70% at 100% 0%, color-mix(in oklab, var(--accent) 22%, transparent), transparent 70%),
-    radial-gradient(70% 80% at 0% 10%, color-mix(in oklab, var(--primary) 14%, transparent), transparent 72%);
-  mask-image: linear-gradient(180deg, transparent, black 14%, black 40%, transparent);
+    radial-gradient(60% 42% at 108% -4%, color-mix(in oklab, var(--accent) 28%, transparent), transparent 70%),
+    radial-gradient(62% 46% at -12% 16%, color-mix(in oklab, var(--primary) 20%, transparent), transparent 70%),
+    radial-gradient(80% 50% at 50% 118%, color-mix(in oklab, var(--primary) 16%, transparent), transparent 72%),
+    repeating-linear-gradient(118deg, transparent 0 2.75rem, color-mix(in oklab, var(--primary) 4.5%, transparent) 2.75rem 2.8125rem),
+    var(--surface);
 }
+.shell[data-page="home"]::after {
+  content: ""; position: fixed; z-index: -1; pointer-events: none; width: 70vmax; height: 70vmax; left: 15vmax; top: 18vh;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--accent) 13%, transparent), transparent);
+  opacity: 0.9;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .shell[data-page="home"]::after { animation: home-glow 26s ease-in-out infinite alternate; }
+}
+@keyframes home-glow { from { translate: -12vmax -6vh; } to { translate: 10vmax 12vh; } }
 .greeting { position: relative; }
 /* The status card: a second light low on the left, and a glint along the top edge. */
 .next-up {

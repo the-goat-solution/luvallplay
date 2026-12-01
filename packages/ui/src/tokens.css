@@ -14,9 +14,6 @@
   --danger: #b42318;
   --font-display: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
   --font-text: "Be Vietnam Pro", system-ui, sans-serif;
-  /* Luvallplay's own faces by another name, for a club's surface to fall back to when its club has no font of its own. */
-  --brand-font-display: var(--font-display);
-  --brand-font-text: var(--font-text);
 }
 
 [data-theme="dark"] {

@@ -96,6 +96,9 @@ fieldset.card > legend + * { clear: both; }
    their own names) are worn only by what belongs to the club: its name in the top bar, its hero card, its badge and
    tag, and the floodlit stage of its Arena, Leaderboard and Vision. Inside these the two variables mean the club's,
    so everything written with them follows. A club with no font of its own keeps ours. */
+/* Luvallplay's own faces by another name, for a club's surface to fall back to when its club has no font of its own.
+   (Here, not in packages/ui tokens.css: that file is generated and holds only semantic tokens.) */
+:root { --brand-font-display: var(--font-display); --brand-font-text: var(--font-text); }
 .shell-head .club-name, .hero, .stage, .club-tag, .club-badge {
   --font-display: var(--club-font-display, var(--brand-font-display));
   --font-text: var(--club-font-text, var(--brand-font-text));

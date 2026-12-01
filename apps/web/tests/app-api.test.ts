@@ -8,8 +8,19 @@ const req = (headers: Record<string, string>) => new Request("https://club.examp
 
 test("CORS: the app host and the Capacitor web views, never a wildcard", () => {
   const prod = allowedOrigins({ NODE_ENV: "production" });
-  assert.deepEqual(prod, ["https://app.luvallplay.com", "capacitor://localhost", "https://localhost"]);
+  assert.deepEqual(prod, ["https://app.luvallplay.com", "capacitor://localhost", "https://localhost", "https://luvallplay.com", "https://www.luvallplay.com"]);
   assert.ok(!prod.includes("*"));
+});
+
+test("CORS: the public site (the delete-account page) is allowed, only its two hosts; a payment never returns to it", () => {
+  const prod = allowedOrigins({ NODE_ENV: "production" });
+  assert.deepEqual(prod.filter((o) => o.endsWith("luvallplay.com")), ["https://app.luvallplay.com", "https://luvallplay.com", "https://www.luvallplay.com"]);
+  for (const origin of ["https://luvallplay.com", "https://www.luvallplay.com"]) {
+    assert.equal(corsHeaders(req({ origin }))["Access-Control-Allow-Origin"], origin);
+    assert.equal(appReturnOrigin(origin, { NODE_ENV: "production" }), null);
+  }
+  assert.equal(corsHeaders(req({ origin: "https://evil.luvallplay.com" }))["Access-Control-Allow-Origin"], undefined);
+  assert.equal(corsHeaders(req({ origin: "https://luvallplay.com.evil.example" }))["Access-Control-Allow-Origin"], undefined);
 });
 
 test("CORS: APP_ORIGINS adds exact origins and ignores anything that isn't one", () => {

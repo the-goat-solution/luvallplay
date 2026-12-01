@@ -29,7 +29,10 @@ const SESSION_REFRESH_AFTER_MS = 60 * 60 * 1000;
 
 // ── CORS ────────────────────────────────────────────────────────────────────
 
-const FIXED_ORIGINS = ["https://app.luvallplay.com", "capacitor://localhost", "https://localhost"];
+// The public site's two hosts: its delete-account page signs in and deletes
+// through this API from the browser (never with cookies: it sends a bearer token).
+const SITE_ORIGINS = ["https://luvallplay.com", "https://www.luvallplay.com"];
+const FIXED_ORIGINS = ["https://app.luvallplay.com", "capacitor://localhost", "https://localhost", ...SITE_ORIGINS];
 const DEV_ORIGINS = ["http://localhost:5173", "http://localhost:4173", "http://127.0.0.1:5173", "http://127.0.0.1:4173"];
 
 /** The origins allowed to call the API from a browser or web view. APP_ORIGINS adds more (comma-separated). */
@@ -51,7 +54,8 @@ const STORE_APP_ORIGINS = ["https://localhost", "capacitor://localhost"];
  * goes back to the website as before.
  */
 export function appReturnOrigin(origin: string | null, env: Record<string, string | undefined> = process.env): string | null {
-  if (!origin || !allowedOrigins(env).includes(origin)) return null;
+  // The public site may call the API but is not a place a payment comes back to.
+  if (!origin || SITE_ORIGINS.includes(origin) || !allowedOrigins(env).includes(origin)) return null;
   return STORE_APP_ORIGINS.includes(origin) ? PUBLIC_APP_ORIGIN : origin;
 }
 

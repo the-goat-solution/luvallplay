@@ -91,6 +91,7 @@
 // otherwise). Nothing lists the store's folders.
 //
 // Takes a small `Db`, like lib/social/data-rights.ts, so tests and scripts share it.
+import { runIfTableExists } from "./moderation/optional-table.ts";
 import { moderationSeal, type ModerationSeal } from "./moderation/seal.ts";
 import { errorLabel } from "./social/data-rights.ts";
 import { publicStorage } from "./storage.ts";
@@ -221,7 +222,8 @@ async function forgetClubRows(tx: TxClient, clubId: number, playerId: number, em
   const p = [playerId, clubId];
   // The account's rows, and rows filed under its address that no account is linked to. Never another account's.
   const mine = `(user_id = $1 OR (user_id IS NULL AND lower(trim(email)) = $3))`;
-  add("player_blocks", await changed(tx, `DELETE FROM player_blocks WHERE tenant_id = $2 AND (blocker_id = $1 OR blocked_id = $1)`, p));
+  // (Skipped, with a log line, where migration 0029 isn't applied yet.)
+  add("player_blocks", await runIfTableExists(tx, "player_blocks", `DELETE FROM player_blocks WHERE tenant_id = $2 AND (blocker_id = $1 OR blocked_id = $1)`, p));
   add("casual_play_profiles", await changed(tx, `DELETE FROM casual_play_profiles WHERE tenant_id = $2 AND ${mine}`, [...p, email]));
   // Past absences go. Future ones stay for the kept membership's roster (see the top of the file), linked to this account
   // so the housekeeping rule finds them once the account is deleted (user_id alone: the link trigger fires only on email).

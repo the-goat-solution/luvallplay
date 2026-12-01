@@ -1,0 +1,431 @@
+// Store launch U7 (Apple guideline 1.2): report and block outside Social.
+// The four new report targets (an Arena note, an Arena pair's name, a
+// player's photo, a Gallery photo), each scoped to one club; blocks in one
+// club (player_blocks, migration 0029) and what they hide; and the review
+// queues showing and taking down the new kinds. Against a real Postgres,
+// with two clubs, once as the database owner (TENANT_SCOPE=off) and once as
+// the app's role for one club (TENANT_SCOPE=enforce). Made-up people only.
+import { test, describe, before, after, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { randomBytes } from "node:crypto";
+import pg from "pg";
+import { CLUB_TARGET_TYPES } from "@luvallplay/core/social";
+import { migrate } from "../scripts/db/migrate.mjs";
+import { fileReport } from "../lib/moderation/reports.ts";
+import { moderationSeal } from "../lib/moderation/seal.ts";
+import { act, clubQueue, platformQueue } from "../lib/moderation/queue.ts";
+import { blockInClub, hiddenFrom, hideInArena, hideOnBoard, hideOnCard, listClubBlocks, unblockInClub } from "../lib/moderation/club-content.ts";
+
+const BASE_URL = process.env.DATA_GUARD_TEST_URL;
+const REQUIRE_DB = process.env.DATA_GUARD_REQUIRE_DB === "1";
+const NAME = `report_targets_${process.pid}`;
+const SEED = fs.readFileSync(new URL("./fixtures/golden/seed.sql", import.meta.url), "utf8");
+const key = () => randomBytes(32).toString("base64");
+const NOT_FOUND = { ok: false, code: "not_found" } as const;
+
+// ── What a block hides (no database) ────────────────────────────────────────
+
+describe("what a block hides", () => {
+  const chip = (id: number) => ({ id, name: `P${id}`, initials: `P${id}`, rank: 0, seat: null, tarnishing: false });
+  const pair = (id: number, a: number, b: number, name: string | null) => ({ id, name, players: [chip(a), chip(b)] as [ReturnType<typeof chip>, ReturnType<typeof chip>], avgRank: 0 });
+  const challenge = (id: number, posting: ReturnType<typeof pair>, accepting: ReturnType<typeof pair> | null, note: string | null) => ({ id, posting, accepting, note, status: "open" });
+
+  test("the Arena: a blocked player's pairs lose their name and their challenges their note; nobody else's change, names and ids stay", () => {
+    const theirs = pair(1, 6, 7, "Smash Bros");
+    const other = pair(2, 4, 5, "Fast Fours");
+    const state = {
+      me: { pair: pair(3, 3, 8, "Us") },
+      crown: { pair: theirs, since: "x", defences: 1 },
+      live: [challenge(10, other, theirs, "first to 21")],
+      open: [challenge(11, theirs, null, "anyone?"), challenge(12, other, null, "come on")],
+      mine: [challenge(13, other, theirs, null)],
+      feed: [{ kind: "result", id: 9, winners: theirs, losers: other }, { kind: "rankup", player: chip(6), rank: 2 }],
+    };
+    const before = JSON.parse(JSON.stringify(state));
+    const shown = hideInArena(state, new Set([7]));
+    assert.deepEqual(state, before, "the shared board isn't changed in place (other viewers read the same copy)");
+    assert.equal(shown.open[0].note, null, "their own challenge's note");
+    assert.equal(shown.open[0].posting.name, null, "their pair's name");
+    assert.equal(shown.open[1].note, "come on");
+    assert.equal(shown.open[1].posting.name, "Fast Fours");
+    assert.equal(shown.live[0].note, "first to 21", "a note the other pair wrote stays");
+    assert.equal(shown.live[0].accepting!.name, null);
+    assert.equal(shown.mine[0].accepting!.name, null);
+    assert.equal(shown.crown!.pair.name, null);
+    assert.equal((shown.feed[0] as { winners: { name: string | null } }).winners.name, null);
+    assert.deepEqual(shown.open[0].posting.players.map((p) => [p.id, p.name]), [[6, "P6"], [7, "P7"]], "people are still named: a block hides what they wrote and their photo, not who they are");
+    assert.equal(shown.me!.pair.name, "Us");
+    assert.deepEqual(hideInArena(state, new Set()), state, "nobody blocked: the same board");
+  });
+
+  test("the Leaderboard and the player card: a blocked player's photo is gone; the rest stays", () => {
+    const rows = [{ playerId: 6, avatarUrl: "https://blob.test/a6", name: "Rua" }, { playerId: 4, avatarUrl: "https://blob.test/a4", name: "Pete" }];
+    assert.deepEqual(hideOnBoard(rows, new Set([6])), [{ playerId: 6, avatarUrl: null, name: "Rua" }, { playerId: 4, avatarUrl: "https://blob.test/a4", name: "Pete" }]);
+    assert.equal(rows[0].avatarUrl, "https://blob.test/a6", "the cached board isn't changed in place");
+    const card = { id: 6, avatarUrl: "https://blob.test/a6", name: "Rua" };
+    assert.deepEqual(hideOnCard(card, new Set([6])), { id: 6, avatarUrl: null, name: "Rua", blocked: true });
+    assert.deepEqual(hideOnCard(card, new Set([4])), { id: 6, avatarUrl: "https://blob.test/a6", name: "Rua", blocked: false });
+  });
+});
+
+// ── Against a database ──────────────────────────────────────────────────────
+
+describe("reports and blocks outside Social", { skip: !BASE_URL && !REQUIRE_DB ? "set DATA_GUARD_TEST_URL" : false }, () => {
+  const urlFor = (db: string) => {
+    const u = new URL(BASE_URL!);
+    u.pathname = `/${db}`;
+    return u.toString();
+  };
+  const env = { ...process.env };
+  let admin: pg.Client;
+  let database: typeof import("../lib/database.ts");
+  let club2 = 0;
+  // Seed accounts in Three Wolves (club 1): 1 its owner, 2 an admin, 3 Mia, 4 Pete, 5 Quinn (Pete's partner in
+  // "Fast Fours"), 6 Rua and 7 Sione (a pair; Rua posted its open challenge "anyone?"; Sione hides from the
+  // leaderboard), 25 a deleted account.
+  const OWNER = 1;
+  const ADMIN = 2;
+  const MIA = 3;
+  const PETE = 4;
+  const RUA = 6;
+  const SIONE = 7;
+  const DELETED = 25;
+  // Hanoi Smash (club 2) only.
+  let LINH = 0;
+  let NAM = 0;
+  // Ids found or made in before().
+  let OPEN_NOTE = 0; // Rua's open challenge, "anyone?"
+  let NO_NOTE = 0; // a challenge with no note
+  let FAST_FOURS = 0; // Pete and Quinn's pair, named
+  let UNNAMED = 0; // Rua and Sione's pair, no name
+  let BOSSES = 0; // the admin's pair, named
+  let HANOI_NOTE = 0;
+  let HANOI_PAIR = 0;
+  let PHOTO = 0; // an approved Gallery photo of Pete's
+  let PENDING = 0; // a Gallery photo of Pete's still under review
+  let SOCIAL_PHOTO = 0; // Pete's photo for a post
+  let HANOI_PHOTO = 0;
+  const KEYS = { MODERATION_KEKS: `m1:${key()}` };
+  const seal = moderationSeal(KEYS);
+  const rows = async (text: string, params: unknown[] = []) => (await admin.query(text, params)).rows;
+  const report = async (id: number) => (await rows(`SELECT * FROM content_reports WHERE id = $1`, [id]))[0];
+  const value = <T,>(r: { ok: true; value: T } | { ok: false; code: string }): T => {
+    assert.ok(r.ok, JSON.stringify(r));
+    return r.value;
+  };
+
+  before(async () => {
+    assert.ok(BASE_URL, "DATA_GUARD_TEST_URL must be set (DATA_GUARD_REQUIRE_DB=1)");
+    const root = new pg.Client({ connectionString: urlFor("postgres") });
+    await root.connect();
+    await root.query(`DROP DATABASE IF EXISTS ${NAME} WITH (FORCE)`);
+    await root.query(`CREATE DATABASE ${NAME}`);
+    await root.end();
+    admin = new pg.Client({ connectionString: urlFor(NAME) });
+    await admin.connect();
+    await migrate(admin, { log: () => {} });
+    await admin.query(SEED);
+    club2 = (
+      await admin.query(
+        `INSERT INTO tenants (slug, name, status, country, region, timezone, currency, languages, sports, payment_mode, incorporated, stripe_status, bank_details, theme, terms)
+         SELECT 'hanoi-smash', 'Hanoi Smash', status, 'VN', 'han', 'Asia/Ho_Chi_Minh', 'VND', languages, sports, payment_mode, incorporated, 'none', '{}'::jsonb, theme, terms FROM tenants WHERE slug = 'three-wolves' RETURNING id`,
+      )
+    ).rows[0].id;
+    [LINH, NAM] = (
+      await admin.query(`INSERT INTO players (email, first_name, last_name, avatar_url) VALUES ('linh@hanoi.test', 'Linh', 'Nguyen', 'https://blob.test/linh'), ('nam@hanoi.test', 'Nam', 'Tran', NULL) RETURNING id`)
+    ).rows.map((r) => Number(r.id));
+    await admin.query(`INSERT INTO club_members (tenant_id, user_id, role, status) VALUES ($1, $2, 'member', 'active'), ($1, $3, 'member', 'active'), ($1, $4, 'member', 'active')`, [club2, LINH, NAM, SIONE]);
+    await admin.query(`UPDATE players SET avatar_url = 'https://blob.test/av' || id WHERE id IN ($1, $2, $3, $4, $5)`, [MIA, PETE, RUA, SIONE, DELETED]);
+
+    OPEN_NOTE = Number((await rows(`SELECT id FROM arena_challenges WHERE note = 'anyone?'`))[0].id);
+    NO_NOTE = Number((await rows(`SELECT id FROM arena_challenges WHERE note IS NULL ORDER BY id LIMIT 1`))[0].id);
+    FAST_FOURS = Number((await rows(`SELECT id FROM arena_pairs WHERE name = 'Fast Fours'`))[0].id);
+    UNNAMED = Number((await rows(`SELECT id FROM arena_pairs WHERE player_low = $1 AND player_high = $2`, [RUA, SIONE]))[0].id);
+    BOSSES = Number((await rows(`INSERT INTO arena_pairs (tenant_id, player_low, player_high, name) VALUES (1, $1, 12, 'Bosses') RETURNING id`, [ADMIN]))[0].id);
+    HANOI_PAIR = Number((await rows(`INSERT INTO arena_pairs (tenant_id, player_low, player_high, name) VALUES ($1, $2, $3, 'Hà Nội Hai') RETURNING id`, [club2, LINH, NAM]))[0].id);
+    HANOI_NOTE = Number(
+      (
+        await rows(
+          `INSERT INTO arena_challenges (tenant_id, posting_pair, p1, p2, note, status, available_until, posted_by) VALUES ($1, $2, $3, $4, 'xin chào', 'open', now() + interval '3 days', $3) RETURNING id`,
+          [club2, HANOI_PAIR, LINH, NAM],
+        )
+      )[0].id,
+    );
+    const photo = async (tenant: number, player: number, status: string, purpose = "gallery") =>
+      Number(
+        (
+          await rows(
+            `INSERT INTO player_photos (tenant_id, player_id, original_url, display_url, thumb_url, width, height, bytes, status, consent_at, caption, purpose)
+             VALUES ($1, $2, $3, $3, $3, 10, 10, 10, $4, CASE WHEN $5 = 'gallery' THEN now() END, 'At the net', $5) RETURNING id`,
+            [tenant, player, `https://blob.test/photo/${tenant}/${player}/${status}/${purpose}/${randomBytes(4).toString("hex")}`, status, purpose],
+          )
+        )[0].id,
+      );
+    PHOTO = await photo(1, PETE, "approved");
+    PENDING = await photo(1, PETE, "pending");
+    SOCIAL_PHOTO = await photo(1, PETE, "approved", "social");
+    HANOI_PHOTO = await photo(club2, LINH, "approved");
+
+    process.env.POSTGRES_URL = urlFor(NAME);
+    process.env.DATABASE_DRIVER = "postgres";
+    process.env.TENANT_SLUG = "three-wolves";
+    delete process.env.TENANT_SCOPE;
+    delete process.env.APP_DATABASE_URL;
+    delete process.env.CONTACT_KEKS;
+    delete process.env.CONTACT_INDEX_KEYS;
+    delete process.env.MODERATION_KEKS;
+    delete process.env.PII_READS;
+    // Social is off everywhere here: nothing below needs it.
+    delete process.env.SOCIAL_AVAILABILITY;
+    delete process.env.SOCIAL_PILOT_TENANTS;
+    delete process.env.VERCEL_ENV;
+    process.env.NODE_ENV = "test";
+    database = await import("../lib/database.ts");
+  });
+  after(async () => {
+    await database?.closeDatabase();
+    process.env = env;
+    await admin?.end();
+    const root = new pg.Client({ connectionString: urlFor("postgres") });
+    await root.connect();
+    await root.query(`DROP DATABASE IF EXISTS ${NAME} WITH (FORCE)`);
+    await root.end();
+  });
+
+  test("migration 0029: the four kinds in both checks, player_blocks a club's table behind row-level security, the two functions the app's alone", async () => {
+    for (const type of CLUB_TARGET_TYPES) {
+      const id = Number(
+        (await rows(`INSERT INTO content_reports (reporter_id, target_type, target_id, club_id, reason, severity, queue, due_at) VALUES (NULL, $1, 1, 1, 'spam', 'normal', 'club', now()) RETURNING id`, [type]))[0].id,
+      );
+      await admin.query(`INSERT INTO moderation_actions (actor_id, target_type, target_id, action, report_id) VALUES ($1, $2, 1, 'dismiss', $3)`, [ADMIN, type, id]);
+    }
+    await assert.rejects(admin.query(`INSERT INTO content_reports (target_type, target_id, reason, severity, queue, due_at) VALUES ('club', 1, 'spam', 'normal', 'platform', now())`), /content_reports_target_type_check/);
+    // child_safety is serious, and serious is the platform's: for the new kinds as for the old.
+    await assert.rejects(
+      admin.query(`INSERT INTO content_reports (target_type, target_id, club_id, reason, severity, queue, due_at) VALUES ('arena_note', 1, 1, 'child_safety', 'serious', 'club', now())`),
+      /content_reports_serious_is_platform_check/,
+    );
+    await admin.query(`TRUNCATE moderation_evidence, moderation_actions, content_reports`);
+
+    const [t] = await rows(
+      `SELECT c.relrowsecurity AS rls, c.relforcerowsecurity AS forced,
+              has_table_privilege('luvallplay_app', c.oid, 'SELECT') AS sel, has_table_privilege('luvallplay_app', c.oid, 'INSERT') AS ins,
+              has_table_privilege('luvallplay_app', c.oid, 'UPDATE') AS upd, has_table_privilege('luvallplay_app', c.oid, 'DELETE') AS del,
+              has_table_privilege('luvallplay_app', c.oid, 'TRUNCATE') AS trunc,
+              (SELECT array_agg(polname::text) FROM pg_policy WHERE polrelid = c.oid) AS policies
+       FROM pg_class c WHERE c.relname = 'player_blocks'`,
+    );
+    assert.deepEqual(t, { rls: true, forced: true, sel: true, ins: true, upd: false, del: true, trunc: false, policies: ["tenant_isolation"] });
+    await assert.rejects(admin.query(`INSERT INTO player_blocks (tenant_id, blocker_id, blocked_id) VALUES (1, $1, $1)`, [MIA]), /player_blocks_not_self_check/);
+    await assert.rejects(admin.query(`INSERT INTO player_blocks (tenant_id, blocker_id, blocked_id) VALUES (1, $1, 999999)`, [MIA]), /player_blocks_blocked_id_fkey/);
+
+    const fns = await rows(
+      `SELECT p.proname, p.prosecdef, p.proconfig::text AS config,
+              has_function_privilege('luvallplay_app', p.oid, 'EXECUTE') AS app, has_function_privilege('public', p.oid, 'EXECUTE') AS anyone
+       FROM pg_proc p WHERE p.proname IN ('moderation_club_target', 'moderation_take_down') ORDER BY 1`,
+    );
+    assert.deepEqual(fns, [
+      { proname: "moderation_club_target", prosecdef: true, config: `{"search_path=public, pg_temp"}`, app: true, anyone: false },
+      { proname: "moderation_take_down", prosecdef: true, config: `{"search_path=public, pg_temp"}`, app: true, anyone: false },
+    ]);
+    // Nothing reported: neither function answers or changes anything.
+    assert.deepEqual(await rows(`SELECT * FROM moderation_club_target('arena_note', $1)`, [OPEN_NOTE]), []);
+    assert.equal((await rows(`SELECT moderation_take_down('arena_note', $1) AS done`, [OPEN_NOTE]))[0].done, false);
+    assert.equal((await rows(`SELECT note FROM arena_challenges WHERE id = $1`, [OPEN_NOTE]))[0].note, "anyone?");
+  });
+
+  for (const mode of ["off", "enforce"] as const) {
+    describe(`TENANT_SCOPE=${mode}`, () => {
+      let db: { query: (text: string, params?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }>; connect: () => ReturnType<typeof database.sql.connect> };
+      const file = (reporterId: number, targetType: (typeof CLUB_TARGET_TYPES)[number], targetId: unknown, more: { reason?: string; clubId?: number | null; clubQueue?: boolean; details?: string } = {}) =>
+        fileReport(db, seal, { reporterId, targetType, targetId, reason: (more.reason ?? "spam") as "spam", details: more.details ?? null, clubId: more.clubId === undefined ? 1 : more.clubId, clubQueue: more.clubQueue });
+
+      before(async () => {
+        await database.closeDatabase();
+        process.env.TENANT_SCOPE = mode;
+        db = { query: (text, params) => database.sql.query(text, params), connect: () => database.sql.connect() };
+      });
+      beforeEach(async () => {
+        await admin.query(`TRUNCATE moderation_evidence, moderation_actions, content_reports, player_blocks, user_blocks`);
+        await admin.query(`UPDATE club_members SET status = 'active'`);
+        await admin.query(`UPDATE arena_challenges SET note = 'anyone?' WHERE id = $1`, [OPEN_NOTE]);
+        await admin.query(`UPDATE arena_pairs SET name = 'Fast Fours' WHERE id = $1`, [FAST_FOURS]);
+        await admin.query(`UPDATE players SET avatar_url = 'https://blob.test/av' || id WHERE id IN ($1, $2, $3, $4, $5)`, [MIA, PETE, RUA, SIONE, DELETED]);
+        await admin.query(`UPDATE player_photos SET status = 'approved' WHERE id IN ($1, $2)`, [PHOTO, HANOI_PHOTO]);
+      });
+
+      test("the connection is what the mode says", async () => {
+        const who = (await db.query(`SELECT current_user AS role, row_security_active('player_blocks') AS scoped`)).rows[0];
+        if (mode === "enforce") assert.deepEqual(who, { role: "luvallplay_app", scoped: true });
+        else assert.equal(who.scoped, false);
+      });
+
+      test("an Arena note: reported by a member of its club, normal, in the club's queue, about the player who posted it", async () => {
+        const { id } = value(await file(MIA, "arena_note", OPEN_NOTE, { details: "Rude to new players" }));
+        const r = await report(id);
+        assert.deepEqual(
+          { type: r.target_type, target: Number(r.target_id), club: r.club_id, reason: r.reason, severity: r.severity, queue: r.queue, status: r.status, sealed: typeof r.details_sealed },
+          { type: "arena_note", target: OPEN_NOTE, club: 1, reason: "spam", severity: "normal", queue: "club", status: "open", sealed: "string" },
+        );
+        // Its partner didn't write it and may report it; a repeat is the same report.
+        value(await file(SIONE, "arena_note", OPEN_NOTE));
+        assert.deepEqual(await file(MIA, "arena_note", OPEN_NOTE), { ok: false, code: "duplicate" });
+        // A number only (the API's body says so): text is nobody's.
+        assert.deepEqual(await file(PETE, "arena_note", String(OPEN_NOTE)), NOT_FOUND);
+      });
+
+      test("an Arena note: everything else is not_found, alike", async () => {
+        assert.deepEqual(await file(RUA, "arena_note", OPEN_NOTE), NOT_FOUND, "its own author");
+        assert.deepEqual(await file(LINH, "arena_note", OPEN_NOTE), NOT_FOUND, "someone not in the club");
+        assert.deepEqual(await file(MIA, "arena_note", HANOI_NOTE), NOT_FOUND, "another club's note, asked about in this club");
+        assert.deepEqual(await file(MIA, "arena_note", NO_NOTE), NOT_FOUND, "a challenge with no note");
+        assert.deepEqual(await file(MIA, "arena_note", 999999), NOT_FOUND, "an id nobody has");
+        assert.deepEqual(await file(MIA, "arena_note", "1 OR 1=1"), NOT_FOUND, "not an id");
+        assert.deepEqual(await file(MIA, "arena_note", OPEN_NOTE, { clubId: null }), NOT_FOUND, "no club named");
+        assert.deepEqual(await file(DELETED, "arena_note", OPEN_NOTE), NOT_FOUND, "a deleted account");
+        await admin.query(`UPDATE club_members SET status = 'disabled' WHERE tenant_id = 1 AND user_id = $1`, [MIA]);
+        assert.deepEqual(await file(MIA, "arena_note", OPEN_NOTE), NOT_FOUND, "a member switched off");
+        assert.equal(Number((await rows(`SELECT count(*) AS n FROM content_reports`))[0].n), 0);
+      });
+
+      test("a pair's name: reported by anyone in the club but the pair; a pair with a club admin in it goes to the platform", async () => {
+        const { id } = value(await file(MIA, "pair_name", FAST_FOURS));
+        assert.deepEqual([(await report(id)).target_type, (await report(id)).queue, (await report(id)).club_id], ["pair_name", "club", 1]);
+        assert.deepEqual(await file(PETE, "pair_name", FAST_FOURS), NOT_FOUND, "one of the pair");
+        assert.deepEqual(await file(MIA, "pair_name", UNNAMED), NOT_FOUND, "a pair with no name");
+        assert.deepEqual(await file(MIA, "pair_name", HANOI_PAIR), NOT_FOUND, "another club's pair");
+        assert.deepEqual(await file(LINH, "pair_name", FAST_FOURS), NOT_FOUND, "someone not in the club");
+        const bosses = value(await file(MIA, "pair_name", BOSSES));
+        assert.equal((await report(bosses.id)).queue, "platform", "never left to a club whose admin may have named it");
+      });
+
+      test("a player's photo: reported by the account's id, in the club; never your own, a hidden player's, a deleted one's or someone outside the club", async () => {
+        const { id } = value(await file(MIA, "avatar", RUA));
+        const r = await report(id);
+        assert.deepEqual([r.target_type, Number(r.target_id), r.queue, r.club_id], ["avatar", RUA, "club", 1]);
+        assert.deepEqual(await file(MIA, "avatar", MIA), NOT_FOUND, "your own");
+        assert.deepEqual(await file(MIA, "avatar", SIONE), NOT_FOUND, "someone who hides from the leaderboard (their card is not found too)");
+        assert.deepEqual(await file(MIA, "avatar", DELETED), NOT_FOUND, "a deleted account");
+        assert.deepEqual(await file(MIA, "avatar", LINH), NOT_FOUND, "someone in another club only");
+        assert.deepEqual(await file(MIA, "avatar", 8), NOT_FOUND, "someone with no photo");
+        const owner = value(await file(MIA, "avatar", PETE));
+        assert.equal((await report(owner.id)).queue, "club");
+        await admin.query(`UPDATE players SET avatar_url = 'https://blob.test/owner' WHERE id = $1`, [OWNER]);
+        const aboutOwner = value(await file(MIA, "avatar", OWNER));
+        assert.equal((await report(aboutOwner.id)).queue, "platform", "about the club's owner");
+      });
+
+      test("a Gallery photo: an approved one of someone else's in the club; not one under review, one for a post, your own or another club's", async () => {
+        const { id } = value(await file(MIA, "gallery_photo", PHOTO));
+        assert.deepEqual([(await report(id)).target_type, Number((await report(id)).target_id)], ["gallery_photo", PHOTO]);
+        assert.deepEqual(await file(MIA, "gallery_photo", PENDING), NOT_FOUND);
+        assert.deepEqual(await file(MIA, "gallery_photo", SOCIAL_PHOTO), NOT_FOUND);
+        assert.deepEqual(await file(PETE, "gallery_photo", PHOTO), NOT_FOUND);
+        assert.deepEqual(await file(MIA, "gallery_photo", HANOI_PHOTO), NOT_FOUND);
+        assert.deepEqual(await file(LINH, "gallery_photo", PHOTO), NOT_FOUND);
+      });
+
+      test("child safety, on every new kind: serious, only ever the platform's queue, due in 12 hours, and the content kept sealed with its author", async () => {
+        const cases = [
+          ["arena_note", OPEN_NOTE, RUA, "anyone?"],
+          ["pair_name", FAST_FOURS, null, "Fast Fours"],
+          ["avatar", RUA, RUA, `https://blob.test/av${RUA}`],
+          ["gallery_photo", PHOTO, PETE, "At the net"],
+        ] as const;
+        for (const [type, target, author, words] of cases) {
+          // Also when the club could handle it: never the club's.
+          const { id } = value(await file(MIA, type, target, { reason: "child_safety", clubQueue: true }));
+          const r = await report(id);
+          assert.deepEqual([r.severity, r.queue, r.due_at.getTime() - r.created_at.getTime()], ["serious", "platform", 12 * 60 * 60 * 1000], type);
+          const [ev] = await rows(`SELECT sealed, author_player_id FROM moderation_evidence WHERE report_id = $1`, [id]);
+          assert.equal(ev.author_player_id, author, type);
+          assert.ok(seal.openEvidence(id, ev.sealed).includes(words), type);
+          assert.ok(!JSON.stringify(r).includes(words), "the report row holds no content");
+        }
+        // A normal report raised to child_safety moves to the platform too.
+        const first = value(await file(PETE, "arena_note", OPEN_NOTE));
+        assert.equal((await report(first.id)).queue, "club");
+        assert.deepEqual(await file(PETE, "arena_note", OPEN_NOTE, { reason: "child_safety" }), { ok: false, code: "duplicate" });
+        assert.deepEqual([(await report(first.id)).reason, (await report(first.id)).queue], ["child_safety", "platform"]);
+      });
+
+      test("a club whose own queue isn't open (Moderation off there) sends even an ordinary report to the platform", async () => {
+        const { id } = value(await file(MIA, "arena_note", OPEN_NOTE, { clubQueue: false }));
+        assert.deepEqual([(await report(id)).queue, (await report(id)).severity, (await report(id)).club_id], ["platform", "normal", 1]);
+      });
+
+      test("blocking in a club: only someone in it, never yourself; again is the same; listed by name, newest first; lifted", async () => {
+        const block = (blockerId: number, blockedId: unknown, clubId = 1) => blockInClub(db, { clubId, blockerId, blockedId });
+        assert.deepEqual(await block(MIA, RUA), { ok: true, value: null });
+        assert.deepEqual(await block(MIA, RUA), { ok: true, value: null }, "again: the same answer");
+        assert.deepEqual(await block(MIA, PETE), { ok: true, value: null });
+        for (const [who, why] of [[MIA, "yourself"], [LINH, "someone in another club only"], [DELETED, "a deleted account"], [999999, "nobody"], ["4", "not a number"]] as const) {
+          assert.deepEqual(await block(MIA, who), NOT_FOUND, why);
+        }
+        assert.deepEqual(await block(LINH, RUA), NOT_FOUND, "a blocker who isn't in the club");
+        assert.deepEqual(await block(MIA, LINH, club2), NOT_FOUND, "another club, asked from this one");
+        const stored = await rows(`SELECT tenant_id, blocker_id, blocked_id FROM player_blocks ORDER BY blocked_id`);
+        assert.deepEqual(stored, [{ tenant_id: 1, blocker_id: MIA, blocked_id: PETE }, { tenant_id: 1, blocker_id: MIA, blocked_id: RUA }]);
+
+        const list = await listClubBlocks(db, { clubId: 1, playerId: MIA });
+        assert.deepEqual(list.map((b) => [b.playerId, b.name]), [[PETE, "Pete G."], [RUA, "Rua G."]], "newest first, by the name the board shows");
+        assert.ok(list.every((b) => !Number.isNaN(Date.parse(b.blockedAt))));
+        assert.deepEqual([...(await hiddenFrom(db, { clubId: 1, viewerId: MIA }))].sort(), [PETE, RUA].sort());
+        assert.deepEqual([...(await hiddenFrom(db, { clubId: 1, viewerId: RUA }))], [], "one way: Rua still sees Mia's");
+        assert.deepEqual(await listClubBlocks(db, { clubId: club2, playerId: MIA }), [], "another club's list, from this one");
+
+        assert.deepEqual(await unblockInClub(db, { clubId: 1, blockerId: MIA, blockedId: RUA }), { ok: true, value: null });
+        assert.deepEqual(await unblockInClub(db, { clubId: 1, blockerId: MIA, blockedId: RUA }), { ok: true, value: null }, "again: the same");
+        assert.deepEqual([...(await hiddenFrom(db, { clubId: 1, viewerId: MIA }))], [PETE]);
+        // Someone Mia blocked in Social is hidden here too.
+        await admin.query(`INSERT INTO user_blocks (blocker_id, blocked_id) VALUES ($1, $2)`, [MIA, SIONE]);
+        assert.deepEqual([...(await hiddenFrom(db, { clubId: 1, viewerId: MIA }))].sort(), [PETE, SIONE].sort());
+      });
+
+      test("the club's queue shows an Arena note as it is now; Hide clears it, closes the report and logs it", async () => {
+        const { id } = value(await file(MIA, "arena_note", OPEN_NOTE));
+        const [item] = await clubQueue(db, { tenantId: 1, viewerId: ADMIN }, { seal });
+        assert.deepEqual([item.reportId, item.target.type, item.target.state, item.target.preview, item.authorKnown], [id, "arena_note", "visible", "anyone?", true]);
+        assert.deepEqual(await act(db, { playerId: ADMIN, tenantId: 1, platform: false }, id, "hide"), { ok: true, value: { status: "actioned" } });
+        assert.equal((await rows(`SELECT note FROM arena_challenges WHERE id = $1`, [OPEN_NOTE]))[0].note, null);
+        assert.deepEqual(
+          await rows(`SELECT actor_id, target_type, target_id::int AS target_id, action, club_id FROM moderation_actions WHERE report_id = $1`, [id]),
+          [{ actor_id: ADMIN, target_type: "arena_note", target_id: OPEN_NOTE, action: "hide", club_id: 1 }],
+        );
+        const [after] = await clubQueue(db, { tenantId: 1, viewerId: ADMIN }, { seal, handled: true });
+        assert.deepEqual([after.target.state, after.target.preview], [null, null], "content removed");
+        // A pair's name: Dismiss leaves it; a later Hide takes it off.
+        const named = value(await file(MIA, "pair_name", FAST_FOURS));
+        assert.deepEqual(await act(db, { playerId: ADMIN, tenantId: 1, platform: false }, named.id, "dismiss"), { ok: true, value: { status: "dismissed" } });
+        assert.equal((await rows(`SELECT name FROM arena_pairs WHERE id = $1`, [FAST_FOURS]))[0].name, "Fast Fours");
+        const again = value(await file(MIA, "pair_name", FAST_FOURS));
+        assert.deepEqual(await act(db, { playerId: ADMIN, tenantId: 1, platform: false }, again.id, "restore"), { ok: false, code: "invalid" }, "nothing to restore");
+        assert.deepEqual(await act(db, { playerId: ADMIN, tenantId: 1, platform: false }, again.id, "hide"), { ok: true, value: { status: "actioned" } });
+        assert.equal((await rows(`SELECT name FROM arena_pairs WHERE id = $1`, [FAST_FOURS]))[0].name, null);
+      });
+
+      test("the platform's queue shows another club's Gallery photo and a player's photo, and takes them down, under row-level security too", async () => {
+        // Filed in Hanoi Smash (as its own deployment would), serious so it is the platform's.
+        const there = Number(
+          (await rows(`INSERT INTO content_reports (reporter_id, target_type, target_id, club_id, reason, severity, queue, due_at) VALUES ($1, 'gallery_photo', $2, $3, 'sexual', 'serious', 'platform', now() + interval '12 hours') RETURNING id`, [NAM, HANOI_PHOTO, club2]))[0].id,
+        );
+        const avatar = value(await file(MIA, "avatar", RUA, { reason: "hate" }));
+        const items = await platformQueue(db, { viewerId: OWNER, platform: true }, { seal });
+        const byId = new Map(items.map((i) => [i.reportId, i]));
+        assert.deepEqual([byId.get(there)!.target.state, byId.get(there)!.target.preview, byId.get(there)!.target.photoUrl?.startsWith(`https://blob.test/photo/${club2}/`)], ["visible", "At the net", true]);
+        assert.deepEqual([byId.get(avatar.id)!.target.state, byId.get(avatar.id)!.target.photoUrl], ["visible", `https://blob.test/av${RUA}`]);
+        assert.deepEqual(await act(db, { playerId: OWNER, tenantId: null, platform: true }, there, "remove"), { ok: true, value: { status: "actioned" } });
+        assert.equal((await rows(`SELECT status FROM player_photos WHERE id = $1`, [HANOI_PHOTO]))[0].status, "hidden");
+        assert.deepEqual(await act(db, { playerId: OWNER, tenantId: null, platform: true }, avatar.id, "hide"), { ok: true, value: { status: "actioned" } });
+        assert.equal((await rows(`SELECT avatar_url FROM players WHERE id = $1`, [RUA]))[0].avatar_url, null);
+        // A club's admin can't act on another club's report, or on the platform's.
+        const hanoiAgain = Number(
+          (await rows(`INSERT INTO content_reports (reporter_id, target_type, target_id, club_id, reason, severity, queue, due_at) VALUES ($1, 'pair_name', $2, $3, 'spam', 'normal', 'club', now() + interval '24 hours') RETURNING id`, [NAM, HANOI_PAIR, club2]))[0].id,
+        );
+        assert.deepEqual(await act(db, { playerId: ADMIN, tenantId: 1, platform: false }, hanoiAgain, "hide"), NOT_FOUND);
+        assert.equal((await rows(`SELECT name FROM arena_pairs WHERE id = $1`, [HANOI_PAIR]))[0].name, "Hà Nội Hai");
+      });
+    });
+  }
+});

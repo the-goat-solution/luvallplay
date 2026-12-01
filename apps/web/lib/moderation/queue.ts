@@ -45,10 +45,18 @@
 //   queue shows every club's reports.
 // - `remove` changes the state only: a removed post keeps its photo's file
 //   (a reported post's file may be evidence; Task 6's note).
+// - A club's own content (an Arena note, a pair's name, a player's photo, a
+//   Gallery photo; lib/moderation/club-content.ts) is read and taken down
+//   through moderation_club_target and moderation_take_down (0029, SECURITY
+//   DEFINER): those are clubs' tables, and the platform's queue shows every
+//   club's. Hiding (or, for the platform, removing) takes it down: the note,
+//   the name or the photo is cleared, a Gallery photo is hidden. There is
+//   nothing to restore (the club's Admin -> Photos can show a Gallery photo
+//   again). Switching a person off in a club is Social's, not for these.
 //
 // Takes a small `Db`, like lib/juniors/family.ts. `act` needs `connect()`
 // (one transaction): the app's `sql`, or { query, connect } in tests.
-import { type ReportReason, type ReportSeverity, type TargetType } from "@luvallplay/core/social";
+import { CLUB_TARGET_TYPES, isClubTargetType, type ReportReason, type ReportSeverity, type TargetType } from "@luvallplay/core/social";
 import { ACTION_REASON_MAX, recordAction, type ModerationAction } from "./actions.ts";
 import { err, ok, type Result } from "./result.ts";
 import { moderationSeal, type ModerationSeal } from "./seal.ts";
@@ -140,6 +148,9 @@ export const AUTHOR_SQL = `COALESCE(
       WHEN 'profile' THEN r.target_id::int
       WHEN 'post' THEN (SELECT x.author_id FROM social_posts x WHERE x.id = r.target_id)
       WHEN 'comment' THEN (SELECT x.author_id FROM social_comments x WHERE x.id = r.target_id)
+      WHEN 'avatar' THEN r.target_id::int
+      WHEN 'arena_note' THEN (SELECT x.author_id FROM moderation_club_target(r.target_type, r.target_id) x)
+      WHEN 'gallery_photo' THEN (SELECT x.author_id FROM moderation_club_target(r.target_type, r.target_id) x)
     END,
     (SELECT e.author_player_id FROM moderation_evidence e WHERE e.report_id = r.id))`;
 
@@ -158,6 +169,7 @@ const SELECT = `
          p.state AS post_state, p.kind AS post_kind, p.body AS post_body, CASE WHEN p.photo_id IS NOT NULL THEN moderation_post_photo_url(p.id) END AS photo_url,
          c.state AS comment_state, c.body AS comment_body,
          tp.display_name AS profile_name, tp.bio AS profile_bio,
+         ct.state AS club_state, ct.words AS club_words, ct.picture_url AS club_picture,
          au.public_id AS author_public_id, au.display_name AS author_name,
          ap.deleted_at IS NOT NULL AS author_deleted,
          (SELECT count(*)::int FROM content_reports o WHERE o.target_type = r.target_type AND o.target_id = r.target_id AND o.status = 'open') AS reports
@@ -168,6 +180,8 @@ const SELECT = `
   LEFT JOIN social_posts p ON r.target_type = 'post' AND p.id = r.target_id
   LEFT JOIN social_comments c ON r.target_type = 'comment' AND c.id = r.target_id
   LEFT JOIN social_profiles tp ON r.target_type = 'profile' AND tp.player_id = r.target_id
+  LEFT JOIN LATERAL (SELECT x.state, x.words, x.picture_url FROM moderation_club_target(r.target_type, r.target_id) x
+                     WHERE r.target_type IN (${CLUB_TARGET_TYPES.map((t) => `'${t}'`).join(", ")})) ct ON true
   LEFT JOIN players ap ON ap.id = a.author_id
   LEFT JOIN social_profiles au ON au.player_id = a.author_id AND ap.deleted_at IS NULL`;
 
@@ -200,6 +214,13 @@ function toItem(row: Record<string, unknown>, seal: ModerationSeal, { words, evi
     if (state !== "removed" && !gone) preview = String(row.comment_body);
   } else if (type === "profile" && row.profile_name && !gone) {
     preview = row.profile_bio ? `${row.profile_name} · ${row.profile_bio}` : String(row.profile_name);
+  } else if (isClubTargetType(type) && row.club_state) {
+    // A note or a name is its words; a photo is its picture (and a Gallery photo's caption, if any).
+    state = row.club_state as TargetState;
+    if (!gone) {
+      preview = (row.club_words as string | null) ?? "";
+      photoUrl = (row.club_picture as string | null) ?? null;
+    }
   }
   if (gone) state = null;
   const sealedDetails = typeof row.details_sealed === "string" ? row.details_sealed : null;
@@ -354,7 +375,12 @@ export async function act(
     const table = targetType === "post" ? "social_posts" : targetType === "comment" ? "social_comments" : null;
     let recordAs: { type: TargetType; id: number } = { type: targetType, id: targetId };
 
-    if (action === "hide" || action === "remove" || action === "restore") {
+    if (isClubTargetType(targetType) && (action === "hide" || action === "remove" || action === "restore" || action === "club_ban")) {
+      // Taken down in place (its own club's row, whichever queue): nothing to restore, and Social's switch-off isn't for these.
+      if (action === "restore" || action === "club_ban" || !isOpen) return err("invalid");
+      const done = (await tx.query(`SELECT moderation_take_down($1, $2) AS done`, [targetType, targetId])).rows[0];
+      if (done?.done !== true) return err("invalid");
+    } else if (action === "hide" || action === "remove" || action === "restore") {
       if (!table) return err("invalid");
       if (action === "restore" && asClub) {
         // Not what the platform decided: the latest hide or removal must be this club's own.

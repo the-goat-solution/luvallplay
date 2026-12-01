@@ -30,7 +30,11 @@
 //   when the target is in no one club, when it is about an owner or admin of
 //   that club, and when that club's roles can't be read from here (the app's
 //   role sees one club's roles; a report is never left to a club that the
-//   person reported may be moderating).
+//   person reported may be moderating). For a club's own content (an Arena
+//   note, a pair's name, a player's photo, a Gallery photo:
+//   lib/moderation/club-content.ts) "about" is everyone it may be about (both
+//   of a pair), and a report made in a club whose own queue isn't open
+//   (`clubQueue: false`, its Moderation module off) goes to the platform.
 // - One open report per reporter per target. A repeat is `duplicate` (the
 //   app shows it as success), also when two arrive at once. A repeat that is
 //   no more serious changes nothing. One that is more serious (a serious
@@ -68,14 +72,23 @@ export type ReportTarget = {
   clubId: number | null;
   /** Its words as they are now, by field. Kept (sealed) only for a child-safety report. */
   content: Record<string, string | null>;
+  /**
+   * Everyone it may be about, for the routing (a report about a club's owner
+   * or admin goes to the platform). Defaults to the author alone. An Arena
+   * pair's name names both of the pair: which of them chose it isn't kept.
+   */
+  people?: number[];
 };
+
+/** Where the report is being made: the club whose screen it came from (club content), or none (Social). */
+export type ReportContext = { clubId: number | null };
 
 /**
  * Loads one kind of target for a reporter, through the gate they would view
  * it with. `id` is whatever the person sent (not yet checked). Null when it
  * doesn't exist or they can't see it, without saying which.
  */
-export type TargetLoader = (db: Db, reporterId: number, id: unknown) => Promise<ReportTarget | null>;
+export type TargetLoader = (db: Db, reporterId: number, id: unknown, context: ReportContext) => Promise<ReportTarget | null>;
 
 const loaders = new Map<TargetType, TargetLoader>();
 
@@ -115,6 +128,14 @@ export type ReportInput = {
   targetId: unknown;
   reason: ReportReason;
   details?: string | null;
+  /** The club the report is made in (a club's own content: lib/moderation/club-content.ts). Social's targets don't use it. */
+  clubId?: number | null;
+  /**
+   * Whether that club's own review queue is open (its Moderation module on).
+   * False: every report goes to the platform's queue, so none waits where no
+   * one can see it. Default true.
+   */
+  clubQueue?: boolean;
 };
 
 const isId = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v > 0;
@@ -154,10 +175,12 @@ export async function fileReport(db: Db, seal: ModerationSeal, input: ReportInpu
 
   if (!isId(input.reporterId)) return err("not_found");
   const load = loaders.get(input.targetType);
-  const target = load ? await load(db, input.reporterId, input.targetId) : null;
+  const target = load ? await load(db, input.reporterId, input.targetId, { clubId: isId(input.clubId) ? input.clubId : null }) : null;
   if (!target || !isId(target.targetId) || target.authorId === input.reporterId) return err("not_found");
 
   const severity = severityOf(reason);
+  const people = (target.people ?? (target.authorId === null ? [] : [target.authorId])).filter(isId);
+  const clubQueueOpen = input.clubQueue !== false;
   const sealedDetails = (reportId: number) => (details !== null && canSeal ? seal.seal(reportId, details) : null);
   const sealedEvidence = (reportId: number) =>
     reason === "child_safety" && canSeal ? seal.sealEvidence(reportId, JSON.stringify({ targetType: input.targetType, targetId: target.targetId, content: target.content })) : null;
@@ -203,11 +226,11 @@ export async function fileReport(db: Db, seal: ModerationSeal, input: ReportInpu
       ({ rows } = await db.query(
         `WITH about AS (
            SELECT $5::int AS club_id,
-                  $5::int IS NOT NULL AND $12::int IS NOT NULL AND (
+                  NOT $14::boolean OR ($5::int IS NOT NULL AND cardinality($13::int[]) > 0 AND (
                        (row_security_active('club_roles') AND app_tenant_id() IS DISTINCT FROM $5::int)
-                    OR EXISTS (SELECT 1 FROM club_roles r WHERE r.tenant_id = $5::int AND r.player_id = $12::int AND r.role IN ('owner', 'admin'))
-                    OR EXISTS (SELECT 1 FROM club_members m WHERE m.tenant_id = $5::int AND m.user_id = $12::int AND m.role IN ('owner', 'admin'))
-                  ) AS not_for_the_club
+                    OR EXISTS (SELECT 1 FROM club_roles r WHERE r.tenant_id = $5::int AND r.player_id = ANY($13::int[]) AND r.role IN ('owner', 'admin'))
+                    OR EXISTS (SELECT 1 FROM club_members m WHERE m.tenant_id = $5::int AND m.user_id = ANY($13::int[]) AND m.role IN ('owner', 'admin'))
+                  )) AS not_for_the_club
          ), report AS (
            INSERT INTO content_reports (id, reporter_id, target_type, target_id, club_id, reason, severity, queue, details_sealed, due_at, created_at)
            SELECT $1::bigint, $2::int, $3::text, $4::bigint, about.club_id, $6::text, $7::text,
@@ -222,7 +245,7 @@ export async function fileReport(db: Db, seal: ModerationSeal, input: ReportInpu
            RETURNING report_id
          )
          SELECT report.id, (SELECT count(*) FROM kept) AS kept FROM report`,
-        [id, input.reporterId, input.targetType, target.targetId, target.clubId, reason, severity, sealedDetails(id), dueBy(createdAt, severity), createdAt, sealedEvidence(id), target.authorId],
+        [id, input.reporterId, input.targetType, target.targetId, target.clubId, reason, severity, sealedDetails(id), dueBy(createdAt, severity), createdAt, sealedEvidence(id), target.authorId, people, clubQueueOpen],
       ));
     } catch (e) {
       // The reporter is no account (their foreign key): the same answer as anything else that isn't there.

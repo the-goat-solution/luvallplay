@@ -157,7 +157,7 @@ Check: `SELECT module_id, enabled FROM tenant_modules WHERE tenant_id = N AND mo
 - Admin, Moderation (`/admin/moderation`) and `/admin/platform/moderation` open.
 - Have a second person report a post of yours (any reason; then Dismiss it in the queue). With a serious reason, check that every address in `PLATFORM_MODERATOR_EMAILS` gets the email.
 
-**The review demo account** lives in the review deployment's own club (`TENANT_SLUG=review-demo`, with its own `SOCIAL_PILOT_TENANTS`), not in Three Wolves: see `docs/plans/store/social-review-notes.md`. This rehearsal only proved that journey (APP70) on a local copy.
+**The review account.** Owner decision D2 (store plan, 1 Dec 2026): the App Review account is an ordinary **member of Three Wolves on production**, and joins Social like anyone else. (The older option in `docs/plans/store/social-review-notes.md`, a separate `review-demo` deployment, is not used for 1.0.) This rehearsal proved the join-and-report journey (APP70) on a local copy.
 
 **To undo (any time).**
 - Fastest, no data touched: empty `SOCIAL_PILOT_TENANTS` in Vercel Production and redeploy. Social disappears for every member.

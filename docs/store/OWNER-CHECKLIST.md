@@ -1,0 +1,207 @@
+# Launch checklist: what the owner does (1 Dec 2026)
+
+Everything Claude could do is done and pushed to `claude/pensive-dirac-j0r4ll`. What is left needs your accounts, your keys or your signature. Do the parts in order; inside a part, the order doesn't matter unless it says so.
+
+Rules for every step:
+- **Secrets never go in chat, a ticket or the repository.** Paste them only into the Vercel, GitHub, Apple, Google or Neon field named, and keep a copy in the password manager.
+- **Vercel settings only reach a new deployment.** After changing any variable, redeploy that project: Deployments → the newest Production deployment → ⋯ → **Redeploy**.
+- "The web project" below means the Vercel project that serves `www.threewolvesbadminton.org` (site, admin and API). `luvallplay-app` is the players' app, `luvallplay-site` is luvallplay.com.
+
+---
+
+## Part A: before merging (this week)
+
+### A1. Quick checks in Vercel (10 minutes)
+
+Open Vercel → the web project → **Settings → Environment Variables**, filter to **Production**, and check:
+
+| Variable | Must be | If not |
+|---|---|---|
+| `SOCIAL_PILOT_TENANTS` | empty or missing (for now) | If it lists anything, tell Claude before merging |
+| `RESEND_API_KEY`, `EMAIL_FROM` | both set | Without them, moderation alerts and sign-in codes silently don't send. Resend → API Keys → create one with "Sending access"; `EMAIL_FROM` is the verified sender, e.g. `Three Wolves <hello@luvallplay.com>` |
+| `PLATFORM_MODERATOR_EMAILS` | Kim's address, your address **and** `safety@luvallplay.com`, comma-separated | Serious reports only alert this list. `safety@` gets nothing unless it is in it. Edit → add it → Save |
+| `SAFETY_CONTACT_EMAIL`, `MODERATION_KEKS`, `CRON_SECRET` | set | Tell Claude |
+| `NEXT_PUBLIC_SENTRY_DSN` | set (the Sentry integration adds it) | See A4 |
+
+Then redeploy the web project if you changed anything. Finally open **Admin → Setup check** on www.threewolvesbadminton.org: "Email (Resend)", `MODERATION_KEKS` and the cron secret must be green.
+
+### A2. Sign in with Apple keys (15 minutes; full guide: `docs/SETUP-apple-signin.md`)
+
+You already have the key and the `.p8` file. In the web project, **Production**, mark each **Sensitive**:
+
+| Variable | Value |
+|---|---|
+| `APPLE_SIGNIN_CLIENT_IDS` | `com.luvallplay.app` (already set) |
+| `APPLE_TEAM_ID` | `75XLUPLLJ9` (already set) |
+| `APPLE_SIGNIN_KEY_ID` | the 10 characters in the key's file name `AuthKey_XXXXXXXXXX.p8` |
+| `APPLE_SIGNIN_PRIVATE_KEY` | the whole text of the `.p8` file, including the `-----BEGIN…` and `-----END…` lines |
+| `APPLE_TOKEN_KEKS` | `apple1:` then the output of `openssl rand -base64 32` (run it in Terminal on your Mac) |
+
+Then in the Apple Developer site: **Certificates, Identifiers & Profiles → Services → Sign in with Apple for Email Communication → Configure** → add the domain of your `EMAIL_FROM` address (e.g. `luvallplay.com`) and that exact sender address. Without this, people who choose "Hide My Email" never receive their sign-in codes.
+
+Redeploy the web project.
+
+### A3. The App Review account (20 minutes; full guide: `docs/plans/store/review-signin.md`)
+
+You already set `REVIEW_SIGNIN_EMAIL` and `REVIEW_SIGNIN_CODE_SHA256`. Remaining:
+1. On your phone or the web app, sign in with the review address and the fixed code. Fill in a first and last name.
+2. Make it a member of Three Wolves the way any member joins (decision D2; the committee agreed). Don't give it any admin role (the app refuses anyway).
+3. Check: a wrong code is refused, and the fixed code with any other address is refused.
+
+### A4. Sentry privacy settings (15 minutes)
+
+1. Sentry → your organisation → the project the Vercel integration made → **Settings → Security & Privacy**:
+   - turn on **Prevent Storing of IP Addresses**;
+   - **Advanced Data Scrubbing → Add Rule**, five times, each "Remove" / "Anything" on the field: `user.id`, `user.ip_address`, `contexts.device.id`, `contexts.app.device_app_hash`, `contexts.device.name`.
+2. **Settings → General → Data retention** (if your plan offers it): 90 days or less.
+3. Copy the DSN: **Settings → Client Keys (DSN)** → the `https://…@….ingest…sentry.io/…` line. It is not secret.
+4. Put that DSN in two places:
+   - Vercel → `luvallplay-app` → Settings → Environment Variables → `VITE_SENTRY_DSN`, **Production** → Save → redeploy `luvallplay-app`;
+   - GitHub → the repository → **Settings → Secrets and variables → Actions → Variables** tab → **New repository variable** → name `SENTRY_DSN_APP`, value the DSN. (The iOS and Android builds read it.)
+
+### A5. The delete-account page on luvallplay.com (10 minutes)
+
+1. Cloudflare → **Turnstile** → the widget whose **secret** is the web project's `TURNSTILE_SECRET_KEY` (the API's widget, not the one luvallplay.com's contact forms use) → **Settings → Hostnames** → add `luvallplay.com` and `www.luvallplay.com` → Save. Copy its **Site Key**.
+2. Vercel → `luvallplay-site` → Environment Variables → `NEXT_PUBLIC_APP_TURNSTILE_SITE_KEY` = that site key, **Production** → Save → redeploy `luvallplay-site`.
+
+Without it, luvallplay.com/delete-account shows "delete in the app, or email hello@luvallplay.com" instead of the form. That's acceptable to the stores, but the form is better.
+
+### A6. Apply database migration 0029 (30 minutes; full steps: `docs/plans/phase-3-runbook.md` §13.4a)
+
+1. GitHub → **Actions** → **Production database migration** → **Run workflow**. Use workflow from: `claude/pensive-dirac-j0r4ll`. **apply: unticked**. **to: `0029`**. Run.
+2. When it finishes, open the run → **Summary**. You need all of:
+   - `RESULT: ✔ passed.` (the data check on the copy);
+   - "no drift" (the schema check);
+   - "Rehearsal: passed";
+   - the copy was deleted.
+
+   Nothing in production changes in this run. If it's red, send Claude the summary (no connection strings are in it).
+   - "branch limit reached": in the Neon console delete an old branch (not `main`, not `tw-test`), and run it again.
+3. Make the restore point: Neon console → project `three-wolves-sydney` → **Branches** → **Create branch** → name `restore-0029`, parent `main`, "Current point in time" → Create.
+4. Run the workflow again exactly as in step 1 but with **apply: ticked**. It tests on a fresh copy again, then applies to production. Its summary ends with the production migration list: `0029` must say `applied`.
+
+### A7. The UI thread's unfinished work (5 minutes)
+
+This branch includes 22 commits from the other Claude session working on the UI (`claude/eloquent-dirac-0em7t0`) that are not on main yet, including one marked "(in progress)". Merging this branch publishes them. Open that session and ask: "Is your branch ready for production? If not, finish or tell me what's unfinished." Merge only when it says yes.
+
+### A8. Merge (10 minutes, once A6 and A7 are done)
+
+Tell Claude "open the pull request". GitHub then runs every check, including some that can't run in Claude's sandbox: the workflow linter, the secret scan and the iOS simulator build. When all are green, press **Merge**. Vercel then deploys the three sites, an Android build runs (build only), and the three scheduled jobs start:
+- the weekly Neon clean-up;
+- daily housekeeping (counts only);
+- the nightly backup, which fails each night until B1 is done.
+
+---
+
+## Part B: after merging, before the beta
+
+### B1. Nightly backups (20 minutes; details: runbook §13.5)
+
+1. **The backup login.** Neon console → `three-wolves-sydney` → **SQL Editor**, branch `main` → run (pick a long random password and keep it in the password manager):
+   ```sql
+   CREATE ROLE backup_ro LOGIN BYPASSRLS PASSWORD '<long random password>';
+   GRANT pg_read_all_data TO backup_ro;
+   ALTER ROLE backup_ro SET default_transaction_read_only = on;
+   ```
+   Neon → **Connect** → branch `main`, role `backup_ro`, **Connection pooling OFF** → copy the string (its host has no `-pooler`).
+2. **Your encryption key pair, on your Mac** (`brew install age`, once): `age-keygen -o luvallplay-backup-key.txt`. The line `# public key: age1…` is the public key. Store the **whole file** in the password manager and keep it off the server: only it can open a backup.
+3. **A private Blob store.** Vercel → **Storage → Create → Blob**, name `luvallplay-backups` → connect it to no project → in the store, **Tokens** (or `.env.local` tab) → copy `BLOB_READ_WRITE_TOKEN`.
+4. GitHub → repository → **Settings → Secrets and variables → Actions → Secrets** → **New repository secret**, three times: `BACKUP_DATABASE_URL` (step 1), `BACKUP_AGE_RECIPIENT` (the `age1…` public key only), `BLOB_READ_WRITE_TOKEN` (step 3).
+5. Check: Actions → **Database backup** → Run workflow → **apply: ticked** → it must end green.
+
+### B2. Create the store apps (30 minutes)
+
+- **App Store Connect** → Apps → **+ → New App**:
+  - Platform iOS, name **Luvallplay**, primary language **English (Australia)**;
+  - bundle ID `com.luvallplay.app`, SKU `luvallplay-ios`, user access Full.
+  - Then copy the **Apple ID** number shown under App Information.
+- **Play Console** → **Create app**: name **Luvallplay**, default language English (Australia), App, Free, accept the declarations.
+- **Play Console → Dashboard**: read whether "Run a closed test with at least 12 testers for 14 days" is listed. If it is, start B4's Play closed test **today**: it decides the earliest date you can publish on Play.
+- When both exist, set in the web project (Production): `NEXT_PUBLIC_APP_STORE_URL` = `https://apps.apple.com/app/id<Apple ID>`, `NEXT_PUBLIC_APPLE_APP_ID` = the Apple ID, and `NEXT_PUBLIC_PLAY_STORE_URL` = `https://play.google.com/store/apps/details?id=com.luvallplay.app`. Redeploy. The "Get the app" buttons on the Three Wolves site appear.
+
+### B3. First store builds (20 minutes plus waiting)
+
+1. GitHub → Actions → **iOS release** → Run workflow from `main` → **upload: ticked**, server **production**. In the log, check the line that says it found `GoogleService-Info.plist`, and the SDK line (`iOS SDK: iphoneos27.x`).
+2. Actions → **Android release** → Run workflow → **upload: ticked**, track internal.
+3. On your own iPhone (TestFlight) and an Android phone (Play internal testing):
+   - sign in with email;
+   - Sign in with Apple (iPhone);
+   - book a session;
+   - open Arena and Wolf Vision;
+   - allow notifications when asked, and choose push for club messages in the app's settings. Then from Admin → Messages send an announcement to a group that holds only you, and check it arrives on both phones.
+4. **Test crash for Sentry:** the app has no crash button. Ask Claude for a one-off test-crash build, which is never submitted. In Sentry, open the event: there must be **no user and no IP address**. If either shows, tell Claude before pasting the privacy forms.
+
+### B4. Beta with Three Wolves members (1 hour, then a few days)
+
+- App Store Connect → the app → **TestFlight** → External Testing → **+** group "Three Wolves beta" → add the build → add testers by email → submit for Beta App Review (about a day).
+- Play Console → Testing → **Closed testing** → Create track "Three Wolves beta" → add the same emails as a list → upload or promote the build → Start rollout.
+- Invite only members who agreed. Admin → Members → export lists only opted-in emails.
+
+### B5. Stripe and pricing checks (15 minutes)
+
+1. Neon SQL editor (production, `main`): `SELECT plan_id, price_nzd, stripe_price_id FROM pricing_plans WHERE tenant_id = (SELECT id FROM tenants WHERE slug = 'three-wolves') ORDER BY sort;`. You need 5 rows, each with a `stripe_price_id` starting `price_`. Compare each with Stripe → Product catalogue: same price, **live** mode.
+2. Stripe **test mode**:
+   - make a test member's subscription past due (Stripe → the customer → the subscription → "Update payment" with card `4000 0000 0000 0341`, then advance the test clock or wait for the retry);
+   - in the app, that member sees **Pay the overdue bill** and pays with `4242 4242 4242 4242`;
+   - then check in Stripe that the customer's **default payment method** is now the 4242 card. If it isn't, tell Claude: renewals would fail again.
+
+### B6. Legal texts (1 hour)
+
+1. Read `apps/site/content/legal/drafts/` (privacy policy and terms, en and vi). Fill in every `[[OWNER …]]` blank: company legal name, address, contact. Or send Claude the answers in chat (no secrets are involved).
+2. Tell Claude "publish the legal texts". It moves them live, and a test makes sure no blank is left.
+3. Sanity Studio (luvallplay.com's studio) → **Site settings**: the contact email is `hello@luvallplay.com`. → the **child-safety** legal page: replace it with the text in `docs/plans/store/child-safety-process.md` (Claude can paste it for you if asked).
+
+---
+
+## Part C: submission (plan: 8–11 Dec)
+
+### C1. Switch Social on for Three Wolves (on submission day; full steps: `docs/rehearsals/2026-12-social-switch-on.md`)
+
+1. First, the committee posts a welcome and a few real photos (with permission) so the feed isn't empty.
+2. Neon SQL editor, production `main`: `SELECT id, slug FROM tenants ORDER BY id;` → write down the `id` of `three-wolves` (call it N; don't assume 1).
+3. Same editor:
+   ```sql
+   INSERT INTO tenant_modules (tenant_id, module_id, enabled, enabled_at, updated_at)
+   SELECT t.id, m, TRUE, now(), now()
+   FROM tenants t, unnest(ARRAY['moderation', 'social']) AS m
+   WHERE t.slug = 'three-wolves'
+   ON CONFLICT (tenant_id, module_id)
+   DO UPDATE SET enabled = TRUE, enabled_at = now(), updated_at = now();
+   ```
+4. Vercel → the web project → `SOCIAL_PILOT_TENANTS` = `N` (just the number), Production → redeploy.
+5. Check: as a member, Home shows **Club feed**, Join works, a post has Report and Block. Have someone report one of your posts with a serious reason: Kim, you and safety@ each get the email. Then Dismiss it in Admin → Moderation.
+6. Undo at any time: empty `SOCIAL_PILOT_TENANTS` and redeploy.
+
+### C2. Paste the store forms (2 hours; you attest these, so read them)
+
+| Where | From |
+|---|---|
+| App Store Connect → App Privacy | `docs/store/app-privacy-apple.md` |
+| App Store Connect → Age Rating | `docs/plans/store/age-rating.md` (17+ because of Social) |
+| App Store Connect → the version page (name, subtitle, description, keywords, URLs, What's New) | `docs/store/app-store-en.md`, `app-store-vi.md` |
+| App Store Connect → App Review Information | Sign-in: the review address and the **fixed code** (from the password manager); notes: the "Review notes" section of `app-store-en.md` |
+| Play Console → Main store listing (en-AU and vi) | `docs/store/listing-en-AU.md`, `listing-vi.md` |
+| Play → App content → Data safety | `docs/store/data-safety.md` |
+| Play → App content → Content rating | `docs/store/content-rating.md` |
+| Play → App content → Target audience | 18 and over (Social), per `age-rating.md` |
+| Play → App content → Child safety standards | the standards page URL and `safety@luvallplay.com`, per `age-rating.md` |
+| Play → App content → App access | the review address and the fixed code |
+| Screenshots | the zip Claude sent: `ios/<lang>/iphone-6.9` and `ipad-13`; `android/<lang>/phone`, `tablet-7`, `tablet-10`, and `feature-graphic.png` |
+
+### C3. Submit and release
+
+- iOS: choose the build → **Add for Review** → release option **Manually release this version** → after approval, release with **Phased Release for Automatic Updates** on.
+- Play: Production → Create release → the same build → **Staged rollout 20%** → after a quiet day 50%, then 100%. Halt if Sentry or Android vitals show a crash spike.
+
+---
+
+## Later (not blocking 1.0)
+
+- **Daily housekeeping:** set `HOUSEKEEPING_APPLY=1` only after a week of its counts look right. Ask Claude to read the logs first.
+- **Monthly restore drill:** runbook §13.5.
+- **Before 31 Jan 2027:** the zod security upgrade (ask Claude).
+- **January:** counsel reviews the legal texts and community rules.
+- **Vietnamese text:** a native speaker reviews `docs/i18n/vi-review-*.md`.
+- **Vision passes:**
+  - by early March 2027, approve RevenueCat for Vision passes, live before 31 Mar;
+  - after 31 Mar, retake the Vision screenshot and change the "free until" text.

@@ -35,9 +35,9 @@ on:
         type: boolean
         default: false
       to:
-        description: "Apply up to and including this migration (its number, e.g. 0029: the report-and-block table, after 0028)"
+        description: "Apply up to and including this migration (its number, e.g. 0030: the Sign in with Apple table, already on production, after 0028 and 0029)"
         type: string
-        default: "0029"
+        default: "0030"
 
 concurrency:
   group: production-database-migration
@@ -81,7 +81,7 @@ jobs:
         run: |
           set -euo pipefail
           if ! [[ "$TO" =~ ^[0-9]{4}$ ]]; then
-            echo "::error title=to::'to' must be a migration number such as 0029."
+            echo "::error title=to::'to' must be a migration number such as 0030."
             exit 1
           fi
           if [ "$NEON_KEY_PRESENT" != "true" ] || [ -z "$NEON_PROJECT_ID" ]; then

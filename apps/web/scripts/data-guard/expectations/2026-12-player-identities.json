@@ -1,0 +1,4 @@
+{
+  "change": "2026-12-player-identities",
+  "description": "Sign in with Apple brought into the journal (lane T; migration 0030_player_identities): the platform-wide table player_identities (which Apple ID belongs to which account; the refresh token stored only sealed) and its sequence, created only if missing (CREATE TABLE IF NOT EXISTS), plus the app role's grants on both. Production and every copy of it already have the table (applied on 30 Nov 2026 from the unmerged Apple branch, not from main), so there it changes nothing: no table is added. Nothing existing is altered or dropped. No data change: no row of any table, and no account, email, phone, session, role or membership may change. Rehearsal on a copy, so nothing is volatile."
+}

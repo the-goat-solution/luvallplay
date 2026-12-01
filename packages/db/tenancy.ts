@@ -95,6 +95,7 @@ export const PLATFORM_TABLES = [
   "notify_channels", // how a person is notified: email and in-app messages (account-wide)
   "platform_admins",
   "player_events", // account events (sign-in, install)
+  "player_identities", // which Apple ID belongs to which account (the refresh token sealed)
   "player_sessions",
   "push_devices", // a person's phones that asked for notifications (the address sealed)
   "push_prefs", // which kinds of notification a person asked for

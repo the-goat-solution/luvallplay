@@ -1054,7 +1054,8 @@ describe("API · the players' app API", () => {
     assert.deepEqual([his.join.monthly, his.join.quarterly], [3300, 8500]);
     assert.ok(his.join.days.includes("friday"));
     assert.equal(his.welcome, true);
-    assert.equal(his.inbox.unread, 0);
+    // No welcome note from the club (an earlier journey's payment may have left a notice of its own).
+    assert.ok(his.inbox.latest.every((t) => t.subject !== "Welcome to Fridays"), JSON.stringify(his.inbox.latest));
     assert.ok(his.calendar.every((d) => !d.included));
 
     // A club with Memberships off: no card, no way to join; the play days stay.

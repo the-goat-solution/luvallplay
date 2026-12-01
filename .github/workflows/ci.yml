@@ -382,11 +382,24 @@ jobs:
           NATIVE_API_BASE: https://api.luvallplay.com
           NATIVE_PLATFORM: ios
       - run: pnpm --filter native sync:ios
+      # The Swift packages (Capacitor's frameworks, from GitHub releases), kept between runs and fetched with retries
+      # (scripts/resolve-packages.sh): a download that fails for a moment no longer ends the run. After sync, which
+      # writes CapApp-SPM/Package.swift; `restore-keys` reuses the last run's files when a plugin changes.
+      - name: The Swift packages, kept between runs
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/spm
+          key: spm-ios-${{ hashFiles('apps/native/ios/App/CapApp-SPM/Package.swift') }}
+          restore-keys: spm-ios-
+      - name: The Swift packages, fetched (with retries)
+        working-directory: apps/native/ios/App
+        run: ../../scripts/resolve-packages.sh "$RUNNER_TEMP/spm"
       - name: Simulator build (no signing)
         working-directory: apps/native/ios/App
         run: |
           xcodebuild -project App.xcodeproj -scheme App -configuration Debug \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm" \
             CODE_SIGNING_ALLOWED=NO \
             ${FOLD_API:+'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) FOLD_API'} \
             build

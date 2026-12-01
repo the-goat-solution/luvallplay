@@ -50,6 +50,21 @@ Every type: **Purpose: App Functionality** only (Apple's App Functionality inclu
 | Browsing History, Search History | Not collected |
 | Advertising Data | Not collected |
 
+## When the Marketplace is switched on (not in 1.0)
+
+The Marketplace is hidden in 1.0 and switched on for Three Wolves with 1.1 ([`../plans/store/marketplace-review-notes.md`](../plans/store/marketplace-review-notes.md), Ruling). It adds **no new data type**: each one below is already declared for 1.0. Before submitting the version that switches it on, widen these rows' "What it is", set the `market.*` rows of [`data-map.json`](./data-map.json) to `inStoreBuild: true`, and change nothing in the manifest (the privacy-manifest test then checks the types still match).
+
+| Type (already declared) | Add to "What it is" | Data-map rows |
+|---|---|---|
+| Contact Info → **Name** | the Marketplace display name | `market.membership` |
+| Contact Info → **Email Address** | given to the one person the user agreed a sale with, when that person presses Contact (the buyer agrees first; the seller accepts); a club's listing gives the club's address | `market.contact` |
+| Identifiers → **User ID** | the Marketplace public id | `market.membership` |
+| User Content → **Photos or Videos** | photos of items listed for sale | `market.listing-photo` |
+| User Content → **Other User Content** | listings, public questions and answers, requests to buy | `market.listings`, `market.commitments` |
+| Other Data Types | the Marketplace's "I'm 18 or older" confirmation and rules version | `market.membership` |
+
+Not added: **Purchase History** stays as it is (memberships, session fees, shop orders): a request to buy from another member isn't a purchase made in or through the app, and no payment is recorded. **Location**: the town on a listing is typed by the seller as part of the listing, never read from the device. Payments: none (guideline 3.1 doesn't apply; the review notes say why).
+
 ## Notes for the reviewer and the owner
 
 - **Stripe's guidance:** [stripe-ios PRIVACY.md](https://github.com/stripe/stripe-ios/blob/master/PRIVACY.md) lists Payment Info (App Functionality; linked if tied to a Customer), and device and interaction data collected to prevent fraud. [Stripe Mobile SDK Privacy Details](https://support.stripe.com/questions/stripe-mobile-sdk-privacy-details) is Stripe's support page for this form (found by search; it could not be opened from the session that wrote this sheet: **OWNER CHECK** it before submitting). The app uses Stripe.js and Elements in the WebView, not Stripe's native SDK, so the table is guidance. Stripe's SDK table also lists Product Interaction (not linked) for analytics; we declare Product Interaction already, App Functionality only. **OWNER CHECK** whether Stripe.js's telemetry needs the Analytics purpose added.

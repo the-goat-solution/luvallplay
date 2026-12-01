@@ -12,6 +12,7 @@ import { clubWords } from "../lib/club-words.ts";
 import { clubHost, store } from "../app.ts";
 import { useCurrentClub, useLang, useSession } from "../hooks.tsx";
 import { focus } from "../lib/focus.ts";
+import { applyTheme } from "../lib/theme.ts";
 import { sellsPasses, storeVisionAccess } from "../lib/native/platform.ts";
 import { money } from "../lib/format.ts";
 import { usePlace } from "./me/parts.tsx";
@@ -92,10 +93,15 @@ export default function VisionTrackScreen() {
   const focused = useSyncExternalStore(focus.subscribe, focus.get);
   const [overlay, setOverlay] = useState<Partial<OverlayTheme> | undefined>(undefined);
   const theme = config?.theme;
+  const ready = !!slug && !!current;
+  // The tracker is a night court whatever the page's appearance (its panels, buttons and notes are drawn light-on-dark):
+  // it wears the club's dark theme itself, so its text keeps its contrast by day too, and the overlay reads dark colours.
   useLayoutEffect(() => {
-    const el = stageRef.current?.closest<HTMLElement>("[data-stage]");
-    if (el) setOverlay(readOverlayLook(el));
-  }, [theme]);
+    const el = stageRef.current;
+    if (!el?.hasAttribute("data-stage")) return;
+    applyTheme(el, theme ?? null, "dark");
+    setOverlay(readOverlayLook(el));
+  }, [theme, ready]);
   const me = player ? { id: player.id, name: player.displayName || `${player.firstName} ${player.lastName}`.trim(), avatarUrl: player.avatarUrl } : null;
 
   const host = useMemo<VisionHost | null>(() => {
@@ -126,7 +132,7 @@ export default function VisionTrackScreen() {
   if (!host) return <Stage foldSplit={false}><div ref={stageRef} /></Stage>;
   return (
     <Stage foldSplit={false}>
-    <div className={`screen tracker${focused ? " tracker-fold" : ""}`} data-screen="vision_track" ref={stageRef}>
+    <div className={`screen tracker${focused ? " tracker-fold" : ""}`} data-screen="vision_track" data-stage="" data-look-scope="" data-theme="dark" ref={stageRef}>
       <VisionHostProvider host={host}>
         <MatchAnalyzer
           challengeId={Number.isInteger(challengeId) && challengeId > 0 ? challengeId : null}

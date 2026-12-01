@@ -361,6 +361,7 @@ export const vi: Messages<AppKey> = {
   vision_intro: "Đặt điện thoại trên chân máy sau vạch cuối sân. {visionName} nhận ra người chơi, theo dõi từng cú đánh và đo quãng đường, tốc độ.",
   vision_privacy: "Video ở lại trên điện thoại. Chỉ số liệu cuối được lưu.",
   vision_free_now: "MIỄN PHÍ",
+  vision_updating: "{visionName} đang được cập nhật. Hãy kiểm tra bản cập nhật ứng dụng.",
   vision_trial_title: "{visionName} miễn phí đến hết {date}",
   vision_trial_text: "Tập luyện, quay trận Đấu trường, phân tích video. Không thanh toán, không cần thẻ.",
   vision_trial_after: "Từ {date}: {live} một trận trực tiếp, {upload} một video.",

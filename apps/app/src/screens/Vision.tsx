@@ -5,7 +5,7 @@
 import { Link } from "@tanstack/react-router";
 import { useCurrentClub, useT } from "../hooks.tsx";
 import { money } from "../lib/format.ts";
-import { sellsPasses } from "../lib/native/platform.ts";
+import { sellsPasses, storeVisionAccess, VISION_TRIAL_END } from "../lib/native/platform.ts";
 import { usePlace } from "./me/parts.tsx";
 import { useVisionChallenge, useVisionStatus, type VisionChallenge } from "./vision/data.ts";
 import { LoadError } from "../components/LoadError.tsx";
@@ -58,13 +58,17 @@ export default function VisionScreen() {
   const status = useVisionStatus();
   const challenge = useVisionChallenge(challengeId);
   const s = status.data;
-  const ends = s ? Date.parse(s.trialEnds) : 0;
-  const lastFree = s ? new Date(ends - 1).toLocaleDateString(locale, { timeZone: timezone, day: "numeric", month: "long", year: "numeric" }) : "";
-  const paidFrom = s ? new Date(ends).toLocaleDateString(locale, { timeZone: timezone, day: "numeric", month: "long", year: "numeric" }) : "";
-  const daysLeft = s ? Math.max(0, Math.ceil((ends - Date.now()) / DAY)) : 0;
+  const sells = sellsPasses();
+  // In the store app Vision is free until the store's own date, not the web trial's; after it, an app update is asked for.
+  const storeAccess = storeVisionAccess();
+  const trialOn = sells ? !!s?.trial : storeAccess === "open";
+  const updating = storeAccess === "update";
+  const ends = sells ? (s ? Date.parse(s.trialEnds) : 0) : VISION_TRIAL_END;
+  const lastFree = s || !sells ? new Date(ends - 1).toLocaleDateString(locale, { timeZone: timezone, day: "numeric", month: "long", year: "numeric" }) : "";
+  const paidFrom = s || !sells ? new Date(ends).toLocaleDateString(locale, { timeZone: timezone, day: "numeric", month: "long", year: "numeric" }) : "";
+  const daysLeft = s || !sells ? Math.max(0, Math.ceil((ends - Date.now()) / DAY)) : 0;
   const live = s ? money(s.prices.live, currency) : "";
   const upload = s ? money(s.prices.upload, currency) : "";
-  const sells = sellsPasses();
   const search = (challengeId ? { challenge: challengeId } : {}) as never;
 
   const mode = (title: string, sub: string, price: string, icon: "phone" | "image") => (
@@ -76,7 +80,7 @@ export default function VisionScreen() {
       <p className="muted small">{sub}</p>
       {sells && <p className="small mode-price">{s?.trial ? t("vision_then", { price }) : price}</p>}
       <div>
-        <Link to="/vision/track" search={search} className="button button-accent">{title}</Link>
+        {updating ? <button type="button" className="button button-accent" disabled>{title}</button> : <Link to="/vision/track" search={search} className="button button-accent">{title}</Link>}
       </div>
     </div>
   );
@@ -110,10 +114,11 @@ export default function VisionScreen() {
         </section>
       )}
       {!s ? (
-        status.isError ? <LoadError onRetry={() => void status.refetch()} /> : <div className="skeleton skeleton-tall" aria-busy="true" />
+        status.isError ? <LoadError onRetry={() => void status.refetch()} /> : <div className="skeleton skeleton-tall" role="status" aria-busy="true"><span className="visually-hidden">{t("loading")}</span></div>
       ) : (
         <>
-          {s.trial && (
+          {updating && <p className="notice" role="status" data-testid="vision-updating">{t("vision_updating")}</p>}
+          {trialOn && (
             <section className="card stack trial" aria-labelledby="vision-trial">
               <Sticker className="trial-ribbon">{t("vision_free_now")}</Sticker>
               <h2 id="vision-trial">{t("vision_trial_title", { date: lastFree })}</h2>

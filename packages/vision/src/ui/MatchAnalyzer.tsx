@@ -28,7 +28,7 @@ import {
   type Wolf,
 } from "./session";
 import { WolfAvatar, WolfPicker } from "./WolfPicker";
-import { isPhone, listCameras, openCamera, pickCamera, type CameraChoice } from "./camera";
+import { cameraProblemFor, isPhone, listCameras, openCamera, pickCamera, type CameraChoice } from "./camera";
 import { loadPersonDetector } from "./detector";
 import { PLAYER_COLORS, drawOverlay, setOverlayTheme, type OverlayPlayer } from "./overlay";
 import { MicListener, Pipeline, onsetsFromFile, type FrameSource } from "./pipeline";
@@ -214,6 +214,8 @@ export function MatchAnalyzer({
   const [micNote, setMicNote] = useState<string | null>(null);
   const [lens, setLens] = useState<LensPreset>("wide");
   const [cameras, setCameras] = useState<CameraChoice[]>([]);
+  /** The camera would not open: its own screen (say where to turn it on, try again, or use a video), not a line above the set-up. */
+  const [cameraProblem, setCameraProblem] = useState<"denied" | "failed" | null>(null);
   const [deviceId, setDeviceId] = useState<string>("");
   /** order[slot] = player index (0,1 posting pair; 2,3 accepting pair). Slots: near-left, near-right, far-left, far-right. */
   const [order, setOrder] = useState<number[]>([0, 1, 2, 3]);
@@ -379,14 +381,15 @@ export function MatchAnalyzer({
 
   const chooseCamera = async () => {
     setError(null);
+    setCameraProblem(null);
     setMode("camera");
     setStep("setup");
     try {
       const list = await listCameras();
       setCameras(list);
       setDeviceId(pickCamera(list, lens)?.deviceId ?? list[0]?.deviceId ?? "");
-    } catch {
-      setError(c.cameraFailed);
+    } catch (e) {
+      setCameraProblem(cameraProblemFor(e));
     }
   };
 
@@ -418,6 +421,7 @@ export function MatchAnalyzer({
 
   const chooseVideo = (file: File) => {
     setError(null);
+    setCameraProblem(null);
     setMode("video");
     fileObj.current = file;
     if (urlRef.current) URL.revokeObjectURL(urlRef.current);
@@ -476,8 +480,8 @@ export function MatchAnalyzer({
         v.srcObject = stream;
         v.muted = true;
         await v.play();
-      } catch {
-        return setError(c.cameraFailed);
+      } catch (e) {
+        return setCameraProblem(cameraProblemFor(e));
       }
     }
     ensureDetector();
@@ -1028,6 +1032,7 @@ export function MatchAnalyzer({
     syncSize(null);
     setMode(null);
     setStep("start");
+    setCameraProblem(null);
     carriedRef.current = null;
     resumeAtRef.current = 0;
     clearAutosave();
@@ -1188,6 +1193,9 @@ export function MatchAnalyzer({
   };
   const swap = (a: number, b: number) => setOrder((o) => o.map((v, i) => (i === a ? o[b] : i === b ? o[a] : v)));
 
+  // Inside the app's own <main> a second one would be a nested landmark.
+  const Body = embedded ? "div" : "main";
+
   return (
     <div className={`${s.page} ${embedded ? (inSession ? s.focus : s.embedded) : ""}`}>
       <header className={s.top}>
@@ -1212,7 +1220,20 @@ export function MatchAnalyzer({
         ) : null}
       </header>
 
-      <main className={s.body}>
+      <Body className={s.body}>
+        {/* Always mounted: "Analyse a video instead" on the camera screen opens it too. */}
+        <input
+          ref={fileRef}
+          type="file"
+          accept="video/*"
+          hidden
+          data-testid="video-file"
+          onChange={(ev) => {
+            const f = ev.target.files?.[0];
+            if (f) chooseVideo(f);
+            ev.target.value = "";
+          }}
+        />
         {error ? (
           <div className={s.error} role="alert">
             {error}
@@ -1282,7 +1303,7 @@ export function MatchAnalyzer({
             ) : null}
             <div className={s.modes}>
               <button className={s.mode} type="button" onClick={() => gate("live", () => void chooseCamera())} disabled={blocked || !phone || storeAccess === "update"} data-testid="mode-camera">
-                <strong>📱 {c.cameraTitle}</strong>
+                <strong><span aria-hidden="true">📱 </span>{c.cameraTitle}</strong>
                 <small>{phone ? c.cameraSub : c.cameraOnlyPhone}</small>
                 {payState === "trial" ? (
                   <span className={s.freeChipRow}>
@@ -1294,7 +1315,7 @@ export function MatchAnalyzer({
                 )}
               </button>
               <button className={s.mode} type="button" onClick={() => gate("upload", () => fileRef.current?.click())} disabled={blocked || storeAccess === "update"} data-testid="mode-video">
-                <strong>🎞️ {c.videoTitle}</strong>
+                <strong><span aria-hidden="true">🎞️ </span>{c.videoTitle}</strong>
                 <small>{c.videoSub}</small>
                 {payState === "trial" ? (
                   <span className={s.freeChipRow}>
@@ -1307,22 +1328,10 @@ export function MatchAnalyzer({
               </button>
               {sandbox ? (
                 <button className={`${s.mode} ${s.modeDemo}`} type="button" onClick={() => startDemo()} data-testid="demo">
-                  <strong>🧪 {c.demoTitle}</strong>
+                  <strong><span aria-hidden="true">🧪 </span>{c.demoTitle}</strong>
                   <small>{c.demoSub}</small>
                 </button>
               ) : null}
-              <input
-                ref={fileRef}
-                type="file"
-                accept="video/*"
-                hidden
-                data-testid="video-file"
-                onChange={(ev) => {
-                  const f = ev.target.files?.[0];
-                  if (f) chooseVideo(f);
-                  ev.target.value = "";
-                }}
-              />
             </div>
             {paywallFor ? (
               <section className={`${s.card} ${s.paywall}`} data-testid="paywall">
@@ -1375,7 +1384,29 @@ export function MatchAnalyzer({
           </>
         ) : null}
 
-        {step === "setup" ? (
+        {step === "setup" && cameraProblem ? (
+          <section className={`${s.card} ${s.blocked}`} data-testid="camera-problem" data-problem={cameraProblem}>
+            <svg className={s.blockedIcon} viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M2 2l20 20" />
+              <path d="M9.5 5h5l1.5 2H19a2 2 0 0 1 2 2v7M16 19H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1" />
+              <path d="M9.9 9.9a3.5 3.5 0 0 0 4.2 4.2" />
+            </svg>
+            <div role="alert">
+              <h2>{cameraProblem === "denied" ? c.cameraDeniedTitle : c.cameraFailedTitle}</h2>
+              <p>{cameraProblem === "denied" ? (storeAccess ? c.cameraDeniedApp : c.cameraDeniedWeb) : c.cameraFailed}</p>
+            </div>
+            <div className={s.row}>
+              <button className={s.btn} type="button" onClick={() => void chooseCamera()} data-testid="camera-retry">
+                {c.tryAgain}
+              </button>
+              <button className={s.btnGhost} type="button" onClick={() => gate("upload", () => fileRef.current?.click())} disabled={storeAccess === "update"} data-testid="camera-use-video">
+                {c.cameraUseVideo}
+              </button>
+            </div>
+          </section>
+        ) : null}
+
+        {step === "setup" && !cameraProblem ? (
           <section className={s.card}>
             <h2>{c.setupTitle}</h2>
             <div className={s.setupGrid}>
@@ -1798,7 +1829,7 @@ export function MatchAnalyzer({
             </div>
           </section>
         ) : null}
-      </main>
+      </Body>
 
       {choosing !== null ? (
         <WolfPicker

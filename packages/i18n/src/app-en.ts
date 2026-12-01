@@ -368,6 +368,7 @@ export const en = {
   vision_intro: "Put a phone on a tripod behind a baseline. {visionName} finds the players, tracks every hit and measures distance and speed.",
   vision_privacy: "Video stays on your phone. Only the final numbers are saved.",
   vision_free_now: "FREE NOW",
+  vision_updating: "{visionName} is being updated. Check for an app update.",
   vision_trial_title: "{visionName} is free until {date}",
   vision_trial_text: "Train, film Arena matches and analyse videos. No payment, no card.",
   vision_trial_after: "From {date}: {live} a live match, {upload} a video.",

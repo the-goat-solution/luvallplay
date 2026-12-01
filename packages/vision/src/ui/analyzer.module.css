@@ -66,6 +66,8 @@
   border: 1px solid rgba(255, 255, 255, 0.25);
   color: var(--cream);
   border-radius: 999px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 3px 10px;
   font-size: 0.75rem;
   cursor: pointer;
@@ -373,7 +375,7 @@
   padding: 9px 14px;
   border-radius: 9px;
   cursor: pointer;
-  min-height: 40px;
+  min-height: 44px;
 }
 .seg button[aria-pressed="true"] {
   background: var(--flood);
@@ -1183,4 +1185,21 @@
   :global(.tracker-fold) .top {
     padding-right: calc(100vw - env(viewport-segment-right 0 0, 50vw) + 16px);
   }
+}
+
+/* The camera would not open: one plain screen with the way forward. */
+.blocked {
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+}
+.blocked h2 {
+  margin-bottom: 6px;
+}
+.blocked p {
+  margin: 0;
+  color: var(--cream);
+}
+.blockedIcon {
+  color: var(--flood);
 }

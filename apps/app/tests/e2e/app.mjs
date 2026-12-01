@@ -2829,6 +2829,34 @@ describe("APP · Vision", () => {
     }
   });
 
+  test("APP41c · the camera denied: a plain 'turn it on in Settings' screen with Try again and a video instead, not a blank stage or a dead Continue", async () => {
+    const { context } = await signedIn(PEOPLE.member.email);
+    await context.addInitScript(() => {
+      const md = navigator.mediaDevices;
+      md.getUserMedia = async () => {
+        throw Object.assign(new Error("Permission denied"), { name: "NotAllowedError" });
+      };
+      md.enumerateDevices = async () => [];
+    });
+    const page = await context.newPage();
+    const problems = watch(page);
+    try {
+      await page.goto(`${APP}/vision/track`);
+      await page.getByTestId("mode-camera").click();
+      const card = page.getByTestId("camera-problem");
+      await card.waitFor();
+      assert.equal(await card.getAttribute("data-problem"), "denied");
+      assert.match(await card.textContent(), /The camera is off/);
+      assert.match(await card.textContent(), /(turn on Camera|Allow the camera for this site)/);
+      assert.equal(await page.getByRole("button", { name: "Continue" }).count(), 0, "no Continue that can only fail again");
+      assert.ok(await page.getByTestId("camera-retry").isVisible());
+      assert.ok(await page.getByTestId("camera-use-video").isVisible());
+      assert.deepEqual(problems.filter((p) => !/NotAllowedError|Permission denied|Failed to load resource|MEDIA_ERR|mediapipe|wasm|model/i.test(p)), []);
+    } finally {
+      await context.close();
+    }
+  });
+
   test("APP41 · the tracker in the app: the club's words and language, its calls on the club's API, full screen during a session, a challenge that isn't there", async () => {
     const { context } = await signedIn(PEOPLE.member.email);
     const page = await context.newPage();

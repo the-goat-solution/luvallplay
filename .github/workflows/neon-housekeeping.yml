@@ -1,0 +1,69 @@
+name: Neon housekeeping
+
+# W11 tasks 11.1 and 11.2: weekly branch clean-up and storage watch on the Neon
+# Free plan. Pull requests only run the dry run (and the script's own tests);
+# nothing is deleted unless this runs on the schedule or by hand on main.
+on:
+  schedule:
+    - cron: "23 20 * * 0"
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: "Delete the branches (otherwise a dry run)"
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - "scripts/neon/**"
+      - ".github/workflows/neon-housekeeping.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: neon-housekeeping
+  cancel-in-progress: false
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test scripts/neon/branches.test.mjs
+
+  housekeeping:
+    runs-on: ubuntu-latest
+    # Fork pull requests get no secrets; skip rather than fail.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    env:
+      NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+      NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+      USAGE_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: pnpm/action-setup@v4
+      - run: pnpm install --frozen-lockfile --filter web...
+      - name: Branches
+        if: env.NEON_API_KEY != ''
+        shell: bash
+        run: |
+          set -o pipefail
+          # Deletes only on the schedule or a manual run that asked for it, and only from main.
+          if [[ "${{ github.ref }}" == "refs/heads/main" && ( "${{ github.event_name }}" == "schedule" || "${{ inputs.apply }}" == "true" ) ]]; then
+            flag="--apply"
+          else
+            flag=""
+          fi
+          node scripts/neon/branches.mjs $flag | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Storage watch
+        if: env.NEON_API_KEY != ''
+        shell: bash
+        run: |
+          set -o pipefail
+          node scripts/neon/branches.mjs --usage | tee -a "$GITHUB_STEP_SUMMARY"

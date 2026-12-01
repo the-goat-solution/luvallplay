@@ -23,6 +23,13 @@ export function themeVars(tokens: Record<string, string>): Record<string, string
   return out;
 }
 
+/**
+ * A club's font stacks are kept apart from the app's own: `--font-display` and `--font-text` stay Luvallplay's
+ * (packages/ui tokens.css) and the club's go to `--club-font-display` / `--club-font-text`, which only the club's own
+ * surfaces use (styles/app.css, "Whose font"). So a club's face never reaches the generic UI.
+ */
+const CLUB_FONT = { "--font-display": "--club-font-display", "--font-text": "--club-font-text" } as const;
+
 type Target = {
   style: { setProperty(name: string, value: string): void; removeProperty(name: string): void };
   setAttribute(name: string, value: string): void;
@@ -36,7 +43,8 @@ type Target = {
  * colour for the browser's theme-color, or null when it is Luvallplay's.
  */
 export function applyTheme(root: Target, theme: ClubTheme | null, mode: Mode): string | null {
-  const vars = theme ? themeVars(theme[mode]) : {};
+  const vars: Record<string, string> = {};
+  if (theme) for (const [name, value] of Object.entries(themeVars(theme[mode]))) vars[CLUB_FONT[name as keyof typeof CLUB_FONT] ?? name] = value;
   const before = (root.dataset.themeVars ?? "").split(" ").filter(Boolean);
   for (const name of before) if (!(name in vars)) root.style.removeProperty(name);
   for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value);

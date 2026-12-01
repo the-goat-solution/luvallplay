@@ -97,12 +97,14 @@ export function SettingsSections() {
         <div className="card stack">
           <h2>{t("settings_account")}</h2>
           {session.data && <p className="muted">{t("settings_signed_in_as", { email: session.data.player.email })}</p>}
-          <button className="button" type="button" disabled={busy} onClick={() => void signOut(false)}>
-            {t("settings_sign_out")}
-          </button>
-          <button className="button button-danger" type="button" disabled={busy} aria-describedby="sign-out-all-hint" onClick={() => void signOut(true)}>
-            {t("settings_sign_out_all")}
-          </button>
+          <div className="actions">
+            <button className="button" type="button" disabled={busy} onClick={() => void signOut(false)}>
+              {t("settings_sign_out")}
+            </button>
+            <button className="button button-quiet button-danger" type="button" disabled={busy} aria-describedby="sign-out-all-hint" onClick={() => void signOut(true)}>
+              {t("settings_sign_out_all")}
+            </button>
+          </div>
           <p className="muted small" id="sign-out-all-hint">{t("settings_sign_out_all_hint")}</p>
         </div>
       </div>

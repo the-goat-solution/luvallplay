@@ -84,7 +84,7 @@ if (isNative()) {
   // The system's status column on iPhone Duo (it grows with a live activity), from the shell: lib/native/status.ts.
   void import("./lib/native/status.ts").then((m) => m.startStatus()).catch(() => {});
   void import("./lib/native/shell.ts").then((m) => {
-    m.startShell({ go: (path) => router.history.push(path), back: () => router.history.back() });
+    m.startShell({ go: (path) => router.history.push(path), back: () => router.history.back(), signedIn: () => !!store.get().token });
     // Notifications are on for this phone and it has a new push address: the server learns it.
     if (store.get().token) void import("./lib/native/push-device.ts").then((p) => p.refreshPush({ storage, server: { register: (v) => api.account.pushDevice(v), remove: (v) => api.account.pushRemoveDevice(v) } })).catch(() => {});
   });

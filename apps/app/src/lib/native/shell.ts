@@ -22,7 +22,12 @@ export function closeTopDialog(doc: Pick<Document, "querySelectorAll"> = documen
   return true;
 }
 
-export type ShellHost = { go(path: string): void; back(): void };
+export type ShellHost = {
+  go(path: string): void;
+  back(): void;
+  /** False once signed out: what is behind sign-in is signed-in screens, which Back must not walk into. */
+  signedIn?(): boolean;
+};
 
 /**
  * Back on Android: the sheet on top closes first; otherwise one screen back;
@@ -30,7 +35,9 @@ export type ShellHost = { go(path: string): void; back(): void };
  */
 export function onBack(data: { canGoBack: boolean }, host: ShellHost, exit: () => void, close: () => boolean = closeTopDialog): void {
   if (close()) return;
-  if (data.canGoBack) host.back();
+  // Signed out, sign-in is the first screen (as at launch): Back leaves the app, it doesn't step into the signed-in history.
+  if (host.signedIn && !host.signedIn()) exit();
+  else if (data.canGoBack) host.back();
   else exit();
 }
 

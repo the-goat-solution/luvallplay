@@ -1,7 +1,8 @@
 // The system's tab bar and top bar on iPhone Duo, as the store app's page talks to them (lib/native/nav.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { NO_NAV, normalizeNav, onNavEvents, pushNav, startNav, type NavPlugin, type NavReport, type NavState } from "../src/lib/native/nav.ts";
+import { readFileSync } from "node:fs";
+import { NO_NAV, hideNav, normalizeNav, onNavEvents, pushNav, startNav, type NavPlugin, type NavReport, type NavState } from "../src/lib/native/nav.ts";
 
 const state: NavState = {
   tabs: [{ id: "home", label: "Home", symbol: "house" }, { id: "arena", label: "Arena", symbol: "sportscourt", badge: 2 }],
@@ -107,4 +108,26 @@ test("taps reach the handlers, and stopping removes the listeners", async () => 
   stop();
   await new Promise((done) => setTimeout(done));
   assert.deepEqual(removed.sort(), ["backTapped", "messagesTapped", "profileTapped", "tabSelected"]);
+});
+
+test("after a sign-out the system's bars are hidden (no stale title or Back over sign-in), once, and shown again by the next state", async () => {
+  const { native, sets } = fake();
+  await pushNav({ ...state, title: "My profile", back: { label: "Home" }, focus: true }, native);
+  await hideNav(native);
+  await hideNav(native);
+  assert.equal(sets.length, 2, "hiding is sent once");
+  const hidden = sets[1]!;
+  assert.equal(hidden.visible, false);
+  assert.equal(hidden.back, null, "no Back");
+  assert.deepEqual(hidden.tabs, []);
+  assert.equal(hidden.title, "");
+  await pushNav(state, native);
+  assert.equal(sets.at(-1)?.visible, true, "signing in again raises them");
+  await hideNav(undefined);
+});
+
+test("the signed-out pages and the shell hide the bars when there is no token", () => {
+  const read = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8");
+  assert.match(read("../src/screens/SignIn.tsx"), /useEffect\(\(\) => void hideNav\(\), \[\]\)/, "SignedOutPage hides them");
+  assert.match(read("../src/screens/Shell.tsx"), /if \(native && !prefs\.token\) void hideNav\(\)/, "the shell hides them on sign-out");
 });

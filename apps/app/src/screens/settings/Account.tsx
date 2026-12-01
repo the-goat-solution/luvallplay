@@ -156,7 +156,7 @@ function YourData({ t }: { t: T }) {
           {download.isPending ? t("loading") : t("acc_download")}
         </button>
         {!deleting && (
-          <button type="button" className="button button-danger" onClick={() => setDeleting(true)}>
+          <button type="button" className="button button-quiet button-danger" onClick={() => setDeleting(true)}>
             {t("acc_delete")}
           </button>
         )}

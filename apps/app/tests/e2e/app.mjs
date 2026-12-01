@@ -865,7 +865,7 @@ describe("APP · the inbox", () => {
       await page.waitForURL(`${APP}/inbox`);
       assert.equal(await page.locator(".thread.unread").count(), 0);
       assert.match(await page.locator(".thread-preview").first().textContent(), /^You: Thanks, see you there/);
-      await page.locator(".shell-nav").getByRole("link", { name: "Home", exact: true }).click();
+      await page.locator(".shell-head").getByRole("link", { name: "Back to Home" }).click();
       await page.waitForSelector(ME_READY);
       await page.waitForFunction(() => document.querySelector(".top-actions .head-icon")?.getAttribute("aria-label") === "Messages");
       assert.deepEqual(problems, []);
@@ -996,8 +996,13 @@ describe("APP · settings", () => {
     await page.waitForSelector("text=Signed in as");
     await page.getByLabel("Tiếng Việt").check();
     await page.waitForSelector("text=Cài đặt");
-    assert.deepEqual(await tabLabels(page), ["Trang chủ", "Người chơi", "Đấu trường", "Xếp hạng", "Wolf Vision"]);
     assert.equal((await look(page)).lang, "vi");
+    // Settings is a page of its own (no tab bar): the tabs, in Vietnamese and in the club's words, are on Home.
+    await page.goto(`${APP}/home`);
+    await page.waitForSelector(".shell-nav");
+    assert.deepEqual(await tabLabels(page), ["Trang chủ", "Người chơi", "Đấu trường", "Xếp hạng", "Wolf Vision"]);
+    await page.goto(`${APP}/settings`);
+    await page.waitForSelector("text=Cài đặt");
     // Settings is the person's own screen: Luvallplay's look, so no "on Luvallplay" footer under a club's.
     assert.equal(await page.locator(".shell-foot").count(), 0);
     assert.equal((await look(page)).look, "luvallplay");
@@ -1120,7 +1125,7 @@ describe("APP · settings: the account", () => {
       const after = await playerRow(PEOPLE.player.email);
       assert.deepEqual([after.first_name, after.last_name, after.display_name], ["Peter", "Player-Smith", "Pistol Pete"]);
       // Home and My profile follow at once (no reload).
-      await page.locator(".shell-nav").getByRole("link", { name: "Home", exact: true }).click();
+      await page.locator(".shell-head").getByRole("link", { name: "Back to Home" }).click();
       await page.waitForSelector(ME_READY);
       assert.match(await page.locator(".greeting h1").textContent(), /, Peter$/);
       await page.goto(`${APP}/profile`);
@@ -3142,7 +3147,9 @@ describe("APP · layout (build plan §4.4)", () => {
         assert.ok((await overflow(page)) <= 1, `${route} at ${width}px scrolls sideways`);
         const nav = await page.locator(".shell-nav").boundingBox();
         const main = await page.locator(".shell-main").boundingBox();
-        if (NAV_AT[width] === "bar") {
+        // Messages and My profile open as a page of their own: no tab bar, only Back.
+        if (/^\/(inbox|settings)$/.test(route)) assert.equal(nav, null, `${route} at ${width}px has no tab bar`);
+        else if (NAV_AT[width] === "bar") {
           assert.ok(Math.abs(nav.width - width) <= 1 && Math.abs(nav.y + nav.height - height) <= 1, `${width}: a bar across the bottom`);
         } else if (NAV_AT[width] === "rail") {
           assert.ok(nav.x === 0 && nav.width <= 100 && nav.height > nav.width * 3 && main.x >= nav.width - 1, `${width}: a rail down the side (${JSON.stringify(nav)})`);

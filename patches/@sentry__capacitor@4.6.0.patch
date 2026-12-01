@@ -1,0 +1,65 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+deleted file mode 100644
+index e9a458a2d2531472ec532ce547d0fd774f6e5cbb..0000000000000000000000000000000000000000
+diff --git a/android/src/main/java/io/sentry/capacitor/SentryCapacitor.java b/android/src/main/java/io/sentry/capacitor/SentryCapacitor.java
+index 9cda3fad77327e5768e603d2ba7be39c7ab31880..f2435f2b4fa4f02da05b3f1a298e3d7fe687a06d 100644
+--- a/android/src/main/java/io/sentry/capacitor/SentryCapacitor.java
++++ b/android/src/main/java/io/sentry/capacitor/SentryCapacitor.java
+@@ -140,6 +140,12 @@ public class SentryCapacitor extends Plugin {
+                     (event, hint) -> {
+                         setEventOriginTag(event);
+                         addPackages(event, options.getSdkVersion());
++                        // Luvallplay patch: no person in a crash report. The Android SDK adds a per-install
++                        // user id and device_app_hash to its own crash and ANR events.
++                        event.setUser(null);
++                        if (event.getContexts().getApp() != null) {
++                            event.getContexts().getApp().setDeviceAppHash(null);
++                        }
+ 
+                         return event;
+                     }
+diff --git a/dist/build/nativeOptions.js b/dist/build/nativeOptions.js
+index dcd3acd9e8e9eb24f27918d450c30fb3dbe35491..1855c140bac8d85502fd6c346a4b5fa0ee16c3c6 100644
+--- a/dist/build/nativeOptions.js
++++ b/dist/build/nativeOptions.js
+@@ -20,6 +20,8 @@ function FilterNativeOptions(options) {
+         dsn: options.dsn,
+         enabled: options.enabled,
+         enableNdkScopeSync: options.enableNdkScopeSync,
++        // Luvallplay patch: the plugin dropped this, so the native SDKs started sessions (usage pings) regardless.
++        enableAutoSessionTracking: options.enableAutoSessionTracking,
+         enableWatchdogTerminationTracking: options.enableWatchdogTerminationTracking,
+         environment: options.environment,
+         // ignoreErrors: Only available on the JavaScript Layer.
+diff --git a/dist/esm/nativeOptions.js b/dist/esm/nativeOptions.js
+index 1d7095586b9dcb6da9385210c6141e2709118c2a..8673441dff2320f62030f50dcb12ab2d96cfd32b 100644
+--- a/dist/esm/nativeOptions.js
++++ b/dist/esm/nativeOptions.js
+@@ -17,6 +17,8 @@ export function FilterNativeOptions(options) {
+         dsn: options.dsn,
+         enabled: options.enabled,
+         enableNdkScopeSync: options.enableNdkScopeSync,
++        // Luvallplay patch: the plugin dropped this, so the native SDKs started sessions (usage pings) regardless.
++        enableAutoSessionTracking: options.enableAutoSessionTracking,
+         enableWatchdogTerminationTracking: options.enableWatchdogTerminationTracking,
+         environment: options.environment,
+         // ignoreErrors: Only available on the JavaScript Layer.
+diff --git a/ios/Sources/SentryCapacitorPlugin/SentryCapacitorPlugin.swift b/ios/Sources/SentryCapacitorPlugin/SentryCapacitorPlugin.swift
+index 497387d216299861de85c812956b286f9d5e0592..97752a2dfe9bc30ec68d00b4a41797c15b6b1f29 100644
+--- a/ios/Sources/SentryCapacitorPlugin/SentryCapacitorPlugin.swift
++++ b/ios/Sources/SentryCapacitorPlugin/SentryCapacitorPlugin.swift
+@@ -78,6 +78,14 @@ public class SentryCapacitorPlugin: CAPPlugin, CAPBridgedPlugin {
+              // Note: For now, in sentry-cocoa, beforeSend is not called before captureEnvelope
+             options.beforeSend = { [weak self] event in
+                 self?.setEventOriginTag(event: event)
++                // Luvallplay patch: no person in a crash report. The Cocoa SDK adds a per-install
++                // user id and device_app_hash to its own crash and watchdog events.
++                event.user = nil
++                if var context = event.context, var app = context["app"] {
++                    app.removeValue(forKey: "device_app_hash")
++                    context["app"] = app
++                    event.context = context
++                }
+                 return event
+             }
+ 

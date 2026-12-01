@@ -11,6 +11,10 @@
         android:supportsRtl="true"
         android:theme="@style/AppTheme">
 
+        <!-- Crash reports only (store forms): no session (usage) pings from the Sentry Android SDK.
+             A backstop: the JavaScript options say the same (packages/core crash-config). -->
+        <meta-data android:name="io.sentry.auto-session-tracking.enable" android:value="false" />
+
         <activity
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
             android:name=".MainActivity"

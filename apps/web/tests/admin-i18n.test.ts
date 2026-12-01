@@ -114,3 +114,19 @@ test("finance labels follow the language, and every category, method and period 
   assert.equal(t.monthLabelIn("vi", "2026-11", { year: true }), "thg 11 2026");
   assert.equal(t.formatRangeIn("vi", null, null), "Mọi thời gian");
 });
+
+test("every audit code in lib/admin-audit-labels.ts has an English and a Vietnamese aud_* label", async () => {
+  const { LABELS } = await import("../lib/admin-audit-labels.ts");
+  const { auditLabelIn } = await import("../lib/admin-audit-text.ts");
+  const missing: string[] = [];
+  for (const code of Object.keys(LABELS)) {
+    const key = `aud_${code.replace(/[^a-z0-9]+/gi, "_")}`;
+    if (!(key in admin.en)) missing.push(`${code}: no en ${key}`);
+    else if (!(key in admin.vi)) missing.push(`${code}: no vi ${key}`);
+    else {
+      assert.equal(auditLabelIn("en", code), LABELS[code], `${code}: the English key says what the fallback says`);
+      assert.notEqual(auditLabelIn("vi", code), auditLabelIn("en", code), `${code} is translated`);
+    }
+  }
+  assert.deepEqual(missing, []);
+});

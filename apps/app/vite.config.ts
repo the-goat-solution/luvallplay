@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { defineConfig, loadEnv, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
+import { buildId } from "./build-id.ts";
 
 // The API hosts the built app may talk to (CSP connect-src). Images may come
 // from any https host (a club's logo on its own site, profile photos in
@@ -112,7 +113,7 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react(), csp(env), serviceWorker()],
     // This build's id (lib/build.ts): what the app saved under another build isn't read back.
-    define: { __APP_BUILD__: JSON.stringify((process.env.VERCEL_GIT_COMMIT_SHA ?? "").slice(0, 12) || `t${Date.now().toString(36)}`) },
+    define: { __APP_BUILD__: JSON.stringify(buildId(process.env)) },
     build: {
       target: "es2022",
       sourcemap: false,

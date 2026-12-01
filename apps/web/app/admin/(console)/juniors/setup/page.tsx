@@ -3,7 +3,8 @@ import { revalidatePath } from "next/cache";
 import { Badge, Notice, PageHeader, Section, kit } from "@/components/admin/kit";
 import { SubmitButton } from "@/components/admin/SubmitButton";
 import adminStyles from "@/components/admin/admin.module.css";
-import { audit, currentAdmin, db, requireAdminActor } from "@/lib/admin-access";
+import { audit, currentAdmin, db } from "@/lib/admin-access";
+import { requireFreshAdminActor } from "@/lib/admin-step-up";
 import { juniorsAvailability, juniorsState, switchJuniorsOff, switchJuniorsOn } from "@/lib/juniors/module";
 import { SAFEGUARDING_POLICY, SAFEGUARDING_POLICY_VERSION } from "@/lib/juniors/safeguarding-policy";
 import { formatNz } from "@/components/admin/ui";
@@ -31,7 +32,7 @@ function back(kind: "toast" | "toastError", message: string): never {
 async function switchOn(formData: FormData) {
   "use server";
   if (juniorsAvailability() === "hidden") notFound();
-  const { ctx } = await requireAdminActor(PATH);
+  const { ctx } = await requireFreshAdminActor(PATH, "juniors.switch_on");
   let message: string;
   try {
     const result = await switchJuniorsOn(db, {
@@ -59,7 +60,7 @@ async function switchOn(formData: FormData) {
 async function switchOff() {
   "use server";
   if (juniorsAvailability() === "hidden") notFound();
-  const { ctx } = await requireAdminActor(PATH);
+  const { ctx } = await requireFreshAdminActor(PATH, "juniors.switch_off");
   let message: string;
   try {
     const result = await switchJuniorsOff(db, { playerId: ctx.player.id, access: ctx.access });

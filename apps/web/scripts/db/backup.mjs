@@ -127,6 +127,21 @@ async function defaultBlob() {
   };
 }
 
+/**
+ * A plain message when `url` is Neon's pooled address (host has "-pooler"),
+ * else null. The pooler can't keep a dump's snapshot between connections, so
+ * a backup through it is not a consistent one. Never says the url.
+ */
+export function pooledUrlProblem(url) {
+  let host = "";
+  try {
+    host = new URL(url).hostname;
+  } catch {
+    return null; // not a url we can read: the connection attempt says so
+  }
+  return host.includes("-pooler") ? "The database address is the pooled one (its host has \"-pooler\"). Use the direct connection string instead." : null;
+}
+
 /** Returns the exit code: 0 done, 1 failed, 2 not set up. */
 export async function run(argv, env, deps = {}) {
   const out = deps.out ?? console.log;
@@ -139,6 +154,8 @@ export async function run(argv, env, deps = {}) {
     return 2;
   }
   if (!env.BACKUP_DATABASE_URL) return out("BACKUP_DATABASE_URL is not set."), 2;
+  const pooled = pooledUrlProblem(env.BACKUP_DATABASE_URL);
+  if (pooled) return out(`BACKUP_DATABASE_URL: ${pooled}`), 2;
   if (!/^age1[a-z0-9]+$/.test(recipient)) return out("BACKUP_AGE_RECIPIENT must be a public age key (age1...)."), 2;
 
   const name = backupName(new Date(now));

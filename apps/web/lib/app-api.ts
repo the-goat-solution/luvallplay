@@ -229,6 +229,47 @@ type Options<A> = {
   rateLimitStore?: Parameters<typeof rateLimit>[3];
 };
 
+// ── Body size ───────────────────────────────────────────────────────────────
+
+/** The most a JSON body may be, unless the endpoint's contract needs more. Photos go to Blob directly, not through here. */
+export const DEFAULT_BODY_LIMIT = 256 * 1024;
+
+// The few bodies whose contract is bigger than that: the profile picture is a
+// data URL of up to 2.9 MB (schemas/account.ts photoRequest); hand-marked
+// hits (up to 10,000) and the tracker's model weights (unbounded arrays) are
+// numbers only, a few hundred KB.
+const BODY_LIMITS: Partial<Record<EndpointId, number>> = {
+  "account.photo": 3 * 1024 * 1024,
+  "vision.labels": 1024 * 1024,
+  "vision.train": 1024 * 1024,
+};
+
+export function bodyLimitFor(id: EndpointId): number {
+  return BODY_LIMITS[id] ?? DEFAULT_BODY_LIMIT;
+}
+
+/** The request's body as text, or null when it is over `limit` bytes (refused by its length header, or counted as it arrives). */
+export async function readBodyText(request: Request, limit: number): Promise<string | null> {
+  const declared = Number(request.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > limit) return null;
+  if (!request.body) return "";
+  const reader = request.body.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > limit) {
+      await reader.cancel().catch(() => undefined);
+      return null;
+    }
+    text += decoder.decode(value, { stream: true });
+  }
+  return text + decoder.decode();
+}
+
 export function appRoute<K extends EndpointId, A = undefined>(id: K, handler: Handler<K, A>, options: Options<A> = {}) {
   const endpoint = ENDPOINTS[id] as (typeof ENDPOINTS)[EndpointId] & { params?: import("zod").ZodTypeAny; query?: import("zod").ZodTypeAny; body?: import("zod").ZodTypeAny; module?: string };
 
@@ -295,9 +336,11 @@ export function appRoute<K extends EndpointId, A = undefined>(id: K, handler: Ha
       }
       let body: unknown;
       if (endpoint.body) {
+        // Capped before it is parsed: a huge body is never held whole or handed to zod.
+        const text = await readBodyText(request, bodyLimitFor(id));
+        if (text === null) return error(request, fail(413, "payload_too_large"));
         let raw: unknown;
         try {
-          const text = await request.text();
           raw = text.trim() ? JSON.parse(text) : {};
         } catch {
           return error(request, bad);

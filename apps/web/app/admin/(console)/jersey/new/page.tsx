@@ -1,3 +1,4 @@
+import { requireAdminActor } from "@/lib/admin-access";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -26,6 +27,7 @@ function fail(message: string): never {
 
 async function create(formData: FormData) {
   "use server";
+  await requireAdminActor("/admin/jersey");
   const text = (k: string) => String(formData.get(k) ?? "").trim();
   const firstName = text("firstName");
   const lastName = text("lastName");

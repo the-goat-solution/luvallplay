@@ -3,7 +3,7 @@ import { NAV_GROUPS } from "@/components/admin/nav-registry";
 
 // Readable wording for the audit log's "What" column. Unknown codes fall
 // back to the raw code, so nothing is ever hidden.
-const LABELS: Record<string, string> = {
+export const LABELS: Record<string, string> = {
   "admin.granted": "Gave admin access",
   "admin.role_changed": "Changed an admin's role",
   "admin.removed": "Removed admin access",
@@ -29,6 +29,22 @@ const LABELS: Record<string, string> = {
   "shop.refund": "Refunded a shop order",
   "settings.pricing_plan_saved": "Saved a pricing plan",
   "settings.club_saved": "Saved the session settings",
+  "players.email_changed": "Changed a member's email",
+  "players.merged": "Merged two accounts",
+  "players.sms_switch": "Switched text messages on or off",
+  "players.welcome_sent": "Sent the welcome emails",
+  "players.imported": "Imported members",
+  "finance.entry_deleted": "Deleted a finance entry",
+  "finance.sync": "Synced finance with Stripe",
+  "bank.opening_saved": "Saved the bank opening balance",
+  "bank.csv_imported": "Imported a bank statement",
+  "bank.rule_updated": "Changed a bank rule",
+  "shop.stock_saved": "Saved shop stock",
+  "shop.product_saved": "Saved a shop product or price",
+  "juniors.switch_on": "Switched Juniors on",
+  "juniors.switch_off": "Switched Juniors off",
+  "juniors.form.publish": "Published a Juniors form",
+  "juniors.form.retire": "Retired a Juniors form",
 };
 
 const OUTCOME: Record<string, string> = { refused: "not done", failed: "failed" };

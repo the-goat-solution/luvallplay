@@ -142,7 +142,7 @@ async function removeAdmin(formData: FormData) {
 
 async function cancelInvite(formData: FormData) {
   "use server";
-  const { actor } = await requireAdminActor(PATH);
+  const { actor } = await requireFreshAdminActor(PATH, "admin.invite_revoked");
   const { t } = await adminText();
   const id = Number(formData.get("inviteId"));
   let ok = false;

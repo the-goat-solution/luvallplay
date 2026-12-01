@@ -1,3 +1,5 @@
+import { requireFreshAdminActor } from "@/lib/admin-step-up";
+import { requireAdminActor } from "@/lib/admin-access";
 import { clubClock } from "@/lib/club";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -62,6 +64,7 @@ function back(params: Record<string, string>, tab: BankTab = "reconcile"): never
 
 async function saveOpening(formData: FormData) {
   "use server";
+  await requireFreshAdminActor("/admin/financials/bank", "bank.opening_saved");
   const date = String(formData.get("date") ?? "");
   const bank = parseMoneyToCents(String(formData.get("bank") ?? ""));
   const cash = parseMoneyToCents(String(formData.get("cash") ?? "0") || "0");
@@ -75,6 +78,7 @@ async function saveOpening(formData: FormData) {
 
 async function importCsv(formData: FormData) {
   "use server";
+  await requireFreshAdminActor("/admin/financials/bank", "bank.csv_imported");
   const file = formData.get("statement");
   if (!(file instanceof File) || file.size === 0) back({ financeError: "Choose a CSV file to import." }, "setup");
   if (file.size > 3 * 1024 * 1024) back({ financeError: "That file is too big for a statement (max 3 MB)." }, "setup");
@@ -97,6 +101,7 @@ async function importCsv(formData: FormData) {
 
 async function syncBank() {
   "use server";
+  await requireAdminActor("/admin/financials/bank");
   let message: string;
   try {
     const r = await syncAkahu();
@@ -110,6 +115,7 @@ async function syncBank() {
 
 async function runAutoMatch() {
   "use server";
+  await requireAdminActor("/admin/financials/bank");
   const matched = await autoMatchBankTransactions();
   revalidatePath(PAGE);
   back({ notice: matched ? `${matched} line${matched === 1 ? "" : "s"} reconciled automatically.` : "Nothing new to match automatically." });
@@ -117,6 +123,7 @@ async function runAutoMatch() {
 
 async function reconcile(formData: FormData) {
   "use server";
+  await requireAdminActor("/admin/financials/bank");
   const id = Number(formData.get("id"));
   const choice = String(formData.get("choice") ?? "");
   if (!Number.isSafeInteger(id) || id <= 0) back({ financeError: "That bank line no longer exists." });
@@ -151,6 +158,7 @@ async function reconcile(formData: FormData) {
 // learned bank rule.
 async function acceptSuggestion(formData: FormData) {
   "use server";
+  await requireAdminActor("/admin/financials/bank");
   const id = Number(formData.get("id"));
   const ruleId = Number(formData.get("ruleId"));
   const payoutId = String(formData.get("payoutId") ?? "");
@@ -183,6 +191,7 @@ async function acceptSuggestion(formData: FormData) {
 
 async function matchMany(formData: FormData) {
   "use server";
+  await requireAdminActor("/admin/financials/bank");
   const id = Number(formData.get("id"));
   const entryIds = formData.getAll("entryId").map(Number);
   const adjust = formData.get("adjust") === "1";
@@ -208,6 +217,7 @@ async function matchMany(formData: FormData) {
 
 async function updateRule(formData: FormData) {
   "use server";
+  await requireFreshAdminActor("/admin/financials/bank", "bank.rule_updated");
   const id = Number(formData.get("ruleId"));
   const op = formData.get("op");
   if (Number.isSafeInteger(id) && id > 0) {
@@ -227,6 +237,7 @@ async function updateRule(formData: FormData) {
 
 async function unreconcile(formData: FormData) {
   "use server";
+  await requireAdminActor("/admin/financials/bank");
   const id = Number(formData.get("id"));
   if (Number.isSafeInteger(id) && id > 0) await setBankTransactionStatus(id, "unmatched");
   revalidatePath(PAGE);

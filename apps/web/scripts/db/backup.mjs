@@ -10,6 +10,18 @@
 // anywhere in its environment. Backups older than 30 days are deleted after a
 // successful upload, and never when the upload failed.
 //
+// The role must be BYPASSRLS and read-only (runbook 13.5): row-level security
+// is FORCED on the club tables, and pg_dump runs with row_security=off, so any
+// other role would fail on the first club table. Never pass pg_dump the flag that turns row security on:
+// it would silently dump only the rows the role can see. The check runs before
+// the dump and the script refuses a role that is not both.
+//
+// Beside each dump goes an encrypted counts file: the row count of every table,
+// taken in the SAME snapshot the dump reads (pg_export_snapshot + pg_dump
+// --snapshot). The restore drill compares the restored database with it, so it
+// proves the backup holds the data, not just that it loads. The snapshot needs
+// a DIRECT connection string (not the pooler).
+//
 // Env: BACKUP_DATABASE_URL (a read-only role), BACKUP_AGE_RECIPIENT,
 // BLOB_READ_WRITE_TOKEN (read by the Vercel Blob SDK).
 
@@ -23,14 +35,15 @@ const DAY = 86_400_000;
 const PRIVATE_KEY_PREFIX = "AGE-SEC" + "RET-KEY-";
 
 export const backupName = (date) => `${PREFIX}${date.toISOString().slice(0, 10)}.dump.age`;
+export const countsName = (date) => `${PREFIX}${date.toISOString().slice(0, 10)}.counts.json.age`;
 
 /** Date of a backup from its name, or null for anything that isn't one. */
 export function backupDate(pathname) {
-  const m = /^db-backups\/(\d{4}-\d{2}-\d{2})\.dump\.age$/.exec(pathname ?? "");
+  const m = /^db-backups\/(\d{4}-\d{2}-\d{2})\.(?:dump|counts\.json)\.age$/.exec(pathname ?? "");
   return m ? Date.parse(`${m[1]}T00:00:00Z`) : null;
 }
 
-/** Backups older than the retention period. Only files named like backups are ever returned. */
+/** Backups (dumps and their counts files) older than the retention period. Only files named like backups are ever returned. */
 export function selectExpired(blobs, now = Date.now()) {
   const cutoff = now - RETENTION_DAYS * DAY;
   return blobs.filter((b) => {
@@ -52,9 +65,53 @@ function collect(child, input) {
   });
 }
 
-async function defaultDump(url) {
+async function defaultDump(url, snapshot) {
   // Custom format is already compressed; --no-owner so a restore needs no matching roles.
-  return collect(spawn("pg_dump", ["--format=custom", "--no-owner", "--no-privileges", `--dbname=${url}`], { stdio: ["ignore", "pipe", "pipe"] }), null);
+  // Deliberately without the flag that turns row security on (see the top of this file).
+  const args = ["--format=custom", "--no-owner", "--no-privileges", `--dbname=${url}`];
+  if (snapshot) args.push(`--snapshot=${snapshot}`);
+  return collect(spawn("pg_dump", args, { stdio: ["ignore", "pipe", "pipe"] }), null);
+}
+
+const COUNTS_SQL = `SELECT format('%I.%I', n.nspname, c.relname) AS name,
+       (xpath('/row/c/text()', query_to_xml(format('SELECT count(*) AS c FROM %I.%I', n.nspname, c.relname), false, true, '')))[1]::text::bigint AS n
+  FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+ WHERE c.relkind IN ('r', 'p') AND n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg\\_%'
+ ORDER BY 1;`;
+
+/**
+ * Opens one repeatable-read, read-only transaction, reads what the role may do,
+ * counts every table and exports the snapshot for pg_dump. Hold it open until
+ * the dump is done, then close().
+ */
+async function defaultInspect(url) {
+  const { createRequire } = await import("node:module");
+  const { fileURLToPath } = await import("node:url");
+  const require = createRequire(fileURLToPath(new URL("../../package.json", import.meta.url)));
+  const pg = require("pg");
+  const c = new pg.Client({ connectionString: url, application_name: "db-backup" });
+  await c.connect();
+  try {
+    await c.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
+    const role = (await c.query("SELECT rolbypassrls FROM pg_roles WHERE rolname = current_user")).rows[0];
+    const ro = (await c.query("SELECT current_setting('default_transaction_read_only') AS v")).rows[0];
+    const snapshot = (await c.query("SELECT pg_export_snapshot() AS s")).rows[0].s;
+    const counts = {};
+    for (const r of (await c.query(COUNTS_SQL)).rows) counts[r.name] = Number(r.n);
+    return {
+      bypassRls: Boolean(role?.rolbypassrls),
+      readOnly: ro?.v === "on",
+      snapshot,
+      counts,
+      close: async () => {
+        await c.query("ROLLBACK").catch(() => {});
+        await c.end();
+      },
+    };
+  } catch (err) {
+    await c.end().catch(() => {});
+    throw err;
+  }
 }
 
 async function defaultEncrypt(data, recipient) {
@@ -93,14 +150,28 @@ export async function run(argv, env, deps = {}) {
   }
 
   const blob = deps.blob ?? (await defaultBlob());
+  let inspected;
   try {
-    const plain = await (deps.dump ?? defaultDump)(env.BACKUP_DATABASE_URL);
-    const sealed = await (deps.encrypt ?? defaultEncrypt)(plain, recipient);
+    inspected = await (deps.inspect ?? defaultInspect)(env.BACKUP_DATABASE_URL);
+  } catch (err) {
+    out(`FAILED to connect: ${String(err.message).replaceAll(env.BACKUP_DATABASE_URL, "<database url>")}`);
+    return 1;
+  }
+  try {
+    if (!inspected.bypassRls) return out("The backup role must have BYPASSRLS: row-level security is forced on the club tables and pg_dump would fail on the first one. See runbook 13.5."), 2;
+    if (!inspected.readOnly) return out("The backup role must be read-only (ALTER ROLE ... SET default_transaction_read_only = on). See runbook 13.5."), 2;
+    const plain = await (deps.dump ?? defaultDump)(env.BACKUP_DATABASE_URL, inspected.snapshot);
+    const encrypt = deps.encrypt ?? defaultEncrypt;
+    const sealed = await encrypt(plain, recipient);
+    const sealedCounts = await encrypt(Buffer.from(JSON.stringify(inspected.counts)), recipient);
     await blob.put(name, sealed, { access: "private" });
-    out(`uploaded ${name} (${sealed.length} bytes)`);
+    await blob.put(countsName(new Date(now)), sealedCounts, { access: "private" });
+    out(`uploaded ${name} (${sealed.length} bytes) and its counts for ${Object.keys(inspected.counts).length} tables`);
   } catch (err) {
     out(`FAILED: ${String(err.message).replaceAll(env.BACKUP_DATABASE_URL, "<database url>")}`);
     return 1;
+  } finally {
+    await inspected.close?.();
   }
   try {
     const { blobs } = await blob.list({ prefix: PREFIX });

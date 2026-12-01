@@ -566,3 +566,22 @@ The data-change protocol is: rehearsal on a Neon branch, dry run, owner OK, run,
    - Keep a restore point longer by putting `keep` anywhere in its name (`restore-0028-keep`). The job never touches `main`, `tw-test`, the primary branch or any name containing `keep`.
    - The older `pre-<step>` names are not matched by the job: they stay until the owner deletes them.
    - Rehearsal branches follow the same rule: name them `rehearsal-<step>`.
+
+### 13.5 The backup role, and restoring into a new project (W11 tasks 11.4 and 11.5)
+
+**Create the backup login once (owner, Neon SQL editor, on `main`).** Row-level security is enabled and forced on the 59 club tables (migration 0007), and `pg_dump` runs with `row_security=off`, so a role that does not bypass it fails on the first club table. A plain "read-only" role is not enough. The backup role needs `BYPASSRLS` and read access, and must be unable to write:
+
+```sql
+CREATE ROLE backup_ro LOGIN BYPASSRLS PASSWORD '<a long random password>';
+GRANT pg_read_all_data TO backup_ro;
+ALTER ROLE backup_ro SET default_transaction_read_only = on;
+```
+
+- Never dump with `--enable-row-security`: it would not fail, it would quietly dump only the rows the role can see. `scripts/db/backup.mjs` never passes it.
+- `backup.mjs` checks before it dumps: `SELECT rolbypassrls FROM pg_roles WHERE rolname = current_user` and `current_setting('default_transaction_read_only')`. It stops with a plain message (exit 2) for a role that is not both `BYPASSRLS` and read-only, and uploads nothing.
+- **The connection string for the `BACKUP_DATABASE_URL` secret:** Neon console, `three-wolves-sydney`, Connect, choose branch `main`, database, role `backup_ro`, and **turn off "Connection pooling"** (the direct host, without `-pooler` in it). The backup holds one transaction open and hands its snapshot to `pg_dump`, which a pooled connection cannot do. It looks like `postgresql://backup_ro:<password>@ep-xxxx.<region>.aws.neon.tech/<database>?sslmode=require`. Paste it into the GitHub secret; do not put it anywhere else.
+- Beside every `db-backups/<date>.dump.age` the job stores `db-backups/<date>.counts.json.age`: the row count of every table, taken in the dump's own snapshot and encrypted the same way. The restore drill compares the restored database with it, table by table. A backup without its counts file fails the drill.
+
+**The restore drill** (`apps/web/scripts/db/restore-drill.mjs --apply --identity <key file>`, by hand, monthly) restores into an empty database named `restore_drill` on a temporary `restore-drill-<date>` branch. It does not restore into the branch's own database: a Neon branch starts as a copy of production, so that would prove nothing. The branch is deleted afterwards and the result is written to `docs/rehearsals/`.
+
+**After a restore into a new project (a real disaster, not the drill):** a dump has no roles and was taken with `--no-owner --no-privileges`, so the restored database has the tables and data but none of the roles or grants. Before the app can use it, re-apply what migration 0007 set up: create the `luvallplay_app` role and its grants and row-level-security policies as 0007 and runbook section 11.2 describe, then set `APP_DATABASE_URL` to it. Create the owner's login and the `backup_ro` role (above) again too. Run `tenants/verify.mjs` before pointing the app at it.

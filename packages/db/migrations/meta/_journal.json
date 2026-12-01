@@ -218,6 +218,13 @@
       "when": 1796158277689,
       "tag": "0030_player_identities",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796165272437,
+      "tag": "0031_club_onboardings",
+      "breakpoints": true
     }
   ]
 }

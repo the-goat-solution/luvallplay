@@ -1841,6 +1841,31 @@ export const plans = pgTable("plans", {
 
 // Which plan a club is on, and since when. One current row per club (ends_at
 // IS NULL); a change of plan closes the row and opens another.
+// A new club being set up from the platform console (lane O, migration
+// 0031): the wizard's answers, saved as you go, and the club once created.
+// Platform-wide: it exists before the club does, so it has club_id, not tenant_id.
+export const club_onboardings = pgTable("club_onboardings", {
+	id: serial().primaryKey().notNull(),
+	answers: jsonb().default({}).notNull(),
+	step: smallint().default(1).notNull(),
+	status: text().default('draft').notNull(),
+	// The spreadsheet's column mapping, by its header row (never the rows).
+	import_mapping: jsonb(),
+	// Counts of the last import (never names or addresses).
+	last_import: jsonb(),
+	club_id: integer(),
+	created_by: integer(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	unique("club_onboardings_club_id_key").on(table.club_id),
+	foreignKey({ columns: [table.club_id], foreignColumns: [tenants.id], name: "club_onboardings_club_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.created_by], foreignColumns: [players.id], name: "club_onboardings_created_by_fkey" }).onDelete("restrict"),
+	check("club_onboardings_step_check", sql`(step >= 1) AND (step <= 4)`),
+	check("club_onboardings_status_check", sql`status = ANY (ARRAY['draft'::text, 'created'::text, 'abandoned'::text])`),
+	check("club_onboardings_created_check", sql`(status = 'created'::text) = (club_id IS NOT NULL)`),
+]);
+
 export const club_plans = pgTable("club_plans", {
 	id: serial().primaryKey().notNull(),
 	tenant_id: integer().notNull(),

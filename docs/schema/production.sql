@@ -516,6 +516,32 @@ CREATE TABLE club_members (
 );
 CREATE INDEX club_members_user_id_idx ON public.club_members USING btree (user_id);
 
+CREATE TABLE club_onboardings (
+  id integer DEFAULT nextval('club_onboardings_id_seq'::regclass) NOT NULL,
+  answers jsonb DEFAULT '{}'::jsonb NOT NULL,
+  step smallint DEFAULT 1 NOT NULL,
+  status text DEFAULT 'draft'::text NOT NULL,
+  import_mapping jsonb,
+  last_import jsonb,
+  club_id integer,
+  created_by integer,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  updated_at timestamp with time zone DEFAULT now() NOT NULL,
+  CONSTRAINT club_onboardings_created_check CHECK (((status = 'created'::text) = (club_id IS NOT NULL))),
+  CONSTRAINT club_onboardings_status_check CHECK ((status = ANY (ARRAY['draft'::text, 'created'::text, 'abandoned'::text]))),
+  CONSTRAINT club_onboardings_step_check CHECK (((step >= 1) AND (step <= 4))),
+  CONSTRAINT club_onboardings_club_id_fkey FOREIGN KEY (club_id) REFERENCES tenants(id) ON DELETE RESTRICT,
+  CONSTRAINT club_onboardings_created_by_fkey FOREIGN KEY (created_by) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT club_onboardings_answers_not_null NOT NULL answers,
+  CONSTRAINT club_onboardings_created_at_not_null NOT NULL created_at,
+  CONSTRAINT club_onboardings_id_not_null NOT NULL id,
+  CONSTRAINT club_onboardings_status_not_null NOT NULL status,
+  CONSTRAINT club_onboardings_step_not_null NOT NULL step,
+  CONSTRAINT club_onboardings_updated_at_not_null NOT NULL updated_at,
+  CONSTRAINT club_onboardings_pkey PRIMARY KEY (id),
+  CONSTRAINT club_onboardings_club_id_key UNIQUE (club_id)
+);
+
 CREATE TABLE club_plans (
   id integer DEFAULT nextval('club_plans_id_seq'::regclass) NOT NULL,
   tenant_id integer NOT NULL,
@@ -2460,6 +2486,7 @@ CREATE SEQUENCE bank_transactions_id_seq AS integer OWNED BY bank_transactions.i
 CREATE SEQUENCE bookings_id_seq AS integer OWNED BY bookings.id;
 CREATE SEQUENCE cancellation_feedback_id_seq AS integer OWNED BY cancellation_feedback.id;
 CREATE SEQUENCE club_forms_id_seq AS integer OWNED BY club_forms.id;
+CREATE SEQUENCE club_onboardings_id_seq AS integer OWNED BY club_onboardings.id;
 CREATE SEQUENCE club_plans_id_seq AS integer OWNED BY club_plans.id;
 CREATE SEQUENCE content_reports_id_seq AS bigint OWNED BY content_reports.id;
 CREATE SEQUENCE day_requests_id_seq AS integer OWNED BY day_requests.id;

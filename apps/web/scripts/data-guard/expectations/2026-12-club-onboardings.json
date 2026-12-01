@@ -1,0 +1,4 @@
+{
+  "change": "2026-12-club-onboardings",
+  "description": "New clubs set up from the platform console (lane O; migration 0031_club_onboardings): one new, empty, platform-wide table, club_onboardings (a club being set up: the wizard's answers, the step reached, the spreadsheet's column mapping, and the club's id once created), and its sequence, with the app role's grants. Nothing existing is altered. Additive: no row, account, email, phone, session, role or membership may change. Rehearsal on a copy, so nothing is volatile."
+}

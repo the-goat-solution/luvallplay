@@ -1,3 +1,4 @@
+import { requireAdminActor } from "@/lib/admin-access";
 import { requireFreshAdminActor } from "@/lib/admin-step-up";
 import { clubClock } from "@/lib/club";
 import { redirect } from "next/navigation";
@@ -78,7 +79,7 @@ async function saveEntry(
   formData: FormData,
 ): Promise<EntryFormState> {
   "use server";
-  await requireFreshAdminActor("/admin/financials", "finance.entry_saved");
+  await requireAdminActor("/admin/financials");
 
   const { t, lang } = await adminText();
   const returnTo = sanitizeReturnTo(formData.get("returnTo"), getClubToday(new Date(), await clubClock()).dateKey);

@@ -3,7 +3,7 @@ import { NAV_GROUPS } from "@/components/admin/nav-registry";
 
 // Readable wording for the audit log's "What" column. Unknown codes fall
 // back to the raw code, so nothing is ever hidden.
-const LABELS: Record<string, string> = {
+export const LABELS: Record<string, string> = {
   "admin.granted": "Gave admin access",
   "admin.role_changed": "Changed an admin's role",
   "admin.removed": "Removed admin access",
@@ -34,28 +34,17 @@ const LABELS: Record<string, string> = {
   "players.sms_switch": "Switched text messages on or off",
   "players.welcome_sent": "Sent the welcome emails",
   "players.imported": "Imported members",
-  "finance.entry_saved": "Saved a finance entry",
   "finance.entry_deleted": "Deleted a finance entry",
   "finance.sync": "Synced finance with Stripe",
   "bank.opening_saved": "Saved the bank opening balance",
   "bank.csv_imported": "Imported a bank statement",
-  "bank.reconciled": "Reconciled a bank line",
-  "bank.suggestion_accepted": "Accepted a bank match",
-  "bank.matched_many": "Matched a bank line to several entries",
   "bank.rule_updated": "Changed a bank rule",
-  "members.offline_added": "Added a member who paid offline",
-  "shop.cash_collected": "Recorded cash for a shop order",
-  "shop.collected": "Marked a shop order handed over",
-  "shop.cancelled": "Cancelled a shop reservation",
   "shop.stock_saved": "Saved shop stock",
   "shop.product_saved": "Saved a shop product or price",
-  "jersey.paid": "Marked a jersey as paid",
-  "jersey.unpaid": "Marked a jersey as awaiting payment",
-  "jersey.status": "Changed a jersey registration",
   "juniors.switch_on": "Switched Juniors on",
   "juniors.switch_off": "Switched Juniors off",
-  "juniors.form_published": "Published a Juniors form",
-  "juniors.form_retired": "Retired a Juniors form",
+  "juniors.form.publish": "Published a Juniors form",
+  "juniors.form.retire": "Retired a Juniors form",
 };
 
 const OUTCOME: Record<string, string> = { refused: "not done", failed: "failed" };

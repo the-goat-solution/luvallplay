@@ -43,7 +43,7 @@ async function publish(formData: FormData) {
   "use server";
   const tenantId = await juniorsClubId(db);
   if (tenantId === null) notFound();
-  const { ctx } = await requireFreshAdminActor(PATH, "juniors.form_published");
+  const { ctx } = await requireFreshAdminActor(PATH, "juniors.form.publish");
   const slug = String(formData.get("slug") ?? "").trim();
   const result = await publishForm(db, tenantId, { playerId: ctx.player.id, access: ctx.access }, { slug, kind: String(formData.get("kind") ?? ""), title: String(formData.get("title") ?? ""), body: String(formData.get("body") ?? "") });
   if (!result.ok) {
@@ -59,7 +59,7 @@ async function retire(formData: FormData) {
   "use server";
   const tenantId = await juniorsClubId(db);
   if (tenantId === null) notFound();
-  const { ctx } = await requireFreshAdminActor(PATH, "juniors.form_retired");
+  const { ctx } = await requireFreshAdminActor(PATH, "juniors.form.retire");
   const slug = String(formData.get("slug") ?? "");
   const result = await retireForm(db, tenantId, { access: ctx.access }, slug);
   if (!result.ok) {

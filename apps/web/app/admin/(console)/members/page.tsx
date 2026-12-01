@@ -1,4 +1,4 @@
-import { requireFreshAdminActor } from "@/lib/admin-step-up";
+import { requireAdminActor } from "@/lib/admin-access";
 import { clubClock } from "@/lib/club";
 import { linkMemberAccount } from "@/lib/player-db";
 import { redirect } from "next/navigation";
@@ -57,7 +57,7 @@ const MEMBERSHIP_PRICE_CENTS: Record<"monthly" | "quarterly", number> = {
 // transfer is matched to its bank transaction as soon as it's in the feed.
 async function addOfflineMember(formData: FormData) {
   "use server";
-  await requireFreshAdminActor("/admin/members", "members.offline_added");
+  await requireAdminActor("/admin/members");
   const { t } = await adminText();
 
   const firstName = String(formData.get("firstName") ?? "").trim();

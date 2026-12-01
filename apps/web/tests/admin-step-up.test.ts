@@ -56,6 +56,16 @@ test("step-up: the audit log names the settings saves, done or not", async () =>
 type Guard = { fn: string; mode: "fresh"; code: string } | { fn: string; mode: "plain" };
 const fresh = (fn: string, code: string): Guard => ({ fn, mode: "fresh", code });
 const plain = (fn: string): Guard => ({ fn, mode: "plain" });
+// Why each plain choice stays plain (a fresh code is an emailed code, 3 per 15
+// minutes, and a refused action loses the typed form, so high-frequency desk
+// work on a play day can't ask for one every five minutes):
+//   shop collected / cashCollected / cancel: handing over and taking cash at the desk, many times a session.
+//   bank reconcile / acceptSuggestion / matchMany: bookkeeping that only links a bank line to an entry, no money moves.
+//   jersey markPaid / markUnpaid / setStatus: the same desk work for jersey orders, reversible by the opposite button.
+//   members addOfflineMember: eight typed fields at the desk; the member is added, nobody's email or money is changed.
+//   financials saveEntry: a long form; it records an entry, deleting or syncing the ledger stays fresh.
+//   previewWelcome (mails only the admin), backfillStats (recalculates), saveMinigameName, confirmCheckIn (coach's
+//   everyday check-ins), syncBank / runAutoMatch / unreconcile (re-reads or undoes a link), size charts, jersey edit/new.
 const GUARDS: Record<string, { path: string; actions: Guard[] }> = {
   "players/page.tsx": {
     path: "/admin/players",
@@ -67,29 +77,26 @@ const GUARDS: Record<string, { path: string; actions: Guard[] }> = {
   },
   "financials/page.tsx": {
     path: "/admin/financials",
-    actions: [fresh("saveEntry", "finance.entry_saved"), fresh("deleteEntry", "finance.entry_deleted"), fresh("syncNow", "finance.sync")],
+    actions: [plain("saveEntry"), fresh("deleteEntry", "finance.entry_deleted"), fresh("syncNow", "finance.sync")],
   },
   "financials/bank/page.tsx": {
     path: "/admin/financials/bank",
     actions: [
-      fresh("saveOpening", "bank.opening_saved"), fresh("importCsv", "bank.csv_imported"), fresh("reconcile", "bank.reconciled"),
-      fresh("acceptSuggestion", "bank.suggestion_accepted"), fresh("matchMany", "bank.matched_many"), fresh("updateRule", "bank.rule_updated"),
+      fresh("saveOpening", "bank.opening_saved"), fresh("importCsv", "bank.csv_imported"), fresh("updateRule", "bank.rule_updated"),
+      plain("reconcile"), plain("acceptSuggestion"), plain("matchMany"),
       plain("syncBank"), plain("runAutoMatch"), plain("unreconcile"),
     ],
   },
-  "members/page.tsx": { path: "/admin/members", actions: [fresh("addOfflineMember", "members.offline_added")] },
+  "members/page.tsx": { path: "/admin/members", actions: [plain("addOfflineMember")] },
   "shop/page.tsx": {
     path: "/admin/shop",
     actions: [
-      fresh("cashCollected", "shop.cash_collected"), fresh("collected", "shop.collected"), fresh("cancel", "shop.cancelled"),
+      plain("cashCollected"), plain("collected"), plain("cancel"),
       fresh("saveStock", "shop.stock_saved"), fresh("saveProductAction", "shop.product_saved"),
       plain("uploadSizeChart"), plain("removeSizeChart"),
     ],
   },
-  "jersey/page.tsx": {
-    path: "/admin/jersey",
-    actions: [fresh("markPaid", "jersey.paid"), fresh("markUnpaid", "jersey.unpaid"), fresh("setStatus", "jersey.status")],
-  },
+  "jersey/page.tsx": { path: "/admin/jersey", actions: [plain("markPaid"), plain("markUnpaid"), plain("setStatus")] },
   "jersey/[id]/page.tsx": { path: "/admin/jersey", actions: [plain("save")] },
   "jersey/new/page.tsx": { path: "/admin/jersey", actions: [plain("create")] },
   "juniors/setup/page.tsx": {
@@ -98,7 +105,7 @@ const GUARDS: Record<string, { path: string; actions: Guard[] }> = {
   },
   "juniors/forms/page.tsx": {
     path: "/admin/juniors/forms",
-    actions: [fresh("publish", "juniors.form_published"), fresh("retire", "juniors.form_retired")],
+    actions: [fresh("publish", "juniors.form.publish"), fresh("retire", "juniors.form.retire")],
   },
   "people/admins/page.tsx": { path: "/admin/people/admins", actions: [fresh("cancelInvite", "admin.invite_revoked")] },
 };
@@ -117,7 +124,7 @@ test("step-up: every listed admin action checks the admin inside the action", ()
       const body = actionBody(src, g.fn);
       const guard =
         g.mode === "fresh"
-          ? new RegExp(`await requireFreshAdminActor\\\(PATH, "${g.code.replace(".", "\\.")}"|await requireFreshAdminActor\\\("${path}", "${g.code.replace(".", "\\.")}"`)
+          ? new RegExp(`await requireFreshAdminActor\\\(PATH, "${g.code.replaceAll(".", "\\.")}"|await requireFreshAdminActor\\\("${path}", "${g.code.replaceAll(".", "\\.")}"`)
           : /await requireAdminActor\(/;
       assert.match(body, guard, `${file} ${g.fn}`);
       if (g.mode === "plain") assert.doesNotMatch(body, /requireFreshAdminActor/, `${file} ${g.fn} stays plain on purpose`);

@@ -123,7 +123,7 @@ async function runAutoMatch() {
 
 async function reconcile(formData: FormData) {
   "use server";
-  await requireFreshAdminActor("/admin/financials/bank", "bank.reconciled");
+  await requireAdminActor("/admin/financials/bank");
   const id = Number(formData.get("id"));
   const choice = String(formData.get("choice") ?? "");
   if (!Number.isSafeInteger(id) || id <= 0) back({ financeError: "That bank line no longer exists." });
@@ -158,7 +158,7 @@ async function reconcile(formData: FormData) {
 // learned bank rule.
 async function acceptSuggestion(formData: FormData) {
   "use server";
-  await requireFreshAdminActor("/admin/financials/bank", "bank.suggestion_accepted");
+  await requireAdminActor("/admin/financials/bank");
   const id = Number(formData.get("id"));
   const ruleId = Number(formData.get("ruleId"));
   const payoutId = String(formData.get("payoutId") ?? "");
@@ -191,7 +191,7 @@ async function acceptSuggestion(formData: FormData) {
 
 async function matchMany(formData: FormData) {
   "use server";
-  await requireFreshAdminActor("/admin/financials/bank", "bank.matched_many");
+  await requireAdminActor("/admin/financials/bank");
   const id = Number(formData.get("id"));
   const entryIds = formData.getAll("entryId").map(Number);
   const adjust = formData.get("adjust") === "1";

@@ -1,4 +1,4 @@
-import { requireFreshAdminActor } from "@/lib/admin-step-up";
+import { requireAdminActor } from "@/lib/admin-access";
 import { CLUB_TIME_ZONE } from "@/lib/constants";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -33,7 +33,7 @@ function back(param: "toast" | "toastError", message: string): never {
 
 async function markPaid(id: number) {
   "use server";
-  await requireFreshAdminActor("/admin/jersey", "jersey.paid", `jersey:${id}`);
+  await requireAdminActor("/admin/jersey");
   const reg = await getJerseyRegistration(id);
   if (!reg || !(await markJerseyPaid(id, null))) back("toastError", "That registration can't be marked paid.");
   try {
@@ -54,7 +54,7 @@ async function markPaid(id: number) {
 
 async function markUnpaid(id: number) {
   "use server";
-  await requireFreshAdminActor("/admin/jersey", "jersey.unpaid", `jersey:${id}`);
+  await requireAdminActor("/admin/jersey");
   const ok = await markJerseyUnpaid(id);
   revalidatePath("/admin/jersey");
   if (!ok) back("toastError", "Payments matched from the bank can't be undone here — unmatch the bank line first.");
@@ -63,7 +63,7 @@ async function markUnpaid(id: number) {
 
 async function setStatus(id: number, status: "cancelled" | "released") {
   "use server";
-  await requireFreshAdminActor("/admin/jersey", "jersey.status", `jersey:${id}`);
+  await requireAdminActor("/admin/jersey");
   await setJerseyStatus(id, status);
   revalidatePath("/admin/jersey");
   back("toast", status === "cancelled" ? "Registration cancelled." : "Spot released.");

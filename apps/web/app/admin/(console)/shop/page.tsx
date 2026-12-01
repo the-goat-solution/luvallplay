@@ -62,7 +62,7 @@ async function recordCashInStripe(order: Order): Promise<string | null> {
 
 async function cashCollected(orderId: number) {
   "use server";
-  await requireFreshAdminActor("/admin/shop", "shop.cash_collected", `order:${orderId}`);
+  await requireAdminActor("/admin/shop");
   const order = await getOrder(orderId);
   if (!order || order.status !== "reserved_cash") back("toastError", "That reservation isn't waiting for cash any more.");
   let invoiceId: string | null = null;
@@ -78,7 +78,7 @@ async function cashCollected(orderId: number) {
 
 async function collected(orderId: number) {
   "use server";
-  await requireFreshAdminActor("/admin/shop", "shop.collected", `order:${orderId}`);
+  await requireAdminActor("/admin/shop");
   await markCollected(orderId);
   revalidatePath("/admin/shop");
   back("toast", `Order #${orderId} handed over.`);
@@ -86,7 +86,7 @@ async function collected(orderId: number) {
 
 async function cancel(orderId: number) {
   "use server";
-  await requireFreshAdminActor("/admin/shop", "shop.cancelled", `order:${orderId}`);
+  await requireAdminActor("/admin/shop");
   const ok = await cancelOrder(orderId);
   revalidatePath("/admin/shop");
   if (!ok) back("toastError", "Only unpaid reservations can be cancelled. Use Refund for paid orders.");

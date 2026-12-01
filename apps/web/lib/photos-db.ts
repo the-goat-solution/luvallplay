@@ -1,3 +1,4 @@
+import { screenText } from "@luvallplay/core/social";
 import { sql } from "./database";
 import { clubShortName } from "./club-brand";
 import { tenantSlugSetting } from "./tenant-settings";
@@ -230,14 +231,54 @@ export async function countPhotosNeedingReview(): Promise<number> {
  * An admin's decision on one of this club's photos. Answers what the photo
  * is for, read from the row it changed, or null when no photo of this club
  * has that id (another club's, or none): then nothing changed.
+ *
+ * Approving a photo for a post also frees the post that was held for it
+ * (releaseHeldPosts), in the same transaction: the photo and the post change
+ * together or not at all. Any other decision leaves the post as it is.
  */
 export async function adminSetPhotoStatus(id: number, status: PhotoStatus): Promise<{ purpose: PhotoPurpose } | null> {
   if (!Number.isSafeInteger(id) || id < 1) return null;
-  const { rows } = await sql.query(
-    `UPDATE player_photos ph SET status = $2, reviewed_at = NOW(), reviewed_by = 'admin' WHERE ph.id = $1 AND ${OWN_CLUB(3)} RETURNING ph.purpose;`,
-    [id, status, tenantSlugSetting()],
+  const client = await sql.connect();
+  try {
+    await client.query("BEGIN");
+    const { rows } = await client.query(
+      `UPDATE player_photos ph SET status = $2, reviewed_at = NOW(), reviewed_by = 'admin' WHERE ph.id = $1 AND ${OWN_CLUB(3)} RETURNING ph.purpose, ph.player_id, ph.tenant_id;`,
+      [id, status, tenantSlugSetting()],
+    );
+    const r = rows[0];
+    if (r && status === "approved" && r.purpose === "social") await releaseHeldPosts(client, id, Number(r.player_id), Number(r.tenant_id));
+    await client.query("COMMIT");
+    return r ? { purpose: r.purpose as PhotoPurpose } : null;
+  } catch (e) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw e;
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * A post saved `held` only because its photo was still waiting for an admin
+ * (lib/social/posts.ts createPost) becomes `visible` once that photo is
+ * approved, but only if its words would not be held on their own: the same
+ * screenText runs on the body again, so a post held for its text stays held.
+ * Only a `held` post of the photo's own author and club is looked at; one a
+ * moderator hid or the author deleted is never touched.
+ */
+async function releaseHeldPosts(
+  client: { query: (text: string, params?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }> },
+  photoId: number,
+  authorId: number,
+  clubId: number,
+): Promise<void> {
+  const { rows } = await client.query(
+    `SELECT id, body FROM social_posts WHERE photo_id = $1 AND author_id = $2 AND club_id = $3 AND state = 'held' FOR UPDATE;`,
+    [photoId, authorId, clubId],
   );
-  return rows[0] ? { purpose: rows[0].purpose as PhotoPurpose } : null;
+  for (const post of rows) {
+    if (post.body !== null && screenText(String(post.body)) !== "ok") continue;
+    await client.query(`UPDATE social_posts SET state = 'visible' WHERE id = $1 AND state = 'held';`, [post.id]);
+  }
 }
 
 /** Featured means "first in the Gallery", so only a Gallery photo of this club can be. */

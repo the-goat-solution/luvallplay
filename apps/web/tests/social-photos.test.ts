@@ -394,6 +394,40 @@ describe("photos for posts and listings", { skip: !BASE_URL && !REQUIRE_DB ? "se
         assert.equal((await photosDb.getPhotoById(id))?.purpose, "social");
       });
 
+      test("approving a post's photo makes the post held for it visible; a post held for its words, a rejected or hidden photo, another club's and other posts stay as they were", async () => {
+        const held = async (authorId: number, clubId: number, status: string, body: string | null, state = "held") => {
+          const ph = await photo(authorId, "social", status, { clubId });
+          const id = Number((await rows(`INSERT INTO social_posts (author_id, club_id, kind, body, photo_id, state) VALUES ($1, $2, 'photo', $3, $4, $5) RETURNING id`, [authorId, clubId, body, ph, state]))[0].id);
+          return { ph, id };
+        };
+        const state = async (id: number) => (await rows(`SELECT state FROM social_posts WHERE id = $1`, [id]))[0].state;
+        const plain = await held(MIA, 1, "needs_review", "Net play");
+        const noWords = await held(MIA, 1, "needs_review", null);
+        const textHeld = await held(PETE, 1, "needs_review", "Pay me in bitcoin");
+        const rejected = await held(PETE, 1, "needs_review", "Net play");
+        const hiddenOne = await held(PETE, 1, "needs_review", "Net play");
+        const moderated = await held(MIA, 1, "needs_review", "Net play", "hidden");
+        const untouched = await held(MIA, 1, "needs_review", "Net play");
+        const abroad = await held(SIONE, club2, "needs_review", "Xin chào");
+
+        assert.deepEqual(await photosDb.adminSetPhotoStatus(plain.ph, "approved"), { purpose: "social" });
+        assert.deepEqual(await photosDb.adminSetPhotoStatus(noWords.ph, "approved"), { purpose: "social" });
+        assert.deepEqual(await photosDb.adminSetPhotoStatus(textHeld.ph, "approved"), { purpose: "social" });
+        await photosDb.adminSetPhotoStatus(rejected.ph, "rejected");
+        await photosDb.adminSetPhotoStatus(hiddenOne.ph, "hidden");
+        await photosDb.adminSetPhotoStatus(moderated.ph, "approved");
+        assert.equal(await photosDb.adminSetPhotoStatus(abroad.ph, "approved"), null, "another club's photo is not this club's to approve");
+
+        assert.deepEqual(
+          await Promise.all([plain, noWords, textHeld, rejected, hiddenOne, moderated, untouched, abroad].map((p) => state(p.id))),
+          ["visible", "visible", "held", "held", "held", "hidden", "held", "held"],
+        );
+        assert.equal((await rows(`SELECT status FROM player_photos WHERE id = $1`, [abroad.ph]))[0].status, "needs_review");
+        // Approving the same photo again changes nothing more.
+        await photosDb.adminSetPhotoStatus(plain.ph, "approved");
+        assert.equal(await state(plain.id), "visible");
+      });
+
       test("Admin → Photos is the deployment's club's: another club's photo is neither listed, counted, changed nor featured", async () => {
         const abroad = await photo(SIONE, "social", "needs_review", { clubId: club2 });
         const abroadGallery = await photo(SIONE, "gallery", "approved", { clubId: club2 });

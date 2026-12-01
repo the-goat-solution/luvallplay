@@ -18,20 +18,20 @@ Store launch U7 (Apple guideline 1.2): report and block wherever another player'
 
 ## Result: the local rehearsal passed on synthetic data. The run on a copy of production (with `0028` first), the schema drift suite on Postgres 18, and the production run are still to do.
 
-**What this run was, said plainly:** 1 Dec 2026, a scratch database on this machine's **Postgres 16.15**, as a superuser. It was **not** a Neon branch, **not** Postgres 18, **not** a copy of production, and **`0028` was not in it** (it isn't on this branch): the data was the golden fixture's 25 made-up accounts. Nothing touched Neon, Vercel or any production system. Run again after the review's fixes (the guard, the take-down's report id), with the same results.
+**What this run was, said plainly:** 1 Dec 2026, a scratch database on this machine's **Postgres 16.15**, as a superuser, built from scratch on the branch rebased onto `main` with `0028` (#295). It was **not** a Neon branch, **not** Postgres 18 and **not** a copy of production: the data was the golden fixture's 25 made-up accounts. Nothing touched Neon, Vercel or any production system. Run in the order production will use: `0027`, then `0028`, then `0029`.
 
 | Step | Result |
 |---|---|
-| Migrations `0000` to `0027` (`migrate.mjs --to 0027`), then the golden fixture | 106 tables |
-| Data guard snapshot, before | Taken (passed) |
-| Migration `0029_club_content_reports` | Applied in 14 ms (17 ms the second time round) |
-| Tables before and after | **106 before, 107 after.** New: `player_blocks`. Gone: none |
+| Migrations `0000` to `0027` (`migrate.mjs --to 0027`), then the golden fixture, then `--to 0028` | 107 tables after `0028` |
+| Data guard snapshot, before `0029` | Taken (passed). It first failed on `0028`'s boolean `notify_channels.email`, which the guard took for an address: fixed in the guard (only a text column called email is one), with a test |
+| Migration `0029_club_content_reports` (`--to 0029`) | Applied in 16 ms (17 ms the second time round) |
+| Tables before and after | **107 before, 108 after.** New: `player_blocks`. Gone: none |
 | Data guard, before against after, with the expectations | Passed: 24 accounts checked, 0 problems. It reports the new table and nothing else |
-| Migrating a second time | **A no-op** ("Nothing to migrate"), 29 rows in the history |
+| Migrating a second time | **A no-op** ("Nothing to migrate"), 30 rows in the history |
 | The guard | As a role with neither superuser nor `BYPASSRLS` it raises and nothing is applied; as the owner it passes (`tests/report-targets.test.ts`) |
 | The app's role on `player_blocks` | `UPDATE` no; `SELECT`, `INSERT`, `DELETE` yes (the test reads the rights and the policy back) |
 | The two functions | `SECURITY DEFINER`, `search_path=public, pg_temp`; `PUBLIC` may not call them, the app's role may. With nothing reported, neither answers or changes anything; the take-down refuses another target's report, the right id under another kind, the right kind with another id, and a closed report |
-| Rollback (below), then a schema dump | Equal to a fresh database migrated to `0027`, with 28 history rows; the migrator applies `0029` again afterwards, and the dump then equals the one after the first run |
+| Rollback of `0029` only (below), then a schema dump | Equal to a fresh database migrated to `0028`, with 29 history rows and `notify_channels` still there; the migrator applies `0029` again afterwards, and the dump then equals the one after the first run |
 | `docs/schema/production.sql` | Extended from this run's dump. On Postgres 16 the dump after `0029` equals it once the `NOT NULL` constraint lines that only Postgres 18 lists are set aside. The `NOT NULL` lines for `player_blocks` were written to the pattern of the existing tables and **have not been checked against a real Postgres 18** |
 | `packages/db/schema.ts` against `production.sql` (a database built from `schema.ts` alone, tables and indexes) | No difference, on Postgres 16, `NOT NULL` lines set aside |
 | `tests/report-targets.test.ts` | 33 of 33, each library test once as the owner and once under `TENANT_SCOPE=enforce` with two clubs; the `safety.*` routes through the real wrapper under `enforce` |

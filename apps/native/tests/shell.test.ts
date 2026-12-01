@@ -124,6 +124,12 @@ test("iOS: the Xcode project ships both InfoPlist.strings as one variant group",
   assert.match(pbx, /knownRegions = \(\s*en,\s*Base,\s*vi,\s*\)/);
 });
 
+test("iOS: every object id defined in the Xcode project is unique (Xcode rejects duplicates)", () => {
+  const ids = [...read("../ios/App/App.xcodeproj/project.pbxproj").matchAll(/^\s*([0-9A-F]{24}) \/\*.*?\*\/ = \{/gm)].map((m) => m[1]);
+  assert.ok(ids.length > 20);
+  assert.deepEqual(ids.filter((id, i) => ids.indexOf(id) !== i), []);
+});
+
 test("Android: a Vietnamese resource set and the per-app language list", () => {
   const manifest = read("../android/app/src/main/AndroidManifest.xml");
   assert.match(manifest, /android:localeConfig="@xml\/locales_config"/);

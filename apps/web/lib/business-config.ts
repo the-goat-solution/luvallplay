@@ -2,10 +2,11 @@
 // (session capacity, booking lock days). Moved out of Sanity into the
 // database (Phase 2 PR 6, build plan §5); edited in Admin → Money → Pricing & settings.
 //
-// Expand/contract: until migration 0002 has run on a database, its tables
-// don't exist, and these readers fall back to Sanity, exactly as before. Once
-// it has run, the database is the only source. Removing the Sanity fallback
-// (and the Sanity fields) is a later, separate step.
+// Expand/contract: migration 0002 ran on production on 23 Nov 2026 and the
+// pricing plans' Sanity fallback was removed in unit U17 (the contract step),
+// so the database is the only source of pricing. Where a database has no
+// plans, the site shows its built-in prices (lib/constants.ts). The schedule
+// capacity (getMaxCasualSpots) still takes Sanity's value until it is set here.
 import { asc, eq } from "drizzle-orm";
 import { orm, schema } from "./database.ts";
 import type { CmsPricingPlan } from "./pricing-plans.ts";
@@ -73,12 +74,9 @@ export async function loadClubSetting<T>(key: string): Promise<{ found: boolean;
   }
 }
 
-/** The pricing plans the site shows and charges: database first, Sanity until migration 0002 has run. */
+/** The pricing plans the site shows and charges: the database only. Null (no database, or no rows) means the built-in prices. */
 export async function getPricingPlans(): Promise<CmsPricingPlan[] | null> {
-  const fromDb = await loadPricingPlansFromDb();
-  if (fromDb) return fromDb;
-  const { fetchPricingPlans } = await import("./sanity-queries.ts");
-  return fetchPricingPlans();
+  return loadPricingPlansFromDb();
 }
 
 /** Total players per session shown on the schedule (null = use the built-in default). */

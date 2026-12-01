@@ -48,6 +48,18 @@ test("Android: session tracking is off in the manifest too, as a backstop", () =
   assert.match(manifest, /<meta-data\s+android:name="io\.sentry\.auto-session-tracking\.enable"\s+android:value="false"\s*\/>/);
 });
 
+test("the store sheets make only the claim the code and the Sentry project settings can keep", () => {
+  const claim = "not linked to the person: the app sends no user details, and identifiers added by the crash library are removed before storage";
+  for (const f of ["app-privacy-apple.md", "data-safety.md", "data-map.json"]) {
+    const text = read(`${ROOT}docs/store/${f}`);
+    assert.ok(text.includes(claim), f);
+    assert.doesNotMatch(text, /No user, no IP,|with no account id/, `${f}: an unconditional claim`);
+  }
+  const map = read(`${ROOT}docs/store/data-map.json`);
+  assert.match(map, /Prevent Storing of IP Addresses/);
+  assert.match(map, /device_app_hash/);
+});
+
 test("the app asks for no native sessions", () => {
   assert.match(read("../../app/src/lib/crash/sentry.ts"), /enableAutoSessionTracking:\s*false|\.\.\.base/);
   assert.match(read("../../../packages/core/src/crash-config.ts"), /enableAutoSessionTracking:\s*false/);

@@ -26,3 +26,18 @@ SignedOutPage (div.signed-out)
 | 10 | Colour and type | theme tokens only (`--primary-strong`, `--on-primary-strong`, `--ink`, `--ink-muted`, `--text-*`), no new literals; Apple's black/white button is the one allowed exception | theme (packages/ui) |
 | 11 | Words | every string through `packages/i18n` en + vi; new strings: none (reused `getapp_later` "Not now" / "Để sau") | the first-screen JS budget has about 3 bytes of room |
 | 12 | Safe areas | `env(safe-area-inset-*)` on head, main and foot | existing |
+
+# Admin site (W7, task 7.5): `apps/web/app/admin/(console)`
+
+Reference: the Admins page (`people/admins/page.tsx`), which already uses every kit piece. Family: every admin screen, in the frame of `components/admin/shell/AdminShell.tsx`.
+
+| # | Position | Convention |
+|---|---|---|
+| 1 | Page frame | `div.page` (`admin.module.css`), `PageHeader` (title = menu label, one-sentence subtitle), then `Section`s |
+| 2 | Words | every string through `adminText()` (server) or `useAdminText()` (client): `packages/i18n/src/admin.ts`, en + vi; the ratchet in `tests/admin-i18n.test.ts` is 0 |
+| 3 | Tables | `DataTable` with a `caption`; cards on phones; an `EmptyState` that says what to do; filters are a GET form with the state in the URL; paging as `nav` with Previous / Next and "Page n of m" (see `audit/page.tsx`) |
+| 4 | Forms | `TextField`/`SelectField` or `label.field`; one primary `kit.btn`; actions that change or remove ask first (`confirmMessage`) |
+| 5 | Feedback | toast via `?toast=` / `?toastError=`; errors on the page with `Notice tone="error"` |
+| 6 | Colour | the club's theme variables (`--primary`, `--accent`), never a club typed into a page; small text 4.5:1 or better |
+| 7 | Frame accessibility | skip link to `#admin-main`, named menu landmark, the page's `lang`, closed phone menu out of the tab order, focus into and out of the phone menu, focus ring on every control (`tests/admin-shell-a11y.test.ts`) |
+| 8 | Errors | 403 and 404 are admin pages inside the frame (`forbidden/page.tsx`, `not-found.tsx`, `[...missing]`) |

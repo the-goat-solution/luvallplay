@@ -477,6 +477,12 @@ describe("reports and blocks outside Social", { skip: !BASE_URL && !REQUIRE_DB ?
         // Someone Mia blocked in Social is hidden here too.
         await admin.query(`INSERT INTO user_blocks (blocker_id, blocked_id) VALUES ($1, $2)`, [MIA, SIONE]);
         assert.deepEqual([...(await hiddenFrom(db, { clubId: 1, viewerId: MIA }))].sort(), [PETE, SIONE].sort());
+
+        // Deleting an account takes its blocks with it, both ways (as Social's: lib/social/data-rights.ts).
+        await blockInClub(db, { clubId: 1, blockerId: PETE, blockedId: RUA });
+        const { forgetSocial } = await import("../lib/social/data-rights.ts");
+        await forgetSocial(db as Parameters<typeof forgetSocial>[0], PETE, { carry: false, deleteFiles: async () => {}, listFiles: async () => [] });
+        assert.deepEqual(await rows(`SELECT blocker_id, blocked_id FROM player_blocks WHERE $1 IN (blocker_id, blocked_id)`, [PETE]), []);
       });
 
       test("the club's queue shows an Arena note as it is now; Hide clears it, closes the report and logs it", async () => {

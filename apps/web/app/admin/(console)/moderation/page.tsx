@@ -11,7 +11,8 @@ import { deploymentClubId, moderate } from "./act";
 
 // Admin → People → Moderation (Social plan, Task 7): the club's review queue.
 //
-// Reports about posts, comments and profiles in this club's space, soonest
+// Reports about posts, comments and profiles in this club's space (and, from
+// the store launch, Arena notes, pair names and players' photos), soonest
 // deadline first, with the content shown in place. The club's owners and
 // admins can hide, restore, dismiss, and switch a person off in the club;
 // removing for good and suspending from every club are Luvallplay's

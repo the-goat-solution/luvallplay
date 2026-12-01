@@ -1,7 +1,7 @@
 // The players' app's account settings (/api/v1/app/account/...): the same
 // changes the website's Settings page makes, from the same functions.
 import { revalidateTag } from "next/cache";
-import { avatarKeptForEvidence, forgetAccountData } from "./account-data";
+import { forgetAccountData, forgetAvatar } from "./account-data";
 import { audit, db as adminDb } from "./admin-access";
 import { createHandoff, getAccess, hasAdminAccess, isLastOwner, isStepUpFresh } from "./admin-roles";
 import { endPlayerArena } from "./arena-db";
@@ -87,7 +87,8 @@ export async function adminHandoff(session: AppSession, requestUrl: string): Pro
  * `500 delete_failed`, the account row as it was and still signed in, so the
  * person can try again. Nobody is signed out with their posts still online.
  * Both run once more at the end, for anything written while the account was
- * going. A profile picture that child-safety evidence is about stays in the
+ * going (the final pass also removes the notification choices). A profile
+ * picture a child-safety report or another account refers to stays in the
  * store (the account loses it).
  */
 export async function deleteAccount(player: AppSession["player"]): Promise<{ ok: true } | { ok: false; status: 409; code: "last_owner" } | { ok: false; status: 500; code: "delete_failed" }> {
@@ -106,18 +107,15 @@ export async function deleteAccount(player: AppSession["player"]): Promise<{ ok:
     return { ok: false, status: 500, code: "delete_failed" };
   }
   await endPlayerArena(player.id).catch((err) => console.error("[app-api] arena cleanup failed:", err));
-  const avatar = await setPlayerAvatar(player.id, null).catch(() => null);
-  // Unsure whether evidence is about it: the file stays (a leftover file is less harm than lost evidence).
-  if (await avatarKeptForEvidence(sql, player.id).catch(() => true)) {
-    if (avatar) console.error("[account] account deletion: the profile picture is kept in the store as evidence for a child-safety report.");
-  } else await deletePublicBlobs([avatar]);
+  // Its file too, unless a child-safety report or another account refers to it; one the store can't remove is recorded for the retry.
+  await forgetAvatar(sql, player.id, await setPlayerAvatar(player.id, null).catch(() => null));
   await deletePlayerAccount(player.id);
   // Once more, now that no request of theirs can sign in: anything sent while the account was going.
   await forgetSocial(sql, player.id, { carry: false }).catch((err) => console.error(`[app-api] second Social sweep failed: ${errorLabel(err)}`));
   await forgetPushDevices(player.id, { all: true });
   await forgetAppleSignIn(player.id);
-  // Last: also the event forgetAppleSignIn records.
-  await forgetAccountData(sql, player, { asClub: runAsClub }).catch((err) => console.error(`[app-api] second account-data sweep failed: ${errorLabel(err)}`));
+  // Last, the final pass: also the event forgetAppleSignIn records, and the notification choices (only now the account row is scrubbed).
+  await forgetAccountData(sql, player, { asClub: runAsClub, final: true }).catch((err) => console.error(`[app-api] second account-data sweep failed: ${errorLabel(err)}`));
   refreshLeaderboard();
   await sendAdminAlertEmail({
     subject: `Account deleted: ${player.email}`,

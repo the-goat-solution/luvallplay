@@ -3,7 +3,6 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getPlayerFromRequest } from "@/lib/player-auth";
 import { deletePlayerAccount, setPlayerAvatar } from "@/lib/player-db";
-import { deletePublicBlobs } from "@/lib/public-blob";
 import { clearPlayerCookies } from "@/lib/player-cookies";
 import { sendAdminAlertEmail } from "@/lib/player-email";
 import { endPlayerArena } from "@/lib/arena-db";
@@ -13,7 +12,7 @@ import { errorLabel, forgetSocial } from "@/lib/social/data-rights";
 import { isLastOwner } from "@/lib/admin-roles";
 import { forgetAppleSignIn } from "@/lib/app-apple";
 import { forgetPushDevices } from "@/lib/app-push";
-import { avatarKeptForEvidence, forgetAccountData } from "@/lib/account-data";
+import { forgetAccountData, forgetAvatar } from "@/lib/account-data";
 import { runAsClub } from "@/lib/tenant-context";
 
 const bodySchema = z.object({ confirm: z.literal("DELETE") });
@@ -45,19 +44,16 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "delete_failed" }, { status: 500 });
   }
   await endPlayerArena(player.id).catch((err) => console.error("[profile] arena cleanup failed:", err));
-  // The profile picture goes with the account; its file too, unless child-safety evidence is about it
-  // (or that can't be checked: a leftover file is less harm than lost evidence).
-  const avatar = await setPlayerAvatar(player.id, null).catch(() => null);
-  if (await avatarKeptForEvidence(sql, player.id).catch(() => true)) {
-    if (avatar) console.error("[account] account deletion: the profile picture is kept in the store as evidence for a child-safety report.");
-  } else await deletePublicBlobs([avatar]);
+  // The profile picture goes with the account; its file too, unless a child-safety report or another account
+  // refers to it (lib/account-data.ts forgetAvatar). A file the store can't remove is recorded for the retry.
+  await forgetAvatar(sql, player.id, await setPlayerAvatar(player.id, null).catch(() => null));
   await deletePlayerAccount(player.id);
   // Once more, now that no request of theirs can sign in: anything sent while the account was going.
   await forgetSocial(sql, player.id, { carry: false }).catch((err) => console.error(`[profile] second Social sweep failed: ${errorLabel(err)}`));
   await forgetPushDevices(player.id, { all: true });
   await forgetAppleSignIn(player.id);
-  // Last: also the event forgetAppleSignIn records.
-  await forgetAccountData(sql, player, { asClub: runAsClub }).catch((err) => console.error(`[profile] second account-data sweep failed: ${errorLabel(err)}`));
+  // Last, the final pass: also the event forgetAppleSignIn records, and the notification choices (only now the account row is scrubbed).
+  await forgetAccountData(sql, player, { asClub: runAsClub, final: true }).catch((err) => console.error(`[profile] second account-data sweep failed: ${errorLabel(err)}`));
   await sendAdminAlertEmail({
     subject: `Account deleted: ${player.email}`,
     heading: "A player deleted their account",

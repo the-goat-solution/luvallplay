@@ -11,11 +11,18 @@
 //   rate_limits      window ended more than 2 days ago
 //   stripe_events    processed more than 90 days ago
 //   shadow_log       admin_audit_log rows 'shadow.*' older than 30 days
+//   deleted_account_absences
+//                    player_absences of a deleted account whose play day has
+//                    passed. Account deletion keeps the future-dated ones (the
+//                    kept membership's roster matches them by email) linked to
+//                    the deleted account; they go here once their day is over
+//                    (lib/account-data.ts).
 //
 // player_sessions, auth_codes, rate_limits and stripe_events are platform
-// tables (no club: db/tenancy.ts PLATFORM_TABLES). admin_audit_log is a club's:
-// its rule names the club itself, so it is safe under TENANT_SCOPE off, shadow
-// and enforce alike, and the cron runs it once for each club.
+// tables (no club: db/tenancy.ts PLATFORM_TABLES). admin_audit_log and
+// player_absences are a club's: their rules name the club themselves, so they
+// are safe under TENANT_SCOPE off, shadow and enforce alike, and the cron runs
+// them once for each club.
 
 import type { Db } from "./club-config.ts";
 
@@ -91,6 +98,16 @@ export const HOUSEKEEPING_RULES: readonly HousekeepingRule[] = [
     cutoffDays: 30,
     table: "admin_audit_log",
     where: "action LIKE 'shadow.%' AND at < $1::timestamptz AND tenant_id = (SELECT id FROM tenants WHERE slug = $2)",
+  }),
+  rule({
+    id: "deleted_account_absences",
+    scope: "club",
+    label: "Past absences of deleted accounts",
+    retention: "deleted once the play day has passed",
+    cutoffDays: 1,
+    table: "player_absences",
+    where:
+      "session_date < $1::timestamptz::date AND tenant_id = (SELECT id FROM tenants WHERE slug = $2) AND user_id IN (SELECT id FROM players WHERE deleted_at IS NOT NULL)",
   }),
 ];
 

@@ -7,29 +7,44 @@
 // twice, like forgetSocial: once after forgetSocial and BEFORE the account
 // row is scrubbed (it throws when the database can't finish, and then the
 // caller fails too: the person stays signed in and can try again), and once
-// more at the very end, best effort, for anything written while the account
-// was going (forgetAppleSignIn records an event, for one).
+// more at the very end (`final: true`), best effort, for anything written
+// while the account was going (forgetAppleSignIn records an event, for one).
 //
 // What goes, for good (rows deleted):
 //   platform tables  auth_codes for the account's email (sign-in codes, any
-//                    letter case), push_prefs, notify_channels, player_events
-//   every club       casual_play_profiles and player_absences (by the
-//                    account, or by its email for rows never linked),
-//                    player_blocks both ways, api_tokens, webhook_endpoints
-//                    (their deliveries go with them, ON DELETE CASCADE), and
-//                    the person's Gallery photos, files first (below)
+//                    letter case), player_events; and, in the FINAL pass
+//                    only, push_prefs and notify_channels. A missing
+//                    notify_channels row means "email on": deleted before the
+//                    account row is scrubbed, a deletion that then failed
+//                    would have switched emails back on for a live account.
+//   every club       casual_play_profiles and past-dated player_absences
+//                    (the account's rows, and rows filed under its email that
+//                    no account is linked to; never a row linked to another
+//                    account), player_blocks both ways, api_tokens,
+//                    webhook_endpoints (their deliveries go with them, ON
+//                    DELETE CASCADE), and the person's Gallery photos, files
+//                    first (below)
 // What is unlinked (player_id NULL, the rest kept):
 //   every club       wv_updates and wv_labels: Wolf Vision's training numbers
 //                    (model weights, sample counts, hand-marked hit times).
 //                    Not personal once no account is named; the shared model
-//                    was averaged from them.
+//                    was averaged from them. A labelling set's video name is
+//                    cleared too: a file name can hold a name.
+// What stays until its day has passed: future-dated player_absences. A
+//   membership is a payment record and stays with its email, and the roster
+//   matches absences to it by that email: deleting them would put the person
+//   back on a play day they said they'd miss and take a spot from someone
+//   else. They stay linked to the deleted account (user_id), and the
+//   housekeeping rule `deleted_account_absences` (lib/housekeeping.ts)
+//   removes them once their day has passed.
 // The account row itself (minigame_name among what is cleared) is
 // deletePlayerAccount's (lib/player-db.ts); Social is forgetSocial's.
 // What stays, on purpose: payment records with their names, emails and
 // phones (memberships, bookings, shop orders, …: tax), the Stripe customer
 // id on the account row (refunds are matched by it), moderation records,
 // child-safety evidence (rows and files: below), sms_sends (hashes only:
-// texting limits).
+// texting limits), casual_play_sessions (the club's record of a day's board,
+// by first names and ids derived from emails).
 //
 // Every club. Club-owned tables are behind row-level security: under
 // TENANT_SCOPE=enforce a connection reaches one club's rows. So the club
@@ -39,33 +54,46 @@
 // transaction, inside that club's context (`asClub`: lib/tenant-context.ts
 // runAsClub, as the scheduled jobs run), so the connection is the app's role
 // for that club. Every statement also names its club, so under `off` the
-// owner's connection touches the same rows. A club's transaction that fails
-// rolls back on its own and the call throws; asking again finishes, every
-// statement being safe to run twice.
+// owner's connection touches the same rows. A club whose transaction fails
+// rolls back on its own and the others still go through; the call then
+// throws once, at the end. Asking again finishes: every statement is safe to
+// run twice.
 //
-// Gallery photos and their files. A photo that a child-safety report's
-// evidence is about (content_reports gallery_photo + moderation_evidence) is
-// kept, files and row: the row leaves every read (deleted_at) and its
-// caption, the person's words, is replaced by the report it is kept for. The
-// sealed evidence holds the caption and the URL. Removing it is a person's
-// decision (docs/plans/store/child-safety-process.md). Every other Gallery
-// photo of theirs is marked in the club's transaction (deleted_at, the
-// caption replaced by FILES_PENDING): out of every read at once. After the
-// COMMIT the files are removed from the store, and only then the rows. A
-// store that can't is logged (what failed, never a URL: it names the
-// account) and does NOT fail the deletion: the marked rows wait, and the
-// housekeeping job (app/api/cron/housekeeping, sweepDeletedAccountPhotos)
-// tries again every day, until the files and then the rows are gone.
+// Child-safety protection. A Gallery photo or a profile picture is kept,
+// file and all, when a child-safety report is about it: a content_reports
+// row with reason child_safety (sealed evidence or not), or a sealed
+// evidence row. Removing it is a person's decision
+// (docs/plans/store/child-safety-process.md).
 //
-// The profile picture is the delete paths' own (the account row loses it),
-// with two helpers here: avatarKeptForEvidence (a child-safety report's
-// evidence is about it: the file stays) and sweepDeletedAccountAvatars (the
-// housekeeping job's retry for a file the store couldn't remove, found by
-// listing the store's avatars/<id>/ folders of deleted accounts).
+// Gallery photos and their files. A photo kept for a report keeps its row,
+// out of every read (deleted_at), its caption (the person's words; the
+// sealed evidence holds them) replaced by the report it is kept for. Every
+// other Gallery photo of theirs is marked in the club's transaction
+// (deleted_at, the caption replaced by FILES_PENDING): out of every read at
+// once. After the COMMIT the files are removed from the store, and only then
+// the rows. A store that can't is logged (what failed, never a URL: it names
+// the account) and does NOT fail the deletion: the marked rows wait, and the
+// housekeeping job (sweepDeletedAccounts) finishes them every day. That part
+// of the job is not behind HOUSEKEEPING_APPLY: it only finishes a deletion
+// the person asked for, on rows a deletion marked.
+//
+// The profile picture (forgetAvatar, after the account row has lost it).
+// Its file is kept when a child-safety report is about the account's picture
+// (by the account's id, or by the picture's URL inside a sealed evidence),
+// or when any account, live or deleted, still points at the URL (a merge
+// moves a duplicate's picture onto the kept account: lib/player-merge.ts).
+// A file the store couldn't remove is recorded for the retry: a player_photos
+// row (purpose 'gallery', status hidden, deleted_at set: out of every read;
+// caption AVATAR_PENDING; the three URL columns hold the one URL). The
+// housekeeping job retries only recorded URLs, checks the same protections
+// again, and removes files only when HOUSEKEEPING_APPLY=1 (count only
+// otherwise). Nothing lists the store's folders.
 //
 // Takes a small `Db`, like lib/social/data-rights.ts, so tests and scripts share it.
+import { moderationSeal, type ModerationSeal } from "./moderation/seal.ts";
 import { errorLabel } from "./social/data-rights.ts";
 import { publicStorage } from "./storage.ts";
+import { defaultTenantSlug } from "./tenant-members.ts";
 
 export type Db = { query: (text: string, params?: unknown[]) => Promise<{ rows: Record<string, unknown>[]; rowCount?: number | null }> };
 type TxClient = { query: (text: string, params?: unknown[]) => Promise<{ rows: Record<string, unknown>[]; rowCount?: number | null; command?: string }>; release(destroy?: Error | boolean): void };
@@ -73,26 +101,34 @@ type TxClient = { query: (text: string, params?: unknown[]) => Promise<{ rows: R
 export type TxDb = Db & { connect(): Promise<TxClient> };
 /** Runs `fn` as the club `slug`'s (lib/tenant-context.ts runAsClub): the scoped connection then reaches that club's rows. */
 export type AsClub = <T>(slug: string, fn: () => Promise<T>) => Promise<T>;
+type DeleteFiles = (urls: string[]) => Promise<void>;
 
 /** A kept Gallery photo's caption: the report it is kept for. (The same mark as a kept Social photo's: lib/social/data-rights.ts.) */
 const RETAINED = "retained-evidence:report:";
 /** A deleted account's Gallery photo whose files are still to be removed: out of every read, waiting for the store. */
 export const FILES_PENDING = "account-deleted:files-pending";
+/** A deleted account's profile picture whose file the store couldn't remove: the URL, recorded for the retry. */
+export const AVATAR_PENDING = "account-deleted:avatar-pending";
 // A wait this long for a row another request holds fails the deletion (the person tries again) instead of hanging.
 const LOCK_TIMEOUT = "10s";
-/** The most photos one sweep of one club removes. */
+/** The most photos one sweep of one club takes on. */
 const SWEEP_MAX = 500;
 
-const isId = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 1;
+const isId = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 1 && v <= 2_147_483_647;
 
-/** A child-safety report's evidence is about this Gallery photo (`ph` is its row's alias). */
-const GALLERY_EVIDENCE = `EXISTS (SELECT 1 FROM content_reports r JOIN moderation_evidence e ON e.report_id = r.id WHERE r.target_type = 'gallery_photo' AND r.target_id = ph.id)`;
+/** A child-safety report is about this Gallery photo (`ph` is its row's alias): one with that reason, or one with sealed evidence. */
+const GALLERY_PROTECTED = `EXISTS (SELECT 1 FROM content_reports r WHERE r.target_type = 'gallery_photo' AND r.target_id = ph.id
+  AND (r.reason = 'child_safety' OR EXISTS (SELECT 1 FROM moderation_evidence e WHERE e.report_id = r.id)))`;
+/** Not one of these rows: a recorded profile picture is the avatar retry's, never the Gallery's. */
+const NOT_AVATAR = `ph.caption IS DISTINCT FROM '${AVATAR_PENDING}'`;
 
 export type AccountDataOptions = {
   /** Runs the club part as each club's (lib/tenant-context.ts runAsClub). Required: without it, under enforce, only this deployment's club would be reached. */
   asClub: AsClub;
+  /** The pass after the account row is scrubbed: also push_prefs and notify_channels. */
+  final?: boolean;
   /** Removes files from the photo store, and throws when it can't. Default: this deployment's photo store. */
-  deleteFiles?: (urls: string[]) => Promise<void>;
+  deleteFiles?: DeleteFiles;
 };
 
 export type ForgottenAccount = {
@@ -110,13 +146,14 @@ export type ForgottenAccount = {
 
 /**
  * Removes or unlinks what the account left outside its own row and Social,
- * in every club (see the top of the file). Throws when the database can't
- * finish; a photo store that can't is logged, and the housekeeping job
- * finishes it. Safe to call again, and for an account with nothing.
- * `player.email` is the account's address as it was before the account row
- * was scrubbed (rows filed by email are found by it).
+ * in every club (see the top of the file). Every club is gone through; when
+ * the database couldn't finish one or more, it throws once at the end (with
+ * the first failure's code). A photo store that can't is logged, and the
+ * housekeeping job finishes it. Safe to call again, and for an account with
+ * nothing. `player.email` is the account's address as it was before the
+ * account row was scrubbed (rows filed by email are found by it).
  */
-export async function forgetAccountData(db: TxDb, player: { id: number; email: string }, { asClub, deleteFiles = deleteStoredFiles }: AccountDataOptions): Promise<ForgottenAccount> {
+export async function forgetAccountData(db: TxDb, player: { id: number; email: string }, { asClub, final = false, deleteFiles = deleteStoredFiles }: AccountDataOptions): Promise<ForgottenAccount> {
   if (!isId(player?.id)) throw new Error("forgetAccountData: the account id must be a positive whole number.");
   const email = typeof player.email === "string" ? player.email.trim().toLowerCase() : "";
   if (!email) throw new Error("forgetAccountData: the account's email is needed, to find the rows filed by it.");
@@ -125,32 +162,42 @@ export async function forgetAccountData(db: TxDb, player: { id: number; email: s
   const add = (table: string, n: number) => {
     if (n > 0) removed[table] = (removed[table] ?? 0) + n;
   };
+  const failures: unknown[] = [];
 
   // The account's own tables (platform-wide: no club, no row-level security). One transaction.
-  await inTransaction(db, async (tx) => {
-    add("auth_codes", await changed(tx, `DELETE FROM auth_codes WHERE lower(trim(email)) = $1`, [email]));
-    for (const table of ["push_prefs", "notify_channels", "player_events"]) add(table, await changed(tx, `DELETE FROM ${table} WHERE player_id = $1`, [player.id]));
-  });
+  try {
+    await inTransaction(db, async (tx) => {
+      add("auth_codes", await changed(tx, `DELETE FROM auth_codes WHERE lower(trim(email)) = $1`, [email]));
+      const tables = final ? ["player_events", "push_prefs", "notify_channels"] : ["player_events"];
+      for (const table of tables) add(table, await changed(tx, `DELETE FROM ${table} WHERE player_id = $1`, [player.id]));
+    });
+  } catch (e) {
+    failures.push(e);
+  }
 
-  // Every club in this database, one transaction each, as that club's.
+  // Every club in this database, one transaction each, as that club's. One failing doesn't stop the others.
   const clubs = (await db.query(`SELECT id, slug FROM tenants ORDER BY id`)).rows.map((r) => ({ id: Number(r.id), slug: String(r.slug) }));
   let galleryPhotos = 0;
   const filesPending: number[] = [];
   const keptForEvidence: number[] = [];
   const newlyKept: number[] = [];
   for (const club of clubs) {
-    const result = await asClub(club.slug, async () => {
-      const kept = await inTransaction(db, (tx) => forgetClubRows(tx, club.id, player.id, email, add));
-      // After the COMMIT: the files, then their rows. Never throws.
-      const files = await removePendingGalleryPhotos(db, { clubId: club.id, playerId: player.id, deleteFiles });
-      return { ...kept, files };
-    });
-    galleryPhotos += result.files.photos;
-    filesPending.push(...result.files.pending);
-    keptForEvidence.push(...result.kept);
-    newlyKept.push(...result.newlyKept);
-    if (result.files.failed) {
-      console.error(`[account] account deletion: the files of ${result.files.pending.length} Gallery photo(s) couldn't be removed (${result.files.failed}); the housekeeping job tries again.`);
+    try {
+      const result = await asClub(club.slug, async () => {
+        const kept = await inTransaction(db, (tx) => forgetClubRows(tx, club.id, player.id, email, add));
+        // After the COMMIT: the files, then their rows. Never throws.
+        const files = await removePendingGalleryPhotos(db, { clubId: club.id, playerId: player.id, deleteFiles });
+        return { ...kept, files };
+      });
+      galleryPhotos += result.files.photos;
+      filesPending.push(...result.files.pending);
+      keptForEvidence.push(...result.kept);
+      newlyKept.push(...result.newlyKept);
+      if (result.files.failed) {
+        console.error(`[account] account deletion: the files of ${result.files.pending.length} Gallery photo(s) couldn't be removed (${result.files.failed}); the housekeeping job tries again.`);
+      }
+    } catch (e) {
+      failures.push(e);
     }
   }
   if (galleryPhotos > 0) add("player_photos", galleryPhotos);
@@ -158,37 +205,49 @@ export async function forgetAccountData(db: TxDb, player: { id: number; email: s
   if (newlyKept.length > 0) {
     console.error(`[account] account deletion: ${newlyKept.length} Gallery photo(s) kept, files and row, as evidence for a child-safety report: player_photos ids ${newlyKept.sort((a, b) => a - b).join(", ")}.`);
   }
+  if (failures.length > 0) {
+    const first = failures[0] as { code?: unknown } | null;
+    throw Object.assign(new Error(`forgetAccountData: ${failures.length} part(s) couldn't be finished (the account's own tables, or a club's); asking again finishes.`), {
+      ...(first?.code !== undefined ? { code: first.code } : {}),
+      failures,
+    });
+  }
   return { clubs: clubs.length, removed, galleryPhotos, filesPending: filesPending.sort((a, b) => a - b), keptForEvidence: keptForEvidence.sort((a, b) => a - b) };
 }
 
 /** One club's rows, on its transaction. Answers the Gallery photos kept as evidence. */
 async function forgetClubRows(tx: TxClient, clubId: number, playerId: number, email: string, add: (table: string, n: number) => void): Promise<{ kept: number[]; newlyKept: number[] }> {
   const p = [playerId, clubId];
+  // The account's rows, and rows filed under its address that no account is linked to. Never another account's.
+  const mine = `(user_id = $1 OR (user_id IS NULL AND lower(trim(email)) = $3))`;
   add("player_blocks", await changed(tx, `DELETE FROM player_blocks WHERE tenant_id = $2 AND (blocker_id = $1 OR blocked_id = $1)`, p));
-  // By the account, or by its email for a row never linked to it (filed before the account existed, or after it was deleted).
-  for (const table of ["casual_play_profiles", "player_absences"]) {
-    add(table, await changed(tx, `DELETE FROM ${table} WHERE tenant_id = $2 AND (user_id = $1 OR lower(trim(email)) = $3)`, [...p, email]));
-  }
+  add("casual_play_profiles", await changed(tx, `DELETE FROM casual_play_profiles WHERE tenant_id = $2 AND ${mine}`, [...p, email]));
+  // Past absences go. Future ones stay for the kept membership's roster (see the top of the file), linked to this account
+  // so the housekeeping rule finds them once the account is deleted (user_id alone: the link trigger fires only on email).
+  add("player_absences", await changed(tx, `DELETE FROM player_absences WHERE tenant_id = $2 AND session_date < current_date AND ${mine}`, [...p, email]));
+  await tx.query(`UPDATE player_absences SET user_id = $1 WHERE tenant_id = $2 AND session_date >= current_date AND user_id IS NULL AND lower(trim(email)) = $3`, [...p, email]);
   add("api_tokens", await changed(tx, `DELETE FROM api_tokens WHERE tenant_id = $2 AND player_id = $1`, p));
   // Their deliveries go with them (ON DELETE CASCADE): the payloads named the person.
   add("webhook_endpoints", await changed(tx, `DELETE FROM webhook_endpoints WHERE tenant_id = $2 AND player_id = $1`, p));
-  for (const table of ["wv_updates", "wv_labels"]) add(table, await changed(tx, `UPDATE ${table} SET player_id = NULL WHERE tenant_id = $2 AND player_id = $1`, p));
+  add("wv_updates", await changed(tx, `UPDATE wv_updates SET player_id = NULL WHERE tenant_id = $2 AND player_id = $1`, p));
+  add("wv_labels", await changed(tx, `UPDATE wv_labels SET player_id = NULL, video_name = '' WHERE tenant_id = $2 AND player_id = $1`, p));
 
-  // Gallery photos. Evidence first: kept, out of every read, marked with the (first) report it is kept for.
+  // Gallery photos. Kept first: out of every read, marked with the (first) report it is kept for.
   const newlyKept = (
     await tx.query(
       `UPDATE player_photos ph SET deleted_at = COALESCE(ph.deleted_at, now()), featured = false,
-              caption = '${RETAINED}' || (SELECT min(r.id) FROM content_reports r JOIN moderation_evidence e ON e.report_id = r.id WHERE r.target_type = 'gallery_photo' AND r.target_id = ph.id)
-       WHERE ph.tenant_id = $2 AND ph.player_id = $1 AND ph.purpose = 'gallery' AND ${GALLERY_EVIDENCE} AND (ph.caption IS NULL OR ph.caption NOT LIKE '${RETAINED}%')
+              caption = '${RETAINED}' || (SELECT min(r.id) FROM content_reports r WHERE r.target_type = 'gallery_photo' AND r.target_id = ph.id)
+       WHERE ph.tenant_id = $2 AND ph.player_id = $1 AND ph.purpose = 'gallery' AND ${NOT_AVATAR} AND ${GALLERY_PROTECTED}
+         AND (ph.caption IS NULL OR ph.caption NOT LIKE '${RETAINED}%')
        RETURNING ph.id`,
       p,
     )
   ).rows.map((r) => Number(r.id));
-  const kept = (await tx.query(`SELECT ph.id FROM player_photos ph WHERE ph.tenant_id = $2 AND ph.player_id = $1 AND ph.purpose = 'gallery' AND ${GALLERY_EVIDENCE} ORDER BY ph.id`, p)).rows.map((r) => Number(r.id));
+  const kept = (await tx.query(`SELECT ph.id FROM player_photos ph WHERE ph.tenant_id = $2 AND ph.player_id = $1 AND ph.purpose = 'gallery' AND ${NOT_AVATAR} AND ${GALLERY_PROTECTED} ORDER BY ph.id`, p)).rows.map((r) => Number(r.id));
   // The rest: out of every read now, their words gone; the files and the rows go after the COMMIT.
   await tx.query(
     `UPDATE player_photos ph SET deleted_at = COALESCE(ph.deleted_at, now()), featured = false, caption = $3
-     WHERE ph.tenant_id = $2 AND ph.player_id = $1 AND ph.purpose = 'gallery' AND NOT ${GALLERY_EVIDENCE} AND ph.caption IS DISTINCT FROM $3`,
+     WHERE ph.tenant_id = $2 AND ph.player_id = $1 AND ph.purpose = 'gallery' AND ${NOT_AVATAR} AND NOT ${GALLERY_PROTECTED} AND ph.caption IS DISTINCT FROM $3`,
     [...p, FILES_PENDING],
   );
   return { kept, newlyKept };
@@ -199,108 +258,192 @@ type Removed = { photos: number; pending: number[]; failed: string | null };
 /**
  * Removes the files of a club's Gallery photos marked FILES_PENDING, then
  * their rows: one account's (`playerId`, during its deletion) or every
- * deleted account's (the sweep). Never a photo that child-safety evidence is
- * about. Never throws: a store that can't is answered (`failed`: the error's
- * name and code, never its message, which can carry a URL) and the rows stay
- * for the next try. On the caller's connection, outside any transaction.
+ * deleted account's (the sweep). Never a photo a child-safety report is
+ * about. Never throws: a database or a store that can't is answered
+ * (`failed`: the error's name and code, never its message, which can carry
+ * a URL) and the rows stay for the next try.
  */
-async function removePendingGalleryPhotos(db: Db, { clubId, clubSlug, playerId, deleteFiles }: { clubId?: number; clubSlug?: string; playerId?: number; deleteFiles: (urls: string[]) => Promise<void> }): Promise<Removed> {
-  const which = `ph.purpose = 'gallery' AND ph.deleted_at IS NOT NULL AND ph.caption = $1 AND NOT ${GALLERY_EVIDENCE}
-    AND ph.tenant_id = COALESCE($2::int, (SELECT id FROM tenants WHERE slug = $3))
-    AND ${playerId === undefined ? `EXISTS (SELECT 1 FROM players a WHERE a.id = ph.player_id AND a.deleted_at IS NOT NULL)` : `ph.player_id = $4`}`;
-  const params = [FILES_PENDING, clubId ?? null, clubSlug ?? null, ...(playerId === undefined ? [] : [playerId])];
-  const waiting = (await db.query(`SELECT ph.id, ph.original_url, ph.display_url, ph.thumb_url FROM player_photos ph WHERE ${which} ORDER BY ph.id LIMIT ${SWEEP_MAX}`, params)).rows;
-  if (waiting.length === 0) return { photos: 0, pending: [], failed: null };
-  const ids = waiting.map((r) => Number(r.id));
+async function removePendingGalleryPhotos(db: Db, { clubId, playerId, deleteFiles }: { clubId: number; playerId?: number; deleteFiles: DeleteFiles }): Promise<Removed> {
+  const which = `ph.purpose = 'gallery' AND ph.deleted_at IS NOT NULL AND ph.caption = $1 AND NOT ${GALLERY_PROTECTED} AND ph.tenant_id = $2
+    AND ${playerId === undefined ? `EXISTS (SELECT 1 FROM players a WHERE a.id = ph.player_id AND a.deleted_at IS NOT NULL)` : `ph.player_id = $3`}`;
+  const params = [FILES_PENDING, clubId, ...(playerId === undefined ? [] : [playerId])];
+  let ids: number[] = [];
   try {
+    const waiting = (await db.query(`SELECT ph.id, ph.original_url, ph.display_url, ph.thumb_url FROM player_photos ph WHERE ${which} ORDER BY ph.id LIMIT ${SWEEP_MAX}`, params)).rows;
+    if (waiting.length === 0) return { photos: 0, pending: [], failed: null };
+    ids = waiting.map((r) => Number(r.id));
     await deleteFiles([...new Set(waiting.flatMap((r) => [r.original_url, r.display_url, r.thumb_url].map(String)))]);
+    // The files are gone. The rows, checked again as they are deleted (a report filed meanwhile keeps its row).
+    const gone = await db.query(`DELETE FROM player_photos ph WHERE ph.id = ANY($${params.length + 1}::int[]) AND ${which}`, [...params, ids]);
+    return { photos: gone.rowCount ?? 0, pending: [], failed: null };
   } catch (e) {
     return { photos: 0, pending: ids, failed: errorLabel(e) };
   }
-  // The files are gone. The rows, checked again as they are deleted (evidence filed meanwhile keeps its row).
-  const gone = await db.query(`DELETE FROM player_photos ph WHERE ph.id = ANY($${params.length + 1}::int[]) AND ${which}`, [...params, ids]);
-  return { photos: gone.rowCount ?? 0, pending: [], failed: null };
+}
+
+/** An account id from a profile picture's URL (avatars/<id>/…), when it has one. */
+function folderAccount(url: string): number | null {
+  const m = /\/avatars\/([1-9][0-9]{0,9})\//.exec(url);
+  return m && isId(Number(m[1])) ? Number(m[1]) : null;
 }
 
 /**
- * The housekeeping job's retry, for one club (run in that club's context):
- * the Gallery photos of deleted accounts whose files a deletion couldn't
- * remove (FILES_PENDING). Files first, then the rows. Only rows a U15
- * deletion marked: an account deleted before it keeps its hidden rows until
- * the owner decides (a production data change). Never throws; at most 500
- * photos a run.
+ * The profile-picture URLs that sealed child-safety evidence holds, or
+ * "unknown" when one can't be opened (no key, a key rotated away): then
+ * every picture counts as protected. Read once per call.
  */
-export async function sweepDeletedAccountPhotos(db: Db, { clubSlug, deleteFiles = deleteStoredFiles }: { clubSlug: string; deleteFiles?: (urls: string[]) => Promise<void> }): Promise<{ photos: number; failed: string | null }> {
-  try {
-    const { photos, failed } = await removePendingGalleryPhotos(db, { clubSlug, deleteFiles });
-    if (failed) console.error(`[account] the sweep of deleted accounts' Gallery photo files failed (${failed}); the next run tries again.`);
-    return { photos, failed };
-  } catch (e) {
-    const failed = errorLabel(e);
-    console.error(`[account] the sweep of deleted accounts' Gallery photo files failed (${failed}); the next run tries again.`);
-    return { photos: 0, failed };
-  }
-}
-
-/** The photo store's folder of profile pictures: avatars/<player id>/… (lib/app-account.ts savePhoto). */
-const AVATAR_FOLDER = "avatars/";
-
-/**
- * The housekeeping job's retry for profile pictures, once a run (they are
- * the account's, not a club's): files in avatars/<id>/ of an account that is
- * deleted, which the deletion couldn't remove (the store said no). Never an
- * account's whose picture child-safety evidence is about. Looks at no more
- * than `max` files of the folder a run (the store's listing; default
- * 10,000). A store that can't list (S3-compatible, today) sweeps nothing.
- * Never throws.
- */
-export async function sweepDeletedAccountAvatars(
-  db: Db,
-  { listFiles = listStoredFiles, deleteFiles = deleteStoredFiles, max = 10_000 }: { listFiles?: (prefix: string, max?: number) => Promise<{ url: string; pathname: string }[]>; deleteFiles?: (urls: string[]) => Promise<void>; max?: number } = {},
-): Promise<{ files: number; failed: string | null }> {
-  try {
-    const byAccount = new Map<number, string[]>();
-    for (const f of await listFiles(AVATAR_FOLDER, max)) {
-      const m = /^avatars\/([1-9][0-9]{0,9})\//.exec(f.pathname);
-      if (m) byAccount.set(Number(m[1]), [...(byAccount.get(Number(m[1])) ?? []), f.url]);
+async function evidencePictureUrls(db: Db, seal: ModerationSeal): Promise<Set<string> | "unknown"> {
+  const { rows } = await db.query(`SELECT e.report_id, e.sealed FROM moderation_evidence e JOIN content_reports r ON r.id = e.report_id WHERE r.target_type = 'avatar'`);
+  const urls = new Set<string>();
+  for (const r of rows) {
+    try {
+      const content = (JSON.parse(seal.openEvidence(Number(r.report_id), String(r.sealed))) as { content?: { avatarUrl?: unknown } }).content;
+      if (typeof content?.avatarUrl === "string") urls.add(content.avatarUrl);
+    } catch {
+      return "unknown";
     }
-    if (byAccount.size === 0) return { files: 0, failed: null };
-    const gone = (
-      await db.query(
-        `SELECT p.id FROM players p WHERE p.id = ANY($1::int[]) AND p.deleted_at IS NOT NULL
-           AND NOT EXISTS (SELECT 1 FROM content_reports r JOIN moderation_evidence e ON e.report_id = r.id WHERE r.target_type = 'avatar' AND r.target_id = p.id)`,
-        [[...byAccount.keys()].filter((id) => id <= 2_147_483_647)],
-      )
-    ).rows.map((r) => Number(r.id));
-    const urls = gone.flatMap((id) => byAccount.get(id) ?? []);
-    if (urls.length > 0) await deleteFiles(urls);
-    return { files: urls.length, failed: null };
-  } catch (e) {
-    const failed = errorLabel(e);
-    console.error(`[account] the sweep of deleted accounts' profile pictures failed (${failed}); the next run tries again.`);
-    return { files: 0, failed };
   }
-}
-
-/** This deployment's photo store's listing: nothing when no store is connected or the store can't list. */
-async function listStoredFiles(prefix: string, max?: number): Promise<{ url: string; pathname: string }[]> {
-  const storage = publicStorage();
-  if (!storage.configured() || !storage.list) return [];
-  return storage.list(prefix, max);
+  return urls;
 }
 
 /**
- * Whether a child-safety report's evidence is about this account's profile
- * picture. The delete paths then clear avatar_url but leave the file in the
- * store: the sealed evidence holds its URL, not the picture.
+ * Whether a profile picture's file must stay: any account (live or deleted)
+ * still points at the URL; a child-safety report (that reason, or sealed
+ * evidence) is about the picture or the profile of the account it was taken
+ * from or of the account its folder is named for; sealed evidence names one
+ * of those accounts as its author; or sealed evidence holds this URL (or
+ * can't be opened to say).
  */
-export async function avatarKeptForEvidence(db: Db, playerId: number): Promise<boolean> {
-  if (!isId(playerId)) return false;
+async function pictureProtected(db: Db, url: string, accountIds: number[], evidence: Set<string> | "unknown"): Promise<boolean> {
+  if (evidence === "unknown" || evidence.has(url)) return true;
+  const ids = [...new Set(accountIds.filter(isId))];
   const { rows } = await db.query(
-    `SELECT 1 FROM content_reports r JOIN moderation_evidence e ON e.report_id = r.id WHERE r.target_type = 'avatar' AND r.target_id = $1 LIMIT 1`,
-    [playerId],
+    `SELECT EXISTS (SELECT 1 FROM players WHERE avatar_url = $1)
+         OR EXISTS (SELECT 1 FROM content_reports r WHERE r.target_type IN ('avatar', 'profile') AND r.target_id = ANY($2::bigint[])
+                      AND (r.reason = 'child_safety' OR EXISTS (SELECT 1 FROM moderation_evidence e WHERE e.report_id = r.id)))
+         OR EXISTS (SELECT 1 FROM moderation_evidence e WHERE e.author_player_id = ANY($2::int[])) AS kept`,
+    [url, ids],
   );
-  return rows.length > 0;
+  return rows[0]?.kept === true;
+}
+
+export type AvatarOptions = { deleteFiles?: DeleteFiles; seal?: ModerationSeal };
+
+/**
+ * The profile picture an account just lost (setPlayerAvatar(id, null)
+ * answered its URL), at its deletion: the file is removed unless it must
+ * stay (pictureProtected). A file the store couldn't remove is recorded for
+ * the housekeeping job's retry. Never throws: if the check itself fails, the
+ * file stays (a leftover file is less harm than lost evidence) and the URL is
+ * recorded, so the retry decides.
+ */
+export async function forgetAvatar(db: Db, playerId: number, url: string | null | undefined, { deleteFiles = deleteStoredFiles, seal = moderationSeal() }: AvatarOptions = {}): Promise<"none" | "deleted" | "kept" | "pending"> {
+  if (!url || !isId(playerId)) return "none";
+  const record = async (why: string): Promise<"pending" | "kept"> => {
+    try {
+      await db.query(
+        `INSERT INTO player_photos (tenant_id, player_id, purpose, status, original_url, display_url, thumb_url, caption, consent_at, deleted_at, bytes)
+         SELECT COALESCE(app_tenant_id(), (SELECT id FROM tenants WHERE slug = $3)), $1, 'gallery', 'hidden', $2, $2, $2, $4, now(), now(), 0
+         WHERE NOT EXISTS (SELECT 1 FROM player_photos x WHERE x.caption = $4 AND x.display_url = $2)`,
+        [playerId, url, defaultTenantSlug(), AVATAR_PENDING],
+      );
+      console.error(`[account] account deletion: the profile picture's file couldn't be removed (${why}); the housekeeping job tries again.`);
+      return "pending";
+    } catch (e) {
+      console.error(`[account] account deletion: the profile picture's file couldn't be removed (${why}) nor recorded for a retry (${errorLabel(e)}).`);
+      return "kept";
+    }
+  };
+  let keep: boolean;
+  try {
+    keep = await pictureProtected(db, url, [playerId, folderAccount(url) ?? 0], await evidencePictureUrls(db, seal));
+  } catch (e) {
+    return record(errorLabel(e));
+  }
+  if (keep) {
+    console.error("[account] account deletion: the profile picture's file is kept: a child-safety report or another account refers to it.");
+    return "kept";
+  }
+  try {
+    await deleteFiles([url]);
+    return "deleted";
+  } catch (e) {
+    return record(errorLabel(e));
+  }
+}
+
+export type SweepResult = {
+  /** Gallery photos of deleted accounts removed, files and rows. */
+  photos: number;
+  avatars: {
+    /** Recorded profile pictures whose file was removed (HOUSEKEEPING_APPLY=1). */
+    deleted: number;
+    /** Recorded and free to remove, but only counted (a dry run). */
+    waiting: number;
+    /** Recorded, but a report or an account refers to it: kept, and asked again next run. */
+    protected: number;
+  };
+  /** What failed, by club: the error's name and code. The next run tries again. */
+  failed: string[];
+};
+
+/**
+ * The housekeeping job's retry, once a run, in every club of this database
+ * (every row of tenants: a deletion marks rows in all of them), each in that
+ * club's context:
+ * - Gallery photos a deletion marked FILES_PENDING, of deleted accounts:
+ *   files, then rows. Always (it finishes deletions the person asked for).
+ * - Profile pictures a deletion recorded (AVATAR_PENDING): only those URLs,
+ *   checked again against every protection; the file and the record go only
+ *   with `apply` (HOUSEKEEPING_APPLY=1), otherwise counted.
+ * Only rows a U15 deletion marked: an account deleted before it keeps its
+ * hidden rows until the owner decides. Never throws; at most 500 of each a
+ * club and run.
+ */
+export async function sweepDeletedAccounts(db: Db, { asClub, apply, deleteFiles = deleteStoredFiles, seal = moderationSeal() }: { asClub: AsClub; apply: boolean; deleteFiles?: DeleteFiles; seal?: ModerationSeal }): Promise<SweepResult> {
+  const out: SweepResult = { photos: 0, avatars: { deleted: 0, waiting: 0, protected: 0 }, failed: [] };
+  let clubs: { id: number; slug: string }[];
+  try {
+    clubs = (await db.query(`SELECT id, slug FROM tenants ORDER BY id`)).rows.map((r) => ({ id: Number(r.id), slug: String(r.slug) }));
+  } catch (e) {
+    out.failed.push(errorLabel(e));
+    console.error(`[account] the sweep of deleted accounts' photo files failed (${errorLabel(e)}); the next run tries again.`);
+    return out;
+  }
+  let evidence: Set<string> | "unknown" | null = null;
+  for (const club of clubs) {
+    try {
+      await asClub(club.slug, async () => {
+        const gallery = await removePendingGalleryPhotos(db, { clubId: club.id, deleteFiles });
+        out.photos += gallery.photos;
+        if (gallery.failed) throw Object.assign(new Error(gallery.failed), { label: gallery.failed });
+        const recorded = (
+          await db.query(`SELECT ph.id, ph.player_id, ph.display_url FROM player_photos ph WHERE ph.tenant_id = $1 AND ph.purpose = 'gallery' AND ph.caption = $2 AND ph.deleted_at IS NOT NULL ORDER BY ph.id LIMIT ${SWEEP_MAX}`, [
+            club.id,
+            AVATAR_PENDING,
+          ])
+        ).rows;
+        for (const r of recorded) {
+          const url = String(r.display_url);
+          evidence ??= await evidencePictureUrls(db, seal);
+          if (await pictureProtected(db, url, [Number(r.player_id), folderAccount(url) ?? 0], evidence)) {
+            out.avatars.protected++;
+          } else if (!apply) {
+            out.avatars.waiting++;
+          } else {
+            await deleteFiles([url]);
+            await db.query(`DELETE FROM player_photos WHERE id = $1 AND caption = $2`, [Number(r.id), AVATAR_PENDING]);
+            out.avatars.deleted++;
+          }
+        }
+      });
+    } catch (e) {
+      const label = (e as { label?: string }).label ?? errorLabel(e);
+      out.failed.push(`${club.slug}: ${label}`);
+      console.error(`[account] the sweep of deleted accounts' photo files failed for ${club.slug} (${label}); the next run tries again.`);
+    }
+  }
+  return out;
 }
 
 /**

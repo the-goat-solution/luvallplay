@@ -204,7 +204,7 @@
         "resend"
       ],
       "retention": "Until the account is deleted. Sign-in code rows (email, hashed code, hashed IP) are not cleaned up yet; a daily clean-up is planned (store plan W11.3).",
-      "onAccountDeletion": "players.email replaced by deleted-<id>@deleted.invalid; auth_codes for the address deleted (any letter case); player_absences and casual_play_profiles rows deleted in every club. The address stays in attendance.email and in the payment records (club.membership, club.bookings, club.shop, web.forms)",
+      "onAccountDeletion": "players.email replaced by deleted-<id>@deleted.invalid; auth_codes for the address deleted (any letter case); in every club on Luvallplay, casual_play_profiles and past-dated player_absences deleted (the account's, and rows filed under the address that no other account is linked to). The address stays in future-dated player_absences until their day has passed (the kept membership's roster matches them by it), in attendance.email and in the payment records (club.membership, club.bookings, club.shop, web.forms)",
       "playPurposes": [
         "App functionality",
         "Account management",
@@ -393,7 +393,7 @@
         "neon"
       ],
       "retention": "Until changed or the account is deleted.",
-      "onAccountDeletion": "players.lang kept on the scrubbed row; leaderboard_visible set false; push_prefs and notify_channels rows deleted"
+      "onAccountDeletion": "players.lang kept on the scrubbed row; leaderboard_visible set false; push_prefs and notify_channels rows deleted once the account row is scrubbed (the final pass: a missing notify_channels row means email on, so a deletion that failed earlier must not have removed it)"
     },
     {
       "id": "account.app-events",
@@ -570,7 +570,9 @@
       "storage": "plain",
       "sources": [
         "packages/db/schema.ts",
-        "apps/web/lib/app-account.ts"
+        "apps/web/lib/app-account.ts",
+        "apps/web/lib/account-data.ts",
+        "apps/web/app/api/cron/housekeeping/route.ts"
       ],
       "collectedIn": [
         "app",
@@ -591,7 +593,7 @@
         "neon"
       ],
       "retention": "Until replaced, removed or the account is deleted.",
-      "onAccountDeletion": "link cleared and file deleted (a failed file deletion is retried by the daily housekeeping job), unless a child-safety report's evidence is about the picture: then the file is kept"
+      "onAccountDeletion": "link cleared and file deleted, unless a child-safety report (that reason, sealed evidence or not) is about the account's picture or profile, sealed evidence names the account or holds the URL, or another account (after a merge) still points at the URL: then the file is kept. A file the store couldn't remove is recorded (a hidden player_photos row) and retried by the daily housekeeping job, with the same checks, only once HOUSEKEEPING_APPLY=1 (counted until then)"
     },
     {
       "id": "photos.gallery",
@@ -625,7 +627,7 @@
         "google-vision"
       ],
       "retention": "Until the person deletes the photo.",
-      "onAccountDeletion": "deleted in every club, files included: the rows leave every read at once, the files are removed, then the rows (a failed file deletion is retried by the daily housekeeping job). A photo a child-safety report's evidence is about is kept, row and files, its caption replaced by the report it is kept for"
+      "onAccountDeletion": "deleted in every club on Luvallplay, files included: the rows leave every read at once, the files are removed, then the rows (a failed file deletion is retried by the daily housekeeping job in every club). A photo a child-safety report is about (that reason, or sealed evidence) is kept, row and files, its caption replaced by the report it is kept for"
     },
     {
       "id": "social.profile",
@@ -815,7 +817,7 @@
     {
       "id": "moderation.evidence",
       "data": "For a child-safety report only: a sealed copy of the reported words and the author's account id; the photo of a reported post, Gallery photo or profile picture",
-      "stored": "moderation_evidence (sealed under MODERATION_KEKS); player_photos row and files marked retained-evidence (a post's or a Gallery photo); a reported profile picture's file",
+      "stored": "moderation_evidence (sealed under MODERATION_KEKS); player_photos row and files marked retained-evidence (a post's or a Gallery photo); a reported profile picture's file (kept, its URL only inside the sealed evidence)",
       "storage": "sealed",
       "sources": [
         "packages/db/schema.ts",
@@ -1040,13 +1042,14 @@
     {
       "id": "club.attendance",
       "data": "Play days attended, absences given, casual-play nickname and level",
-      "stored": "attendance (email), player_absences (email), casual_play_profiles (email, nickname, tier), rr_results (mini-game name)",
+      "stored": "attendance (email), player_absences (email), casual_play_profiles (email, nickname, tier), rr_results (mini-game name), casual_play_sessions (state: a play day's board, by first names with a last initial when two share one, and ids derived from emails, not the addresses)",
       "storage": "plain",
       "sources": [
         "packages/db/schema.ts",
         "apps/web/lib/stats-db.ts",
         "apps/web/lib/casual-play-db.ts",
-        "apps/web/lib/account-data.ts"
+        "apps/web/lib/account-data.ts",
+        "apps/web/lib/housekeeping.ts"
       ],
       "collectedIn": [
         "app",
@@ -1067,7 +1070,7 @@
         "neon"
       ],
       "retention": "No end date in the code. [[OWNER]] decides a period.",
-      "onAccountDeletion": "attendance kept with the email address and rr_results with the mini-game name (the club's history and other players' results); player_absences and casual_play_profiles rows deleted in every club"
+      "onAccountDeletion": "kept: attendance with the email address, rr_results with the mini-game name, casual_play_sessions (a day's board) (the club's history and other players' results); player_absences: past ones deleted, future ones kept with the email until their day has passed (the kept membership's roster), then removed by the housekeeping job; casual_play_profiles deleted; in every club on Luvallplay"
     },
     {
       "id": "club.arena",
@@ -1181,7 +1184,7 @@
         "neon"
       ],
       "retention": "No end date in the code. [[OWNER]] decides.",
-      "onAccountDeletion": "kept, unlinked: player_id cleared in every club (the shared model was trained from these numbers; with no account named they say nothing about the person)"
+      "onAccountDeletion": "kept, unlinked: player_id cleared in every club on Luvallplay, and a labelling set's video name cleared (a file name can hold a name). The shared model was trained from these numbers; with no account named they say nothing about the person"
     },
     {
       "id": "vision.share-by-email",
@@ -1506,22 +1509,23 @@
       "apps/web/lib/arena-db.ts",
       "apps/web/lib/app-push.ts",
       "apps/web/lib/app-apple.ts",
-      "apps/web/app/api/cron/housekeeping/route.ts"
+      "apps/web/app/api/cron/housekeeping/route.ts",
+      "apps/web/lib/housekeeping.ts"
     ],
     "note": "Exactly what deletion does today (store launch U15 widened it). Change the code, then this list, the policy draft and both store sheets.",
     "deletes": [
       "players: email replaced by a placeholder; first_name, last_name, display_name, minigame_name, phone, phone_e164, phone_sealed, phone_index, phone_verified_at cleared; leaderboard_visible false; deleted_at set",
-      "players.avatar_url and the avatar file (the file is kept when a child-safety report's evidence is about it)",
+      "players.avatar_url, and the avatar file unless a child-safety report or another account refers to it; a file the store couldn't remove is recorded and retried by the housekeeping job once HOUSEKEEPING_APPLY=1",
       "player_sessions (signed out everywhere)",
       "auth_codes for the account's email, in any letter case",
-      "push_devices, push_prefs, notify_channels",
+      "push_devices; push_prefs and notify_channels (in the final pass, once the account row is scrubbed)",
       "player_events",
       "player_identities (Sign in with Apple), revoked at Apple",
       "Social: social_profiles, social_posts, social_comments and social_kudos (theirs and on their posts), social_follows and user_blocks both ways, social_club_bans of them, post and listing photos with their files (except evidence)",
       "content_reports they filed: reporter_id and details_sealed emptied; created_by and handled_by emptied where they were the admin",
-      "In every club (one transaction each, as that club's under TENANT_SCOPE=enforce): casual_play_profiles and player_absences (by account or email), player_blocks both ways, api_tokens, webhook_endpoints with their webhook_deliveries",
-      "In every club: Gallery photos (player_photos purpose gallery) with their files, except evidence. The rows leave every read in the club's transaction; the files are removed after it, then the rows; a file the store couldn't remove is retried by the daily housekeeping job",
-      "In every club, unlinked: wv_updates and wv_labels (player_id cleared, the numbers kept)",
+      "In every club on Luvallplay (one transaction each, as that club's under TENANT_SCOPE=enforce; every club is gone through even when one fails): casual_play_profiles and past-dated player_absences (the account's, and rows under its email that no other account is linked to), player_blocks both ways, api_tokens, webhook_endpoints with their webhook_deliveries",
+      "In every club: Gallery photos (player_photos purpose gallery) with their files, except those a child-safety report is about. The rows leave every read in the club's transaction; the files are removed after it, then the rows; a file the store couldn't remove is retried by the daily housekeeping job",
+      "In every club, unlinked: wv_updates and wv_labels (player_id cleared, wv_labels.video_name cleared, the numbers kept)",
       "Arena: active pairs ended, open and accepted challenges cancelled"
     ],
     "keeps": [
@@ -1538,8 +1542,12 @@
         "why": "Stripe's own records under its legal duties; not deleted at Stripe today"
       },
       {
-        "what": "attendance (with the email), rr_results (by mini-game name), Arena history, arena_match_stats, message_threads and messages",
+        "what": "attendance (with the email), rr_results (by mini-game name), casual_play_sessions (a day's board, by first names), Arena history, arena_match_stats, message_threads and messages",
         "why": "The club's history and other players' results"
+      },
+      {
+        "what": "future-dated player_absences, with the email, linked to the deleted account",
+        "why": "The membership stays (a payment record) and the roster matches absences to it by email: without them the person would be back on a play day they said they'd miss, taking a spot. The housekeeping rule deleted_account_absences removes each once its day has passed"
       },
       {
         "what": "wv_updates and wv_labels, with no account named",
@@ -1558,8 +1566,8 @@
         "why": "Safety decisions survive deletion"
       },
       {
-        "what": "moderation_evidence, and the photo (row and files) of a reported post or Gallery photo, or the file of a reported profile picture",
-        "why": "Child-safety evidence for the authorities"
+        "what": "moderation_evidence, the photo (row and files) of a reported post or Gallery photo, and the file of a reported profile picture; also a profile picture file another account still points at (after a merge)",
+        "why": "Child-safety evidence for the authorities; a picture that is another account's after a merge"
       },
       {
         "what": "Database history (Neon Free: 6 hours)",

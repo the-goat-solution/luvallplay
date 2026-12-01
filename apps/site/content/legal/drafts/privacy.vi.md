@@ -188,7 +188,7 @@ Ngoài Akahu, các nhà cung cấp trên đặt trụ sở ngoài New Zealand, n
 - Địa chỉ nhận thông báo đẩy.
 - Liên kết Đăng nhập bằng Apple, đồng thời thu hồi ở phía Apple.
 - Mọi thứ bạn đã làm trên bảng tin CLB: hồ sơ Social, bài đăng, bình luận, lượt khen, lượt theo dõi, lượt chặn (cả hai chiều), việc một CLB tắt quyền của bạn, và ảnh trong bài đăng cùng tệp ảnh.
-- Ở mọi CLB bạn tham gia: các lần vắng mặt, tên và trình độ khi chơi tự do, những người bạn đã ẩn và những người đã ẩn bạn, cùng các khoá ứng dụng kết nối và webhook.
+- Ở mọi CLB trên Luvallplay: các lần vắng mặt đã qua, tên và trình độ khi chơi tự do, những người bạn đã ẩn và những người đã ẩn bạn, cùng các khoá ứng dụng kết nối và webhook.
 - Các cặp Arena đang hoạt động và các thách đấu đang mở của bạn, được kết thúc hoặc huỷ.
 - Tên bạn và phần chi tiết bạn viết trong các báo cáo bạn đã gửi. Bản thân báo cáo vẫn nằm trong hàng chờ kiểm duyệt.
 
@@ -197,7 +197,8 @@ Những thứ sau vẫn được giữ, mỗi thứ kèm lý do:
 - **Bản thân hồ sơ tài khoản**, với số tài khoản, ngôn ngữ và mã khách hàng Stripe của bạn. Số tài khoản giữ cho các hồ sơ khác của CLB nhất quán. Mã Stripe giúp CLB đối chiếu một khoản hoàn tiền với các khoản bạn đã trả.
 - **Hồ sơ thanh toán**: gói hội viên, đặt chỗ, buổi chơi bổ sung, đơn hàng, quyên góp, đăng ký áo đấu và vé Vision, cùng tên, email và số điện thoại đã cung cấp lúc đó. Đây là hồ sơ thanh toán mà chúng tôi và CLB phải lưu.
 - **Hồ sơ khách hàng của bạn tại Stripe**, do Stripe giữ theo nghĩa vụ pháp lý của chính họ. Việc xoá tài khoản hiện không xoá hồ sơ này ở Stripe.
-- **Hồ sơ CLB**: lịch sử tham gia, kết quả đấu vòng tròn (theo tên mini-game), lịch sử Arena, số liệu trận đấu và tin nhắn trong hộp thư. Chúng là một phần lịch sử của CLB và kết quả của người chơi khác. Hồ sơ tham gia vẫn còn địa chỉ email của bạn.
+- **Hồ sơ CLB**: lịch sử tham gia, kết quả đấu vòng tròn (theo tên mini-game), bảng chơi tự do của từng ngày chơi (theo tên), lịch sử Arena, số liệu trận đấu và tin nhắn trong hộp thư. Chúng là một phần lịch sử của CLB và kết quả của người chơi khác. Hồ sơ tham gia vẫn còn địa chỉ email của bạn.
+- **Các lần vắng mặt bạn đã báo cho những ngày chơi sắp tới**, cùng địa chỉ email của bạn, cho đến khi từng ngày đó qua đi. Gói hội viên của bạn là hồ sơ thanh toán và vẫn được giữ, và danh sách người chơi của CLB dùng các thông tin này để nhường chỗ bạn đã báo không dùng cho người khác. Mỗi lần vắng mặt bị xoá khi ngày đó đã qua.
 - **Các con số "giúp huấn luyện AI" và bộ gắn nhãn Vision của bạn**, không còn gì cho biết chúng là của bạn. Đó là những con số mà bộ nhận diện quả cầu dùng chung đã được huấn luyện từ đó.
 - **Hồ sơ đã băm về các tin nhắn đã gửi**, dùng để giới hạn số mã một số điện thoại có thể yêu cầu. Chúng không chứa số điện thoại đọc được.
 - **Các hồ sơ CLB khác**: lý do bạn đưa ra khi huỷ gói hội viên và, nếu bạn từng là nhân sự CLB, vai trò của bạn và nhật ký quản trị. Đó là hồ sơ của CLB.
@@ -205,7 +206,7 @@ Những thứ sau vẫn được giữ, mỗi thứ kèm lý do:
 - **Bằng chứng được giữ cho một báo cáo về an toàn trẻ em**, kể cả ảnh hoặc ảnh hồ sơ bị báo cáo và tệp ảnh. Chúng tôi có thể cần nó cho cơ quan chức năng.
 - **Lịch sử cơ sở dữ liệu**, tối đa 6 giờ (xem "Chúng tôi giữ thông tin trong bao lâu").
 
-Nếu một tệp ảnh chưa xoá được ngay, ảnh được ẩn ngay lập tức và chúng tôi thử lại mỗi ngày cho đến khi tệp bị xoá.
+Nếu một tệp ảnh chưa xoá được ngay, ảnh được ẩn ngay lập tức và chúng tôi thử lại cho đến khi tệp bị xoá.
 
 Nếu bạn là chủ sở hữu duy nhất của một CLB, bạn sẽ được nhờ chỉ định người khác làm chủ sở hữu trước.
 

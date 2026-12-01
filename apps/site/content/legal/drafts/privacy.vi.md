@@ -180,31 +180,32 @@ Ngoài Akahu, các nhà cung cấp trên đặt trụ sở ngoài New Zealand, n
 
 Đây chính xác là những gì việc xoá tài khoản làm hiện nay. Nó xoá hoặc làm trống:
 
-- Trên hồ sơ tài khoản: email (thay bằng một địa chỉ giả), họ và tên, tên hiển thị, số điện thoại (cả hai bản lưu) và việc xác nhận số. Bạn được đưa ra khỏi bảng xếp hạng.
+- Trên hồ sơ tài khoản: email (thay bằng một địa chỉ giả), họ và tên, tên hiển thị, tên mini-game, số điện thoại (cả hai bản lưu) và việc xác nhận số. Bạn được đưa ra khỏi bảng xếp hạng.
 - Ảnh hồ sơ, kể cả tệp ảnh.
+- Ảnh trong thư viện của bạn, kể cả tệp ảnh.
 - Các phiên đăng nhập, nên bạn bị đăng xuất trên mọi thiết bị.
+- Hồ sơ yêu cầu mã đăng nhập, sự kiện trong ứng dụng và lựa chọn thông báo của bạn.
 - Địa chỉ nhận thông báo đẩy.
 - Liên kết Đăng nhập bằng Apple, đồng thời thu hồi ở phía Apple.
 - Mọi thứ bạn đã làm trên bảng tin CLB: hồ sơ Social, bài đăng, bình luận, lượt khen, lượt theo dõi, lượt chặn (cả hai chiều), việc một CLB tắt quyền của bạn, và ảnh trong bài đăng cùng tệp ảnh.
+- Ở mọi CLB bạn tham gia: các lần vắng mặt, tên và trình độ khi chơi tự do, những người bạn đã ẩn và những người đã ẩn bạn, cùng các khoá ứng dụng kết nối và webhook.
 - Các cặp Arena đang hoạt động và các thách đấu đang mở của bạn, được kết thúc hoặc huỷ.
 - Tên bạn và phần chi tiết bạn viết trong các báo cáo bạn đã gửi. Bản thân báo cáo vẫn nằm trong hàng chờ kiểm duyệt.
 
 Những thứ sau vẫn được giữ, mỗi thứ kèm lý do:
 
-- **Bản thân hồ sơ tài khoản**, với số tài khoản, ngôn ngữ, tên mini-game và mã khách hàng Stripe của bạn. Số tài khoản giữ cho các hồ sơ khác của CLB nhất quán. Tên mini-game và mã Stripe hiện chưa bị xoá khi xoá tài khoản.
+- **Bản thân hồ sơ tài khoản**, với số tài khoản, ngôn ngữ và mã khách hàng Stripe của bạn. Số tài khoản giữ cho các hồ sơ khác của CLB nhất quán. Mã Stripe giúp CLB đối chiếu một khoản hoàn tiền với các khoản bạn đã trả.
 - **Hồ sơ thanh toán**: gói hội viên, đặt chỗ, buổi chơi bổ sung, đơn hàng, quyên góp, đăng ký áo đấu và vé Vision, cùng tên, email và số điện thoại đã cung cấp lúc đó. Đây là hồ sơ thanh toán mà chúng tôi và CLB phải lưu.
 - **Hồ sơ khách hàng của bạn tại Stripe**, do Stripe giữ theo nghĩa vụ pháp lý của chính họ. Việc xoá tài khoản hiện không xoá hồ sơ này ở Stripe.
-- **Hồ sơ CLB**: lịch sử tham gia, vắng mặt, tên và trình độ khi chơi tự do, kết quả đấu vòng tròn (theo tên mini-game), lịch sử Arena, số liệu trận đấu và tin nhắn trong hộp thư. Chúng là một phần lịch sử của CLB và kết quả của người chơi khác. Hồ sơ tham gia, vắng mặt và chơi tự do vẫn còn địa chỉ email của bạn.
-- **Ảnh trong thư viện.** Ảnh bị ẩn khỏi thư viện, nhưng hiện chưa bị xoá khỏi cơ sở dữ liệu và kho ảnh, và địa chỉ của ảnh vẫn mở được với ai đã có sẵn địa chỉ đó.
-- **Hồ sơ đăng nhập**: mỗi lần yêu cầu mã đăng nhập giữ lại địa chỉ email của bạn (mã và địa chỉ IP chỉ ở dạng mã băm một chiều). Hiện chúng chưa bị xoá; một tác vụ dọn dẹp hằng ngày dự kiến sẽ xoá các hồ sơ cũ.
-- **Sự kiện trong ứng dụng, lựa chọn thông báo, các con số "giúp huấn luyện AI" và bộ gắn nhãn Vision, và các khoá ứng dụng kết nối** (không còn dùng được). Hiện chúng chưa bị xoá khi xoá tài khoản.
+- **Hồ sơ CLB**: lịch sử tham gia, kết quả đấu vòng tròn (theo tên mini-game), lịch sử Arena, số liệu trận đấu và tin nhắn trong hộp thư. Chúng là một phần lịch sử của CLB và kết quả của người chơi khác. Hồ sơ tham gia vẫn còn địa chỉ email của bạn.
+- **Các con số "giúp huấn luyện AI" và bộ gắn nhãn Vision của bạn**, không còn gì cho biết chúng là của bạn. Đó là những con số mà bộ nhận diện quả cầu dùng chung đã được huấn luyện từ đó.
 - **Hồ sơ đã băm về các tin nhắn đã gửi**, dùng để giới hạn số mã một số điện thoại có thể yêu cầu. Chúng không chứa số điện thoại đọc được.
 - **Các hồ sơ CLB khác**: lý do bạn đưa ra khi huỷ gói hội viên và, nếu bạn từng là nhân sự CLB, vai trò của bạn và nhật ký quản trị. Đó là hồ sơ của CLB.
 - **Hồ sơ kiểm duyệt.** Nếu bạn từng bị đình chỉ, một dấu vân tay đã xáo trộn của email và số điện thoại được giữ lại, để tài khoản mới dùng chúng vẫn bị đình chỉ. Không thể từ dấu vân tay đó suy ngược ra email hay số điện thoại của bạn.
-- **Bằng chứng được giữ cho một báo cáo về an toàn trẻ em**, kể cả ảnh bị báo cáo. Chúng tôi có thể cần nó cho cơ quan chức năng.
+- **Bằng chứng được giữ cho một báo cáo về an toàn trẻ em**, kể cả ảnh hoặc ảnh hồ sơ bị báo cáo và tệp ảnh. Chúng tôi có thể cần nó cho cơ quan chức năng.
 - **Lịch sử cơ sở dữ liệu**, tối đa 6 giờ (xem "Chúng tôi giữ thông tin trong bao lâu").
 
-Chúng tôi đang mở rộng việc xoá tài khoản để xoá thêm những mục ở trên. Chính sách này sẽ được cập nhật khi việc đó hoàn tất.
+Nếu một tệp ảnh chưa xoá được ngay, ảnh được ẩn ngay lập tức và chúng tôi thử lại mỗi ngày cho đến khi tệp bị xoá.
 
 Nếu bạn là chủ sở hữu duy nhất của một CLB, bạn sẽ được nhờ chỉ định người khác làm chủ sở hữu trước.
 

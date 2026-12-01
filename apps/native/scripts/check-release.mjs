@@ -11,8 +11,20 @@ import { existsSync, readFileSync } from "node:fs";
 import { readGoogleServices } from "./write-google-services.mjs";
 import { readGoogleServiceInfo } from "./write-google-service-info.mjs";
 import path from "node:path";
+import { testCrashProblems } from "./test-crash.mjs";
 
-const problems = [];
+// The one-off test-crash build is never a store build (scripts/test-crash.mjs): VITE_TEST_CRASH in the
+// environment fails this check unless --test-crash-build is given, and `--built-web` (run after
+// `pnpm --filter native web`) checks only that the built app has the test-crash code exactly when
+// --test-crash-build is given.
+const problems = testCrashProblems({ env: process.env, argv: process.argv, wwwDir: path.resolve(import.meta.dirname, "../www") });
+if (process.argv.includes("--built-web")) {
+  for (const p of problems) console.error(`✗ ${p}`);
+  if (problems.length) process.exit(1);
+  console.log(process.argv.includes("--test-crash-build") ? "Built app checked: it has the test-crash item (a test-crash build, never for the stores)." : "Built app checked: no test-crash code in it.");
+  process.exit(0);
+}
+if (process.argv.includes("--test-crash-build")) console.warn("! TEST-CRASH BUILD: never submit it to the stores.");
 const allowPlaceholderLinks = process.argv.includes("--allow-placeholder-links");
 const links = JSON.parse(readFileSync(path.resolve(import.meta.dirname, "../../app/public/.well-known/assetlinks.json"), "utf8"));
 const fingerprints = links.flatMap((l) => l.target?.sha256_cert_fingerprints ?? []);

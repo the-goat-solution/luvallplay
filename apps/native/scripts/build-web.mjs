@@ -28,6 +28,11 @@ for (const host of apiHosts) {
 }
 const testBuild = process.env.NATIVE_TEST_BUILD === "1";
 if (testBuild) console.log(`Test build: API ${apiBase}${apiHosts.length ? ` and ${apiHosts.join(", ")}` : ""}, with the TEST ribbon.`);
+// A one-off test-crash build (the workflows' test_crash option, NATIVE_TEST_CRASH=1): the app gets "Send a test
+// crash" in Settings → About. Always passed explicitly (empty otherwise), so nothing in the environment or a .env
+// file can turn it on by accident; `release:check --built-web` checks the result (scripts/test-crash.mjs).
+const testCrash = process.env.NATIVE_TEST_CRASH === "1";
+if (testCrash) console.log("TEST-CRASH BUILD: Settings → About has \"Send a test crash\". Never submit this build.");
 // Crash reports (SENTRY_DSN_APP, a repository variable): no DSN, no Sentry in the app.
 let sentryDsn = "";
 try {
@@ -55,6 +60,6 @@ console.log(push ? `Push notifications: on (${path.basename(pushFile)} found for
 const build = spawnSync("npx", ["vite", "build", "--outDir", out, "--emptyOutDir"], {
   cwd: appDir,
   stdio: "inherit",
-  env: { ...process.env, VITE_API_BASE: apiBase, VITE_API_HOSTS: apiHosts.join(","), VITE_TEST_BUILD: testBuild ? "1" : "", VITE_PUSH: push ? "1" : "", VITE_SENTRY_DSN: sentryDsn },
+  env: { ...process.env, VITE_API_BASE: apiBase, VITE_API_HOSTS: apiHosts.join(","), VITE_TEST_BUILD: testBuild ? "1" : "", VITE_TEST_CRASH: testCrash ? "1" : "",VITE_PUSH: push ? "1" : "", VITE_SENTRY_DSN: sentryDsn },
 });
 process.exit(build.status ?? 1);

@@ -4,7 +4,7 @@
 // signing out. Language is kept on the account too, so the website and the
 // club's emails follow. Still to come (they touch signing in): changing the
 // phone number (it needs text-message codes).
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { api, storage, store } from "../app.ts";
 import { takePushToken } from "../lib/native/push-device.ts";
@@ -110,6 +110,9 @@ export function SettingsSections() {
   );
 }
 
+// Only in a test-crash build (VITE_TEST_CRASH=1, never a store build): the replaced env check leaves the item and its code out of every other build.
+const TestCrash = import.meta.env.VITE_TEST_CRASH === "1" ? lazy(() => import("./settings/TestCrash.tsx")) : null;
+
 /** About: the legal and support pages (luvallplay.com, in the person's language), the rules where Social is on, and this build. */
 function AboutCard({ t, lang }: { t: ReturnType<typeof useT>; lang: "en" | "vi" }) {
   const urls = legalUrls(lang);
@@ -126,6 +129,11 @@ function AboutCard({ t, lang }: { t: ReturnType<typeof useT>; lang: "en" | "vi" 
           <OutsideLink href={urls.deleteAccount}>{t("about_delete")}</OutsideLink>
           <p className="muted small">{t("about_delete_hint")}</p>
         </li>
+        {TestCrash && (
+          <Suspense fallback={null}>
+            <TestCrash />
+          </Suspense>
+        )}
       </ul>
       <p className="muted small">{t("about_version", { version: BUILD_ID })}</p>
     </section>

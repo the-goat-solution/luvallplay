@@ -40,11 +40,13 @@ Luvallplay là công cụ các CLB thể thao dùng để quản lý hội viên
 - Nếu bạn dùng Đăng nhập bằng Apple trên iPhone: mã nhận dạng Apple dành cho bạn, cùng tên và email (hoặc địa chỉ "Ẩn email của tôi" của Apple) mà Apple chia sẻ với chúng tôi.
 - Ngôn ngữ của bạn, bạn có hiện trên bảng xếp hạng CLB hay không, và bạn muốn nhận những thông báo nào.
 - Ảnh hồ sơ, nếu bạn thêm.
+- Tên dùng trong mini-game, nếu CLB gắn một tên với tài khoản của bạn cho các trận đấu vòng tròn.
 
 **Hoạt động trong CLB**
 
 - Gói hội viên, lượt đặt chỗ buổi chơi và đơn hàng ở cửa hàng: bạn chọn gì, khi nào, giá bao nhiêu và đã thanh toán chưa, cùng tên, email và số điện thoại bạn đã cung cấp.
-- Những ngày chơi bạn đã tham gia và những lần vắng mặt bạn đã báo CLB.
+- Thông tin thẻ của bạn, khi bạn trả bằng thẻ. Bạn nhập thẻ vào biểu mẫu thanh toán của Stripe, chạy ngay trong ứng dụng. Stripe nhận thông tin thẻ, cùng thông tin về thiết bị của bạn và cách biểu mẫu được dùng, để chống gian lận. Chúng tôi không bao giờ thấy hay lưu số thẻ của bạn.
+- Những ngày chơi bạn đã tham gia, những lần vắng mặt bạn đã báo CLB, và tên cùng trình độ của bạn khi chơi tự do.
 - Thách đấu Arena, tỉ số và thứ hạng, và số liệu trận đấu bạn lưu từ Vision.
 - Tin nhắn giữa bạn và CLB trong hộp thư.
 - Ảnh bạn chia sẻ vào thư viện ảnh của CLB.
@@ -78,6 +80,20 @@ Vision đọc trận đấu từ camera điện thoại hoặc từ video bạn 
 - Địa chỉ IP của bạn, vốn đến nhà cung cấp lưu trữ của chúng tôi với mỗi yêu cầu. Để giới hạn tần suất và chặn thư rác, chúng tôi chỉ giữ mã băm một chiều của nó.
 - Báo cáo sự cố (crash), để chúng tôi sửa lỗi. Các báo cáo này đã được bỏ email, số điện thoại, mã truy cập và cookie, và không gắn với tài khoản của bạn.
 
+**Trang web và khu quản trị của CLB**
+
+Một CLB trên Luvallplay còn có trang web và khu quản trị. Những nơi này thu thập:
+
+- Danh sách chờ và yêu cầu mở ngày chơi: tên và email của bạn.
+- Đăng ký áo đấu: tên, email, số điện thoại, cỡ áo, tên và số in trên áo, cùng mã băm địa chỉ IP và một mã thiết bị để chặn đăng ký trùng.
+- Quyên góp: tên, email và số tiền, thanh toán qua Stripe.
+- Lý do bạn huỷ gói hội viên, nếu bạn cho chúng tôi biết.
+- Vé Vision mua trên trang web.
+- Ứng dụng kết nối: khoá truy cập (lưu dưới dạng mã băm một chiều) và địa chỉ webhook bạn tạo cho công cụ của mình.
+- Với nhân sự CLB: lời mời qua email, vai trò, và nhật ký những gì từng quản trị viên đã làm.
+- Tài chính CLB: các bút toán ghi tên người trả, giao dịch ngân hàng kèm tên và nội dung chuyển khoản từ kết nối ngân hàng của CLB, và ảnh biên nhận.
+- Juniors, ở CLB bật tính năng này: hồ sơ trẻ em gồm ngày sinh, người giám hộ và người liên hệ khẩn cấp, và một ghi chú về nhu cầu y tế của trẻ, lưu ở dạng mã hoá. Ứng dụng iPhone và Android chưa hiển thị Juniors.
+
 **Trang web luvallplay.com**
 
 Các biểu mẫu trên trang web (danh sách chờ, đặt lịch xem giới thiệu, mời một CLB, "báo cho tôi", liên hệ) thu thập những gì bạn nhập: email, tên, CLB, môn thể thao, thành phố, vai trò và lời nhắn, nội dung đồng ý bạn đã chấp thuận và ngôn ngữ bạn dùng. Chúng tôi nhờ bạn xác nhận email từ chính hộp thư của mình, và email nào trang web gửi cũng có link xoá thông tin chỉ bằng một lần bấm. Để chặn thư rác, biểu mẫu có một ô ẩn, có thể dùng Cloudflare Turnstile, và chúng tôi giữ mã băm một chiều có thêm muối của địa chỉ IP trong khoảng một ngày. Trang web không dùng cookie theo dõi hay quảng cáo. Một cookie tên "lang" nhớ ngôn ngữ của bạn trong một năm. Chúng tôi đếm lượt xem trang bằng Vercel Web Analytics, công cụ không dùng cookie và không lập hồ sơ về bạn.
@@ -85,8 +101,9 @@ Các biểu mẫu trên trang web (danh sách chờ, đặt lịch xem giới th
 ## Những gì chúng tôi không thu thập
 
 - Vị trí của bạn. Ứng dụng không xin quyền này.
-- Thông tin thẻ của bạn. Bạn nhập thẻ vào biểu mẫu bảo mật của Stripe, và thông tin thẻ không bao giờ đến máy chủ của chúng tôi.
-- Danh bạ, thông tin sức khoẻ, lịch sử duyệt web hay mã quảng cáo của bạn.
+- Số thẻ của bạn trên máy chủ của chúng tôi. Số thẻ chỉ đến Stripe (xem "Hoạt động trong CLB").
+- Thông tin sức khoẻ trong ứng dụng iPhone và Android. Chỉ Juniors, trên trang web của CLB, giữ ghi chú y tế của trẻ (xem "Trang web và khu quản trị của CLB").
+- Danh bạ, lịch sử duyệt web hay mã quảng cáo của bạn.
 - Tin nhắn riêng giữa người chơi với nhau. Bảng tin CLB không có tính năng này.
 
 ## Vì sao chúng tôi dùng thông tin
@@ -112,14 +129,14 @@ Chúng tôi không bán thông tin của bạn, không dùng để quảng cáo,
 
 ## Nhà cung cấp dịch vụ
 
-Những công ty sau xử lý thông tin cho chúng tôi, theo hợp đồng, để vận hành Luvallplay. Họ không được dùng thông tin vào mục đích riêng.
+Những công ty sau xử lý thông tin để cung cấp dịch vụ của họ cho Luvallplay. Một số công ty còn dùng những gì nhận được vào mục đích riêng, theo điều khoản của chính họ; họ được nêu tên sau danh sách.
 
 - **Vercel:** lưu trữ các ứng dụng, trang web và máy chủ của chúng tôi, lưu ảnh và tệp, giữ nhật ký truy cập ngắn hạn, và đếm lượt xem trang web.
 - **Neon:** cơ sở dữ liệu của chúng tôi, đặt tại Sydney, Úc.
 - **Stripe:** thanh toán bằng thẻ cho gói hội viên, phí buổi chơi và đơn hàng ở cửa hàng.
 - **Firebase Cloud Messaging** (Google): gửi thông báo đẩy.
 - **Google Identity Platform:** gửi mã đăng nhập qua tin nhắn, kèm Google reCAPTCHA để chống lạm dụng.
-- **Google Cloud Vision:** kiểm tra ảnh tải lên xem có hình ảnh không an toàn hay không, trước khi ảnh được hiển thị, khi tính năng kiểm tra này được bật.
+- **Google Cloud Vision:** khi chúng tôi bật tính năng kiểm tra này, kiểm tra ảnh trong thư viện và trên bảng tin CLB xem có hình ảnh không an toàn hay không, trước khi ảnh được hiển thị. Ảnh hồ sơ không được kiểm tra.
 - **Google Cloud Storage:** cung cấp tệp mà Vision tải về để chạy trên điện thoại của bạn. Họ chỉ thấy yêu cầu tải về, không gì khác.
 - **Resend:** gửi email của chúng tôi.
 - **Sanity:** giữ các trang của trang web. Không giữ thông tin nào về bạn.
@@ -127,6 +144,8 @@ Những công ty sau xử lý thông tin cho chúng tôi, theo hợp đồng, đ
 - **Apple:** Đăng nhập bằng Apple, nếu bạn dùng.
 - **Akahu:** dịch vụ kết nối tài khoản ngân hàng ở New Zealand, giúp CLB đối chiếu các khoản chuyển khoản với sổ sách. Họ thấy tên và nội dung của các khoản chuyển vào tài khoản của CLB.
 - **Sentry:** báo cáo sự cố và lỗi.
+
+Các ngoại lệ: **Stripe** còn tự chịu trách nhiệm về những gì họ cần để chống gian lận và tuân thủ luật tài chính, theo chính sách quyền riêng tư của họ. **Cloudflare Turnstile** và **Google reCAPTCHA** dùng các tín hiệu thu được để cải thiện việc phát hiện công cụ tự động của chính họ. **Apple** xử lý Đăng nhập bằng Apple theo điều khoản và chính sách quyền riêng tư của Apple.
 
 ## Thông tin được gửi ra nước ngoài
 
@@ -143,6 +162,7 @@ Ngoài Akahu, các nhà cung cấp trên đặt trụ sở ngoài New Zealand, n
 - **Hồ sơ CLB** (lịch sử tham gia, kết quả Arena, số liệu trận đấu, tin nhắn trong hộp thư, ảnh trong thư viện): [[OWNER: thời hạn lưu hồ sơ CLB; hiện chưa có gì tự động xoá chúng]].
 - **Hồ sơ kiểm duyệt và các lần đình chỉ:** được giữ để các quyết định về an toàn vẫn có hiệu lực, kể cả sau khi tài khoản bị xoá. [[OWNER: thời hạn lưu, cùng luật sư]].
 - **Bằng chứng cho một báo cáo về an toàn trẻ em:** giữ cho đến khi cơ quan chức năng có đủ những gì họ cần. [[OWNER: thời hạn lưu, cùng luật sư]].
+- **Hồ sơ trên trang web và khu quản trị của CLB** (danh sách chờ, yêu cầu mở ngày chơi, đăng ký áo đấu, quyên góp, lý do huỷ hội viên, vé Vision, hồ sơ nhân sự và tài chính của CLB, Juniors): [[OWNER: thời hạn lưu; hiện chưa có gì tự động xoá chúng]].
 - **Thông tin từ biểu mẫu trên trang web:** đăng ký chưa xác nhận bị xoá sau 30 ngày. Thông tin đã xác nhận được giữ đến khi bạn yêu cầu xoá. [[OWNER: xác nhận giới hạn 24 tháng và xây tác vụ dọn dẹp cho nó, hoặc bỏ giới hạn này]].
 - **Mã băm địa chỉ IP** dùng để giới hạn tần suất: khoảng một ngày.
 - **Nhật ký máy chủ:** [[OWNER: thời hạn Vercel giữ nhật ký trên gói chúng tôi dùng]].
@@ -158,13 +178,33 @@ Ngoài Akahu, các nhà cung cấp trên đặt trụ sở ngoài New Zealand, n
 
 **Trên web:** đăng nhập vào trang web của CLB, mở **Cài đặt** trong hồ sơ và dùng mục **Quyền riêng tư**, nơi có đúng hai nút đó. Hoặc dùng trang xoá tài khoản của chúng tôi tại [luvallplay.com/delete-account](/delete-account), không cần ứng dụng.
 
-Khi bạn xoá tài khoản, chúng tôi xoá hoặc làm trống tên, email, số điện thoại, tên hiển thị, ảnh hồ sơ, các phiên đăng nhập, địa chỉ nhận thông báo đẩy, liên kết Đăng nhập bằng Apple, và mọi thứ bạn đã làm trên bảng tin CLB. Những thứ sau vẫn được giữ, vì các lý do ở trên:
+Đây chính xác là những gì việc xoá tài khoản làm hiện nay. Nó xoá hoặc làm trống:
 
-- Hồ sơ thanh toán, cùng tên, email và số điện thoại đã cung cấp lúc đó.
-- Hồ sơ CLB về việc chơi của bạn: lịch sử tham gia, kết quả Arena, số liệu trận đấu, tin nhắn trong hộp thư và ảnh trong thư viện (không còn hiển thị trong thư viện). Hồ sơ tham gia vẫn còn địa chỉ email bạn đã dùng. [[OWNER: quyết định việc xoá tài khoản có nên xoá những hồ sơ này, hoặc email trong đó, hay không]].
-- Các báo cáo bạn đã gửi, đã bỏ tên bạn và phần chi tiết bạn viết.
-- Hồ sơ kiểm duyệt. Nếu bạn từng bị đình chỉ, một dấu vân tay đã xáo trộn của email và số điện thoại được giữ lại, để tài khoản mới dùng chúng vẫn bị đình chỉ. Không thể từ dấu vân tay đó suy ngược ra email hay số điện thoại của bạn.
-- Bằng chứng được giữ cho một báo cáo về an toàn trẻ em.
+- Trên hồ sơ tài khoản: email (thay bằng một địa chỉ giả), họ và tên, tên hiển thị, số điện thoại (cả hai bản lưu) và việc xác nhận số. Bạn được đưa ra khỏi bảng xếp hạng.
+- Ảnh hồ sơ, kể cả tệp ảnh.
+- Các phiên đăng nhập, nên bạn bị đăng xuất trên mọi thiết bị.
+- Địa chỉ nhận thông báo đẩy.
+- Liên kết Đăng nhập bằng Apple, đồng thời thu hồi ở phía Apple.
+- Mọi thứ bạn đã làm trên bảng tin CLB: hồ sơ Social, bài đăng, bình luận, lượt khen, lượt theo dõi, lượt chặn (cả hai chiều), việc một CLB tắt quyền của bạn, và ảnh trong bài đăng cùng tệp ảnh.
+- Các cặp Arena đang hoạt động và các thách đấu đang mở của bạn, được kết thúc hoặc huỷ.
+- Tên bạn và phần chi tiết bạn viết trong các báo cáo bạn đã gửi. Bản thân báo cáo vẫn nằm trong hàng chờ kiểm duyệt.
+
+Những thứ sau vẫn được giữ, mỗi thứ kèm lý do:
+
+- **Bản thân hồ sơ tài khoản**, với số tài khoản, ngôn ngữ, tên mini-game và mã khách hàng Stripe của bạn. Số tài khoản giữ cho các hồ sơ khác của CLB nhất quán. Tên mini-game và mã Stripe hiện chưa bị xoá khi xoá tài khoản.
+- **Hồ sơ thanh toán**: gói hội viên, đặt chỗ, buổi chơi bổ sung, đơn hàng, quyên góp, đăng ký áo đấu và vé Vision, cùng tên, email và số điện thoại đã cung cấp lúc đó. Đây là hồ sơ thanh toán mà chúng tôi và CLB phải lưu.
+- **Hồ sơ khách hàng của bạn tại Stripe**, do Stripe giữ theo nghĩa vụ pháp lý của chính họ. Việc xoá tài khoản hiện không xoá hồ sơ này ở Stripe.
+- **Hồ sơ CLB**: lịch sử tham gia, vắng mặt, tên và trình độ khi chơi tự do, kết quả đấu vòng tròn (theo tên mini-game), lịch sử Arena, số liệu trận đấu và tin nhắn trong hộp thư. Chúng là một phần lịch sử của CLB và kết quả của người chơi khác. Hồ sơ tham gia, vắng mặt và chơi tự do vẫn còn địa chỉ email của bạn.
+- **Ảnh trong thư viện.** Ảnh bị ẩn khỏi thư viện, nhưng hiện chưa bị xoá khỏi cơ sở dữ liệu và kho ảnh, và địa chỉ của ảnh vẫn mở được với ai đã có sẵn địa chỉ đó.
+- **Hồ sơ đăng nhập**: mỗi lần yêu cầu mã đăng nhập giữ lại địa chỉ email của bạn (mã và địa chỉ IP chỉ ở dạng mã băm một chiều). Hiện chúng chưa bị xoá; một tác vụ dọn dẹp hằng ngày dự kiến sẽ xoá các hồ sơ cũ.
+- **Sự kiện trong ứng dụng, lựa chọn thông báo, các con số "giúp huấn luyện AI" và bộ gắn nhãn Vision, và các khoá ứng dụng kết nối** (không còn dùng được). Hiện chúng chưa bị xoá khi xoá tài khoản.
+- **Hồ sơ đã băm về các tin nhắn đã gửi**, dùng để giới hạn số mã một số điện thoại có thể yêu cầu. Chúng không chứa số điện thoại đọc được.
+- **Các hồ sơ CLB khác**: lý do bạn đưa ra khi huỷ gói hội viên và, nếu bạn từng là nhân sự CLB, vai trò của bạn và nhật ký quản trị. Đó là hồ sơ của CLB.
+- **Hồ sơ kiểm duyệt.** Nếu bạn từng bị đình chỉ, một dấu vân tay đã xáo trộn của email và số điện thoại được giữ lại, để tài khoản mới dùng chúng vẫn bị đình chỉ. Không thể từ dấu vân tay đó suy ngược ra email hay số điện thoại của bạn.
+- **Bằng chứng được giữ cho một báo cáo về an toàn trẻ em**, kể cả ảnh bị báo cáo. Chúng tôi có thể cần nó cho cơ quan chức năng.
+- **Lịch sử cơ sở dữ liệu**, tối đa 6 giờ (xem "Chúng tôi giữ thông tin trong bao lâu").
+
+Chúng tôi đang mở rộng việc xoá tài khoản để xoá thêm những mục ở trên. Chính sách này sẽ được cập nhật khi việc đó hoàn tất.
 
 Nếu bạn là chủ sở hữu duy nhất của một CLB, bạn sẽ được nhờ chỉ định người khác làm chủ sở hữu trước.
 

@@ -46,7 +46,7 @@ Quản trị viên CLB thấy được những thông tin họ cần để vận
 
 ## Vision
 
-Vision đọc trận đấu từ camera điện thoại hoặc từ video, ngay trên điện thoại của bạn. Số liệu của Vision là ước tính: xin đừng dựa vào chúng cho việc gì quan trọng, chẳng hạn một tỉ số đang tranh chấp. Vision miễn phí trong các ứng dụng Luvallplay đến hết ngày 31 tháng 3 năm 2027.
+Vision đọc trận đấu từ camera điện thoại hoặc từ video, ngay trên điện thoại của bạn. Số liệu của Vision là ước tính: xin đừng dựa vào chúng cho việc gì quan trọng, chẳng hạn một tỉ số đang tranh chấp. Vision miễn phí trong ứng dụng iPhone và Android đến hết ngày 31 tháng 3 năm 2027.
 
 ## Bảng tin CLB và quy tắc cộng đồng
 
@@ -84,7 +84,7 @@ Luvallplay đang ở giai đoạn dùng thử sớm, và các tính năng sẽ t
 
 ## App Store và Google Play
 
-Nếu bạn tải ứng dụng từ App Store của Apple hoặc Google Play, các điều khoản này là giữa bạn và chúng tôi, không phải với Apple hay Google. Apple và Google không chịu trách nhiệm về ứng dụng hay việc hỗ trợ ứng dụng, và không đưa ra bảo đảm nào cho ứng dụng. Nếu ứng dụng không đáp ứng những gì pháp luật yêu cầu, bạn có thể báo cho Apple, và Apple có thể hoàn lại số tiền bạn đã trả cho Apple (ứng dụng này miễn phí). Mọi khiếu nại về ứng dụng, kể cả về trách nhiệm sản phẩm, luật bảo vệ người tiêu dùng hay sở hữu trí tuệ, do chúng tôi giải quyết, không phải Apple. Apple và các công ty con của Apple, với tư cách bên thứ ba, có thể yêu cầu bạn tuân thủ các điều khoản này. Điều khoản sử dụng của chính kho ứng dụng cũng được áp dụng.
+Nếu bạn tải ứng dụng từ App Store của Apple, giấy phép tiêu chuẩn của Apple cho ứng dụng, [Thoả thuận cấp phép người dùng cuối cho ứng dụng (Licensed Application End User License Agreement)](https://www.apple.com/legal/internet-services/itunes/dev/stdeula/), áp dụng cho việc bạn dùng ứng dụng, cùng với các điều khoản này. Nếu bạn tải từ Google Play, điều khoản dịch vụ của Google Play cũng được áp dụng. Các điều khoản này là giữa bạn và chúng tôi, không phải với Apple hay Google. Apple và Google không chịu trách nhiệm về ứng dụng hay việc hỗ trợ ứng dụng, và mọi khiếu nại về ứng dụng do chúng tôi giải quyết, không phải họ.
 
 ## Sở hữu trí tuệ
 

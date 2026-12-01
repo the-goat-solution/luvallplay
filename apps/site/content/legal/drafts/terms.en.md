@@ -46,7 +46,7 @@ Your club's admins can see the information they need to run the club. Our [priva
 
 ## Vision
 
-Vision reads a match from your phone's camera or a video, on your phone. Its statistics are an estimate: please don't rely on them for anything important, such as a disputed score. Vision is free in the Luvallplay apps until 31 March 2027.
+Vision reads a match from your phone's camera or a video, on your phone. Its statistics are an estimate: please don't rely on them for anything important, such as a disputed score. Vision is free in the iPhone and Android apps until 31 March 2027.
 
 ## The club feed and community rules
 
@@ -84,7 +84,7 @@ Luvallplay is in early access, and features change. Some features on the website
 
 ## The App Store and Google Play
 
-If you got the app from Apple's App Store or Google Play, these terms are between you and us, not Apple or Google. Apple and Google aren't responsible for the app or its support, and give no warranty for it. If the app doesn't do what the law says it must, you may tell Apple, which may refund the price you paid to Apple (the app is free). Any claim about the app, including product liability, consumer law or intellectual property claims, is ours to deal with, not Apple's. Apple and its subsidiaries can enforce these terms against you as a third party. The store's own terms of use also apply.
+If you got the app from Apple's App Store, Apple's standard licence for apps, the [Licensed Application End User License Agreement](https://www.apple.com/legal/internet-services/itunes/dev/stdeula/), applies to your use of the app, together with these terms. If you got it from Google Play, Google Play's terms of service also apply. These terms are between you and us, not Apple or Google. Apple and Google aren't responsible for the app or its support, and any claim about the app is ours to deal with, not theirs.
 
 ## Intellectual property
 

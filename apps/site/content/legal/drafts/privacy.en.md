@@ -40,11 +40,13 @@ Luvallplay is a tool that sports clubs use to run memberships, play days, bookin
 - If you use Sign in with Apple on iPhone: Apple's id for you, and the name and email (or Apple's "Hide My Email" address) Apple shares with us.
 - Your language, whether you appear on the club leaderboard, and which notifications you want.
 - A profile picture, if you add one.
+- A mini-game name, if your club links one to your account for its round-robin games.
 
 **Your club activity**
 
 - Memberships, session bookings and shop orders: what you chose, when, the price and whether it's paid, with the name, email and phone you gave.
-- Play days you attended and absences you told the club about.
+- Your card details, when you pay by card. You type them into Stripe's payment form, which runs inside the app. Stripe receives them, together with information about your device and how the form is used, which it uses to prevent fraud. We never see or store your card number.
+- Play days you attended, absences you told the club about, and your casual-play name and level.
 - Arena challenges, scores and ranks, and match statistics you save from Vision.
 - Messages between you and your club in the inbox.
 - Photos you share to the club gallery.
@@ -78,6 +80,20 @@ Vision reads a match from your phone's camera or from a video you choose. It doe
 - Your IP address, which reaches our hosting provider with every request. For rate limits and spam checks we keep only a one-way hash of it.
 - Crash reports, so we can fix problems. They have your email, phone, tokens and cookies removed, and aren't linked to your account.
 
+**Club websites and club admin**
+
+A club on Luvallplay also has a website and an admin area. They collect:
+
+- Waitlists and play-day requests: your name and email.
+- Jersey registration: your name, email, phone, size, and the name and number to print, with a hashed IP address and a device id to stop duplicate registrations.
+- Donations: your name, email and the amount, paid through Stripe.
+- Why you cancelled a membership, if you tell us.
+- Vision passes bought on the website.
+- Connected apps: access keys (stored as a one-way hash) and webhook addresses you create for your own tools.
+- For club staff: invitations by email, roles, and a log of what each admin did.
+- Club finance: ledger entries naming who paid, bank transactions with names and references from the club's bank feed, and receipt images.
+- Juniors, where a club turns it on: children's profiles with their date of birth, their guardians and emergency contacts, and a note about a child's medical needs, stored encrypted. The iPhone and Android apps don't show Juniors yet.
+
 **The website, luvallplay.com**
 
 The website's forms (the waitlist, booking a walkthrough, inviting a club, "notify me", contact) collect what you type: your email, name, club, sport, city, role and message, the consent you gave and the language you used. We ask you to confirm your email from your own inbox, and every email the website sends has a one-click link to remove your details. To stop spam, forms have a hidden field, may use Cloudflare Turnstile, and we keep a salted one-way hash of your IP address for about a day. The website uses no tracking or advertising cookies. One cookie, "lang", remembers your language for a year. We count page views with Vercel Web Analytics, which uses no cookies and doesn't build a profile of you.
@@ -85,8 +101,9 @@ The website's forms (the waitlist, booking a walkthrough, inviting a club, "noti
 ## What we don't collect
 
 - Your location. The app doesn't ask for it.
-- Your card details. You type them into Stripe's secure form, and they never reach our servers.
-- Your contacts, health information, browsing history or advertising id.
+- Your card number on our own servers. It goes to Stripe only (see "Your club activity").
+- Health information in the iPhone and Android apps. Only Juniors, on a club's website, keeps a child's medical note (see "Club websites and club admin").
+- Your contacts, browsing history or advertising id.
 - Private messages between players. The club feed has none.
 
 ## Why we use it
@@ -112,14 +129,14 @@ We don't sell your information, we don't use it for advertising, and we don't us
 
 ## Service providers
 
-These companies process information for us, under contract, to run Luvallplay. They may not use it for their own purposes.
+These companies process information to provide their service to Luvallplay. Some of them also use what they receive for their own purposes, under their own terms; they are named after the list.
 
 - **Vercel:** hosts the apps, the website and our server, stores photos and files, keeps short request logs, and counts website page views.
 - **Neon:** our database, in Sydney, Australia.
 - **Stripe:** card payments for memberships, session fees and shop orders.
 - **Firebase Cloud Messaging** (Google): delivers push notifications.
 - **Google Identity Platform:** sends sign-in codes by text message, with Google reCAPTCHA to stop abuse.
-- **Google Cloud Vision:** checks uploaded photos for unsafe images before they are shown, when this check is switched on.
+- **Google Cloud Vision:** when we switch this check on, checks gallery and club feed photos for unsafe images before they are shown. Profile pictures aren't checked.
 - **Google Cloud Storage:** serves the file Vision downloads to run on your phone. It sees the download request, nothing else.
 - **Resend:** sends our emails.
 - **Sanity:** holds the website's pages. It holds no information about you.
@@ -127,6 +144,8 @@ These companies process information for us, under contract, to run Luvallplay. T
 - **Apple:** Sign in with Apple, if you use it.
 - **Akahu:** a New Zealand bank feed that lets a club match bank transfers to its records. It sees the names and references on transfers to the club's account.
 - **Sentry:** crash and error reports.
+
+The exceptions: **Stripe** is also responsible in its own right for what it needs to prevent fraud and meet financial laws, under its own privacy policy. **Cloudflare Turnstile** and **Google reCAPTCHA** use the signals they collect to improve their own bot detection. **Apple** handles Sign in with Apple under its own terms and privacy policy.
 
 ## Information sent overseas
 
@@ -143,6 +162,7 @@ Apart from Akahu, these providers are based outside New Zealand, and your inform
 - **Club records** (attendance, Arena results, match statistics, inbox messages, gallery photos): [[OWNER: the retention period for club records; nothing deletes them on a timer today]].
 - **Moderation records and suspensions:** kept so that safety decisions still hold, including after an account is deleted. [[OWNER: the retention period, with counsel]].
 - **Evidence for a child-safety report:** kept until the authorities have what they need. [[OWNER: the retention period, with counsel]].
+- **Club website and admin records** (waitlists, play-day requests, jersey registrations, donations, cancellation reasons, Vision passes, club staff and finance records, Juniors): [[OWNER: the retention periods; nothing deletes them on a timer today]].
 - **Website form details:** unconfirmed sign-ups are deleted after 30 days. Confirmed details are kept until you ask us to remove them. [[OWNER: confirm the 24-month limit and build its clean-up, or drop it]].
 - **Hashed IP addresses** for rate limits: about a day.
 - **Hosting logs:** [[OWNER: Vercel's log retention on our plan]].
@@ -158,13 +178,33 @@ Apart from Akahu, these providers are based outside New Zealand, and your inform
 
 **On the web:** sign in to your club's website, open your profile's **Settings** and use the **Privacy** section, which has the same two buttons. Or use our account deletion page at [luvallplay.com/delete-account](/delete-account), which works without the app.
 
-When you delete your account, we delete or empty your name, email, phone, display name, profile picture, sessions, push addresses, the link to Sign in with Apple, and everything you did in the club feed. These stay, for the reasons above:
+This is exactly what deleting your account does today. It deletes or empties:
 
-- Payment records, with the name, email and phone given at the time.
-- Club records about your play: attendance, Arena results, match statistics, inbox messages and gallery photos (no longer shown in the gallery). Attendance records still hold the email address you used. [[OWNER: decide whether deleting an account should remove these, or the email in them]].
-- Reports you made, with your name and the details you wrote removed.
-- Moderation records. If you were suspended, a scrambled fingerprint of your email and phone is kept so a new account with them stays suspended. It can't be turned back into your email or phone.
-- Evidence kept for a child-safety report.
+- On your account record: your email (replaced by a placeholder), first and last name, display name, phone number (both stored copies) and its confirmation. You're taken off the leaderboard.
+- Your profile picture, file included.
+- Your sessions, so you're signed out everywhere.
+- Your push addresses.
+- The link to Sign in with Apple, which is also revoked at Apple.
+- Everything you did in the club feed: your Social profile, posts, comments, kudos, follows, blocks (both ways), a club's switch-off of you, and your post photos with their files.
+- Your active Arena pairs and your open challenges, which are ended or cancelled.
+- Your name and the details you wrote in reports you made. The report itself stays in the moderation queue.
+
+These stay, each for the reason given:
+
+- **The account record itself**, with its number, your language, your mini-game name and your Stripe customer number. The number keeps the club's other records consistent. The mini-game name and Stripe number aren't removed by deletion today.
+- **Payment records**: memberships, bookings, session fill-ins, shop orders, donations, jersey registrations and Vision passes, with the name, email and phone given at the time. These are payment records that we and your club must keep.
+- **Your customer record at Stripe**, which Stripe keeps under its own legal duties. Deleting your account doesn't delete it at Stripe today.
+- **Club records**: attendance, absences, casual-play name and level, round-robin results (by mini-game name), Arena history, match statistics and inbox messages. They are part of the club's history and of other players' results. Attendance, absences and casual-play records still hold your email address.
+- **Gallery photos.** They are hidden from the gallery, but the rows and files are not removed today, and a photo's address still opens for anyone who already has it.
+- **Sign-in records**: each sign-in code request keeps your email address (the code and your IP address only as one-way hashes). They aren't removed today; a planned daily clean-up will remove old ones.
+- **App events, your notification choices, your Vision "help train the AI" numbers and labelling sets, and any connected-app keys** (which stop working). These aren't removed by deletion today.
+- **Hashed records of texts sent**, which limit how many codes a number can ask for. They hold no readable phone number.
+- **Other club records**: reasons you gave for cancelling a membership and, if you were club staff, your roles and the admin log. They are the club's records.
+- **Moderation records.** If you were suspended, a scrambled fingerprint of your email and phone is kept so a new account with them stays suspended. It can't be turned back into your email or phone.
+- **Evidence kept for a child-safety report**, including a reported photo. We may need it for the authorities.
+- **The database history**, for up to 6 hours (see "How long we keep it").
+
+We're widening account deletion to remove more of the items above. This policy will change when it does.
 
 If you're the only owner of a club, you'll be asked to make someone else an owner first.
 

@@ -3,13 +3,20 @@
 // in both languages, the policy gives the support and safety contacts and
 // the in-app path to download or delete your data (with the app's own button
 // names), and each notice is dated the same in both languages.
+//
+// The new notices are drafts until the owner approves them (D4). They live in
+// content/legal/drafts/, which nothing routes (scripts/build-seed.ts reads
+// only content/legal/<slug>.<lang>.md), so merging never publishes them. On
+// approval they move up one folder, replacing the live files.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { parseFrontmatter } from "../lib/markdown.ts";
+import { readFileSync, readdirSync } from "node:fs";
+import { markdownToBlocks, parseFrontmatter } from "../lib/markdown.ts";
+import { LEGAL_SLUGS } from "../lib/site.ts";
+import type { Doc, LegalPage } from "../lib/types.ts";
 
 const read = (file: string) => readFileSync(new URL(file, import.meta.url), "utf8");
-const legal = (slug: string, lang: "en" | "vi") => parseFrontmatter(read(`../content/legal/${slug}.${lang}.md`));
+const legal = (slug: string, lang: "en" | "vi") => parseFrontmatter(read(`../content/legal/drafts/${slug}.${lang}.md`));
 const map = JSON.parse(read("../../../docs/store/data-map.json")) as { processors: { id: string; name: string }[] };
 
 const LANGS = ["en", "vi"] as const;
@@ -63,4 +70,27 @@ test("the privacy policy gives the contacts, the regulator and both ways to down
   }
   assert.match(legal("privacy", "en").body, /Privacy Act 2020/);
   assert.match(legal("privacy", "en").body, /Privacy Commissioner/);
+});
+
+test("no published notice holds an unresolved [[OWNER: …]] placeholder, and the drafts are not routed", () => {
+  const routed = readdirSync(new URL("../content/legal/", import.meta.url)).filter((f) => f.endsWith(".md"));
+  assert.ok(routed.length >= LEGAL_SLUGS.length * 2);
+  for (const file of routed) assert.ok(!read(`../content/legal/${file}`).includes("[[OWNER"), `content/legal/${file} has an [[OWNER placeholder: it would be published`);
+  // What the site really serves: the seeded legal pages.
+  const docs = JSON.parse(read("../content/generated/seed.json")) as Doc[];
+  const pages = docs.filter((d): d is LegalPage => d._type === "legalPage");
+  assert.deepEqual(pages.map((p) => p.slug).sort(), [...LEGAL_SLUGS].sort());
+  for (const p of pages) assert.ok(!JSON.stringify(p).includes("[[OWNER"), `${p.slug}: a published page has an [[OWNER placeholder`);
+  for (const p of pages) assert.ok(!JSON.stringify(p).includes("DRAFT"), `${p.slug}: a draft is published`);
+});
+
+test("the drafts say they are drafts", () => {
+  for (const slug of ["privacy", "terms"]) {
+    for (const lang of LANGS) assert.match(legal(slug, lang).data.status ?? "", /DRAFT|BẢN NHÁP/, `drafts/${slug}.${lang}.md`);
+  }
+});
+
+test("each draft has the same structure in both languages (the completeness test covers only routed pages)", () => {
+  const shape = (slug: string, lang: "en" | "vi") => markdownToBlocks(legal(slug, lang).body).map((b) => `${b.style}${b.listItem ?? ""}`);
+  for (const slug of ["privacy", "terms"]) assert.deepEqual(shape(slug, "vi"), shape(slug, "en"), `drafts/${slug}: en and vi differ in structure`);
 });

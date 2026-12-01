@@ -274,9 +274,13 @@ public final class NavPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarControllerDel
         let hideTabs = !config.visible || config.focus || config.tabs.isEmpty
         if #available(iOS 18.0, *) {
             if tabs.isTabBarHidden != hideTabs {
-                tabs.setTabBarHidden(hideTabs, animated: tabs.view.window != nil)
-                // The safe area settles when the bar has moved: report it again then.
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.publishIfChanged() }
+                // At once, not animated: the bar's room is the page's safe area, and an animated bar would narrow (or
+                // widen) the page over a third of a second, re-wrapping its text as it went. The page fades in once the
+                // room is settled (Shell.tsx), so the change is seen once, at its final size.
+                tabs.setTabBarHidden(hideTabs, animated: false)
+                // Report the new room as soon as the layout has run (and once more, in case it ran late).
+                DispatchQueue.main.async { [weak self] in self?.publishIfChanged() }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in self?.publishIfChanged() }
             }
         } else {
             tabs.tabBar.isHidden = hideTabs

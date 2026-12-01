@@ -71,7 +71,7 @@ body:has([data-stage][data-theme="light"]) { background: var(--stage-deep); }
 }
 .stage-hero h1 {
   font-family: var(--font-display); font-weight: 800; text-transform: uppercase; letter-spacing: 0;
-  font-size: 2.25rem; line-height: 0.92; color: var(--ink); hyphens: auto;
+  font-size: 2.25rem; line-height: 0.92; color: var(--ink); hyphens: manual;
   text-shadow: 0 0.25rem 1.5rem color-mix(in oklab, var(--flood) 30%, transparent);
 }
 /* One scale with the other pages' titles: a step up on a wider window, never a poster. */
@@ -525,6 +525,12 @@ body:has([data-stage][data-theme="light"]) { background: var(--stage-deep); }
    the step is in px so text set to 200% still doubles. */
 .stage-hero h1 { text-wrap: balance; }
 .stage-hero-big h1 { font-size: 2.5rem; }
+/* A narrow screen (the Duo's outer display, a small phone): a step down so a one-word title ("Leaderboard") keeps one
+   line; the titles are never hyphenated. In rem, so they still follow the text size. */
+@container screen (max-width: 23rem) {
+  .stage-hero h1 { font-size: 2rem; }
+  .stage-hero-big h1 { font-size: 2.25rem; }
+}
 @container screen (max-width: 300px) {
   .stage-hero h1 { font-size: 1.875rem; }
   .stage-hero-big h1 { font-size: 2.125rem; }

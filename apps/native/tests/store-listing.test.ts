@@ -7,6 +7,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 // @ts-expect-error plain JS module
+import { ASC_LIMITS as WORKFLOW_LIMITS } from "../../../.github/scripts/store-listing.mjs";
+// @ts-expect-error plain JS module
 import { CAPTION_MAX, FEATURE_GRAPHIC, SCREENS, SIZES, frameGeometry } from "../scripts/store-assets.mjs";
 
 const doc = (file: string) => readFileSync(new URL(`../../../docs/store/${file}`, import.meta.url), "utf8");
@@ -36,7 +38,11 @@ const ASC = [
   ["app-store-vi.md", { name: /^Tên/, subtitle: /^Phụ đề/, promo: /^Văn bản quảng bá/, desc: /^Mô tả/, keywords: /^Từ khóa/, whatsNew: /^Có gì mới/ }],
 ] as const;
 // App Store Connect's limits.
+// The Store listing workflow (.github/scripts/store-listing.mjs) checks against the same numbers; the literals stay here so a slip in either shows.
 const ASC_LIMITS = { name: 30, subtitle: 30, promo: 170, desc: 4000, keywords: 100, whatsNew: 4000 };
+test("the Store listing workflow uses the same App Store Connect limits as these tests", () => {
+  assert.deepEqual(WORKFLOW_LIMITS, ASC_LIMITS);
+});
 
 for (const [file, heads] of ASC) {
   test(`${file}: every App Store Connect field is within its limit, and its heading states that limit`, () => {

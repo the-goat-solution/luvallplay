@@ -141,6 +141,8 @@ const look = (page) =>
     lang: document.documentElement.lang,
   }));
 
+const pick = (o, keys) => Object.fromEntries(keys.map((k) => [k, o[k]]));
+
 const tabLabels = (page) => page.locator(".shell-nav .tab span").allTextContents();
 
 /** Home's calendar shows the next few days; "Show all (n)" opens out the five weeks (docs/design/home-makeover.md). */
@@ -996,7 +998,9 @@ describe("APP · settings", () => {
     await page.waitForSelector("text=Cài đặt");
     assert.deepEqual(await tabLabels(page), ["Trang chủ", "Người chơi", "Đấu trường", "Xếp hạng", "Wolf Vision"]);
     assert.equal((await look(page)).lang, "vi");
-    assert.match(await page.locator(".shell-foot").textContent(), /trên Luvallplay/);
+    // Settings is the person's own screen: Luvallplay's look, so no "on Luvallplay" footer under a club's.
+    assert.equal(await page.locator(".shell-foot").count(), 0);
+    assert.equal((await look(page)).look, "luvallplay");
     await page.reload();
     await page.waitForSelector("text=Cài đặt");
     await page.getByLabel("English").check();
@@ -1014,21 +1018,28 @@ describe("APP · settings", () => {
     await context.close();
   });
 
-  test("APP8 · appearance: dark is the club's dark theme, follows the device by default, and is remembered", async () => {
+  test("APP8 · appearance: dark is the club's dark theme on the club's pages (Luvallplay's own on the person's), follows the device by default, and is remembered", async () => {
     const { context } = await signedIn(PEOPLE.member.email, { colorScheme: "dark" });
     const page = await context.newPage();
     await page.goto(`${APP}/settings`);
     await page.waitForSelector("text=Signed in as");
-    assert.deepEqual(await look(page), { primary: NAVY_DARK_MODE, look: "club", mode: "dark", lang: "en" }, "the device is dark");
+    // Settings is the person's own screen: Luvallplay's look, in the device's mode.
+    assert.deepEqual(pick(await look(page), ["look", "mode", "lang"]), { look: "luvallplay", mode: "dark", lang: "en" }, "the device is dark");
     await page.getByLabel("Light").check();
-    await page.waitForFunction((navy) => getComputedStyle(document.documentElement).getPropertyValue("--primary").trim().toLowerCase() === navy, NAVY);
-    assert.equal((await look(page)).mode, "light");
+    await page.waitForFunction(() => document.documentElement.getAttribute("data-theme") === "light");
     await page.reload();
     await page.waitForSelector("text=Signed in as");
     assert.equal((await look(page)).mode, "light");
+    // The club's pages wear the club's colours, light.
+    await page.goto(`${APP}/home`);
+    await page.waitForFunction((navy) => getComputedStyle(document.documentElement).getPropertyValue("--primary").trim().toLowerCase() === navy, NAVY);
+    assert.equal((await look(page)).look, "club");
+    await page.goto(`${APP}/settings`);
+    await page.waitForSelector("text=Signed in as");
     await page.getByLabel("Dark").check();
     await page.waitForFunction(() => document.documentElement.getAttribute("data-theme") === "dark");
-    assert.equal((await look(page)).primary, NAVY_DARK_MODE);
+    await page.goto(`${APP}/home`);
+    await page.waitForFunction((navy) => getComputedStyle(document.documentElement).getPropertyValue("--primary").trim().toLowerCase() === navy, NAVY_DARK_MODE);
     await context.close();
   });
 

@@ -2771,7 +2771,12 @@ describe("APP · Vision", () => {
   });
 
   test("APP41b · the microphone denied: the live tracker carries on with video only, says where to turn the microphone on, and the page is not blank", async () => {
-    const { context } = await signedIn(PEOPLE.member.email);
+    // A phone (the live camera is offered on phones only: packages/vision isPhone), as the APP-DUO journeys open one.
+    const { context } = await signedIn(PEOPLE.member.email, {
+      userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+      hasTouch: true,
+      isMobile: true,
+    });
     // The camera is a drawn canvas; the microphone says no, as a phone does when its setting is off.
     await context.addInitScript(() => {
       const canvas = document.createElement("canvas");
@@ -2810,6 +2815,8 @@ describe("APP · Vision", () => {
     try {
       await page.goto(`${APP}/vision/track`);
       await page.getByTestId("mode-camera").click();
+      // The set-up step (lens, sound, positions) comes first; Continue opens the camera.
+      await page.getByRole("button", { name: "Continue", exact: true }).click();
       await page.getByRole("button", { name: "Use last court" }).click();
       await page.getByRole("button", { name: "Start tracking" }).click();
       const note = page.getByTestId("mic-note");

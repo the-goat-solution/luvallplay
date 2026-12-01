@@ -14,6 +14,8 @@ import {
   MARKET_OFF_SQL,
   MARKET_ON_SQL,
   MARKET_ROWS_SQL,
+  MARKET_TABLES_MISSING,
+  MARKET_TABLES_SQL,
   OPERATIONS,
   SOCIAL_OFF_SQL,
   SOCIAL_ON_SQL,
@@ -36,6 +38,7 @@ const PROD_URL = "postgresql://neondb_owner:prod-secret@ep-shiny-pooler.ap-south
 const BASE_ANSWERS = [
   [/\(rolsuper OR rolbypassrls\) AS ok/, [{ ok: true }]],
   [/^SELECT id FROM tenants WHERE slug/, [{ id: 1 }]],
+  [/AS market_ready$/, [{ market_ready: true }]],
   [/AS can_grant_pg_read_all_data/, [{ role_name: "neondb_owner", rolsuper: false, rolcreaterole: true, rolbypassrls: true, can_grant_pg_read_all_data: true }]],
 ];
 
@@ -343,6 +346,30 @@ test("market-off with no rows at all is a success that says so, after the role a
   const iTenant = client.log.findIndex((x) => /^SELECT id FROM tenants WHERE slug/.test(x));
   const iRows = client.log.findIndex((x) => /FROM tenant_modules tm/.test(x));
   assert.ok(iRole > 0 && iTenant > iRole && iRows > iTenant);
+});
+
+test("market-on refuses while the Marketplace's tables are missing (migrations 0031–0035 not applied): no write, and the dry run says so", async () => {
+  const missing = [[/AS market_ready$/, [{ market_ready: false }]]];
+  const client = mockClient(missing);
+  await assert.rejects(runOperation({ operation: "market-on", apply: true, confirm: "market-on", client, out() {} }), (err) => err.message.startsWith(MARKET_TABLES_MISSING) && /rolled back, nothing changed/.test(err.message));
+  assert.deepEqual(writes(client.log), []);
+  assert.equal(client.log.at(-1), "ROLLBACK");
+  assert.equal(MARKET_TABLES_MISSING, "Marketplace tables missing: apply migrations 0031–0035 first");
+  const dry = collect();
+  await runOperation({ operation: "market-on", client: mockClient(missing), out: dry.out });
+  assert.match(dry.text(), /tables \(migrations 0031–0035\) are there: NO \(apply would refuse: Marketplace tables missing/);
+  // The check is the schema's, read only: every table of 0031, 0032's notices, 0031's function and 0035's columns.
+  for (const t of ["market_members", "market_listings", "market_listing_photos", "market_questions", "market_commitments", "market_contact_reveals", "market_notices"]) assert.ok(MARKET_TABLES_SQL.includes(`to_regclass('public.${t}')`), t);
+  assert.match(MARKET_TABLES_SQL, /to_regprocedure\('public\.market_clubs_of\(integer\)'\)/);
+  assert.match(MARKET_TABLES_SQL, /column_name = 'terms_changed_at'/);
+  assert.match(MARKET_TABLES_SQL, /column_name = 'blocked_via'/);
+  assert.doesNotMatch(MARKET_TABLES_SQL, /\b(INSERT|UPDATE|DELETE|CREATE|ALTER|DROP)\b/);
+  // The other switches don't ask (Social's tables are older; market-off writes tenant_modules only).
+  for (const operation of ["social-on", "social-off", "market-off"]) {
+    const c = mockClient(missing);
+    await runOperation({ operation, client: c, out() {} });
+    assert.ok(!c.log.some((x) => /market_ready/.test(x)), operation);
+  }
 });
 
 test("a dry run of market-on shows the preflight and the club's rows (Social's too)", async () => {

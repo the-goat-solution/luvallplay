@@ -28,7 +28,7 @@ import { MARKET_RULES_VERSION, contactDetail } from "@luvallplay/core/marketplac
 import { SOCIAL_LIMITS, cleanText, screenText } from "@luvallplay/core/social";
 import { err, ok, type Result } from "../moderation/result.ts";
 import { activeSuspension } from "../moderation/suspensions.ts";
-import { pilotModuleOn, type Env } from "../juniors/switch-rule.ts";
+import { pilotModuleOn, pilotScope, type Env } from "../juniors/switch-rule.ts";
 import { newPublicId } from "../social/public-id.ts";
 
 export type Db = { query: (text: string, params?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }> };
@@ -59,9 +59,19 @@ const allowed = (clubs: unknown, env: Env): number[] =>
     .filter((id) => pilotModuleOn("marketplace", id, env))
     .sort((a, b) => a - b);
 
+/** Whether this deployment lets any club have the Marketplace (its pilot list; outside production also the availability word). No query. */
+export function marketplaceAnywhere(env: Env = process.env): boolean {
+  const scope = pilotScope("marketplace", env);
+  return scope === "all" || scope.length > 0;
+}
+
 /** May this person use the Marketplace right now? See the top of the file for the rules. */
 export async function marketAccess(db: Db, playerId: number, env: Env = process.env): Promise<MarketAccess> {
   if (!Number.isInteger(playerId)) return { ok: false, code: "module_off" };
+  // The deployment's switch first, before any query: where it lets no club have the Marketplace (the pilot list
+  // empty), the answer is module_off without reading any market_* table or function. marketGate, marketMeGate and
+  // moderationGate (lib/social/app-social.ts) all ask here, so with the Marketplace off they touch none.
+  if (!marketplaceAnywhere(env)) return { ok: false, code: "module_off" };
   const { rows } = await db.query(
     `SELECT p.email, CASE WHEN p.phone_verified_at IS NOT NULL THEN p.phone_e164 END AS phone,
             ARRAY(SELECT c::int FROM market_clubs_of(p.id) AS c) AS clubs,

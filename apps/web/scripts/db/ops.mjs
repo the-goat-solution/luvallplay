@@ -175,6 +175,21 @@ FROM pg_roles r WHERE r.rolname = current_user`);
 /** Social apply preconditions: the role bypasses row-level security, and the club exists. */
 export const ROLE_BYPASS_SQL = q(`SELECT (rolsuper OR rolbypassrls) AS ok FROM pg_roles WHERE rolname = current_user`);
 export const TENANT_EXISTS_SQL = q(`SELECT id FROM tenants WHERE slug = 'three-wolves'`);
+/**
+ * market-on's own precondition: the Marketplace's schema is there, from its first migration's tables (0031) and
+ * function to its last migration's column (0035). Without them the code that switching on opens would fail.
+ */
+export const MARKET_TABLES_SQL = q(`
+SELECT (to_regclass('public.market_members') IS NOT NULL
+    AND to_regclass('public.market_listings') IS NOT NULL
+    AND to_regclass('public.market_listing_photos') IS NOT NULL
+    AND to_regclass('public.market_questions') IS NOT NULL
+    AND to_regclass('public.market_commitments') IS NOT NULL
+    AND to_regclass('public.market_contact_reveals') IS NOT NULL
+    AND to_regclass('public.market_notices') IS NOT NULL
+    AND to_regprocedure('public.market_clubs_of(integer)') IS NOT NULL
+    AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'market_listings' AND column_name = 'terms_changed_at')
+    AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'user_blocks' AND column_name = 'blocked_via')) AS market_ready`);
 /** What the backup_ro login must prove about itself. */
 export const BACKUP_PROOF_SQL = q(`
 SELECT current_user AS who,
@@ -349,12 +364,15 @@ async function runCheck({ client, out }) {
   out("Migration status: see the next step (migrate.mjs --status).");
 }
 
-/** Role and club checks for the module switches. Never throws; returns what it found. */
-async function switchPreflight(client) {
+/** Role and club checks for the module switches (and, for market-on, the Marketplace's tables). Returns what it found. */
+async function switchPreflight(client, operation) {
   const role = (await client.query(ROLE_BYPASS_SQL)).rows[0];
   const tenant = (await client.query(TENANT_EXISTS_SQL)).rows[0];
-  return { roleOk: role?.ok === true, tenantOk: Boolean(tenant) };
+  const tablesOk = operation === "market-on" ? (await client.query(MARKET_TABLES_SQL)).rows[0]?.market_ready === true : true;
+  return { roleOk: role?.ok === true, tenantOk: Boolean(tenant), tablesOk };
 }
+
+export const MARKET_TABLES_MISSING = "Marketplace tables missing: apply migrations 0031–0035 first";
 
 /**
  * Whether the rows after a switch are what it promised. On: the module's and moderation's rows exist and
@@ -388,11 +406,12 @@ async function runSwitch({ operation, mode, client, out }) {
   out("");
   if (mode !== "apply") {
     const { pre, before, otherOn } = await readOnly(client, async () => {
-      const preflight = await switchPreflight(client);
+      const preflight = await switchPreflight(client, operation);
       const rows = await client.query(rowsSql);
       return { pre: preflight, before: rows, otherOn: !wantEnabled && (await otherModuleOn(client, operation, rows.rows)) };
     });
     out(`Preflight: the role is a superuser or BYPASSRLS: ${pre.roleOk ? "yes" : "NO (apply would refuse)"}; the club '${TENANT_SLUG}' exists: ${pre.tenantOk ? "yes" : "NO (apply would refuse)"}`);
+    if (operation === "market-on") out(`Preflight: the Marketplace's tables (migrations 0031–0035) are there: ${pre.tablesOk ? "yes" : `NO (apply would refuse: ${MARKET_TABLES_MISSING})`}`);
     out("Rows now:");
     out(table(before.rows, `(no ${module}/moderation rows for this club yet)`));
     if (otherOn) out(`moderation would stay on: the club's ${SWITCHES[operation].other} row is on.`);
@@ -405,9 +424,10 @@ async function runSwitch({ operation, mode, client, out }) {
   try {
     await client.query("SET LOCAL lock_timeout = '5s'");
     await client.query("SET LOCAL statement_timeout = '30s'");
-    const pre = await switchPreflight(client);
+    const pre = await switchPreflight(client, operation);
     if (!pre.roleOk) throw new Error("The connected role is neither a superuser nor BYPASSRLS, so row-level security could hide or block the rows; rolled back, nothing changed.");
     if (!pre.tenantOk) throw new Error(`No tenant with slug '${TENANT_SLUG}' exists; rolled back, nothing changed.`);
+    if (!pre.tablesOk) throw new Error(`${MARKET_TABLES_MISSING}; rolled back, nothing changed.`);
     const before = await client.query(rowsSql);
     out("Before:");
     out(table(before.rows, "(no rows)"));

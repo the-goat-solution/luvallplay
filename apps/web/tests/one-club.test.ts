@@ -48,6 +48,18 @@ const routeFile = (e: Endpoint) => `${APP_DIR}${e.path.replace(/\{(\w+)\}/g, "[$
 /** Production's gate without production's side effects: no VERCEL_ENV (email captured), a production build. */
 const PRODUCTION_GATE = { NODE_ENV: "production", SOCIAL_AVAILABILITY: "available", MARKET_AVAILABILITY: "available" } as const;
 
+// Before the database: with the Marketplace off on this deployment, its access check (what marketGate,
+// market.me and moderationGate ask) answers module_off without reading any market_* table, so a deploy whose
+// database lacks them (migrations 0031–0035) still answers the moderation endpoints for Social.
+test("the Marketplace off on this deployment: marketAccess is module_off before any query, in production and outside it", async () => {
+  const noDb = { query: async () => { throw new Error("no query may run while the Marketplace is off"); } };
+  for (const env of [{ VERCEL_ENV: "production" }, { VERCEL_ENV: "production", MARKET_AVAILABILITY: "available", MARKET_PILOT_TENANTS: "" }, { NODE_ENV: "test" }, { NODE_ENV: "test", MARKET_PILOT_TENANTS: "three-wolves" }]) {
+    assert.deepEqual(await marketAccess(noDb, 3, env), { ok: false, code: "module_off" }, JSON.stringify(env));
+  }
+  // On anywhere: it asks.
+  await assert.rejects(() => marketAccess(noDb, 3, { VERCEL_ENV: "production", MARKET_PILOT_TENANTS: "1" }), /no query may run/);
+});
+
 describe("one club: Social and the Marketplace switched on for the only club, as production switches them", { skip: !BASE_URL && !REQUIRE_DB ? "set DATA_GUARD_TEST_URL" : false }, () => {
   const urlFor = (db: string) => {
     const u = new URL(BASE_URL!);

@@ -16,6 +16,7 @@ on:
     paths:
       - "scripts/neon/**"
       - ".github/workflows/neon-housekeeping.yml"
+      - ".github/workflows/db-migrate-production.yml"
 
 permissions:
   contents: read
@@ -32,7 +33,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test scripts/neon/branches.test.mjs
+      - run: node --test scripts/neon/branches.test.mjs scripts/neon/rehearsal-branch.test.mjs scripts/neon/migrate-workflow.test.mjs
 
   housekeeping:
     runs-on: ubuntu-latest

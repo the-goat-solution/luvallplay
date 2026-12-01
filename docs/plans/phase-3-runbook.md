@@ -568,6 +568,20 @@ The data-change protocol is: rehearsal on a Neon branch, dry run, owner OK, run,
    - The older `pre-<step>` names are not matched by the job: they stay until the owner deletes them.
    - Rehearsal branches follow the same rule: name them `rehearsal-<step>`.
 
+### 13.4a Production migration 0029 (before merging the launch branch)
+
+The workflow **Production database migration** (`.github/workflows/db-migrate-production.yml`) now rehearses every time: it makes a temporary Neon branch that is a copy of production (`rehearsal-0029-<run id>-<attempt>`, for production's own role and database), applies the pending migrations there one at a time with the data guard before and after each, checks the schema against `docs/schema/production.sql`, and deletes the copy. Production is only touched when **apply** is on and the rehearsal passed. Run it from the launch branch, because `0029` exists only there.
+
+1. GitHub, **Actions**, **Production database migration**, **Run workflow**. Branch: `claude/pensive-dirac-j0r4ll`. **apply: off**. **to: 0029** (the default). Read the run's summary: it lists the migrations before and after on the copy, `0029` applied, the data guard result (it must read `RESULT: ✔ passed.`), the schema check (`no drift`), the role check, and that the copy was deleted. Nothing in production changes in this run. `0028` must already be applied in production (it shows `applied` in the summary's "Before"); if it is still pending, the rehearsal applies `0028` first and checks it too, and so will the production run.
+2. If the run is green, first make the restore point: in the Neon console, project `three-wolves-sydney`, **Branches**, **Create branch**, name `restore-0029`, parent `main`, current data. Then run the workflow again with the same branch, **to: 0029** and **apply: on**. It rehearses again, and only if that passes does it apply `0029` to production (with `--production`), then lists the migrations. **The production run itself has no data guard** (as for `0028`): the rehearsal on the copy is the guard, and the run applies exactly what the rehearsal applied.
+3. Then merge the launch branch.
+
+Notes:
+- The repository secret `PRODUCTION_DATABASE_URL` (production's direct connection string) must exist; it does if #297 was used for `0028`. The rehearsal reads only its user and database name from it, to make the copy for the same role and database. It also needs the repository secret `NEON_API_KEY` and the repository variable `NEON_PROJECT_ID`. (Without that secret, the variables `NEON_ROLE_NAME` and `NEON_DATABASE_NAME` would be used, defaulting to `neondb_owner` and `neondb`; the summary says which source was used.)
+- `0029` starts by checking that its role is a superuser or has `BYPASSRLS`. Before the first snapshot, the rehearsal checks the copy's role (the same role as in `PRODUCTION_DATABASE_URL`) and stops with a clear message if it has neither. If it does, production's role lacks it too: check on production with `SELECT rolbypassrls FROM pg_roles WHERE rolname = '<the role in PRODUCTION_DATABASE_URL>'`.
+- A red rehearsal means production was not touched. Read the red step's log, fix it on the branch, and run again. The copy is deleted either way; if the delete fails the run shows a warning and the weekly Neon housekeeping removes `rehearsal-*` branches after 7 days.
+- Branch limit reached (the Free plan allows 10 per project): the copy cannot be made. Delete an old branch in the Neon console, or wait for the weekly clean-up.
+
 ### 13.5 The backup role, and restoring into a new project (W11 tasks 11.4 and 11.5)
 
 **Create the backup login once (owner, Neon SQL editor, on `main`).** Row-level security is enabled and forced on the 59 club tables (migration 0007), and `pg_dump` runs with `row_security=off`, so a role that does not bypass it fails on the first club table. A plain "read-only" role is not enough. The backup role needs `BYPASSRLS` and read access, and must be unable to write:

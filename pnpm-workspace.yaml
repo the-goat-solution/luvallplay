@@ -49,3 +49,10 @@ auditConfig:
     # matches through a shell; we never run that command. Fixed in 10.5.0,
     # which @architect doesn't accept yet. Review by 2027-03-01.
     - GHSA-5j98-mcp5-4vw2
+    # tar 7.5.23, only through apps/site-studio > sanity > @sanity/export (the
+    # dataset export that @sanity/cli runs on a person's own machine) and
+    # @capacitor/cli (the native build's command line, on build machines):
+    # neither is in any runtime. A crafted archive can make synchronous
+    # extraction never finish. Fixed only in tar 8.0.0, a major version that
+    # @sanity/export (^7) doesn't accept yet. Review by 2027-03-01.
+    - GHSA-25mm-r35j-6hgm

@@ -63,6 +63,7 @@ test("the audit ignores exactly the Sanity CLI chain's advisories, each explaine
     "GHSA-j5f4-cc29-5x44": "adm-zip",
     "GHSA-8238-w5pm-2374": "adm-zip",
     "GHSA-5j98-mcp5-4vw2": "glob",
+    "GHSA-25mm-r35j-6hgm": "tar",
   };
   assert.deepEqual([...ignored.keys()].sort(), Object.keys(sanity).sort());
   for (const [id, pkg] of Object.entries(sanity)) {

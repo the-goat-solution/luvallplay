@@ -36,6 +36,7 @@
     "@sanity/client": "^7.6.0",
     "@sanity/image-url": "^1.1.0",
     "@sanity/webhook": "^4.0.4",
+    "@sentry/nextjs": "11.21.0",
     "@stripe/react-stripe-js": "^3.7.0",
     "@stripe/stripe-js": "^7.3.1",
     "@vercel/blob": "^2.8.1",

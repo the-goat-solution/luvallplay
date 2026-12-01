@@ -1,130 +1,197 @@
 ---
-title: "Thông báo về quyền riêng tư"
-summary: "Trang web Luvallplay thu thập gì, vì sao, giữ trong bao lâu và cách yêu cầu xoá thông tin của bạn."
-updated: 2026-11-24
+title: "Chính sách quyền riêng tư"
+summary: "Các ứng dụng và trang web Luvallplay thu thập gì, vì sao, ai giúp chúng tôi vận hành, giữ trong bao lâu, và cách tải về hoặc xoá dữ liệu của bạn."
+updated: 2026-12-01
+status: "BẢN NHÁP, chờ chủ sở hữu duyệt (kế hoạch D4), sau đó luật sư xem xét vào tháng 1/2027. Chưa có hiệu lực. Bản tiếng Việt cần người bản ngữ rà soát."
 ---
 
-Đây là thông báo viết bằng ngôn ngữ dễ hiểu, dành cho trang web. Điều khoản và chính sách quyền riêng tư riêng cho các ứng dụng Luvallplay sẽ được công bố trước khi các câu lạc bộ đi vào hoạt động.
+**Bản nháp.** Chính sách này đang chờ chủ sở hữu duyệt, sau đó luật sư của chúng tôi sẽ xem xét. Những chỗ ghi [[OWNER: …]] vẫn còn phải điền. Chính sách chưa có hiệu lực.
 
 ## Nói ngắn gọn
 
-- Chúng tôi chỉ thu thập những gì bạn tự nhập vào một biểu mẫu trên trang web này.
-- Chúng tôi dùng thông tin đó để trả lời bạn, gửi những tin cập nhật bạn đã yêu cầu và mời bạn khi các CLB có thể được thiết lập. Ngoài ra không còn gì khác.
-- Không quảng cáo, không cookie theo dõi, không theo bạn sang các trang web khác, và chúng tôi không bao giờ bán thông tin của bạn.
-- Bạn có thể yêu cầu xoá thông tin của mình bất cứ lúc nào. Email nào chúng tôi gửi cũng có một link để làm việc đó chỉ bằng một lần bấm.
+- Chính sách này áp dụng cho các ứng dụng Luvallplay (trên iPhone, Android và web) và trang web luvallplay.com.
+- Chúng tôi thu thập những gì bạn cung cấp (tên, email, số điện thoại nếu bạn thêm, ảnh và bài đăng bạn chia sẻ), những gì CLB ghi lại về việc chơi của bạn, và một ít thông tin kỹ thuật để mọi thứ chạy ổn định và an toàn.
+- Chúng tôi dùng thông tin đó để vận hành tài khoản của bạn và các hoạt động của CLB. Chúng tôi không bán thông tin, không hiển thị quảng cáo và không theo dõi bạn trên các ứng dụng hay trang web khác.
+- Những công ty lưu trữ và vận hành một phần dịch vụ cho chúng tôi được thấy một phần thông tin. Danh sách ở bên dưới.
+- Bạn có thể tải dữ liệu về hoặc xoá tài khoản bất cứ lúc nào, trong ứng dụng hoặc trên web. Một số hồ sơ vẫn được giữ sau khi bạn xoá tài khoản, và chúng tôi nói rõ là hồ sơ nào và vì sao.
+- Có câu hỏi: gửi email đến hello@luvallplay.com.
 
 ## Chúng tôi là ai
 
-Trang web này do {{company}} vận hành (gọi là "Luvallplay", "chúng tôi"). Luvallplay là sản phẩm của The GOAT Solution.
+Luvallplay do {{company}} vận hành (gọi là "Luvallplay", "chúng tôi"). [[OWNER: tên pháp lý đầy đủ đã đăng ký và mã số doanh nghiệp của đơn vị vận hành Luvallplay, và đơn vị nào chịu trách nhiệm về thông tin cá nhân theo Đạo luật Quyền riêng tư 2020 của New Zealand]].
 
 - Địa chỉ nhận thư: {{address}}
-- Email: {{contactEmail}}
+- Email: hello@luvallplay.com
+- Người phụ trách quyền riêng tư: [[OWNER: tên hoặc chức danh người phụ trách quyền riêng tư]], tại hello@luvallplay.com
 
-## Thông báo này áp dụng cho những gì
+## Luvallplay và CLB của bạn
 
-Thông báo này chỉ áp dụng cho trang web này: luvallplay.com, cùng các tên miền theo ngôn ngữ và tên miền chuyển hướng luvallplay.org, luvallplay.nz và luvallplay.vn.
+Luvallplay là công cụ các CLB thể thao dùng để quản lý hội viên, ngày chơi, đặt chỗ, cửa hàng, bảng xếp hạng và bảng tin CLB. Khi bạn tham gia một CLB trên Luvallplay, quản trị viên của CLB thấy được tên, thông tin liên hệ, gói hội viên, lượt đặt chỗ, khoản thanh toán và lịch sử tham gia của bạn, để vận hành CLB. Mỗi CLB tự quyết định cách dùng những gì họ thấy. Nếu bạn có câu hỏi về cách CLB dùng thông tin của bạn, hãy hỏi cả CLB lẫn chúng tôi.
 
-Thông báo không áp dụng cho ứng dụng hay trang web của các CLB. Những nơi đó có thông báo riêng. Nếu bạn là thành viên của một CLB, hãy hỏi CLB về cách họ xử lý thông tin của bạn.
+[[OWNER: luật sư xác nhận cách phân chia trách nhiệm giữa Luvallplay và từng CLB, và ghi rõ tại đây]].
 
 ## Chúng tôi thu thập gì
 
-Chúng tôi chỉ thu thập những gì bạn nhập vào một trong các biểu mẫu trên trang này:
+**Tài khoản của bạn**
 
-- Mở CLB của bạn (danh sách chờ)
-- Đặt lịch xem giới thiệu
-- Mời một CLB
-- Tải ứng dụng: báo cho tôi khi có
-- Liên hệ
+- Địa chỉ email. Bạn đăng nhập bằng mã chúng tôi gửi qua email.
+- Họ và tên, và tên hiển thị nếu bạn chọn.
+- Số điện thoại, nếu bạn thêm. Khi đó bạn có thể đăng nhập bằng mã gửi qua tin nhắn.
+- Nếu bạn dùng Đăng nhập bằng Apple trên iPhone: mã nhận dạng Apple dành cho bạn, cùng tên và email (hoặc địa chỉ "Ẩn email của tôi" của Apple) mà Apple chia sẻ với chúng tôi.
+- Ngôn ngữ của bạn, bạn có hiện trên bảng xếp hạng CLB hay không, và bạn muốn nhận những thông báo nào.
+- Ảnh hồ sơ, nếu bạn thêm.
 
-Tuỳ biểu mẫu, thông tin có thể gồm:
+**Hoạt động trong CLB**
 
-- Địa chỉ email của bạn
-- Tên của bạn
-- Tên CLB của bạn
-- Môn thể thao
-- Thành phố
-- Vai trò của bạn (người tổ chức hay người chơi)
-- Lời nhắn của bạn
+- Gói hội viên, lượt đặt chỗ buổi chơi và đơn hàng ở cửa hàng: bạn chọn gì, khi nào, giá bao nhiêu và đã thanh toán chưa, cùng tên, email và số điện thoại bạn đã cung cấp.
+- Những ngày chơi bạn đã tham gia và những lần vắng mặt bạn đã báo CLB.
+- Thách đấu Arena, tỉ số và thứ hạng, và số liệu trận đấu bạn lưu từ Vision.
+- Tin nhắn giữa bạn và CLB trong hộp thư.
+- Ảnh bạn chia sẻ vào thư viện ảnh của CLB.
 
-Với mỗi biểu mẫu, chúng tôi còn ghi lại:
+**Bảng tin CLB (Social)**
 
-- Nội dung đồng ý mà bạn đã chấp thuận, và thời điểm bạn chấp thuận
-- Bạn đã xác nhận địa chỉ email hay chưa (chúng tôi dùng cách xác nhận hai bước, tức là nhờ bạn xác nhận từ chính hộp thư của mình)
-- Ngôn ngữ bạn đang dùng
+Bảng tin CLB chỉ dành cho người lớn và được bật theo từng CLB. Nếu bạn tham gia, chúng tôi giữ:
 
-Nếu bạn cho chúng tôi biết về một người khác hoặc một CLB khác, chẳng hạn qua biểu mẫu mời, xin chỉ chia sẻ những thông tin bạn được phép chia sẻ.
+- Tên hiển thị trên Social, phần giới thiệu, và ai được xem hồ sơ của bạn.
+- Việc bạn đã xác nhận mình từ 18 tuổi trở lên, và phiên bản quy tắc cộng đồng bạn đã đồng ý, kèm thời điểm. Chúng tôi không hỏi ngày sinh của bạn.
+- Bài đăng, ảnh, bình luận và lượt khen của bạn, người bạn theo dõi và người bạn chặn.
+- Các báo cáo bạn gửi. Phần chi tiết bạn viết trong báo cáo được lưu ở dạng mã hoá, và chỉ người kiểm duyệt đọc được.
 
-## Cách chúng tôi chặn thư rác
+**Vision**
 
-- **Giới hạn tần suất.** Để giới hạn số biểu mẫu mà một nguồn có thể gửi, chúng tôi lưu một mã băm một chiều có thêm muối (salted hash) của địa chỉ IP trong tối đa 24 giờ. Chúng tôi không lưu chính địa chỉ IP, và từ mã băm không thể suy ngược ra địa chỉ đó.
-- **Một ô ẩn.** Mỗi biểu mẫu có một ô chống thư rác được ẩn đi. Người thật không thấy nó, còn các công cụ gửi tự động thì hay điền vào.
-- **Kiểm tra người thật.** Nếu được bật, Cloudflare Turnstile sẽ kiểm tra bạn là người thật trước khi biểu mẫu được gửi.
+Vision đọc trận đấu từ camera điện thoại hoặc từ video bạn chọn. Việc này diễn ra trên điện thoại của bạn. Chúng tôi không bao giờ nhận hình ảnh từ camera, video hay âm thanh. Những gì đến được chỗ chúng tôi:
 
-## Cookie và bộ nhớ trình duyệt
+- Số liệu trận đấu, nếu bạn lưu lại.
+- Nếu bạn bật "giúp huấn luyện AI": các con số mà bộ theo dõi đã học sau một buổi, không bao giờ là video. Nếu bạn gửi một bộ gắn nhãn, nó gồm tên tệp video, độ dài và thời điểm các cú đánh.
+- Nếu bạn gửi số liệu cho người chơi chưa đăng ký, các địa chỉ email bạn nhập. Chúng tôi gửi email một lần và không giữ các địa chỉ đó.
 
-- Chúng tôi không dùng cookie theo dõi và không dùng cookie quảng cáo.
-- Chúng tôi dùng một cookie chức năng, tên là "lang". Nó nhớ ngôn ngữ bạn đã chọn và tồn tại 1 năm.
-- Lựa chọn giao diện sáng hay tối được lưu trong bộ nhớ cục bộ (local storage) của trình duyệt. Nó nằm lại trên thiết bị của bạn.
+**Điện thoại của bạn**
 
-## Phân tích lượt truy cập
+- Nếu bạn bật thông báo, địa chỉ nhận thông báo đẩy của điện thoại. Chúng tôi lưu nó ở dạng mã hoá.
+- Trên điện thoại, ứng dụng giữ phiên đăng nhập của bạn trong bộ nhớ bảo mật của máy, và vài lựa chọn như giao diện sáng hay tối. Chúng nằm lại trên điện thoại của bạn.
 
-Chúng tôi dùng Vercel Web Analytics. Công cụ này không dùng cookie. Nó cho chúng tôi số lượt xem trang đã được gộp chung, để biết trang nào hữu ích. Nó không lập hồ sơ cá nhân về bạn và không theo dõi bạn trên các trang web khác.
+**Thông tin kỹ thuật và an toàn**
 
-## Vì sao chúng tôi dùng thông tin của bạn
+- Các phiên đăng nhập, kèm loại trình duyệt hoặc ứng dụng bạn đã dùng.
+- Một vài sự kiện trong ứng dụng gắn với tài khoản của bạn, như "đã đóng thẻ chào mừng" hay "đã đăng nhập bằng Apple", để ứng dụng không hiện lại cùng một thứ và để chúng tôi hỗ trợ khi đăng nhập gặp trục trặc.
+- Địa chỉ IP của bạn, vốn đến nhà cung cấp lưu trữ của chúng tôi với mỗi yêu cầu. Để giới hạn tần suất và chặn thư rác, chúng tôi chỉ giữ mã băm một chiều của nó.
+- Báo cáo sự cố (crash), để chúng tôi sửa lỗi. Các báo cáo này đã được bỏ email, số điện thoại, mã truy cập và cookie, và không gắn với tài khoản của bạn.
 
-- Để trả lời bạn
-- Để gửi những tin cập nhật bạn đã yêu cầu
-- Để mời bạn khi các CLB có thể được thiết lập
+**Trang web luvallplay.com**
 
-Chúng tôi không dùng thông tin vào việc gì khác. Chúng tôi không dùng để quảng cáo, và không bán hay cho ai thuê.
+Các biểu mẫu trên trang web (danh sách chờ, đặt lịch xem giới thiệu, mời một CLB, "báo cho tôi", liên hệ) thu thập những gì bạn nhập: email, tên, CLB, môn thể thao, thành phố, vai trò và lời nhắn, nội dung đồng ý bạn đã chấp thuận và ngôn ngữ bạn dùng. Chúng tôi nhờ bạn xác nhận email từ chính hộp thư của mình, và email nào trang web gửi cũng có link xoá thông tin chỉ bằng một lần bấm. Để chặn thư rác, biểu mẫu có một ô ẩn, có thể dùng Cloudflare Turnstile, và chúng tôi giữ mã băm một chiều có thêm muối của địa chỉ IP trong khoảng một ngày. Trang web không dùng cookie theo dõi hay quảng cáo. Một cookie tên "lang" nhớ ngôn ngữ của bạn trong một năm. Chúng tôi đếm lượt xem trang bằng Vercel Web Analytics, công cụ không dùng cookie và không lập hồ sơ về bạn.
 
-## Ai xử lý thông tin thay cho chúng tôi
+## Những gì chúng tôi không thu thập
 
-Những công ty sau xử lý thông tin thay mặt chúng tôi, để chúng tôi vận hành được trang web:
+- Vị trí của bạn. Ứng dụng không xin quyền này.
+- Thông tin thẻ của bạn. Bạn nhập thẻ vào biểu mẫu bảo mật của Stripe, và thông tin thẻ không bao giờ đến máy chủ của chúng tôi.
+- Danh bạ, thông tin sức khoẻ, lịch sử duyệt web hay mã quảng cáo của bạn.
+- Tin nhắn riêng giữa người chơi với nhau. Bảng tin CLB không có tính năng này.
 
-- **Vercel:** lưu trữ trang web và phân tích lượt truy cập
-- **Neon:** cơ sở dữ liệu. Dữ liệu được lưu tại Sydney, Úc.
-- **Resend:** gửi email
-- **Sanity:** chỉ nội dung các trang. Không giữ dữ liệu nào của người truy cập.
-- **Cloudflare:** Turnstile, chỉ khi được bật
+## Vì sao chúng tôi dùng thông tin
 
-Một số công ty trong số này đặt trụ sở ngoài New Zealand, nên thông tin của bạn có thể được xử lý ở nước khác. Chúng tôi không chia sẻ thông tin của bạn với ai khác, trừ khi pháp luật yêu cầu.
+Chúng tôi chỉ dùng thông tin của bạn để:
+
+- Vận hành tài khoản và cho bạn đăng nhập.
+- Vận hành gói hội viên, đặt chỗ, ngày chơi, cửa hàng, bảng xếp hạng, Arena và bảng tin của CLB.
+- Nhận thanh toán và gửi biên nhận, lời nhắc và những tin bạn đã yêu cầu.
+- Giữ dịch vụ an toàn: chặn thư rác và hành vi lạm dụng, và xử lý các báo cáo.
+- Sửa lỗi và giữ cho dịch vụ hoạt động.
+- Thực hiện nghĩa vụ pháp lý, như lưu hồ sơ thanh toán.
+
+Chúng tôi không bán thông tin của bạn, không dùng để quảng cáo, và không dùng để theo dõi bạn trên ứng dụng hay trang web của công ty khác.
+
+## Ai được xem thông tin
+
+- **Quản trị viên CLB của bạn** thấy những gì họ cần để vận hành CLB (xem "Luvallplay và CLB của bạn").
+- **Người chơi khác** thấy tên hoặc tên hiển thị, ảnh hồ sơ, thứ hạng và kết quả của bạn trên bảng xếp hạng (trừ khi bạn tắt bảng xếp hạng), và trên bảng tin CLB là bài đăng, ảnh, bình luận và hồ sơ Social của bạn.
+- **Người kiểm duyệt** thấy các báo cáo và nội dung bị báo cáo.
+- **Nhà cung cấp dịch vụ** vận hành một phần Luvallplay cho chúng tôi, liệt kê bên dưới.
+- **Cơ quan chức năng**, khi pháp luật yêu cầu. Nếu có người báo cáo nội dung gây nguy hiểm cho trẻ em, chúng tôi có thể chuyển những gì đang giữ cho cảnh sát hoặc cơ quan có thẩm quyền.
+
+## Nhà cung cấp dịch vụ
+
+Những công ty sau xử lý thông tin cho chúng tôi, theo hợp đồng, để vận hành Luvallplay. Họ không được dùng thông tin vào mục đích riêng.
+
+- **Vercel:** lưu trữ các ứng dụng, trang web và máy chủ của chúng tôi, lưu ảnh và tệp, giữ nhật ký truy cập ngắn hạn, và đếm lượt xem trang web.
+- **Neon:** cơ sở dữ liệu của chúng tôi, đặt tại Sydney, Úc.
+- **Stripe:** thanh toán bằng thẻ cho gói hội viên, phí buổi chơi và đơn hàng ở cửa hàng.
+- **Firebase Cloud Messaging** (Google): gửi thông báo đẩy.
+- **Google Identity Platform:** gửi mã đăng nhập qua tin nhắn, kèm Google reCAPTCHA để chống lạm dụng.
+- **Google Cloud Vision:** kiểm tra ảnh tải lên xem có hình ảnh không an toàn hay không, trước khi ảnh được hiển thị, khi tính năng kiểm tra này được bật.
+- **Google Cloud Storage:** cung cấp tệp mà Vision tải về để chạy trên điện thoại của bạn. Họ chỉ thấy yêu cầu tải về, không gì khác.
+- **Resend:** gửi email của chúng tôi.
+- **Sanity:** giữ các trang của trang web. Không giữ thông tin nào về bạn.
+- **Cloudflare Turnstile:** kiểm tra người dùng biểu mẫu là người thật chứ không phải công cụ tự động.
+- **Apple:** Đăng nhập bằng Apple, nếu bạn dùng.
+- **Akahu:** dịch vụ kết nối tài khoản ngân hàng ở New Zealand, giúp CLB đối chiếu các khoản chuyển khoản với sổ sách. Họ thấy tên và nội dung của các khoản chuyển vào tài khoản của CLB.
+- **Sentry:** báo cáo sự cố và lỗi.
+
+## Thông tin được gửi ra nước ngoài
+
+Ngoài Akahu, các nhà cung cấp trên đặt trụ sở ngoài New Zealand, nên thông tin của bạn có thể được xử lý tại Úc, Hoa Kỳ và các nước khác. Trước khi gửi, chúng tôi bảo đảm nhà cung cấp bảo vệ thông tin theo cách mà, xét tổng thể, có mức bảo vệ tương đương Đạo luật Quyền riêng tư 2020 của New Zealand (nguyên tắc quyền riêng tư thông tin số 12). [[OWNER: luật sư xác nhận các biện pháp bảo vệ áp dụng cho từng nhà cung cấp]].
 
 ## Chúng tôi giữ thông tin trong bao lâu
 
-- **Đăng ký chưa xác nhận** bị xoá sau 30 ngày.
-- **Thông tin đã xác nhận** được giữ cho đến khi bạn yêu cầu xoá, hoặc đến 24 tháng sau lần cuối chúng tôi liên hệ với bạn, tuỳ điều nào đến trước.
-- **Mã băm của địa chỉ IP** dùng để giới hạn tần suất được giữ tối đa 24 giờ.
+- **Tài khoản và hồ sơ của bạn:** cho đến khi bạn xoá tài khoản.
+- **Bài đăng, bình luận, ảnh, lượt theo dõi và lượt chặn trên bảng tin CLB:** cho đến khi bạn xoá chúng hoặc xoá tài khoản.
+- **Phiên đăng nhập:** kéo dài 90 ngày kể từ lần bạn dùng gần nhất, hoặc đến khi bạn đăng xuất.
+- **Mã đăng nhập:** có hiệu lực trong 10 phút. [[OWNER: xác nhận thời hạn dọn dẹp hồ sơ đăng nhập cũ khi tác vụ dọn dẹp hằng ngày đã chạy]].
+- **Địa chỉ nhận thông báo đẩy:** cho đến khi bạn tắt thông báo hoặc xoá tài khoản.
+- **Hồ sơ thanh toán** (gói hội viên, đặt chỗ, đơn hàng, cùng tên, email và số điện thoại đã cung cấp lúc đó): [[OWNER: thời hạn lưu hồ sơ thanh toán; luật thuế New Zealand thường yêu cầu 7 năm, cần luật sư xác nhận]]. Các hồ sơ này vẫn được giữ sau khi bạn xoá tài khoản.
+- **Hồ sơ CLB** (lịch sử tham gia, kết quả Arena, số liệu trận đấu, tin nhắn trong hộp thư, ảnh trong thư viện): [[OWNER: thời hạn lưu hồ sơ CLB; hiện chưa có gì tự động xoá chúng]].
+- **Hồ sơ kiểm duyệt và các lần đình chỉ:** được giữ để các quyết định về an toàn vẫn có hiệu lực, kể cả sau khi tài khoản bị xoá. [[OWNER: thời hạn lưu, cùng luật sư]].
+- **Bằng chứng cho một báo cáo về an toàn trẻ em:** giữ cho đến khi cơ quan chức năng có đủ những gì họ cần. [[OWNER: thời hạn lưu, cùng luật sư]].
+- **Thông tin từ biểu mẫu trên trang web:** đăng ký chưa xác nhận bị xoá sau 30 ngày. Thông tin đã xác nhận được giữ đến khi bạn yêu cầu xoá. [[OWNER: xác nhận giới hạn 24 tháng và xây tác vụ dọn dẹp cho nó, hoặc bỏ giới hạn này]].
+- **Mã băm địa chỉ IP** dùng để giới hạn tần suất: khoảng một ngày.
+- **Nhật ký máy chủ:** [[OWNER: thời hạn Vercel giữ nhật ký trên gói chúng tôi dùng]].
+- **Báo cáo sự cố:** [[OWNER: thời hạn Sentry giữ báo cáo trên gói chúng tôi dùng]].
+- **Bản sao lưu:** cơ sở dữ liệu của chúng tôi giữ lịch sử 6 giờ để khôi phục, nên thông tin đã xoá có thể còn trong đó tối đa 6 giờ. [[OWNER: khi bản sao lưu hằng đêm đã chạy, ghi rõ chúng được giữ 30 ngày]].
 
-## Cách xoá thông tin của bạn
+## Tải về hoặc xoá dữ liệu của bạn
 
-- Email nào chúng tôi gửi cũng có link "xoá thông tin của tôi", bấm một lần là xong.
-- Bạn cũng có thể gửi email đến {{contactEmail}} hoặc dùng [trang liên hệ](/contact).
+**Trong ứng dụng:** vào **Hồ sơ của tôi**, rồi **Cài đặt**, rồi **Dữ liệu của bạn**.
+
+- **Tải dữ liệu của tôi** cho bạn một tệp gồm dữ liệu tài khoản và CLB của bạn: hồ sơ, gói hội viên, lượt đặt chỗ, đơn hàng, lịch sử tham gia, tin nhắn, ảnh, thách đấu và bảng tin CLB.
+- **Xoá tài khoản** sẽ xoá tài khoản của bạn. Bạn bị đăng xuất trên mọi thiết bị.
+
+**Trên web:** đăng nhập vào trang web của CLB, mở **Cài đặt** trong hồ sơ và dùng mục **Quyền riêng tư**, nơi có đúng hai nút đó. Hoặc dùng trang xoá tài khoản của chúng tôi tại [luvallplay.com/delete-account](/delete-account), không cần ứng dụng.
+
+Khi bạn xoá tài khoản, chúng tôi xoá hoặc làm trống tên, email, số điện thoại, tên hiển thị, ảnh hồ sơ, các phiên đăng nhập, địa chỉ nhận thông báo đẩy, liên kết Đăng nhập bằng Apple, và mọi thứ bạn đã làm trên bảng tin CLB. Những thứ sau vẫn được giữ, vì các lý do ở trên:
+
+- Hồ sơ thanh toán, cùng tên, email và số điện thoại đã cung cấp lúc đó.
+- Hồ sơ CLB về việc chơi của bạn: lịch sử tham gia, kết quả Arena, số liệu trận đấu, tin nhắn trong hộp thư và ảnh trong thư viện (không còn hiển thị trong thư viện). Hồ sơ tham gia vẫn còn địa chỉ email bạn đã dùng. [[OWNER: quyết định việc xoá tài khoản có nên xoá những hồ sơ này, hoặc email trong đó, hay không]].
+- Các báo cáo bạn đã gửi, đã bỏ tên bạn và phần chi tiết bạn viết.
+- Hồ sơ kiểm duyệt. Nếu bạn từng bị đình chỉ, một dấu vân tay đã xáo trộn của email và số điện thoại được giữ lại, để tài khoản mới dùng chúng vẫn bị đình chỉ. Không thể từ dấu vân tay đó suy ngược ra email hay số điện thoại của bạn.
+- Bằng chứng được giữ cho một báo cáo về an toàn trẻ em.
+
+Nếu bạn là chủ sở hữu duy nhất của một CLB, bạn sẽ được nhờ chỉ định người khác làm chủ sở hữu trước.
 
 ## Quyền của bạn
 
-Bạn có thể yêu cầu chúng tôi:
+Theo Đạo luật Quyền riêng tư 2020 (Privacy Act 2020) của New Zealand, bạn có thể yêu cầu chúng tôi cho biết thông tin chúng tôi giữ về bạn (nguyên tắc quyền riêng tư thông tin số 6) và yêu cầu sửa cho đúng (nguyên tắc số 7). Bạn cũng có thể yêu cầu xoá. Phần lớn việc này bạn tự làm được trong ứng dụng. Với những việc khác, hãy gửi email đến hello@luvallplay.com. Chúng tôi trả lời trong vòng 20 ngày làm việc.
 
-- Cho biết chúng tôi đang giữ thông tin gì về bạn
-- Sửa thông tin đó cho đúng
-- Xoá thông tin đó
+Nếu chưa hài lòng với cách chúng tôi xử lý thông tin của bạn, xin hãy nói với chúng tôi trước để chúng tôi khắc phục. Bạn cũng có thể khiếu nại lên Văn phòng Cao uỷ Quyền riêng tư New Zealand (Office of the Privacy Commissioner) tại [privacy.org.nz](https://www.privacy.org.nz).
 
-Hãy gửi email đến {{contactEmail}}. Chúng tôi trả lời trong vòng 20 ngày làm việc.
+**Nếu bạn sống ở Úc,** bạn cũng có thể liên hệ Văn phòng Cao uỷ Thông tin Úc (Office of the Australian Information Commissioner) tại [oaic.gov.au](https://www.oaic.gov.au). [[OWNER: luật sư xác nhận Đạo luật Quyền riêng tư 1988 của Úc có áp dụng cho chúng tôi hay không]].
 
-Tại New Zealand, Đạo luật Quyền riêng tư 2020 (Privacy Act 2020) cho bạn các quyền đối với thông tin cá nhân của mình. Nếu chưa hài lòng với cách chúng tôi xử lý thông tin hoặc yêu cầu của bạn, xin hãy nói với chúng tôi trước để chúng tôi khắc phục. Bạn cũng có thể khiếu nại lên Văn phòng Cao uỷ Quyền riêng tư New Zealand (Office of the Privacy Commissioner) tại [privacy.org.nz](https://www.privacy.org.nz).
+**Nếu bạn sống ở Việt Nam,** Luật Bảo vệ dữ liệu cá nhân của Việt Nam cho bạn quyền được biết, quyền đồng ý và rút lại sự đồng ý, quyền xem, sửa và xoá dữ liệu, quyền hạn chế hoặc phản đối việc xử lý, và quyền khiếu nại. Bạn có thể rút lại sự đồng ý bất cứ lúc nào bằng cách xoá tài khoản. Dữ liệu của bạn được xử lý ngoài Việt Nam, bởi các nhà cung cấp nêu trên. [[OWNER: luật sư xác nhận phần thông báo cho Việt Nam, gồm hồ sơ đánh giá tác động chuyển dữ liệu ra nước ngoài và người đại diện tại Việt Nam nếu cần]].
 
-## Trẻ em và thanh thiếu niên
+## An toàn và người trẻ tuổi
 
-Nếu bạn dưới 16 tuổi, hãy hỏi cha mẹ hoặc người giám hộ trước khi dùng các biểu mẫu trên trang này.
+Các ứng dụng Luvallplay dành cho người từ 18 tuổi trở lên. Bảng tin CLB yêu cầu mọi thành viên xác nhận mình từ 18 tuổi trở lên. Nếu bạn cho rằng có trẻ em đang dùng Luvallplay, hoặc bạn lo ngại về an toàn của một trẻ em, hãy gửi email đến safety@luvallplay.com. [Tiêu chuẩn an toàn trẻ em](/safety/child-safety) của chúng tôi nói rõ chúng tôi xử lý ra sao.
 
 ## Giữ thông tin an toàn
 
-Chúng tôi thực hiện các biện pháp hợp lý để bảo vệ thông tin đang giữ, và giới hạn những ai được xem. Không trang web nào có thể hứa an toàn tuyệt đối. Nếu xảy ra sự cố có thể ảnh hưởng nghiêm trọng đến bạn, chúng tôi sẽ báo cho bạn.
+Chúng tôi bảo vệ thông tin của bạn bằng mã hoá khi truyền (HTTPS), mã hoá những mục nhạy cảm nhất (địa chỉ nhận thông báo đẩy, chi tiết báo cáo và mã của Đăng nhập bằng Apple), mã băm một chiều cho mã đăng nhập, phiên đăng nhập và địa chỉ IP, và giới hạn ai được xem gì. Không dịch vụ nào có thể hứa an toàn tuyệt đối. Nếu một sự cố rò rỉ có khả năng gây hại nghiêm trọng cho bạn, chúng tôi sẽ báo cho bạn và cho Cao uỷ Quyền riêng tư.
 
-## Thay đổi đối với thông báo này
+## Thay đổi đối với chính sách này
 
-Khi thay đổi thông báo này, chúng tôi cập nhật ngày ở đầu trang.
+Khi thay đổi chính sách này, chúng tôi cập nhật ngày ở đầu trang. Nếu thay đổi quan trọng, chúng tôi báo cho bạn trong ứng dụng hoặc qua email trước khi thay đổi có hiệu lực.
 
 ## Liên hệ
 
-Bạn có câu hỏi về thông báo này hoặc về thông tin của mình? Hãy gửi email đến {{contactEmail}}, gửi thư đến {{company}}, {{address}}, hoặc dùng [trang liên hệ](/contact).
+- Câu hỏi về thông tin của bạn: hello@luvallplay.com
+- Lo ngại về an toàn: safety@luvallplay.com
+- Thư: {{company}}, {{address}}

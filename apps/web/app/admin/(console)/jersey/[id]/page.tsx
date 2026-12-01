@@ -16,7 +16,6 @@ import {
 } from "@/lib/jersey";
 import { getJerseyRegistration, updateJerseyRegistration } from "@/lib/jersey-db";
 import { adminText } from "@/lib/admin-lang";
-import type { AdminKey } from "@luvallplay/i18n/admin";
 
 export const dynamic = "force-dynamic";
 

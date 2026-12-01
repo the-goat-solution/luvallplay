@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { Notice, PageHeader, Section, TextAreaField, TextField, kit } from "@/components/admin/kit";
+import { AdminLink } from "@/components/admin/AdminLink";
 import { SubmitButton } from "@/components/admin/SubmitButton";
 import adminStyles from "@/components/admin/admin.module.css";
 import { audit } from "@/lib/admin-access";
@@ -159,7 +160,7 @@ export default async function SettingsPage() {
     <div className={adminStyles.page}>
       <PageHeader title={t("nav_pricing_settings")} subtitle={t("set_subtitle")} />
       <p>
-        <a href="/admin/settings/modules">{t("set_modules_link")}</a> {t("set_modules_what")}
+        <AdminLink href="/admin/settings/modules">{t("set_modules_link")}</AdminLink> {t("set_modules_what")}
       </p>
       {!plans && <Notice>{t("set_no_tables")}</Notice>}
       {plans && (

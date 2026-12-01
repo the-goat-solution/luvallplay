@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import { adminThemeOf } from "../lib/admin-theme.ts";
+import { adminThemeOf, loginThemeOf } from "../lib/admin-theme.ts";
 
 const WEB = new URL("..", import.meta.url).pathname;
 
@@ -45,4 +45,24 @@ test("the admin's navy is only ever a fallback for the club's colour", () => {
     });
   }
   assert.deepEqual(offenders, [], "use var(--primary, #1a2a4a) (or --focus, --on-primary): the club's colour, today's navy as the fallback");
+});
+
+// W7 7.6: the sign-in page wears the club's colours and name, with no club typed into the page.
+test("sign-in: Three Wolves keeps the navy, cream and bronze it has today; another club takes its own", () => {
+  const tw = loginThemeOf(null, "three-wolves");
+  assert.deepEqual(tw.vars, { "--navy-dark": "#0e2c3f", "--navy-mid": "#1e5a8a", "--navy": "#184467", "--cream": "#fcfbf2", "--bronze-light": "#e2ae60" });
+  assert.equal(tw.themeColor, "#0e2c3f");
+  assert.equal(tw.logoUrl, "/uploads/Three%20wolves%20logo%20transparent.svg");
+  const kea = loginThemeOf({ scheme: "sunset-smash" }, "kea-shuttlers");
+  assert.notEqual(kea.vars["--navy-dark"], tw.vars["--navy-dark"]);
+  assert.equal(kea.logoUrl, null);
+  const unsafe = loginThemeOf({ light: { primary: "url(javascript:x)" } }, "kea-shuttlers");
+  assert.ok(Object.values(unsafe.vars).every((v) => !/javascript/.test(v)), "an unsafe value is never set");
+});
+
+test("sign-in pages: the club's name, logo and colours come from the club, not from the page", () => {
+  for (const f of ["app/login/page.tsx", "app/login/details/page.tsx"]) {
+    const src = readFileSync(join(WEB, f), "utf8");
+    assert.doesNotMatch(src, /Three Wolves|wolf-mark/i, `${f} types no club into the page`);
+  }
 });

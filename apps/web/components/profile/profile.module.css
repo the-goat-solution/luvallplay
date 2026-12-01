@@ -1041,9 +1041,19 @@
   margin-bottom: 22px;
   min-height: 44px;
 }
+.authLogoChip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--cream);
+  border-radius: 18px;
+  padding: 10px 16px;
+}
 .authBrand img {
-  width: 96px;
-  height: auto;
+  width: auto;
+  max-width: 160px;
+  height: 52px;
+  object-fit: contain;
 }
 .authBrand span {
   font-family: var(--font-display);

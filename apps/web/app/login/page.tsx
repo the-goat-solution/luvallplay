@@ -5,22 +5,26 @@ import { getCurrentPlayer, safeNextPath } from "@/lib/player-auth";
 import { getRecaptchaSiteKey, isSmsAvailable } from "@/lib/sms";
 import { LoginForm } from "@/components/profile/LoginForm";
 import { LangSync, LangToggle } from "@/components/profile/LangToggle";
+import { AuthBrand, authLook } from "@/components/profile/AuthBrand";
+import { loginTheme } from "@/lib/admin-theme";
+import { clubBrand } from "@/lib/club";
 import styles from "@/components/profile/profile.module.css";
 import { smartAppBannerMeta, storeLinks } from "@/lib/store-links";
 
-export function generateMetadata(): Metadata {
+// The club's name and colour, not a club typed into the page (W7 7.6).
+export async function generateMetadata(): Promise<Metadata> {
+  const brand = await clubBrand();
   return {
-    title: "Sign in — Three Wolves Badminton Club",
+    title: `Sign in — ${brand.name}`,
     robots: { index: false },
     // Smart App Banner: only once NEXT_PUBLIC_APPLE_APP_ID is set (lib/store-links.ts).
     other: smartAppBannerMeta(),
   };
 }
 
-export const viewport: Viewport = {
-  themeColor: "#0e2c3f",
-  viewportFit: "cover",
-};
+export async function generateViewport(): Promise<Viewport> {
+  return { themeColor: (await loginTheme()).themeColor, viewportFit: "cover" };
+}
 
 export const dynamic = "force-dynamic";
 
@@ -49,13 +53,12 @@ export default async function LoginPage({
     ? await Promise.all([isSmsAvailable(), getRecaptchaSiteKey().catch(() => null)])
     : [false, null];
 
+  const { theme, brand, style } = await authLook();
+
   return (
-    <main className={styles.authPage}>
+    <main className={styles.authPage} style={style}>
       <LangSync />
-      <Link href="/" className={styles.authBrand}>
-        <img src="/icons/wolf-mark-light.png" alt="" width={96} height={52} />
-        <span>Three Wolves</span>
-      </Link>
+      <AuthBrand name={brand.shortName} logoUrl={theme.logoUrl} />
       <div className={styles.authCard}>
         <LoginForm
           smsAvailable={smsAvailable}
@@ -74,7 +77,7 @@ export default async function LoginPage({
             {stores.playStore && <a href={stores.playStore}>Google Play</a>}
           </span>
         )}
-        <Link href="/">← Three Wolves Badminton Club</Link>
+        <Link href="/">← {brand.name}</Link>
       </div>
     </main>
   );

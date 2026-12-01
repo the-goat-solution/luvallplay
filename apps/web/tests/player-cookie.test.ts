@@ -52,3 +52,36 @@ test("the rest of the cookie is unchanged: httpOnly, SameSite=Lax, the whole sit
     assert.deepEqual(playerCookieOptions(), { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 90 * 24 * 60 * 60 });
   });
 });
+
+// U13: the HMAC key had a fixed, public fallback whenever NODE_ENV was not
+// "production". It is now the same local-development test as the cookie.
+test("the sign-in code key has a fallback only in local development", async () => {
+  const { hmac } = await import("../lib/player-auth.ts");
+  const saved = { NODE_ENV: process.env.NODE_ENV, VERCEL_ENV: process.env.VERCEL_ENV, secret: process.env.PLAYER_SESSION_SECRET };
+  const restore = (k: string, v: string | undefined) => (v === undefined ? delete process.env[k] : (process.env[k] = v));
+  try {
+    delete process.env.PLAYER_SESSION_SECRET;
+    const closed: { NODE_ENV?: string; VERCEL_ENV?: string }[] = [
+      {},
+      { NODE_ENV: "test" },
+      { NODE_ENV: "production" },
+      { NODE_ENV: "development", VERCEL_ENV: "preview" },
+      { NODE_ENV: "development", VERCEL_ENV: "production" },
+    ];
+    for (const env of closed) {
+      restore("NODE_ENV", env.NODE_ENV);
+      restore("VERCEL_ENV", env.VERCEL_ENV);
+      assert.throws(() => hmac("x"), /PLAYER_SESSION_SECRET is not configured/, JSON.stringify(env));
+    }
+    restore("NODE_ENV", "development");
+    delete process.env.VERCEL_ENV;
+    assert.match(hmac("x"), /^[0-9a-f]{64}$/, "local development still works without a secret");
+    process.env.PLAYER_SESSION_SECRET = "set";
+    restore("NODE_ENV", "production");
+    assert.match(hmac("x"), /^[0-9a-f]{64}$/, "a set secret works anywhere");
+  } finally {
+    restore("NODE_ENV", saved.NODE_ENV);
+    restore("VERCEL_ENV", saved.VERCEL_ENV);
+    restore("PLAYER_SESSION_SECRET", saved.secret);
+  }
+});

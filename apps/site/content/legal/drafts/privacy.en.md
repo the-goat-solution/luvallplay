@@ -203,10 +203,10 @@ These stay, each for the reason given:
 - **Hashed records of texts sent**, which limit how many codes a number can ask for. They hold no readable phone number.
 - **Other club records**: reasons you gave for cancelling a membership and, if you were club staff, your roles and the admin log. They are the club's records.
 - **Moderation records.** If you were suspended, a scrambled fingerprint of your email and phone is kept so a new account with them stays suspended. It can't be turned back into your email or phone.
-- **Evidence kept for a child-safety report**, including a reported photo or profile picture and its file. We may need it for the authorities.
+- **Evidence kept for a child-safety report**, including a reported photo or profile picture and its file, and, if a child-safety report is about something you posted, your profile picture's file. We may need it for the authorities.
 - **The database history**, for up to 6 hours (see "How long we keep it").
 
-If a photo file can't be removed at once, it is hidden straight away and we try again until it is gone.
+If a gallery photo's file can't be removed at once, the photo is hidden straight away and we try again every day until the file is gone. A profile picture's file that can't be removed at once is tried again once our daily clean-up is switched on. [[OWNER: switch on the daily clean-up (HOUSEKEEPING_APPLY) once its rules are approved]].
 
 If you're the only owner of a club, you'll be asked to make someone else an owner first.
 

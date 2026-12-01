@@ -1566,8 +1566,8 @@
         "why": "Safety decisions survive deletion"
       },
       {
-        "what": "moderation_evidence, the photo (row and files) of a reported post or Gallery photo, and the file of a reported profile picture; also a profile picture file another account still points at (after a merge)",
-        "why": "Child-safety evidence for the authorities; a picture that is another account's after a merge"
+        "what": "moderation_evidence, the photo (row and files) of a reported post or Gallery photo, and the file of a reported profile picture; the person's profile picture file when a child-safety report is about something they posted (sealed evidence names them as author); also a profile picture file another account still points at (after a merge)",
+        "why": "Child-safety evidence for the authorities: the profile picture is the identifier they would want, and nothing else keeps it; a picture that is another account's after a merge"
       },
       {
         "what": "Database history (Neon Free: 6 hours)",

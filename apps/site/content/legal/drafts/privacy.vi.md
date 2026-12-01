@@ -203,10 +203,10 @@ Những thứ sau vẫn được giữ, mỗi thứ kèm lý do:
 - **Hồ sơ đã băm về các tin nhắn đã gửi**, dùng để giới hạn số mã một số điện thoại có thể yêu cầu. Chúng không chứa số điện thoại đọc được.
 - **Các hồ sơ CLB khác**: lý do bạn đưa ra khi huỷ gói hội viên và, nếu bạn từng là nhân sự CLB, vai trò của bạn và nhật ký quản trị. Đó là hồ sơ của CLB.
 - **Hồ sơ kiểm duyệt.** Nếu bạn từng bị đình chỉ, một dấu vân tay đã xáo trộn của email và số điện thoại được giữ lại, để tài khoản mới dùng chúng vẫn bị đình chỉ. Không thể từ dấu vân tay đó suy ngược ra email hay số điện thoại của bạn.
-- **Bằng chứng được giữ cho một báo cáo về an toàn trẻ em**, kể cả ảnh hoặc ảnh hồ sơ bị báo cáo và tệp ảnh. Chúng tôi có thể cần nó cho cơ quan chức năng.
+- **Bằng chứng được giữ cho một báo cáo về an toàn trẻ em**, kể cả ảnh hoặc ảnh hồ sơ bị báo cáo và tệp ảnh, và, nếu một báo cáo về an toàn trẻ em liên quan đến nội dung bạn đã đăng, tệp ảnh hồ sơ của bạn. Chúng tôi có thể cần nó cho cơ quan chức năng.
 - **Lịch sử cơ sở dữ liệu**, tối đa 6 giờ (xem "Chúng tôi giữ thông tin trong bao lâu").
 
-Nếu một tệp ảnh chưa xoá được ngay, ảnh được ẩn ngay lập tức và chúng tôi thử lại cho đến khi tệp bị xoá.
+Nếu tệp của một ảnh trong thư viện chưa xoá được ngay, ảnh được ẩn ngay lập tức và chúng tôi thử lại mỗi ngày cho đến khi tệp bị xoá. Tệp ảnh hồ sơ chưa xoá được ngay sẽ được thử lại khi tác vụ dọn dẹp hằng ngày của chúng tôi được bật. [[OWNER: bật tác vụ dọn dẹp hằng ngày (HOUSEKEEPING_APPLY) khi các quy tắc của nó đã được duyệt]].
 
 Nếu bạn là chủ sở hữu duy nhất của một CLB, bạn sẽ được nhờ chỉ định người khác làm chủ sở hữu trước.
 

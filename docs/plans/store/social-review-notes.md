@@ -13,7 +13,7 @@ Blanks to fill are marked `[[like this]]`. Items marked **OWNER** are settings o
 | `[[demo email]]` | The demo account the seed makes (`apps/web/scripts/db/seed-review-demo.mjs`, `--demo-email`; default `app.reviewer@review.example`). **OWNER**: see "How the reviewer signs in" |
 | `[[demo sign-in code]]` | **Doesn't exist yet.** See "How the reviewer signs in". **OWNER** |
 | `[[review demo club]]` | "Luvallplay Demo Club", the club the seed makes. Its id is what the seed prints as `SOCIAL_PILOT_TENANTS` |
-| `[[safety contact]]` | The value of the setting `SAFETY_CONTACT_EMAIL`. One address, read by a person. The same address goes in Play Console → App content → Child safety; the app shows it on My profile → "Report a safety concern", and `/safety/child-safety` on luvallplay.com shows it. **OWNER** (gate Z: the named moderator) |
+| `[[safety contact]]` | **safety@luvallplay.com** (filled in below; owner, 1 Dec 2026). The value of the setting `SAFETY_CONTACT_EMAIL`, read by the child-safety lead and the backup ([`child-safety-process.md`](./child-safety-process.md)). The same address goes in Play Console → App content → Child safety; the app shows it on My profile → "Report a safety concern" and in the community rules, and `/safety/child-safety` on luvallplay.com shows it |
 | `[[standards page]]` | `https://luvallplay.com/en/safety/child-safety` once the site is live at that address. **OWNER CHECK** the live URL |
 
 ## The review deployment and the demo data (OWNER)
@@ -70,9 +70,9 @@ Each was walked by a journey (`apps/app/tests/e2e/app.mjs`): APP70 with the demo
 >
 > **Block.** The same menu has Block. It works both ways and at once: neither person sees the other's profile, posts or comments, and neither can follow the other. Blocked people are listed under My profile (the initials at the top right) → Blocked people, with Unblock.
 >
-> **Acting on reports.** Reports are answered within 24 hours. Reports about child safety, sexual content, self-harm, violence or hate go to Luvallplay's own moderators and are answered within 12 hours. A moderator can hide or remove the content, switch the club feed off for a person in one club, or suspend them from it everywhere. A suspension stays if the person deletes the account and signs up again.
+> **Acting on reports.** Reports are looked at within 24 hours. Reports about child safety, sexual content, self-harm, violence or hate go to Luvallplay's own moderators and are looked at within 12 hours. A moderator can hide or remove the content, switch the club feed off for a person in one club, or suspend them from it everywhere. A suspension stays if the person deletes the account and signs up again. The community rules publish these times and tell people how to ask for a decision to be looked at again.
 >
-> **Contact.** Safety concerns: [[safety contact]], also shown in the app under My profile → Report a safety concern. Our child-safety standards: [[standards page]].
+> **Contact.** Safety concerns: safety@luvallplay.com, also shown in the app under My profile → Report a safety concern. Our child-safety standards: [[standards page]].
 >
 > **Deleting an account** (My profile → Delete my account) also deletes the person's club feed profile, posts, comments, kudos and follows.
 
@@ -81,7 +81,7 @@ Each was walked by a journey (`apps/app/tests/e2e/app.mjs`): APP70 with the demo
 | Page | What to enter |
 |---|---|
 | App content → **App access** | "All or some functionality is restricted" → the demo account and code, and the "To reach it" paragraph above |
-| App content → **Child safety** (Child Safety Standards policy) | Standards URL: `[[standards page]]`. Contact: `[[safety contact]]`. In-app reporting: Yes (More actions → Report → "A child's safety"). The questions about complying with child-safety laws and reporting to authorities: **to confirm with counsel** before answering ([`child-safety-process.md`](./child-safety-process.md)) |
+| App content → **Child safety** (Child Safety Standards policy) | Standards URL: `[[standards page]]`. Contact: `safety@luvallplay.com`. In-app reporting: Yes (More actions → Report → "A child's safety"). The questions about complying with child-safety laws and reporting to authorities: **to confirm with counsel** before answering ([`child-safety-process.md`](./child-safety-process.md)) |
 | App content → **Data safety** | [`data-safety.md`](./data-safety.md) |
 | App content → **Content rating**, **Target audience** | [`age-rating.md`](./age-rating.md) |
 | Policy → **User Generated Content** | Covered by the notes above: terms accepted before posting, in-app report and block, moderation, and a way to remove abusive people |
@@ -110,7 +110,7 @@ Each was walked by a journey (`apps/app/tests/e2e/app.mjs`): APP70 with the demo
 
 ## Open points
 
-- **The response times are published promises.** 24 hours and 12 hours are the plan's numbers; the named moderator and the times are the owner's decision at gate Z. Don't paste them until someone is on the rota to meet them.
+- **The response times are published promises.** 24 hours and 12 hours, decided by the owner on 1 Dec 2026 with a named child-safety lead and backup ([`child-safety-process.md`](./child-safety-process.md)). They are on the standards page and in the community rules. `PLATFORM_MODERATOR_EMAILS` must hold both people's sign-in emails before this is pasted (store plan Task 10.1).
 - **Real names.** The notes say nothing of real names because the club feed never shows them: people appear by the display name they chose and a random id.
 - **Between review rounds,** `--remove --apply` then `--apply` puts the demo back as new (the reviewer's blocks, reports and posts go; the demo account is again not joined). A report a moderator acted on is kept (the moderation log is append-only), and then `--remove` stops and says so.
 - **The Vietnamese** of the screens and the rules is a first draft; a Vietnamese speaker checks it before a Vietnamese listing mentions the club feed.

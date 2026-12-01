@@ -52,7 +52,7 @@ test("sign-in: Three Wolves keeps the navy, cream and bronze it has today; anoth
   const tw = loginThemeOf(null, "three-wolves");
   assert.deepEqual(tw.vars, { "--navy-dark": "#0e2c3f", "--navy-mid": "#1e5a8a", "--navy": "#184467", "--cream": "#fcfbf2", "--bronze-light": "#e2ae60" });
   assert.equal(tw.themeColor, "#0e2c3f");
-  assert.equal(tw.logoUrl, "/uploads/Three%20wolves%20logo%20transparent.svg");
+  assert.equal(tw.logoUrl, adminThemeOf(null, "three-wolves").logoUrl, "the same logo the admin shows");
   const kea = loginThemeOf({ scheme: "sunset-smash" }, "kea-shuttlers");
   assert.notEqual(kea.vars["--navy-dark"], tw.vars["--navy-dark"]);
   assert.equal(kea.logoUrl, null);

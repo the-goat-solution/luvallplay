@@ -88,7 +88,7 @@ export default function ArenaScreen() {
       <header className="stage-hero stage-hero-big">
         <p className="stage-kicker">{t("eyebrow")}</p>
         <h1>{t("title")}</h1>
-        <p className="stage-tagline">{t("tag1")} <em>{t("tag2")}</em> {t("tag3")}</p>
+        <p className="stage-tagline">{t("tag1")} <em>{t("tag2")}</em></p>
         <ul className="stage-stats">
           <li className="stage-stat stage-stat-flood">{stat(state.counts.up, "stat_up_1", "stat_up")}</li>
           <li className={`stage-stat${state.counts.live ? " stage-stat-live" : ""}`}>

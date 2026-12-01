@@ -2,7 +2,7 @@
 // mark, and which touch screens keep the system's own scrolling (lib/nav.ts, lib/sport.ts, lib/pull.ts).
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { backTarget, isGenericPath, TABS } from "../src/lib/nav.ts";
+import { backTarget, isFocusPath, isGenericPath, TABS } from "../src/lib/nav.ts";
 import { clubSportIcon, sportIcon } from "../src/lib/sport.ts";
 import { appleTouch } from "../src/lib/pull.ts";
 
@@ -61,5 +61,12 @@ describe("scrolling", () => {
     assert.equal(appleTouch("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", "MacIntel", 5), true);
     assert.equal(appleTouch("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", "MacIntel", 0), false);
     assert.equal(appleTouch("Mozilla/5.0 (Linux; Android 15)", "Linux armv8l", 5), false);
+  });
+});
+
+describe("the pages the top buttons open", () => {
+  test("Messages, My profile and Settings are pages of their own; tabs, Home and the rest are not", () => {
+    for (const p of ["/inbox", "/inbox/4", "/inbox/new", "/profile", "/settings"]) assert.equal(isFocusPath(p), true, p);
+    for (const p of ["/home", "/player", "/arena", "/community", "/shop", "/membership", "/profiles", "/inboxes"]) assert.equal(isFocusPath(p), false, p);
   });
 });

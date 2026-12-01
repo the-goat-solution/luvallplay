@@ -52,6 +52,7 @@ public final class NavPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarControllerDel
         var selected: String?
         var title = ""
         var active: String?
+        var focus = false
         var tint: UIColor?
         var background: UIColor?
         var backLabel: String?
@@ -121,6 +122,7 @@ public final class NavPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarControllerDel
         next.selected = call.getString("selected")
         next.title = call.getString("title") ?? ""
         next.active = call.getString("active")
+        next.focus = call.getBool("focus", false)
         next.tint = NavPlugin.color(call.getString("tint"))
         next.background = NavPlugin.color(call.getString("background"))
         if let back = call.getObject("back") { next.backLabel = back["label"] as? String ?? "" }
@@ -266,7 +268,7 @@ public final class NavPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarControllerDel
         }
 
         // The bars, shown or hidden (a full-screen page hides them).
-        tabs.tabBar.isHidden = !config.visible || config.tabs.isEmpty
+        tabs.tabBar.isHidden = !config.visible || config.focus || config.tabs.isEmpty
         for nav in tabs.viewControllers?.compactMap({ $0 as? UINavigationController }) ?? [] {
             nav.setNavigationBarHidden(!config.visible, animated: false)
             nav.navigationBar.prefersLargeTitles = false
@@ -309,7 +311,8 @@ public final class NavPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarControllerDel
         profile.accessibilityLabel = config.profileLabel
         profile.accessibilityTraits = onProfile ? .selected : []
         messages.accessibilityTraits = onMessages ? .selected : []
-        item.rightBarButtonItems = [profile, messages]
+        // A page the buttons open has only Back: the buttons that led here step aside.
+        item.rightBarButtonItems = config.focus ? [] : [profile, messages]
 
         if let label = config.backLabel {
             let back: UIBarButtonItem

@@ -10,6 +10,7 @@ import { usePlayerStats } from "./player/data.ts";
 import { RankCard, RankLadder } from "./player/RankCard.tsx";
 import { LoadError } from "../components/LoadError.tsx";
 import { Icon } from "../components/Icon.tsx";
+import { InfoTip } from "../components/InfoTip.tsx";
 
 const PERIODS = [["month", "pl_this_month"], ["quarter", "pl_this_quarter"], ["year", "pl_this_year"], ["lifetime", "pl_lifetime"]] as const;
 
@@ -49,10 +50,15 @@ export default function PlayerScreen() {
       <div className="me-grid">
         <div className="stack">
           {arenaOn && arena.data?.me && <RankCard me={arena.data.me} locale={locale} />}
+          <section className="stack" aria-labelledby="days-title">
+            <h2 id="days-title">{t("pl_play_days")}</h2>
+            <dl className="stats stats-4">
+              {PERIODS.map(([k, label]) => (
+                <div key={k} className="stat"><dt>{t(label)}</dt><dd className="stat-value">{s.attended[k]}</dd></div>
+              ))}
+            </dl>
+          </section>
           <dl className="stats stats-4">
-            {PERIODS.map(([k, label]) => (
-              <div key={k} className="stat"><dt>{t("pl_play_days")} · {t(label)}</dt><dd className="stat-value">{s.attended[k]}</dd></div>
-            ))}
             <div className="stat stat-feature"><dt>{t("pl_streak")} · {t("pl_best_streak", { n: s.streak.best })}</dt><dd className="stat-value stat-icon"><Icon name="flame" size={26} />{s.streak.current}</dd></div>
             <div className="stat"><dt>{t("pl_rr_points")}</dt><dd className="stat-value">{s.rr.points}</dd></div>
             <div className="stat"><dt>{t("pl_win_rate")}</dt><dd className="stat-value">{winRate}</dd></div>
@@ -91,7 +97,7 @@ export default function PlayerScreen() {
           </section>
           <section className="card stack" aria-labelledby="rr-title">
             <div className="card-head">
-              <h2 id="rr-title">{t("pl_rr_title")}</h2>
+              <h2 id="rr-title">{t("pl_rr_title")}<InfoTip label={t("info_label")}>{t("pl_rr_info")}</InfoTip></h2>
               <span className="muted small">{s.rr.days} {t("pl_rr_days").toLowerCase()}</span>
             </div>
             {s.rrHistory.length === 0 ? <p className="muted">{t("pl_rr_empty")}</p> : <RrChart history={s.rrHistory} label={t("pl_rr_title")} />}

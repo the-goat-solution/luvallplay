@@ -7,6 +7,7 @@
 import { useEffect } from "react";
 import { Link, Navigate, useLocation, useSearch } from "@tanstack/react-router";
 import { ClubScopeProvider, useClubConfigs, useClubs, useCurrentClub, useT } from "../hooks.tsx";
+import { InfoTip } from "../components/InfoTip.tsx";
 import { Icon } from "../components/Icon.tsx";
 import { ShopSection } from "./shop/ShopSection.tsx";
 
@@ -40,9 +41,9 @@ export default function ShopScreen() {
   if (known && withShop.length === 0) return <Navigate to="/home" replace />;
   return (
     <div className="screen" data-screen="shop" data-state={known ? "ready" : "loading"}>
-      <div className="stack-tight">
+      <div className="card-title-line">
         <h1>{t("shop_title")}</h1>
-        <p className="muted small">{t("shop_sub")}</p>
+        <InfoTip label={t("info_label")}>{t("shop_sub")}</InfoTip>
       </div>
       {!known ? (
         <div className="skeleton skeleton-tall" aria-busy="true" />

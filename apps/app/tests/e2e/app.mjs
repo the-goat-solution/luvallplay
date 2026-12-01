@@ -600,7 +600,7 @@ describe("APP · Me (the home tab)", () => {
     const nextCard = page.getByRole("region", { name: "Next up" });
     assert.equal(await nextCard.locator(".next-date").textContent(), await dayKey(page, next.date));
     assert.match(await nextCard.textContent(), /Pioneer Stadium/);
-    assert.match(await nextCard.textContent(), /Included in your membership/);
+    assert.match(await nextCard.textContent(), /Included/);
     assert.equal(await page.locator(".membership").count(), 0, "the membership is in My profile");
     assert.equal(await page.locator(".join").count(), 0, "no join card for a member");
     // Calendar: the next few days (not the one Next up shows); Show all opens out every play day, by month, her Fridays marked as hers.
@@ -865,7 +865,7 @@ describe("APP · the inbox", () => {
       await page.waitForURL(`${APP}/inbox`);
       assert.equal(await page.locator(".thread.unread").count(), 0);
       assert.match(await page.locator(".thread-preview").first().textContent(), /^You: Thanks, see you there/);
-      await page.locator(".shell-nav").getByRole("link", { name: "Home", exact: true }).click();
+      await page.locator(".shell-head").getByRole("link", { name: "Back to Home" }).click();
       await page.waitForSelector(ME_READY);
       await page.waitForFunction(() => document.querySelector(".top-actions .head-icon")?.getAttribute("aria-label") === "Messages");
       assert.deepEqual(problems, []);
@@ -996,8 +996,13 @@ describe("APP · settings", () => {
     await page.waitForSelector("text=Signed in as");
     await page.getByLabel("Tiếng Việt").check();
     await page.waitForSelector("text=Cài đặt");
-    assert.deepEqual(await tabLabels(page), ["Trang chủ", "Người chơi", "Đấu trường", "Xếp hạng", "Wolf Vision"]);
     assert.equal((await look(page)).lang, "vi");
+    // Settings is a page of its own (no tab bar): the tabs, in Vietnamese and in the club's words, are on Home.
+    await page.goto(`${APP}/home`);
+    await page.waitForSelector(".shell-nav");
+    assert.deepEqual(await tabLabels(page), ["Trang chủ", "Người chơi", "Đấu trường", "Xếp hạng", "Wolf Vision"]);
+    await page.goto(`${APP}/settings`);
+    await page.waitForSelector("text=Cài đặt");
     // Settings is the person's own screen: Luvallplay's look, so no "on Luvallplay" footer under a club's.
     assert.equal(await page.locator(".shell-foot").count(), 0);
     assert.equal((await look(page)).look, "luvallplay");
@@ -1120,7 +1125,7 @@ describe("APP · settings: the account", () => {
       const after = await playerRow(PEOPLE.player.email);
       assert.deepEqual([after.first_name, after.last_name, after.display_name], ["Peter", "Player-Smith", "Pistol Pete"]);
       // Home and My profile follow at once (no reload).
-      await page.locator(".shell-nav").getByRole("link", { name: "Home", exact: true }).click();
+      await page.locator(".shell-head").getByRole("link", { name: "Back to Home" }).click();
       await page.waitForSelector(ME_READY);
       assert.match(await page.locator(".greeting h1").textContent(), /, Peter$/);
       await page.goto(`${APP}/profile`);
@@ -1461,7 +1466,7 @@ describe("APP · the Arena", () => {
       await mp.waitForSelector('[data-screen="nav_arena"][data-state="ready"]');
       assert.equal(await splash.count(), 0, "seen: not shown again");
       const mine = mp.locator(`#challenge-${id}`);
-      await mine.getByText("Challenge accepted!").waitFor();
+      await mine.getByText("Agree a time and place").waitFor();
       await mine.getByRole("button", { name: "We're here" }).click();
       await mine.getByText("Game on!").waitFor();
       // Tracking the game: free during the trial, as on the website.
@@ -1583,7 +1588,7 @@ describe("APP · the Arena", () => {
         await card.locator("svg[role=img]").first().waitFor();
         await card.getByRole("button", { name: "Challenge" }).click();
         await page.waitForURL(`${APP}/arena`);
-        await page.getByText("Post a challenge with your partner, and they can accept it.").waitFor();
+        await page.getByText("Post a challenge with your partner so they can accept it.").waitFor();
       }
       assert.deepEqual(problems.filter((p) => !/Failed to load resource/i.test(p)), []);
     } finally {
@@ -1645,7 +1650,7 @@ describe("APP · the Player tab", () => {
       await page.getByRole("heading", { name: "Wolf Points", level: 2 }).waitFor();
       await page.getByRole("heading", { name: "Kit bag" }).waitFor();
       await page.getByRole("heading", { name: "Achievements" }).waitFor();
-      const allTime = page.locator(".stat", { hasText: "Play days · All time" });
+      const allTime = page.locator("[aria-labelledby=days-title] .stat", { hasText: "All time" });
       assert.equal(await allTime.locator("dd").textContent(), String(stats.attended.lifetime));
       assert.match(await page.locator(".stat-feature dd").textContent(), new RegExp(`${stats.streak.current}$`));
       await page.getByRole("img", { name: "Last 26 weeks" }).waitFor();
@@ -3134,15 +3139,18 @@ describe("APP · layout (build plan §4.4)", () => {
     const page = await context.newPage();
     for (const route of ["/me", "/inbox", "/player", "/arena", "/leaderboard", "/vision", "/vision/track", "/vision/label", "/membership", "/settings"]) {
       await page.goto(`${APP}${route}`);
-      await page.waitForSelector(route === "/vision/track" ? '[data-testid="mode-camera"]' : route === "/vision/label" ? '[data-screen="vision-label"]' : route === "/me" ? ME_READY : route === "/inbox" ? ".thread-link" : route === "/arena" ? '[data-screen="nav_arena"][data-state="ready"]' : route === "/leaderboard" ? '[data-screen="nav_leaderboard"][data-state="ready"]' : route === "/player" ? '[data-screen="nav_player"][data-state="ready"]' : route === "/membership" ? '[data-screen="membership"][data-state="ready"]' : route === "/vision" ? '[data-screen="nav_vision"][data-state="ready"]' : ".shell-nav .tab");
+      await page.waitForSelector(route === "/vision/track" ? '[data-testid="mode-camera"]' : route === "/vision/label" ? '[data-screen="vision-label"]' : route === "/me" ? ME_READY : route === "/inbox" ? ".thread-link" : route === "/arena" ? '[data-screen="nav_arena"][data-state="ready"]' : route === "/leaderboard" ? '[data-screen="nav_leaderboard"][data-state="ready"]' : route === "/player" ? '[data-screen="nav_player"][data-state="ready"]' : route === "/membership" ? '[data-screen="membership"][data-state="ready"]' : route === "/vision" ? '[data-screen="nav_vision"][data-state="ready"]' : route === "/settings" ? '[data-screen="nav_profile"]' : ".shell-nav .tab");
       for (const width of WIDTHS) {
         const height = width < 600 ? 812 : 900;
         await page.setViewportSize({ width, height });
         await page.waitForFunction((kind) => document.querySelector(".shell")?.getAttribute("data-nav") === kind, NAV_AT[width]);
         assert.ok((await overflow(page)) <= 1, `${route} at ${width}px scrolls sideways`);
-        const nav = await page.locator(".shell-nav").boundingBox();
+        // Messages and My profile open as a page of their own: no tab bar, only Back.
+        const ownPage = /^\/(inbox|settings)$/.test(route);
+        const nav = ownPage ? null : await page.locator(".shell-nav").boundingBox();
         const main = await page.locator(".shell-main").boundingBox();
-        if (NAV_AT[width] === "bar") {
+        if (ownPage) assert.equal(await page.locator(".shell-nav").count(), 0, `${route} at ${width}px has no tab bar`);
+        else if (NAV_AT[width] === "bar") {
           assert.ok(Math.abs(nav.width - width) <= 1 && Math.abs(nav.y + nav.height - height) <= 1, `${width}: a bar across the bottom`);
         } else if (NAV_AT[width] === "rail") {
           assert.ok(nav.x === 0 && nav.width <= 100 && nav.height > nav.width * 3 && main.x >= nav.width - 1, `${width}: a rail down the side (${JSON.stringify(nav)})`);
@@ -3370,7 +3378,7 @@ describe("APP · layout (build plan §4.4)", () => {
     const page = await context.newPage();
     for (const route of ["/me", "/inbox", "/player", "/arena", "/leaderboard", "/vision", "/vision/track", "/vision/label", "/membership", "/settings"]) {
       await page.goto(`${APP}${route}`);
-      await page.waitForSelector(route === "/vision/track" ? '[data-testid="mode-camera"]' : route === "/vision/label" ? '[data-screen="vision-label"]' : route === "/me" ? ME_READY : route === "/inbox" ? ".thread-link" : route === "/arena" ? '[data-screen="nav_arena"][data-state="ready"]' : route === "/leaderboard" ? '[data-screen="nav_leaderboard"][data-state="ready"]' : route === "/player" ? '[data-screen="nav_player"][data-state="ready"]' : route === "/membership" ? '[data-screen="membership"][data-state="ready"]' : route === "/vision" ? '[data-screen="nav_vision"][data-state="ready"]' : ".shell-nav .tab");
+      await page.waitForSelector(route === "/vision/track" ? '[data-testid="mode-camera"]' : route === "/vision/label" ? '[data-screen="vision-label"]' : route === "/me" ? ME_READY : route === "/inbox" ? ".thread-link" : route === "/arena" ? '[data-screen="nav_arena"][data-state="ready"]' : route === "/leaderboard" ? '[data-screen="nav_leaderboard"][data-state="ready"]' : route === "/player" ? '[data-screen="nav_player"][data-state="ready"]' : route === "/membership" ? '[data-screen="membership"][data-state="ready"]' : route === "/vision" ? '[data-screen="nav_vision"][data-state="ready"]' : route === "/settings" ? '[data-screen="nav_profile"]' : ".shell-nav .tab");
       const before = await page.locator("h1").first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
       await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
       const afterSize = await page.locator("h1").first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
@@ -3728,7 +3736,12 @@ describe("APP · iPhone Duo", () => {
           await page.goto(`${APP}${route}`);
           await page.waitForSelector(ready);
           await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))));
-          problems.push(...(await check(page, `${route} (${device.name}, ${scheme})`)));
+          if (/^\/(profile|inbox)$/.test(route)) {
+            // A page the top buttons opened: the capsules step aside, leaving the page's own Back.
+            const where = `${route} (${device.name}, ${scheme})`;
+            if ((await page.locator(".top-actions").count()) + (await page.locator(".shell-nav").count()) > 0) problems.push(`${where}: the capsules should step aside`);
+            if ((await page.locator(".shell-head .head-back").count()) !== 1) problems.push(`${where}: no Back`);
+          } else problems.push(...(await check(page, `${route} (${device.name}, ${scheme})`)));
           if (shots) await page.screenshot({ path: path.join(shots, `duo-outer-${device.insets ? "device" : "plain"}-${scheme}${route.replace(/\//g, "-")}.png`) });
         }
         if (scheme === "light") {
@@ -4731,7 +4744,7 @@ describe("APP · the club feed (Social)", () => {
       // Home → "Your club" → the Club feed card: not joined yet, so one sentence and Join.
       const card = page.locator(".home-area-club section.feed-preview");
       await card.getByRole("heading", { name: "Club feed" }).waitFor();
-      await card.getByText("Share your Arena games and rank-ups with your club, and see theirs.").waitFor();
+      await card.getByText("Share your games with your club, and see theirs.").waitFor();
       await card.getByRole("link", { name: "Join" }).click();
       await page.waitForURL(`${APP}/community/join`);
       assert.equal(await page.getByLabel("Display name").inputValue(), "App R.");

@@ -9,6 +9,8 @@ import { LoadError } from "../../components/LoadError.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { useBlocked, useSocialActions, useSocialMe } from "../social/data.ts";
 import { useSocialT } from "../social/words.ts";
+import { InfoTip } from "../../components/InfoTip.tsx";
+import { useT } from "../../hooks.tsx";
 
 export function SocialSettings() {
   const me = useSocialMe();
@@ -78,10 +80,11 @@ function BlockedPeople() {
 
 function SafetyContact({ contact }: { contact: string | null }) {
   const { t, lang } = useSocialT();
+  const app = useT();
   const id = useId();
   return (
     <section className="card stack" aria-labelledby={id}>
-      <h2 id={id} className="icon-title"><Icon name="shield" size={18} />{t("safety_title")}</h2>
+      <h2 id={id} className="icon-title"><Icon name="shield" size={18} />{t("safety_title")}<InfoTip label={app("info_label")}>{t("safety_more")}</InfoTip></h2>
       <p>{t("safety_body")}</p>
       <div className="actions">
         {contact && (

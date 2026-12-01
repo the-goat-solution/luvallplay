@@ -10,6 +10,7 @@ import { CardPayment } from "../../components/CardPayment.tsx";
 import { Dialog } from "../../components/Dialog.tsx";
 import { useShop, useShopActions, type Order, type Product } from "./data.ts";
 import { LoadError } from "../../components/LoadError.tsx";
+import { InfoTip } from "../../components/InfoTip.tsx";
 import { PhotoViewer } from "./PhotoViewer.tsx";
 
 const SIZE_ORDER = ["XS", "S", "M", "L", "XL", "2XL", "3XL"];
@@ -74,10 +75,12 @@ function ProductCard({ p, cash }: { p: Product; cash: boolean }) {
         </div>
       )}
       <div className="card-head">
-        <h3 id={`product-${p.id}`}>{name}</h3>
+        <div className="card-title-line">
+          <h3 id={`product-${p.id}`}>{name}</h3>
+          {desc && <InfoTip label={t("info_label")}>{desc}</InfoTip>}
+        </div>
         <strong className="product-price">{price}</strong>
       </div>
-      {desc && <p className="muted small">{desc}</p>}
       {p.hasFit && (
         <div className="segmented" role="group" aria-label={t("shop_size")}>
           {fits.map((f) => (
@@ -185,8 +188,10 @@ export function ShopSection({ head = true }: { head?: boolean } = {}) {
       {head && (
         <div className="stack-tight">
           <ScopeTag />
-          <h2 id={titleId}>{t("shop_title")}</h2>
-          <p className="muted small">{t("shop_sub")}</p>
+          <div className="card-title-line">
+            <h2 id={titleId}>{t("shop_title")}</h2>
+            <InfoTip label={t("info_label")}>{t("shop_sub")}</InfoTip>
+          </div>
         </div>
       )}
       {s.products.map((p) => <ProductCard key={p.id} p={p} cash={s.cash} />)}

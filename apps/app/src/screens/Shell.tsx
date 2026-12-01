@@ -10,7 +10,7 @@ import { LuvallplayMark, Notice, OnLuvallplay, Splash, useLook } from "../Frame.
 import { StartupError } from "../components/StartupError.tsx";
 import { STARTUP_LIMIT_MS, startupView, type StartupView } from "../lib/startup.ts";
 import { ClubScopeProvider, useClubConfigs, useClubs, useCurrentClub, useLang, useMode, useNavEdge, useNavKind, usePrefs, useSession, useT, useWho, useWindowClass, type Club, type ClubConfig } from "../hooks.tsx";
-import { backTarget, isGenericPath, isHomePath, moduleForPath, spaceClub, tabForPath, TABS, titleKeyForPath, visibleTabs, visibleTabsAcross, type BackTarget, type TabId } from "../lib/nav.ts";
+import { backTarget, isFocusPath, isGenericPath, isHomePath, moduleForPath, spaceClub, tabForPath, TABS, titleKeyForPath, visibleTabs, visibleTabsAcross, type BackTarget, type TabId } from "../lib/nav.ts";
 import { translator } from "../lib/messages.ts";
 import { applyTheme } from "../lib/theme.ts";
 import { ClubBadge, ClubLogo } from "../components/ClubTag.tsx";
@@ -333,6 +333,8 @@ export function Shell() {
   };
   const here = tabForPath(pathname);
   const back = backTarget(pathname);
+  // Messages and My profile open as a page of their own: the buttons and the tab bar step aside, leaving Back.
+  const focusPage = isFocusPath(pathname);
   // A screen of a module the club (or, with several, every club) has off doesn't exist.
   const known = multi ? configs.length > 0 && configs.every((c) => c !== null) : !!currentConfig;
   const gone = (noClub && !home) || (known && !!here && !tabs.some((x) => x.id === here.id));
@@ -392,6 +394,7 @@ export function Shell() {
       selected: here?.id ?? null,
       title: titleKey ? t(titleKey) : (config?.club.name ?? t("brand")),
       back: back ? { label: t(back.parent) } : null,
+      focus: focusPage,
       active: /^\/inbox(\/|$)/.test(pathname) ? "messages" : /^\/(profile|settings)(\/|$)/.test(pathname) ? "profile" : null,
       // The page's own colours (read after the look is applied), so the bars and what shows beside them match it.
       tint: cssToHex(getComputedStyle(document.documentElement).getPropertyValue("--primary")),
@@ -401,7 +404,7 @@ export function Shell() {
       visible: !focused && !pathname.startsWith("/vision/track"),
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [native, ready, tabKey, here?.id, arenaCount, unreadAll, navInitials, avatar?.avatarUrl, focused, pathname, lang, titleKey, back?.parent, config?.club.name, dark, config?.theme]);
+  }, [native, ready, tabKey, here?.id, arenaCount, unreadAll, navInitials, avatar?.avatarUrl, focused, pathname, lang, titleKey, back?.parent, config?.club.name, dark, config?.theme, focusPage]);
   // How tall the system's top bar is, for the page's first heading to share its row (styles/app.css data-native-top).
   useLayoutEffect(() => {
     const el = shellRef.current;
@@ -454,7 +457,7 @@ export function Shell() {
   const screen = waiting ? <Splash /> : <Suspense fallback={<Splash />}>{gone ? null : <Fragment key={fresh}><Outlet /></Fragment>}</Suspense>;
 
   return (
-    <div ref={shellRef} className="shell" data-scroll-restoration-id="shell" data-tabs={noClub ? "none" : undefined} data-window-class={cls} data-nav={native ? "bar" : nav} data-native-nav={native ? "" : undefined} data-native-top={native ? (here && !back ? "overlap" : "clear") : undefined} data-page={pathname === "/home" ? "home" : undefined} data-edge={side ? edge : undefined} data-focus={focused ? "on" : undefined}>
+    <div ref={shellRef} className="shell" data-scroll-restoration-id="shell" data-tabs={noClub ? "none" : undefined} data-window-class={cls} data-nav={native ? "bar" : nav} data-native-nav={native ? "" : undefined} data-native-top={native ? (here && !back ? "overlap" : "clear") : undefined} data-page={pathname === "/home" ? "home" : undefined} data-page-focus={focusPage ? "" : undefined} data-edge={side ? edge : undefined} data-focus={focused ? "on" : undefined}>
       <a className="skip-link" href="#main">{t("skip_to_content")}</a>
       {TOUCH && (
         <Suspense fallback={null}>
@@ -478,9 +481,9 @@ export function Shell() {
             <p className="club-name">{config?.club.name ?? t("brand")}</p>
           </>
         )}
-        {!native && <TopActions clubs={clubs} t={t} />}
+        {!native && !focusPage && <TopActions clubs={clubs} t={t} />}
       </header>
-      {!noClub && !native && (
+      {!noClub && !native && !focusPage && (
         <nav ref={navRef} className="shell-nav" aria-label={t("nav_label")}>
           <ul>
             {tabs.map((tab) => (

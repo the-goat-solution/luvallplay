@@ -36,7 +36,7 @@ export function titleKeyForPath(pathname: string): AppKey | null {
   if (/^\/(profile|settings)(\/|$)/.test(pathname)) return "nav_profile";
   if (/^\/inbox(\/|$)/.test(pathname)) return "msg_title";
   if (/^\/community(\/|$)/.test(pathname)) return "nav_community";
-  if (pathname === "/membership") return "mem_title";
+  if (pathname === "/membership") return "me_membership";
   if (pathname === "/shop") return "shop_title";
   if (pathname === "/family") return "nav_family";
   return null;
@@ -81,7 +81,8 @@ export function isGenericPath(pathname: string): boolean {
  * has the whole window.
  */
 export function isFocusPath(pathname: string): boolean {
-  return /^\/(inbox|profile|settings)(\/|$)/.test(pathname);
+  // And the pages those open (Membership, Family) and the shop: a page reached from another, with Back and its name in the bar.
+  return /^\/(inbox|profile|settings)(\/|$)/.test(pathname) || /^\/(membership|family|shop)\/?$/.test(pathname);
 }
 
 // ── Several clubs (hooks.tsx explains the idea) ──────────────────────────

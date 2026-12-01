@@ -48,7 +48,8 @@ export function SettingsSections() {
     <section className="stack profile-section" id="settings" aria-labelledby="settings-title" data-screen="nav_settings">
       <h2 className="section-title" id="settings-title">{t("profile_settings")}</h2>
       <div className="settings-cards">
-        <AccountCards />
+        {/* Who you are, then how the app looks and tells you things, then privacy, then the rest. */}
+        <AccountCards part="profile" />
         {/* Connected apps (screens/settings/ConnectedApps.tsx) is kept but not shown for now. */}
         {/* A card with its label above, and the choices as one radio group named by it (a fieldset's legend sits on the card's border). */}
         <section className="card stack" aria-labelledby="settings-look-title">
@@ -80,8 +81,9 @@ export function SettingsSections() {
           </div>
         </section>
         <NotificationsCard t={t} />
-        <InstallCard t={t} />
+        <AccountCards part="privacy" />
         <LazySocialSettings />
+        <InstallCard t={t} />
         {multi
           ? clubs.filter((c) => c.canOpenAdmin).map((c) => <ClubAdmin key={c.slug} clubName={c.name} email={session.data?.player.email} apiBase={c.apiBase} />)
           : current?.canOpenAdmin && <ClubAdmin clubName={current.name} email={session.data?.player.email} />}

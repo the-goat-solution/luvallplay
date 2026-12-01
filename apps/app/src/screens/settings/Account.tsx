@@ -186,12 +186,16 @@ function YourData({ t }: { t: T }) {
   );
 }
 
-/** The account cards, once the account has loaded (a quiet line until then). */
-export function AccountCards() {
+/**
+ * The account cards, once the account has loaded (a quiet line until then): the person's picture and details
+ * ("profile"), or their privacy and their data ("privacy"), which My profile shows further down, after the preferences.
+ */
+export function AccountCards({ part }: { part: "profile" | "privacy" }) {
   const { config } = useCurrentClub();
   const t = useT(config);
   const profile = useProfile();
   if (!profile.data) {
+    if (part === "privacy") return null;
     return profile.isError ? (
       <LoadError onRetry={() => void profile.refetch()} />
     ) : (
@@ -200,11 +204,16 @@ export function AccountCards() {
   }
   const p = profile.data;
   return (
-    <>
-      <Photo p={p} t={t} />
-      <Details p={p} t={t} />
-      <Privacy p={p} t={t} />
-      <YourData t={t} />
-    </>
+    part === "profile" ? (
+      <>
+        <Photo p={p} t={t} />
+        <Details p={p} t={t} />
+      </>
+    ) : (
+      <>
+        <Privacy p={p} t={t} />
+        <YourData t={t} />
+      </>
+    )
   );
 }

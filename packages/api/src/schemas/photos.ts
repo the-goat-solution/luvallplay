@@ -9,6 +9,10 @@ export const photoSchema = z.object({
   status: z.enum(["pending", "approved", "needs_review", "rejected", "hidden"]),
   caption: z.string().nullable(),
   createdAt: z.string(),
+  /** "gallery": shared to the club's Gallery (deleted here); "post": the photo of one of the person's posts (it goes with the post). */
+  source: z.enum(["gallery", "post"]),
+  /** The post it's in, for "post". */
+  postId: z.number().int().nullable(),
 });
 export const photosResponse = z.object({
   photos: z.array(photoSchema),

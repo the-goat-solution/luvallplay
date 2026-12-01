@@ -74,8 +74,9 @@ body:has([data-stage][data-theme="light"]) { background: var(--stage-deep); }
   font-size: 2.25rem; line-height: 0.92; color: var(--ink); hyphens: auto;
   text-shadow: 0 0.25rem 1.5rem color-mix(in oklab, var(--flood) 30%, transparent);
 }
-@container screen (min-width: 30rem) { .stage-hero h1 { font-size: 3.75rem; } }
-@container screen (min-width: 52rem) { .stage-hero h1 { font-size: 5rem; } }
+/* One scale with the other pages' titles: a step up on a wider window, never a poster. */
+@container screen (min-width: 30rem) { .stage-hero h1 { font-size: 2.75rem; } }
+@container screen (min-width: 52rem) { .stage-hero h1 { font-size: 3.25rem; } }
 @supports (background-clip: text) or (-webkit-background-clip: text) {
   .stage-hero h1 {
     background: linear-gradient(180deg, var(--ink) 35%, color-mix(in oklab, var(--flood) 55%, var(--ink)));
@@ -422,6 +423,8 @@ body:has([data-stage][data-theme="light"]) { background: var(--stage-deep); }
 .stage .segmented button[aria-pressed="true"], .stage .chip-button[aria-pressed="true"] { background: var(--flood); color: var(--on-flood); border-color: var(--flood); }
 .stage .chip-button { background: var(--stage-panel); border-color: var(--stage-edge); color: var(--ink); }
 .stage .period-stepper h2 { font-size: var(--title-md); color: var(--ink); }
+/* A narrow phone: a step down, so "December 2026" keeps one line (in rem, so it still follows the text size). */
+@container screen (max-width: 21rem) { .stage .period-stepper h2 { font-size: 1.125rem; } }
 .stage .icon-button { color: var(--ink); }
 
 /* The podium: second, first, third; told apart by height and number first. */
@@ -526,8 +529,8 @@ body:has([data-stage][data-theme="light"]) { background: var(--stage-deep); }
   .stage-hero h1 { font-size: 1.875rem; }
   .stage-hero-big h1 { font-size: 2.125rem; }
 }
-@container screen (min-width: 30rem) { .stage-hero-big h1 { font-size: 4.5rem; } }
-@container screen (min-width: 52rem) { .stage-hero-big h1 { font-size: 5.5rem; } }
+@container screen (min-width: 30rem) { .stage-hero-big h1 { font-size: 3rem; } }
+@container screen (min-width: 52rem) { .stage-hero-big h1 { font-size: 3.5rem; } }
 
 /* ── A tracked game's report (components/MatchReport.tsx) ──────────────── */
 .report { display: grid; gap: 0.75rem; }
@@ -554,7 +557,8 @@ body:has([data-stage][data-theme="light"]) { background: var(--stage-deep); }
 
 /* ── Vision ────────────────────────────────────────────────────────────── */
 .vision-hero { padding-top: 0.5rem; }
-.vision-art { width: min(100%, 22rem); height: auto; overflow: visible; }
+.vision-art { width: min(100%, 16rem); height: auto; overflow: visible; }
+@container screen (min-width: 30rem) { .vision-art { width: min(100%, 20rem); } }
 .vision-court { fill: color-mix(in oklab, var(--primary) 22%, transparent); stroke: var(--stage-line); stroke-width: 1.5; stroke-linejoin: round; }
 .vision-net { stroke: color-mix(in oklab, var(--ink) 55%, transparent); stroke-width: 2; stroke-dasharray: 3 4; }
 .vision-ring { fill: none; stroke-width: 2.5; }

@@ -5992,6 +5992,17 @@
                 "id": {
                   "t": "number"
                 },
+                "postId": {
+                  "t": "number",
+                  "nullable": true
+                },
+                "source": {
+                  "t": "enum",
+                  "values": [
+                    "gallery",
+                    "post"
+                  ]
+                },
                 "status": {
                   "t": "enum",
                   "values": [
@@ -7241,6 +7252,15 @@
                 "t": "number"
               }
             }
+          },
+          "photoUpload": {
+            "t": "enum",
+            "values": [
+              "token",
+              "presigned"
+            ],
+            "nullable": true,
+            "optional": true
           },
           "profile": {
             "t": "object",

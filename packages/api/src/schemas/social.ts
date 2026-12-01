@@ -40,6 +40,8 @@ export const socialMeResponse = z.object({
   clubs: z.array(socialClub),
   /** Lengths, in characters, after spaces are tidied. */
   limits: z.object({ displayName: z.number().int(), bio: z.number().int(), post: z.number().int(), comment: z.number().int(), reportDetails: z.number().int() }),
+  /** How a post's photo is uploaded ("token" or "presigned", as photos.list's uploadMode), or null when no photo store is connected: no photos in posts then. Older servers leave it out. */
+  photoUpload: z.enum(["token", "presigned"]).nullable().optional(),
   /**
    * Luvallplay's published safety contact (the SAFETY_CONTACT_EMAIL setting),
    * shown in Settings. Left out when the deployment hasn't set one address.

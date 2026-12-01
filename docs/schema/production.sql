@@ -2583,7 +2583,7 @@ AS $function$
   WHERE p.id = p_post_id
     AND EXISTS (SELECT 1 FROM content_reports r WHERE r.target_type = 'post' AND r.target_id = p.id)
 $function$;
-CREATE OR REPLACE FUNCTION public.moderation_take_down(p_type text, p_id bigint)
+CREATE OR REPLACE FUNCTION public.moderation_take_down(p_report_id bigint, p_type text, p_id bigint)
  RETURNS boolean
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -2592,7 +2592,8 @@ AS $function$
 DECLARE
   changed integer := 0;
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM content_reports r WHERE r.target_type = p_type AND r.target_id = p_id AND r.status = 'open') THEN
+  -- Only through the report being acted on: open, and about exactly this target.
+  IF NOT EXISTS (SELECT 1 FROM content_reports r WHERE r.id = p_report_id AND r.target_type = p_type AND r.target_id = p_id AND r.status = 'open') THEN
     RETURN false;
   END IF;
   IF p_type = 'arena_note' THEN

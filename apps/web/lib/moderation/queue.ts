@@ -378,7 +378,7 @@ export async function act(
     if (isClubTargetType(targetType) && (action === "hide" || action === "remove" || action === "restore" || action === "club_ban")) {
       // Taken down in place (its own club's row, whichever queue): nothing to restore, and Social's switch-off isn't for these.
       if (action === "restore" || action === "club_ban" || !isOpen) return err("invalid");
-      const done = (await tx.query(`SELECT moderation_take_down($1, $2) AS done`, [targetType, targetId])).rows[0];
+      const done = (await tx.query(`SELECT moderation_take_down($1, $2, $3) AS done`, [reportId, targetType, targetId])).rows[0];
       if (done?.done !== true) return err("invalid");
     } else if (action === "hide" || action === "remove" || action === "restore") {
       if (!table) return err("invalid");

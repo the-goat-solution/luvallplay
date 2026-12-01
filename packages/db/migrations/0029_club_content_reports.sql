@@ -13,7 +13,9 @@
 --                     by the photo's id
 --    Nothing else about a report changes. A serious reason (child_safety
 --    among them) still goes only to the platform's queue: the existing
---    content_reports_serious_is_platform_check holds for every kind.
+--    content_reports_serious_is_platform_check holds for every kind. An
+--    avatar report always goes to the platform's queue too (the app routes
+--    it: lib/moderation/reports.ts): the photo is the same in every club.
 --
 -- 2. player_blocks: one player hides another's notes, pair name and photo
 --    from themselves, in one club. Club-owned, with row-level security from
@@ -32,18 +34,40 @@
 --                                          its author's account, its words,
 --                                          its picture's URL, and whether it
 --                                          is visible, hidden or gone.
---      moderation_take_down(type, id)      a moderator takes it down: the
+--      moderation_take_down(report, type, id)
+--                                          a moderator takes it down: the
 --                                          note or the pair's name or the
 --                                          player's photo is cleared; a
---                                          Gallery photo is hidden.
+--                                          Gallery photo is hidden. Only
+--                                          through the report acted on,
+--                                          which must be open and about
+--                                          exactly this target.
 --    Each answers only for a kind above and only for a target someone has
---    reported (take-down: one with an open report). Callable by the app's
---    role only.
+--    reported. Callable by the app's role only. They read and write past
+--    row-level security, so their owner must bypass it: the first statement
+--    below refuses to run as a role that doesn't (superuser or BYPASSRLS).
+--
+-- ORDER: 0028 (notify_channels, PR #295) must be applied before this one on
+-- every persistent database (production, each Neon branch kept), and this
+-- migration is never applied on its own ahead of it. The migrator orders by
+-- the journal's dates: 0028's must stay earlier than this one's.
 --
 -- Additive: one new, empty table and two functions; two checks accept more.
--- No row of any existing table changes. Both checks are re-added NOT VALID
--- and then validated, so the tables are only briefly locked (content_reports
--- and moderation_actions are small).
+-- No row of any existing table changes. Locks: dropping and adding a check
+-- takes an ACCESS EXCLUSIVE lock on content_reports and on
+-- moderation_actions, and the runner holds every lock until this migration's
+-- transaction commits, so both tables are closed to reads and writes for the
+-- whole migration (milliseconds: both are small; the runner's lock_timeout
+-- of 3 s makes it give up, changing nothing, if a long query holds them).
+-- NOT VALID then VALIDATE only keeps the row check in a statement of its own.
+DO $$
+BEGIN
+  IF NOT (SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = current_user) THEN
+    RAISE EXCEPTION '0029 must run as a role with BYPASSRLS (or a superuser): % has neither, and its SECURITY DEFINER functions would see one club only', current_user
+      USING HINT = 'Run the migration as the database owner that holds BYPASSRLS, as production''s does (0007).';
+  END IF;
+END $$;
+--> statement-breakpoint
 ALTER TABLE content_reports DROP CONSTRAINT content_reports_target_type_check;
 --> statement-breakpoint
 ALTER TABLE content_reports ADD CONSTRAINT content_reports_target_type_check
@@ -100,13 +124,14 @@ AS $fn$
   WHERE EXISTS (SELECT 1 FROM content_reports r WHERE r.target_type = p_type AND r.target_id = p_id)
 $fn$;
 --> statement-breakpoint
-CREATE FUNCTION moderation_take_down(p_type text, p_id bigint) RETURNS boolean
+CREATE FUNCTION moderation_take_down(p_report_id bigint, p_type text, p_id bigint) RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp
 AS $fn$
 DECLARE
   changed integer := 0;
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM content_reports r WHERE r.target_type = p_type AND r.target_id = p_id AND r.status = 'open') THEN
+  -- Only through the report being acted on: open, and about exactly this target.
+  IF NOT EXISTS (SELECT 1 FROM content_reports r WHERE r.id = p_report_id AND r.target_type = p_type AND r.target_id = p_id AND r.status = 'open') THEN
     RETURN false;
   END IF;
   IF p_type = 'arena_note' THEN
@@ -135,6 +160,6 @@ BEGIN
   GRANT SELECT, INSERT, DELETE ON player_blocks TO luvallplay_app;
   -- A function can be run by anyone unless that is taken back. These two
   -- read and write across clubs, so only the app's role may call them.
-  REVOKE ALL ON FUNCTION moderation_club_target(text, bigint), moderation_take_down(text, bigint) FROM PUBLIC;
-  GRANT EXECUTE ON FUNCTION moderation_club_target(text, bigint), moderation_take_down(text, bigint) TO luvallplay_app;
+  REVOKE ALL ON FUNCTION moderation_club_target(text, bigint), moderation_take_down(bigint, text, bigint) FROM PUBLIC;
+  GRANT EXECUTE ON FUNCTION moderation_club_target(text, bigint), moderation_take_down(bigint, text, bigint) TO luvallplay_app;
 END $$;

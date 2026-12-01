@@ -174,7 +174,6 @@ export default function FamilyScreen() {
   const full = !!family && family.children.length >= family.limits.maxChildren;
   return (
     <div className="screen stack" data-screen="family" data-state={off ? "off" : family ? "ready" : state.isError ? "error" : "loading"}>
-      <Link to="/profile" className="back"><Icon name="chevronLeft" size={20} />{t("nav_profile")}</Link>
       <h1>{ft("family_title")}</h1>
       {off ? (
         <p className="notice">{ft("family_off")}</p>

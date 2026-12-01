@@ -91,6 +91,7 @@ export const PLATFORM_TABLES = [
   "moderation_actions", // what a moderator did, by id (insert only)
   "moderation_evidence", // a sealed copy of the content of a child-safety report (insert only)
   "plans", // what Luvallplay offers, per country and sport
+  "notify_channels", // how a person is notified: email and in-app messages (account-wide)
   "platform_admins",
   "player_events", // account events (sign-in, install)
   "player_sessions",

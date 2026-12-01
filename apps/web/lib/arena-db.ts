@@ -8,6 +8,8 @@ import { getPlayerSetting, setPlayerSetting } from "./player-db";
 import { runStatsBackfill, syncRosterAttendance } from "./stats-db";
 import { after } from "next/server";
 import { hmac } from "./player-auth";
+import { clubShortName } from "./club-brand";
+import { notifyPlayer } from "./notify-player";
 import { clubDateKeyForInstant, getClubToday } from "./dates";
 import { postConfirmedMatch, postRankUp } from "./social/auto-posts";
 import { DISPLAY_NAME_SQL, computeStreaks, initialsOf, periodRange, rankRows, type PeriodRange } from "./stats-periods";
@@ -101,6 +103,13 @@ function socialLater(work: () => Promise<void>): void {
     // outside a request
     void work();
   }
+}
+
+/** Tells these players (Inbox and push, by their own choices; Arena has no email) after the answer is sent. Never throws. */
+function tellLater(playerIds: readonly number[], kind: "challenge" | "result", title: string, body: string): void {
+  socialLater(async () => {
+    for (const id of playerIds) await notifyPlayer(id, { kind, clubName: clubShortName(), title, body, path: "/arena" });
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -762,6 +771,11 @@ function participantSide(c: ChallengeRow, playerId: number): "posting" | "accept
   return null;
 }
 
+/** The players on the other side from this one. */
+function otherSide(c: ChallengeRow, playerId: number): number[] {
+  return participantSide(c, playerId) === "posting" ? (c.acceptingPlayers ?? []) : c.postingPlayers;
+}
+
 async function getChallenge(id: number): Promise<ChallengeRow> {
   const { rows } = await sql.query(`SELECT * FROM ${T.challenges} WHERE id = $1;`, [id]);
   if (!rows.length) throw new ArenaError("not_found");
@@ -833,6 +847,7 @@ export async function acceptChallenge(playerId: number, id: number): Promise<voi
   if (!rowCount) throw new ArenaError("not_open");
   // A pair that takes a challenge on is no longer up for one of its own.
   await sql.query(`UPDATE ${T.challenges} SET status = 'cancelled' WHERE posting_pair = $1 AND status = 'open';`, [pair.id]);
+  tellLater(c.postingPlayers.filter((p) => p !== playerId), "challenge", "Your challenge was accepted", "Another pair took it on. Open the Arena to set up the game.");
 }
 
 export async function callOffChallenge(playerId: number, id: number): Promise<void> {
@@ -855,6 +870,7 @@ export async function enterScore(
          entered_by = $3, entered_at = NOW() WHERE id = $1 AND status = 'live';`,
       [id, input.retiredBy, playerId],
     );
+    tellLater(otherSide(c, playerId), "result", "Confirm the game result", "A game was retired. Open the Arena to confirm or dispute it.");
     return;
   }
   if (!isValidGameScore(input.posting, input.accepting)) throw new ArenaError("bad_score");
@@ -863,6 +879,7 @@ export async function enterScore(
        entered_by = $4, entered_at = NOW() WHERE id = $1 AND status = 'live';`,
     [id, input.posting, input.accepting, playerId],
   );
+  tellLater(otherSide(c, playerId), "result", "Confirm the game score", `${input.posting}-${input.accepting} was entered. Open the Arena to confirm or dispute it.`);
 }
 
 export async function confirmScore(playerId: number, id: number): Promise<void> {

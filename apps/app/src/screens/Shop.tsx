@@ -40,7 +40,6 @@ export default function ShopScreen() {
   if (known && withShop.length === 0) return <Navigate to="/home" replace />;
   return (
     <div className="screen" data-screen="shop" data-state={known ? "ready" : "loading"}>
-      <Link to="/home" className="back"><Icon name="chevronLeft" size={20} />{t("nav_home")}</Link>
       <div className="stack-tight">
         <h1>{t("shop_title")}</h1>
         <p className="muted small">{t("shop_sub")}</p>

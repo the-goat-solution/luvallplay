@@ -9,6 +9,9 @@ import {
   sendCasualBookingReminderEmail,
   sendMembershipReminderEmail,
 } from "@/lib/email";
+import { clubShortName } from "@/lib/club-brand";
+import { formatEmailDate } from "@/lib/email-layout";
+import { notifyPlayerByEmail } from "@/lib/notify-player";
 import { sendRenewalReminders } from "@/lib/membership-renewal";
 import { auditMembershipStatuses } from "@/lib/membership-status";
 import { syncMembershipsWithStripe } from "@/lib/stripe-sync";
@@ -107,6 +110,15 @@ export async function GET(request: Request) {
       );
 
       try {
+        // The person's own choices: Inbox and push, and whether they want the email.
+        const notice = await notifyPlayerByEmail(member.email, {
+          kind: "reminder",
+          clubName: clubShortName(),
+          title: "You're playing tomorrow",
+          body: [formatEmailDate(tomorrow), sessionTime, sessionLocation].filter(Boolean).join(" · "),
+          path: "/",
+        });
+        if (!notice.email) continue;
         await sendMembershipReminderEmail(member.email, {
           firstName: member.firstName,
           plan: member.plan,
@@ -130,6 +142,14 @@ export async function GET(request: Request) {
       if (!claimed) continue; // already reminded for this booking
 
       try {
+        const notice = await notifyPlayerByEmail(booking.email, {
+          kind: "reminder",
+          clubName: clubShortName(),
+          title: "You're playing tomorrow",
+          body: [formatEmailDate(tomorrow), sessionTime, sessionLocation].filter(Boolean).join(" · "),
+          path: "/",
+        });
+        if (!notice.email) continue;
         await sendCasualBookingReminderEmail(booking.email, {
           firstName: booking.firstName,
           tomorrowDate: tomorrow,

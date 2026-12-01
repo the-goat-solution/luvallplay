@@ -1,0 +1,101 @@
+// The system's tab bar and top bar on iPhone Duo, as the store app's page talks to them (lib/native/nav.ts).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { NO_NAV, normalizeNav, onNavEvents, pushNav, startNav, type NavPlugin, type NavReport, type NavState } from "../src/lib/native/nav.ts";
+
+const state: NavState = {
+  tabs: [{ id: "home", label: "Home", symbol: "house" }, { id: "arena", label: "Arena", symbol: "sportscourt", badge: 2 }],
+  selected: "home",
+  messages: { badge: 3, label: "Messages" },
+  profile: { label: "Profile", initials: "AB", avatarUrl: null },
+  visible: true,
+};
+const duo: NavReport = { available: true, insets: { top: 44, bottom: 49, leading: 0, trailing: 0 } };
+
+function fake(report: NavReport = duo) {
+  const listeners: Record<string, (x?: unknown) => void> = {};
+  const sets: NavState[] = [];
+  const removed: string[] = [];
+  const native = {
+    get: async () => report,
+    set: async (s: NavState) => (sets.push(s), report),
+    addListener: (event: string, l: (x?: unknown) => void) => {
+      listeners[event] = l;
+      return { remove: async () => void removed.push(event) };
+    },
+  } as unknown as NavPlugin;
+  return { native, listeners, sets, removed };
+}
+
+test("a report is made safe: not available unless the shell says so, and insets are plain non-negative numbers", () => {
+  assert.equal(normalizeNav(undefined), NO_NAV);
+  assert.equal(normalizeNav({ available: false, insets: { top: 9 } }), NO_NAV);
+  assert.equal(normalizeNav({ available: "yes" }), NO_NAV);
+  assert.deepEqual(normalizeNav({ available: true, insets: { top: 44, bottom: -3, leading: "x", trailing: NaN } }), { available: true, insets: { top: 44, bottom: 0, leading: 0, trailing: 0 } });
+  assert.deepEqual(normalizeNav({ available: true }), { available: true, insets: { top: 0, bottom: 0, leading: 0, trailing: 0 } });
+});
+
+test("without the plugin (a browser, Android, an ordinary iPhone) nothing is available and nothing is sent", async () => {
+  const store = startNav(undefined);
+  assert.equal(store.get(), NO_NAV);
+  await pushNav(state, undefined);
+  const stop = onNavEvents({ onTab: () => assert.fail() }, undefined);
+  stop();
+});
+
+test("the store follows the shell: the first report, then each change, once; a snapshot stays the same object until it changes", async () => {
+  const { native, listeners } = fake();
+  const store = startNav(native);
+  assert.equal(store.get(), NO_NAV);
+  let calls = 0;
+  const off = store.subscribe(() => calls++);
+  await new Promise((done) => setTimeout(done));
+  assert.deepEqual(store.get(), duo);
+  assert.equal(calls, 1);
+  const snapshot = store.get();
+  listeners.navChange?.({ ...duo, insets: { ...duo.insets } });
+  assert.equal(store.get(), snapshot, "an identical report changes nothing");
+  assert.equal(calls, 1);
+  listeners.navChange?.({ available: true, insets: { top: 44, bottom: 83, leading: 0, trailing: 0 } });
+  assert.equal(store.get().insets.bottom, 83);
+  assert.equal(calls, 2);
+  listeners.navChange?.({ available: false, insets: { top: 0, bottom: 0, leading: 0, trailing: 0 } });
+  assert.equal(store.get(), NO_NAV);
+  off();
+  listeners.navChange?.(duo);
+  assert.equal(calls, 3, "an unsubscribed listener is not called");
+});
+
+test("pushNav sends the state, and sends the same state only once", async () => {
+  const { native, sets } = fake();
+  await pushNav(state, native);
+  await pushNav({ ...state }, native);
+  assert.equal(sets.length, 1);
+  await pushNav({ ...state, selected: "arena" }, native);
+  assert.equal(sets.length, 2);
+  assert.equal(sets[1]?.selected, "arena");
+});
+
+test("a failed send is tried again next time", async () => {
+  let fail = true;
+  const sets: NavState[] = [];
+  const native = { get: async () => duo, set: async (s: NavState) => { if (fail) throw new Error("no"); sets.push(s); return duo; }, addListener: () => ({ remove: async () => {} }) } as unknown as NavPlugin;
+  await pushNav(state, native);
+  fail = false;
+  await pushNav(state, native);
+  assert.equal(sets.length, 1);
+});
+
+test("taps reach the handlers, and stopping removes the listeners", async () => {
+  const { native, listeners, removed } = fake();
+  const seen: string[] = [];
+  const stop = onNavEvents({ onTab: (id) => seen.push(`tab:${id}`), onMessages: () => seen.push("messages"), onProfile: () => seen.push("profile") }, native);
+  listeners.tabSelected?.({ id: "arena" });
+  listeners.tabSelected?.({ id: 5 });
+  listeners.messagesTapped?.();
+  listeners.profileTapped?.();
+  assert.deepEqual(seen, ["tab:arena", "messages", "profile"]);
+  stop();
+  await new Promise((done) => setTimeout(done));
+  assert.deepEqual(removed.sort(), ["messagesTapped", "profileTapped", "tabSelected"]);
+});

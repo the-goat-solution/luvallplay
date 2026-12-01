@@ -197,6 +197,13 @@
       "when": 1796036376438,
       "tag": "0027_social_photo_files",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1796082373172,
+      "tag": "0028_notify_channels",
+      "breakpoints": true
     }
   ]
 }

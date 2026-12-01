@@ -685,6 +685,8 @@ const SESSION_ENDPOINTS = [
   ["POST", "/account/push/device"],
   ["POST", "/account/push/device/remove"],
   ["POST", "/account/push/kinds"],
+  ["GET", "/account/notify-channels"],
+  ["POST", "/account/notify-channels"],
   ["POST", "/account/admin-handoff"],
   ["POST", "/account/delete"],
   ["GET", "/account/integrations"],
@@ -1041,7 +1043,8 @@ describe("API · the players' app API", () => {
     assert.ok(fridays.length && fridays.every((d) => d.included), "Fridays are in her membership");
     assert.ok(me.json.calendar.filter((d) => new Date(`${d.date}T12:00:00Z`).getUTCDay() === 3).every((d) => !d.included));
     assert.ok(me.json.inbox.unread >= 1);
-    assert.equal(me.json.inbox.latest[0].subject, "Welcome to Fridays");
+    // The club's welcome note is there; a notice the membership itself sent into the inbox (Notifications) may sit above it.
+    assert.ok(me.json.inbox.latest.some((t) => t.subject === "Welcome to Fridays"), JSON.stringify(me.json.inbox.latest));
     assert.ok(me.json.inbox.latest.length <= 3);
     assert.equal(me.json.welcome, false);
 
@@ -1051,7 +1054,8 @@ describe("API · the players' app API", () => {
     assert.deepEqual([his.join.monthly, his.join.quarterly], [3300, 8500]);
     assert.ok(his.join.days.includes("friday"));
     assert.equal(his.welcome, true);
-    assert.equal(his.inbox.unread, 0);
+    // No welcome note from the club (an earlier journey's payment may have left a notice of its own).
+    assert.ok(his.inbox.latest.every((t) => t.subject !== "Welcome to Fridays"), JSON.stringify(his.inbox.latest));
     assert.ok(his.calendar.every((d) => !d.included));
 
     // A club with Memberships off: no card, no way to join; the play days stay.

@@ -1,6 +1,8 @@
-// Settings → Notifications (the store app only; a browser has no card).
-// Off until the person turns it on here: only then is the phone asked for
-// permission. Each kind of notification is its own switch.
+// Settings → How you're notified. In a browser and in the store app: Email
+// and messages in the Inbox (both on until changed; account-wide). In the
+// store app, with push available, also Push on this phone: off until the
+// person turns it on here (only then is the phone asked for permission), and
+// each kind of notification is its own switch.
 import { useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ResponseOf } from "@luvallplay/api/contract";
@@ -12,6 +14,7 @@ import { pushPlugin, type PushState } from "../../lib/native/push.ts";
 type T = ReturnType<typeof useT>;
 type Push = ResponseOf<"account.push">;
 type Kind = keyof Push["kinds"];
+type Channels = ResponseOf<"account.notifyChannels">;
 
 const KINDS: readonly [Kind, Parameters<T>[0]][] = [
   ["challenge", "push_kind_challenge"],
@@ -33,6 +36,19 @@ export function NotificationsCard({ t }: { t: T }) {
   const push = useQuery({ queryKey: key, queryFn: ({ signal }) => api.account.push({ signal }), enabled: !!native && !!who });
   const [here, setHere] = useState(() => rememberedPushToken(storage) !== null);
   const [state, setState] = useState<PushState | null>(null);
+
+  const channelsKey = ["notify-channels", who];
+  const channels = useQuery({ queryKey: channelsKey, queryFn: ({ signal }) => api.account.notifyChannels({ signal }), enabled: !!who });
+  const setChannels = useMutation({
+    mutationFn: (changes: Partial<Channels>) => api.account.setNotifyChannels(changes),
+    onMutate: (changes) => {
+      const before = queryClient.getQueryData<Channels>(channelsKey);
+      if (before) queryClient.setQueryData<Channels>(channelsKey, { ...before, ...changes });
+      return before;
+    },
+    onError: (_e, _v, before) => queryClient.setQueryData(channelsKey, before),
+    onSuccess: (r) => queryClient.setQueryData<Channels>(channelsKey, r),
+  });
 
   const setKinds = useMutation({
     mutationFn: (kinds: Partial<Push["kinds"]>) => api.account.pushKinds(kinds),
@@ -65,28 +81,43 @@ export function NotificationsCard({ t }: { t: T }) {
     },
   });
 
-  // A browser, a store build without push, or a server that can't keep a phone's address: no card.
-  if (!native || !push.data?.available) return null;
+  // Push is only offered in a store build that has it, on a server that can keep a phone's address.
+  const pushOn = !!native && !!push.data?.available;
   return (
     <section className="card stack" aria-labelledby={`${id}-title`} data-card="notifications">
-      <h2 id={`${id}-title`}>{t("push_title")}</h2>
+      <h2 id={`${id}-title`}>{t("notify_title")}</h2>
+      <p className="muted small">{t("notify_hint")}</p>
+      {channels.isError && <p className="notice notice-error" role="alert">{t("error_generic")}</p>}
       <label className="choice">
-        <input type="checkbox" checked={here} disabled={toggle.isPending} onChange={(e) => toggle.mutate(e.target.checked)} aria-describedby={`${id}-hint`} />
-        <span>{t("push_here")}</span>
+        <input type="checkbox" checked={channels.data?.email ?? true} disabled={!channels.data} onChange={(e) => setChannels.mutate({ email: e.target.checked })} />
+        <span>{t("notify_email")}</span>
       </label>
-      <p className="muted small" id={`${id}-hint`}>{t("push_hint")}</p>
-      {state === "blocked" && <p className="notice" role="status">{t("push_blocked")}</p>}
-      {(toggle.isError || setKinds.isError) && <p className="notice notice-error" role="alert">{t("error_generic")}</p>}
-      {here && (
-        <fieldset className="stack">
-          <legend>{t("push_kinds")}</legend>
-          {KINDS.map(([kind, label]) => (
-            <label className="choice" key={kind}>
-              <input type="checkbox" checked={push.data.kinds[kind]} onChange={(e) => setKinds.mutate({ [kind]: e.target.checked })} />
-              <span>{t(label)}</span>
-            </label>
-          ))}
-        </fieldset>
+      <label className="choice">
+        <input type="checkbox" checked={channels.data?.inapp ?? true} disabled={!channels.data} onChange={(e) => setChannels.mutate({ inapp: e.target.checked })} />
+        <span>{t("notify_inapp")}</span>
+      </label>
+      {setChannels.isError && <p className="notice notice-error" role="alert">{t("error_generic")}</p>}
+      {pushOn && push.data && (
+        <>
+          <label className="choice">
+            <input type="checkbox" checked={here} disabled={toggle.isPending} onChange={(e) => toggle.mutate(e.target.checked)} aria-describedby={`${id}-hint`} />
+            <span>{t("notify_push")}</span>
+          </label>
+          <p className="muted small" id={`${id}-hint`}>{t("push_hint")}</p>
+          {state === "blocked" && <p className="notice" role="status">{t("push_blocked")}</p>}
+          {(toggle.isError || setKinds.isError) && <p className="notice notice-error" role="alert">{t("error_generic")}</p>}
+          {here && (
+            <fieldset className="stack">
+              <legend>{t("push_kinds")}</legend>
+              {KINDS.map(([kind, label]) => (
+                <label className="choice" key={kind}>
+                  <input type="checkbox" checked={push.data.kinds[kind]} onChange={(e) => setKinds.mutate({ [kind]: e.target.checked })} />
+                  <span>{t(label)}</span>
+                </label>
+              ))}
+            </fieldset>
+          )}
+        </>
       )}
     </section>
   );

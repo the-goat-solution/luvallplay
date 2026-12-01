@@ -279,10 +279,6 @@ export default function InboxScreen() {
           {multi ? <AllThreads clubs={clubs} open={{ id, club: club?.slug ?? null }} /> : <ThreadList openId={id} />}
         </div>
         <div className="inbox-detail card stack">
-          <Link to="/inbox" className="back">
-            <Icon name="chevronLeft" size={20} />
-            {t("msg_back")}
-          </Link>
           {composing ? (
             multi && !club ? (
               <PickClub clubs={clubs} />

@@ -9,6 +9,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import path from "node:path";
+import { platformOf, PUSH_FILES } from "./push-file.mjs";
 
 const apiBase = (process.env.NATIVE_API_BASE ?? "").replace(/\/+$/, "");
 if (!/^https:\/\/[^\s/]+$/.test(apiBase)) {
@@ -28,11 +29,19 @@ const testBuild = process.env.NATIVE_TEST_BUILD === "1";
 if (testBuild) console.log(`Test build: API ${apiBase}${apiHosts.length ? ` and ${apiHosts.join(", ")}` : ""}, with the TEST ribbon.`);
 const appDir = path.resolve(import.meta.dirname, "..", "..", "app");
 const out = path.resolve(import.meta.dirname, "..", "www");
-// Push notifications are in the build only when the Firebase project's file is
-// there (android/app/google-services.json, not in the repository): without
-// it, asking Android for a device address would stop the app.
-const push = existsSync(path.resolve(import.meta.dirname, "..", "android", "app", "google-services.json"));
-console.log(push ? "Push notifications: on (google-services.json found)." : "Push notifications: off (no android/app/google-services.json).");
+// Push notifications are in the build only when the Firebase project's file for
+// the platform being built is there (NATIVE_PLATFORM=ios|android, default
+// android; neither file is in the repository): without it, asking the phone for
+// a device address would stop the app (Android) or hand the server a token
+// Firebase rejects (iOS).
+const target = platformOf(process.env.NATIVE_PLATFORM);
+if (target.error) {
+  console.error(target.error);
+  process.exit(1);
+}
+const pushFile = PUSH_FILES[target.platform];
+const push = existsSync(pushFile);
+console.log(push ? `Push notifications: on (${path.basename(pushFile)} found for ${target.platform}).` : `Push notifications: off (no ${path.relative(path.resolve(import.meta.dirname, ".."), pushFile)}).`);
 const build = spawnSync("npx", ["vite", "build", "--outDir", out, "--emptyOutDir"], {
   cwd: appDir,
   stdio: "inherit",

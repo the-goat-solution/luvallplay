@@ -105,7 +105,6 @@ export default function VisionLabelScreen() {
 
   return (
     <div className="screen vision-label" data-screen="vision-label">
-      <Link to="/vision" className="back"><Icon name="chevronLeft" size={20} />{t("nav_vision")}</Link>
       <h1>{t("label_title")}</h1>
       <section className="card stack">
         <span className="tag"><Icon name="sparkles" size={14} />{t("label_badge")}</span>

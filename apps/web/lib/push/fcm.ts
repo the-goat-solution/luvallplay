@@ -62,6 +62,8 @@ export function fcmMessage(notification: Pick<PushNotification, "title" | "body"
     notification: { title: notification.title, body: notification.body },
     ...(path ? { data: { path } } : {}),
     android: { priority: "high" },
+    // iOS: deliver at once, with the default sound (the alert comes from `notification`).
+    apns: { headers: { "apns-priority": "10" }, payload: { aps: { sound: "default" } } },
   };
 }
 

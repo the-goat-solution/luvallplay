@@ -26,6 +26,9 @@ export function createApi(transport: Transport) {
       /** POST /account/language (signed in) */
       language: (body: BodyOf<"account.language">, options?: Options) =>
         transport.call("account.language", { body, signal: options?.signal }) as Promise<ResponseOf<"account.language">>,
+      /** GET /account/notify-channels (signed in) */
+      notifyChannels: (options?: Options) =>
+        transport.call("account.notifyChannels", { signal: options?.signal }) as Promise<ResponseOf<"account.notifyChannels">>,
       /** POST /account/photo (signed in) */
       photo: (body: BodyOf<"account.photo">, options?: Options) =>
         transport.call("account.photo", { body, signal: options?.signal }) as Promise<ResponseOf<"account.photo">>,
@@ -50,6 +53,9 @@ export function createApi(transport: Transport) {
       /** DELETE /account/photo (signed in) */
       removePhoto: (options?: Options) =>
         transport.call("account.removePhoto", { signal: options?.signal }) as Promise<ResponseOf<"account.removePhoto">>,
+      /** POST /account/notify-channels (signed in) */
+      setNotifyChannels: (body: BodyOf<"account.setNotifyChannels">, options?: Options) =>
+        transport.call("account.setNotifyChannels", { body, signal: options?.signal }) as Promise<ResponseOf<"account.setNotifyChannels">>,
     },
     arena: {
       /** POST /clubs/{club}/arena (signed in) */

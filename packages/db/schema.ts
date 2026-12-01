@@ -697,6 +697,17 @@ export const push_prefs = pgTable("push_prefs", {
 	check("push_prefs_category_check", sql`category = ANY (ARRAY['challenge'::text, 'result'::text, 'message'::text, 'reminder'::text, 'roster'::text, 'payment'::text])`),
 ]);
 
+// How a person is notified besides push: email and in-app messages (no row = both on).
+export const notify_channels = pgTable("notify_channels", {
+	player_id: integer().notNull(),
+	email: boolean().default(true).notNull(),
+	inapp: boolean().default(true).notNull(),
+	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "notify_channels_player_id_fkey" }).onDelete("restrict"),
+	primaryKey({ columns: [table.player_id], name: "notify_channels_pkey" }),
+]);
+
 export const player_settings = pgTable("player_settings", {
 	key: text().primaryKey().notNull(),
 	value: text().notNull(),

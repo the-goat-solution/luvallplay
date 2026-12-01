@@ -330,6 +330,18 @@ html[data-theme="dark"] .button-apple { background: white; border-color: white; 
 }
 .head-icon:hover, .head-icon[aria-current="page"] { background: color-mix(in oklab, var(--on-primary-strong) 16%, transparent); }
 
+/* Back (Shell.tsx BackButton): the system's own place for it, the top bar's leading edge, a chevron and the name of the
+   screen it leads to (‹ Home), as iOS's bars do. */
+.head-back {
+  display: inline-flex; align-items: center; gap: 0.125rem; flex: 0 1 auto; min-height: 44px; min-width: 44px; max-width: 60%;
+  margin-left: -0.5rem; padding: 0 0.625rem 0 0.25rem; border-radius: var(--radius-pill);
+  color: var(--on-primary-strong); font-size: var(--text-md); font-weight: 600; text-decoration: none;
+  transition: background var(--ease);
+}
+.head-back:active, .head-back:hover { background: color-mix(in oklab, var(--on-primary-strong) 16%, transparent); }
+.head-back-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.head-fill { flex: 1; }
+
 /* Focus is moved here on a new screen (Shell.tsx): a place to read from, not a control to ring. */
 .shell-main:focus { outline: none; }
 .shell-main {
@@ -352,7 +364,8 @@ html[data-theme="dark"] .button-apple { background: white; border-color: white; 
 .screen.profile { gap: 1.5rem; }
 /* A back link belongs to the title under it. */
 .screen > .back + h1 { margin-top: -0.5rem; }
-.shell-foot { margin-top: auto; padding-top: 1rem; }
+/* "on Luvallplay": room above, and below it the same again, clear of the tab bar, the home indicator and the window's edge. */
+.shell-foot { margin-top: auto; padding-top: 1.5rem; padding-bottom: 1.25rem; }
 
 /* Compact: a bottom tab bar, frosted, the current tab marked from the top edge. Fixed over the
    bottom of the content, which scrolls under it (.shell-main's padding keeps its end clear). */
@@ -457,7 +470,7 @@ html[data-theme="dark"] .button-apple { background: white; border-color: white; 
   grid-template-areas: "head" "main";
   /* The head scrolls with the page here, so the shell itself is the scroller (the window's
      height still), with the two capsules fixed over it. It doesn't bounce: a bounce could carry
-     what it holds. */
+     what it holds (tests/e2e APP-NAV-FIXED holds this). */
   grid-template-rows: auto 1fr;
   overflow: hidden auto;
   overscroll-behavior: none;
@@ -496,6 +509,9 @@ html[data-theme="dark"] .button-apple { background: white; border-color: white; 
 
 .shell[data-nav="side"] .head-icon { width: var(--side-item); height: var(--side-item); color: var(--ink); }
 .shell[data-nav="side"] .head-icon:hover, .shell[data-nav="side"] .head-icon[aria-current="page"] { background: var(--surface-sunken); }
+/* On the side layout the head scrolls with the page: Back sits on the page's own colour. */
+.shell[data-nav="side"] .head-back { color: var(--heading); }
+.shell[data-nav="side"] .head-back:hover, .shell[data-nav="side"] .head-back:active { background: var(--surface-sunken); }
 .shell[data-nav="side"] .head-avatar { width: var(--side-item); height: var(--side-item); box-shadow: none; }
 .shell[data-nav="side"] .head-avatar:hover, .shell[data-nav="side"] .head-avatar[aria-current="page"] { box-shadow: 0 0 0 2px var(--primary); }
 .shell[data-nav="side"] .top-actions .badge { top: 0.125rem; right: 0.125rem; border-color: var(--surface-raised); }
@@ -1114,6 +1130,23 @@ progress { width: 100%; height: 0.5rem; accent-color: var(--primary); }
 }
 .club-badge-logo { background: white; padding: 0.0625rem; }
 .club-badge img { width: 100%; height: 100%; object-fit: contain; }
+/* The crest with the club's sport at its lower right, caption-sized (components/ClubTag.tsx SportMark). */
+.club-mark { position: relative; display: inline-flex; flex: none; }
+.sport-mark {
+  position: absolute; right: -0.1875rem; bottom: -0.1875rem;
+  display: grid; place-items: center; box-sizing: border-box;
+  width: max(0.875rem, 40%); aspect-ratio: 1; border-radius: 50%;
+  background: var(--surface-raised); color: var(--primary);
+  box-shadow: 0 0 0 1.5px var(--surface-raised), var(--shadow-1);
+  pointer-events: none;
+}
+.sport-mark .icon { width: 72%; height: 72%; stroke-width: 2.4; }
+.shell-head .sport-mark { background: var(--on-primary-strong); color: var(--primary-strong); box-shadow: 0 0 0 1.5px var(--primary-strong); }
+.club-mark-logo { width: min(2.5rem, 44px); height: min(2.5rem, 44px); }
+.club-mark-logo .club-logo { width: 100%; height: 100%; }
+/* A tiny badge (a tag's quiet one, stacked avatars) carries no sport: it would be a smudge. */
+.club-tag-quiet .sport-mark, .home-area-badges .sport-mark { display: none; }
+
 .club-badge-head { width: 2.5rem; height: 2.5rem; font-size: 0.875rem; box-shadow: none; background: var(--on-primary-strong); color: var(--primary-strong); }
 .club-tag {
   display: inline-flex; align-items: center; gap: 0.4375rem; min-width: 0; max-width: 100%;
@@ -1337,7 +1370,8 @@ progress { width: 100%; height: 0.5rem; accent-color: var(--primary); }
 .home-area-head { display: flex; align-items: center; gap: 0.5rem; min-width: 0; margin: 0; line-height: 1.35; }
 .home-area-head .club-badge { width: 1.5rem; height: 1.5rem; font-size: 0.5625rem; }
 .home-area-badges { display: inline-flex; flex: none; }
-.home-area-badges .club-badge + .club-badge { margin-left: -0.5rem; box-shadow: 0 0 0 2px var(--surface); }
+.home-area-badges .club-mark + .club-mark { margin-left: -0.5rem; }
+.home-area-badges .club-mark + .club-mark .club-badge { box-shadow: 0 0 0 2px var(--surface); }
 /* The shop strip: tiles that scroll sideways. */
 .strip { overflow-anchor: none; list-style: none; margin: 0; padding: 0.125rem 0 0.25rem; display: flex; gap: 0.75rem; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; }
 .strip::-webkit-scrollbar { display: none; }
@@ -1447,6 +1481,26 @@ a.strip-orders > .icon { color: var(--ink-muted); flex: none; }
   .website-link:hover .website-go { background: var(--primary); color: var(--on-primary); }
 }
 
+/* iPhone Duo with the system's own bars (Shell.tsx, lib/native/nav.ts): they take their room from the safe area, so the page keeps none for its own tab bar. */
+.shell[data-native-nav] { --nav-size: 0px; }
+.shell[data-native-nav] .shell-main { padding-bottom: max(1.25rem, env(safe-area-inset-bottom)); }
+
+/* ── Scrolling that feels like the phone's own ──
+   On a touch screen the content's scroller (.shell-main, or the shell itself on the side layout) always has a little
+   to scroll, so it rubber-bands at both ends and springs back like the system's lists even when a screen is short
+   (a scroller whose content fits doesn't bounce on iOS; an absolutely placed 1px box just past its edge makes it
+   scrollable without adding anything to see). Momentum scrolling is on, and the bars and controls aren't selectable or
+   given the long-press callout, as in a native app. Pull to refresh only reads the bounce (lib/pull-native.ts). */
+@media (hover: none) and (pointer: coarse) {
+  .shell-main, .shell[data-nav="side"] { -webkit-overflow-scrolling: touch; scroll-behavior: auto; }
+  .shell-main::after, .shell[data-nav="side"]::after {
+    content: ""; position: absolute; left: 0; top: calc(100% + 1px); width: 1px; height: 1px; pointer-events: none;
+  }
+  .shell-head, .shell-nav, .top-actions, .tab, .head-icon, .head-avatar, .button, button, summary, .back {
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  }
+}
+
 /* ── Pull to refresh, and the stretch at the bottom (components/PullToRefresh.tsx) ──
    The shell's `--pull` is how far the page is dragged (down is positive); the content follows it (translate only
    while a pull is on, so nothing is moved or made a containing block the rest of the time). The ring is under the top bar. */
@@ -1455,7 +1509,7 @@ a.strip-orders > .icon { color: var(--ink-muted); flex: none; }
   height: max(0px, var(--pull, 0px)); display: grid; place-items: center; overflow: hidden; pointer-events: none; opacity: 0;
 }
 .shell[data-pull="top"] .ptr, .shell[data-pull="refreshing"] .ptr { opacity: 1; }
-.ptr-ring { color: var(--primary); opacity: var(--ptr, 0); rotate: calc(var(--ptr, 0) * 270deg); scale: calc(0.6 + var(--ptr, 0) * 0.4); transition: scale 0.18s ease; }
+.ptr-ring { color: var(--primary); border-radius: 50%; padding: 6px; box-sizing: content-box; background: var(--surface-raised); box-shadow: var(--shadow-1); opacity: var(--ptr, 0); rotate: calc(var(--ptr, 0) * 270deg); scale: calc(0.6 + var(--ptr, 0) * 0.4); transition: scale 0.18s ease; }
 .ptr-track { stroke: var(--line); }
 .ptr-fill { stroke: currentColor; stroke-dasharray: var(--ptr, 0) 2; transform-box: fill-box; transform-origin: center; rotate: -90deg; }
 .shell[data-pull-ready] .ptr-ring { scale: 1.12; }

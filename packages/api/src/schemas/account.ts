@@ -76,3 +76,7 @@ export const pushRemoveDeviceRequest = z.object({ token: pushAddress });
 /** Only the kinds named change. */
 export const pushKindsRequest = pushKinds.partial().strict().refine((v) => Object.keys(v).length > 0);
 export const pushKindsResponse = z.object({ ok: z.literal(true), kinds: pushKinds });
+
+// How a person is notified (account-wide). Email and in-app messages start on.
+export const notifyChannels = z.object({ email: z.boolean(), inapp: z.boolean() });
+export const notifyChannelsRequest = notifyChannels.partial().strict().refine((v) => Object.keys(v).length > 0);

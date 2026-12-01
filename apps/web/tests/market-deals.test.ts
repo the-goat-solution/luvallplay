@@ -21,6 +21,7 @@ import { browse, getListing } from "../lib/marketplace/browse.ts";
 import { answer, ask, listQuestions } from "../lib/marketplace/questions.ts";
 import { OPEN_COMMITMENTS_MAX, commit, confirmBuyer, declineBuyer, listCommitments, releaseBuyer, withdraw } from "../lib/marketplace/commitments.ts";
 import { contactFor } from "../lib/marketplace/contact.ts";
+import { BUILT_IN_CONTACT } from "../lib/marketplace/club-contact.ts";
 import { listNotices, markNoticeRead } from "../lib/marketplace/notices.ts";
 
 const BASE_URL = process.env.DATA_GUARD_TEST_URL;
@@ -591,14 +592,20 @@ describe("the Marketplace's questions, commitments and contact button", { skip: 
           assert.ok(!JSON.stringify(await contactFor(db, PETE, id, opt)).includes(await emailOf(OLIVIA)));
           // The seller's side of a club listing is Task 6's: not through the player path.
           assert.deepEqual(await contactFor(db, OLIVIA, id, opt), NOT_FOUND);
-          // No club address: nothing to give, nothing logged.
-          await admin.query(`UPDATE tenants SET terms = terms - 'contact_email' WHERE id = 1`);
+          // No stored address: the built-in club (Three Wolves) gives its built-in one, the address its emails use
+          // (lib/marketplace/club-contact.ts); an address that isn't one counts as none.
+          for (const terms of [`terms - 'contact_email'`, `terms || '{"contact_email": "not an address"}'::jsonb`]) {
+            await admin.query(`UPDATE tenants SET terms = ${terms} WHERE id = 1`);
+            assert.deepEqual(await contactFor(db, PETE, id, opt), { ok: true, value: { ...club.value, email: BUILT_IN_CONTACT.email } });
+          }
+          // Any other club with none: nothing to give, nothing logged.
+          await admin.query(`UPDATE tenants SET slug = 'wolves-elsewhere', terms = terms - 'contact_email' WHERE id = 1`);
           const before = (await reveals()).length;
           assert.deepEqual(await contactFor(db, PETE, id, opt), NOT_FOUND);
           assert.equal((await reveals()).length, before);
           assert.deepEqual(capturedOutbox(), []);
         } finally {
-          await admin.query(`UPDATE tenants SET terms = terms - 'contact_email' WHERE id = 1`);
+          await admin.query(`UPDATE tenants SET slug = 'three-wolves', terms = terms - 'contact_email' WHERE id = 1`);
         }
       });
 

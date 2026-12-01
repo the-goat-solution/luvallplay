@@ -5739,3 +5739,105 @@ describe("APP · the Marketplace", () => {
     }
   });
 });
+
+// ---------------------------------------------------------------------------
+// One club, gated as production gates it (the owner's request of 1 Dec 2026:
+// Social and the Marketplace with only one club). The harness opens hidden
+// modules with the availability words; production ignores them, so this
+// journey runs a second server with the words BLANK and switches the club's
+// rows with the production workflow's own statements (apps/web/scripts/db/
+// ops.mjs). Only the pilot lists then open the two modules, for the one club.
+// ---------------------------------------------------------------------------
+
+describe("APP · one club, the production switch", () => {
+  test("APP78 · one club: the workflow's rows alone show nothing; with the pilot lists set to the club, a member finds the Club feed (the committee's post) and From players (a member's listing) on Home", async () => {
+    const { runOperation } = await import(path.join(WEB_DIR, "scripts/db/ops.mjs"));
+    const ops = (operation) => runOperation({ operation, apply: true, confirm: operation, client: db, out() {} });
+    const before = (await db.query(`SELECT module_id, enabled FROM tenant_modules WHERE tenant_id = 1 AND module_id IN ('social', 'marketplace', 'moderation')`)).rows;
+    const { startSecondServer } = await import(path.join(WEB_DIR, "scripts/e2e/env.mjs"));
+    const quiet = { SOCIAL_AVAILABILITY: "", MARKET_AVAILABILITY: "" };
+    const servers = [];
+    const mia = await signedIn(PEOPLE.member.email);
+    const miaToken = mia.token;
+    const olivia = await sessionToken(PEOPLE.owner.email);
+    const pete = await sessionToken(PEOPLE.player.email);
+    const stamp = Date.now();
+    // A tag in letters: a run of digits in a listing reads as a phone number and is refused (contact details).
+    const tag = stamp.toString(36).replace(/[0-9]/g, "").slice(-6);
+    const words = `Club night moves to Sunday at six this week (${tag})`;
+    const title = `Court shoes, size 42, worn twice (${tag})`;
+    let to = env.base;
+    await mia.context.route(new RegExp(`^${env.base.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/api/v1/app/`), async (route) => {
+      const response = await route.fetch({ url: route.request().url().replace(env.base, to) });
+      return route.fulfill({ response });
+    });
+    const call = async (method, p, token, body) => {
+      const r = await fetch(`${to}/api/v1/app${p}`, { method, headers: { Authorization: `Bearer ${token}`, ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
+      return { status: r.status, json: await r.json().catch(() => ({})) };
+    };
+    try {
+      await ops("social-on");
+      await ops("market-on");
+      // The rows are on; the deployment's lists are empty and its availability words blank: nothing shows.
+      const dark = await startSecondServer(env.serverEnv, { ...quiet, SOCIAL_PILOT_TENANTS: "", MARKET_PILOT_TENANTS: "" }, 3101);
+      servers.push(dark);
+      to = dark.base;
+      const page = await mia.context.newPage();
+      const problems = watch(page);
+      await page.goto(`${APP}/home`);
+      await page.waitForSelector(ME_READY);
+      assert.equal(await page.locator(".home-area-club section.feed-preview").count(), 0, "no Club feed card");
+      assert.equal(await page.getByTestId("market-preview").count(), 0, "no From players card");
+      for (const p of ["/social/me", "/market/me"]) assert.equal((await call("GET", p, olivia)).status, 404, p);
+      dark.stop();
+
+      // The lists name the one club: both open, for it alone.
+      const lit = await startSecondServer(env.serverEnv, { ...quiet, SOCIAL_PILOT_TENANTS: "1", MARKET_PILOT_TENANTS: "1" }, 3102);
+      servers.push(lit);
+      to = lit.base;
+      for (const [token, name] of [[olivia, "Olivia (committee)"], [miaToken, "Mia M"]]) {
+        const now = (await call("GET", "/social/me", token)).json;
+        if (!now.profile || !now.rulesCurrent) assert.equal((await call("POST", "/social/me", token, { displayName: name, visibility: "club", adultConfirmed: true, rulesVersion: now.rulesVersion })).status, 200);
+      }
+      const posted = await call("POST", "/social/posts", olivia, { clubId: 1, body: words });
+      assert.equal(posted.status, 201, JSON.stringify(posted.json));
+      for (const [token, name] of [[pete, "Pete P"], [miaToken, "Mia M"]]) {
+        const m = (await call("GET", "/market/me", token)).json;
+        if (!m.member || !m.rulesCurrent) assert.equal((await call("POST", "/market/me", token, { adultConfirmed: true, rulesVersion: m.rulesVersion, displayName: name })).status, 200);
+      }
+      const url = `https://e2estore.public.blob.vercel-storage.com/market-photos/one-club-${stamp}.webp`;
+      const photo = (await db.query(`INSERT INTO player_photos (tenant_id, player_id, purpose, status, original_url, display_url, thumb_url, width, height, bytes) SELECT 1, id, 'market', 'approved', $1, $1, $1, 800, 800, 1000 FROM players WHERE email = $2 RETURNING id`, [url, PEOPLE.player.email])).rows[0].id;
+      const listed = await call("POST", "/market/listings", pete, { clubId: 1, title, priceMinor: 4000, category: "shoes", condition: "like_new", sport: "badminton", city: "Hamilton", photoIds: [photo] });
+      assert.equal(listed.status, 201, JSON.stringify(listed.json));
+
+      await page.goto(`${APP}/home`);
+      await page.waitForSelector(ME_READY);
+      await page.locator(".home-area-club section.feed-preview").getByRole("heading", { name: "Club feed" }).waitFor();
+      await page.locator(".home-area-club section.feed-preview").getByText(words).waitFor();
+      const market = page.getByTestId("market-preview");
+      await market.getByRole("heading", { name: "From players" }).waitFor();
+      await market.getByText(title).waitFor();
+      // The committee's post in the Club feed, and the member's listing in Browse.
+      await page.goto(`${APP}/community`);
+      await page.waitForSelector('[data-screen="nav_community"][data-state="ready"]');
+      await page.getByText(words).waitFor();
+      await page.goto(`${APP}/market`);
+      await page.waitForSelector('[data-screen="nav_market"][data-state="ready"]');
+      await page.getByText(title).first().waitFor();
+      // The second servers name their own address in the club's look (fonts, logo), which the app's CSP (built for
+      // :3100) doesn't list: a harness artifact, as production has one API host. Anything else is a problem.
+      assert.deepEqual(problems.filter((p) => !/Failed to load resource/i.test(p) && !/^Loading the (font|image) 'http:\/\/localhost:310[12]\/[^']+' violates the following Content Security Policy/.test(p)), []);
+    } finally {
+      for (const s of servers) s.stop();
+      await mia.context.close();
+      await db.query(`DELETE FROM social_posts WHERE body = $1`, [words]);
+      const gone = (await db.query(`SELECT id FROM market_listings WHERE title = $1`, [title])).rows.map((r) => r.id);
+      await db.query(`DELETE FROM market_notices WHERE listing_id = ANY($1)`, [gone]);
+      await db.query(`DELETE FROM market_listing_photos WHERE listing_id = ANY($1)`, [gone]);
+      await db.query(`DELETE FROM market_listings WHERE id = ANY($1)`, [gone]);
+      // The club's rows as they were before this journey.
+      for (const r of before) await db.query(`UPDATE tenant_modules SET enabled = $2 WHERE tenant_id = 1 AND module_id = $1`, [r.module_id, r.enabled]);
+      if (!before.some((r) => r.module_id === "marketplace")) await db.query(`UPDATE tenant_modules SET enabled = FALSE WHERE tenant_id = 1 AND module_id = 'marketplace'`);
+    }
+  });
+});

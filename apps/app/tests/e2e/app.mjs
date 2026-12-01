@@ -2478,14 +2478,22 @@ describe("APP · Family (Phase 3b: a guardian's children; journey J1, the guardi
       await page.goto(`${APP}/settings`);
       await page.getByRole("button", { name: "Club admin" }).click();
       await page.waitForURL(`${env.base}/admin`);
-      // Off: no menu entry, and the page isn't served.
-      assert.equal(await page.getByRole("link", { name: "Juniors", exact: true }).count(), 0);
+      // The menu is a drawer on a phone (hidden, so out of the accessibility tree, until opened): open it before looking.
+      const openMenu = async () => {
+        await page.locator('button[aria-controls="admin-sidebar"]').click();
+        await page.locator("#admin-sidebar").waitFor({ state: "visible" });
+      };
+      // Off: no menu entry, and the page isn't served. The menu is open and has its other entries, so "none" means something.
+      await openMenu();
+      assert.ok((await page.locator("#admin-sidebar").getByRole("link").count()) > 3, "the open menu lists the club's pages");
+      assert.equal(await page.locator("#admin-sidebar").getByRole("link", { name: "Juniors", exact: true }).count(), 0);
       assert.equal((await page.goto(`${env.base}/admin/juniors`)).status(), 404);
 
       await juniorsOn();
       await page.goto(`${env.base}/admin`);
-      // On: the menu has it (the menu can sit behind its drawer at this window size, so the page is opened by its address).
-      assert.equal(await page.getByRole("link", { name: "Juniors", exact: true }).first().getAttribute("href"), "/admin/juniors");
+      // On: the (opened) menu has it.
+      await openMenu();
+      assert.equal(await page.locator("#admin-sidebar").getByRole("link", { name: "Juniors", exact: true }).getAttribute("href"), "/admin/juniors");
       assert.equal((await page.goto(`${env.base}/admin/juniors`)).status(), 200);
       await page.getByRole("heading", { name: "Safety checks" }).waitFor();
       await page.getByText(/no current safety check\./).waitFor();
@@ -2835,7 +2843,12 @@ describe("APP · Vision", () => {
   });
 
   test("APP41c · the camera denied: a plain 'turn it on in Settings' screen with Try again and a video instead, not a blank stage or a dead Continue", async () => {
-    const { context } = await signedIn(PEOPLE.member.email);
+    // A phone, as in APP41b: the live camera is offered on phones only (packages/vision isPhone).
+    const { context } = await signedIn(PEOPLE.member.email, {
+      userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+      hasTouch: true,
+      isMobile: true,
+    });
     await context.addInitScript(() => {
       const md = navigator.mediaDevices;
       md.getUserMedia = async () => {
@@ -2848,6 +2861,7 @@ describe("APP · Vision", () => {
     try {
       await page.goto(`${APP}/vision/track`);
       await page.getByTestId("mode-camera").click();
+      // Listing the cameras is refused already, so the card shows at once, before any Continue.
       const card = page.getByTestId("camera-problem");
       await card.waitFor();
       assert.equal(await card.getAttribute("data-problem"), "denied");

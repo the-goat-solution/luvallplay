@@ -13,6 +13,7 @@ import { OutsideLink } from "../components/OutsideLink.tsx";
 import { Turnstile } from "../components/Turnstile.tsx";
 import { legalUrls } from "../lib/legal.ts";
 import { platform, plugin } from "../lib/native/platform.ts";
+import { hideNav } from "../lib/native/nav.ts";
 import type { ResponseOf } from "@luvallplay/api/contract";
 
 // Sign in with Apple: the store app on iPhone and iPad only (its shell has the
@@ -188,6 +189,8 @@ function TermsLine() {
 export function SignedOutPage({ club, lead, children }: { club: ClubConfig | null; lead?: string; children: React.ReactNode }) {
   const t = useT(club);
   useLook(club, t("signin_title"));
+  // No system bars over a signed-out page (nav.ts HIDDEN_NAV): the ones the signed-in app raised go.
+  useEffect(() => void hideNav(), []);
   return (
     <div className="signed-out">
       <header className="signed-out-head">

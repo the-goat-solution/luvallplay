@@ -63,3 +63,4 @@ export function startStatus(root: Root = document.documentElement, native: Statu
   void native.addListener("statusChange", show);
   void native.get().then(show).catch(() => {});
 }
+

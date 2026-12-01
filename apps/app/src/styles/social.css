@@ -13,7 +13,7 @@
 .social-avatar {
   display: inline-grid; place-items: center; flex: none;
   width: 2.75rem; height: 2.75rem; border-radius: 50%;
-  background: var(--primary-soft); color: var(--primary);
+  background: var(--primary-soft); color: var(--primary-ink);
   font-weight: 700; font-size: var(--text-sm); letter-spacing: 0.02em;
 }
 .social-avatar-lg { width: 4rem; height: 4rem; font-size: var(--text-lg); }

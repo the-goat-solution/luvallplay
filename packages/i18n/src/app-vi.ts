@@ -265,7 +265,7 @@ export const vi: Messages<AppKey> = {
   ca_invalid_url: "Hãy dùng địa chỉ https:// công khai.",
   lb_title: "Bảng xếp hạng",
   lb_all: "Tất cả điểm",
-  lb_ytd: "Từ đầu năm",
+  lb_ytd: "Năm nay",
   lb_period: "Giai đoạn",
   lb_points_from: "Điểm từ",
   lb_tier_from: "từ {n} WP",

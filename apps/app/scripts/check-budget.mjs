@@ -21,7 +21,10 @@ import path from "node:path";
 
 // js: 152 (was 150) for Home's richer status card and shortcuts, the Duo sideways layout and the pull gestures'
 // loader (about 1.6 KB gzipped; the gesture code itself is a separate chunk, loaded on a touch screen only).
-const BUDGET_KB = { js: 152, css: 16, fonts: 150 };
+// js: 156 (was 152, owner decision 1 Dec 2026) for what the stores require on the first screen: the Terms and
+// Privacy line on sign-in and the legal links (about 1 KB), plus the crash-reporting starter (about 0.4 KB; Sentry
+// itself loads later, never on the first screen). The rest is headroom; every new screen must still fit.
+const BUDGET_KB = { js: 156, css: 16, fonts: 150 };
 const dist = path.resolve(import.meta.dirname, "..", process.argv[2] ?? "dist");
 const html = readFileSync(path.join(dist, "index.html"), "utf8");
 const kb = (file) => gzipSync(readFileSync(path.join(dist, file)), { level: 9 }).length / 1024;

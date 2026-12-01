@@ -5,6 +5,7 @@
 //   node scripts/db/ops.mjs social-on  [--apply --confirm social-on]
 //   node scripts/db/ops.mjs social-off [--apply --confirm social-off]
 //   node scripts/db/ops.mjs backup-role [--apply --confirm backup-role]
+//   node scripts/db/ops.mjs backup-password-reset [--apply --confirm backup-password-reset]
 //
 // - check is read-only (a READ ONLY transaction) and ignores --apply.
 // - The others are a DRY RUN unless --apply is given AND --confirm repeats the
@@ -20,6 +21,12 @@
 // BACKUP_URL_FILE (mode 600) only after a login as backup_ro proved it is
 // BYPASSRLS and read-only; the workflow encrypts that file to the owner's age key.
 //
+// backup-password-reset: for a backup_ro that already exists (nobody has its password).
+// Refuses unless it exists. Sets a new password (as a SCRAM verifier), the connection
+// limit and the read-only default, and touches nothing else (not BYPASSRLS, not the
+// grants). Same login proof, same private file as backup-role; if the proof fails the
+// role is NOT dropped (it existed before) and no file is written.
+//
 // Env: POSTGRES_URL (production's direct connection string).
 
 import { createHash, createHmac, pbkdf2Sync, randomBytes } from "node:crypto";
@@ -27,7 +34,7 @@ import { chmodSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const OPERATIONS = ["check", "social-on", "social-off", "backup-role"];
+export const OPERATIONS = ["check", "social-on", "social-off", "backup-role", "backup-password-reset"];
 export const TENANT_SLUG = "three-wolves";
 
 const q = (text) => text.replace(/^\n/, "").replace(/\n\s*$/, "");
@@ -144,6 +151,32 @@ export function backupRoleStatements(password, salt) {
     "ALTER ROLE backup_ro CONNECTION LIMIT 3",
   ];
 }
+
+/** backup-password-reset: only the password, the connection limit and the read-only default. BYPASSRLS and the grants are left alone. */
+export function backupPasswordResetStatements(password, salt) {
+  if (!PASSWORD_PATTERN.test(String(password))) throw new Error("The backup password must be 32 to 128 letters and digits.");
+  return [
+    `ALTER ROLE backup_ro PASSWORD '${scramVerifier(password, salt)}'`,
+    "ALTER ROLE backup_ro CONNECTION LIMIT 3",
+    "ALTER ROLE backup_ro SET default_transaction_read_only = on",
+  ];
+}
+export const backupPasswordResetStatementsForPrint = () => backupPasswordResetStatements("x".repeat(32)).map((st) => st.replace(/PASSWORD '[^']*'/, `PASSWORD '${VERIFIER_PLACEHOLDER}'`));
+
+/** backup-password-reset preflight: how backup_ro is set now, and whether the connected role can alter it (facts only). */
+export const BACKUP_ROLE_NOW_SQL = q(`
+SELECT b.rolname, b.rolcanlogin, b.rolbypassrls, b.rolsuper, b.rolconnlimit AS connection_limit,
+       COALESCE('default_transaction_read_only=on' = ANY (b.rolconfig), FALSE) AS default_read_only,
+       pg_has_role(b.rolname, 'pg_read_all_data', 'member') AS reads_all_data,
+       has_schema_privilege(b.rolname, 'public', 'CREATE') AS can_create_in_public,
+       has_database_privilege(b.rolname, current_database(), 'CREATE') AS can_create_in_database
+FROM pg_roles b WHERE b.rolname = 'backup_ro'`);
+export const BACKUP_ALTER_FACTS_SQL = q(`
+SELECT current_user AS role_name, me.rolsuper, me.rolcreaterole,
+       pg_has_role(current_user, 'backup_ro', 'MEMBER WITH ADMIN OPTION') AS has_admin_on_backup_ro,
+       (SELECT string_agg(m.rolname, ', ' ORDER BY m.rolname) FROM pg_auth_members am JOIN pg_roles m ON m.oid = am.member
+         WHERE am.roleid = (SELECT oid FROM pg_roles WHERE rolname = 'backup_ro') AND am.admin_option) AS roles_with_admin_on_backup_ro
+FROM pg_roles me WHERE me.rolname = current_user`);
 
 /** The same statements with the verifier hidden, for printing. */
 export const backupRoleStatementsForPrint = () => backupRoleStatements("x".repeat(32)).map((s) => s.replace(/PASSWORD '[^']*'/, `PASSWORD '${VERIFIER_PLACEHOLDER}'`));
@@ -280,6 +313,76 @@ async function runSocial({ operation, mode, client, out }) {
 export const proofOk = (p) =>
   Boolean(p) && !p.error && p.who === "backup_ro" && p.bypassrls === true && p.read_only === "on" && p.can_create_in_public === false && p.can_create_in_database === false;
 
+/** Logs in as backup_ro with the new url and reads the proof row (or { error }). */
+async function proveLogin(connect, url, password) {
+  try {
+    const c = await connect(url);
+    await c.connect();
+    try {
+      return (await c.query(BACKUP_PROOF_SQL)).rows[0];
+    } finally {
+      await c.end().catch(() => {});
+    }
+  } catch (err) {
+    return { error: String(err.message).split("\n")[0].replaceAll(password, "***") };
+  }
+}
+
+/** Writes the connection string to the private file the workflow encrypts. */
+function handOver(file, url, out) {
+  writeFileSync(file, url, { mode: 0o600 });
+  chmodSync(file, 0o600);
+  out("The connection string was written to a private file for encryption; it is not printed here.");
+}
+
+async function runBackupPasswordReset({ mode, client, out, env, connect }) {
+  const now = (await readOnly(client, () => client.query(BACKUP_ROLE_NOW_SQL))).rows[0];
+  const facts = (await readOnly(client, () => client.query(BACKUP_ALTER_FACTS_SQL))).rows[0];
+  out(`${mode === "apply" ? "SQL that runs" : "SQL that would run"} (one transaction):`);
+  for (const st of backupPasswordResetStatementsForPrint()) out(`${st};`);
+  out("");
+  if (!now) {
+    out("backup_ro does not exist: there is nothing to reset. Use backup-role to create it.");
+    if (mode === "apply") throw new Error("backup_ro does not exist; refusing. Use backup-role instead.");
+    out("Dry run: nothing was changed.");
+    return;
+  }
+  out("backup_ro now:");
+  out(table([now]));
+  out("");
+  if (facts) out(`Can ${facts.role_name} alter it? superuser: ${facts.rolsuper}; CREATEROLE: ${facts.rolcreaterole}; has ADMIN on backup_ro: ${facts.has_admin_on_backup_ro}; roles with ADMIN on backup_ro: ${facts.roles_with_admin_on_backup_ro ?? "(none)"}. ${facts.rolsuper || (facts.rolcreaterole && facts.has_admin_on_backup_ro) ? "Looks possible." : "Postgres may refuse (needs a superuser, or CREATEROLE with ADMIN on the role)."}`);
+  out("The old password, if anyone has it, stops working immediately. Nothing else uses backup_ro yet (BACKUP_DATABASE_URL was never set).");
+  if (mode !== "apply") {
+    out("Dry run: nothing was changed. Run again with apply on, confirm set to backup-password-reset and your age public key.");
+    return;
+  }
+  const password = env.BACKUP_ROLE_PASSWORD ?? "";
+  const statements = backupPasswordResetStatements(password);
+  const file = env.BACKUP_URL_FILE;
+  if (!file) throw new Error("BACKUP_URL_FILE is required.");
+  const url = backupConnectionString(env.POSTGRES_URL, password);
+  await client.query("BEGIN");
+  try {
+    await client.query("SET LOCAL lock_timeout = '5s'");
+    await client.query("SET LOCAL statement_timeout = '30s'");
+    for (const st of statements) await client.query(st);
+    await client.query("COMMIT");
+  } catch (err) {
+    await rollback(client);
+    // Never echo the statement: it holds the verifier.
+    throw new Error(`Resetting backup_ro failed and was rolled back: ${String(err.message).split("\n")[0].replaceAll(password, "***")}`);
+  }
+  out("backup_ro: new password, connection limit 3, read-only default.");
+  const proof = await proveLogin(connect, url, password);
+  if (!proofOk(proof)) {
+    // The role existed before: it is left in place (not dropped), and no file is written.
+    out(`Login check FAILED${proof?.error ? `: ${proof.error}` : ""}. backup_ro was NOT removed (it existed before) and no connection string was written. Run \`check\` to see its state.`);
+    throw new Error("backup_ro did not prove to be BYPASSRLS, read-only and unable to create objects after the reset; no connection string was written. The new password is set but nobody has it: run backup-password-reset again.");
+  }
+  out("Login check: backup_ro logs in, BYPASSRLS = true, default_transaction_read_only = on, cannot CREATE in public or in the database.");
+  handOver(file, url, out);
+}
+
 async function runBackupRole({ mode, client, out, env, connect }) {
   const existing = await readOnly(client, () => client.query(BACKUP_ROLE_EXISTS_SQL));
   const exists = existing.rows.length > 0;
@@ -315,27 +418,14 @@ async function runBackupRole({ mode, client, out, env, connect }) {
   }
   out("backup_ro created.");
   // Prove the login works and is what backup.mjs requires, before handing it over.
-  let proof;
-  try {
-    const c = await connect(url);
-    await c.connect();
-    try {
-      proof = (await c.query(BACKUP_PROOF_SQL)).rows[0];
-    } finally {
-      await c.end().catch(() => {});
-    }
-  } catch (err) {
-    proof = { error: String(err.message).split("\n")[0].replaceAll(password, "***") };
-  }
+  const proof = await proveLogin(connect, url, password);
   if (!proofOk(proof)) {
     out(`Login check FAILED${proof?.error ? `: ${proof.error}` : ""}. Removing backup_ro again so the operation can be repeated.`);
     for (const s of DROP_BACKUP_ROLE) await client.query(s);
     throw new Error("backup_ro could not log in as BYPASSRLS, read-only and unable to create objects; it was removed again. No connection string was written.");
   }
   out("Login check: backup_ro logs in, BYPASSRLS = true, default_transaction_read_only = on, cannot CREATE in public or in the database.");
-  writeFileSync(file, url, { mode: 0o600 });
-  chmodSync(file, 0o600);
-  out("The connection string was written to a private file for encryption; it is not printed here.");
+  handOver(file, url, out);
 }
 
 /**
@@ -349,6 +439,7 @@ export async function runOperation({ operation, apply = false, confirm = "", cli
   out("");
   if (operation === "check") await runCheck({ client, out });
   else if (operation === "backup-role") await runBackupRole({ mode, client, out, env, connect });
+  else if (operation === "backup-password-reset") await runBackupPasswordReset({ mode, client, out, env, connect });
   else await runSocial({ operation, mode, client, out });
   return 0;
 }

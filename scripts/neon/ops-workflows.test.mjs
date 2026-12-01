@@ -69,7 +69,7 @@ test("restore point: NEON_API_KEY only on the one step that calls Neon, no datab
 });
 
 test("production ops: operations are a fixed choice, apply defaults to off, confirm and age_recipient are plain inputs", () => {
-  assert.match(ops.text, /operation:\n(?: {8}.*\n)*? {8}type: choice\n(?: {8}.*\n)*? {8}options:\n {10}- check\n {10}- social-on\n {10}- social-off\n {10}- backup-role\n/);
+  assert.match(ops.text, /operation:\n(?: {8}.*\n)*? {8}type: choice\n(?: {8}.*\n)*? {8}options:\n {10}- check\n {10}- social-on\n {10}- social-off\n {10}- backup-role\n {10}- backup-password-reset\n/);
   assert.match(ops.text, /apply:\n(?: {8}.*\n)*? {8}default: false/);
   assert.match(ops.text, /confirm:\n(?: {8}.*\n)*? {8}type: string/);
   assert.match(ops.text, /^  group: production-database-ops$/m);
@@ -152,11 +152,25 @@ test("production ops: age is installed and the recipient proven BEFORE the opera
   const iEnc = names.findIndex((n) => n.startsWith("Encrypt"));
   assert.ok(iAge > 0 && iAge < iOp && iOp < iEnc, names.join(" | "));
   const age = ops.steps[iAge];
-  assert.equal(age.cond, "${{ inputs.operation == 'backup-role' && inputs.apply && inputs.confirm == 'backup-role' }}");
+  assert.equal(age.cond, "${{ (inputs.operation == 'backup-role' || inputs.operation == 'backup-password-reset') && inputs.apply && inputs.confirm == inputs.operation }}");
   assert.ok(age.script.includes("apt-get install -y -qq age"));
   assert.ok(age.script.includes('printf test | age -r "$AGE_RECIPIENT" > /dev/null'));
   assert.doesNotMatch(age.body, /secrets\.|POSTGRES_URL/);
   assert.doesNotMatch(ops.steps[iEnc].script, /apt-get/);
+});
+
+test("production ops: backup-password-reset gets the same handling as backup-role: recipient checked, age proven first, password made and masked, file only on success", () => {
+  assert.match(ops.text, /options:\n(?: {10}- .*\n)+? {10}- backup-password-reset\n/);
+  const inputs = ops.named("Inputs and secrets")[0].script;
+  assert.ok(inputs.includes('if { [ "$OPERATION" = "backup-role" ] || [ "$OPERATION" = "backup-password-reset" ]; } && [ "$APPLY" = "true" ]; then\n            if ! [[ "$AGE_RECIPIENT" =~ ^age1[a-z0-9]{58}$ ]]; then'));
+  const names = ops.steps.map((s) => s.name);
+  assert.ok(names.findIndex((n) => n.startsWith("Age works")) < names.indexOf("Operation on production"));
+  const op = ops.named("Operation on production")[0];
+  assert.ok(op.script.includes('if { [ "$OPERATION" = "backup-role" ] || [ "$OPERATION" = "backup-password-reset" ]; } && [ "$APPLY" = "true" ]; then\n            # Made here'));
+  assert.match(op.script, /BACKUP_ROLE_PASSWORD="\$\(openssl rand -hex 24\)"\n\s+echo "::add-mask::\$BACKUP_ROLE_PASSWORD"/);
+  // The same url_written / encrypt / upload path serves both operations (no operation name in it).
+  assert.ok(op.script.includes('if [ "$code" = 0 ] && [ -f "$WORK/url/backup-database-url" ]; then echo "url_written=true"'));
+  for (const s of [ops.named("Encrypt")[0], ops.named("Upload")[0]]) assert.doesNotMatch(s.cond, /backup-role|backup-password-reset/);
 });
 
 test("production ops: with apply on, a running or queued production migration stops it before the operation; read with actions: read only", () => {

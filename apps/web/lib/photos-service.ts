@@ -137,6 +137,31 @@ export function ownBlob(raw: string, playerId: number, folder: string = GALLERY_
   }
 }
 
+const VERCEL_BLOB_HOST = /\.blob\.vercel-storage\.com$/;
+
+/**
+ * A refused Gallery photo whose file is on a Vercel Blob host that isn't
+ * ownStoreHost(). Either someone used another store, or our derived host is
+ * wrong; if it is wrong, every Gallery photo is refused and its files are
+ * left behind, so it must show in the logs at once. One line, the two hosts
+ * only: no path, no person, no token.
+ */
+function warnIfOtherBlobHost(urls: string[]): void {
+  const ours = ownStoreHost();
+  for (const raw of urls) {
+    let host: string;
+    try {
+      host = new URL(raw).hostname;
+    } catch {
+      continue;
+    }
+    if (VERCEL_BLOB_HOST.test(host) && host !== ours) {
+      console.warn(`[photos] Gallery photo refused: file host ${host} is not our store's host ${ours ?? "none (no photo store connected)"}`);
+      return;
+    }
+  }
+}
+
 /**
  * Registers an uploaded Gallery photo, runs the SafeSearch check and files
  * it. Only Gallery photos come through here (insertPhoto stores no other
@@ -144,7 +169,9 @@ export function ownBlob(raw: string, playerId: number, folder: string = GALLERY_
  * or a listing is registered by lib/social/photos.ts and refreshes none.
  */
 export async function registerPhoto(player: Who, body: z.infer<typeof photoRegisterSchema>): Promise<Answer> {
-  if (![body.originalUrl, body.displayUrl, body.thumbUrl].every((u) => ownBlob(u, player.id))) {
+  const urls = [body.originalUrl, body.displayUrl, body.thumbUrl];
+  if (!urls.every((u) => ownBlob(u, player.id))) {
+    warnIfOtherBlobHost(urls);
     return { status: 400, json: { error: "invalid" } };
   }
   if ((await countPhotosToday(player.id)) >= PHOTOS_PER_DAY) return { status: 429, json: { error: "daily_limit" } };

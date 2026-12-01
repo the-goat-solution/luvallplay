@@ -1,5 +1,5 @@
 // The clubs being set up from the platform console (club_onboardings,
-// migration 0031): one row each, the answers saved as the admin goes.
+// migration 0036): one row each, the answers saved as the admin goes.
 // A platform table: no club's rows are read or written here.
 //
 // Takes a small `Db` (anything with query(text, params)), so the app and the

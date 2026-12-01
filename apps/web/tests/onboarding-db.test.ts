@@ -2,7 +2,7 @@
 // its own onboarding_* database, migrated and seeded with the golden data
 // (Three Wolves, club #1, and its people):
 //
-// - the saved answers (club_onboardings, migration 0031);
+// - the saved answers (club_onboardings, migration 0036);
 // - Create: the club in status 'setup', every module with its settings, the
 //   play days, the owner's invite; its settings load with no problems; a
 //   second Create changes nothing;
@@ -237,7 +237,7 @@ describe("club onboarding on a migrated database", { skip: !BASE_URL && !REQUIRE
     assert.deepEqual(linked, [{ t: "bookings", user_id: made[0].id }, { t: "waitlist", user_id: made[0].id }], "Three Wolves' rows under the address now name the account, as at sign-up");
   });
 
-  test("the account-linking trigger finds its rows by index (migration 0031)", async () => {
+  test("the account-linking trigger finds its rows by index (migration 0036)", async () => {
     const plan = (await c.query(`EXPLAIN (FORMAT JSON) UPDATE bookings SET user_id = 1 WHERE user_id IS NULL AND lower(trim(email)) = 'nobody@x.example'`)).rows[0]["QUERY PLAN"];
     const text = JSON.stringify(plan);
     // With so few rows the planner may still choose a scan; the index must at least exist and be valid.

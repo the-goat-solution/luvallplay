@@ -35,9 +35,9 @@ on:
         type: boolean
         default: false
       to:
-        description: "Apply up to and including this migration (its number, e.g. 0035: the Marketplace, 0031-0035, applied before the code that reads it is deployed)"
+        description: "Apply up to and including this migration (its number, e.g. 0036: new clubs and the email indexes, after the Marketplace's 0031-0035)"
         type: string
-        default: "0035"
+        default: "0036"
 
 concurrency:
   group: production-database-migration

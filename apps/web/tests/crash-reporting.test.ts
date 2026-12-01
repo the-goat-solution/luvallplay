@@ -63,6 +63,21 @@ test("the browser side starts Sentry once, with the scrubbing options, then capt
   assert.equal(options?.replaysSessionSampleRate, 0);
 });
 
+test("no session pings and no trace headers from the server either", async () => {
+  let options: { integrations: (d: { name: string }[]) => { name: string; opts?: unknown }[]; tracePropagationTargets?: unknown } | undefined;
+  const sdk = {
+    init: (o: unknown) => void (options = o as typeof options),
+    captureException() {},
+    captureRequestError() {},
+    httpIntegration: (opts: unknown) => ({ name: "Http", opts }),
+  };
+  await reportClientCrash(new Error("a"), { env: { NEXT_PUBLIC_SENTRY_DSN: "https://k@o9.ingest.de.sentry.io/9" }, load: async () => sdk });
+  assert.deepEqual(options?.tracePropagationTargets, []);
+  const out = options?.integrations([{ name: "Http" }, { name: "BrowserSession" }, { name: "Dedupe" }]) ?? [];
+  assert.deepEqual(out.map((i) => i.name), ["Http", "Dedupe"]);
+  assert.deepEqual(out[0].opts, { sessions: false });
+});
+
 test("the keys that must never be sent are the same list everywhere", () => {
   assert.ok(PII_KEYS.includes("authorization") && PII_KEYS.includes("cookie") && PII_KEYS.includes("email") && PII_KEYS.includes("phone") && PII_KEYS.includes("token"));
 });

@@ -83,6 +83,29 @@ test("the early queue is small: it keeps the first few and stops listening when 
   assert.equal(q.take().length, 0, "taken, and stopped");
 });
 
+test("listen() catches errors from the very start, before anything is scheduled; start() then replays them", async () => {
+  const win = fakeWindow();
+  const captured: unknown[] = [];
+  let scheduled = 0;
+  let runIdle: (() => void) | undefined;
+  const reporter = createCrashReporter({ dsn: DSN, release: "r", native: false, target: win, load: async () => ({ capture: (e) => void captured.push(e) }), idle: (run) => (scheduled++, (runIdle = run)) as unknown as void });
+  reporter.listen();
+  win.dispatchEvent(errorEvent(new Error("early")));
+  assert.equal(scheduled, 0, "listening schedules no load");
+  reporter.start();
+  assert.equal(scheduled, 1);
+  runIdle?.();
+  await reporter.settled();
+  assert.deepEqual(captured.map((e) => (e as Error).message), ["early"]);
+});
+
+test("without a DSN listen() does nothing", () => {
+  const win = fakeWindow();
+  const reporter = createCrashReporter({ dsn: "", release: "r", native: false, target: win, load: async () => ({ capture() {} }), idle: (run) => run() });
+  reporter.listen();
+  assert.equal(reporter.state(), "off");
+});
+
 test("a load that fails leaves the app alone (no throw, state off)", async () => {
   const win = fakeWindow();
   const reporter = createCrashReporter({ dsn: DSN, release: "r", native: false, target: win, load: async () => Promise.reject(new Error("chunk")), idle: (run) => run() });

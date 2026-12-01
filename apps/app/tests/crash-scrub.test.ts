@@ -26,7 +26,7 @@ function dirtyEvent() {
     exception: { values: [{ type: "Error", value: `bad token ${TOKEN} for 0211234567 (jo.player@example.com)`, stacktrace: { frames: [{ filename: "https://app.luvallplay.com/assets/Home-abc.js?v=1", lineno: 3 }] } }] },
     breadcrumbs: [{ category: "fetch", message: "x", data: { url: `/api/me?token=${SESSION}`, authorization: `Bearer ${SESSION}`, email: "a@b.co" } }],
     extra: { phone: "0211234567", note: `see ${SESSION}`, nested: { cookie: "a=b", password: "hunter2" } },
-    contexts: { device: { model: "iPhone" }, app: { name: "Luvallplay" } },
+    contexts: { device: { model: "iPhone" }, app: { app_version: "1.0" } },
     tags: { who: "jo.player@example.com" },
     server_name: "ip-10-0-0-1",
   };
@@ -55,7 +55,7 @@ test("what a developer needs stays: ids, release, error type, stack, device mode
   assert.equal(out?.exception?.values?.[0].type, "Error");
   assert.equal(out?.exception?.values?.[0].stacktrace?.frames?.[0].lineno, 3);
   assert.equal(out?.exception?.values?.[0].stacktrace?.frames?.[0].filename, "https://app.luvallplay.com/assets/Home-abc.js");
-  assert.deepEqual(out?.contexts, { device: { model: "iPhone" }, app: { name: "Luvallplay" } });
+  assert.deepEqual(out?.contexts, { device: { model: "iPhone" }, app: { app_version: "1.0" } });
 });
 
 test("every key in PII_KEYS is filtered wherever it sits, in any letter case", () => {

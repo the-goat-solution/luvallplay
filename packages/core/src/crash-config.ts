@@ -50,7 +50,18 @@ export const PII_KEYS: readonly string[] = [
 ];
 
 const FILTERED = "[Filtered]";
-const PII_SET = new Set(PII_KEYS.map((k) => k.toLowerCase()));
+/** A key without case, underscores or dashes: "X-Api_Token" and "xapitoken" are the same. */
+const normalKey = (key: string) => key.toLowerCase().replace(/[_-]/g, "");
+const PII_SET = new Set(PII_KEYS.map(normalKey));
+/** A key containing one of these is a person's or a secret, whatever it's called exactly. */
+const PII_PARTS = ["token", "secret", "password", "email", "phone", "name", "session"];
+/** Keys that contain "name" (or another part) but aren't a person: file names in a stack. */
+const SAFE_KEYS = new Set(["filename", "absolutepath", "abspath", "modulename"]);
+function isPiiKey(key: string): boolean {
+  const k = normalKey(key);
+  if (SAFE_KEYS.has(k)) return false;
+  return PII_SET.has(k) || PII_PARTS.some((p) => k.includes(p));
+}
 
 /** Top-level fields that are identifiers of the report itself, not content. */
 const KEEP_AS_IS = new Set(["event_id", "release", "environment", "platform", "timestamp", "sdk", "level", "type", "debug_meta", "dist"]);
@@ -62,27 +73,42 @@ const TW_TOKEN = /\btw_[A-Za-z0-9_-]+/g;
 const BEARER = /\b(?:Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+/gi;
 // A query string in a URL or a path: ?a=b&c=d
 const QUERY = /\?[A-Za-z0-9_.~%[\]-]+=[^\s#"'<>)]*/g;
-const FRAGMENT = /#[^\s"'<>)]*/g;
+// A fragment of a URL with any scheme (https://, capacitor://): #section
+const FRAGMENT = /(\b[a-z][a-z0-9+.-]*:\/\/[^\s#"'<>)]*)#[^\s"'<>)]*/gi;
 // A random token: 32+ of base64url characters, with a letter and a digit in it (a session token is 43).
 const LONG_TOKEN = /[A-Za-z0-9_-]{32,}/g;
+// A path segment (after a "/") that names a row: a number, or a person's public id (12 letters and digits,
+// packages/api socialPublicId). A 12-letter lowercase word ("organisation") is a word, not an id.
+const PATH_SEGMENT = /(?<=\/)[A-Za-z0-9]+(?=[/?#\s"'<>)]|$)/g;
+// A six-digit sign-in code next to the word "code" or "mã", on either side.
+const CODE_AFTER = /((?<![A-Za-z])(?:code|mã)(?![A-Za-z])[^\d\n]{0,25})\d{6}(?!\d)/gi;
+const CODE_BEFORE = /(?<!\d)\d{6}((?![\d])[^\d\n]{0,12}(?<![A-Za-z])(?:code|mã)(?![A-Za-z]))/gi;
+
+function isIdSegment(segment: string): boolean {
+  if (/^\d+$/.test(segment)) return true;
+  return /^[A-Za-z0-9]{12}$/.test(segment) && !/^[a-z]+$/.test(segment);
+}
 
 function digitCount(text: string): number {
   return (text.match(/\d/g) ?? []).length;
 }
 
-/** The text with emails, phone numbers, tokens and query strings replaced. */
+/** The text with emails, phone numbers, tokens, sign-in codes, ids in paths and query strings replaced. */
 export function scrubText(text: string): string {
   return text
     .replace(BEARER, FILTERED)
     .replace(TW_TOKEN, FILTERED)
     .replace(EMAIL, FILTERED)
     .replace(QUERY, "")
-    .replace(/(https?:\/\/[^\s#"'<>)]*)#[^\s"'<>)]*/g, "$1")
+    .replace(FRAGMENT, "$1")
+    .replace(PATH_SEGMENT, (m) => (isIdSegment(m) ? ":id" : m))
+    .replace(CODE_AFTER, `$1${FILTERED}`)
+    .replace(CODE_BEFORE, `${FILTERED}$1`)
     .replace(LONG_TOKEN, (m) => (/\d/.test(m) && /[A-Za-z]/.test(m) ? FILTERED : m))
     .replace(PHONE, (m) => (digitCount(m) >= 8 && digitCount(m) <= 15 ? FILTERED : m));
 }
 
-/** A URL without its query string and fragment; a token-like path segment is replaced. */
+/** A URL without its query string and fragment, and with ids in its path replaced by :id. */
 export function scrubUrl(url: string): string {
   const cut = url.split("#")[0].split("?")[0];
   return scrubText(cut);
@@ -96,7 +122,7 @@ const URL_KEYS = new Set(["url", "to", "from", "filename", "abs_path", "href"]);
 
 function scrubValue(value: unknown, key: string | undefined, depth: number): unknown {
   if (depth > 12) return FILTERED;
-  if (key !== undefined && PII_SET.has(key.toLowerCase())) return FILTERED;
+  if (key !== undefined && isPiiKey(key)) return FILTERED;
   if (typeof value === "string") return key !== undefined && URL_KEYS.has(key) ? scrubUrl(value) : scrubText(value);
   if (Array.isArray(value)) return value.map((v) => scrubValue(v, undefined, depth + 1));
   if (isObject(value)) {
@@ -178,6 +204,7 @@ export type CrashOptions = {
   replaysOnErrorSampleRate: 0;
   enableAutoSessionTracking: false;
   maxBreadcrumbs: number;
+  tracePropagationTargets: never[];
   attachStacktrace: true;
   beforeSend: typeof scrubEvent;
   beforeBreadcrumb: typeof scrubBreadcrumb;
@@ -200,6 +227,8 @@ export function crashOptions(input: { dsn: string | undefined | null; release: s
     replaysOnErrorSampleRate: 0,
     enableAutoSessionTracking: false,
     maxBreadcrumbs: 20,
+    // No sentry-trace or baggage headers on any request: tracing is off.
+    tracePropagationTargets: [],
     attachStacktrace: true,
     beforeSend: scrubEvent,
     beforeBreadcrumb: scrubBreadcrumb,

@@ -18,11 +18,14 @@ import { api, storage, store } from "./app.ts";
 import { watchInstall } from "./lib/install.ts";
 import { clearOffline, restoreCache, saveCache } from "./lib/offline.ts";
 import { startQueue } from "./lib/queue.ts";
-import { startCrashReporting } from "./lib/crash/index.ts";
+import { listenForCrashes, startCrashReporting } from "./lib/crash/index.ts";
 import { isNative } from "./lib/native/platform.ts";
 import { loadLang, pickLang } from "./lib/messages.ts";
 import { resolveMode } from "./lib/theme.ts";
 import { router } from "./router.tsx";
+
+// Errors while the page starts up are kept for crash reports (off without VITE_SENTRY_DSN).
+listenForCrashes();
 
 // The right light or dark before the first paint.
 document.documentElement.setAttribute("data-theme", resolveMode(store.get().theme, window.matchMedia("(prefers-color-scheme: dark)").matches));

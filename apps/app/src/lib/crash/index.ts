@@ -22,6 +22,8 @@ const reporter = createCrashReporter({
   idle,
 });
 
+/** Call first, before any await: errors while the page starts up are kept. */
+export const listenForCrashes = reporter.listen;
 /** Call once, after the first render has been asked for. */
 export const startCrashReporting = reporter.start;
 /** An error the app caught and showed (the "Something went wrong" screen). */

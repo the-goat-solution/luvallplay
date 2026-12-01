@@ -65,16 +65,22 @@ export function createCrashReporter(deps: Deps) {
   };
 
   return {
+    /** First thing the page does: catch errors raised while it starts up. Loads nothing. */
+    listen(): void {
+      if (!deps.dsn || queue) return;
+      queue = startEarlyQueue(deps.target);
+    },
+    /** After the first render was asked for: load Sentry when the browser is idle, and hand over what was caught. */
     start(): void {
       if (!deps.dsn || state !== "off") return;
       state = "waiting";
-      queue = startEarlyQueue(deps.target);
+      queue ??= startEarlyQueue(deps.target);
       finished = new Promise<void>((resolve) => deps.idle(() => void run(resolve)));
     },
     /** An error the app caught itself (components/Crash.tsx). */
     report(error: unknown): void {
       if (state === "on") sink?.capture(error);
-      else if (state === "waiting") queue?.push(error);
+      else if (state === "waiting" || (state === "off" && queue)) queue?.push(error);
     },
     state: () => state,
     settled: () => finished,

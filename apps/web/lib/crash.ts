@@ -39,16 +39,22 @@ export function webCrashOptions(env: Env): CrashOptions | null {
 export type CrashSdk = {
   init(options: Record<string, unknown>): unknown;
   captureException(error: unknown): unknown;
+  /** The server's HTTP integration (absent in the browser build). */
+  httpIntegration?(options: { sessions: boolean }): { name: string };
   captureRequestError(error: unknown, request: { path: string; method: string; headers: Record<string, never> }, context: Record<string, unknown>): unknown;
 };
 type Deps = { env?: Env; load?: () => Promise<CrashSdk> };
 
 const loadSdk = () => import("@sentry/nextjs") as unknown as Promise<CrashSdk>;
 
-function sdkOptions(options: CrashOptions): Record<string, unknown> {
+function sdkOptions(options: CrashOptions, sdk: CrashSdk): Record<string, unknown> {
   return {
     ...options,
-    integrations: (defaults: { name: string }[]) => defaults.filter((i) => !UNWANTED_INTEGRATIONS.has(i.name)),
+    integrations: (defaults: { name: string }[]) => {
+      const wanted = defaults.filter((i) => !UNWANTED_INTEGRATIONS.has(i.name));
+      // On the server, the HTTP integration counts each request as a session (a usage ping): off.
+      return sdk.httpIntegration ? wanted.map((i) => (i.name === "Http" ? (sdk.httpIntegration as NonNullable<CrashSdk["httpIntegration"]>)({ sessions: false }) : i)) : wanted;
+    },
   };
 }
 
@@ -63,7 +69,7 @@ function start(deps: Deps): Promise<CrashSdk | null> {
     started.set(
       load,
       load().then(
-        (sdk) => (sdk.init(sdkOptions(options)), sdk),
+        (sdk) => (sdk.init(sdkOptions(options, sdk)), sdk),
         () => null,
       ),
     );

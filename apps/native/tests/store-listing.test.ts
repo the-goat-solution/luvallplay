@@ -11,6 +11,8 @@ import { CAPTION_MAX, FEATURE_GRAPHIC, SCREENS, SIZES, frameGeometry } from "../
 
 const doc = (file: string) => readFileSync(new URL(`../../../docs/store/${file}`, import.meta.url), "utf8");
 const len = (s: string) => [...s.normalize("NFC")].length;
+/** Apple counts the keywords field in bytes (UTF-8), not characters: Vietnamese letters with marks take 2 or 3. */
+const bytes = (s: string) => Buffer.byteLength(s.normalize("NFC"), "utf8");
 
 /** The code blocks of a listing file by heading: { "Name (max 30)": "Luvallplay", … }. */
 function blocks(file: string): Map<string, string> {
@@ -42,7 +44,8 @@ for (const [file, heads] of ASC) {
       const f = field(file, heads[key]);
       assert.equal(f.limit, ASC_LIMITS[key], `${file} ${key}: the heading's limit is not Apple's`);
       assert.ok(len(f.text) > 0, `${file} ${key} is empty`);
-      assert.ok(len(f.text) <= ASC_LIMITS[key], `${file} ${key} is ${len(f.text)} characters (max ${ASC_LIMITS[key]})`);
+      if (key === "keywords") assert.ok(bytes(f.text) <= ASC_LIMITS.keywords, `${file} keywords are ${bytes(f.text)} bytes in UTF-8 (max ${ASC_LIMITS.keywords})`);
+      else assert.ok(len(f.text) <= ASC_LIMITS[key], `${file} ${key} is ${len(f.text)} characters (max ${ASC_LIMITS[key]})`);
     }
   });
 

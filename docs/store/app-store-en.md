@@ -58,7 +58,7 @@ Luvallplay is made for clubs of every size. Ask your club to join, or start your
 Players aged 18 and over. Questions or a safety concern: hello@luvallplay.com and safety@luvallplay.com.
 ```
 
-## Keywords (max 100, comma-separated, no spaces after commas)
+## Keywords (max 100 bytes, comma-separated, no spaces after commas)
 ```
 badminton,club,sports,booking,membership,leaderboard,match,tracker,court,players,doubles,racket
 ```

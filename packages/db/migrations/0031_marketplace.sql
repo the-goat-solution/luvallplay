@@ -35,14 +35,31 @@
 --                         after a listing or an account is gone.
 --
 -- Additive: six new, empty tables, two functions, and the pg_trgm extension
--- (for the search index). No row of any existing table changes, and the app
--- runs unchanged without them.
+-- (for the search index). No row of any existing table changes. The code
+-- that ships with this migration REQUIRES 0031-0035 applied before it is
+-- deployed, even with the Marketplace switched off: account deletion, the
+-- data download, blocks and the moderation queue read these tables (only the
+-- Marketplace's own endpoints, its access check and its daily job stay off
+-- the tables while its pilot list is empty). Apply 0031-0035 first
+-- (docs/plans/phase-3-runbook.md 13.4b).
+--
+-- Its SECURITY DEFINER functions read past row-level security, so their
+-- owner must bypass it: the first statement below refuses to run as a role
+-- that doesn't (superuser or BYPASSRLS), as 0029's does.
 --
 -- Platform-wide, like the Social tables (0023): a listing is a person's, seen
 -- across clubs, so no tenant_id and no row-level security
 -- (tests/tenant-id.test.ts, tenant-isolation.test.ts). Where a row belongs to
 -- a club the column is club_id or seller_club_id, and the queries name the
 -- club themselves.
+DO $$
+BEGIN
+  IF NOT (SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = current_user) THEN
+    RAISE EXCEPTION '0031 must run as a role with BYPASSRLS (or a superuser): % has neither, and its SECURITY DEFINER functions would see one club only', current_user
+      USING HINT = 'Run the migration as the database owner that holds BYPASSRLS, as production''s does (0007).';
+  END IF;
+END $$;
+--> statement-breakpoint
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 --> statement-breakpoint
 CREATE TABLE market_members (

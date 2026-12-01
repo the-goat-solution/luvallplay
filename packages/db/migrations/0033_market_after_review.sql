@@ -50,7 +50,21 @@
 -- signature, one column loses NOT NULL, and two check constraints are
 -- widened. Nothing calls the old function while the Marketplace is hidden,
 -- and 0031-0033 go to production together, before any code that reads them.
--- No row of any existing table changes.
+-- No row of any existing table changes. The two checks are added NOT VALID
+-- and then validated, each in a statement of its own, as 0029 does: the
+-- same final constraint, with the row check kept apart.
+--
+-- Its SECURITY DEFINER functions read past row-level security, so their
+-- owner must bypass it: the first statement below refuses to run as a role
+-- that doesn't (superuser or BYPASSRLS), as 0029's does.
+DO $$
+BEGIN
+  IF NOT (SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = current_user) THEN
+    RAISE EXCEPTION '0033 must run as a role with BYPASSRLS (or a superuser): % has neither, and its SECURITY DEFINER functions would see one club only', current_user
+      USING HINT = 'Run the migration as the database owner that holds BYPASSRLS, as production''s does (0007).';
+  END IF;
+END $$;
+--> statement-breakpoint
 CREATE FUNCTION market_club_admins(p_club_id integer) RETURNS SETOF integer
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp
 AS $fn$
@@ -98,11 +112,17 @@ ALTER TABLE market_contact_reveals ADD CONSTRAINT market_contact_reveals_other_c
 --> statement-breakpoint
 ALTER TABLE content_reports DROP CONSTRAINT content_reports_target_type_check;
 --> statement-breakpoint
-ALTER TABLE content_reports ADD CONSTRAINT content_reports_target_type_check CHECK (target_type IN ('profile', 'post', 'comment', 'listing', 'question', 'answer', 'arena_note', 'pair_name', 'avatar', 'gallery_photo'));
+ALTER TABLE content_reports ADD CONSTRAINT content_reports_target_type_check
+  CHECK (target_type IN ('profile', 'post', 'comment', 'listing', 'question', 'answer', 'arena_note', 'pair_name', 'avatar', 'gallery_photo')) NOT VALID;
+--> statement-breakpoint
+ALTER TABLE content_reports VALIDATE CONSTRAINT content_reports_target_type_check;
 --> statement-breakpoint
 ALTER TABLE moderation_actions DROP CONSTRAINT moderation_actions_target_type_check;
 --> statement-breakpoint
-ALTER TABLE moderation_actions ADD CONSTRAINT moderation_actions_target_type_check CHECK (target_type IN ('profile', 'post', 'comment', 'listing', 'question', 'answer', 'arena_note', 'pair_name', 'avatar', 'gallery_photo'));
+ALTER TABLE moderation_actions ADD CONSTRAINT moderation_actions_target_type_check
+  CHECK (target_type IN ('profile', 'post', 'comment', 'listing', 'question', 'answer', 'arena_note', 'pair_name', 'avatar', 'gallery_photo')) NOT VALID;
+--> statement-breakpoint
+ALTER TABLE moderation_actions VALIDATE CONSTRAINT moderation_actions_target_type_check;
 --> statement-breakpoint
 DO $$
 BEGIN

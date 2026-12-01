@@ -29,6 +29,18 @@
 -- security. Callable by the app's role only.
 --
 -- No table, column or row changes.
+--
+-- Its SECURITY DEFINER functions read past row-level security, so their
+-- owner must bypass it: the first statement below refuses to run as a role
+-- that doesn't (superuser or BYPASSRLS), as 0029's does.
+DO $$
+BEGIN
+  IF NOT (SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = current_user) THEN
+    RAISE EXCEPTION '0034 must run as a role with BYPASSRLS (or a superuser): % has neither, and its SECURITY DEFINER functions would see one club only', current_user
+      USING HINT = 'Run the migration as the database owner that holds BYPASSRLS, as production''s does (0007).';
+  END IF;
+END $$;
+--> statement-breakpoint
 CREATE FUNCTION market_forget_listing_photos(p_player_id integer, p_listing_ids bigint[]) RETURNS TABLE (photo_id integer, url text)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = public, pg_temp
 AS $fn$

@@ -193,6 +193,17 @@ test("plan: production's run to 0030 (0028, 0029 and 0030 pending) has an expect
   ]);
 });
 
+test("plan: the Marketplace's run to 0035 (0031 to 0035 pending, renumbered on merge) finds each one's own expectations file", () => {
+  const status = ["applied  0030_player_identities", "pending  0031_marketplace", "pending  0032_market_notices", "pending  0033_market_after_review", "pending  0034_market_forget_photos", "pending  0035_market_security_review"].join("\n");
+  assert.deepEqual(planMigrations(status, "0035"), [
+    { tag: "0031_marketplace", expectations: "2026-12-marketplace.json" },
+    { tag: "0032_market_notices", expectations: "2026-12-market-notices.json" },
+    { tag: "0033_market_after_review", expectations: "2026-12-market-after-review.json" },
+    { tag: "0034_market_forget_photos", expectations: "2026-12-market-forget-photos.json" },
+    { tag: "0035_market_security_review", expectations: "2026-12-market-security-review.json" },
+  ]);
+});
+
 test("plan: nothing pending is an empty plan; an unknown --to and a migration without expectations fail", () => {
   assert.deepEqual(planMigrations("applied  0029_club_content_reports", "0029"), []);
   assert.throws(() => planMigrations("applied  0029_club_content_reports", "0099"), /No migration 0099/);

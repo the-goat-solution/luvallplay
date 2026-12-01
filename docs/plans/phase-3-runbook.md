@@ -588,6 +588,18 @@ Notes:
 - A red rehearsal means production was not touched. Read the red step's log, fix it on the branch, and run again. The copy is deleted either way; if the delete fails the run shows a warning and the weekly Neon housekeeping removes `rehearsal-*` branches after 7 days.
 - Branch limit reached (the Free plan allows 10 per project): the copy cannot be made. Delete an old branch in the Neon console, or wait for the weekly clean-up.
 
+### 13.4b Migrations 0031–0035 before merging the Marketplace
+
+The branch `social-market-one-club` brings the Marketplace (`0031_marketplace`, `0032_market_notices`, `0033_market_after_review`, `0034_market_forget_photos`, `0035_market_security_review`; written as `0028`–`0032` on its own branch and renumbered on the merge). **Its code needs all five applied on production before it is deployed, even with the Marketplace switched off**: deleting an account (`forgetMarket`), the data download (blocks by `blocked_via`), the blocks list and the moderation queues read the `market_*` tables and functions, and would answer 500 on a database at `0030`. Only the Marketplace's own endpoints, its access check (`marketAccess`, which `moderationGate` also asks) and its daily job stay off the tables while `MARKET_PILOT_TENANTS` is empty. Switching the Marketplace **on** is a separate, later step (the *Production database operations* workflow's `market-on`, which refuses while the tables are missing, then `MARKET_PILOT_TENANTS`; `docs/rehearsals/2026-12-market-switch-on.md`).
+
+Production must be at `0030` first (13.4a).
+
+1. GitHub, **Actions**, **Production database migration**, **Run workflow**, from the branch that has `0031`–`0035` (this branch, or `main` once merged). **apply: off**. **to: 0035** (the default since this branch). The run's summary must list `0031` to `0035` pending before and applied after on the copy, each data guard `RESULT: ✔ passed.` (against `2026-12-marketplace.json`, `2026-12-market-notices.json`, `2026-12-market-after-review.json`, `2026-12-market-forget-photos.json`, `2026-12-market-security-review.json`), the schema check `no drift` and the copy deleted. `0031`, `0033` and `0034` start by checking their role is a superuser or has `BYPASSRLS`, as `0029` does; `0031` needs the `pg_trgm` extension (Neon's owner may create it).
+2. If green: the restore point (13.4: a `restore-0031-0035` branch), then the same run with **to: 0035** and **apply: on**.
+3. Only then merge and deploy the code. Leave `MARKET_PILOT_TENANTS` empty: the Marketplace stays off for everyone.
+
+The `five-foxes-test` copy ran these migrations under their old numbers (`0028`–`0032`); rebuild it from production rather than migrating it.
+
 ### 13.5 The backup role, and restoring into a new project (W11 tasks 11.4 and 11.5)
 
 > **Status 1 Dec 2026: `backup_ro` already exists in production** (a production `check` showed it: login allowed, BYPASSRLS, read-only by default, `pg_read_all_data`, no CREATE rights, connection limit -1), but nobody has its password and `BACKUP_DATABASE_URL` is not set. Do not run `backup-role` (it refuses an existing role): use `backup-password-reset` (13.6).

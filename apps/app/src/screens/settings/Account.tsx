@@ -1,7 +1,8 @@
 // Settings' account cards: picture, details, privacy and the person's data,
-// as on the website's Settings page. Changing the phone number is a separate
-// (sign-in) step; here the number and its confirmation are shown only.
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+// as on the website's Settings page. The mobile number is added or changed in
+// its own small form under the details (PhoneForm.tsx, loaded when opened), as
+// the website saves it; confirming it by text isn't part of the app.
+import { lazy, Suspense, useEffect, useId, useRef, useState, type FormEvent, type RefObject } from "react";
 import { useCurrentClub, useT } from "../../hooks.tsx";
 import { squarePhoto } from "../../lib/photo.ts";
 import { useDeleteAccount, useDownloadData, usePhoto, useProfile, useSaveDetails, useSavePrivacy, type Profile } from "./data.ts";
@@ -10,6 +11,10 @@ import { Icon } from "../../components/Icon.tsx";
 import { InfoTip } from "../../components/InfoTip.tsx";
 
 type T = ReturnType<typeof useT>;
+
+const PhoneForm = lazy(() => import("./PhoneForm.tsx").then((m) => ({ default: m.PhoneForm })));
+
+type PhoneEditing = { open: boolean; saved: boolean; button: RefObject<HTMLButtonElement | null>; start: () => void };
 
 function initials(p: Profile): string {
   return `${p.firstName.trim()[0] ?? p.email[0] ?? "?"}${p.lastName.trim()[0] ?? ""}`.toUpperCase();
@@ -64,7 +69,7 @@ function Photo({ p, t }: { p: Profile; t: T }) {
   );
 }
 
-function Details({ p, t }: { p: Profile; t: T }) {
+function Details({ p, t, phone }: { p: Profile; t: T; phone: PhoneEditing }) {
   const save = useSaveDetails();
   const id = useId();
   const [form, setForm] = useState({ firstName: p.firstName, lastName: p.lastName, displayName: p.customDisplayName ? p.displayName : "" });
@@ -102,6 +107,12 @@ function Details({ p, t }: { p: Profile; t: T }) {
           <dd>
             {p.phone ?? <span className="muted">{t("acc_phone_none")}</span>}
             {p.phone && <span className="muted small field-hint">{p.phoneVerified ? <><Icon name="check" size={14} /> {t("acc_phone_confirmed")}</> : t("acc_phone_unconfirmed")}</span>}
+            {!phone.open && (
+              <button type="button" ref={phone.button} className="button button-quiet" onClick={phone.start}>
+                {p.phone ? t("acc_phone_change") : t("acc_phone_add")}
+              </button>
+            )}
+            {phone.saved && <span className="muted icon-line" role="status"><Icon name="check" size={16} />{t("acc_phone_saved")}</span>}
           </dd>
         </div>
       </dl>
@@ -194,6 +205,28 @@ export function AccountCards({ part }: { part: "profile" | "privacy" }) {
   const { config } = useCurrentClub();
   const t = useT(config);
   const profile = useProfile();
+  const phoneButton = useRef<HTMLButtonElement>(null);
+  const [phoneOpen, setPhoneOpen] = useState(false);
+  const [phoneSaved, setPhoneSaved] = useState(false);
+  // Closing the number's form gives the keyboard back to the button that opened it.
+  const closed = useRef(false);
+  useEffect(() => {
+    if (!phoneOpen && closed.current) phoneButton.current?.focus();
+  }, [phoneOpen]);
+  const phone: PhoneEditing = {
+    open: phoneOpen,
+    saved: phoneSaved,
+    button: phoneButton,
+    start: () => {
+      setPhoneSaved(false);
+      setPhoneOpen(true);
+    },
+  };
+  const done = (saved: boolean) => {
+    closed.current = true;
+    setPhoneSaved(saved);
+    setPhoneOpen(false);
+  };
   if (!profile.data) {
     if (part === "privacy") return null;
     return profile.isError ? (
@@ -207,7 +240,12 @@ export function AccountCards({ part }: { part: "profile" | "privacy" }) {
     part === "profile" ? (
       <>
         <Photo p={p} t={t} />
-        <Details p={p} t={t} />
+        <Details p={p} t={t} phone={phone} />
+        {phoneOpen && (
+          <Suspense fallback={<p className="muted" role="status">{t("loading")}</p>}>
+            <PhoneForm p={p} t={t} onDone={done} />
+          </Suspense>
+        )}
       </>
     ) : (
       <>

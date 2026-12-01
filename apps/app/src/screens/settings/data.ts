@@ -28,6 +28,12 @@ export function useSaveDetails() {
   return useMutation({ mutationFn: (v: BodyOf<"account.details">) => api.account.details(v), onSuccess: refresh });
 }
 
+/** The mobile number (null removes it). A new number isn't confirmed. */
+export function useSavePhone() {
+  const refresh = useRefreshAccount();
+  return useMutation({ mutationFn: (phone: string | null) => api.account.phone({ phone }), onSuccess: refresh });
+}
+
 export function useSaveLanguage() {
   const refresh = useRefreshAccount();
   return useMutation({ mutationFn: (lang: "en" | "vi") => api.account.language({ lang }), onSuccess: refresh });

@@ -145,6 +145,36 @@
         }
       }
     },
+    "account.phone": {
+      "method": "POST",
+      "path": "/account/phone",
+      "auth": "session",
+      "body": {
+        "t": "object",
+        "fields": {
+          "phone": {
+            "t": "string",
+            "nullable": true
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "ok": {
+            "t": "literal",
+            "value": true
+          },
+          "phone": {
+            "t": "string",
+            "nullable": true
+          },
+          "phoneVerified": {
+            "t": "boolean"
+          }
+        }
+      }
+    },
     "account.photo": {
       "method": "POST",
       "path": "/account/photo",

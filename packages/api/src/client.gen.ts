@@ -29,6 +29,9 @@ export function createApi(transport: Transport) {
       /** GET /account/notify-channels (signed in) */
       notifyChannels: (options?: Options) =>
         transport.call("account.notifyChannels", { signal: options?.signal }) as Promise<ResponseOf<"account.notifyChannels">>,
+      /** POST /account/phone (signed in) */
+      phone: (body: BodyOf<"account.phone">, options?: Options) =>
+        transport.call("account.phone", { body, signal: options?.signal }) as Promise<ResponseOf<"account.phone">>,
       /** POST /account/photo (signed in) */
       photo: (body: BodyOf<"account.photo">, options?: Options) =>
         transport.call("account.photo", { body, signal: options?.signal }) as Promise<ResponseOf<"account.photo">>,

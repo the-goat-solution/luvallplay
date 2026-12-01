@@ -165,7 +165,7 @@ export function SignInForm({ club, next }: { club?: string; next?: string }) {
 }
 
 /** A full-page frame for signed-out screens. With `club`, it wears that club's look and name. */
-export function SignedOutPage({ club, children }: { club: ClubConfig | null; children: React.ReactNode }) {
+export function SignedOutPage({ club, lead, children }: { club: ClubConfig | null; lead?: string; children: React.ReactNode }) {
   const t = useT(club);
   useLook(club, t("signin_title"));
   return (
@@ -175,6 +175,7 @@ export function SignedOutPage({ club, children }: { club: ClubConfig | null; chi
           <>
             {club.theme.logoUrl && <img className="club-logo" src={club.theme.logoUrl} alt="" width={72} height={72} />}
             <h1>{club.club.name}</h1>
+            {lead && <p className="tagline">{lead}</p>}
           </>
         ) : (
           <>

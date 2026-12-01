@@ -53,3 +53,9 @@ apps/app/public/mediapipe
 .turbo/
 next-env.d.ts
 *.tsbuildinfo
+
+# Launch polish screenshots: only the iPhone set is kept in git (shots.mjs regenerates the rest)
+docs/design/launch-polish/*/before/*.png
+docs/design/launch-polish/*/after/*.png
+!docs/design/launch-polish/*/after/*-iphone-*.png
+!docs/design/launch-polish/*/before/*-iphone-light-en.png

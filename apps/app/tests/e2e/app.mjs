@@ -372,7 +372,7 @@ describe("APP · the Luvallplay frame and the club's look (decision AM)", () => 
     const page = await context.newPage();
     const problems = watch(page);
     await page.goto(`${APP}/c/three-wolves`);
-    await page.waitForSelector("text=You're joining Three Wolves Badminton Club");
+    await page.waitForSelector("text=Sign in to open Three Wolves Badminton Club in the app.");
     assert.deepEqual(await look(page), { primary: NAVY, look: "club", mode: "light", lang: "en" });
     assert.equal(await page.locator("h1").textContent(), "Three Wolves Badminton Club");
     assert.match(await page.locator("footer").textContent(), /on Luvallplay/);
@@ -1308,7 +1308,7 @@ describe("APP · settings: the account", () => {
       await a.context.close();
 
       const b = await signUp(second);
-      await b.page.getByRole("link", { name: "Cancel" }).click();
+      await b.page.getByRole("link", { name: "Not now" }).click();
       await b.page.waitForURL(`${APP}/home`);
       await b.page.getByRole("link", { name: "Add my name" }).click();
       await b.page.waitForURL(`${APP}/welcome`);

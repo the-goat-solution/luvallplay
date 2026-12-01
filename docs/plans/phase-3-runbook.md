@@ -557,3 +557,12 @@ pnpm db:drift                                                     # must say: No
 **26 Nov, 23:15 UTC: 4 branches of 10.** The owner deleted the restore points for `0014` and `0015` and the rehearsal branch; `0016`'s and `0017`'s were deleted on the owner's word. Left: `main` and the restore points for `0018`, `0019` and `0020`. There is no rehearsal copy: the next rehearsal makes a new one, and its new host needs allowing in the lane's environment.
 
 **30 Nov, 17:18 UTC: 8 branches of 10**: `main`, the restore points for `0018`, `0019`, `0020`, `pre-0021-player-identities` (another lane) and `pre-0021-0027-2026-11-30`, and two working copies, `rehearsal-0021` and `five-foxes-test` (the 5 Foxes test club; not a restore point). Two free.
+
+### 13.4 Before every migration: a `restore-<migration>` branch (W11 task 11.6)
+
+The data-change protocol is: rehearsal on a Neon branch, dry run, owner OK, run, recorded in a runbook. It gains one step at the front of every production migration:
+
+0. **Restore point.** Make a Neon branch from `main`, now, named `restore-<migration>` (for example `restore-0028-moderation`). It is the way back for the 6-hour restore window the Free plan has, and it is cleaned up for you: the weekly Neon housekeeping job (`.github/workflows/neon-housekeeping.yml`) deletes `rehearsal-*`, `restore-*`, `copy-*` and `ci-*` branches older than 7 days, so delete nothing by hand unless you need the room sooner.
+   - Keep a restore point longer by putting `keep` anywhere in its name (`restore-0028-keep`). The job never touches `main`, `tw-test`, the primary branch or any name containing `keep`.
+   - The older `pre-<step>` names are not matched by the job: they stay until the owner deletes them.
+   - Rehearsal branches follow the same rule: name them `rehearsal-<step>`.

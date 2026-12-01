@@ -110,7 +110,7 @@ Journeys APP71–APP75 (`apps/app/tests/e2e/app.mjs`) walk each of these on the 
 >
 > **Report and block.** Every listing, question and answer has a "More actions" (⋯) menu with Report (reasons include "prohibited item" and "scam"). The same menu on a player's listing has Block: neither person then sees the other's listings or questions, and neither can buy from the other.
 >
-> **Acting on reports.** Moderators look at reports within 24 hours. Reports of prohibited items and scams go first. When three different established members report a listing within a day, it is hidden at once until a moderator decides. A moderator can hide or remove a listing, and pause a person's access to the Marketplace or suspend them.
+> **Acting on reports.** Moderators aim to look at reports within 24 hours (at weekends and on public holidays it can take longer). Reports of prohibited items and scams go first. When three different established members report a listing within a day, it is hidden at once until a moderator decides. A moderator can hide or remove a listing, and pause a person's access to the Marketplace or suspend them.
 >
 > **Contact.** Safety concerns: [[safety contact]], also shown in the app under My profile → Report a safety concern.
 >

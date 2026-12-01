@@ -1,3 +1,4 @@
+import { requireFreshAdminActor } from "@/lib/admin-step-up";
 import { clubClock } from "@/lib/club";
 import { redirect } from "next/navigation";
 import { ExportButton } from "@/components/admin/finance/ExportButton";
@@ -77,6 +78,7 @@ async function saveEntry(
   formData: FormData,
 ): Promise<EntryFormState> {
   "use server";
+  await requireFreshAdminActor("/admin/financials", "finance.entry_saved");
 
   const { t, lang } = await adminText();
   const returnTo = sanitizeReturnTo(formData.get("returnTo"), getClubToday(new Date(), await clubClock()).dateKey);
@@ -205,6 +207,7 @@ async function saveEntry(
 
 async function deleteEntry(formData: FormData) {
   "use server";
+  await requireFreshAdminActor("/admin/financials", "finance.entry_deleted");
 
   const { t } = await adminText();
   const returnTo = sanitizeReturnTo(formData.get("returnTo"), getClubToday(new Date(), await clubClock()).dateKey);
@@ -223,6 +226,7 @@ async function deleteEntry(formData: FormData) {
 
 async function syncNow(formData: FormData) {
   "use server";
+  await requireFreshAdminActor("/admin/financials", "finance.sync");
 
   const { t } = await adminText();
   const returnTo = sanitizeReturnTo(formData.get("returnTo"), getClubToday(new Date(), await clubClock()).dateKey);

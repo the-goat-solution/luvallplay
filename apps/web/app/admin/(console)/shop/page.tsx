@@ -1,3 +1,4 @@
+import { requireAdminActor } from "@/lib/admin-access";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { AdminLink } from "@/components/admin/AdminLink";
@@ -61,6 +62,7 @@ async function recordCashInStripe(order: Order): Promise<string | null> {
 
 async function cashCollected(orderId: number) {
   "use server";
+  await requireFreshAdminActor("/admin/shop", "shop.cash_collected", `order:${orderId}`);
   const order = await getOrder(orderId);
   if (!order || order.status !== "reserved_cash") back("toastError", "That reservation isn't waiting for cash any more.");
   let invoiceId: string | null = null;
@@ -76,6 +78,7 @@ async function cashCollected(orderId: number) {
 
 async function collected(orderId: number) {
   "use server";
+  await requireFreshAdminActor("/admin/shop", "shop.collected", `order:${orderId}`);
   await markCollected(orderId);
   revalidatePath("/admin/shop");
   back("toast", `Order #${orderId} handed over.`);
@@ -83,6 +86,7 @@ async function collected(orderId: number) {
 
 async function cancel(orderId: number) {
   "use server";
+  await requireFreshAdminActor("/admin/shop", "shop.cancelled", `order:${orderId}`);
   const ok = await cancelOrder(orderId);
   revalidatePath("/admin/shop");
   if (!ok) back("toastError", "Only unpaid reservations can be cancelled. Use Refund for paid orders.");
@@ -113,6 +117,7 @@ async function refund(orderId: number) {
 
 async function saveStock(productId: number, formData: FormData) {
   "use server";
+  await requireFreshAdminActor("/admin/shop", "shop.stock_saved", `product:${productId}`);
   const product = await getProduct(productId);
   if (!product) back("toastError", "Product not found.", "", "products");
   let changed = 0;
@@ -133,6 +138,7 @@ async function saveStock(productId: number, formData: FormData) {
 
 async function saveProductAction(productId: number | null, formData: FormData) {
   "use server";
+  await requireFreshAdminActor("/admin/shop", "shop.product_saved", `product:${productId ?? "new"}`);
   const nameEn = String(formData.get("nameEn") ?? "").trim();
   const price = Number(formData.get("price"));
   if (!nameEn || !Number.isFinite(price) || price <= 0) back("toastError", "A name and a price are needed.", "", "products");
@@ -169,6 +175,7 @@ async function saveProductAction(productId: number | null, formData: FormData) {
 
 async function uploadSizeChart(productId: number, fit: "men" | "women", formData: FormData) {
   "use server";
+  await requireAdminActor("/admin/shop");
   const file = formData.get("chart");
   if (!(file instanceof File) || file.size === 0) back("toastError", "Choose an image first.", "", "products");
   let url: string;
@@ -184,6 +191,7 @@ async function uploadSizeChart(productId: number, fit: "men" | "women", formData
 
 async function removeSizeChart(productId: number, fit: "men" | "women") {
   "use server";
+  await requireAdminActor("/admin/shop");
   await setSizeChart(productId, fit, null);
   revalidatePath("/admin/shop");
   back("toast", "Size chart removed.", "", "products");

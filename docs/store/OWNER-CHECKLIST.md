@@ -77,7 +77,7 @@ Without it, luvallplay.com/delete-account shows "delete in the app, or email hel
 
    Nothing in production changes in this run. If it's red, send Claude the summary (no connection strings are in it).
    - "branch limit reached": in the Neon console delete an old branch (not `main`, not `tw-test`), and run it again.
-3. Make the restore point: Neon console → project `three-wolves-sydney` → **Branches** → **Create branch** → name `restore-0029`, parent `main`, "Current point in time" → Create.
+3. Make the restore point **in the Neon console**: project `three-wolves-sydney` → **Branches** → **Create branch** → name `restore-0029`, parent `main`, "Current point in time" → Create. (The **Neon restore point** workflow, which Claude would run for you, cannot be started yet: GitHub only offers "Run workflow" for workflow files that are on `main`. It works after the merge, or after a small pull request that adds just the two new workflow files and their scripts to `main`, which you may approve; see runbook §13.6. Use it for later restore points. A restore point counts toward the 10-branch limit.)
 4. Run the workflow again exactly as in step 1 but with **apply: ticked**. It tests on a fresh copy again, then applies to production. Its summary ends with the production migration list: `0029` must say `applied`.
 
 ### A7. The UI thread's unfinished work (5 minutes)
@@ -97,16 +97,12 @@ Tell Claude "open the pull request". GitHub then runs every check, including som
 
 ### B1. Nightly backups (20 minutes; details: runbook §13.5)
 
-1. **The backup login.** Neon console → `three-wolves-sydney` → **SQL Editor**, branch `main` → run (pick a long random password and keep it in the password manager):
-   ```sql
-   CREATE ROLE backup_ro LOGIN BYPASSRLS PASSWORD '<long random password>';
-   GRANT pg_read_all_data TO backup_ro;
-   ALTER ROLE backup_ro SET default_transaction_read_only = on;
-   ```
-   Neon → **Connect** → branch `main`, role `backup_ro`, **Connection pooling OFF** → copy the string (its host has no `-pooler`).
-2. **Your encryption key pair, on your Mac** (`brew install age`, once): `age-keygen -o luvallplay-backup-key.txt`. The line `# public key: age1…` is the public key. Store the **whole file** in the password manager and keep it off the server: only it can open a backup.
+This part happens after the merge, so the new workflows are on `main` by then. Claude creates the backup login for you with the workflow **Production database operations** (operation `backup-role`; runbook §13.6), so nothing is pasted into Neon.
+
+1. **Your encryption key pair, on your Mac** (`brew install age`, once): `age-keygen -o luvallplay-backup-key.txt`. The line `# public key: age1…` is the public key. Store the **whole file** in the password manager and keep it off the server: only it can open a backup. Tell Claude the public key (it is not secret).
+2. **The backup login (Claude runs the workflow; you do two commands).** Claude runs `backup-role` (dry run, then apply with `confirm` = `backup-role` and `age_recipient` = your public key from step 1). The job creates `backup_ro` with a random password and encrypts the connection string to your public key; the encrypted file is kept 1 day as a run artifact. On your Mac, with your key file from step 1, run the two commands in the run's **Summary** (they download the artifact, decrypt it and pipe it straight into `gh secret set BACKUP_DATABASE_URL`). That replaces "paste into GitHub" in step 4 for `BACKUP_DATABASE_URL`. (By hand instead: the SQL and the Neon **Connect** steps are in runbook §13.5.)
 3. **A private Blob store.** Vercel → **Storage → Create → Blob**, name `luvallplay-backups` → connect it to no project → in the store, **Tokens** (or `.env.local` tab) → copy `BLOB_READ_WRITE_TOKEN`.
-4. GitHub → repository → **Settings → Secrets and variables → Actions → Secrets** → **New repository secret**, three times: `BACKUP_DATABASE_URL` (step 1), `BACKUP_AGE_RECIPIENT` (the `age1…` public key only), `BLOB_READ_WRITE_TOKEN` (step 3).
+4. GitHub → repository → **Settings → Secrets and variables → Actions → Secrets** → **New repository secret**, twice: `BACKUP_AGE_RECIPIENT` (the `age1…` public key only) and `BLOB_READ_WRITE_TOKEN` (step 3). `BACKUP_DATABASE_URL` is already set by step 2.
 5. Check: Actions → **Database backup** → Run workflow → **apply: ticked** → it must end green.
 
 ### B2. Create the store apps (30 minutes)
@@ -145,7 +141,7 @@ Tell Claude "open the pull request". GitHub then runs every check, including som
 
 ### B5. Stripe and pricing checks (15 minutes)
 
-1. Neon SQL editor (production, `main`): `SELECT plan_id, price_nzd, stripe_price_id FROM pricing_plans WHERE tenant_id = (SELECT id FROM tenants WHERE slug = 'three-wolves') ORDER BY sort;`. You need 5 rows, each with a `stripe_price_id` starting `price_`. Compare each with Stripe → Product catalogue: same price, **live** mode.
+1. **Claude reads the plans** (after the merge) with the workflow **Production database operations**, operation `check` (read only; its Summary lists the `three-wolves` plans with price and `stripe_price_id`). You need 5 rows, each with a `stripe_price_id` starting `price_`. You compare each with Stripe → Product catalogue: same price, **live** mode. (By hand instead: Neon SQL editor, `SELECT plan_id, price_nzd, stripe_price_id FROM pricing_plans WHERE tenant_id = (SELECT id FROM tenants WHERE slug = 'three-wolves') ORDER BY sort;`.)
 2. Stripe **test mode**:
    - make a test member's subscription past due (Stripe → the customer → the subscription → "Update payment" with card `4000 0000 0000 0341`, then advance the test clock or wait for the retry);
    - in the app, that member sees **Pay the overdue bill** and pays with `4242 4242 4242 4242`;
@@ -164,19 +160,11 @@ Tell Claude "open the pull request". GitHub then runs every check, including som
 ### C1. Switch Social on for Three Wolves (on submission day; full steps: `docs/rehearsals/2026-12-social-switch-on.md`)
 
 1. First, the committee posts a welcome and a few real photos (with permission) so the feed isn't empty.
-2. Neon SQL editor, production `main`: `SELECT id, slug FROM tenants ORDER BY id;` → write down the `id` of `three-wolves` (call it N; don't assume 1).
-3. Same editor:
-   ```sql
-   INSERT INTO tenant_modules (tenant_id, module_id, enabled, enabled_at, updated_at)
-   SELECT t.id, m, TRUE, now(), now()
-   FROM tenants t, unnest(ARRAY['moderation', 'social']) AS m
-   WHERE t.slug = 'three-wolves'
-   ON CONFLICT (tenant_id, module_id)
-   DO UPDATE SET enabled = TRUE, enabled_at = now(), updated_at = now();
-   ```
+2. **Claude finds N and switches the modules** (after the merge) with the workflow **Production database operations** (runbook §13.6): `check` lists the tenants (the `id` of `three-wolves` is N; don't assume 1), then `social-on` (dry run, then apply with `confirm` = `social-on`) runs the page's SQL for `three-wolves` only and shows the rows before and after. You only tick **apply** and type the confirm if Claude asks you to start it. (By hand instead: the SQL in `docs/rehearsals/2026-12-social-switch-on.md`, step 2.)
+3. (No owner step: it is part of step 2.)
 4. Vercel → the web project → `SOCIAL_PILOT_TENANTS` = `N` (just the number), Production → redeploy.
 5. Check: as a member, Home shows **Club feed**, Join works, a post has Report and Block. Have someone report one of your posts with a serious reason: Kim, you and safety@ each get the email. Then Dismiss it in Admin → Moderation.
-6. Undo at any time: empty `SOCIAL_PILOT_TENANTS` and redeploy.
+6. Undo at any time: empty `SOCIAL_PILOT_TENANTS` and redeploy. To switch the rows off as well: the same workflow, operation `social-off`.
 
 ### C2. Paste the store forms (2 hours; you attest these, so read them)
 

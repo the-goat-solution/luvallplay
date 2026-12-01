@@ -13,6 +13,13 @@
 //        Reads `migrate.mjs --status` output and prints, one per line, the
 //        pending migrations up to --to as "<tag><TAB><expectations file>".
 //        Fails when a pending migration has no expectations file (no guessing).
+//   node scripts/neon/rehearsal-branch.mjs restore-point --name restore-0029 [--apply]
+//        A restore point: a branch of production's branch at the current point
+//        in time, with NO compute endpoint (it costs nothing while it sits there;
+//        add one in Neon only when you need to read it). Without --apply it only
+//        says what it would do. Refuses a name that already exists. Names must be
+//        restore-[a-z0-9-]{1,40}. The weekly housekeeping removes restore-*
+//        branches after 7 days unless the name contains "keep".
 //
 // Env: NEON_API_KEY, NEON_PROJECT_ID, PRODUCTION_DATABASE_HOSTS (production's
 // endpoint host: its first label is the endpoint id whose branch is copied, and
@@ -42,7 +49,7 @@ const retryable = (status) => status === 423 || status >= 500;
 const defaultSleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** A Neon call. Retries 423 (project busy) and 5xx with a doubling wait (2s, 4s, ...). */
-async function api(fetchImpl, key, method, route, body, sleep = defaultSleep) {
+async function api(fetchImpl, key, method, route, body, sleep = defaultSleep, retry5xx = true) {
   for (let attempt = 1; ; attempt++) {
     const res = await fetchImpl(`${API}${route}`, {
       method,
@@ -50,7 +57,7 @@ async function api(fetchImpl, key, method, route, body, sleep = defaultSleep) {
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
     if (res.ok) return res.json();
-    if (retryable(res.status) && attempt < RETRY_TRIES) {
+    if ((retry5xx ? retryable(res.status) : res.status === 423) && attempt < RETRY_TRIES) {
       await sleep(2000 * 2 ** (attempt - 1));
       continue;
     }
@@ -151,6 +158,52 @@ export async function createBranch({ fetchImpl = fetch, key, project, name, prod
   }
 }
 
+export const RESTORE_NAME = /^restore-[a-z0-9-]{1,40}$/;
+
+/** The branch that owns production's endpoint: { id, endpointId }. Throws when none matches. */
+async function findProductionBranch({ fetchImpl, key, pid, productionHosts, sleep }) {
+  const prodNames = productionHosts.map((h) => bare(h.trim().toLowerCase())).filter(Boolean);
+  if (!prodNames.length) throw new Error("PRODUCTION_DATABASE_HOSTS is needed to find production's branch.");
+  const { endpoints } = await api(fetchImpl, key, "GET", `/projects/${pid}/endpoints`, undefined, sleep);
+  const prod = (endpoints ?? []).find((e) => prodNames.includes(String(e.id ?? "").toLowerCase()));
+  if (!prod?.branch_id) throw new Error("No endpoint matches PRODUCTION_DATABASE_HOSTS; cannot tell which branch is production.");
+  return { id: prod.branch_id, endpointId: prod.id };
+}
+
+/**
+ * A restore point: a branch of production's branch, now, with no compute
+ * endpoint. Without `apply` nothing is created. Returns { created, name, parentId, parentName, id? }.
+ */
+export async function createRestorePoint({ fetchImpl = fetch, key, project, name, productionHosts = [], apply = false, sleep }) {
+  if (!RESTORE_NAME.test(String(name))) throw new Error("A restore point must be named restore-<letters, digits, dashes> (at most 40 after restore-).");
+  const pid = encodeURIComponent(project);
+  const { branches } = await api(fetchImpl, key, "GET", `/projects/${pid}/branches`, undefined, sleep);
+  if ((branches ?? []).some((b) => b.name === name)) throw new Error(`A branch named ${name} already exists.`);
+  const parent = await findProductionBranch({ fetchImpl, key, pid, productionHosts, sleep });
+  const parentName = (branches ?? []).find((b) => b.id === parent.id)?.name ?? parent.id;
+  if (!apply) return { created: false, name, parentId: parent.id, parentName };
+  // No "endpoints" key: Neon makes the branch without a compute endpoint.
+  // The POST is not retried on a 5xx (only on 423, which Neon sends before it starts): a retry could make a second branch.
+  let id;
+  try {
+    const made = await api(fetchImpl, key, "POST", `/projects/${pid}/branches`, { branch: { name, parent_id: parent.id } }, sleep, false);
+    id = made?.branch?.id;
+    if (!id) throw new Error("Neon did not return the new branch.");
+  } catch (err) {
+    // Say whether the branch exists after all, so nobody has to guess.
+    let found = "could not check whether it exists; look in the Neon console";
+    try {
+      const again = await api(fetchImpl, key, "GET", `/projects/${pid}/branches`, undefined, sleep);
+      const hit = (again.branches ?? []).find((b) => b.name === name);
+      found = hit ? `the branch ${name} DOES exist now (${hit.id}); check it in the Neon console before running this again` : `the branch ${name} does not exist`;
+    } catch {
+      /* keep the generic text */
+    }
+    throw new Error(`${err.message}; ${found}.`);
+  }
+  return { created: true, name, id, parentId: parent.id, parentName };
+}
+
 /** tag -> expectations file name (not the .production one: a copy has no live traffic). */
 export function expectationsByTag(dir = EXPECTATIONS_DIR) {
   const files = readdirSync(dir).filter((f) => f.endsWith(".json") && !f.endsWith(".production.json"));
@@ -204,6 +257,13 @@ export async function run(argv, env, { fetchImpl = fetch, out = console.log, sle
     }
     const name = arg(argv, "name");
     if (!name) throw new Error("--name is required.");
+    if (cmd === "restore-point") {
+      const productionHosts = (env.PRODUCTION_DATABASE_HOSTS ?? "").split(",");
+      const r = await createRestorePoint({ fetchImpl, key, project, name, productionHosts, apply: argv.includes("--apply"), sleep });
+      if (r.created) out(`Created restore point ${r.name} (${r.id}) from ${r.parentName} (${r.parentId}), now, with no compute endpoint.`);
+      else out(`Dry run: would create restore point ${r.name} from ${r.parentName} (${r.parentId}), now, with no compute endpoint. Nothing was created.`);
+      return 0;
+    }
     if (cmd === "create") {
       const file = arg(argv, "uri-file");
       if (!file) throw new Error("--uri-file is required.");
@@ -222,7 +282,7 @@ export async function run(argv, env, { fetchImpl = fetch, out = console.log, sle
       out(gone ? `Deleted ${name}.` : `${name} does not exist; nothing to delete.`);
       return 0;
     }
-    throw new Error("Usage: rehearsal-branch.mjs <create|delete|plan> …");
+    throw new Error("Usage: rehearsal-branch.mjs <create|delete|plan|restore-point> …");
   } catch (err) {
     out(`rehearsal-branch: ${err.message}`);
     return 1;

@@ -1,0 +1,108 @@
+# Makes a Neon restore point before a production change, started by hand from
+# the Actions tab ("Run workflow"); never on a push. The restore point is a
+# branch of the branch that owns production's database endpoint, at the current
+# point in time, with NO compute endpoint (it costs nothing while it waits;
+# add a compute in the Neon console only if you ever need to read it).
+#
+# - apply off (default): a dry run. It says which branch would be copied and
+#   creates nothing.
+# - apply on: creates the branch. It refuses a name that already exists.
+#
+# The name must be restore-<lower case letters, digits, dashes> (at most 40
+# after "restore-"), e.g. restore-0029. The weekly Neon housekeeping deletes
+# restore-* branches older than 7 days; put "keep" in the name (restore-0029-keep)
+# to stop that.
+#
+# Runs only from main or claude/pensive-dirac-j0r4ll (the first step fails otherwise).
+# A restore point counts toward the Neon Free plan's 10 branches per project.
+#
+# Needs: the repository secret NEON_API_KEY and the repository variable
+# NEON_PROJECT_ID. It needs no database connection string, and prints none.
+# NEON_API_KEY is given only to the one step that calls Neon.
+name: Neon restore point
+run-name: Neon restore point ${{ inputs.name }} (${{ inputs.apply && 'create' || 'dry run' }})
+
+on:
+  workflow_dispatch:
+    inputs:
+      name:
+        description: "Branch name: restore- then lower case letters, digits, dashes (e.g. restore-0029)"
+        type: string
+        required: true
+      apply:
+        description: "Create the branch (off means a dry run that creates nothing)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: neon-restore-point
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    # bash -eo pipefail: a failing command on the left of a pipe fails the step.
+    shell: bash
+
+jobs:
+  restore-point:
+    name: Restore point
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+      # Production's endpoint host: its first label is the endpoint id whose branch is copied.
+      PRODUCTION_DATABASE_HOSTS: ep-shiny-rain-a76n3kg6.ap-southeast-2.aws.neon.tech
+      RESTORE_NAME: ${{ inputs.name }}
+      APPLY: ${{ inputs.apply }}
+    steps:
+      - name: Allowed branch
+        # Reviewed branches only: this creates a branch in the production project. A failing step, not a silent skip.
+        if: ${{ !(github.ref == 'refs/heads/main' || github.ref == 'refs/heads/claude/pensive-dirac-j0r4ll') }}
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          echo "::error title=Branch::$REF is not an allowed branch. Run this workflow from main or claude/pensive-dirac-j0r4ll (the reviewed branches). Nothing was run."
+          exit 1
+
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Inputs and secrets are there
+        env:
+          NEON_KEY_PRESENT: ${{ secrets.NEON_API_KEY != '' }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$RESTORE_NAME" =~ ^restore-[a-z0-9-]{1,40}$ ]]; then
+            echo "::error title=name::The name must be restore- followed by 1 to 40 lower case letters, digits or dashes (e.g. restore-0029)."
+            exit 1
+          fi
+          if [ "$NEON_KEY_PRESENT" != "true" ] || [ -z "$NEON_PROJECT_ID" ]; then
+            echo "::error title=Neon::Add the repository secret NEON_API_KEY and the repository variable NEON_PROJECT_ID."
+            exit 1
+          fi
+
+      - name: Restore point
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+        run: |
+          set -euo pipefail
+          flags=()
+          if [ "$APPLY" = "true" ]; then flags+=(--apply); fi
+          code=0
+          node scripts/neon/rehearsal-branch.mjs restore-point --name "$RESTORE_NAME" "${flags[@]}" > restore.txt 2>&1 || code=$?
+          cat restore.txt
+          {
+            echo "## Neon restore point: $RESTORE_NAME"
+            echo ""
+            echo "- Mode: $([ "$APPLY" = "true" ] && echo "create" || echo "dry run (nothing created)")"
+            echo "- Result: $(tail -1 restore.txt)"
+            if [ "$code" != 0 ]; then echo "- **FAILED** (exit $code). Nothing was created unless the line above says Created."; fi
+            if [ "$APPLY" != "true" ]; then echo "- Run again with apply on to create it."; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"

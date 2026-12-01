@@ -74,6 +74,8 @@ export const COPY = {
     soundHint: "Racket impacts are the most precise signal: without sound, hits are found far less reliably. Turn off only in a very loud hall.",
     continue: "Continue",
     cameraFailed: "Could not open the camera. Allow camera access in Settings → Safari → Camera, then try again.",
+    micDenied: "Microphone is off, so hits are judged from the video alone. To use impact sounds, turn on the microphone for Luvallplay in Settings, then start again.",
+    micMissing: "No microphone found, so hits are judged from the video alone.",
     model: "Loading the AI model (about 7 MB, once)…",
     modelFailed: "The AI model could not load. Update iOS / Safari and try again.",
     calTitle: "Mark the court",
@@ -258,6 +260,9 @@ export const COPY = {
     soundHint: "Tiếng vợt chạm cầu là tín hiệu chính xác nhất: không có âm thanh, việc nhận cú đánh kém tin cậy hơn nhiều. Chỉ tắt nếu nhà thi đấu quá ồn.",
     continue: "Tiếp tục",
     cameraFailed: "Không mở được camera. Cho phép camera trong Cài đặt → Safari → Camera rồi thử lại.",
+    // Vietnamese draft: needs native review.
+    micDenied: "Micro đang tắt nên các cú đánh chỉ được nhận từ video. Để dùng tiếng vợt chạm cầu, hãy bật micro cho Luvallplay trong Cài đặt rồi bắt đầu lại.",
+    micMissing: "Không tìm thấy micro nên các cú đánh chỉ được nhận từ video.",
     model: "Đang tải mô hình AI (khoảng 7 MB, một lần)…",
     modelFailed: "Không tải được mô hình AI. Cập nhật iOS / Safari rồi thử lại.",
     calTitle: "Đánh dấu sân",

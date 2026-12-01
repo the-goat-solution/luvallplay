@@ -616,7 +616,11 @@ export function MatchAnalyzer({
       if (sound) {
         const mic = new MicListener();
         micRef.current = mic;
-        void mic.start((o) => pipe.pushOnset(o), clock).then((ok) => engine.setAudio(ok));
+        void mic.start((o) => pipe.pushOnset(o), clock).then((res) => {
+          engine.setAudio(res.audio);
+          // Video only: say so, and where to turn the microphone back on.
+          if (!res.audio) setNotice(res.reason === "denied" ? c.micDenied : c.micMissing);
+        });
       }
     } else {
       srcRef.current = { kind: "video", video: v, clock: () => v.currentTime };

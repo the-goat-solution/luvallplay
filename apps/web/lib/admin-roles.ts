@@ -473,7 +473,7 @@ export async function queryAudit(db: Db, filter: AuditFilter = {}, page = 1, pag
   const whereSql = where.join(" AND ");
   const from = `FROM admin_audit_log l LEFT JOIN players p ON p.id = l.actor_player_id`;
 
-  const size = Math.min(Math.max(Math.floor(pageSize), 1), 200);
+  const size = Number.isFinite(pageSize) ? Math.min(Math.max(Math.floor(pageSize), 1), 200) : AUDIT_PAGE_SIZE;
   const count = await db.query(`SELECT count(*)::int AS n ${from} WHERE ${whereSql};`, params);
   const total = Number(count.rows[0]?.n ?? 0);
   const pages = Math.max(Math.ceil(total / size), 1);

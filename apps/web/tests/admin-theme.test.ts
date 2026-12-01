@@ -61,8 +61,18 @@ test("sign-in: Three Wolves keeps the navy, cream and bronze it has today; anoth
 });
 
 test("sign-in pages: the club's name, logo and colours come from the club, not from the page", () => {
-  for (const f of ["app/login/page.tsx", "app/login/details/page.tsx"]) {
+  for (const f of ["app/login/page.tsx", "app/login/details/page.tsx", "components/profile/LoginForm.tsx", "components/profile/DetailsForm.tsx"]) {
     const src = readFileSync(join(WEB, f), "utf8");
     assert.doesNotMatch(src, /Three Wolves|wolf-mark/i, `${f} types no club into the page`);
   }
+});
+
+test("the sign-in headings name the club by placeholder, and Three Wolves' own text is unchanged", async () => {
+  const { translate } = await import("@luvallplay/i18n");
+  const pt = (lang: "en" | "vi", key: "login_title" | "details_title", vars: { clubName: string }) => translate("profile", lang, key, vars);
+  assert.equal(pt("en", "login_title", { clubName: "Three Wolves" }), "Sign in to Three Wolves");
+  assert.equal(pt("vi", "details_title", { clubName: "Three Wolves" }), "Chào mừng đến Three Wolves");
+  assert.equal(pt("en", "login_title", { clubName: "Kea Shuttlers" }), "Sign in to Kea Shuttlers");
+  const src = readFileSync(join(WEB, "../../packages/i18n/src/profile.ts"), "utf8");
+  assert.doesNotMatch(src, /(login_title|details_title): "[^"]*Three Wolves/);
 });

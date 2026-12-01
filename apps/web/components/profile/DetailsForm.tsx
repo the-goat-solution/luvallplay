@@ -1,5 +1,6 @@
 "use client";
 
+import { clubShortName } from "@/lib/club-brand";
 import { useState } from "react";
 import { useProfileT } from "@/lib/profile-i18n";
 import { BusyLabel } from "./BusyLabel";
@@ -35,7 +36,7 @@ export function DetailsForm({ next, email, phone: initialPhone, lang: initialLan
 
   return (
     <form onSubmit={submit}>
-      <h1 className={styles.authTitle}>{tr("details_title")}</h1>
+      <h1 className={styles.authTitle}>{tr("details_title", { clubName: clubShortName() })}</h1>
       <p className={styles.authSub}>{tr("details_sub")}</p>
       {error && <div className={styles.error}>{error}</div>}
       <div className={styles.field}>

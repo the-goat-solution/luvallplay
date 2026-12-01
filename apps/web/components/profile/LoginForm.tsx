@@ -1,5 +1,6 @@
 "use client";
 
+import { clubShortName } from "@/lib/club-brand";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { TurnstileWidget } from "@/components/TurnstileWidget";
@@ -199,7 +200,7 @@ export function LoginForm({
 
   return (
     <div>
-      <h1 className={styles.authTitle}>{tr("login_title")}</h1>
+      <h1 className={styles.authTitle}>{tr("login_title", { clubName: clubShortName() })}</h1>
       <p className={styles.authSub}>{tr("login_sub")}</p>
 
       {info && <div className={styles.notice} role="status">{info}</div>}

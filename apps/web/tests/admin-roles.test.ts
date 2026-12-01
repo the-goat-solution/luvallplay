@@ -371,6 +371,7 @@ describe("admin roles on Postgres", { skip: DB_URL ? false : "set DATA_GUARD_TES
     const p2 = await queryAudit(db, range, 2, 3);
     assert.deepEqual([p2.rows.length, p2.page], [1, 2]);
     assert.equal((await queryAudit(db, range, 99, 3)).page, 2);
+    assert.equal((await queryAudit(db, range, 1, Number.NaN)).pageSize, 50, "a NaN page size falls back to the default");
     assert.deepEqual((await queryAudit(db, { actor: "no-such-person" })).rows, []);
     assert.equal((await queryAudit(db, { actor: "no-such-person" })).pages, 1);
     // Another club's rows never show (the tenant filter is part of every query).

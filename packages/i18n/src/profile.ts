@@ -5,7 +5,7 @@ import type { Messages } from "./format.ts";
 
 const en = {
   // Sign-in
-  login_title: "Sign in to Three Wolves",
+  login_title: "Sign in to {clubName}",
   login_sub: "No password needed. We'll send you a 6-digit code.",
   login_email: "Email",
   login_phone: "Mobile number",
@@ -42,7 +42,7 @@ const en = {
   login_back_home: "Back to the website",
   login_secure_note: "Signing in keeps you signed in on this device for 90 days.",
 
-  details_title: "Welcome to Three Wolves",
+  details_title: "Welcome to {clubName}",
   details_sub: "Tell us your name so the club knows who you are.",
   first_name: "First name",
   last_name: "Last name",
@@ -492,7 +492,7 @@ const en = {
 export type ProfileKey = keyof typeof en;
 
 const vi: Messages<ProfileKey> = {
-  login_title: "Đăng nhập Three Wolves",
+  login_title: "Đăng nhập {clubName}",
   login_sub: "Không cần mật khẩu. Chúng tôi sẽ gửi cho bạn mã 6 số.",
   login_email: "Email",
   login_phone: "Số điện thoại",
@@ -529,7 +529,7 @@ const vi: Messages<ProfileKey> = {
   login_back_home: "Về trang web",
   login_secure_note: "Bạn sẽ được giữ đăng nhập trên thiết bị này trong 90 ngày.",
 
-  details_title: "Chào mừng đến Three Wolves",
+  details_title: "Chào mừng đến {clubName}",
   details_sub: "Cho CLB biết tên của bạn nhé.",
   first_name: "Tên",
   last_name: "Họ",

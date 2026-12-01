@@ -18,8 +18,8 @@ export default async function ForbiddenPage() {
       <PageHeader title={t("err403_title")} />
       <EmptyState>{t("err403_body", { where })}</EmptyState>
       <p>
-        <AdminLink href="/admin" className={kit.btn}>
-          {t("err_back_to_today")}
+        <AdminLink href="/profile" className={kit.btn}>
+          {t("shell_my_profile")}
         </AdminLink>
       </p>
     </div>

@@ -29,6 +29,7 @@ import { clubMajor, clubMinor, clubMoney, clubCurrencyLower } from "@/lib/money"
 import { recordAdminAction, type AuditOutcome } from "@/lib/admin-audit";
 import { requireFreshAdminActor } from "@/lib/admin-step-up";
 import { shopDescription } from "@/lib/club-brand";
+import { findVariant, sizeLabel, stockSizes } from "@/lib/shop-grid";
 import { adminText } from "@/lib/admin-lang";
 import type { AdminKey } from "@luvallplay/i18n/admin";
 
@@ -220,8 +221,8 @@ const STATUS: Record<string, { label: AdminKey; tone: BadgeTone }> = {
 
 function StockGrid({ product, t }: { product: Product; t: T }) {
   const fits: string[] = product.hasFit ? [...FITS] : ["unisex"];
-  const sizes: string[] = product.hasSizes ? [...SIZES] : [t("shop_one_size")];
-  const find = (fit: string, size: string) => product.variants.find((v) => v.fit === fit && v.size === size);
+  const sizes = stockSizes(product.hasSizes, SIZES);
+  const find = (fit: string, size: string) => findVariant(product.variants, fit, size);
   return (
     <form action={saveStock.bind(null, product.id)}>
       <div className={adminStyles.tableWrap}>
@@ -231,7 +232,7 @@ function StockGrid({ product, t }: { product: Product; t: T }) {
               <th style={{ padding: "6px 8px", textAlign: "left" }}></th>
               {sizes.map((s) => (
                 <th key={s} style={{ padding: "6px 8px", textAlign: "center" }}>
-                  {s}
+                  {sizeLabel(s, t("shop_one_size"))}
                 </th>
               ))}
             </tr>
@@ -253,7 +254,7 @@ function StockGrid({ product, t }: { product: Product; t: T }) {
                         defaultValue={v.stock}
                         inputMode="numeric"
                         className={kit.input} style={{ width: 64, textAlign: "center" }}
-                        aria-label={t("shop_stock_aria", { fit: fit === "men" ? t("shop_mens") : fit === "women" ? t("shop_womens") : t("shop_stock"), size })}
+                        aria-label={t("shop_stock_aria", { fit: fit === "men" ? t("shop_mens") : fit === "women" ? t("shop_womens") : t("shop_stock"), size: sizeLabel(size, t("shop_one_size")) })}
                       />
                       <div style={{ fontSize: 11, color: "#888", marginTop: 3, whiteSpace: "nowrap" }}>
                         {v.reserved > 0 ? `${t("shop_n_reserved", { n: v.reserved })} · ` : ""}

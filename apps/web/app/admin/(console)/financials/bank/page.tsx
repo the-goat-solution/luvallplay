@@ -50,9 +50,18 @@ import {
 import { getStripeBalanceCents } from "@/lib/finance-stripe";
 import { clubRoundAmount } from "@/lib/club-brand";
 import { adminText } from "@/lib/admin-lang";
-import { admin, type AdminKey } from "@luvallplay/i18n/admin";
+import { admin, at, type AdminKey } from "@luvallplay/i18n/admin";
 
 type T = Awaited<ReturnType<typeof adminText>>["t"];
+
+// A match reason is stored in English (data, like the automatic reasons: lib/bank-db.ts) and worded in the
+// admin's language only when shown.
+function matchReasonText(t: T, reason: string | null): string {
+  if (!reason) return "";
+  if (reason === at("en", "bank_reason_by_hand")) return t("bank_reason_by_hand");
+  const n = /^Matched to (\d+) entr(?:y|ies) by hand$/.exec(reason);
+  return n ? t(Number(n[1]) === 1 ? "bank_reason_n_one" : "bank_reason_n_many", { n: Number(n[1]) }) : reason;
+}
 
 // The ledger's category and payment-method names, and the bank line statuses, in the admin's language
 // (the English words in lib/finance.ts and lib/bank-db.ts stay the fallback for anything not listed).
@@ -152,7 +161,7 @@ async function reconcile(formData: FormData) {
   let error: string | null = null;
   try {
     if (entryId !== null) {
-      await matchBankLine(id, [entryId], { reason: t("bank_reason_by_hand") });
+      await matchBankLine(id, [entryId], { reason: at("en", "bank_reason_by_hand") });
     } else {
       const line = await getBankTransaction(id);
       await setBankTransactionStatus(id, choice as ClassifyStatus);
@@ -214,7 +223,7 @@ async function matchMany(formData: FormData) {
   let error: string | null = null;
   try {
     await matchBankLine(id, entryIds, {
-      reason: t(entryIds.length === 1 ? "bank_reason_n_one" : "bank_reason_n_many", { n: entryIds.length }),
+      reason: at("en", entryIds.length === 1 ? "bank_reason_n_one" : "bank_reason_n_many", { n: entryIds.length }),
       adjustment: adjust ? { category, name } : null,
     });
   } catch (err) {
@@ -848,7 +857,7 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
                     )}
                     <span className={styles.method}>
                       {t.autoMatched ? `${tr("bank_automatic")} · ` : ""}
-                      {t.matchReason ?? ""}
+                      {matchReasonText(tr, t.matchReason)}
                     </span>
                   </td>
                   <td className={styles.right}>

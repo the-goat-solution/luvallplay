@@ -165,7 +165,7 @@ export function MatchManyPanel({
             name="adjustName"
             className={styles.input}
             style={{ minWidth: 220 }}
-            defaultValue={`${t("matchmany_diff_name")} — ${description}`.slice(0, 200)}
+            defaultValue={`Difference — ${description}`.slice(0, 200)}
             disabled={!bookDifference}
           />
         </div>

@@ -192,7 +192,7 @@ export async function proxy(request: NextRequest) {
     // admin who could have opened the page (anyone else gets what the admin guard says).
     if (isAdminPageRead(request)) {
       const verdict = await guardAdmin(request);
-      return verdict.headers.get("x-middleware-next") ? NextResponse.rewrite(new URL("/admin/not-found", request.url)) : verdict;
+      return verdict.headers.get("x-middleware-next") ? NextResponse.rewrite(new URL("/admin/not-found", request.url), { status: 404 }) : verdict;
     }
     return notFound(path.startsWith("/api/"));
   }

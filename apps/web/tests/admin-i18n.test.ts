@@ -147,3 +147,9 @@ test("U8 7.1: the 403 and 404 pages are the admin's own: in the frame, translate
   }
   assert.doesNotMatch(at("vi", "err403_body", { where: "x" }), /People|Admins|Admin →/, "no English path in the Vietnamese");
 });
+
+test("U8 fix: a module-off admin page is a 404 by status, and the 403 page leads to the profile", () => {
+  const proxy = readFileSync(join(WEB, "proxy.ts"), "utf8");
+  assert.match(proxy, /rewrite\(new URL\("\/admin\/not-found", request\.url\), \{ status: 404 \}\)/);
+  assert.match(readFileSync(join(WEB, "app/admin/(console)/forbidden/page.tsx"), "utf8"), /href="\/profile"/);
+});

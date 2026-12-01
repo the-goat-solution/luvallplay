@@ -1,8 +1,10 @@
 # Sunsetting the Three Wolves members' web pages: everyone into Luvallplay
 
-> **For agentic workers:** REQUIRED SUB-SKILL: superpowers:subagent-driven-development (or superpowers:executing-plans). Each task in §9 is one subagent, one branch, one pull request, test first (superpowers:test-driven-development). Tasks that change what a member sees also run `ui-consistency:finding-patterns` first. Every stage switch in §5 is the owner's, never an agent's.
+> **For agentic workers:** REQUIRED SUB-SKILL: superpowers:subagent-driven-development (or superpowers:executing-plans). Each task in §9 is one subagent, one branch, one pull request, test first (superpowers:test-driven-development). Tasks that change what a member sees also run `ui-consistency:finding-patterns` first. Stages 1 to 4a move by themselves (the daily cutover job, the owner's D4, §5); an agent never sets `PLAYER_APP_STAGE` or `PLAYER_APP_CUTOVER` without the owner's word.
 
 Lane P, 2 Dec 2026. Read from `main` at `8b4312d4`. Builds on `docs/plans/phase-4-cutover.md` (the 25 Nov parity check and cutover steps, "phase-4" below) and `docs/superpowers/plans/2026-12-01-store-launch.md` ("store plan"). Where this plan and phase-4 §4.2 differ, this plan wins; phase-4 stays the reference for the session facts (§5 there) and the full list of links (§6 there).
+
+**2 Dec 2026:** the owner answered D1–D5 (§10, verbatim). This plan now records them: dates brought closer (§5), the stages move by themselves once their conditions are met (§5, §3.1), the two member emails are sent by the same job (§7), and members change their phone number in the app (§4 G1).
 
 ---
 
@@ -14,23 +16,33 @@ Lane P, 2 Dec 2026. Read from `main` at `8b4312d4`. Builds on `docs/plans/phase-
 
 **Nobody has to sign in twice if we can help it.** A member who is signed in on the website and taps "Open in the app" (or, later, any old link) arrives in the app already signed in. That machinery is built and tested; it is switched off until you turn it on.
 
-**It happens in four small steps, each one a setting you change in Vercel and can change back in two minutes:**
+**It happens in four small steps, and they now happen by themselves** (your answer to D4). A small job on the website looks every morning (8:45 in summer) and moves at most one step when that step's day has come. It never moves on a play day (Wednesday or Friday, or any other day with a session in the calendar), never between 24 December and 4 January, and it emails you and the other platform admins each time it moves.
 
-1. **Invite** (the day the stores approve the app): the website shows "Open in the app" and store buttons; members get an email from the club. The old pages still work.
-2. **Redirect** (about a week later, but not over Christmas: Tue 5 Jan 2027 if approval lands in the week of 14 Dec): "My profile" and every old members' link open the app instead.
-3. **Links** (a week after that): the club's emails link straight to the app.
-4. **Close, then remove** (a week after that, then two quiet weeks): the old pages' machinery stops taking changes, and is then deleted from the code. Old links keep working forever by forwarding to the app.
+1. **Invite**: the first morning without play after both stores approve the app (D1: we wait for approval). The website offers the app, and every member gets the invitation email. The old pages still work.
+2. **Redirect**: from **Tue 5 Jan 2027**, at least a week after the invitation, and only once 60 out of every 100 members who used their account in the last 30 days are using the app (D4). "My profile" and every old members' link then open the app. Members get a short reminder email 2 to 3 days before, naming the day.
+3. **Links**: from **Thu 7 Jan** (2 days after step 2): the club's emails link straight to the app.
+4. **Close**: from **Mon 11 Jan** (4 days after step 3): the old pages' machinery stops taking changes. **Remove** from **Mon 18 Jan**: a pull request deletes the old pages from the code (a normal code change, approved as usual). Old links keep working forever by forwarding to the app.
 
-**What you decide** is in §10: the dates, whether we wait for the stores before step 1, and what to do about changing a phone number (the one everyday thing the app can't do yet). **What you do** is in §9.3: change two settings at each step, send two emails (drafts in §7, English and Vietnamese), and tell the committee.
+If the 60% isn't there on 5 January, step 2 simply waits (the old pages keep working), and the steps after it keep their spacing.
 
-**What could go wrong:** the stores are slow before Christmas (then step 1 waits, nothing else breaks); a member picks "Hide My Email" with Sign in with Apple and lands in an empty new account (the emails tell them not to, and a task adds a hint in the app); a member with an old phone can't install the app (app.luvallplay.com works in the same browsers the website needs today).
+**The two emails go out by themselves** (D5), in English or Vietnamese by each member's language, once per member, never to a member who turned club emails off or who already uses the app. They come from the website's usual sending address under the name **"Three Wolves Badminton"**, and when a member presses Reply their answer goes to **threewolvesbadminton@gmail.com**. Why not send *from* the Gmail address itself: Gmail tells every mail server in the world to reject mail that says it is from an @gmail.com address but wasn't sent by Gmail (its "DMARC" rule), so our email service (Resend) can't send as it; a Reply-To address is the standard way round, and members don't see the difference.
+
+**Members change their own phone number in the app** (D3): Settings → Your details → Change number, saved the same way as on the website.
+
+**You can stop or steer it at any time**, in Vercel (web project, Production settings, then redeploy): `PLAYER_APP_CUTOVER=hold` freezes it where it is; `PLAYER_APP_STAGE` set to a step number (0 to 4) puts it on that step by hand, and the job then does nothing until you remove it. **Admin → Setup check → "App move"** shows the step, the share of members already in the app, and the next date.
+
+**What you do:** nothing day to day. On approval day Claude sets the store links and the start date, and switches the emails from "practice" to "send" (§9.3). Read the emails the job sends you, and say "hold" if anything looks wrong.
+
+**What still has to be built before the dates:** step 2's forward of "My profile" (task T2.1) and step 4's closing (T4.1). Until they are in, the job doesn't reach those steps and doesn't announce a date (§5, "built stages").
+
+**What could go wrong:** the stores are slow before Christmas (then step 1 waits, nothing else breaks; step 2 still comes at least a week after step 1); members are slow to move (step 2 waits for the 60%); a member picks "Hide My Email" with Sign in with Apple and lands in an empty new account (the invitation tells them not to, and a task adds a hint in the app); a member with an old phone can't install the app (app.luvallplay.com works in the same browsers the website needs today).
 
 ---
 
 ## 1. Goals and non-goals
 
 **Goals**
-- Every Three Wolves member uses Luvallplay (store app or app.luvallplay.com) for everything they did under `/profile`, by early February 2027.
+- Every Three Wolves member uses Luvallplay (store app or app.luvallplay.com) for everything they did under `/profile`, by late January 2027 (the owner's dates, D2).
 - No member signs in again because of the move when they were already signed in on the website (the handover), and no member loses a link: every old members' address and every email already sent keeps working by forwarding to the same screen in the app.
 - Each step can be undone by the owner alone, in minutes, without a code change.
 - Two player UIs become one (decision AO): the website's `/profile` code is deleted.
@@ -39,7 +51,7 @@ Lane P, 2 Dec 2026. Read from `main` at `8b4312d4`. Builds on `docs/plans/phase-
 - The public club website (`apps/web` home, news, schedule, sponsors, reviews, gallery, Sanity content) does not move or change, apart from "Get the app" pointers.
 - Admin does not move in 1.0 (`www.threewolvesbadminton.org/admin`; `admin.luvallplay.com` is 1.1, store plan W7).
 - The API does not move: the app keeps calling `https://www.threewolvesbadminton.org/api/v1/app/**` (`VITE_API_BASE`). Moving it needs a store build and is 1.1 work.
-- No data migration. No new database table or column.
+- No data migration. No new database table or column (the stage is one `club_settings` row, `player_app_cutover`; the daily "where used" record and the "email sent" record are `player_events` rows).
 - The public join form and casual booking modal stay on the website (Ruling R7).
 - Text-message sign-in and Vision passes inside the store apps are not part of this plan (owner's 25 Nov decision; store plan W9).
 
@@ -65,12 +77,20 @@ Lane P, 2 Dec 2026. Read from `main` at `8b4312d4`. Builds on `docs/plans/phase-
 One commit, `[lane P]`, nothing visible until the owner sets a value:
 
 - `apps/web/lib/app-cutover.ts` (new, no imports, safe in client components):
-  - `cutoverStage()`: reads `PLAYER_APP_URL` and the new `PLAYER_APP_STAGE` (§5). No address: 0. Address and no stage (or not 2/3/4): 1.
+  - `cutoverStage()`: reads `PLAYER_APP_URL` and the new `PLAYER_APP_STAGE` (§5). No address: 0. (Changed 2 Dec, §3.1: with the address, `PLAYER_APP_STAGE` 0–4 by hand, else the stage the job stored.)
   - `appScreenFor(pathname, search)`: the phase-4 §6 path mapping as one tested function (website `/profile…` with its query → app screen; only values of the right shape carried over).
   - `handoverHref(screen)`: `/app-handover?to=<screen>`.
   - `playerAppUrl()` moved here from `lib/app-handover.ts` (re-exported there, so callers are unchanged).
 - `apps/web/lib/player-links.ts`: emails switch to the app at **stage 3**, not as soon as `PLAYER_APP_URL` is set (R2, R3). Production has no `PLAYER_APP_URL` today (store plan W9 lists it as a pending owner switch), so nothing changes there.
 - Tests: `apps/web/tests/app-cutover.test.ts` (new, 31 tests including bad shapes and the handover's own safe-path rule), `tests/player-links.test.ts` (stage rule added; the existing cases run at stage 3).
+
+### 3.1 What the 2 Dec branch adds (the owner's answers)
+
+- **The automatic stages (D4):** `apps/web/lib/cutover-engine.ts` (the rules, pure; `tests/cutover-engine.test.ts`, including the whole run morning by morning), `lib/cutover-run.ts` (the daily run: a lease so one run acts at a time, an `admin_audit_log` row `cutover.stage` / `cutover.pages_move_announced` per move, the platform admins emailed, member emails claimed once each), `lib/cutover-state.ts` (the stored stage in `club_settings` "player_app_cutover"; `currentCutoverStage()` for the rest of the website, remembered a minute per server), the cron `app/api/cron/app-cutover` (19:45 UTC daily, `CRON_SECRET`; only the deployment's own club), and the Setup check line "App move". `cutoverStage()` now means: no `PLAYER_APP_URL` → 0; `PLAYER_APP_STAGE` 0–4 → that; else the stored stage. `playerLink()` and `linksToApp()` became async (they read the stored stage).
+- **Where members use their account (T0.2):** `lib/surface-seen.ts`, one `player_events` row (`surface_seen`, detail `web_profile` / `app_web` / `app_ios` / `app_android`) per person, place and club day, written after the response from `app/profile/layout.tsx` and the app API (`lib/app-api.ts`, by the call's `Origin`). Kept 90 days (housekeeping rule `surface_seen`); data-map row `account.where-used`.
+- **The two member emails (D5):** `lib/cutover-emails.ts` (English and Vietnamese, §7), sent by the run; `player_events` `cutover_email` (detail `<club>:invite` / `<club>:pages_move`) records each one so nobody gets one twice.
+- **Phone number in the app (D3):** `account.phone` (`POST /account/phone`), the app's Settings → Your details → Add/Change number (§4 G1).
+- **No migration.**
 
 ## 4. Parity: what members do on `/profile`, and where each thing goes
 
@@ -78,8 +98,8 @@ The 25 Nov check (phase-4 §2) found 48 features: 32 same, 5 app-only, 3 partial
 
 | # | Gap or thing that stays | Today | Owner of the gap | When |
 |---|---|---|---|---|
-| G1 | Add or change your phone number; confirm it by text | Website only (`AccountSections.tsx` DetailsCard, PhoneCard). App shows it read-only (`screens/settings/Account.tsx`) | **Build in app** (M, T5.1). Until then: a member messages the club and an admin edits it (R12) | Before phase 4b if the owner wants it (D3) |
-| G2 | First sign-in asks for a phone | Website `login/details`; app `/welcome` asks name only | **Build in app** with G1 | With G1 |
+| G1 | Add or change your phone number; confirm it by text | Website: `AccountSections.tsx` DetailsCard saves it unconfirmed (`/api/profile/details`), PhoneCard confirms it by text (reCAPTCHA + Firebase). **App, built 2 Dec (T5.1, D3):** Settings → Your details → Add/Change number (`account.phone`, the same rules: any number that can be a mobile, sealed, a new one unconfirmed) | **Built in app.** Confirming by text stays website-only: text messages need reCAPTCHA, and text sign-in is out of 1.0 (R13), so nothing in the app depends on a confirmed number | Done |
+| G2 | First sign-in asks for a phone | Website `login/details`; app `/welcome` asks name only | **Not built:** the number can be added in Settings straight after (G1); asking on Welcome is a small follow-up if the owner wants it | 1.1 |
 | G3 | Sign in by text message | Website only | **Drop for 1.0** (owner, 25 Nov; nobody needs it: every live account has an email, phase-4 B5) | 1.1 |
 | G4 | One-tap "Sign in" button in the code email | Signs in **on the website** even for an app sign-in | **Drop** for app codes: already dropped at stage 3 (`linksToApp`); before that the button still works (it ends on `/profile`, which forwards from stage 2) | Stage 3 |
 | G5 | Install guide and "App on home screen" count in Admin → Players | Website only (`InstallGuide.tsx`, `/api/profile/event`) | **Drop** the guide; **replace** the Admin column with "Store app" from `push_devices` (S, T1.6) | Phase 1 |
@@ -97,19 +117,36 @@ Nothing a member pays for or books is missing in the app.
 
 ## 5. Phases and dates
 
-`A` = the day both store apps are approved and released (store plan: submit Fri 11 Dec, approval expected 15–18 Dec). Switches happen on a **Tuesday morning (NZ)**, a day with no play session (play days are Wednesday and Friday), so a problem shows before the next session (R5). **No switch from 24 Dec to 4 Jan** (R5): a phase that would land there moves to Tue 5 Jan 2027.
+`A` = the day both store apps are approved and released (store plan: submit Fri 11 Dec, approval expected 15–18 Dec). **The stages move by themselves** (D4): the daily job (`/api/cron/app-cutover`, 19:45 UTC = 8:45 NZDT) moves at most one stage a morning, by these rules (`lib/cutover-engine.ts`):
 
-Each stage is one setting on the **web project** in Vercel (Production), then a redeploy:
+| Stage | Earliest | And | Members told |
+|---|---|---|---|
+| 1 Invite | the start date (`PLAYER_APP_CUTOVER_START`, set on approval day) | both store links set (D1) | the invitation, from that morning |
+| 2 Redirect | **Tue 5 Jan 2027**, and 7 days after stage 1 | ≥ 60% of recently active members use the app (D4), and the "pages move" email has gone to everyone 2–3 days before | "My profile opens the app from <day>", once the 60% is there; that day is then fixed |
+| 3 Links | **Thu 7 Jan**, and 2 days after stage 2 | — | — |
+| 4a Closed | **Mon 11 Jan**, and 4 days after stage 3 | — | — |
+| 4b Remove | **from Mon 18 Jan** | a pull request, never the job | — |
 
-| Stage | `PLAYER_APP_URL` | `PLAYER_APP_STAGE` |
+Every stage also needs a morning with **no play session** (the club plays Wednesday and Friday evenings: `MEMBERSHIP_ACCESS_DAYS` in `lib/constants.ts`, and any day with a session in the calendar), **not 24 Dec–4 Jan** (R5), and not a second stage the same day. The owner's dates are all such mornings: Tue 5, Thu 7, Mon 11, Mon 18 January.
+
+"Recently active" = seen on the website's members' pages or in the app, or signed in anywhere, in the last 30 days; "uses the app" = seen in the app (browser, iPhone or Android) in the last 30 days (§8); at least 10 recently active members before the share counts.
+
+**Built stages.** The job never moves into a stage whose code isn't in the build, and never announces it: `STAGE_BUILT` in `lib/cutover-engine.ts` is `{1: true, 2: false, 3: true, 4: false}` until T2.1 (the `/profile` forward) and T4.1 (the closed routes) merge; each of those pull requests sets its stage to `true`. **T2.1 must merge before 2 Jan 2027** for the 5 January date.
+
+Settings on the **web project** in Vercel (Production; a change needs a redeploy):
+
+| Setting | Value | Who, when |
 |---|---|---|
-| 0 (today) | unset | unset |
-| 1 Invite | `https://app.luvallplay.com` | unset (or `1`) |
-| 2 Redirect | same | `2` |
-| 3 Links | same | `3` |
-| 4 Closed | same | `4` |
+| `PLAYER_APP_URL` | `https://app.luvallplay.com` | Claude or the owner, before A (nothing visible happens until stage 1) |
+| `NEXT_PUBLIC_APP_STORE_URL`, `NEXT_PUBLIC_PLAY_STORE_URL`, `NEXT_PUBLIC_APPLE_APP_ID` | the store addresses (OWNER-CHECKLIST B2) | approval day, not before |
+| `PLAYER_APP_CUTOVER_START` | the approval day, `YYYY-MM-DD` | approval day |
+| `CUTOVER_EMAILS` | `send` (anything else: a dry run that only logs, and stage 2 then never comes) | approval day, once the Vietnamese texts are checked |
+| `CUTOVER_REPLY_TO` | optional; default `threewolvesbadminton@gmail.com` for Three Wolves | only to change the reply address |
+| `CUTOVER_EMAIL_BATCH` | optional; member emails per morning, default 40 (Resend's free plan: 100 a day in all) | only if the list is long |
+| `PLAYER_APP_CUTOVER` | `hold` freezes the job | anyone, any time |
+| `PLAYER_APP_STAGE` | `0`–`4`: the stage by hand; the job does nothing while it is set | the owner (undo) |
 
-Undo of any stage: set the previous value and redeploy (or Vercel → Deployments → the previous production deployment → Instant Rollback, which also restores its settings). Code-removal (4b) is undone by reverting its one pull request.
+Undo of any stage: set `PLAYER_APP_STAGE` to the previous stage and redeploy (the job stops while it is set; remove it to let the job continue from the stored stage). Vercel → Deployments → Instant Rollback also restores the settings, but not the stored stage. Code-removal (4b) is undone by reverting its one pull request.
 
 ### Phase 0: build and rehearse (now → A−1; 2–17 Dec)
 
@@ -125,7 +162,7 @@ Rehearsal (journeys in `apps/web/tests/e2e/journeys.mjs` plus a manual phone pas
 7. Sign in with Apple with "Hide My Email" → the hint from T1.5 shows.
 8. Old home-screen icon of the website (`/profile?source=homescreen`) → opens the app in a browser tab at stage 2.
 
-### Phase 1: Invite (stage 1) — day A (or the first Tuesday after; any day is fine, it changes nothing for anyone who ignores it)
+### Phase 1: Invite (stage 1) — the first morning without play from the start date (A)
 
 Gate: both store listings live (R6); store URLs set **the same day, not before** (a store link before approval is a dead page; see the note added to OWNER-CHECKLIST B2); rehearsal 1–8 passed; T0.2 measurement deployed; Sentry live (store plan W4).
 
@@ -133,44 +170,46 @@ What members see:
 - On every `/profile` page, a banner: "Three Wolves is moving to the Luvallplay app" with **Open in the app** (the handover to the same screen) and store buttons (T1.1).
 - Header: a second link **Get the app** next to "My profile" (T1.2).
 - Home page "Get the app" strip, Smart App Banner on `/profile` and `/login` (already built; appear with the store settings).
-- Email 1 (§7) to all members, from the club.
+- Email 1 (§7) to every member not already in the app, sent by the job (40 a morning by default).
 - New short address for posters and QR codes: `www.threewolvesbadminton.org/app` (T1.3, R10).
 
-Undo: unset `PLAYER_APP_URL` (banners and header link go; `/app-handover` answers with `/profile` again).
+Undo: `PLAYER_APP_STAGE=0` (or unset `PLAYER_APP_URL`: banners and header link go; `/app-handover` answers with `/profile` again).
 
-### Phase 2: Redirect (stage 2) — A+7 at the earliest; **Tue 5 Jan 2027** if A is in the week of 14 Dec
+### Phase 2: Redirect (stage 2) — **Tue 5 Jan 2027** at the earliest, A+7 at the earliest, and at 60%
 
-Gate (R15): for the 7 days before, at least 60% of members active in the last 30 days have used the app (T0.3 report), or the owner says go anyway; no open crash or sign-in issue in Sentry; Email 2 sent 2–3 days before.
+Gate (R15, D4, checked by the job): at least 60% of members active in the last 30 days have used the app when Email 2 starts going out, 2–3 days before; Email 2 sent to everyone. Claude reads Sentry and the weekly numbers meanwhile and sets `PLAYER_APP_CUTOVER=hold` on an open crash or sign-in issue; the owner can also start it by hand (`PLAYER_APP_STAGE=2`).
 
 What changes: every `/profile…` address on the website forwards to `/app-handover?to=<screen>` (T2.1), so members signed in on the website arrive signed in; signed-out members get the app's code sign-in and then the same screen. Everything that already links to `/profile` (header, footer "Cancel membership", admin "My profile", `/challenges`, `/match-analyzer`, signed-in `/leaderboard`, `/cancel-membership/confirm`, the default after a website sign-in, Stripe returns, old emails, the installed website icon) follows automatically. The forward is a temporary redirect (R4). The freeze test (decision AO) starts failing pull requests that add files under the old pages (T2.2).
 
-Undo: `PLAYER_APP_STAGE` back to `1`. The old pages are still in the code and work on the same data.
+Undo: `PLAYER_APP_STAGE=1`. The old pages are still in the code and work on the same data.
 
-### Phase 3: Links (stage 3) — Phase 2 + 7 days (Tue 12 Jan 2027)
+### Phase 3: Links (stage 3) — **Thu 7 Jan 2027**, Phase 2 + 2 days at the earliest
 
-Gate: 7 days of stage 2 with handover failures only from expired links (T0.3 report: `app_handover_made` vs `app_handover_used`), no member message about a missing feature that isn't in §4.
+Gate: by the date (the job). Claude checks the first two days of stage 2 (handover failures only from expired links, T0.3: `app_handover_made` vs `app_handover_used`; no member message about a missing feature that isn't in §4) and holds the job if not.
 
 What changes: player emails open the app directly (`lib/player-links.ts`, already built; T3.1 brings the emails phase-4 left on `/profile`); the app's sign-in email drops the website's one-tap button; the API's Stripe fallbacks return to the app (T3.2); the website's own buttons that pointed into `/profile` point at the app (T3.3).
 
-Undo: `PLAYER_APP_STAGE` back to `2`. Emails already sent with app links keep working (the app is up regardless).
+Undo: `PLAYER_APP_STAGE=2`. Emails already sent with app links keep working (the app is up regardless).
 
-### Phase 4a: Close (stage 4) — Phase 3 + 7 days (Tue 19 Jan 2027)
+### Phase 4a: Close (stage 4) — **Mon 11 Jan 2027**, Phase 3 + 4 days at the earliest
 
 What changes: the website's old members' API routes that only the old pages use answer `410 {"error":"moved_to_app"}` to any change (T4.1). This is the "read-only" step (R9): a forgotten open tab or an old installed copy can't change data through a frozen screen. Routes the public forms and emails use stay (K2, K5).
 
-Undo: `PLAYER_APP_STAGE` back to `3`.
+Undo: `PLAYER_APP_STAGE=3`.
 
-### Phase 4b: Remove — after two quiet weeks at stage 4 (Tue 2 Feb 2027)
+### Phase 4b: Remove — **from Mon 18 Jan 2027**, after a quiet week at stage 4
 
-"Quiet" (phase-4 §4.2 step 5): each day, no rise in sign-in codes sent or failed, handover failures only from expired links, no member message pointing to a missing feature, Sentry flat; weekly report to the owner. Then one pull request deletes the old pages and the routes only they used (T4.2–T4.4) and makes the forward unconditional (T4.5). Redirects stay forever (R18).
+"Quiet" (phase-4 §4.2 step 5): each day, no rise in sign-in codes sent or failed, handover failures only from expired links, no member message pointing to a missing feature, Sentry flat; report to the owner. Not the job's: one pull request deletes the old pages and the routes only they used (T4.2–T4.4) and makes the forward unconditional (T4.5). Redirects stay forever (R18).
 
 Undo: revert that pull request.
 
 ### If the stores are late
 
-- Approved by Wed 23 Dec: Phase 1 that day; Phase 2 on Tue 5 Jan or 7 days after A, whichever is later.
-- Not approved by 23 Dec: Phase 1 waits for approval (R6, owner can override: D1). Phases 2–4 keep their 7-day spacing after Phase 1.
-- One store approved, the other not: Phase 1 goes with the approved store's button; the other platform is offered app.luvallplay.com ("add to home screen"), and gets its button when approved (one setting).
+The job handles it: stage 1 comes the first morning without play on or after `PLAYER_APP_CUTOVER_START` (outside 24 Dec–4 Jan), and stage 2 at least 7 days after stage 1, so the later steps slide with it, keeping 2 and 4 days between them.
+
+- Approved by Wed 23 Dec: stage 1 the next morning without play; stage 2 on Tue 5 Jan (if 60%).
+- Approved from 24 Dec to 4 Jan: stage 1 on Tue 5 Jan; stage 2 a week later at the earliest.
+- One store approved, the other not: the job waits for both store links (the owner's D1). To start with one store, the owner sets `PLAYER_APP_STAGE=1` by hand; the invitation email is then not sent by the job (it only sends while it is in charge), so wait for both if possible.
 
 ## 6. Sessions: how members stay signed in
 
@@ -198,9 +237,13 @@ Facts (phase-4 §5): the website's session is the `tw_player` cookie on `www.thr
 
 ## 7. Telling members
 
-**Who sends:** the owner or the committee, from the club's usual address, to the member list (Admin → Members export, opted-in emails), plus a post in the club's Facebook group and chat. Vietnamese texts go to a native speaker first (`docs/i18n/vi-review-launch.md`, store plan W9).
+**Who sends (D5):** the cutover job, automatically (`lib/cutover-emails.ts`, sent through Resend like every club email): Email 1 from the morning stage 1 starts, Email 2 when the 60% is there, 2–3 days before stage 2. Each member gets each email once (recorded in `player_events`), in their language (English or Vietnamese), up to 40 a morning (`CUTOVER_EMAIL_BATCH`). Not to members who turned club emails off (Settings → Notifications), whose account is deleted, or who already use the app (seen there in the last 30 days). A post in the club's Facebook group and chat stays the committee's.
 
-### Email 1 — Phase 1 (day A)
+**From and reply:** From = this deployment's verified sending address (`EMAIL_FROM`, on the club's own domain) with the name **"Three Wolves Badminton"**; **Reply-To = threewolvesbadminton@gmail.com** (`CUTOVER_REPLY_TO` changes it). Resend sends only from a domain whose DNS we control, and Gmail publishes a DMARC "reject" rule, so mail claiming to be *from* an @gmail.com address that Gmail didn't send is refused by receiving servers. Replies still reach the club's Gmail.
+
+**Practice first:** until `CUTOVER_EMAILS=send`, the job only writes in its log who would get which email, records nothing, and stage 2 doesn't come. Vietnamese texts go to a native speaker first (`docs/i18n/vi-review-launch.md`, store plan W9).
+
+### Email 1 — the invitation (stage 1)
 
 **EN.** Subject: *Three Wolves is moving into the Luvallplay app*
 
@@ -208,19 +251,19 @@ Facts (phase-4 §5): the website's session is the `tw_player` cookie on `www.thr
 >
 > Your Three Wolves membership, bookings, Arena, Wolf Vision and messages are now in **Luvallplay**, the club's new app. Same account, same email, nothing to pay or set up again.
 >
-> - iPhone or iPad: search "Luvallplay" in the App Store ({App Store link})
-> - Android: search "Luvallplay" in Google Play ({Play link})
+> - iPhone or iPad: App Store (link)
+> - Android: Google Play (link)
 > - Any phone or computer: app.luvallplay.com
 >
-> Sign in with **this email address** and the 6-digit code we send you. If you choose "Sign in with Apple", pick **Share My Email**; "Hide My Email" makes a new, empty account that can't see your membership.
+> Sign in with **this email address** and the 6-digit code we send you. If you choose "Sign in with Apple", pick **Share My Email**: "Hide My Email" makes a new, empty account that can't see your membership.
 >
-> Signed in on our website already? Tap **Open in the app** on My profile and you'll arrive signed in.
+> For now, My profile on threewolvesbadminton.org works as before. In a few weeks it will open the app instead, and we'll email you a few days before. The club website, sign-ups and the schedule stay where they are.
 >
-> Until {Phase 2 date}, My profile on threewolvesbadminton.org works as before. From {Phase 2 date} it opens the app. The club website, sign-ups and the schedule stay where they are.
->
-> Questions: reply to this email, or ask any of us at the next session.
+> Questions? Just reply to this email, or ask any of us at the next session.
 >
 > The Three Wolves committee
+>
+> [Open Luvallplay]
 
 **VI.** Tiêu đề: *Three Wolves chuyển sang ứng dụng Luvallplay*
 
@@ -228,29 +271,51 @@ Facts (phase-4 §5): the website's session is the `tw_player` cookie on `www.thr
 >
 > Thẻ thành viên, lịch đặt chỗ, Arena, Wolf Vision và tin nhắn của bạn ở Three Wolves giờ đã có trong **Luvallplay**, ứng dụng mới của câu lạc bộ. Vẫn tài khoản cũ, vẫn email cũ, không phải trả tiền hay thiết lập lại gì.
 >
-> - iPhone hoặc iPad: tìm "Luvallplay" trên App Store ({link App Store})
-> - Android: tìm "Luvallplay" trên Google Play ({link Play})
+> - iPhone hoặc iPad: App Store (link)
+> - Android: Google Play (link)
 > - Điện thoại hoặc máy tính bất kỳ: app.luvallplay.com
 >
 > Hãy đăng nhập bằng **chính địa chỉ email này** và mã 6 số chúng tôi gửi cho bạn. Nếu chọn "Đăng nhập bằng Apple", hãy chọn **Chia sẻ email của tôi** (Share My Email); "Ẩn email của tôi" (Hide My Email) sẽ tạo một tài khoản mới, trống, không thấy được thẻ thành viên của bạn.
 >
-> Bạn đang đăng nhập trên trang web của câu lạc bộ? Bấm **Mở trong ứng dụng** ở mục Hồ sơ của tôi, bạn sẽ vào thẳng ứng dụng mà không cần đăng nhập lại.
+> Hiện tại, mục Hồ sơ của tôi trên threewolvesbadminton.org vẫn dùng được như cũ. Vài tuần nữa, mục này sẽ mở ứng dụng, và chúng tôi sẽ email cho bạn vài ngày trước đó. Trang web câu lạc bộ, đăng ký và lịch chơi vẫn ở chỗ cũ.
 >
-> Đến ngày {ngày giai đoạn 2}, mục Hồ sơ của tôi trên threewolvesbadminton.org vẫn dùng được như cũ. Từ ngày {ngày giai đoạn 2}, mục này sẽ mở ứng dụng. Trang web câu lạc bộ, đăng ký và lịch chơi vẫn ở chỗ cũ.
->
-> Có thắc mắc: hãy trả lời email này, hoặc hỏi chúng tôi ở buổi chơi tới.
+> Có thắc mắc? Chỉ cần trả lời email này, hoặc hỏi chúng tôi ở buổi chơi tới.
 >
 > Ban điều hành Three Wolves
+>
+> [Mở Luvallplay]
 
-### Email 2 — 2–3 days before Phase 2
+(The 2 Dec draft's line "Signed in on our website already? Tap Open in the app on My profile" is left out until that banner, T1.1, is built. "Wolf Vision" is the club's own word, filled from its settings.)
 
-**EN.** Subject: *From {date}, My profile opens in the Luvallplay app*
+### Email 2 — "pages move", 2–3 days before stage 2
 
-> Hi {first name}, a short reminder: from {weekday, date}, "My profile" on threewolvesbadminton.org opens the Luvallplay app. Your membership and bookings are already there. Get it from the App Store or Google Play, or use app.luvallplay.com. If you added our website to your home screen, you can delete that icon and add the app instead. The Three Wolves committee
+**EN.** Subject: *From {weekday day month}, My profile opens in the Luvallplay app*
 
-**VI.** Tiêu đề: *Từ {ngày}, mục Hồ sơ của tôi sẽ mở ứng dụng Luvallplay*
+> Hi {first name},
+>
+> A short reminder: from **{Tuesday 5 January}**, "My profile" on threewolvesbadminton.org opens the Luvallplay app. Your membership and bookings are already there.
+>
+> Get it from the App Store or Google Play, or use app.luvallplay.com. If you added our website to your home screen, you can delete that icon and add the app instead.
+>
+> (the three links, as in Email 1)
+>
+> Questions? Just reply to this email.
+>
+> The Three Wolves committee
 
-> Chào {tên}, xin nhắc lại: từ {thứ, ngày}, mục "Hồ sơ của tôi" trên threewolvesbadminton.org sẽ mở ứng dụng Luvallplay. Thẻ thành viên và lịch đặt chỗ của bạn đã có sẵn trong đó. Tải ứng dụng trên App Store hoặc Google Play, hoặc dùng app.luvallplay.com. Nếu bạn đã thêm trang web của chúng tôi vào màn hình chính, bạn có thể xoá biểu tượng đó và thêm ứng dụng thay thế. Ban điều hành Three Wolves
+**VI.** Tiêu đề: *Từ {thứ Ba, ngày 5 tháng 1}, mục Hồ sơ của tôi sẽ mở ứng dụng Luvallplay*
+
+> Chào {tên},
+>
+> Xin nhắc lại: từ **{thứ Ba, ngày 5 tháng 1}**, mục "Hồ sơ của tôi" trên threewolvesbadminton.org sẽ mở ứng dụng Luvallplay. Thẻ thành viên và lịch đặt chỗ của bạn đã có sẵn trong đó.
+>
+> Tải ứng dụng trên App Store hoặc Google Play, hoặc dùng app.luvallplay.com. Nếu bạn đã thêm trang web của chúng tôi vào màn hình chính, bạn có thể xoá biểu tượng đó và thêm ứng dụng thay thế.
+>
+> (ba đường dẫn, như Email 1)
+>
+> Có thắc mắc? Chỉ cần trả lời email này.
+>
+> Ban điều hành Three Wolves
 
 ### In-site notices (T1.1, T1.2, T2.3; keys in `packages/i18n`, both languages)
 
@@ -288,7 +353,7 @@ SELECT CASE WHEN user_agent ~ '; wv\)' THEN 'android store app'
 FROM player_sessions WHERE last_seen_at > now() - interval '7 days' GROUP BY 1;
 ```
 
-Limits: the website and the browser app can't be told apart from sessions alone, and server logs last about an hour. Hence T0.2: one `player_events` row per member per day per place (`surface_seen` with detail `web_profile`, `app_web`, `app_ios`, `app_android`), and T0.3: a read-only `cutover-report` operation in **Production database operations** that prints, for the last 7 and 30 days, members active anywhere, members seen in the app, members seen only on the old pages, handovers made/used, store-app devices, and new Apple accounts with a relay email and no membership (G6). Claude runs it and sends the owner the weekly numbers. No third-party analytics (R14).
+Limits: the website and the browser app can't be told apart from sessions alone, and server logs last about an hour. Hence T0.2 (**built 2 Dec**, `lib/surface-seen.ts`): one `player_events` row per member per club day per place (`surface_seen` with detail `web_profile`, `app_web`, `app_ios`, `app_android`), kept 90 days; the job's 60% figure is read from it (Setup check → "App move" shows it), and T0.3: a read-only `cutover-report` operation in **Production database operations** that prints, for the last 7 and 30 days, members active anywhere, members seen in the app, members seen only on the old pages, handovers made/used, store-app devices, and new Apple accounts with a relay email and no membership (G6). Claude runs it and sends the owner the weekly numbers. No third-party analytics (R14).
 
 ## 9. Task checklist
 
@@ -299,7 +364,8 @@ Sizes: **S** under half a day for one subagent, **M** a day, **L** two or more. 
 | ID | Size | Task | Files |
 |---|---|---|---|
 | T0.1 | S | **Done on this branch:** stage setting, path mapping, emails gated on stage 3 | `apps/web/lib/app-cutover.ts`, `lib/player-links.ts`, `lib/app-handover.ts`, `tests/app-cutover.test.ts`, `tests/player-links.test.ts` |
-| T0.2 | M | Record `surface_seen` once per member per day per place: website `/profile` (in `app/profile/layout.tsx`, after the player is known) and app API calls (where the session is resolved in `lib/app-api.ts`; place from the `Origin`: `capacitor://localhost` → ios, `https://localhost` → android, the app's origin → web). One `INSERT … WHERE NOT EXISTS (same player, event, detail, today)` plus a per-instance memo; never throws; never blocks the request | `apps/web/lib/surface-seen.ts` (new), `app/profile/layout.tsx`, `lib/app-api.ts`, `tests/surface-seen.test.ts` (Postgres, like `app-handover.test.ts`) |
+| T0.2 | M | **Done 2 Dec:** record `surface_seen` once per member per day per place: website `/profile` (in `app/profile/layout.tsx`, after the player is known) and app API calls (where the session is resolved in `lib/app-api.ts`; place from the `Origin`: `capacitor://localhost` → ios, `https://localhost` → android, the app's origin → web). One `INSERT … WHERE NOT EXISTS (same player, event, detail, today)` plus a per-instance memo; never throws; never blocks the request | `apps/web/lib/surface-seen.ts` (new), `app/profile/layout.tsx`, `lib/app-api.ts`, `tests/surface-seen.test.ts` (Postgres, like `app-handover.test.ts`) |
+| T0.5 | M | **Done 2 Dec (D4, D5):** the automatic stages and the two member emails (§3.1) | `apps/web/lib/cutover-{engine,run,state,emails}.ts`, `app/api/cron/app-cutover/route.ts`, `lib/setup-check.ts`, tests `cutover-engine.test.ts`, `cutover-run.test.ts` |
 | T0.3 | S | Read-only `cutover-report` operation | `.github/workflows/db-production-ops.yml` (new choice), `apps/web/scripts/db/cutover-report.mjs` (new), test of the SQL against the test database |
 | T0.4 | M | Rehearsal journeys 1–5, 7, 8 (§5 Phase 0) in CI against previews; step 6 by hand | `apps/web/tests/e2e/journeys.mjs`, `apps/app/tests/e2e/app.mjs` |
 | T1.1 | M | Stage-1 banner on every `/profile` page: server passes `appBanner` (stage ≥ 1) from `app/profile/layout.tsx`; `ProfileShell` builds the link client-side with `handoverHref(appScreenFor(location.pathname, location.search))` (`#shop` → `/shop`), store buttons from `storeLinks()`. Dismissable for the day, never hidden for good | `components/profile/ProfileShell.tsx`, `app/profile/layout.tsx`, `packages/i18n` (profile namespace), test of the rendered link |
@@ -313,38 +379,41 @@ Sizes: **S** under half a day for one subagent, **M** a day, **L** two or more. 
 
 | ID | Size | Task | Files |
 |---|---|---|---|
-| T2.1 | S | Stage ≥ 2: `guardProfile` forwards every `/profile…` request to `handoverHref(appScreenFor(pathname, search))`, 307 for GET/HEAD, 303 otherwise, before the cookie check and the module check | `apps/web/proxy.ts`, `tests/profile-forward.test.ts` (new; stage 0/1 unchanged, 2 forwards, query mapped) |
+| T2.1 | S | **Needed by 2 Jan 2027.** Stage ≥ 2 (`await currentCutoverStage()`, lib/cutover-state.ts): `guardProfile` forwards every `/profile…` request to `handoverHref(appScreenFor(pathname, search))`, 307 for GET/HEAD, 303 otherwise, before the cookie check and the module check; sets `STAGE_BUILT[2] = true` (lib/cutover-engine.ts) | `apps/web/proxy.ts`, `tests/profile-forward.test.ts` (new; stage 0/1 unchanged, 2 forwards, query mapped) |
 | T2.2 | S | Freeze (decision AO): a test that fails when a file is added under `app/profile/**` or `components/profile/**` (list of today's files is the allow-list) | `apps/web/tests/profile-freeze.test.ts` (new) |
 | T2.3 | S | Words at stage ≥ 2: `/login` line for members; Admin "My profile" → "Open the app" with `/app-handover?to=/home` | `app/login/page.tsx`, `components/admin/shell/AdminShell.tsx:139`, `app/admin/(console)/forbidden/page.tsx:21` |
 | T3.1 | M | The emails phase-4 left on `/profile`: shop (`appPath: "/shop"`), auto-renew off (`appPath: "/membership"`), welcome ("Open my profile" → `playerLink("/signin", …)`), Vision share ("join" → `playerLink("/signin", …)`). Golden emails unchanged below stage 3 | `lib/shop-notify.ts:56,91,104`, `lib/membership-self-service.ts:335`, `lib/welcome-email-template.ts:23,82,261`, `lib/wolf-vision-email.ts:63,178`, `tests/player-links.test.ts` |
 | T3.2 | S | Stripe fallbacks for an unknown origin: app address from stage 3 | `lib/app-membership.ts:125`, `lib/app-vision.ts:85`, tests |
 | T3.3 | S | Website buttons into `/profile` (they work through T2.1; this saves the hop): leaderboard teaser, home "app features", footer "Cancel membership", booking "Create my account", join modal's `next` | `components/leaderboard/LeaderboardTeaser.tsx:51`, `components/AppFeatures.tsx:179`, `components/Footer.tsx:90`, `components/modals/BookingModal.tsx:304`, `components/modals/MembershipModal.tsx:307` |
-| T4.1 | S | Stage 4: `/api/profile/*` except `me`, `details`, `leaderboard-optout`, and `/api/arena*`, `/api/wolf-vision/*` answer 410 `moved_to_app` to anything but GET (check callers first: today only the old pages and the public modals use them) | `apps/web/proxy.ts`, test |
+| T4.1 | S | **Needed by 8 Jan 2027.** Stage 4 (`await currentCutoverStage()`): `/api/profile/*` except `me`, `details`, `leaderboard-optout`, and `/api/arena*`, `/api/wolf-vision/*` answer 410 `moved_to_app` to anything but GET (check callers first: today only the old pages and the public modals use them); sets `STAGE_BUILT[4] = true` | `apps/web/proxy.ts`, test |
 | T4.2 | L | Delete the old pages: `app/profile/**`, `components/profile/**` except what `/login` imports (`LoginForm`, `LangToggle`, `AuthBrand`, `profile.module.css`, and their own imports), `components/arena/**`, `components/leaderboard/LeaderboardView.tsx`, `components/match-analyzer/**` if nothing public imports them, the API routes T4.1 closed, `lib/profile-badges.ts`, `lib/me-data.ts` (grep each) | many; one pull request |
 | T4.3 | M | After T4.2: module map (`packages/modules/src/routes.ts:25-28`, `registry.ts`), `app/manifest.ts` (members' install shortcuts go), `next.config.ts` tracker headers, `revalidatePath("/profile…")` calls, `lib/redirects.ts` (`/match-analyzer` → app) | as listed |
 | T4.4 | S | Make the forward unconditional (stage no longer read for it) and keep it forever | `apps/web/proxy.ts` |
-| T5.1 | M | (If D3 says build) Add/change phone and confirm by text in the app, using the existing `auth.smsStart`/`smsVerify` (`purpose: phone_confirm`) | `apps/app/src/screens/settings/Account.tsx`, `/welcome`, contract |
+| T5.1 | M | **Done 2 Dec (D3):** add/change the phone number in the app, as the website saves it (`account.phone`). Confirming by text stays website-only (reCAPTCHA; text sign-in out of 1.0); Welcome doesn't ask for it (G2) | `apps/app/src/screens/settings/{Account,PhoneForm}.tsx`, `phone.ts`, `apps/web/app/api/v1/app/account/phone/route.ts`, `lib/player-db.ts` (`updatePlayerPhone`), contract, `tests/app-phone.test.ts`, `apps/app/tests/phone.test.ts` |
 
 ### 9.3 Owner tasks
 
 | When | Task |
 |---|---|
-| Now | Read §10 and answer D1–D5. Approve this plan (it changes nothing live) |
-| Before A | Brief the committee (§7). Find printed posters, QR codes, the Facebook page's button, Google Business profile, chat pinned posts that point to `/profile` or `/login`; list them for Claude; new ones use `threewolvesbadminton.org/app` |
+| Done 2 Dec | D1–D5 answered (§10) |
+| Before A | Brief the committee (§7). Find printed posters, QR codes, the Facebook page's button, Google Business profile, chat pinned posts that point to `/profile` or `/login`; list them for Claude; new ones use `threewolvesbadminton.org/app`. Have a Vietnamese speaker read §7's texts |
 | Before A | Stripe → Settings → Customer portal: check the default "return" link isn't `/profile` (if it is, it still works through the forward; change it to `https://app.luvallplay.com/membership` after stage 3) |
-| Day A | Vercel web project: store URLs and Apple app id (OWNER-CHECKLIST B2), `PLAYER_APP_URL=https://app.luvallplay.com`; redeploy. Send Email 1; post in the club's channels |
-| Each Tuesday switch | Read Claude's report; say go or wait; set `PLAYER_APP_STAGE` to 2, 3, 4 in turn; redeploy. Email 2 before stage 2 |
-| Phase 4b | Say go for the removal pull request after two quiet weeks |
+| Before A (Claude) | `PLAYER_APP_URL=https://app.luvallplay.com` on the web project (nothing visible until stage 1); check Setup check → "App move" says automatic |
+| Day A (Claude, with the owner's OK) | Store URLs and Apple app id (OWNER-CHECKLIST B2), `PLAYER_APP_CUTOVER_START=<A>`, `CUTOVER_EMAILS=send`; redeploy. The job does the rest the next morning without play. Post in the club's channels |
+| Each move | Read the job's email ("App move: stage N today"); reply "hold" if anything looks wrong (Claude sets `PLAYER_APP_CUTOVER=hold`) |
+| From 18 Jan | Say go for the removal pull request after a quiet week at stage 4 |
 
 ## 10. Decisions for the owner
 
-| # | Question | Default if you say nothing (Ruling) |
-|---|---|---|
-| D1 | Start Phase 1 before the stores approve, with app.luvallplay.com only? | No: wait for approval, one announcement (R6) |
-| D2 | Dates: Phase 2 on Tue 5 Jan 2027, then weekly; removal Tue 2 Feb | As written (R5) |
-| D3 | Changing a phone number: build it in the app before removal (T5.1, about a day), or admins do it on request for now? | Admins on request; build after 1.0 (R12) |
-| D4 | Phase 2's go: 60% of recently active members already in the app, or your call? | 60% or your go (R15) |
-| D5 | Who sends Emails 1 and 2, and from which address? | The owner, from the club's usual address |
+Answered by the owner on 2 Dec 2026 (verbatim), and what was built for each answer:
+
+| # | Question | The owner's answer | Done |
+|---|---|---|---|
+| D1 | Wait for store approval before starting? | "Yes." | Stage 1 needs both store links and `PLAYER_APP_CUTOVER_START` (the approval day) |
+| D2 | Are those dates OK? | "5/1 is fine but all other make them closer." | Stage 2 from Tue 5 Jan; stage 3 Thu 7 Jan, stage 4a Mon 11 Jan, 4b from Mon 18 Jan; all mornings without play (§5) |
+| D3 | Phone number changes | "… Allow phone change in app." | Settings → Your details → Add/Change number (§4 G1, T5.1) |
+| D4 | Move to step 2 once 60% of active members use the app, or on your word? | "Yes that's fine, do it automatically." | The daily job moves every stage by itself (§5, T0.5); `PLAYER_APP_CUTOVER=hold` and `PLAYER_APP_STAGE` keep the owner's hand on it |
+| D5 | Who sends the two emails to members, and from which address? | "Make it auto sent from threewolvesbadminton@gmail.com" | Sent by the job; From = the site's verified address named "Three Wolves Badminton", Reply-To = threewolvesbadminton@gmail.com, because no service but Gmail may send as an @gmail.com address (Gmail's DMARC rule; §7) |
 
 ## 11. Risks
 
@@ -366,20 +435,24 @@ Sizes: **S** under half a day for one subagent, **M** a day, **L** two or more. 
 ## 12. Rulings (made without the owner; each with its cost if wrong)
 
 - **Ruling R1:** only the members' area moves; the public site, admin, `/login` and the API stay on `www.threewolvesbadminton.org`. — Cost if wrong: low; moving more later is additive.
-- **Ruling R2:** a separate `PLAYER_APP_STAGE` setting, and emails switch at stage 3 rather than whenever `PLAYER_APP_URL` is set (changes the 28 Nov B4 behaviour, which was never switched on). — Cost if wrong: one more setting to explain; someone who sets only the address gets banners, not email links.
+- **Ruling R2 (amended 2 Dec):** emails switch at stage 3 rather than whenever `PLAYER_APP_URL` is set. The stage is the job's stored stage; `PLAYER_APP_STAGE` is the owner's hand over it. — Cost if wrong: one more setting to explain.
 - **Ruling R3:** emails keep linking to `/profile` through stage 2, because the forward signs website-signed-in members into the app and a direct app link can't. — Cost if wrong: one extra hop per email click for a week.
 - **Ruling R4:** the forward is always a temporary redirect (307/303), never 301/308, so browsers don't remember it and an undo works at once. — Cost if wrong: none measurable (the pages are `noindex`).
-- **Ruling R5:** switches on Tuesday mornings, at least 7 days apart, never 24 Dec–4 Jan. — Cost if wrong: up to two weeks later than possible.
+- **Ruling R5 (amended by D2):** switches on mornings without a play session, at the owner's dates (5, 7, 11 Jan; removal from 18 Jan) and at least 7, 2 and 4 days apart, never 24 Dec–4 Jan, at most one a day. — Cost if wrong: a problem has less time to show between steps; the hold is one setting.
 - **Ruling R6:** Phase 1 waits for store approval (one announcement, with store buttons). — Cost if wrong: members start a few days or weeks later; owner can override (D1).
 - **Ruling R7:** the public join form and casual booking stay on the website and still end in the app (through the forward). — Cost if wrong: a second sign-up path to retire later.
 - **Ruling R8:** `/login` stays as the website's sign-in; after stage 2 it ends in the app signed in, so no separate "sign in to the app" link is needed on the website. — Cost if wrong: one extra redirect.
 - **Ruling R9:** no read-only copies of the old pages; "read-only" means the old API routes refuse changes for two weeks before the code is deleted. — Cost if wrong: a member with a stale tab sees an error instead of a frozen page, once.
 - **Ruling R10:** printed QR codes and posters point to `www.threewolvesbadminton.org/app`, never to `app.luvallplay.com` or `/profile`. — Cost if wrong: one small route to maintain.
 - **Ruling R11:** no Sanity change (no members' links live there). — Cost if wrong: none.
-- **Ruling R12:** phone changes by admins on request until built in the app. — Cost if wrong: a few admin edits.
+- **Ruling R12 (superseded by D3):** members change their number in the app; confirming it by text stays on the website. — Cost if wrong: none (nothing in 1.0 needs a confirmed number).
 - **Ruling R13:** text-message sign-in stays out of 1.0 (the owner's 25 Nov decision). — Cost if wrong: none today (no member depends on it).
 - **Ruling R14:** measure with our own once-a-day rows, no analytics vendor. — Cost if wrong: coarser numbers.
-- **Ruling R15:** Phase 2 goes at 60% of recently active members already using the app, or on the owner's word. — Cost if wrong: either a week's wait or a few more "how do I sign in" questions.
+- **Ruling R15 (amended by D4):** Phase 2 goes by itself at 60% of recently active members (at least 10) already using the app, checked when Email 2 starts; or on the owner's word (`PLAYER_APP_STAGE=2`). — Cost if wrong: either a wait or a few more "how do I sign in" questions.
 - **Ruling R16:** the API host stays the club's website for 1.0. — Cost if wrong: none for members; 1.1 moves it with a store update.
 - **Ruling R17:** the handover into the store app is best effort; landing in the browser app is acceptable. — Cost if wrong: one code sign-in per member in the store app.
 - **Ruling R18:** the `/profile…` forward stays forever (emails already sent, bookmarks, installed icons). — Cost if wrong: a few lines of code kept.
+- **Ruling R19 (2 Dec):** the date in Email 2 is fixed when it first goes out, and stage 2 keeps it even if the share dips below 60% meanwhile (members were told). — Cost if wrong: a stage 2 at 58% instead of a broken promise.
+- **Ruling R20 (2 Dec):** the two emails skip members already using the app (seen there in 30 days), and go at most 40 a morning (Resend's free plan). — Cost if wrong: an app user who never opened the website misses a note they don't need.
+- **Ruling R21 (2 Dec):** without `CUTOVER_EMAILS=send` the job sends nothing, and stage 2 never comes (members must be told first). — Cost if wrong: one setting forgotten shows on Setup check.
+- **Ruling R22 (2 Dec):** the job never moves into a stage whose code isn't built (`STAGE_BUILT`). — Cost if wrong: the dates wait for T2.1 and T4.1.

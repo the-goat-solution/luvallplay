@@ -88,7 +88,7 @@ const ALLOWED: Record<string, { lines: number; why: string }> = {
   "lib/redirects.ts": { lines: 4, why: "Three Wolves' website's /studio redirect to its Sanity studio (decision D moves content per club, lane W), and the old URL of its renamed logo file (unit U17)" },
   "lib/setup-check.ts": { lines: 1, why: "an operator hint naming Three Wolves' site address; per-club addresses come with custom domains (lane W)" },
   "lib/sms.ts": { lines: 1, why: "an operator hint naming Three Wolves' domains for Firebase; per-club domains come with custom domains (lane W)" },
-  "lib/cutover-emails.ts": { lines: 1, why: "the owner's choice (D5, 3 Dec 2026) of the sender name and reply-to Gmail for Three Wolves' own move to the app; any other club gets its own name and inbox" },
+  "lib/cutover-emails.ts": { lines: 1, why: "the owner's choice (D5, 2 Dec 2026) of the sender name and reply-to Gmail for Three Wolves' own move to the app; any other club gets its own name and inbox" },
   // Another lane's files: the owner makes the change (§9.4 rule 2). Each entry goes when its lane cleans the file.
   "lib/app-membership.ts": { lines: 1, why: "lane W: one membership path (H5) replaces this list" },
   "lib/membership-self-service.ts": { lines: 9, why: "lane W: the Stripe description strings, the renewal email and its days" },

@@ -277,7 +277,8 @@
         "packages/db/schema.ts",
         "apps/web/lib/pii/contact.ts",
         "apps/web/lib/crypto-purposes.ts",
-        "apps/web/lib/player-db.ts"
+        "apps/web/lib/player-db.ts",
+        "apps/web/app/api/v1/app/account/phone/route.ts"
       ],
       "collectedIn": [
         "app",

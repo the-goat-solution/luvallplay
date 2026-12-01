@@ -1,6 +1,6 @@
 // The rules of the automatic cutover (the sunset plan,
 // docs/superpowers/plans/2026-12-02-three-wolves-sunset.md §5, and the
-// owner's answers D1–D5 of 3 Dec 2026): when the daily job moves Three
+// owner's answers D1–D5 of 2 Dec 2026): when the daily job moves Three
 // Wolves' members one stage further from the website's /profile pages to the
 // players' app, and which of the two member emails goes out.
 //

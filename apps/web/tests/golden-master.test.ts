@@ -310,6 +310,8 @@ function cases(): Case[] {
     { mod: "messages-db", fn: "getThreadForAdmin", args: [2] },
     { mod: "photos-db", fn: "countPhotosToday", args: [MIA] },
     { mod: "photos-db", fn: "listPhotosForPlayer", args: [MIA] },
+    { mod: "photos-db", fn: "listPhotoLibrary", args: [MIA, 1] },
+    { mod: "photos-db", fn: "listPhotoLibrary", args: [MIA, null], label: "one-club deployment" },
     { mod: "photos-db", fn: "listGalleryPhotos" },
     { mod: "photos-db", fn: "listPhotosForAdmin", args: ["review"] },
     { mod: "photos-db", fn: "listPhotosForAdmin", args: ["approved"], label: "approved" },

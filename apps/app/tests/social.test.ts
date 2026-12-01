@@ -146,6 +146,16 @@ describe("Social: reports and refusals", () => {
     for (const lang of ["en", "vi"] as const) for (const [k, v] of Object.entries(social[lang])) assert.doesNotMatch(v, /\p{Extended_Pictographic}/u, `${lang}.${k}`);
     assert.deepEqual(Object.keys(social.vi).sort(), Object.keys(social.en).sort());
   });
+  test("held text is never said to wait for a moderator: nothing shows it to one, and nothing releases it", () => {
+    for (const lang of ["en", "vi"] as const) {
+      const held = Object.entries(social[lang]).filter(([k]) => /held/.test(k));
+      assert.ok(held.length >= 2, `${lang}: the held lines`);
+      for (const [k, v] of held) {
+        assert.doesNotMatch(v, /moderator|kiểm duyệt|until|cho đến khi/i, `${lang}.${k} promises a moderator's check`);
+        assert.match(v, lang === "en" ? /only you/i : /chỉ bạn/i, `${lang}.${k} says only the author sees it`);
+      }
+    }
+  });
   test("the rules say adults only, give the response times the server's deadlines use, and where to ask again", () => {
     const hours = { en: (n: number) => `within ${n} hours`, vi: (n: number) => `trong vòng ${n} giờ` };
     for (const lang of ["en", "vi"] as const) {

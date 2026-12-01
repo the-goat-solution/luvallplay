@@ -11,7 +11,7 @@ This page sets out Luvallplay's standards against child sexual abuse and exploit
 - No child sexual abuse material, and nothing that sexualises a child. That covers photos, videos, drawings, text and links.
 - No grooming, no sexual approach to a child, no threats or blackmail over images, and no asking for, offering or trading this kind of material.
 - No content or behaviour that puts a child at risk of sexual abuse or exploitation.
-- There are no exceptions and no warnings. An account that breaks these standards is suspended in every club, and stays suspended if the person deletes the account and signs up again.
+- There are no exceptions and no warnings. An account that breaks these standards is suspended in every club, and stays suspended if the person deletes the account and signs up again with the same email address or phone number.
 
 ## Who the social features are for
 
@@ -29,9 +29,9 @@ This page sets out Luvallplay's standards against child sexual abuse and exploit
 
 ## How fast we respond
 
-- A report about a child's safety goes to Luvallplay's own moderators, never to the club. We look at it within 12 hours.
-- Reports about sexual content, violence, self-harm or hate also go to Luvallplay's own moderators, and we look at them within 12 hours too.
-- Every other report made in the app is looked at within 24 hours.
+- We aim to act on serious reports, including anything about a child's safety, within 12 hours, and on other reports within 24 hours. At weekends and on public holidays it can take longer.
+- A report about a child's safety goes to Luvallplay's own moderators, never to the club. So do reports about sexual content, violence, self-harm or hate.
+- Other reports made in the app go to the club's admins or to Luvallplay's moderators. Luvallplay's moderators also see any report still open 18 hours after it was made.
 - Emails to {{safetyEmail}} are read by Luvallplay's child-safety lead and their backup, the same people who handle child-safety reports made in the app.
 
 ## What we do with a report

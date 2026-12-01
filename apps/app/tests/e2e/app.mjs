@@ -4439,7 +4439,7 @@ describe("APP · the club feed (Social)", () => {
       // Tap one: the reason. Tap two: send (the details are optional).
       await sheet.getByRole("button", { name: "Spam or advertising" }).click();
       await sheet.getByRole("button", { name: "Send report" }).click();
-      await sheet.getByRole("status").filter({ hasText: "Thanks. A moderator will look at it within 24 hours." }).waitFor();
+      await sheet.getByRole("status").filter({ hasText: "Thanks. We aim to have a moderator look at it within 24 hours." }).waitFor();
       const reports = async () => (await db.query(`SELECT reason, queue, details_sealed FROM content_reports WHERE target_type = 'post' AND target_id = $1 AND reporter_id = $2`, [post.id, await idOf(PEOPLE.player.email)])).rows;
       assert.deepEqual(await reports(), [{ reason: "spam", queue: "club", details_sealed: null }]);
 
@@ -4449,7 +4449,7 @@ describe("APP · the club feed (Social)", () => {
       await page.getByRole("menuitem", { name: "Report" }).click();
       await sheet.getByRole("button", { name: "Spam or advertising" }).click();
       await sheet.getByRole("button", { name: "Send report" }).click();
-      await sheet.getByRole("status").filter({ hasText: "Thanks. A moderator will look at it within 24 hours." }).waitFor();
+      await sheet.getByRole("status").filter({ hasText: "Thanks. We aim to have a moderator look at it within 24 hours." }).waitFor();
       assert.equal(await sheet.getByRole("alert").count(), 0, "no error");
       assert.equal((await reports()).length, 1);
 
@@ -4797,7 +4797,7 @@ describe("APP · the club feed (Social)", () => {
       const sheet = page.getByRole("dialog", { name: "Report this post" });
       await sheet.getByRole("button", { name: "Spam or advertising" }).click();
       await sheet.getByRole("button", { name: "Send report" }).click();
-      await sheet.getByRole("status").filter({ hasText: "Thanks. A moderator will look at it within 24 hours." }).waitFor();
+      await sheet.getByRole("status").filter({ hasText: "Thanks. We aim to have a moderator look at it within 24 hours." }).waitFor();
       const demoId = (await db.query(`SELECT id FROM players WHERE email = $1 AND deleted_at IS NULL`, [DEMO])).rows[0].id;
       const reports = (await db.query(`SELECT reason, queue, club_id FROM content_reports WHERE reporter_id = $1`, [demoId])).rows;
       assert.deepEqual(reports, [{ reason: "spam", queue: "club", club_id: clubId }], "in the demo club's own queue");

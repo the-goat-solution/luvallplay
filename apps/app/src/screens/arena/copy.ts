@@ -1,0 +1,41 @@
+// The app's shorter wording for the Arena, over the website's own dictionary (packages/i18n "arena"), which stays as it
+// is: the website's text is frozen by apps/web/tests/i18n.test.ts. A key here wins in the app (screens/arena/words.ts);
+// the club's terms ({pointsName} ...) are still filled in.
+export const ARENA_COPY: Record<"en" | "vi", Record<string, string>> = {
+  en: {
+  team_body: "Challenges are played in pairs.",
+    code_hint: "Read it to your partner. Valid for 2 minutes.",
+    invite_ready: "Your partner scans this with their phone camera. They need to be signed in.",
+    request_in_body: "You'll play challenges together. Split up any time between games.",
+    throw_hint: "Any pair can take you on.",
+    rec_stats_hint: "AI tracking from a phone on a tripod · NZ$5 a match",
+    rec_stats_hint_trial: "AI tracking from a phone on a tripod · free until 28 Feb 2027",
+    open_sub: "Tap to take them on",
+    st_accepted: "Agree a time and place, then check in when you meet.",
+    checkin_read: "Read this code to {names}. They type it in to start.",
+    checkin_ask: "Ask {names} for their code when you meet.",
+    vs_body: "Agree a time and place, then check in when you meet.",
+    how_body: "1 WP per play day, 2 per round robin or challenge win, plus bonuses. Losses never cost points. Precious and Diamond ranks tarnish after 60 days idle.",
+    card_post_hint: "Post a challenge with your partner so {name} can accept it.",
+    vs_hint: "Post a challenge with your partner so they can accept it.",
+    ranks_sub: "Rank follows all-time {pointsName}. {alphaName} and {silverName} go to the top four over 90 days.",
+  },
+  vi: {
+  team_body: "Thách đấu chơi theo cặp.",
+    code_hint: "Đọc cho đồng đội. Có hiệu lực 2 phút.",
+    invite_ready: "Đồng đội quét mã này bằng camera điện thoại. Họ cần đăng nhập.",
+    request_in_body: "Hai bạn sẽ thách đấu cùng nhau. Có thể tách cặp giữa các trận.",
+    throw_hint: "Cặp nào cũng có thể nhận lời.",
+    rec_stats_hint: "Theo dõi AI bằng điện thoại trên chân máy · NZ$5 một trận",
+    rec_stats_hint_trial: "Theo dõi AI bằng điện thoại trên chân máy · miễn phí đến hết 28/2/2027",
+    open_sub: "Chạm để nhận lời",
+    st_accepted: "Hẹn giờ và sân, rồi xác nhận khi gặp nhau.",
+    checkin_read: "Đọc mã này cho {names}. Họ nhập vào để bắt đầu.",
+    checkin_ask: "Hỏi {names} mã của họ khi gặp nhau.",
+    vs_body: "Hẹn giờ và sân, rồi xác nhận khi gặp nhau.",
+    how_body: "1 WP mỗi buổi chơi, 2 WP mỗi trận thắng vòng tròn hoặc thách đấu, cộng thưởng. Thua không mất điểm. Hạng Vợt Quý và Kim Cương xỉn màu nếu nghỉ 60 ngày.",
+    card_post_hint: "Đăng thách đấu cùng bạn đánh đôi để {name} nhận lời.",
+    vs_hint: "Đăng thách đấu cùng bạn đánh đôi để họ nhận lời.",
+    ranks_sub: "Hạng tính theo tổng {pointsName}. {alphaName} và {silverName} dành cho bốn người dẫn đầu trong 90 ngày.",
+  },
+};

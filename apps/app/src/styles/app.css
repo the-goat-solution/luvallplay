@@ -33,8 +33,9 @@ body {
 a, button, label, input, select, textarea, summary { touch-action: manipulation; }
 
 h1, h2, legend {
-  /* Headings break between words, balanced, never inside one (the body breaks anywhere so a long address can't push the page wide). */
-  overflow-wrap: break-word; word-break: normal; hyphens: manual; text-wrap: balance;
+  /* Headings break between words and are balanced; a single word breaks inside only when it cannot fit at all (`anywhere`, as the
+     body, keeps a long word from setting the page's width: `break-word` does not). */
+  overflow-wrap: anywhere; word-break: normal; hyphens: manual; text-wrap: balance;
   font-family: var(--font-display);
   font-weight: 700;
   line-height: 1.15;

@@ -4,6 +4,8 @@ import { About } from "@/components/About";
 import { Schedule } from "@/components/Schedule";
 import { Gallery } from "@/components/Gallery";
 import { AppFeatures } from "@/components/AppFeatures";
+import { GetTheApp } from "@/components/GetTheApp";
+import { storeLinks } from "@/lib/store-links";
 import { Membership } from "@/components/Membership";
 import { Reviews } from "@/components/Reviews";
 import { Donate } from "@/components/Donate";
@@ -60,6 +62,8 @@ export default async function HomePage() {
 
   const maxCasualSpots = await getMaxCasualSpots(scheduleSettings?.maxCasualSpots);
   const schedule = scheduleSettings || maxCasualSpots !== null ? { ...(scheduleSettings ?? {}), maxCasualSpots: maxCasualSpots ?? undefined } : undefined;
+  // "Get the app": only once the store URLs are set (lib/store-links.ts).
+  const stores = storeLinks();
   const calendarSubscribe = getCalendarSubscribeLinks(process.env.GOOGLE_CALENDAR_ID);
   // Club photos plus approved player photos (see lib/gallery-pool.ts).
   const galleryPool = await buildGalleryPool(gallery);
@@ -81,6 +85,7 @@ export default async function HomePage() {
       />
       {on.has("gallery") && <Gallery images={galleryPool} />}
       <AppFeatures />
+      {stores.any && <GetTheApp appStoreUrl={stores.appStore} playStoreUrl={stores.playStore} />}
       {on.has("arena") && <LeaderboardTeaser rows={teaser} />}
       {on.has("memberships") && <Membership pricingPlans={pricingPlans ?? undefined} />}
       <Reviews googleReviewUrl={siteSettings?.googleReviewUrl} />

@@ -1,4 +1,5 @@
 import { clubContactEmail, clubEmailLogoPath, clubName, clubPlace, currentClubBrand } from "./club-brand";
+import { emailStoreLinksHtml } from "./store-links";
 // Shared branded HTML shell for every transactional email the app sends
 // (via lib/email.ts and lib/notify.ts). Table-based layout with inline
 // styles only — the safe subset that survives Gmail/Outlook/Apple Mail
@@ -142,7 +143,7 @@ export function renderEmailLayout(input: {
             </tr>
             <tr>
               <td style="background:${NAVY_DARK};padding:20px 32px;text-align:center;font-family:${FONT_SANS};font-size:12px;color:${FOOTER_INK}">
-                ${clubPlace() ? `${clubName()} · ${clubPlace()}` : clubName()}
+                ${clubPlace() ? `${clubName()} · ${clubPlace()}` : clubName()}${emailStoreLinksHtml(FOOTER_INK)}
               </td>
             </tr>
           </table>

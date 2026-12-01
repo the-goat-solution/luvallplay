@@ -17,6 +17,10 @@ export type Redirect = {
 const SIGNED_IN = [{ type: "cookie" as const, key: "tw_player" }];
 
 export const REDIRECTS: Redirect[] = [
+  // The club logo lost its spaces (unit U17). Club themes saved before that
+  // still name the old URL.
+  { source: "/uploads/Three%20wolves%20logo%20transparent.svg", destination: "/uploads/three-wolves-logo-transparent.svg", permanent: true },
+  { source: "/uploads/Three wolves logo transparent.svg", destination: "/uploads/three-wolves-logo-transparent.svg", permanent: true },
   // The Sanity Studio is its own app since Phase 2 (apps/studio), hosted by
   // Sanity. Bookmarks to the old in-site Studio land there.
   { source: "/studio", destination: "https://threewolves.sanity.studio", permanent: true },

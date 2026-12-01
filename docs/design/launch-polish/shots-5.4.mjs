@@ -23,7 +23,7 @@ const require = createRequire(path.join(APP_DIR, "package.json"));
 const { chromium } = require("playwright");
 const axeSource = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
 const { resolveClubTheme } = await import(require.resolve("@luvallplay/ui"));
-const logo = readFileSync(path.join(ROOT, "apps/web/public/uploads/Three wolves logo transparent.svg"));
+const logo = readFileSync(path.join(ROOT, "apps/web/public/uploads/three-wolves-logo-transparent.svg"));
 
 const SIZES = Object.fromEntries(Object.entries({ iphone: [393, 852], ipad: [1024, 1366], android: [412, 915] }).filter(([k]) => ONLY.includes(k)));
 const config = {

@@ -10,7 +10,7 @@ const WEB = new URL("..", import.meta.url).pathname;
 test("Three Wolves' admin takes Three Wolves' navy, bronze and logo", () => {
   const t = adminThemeOf(null, "three-wolves");
   assert.deepEqual(t.vars, { "--primary": "#184467", "--on-primary": "#ffffff", "--accent": "#C4892A", "--on-accent": "#0d1b26", "--focus": "#1e5a8a" });
-  assert.equal(t.logoUrl, "/uploads/Three%20wolves%20logo%20transparent.svg");
+  assert.equal(t.logoUrl, "/uploads/three-wolves-logo-transparent.svg");
 });
 
 test("another club takes its own scheme or imported brand, and never Three Wolves'", () => {

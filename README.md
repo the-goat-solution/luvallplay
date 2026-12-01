@@ -332,6 +332,10 @@ A phone on a tripod tracks a doubles game by itself: it finds the four players, 
 
 Between the gallery and membership, "The Wolf App" (`components/AppFeatures.tsx`, EN/VI) shows the leaderboard and ranks (live rank icons from `lib/rank-art.ts`, phone screenshots) and Wolf Vision (match screenshot, a "Free until 28 Feb 2027" badge that hides itself once `isTrial()` is false). Screenshots live in `public/features/`: the leaderboard and rank card are the real components rendered with sample players (labelled "Sample players"); the Wolf Vision one is a real match. To refresh them, render `LeaderboardView` / `RankCard` with sample props on a throwaway page and capture at 400 px wide, 2x.
 
+### Store links ("Get the app")
+
+Hidden until the app is live. Set `NEXT_PUBLIC_APP_STORE_URL`, `NEXT_PUBLIC_PLAY_STORE_URL` (https, on apps.apple.com / play.google.com) and `NEXT_PUBLIC_APPLE_APP_ID` (digits) in Vercel. Each turns on: the home page "Get the app" strip (`components/GetTheApp.tsx`), the Smart App Banner on `/login` and `/profile`, and a "Get the app" line in the footer of the club emails (one partial, `lib/store-links.ts`). Unset, the emails are byte-identical to before. The official badge files are an owner download (Apple "Download on the App Store", Google "Get it on Google Play"): put them in `public/badges/` and name them in `STORE_BADGES`; until then a plain text button shows. Neither store's badge is drawn here.
+
 ### Shop (`/admin/shop`)
 
 - **Products:** name and description (EN/VI), price, photos, men's/women's fits, sizes S–3XL. The Port Hills Dawn jersey ($30) is added automatically with zero stock.

@@ -87,6 +87,8 @@ class ShellViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(status)
         // The system's tab bar and top bar on iPhone Duo (Nav.swift): on every build, and active only on a Duo.
         bridge?.registerPluginInstance(nav)
+        // Opening another app (Maps, Google Maps, Calendar) by its link (LauncherPlugin below): on every build.
+        bridge?.registerPluginInstance(LauncherPlugin())
 
         #if FOLD_API
         bridge?.registerPluginInstance(fold)
@@ -210,5 +212,38 @@ public final class StatusPlugin: CAPPlugin, CAPBridgedPlugin {
         guard !NSDictionary(dictionary: next).isEqual(to: report) else { return }
         report = next
         notifyListeners("statusChange", data: next)
+    }
+}
+
+/// Opens another app by its link, and says whether one is there: the next play day's place in Apple Maps or Google
+/// Maps, the club's calendar in Calendar (apps/app/src/lib/native/launch.ts). `canOpen` answers only for schemes listed
+/// in Info.plist's LSApplicationQueriesSchemes (comgooglemaps); https links open the app that claims them, else Safari.
+@objc(LauncherPlugin)
+public final class LauncherPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "LauncherPlugin"
+    public let jsName = "Launcher"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "canOpen", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "open", returnType: CAPPluginReturnPromise),
+    ]
+
+    private static let allowed: Set<String> = ["https", "webcal", "comgooglemaps", "maps"]
+
+    private func link(_ call: CAPPluginCall) -> URL? {
+        guard let text = call.getString("url"), let url = URL(string: text), let scheme = url.scheme?.lowercased(),
+              LauncherPlugin.allowed.contains(scheme) else { return nil }
+        return url
+    }
+
+    @objc func canOpen(_ call: CAPPluginCall) {
+        guard let url = link(call) else { return call.resolve(["value": false]) }
+        DispatchQueue.main.async { call.resolve(["value": UIApplication.shared.canOpenURL(url)]) }
+    }
+
+    @objc func open(_ call: CAPPluginCall) {
+        guard let url = link(call) else { return call.reject("unsupported_url") }
+        DispatchQueue.main.async {
+            UIApplication.shared.open(url, options: [:]) { done in call.resolve(["completed": done]) }
+        }
     }
 }

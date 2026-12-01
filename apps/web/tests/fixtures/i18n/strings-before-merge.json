@@ -1052,7 +1052,7 @@
    "acc_leaderboard_hint": "Tên hiển thị, số buổi chơi và điểm vòng tròn của bạn sẽ xuất hiện trên bảng xếp hạng công khai.",
    "acc_download": "Tải dữ liệu của tôi",
    "acc_delete": "Xoá tài khoản",
-   "acc_delete_confirm": "Xoá tài khoản? Bạn sẽ bị đăng xuất khỏi mọi thiết bị. Hồ sơ thanh toán vẫn được CLB lưu theo quy định pháp luật. Gói thành viên tự động gia hạn sẽ tiếp tục gia hạn cho đến khi bạn hoặc CLB huỷ, nên hãy huỷ trước trong mục Gói thành viên.",
+   "acc_delete_confirm": "Xoá tài khoản? Bạn sẽ bị đăng xuất khỏi mọi thiết bị. Hồ sơ thanh toán vẫn được CLB lưu theo quy định pháp luật. Gói thành viên tự động gia hạn sẽ tiếp tục gia hạn cho đến khi bạn hoặc CLB huỷ, nên hãy huỷ trước trong mục Thành viên.",
    "acc_delete_type": "Gõ DELETE để xác nhận",
    "acc_devices": "Thiết bị đã đăng nhập",
    "acc_devices_hint": "Mất điện thoại? Đăng xuất khỏi mọi nơi rồi đăng nhập lại tại đây.",

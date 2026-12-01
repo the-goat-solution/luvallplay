@@ -224,7 +224,7 @@ export const vi: Messages<AppKey> = {
   acc_download: "Tải dữ liệu của tôi",
   acc_download_hint: "Mọi thông tin CLB lưu theo tài khoản của bạn, trong một tệp.",
   acc_delete: "Xoá tài khoản",
-  acc_delete_confirm: "Xoá tài khoản? Bạn sẽ bị đăng xuất khỏi mọi thiết bị. Hồ sơ thanh toán vẫn được CLB lưu theo quy định pháp luật. Gói thành viên tự động gia hạn sẽ tiếp tục gia hạn cho đến khi bạn hoặc CLB huỷ, nên hãy huỷ trước trong mục Gói thành viên.",
+  acc_delete_confirm: "Xoá tài khoản? Bạn sẽ bị đăng xuất khỏi mọi thiết bị. Hồ sơ thanh toán vẫn được CLB lưu theo quy định pháp luật. Gói thành viên tự động gia hạn sẽ tiếp tục gia hạn cho đến khi bạn hoặc CLB huỷ, nên hãy huỷ trước trong mục Thành viên.",
   acc_delete_yes: "Có, xoá tài khoản của tôi",
   acc_delete_last_owner: "Bạn là chủ duy nhất của câu lạc bộ. Hãy chỉ định người khác làm chủ trong Admin → People → Admins trước khi xoá tài khoản.",
   ca_title: "Ứng dụng đã kết nối",

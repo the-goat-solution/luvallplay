@@ -236,7 +236,7 @@ const vi: Messages = {
     whatTitle: "Điều gì xảy ra",
     what: [
       "Hồ sơ và đăng nhập của bạn bị xoá, và mọi thiết bị đều bị đăng xuất.",
-      "Gói thành viên tự động gia hạn vẫn tiếp tục gia hạn cho đến khi bạn hoặc câu lạc bộ huỷ. Hãy huỷ trước trong mục Gói thành viên. Hồ sơ thanh toán vẫn ở lại câu lạc bộ, vì câu lạc bộ có nghĩa vụ lưu giữ.",
+      "Gói thành viên tự động gia hạn vẫn tiếp tục gia hạn cho đến khi bạn hoặc câu lạc bộ huỷ. Hãy huỷ trước trong mục Thành viên. Hồ sơ thanh toán vẫn ở lại câu lạc bộ, vì câu lạc bộ có nghĩa vụ lưu giữ.",
       "Nếu bạn là chủ duy nhất của một câu lạc bộ, hãy bàn giao câu lạc bộ trước. Chúng tôi chưa thể xoá tài khoản cho đến lúc đó.",
       "Không thể hoàn tác. Muốn dùng lại Luvallplay, bạn sẽ tạo tài khoản mới.",
     ],

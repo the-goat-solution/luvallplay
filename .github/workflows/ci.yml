@@ -80,7 +80,7 @@ jobs:
             versity/versitygw:v1.11.0 \
             --access "$S3_TEST_ACCESS_KEY_ID" --secret "$S3_TEST_SECRET_ACCESS_KEY" --port :9000 posix /data
           # Any HTTP answer means it is up (an unsigned request gets a 403).
-          for i in $(seq 1 30); do
+          for _ in $(seq 1 30); do
             curl -s -o /dev/null http://127.0.0.1:9000/ && exit 0
             sleep 1
           done
@@ -448,6 +448,8 @@ jobs:
       - name: Simulator build (no signing)
         working-directory: apps/native/ios/App
         run: |
+          # $(inherited) is Xcode's, not the shell's: kept literal on purpose.
+          # shellcheck disable=SC2016
           xcodebuild -project App.xcodeproj -scheme App -configuration Debug \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO \

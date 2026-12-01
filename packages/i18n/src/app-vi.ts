@@ -596,4 +596,18 @@ export const vi: Messages<AppKey> = {
   admin_send_code: "Gửi mã cho tôi",
   admin_confirm: "Xác nhận và mở",
   admin_forbidden: "Bạn không còn mở được trang quản trị của câu lạc bộ này. Hãy hỏi chủ câu lạc bộ nếu đây là nhầm lẫn.",
+  // Báo cáo và chặn ngoài Cộng đồng (U7). Bản nháp đầu tiên: cần người bản ngữ xem lại trước khi phát hành.
+  sf_more: "Thêm thao tác",
+  sf_report_note: "Báo cáo ghi chú này",
+  sf_report_pair: "Báo cáo tên cặp “{name}”",
+  sf_report_pair_title: "Báo cáo tên cặp này",
+  sf_report_photo: "Báo cáo ảnh của {name}",
+  sf_block: "Chặn {name}",
+  sf_unblock: "Bỏ chặn {name}",
+  sf_block_title: "Chặn {name}?",
+  sf_block_body: "Bạn sẽ không thấy ghi chú thách đấu, tên cặp hay ảnh của họ trong câu lạc bộ này. Họ không được báo. Bạn có thể bỏ chặn từ thẻ của họ trên Bảng xếp hạng.",
+  sf_block_confirm: "Chặn",
+  sf_blocked_done: "Đã chặn {name}.",
+  sf_unblocked_done: "Đã bỏ chặn {name}.",
+  sf_failed: "Chưa thực hiện được. Hãy thử lại.",
 };

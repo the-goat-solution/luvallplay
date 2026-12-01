@@ -24,6 +24,10 @@ import {
   type JerseyRegistration,
 } from "@/lib/jersey-db";
 import { clubLocale } from "@/lib/club-brand";
+import { adminText } from "@/lib/admin-lang";
+import type { AdminKey } from "@luvallplay/i18n/admin";
+
+type T = Awaited<ReturnType<typeof adminText>>["t"];
 
 export const dynamic = "force-dynamic";
 
@@ -34,8 +38,9 @@ function back(param: "toast" | "toastError", message: string): never {
 async function markPaid(id: number) {
   "use server";
   await requireAdminActor("/admin/jersey");
+  const { t } = await adminText();
   const reg = await getJerseyRegistration(id);
-  if (!reg || !(await markJerseyPaid(id, null))) back("toastError", "That registration can't be marked paid.");
+  if (!reg || !(await markJerseyPaid(id, null))) back("toastError", t("jx_err_mark_paid"));
   try {
     await sendJerseyPaidEmail({
       to: reg.email,
@@ -49,7 +54,7 @@ async function markPaid(id: number) {
     console.error("Jersey paid email failed", err);
   }
   revalidatePath("/admin/jersey");
-  back("toast", `${reg.firstName} ${reg.lastName} marked as paid.`);
+  back("toast", t("jx_done_paid", { name: `${reg.firstName} ${reg.lastName}` }));
 }
 
 async function markUnpaid(id: number) {
@@ -57,8 +62,9 @@ async function markUnpaid(id: number) {
   await requireAdminActor("/admin/jersey");
   const ok = await markJerseyUnpaid(id);
   revalidatePath("/admin/jersey");
-  if (!ok) back("toastError", "Payments matched from the bank can't be undone here — unmatch the bank line first.");
-  back("toast", "Marked as awaiting payment.");
+  const { t } = await adminText();
+  if (!ok) back("toastError", t("jx_err_unpaid"));
+  back("toast", t("jx_done_unpaid"));
 }
 
 async function setStatus(id: number, status: "cancelled" | "released") {
@@ -66,7 +72,8 @@ async function setStatus(id: number, status: "cancelled" | "released") {
   await requireAdminActor("/admin/jersey");
   await setJerseyStatus(id, status);
   revalidatePath("/admin/jersey");
-  back("toast", status === "cancelled" ? "Registration cancelled." : "Spot released.");
+  const { t } = await adminText();
+  back("toast", t(status === "cancelled" ? "jx_done_cancelled" : "jx_done_released"));
 }
 
 const nzFull = (d: Date) =>
@@ -81,11 +88,19 @@ const btn = { padding: "3px 8px", borderRadius: 6, border: "1px solid #ccc", bac
 const btnPrimary = { ...btn, border: "1px solid var(--primary, #1a2a4a)", background: "var(--primary, #1a2a4a)", color: "var(--on-primary, #fff)" } as const;
 const cell = { padding: "6px 8px", verticalAlign: "top" } as const;
 
-const STATUS_STYLE: Record<string, { bg: string; fg: string; label: string }> = {
-  paid: { bg: "#e3f4e8", fg: "#1a7a3c", label: "Paid" },
-  pending: { bg: "#fff4e5", fg: "#8a4b00", label: "Awaiting payment" },
-  released: { bg: "#eee", fg: "#666", label: "Released (expired)" },
-  cancelled: { bg: "#eee", fg: "#666", label: "Cancelled" },
+const STATUS_STYLE: Record<string, { bg: string; fg: string; label: AdminKey }> = {
+  paid: { bg: "#e3f4e8", fg: "#1a7a3c", label: "jx_st_paid" },
+  pending: { bg: "#fff4e5", fg: "#8a4b00", label: "jx_st_pending" },
+  released: { bg: "#eee", fg: "#666", label: "jx_st_released" },
+  cancelled: { bg: "#eee", fg: "#666", label: "jx_st_cancelled" },
+};
+
+const FLAG_KEY: Record<string, AdminKey> = {
+  same_ip: "jx_flag_same_ip",
+  same_device: "jx_flag_same_device",
+  same_phone: "jx_flag_same_phone",
+  same_name: "jx_flag_same_name",
+  underpaid: "jx_flag_underpaid",
 };
 
 function Stat({ label, value }: { label: string; value: string }) {
@@ -97,9 +112,9 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
-function Row({ r }: { r: JerseyRegistration }) {
+function Row({ r, t }: { r: JerseyRegistration; t: T }) {
   const free = r.paidBy === "free";
-  const st = free ? { bg: "#e8f0fb", fg: "#1f4f8f", label: "Free" } : STATUS_STYLE[r.status];
+  const st = free ? { bg: "#e8f0fb", fg: "#1f4f8f", label: t("jx_free") } : { ...STATUS_STYLE[r.status], label: t(STATUS_STYLE[r.status].label) };
   const live = r.status === "pending" || r.status === "paid";
   return (
     <tr style={{ borderBottom: "1px solid #eee", opacity: live ? 1 : 0.6 }}>
@@ -113,56 +128,56 @@ function Row({ r }: { r: JerseyRegistration }) {
         {r.printName ? <div style={{ fontSize: 12, color: "#666" }}>{r.printName}{r.printNumber !== null ? ` #${r.printNumber}` : r.printCountry ? ` · ${r.printCountry}` : ""}</div> : null}
       </td>
       <td style={cell}>
-        {free ? "Free" : formatDollars(r.priceCents)}
-        {r.earlyBird ? <div style={{ fontSize: 12, color: "#9e6d1f" }}>Early bird</div> : null}
+        {free ? t("jx_free") : formatDollars(r.priceCents)}
+        {r.earlyBird ? <div style={{ fontSize: 12, color: "#9e6d1f" }}>{t("jx_early_bird")}</div> : null}
       </td>
       <td style={cell}>
         <span style={{ background: st.bg, color: st.fg, fontSize: 12, fontWeight: 600, padding: "2px 8px", borderRadius: 999, whiteSpace: "nowrap" }}>
           {st.label}
         </span>
         {free ? (
-          <div style={{ fontSize: 12, color: "#666" }}>No payment needed · {nz(r.paidAt)}</div>
+          <div style={{ fontSize: 12, color: "#666" }}>{t("jx_no_payment")} · {nz(r.paidAt)}</div>
         ) : r.status === "paid" ? (
           <div style={{ fontSize: 12, color: "#666" }}>
-            {r.paidCents !== null ? formatDollars(r.paidCents) : ""} · {r.paidBy === "auto" ? "bank match" : "by admin"} · {nz(r.paidAt)}
+            {r.paidCents !== null ? formatDollars(r.paidCents) : ""} · {r.paidBy === "auto" ? t("jx_bank_match") : t("jx_by_admin")} · {nz(r.paidAt)}
           </div>
         ) : r.status === "pending" && r.expiresAt ? (
-          <div style={{ fontSize: 12, color: "#666" }}>Hold until {nz(r.expiresAt)}</div>
+          <div style={{ fontSize: 12, color: "#666" }}>{t("jx_hold_until", { when: nz(r.expiresAt) })}</div>
         ) : null}
       </td>
       <td style={{ ...cell, fontSize: 12, color: "#b45309" }}>
         {r.flags.map((f) => (
-          <div key={f}>⚠ {FLAG_LABEL[f] ?? f}</div>
+          <div key={f}>⚠ {FLAG_KEY[f] ? t(FLAG_KEY[f]) : (FLAG_LABEL[f] ?? f)}</div>
         ))}
       </td>
       <td style={cell}>{nz(r.createdAt)}</td>
       <td style={{ ...cell, whiteSpace: "nowrap" }}>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
           <AdminLink href={`/admin/jersey/${r.id}`} style={{ ...btn, textDecoration: "none", display: "inline-block" }}>
-            Edit
+            {t("common_edit")}
           </AdminLink>
           {r.status === "pending" || r.status === "released" ? (
             <form action={markPaid.bind(null, r.id)}>
-              <SubmitButton loadingText="Saving…" style={btnPrimary} confirmMessage={`Mark ${r.firstName} ${r.lastName} as paid and email them?`}>
-                Mark paid
+              <SubmitButton loadingText={t("common_saving")} style={btnPrimary} confirmMessage={t("jx_confirm_paid", { name: `${r.firstName} ${r.lastName}` })}>
+                {t("jx_mark_paid")}
               </SubmitButton>
             </form>
           ) : null}
           {r.status === "paid" && !free ? (
             <form action={markUnpaid.bind(null, r.id)}>
-              <SubmitButton loadingText="Saving…" style={btn} confirmMessage={`Mark ${r.firstName} ${r.lastName} as NOT paid?`}>
-                Undo paid
+              <SubmitButton loadingText={t("common_saving")} style={btn} confirmMessage={t("jx_confirm_unpaid", { name: `${r.firstName} ${r.lastName}` })}>
+                {t("jx_undo_paid")}
               </SubmitButton>
             </form>
           ) : null}
           {r.status === "pending" ? (
             <form action={setStatus.bind(null, r.id, "released")}>
-              <SubmitButton loadingText="Saving…" style={btn} confirmMessage="Release this spot now?">Release</SubmitButton>
+              <SubmitButton loadingText={t("common_saving")} style={btn} confirmMessage={t("jx_confirm_release")}>{t("jx_release")}</SubmitButton>
             </form>
           ) : null}
           {r.status === "pending" || r.status === "released" || free ? (
             <form action={setStatus.bind(null, r.id, "cancelled")}>
-              <SubmitButton loadingText="Saving…" style={btn} confirmMessage={`Cancel ${r.firstName}'s registration?`}>Cancel</SubmitButton>
+              <SubmitButton loadingText={t("common_saving")} style={btn} confirmMessage={t("jx_confirm_cancel", { name: r.firstName })}>{t("common_cancel")}</SubmitButton>
             </form>
           ) : null}
         </div>
@@ -172,6 +187,7 @@ function Row({ r }: { r: JerseyRegistration }) {
 }
 
 export default async function JerseyAdminPage() {
+  const { t } = await adminText();
   const hasDb = Boolean(process.env.POSTGRES_URL);
   const regs = hasDb ? await listJerseyRegistrations() : [];
   const live = regs.filter((r) => r.status === "pending" || r.status === "paid");
@@ -186,26 +202,25 @@ export default async function JerseyAdminPage() {
 
   return (
     <div className={adminStyles.page}>
-      <h1 className={adminStyles.title}>Jersey registrations</h1>
+      <h1 className={adminStyles.title}>{t("jx_title")}</h1>
       <p className={adminStyles.subtitle}>
-        Opens {nzFull(jerseyOpensAt())}; closes {nzFull(jerseyClosesAt())}.
-        Bank payments carrying a registration&apos;s 5-digit code are marked paid automatically; mark the rest paid by hand.
+        {t("jx_subtitle", { opens: nzFull(jerseyOpensAt()), closes: nzFull(jerseyClosesAt()) })}
       </p>
 
       {!hasDb ? (
-        <p>Database is not configured.</p>
+        <p>{t("play_no_db")}</p>
       ) : (
         <>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 16 }}>
-            <Stat label="Registered" value={String(live.length)} />
-            <Stat label="Early birds" value={`${early} / ${EARLY_BIRD_LIMIT}`} />
-            <Stat label="Paid" value={`${paid.length} (${formatDollars(received)})`} />
-            <Stat label="Free" value={String(free.length)} />
-            <Stat label="Awaiting" value={`${pending.length} (${formatDollars(outstanding)})`} />
-            <Stat label="Flagged" value={String(flagged)} />
+            <Stat label={t("jx_stat_registered")} value={String(live.length)} />
+            <Stat label={t("jx_stat_early")} value={`${early} / ${EARLY_BIRD_LIMIT}`} />
+            <Stat label={t("jx_st_paid")} value={`${paid.length} (${formatDollars(received)})`} />
+            <Stat label={t("jx_free")} value={String(free.length)} />
+            <Stat label={t("jx_stat_awaiting")} value={`${pending.length} (${formatDollars(outstanding)})`} />
+            <Stat label={t("jx_stat_flagged")} value={String(flagged)} />
           </div>
           <div style={{ fontSize: 13, color: "#555", marginBottom: 16 }}>
-            Sizes:{" "}
+            {t("jx_sizes")}{" "}
             {JERSEY_SIZES.map((s) => `${s} ${live.filter((r) => r.size === s).length}`).join(" · ")}
           </div>
           <div style={{ marginBottom: 16, display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
@@ -213,7 +228,7 @@ export default async function JerseyAdminPage() {
               href="/admin/jersey/new"
               style={{ padding: "7px 14px", borderRadius: 7, border: "1px solid var(--primary, #1a2a4a)", background: "var(--primary, #1a2a4a)", color: "var(--on-primary, #fff)", fontSize: 13, fontWeight: 600, textDecoration: "none", display: "inline-block" }}
             >
-              + Add registration
+              {t("jx_add")}
             </AdminLink>
             <JerseyExport />
           </div>
@@ -222,16 +237,16 @@ export default async function JerseyAdminPage() {
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
               <thead>
                 <tr style={{ textAlign: "left", borderBottom: "2px solid #ddd" }}>
-                  {["Code", "Person", "Size", "Price", "Status", "Flags", "Registered", ""].map((h) => (
-                    <th key={h} style={{ padding: "6px 8px" }}>{h}</th>
+                  {[t("jx_col_code"), t("jx_col_person"), t("jx_col_size"), t("jx_col_price"), t("ch_col_status"), t("jx_col_flags"), t("jx_col_registered"), ""].map((h, i) => (
+                    <th key={i} style={{ padding: "6px 8px" }}>{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {regs.length === 0 ? (
-                  <tr><td colSpan={8} style={{ padding: "10px 8px", color: "#888" }}>No registrations yet.</td></tr>
+                  <tr><td colSpan={8} style={{ padding: "10px 8px", color: "#888" }}>{t("jx_none")}</td></tr>
                 ) : (
-                  regs.map((r) => <Row key={r.id} r={r} />)
+                  regs.map((r) => <Row key={r.id} r={r} t={t} />)
                 )}
               </tbody>
             </table>

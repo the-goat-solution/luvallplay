@@ -38,3 +38,39 @@ export async function adminTheme(): Promise<AdminTheme> {
   });
   return adminThemeOf(stored?.theme, slug);
 }
+
+/** The tokens the sign-in page's stylesheet (components/profile/profile.module.css) reads, taken from the club's theme. */
+export type LoginTheme = {
+  vars: Record<"--navy-dark" | "--navy-mid" | "--navy" | "--cream" | "--bronze-light", string>;
+  /** The browser bar colour (the page's dark background). */
+  themeColor: string;
+  logoUrl: string | null;
+};
+
+/**
+ * A stored theme as the sign-in page's colours (W7 7.6). Three Wolves' own
+ * theme maps onto the navy, cream and bronze the page has always used; another
+ * club's scheme gives its own. Pure.
+ */
+export function loginThemeOf(stored: unknown, slug: string): LoginTheme {
+  const theme = resolveClubTheme(stored, slug);
+  const dark = theme.light["primary-strong"] ?? theme.light.primary;
+  return {
+    vars: {
+      "--navy-dark": dark,
+      "--navy-mid": theme.dark.primary,
+      "--navy": theme.light.primary,
+      "--cream": theme.light.surface,
+      "--bronze-light": theme.dark.accent,
+    },
+    themeColor: dark,
+    logoUrl: theme.logoUrl,
+  };
+}
+
+/** This deployment's club's sign-in look. Never throws, like adminTheme. */
+export async function loginTheme(): Promise<LoginTheme> {
+  const slug = defaultTenantSlug();
+  const stored = await getClubPresentation(slug).catch(() => null);
+  return loginThemeOf(stored?.theme, slug);
+}

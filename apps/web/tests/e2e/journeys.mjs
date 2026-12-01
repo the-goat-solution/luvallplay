@@ -2280,7 +2280,7 @@ describe("S · modules", () => {
         for (const dep of [...neededBy(id), id]) await set(dep, false);
         for (const [prefix, status, body] of await routes(id)) {
           assert.equal(status, 404, `${id} off: ${prefix} is still served`);
-          assert.ok(prefix.startsWith("/api/") ? body === '{"error":"not_found"}' : body.includes("This page isn't available."), `${id} off: ${prefix} isn't stopped by the switch (${body.slice(0, 80)})`);
+          assert.ok(prefix.startsWith("/api/") ? body === '{"error":"not_found"}' : body.includes("This page isn't available.") || (prefix.startsWith("/admin") && body.includes("Page not found")), `${id} off: ${prefix} isn't stopped by the switch (${body.slice(0, 80)})`);
         }
         for (const [eid, status, code] of await endpoints(id)) assert.deepEqual([status, code], [404, "module_off"], `${id} off: ${eid}`);
         const menuOff = await adminMenu();

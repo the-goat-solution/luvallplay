@@ -48,7 +48,7 @@ function sourceFiles(dir: string, out: string[] = []): string[] {
 
 // Ratchet: admin screens (.tsx) that don't read the admin namespace yet.
 // Lower this number when you translate a screen; it must never go up.
-const UNTRANSLATED_MAX = 23;
+const UNTRANSLATED_MAX = 0;
 
 test("ratchet: admin screens still written in inline English only go down", () => {
   const left = [join(WEB, "app/admin"), join(WEB, "components/admin")]
@@ -129,4 +129,27 @@ test("every audit code in lib/admin-audit-labels.ts has an English and a Vietnam
     }
   }
   assert.deepEqual(missing, []);
+});
+
+test("U8 7.1: the 403 and 404 pages are the admin's own: in the frame, translated, with no club name typed in", () => {
+  const proxy = readFileSync(join(WEB, "proxy.ts"), "utf8");
+  assert.doesNotMatch(proxy, /No admin access|My Three Wolves|#0e2c3f/i, "no inline admin 403 page in the proxy");
+  assert.match(proxy, /rewrite\(new URL\("\/admin\/not-found"/, "a module-off admin page gets the admin 404");
+  assert.match(proxy, /rewrite\(new URL\("\/admin\/forbidden"/);
+  for (const f of ["app/admin/(console)/forbidden/page.tsx", "app/admin/(console)/not-found.tsx"]) {
+    const src = readFileSync(join(WEB, f), "utf8");
+    assert.match(src, /@luvallplay\/i18n\/admin|lib\/admin-lang/, `${f} reads the admin namespace`);
+    assert.doesNotMatch(src, /Three Wolves/i, f);
+  }
+  assert.ok(statSync(join(WEB, "app/admin/(console)/[...missing]/page.tsx")).isFile(), "an unknown /admin address gets the admin 404");
+  for (const k of ["err403_title", "err403_body", "err404_title", "err404_body", "err_back_to_today"] as const) {
+    assert.notEqual(at("vi", k, { where: "x" }), at("en", k, { where: "x" }), `${k} is translated`);
+  }
+  assert.doesNotMatch(at("vi", "err403_body", { where: "x" }), /People|Admins|Admin →/, "no English path in the Vietnamese");
+});
+
+test("U8 fix: a module-off admin page is a 404 by status, and the 403 page leads to the profile", () => {
+  const proxy = readFileSync(join(WEB, "proxy.ts"), "utf8");
+  assert.match(proxy, /rewrite\(new URL\("\/admin\/not-found", request\.url\), \{ status: 404 \}\)/);
+  assert.match(readFileSync(join(WEB, "app/admin/(console)/forbidden/page.tsx"), "utf8"), /href="\/profile"/);
 });

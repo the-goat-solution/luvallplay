@@ -76,6 +76,13 @@ const MENU_BEFORE_A1 = [
     items: [
       { href: "/admin/photos", label: "Photos", badge: "photos" },
       { href: "/admin/people/admins", label: "Admins" },
+      { href: "/admin/audit", label: "Audit log" },
+    ],
+  },
+  // U8 (W7 7.2): the pages that aren't the club's own moved out of "Club" into a "Platform" group.
+  {
+    label: "Platform",
+    items: [
       { href: "/admin/platform/admins", label: "Platform staff" },
       { href: "/admin/setup", label: "System check", match: ["/admin/device-check"] },
     ],
@@ -134,7 +141,7 @@ test("Moderation: its deadlines job, the club's queue under People with its Toda
   ]);
   assert.equal(blockedByModule("/admin/moderation", without), "moderation", "the club's queue stops where Moderation is off");
   // The platform's queue: platform staff only, never switched off by one club's module (it covers every club).
-  assert.deepEqual(PLATFORM_CONSOLE_PAGES.find((p) => p.href === "/admin/platform/moderation"), { group: "Club", href: "/admin/platform/moderation", label: "Moderation (all clubs)", order: 50 });
+  assert.deepEqual(PLATFORM_CONSOLE_PAGES.find((p) => p.href === "/admin/platform/moderation"), { group: "Platform", href: "/admin/platform/moderation", label: "Moderation (all clubs)", order: 50 });
   assert.equal(routeOwner("/admin/platform/moderation"), "platform");
   assert.deepEqual(MODULES.find((x) => x.id === "social")?.admin, undefined);
 });
@@ -149,7 +156,7 @@ test("registry agreement: each menu page, badge and Today line is served by the 
   // A club with only the core sees §6.2.3's short menu and nothing on Today from a module.
   const coreOnly = new Set(MODULES.filter((m) => m.core).map((m) => m.id as string));
   const menu = adminMenu(MODULES, [], (i) => !blockedByModule(i.href, coreOnly)).flatMap((g) => g.items.map((i) => i.label));
-  assert.deepEqual(menu, ["Today", "Play days", "Players", "Inbox", "Pricing & settings", "Admins"]);
+  assert.deepEqual(menu, ["Today", "Play days", "Players", "Inbox", "Pricing & settings", "Admins", "Audit log"]);
   assert.deepEqual(ATTENTION.filter((a) => !blockedByModule(a.href, coreOnly)).map((a) => a.key), ["inbox", "checkins"]);
 });
 
@@ -281,4 +288,18 @@ test("defineModule and validateRegistry reject bad manifests", () => {
   has(/^requires loop/);
   has(/free can be on in free but requires paid/);
   has(/core module k can't require payments/);
+});
+
+test("U8 7.2: the Platform group is for platform admins only, and each role sees one Moderation entry", async () => {
+  const { menuShows } = await import("../lib/admin-menu.ts");
+  const { navGroups } = await import("../components/admin/nav-registry.ts");
+  type A = { role: "owner" | "admin" | "coach" | null; platformAdmin: boolean };
+  const labels = (a: A) => navGroups((i) => menuShows(a, i)).flatMap((g) => g.items.filter((i) => /moderation/i.test(i.href)).map((i) => [g.label, i.label]));
+  const platformGroup = (a: A) => navGroups((i) => menuShows(a, i)).find((g) => g.label === "Platform")?.items.map((i) => i.label);
+  assert.equal(platformGroup({ role: "owner", platformAdmin: false }), undefined, "an owner has no Platform group");
+  assert.equal(platformGroup({ role: "admin", platformAdmin: false }), undefined);
+  assert.deepEqual(platformGroup({ role: null, platformAdmin: true }), ["Platform staff", "System check", "Moderation (all clubs)"]);
+  assert.deepEqual(labels({ role: "owner", platformAdmin: false }), [["People", "Moderation"]]);
+  assert.deepEqual(labels({ role: null, platformAdmin: true }), [["Platform", "Moderation (all clubs)"]], "platform staff: one Moderation entry");
+  assert.equal(menuShows(null, { href: "/admin", module: "home" }), false);
 });

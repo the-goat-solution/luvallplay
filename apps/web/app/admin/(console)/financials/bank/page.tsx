@@ -49,6 +49,25 @@ import {
 } from "@/lib/bank-db";
 import { getStripeBalanceCents } from "@/lib/finance-stripe";
 import { clubRoundAmount } from "@/lib/club-brand";
+import { adminText } from "@/lib/admin-lang";
+import { admin, at, type AdminKey } from "@luvallplay/i18n/admin";
+
+type T = Awaited<ReturnType<typeof adminText>>["t"];
+
+// A match reason is stored in English (data, like the automatic reasons: lib/bank-db.ts) and worded in the
+// admin's language only when shown.
+function matchReasonText(t: T, reason: string | null): string {
+  if (!reason) return "";
+  if (reason === at("en", "bank_reason_by_hand")) return t("bank_reason_by_hand");
+  const n = /^Matched to (\d+) entr(?:y|ies) by hand$/.exec(reason);
+  return n ? t(Number(n[1]) === 1 ? "bank_reason_n_one" : "bank_reason_n_many", { n: Number(n[1]) }) : reason;
+}
+
+// The ledger's category and payment-method names, and the bank line statuses, in the admin's language
+// (the English words in lib/finance.ts and lib/bank-db.ts stay the fallback for anything not listed).
+const catName = (t: T, v: string) => (`fin_cat_${v}` in admin.en ? t(`fin_cat_${v}` as AdminKey) : categoryLabel(v));
+const methName = (t: T, v: string | null | undefined) => (v && `fin_method_${v}` in admin.en ? t(`fin_method_${v}` as AdminKey) : methodLabel(v));
+const statusName = (t: T, s: string) => (`bank_status_${s}` in admin.en ? t(`bank_status_${s}` as AdminKey) : (BANK_STATUS_LABELS[s as BankStatus] ?? s));
 
 export const dynamic = "force-dynamic";
 
@@ -65,35 +84,37 @@ function back(params: Record<string, string>, tab: BankTab = "reconcile"): never
 async function saveOpening(formData: FormData) {
   "use server";
   await requireFreshAdminActor("/admin/financials/bank", "bank.opening_saved");
+  const { t } = await adminText();
   const date = String(formData.get("date") ?? "");
   const bank = parseMoneyToCents(String(formData.get("bank") ?? ""));
   const cash = parseMoneyToCents(String(formData.get("cash") ?? "0") || "0");
-  if (!isDateKey(date)) back({ financeError: "Please enter the opening date." }, "setup");
-  if (bank === null) back({ financeError: "Please enter the bank balance, like 1520.35." }, "setup");
-  if (cash === null || cash < 0) back({ financeError: `Cash on hand must be ${clubRoundAmount(0)} or more.` }, "setup");
+  if (!isDateKey(date)) back({ financeError: t("bank_err_opening_date") }, "setup");
+  if (bank === null) back({ financeError: t("bank_err_opening_bank") }, "setup");
+  if (cash === null || cash < 0) back({ financeError: t("bank_err_opening_cash", { zero: clubRoundAmount(0) }) }, "setup");
   await setOpeningBalances({ date, bankCents: bank, cashCents: cash });
   revalidatePath(PAGE);
-  back({ notice: "Opening balances saved." }, "setup");
+  back({ notice: t("bank_done_opening") }, "setup");
 }
 
 async function importCsv(formData: FormData) {
   "use server";
   await requireFreshAdminActor("/admin/financials/bank", "bank.csv_imported");
+  const { t } = await adminText();
   const file = formData.get("statement");
-  if (!(file instanceof File) || file.size === 0) back({ financeError: "Choose a CSV file to import." }, "setup");
-  if (file.size > 3 * 1024 * 1024) back({ financeError: "That file is too big for a statement (max 3 MB)." }, "setup");
+  if (!(file instanceof File) || file.size === 0) back({ financeError: t("bank_err_csv_choose") }, "setup");
+  if (file.size > 3 * 1024 * 1024) back({ financeError: t("bank_err_csv_big") }, "setup");
   let message: string;
   try {
     const rows = parseBankCsv(await file.text(), "ANZ (CSV import)");
     const { inserted, duplicates } = await insertBankTransactions("csv", rows);
     const matched = await autoMatchBankTransactions();
-    message = `Imported ${inserted} new line${inserted === 1 ? "" : "s"}${
-      duplicates ? ` (${duplicates} already here, skipped)` : ""
-    }; ${matched} reconciled automatically.`;
+    message = `${t(inserted === 1 ? "bank_imported_one" : "bank_imported_many", { n: inserted })}${
+      duplicates ? ` ${t("bank_imported_dupes", { n: duplicates })}` : ""
+    }; ${t("bank_imported_matched", { n: matched })}`;
   } catch (err) {
     const msg =
-      err instanceof CsvImportError ? err.message : err instanceof Error ? err.message : "Import failed";
-    back({ financeError: `CSV import failed: ${msg}` }, "setup");
+      err instanceof CsvImportError ? err.message : err instanceof Error ? err.message : t("bank_err_import_failed");
+    back({ financeError: t("bank_err_csv_failed", { error: msg }) }, "setup");
   }
   revalidatePath(PAGE);
   back({ notice: message }, "setup");
@@ -102,12 +123,13 @@ async function importCsv(formData: FormData) {
 async function syncBank() {
   "use server";
   await requireAdminActor("/admin/financials/bank");
+  const { t } = await adminText();
   let message: string;
   try {
     const r = await syncAkahu();
-    message = `Bank synced — ${r.inserted} new line${r.inserted === 1 ? "" : "s"}, ${r.matched} reconciled automatically.`;
+    message = t(r.inserted === 1 ? "bank_synced_one" : "bank_synced_many", { n: r.inserted, matched: r.matched });
   } catch (err) {
-    back({ financeError: `Bank sync failed: ${err instanceof Error ? err.message : "unknown error"}` }, "setup");
+    back({ financeError: t("bank_err_sync", { error: err instanceof Error ? err.message : t("bank_unknown_error") }) }, "setup");
   }
   revalidatePath(PAGE);
   back({ notice: message }, "setup");
@@ -118,26 +140,28 @@ async function runAutoMatch() {
   await requireAdminActor("/admin/financials/bank");
   const matched = await autoMatchBankTransactions();
   revalidatePath(PAGE);
-  back({ notice: matched ? `${matched} line${matched === 1 ? "" : "s"} reconciled automatically.` : "Nothing new to match automatically." });
+  const { t } = await adminText();
+  back({ notice: matched ? t(matched === 1 ? "bank_auto_one" : "bank_auto_many", { n: matched }) : t("bank_auto_none") });
 }
 
 async function reconcile(formData: FormData) {
   "use server";
   await requireAdminActor("/admin/financials/bank");
+  const { t } = await adminText();
   const id = Number(formData.get("id"));
   const choice = String(formData.get("choice") ?? "");
-  if (!Number.isSafeInteger(id) || id <= 0) back({ financeError: "That bank line no longer exists." });
+  if (!Number.isSafeInteger(id) || id <= 0) back({ financeError: t("bank_err_gone") });
   if (choice === "new") {
     redirect(`/admin/financials?fromBank=${id}`);
   }
   const entryId = choice.startsWith("entry:") ? Number(choice.slice(6)) : null;
   if (entryId === null && (!isBankStatus(choice) || choice === "matched" || choice === "unmatched")) {
-    back({ financeError: "Choose how to reconcile this line." });
+    back({ financeError: t("bank_err_choose") });
   }
   let error: string | null = null;
   try {
     if (entryId !== null) {
-      await matchBankLine(id, [entryId], { reason: "Matched by hand" });
+      await matchBankLine(id, [entryId], { reason: at("en", "bank_reason_by_hand") });
     } else {
       const line = await getBankTransaction(id);
       await setBankTransactionStatus(id, choice as ClassifyStatus);
@@ -151,7 +175,7 @@ async function reconcile(formData: FormData) {
   }
   if (error) back({ financeError: error });
   revalidatePath(PAGE);
-  back({ notice: "Reconciled." });
+  back({ notice: t("bank_done_reconciled") });
 }
 
 // Accepts a smart suggestion: one entry, several entries that add up, or a
@@ -159,6 +183,7 @@ async function reconcile(formData: FormData) {
 async function acceptSuggestion(formData: FormData) {
   "use server";
   await requireAdminActor("/admin/financials/bank");
+  const { t } = await adminText();
   const id = Number(formData.get("id"));
   const ruleId = Number(formData.get("ruleId"));
   const payoutId = String(formData.get("payoutId") ?? "");
@@ -179,31 +204,26 @@ async function acceptSuggestion(formData: FormData) {
   if (error) back({ financeError: error });
   revalidatePath(PAGE);
   back({
-    notice: ruleId
-      ? "Recorded using the bank rule."
-      : payoutId
-        ? "Marked as a Stripe payout."
-        : status
-          ? "Reconciled."
-          : "Matched.",
+    notice: t(ruleId ? "bank_done_rule" : payoutId ? "bank_done_payout" : status ? "bank_done_reconciled" : "bank_done_matched"),
   });
 }
 
 async function matchMany(formData: FormData) {
   "use server";
   await requireAdminActor("/admin/financials/bank");
+  const { t } = await adminText();
   const id = Number(formData.get("id"));
   const entryIds = formData.getAll("entryId").map(Number);
   const adjust = formData.get("adjust") === "1";
   const category = String(formData.get("adjustCategory") ?? "");
   const name = String(formData.get("adjustName") ?? "").trim().slice(0, 200);
   if (adjust && (!isFinanceCategory(category) || !name)) {
-    back({ financeError: "Choose a category and a name for the difference." });
+    back({ financeError: t("bank_err_adjust") });
   }
   let error: string | null = null;
   try {
     await matchBankLine(id, entryIds, {
-      reason: `Matched to ${entryIds.length} entr${entryIds.length === 1 ? "y" : "ies"} by hand`,
+      reason: at("en", entryIds.length === 1 ? "bank_reason_n_one" : "bank_reason_n_many", { n: entryIds.length }),
       adjustment: adjust ? { category, name } : null,
     });
   } catch (err) {
@@ -212,12 +232,13 @@ async function matchMany(formData: FormData) {
   }
   if (error) back({ financeError: error });
   revalidatePath(PAGE);
-  back({ notice: adjust ? "Matched, and the difference recorded in the ledger." : "Matched." });
+  back({ notice: t(adjust ? "bank_done_matched_diff" : "bank_done_matched") });
 }
 
 async function updateRule(formData: FormData) {
   "use server";
   await requireFreshAdminActor("/admin/financials/bank", "bank.rule_updated");
+  const { t } = await adminText();
   const id = Number(formData.get("ruleId"));
   const op = formData.get("op");
   if (Number.isSafeInteger(id) && id > 0) {
@@ -226,12 +247,7 @@ async function updateRule(formData: FormData) {
   }
   revalidatePath(PAGE);
   back({
-    notice:
-      op === "delete"
-        ? "Rule deleted."
-        : op === "auto-on"
-          ? "Rule will now be applied automatically."
-          : "Rule switched to suggestion only.",
+    notice: t(op === "delete" ? "bank_done_rule_deleted" : op === "auto-on" ? "bank_done_rule_auto" : "bank_done_rule_suggest"),
   }, "rules");
 }
 
@@ -241,16 +257,17 @@ async function unreconcile(formData: FormData) {
   const id = Number(formData.get("id"));
   if (Number.isSafeInteger(id) && id > 0) await setBankTransactionStatus(id, "unmatched");
   revalidatePath(PAGE);
-  back({ notice: "Moved back to “To reconcile”." }, "history");
+  const { t } = await adminText();
+  back({ notice: t("bank_done_unreconciled") }, "history");
 }
 
-function timeAgo(date: Date): string {
+function timeAgo(date: Date, t: T): string {
   const minutes = Math.round((Date.now() - date.getTime()) / 60000);
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 1) return t("fin_ago_now");
+  if (minutes < 60) return t("fin_ago_min", { n: minutes });
   const hours = Math.round(minutes / 60);
-  if (hours < 48) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
-  return `${Math.round(hours / 24)} days ago`;
+  if (hours < 48) return t(hours === 1 ? "fin_ago_hour_one" : "fin_ago_hour_many", { n: hours });
+  return t("fin_ago_day_many", { n: Math.round(hours / 24) });
 }
 
 function Money({ cents, signed }: { cents: number; signed?: boolean }) {
@@ -302,7 +319,9 @@ function SuggestionBox({
   suggestion,
   entryInfo,
   lineAmount,
+  t,
 }: {
+  t: T;
   lineId: number;
   suggestion: Suggestion;
   entryInfo: Map<number, { name: string; entryDate: string; amountCents: number; kind: string }>;
@@ -310,32 +329,32 @@ function SuggestionBox({
 }) {
   let title: string;
   if (suggestion.kind === "payout") {
-    title = `Stripe payout of ${formatCents(lineAmount)}`;
+    title = t("bank_sug_payout", { amount: formatCents(lineAmount) });
   } else if (suggestion.kind === "classify") {
-    title = `Mark as ${BANK_STATUS_LABELS[suggestion.status]}`;
+    title = t("bank_sug_mark", { status: statusName(t, suggestion.status) });
   } else if (suggestion.kind === "rule") {
     const r = suggestion.rule;
     title =
       r.action === "classify" && r.status
-        ? `Mark as ${BANK_STATUS_LABELS[r.status as BankStatus] ?? r.status}`
-        : `Record “${r.name}” · ${categoryLabel(r.category ?? "")} · ${formatCents(Math.abs(lineAmount))}`;
+        ? t("bank_sug_mark", { status: statusName(t, r.status) })
+        : t("bank_sug_record", { name: r.name ?? "", category: catName(t, r.category ?? ""), amount: formatCents(Math.abs(lineAmount)) });
   } else {
-    const names = suggestion.entryIds.map((id) => entryInfo.get(id)?.name ?? `entry #${id}`);
-    const shown = names.slice(0, 3).join(" + ") + (names.length > 3 ? ` + ${names.length - 3} more` : "");
-    title = names.length === 1 ? `Match “${names[0]}”` : `Match ${names.length} entries: ${shown}`;
+    const names = suggestion.entryIds.map((id) => entryInfo.get(id)?.name ?? t("bank_entry_n", { id }));
+    const shown = names.slice(0, 3).join(" + ") + (names.length > 3 ? ` + ${t("bank_n_more", { n: names.length - 3 })}` : "");
+    title = names.length === 1 ? t("bank_sug_match_one", { name: names[0] }) : t("bank_sug_match_many", { n: names.length, list: shown });
   }
   const confidence =
     suggestion.kind === "entries"
       ? suggestion.score >= 0.8
-        ? "High"
+        ? t("bank_conf_high")
         : suggestion.score >= 0.6
-          ? "Medium"
-          : "Low"
+          ? t("bank_conf_medium")
+          : t("bank_conf_low")
       : suggestion.kind === "payout"
-        ? "High"
+        ? t("bank_conf_high")
         : suggestion.kind === "classify"
-          ? "Low"
-          : "Rule";
+          ? t("bank_conf_low")
+          : t("bank_conf_rule");
   return (
     <form action={acceptSuggestion} className={styles.suggestion}>
       <input type="hidden" name="id" value={lineId} />
@@ -350,10 +369,10 @@ function SuggestionBox({
         suggestion.entryIds.map((id) => <input key={id} type="hidden" name="entryId" value={id} />)
       )}
       <span className={styles.confidence}>{confidence}</span>
-      <span className={styles.suggestionTitle}>Suggested: {title}</span>
+      <span className={styles.suggestionTitle}>{t("bank_suggested", { title })}</span>
       <span className={styles.reasons}>{suggestion.reasons.join(" · ")}</span>
-      <SubmitButton loadingText="Accepting…" className={styles.button}>
-        Accept
+      <SubmitButton loadingText={t("bank_accepting")} className={styles.button}>
+        {t("bank_accept")}
       </SubmitButton>
     </form>
   );
@@ -364,16 +383,18 @@ const CLASSIFY_FOR_DEBIT: ClassifyStatus[] = ["cash_withdrawal", "internal", "ig
 
 export default async function BankPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const { tab: tabParam } = await searchParams;
+  const { t } = await adminText();
+  const tr = t; // `t` is also the name of a bank line in the loops below
   const tab: BankTab = (["missing", "history", "rules", "setup"] as const).find((t) => t === tabParam) ?? "reconcile";
   const header = (
-    <PageHeader title="Bank" subtitle="What the club holds, and every bank line checked against the ledger (reconciling)." />
+    <PageHeader title={t("nav_bank")} subtitle={t("bank_subtitle")} />
   );
 
   if (!process.env.POSTGRES_URL) {
     return (
       <div className={styles.page}>
         {header}
-        <p>Database is not configured.</p>
+        <p>{t("play_no_db")}</p>
       </div>
     );
   }
@@ -409,12 +430,12 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
   const bankActual =
     funds.bankReported?.cents ?? funds.latestStatementBalance?.cents ?? funds.bankComputedCents;
   const bankNote = funds.bankReported
-    ? `${funds.bankReported.source} · ${timeAgo(new Date(funds.bankReported.asOf))}`
+    ? `${funds.bankReported.source} · ${timeAgo(new Date(funds.bankReported.asOf), t)}`
     : funds.latestStatementBalance
-      ? `Statement balance on ${formatDateKey(funds.latestStatementBalance.date)}`
+      ? t("bank_note_statement", { date: formatDateKey(funds.latestStatementBalance.date) })
       : funds.opening
-        ? "Opening balance + imported lines"
-        : "Set the opening balance on the Setup tab";
+        ? t("bank_note_opening_plus")
+        : t("bank_note_set_opening");
   const reportedForCheck = funds.bankReported?.cents ?? funds.latestStatementBalance?.cents ?? null;
   const difference =
     reportedForCheck !== null && funds.bankComputedCents !== null
@@ -432,32 +453,28 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
       {header}
 
       <div className={styles.fundsGrid}>
-        <FundCard label="Bank (ANZ)" cents={bankActual} note={bankNote} />
+        <FundCard label={t("bank_fund_bank")} cents={bankActual} note={bankNote} />
         <FundCard
-          label="Held by Stripe"
+          label={t("bank_fund_stripe")}
           cents={stripeBalance}
-          note={stripeConfigured ? "Available + pending, paid out to the bank automatically" : "Stripe not configured"}
+          note={stripeConfigured ? t("bank_fund_stripe_note") : t("bank_fund_stripe_off")}
         />
         <FundCard
-          label="Cash on hand"
+          label={t("bank_fund_cash")}
           cents={funds.cashOnHandCents}
-          note={funds.opening ? "Opening cash + cash in − cash out − banked" : "Set opening cash on the Setup tab"}
+          note={funds.opening ? t("bank_fund_cash_note") : t("bank_fund_cash_set")}
         />
-        <FundCard label="Total club funds" cents={total} note={`As of ${formatDateKey(today)}`} total />
+        <FundCard label={t("bank_fund_total")} cents={total} note={t("bank_as_of", { date: formatDateKey(today) })} total />
       </div>
 
       {funds.opening ? (
         difference === null ? null : difference === 0 ? (
           <div className={styles.checkOk}>
-            ✓ Balance check: opening balance + {funds.bankLines} imported bank lines = {formatCents(funds.bankComputedCents!)},
-            which matches the bank.
+            {t("bank_check_ok", { n: funds.bankLines, amount: formatCents(funds.bankComputedCents!) })}
           </div>
         ) : (
           <div className={styles.checkWarn}>
-            ⚠ Balance check: the bank reports {formatCents(reportedForCheck!)}, but the opening balance + imported lines
-            come to {formatCents(funds.bankComputedCents!)} — a difference of {formatCents(difference, { signed: true })}.
-            Usually that means bank lines are missing from the import (import a statement CSV covering the gap), pending
-            payments the feed hasn&apos;t settled yet, or a wrong opening balance.
+            {t("bank_check_warn", { reported: formatCents(reportedForCheck!), computed: formatCents(funds.bankComputedCents!), diff: formatCents(difference, { signed: true }) })}
           </div>
         )
       ) : null}
@@ -465,42 +482,42 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
       {funds.opening ? (
         <div className={funds.unreconciledLines ? styles.checkWarn : styles.checkOk}>
           {funds.unreconciledLines
-            ? `⚠ ${funds.unreconciledLines} of ${funds.bankLines} bank lines since ${formatDateKey(funds.opening.date)} still need reconciling (${formatCents(funds.unreconciledCents)} in total).`
-            : `✓ All ${funds.bankLines} bank lines since ${formatDateKey(funds.opening.date)} are reconciled.`}
+            ? t("bank_unreconciled", { n: funds.unreconciledLines, total: funds.bankLines, date: formatDateKey(funds.opening.date), amount: formatCents(funds.unreconciledCents) })
+            : t("bank_all_reconciled", { total: funds.bankLines, date: formatDateKey(funds.opening.date) })}
         </div>
       ) : null}
 
       {!funds.opening && tab !== "setup" ? (
         <Notice>
-          Start on the <a href={`${PAGE}?tab=setup`}>Setup</a> tab: enter the opening balances so the totals and reconciling have a starting point.
+          {t("bank_start_a")}<a href={`${PAGE}?tab=setup`}>{t("bank_tab_setup")}</a>{t("bank_start_b")}
         </Notice>
       ) : null}
 
       <Tabs
-        label="Bank"
+        label={t("nav_bank")}
         current={tab}
         items={[
-          { key: "reconcile", label: "To reconcile", href: PAGE, count: unmatched.length },
-          { key: "missing", label: "In the ledger, not in the bank", href: `${PAGE}?tab=missing`, count: missing.length },
-          { key: "history", label: "History", href: `${PAGE}?tab=history` },
-          { key: "rules", label: "Rules", href: `${PAGE}?tab=rules`, count: rules.length },
-          { key: "setup", label: "Setup", href: `${PAGE}?tab=setup` },
+          { key: "reconcile", label: t("bank_tab_reconcile"), href: PAGE, count: unmatched.length },
+          { key: "missing", label: t("bank_tab_missing"), href: `${PAGE}?tab=missing`, count: missing.length },
+          { key: "history", label: t("bank_tab_history"), href: `${PAGE}?tab=history` },
+          { key: "rules", label: t("bank_tab_rules"), href: `${PAGE}?tab=rules`, count: rules.length },
+          { key: "setup", label: t("bank_tab_setup"), href: `${PAGE}?tab=setup` },
         ]}
       />
 
       {tab === "setup" && (
       <>
       <h2 className={styles.sectionTitle}>
-        Opening balances
+        {t("bank_opening_title")}
         <span className={styles.sectionCount}>
           {funds.opening
-            ? `Set: ${formatCents(funds.opening.bankCents)} in the bank and ${formatCents(funds.opening.cashCents)} cash at the start of ${formatDateKey(funds.opening.date)}`
-            : "Not set yet — start here"}
+            ? t("bank_opening_set", { bank: formatCents(funds.opening.bankCents), cash: formatCents(funds.opening.cashCents), date: formatDateKey(funds.opening.date) })
+            : t("bank_opening_unset")}
         </span>
       </h2>
       <form action={saveOpening} className={`${styles.card} ${styles.inlineForm}`}>
         <label className={styles.field}>
-          <span className={styles.label}>Start date</span>
+          <span className={styles.label}>{t("bank_f_start")}</span>
           <input
             type="date"
             name="date"
@@ -510,7 +527,7 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
           />
         </label>
         <label className={styles.field}>
-          <span className={styles.label}>Bank balance at start of that day</span>
+          <span className={styles.label}>{t("bank_f_bank")}</span>
           <input
             name="bank"
             required
@@ -525,7 +542,7 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
           />
         </label>
         <label className={styles.field}>
-          <span className={styles.label}>Cash on hand at start of that day</span>
+          <span className={styles.label}>{t("bank_f_cash")}</span>
           <input
             name="cash"
             inputMode="decimal"
@@ -534,42 +551,41 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
             defaultValue={funds.opening ? centsToInputValue(funds.opening.cashCents) : ""}
           />
         </label>
-        <SubmitButton className={styles.buttonPrimary}>Save opening balances</SubmitButton>
+        <SubmitButton className={styles.buttonPrimary} loadingText={t("common_saving")}>{t("bank_save_opening")}</SubmitButton>
         <span className={styles.hint} style={{ flexBasis: "100%" }}>
-          Use the balance from your ANZ statement for the start of the financial year (1 April) or whenever you start
-          using this page. Reconciliation counts bank lines from this date on.
+          {t("bank_opening_hint")}
         </span>
       </form>
 
-      <h2 className={styles.sectionTitle}>Bank feed</h2>
+      <h2 className={styles.sectionTitle}>{t("bank_feed")}</h2>
       <div className={styles.setupGrid}>
         <section className={styles.setupCard}>
           <h3>
-            ANZ via Akahu{" "}
+            {t("bank_akahu")}{" "}
             <span className={`${styles.statusPill} ${akahuConfigured() ? styles.statusOn : ""}`}>
-              {akahuConfigured() ? "Connected" : "Not set up"}
+              {akahuConfigured() ? t("bank_connected") : t("bank_not_set_up")}
             </span>
           </h3>
           {akahuConfigured() ? (
             <>
               <span className={styles.hint}>
-                {akahuState?.lastFinishedAt ? `Last synced ${timeAgo(akahuState.lastFinishedAt)}` : "Not synced yet"}
-                {" · "}syncs nightly. Akahu refreshes from ANZ about once a day.
+                {akahuState?.lastFinishedAt ? t("bank_last_synced", { ago: timeAgo(akahuState.lastFinishedAt, t) }) : t("bank_not_synced")}
+                {" · "}{t("bank_syncs_nightly")}
               </span>
-              {akahuState?.lastError ? <span className={styles.hint}>Last error: {akahuState.lastError}</span> : null}
+              {akahuState?.lastError ? <span className={styles.hint}>{t("bank_last_error", { error: akahuState.lastError })}</span> : null}
               <form action={syncBank}>
-                <SubmitButton loadingText="Syncing…" className={styles.button}>
-                  Sync bank now
+                <SubmitButton loadingText={t("fin_syncing")} className={styles.button}>
+                  {t("bank_sync_now")}
                 </SubmitButton>
               </form>
             </>
           ) : (
             <>
-              <span className={styles.hint}>Brings ANZ bank lines in automatically every night. Free for the club&apos;s own accounts.</span>
-              <InfoDisclosure summary="Technical details">
+              <span className={styles.hint}>{t("bank_akahu_blurb")}</span>
+              <InfoDisclosure summary={t("bank_tech")}>
                 <p>
-                  Sign up at akahu.nz, connect the club&apos;s ANZ login and create a Personal App, then add <code>AKAHU_APP_TOKEN</code> and{" "}
-                  <code>AKAHU_USER_TOKEN</code> in Vercel. See the README.
+                  {t("bank_akahu_tech_a")} <code>AKAHU_APP_TOKEN</code> {t("bank_and")}{" "}
+                  <code>AKAHU_USER_TOKEN</code> {t("bank_akahu_tech_b")}
                 </p>
               </InfoDisclosure>
             </>
@@ -577,35 +593,33 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
         </section>
 
         <section className={styles.setupCard}>
-          <h3>Import ANZ statement (CSV)</h3>
+          <h3>{t("bank_csv_title")}</h3>
           <span className={styles.hint}>
-            ANZ Internet Banking → account → Export → CSV. Re-importing or overlapping the bank feed is safe: lines already
-            here are skipped.
+            {t("bank_csv_hint")}
           </span>
           <form action={importCsv} className={styles.inlineForm}>
             <input type="file" name="statement" accept=".csv,text/csv" required />
-            <SubmitButton loadingText="Importing…" className={styles.button}>
-              Import
+            <SubmitButton loadingText={t("bank_importing")} className={styles.button}>
+              {t("bank_import")}
             </SubmitButton>
           </form>
         </section>
 
         <section className={styles.setupCard}>
           <h3>
-            Inbound webhook{" "}
+            {t("bank_webhook")}{" "}
             <span className={`${styles.statusPill} ${process.env.BANK_WEBHOOK_SECRET ? styles.statusOn : ""}`}>
-              {process.env.BANK_WEBHOOK_SECRET ? "Ready" : "Not set up"}
+              {process.env.BANK_WEBHOOK_SECRET ? t("bank_ready") : t("bank_not_set_up")}
             </span>
           </h3>
           <span className={styles.hint}>
-            For bank data pushed to the club: Akahu webhooks (full apps), or any provider or automation posting JSON with
-            the secret as a Bearer token.
+            {t("bank_webhook_hint")}
           </span>
           <div className={styles.code}>POST {webhookUrl}</div>
           {!process.env.BANK_WEBHOOK_SECRET ? (
-            <InfoDisclosure summary="Technical details">
+            <InfoDisclosure summary={t("bank_tech")}>
               <p>
-                Set <code>BANK_WEBHOOK_SECRET</code> (a long random string) in Vercel to switch it on.
+                {t("bank_webhook_tech_a")} <code>BANK_WEBHOOK_SECRET</code> {t("bank_webhook_tech_b")}
               </p>
             </InfoDisclosure>
           ) : null}
@@ -618,14 +632,14 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
       {tab === "reconcile" && (
       <>
       <h2 className={styles.sectionTitle}>
-        To reconcile
+        {t("bank_tab_reconcile")}
         <span className={styles.sectionCount}>
-          {unmatched.length} bank line{unmatched.length === 1 ? "" : "s"}
-          {from ? ` since ${formatDateKey(from)}` : ""}
+          {t(unmatched.length === 1 ? "bank_lines_one" : "bank_lines_many", { n: unmatched.length })}
+          {from ? ` ${t("bank_since", { date: formatDateKey(from) })}` : ""}
         </span>
         <form action={runAutoMatch} style={{ marginLeft: "auto" }}>
-          <SubmitButton loadingText="Matching…" className={styles.buttonGhost}>
-            Auto-match again
+          <SubmitButton loadingText={t("matchmany_matching")} className={styles.buttonGhost}>
+            {t("bank_auto_again")}
           </SubmitButton>
         </form>
       </h2>
@@ -633,19 +647,17 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
         <table className={`${styles.table} ${styles.stackTable}`}>
           <thead>
             <tr>
-              <th>Date</th>
-              <th>Bank description</th>
-              <th className={styles.right}>Amount</th>
-              <th className={styles.right}>Reconcile as</th>
+              <th>{t("fin_sort_date")}</th>
+              <th>{t("bank_col_desc")}</th>
+              <th className={styles.right}>{t("fin_sort_amount")}</th>
+              <th className={styles.right}>{t("bank_col_reconcile_as")}</th>
             </tr>
           </thead>
           <tbody>
             {unmatched.length === 0 ? (
               <tr>
                 <td colSpan={4} className={styles.empty}>
-                  {funds.bankLines === 0
-                    ? "No bank lines yet. Connect the bank feed or import a statement on the Setup tab."
-                    : "Nothing to reconcile. 🎉"}
+                  {funds.bankLines === 0 ? t("bank_none_lines") : t("bank_nothing_to_reconcile")}
                 </td>
               </tr>
             ) : (
@@ -666,6 +678,7 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
                           suggestion={suggestion}
                           entryInfo={entryInfo}
                           lineAmount={t.amountCents}
+                          t={tr}
                         />
                       ) : null}
                     </td>
@@ -681,28 +694,28 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
                           defaultValue="new"
                         >
                           <option value="new">
-                            Record as new {t.amountCents > 0 ? "income" : "expense"} in the ledger…
+                            {tr(t.amountCents > 0 ? "bank_record_income" : "bank_record_expense")}
                           </option>
                           {singles.length ? (
-                            <optgroup label="Match to a ledger entry">
+                            <optgroup label={tr("bank_opt_match")}>
                               {singles.slice(0, 10).map((o) => (
                                 <option key={o.id} value={`entry:${o.id}`} disabled={!o.exact}>
                                   {formatDateKey(o.entryDate)} · {o.name} · {formatCents(o.amountCents)}
-                                  {o.exact ? "" : " (different amount: use Match several)"}
+                                  {o.exact ? "" : ` ${tr("bank_diff_amount")}`}
                                 </option>
                               ))}
                             </optgroup>
                           ) : null}
-                          <optgroup label="Not income or expense">
+                          <optgroup label={tr("bank_opt_not_income")}>
                             {statuses.map((s) => (
                               <option key={s} value={s}>
-                                {BANK_STATUS_LABELS[s]}
+                                {statusName(tr, s)}
                               </option>
                             ))}
                           </optgroup>
                         </select>
-                        <SubmitButton loadingText="Saving…" className={styles.button}>
-                          Save
+                        <SubmitButton loadingText={tr("common_saving")} className={styles.button}>
+                          {tr("common_save")}
                         </SubmitButton>
                       </form>
                       <div style={{ textAlign: "right" }}>
@@ -735,11 +748,7 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
         </table>
       </div>
       <p className={styles.hint} style={{ marginTop: 8 }}>
-        Reconciling links a bank line to entries already in the ledger — it doesn&apos;t add to the ledger by itself. To
-        put a bank payment into the ledger, choose “Record as new”, or accept a bank-rule suggestion. Use “Match
-        several…” when one payment covers several entries (with any difference, like a bank fee, recorded for you).
-        Stripe payouts and cash deposits aren&apos;t income: the payments behind them are already in the ledger. Entries
-        marked “different amount” need fixing first, or use “Match several…” to record the difference.
+        {t("bank_reconcile_hint")}
       </p>
 
       </>
@@ -748,19 +757,19 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
       {tab === "missing" && (
       <>
       <h2 className={styles.sectionTitle}>
-        In the ledger, not yet seen in the bank
+        {t("bank_missing_title")}
         <span className={styles.sectionCount}>
-          {missing.length} entr{missing.length === 1 ? "y" : "ies"} paid by bank transfer or card
+          {t(missing.length === 1 ? "bank_missing_one" : "bank_missing_many", { n: missing.length })}
         </span>
       </h2>
       <div className={styles.tableWrap}>
         <table className={styles.table}>
           <thead>
             <tr>
-              <th>Date</th>
-              <th>Name</th>
-              <th>Category</th>
-              <th className={styles.right}>Amount</th>
+              <th>{t("fin_sort_date")}</th>
+              <th>{t("fin_col_name")}</th>
+              <th>{t("fin_col_category")}</th>
+              <th className={styles.right}>{t("fin_sort_amount")}</th>
               <th />
             </tr>
           </thead>
@@ -768,7 +777,7 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
             {missing.length === 0 ? (
               <tr>
                 <td colSpan={5} className={styles.empty}>
-                  Every bank-paid entry has a matching bank line.
+                  {t("bank_missing_none")}
                 </td>
               </tr>
             ) : (
@@ -777,15 +786,15 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
                   <td className={styles.num}>{formatDateKey(e.entryDate)}</td>
                   <td className={styles.entryName}>{e.name}</td>
                   <td>
-                    {categoryLabel(e.category)}
-                    <span className={styles.method}>{methodLabel(e.method)}</span>
+                    {catName(t, e.category)}
+                    <span className={styles.method}>{methName(t, e.method)}</span>
                   </td>
                   <td className={styles.right}>
                     <Money cents={e.kind === "received" ? e.amountCents : -e.amountCents} signed />
                   </td>
                   <td className={styles.right}>
                     <AdminLink className={styles.actionLink} href={`/admin/financials?preset=all&edit=${e.id}`}>
-                      Edit
+                      {t("common_edit")}
                     </AdminLink>
                   </td>
                 </tr>
@@ -795,7 +804,7 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
         </table>
       </div>
       <p className={styles.hint} style={{ marginTop: 8 }}>
-        Normal for a payment made in the last day or two. Older ones usually have a wrong amount, date or payment method.
+        {t("bank_missing_hint")}
       </p>
 
       </>
@@ -804,16 +813,16 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
       {tab === "history" && (
       <>
       <h2 className={styles.sectionTitle}>
-        Recently reconciled <span className={styles.sectionCount}>latest {recent.length}</span>
+        {t("bank_recent")} <span className={styles.sectionCount}>{t("bank_latest", { n: recent.length })}</span>
       </h2>
       <div className={styles.tableWrap}>
         <table className={styles.table}>
           <thead>
             <tr>
-              <th>Date</th>
-              <th>Bank description</th>
-              <th className={styles.right}>Amount</th>
-              <th>Reconciled as</th>
+              <th>{t("fin_sort_date")}</th>
+              <th>{t("bank_col_desc")}</th>
+              <th className={styles.right}>{t("fin_sort_amount")}</th>
+              <th>{t("bank_col_reconciled_as")}</th>
               <th />
             </tr>
           </thead>
@@ -821,7 +830,7 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
             {recent.length === 0 ? (
               <tr>
                 <td colSpan={5} className={styles.empty}>
-                  Nothing reconciled yet.
+                  {t("bank_none_reconciled")}
                 </td>
               </tr>
             ) : (
@@ -844,18 +853,18 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
                         </div>
                       ))
                     ) : (
-                      BANK_STATUS_LABELS[t.status]
+                      statusName(tr, t.status)
                     )}
                     <span className={styles.method}>
-                      {t.autoMatched ? "Automatic · " : ""}
-                      {t.matchReason ?? ""}
+                      {t.autoMatched ? `${tr("bank_automatic")} · ` : ""}
+                      {matchReasonText(tr, t.matchReason)}
                     </span>
                   </td>
                   <td className={styles.right}>
                     <form action={unreconcile}>
                       <input type="hidden" name="id" value={t.id} />
-                      <SubmitButton loadingText="Undoing…" className={styles.actionLink} confirmMessage="Move this line back to To reconcile? Any ledger entries stay as they are.">
-                        Undo
+                      <SubmitButton loadingText={tr("bank_undoing")} className={styles.actionLink} confirmMessage={tr("bank_undo_confirm")}>
+                        {tr("bank_undo")}
                       </SubmitButton>
                     </form>
                   </td>
@@ -872,17 +881,17 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
       {tab === "rules" && (
       <>
       <h2 className={styles.sectionTitle}>
-        Bank rules
-        <span className={styles.sectionCount}>learned from how you reconcile — {rules.length}</span>
+        {t("bank_rules_title")}
+        <span className={styles.sectionCount}>{t("bank_rules_count", { n: rules.length })}</span>
       </h2>
       <div className={styles.tableWrap}>
         <table className={styles.table}>
           <thead>
             <tr>
-              <th>When a bank line from</th>
-              <th>Do</th>
-              <th className={styles.right}>Used</th>
-              <th>Mode</th>
+              <th>{t("bank_rule_when")}</th>
+              <th>{t("bank_rule_do")}</th>
+              <th className={styles.right}>{t("bank_rule_used")}</th>
+              <th>{t("bank_rule_mode")}</th>
               <th />
             </tr>
           </thead>
@@ -890,7 +899,7 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
             {rules.length === 0 ? (
               <tr>
                 <td colSpan={5} className={styles.empty}>
-                  No rules yet. Each time you record or classify a bank line, its payee is remembered here.
+                  {t("bank_rules_none")}
                 </td>
               </tr>
             ) : (
@@ -898,15 +907,15 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
                 <tr key={r.id}>
                   <td>
                     <span className={styles.entryName}>“{r.pattern}”</span>
-                    <span className={styles.method}>{r.direction === "in" ? "money in" : "money out"}</span>
+                    <span className={styles.method}>{r.direction === "in" ? t("bank_money_in") : t("bank_money_out")}</span>
                   </td>
                   <td>
                     {r.action === "classify" && r.status
-                      ? `Mark as ${BANK_STATUS_LABELS[r.status as BankStatus] ?? r.status}`
-                      : `Record “${r.name}” as ${categoryLabel(r.category ?? "")}`}
+                      ? t("bank_sug_mark", { status: statusName(t, r.status) })
+                      : t("bank_rule_record_as", { name: r.name ?? "", category: catName(t, r.category ?? "") })}
                     {r.action === "create" && r.method ? (
                       <span className={styles.method}>
-                        {methodLabel(r.method)}
+                        {methName(t, r.method)}
                         {r.person ? ` · ${r.person}` : ""}
                       </span>
                     ) : null}
@@ -914,7 +923,7 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
                   <td className={`${styles.right} ${styles.num}`}>{r.hits}×</td>
                   <td>
                     <span className={`${styles.statusPill} ${r.auto ? styles.ruleAuto : ""}`}>
-                      {r.auto ? "Automatic" : "Suggest only"}
+                      {r.auto ? t("bank_automatic") : t("bank_suggest_only")}
                     </span>
                   </td>
                   <td>
@@ -922,15 +931,15 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
                       <form action={updateRule}>
                         <input type="hidden" name="ruleId" value={r.id} />
                         <input type="hidden" name="op" value={r.auto ? "auto-off" : "auto-on"} />
-                        <SubmitButton loadingText="Saving…" className={styles.actionLink}>
-                          {r.auto ? "Make suggest-only" : "Make automatic"}
+                        <SubmitButton loadingText={t("common_saving")} className={styles.actionLink}>
+                          {r.auto ? t("bank_make_suggest") : t("bank_make_auto")}
                         </SubmitButton>
                       </form>
                       <form action={updateRule}>
                         <input type="hidden" name="ruleId" value={r.id} />
                         <input type="hidden" name="op" value="delete" />
-                        <SubmitButton loadingText="Deleting…" className={`${styles.actionLink} ${styles.actionDanger}`} confirmMessage={`Delete the rule for “${r.pattern}”? It will no longer be suggested or applied.`}>
-                          Delete
+                        <SubmitButton loadingText={t("fin_deleting")} className={`${styles.actionLink} ${styles.actionDanger}`} confirmMessage={t("bank_rule_delete_confirm", { pattern: r.pattern })}>
+                          {t("common_delete")}
                         </SubmitButton>
                       </form>
                     </div>
@@ -942,8 +951,7 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
         </table>
       </div>
       <p className={styles.hint} style={{ marginTop: 8 }}>
-        Automatic rules run on every bank sync and nightly — but never over a ledger entry that already matches the
-        line, so nothing gets recorded twice. Suggest-only rules just pre-fill the suggestion for you to accept.
+        {t("bank_rules_hint")}
       </p>
       </>
       )}

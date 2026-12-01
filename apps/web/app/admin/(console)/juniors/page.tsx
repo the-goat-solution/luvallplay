@@ -13,6 +13,9 @@ import { confirmChildDeletion, listDeletionRequests, type PendingDeletion } from
 import { juniorsClubId } from "@/lib/juniors/module";
 import { notifyGuardianOfDeletion } from "@/lib/juniors/notify";
 import { juniorRoster, markJuniorAttendance, rosterDays, type RosterChild } from "@/lib/juniors/roster";
+import { adminText } from "@/lib/admin-lang";
+import { roleName } from "@/lib/admin-audit-text";
+import type { AdminKey } from "@luvallplay/i18n/admin";
 import { SAFETY_CHECK_KINDS, SAFETY_CHECK_MAX_YEARS, listStaffSafety, recordSafetyCheck, revokeSafetyCheck, type SafetyStatus } from "@/lib/juniors/safety";
 
 // Admin → Juniors (build plan §6.8; Phase 3b step 6).
@@ -27,21 +30,21 @@ import { SAFETY_CHECK_KINDS, SAFETY_CHECK_MAX_YEARS, listStaffSafety, recordSafe
 export const dynamic = "force-dynamic";
 
 const PATH = "/admin/juniors";
-const KIND_LABEL: Record<(typeof SAFETY_CHECK_KINDS)[number], string> = { "police-vet": "Police vet", "working-with-children": "Working with children check", other: "Other" };
-const STATUS: Record<SafetyStatus, { label: string; tone: "good" | "warn" | "bad" | "default" }> = {
-  valid: { label: "valid", tone: "good" },
-  expires_soon: { label: "expires soon", tone: "warn" },
-  expired: { label: "expired", tone: "bad" },
-  revoked: { label: "withdrawn", tone: "bad" },
-  none: { label: "none recorded", tone: "default" },
+const KIND_LABEL: Record<(typeof SAFETY_CHECK_KINDS)[number], AdminKey> = { "police-vet": "jr_kind_police", "working-with-children": "jr_kind_wwc", other: "jr_kind_other" };
+const STATUS: Record<SafetyStatus, { label: AdminKey; tone: "good" | "warn" | "bad" | "default" }> = {
+  valid: { label: "jr_st_valid", tone: "good" },
+  expires_soon: { label: "jr_st_expires_soon", tone: "warn" },
+  expired: { label: "jr_st_expired", tone: "bad" },
+  revoked: { label: "jr_st_revoked", tone: "bad" },
+  none: { label: "jr_st_none", tone: "default" },
 };
-const REFUSED: Record<string, string> = {
-  forbidden: "Only an owner of the club can record or withdraw a safety check.",
-  not_staff: "That person has no role in this club.",
-  kind_invalid: "Choose the kind of check.",
-  dates_invalid: `Check the dates: done on or before today, not yet expired, and no more than ${SAFETY_CHECK_MAX_YEARS} years apart.`,
-  reference_too_long: "That reference is too long.",
-  not_found: "That record isn't there any more.",
+const REFUSED: Record<string, AdminKey> = {
+  forbidden: "jr_chk_err_forbidden",
+  not_staff: "jr_chk_err_not_staff",
+  kind_invalid: "jr_chk_err_kind",
+  dates_invalid: "jr_chk_err_dates",
+  reference_too_long: "jr_chk_err_reference",
+  not_found: "jr_chk_err_not_found",
 };
 
 function back(kind: "toast" | "toastError", message: string): never {
@@ -59,16 +62,17 @@ async function record(formData: FormData) {
   if (tenantId === null) notFound();
   // Recording a check decides who may see children's information: a code from the last few minutes.
   const { ctx } = await requireFreshAdminActor(PATH, "juniors.safety_check.record");
+  const { t } = await adminText();
   const userId = Number(formData.get("playerId"));
   const input = { userId, kind: String(formData.get("kind") ?? ""), checkedOn: String(formData.get("startDate") ?? ""), expiresOn: String(formData.get("date") ?? ""), reference: String(formData.get("reference") ?? "") };
   const result = await recordSafetyCheck(db, tenantId, { playerId: ctx.player.id, access: ctx.access }, input, await clubToday());
   if (!result.ok) {
     await audit(ctx, { action: "juniors.safety_check.record.refused", target: String(userId || ""), meta: { reason: result.code } });
-    back("toastError", REFUSED[result.code] ?? "Nothing was changed.");
+    back("toastError", t(REFUSED[result.code] ?? "jr_nothing_changed", { years: SAFETY_CHECK_MAX_YEARS }));
   }
   // Who, which kind and until when: never the club's reference text.
   await audit(ctx, { action: "juniors.safety_check.record", target: String(userId), meta: { playerId: userId, kind: result.value.kind, date: result.value.expiresOn } });
-  back("toast", "Safety check recorded.");
+  back("toast", t("jr_chk_recorded"));
 }
 
 async function withdraw(formData: FormData) {
@@ -76,14 +80,15 @@ async function withdraw(formData: FormData) {
   const tenantId = await juniorsClubId(db);
   if (tenantId === null) notFound();
   const { ctx } = await requireFreshAdminActor(PATH, "juniors.safety_check.withdraw");
+  const { t } = await adminText();
   const id = Number(formData.get("id"));
   const result = await revokeSafetyCheck(db, tenantId, { playerId: ctx.player.id, access: ctx.access }, id);
   if (!result.ok) {
     await audit(ctx, { action: "juniors.safety_check.withdraw.refused", target: String(id || ""), meta: { reason: result.code } });
-    back("toastError", REFUSED[result.code] ?? "Nothing was changed.");
+    back("toastError", t(REFUSED[result.code] ?? "jr_nothing_changed", { years: SAFETY_CHECK_MAX_YEARS }));
   }
   await audit(ctx, { action: "juniors.safety_check.withdraw", target: String(result.value.userId), meta: { id, playerId: result.value.userId } });
-  back("toast", "Safety check withdrawn.");
+  back("toast", t("jr_chk_withdrawn"));
 }
 
 async function mark(formData: FormData) {
@@ -91,6 +96,7 @@ async function mark(formData: FormData) {
   const tenantId = await juniorsClubId(db);
   if (tenantId === null) notFound();
   const { ctx } = await requireAdminActor(PATH);
+  const { t } = await adminText();
   const date = String(formData.get("date") ?? "");
   const childId = Number(formData.get("id"));
   const attended = formData.get("on") === "1";
@@ -99,12 +105,12 @@ async function mark(formData: FormData) {
   if (!result.ok) {
     await audit(ctx, { action: "juniors.attendance.refused", target: String(childId || ""), meta: { reason: result.code } });
     revalidatePath(PATH);
-    redirect(`${to}&toastError=${encodeURIComponent(result.code === "forbidden" ? "You need a current safety check to do that." : "That child isn't booked on that day.")}`);
+    redirect(`${to}&toastError=${encodeURIComponent(t(result.code === "forbidden" ? "jr_att_err_check" : "jr_att_err_booked"))}`);
   }
   // Which child (by id), which day, came or not: never a name.
   await audit(ctx, { action: "juniors.attendance", target: String(childId), meta: { id: childId, date, on: attended } });
   revalidatePath(PATH);
-  redirect(`${to}&toast=${encodeURIComponent(attended ? "Marked as here." : "Mark removed.")}`);
+  redirect(`${to}&toast=${encodeURIComponent(t(attended ? "jr_att_here" : "jr_att_removed"))}`);
 }
 
 async function confirmDeletion(formData: FormData) {
@@ -113,17 +119,18 @@ async function confirmDeletion(formData: FormData) {
   if (tenantId === null) notFound();
   // Deleting a child's information for good: a code from the last few minutes.
   const { ctx } = await requireFreshAdminActor(PATH, "juniors.deletion.confirm");
+  const { t } = await adminText();
   const requestId = Number(formData.get("id"));
   const result = await confirmChildDeletion(sql, tenantId, { playerId: ctx.player.id, access: ctx.access }, requestId, await clubToday());
   if (!result.ok) {
     await audit(ctx, { action: "juniors.deletion.confirm.refused", target: `request:${requestId || ""}`, meta: { reason: result.code } });
-    const why = result.code === "has_bookings" ? "This child still holds a place on a coming play day. Cancel it (and refund it if it was paid) first." : result.code === "forbidden" ? "Only an owner or admin of the club can confirm a deletion." : "That request isn't waiting any more.";
+    const why = t(result.code === "has_bookings" ? "jr_del_err_bookings" : result.code === "forbidden" ? "jr_del_err_forbidden" : "jr_del_err_gone");
     back("toastError", why);
   }
   // The request's own id and nothing about the child: after this there is no child to name.
   await audit(ctx, { action: "juniors.deletion.confirm", target: `request:${requestId}`, meta: { id: requestId } });
   await notifyGuardianOfDeletion(result.value.requestedByUserId).catch((err) => console.error("[juniors] telling the guardian about the deletion failed:", err));
-  back("toast", "The child's information has been deleted. The guardian has been emailed.");
+  back("toast", t("jr_del_done"));
 }
 
 type Row = { userId: number; name: string; role: string; status: SafetyStatus; kind: string; expiresOn: string | null; checkId: number | null; live: boolean };
@@ -131,6 +138,7 @@ type Row = { userId: number; name: string; role: string; status: SafetyStatus; k
 export default async function JuniorsAdminPage({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
   const tenantId = await juniorsClubId(db);
   if (tenantId === null) notFound();
+  const { t, lang } = await adminText();
   const ctx = await currentAdmin();
   const isOwner = ctx?.kind === "player" && ctx.access.role === "owner";
   // Everyone's safety-check status is for the people who run the club. A coach sees the roster, not this.
@@ -145,7 +153,7 @@ export default async function JuniorsAdminPage({ searchParams }: { searchParams:
     name: names.get(s.userId) ?? `#${s.userId}`,
     role: s.role,
     status: s.status,
-    kind: s.check ? KIND_LABEL[s.check.kind] : "",
+    kind: s.check ? t(KIND_LABEL[s.check.kind]) : "",
     expiresOn: s.check?.expiresOn ?? null,
     checkId: s.check?.id ?? null,
     live: s.status === "valid" || s.status === "expires_soon",
@@ -164,30 +172,29 @@ export default async function JuniorsAdminPage({ searchParams }: { searchParams:
 
   return (
     <div className={adminStyles.page}>
-      <PageHeader title="Juniors" subtitle="Children under 16 never sign in. A guardian manages each child; the club sees a child only through people with a current safety check." />
+      <PageHeader title={t("nav_juniors")} subtitle={t("jr_sub")} />
 
       {requests?.ok && requests.value.length > 0 && (
-        <Section title="Deletion requests" id="deletion-requests">
+        <Section title={t("jr_del_title")} id="deletion-requests">
           <Notice>
-            A guardian has asked the club to delete everything it holds about their child. Confirming deletes it for good: the profile, medical note, emergency contacts, signed forms, bookings and attendance.
-            It can&apos;t be undone.
+            {t("jr_del_notice")}
           </Notice>
           <DataTable<PendingDeletion>
-            caption="Deletion requests"
+            caption={t("jr_del_title")}
             rows={requests.value}
             rowKey={(r) => r.id}
             columns={[
-              { key: "child", label: "Child", render: (r) => r.childName },
-              { key: "guardian", label: "Asked by", render: (r) => r.guardianName },
-              { key: "when", label: "Asked on", render: (r) => r.requestedAt.slice(0, 10) },
+              { key: "child", label: t("jr_col_child"), render: (r) => r.childName },
+              { key: "guardian", label: t("jr_col_asked_by"), render: (r) => r.guardianName },
+              { key: "when", label: t("jr_col_asked_on"), render: (r) => r.requestedAt.slice(0, 10) },
               {
                 key: "action",
-                label: "Action",
+                label: t("jr_col_action"),
                 render: (r) => (
                   <form action={confirmDeletion}>
                     <input type="hidden" name="id" value={r.id} />
-                    <SubmitButton loadingText="Deleting…" className={kit.btn} confirmMessage={`Delete everything the club holds about ${r.childName}, for good?`}>
-                      Confirm and delete
+                    <SubmitButton loadingText={t("fin_deleting")} className={kit.btn} confirmMessage={t("jr_del_confirm", { name: r.childName })}>
+                      {t("jr_del_btn")}
                     </SubmitButton>
                   </form>
                 ),
@@ -197,11 +204,11 @@ export default async function JuniorsAdminPage({ searchParams }: { searchParams:
         </Section>
       )}
 
-      <Section title="Roster" id="roster">
+      <Section title={t("jr_roster")} id="roster">
         {!days?.ok ? (
-          <Notice>You need a current safety check, recorded by an owner of the club, to see the junior roster.</Notice>
+          <Notice>{t("jr_roster_need_check")}</Notice>
         ) : days.value.length === 0 ? (
-          <p>No child is booked on a coming play day.</p>
+          <p>{t("jr_roster_none")}</p>
         ) : (
           <>
             <p>
@@ -213,28 +220,28 @@ export default async function JuniorsAdminPage({ searchParams }: { searchParams:
             </p>
             {roster?.ok && (
               <DataTable<RosterChild>
-                caption={`Children booked on ${roster.value.date}`}
+                caption={t("jr_roster_caption", { date: roster.value.date })}
                 rows={roster.value.children}
                 rowKey={(r) => r.childId}
                 columns={[
-                  { key: "child", label: "Child", render: (r) => `${r.name}${r.birthYear ? ` (born ${r.birthYear})` : ""}` },
-                  { key: "guardians", label: "Guardians", render: (r) => r.guardians.map((g) => `${g.name}, ${g.email}${g.phone ? `, ${g.phone}` : ""}`).join("; ") || "—" },
-                  { key: "contacts", label: "Emergency contacts", render: (r) => r.emergencyContacts.map((c) => `${c.name}${c.relationship ? ` (${c.relationship})` : ""}: ${c.phone}`).join("; ") || "none recorded" },
+                  { key: "child", label: t("jr_col_child"), render: (r) => `${r.name}${r.birthYear ? ` (${t("jr_born", { year: r.birthYear })})` : ""}` },
+                  { key: "guardians", label: t("jr_col_guardians"), render: (r) => r.guardians.map((g) => `${g.name}, ${g.email}${g.phone ? `, ${g.phone}` : ""}`).join("; ") || "—" },
+                  { key: "contacts", label: t("jr_col_contacts"), render: (r) => r.emergencyContacts.map((c) => `${c.name}${c.relationship ? ` (${c.relationship})` : ""}: ${c.phone}`).join("; ") || t("jr_none_recorded") },
                   {
                     key: "note",
-                    label: "Medical note",
+                    label: t("jr_col_medical"),
                     render: (r) =>
-                      !r.hasMedicalNote ? "none" : roster.value.canReadMedicalNotes ? <Link href={`${PATH}/child/${r.childId}/medical`}>Read (recorded in the audit log)</Link> : "yes: ask an owner or the coach",
+                      !r.hasMedicalNote ? t("common_none") : roster.value.canReadMedicalNotes ? <Link href={`${PATH}/child/${r.childId}/medical`}>{t("jr_read_note")}</Link> : t("jr_note_ask"),
                   },
                   {
                     key: "here",
-                    label: "Here",
+                    label: t("jr_col_here"),
                     render: (r) => (
                       <form action={mark}>
                         <input type="hidden" name="date" value={roster.value.date} />
                         <input type="hidden" name="id" value={r.childId} />
                         <input type="hidden" name="on" value={r.attended ? "0" : "1"} />
-                        <SubmitButton loadingText="Saving…" className={kit.btn}>{r.attended ? "Here ✓ (undo)" : "Mark as here"}</SubmitButton>
+                        <SubmitButton loadingText={t("common_saving")} className={kit.btn}>{r.attended ? t("jr_here_undo") : t("jr_mark_here")}</SubmitButton>
                       </form>
                     ),
                   },
@@ -246,36 +253,35 @@ export default async function JuniorsAdminPage({ searchParams }: { searchParams:
       </Section>
 
       <p>
-        <Link href="/admin/juniors/forms">Forms and waivers guardians sign</Link>
+        <Link href="/admin/juniors/forms">{t("jr_forms_link")}</Link>
       </p>
 
       {seesSafetyChecks && (
         <>
-      <Section title="Safety checks" id="safety-checks">
+      <Section title={t("jr_chk_title")} id="safety-checks">
         <p>
-          Everyone with a role in the club who works with juniors needs a current safety check recorded here. Without one they can&apos;t open the junior roster. Luvallplay records that a check exists and
-          when it expires; it does not carry out or verify the check, and never holds its document or result.
+          {t("jr_chk_intro")}
         </p>
-        {missing > 0 && <Notice>{missing === 1 ? "1 person has" : `${missing} people have`} no current safety check.</Notice>}
+        {missing > 0 && <Notice>{t(missing === 1 ? "jr_chk_missing_one" : "jr_chk_missing_many", { n: missing })}</Notice>}
         <DataTable<Row>
-          caption="Safety checks"
+          caption={t("jr_chk_title")}
           rows={rows}
           rowKey={(r) => r.userId}
           columns={[
-            { key: "name", label: "Name", render: (r) => r.name },
-            { key: "role", label: "Role", render: (r) => r.role },
-            { key: "check", label: "Check", render: (r) => r.kind || "—" },
-            { key: "expires", label: "Expires", render: (r) => r.expiresOn ?? "—" },
-            { key: "status", label: "Status", render: (r) => <Badge tone={STATUS[r.status].tone}>{STATUS[r.status].label}</Badge> },
+            { key: "name", label: t("adm_col_name"), render: (r) => r.name },
+            { key: "role", label: t("adm_col_role"), render: (r) => roleName(lang, r.role) },
+            { key: "check", label: t("jr_col_check"), render: (r) => r.kind || "—" },
+            { key: "expires", label: t("jr_col_expires"), render: (r) => r.expiresOn ?? "—" },
+            { key: "status", label: t("ch_col_status"), render: (r) => <Badge tone={STATUS[r.status].tone}>{t(STATUS[r.status].label)}</Badge> },
             {
               key: "action",
-              label: "Action",
+              label: t("jr_col_action"),
               render: (r) =>
                 isOwner && r.live && r.checkId ? (
                   <form action={withdraw}>
                     <input type="hidden" name="id" value={r.checkId} />
-                    <SubmitButton loadingText="Saving…" className={kit.btn} confirmMessage={`Withdraw the safety check recorded for ${r.name}? They lose access to the junior roster at once.`}>
-                      Withdraw
+                    <SubmitButton loadingText={t("common_saving")} className={kit.btn} confirmMessage={t("jr_chk_confirm_withdraw", { name: r.name })}>
+                      {t("jr_chk_withdraw")}
                     </SubmitButton>
                   </form>
                 ) : null,
@@ -285,47 +291,47 @@ export default async function JuniorsAdminPage({ searchParams }: { searchParams:
       </Section>
 
       {isOwner ? (
-        <Section title="Record a safety check" id="record">
+        <Section title={t("jr_chk_record")} id="record">
           <form action={record} style={{ display: "grid", gap: 12, maxWidth: 420 }}>
             <label>
-              Person
+              {t("jr_f_person")}
               <select name="playerId" required defaultValue="">
-                <option value="" disabled>Choose…</option>
+                <option value="" disabled>{t("fin_form_choose")}</option>
                 {rows.map((r) => (
-                  <option key={r.userId} value={r.userId}>{r.name} ({r.role})</option>
+                  <option key={r.userId} value={r.userId}>{r.name} ({roleName(lang, r.role)})</option>
                 ))}
               </select>
             </label>
             <label>
-              Kind of check
+              {t("jr_f_kind")}
               <select name="kind" required defaultValue="police-vet">
                 {SAFETY_CHECK_KINDS.map((k) => (
-                  <option key={k} value={k}>{KIND_LABEL[k]}</option>
+                  <option key={k} value={k}>{t(KIND_LABEL[k])}</option>
                 ))}
               </select>
             </label>
             <label>
-              Done on
+              {t("jr_f_done_on")}
               <input type="date" name="startDate" max={today} required />
             </label>
             <label>
-              Expires on
+              {t("jr_f_expires_on")}
               <input type="date" name="date" min={today} required />
             </label>
             <label>
-              Your reference (optional): where the club keeps the record
+              {t("jr_f_reference")}
               <input name="reference" maxLength={80} autoComplete="off" />
             </label>
             <p>
-              <small>You&apos;ll be asked for a new sign-in code if yours is more than a few minutes old. A check is recorded for at most {SAFETY_CHECK_MAX_YEARS} years.</small>
+              <small>{t("jr_new_code")} {t("jr_chk_max_years", { years: SAFETY_CHECK_MAX_YEARS })}</small>
             </p>
             <div>
-              <SubmitButton loadingText="Saving…" className={kit.btn}>Record the check</SubmitButton>
+              <SubmitButton loadingText={t("common_saving")} className={kit.btn}>{t("jr_chk_record_btn")}</SubmitButton>
             </div>
           </form>
         </Section>
       ) : (
-        <Notice>Only an owner of the club can record or withdraw a safety check.</Notice>
+        <Notice>{t("jr_chk_err_forbidden")}</Notice>
       )}
         </>
       )}

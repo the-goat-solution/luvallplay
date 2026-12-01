@@ -5,6 +5,7 @@ import { adminText } from "@/lib/admin-lang";
 import type { AdminKey } from "@luvallplay/i18n/admin";
 import type { Lang } from "@luvallplay/i18n";
 import { Badge, ConfirmButton, DataTable, EmptyState, Notice, PageHeader, Section, Toolbar, kit } from "@/components/admin/kit";
+import { AdminLink } from "@/components/admin/AdminLink";
 import { SubmitButton } from "@/components/admin/SubmitButton";
 import adminStyles from "@/components/admin/admin.module.css";
 import { currentAdmin, db, requireAdminActor } from "@/lib/admin-access";
@@ -280,6 +281,13 @@ export default async function AdminsPage() {
       )}
 
       <Section title={t("adm_audit_title")} id="audit">
+        {canManage && (
+          <p>
+            <AdminLink href="/admin/audit" className={kit.btnSecondary}>
+              {t("audit_see_all")}
+            </AdminLink>
+          </p>
+        )}
         {log.length === 0 ? (
           <EmptyState>{t("adm_audit_empty")}</EmptyState>
         ) : (

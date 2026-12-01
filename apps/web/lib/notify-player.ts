@@ -61,6 +61,16 @@ function lockScreenLine(text: string): string {
 }
 
 export function createNotifier(deps: NotifyDeps) {
+  /** The app icon's count: the person's unread conversations (the Inbox's own count), or null when it can't be told. */
+  async function unreadFor(playerId: number): Promise<number | null> {
+    try {
+      const { rows } = await deps.db.query(`SELECT count(*)::int AS n FROM message_threads WHERE player_id = $1 AND unread_for_player = TRUE`, [playerId]);
+      return Number(rows[0]?.n ?? 0);
+    } catch {
+      return null;
+    }
+  }
+
   async function channelsOf(playerId: number): Promise<NotifyChannels> {
     try {
       return await getNotifyChannels(deps.db, playerId);
@@ -95,7 +105,8 @@ export function createNotifier(deps: NotifyDeps) {
           const send = deps.pushSender();
           const tokens = send ? await addressesFor(deps.db, playerId, input.kind, deps.env) : [];
           if (send && tokens.length) {
-            const sent = await send({ tokens, title: input.clubName, body: lockScreenLine(input.title), path: input.path });
+            const badge = await unreadFor(playerId);
+            const sent = await send({ tokens, title: input.clubName, body: lockScreenLine(input.title), path: input.path, ...(badge !== null ? { badge: Math.max(badge, 1) } : {}) });
             if (sent.ok) result.push = tokens.length;
           }
         } catch (err) {

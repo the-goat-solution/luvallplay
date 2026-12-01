@@ -1,5 +1,6 @@
 // A player's card from the Leaderboard: rank, points, recent form, and
-// "Challenge" (accepts their pair's open challenge, or opens the Arena).
+// "Challenge" (accepts their pair's open challenge, or opens the Arena). On the
+// person's own card, "Share": the card as a picture to share (ShareRank.tsx).
 import { useNavigate } from "@tanstack/react-router";
 import { useArenaAction, errorCode } from "../arena/data.ts";
 import { Dialog } from "../../components/Dialog.tsx";
@@ -9,6 +10,8 @@ import { usePlayerCard } from "./data.ts";
 import { useState } from "react";
 import { RankIcon } from "../../components/RankIcon.tsx";
 import { CardMore, useSafety } from "../safety/Safety.tsx";
+import { Icon } from "../../components/Icon.tsx";
+import { LazyShareRank } from "./LazyShareRank.tsx";
 
 export function PlayerCard({ id, onClose }: { id: number; onClose: () => void }) {
   const { config } = useCurrentClub();
@@ -20,6 +23,7 @@ export function PlayerCard({ id, onClose }: { id: number; onClose: () => void })
   const [error, setError] = useState<string | null>(null);
   // Report their photo, block or unblock them (Apple 1.2): the card's "···".
   const safety = useSafety();
+  const [sharing, setSharing] = useState(false);
   const c = card.data?.card;
   const challenge = () => {
     if (!c) return;
@@ -38,8 +42,10 @@ export function PlayerCard({ id, onClose }: { id: number; onClose: () => void })
     } else void navigate({ to: "/arena", search: { vs: c.id } as never });
   };
   return (
-    <Dialog label={c?.name ?? t("card_close")} onClose={onClose} className="player-card">
-      {card.isError ? (
+    <Dialog label={sharing ? tl("share_title") : c?.name ?? t("card_close")} onClose={sharing ? () => setSharing(false) : onClose} className={sharing ? "share-card" : "player-card"}>
+      {sharing && c ? (
+        <LazyShareRank id={id} onClose={() => setSharing(false)} />
+      ) : card.isError ? (
         <p>{(card.error as { status?: number }).status === 404 ? t("card_hidden") : t("err_generic")}</p>
       ) : !c ? (
         <div className="skeleton skeleton-short" aria-busy="true" />
@@ -69,7 +75,15 @@ export function PlayerCard({ id, onClose }: { id: number; onClose: () => void })
             )}
           </div>
           {c.isMe ? (
-            <p className="muted">{t("card_you")}</p>
+            <>
+              <p className="muted">{t("card_you")}</p>
+              <div>
+                <button type="button" className="button button-accent" onClick={() => setSharing(true)}>
+                  <Icon name="share" size={20} />
+                  {tl("share_open")}
+                </button>
+              </div>
+            </>
           ) : c.partner ? (
             <p className="muted">{t("card_partner")}</p>
           ) : (
@@ -87,7 +101,7 @@ export function PlayerCard({ id, onClose }: { id: number; onClose: () => void })
           {safety.element}
         </>
       )}
-      <div><button type="button" className="button button-quiet" onClick={onClose}>{t("card_close")}</button></div>
+      {!sharing && <div><button type="button" className="button button-quiet" onClick={onClose}>{t("card_close")}</button></div>}
     </Dialog>
   );
 }

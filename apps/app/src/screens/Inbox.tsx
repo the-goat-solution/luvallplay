@@ -267,7 +267,7 @@ export default function InboxScreen() {
   const detail = composing || id !== null || (!!params.id && !composing);
   return (
     <section className="screen stack" data-screen="msg_title" data-open={detail ? "detail" : "list"}>
-      <h1>{t("msg_title")}</h1>
+      <h1 className="page-title">{t("msg_title")}</h1>
       <div className="inbox">
         <div className="inbox-list card stack">
           <p className="muted small">{t("msg_sub")}</p>

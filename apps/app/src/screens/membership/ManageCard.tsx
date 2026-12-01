@@ -141,9 +141,9 @@ export function ManageCard({ m, state, cardUpdated }: { m: Member; state: Member
       <dl className="stats">
         <div className="stat"><dt>{t("mem_days_left")}</dt><dd className="stat-value">{m.daysLeft}</dd></div>
         {!pastDue && <div className="stat">
-          <dt>{m.recurring && !m.cancelAtPeriodEnd ? t("mem_auto_renews") : t("mem_period", { start: date(m.periodStart), end: date(m.periodEnd) })}</dt>
+          <dt>{m.recurring && !m.cancelAtPeriodEnd && m.status !== "upcoming" ? t("mem_renews") : t("mem_period", { start: date(m.periodStart), end: date(m.periodEnd) })}</dt>
           <dd className="stat-when">
-            {m.status === "upcoming" ? t("mem_starts_on", { date: date(m.periodStart) }) : m.recurring && !m.cancelAtPeriodEnd ? t("mem_renews_on", { date: date(renewsOn) }) : t("mem_ends_on", { date: date(m.periodEnd) })}
+            {m.status === "upcoming" ? t("mem_starts_on", { date: date(m.periodStart) }) : m.recurring && !m.cancelAtPeriodEnd ? date(renewsOn) : t("mem_ends_on", { date: date(m.periodEnd) })}
           </dd>
         </div>}
       </dl>

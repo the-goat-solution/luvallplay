@@ -5,9 +5,10 @@
 //
 // The day is on a tile as on the calendar below (the weekday and the date),
 // with a chip when it is near ("Tomorrow"), over a court drawn in lines; a
-// member also sees their days left and when it ends.
+// member also sees their days left and when it ends. Under the day: its place
+// in a maps app and the day (or the club's schedule) in a calendar (DayLinks).
 import { standingKind } from "./standing.ts";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { Me, PlayDay } from "./data.ts";
 import { useAbsence } from "./data.ts";
 import { dayLabel, dayTile, timeRange } from "../../lib/format.ts";
@@ -16,6 +17,7 @@ import { usePlace } from "./parts.tsx";
 import { CourtArt } from "../../components/CourtArt.tsx";
 import { ScopeTag } from "../../components/ClubTag.tsx";
 import { Icon } from "../../components/Icon.tsx";
+import { DayLinks, DaySheet, type DaySheetKind } from "./DayLinks.tsx";
 
 type Membership = NonNullable<Me["membership"]>;
 
@@ -50,7 +52,9 @@ export function NextUp({ day, membership, stats, children }: { day: PlayDay | nu
   const side = Array.isArray(children) ? children.some(Boolean) : !!children;
   const tile = day ? dayTile(day.date, locale) : null;
   const near = day ? whenNear(daysUntil(day.date, todayAt(timezone))) : null;
+  const [sheet, setSheet] = useState<DaySheetKind | null>(null);
   return (
+    <>
     <section className="card stack hero next-up" aria-labelledby="next-up-title">
       <CourtArt />
       <div className="hero-head">
@@ -84,6 +88,7 @@ export function NextUp({ day, membership, stats, children }: { day: PlayDay | nu
                   </div>
                 </div>
               </div>
+              <DayLinks day={day} onOpen={setSheet} />
               {day.absent && <p className="muted">{t("cal_absent")}</p>}
               {absence.waits(day.date) && <p className="muted small" role="status">{t("cal_queued")}</p>}
               {day.included && !day.booked && (
@@ -106,5 +111,7 @@ export function NextUp({ day, membership, stats, children }: { day: PlayDay | nu
       {membership && <Standing m={membership} />}
       {stats && <Going stats={stats} />}
     </section>
+    <DaySheet kind={sheet} day={day} onClose={() => setSheet(null)} />
+    </>
   );
 }

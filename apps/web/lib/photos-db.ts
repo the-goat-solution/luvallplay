@@ -128,6 +128,25 @@ export async function listPhotosForPlayer(playerId: number): Promise<Photo[]> {
   return rows.map((r) => mapPhoto(r as PhotoRow));
 }
 
+/**
+ * The players' app's "My photos": everything the person uploaded in this club, newest first. Their Gallery photos and
+ * the photos of their posts in this club's Social space (a post's photo only while the post is there: a photo uploaded
+ * for a post never posted isn't theirs to see as a photo). `postId` is the post a photo is in, null for the Gallery's.
+ */
+export async function listPhotoLibrary(playerId: number, clubId: number | null): Promise<(Photo & { postId: number | null })[]> {
+  if (!process.env.POSTGRES_URL) return [];
+  const { rows } = await sql`
+    SELECT ph.*, p.id AS post_id
+    FROM player_photos ph
+    LEFT JOIN social_posts p ON p.photo_id = ph.id AND p.author_id = ph.player_id AND p.state <> 'removed'
+    WHERE ph.player_id = ${playerId} AND ph.deleted_at IS NULL
+      AND (ph.purpose = 'gallery' OR (ph.purpose = 'social' AND p.id IS NOT NULL AND (${clubId}::int IS NULL OR ph.tenant_id = ${clubId})))
+    ORDER BY ph.created_at DESC
+    LIMIT 200;
+  `;
+  return rows.map((r) => ({ ...mapPhoto(r as PhotoRow), postId: r.post_id === null || r.post_id === undefined ? null : Number(r.post_id) }));
+}
+
 /** Soft-deletes a player's own Gallery photo; returns its URLs so the files can go too. A photo in a post goes with the post, not from "My photos". */
 export async function deletePlayerPhoto(playerId: number, id: number): Promise<Photo | null> {
   const { rows } = await sql`

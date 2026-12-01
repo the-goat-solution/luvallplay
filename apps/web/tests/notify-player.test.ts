@@ -31,6 +31,8 @@ function setup(o: Setup = {}) {
           const playerId = Number(params?.[0]);
           return { rows: [{ id: 5, sealed: pushSeal(ENV).seal({ playerId, deviceId: 5 }, TOKEN) }] };
         }
+        // The app icon's count: two unread conversations.
+        if (text.includes("FROM message_threads")) return { rows: [{ n: 2 }] };
         if (text.includes("FROM players")) return { rows: params?.[0] === "mia@example.com" ? [{ id: 3 }] : [] };
         return { rows: [] };
       },
@@ -57,7 +59,7 @@ test("by default: Inbox message, push to the device, and the email is wanted", a
   const { notifier, inapp, pushes } = setup();
   assert.deepEqual(await notifier.notifyPlayer(3, INPUT), { email: true, inapp: true, push: 1 });
   assert.deepEqual(inapp, [{ playerId: 3, text: "You're playing tomorrow\nFriday 7pm" }]);
-  assert.deepEqual(pushes, [{ tokens: [TOKEN], title: "Three Wolves", body: "You're playing tomorrow", path: "/arena" }]);
+  assert.deepEqual(pushes, [{ tokens: [TOKEN], title: "Three Wolves", body: "You're playing tomorrow", path: "/arena", badge: 2 }]);
 });
 
 test("the person's choices: email off tells the call site not to send; in-app off adds no message", async () => {

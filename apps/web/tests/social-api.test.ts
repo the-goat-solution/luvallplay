@@ -205,7 +205,7 @@ describe("Social's endpoints over HTTP", { skip: !BASE_URL && !REQUIRE_DB ? "set
     assert.equal(before.status, 200);
     assert.deepEqual(
       { ...before.json, limits: undefined },
-      { access: "on", profile: null, rulesVersion: COMMUNITY_RULES_VERSION, rulesCurrent: false, clubs: [{ id: 1, slug: "three-wolves", name: (await rows(`SELECT name FROM tenants WHERE id = 1`))[0].name }], limits: undefined },
+      { access: "on", profile: null, rulesVersion: COMMUNITY_RULES_VERSION, rulesCurrent: false, clubs: [{ id: 1, slug: "three-wolves", name: (await rows(`SELECT name FROM tenants WHERE id = 1`))[0].name }], limits: undefined, photoUpload: null },
     );
     const body = { displayName: "Smash Queen", visibility: "club", adultConfirmed: true, rulesVersion: COMMUNITY_RULES_VERSION };
     assert.equal(said(await call("social.join", MIA, { body: { ...body, adultConfirmed: false } })), '400 {"error":"adult_required"}');

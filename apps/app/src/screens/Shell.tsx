@@ -23,6 +23,7 @@ import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ArenaState } from "./arena/data.ts";
 import { useVersus } from "./arena/versus-store.ts";
 import { cssToHex, onNavEvents, pushNav, startNav } from "../lib/native/nav.ts";
+import { setAppBadge } from "../lib/native/badge.ts";
 
 // iPhone Duo's native bars (lib/native/nav.ts): where the shell has them, the page draws neither its tab bar nor its
 // messages and picture; the system's own do that. Everywhere else the report says "not available".
@@ -65,7 +66,7 @@ function TopActions({ clubs, t }: { clubs: Club[] | null; t: ReturnType<typeof u
  * came from, as the system's own bars do, and when there is none (a link from a notification or an email opened it)
  * to the screen it belongs under. Always a real link, so it works with the keyboard, a long press and a screen reader.
  */
-function BackButton({ target, t }: { target: BackTarget; t: ReturnType<typeof useT> }) {
+function BackButton({ target, t, compact = false }: { target: BackTarget; t: ReturnType<typeof useT>; compact?: boolean }) {
   const router = useRouter();
   const canGoBack = useCanGoBack();
   return (
@@ -80,7 +81,8 @@ function BackButton({ target, t }: { target: BackTarget; t: ReturnType<typeof us
       }}
     >
       <Icon name="chevronLeft" size={26} />
-      <span className="head-back-label" aria-hidden="true">{t(target.parent)}</span>
+      {/* With the page's name beside it, the chevron alone (its accessible name still says where it leads). */}
+      {!compact && <span className="head-back-label" aria-hidden="true">{t(target.parent)}</span>}
     </Link>
   );
 }
@@ -236,6 +238,11 @@ export function Shell() {
   const nav = useNavKind();
   const side = nav === "side" && !native;
   const unreadAll = useUnread(useClubs().data?.clubs ?? null);
+  // The app icon's count follows the Inbox's (lib/native/status.ts): reading a message takes it down.
+  useEffect(() => {
+    // Signed out: none.
+    setAppBadge(prefs.token ? unreadAll : 0);
+  }, [unreadAll, prefs.token]);
   // On the leading half of a Duo's inner display the side bar stands on the leading edge, the outer one of the screen (Split View).
   const edge = useNavEdge();
   // The side bar shows icons only: holding one shows its name, as Apple's own apps do on iPhone Duo (lifting opens it).
@@ -333,8 +340,58 @@ export function Shell() {
   };
   const here = tabForPath(pathname);
   const back = backTarget(pathname);
-  // Messages and My profile open as a page of their own: the buttons and the tab bar step aside, leaving Back.
+  // Messages, My profile and the pages under them open as a page of their own, with Back and the page's name in the
+  // top bar (its own heading steps aside). On a phone the buttons and the tab bar step aside too; on a wider window,
+  // where the rail or the sidebar has room, they stay, so the page doesn't jump sideways.
   const focusPage = isFocusPath(pathname);
+  const focusChrome = focusPage && (native || nav === "bar" || nav === "side");
+  // Into a page of its own and back out (styles/app.css data-enter): "in" as a page opens over the tabs (a short move
+  // forward), "out" as the tabs come back (a fade, nothing moves sideways). Set before the new screen paints.
+  // On a Duo the system's tab bar steps aside or comes back too, and its room is the page's safe area: the page would
+  // first show at the old width and then narrow (or widen), its text re-wrapping, a moment later. So there the page
+  // waits, unseen (data-settling), until the shell reports the new room, at most a third of a second, and then shows
+  // once, at its final size.
+  const [enter, setEnter] = useState<"in" | "out" | null>(null);
+  const [settling, setSettling] = useState(false);
+  const wasFocus = useRef(focusPage);
+  const settleFrom = useRef(navReport);
+  // The move that waits for the room to settle ("in" or "out"), or null.
+  const pending = useRef<"in" | "out" | null>(null);
+  useLayoutEffect(() => {
+    if (wasFocus.current === focusPage) return;
+    wasFocus.current = focusPage;
+    const dir = focusPage ? "in" : "out";
+    if (!native) {
+      setEnter(dir);
+      return;
+    }
+    settleFrom.current = navReport;
+    pending.current = dir;
+    setEnter(null);
+    setSettling(true);
+    const timer = window.setTimeout(settle, 350);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusPage]);
+  // Settled: in one update the page stops waiting and its move (a fade in at the final size) starts, so it is never seen
+  // for a frame before the move.
+  function settle() {
+    const dir = pending.current;
+    pending.current = null;
+    setSettling(false);
+    if (dir) setEnter(dir);
+  }
+  // The new room is reported: show the page now.
+  useLayoutEffect(() => {
+    if (settling && navReport !== settleFrom.current) settle();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [navReport, settling]);
+  useEffect(() => {
+    if (!enter) return;
+    const timer = window.setTimeout(() => setEnter(null), 420);
+    return () => window.clearTimeout(timer);
+  }, [enter]);
+  const barTitle = focusPage && back && titleKey ? t(titleKey) : null;
   // A screen of a module the club (or, with several, every club) has off doesn't exist.
   const known = multi ? configs.length > 0 && configs.every((c) => c !== null) : !!currentConfig;
   const gone = (noClub && !home) || (known && !!here && !tabs.some((x) => x.id === here.id));
@@ -457,7 +514,7 @@ export function Shell() {
   const screen = waiting ? <Splash /> : <Suspense fallback={<Splash />}>{gone ? null : <Fragment key={fresh}><Outlet /></Fragment>}</Suspense>;
 
   return (
-    <div ref={shellRef} className="shell" data-scroll-restoration-id="shell" data-tabs={noClub ? "none" : undefined} data-window-class={cls} data-nav={native ? "bar" : nav} data-native-nav={native ? "" : undefined} data-native-top={native ? (here && !back ? "overlap" : "clear") : undefined} data-page={pathname === "/home" ? "home" : undefined} data-page-focus={focusPage ? "" : undefined} data-edge={side ? edge : undefined} data-focus={focused ? "on" : undefined}>
+    <div ref={shellRef} className="shell" data-scroll-restoration-id="shell" data-tabs={noClub ? "none" : undefined} data-window-class={cls} data-nav={native ? "bar" : nav} data-native-nav={native ? "" : undefined} data-native-top={native ? (here && !back ? "overlap" : "clear") : undefined} data-page={pathname === "/home" ? "home" : undefined} data-page-focus={focusChrome ? "" : undefined} data-bar-title={barTitle ? "" : undefined} data-enter={enter ?? undefined} data-settling={settling ? "" : undefined} data-edge={side ? edge : undefined} data-focus={focused ? "on" : undefined}>
       <a className="skip-link" href="#main">{t("skip_to_content")}</a>
       {TOUCH && (
         <Suspense fallback={null}>
@@ -465,8 +522,10 @@ export function Shell() {
         </Suspense>
       )}
       <header ref={headRef} className="shell-head" data-space={multi ? (home ? "home" : "club") : undefined} data-back={back ? "" : undefined}>
-        {back && <BackButton target={back} t={t} />}
-        {back ? (
+        {back && <BackButton target={back} t={t} compact={!!barTitle} />}
+        {barTitle ? (
+          <p className="head-title" aria-hidden="true">{barTitle}</p>
+        ) : back ? (
           <span className="head-fill" />
         ) : multi && home ? (
           <p className="space-title">
@@ -481,9 +540,9 @@ export function Shell() {
             <p className="club-name">{config?.club.name ?? t("brand")}</p>
           </>
         )}
-        {!native && !focusPage && <TopActions clubs={clubs} t={t} />}
+        {!native && !focusChrome && <TopActions clubs={clubs} t={t} />}
       </header>
-      {!noClub && !native && !focusPage && (
+      {!noClub && !native && !focusChrome && (
         <nav ref={navRef} className="shell-nav" aria-label={t("nav_label")}>
           <ul>
             {tabs.map((tab) => (

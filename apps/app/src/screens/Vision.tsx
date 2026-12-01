@@ -89,9 +89,10 @@ export default function VisionScreen() {
     <Stage>
     <div className="screen vision" data-screen="nav_vision" data-state={s ? "ready" : status.isError ? "error" : "loading"}>
       <header className="stage-hero vision-hero">
-        <TrackerArt />
         <h1>{t("nav_vision")}</h1>
         <p className="lead">{t("vision_sub")}</p>
+        {/* The picture under the title, so the page opens on its name and what it does, not on a drawing. */}
+        <TrackerArt />
       </header>
       {challengeId && (
         <section className="card stack" aria-labelledby="vision-challenge">

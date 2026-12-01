@@ -66,7 +66,7 @@ describe("scrolling", () => {
 
 describe("the pages the top buttons open", () => {
   test("Messages, My profile and Settings are pages of their own; tabs, Home and the rest are not", () => {
-    for (const p of ["/inbox", "/inbox/4", "/inbox/new", "/profile", "/settings"]) assert.equal(isFocusPath(p), true, p);
-    for (const p of ["/home", "/player", "/arena", "/community", "/shop", "/membership", "/profiles", "/inboxes"]) assert.equal(isFocusPath(p), false, p);
+    for (const p of ["/inbox", "/inbox/4", "/inbox/new", "/profile", "/settings", "/membership", "/family", "/shop"]) assert.equal(isFocusPath(p), true, p);
+    for (const p of ["/home", "/player", "/arena", "/community", "/community/rules", "/vision/track", "/profiles", "/inboxes", "/shopping"]) assert.equal(isFocusPath(p), false, p);
   });
 });

@@ -53,6 +53,10 @@ const ICONS = {
   // A circled "i" (components/InfoTip.tsx: the note behind a small button).
   info: ["c 12 12 9", "M12 11v5.5", "M12 7.5h.01"],
   close: ["M6 6l12 12", "M18 6 6 18"],
+  // A map pin (a place: where a play day is).
+  pin: ["M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z", "c 12 10 2.3"],
+  // A box with an arrow out of it (the system's share).
+  share: ["M12 3.5v11", "m7.5 8 4.5-4.5L16.5 8", "M8 11H6.5A1.5 1.5 0 0 0 5 12.5v6A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5v-6a1.5 1.5 0 0 0-1.5-1.5H16"],
   download: ["M12 4v11", "m7 10 5 5 5-5", "M5 20h14"],
   bolt: ["M13 3 5 13.5h6L10 21l8-10.5h-6Z"],
   // Three dots in a row (a menu of more actions).

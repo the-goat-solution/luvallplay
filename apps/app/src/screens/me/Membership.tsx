@@ -30,7 +30,7 @@ export function MembershipCard({ m }: { m: Membership }) {
     kind === "starts"
       ? t("mem_starts_on", { date: dayLabel(m.periodStart, locale) })
       : kind === "renews"
-        ? t("mem_renews_on", { date: dayLabel(m.periodEnd, locale) })
+        ? dayLabel(m.periodEnd, locale)
         : t("mem_ends_on", { date: dayLabel(m.periodEnd, locale) });
   return (
     <section className="card stack membership" aria-labelledby={id}>
@@ -53,7 +53,7 @@ export function MembershipCard({ m }: { m: Membership }) {
           <dd className="stat-value">{m.daysLeft}</dd>
         </div>
         {kind !== "past_due" && <div className="stat">
-          <dt>{m.autoRenews ? t("mem_auto_renews") : t("mem_period", { start: dayLabel(m.periodStart, locale), end: dayLabel(m.periodEnd, locale) })}</dt>
+          <dt>{kind === "renews" ? t("mem_renews") : t("mem_period", { start: dayLabel(m.periodStart, locale), end: dayLabel(m.periodEnd, locale) })}</dt>
           <dd className="stat-when">{when}</dd>
         </div>}
       </dl>

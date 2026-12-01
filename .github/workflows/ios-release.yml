@@ -113,6 +113,18 @@ jobs:
           fi
           pnpm --filter native web
       - run: pnpm --filter native sync:ios
+      # The Swift packages (Capacitor's frameworks, from GitHub releases), kept between runs and fetched with retries
+      # (scripts/resolve-packages.sh): a download that fails for a moment no longer ends the run. After sync, which
+      # writes CapApp-SPM/Package.swift; `restore-keys` reuses the last run's files when a plugin changes.
+      - name: The Swift packages, kept between runs
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/spm
+          key: spm-ios-${{ hashFiles('apps/native/ios/App/CapApp-SPM/Package.swift') }}
+          restore-keys: spm-ios-
+      - name: The Swift packages, fetched (with retries)
+        working-directory: apps/native/ios/App
+        run: ../../scripts/resolve-packages.sh "$RUNNER_TEMP/spm"
       - name: The API key, from its secret
         env:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
@@ -140,6 +152,7 @@ jobs:
           xcodebuild -project App.xcodeproj -scheme App -configuration Release \
             -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm" \
             -allowProvisioningUpdates \
             -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8" \
             -authenticationKeyID "$ASC_KEY_ID" \

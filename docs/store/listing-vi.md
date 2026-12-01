@@ -1,6 +1,6 @@
 # Bản dịch tiếng Việt cho trang Google Play
 
-> Bản nháp. **OWNER CHECK:** nhờ một người nói tiếng Việt đọc lại trước khi gửi. Giữ nội dung khớp với bản en-AU (cùng tính năng, cùng giới hạn).
+> Bản nháp. **OWNER CHECK:** nhờ một người nói tiếng Việt đọc lại trước khi gửi, nhất là đoạn về bảng tin câu lạc bộ (chữ tiếng Việt của Social vẫn là bản nháp đầu tiên). Giữ nội dung khớp với bản en-AU (cùng tính năng, cùng giới hạn).
 
 ## Tên ứng dụng (tối đa 30)
 ```
@@ -9,9 +9,8 @@ Luvallplay
 
 ## Mô tả ngắn (tối đa 80)
 ```
-Đặt buổi chơi, vào câu lạc bộ và theo dõi trận đấu trong một ứng dụng.
+Đặt buổi chơi, vào CLB, thi đấu ở Đấu trường và theo dõi trận đấu.
 ```
-(70 ký tự)
 
 ## Mô tả đầy đủ (tối đa 4000)
 ```
@@ -21,7 +20,7 @@ Luvallplay là ứng dụng dành cho những người chơi thể thao câu l�
 • Xem buổi chơi sắp tới của câu lạc bộ và đặt chỗ chỉ với vài lần chạm
 • Không đến được? Hủy ngay trong ứng dụng, câu lạc bộ sẽ biết liền
 • Xem gói thành viên, quyền lợi và ngày gia hạn
-• Thanh toán phí buổi chơi và phí thành viên của câu lạc bộ an toàn qua mạng
+• Thanh toán phí thành viên, phí buổi chơi và đơn hàng ở cửa hàng của câu lạc bộ an toàn qua mạng. Đây là các dịch vụ ngoài đời thực của câu lạc bộ, thanh toán bằng thẻ qua Stripe
 
 Thi đấu cùng câu lạc bộ
 • Thách đấu người chơi khác và xác nhận kết quả trận
@@ -31,23 +30,28 @@ Thi đấu cùng câu lạc bộ
 Theo dõi trận đấu với trình theo dõi Vision
 • Hướng điện thoại về phía sân, hoặc phân tích video trận đấu, để xem số cú đánh, pha cầu, tốc độ và quãng đường của từng người chơi
 • Việc phân tích chạy ngay trên điện thoại của bạn: video của bạn ở lại với bạn
+• Vision miễn phí trong ứng dụng đến hết ngày 31 tháng 3 năm 2027
+
+Bảng tin câu lạc bộ (với những câu lạc bộ đã bật)
+• Kết quả trận, lên hạng và bài viết ngắn của người chơi trong câu lạc bộ, kèm lượt khen và bình luận
+• Chỉ dành cho người lớn: bạn xác nhận mình từ 18 tuổi trở lên và đồng ý với quy tắc cộng đồng trước khi tham gia
+• Báo cáo hoặc chặn bất kỳ ai từ menu trên mỗi bài viết, bình luận hay hồ sơ
 
 Giữ liên lạc
 • Tin nhắn và thông báo của câu lạc bộ trong một hộp thư
 • Tự chọn loại thông báo bạn muốn nhận: thách đấu, kết quả trận, nhắc lịch chơi và nhiều hơn. Không có gì được bật cho đến khi bạn đồng ý
-• Chia sẻ ảnh và xem thư viện ảnh của câu lạc bộ
 
 Dữ liệu của bạn, do bạn quyết định
 • Đăng nhập bằng mã dùng một lần gửi qua email: không cần nhớ mật khẩu
-• Tải bản sao dữ liệu của bạn, hoặc xóa tài khoản, ngay trong Cài đặt
+• Tải bản sao dữ liệu của bạn, hoặc xóa tài khoản, ngay trong Hồ sơ của tôi
 • Có tiếng Anh và tiếng Việt
 
 Luvallplay dành cho câu lạc bộ ở mọi quy mô. Hãy nhờ câu lạc bộ của bạn tham gia, hoặc tự lập câu lạc bộ tại luvallplay.com.
 
-Dành cho người từ 18 tuổi trở lên. Tài khoản của trẻ em sẽ do cha mẹ hoặc người giám hộ quản lý (sẽ có sau).
+Dành cho người từ 18 tuổi trở lên. Câu hỏi hoặc lo ngại về an toàn: hello@luvallplay.com và safety@luvallplay.com.
 ```
 
-## Ghi chú phát hành (bản thử đầu tiên; tối đa 500)
+## Ghi chú phát hành (bản 1.0; tối đa 500)
 ```
-Bản thử đầu tiên. Đăng nhập bằng mã, đặt và hủy buổi chơi, xem gói thành viên, thi đấu trong Đấu trường và dùng thử trình theo dõi Vision.
+Chào mừng đến với Luvallplay 1.0. Đặt và hủy buổi chơi, xem gói thành viên, thách đấu trong Đấu trường, leo bảng xếp hạng, theo dõi trận đấu với Vision và xem bảng tin câu lạc bộ.
 ```

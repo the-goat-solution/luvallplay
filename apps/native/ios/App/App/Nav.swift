@@ -267,8 +267,20 @@ public final class NavPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarControllerDel
             for nav in navigators { nav.navigationBar.tintColor = tint }
         }
 
-        // The bars, shown or hidden (a full-screen page hides them).
-        tabs.tabBar.isHidden = !config.visible || config.focus || config.tabs.isEmpty
+        // The bars, shown or hidden (a full-screen page hides them, and a page the top buttons open hides the tabs).
+        // Since iOS 18 the tab bar controller owns its bar's visibility (on the Duo's displays it may float, or sit at
+        // the top): setting `tabBar.isHidden` is overridden at the next layout, and the page's safe area keeps the bar's
+        // room. `setTabBarHidden` is the call that hides it and gives the room back.
+        let hideTabs = !config.visible || config.focus || config.tabs.isEmpty
+        if #available(iOS 18.0, *) {
+            if tabs.isTabBarHidden != hideTabs {
+                tabs.setTabBarHidden(hideTabs, animated: tabs.view.window != nil)
+                // The safe area settles when the bar has moved: report it again then.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.publishIfChanged() }
+            }
+        } else {
+            tabs.tabBar.isHidden = hideTabs
+        }
         for nav in tabs.viewControllers?.compactMap({ $0 as? UINavigationController }) ?? [] {
             nav.setNavigationBarHidden(!config.visible, animated: false)
             nav.navigationBar.prefersLargeTitles = false
@@ -292,8 +304,9 @@ public final class NavPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarControllerDel
 
     /// The trailing buttons (the picture, then the messages, outermost first), the title, and Back on the leading side.
     private func fill(_ item: UINavigationItem, _ config: Config) {
-        // No title in the bar: the page's own heading is the title (and the bar draws nothing behind the buttons).
-        item.title = nil
+        // A tab's own screen has no title in the bar: the page's own heading is the title. A page the top buttons open
+        // (Messages, My profile and the pages under it) has Back and its name in the bar, and its heading steps aside.
+        item.title = config.focus ? config.title : nil
         item.accessibilityLabel = config.title
         let onMessages = config.active == "messages"
         let onProfile = config.active == "profile"

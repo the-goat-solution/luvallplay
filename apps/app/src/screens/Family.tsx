@@ -175,7 +175,7 @@ export default function FamilyScreen() {
   const full = !!family && family.children.length >= family.limits.maxChildren;
   return (
     <div className="screen stack" data-screen="family" data-state={off ? "off" : family ? "ready" : state.isError ? "error" : "loading"}>
-      <h1>{ft("family_title")}</h1>
+      <h1 className="page-title">{ft("family_title")}</h1>
       {off ? (
         <p className="notice">{ft("family_off")}</p>
       ) : !family ? (

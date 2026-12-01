@@ -65,7 +65,7 @@ function TopActions({ clubs, t }: { clubs: Club[] | null; t: ReturnType<typeof u
  * came from, as the system's own bars do, and when there is none (a link from a notification or an email opened it)
  * to the screen it belongs under. Always a real link, so it works with the keyboard, a long press and a screen reader.
  */
-function BackButton({ target, t }: { target: BackTarget; t: ReturnType<typeof useT> }) {
+function BackButton({ target, t, compact = false }: { target: BackTarget; t: ReturnType<typeof useT>; compact?: boolean }) {
   const router = useRouter();
   const canGoBack = useCanGoBack();
   return (
@@ -80,7 +80,8 @@ function BackButton({ target, t }: { target: BackTarget; t: ReturnType<typeof us
       }}
     >
       <Icon name="chevronLeft" size={26} />
-      <span className="head-back-label" aria-hidden="true">{t(target.parent)}</span>
+      {/* With the page's name beside it, the chevron alone (its accessible name still says where it leads). */}
+      {!compact && <span className="head-back-label" aria-hidden="true">{t(target.parent)}</span>}
     </Link>
   );
 }
@@ -333,8 +334,12 @@ export function Shell() {
   };
   const here = tabForPath(pathname);
   const back = backTarget(pathname);
-  // Messages and My profile open as a page of their own: the buttons and the tab bar step aside, leaving Back.
+  // Messages, My profile and the pages under them open as a page of their own, with Back and the page's name in the
+  // top bar (its own heading steps aside). On a phone the buttons and the tab bar step aside too; on a wider window,
+  // where the rail or the sidebar has room, they stay, so the page doesn't jump sideways.
   const focusPage = isFocusPath(pathname);
+  const focusChrome = focusPage && (native || nav === "bar" || nav === "side");
+  const barTitle = focusPage && back && titleKey ? t(titleKey) : null;
   // A screen of a module the club (or, with several, every club) has off doesn't exist.
   const known = multi ? configs.length > 0 && configs.every((c) => c !== null) : !!currentConfig;
   const gone = (noClub && !home) || (known && !!here && !tabs.some((x) => x.id === here.id));
@@ -457,7 +462,7 @@ export function Shell() {
   const screen = waiting ? <Splash /> : <Suspense fallback={<Splash />}>{gone ? null : <Fragment key={fresh}><Outlet /></Fragment>}</Suspense>;
 
   return (
-    <div ref={shellRef} className="shell" data-scroll-restoration-id="shell" data-tabs={noClub ? "none" : undefined} data-window-class={cls} data-nav={native ? "bar" : nav} data-native-nav={native ? "" : undefined} data-native-top={native ? (here && !back ? "overlap" : "clear") : undefined} data-page={pathname === "/home" ? "home" : undefined} data-page-focus={focusPage ? "" : undefined} data-edge={side ? edge : undefined} data-focus={focused ? "on" : undefined}>
+    <div ref={shellRef} className="shell" data-scroll-restoration-id="shell" data-tabs={noClub ? "none" : undefined} data-window-class={cls} data-nav={native ? "bar" : nav} data-native-nav={native ? "" : undefined} data-native-top={native ? (here && !back ? "overlap" : "clear") : undefined} data-page={pathname === "/home" ? "home" : undefined} data-page-focus={focusChrome ? "" : undefined} data-bar-title={barTitle ? "" : undefined} data-edge={side ? edge : undefined} data-focus={focused ? "on" : undefined}>
       <a className="skip-link" href="#main">{t("skip_to_content")}</a>
       {TOUCH && (
         <Suspense fallback={null}>
@@ -465,8 +470,10 @@ export function Shell() {
         </Suspense>
       )}
       <header ref={headRef} className="shell-head" data-space={multi ? (home ? "home" : "club") : undefined} data-back={back ? "" : undefined}>
-        {back && <BackButton target={back} t={t} />}
-        {back ? (
+        {back && <BackButton target={back} t={t} compact={!!barTitle} />}
+        {barTitle ? (
+          <p className="head-title" aria-hidden="true">{barTitle}</p>
+        ) : back ? (
           <span className="head-fill" />
         ) : multi && home ? (
           <p className="space-title">
@@ -481,9 +488,9 @@ export function Shell() {
             <p className="club-name">{config?.club.name ?? t("brand")}</p>
           </>
         )}
-        {!native && !focusPage && <TopActions clubs={clubs} t={t} />}
+        {!native && !focusChrome && <TopActions clubs={clubs} t={t} />}
       </header>
-      {!noClub && !native && !focusPage && (
+      {!noClub && !native && !focusChrome && (
         <nav ref={navRef} className="shell-nav" aria-label={t("nav_label")}>
           <ul>
             {tabs.map((tab) => (

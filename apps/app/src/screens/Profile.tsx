@@ -129,13 +129,13 @@ export default function ProfileScreen() {
           <FamilyEntry />
         </ClubScopeProvider>
       ))}
-      <SettingsSections />
-      {/* Back to each club's own website (screens/me/WebsiteEntry.tsx); none for a club without one. */}
+      {/* Back to each club's own website (screens/me/WebsiteEntry.tsx); none for a club without one. With the club rows, above the settings. */}
       {clubs.map((club) => (
         <ClubScopeProvider key={`website:${club.slug}`} club={club}>
           <WebsiteEntry />
         </ClubScopeProvider>
       ))}
+      <SettingsSections />
     </section>
   );
 }

@@ -13,6 +13,8 @@ import { Icon } from "../components/Icon.tsx";
 import { InfoTip } from "../components/InfoTip.tsx";
 
 const PERIODS = [["month", "pl_this_month"], ["quarter", "pl_this_quarter"], ["year", "pl_this_year"], ["lifetime", "pl_lifetime"]] as const;
+// The same periods as a table's column heads, one short word each so the table fits a phone.
+const COLUMNS = { month: "pl_col_month", quarter: "pl_col_quarter", year: "pl_col_year", lifetime: "pl_lifetime" } as const;
 
 export default function PlayerScreen() {
   const { config } = useCurrentClub();
@@ -59,7 +61,7 @@ export default function PlayerScreen() {
             </dl>
           </section>
           <dl className="stats stats-4">
-            <div className="stat stat-feature"><dt>{t("pl_streak")} · {t("pl_best_streak", { n: s.streak.best })}</dt><dd className="stat-value stat-icon"><Icon name="flame" size={26} />{s.streak.current}</dd></div>
+            <div className="stat stat-feature"><dt>{t("pl_streak")}</dt><dd className="stat-value stat-icon"><Icon name="flame" size={26} />{s.streak.current}<span className="stat-note">{t("pl_best_streak", { n: s.streak.best })}</span></dd></div>
             <div className="stat"><dt>{t("pl_rr_points")}</dt><dd className="stat-value">{s.rr.points}</dd></div>
             <div className="stat"><dt>{t("pl_win_rate")}</dt><dd className="stat-value">{winRate}</dd></div>
             <div className="stat"><dt>{t("pl_best_finish")}</dt><dd className="stat-value">{s.rr.bestPlacing ? ord(s.rr.bestPlacing) : "—"}</dd></div>
@@ -73,7 +75,7 @@ export default function PlayerScreen() {
             <div className="table-wrap">
               <table className="places">
                 <thead>
-                  <tr><td />{PERIODS.map(([k, label]) => <th key={k} scope="col">{t(label)}</th>)}</tr>
+                  <tr><td />{PERIODS.map(([k, label]) => <th key={k} scope="col"><abbr title={t(label)}>{t(COLUMNS[k])}</abbr></th>)}</tr>
                 </thead>
                 <tbody>
                   {(["attendance", "rr"] as const).map((m) => (

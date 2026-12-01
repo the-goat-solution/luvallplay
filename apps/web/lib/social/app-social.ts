@@ -19,6 +19,7 @@
 import { SOCIAL_LIMITS, COMMUNITY_RULES_VERSION, dueBy, isReportReason, severityOf } from "@luvallplay/core/social";
 import { type AccessAsk, AppApiError, type AppSession, fail } from "../app-api";
 import { sql } from "../database";
+import { publicBlobUploadMode } from "../public-blob";
 import type { Player } from "../player-db";
 import { block, listBlocked, unblock } from "../moderation/blocks.ts";
 import { sendModerationAlert } from "../moderation/alerts.ts";
@@ -89,6 +90,7 @@ export async function socialMe(access: SocialAccess) {
     rulesCurrent: on?.rulesCurrent ?? false,
     clubs,
     limits: { displayName: SOCIAL_LIMITS.displayName, bio: SOCIAL_LIMITS.bio, post: SOCIAL_LIMITS.post, comment: SOCIAL_LIMITS.comment, reportDetails: SOCIAL_LIMITS.reportDetails },
+    photoUpload: publicBlobUploadMode(),
     ...safetyContactOf(process.env),
   };
 }

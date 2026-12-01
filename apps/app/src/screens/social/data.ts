@@ -7,7 +7,8 @@
 // answer is what decides whether anything of Social shows.
 import { useEffect, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { api } from "../../app.ts";
+import { API_PREFIX } from "@luvallplay/api/routes";
+import { api, HOME_HOST, store } from "../../app.ts";
 import { useClubConfigStates, useClubs, useWho } from "../../hooks.tsx";
 import { feedClubParam, socialState, withComments, withKudos, withoutAuthor, withoutPost, type FeedPage, type FeedPages, type Post, type ReportReason, type SocialState } from "./logic.ts";
 
@@ -250,4 +251,23 @@ export function useNow(): number {
     return () => window.clearInterval(id);
   }, []);
   return now;
+}
+
+/**
+ * A post's photo: prepared on the device (the display-size copy, the one file a post keeps), uploaded straight to the
+ * photo store's social-photos folder through the handshake, then registered, which runs the image check. Resolves to
+ * the photo's id and what the check said ("rejected" can't go in a post; "needs_review" holds the post for a moderator).
+ */
+export async function uploadPostPhoto(clubId: number, playerId: number, file: File, mode: "token" | "presigned"): Promise<{ id: number; status: "approved" | "needs_review" | "rejected" }> {
+  const [blob, { preparePhoto }] = await Promise.all([import("@vercel/blob/client"), import("../../lib/image-prep.ts")]);
+  const prepared = await preparePhoto(file);
+  const token = store.get().token;
+  const upload = mode === "presigned" ? blob.uploadPresigned : blob.upload;
+  const ext = prepared.display.type === "image/webp" ? "webp" : "jpg";
+  const sent = await upload(`social-photos/${playerId}/${Date.now()}.${ext}`, prepared.display, {
+    access: "public",
+    handleUploadUrl: `${HOME_HOST || window.location.origin}${API_PREFIX}/social/clubs/${clubId}/photos/upload`,
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+  });
+  return api.social.photoAdd({ clubId }, { url: sent.url, width: prepared.width, height: prepared.height, bytes: prepared.display.size });
 }

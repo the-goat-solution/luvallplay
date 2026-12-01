@@ -806,7 +806,7 @@ describe("APP · Me (the home tab)", () => {
     await page.goto(`${APP}/profile`);
     await page.waitForSelector(PROFILE_READY);
     assert.equal(await page.locator(".membership").getByRole("heading").textContent(), "Hàng tháng · Thứ Sáu");
-    assert.match(await page.locator(".profile-head .pill").textContent(), /^Đang hoạt động · gia hạn /);
+    assert.match(await page.locator(".profile-head .pill").textContent(), /^Hoạt động · gia hạn /);
     await context.close();
   });
 
@@ -2984,6 +2984,9 @@ describe("APP · My photos", () => {
       await page.reload();
       await page.waitForSelector('[data-testid="my-photos"]');
       const card = page.getByTestId("my-photos");
+      // With the club feed on, photos are posted there and adding to the Gallery is behind its own button.
+      const addToGallery = card.getByRole("button", { name: "Add to the Gallery" });
+      if (await addToGallery.count()) await addToGallery.click();
       await card.getByRole("button", { name: "Choose photos" }).waitFor();
       const png = Buffer.from(
         await page.evaluate(() => {
@@ -3145,11 +3148,15 @@ describe("APP · layout (build plan §4.4)", () => {
         await page.setViewportSize({ width, height });
         await page.waitForFunction((kind) => document.querySelector(".shell")?.getAttribute("data-nav") === kind, NAV_AT[width]);
         assert.ok((await overflow(page)) <= 1, `${route} at ${width}px scrolls sideways`);
-        // Messages and My profile open as a page of their own: no tab bar, only Back.
-        const ownPage = /^\/(inbox|settings)$/.test(route);
+        // Messages, My profile and the pages under them open as a page of their own: on a phone no tab bar, only Back
+        // and the page's name; on a wider window the rail or the sidebar stays, so the page doesn't jump sideways.
+        const ownPage = /^\/(inbox|settings|membership)$/.test(route) && NAV_AT[width] === "bar";
         const nav = ownPage ? null : await page.locator(".shell-nav").boundingBox();
         const main = await page.locator(".shell-main").boundingBox();
-        if (ownPage) assert.equal(await page.locator(".shell-nav").count(), 0, `${route} at ${width}px has no tab bar`);
+        if (ownPage) {
+          assert.equal(await page.locator(".shell-nav").count(), 0, `${route} at ${width}px has no tab bar`);
+          assert.equal(await page.locator(".shell-head .head-title").count(), 1, `${route} at ${width}px has its name in the top bar`);
+        }
         else if (NAV_AT[width] === "bar") {
           assert.ok(Math.abs(nav.width - width) <= 1 && Math.abs(nav.y + nav.height - height) <= 1, `${width}: a bar across the bottom`);
         } else if (NAV_AT[width] === "rail") {

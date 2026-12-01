@@ -262,14 +262,17 @@ describe("reports and blocks outside Social", { skip: !BASE_URL && !REQUIRE_DB ?
   test("migration 0029 refuses to run as a role that row-level security binds (its functions would quietly see one club)", async () => {
     const guard = loadMigrations().find((m) => m.tag === "0029_club_content_reports")!.statements[0];
     assert.match(guard, /rolbypassrls/, "the first statement is the guard");
-    await admin.query(`DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'u7_plain_owner') THEN CREATE ROLE u7_plain_owner NOLOGIN; END IF; END $$`);
+    // A plain role made inside the transaction, so the rollback takes it away again (roles are the whole server's).
+    const plain = `u7_plain_owner_${process.pid}`;
     await admin.query("BEGIN");
     try {
-      await admin.query("SET LOCAL ROLE u7_plain_owner");
+      await admin.query(`CREATE ROLE ${plain} NOLOGIN`);
+      await admin.query(`SET LOCAL ROLE ${plain}`);
       await assert.rejects(admin.query(guard), /0029 must run as a role with BYPASSRLS/);
     } finally {
       await admin.query("ROLLBACK");
     }
+    assert.deepEqual(await rows(`SELECT rolname FROM pg_roles WHERE rolname LIKE 'u7_plain_owner%'`), [], "no test role left behind");
     // As this database's owner (a superuser here, BYPASSRLS on production): it passes.
     await admin.query(guard);
   });
@@ -513,27 +516,69 @@ describe("reports and blocks outside Social", { skip: !BASE_URL && !REQUIRE_DB ?
         await admin.query(`TRUNCATE player_blocks`);
       });
 
-      test("blocking can't be used to find people the blocker couldn't see: only a visible active member, or someone whose words are in the club's Arena", async () => {
+      test("blocking can't be used to find people the blocker couldn't see: only a visible active member, or someone the Arena board shows them", async () => {
         const block = (blockedId: number) => blockInClub(db, { clubId: 1, blockerId: MIA, blockedId });
-        // Seed: 14 and 21 hide from the leaderboard and have no Arena pair or challenge; 13 is a visible member with none.
-        await admin.query(`UPDATE club_members SET status = 'disabled' WHERE tenant_id = 1 AND user_id IN (13, 11)`);
-        assert.deepEqual(await block(14), NOT_FOUND, "hides from the leaderboard, nothing in the Arena");
-        assert.deepEqual(await block(21), NOT_FOUND);
-        assert.deepEqual(await block(13), NOT_FOUND, "a former member with nothing in the Arena");
-        assert.deepEqual(await block(SIONE), { ok: true, value: null }, "hides from the leaderboard, but his pair and its note are on the Arena: his name is already shown there");
-        assert.deepEqual(await block(11), { ok: true, value: null }, "a former member whose pair is still on the Arena");
-        assert.deepEqual(await block(12), { ok: true, value: null }, "a visible member");
-        // Probing ids one after another names nobody the blocker couldn't already see.
-        for (let id = 1; id <= 30; id++) await block(id);
-        const visible = (await rows(
-          `SELECT p.id FROM players p WHERE p.deleted_at IS NULL AND p.id <> $1 AND (
-             EXISTS (SELECT 1 FROM club_members m WHERE m.tenant_id = 1 AND m.user_id = p.id AND m.status = 'active' AND p.leaderboard_visible)
-             OR EXISTS (SELECT 1 FROM arena_pairs a WHERE a.tenant_id = 1 AND p.id IN (a.player_low, a.player_high))
-             OR EXISTS (SELECT 1 FROM arena_challenges c WHERE c.tenant_id = 1 AND p.id IN (c.p1, c.p2, c.a1, c.a2)))
-           ORDER BY 1`,
-          [MIA],
-        )).map((r) => Number(r.id));
-        assert.deepEqual((await rows(`SELECT blocked_id FROM player_blocks WHERE blocker_id = $1 ORDER BY 1`, [MIA])).map((r) => Number(r.blocked_id)), visible);
+        // Seed: 14 and 21 hide from the leaderboard; 13 is a visible member. 11 (whose pair with 10 is still together)
+        // and 13 have left. Added here: 16 has left with only a pair that ended; 17 has left with only an ended pair and
+        // an expired challenge; 21 played one game long ago, now past the feed's 12 most recent results.
+        await admin.query(`UPDATE club_members SET status = 'disabled' WHERE tenant_id = 1 AND user_id IN (13, 11, 16, 17)`);
+        const added = { pairs: [] as number[], challenges: [] as number[] };
+        const pair = async (a: number, b: number) => {
+          const id = Number((await rows(`INSERT INTO arena_pairs (tenant_id, player_low, player_high, ended_at) VALUES (1, $1, $2, now() - interval '40 days') RETURNING id`, [a, b]))[0].id);
+          added.pairs.push(id);
+          return id;
+        };
+        const challenge = async (status: string, posting: number, players: [number, number], accepting: number | null, against: [number, number] | null, daysAgo: number) => {
+          const id = Number(
+            (
+              await rows(
+                `INSERT INTO arena_challenges (tenant_id, posting_pair, p1, p2, accepting_pair, a1, a2, status, available_until, posted_by, posted_at, completed_at)
+                 VALUES (1, $1, $2, $3, $4, $5, $6, $7, now() - make_interval(days => $8), $2, now() - make_interval(days => $8 + 1),
+                         CASE WHEN $7 = 'completed' THEN now() - make_interval(days => $8) END) RETURNING id`,
+                [posting, players[0], players[1], accepting, against?.[0] ?? null, against?.[1] ?? null, status, daysAgo],
+              )
+            )[0].id,
+          );
+          added.challenges.push(id);
+        };
+        try {
+          await pair(16, 18);
+          const gone = await pair(17, 19);
+          await challenge("expired", gone, [17, 19], null, null, 30);
+          const old = await pair(20, 21);
+          await challenge("completed", old, [20, 21], FAST_FOURS, [PETE, 5], 60);
+          // Twelve games since: the old one is off the feed.
+          for (let i = 0; i < 12; i++) await challenge("completed", FAST_FOURS, [PETE, 5], UNNAMED, [RUA, SIONE], 1);
+
+          for (const [who, why] of [
+            [14, "hides from the leaderboard, nothing on the board"],
+            [21, "hides from the leaderboard; their only game is older than the feed"],
+            [13, "a former member with nothing on the board"],
+            [16, "a former member whose only pair ended"],
+            [17, "a former member with an ended pair and an expired challenge"],
+          ] as const) {
+            assert.deepEqual(await block(who), NOT_FOUND, why);
+          }
+          assert.deepEqual(await block(SIONE), { ok: true, value: null }, "hides from the leaderboard, but his pair and its open challenge are on the board, by name");
+          assert.deepEqual(await block(11), { ok: true, value: null }, "a former member whose pair is still on the board");
+          assert.deepEqual(await block(12), { ok: true, value: null }, "a visible member");
+          // Probing ids one after another names nobody the blocker couldn't already see. The expected set is written out
+          // from the seed, not queried: the active members shown on the leaderboard (1 to 24, less Mia herself, the three
+          // who hide, 7, 14 and 21, and the four who left, 11, 13, 16 and 17), and the board's own 7 and 11.
+          for (let id = 1; id <= 30; id++) await block(id);
+          assert.deepEqual(
+            (await rows(`SELECT blocked_id FROM player_blocks WHERE blocker_id = $1 ORDER BY 1`, [MIA])).map((r) => Number(r.blocked_id)),
+            [1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 18, 19, 20, 22, 23, 24],
+          );
+          // Blocked before they left (rows put straight in): listed, so the block can be lifted, but without a name.
+          await admin.query(`INSERT INTO player_blocks (tenant_id, blocker_id, blocked_id) VALUES (1, $1, 16), (1, $1, 17), (1, $1, 21)`, [MIA]);
+          const names = new Map((await listClubBlocks(db, { clubId: 1, playerId: MIA })).map((b) => [b.playerId, b.name]));
+          assert.deepEqual([names.get(16), names.get(17), names.get(21), names.get(SIONE)], [null, null, null, "Sione G."]);
+        } finally {
+          await admin.query(`DELETE FROM arena_challenges WHERE id = ANY($1::int[])`, [added.challenges]);
+          await admin.query(`DELETE FROM arena_pairs WHERE id = ANY($1::int[])`, [added.pairs]);
+          await admin.query(`UPDATE club_members SET status = 'active'`);
+        }
         // Someone blocked while visible who then hides (and has no Arena words) is listed without a name.
         await admin.query(`TRUNCATE player_blocks`);
         await admin.query(`UPDATE club_members SET status = 'active' WHERE tenant_id = 1 AND user_id = 13`);

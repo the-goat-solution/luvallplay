@@ -2592,8 +2592,10 @@ AS $function$
 DECLARE
   changed integer := 0;
 BEGIN
-  -- Only through the report being acted on: open, and about exactly this target.
-  IF NOT EXISTS (SELECT 1 FROM content_reports r WHERE r.id = p_report_id AND r.target_type = p_type AND r.target_id = p_id AND r.status = 'open') THEN
+  -- Only through the report being acted on: open, and about exactly this target. Its row is locked until
+  -- the caller's transaction ends, so a report closed at the same moment can't be acted on twice.
+  PERFORM 1 FROM content_reports r WHERE r.id = p_report_id AND r.target_type = p_type AND r.target_id = p_id AND r.status = 'open' FOR UPDATE;
+  IF NOT FOUND THEN
     RETURN false;
   END IF;
   IF p_type = 'arena_note' THEN

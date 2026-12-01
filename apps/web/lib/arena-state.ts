@@ -1,4 +1,5 @@
 import { sql } from "./database";
+import { BOARD_FEED_RESULTS, BOARD_STATUSES_FOR_EVERYONE, BOARD_STATUSES_FOR_PLAYERS } from "./arena-board-rules";
 import { playerWord } from "./club-terms";
 import {
   ARENA_SANDBOX,
@@ -152,14 +153,16 @@ export async function buildArenaState(viewer: { id: number } | null, opts: { max
     };
   };
 
+  // What everyone sees, what each player sees of their own, and the feed: lib/arena-board-rules.ts (blocking reads the same).
+  const everyone: readonly string[] = BOARD_STATUSES_FOR_EVERYONE;
   const open = world.challenges
-    .filter((c) => c.status === "open")
+    .filter((c) => c.status === "open" && everyone.includes(c.status))
     .sort((a, b) => Number(b.postingPair === crownPairId) - Number(a.postingPair === crownPairId) || b.postedAt.localeCompare(a.postedAt))
     .map(view);
-  const live = world.challenges.filter((c) => c.status === "live").map(view);
+  const live = world.challenges.filter((c) => c.status === "live" && everyone.includes(c.status)).map(view);
   const mine = viewer
     ? world.challenges
-        .filter((c) => ["open", "accepted", "live", "awaiting", "disputed"].includes(c.status))
+        .filter((c) => (BOARD_STATUSES_FOR_PLAYERS as readonly string[]).includes(c.status))
         .filter((c) => c.postingPlayers.includes(viewer.id) || c.acceptingPlayers?.includes(viewer.id))
         .map(view)
     : [];
@@ -168,7 +171,7 @@ export async function buildArenaState(viewer: { id: number } | null, opts: { max
   const completed = world.challenges
     .filter((c) => c.status === "completed" && c.acceptingPlayers)
     .sort((a, b) => (b.completedAt ?? "").localeCompare(a.completedAt ?? ""))
-    .slice(0, 12);
+    .slice(0, BOARD_FEED_RESULTS);
   const feed: FeedItem[] = [];
   for (const c of completed) {
     const rs = world.results.filter((r) => r.challengeId === c.id);

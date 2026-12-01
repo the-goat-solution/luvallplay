@@ -38,6 +38,7 @@
 //
 // Takes a small `Db`, like reports.ts, so tests and scripts share it.
 import { DISPLAY_NAME_SQL } from "@luvallplay/core/stats-periods";
+import { BOARD_FEED_RESULTS, BOARD_STATUSES_FOR_EVERYONE, BOARD_STATUSES_FOR_PLAYERS } from "../arena-board-rules.ts";
 import { registerReportTarget, type Db, type TargetLoader } from "./reports.ts";
 import { err, ok, type Result } from "./result.ts";
 
@@ -48,17 +49,28 @@ const MEMBER = (who: string, club: string) =>
   `EXISTS (SELECT 1 FROM club_members cm JOIN players cp ON cp.id = cm.user_id AND cp.deleted_at IS NULL
            WHERE cm.tenant_id = ${club} AND cm.user_id = ${who} AND cm.status = 'active')`;
 
+const list = (xs: readonly string[]) => xs.map((x) => `'${x}'`).join(", ");
+
 /**
- * Player `who` is someone a member of club `club` already sees there: a live
- * account that is an active member shown on the leaderboard (as the player
- * card is), or whose words are in the club's Arena (a pair or a challenge
- * of theirs, where the board names them). `p` is the players row's alias.
+ * Player `p` (the players row's alias) is someone member `viewer` already
+ * sees in club `club`: a live account that is an active member shown on the
+ * leaderboard (as the player card is), or one the Arena board shows them, by
+ * the board's own rules (lib/arena-board-rules.ts, as lib/arena-state.ts
+ * builds it): in a pair that hasn't ended, in an open or live challenge, in
+ * one of the viewer's own challenges under way, or in one of the feed's most
+ * recent completed games. Not someone who only ever played long ago, or
+ * whose pair ended: the board names them nowhere.
  */
-const SEEN = (p: string, club: string) =>
+const SEEN = (p: string, club: string, viewer: string) =>
   `(${p}.deleted_at IS NULL AND (
      (${p}.leaderboard_visible AND EXISTS (SELECT 1 FROM club_members sm WHERE sm.tenant_id = ${club} AND sm.user_id = ${p}.id AND sm.status = 'active'))
-     OR EXISTS (SELECT 1 FROM arena_pairs sa WHERE sa.tenant_id = ${club} AND ${p}.id IN (sa.player_low, sa.player_high))
-     OR EXISTS (SELECT 1 FROM arena_challenges sc WHERE sc.tenant_id = ${club} AND ${p}.id IN (sc.p1, sc.p2, sc.a1, sc.a2))))`;
+     OR EXISTS (SELECT 1 FROM arena_pairs sa WHERE sa.tenant_id = ${club} AND sa.ended_at IS NULL AND ${p}.id IN (sa.player_low, sa.player_high))
+     OR EXISTS (SELECT 1 FROM arena_challenges sc WHERE sc.tenant_id = ${club} AND ${p}.id IN (sc.p1, sc.p2, sc.a1, sc.a2)
+                AND (sc.status IN (${list(BOARD_STATUSES_FOR_EVERYONE)})
+                  OR (sc.status IN (${list(BOARD_STATUSES_FOR_PLAYERS)}) AND ${viewer} IN (sc.p1, sc.p2, sc.a1, sc.a2))
+                  OR sc.id IN (SELECT fc.id FROM arena_challenges fc
+                               WHERE fc.tenant_id = ${club} AND fc.status = 'completed' AND fc.accepting_pair IS NOT NULL
+                               ORDER BY fc.completed_at DESC NULLS LAST, fc.id DESC LIMIT ${BOARD_FEED_RESULTS})))))`;
 
 /** The loaders' common start: a number, a club, a reporter. */
 function loader(load: (db: Db, reporterId: number, id: number, clubId: number) => Promise<Awaited<ReturnType<TargetLoader>>>): TargetLoader {
@@ -144,7 +156,7 @@ export async function blockInClub(db: Db, { clubId, blockerId, blockedId }: Club
   const { rows } = await db.query(
     `WITH who AS (
        SELECT b.id FROM players b
-       WHERE b.id = $3 AND ${SEEN("b", "$1")} AND ${MEMBER("$2", "$1")}
+       WHERE b.id = $3 AND ${SEEN("b", "$1", "$2")} AND ${MEMBER("$2", "$1")}
      ), added AS (
        INSERT INTO player_blocks (tenant_id, blocker_id, blocked_id) SELECT $1, $2, who.id FROM who
        ON CONFLICT (tenant_id, blocker_id, blocked_id) DO NOTHING
@@ -172,7 +184,7 @@ export async function unblockInClub(db: Db, { clubId, blockerId, blockedId }: Cl
 export async function listClubBlocks(db: Db, { clubId, playerId }: { clubId: number; playerId: number }): Promise<BlockedPlayer[]> {
   if (!isId(clubId) || !isId(playerId)) return [];
   const { rows } = await db.query(
-    `SELECT p.id, CASE WHEN ${SEEN("p", "$1")} THEN ${DISPLAY_NAME_SQL} END AS name, b.created_at
+    `SELECT p.id, CASE WHEN ${SEEN("p", "$1", "$2")} THEN ${DISPLAY_NAME_SQL} END AS name, b.created_at
      FROM player_blocks b JOIN players p ON p.id = b.blocked_id AND p.deleted_at IS NULL
      WHERE b.tenant_id = $1 AND b.blocker_id = $2
      ORDER BY b.created_at DESC, p.id DESC LIMIT 500`,

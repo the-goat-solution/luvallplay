@@ -160,6 +160,18 @@ async function run(q) {
     }
   }
 
+  // Sign in with Apple, as lib/player-merge.ts: the duplicate's Apple ID moves
+  // to the kept account unless that has one already (one per account); a link
+  // that can't move goes, and that Apple ID starts again by its email.
+  if ((await q(`SELECT to_regclass('public.player_identities') IS NOT NULL AS ok;`)).rows[0].ok) {
+    await q(
+      `UPDATE player_identities i SET player_id = $1 WHERE i.player_id = $2
+         AND NOT EXISTS (SELECT 1 FROM player_identities o WHERE o.player_id = $1 AND o.provider = i.provider);`,
+      [keep.id, dupe.id],
+    );
+    await q(`DELETE FROM player_identities WHERE player_id = $1;`, [dupe.id]);
+  }
+
   // Retire the duplicate (soft delete, like the site's own account deletion).
   await q(`DELETE FROM player_sessions WHERE player_id = $1;`, [dupe.id]);
   await q(

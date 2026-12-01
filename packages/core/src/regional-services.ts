@@ -145,6 +145,17 @@ export const REGIONAL_SERVICES: readonly RegionalService[] = [
     regions: { syd: sydney, han: { status: "switched-off", by: { env: "APPLE_SIGNIN_CLIENT_IDS", is: [""] }, instead: "A written decision that Apple's sign-in may be used there; until then the email code signs in, as on every other device." } },
   },
   {
+    id: "sentry",
+    name: "Sentry (crash reports)",
+    purpose: "Crash and error reports from the server, the website and the apps (store plan Task 4.1)",
+    processedIn: "Outside Vietnam (the region chosen when the Sentry account was created)",
+    // Scrubbed before sending (packages/core/src/crash-config.ts): no user, no email, phone, token, header, cookie or query string.
+    personalData: [],
+    packages: ["@sentry/nextjs", "@sentry/react", "@sentry/capacitor"],
+    hosts: [],
+    regions: { syd: sydney, han: { status: "switched-off", by: { env: "NEXT_PUBLIC_SENTRY_DSN", is: [""] }, instead: "No crash reports from a Hanoi deployment until the owner decides where they may go (nothing personal is in them, but they leave Vietnam); errors stay in the platform's own logs." } },
+  },
+  {
     id: "google-calendar",
     name: "Google Calendar",
     purpose: "Reading the club's public session calendar",

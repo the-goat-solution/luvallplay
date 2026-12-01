@@ -7,11 +7,8 @@
 // user is set, no tracing, no replay, no profiling, no session pings; typed
 // input and console output are not recorded as breadcrumbs.
 import * as Sentry from "@sentry/react";
-import { crashOptions } from "@luvallplay/core/crash-config";
+import { UNWANTED_INTEGRATIONS, crashOptions } from "@luvallplay/core/crash-config";
 import type { CrashSink, LoadOptions } from "./start.ts";
-
-/** Integrations that would collect more than a crash report. */
-const NOT_WANTED = new Set(["BrowserSession", "Breadcrumbs", "Replay", "BrowserTracing", "BrowserProfiling", "Feedback"]);
 
 export async function startSentry({ dsn, release, native }: LoadOptions): Promise<CrashSink> {
   const base = crashOptions({ dsn, release, environment: native ? "native" : "web" });
@@ -19,7 +16,7 @@ export async function startSentry({ dsn, release, native }: LoadOptions): Promis
   const options = {
     ...base,
     integrations: (defaults: ReturnType<typeof Sentry.getDefaultIntegrations>) => [
-      ...defaults.filter((i) => !NOT_WANTED.has(i.name)),
+      ...defaults.filter((i) => i.name !== "Breadcrumbs" && !UNWANTED_INTEGRATIONS.has(i.name)),
       // Page changes and failed requests, as scrubbed breadcrumbs; no clicks, no console.
       Sentry.breadcrumbsIntegration({ console: false, dom: false, fetch: true, history: true, xhr: true, sentry: true }),
     ],

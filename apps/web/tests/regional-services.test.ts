@@ -69,7 +69,7 @@ test("Hanoi: exactly the pinned services block a build, and each says what it ne
   assert.deepEqual(findings.filter((f) => !f.ok).map((f) => f.service).sort(), HANOI_BLOCKERS);
   for (const f of findings.filter((f) => !f.ok)) assert.match(f.detail, /Needs: /, f.service);
   // What a Hanoi deployment keeps off by its settings.
-  assert.deepEqual(findings.filter((f) => f.status === "switched-off").map((f) => [f.service, f.ok]), [["neon", true], ["google-vision", true], ["firebase-messaging", true], ["sign-in-with-apple", true], ["akahu", true]]);
+  assert.deepEqual(findings.filter((f) => f.status === "switched-off").map((f) => [f.service, f.ok]), [["neon", true], ["google-vision", true], ["firebase-messaging", true], ["sign-in-with-apple", true], ["sentry", true], ["akahu", true]]);
 });
 
 test("Hanoi: a switched-off service blocks the build when its setting is in the wrong position", () => {
@@ -122,7 +122,7 @@ test("the scan recognises packages, hosts and what isn't classified", () => {
   // One Google sign-in library, two services: the host in the file says which.
   assert.deepEqual([...scan('import { JWT } from "google-auth-library";\nfetch("https://vision.googleapis.com/v1/images:annotate")').services.keys()], ["google-vision"]);
   // A new provider nobody classified.
-  assert.deepEqual(scan('import * as Sentry from "@sentry/nextjs";').unclassified, [{ what: "package @sentry/nextjs", file: "x.ts" }]);
+  assert.deepEqual(scan('import * as Rum from "@datadog/browser-rum";').unclassified, [{ what: "package @datadog/browser-rum", file: "x.ts" }]);
   assert.deepEqual(scan('await fetch("https://api.twilio.com/2010-04-01/Messages");').unclassified, [{ what: "host api.twilio.com", file: "x.ts" }]);
   // Not outside services: our own code, Node, local libraries, links, comments, prose.
   for (const fine of ['import { z } from "zod";', 'import fs from "node:fs";', 'import crypto from "crypto";', 'import x from "@/lib/db";', 'import y from "./y";', 'import { m } from "@luvallplay/core/money";', '// see https://docs.example-provider.com/api', 'const a = <a href="https://www.facebook.com/x">Facebook</a>;', 'const label = "Sync from " + "Stripe now";', '<svg xmlns="http://www.w3.org/2000/svg" />']) {

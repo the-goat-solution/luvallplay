@@ -160,6 +160,13 @@ export function ingestOrigin(dsn: string | undefined | null): string | null {
   return `https://${m[1]}${m[2] ? `:${m[2]}` : ""}`;
 }
 
+/**
+ * Sentry integrations that would collect more than a crash report: session
+ * pings, tracing, replay, profiling, feedback widget, local variables of stack
+ * frames. Removed from the defaults wherever Sentry starts.
+ */
+export const UNWANTED_INTEGRATIONS: ReadonlySet<string> = new Set(["BrowserSession", "Replay", "ReplayCanvas", "BrowserTracing", "BrowserProfiling", "Feedback", "LocalVariables", "ProfilingIntegration"]);
+
 export type CrashOptions = {
   dsn: string;
   release: string;

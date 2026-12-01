@@ -184,6 +184,15 @@ test("plan: pending migrations up to --to, each with its expectations; later one
   assert.deepEqual(planMigrations(both, "0029").map((p) => p.expectations), ["2026-12-notify-channels.json", "2026-12-club-content-reports.json"]);
 });
 
+test("plan: production's run to 0030 (0028, 0029 and 0030 pending) has an expectations file for each", () => {
+  const status = ["applied  0026_moderation_photo_lookup", "applied  0027_social_photo_files", "pending  0028_notify_channels", "pending  0029_club_content_reports", "pending  0030_player_identities"].join("\n");
+  assert.deepEqual(planMigrations(status, "0030"), [
+    { tag: "0028_notify_channels", expectations: "2026-12-notify-channels.json" },
+    { tag: "0029_club_content_reports", expectations: "2026-12-club-content-reports.json" },
+    { tag: "0030_player_identities", expectations: "2026-12-player-identities.json" },
+  ]);
+});
+
 test("plan: nothing pending is an empty plan; an unknown --to and a migration without expectations fail", () => {
   assert.deepEqual(planMigrations("applied  0029_club_content_reports", "0029"), []);
   assert.throws(() => planMigrations("applied  0029_club_content_reports", "0099"), /No migration 0099/);

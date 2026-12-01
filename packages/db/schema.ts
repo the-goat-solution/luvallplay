@@ -708,6 +708,26 @@ export const notify_channels = pgTable("notify_channels", {
 	primaryKey({ columns: [table.player_id], name: "notify_channels_pkey" }),
 ]);
 
+// Which Apple ID belongs to which account (Sign in with Apple); the refresh token only sealed.
+export const player_identities = pgTable("player_identities", {
+	id: serial().primaryKey().notNull(),
+	player_id: integer().notNull(),
+	provider: text().notNull(),
+	subject: text().notNull(),
+	client_id: text().notNull(),
+	// The refresh token, encrypted by the application. Never plain text.
+	refresh_token_sealed: text(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	last_used_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "player_identities_player_id_fkey" }).onDelete("restrict"),
+	unique("player_identities_provider_subject_key").on(table.provider, table.subject),
+	unique("player_identities_player_provider_key").on(table.player_id, table.provider),
+	check("player_identities_provider_check", sql`provider = 'apple'::text`),
+	check("player_identities_subject_check", sql`subject ~ '^[A-Za-z0-9._-]{1,255}$'::text`),
+	check("player_identities_sealed_check", sql`refresh_token_sealed ~ '^v1\\.[a-z0-9-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$'::text`),
+]);
+
 export const player_settings = pgTable("player_settings", {
 	key: text().primaryKey().notNull(),
 	value: text().notNull(),

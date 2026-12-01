@@ -12,6 +12,7 @@ import { AfterGame, RankUp, ScoreEntry } from "./arena/Dialogs.tsx";
 import { Versus, VersusPill, useVersus } from "./arena/Versus.tsx";
 import { LoadError } from "../components/LoadError.tsx";
 import { Stage } from "../components/Stage.tsx";
+import { useSafety } from "./safety/Safety.tsx";
 
 export default function ArenaScreen() {
   const { t, rank, lang } = useArenaT();
@@ -23,6 +24,8 @@ export default function ArenaScreen() {
   const timer = useRef(0);
   const state = arena.data;
   const versus = useVersus(state);
+  // Report a note or a pair's name, block a player (Apple 1.2): every card's "···".
+  const safety = useSafety();
 
   const toast = (ok: boolean, text: string) => {
     setMessage({ ok, text });
@@ -113,12 +116,13 @@ export default function ArenaScreen() {
           ) : (
             me && <TeamUp t={t} onError={onError} onJoined={() => toast(true, t("joined"))} />
           )}
-          <Mine state={state} t={t} rank={rank} onError={onError} onScore={setScoring} />
-          <Live state={state} t={t} rank={rank} />
-          <Open state={state} t={t} rank={rank} onError={onError} />
+          <Mine state={state} t={t} rank={rank} onError={onError} onScore={setScoring} onAsk={safety.ask} />
+          <Live state={state} t={t} rank={rank} onAsk={safety.ask} />
+          <Open state={state} t={t} rank={rank} onError={onError} onAsk={safety.ask} />
         </div>
-        <Side state={state} t={t} rank={rank} lang={lang} />
+        <Side state={state} t={t} rank={rank} lang={lang} onAsk={safety.ask} />
       </div>
+      {safety.element}
       {scoring ? (
         <ScoreEntry c={scoring} t={t} onClose={() => setScoring(null)} onError={onError} />
       ) : after && me ? (

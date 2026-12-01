@@ -11,6 +11,8 @@ import { RankIcon } from "../../components/RankIcon.tsx";
 import { useVisionStatus } from "../vision/data.ts";
 import { Icon } from "../../components/Icon.tsx";
 import { Duo, Rays, Sticker } from "../../components/Stage.tsx";
+import { ChallengeMore, PairMore } from "../safety/Safety.tsx";
+import type { SafetyAsk } from "../safety/logic.ts";
 
 /** "Set up {visionName}", with "Free now" during the tracker's free trial (as on the website). */
 function RecordStats({ id, t, hint = false }: { id: number; t: ArenaT; hint?: boolean }) {
@@ -30,7 +32,8 @@ function RecordStats({ id, t, hint = false }: { id: number; t: ArenaT; hint?: bo
 /** The shared dictionary's few emoji stand-ins, dropped: the app draws its own icons. */
 const noEmoji = (s: string) => s.replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, "");
 
-type Props = { t: ArenaT; rank: (i: number) => string; onError: (code: string) => void };
+/** `onAsk`: report or block from a card's "···" (screens/safety); without it, no "···". */
+type Props = { t: ArenaT; rank: (i: number) => string; onError: (code: string) => void; onAsk?: (ask: SafetyAsk) => void };
 type MeView = NonNullable<ArenaState["me"]>;
 const HOUR = 3_600_000;
 
@@ -201,7 +204,7 @@ export function PairPanel({ me, state, t, rank, onError, lang }: { me: MeView; s
 const scoreText = (c: Challenge, t: ArenaT) => (c.retiredBy ? t("retired_score") : `${c.scorePosting ?? 0}–${c.scoreAccepting ?? 0}`);
 
 /** One of your challenges that's under way: check in, call off, enter or answer a score. */
-function MyChallenge({ c, t, rank, onError, onScore }: { c: Challenge; onScore: (c: Challenge) => void } & Props) {
+function MyChallenge({ c, t, rank, onError, onScore, onAsk, meId }: { c: Challenge; onScore: (c: Challenge) => void; meId: number | null } & Props) {
   const action = useArenaAction();
   const run = (a: Parameters<typeof action.mutate>[0]) => action.mutate(a, { onError: (e) => onError(errorCode(e)) });
   const [disputing, setDisputing] = useState(false);
@@ -261,6 +264,7 @@ function MyChallenge({ c, t, rank, onError, onScore }: { c: Challenge; onScore: 
         </>
       )}
       {c.status === "disputed" && <p className="muted">{t("st_disputed")}</p>}
+      <ChallengeMore c={c} meId={meId} onAsk={onAsk} />
     </article>
   );
 }
@@ -271,12 +275,12 @@ export function Mine({ state, ...props }: { state: ArenaState; onScore: (c: Chal
   return (
     <section className="stack" aria-labelledby="mine-title">
       <h2 id="mine-title" className="stage-title">{props.t("mine")}</h2>
-      {list.map((c) => <MyChallenge key={c.id} c={c} {...props} />)}
+      {list.map((c) => <MyChallenge key={c.id} c={c} meId={state.me?.id ?? null} {...props} />)}
     </section>
   );
 }
 
-export function Live({ state, t, rank }: { state: ArenaState } & Omit<Props, "onError">) {
+export function Live({ state, t, rank, onAsk }: { state: ArenaState } & Omit<Props, "onError">) {
   const config = useCurrentClub().config;
   const visionOn = !!config?.modules.includes("vision");
   // "<the club's tracker> · LIVE" (the shared dictionary's line names one club's tracker).
@@ -309,6 +313,7 @@ export function Live({ state, t, rank }: { state: ArenaState } & Omit<Props, "on
           ) : (
             visionOn && <RecordStats id={c.id} t={t} hint />
           )}
+          <ChallengeMore c={c} meId={state.me?.id ?? null} onAsk={onAsk} />
         </article>
       ))}
     </section>
@@ -316,7 +321,7 @@ export function Live({ state, t, rank }: { state: ArenaState } & Omit<Props, "on
 }
 
 /** An open challenge anyone's pair can take. */
-function FightCard({ c, i, count, me, now, t, rank, onError }: { c: Challenge; i: number; count: number; me: MeView | null; now: number } & Props) {
+function FightCard({ c, i, count, me, now, t, rank, onError, onAsk }: { c: Challenge; i: number; count: number; me: MeView | null; now: number } & Props) {
   const action = useArenaAction();
   const partner = me?.pair?.players.find((p) => p.id !== me.id);
   const leftMs = Date.parse(c.availableUntil) - now;
@@ -358,6 +363,7 @@ function FightCard({ c, i, count, me, now, t, rank, onError }: { c: Challenge; i
           </button>
         </div>
       )}
+      <ChallengeMore c={c} meId={me?.id ?? null} onAsk={onAsk} />
     </article>
   );
 }
@@ -379,7 +385,8 @@ export function Open({ state, ...props }: { state: ArenaState } & Props) {
   );
 }
 
-export function Side({ state, t, rank, lang }: { state: ArenaState; lang: string } & Omit<Props, "onError">) {
+export function Side({ state, t, rank, lang, onAsk }: { state: ArenaState; lang: string } & Omit<Props, "onError">) {
+  const meId = state.me?.id ?? null;
   const now = Date.parse(state.now);
   const when = (iso: string) => new Date(iso).toLocaleString(localeOf(lang, ""), { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
   const [statsFor, setStatsFor] = useState<number | null>(null);
@@ -396,6 +403,7 @@ export function Side({ state, t, rank, lang }: { state: ArenaState; lang: string
             <PairBlock pair={state.crown.pair} rank={rank} />
             <p className="muted small">{t("crown_held", { d: Math.max(0, Math.floor((now - Date.parse(state.crown.since)) / (24 * HOUR))), n: state.crown.defences })}</p>
             <p><Sticker>{t("crown_bounty")}</Sticker></p>
+            <PairMore pairs={[state.crown.pair]} meId={meId} onAsk={onAsk} />
           </>
         ) : (
           <>
@@ -438,6 +446,8 @@ export function Side({ state, t, rank, lang }: { state: ArenaState; lang: string
                     </span>
                   )}
                 </span>
+                {/* A pair's name is someone's words: report it (or block its players) from here. Unnamed pairs are just their players' names. */}
+                {f.kind === "result" && (f.winners.name || f.losers.name) && <PairMore pairs={[f.winners, f.losers].filter((p) => p.name)} meId={meId} onAsk={onAsk} />}
               </li>
             ))}
           </ul>

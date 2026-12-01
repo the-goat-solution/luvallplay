@@ -315,12 +315,14 @@ export async function snapshot(query: Query, opts: { label?: string; config?: Gu
   }
 
   // Which columns point at people: FKs to the identity table, configured
-  // extras, and any column called email / *_email.
+  // extras, and any text column called email / *_email (not, say, a yes/no
+  // "email" switch, as notify_channels.email is: 0028).
   const idCols = new Set([...(await foreignKeysTo(query, cfg, identity.table)), ...cfg.extraPersonColumns]);
   const emailCols = new Set<string>();
+  const TEXT_TYPES = ["text", "character varying", "character", "citext"];
   for (const m of metas) {
     if (m.name === identity.table) continue;
-    for (const c of m.columns) if (c.name === "email" || c.name.endsWith("_email")) emailCols.add(`${m.name}.${c.name}`);
+    for (const c of m.columns) if ((c.name === "email" || c.name.endsWith("_email")) && TEXT_TYPES.includes(c.type)) emailCols.add(`${m.name}.${c.name}`);
   }
   const resolve = (isEmail: boolean, key: unknown) => (isEmail ? byEmail.get(normalizeEmail(key)) : byId.get(String(key)));
 

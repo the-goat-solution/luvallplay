@@ -842,6 +842,8 @@ a.thread-link:hover { background: var(--surface-sunken); }
 .slot { justify-items: center; text-align: center; }
 .slot-mark { width: 2.25rem; height: 2.25rem; border-radius: 50%; border: 2px dashed var(--control-border); display: grid; place-items: center; font-weight: 700; color: var(--ink-muted); }
 .challenge { position: relative; }
+/* Report and block (store launch U7): the "···" at the foot of an Arena card, a pair or a player's card. */
+.card-more { display: flex; justify-content: flex-end; margin-block: -0.25rem; }
 .ribbon {
   position: absolute; top: 0.75rem; right: 0.75rem; padding: 0.125rem 0.5rem; border-radius: 999px;
   background: var(--accent); color: var(--on-accent); font-size: 0.75rem; font-weight: 700;

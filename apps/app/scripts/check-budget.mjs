@@ -25,10 +25,10 @@ import path from "node:path";
 // Duo's native bars bridge (about 1.6 KB of script and 0.5 KB of styles gzipped).
 // js: 155 (was 154) and css: 17.5 (was 17) on main for the focus pages' title bar and their move in and out, the app icon's
 // badge, info notes that keep to the screen and the dark-mode contrast fixes.
-// js: 158 (owner decision 1 Dec 2026: 156 for the store additions, then 158 once main's own +2 landed, on top of the above) for what the stores require on the first screen: the Terms
+// js: 159 (owner decisions 1 Dec 2026: 156 for the store additions, then main's own growth on top: 158 after +2, 159 after #301's +1) for what the stores require on the first screen: the Terms
 // and Privacy line on sign-in and the legal links (about 1 KB), plus the crash-reporting starter (about 0.4 KB; Sentry
 // itself loads later, never on the first screen). Every new screen must still fit.
-const BUDGET_KB = { js: 158, css: 17.5, fonts: 150 };
+const BUDGET_KB = { js: 159, css: 17.5, fonts: 150 };
 const dist = path.resolve(import.meta.dirname, "..", process.argv[2] ?? "dist");
 const html = readFileSync(path.join(dist, "index.html"), "utf8");
 const kb = (file) => gzipSync(readFileSync(path.join(dist, file)), { level: 9 }).length / 1024;

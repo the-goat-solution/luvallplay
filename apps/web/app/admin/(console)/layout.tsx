@@ -7,6 +7,7 @@ import { attentionCount } from "@/lib/admin-attention";
 import { enabledModules } from "@/lib/club-modules";
 import { sql } from "@/lib/database";
 import { blockedByModule } from "@luvallplay/modules";
+import { menuShows } from "@/lib/admin-menu";
 import { adminTheme } from "@/lib/admin-theme";
 import { PLATFORM_MODERATION_PATH, moderationAnywhere } from "@/lib/moderation/menu";
 
@@ -22,7 +23,7 @@ export default async function AdminConsoleLayout({ children }: { children: React
   // Moderation can be on for some club here (Social plan, Task 7).
   const allowed = (href: string) => canOpenAdminPage(ctx, href) && !blockedByModule(href, modulesOn) && (href !== PLATFORM_MODERATION_PATH || moderationAnywhere());
   // The menu comes from the module registry (components/admin/nav-config.ts).
-  const groups = navGroups((item) => allowed(item.href));
+  const groups = navGroups((item) => allowed(item.href) && menuShows(ctx?.access, item));
 
   // Only count what this person can open; a failing count just hides its badge.
   const shown = new Set(groups.flatMap((g) => g.items.map((i) => i.badge)).filter(Boolean) as BadgeKey[]);

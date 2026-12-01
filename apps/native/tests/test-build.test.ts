@@ -14,7 +14,7 @@ test("the iOS release has a server choice that defaults to production, and test 
   assert.match(w, /TEST_API_HOSTS: https:\/\/foxes-test\.luvallplay\.com/);
   assert.match(w, /if \[ "\$SERVER" = "test" \]; then\n\s+export NATIVE_API_BASE="\$TEST_API_BASE" NATIVE_API_HOSTS="\$TEST_API_HOSTS" NATIVE_TEST_BUILD=1\n\s+else\n\s+export NATIVE_API_BASE="\$PRODUCTION_API_BASE"/);
   assert.match(w, /NOTE="\(test\) Test build\./);
-  assert.match(w, /CURRENT_PROJECT_VERSION="\$\{\{ github\.run_number \}\}"/, "the build number follows the run number");
+  assert.match(w, /CURRENT_PROJECT_VERSION="\$\{\{ github\.run_number \* 10 \+ github\.run_attempt \}\}"/, "the build number follows the run number and attempt");
   assert.match(w, /what-to-test:\n[\s\S]*needs: archive\n\s+if: \$\{\{ inputs\.upload \}\}/);
 });
 
@@ -47,5 +47,28 @@ test("a certificate Apple dated before the job started is still this run's (30-m
 test("the app declares it uses no non-exempt encryption, so TestFlight builds don't wait on the question", () => {
   const plist = read("../ios/App/App/Info.plist");
   assert.match(plist, /<key>ITSAppUsesNonExemptEncryption<\/key>\n\t<false\/>/);
+});
+
+test("the marketing version comes from package.json (1.0.0); the build number is run_number * 10 + run_attempt", () => {
+  const pkg = JSON.parse(read("../package.json"));
+  assert.equal(pkg.version, "1.0.0");
+  const ios = read("../../../.github/workflows/ios-release.yml");
+  const android = read("../../../.github/workflows/android-release.yml");
+  assert.match(ios, /MARKETING_VERSION="\$VERSION"/);
+  assert.match(ios, /VERSION=\$\(node -p "require\('\.\/apps\/native\/package\.json'\)\.version"\)/);
+  assert.match(android, /ANDROID_VERSION_CODE: \$\{\{ github\.run_number \* 10 \+ github\.run_attempt \}\}/);
+  assert.match(android, /ANDROID_VERSION_NAME: \$\{\{ steps\.version\.outputs\.name \}\}/);
+  const gradle = read("../android/app/build.gradle");
+  assert.match(gradle, /versionName System\.getenv\("ANDROID_VERSION_NAME"\) \?: "1\.0\.0"/);
+  const pbx = read("../ios/App/App.xcodeproj/project.pbxproj");
+  assert.equal((pbx.match(/MARKETING_VERSION = 1\.0\.0;/g) ?? []).length, 2);
+});
+
+test("both release workflows run the full release check, with no placeholder or platform shortcuts", () => {
+  for (const f of ["ios-release.yml", "android-release.yml"]) {
+    const w = read(`../../../.github/workflows/${f}`);
+    assert.match(w, /pnpm --filter native release:check\n/, f);
+    assert.doesNotMatch(w, /--allow-placeholder-links|--android-only/, f);
+  }
 });
 

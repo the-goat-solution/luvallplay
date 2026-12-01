@@ -2759,6 +2759,58 @@ describe("APP · Vision", () => {
     }
   });
 
+  test("APP41b · the microphone denied: the live tracker carries on with video only, says where to turn the microphone on, and the page is not blank", async () => {
+    const { context } = await signedIn(PEOPLE.member.email);
+    // The camera is a drawn canvas; the microphone says no, as a phone does when its setting is off.
+    await context.addInitScript(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 640;
+      canvas.height = 360;
+      const g = canvas.getContext("2d");
+      setInterval(() => {
+        g.fillStyle = "#1b5e3a";
+        g.fillRect(0, 0, 640, 360);
+      }, 40);
+      const video = canvas.captureStream(25);
+      const md = navigator.mediaDevices;
+      md.getUserMedia = async (c) => {
+        if (c?.audio) throw Object.assign(new Error("Permission denied"), { name: "NotAllowedError" });
+        return video;
+      };
+      md.enumerateDevices = async () => [{ kind: "videoinput", deviceId: "cam", label: "Back camera", groupId: "g", toJSON() {} }];
+      // The court the player marked last time, so the screen can go straight to tracking.
+      localStorage.setItem(
+        "tw-match-analyzer-court-v3",
+        JSON.stringify({
+          taps: [
+            { court: { x: 0, y: 0 }, image: { x: 80, y: 330 } },
+            { court: { x: 6.1, y: 0 }, image: { x: 560, y: 330 } },
+            { court: { x: 6.1, y: 13.4 }, image: { x: 430, y: 110 } },
+            { court: { x: 0, y: 13.4 }, image: { x: 210, y: 110 } },
+          ],
+          w: 640,
+          h: 360,
+          lens: "wide",
+        }),
+      );
+    });
+    const page = await context.newPage();
+    const problems = watch(page);
+    try {
+      await page.goto(`${APP}/vision/track`);
+      await page.getByTestId("mode-camera").click();
+      await page.getByRole("button", { name: "Use last court" }).click();
+      await page.getByRole("button", { name: "Start tracking" }).click();
+      const note = page.getByTestId("mic-note");
+      await note.waitFor();
+      assert.match(await note.textContent(), /Microphone is off, so hits are judged from the video alone\. .*turn on the microphone for Luvallplay in Settings/);
+      assert.ok(await page.getByTestId("stage").isVisible(), "the stage is still there, not a blank page");
+      assert.deepEqual(problems.filter((p) => !/NotAllowedError|Permission denied|Failed to load resource|MEDIA_ERR|mediapipe|wasm|model/i.test(p)), []);
+    } finally {
+      await context.close();
+    }
+  });
+
   test("APP41 · the tracker in the app: the club's words and language, its calls on the club's API, full screen during a session, a challenge that isn't there", async () => {
     const { context } = await signedIn(PEOPLE.member.email);
     const page = await context.newPage();

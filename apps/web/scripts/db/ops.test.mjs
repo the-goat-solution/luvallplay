@@ -412,3 +412,8 @@ test("table formats rows, nulls and dates, and the empty case", () => {
   const t = table([{ a: 1, b: null, c: new Date("2026-12-01T00:00:00Z") }, { a: 22, b: "x", c: "y" }]);
   assert.deepEqual(t.split("\n").map((l) => l.split(/\s{2,}/)), [["a", "b", "c"], ["-".repeat(2), "-".repeat(1), "-".repeat(24)], ["1", "2026-12-01T00:00:00.000Z"], ["22", "x", "y"]]);
 });
+
+test("scramVerifier matches RFC 7677's example (user/pencil, salt W22ZaJ0SNY7soEsUEjb6gQ==, 4096 iterations)", () => {
+  const v = scramVerifier("pencil", Buffer.from("W22ZaJ0SNY7soEsUEjb6gQ==", "base64"), 4096);
+  assert.equal(v, "SCRAM-SHA-256$4096:W22ZaJ0SNY7soEsUEjb6gQ==$WG5d8oPm3OtcPnkdi4Uo7BkeZkBFzpcXkuLmtbsT4qY=:wfPLwcE6nTWhTAmQ7tl2KeoiWGPlZqQxSrmfPwDl2dU=");
+});

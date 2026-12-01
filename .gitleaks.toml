@@ -32,4 +32,10 @@ regexes = [
   # Unsigned stand-ins for Apple's identity token (the web and app journeys).
   '''eyJhbGciOiJSUzI1NiJ9\.e30\.c2lnbmF0dXJl''',
   '''eyJhbGciOiJSUzI1NiIsImtpZCI6IngifQ\.e30\.c2lnbmF0dXJl''',
+  # A made-up verify token in a request path the crash report must scrub (apps/web/tests/crash-reporting.test.ts, apps/app/tests/crash-scrub.test.ts).
+  '''Zm9vYmFyYmF6cXV4MTIzNDU2Nzg5MGFiY2RlZmdoaWo''',
+  # (gitleaks also reads that value base64-decoded.)
+  '''foobarbazqux1234567890abcdefghij''',
+  # A made-up session token the crash scrubber must remove (apps/app/tests/crash-scrub.test.ts).
+  '''tw_8f3kQ2mZp9LxV1aBcD4eFgH7iJkL0nOp''',
 ]

@@ -37,6 +37,8 @@ import {
 } from "@luvallplay/auth";
 import { defaultTenantSlug, mirrorClubMember } from "./tenant-members.ts";
 import { isReviewAccountEmail } from "./review-signin.ts";
+import { AUDIT_PAGE_SIZE, type AuditFilter } from "./admin-audit-filter.ts";
+import { CLUB_TIME_ZONE } from "./constants.ts";
 
 // Roles, invites and the audit log belong to a club (audit C6). Every
 // statement here names the club itself, whatever TENANT_SCOPE says: an
@@ -427,7 +429,11 @@ export async function listAudit(db: Db, limit = 100): Promise<AuditRow[]> {
      ORDER BY l.at DESC, l.id DESC LIMIT $1;`,
     [Math.min(Math.max(limit, 1), 500), defaultTenantSlug()],
   );
-  return rows.map((r) => ({
+  return rows.map(auditRowOf);
+}
+
+function auditRowOf(r: Record<string, unknown>): AuditRow {
+  return {
     id: Number(r.id),
     at: new Date(r.at as string).toISOString(),
     actorPlayerId: r.actor_player_id === null ? null : Number(r.actor_player_id),
@@ -436,7 +442,59 @@ export async function listAudit(db: Db, limit = 100): Promise<AuditRow[]> {
     target: (r.target as string | null) ?? null,
     meta: (r.meta as Record<string, unknown>) ?? {},
     actorName: (r.actor_name as string | null) ?? null,
-  }));
+  };
+}
+
+export type AuditPage = { rows: AuditRow[]; total: number; page: number; pages: number; pageSize: number };
+
+/**
+ * One page of this club's audit log, newest first, narrowed by who did it
+ * (name, email, or "script"/"system"), what, whether it went through, and a
+ * date range in the club's time zone. A page past the end falls back to the
+ * last one. Same club scope as listAudit: nothing from another club.
+ */
+export async function queryAudit(db: Db, filter: AuditFilter = {}, page = 1, pageSize = AUDIT_PAGE_SIZE): Promise<AuditPage> {
+  const params: unknown[] = [defaultTenantSlug()];
+  const where: string[] = [`l.tenant_id = ${club(1)}`];
+  const arg = (v: unknown) => {
+    params.push(v);
+    return `$${params.length}`;
+  };
+  if (filter.actor) {
+    // strpos, not LIKE: a typed % or _ is just a character.
+    const text = arg(filter.actor.toLowerCase());
+    where.push(`(strpos(lower(coalesce(p.first_name, '') || ' ' || coalesce(p.last_name, '')), ${text}) > 0 OR strpos(lower(coalesce(p.email, '')), ${text}) > 0 OR l.actor_kind = ${text})`);
+  }
+  if (filter.action) where.push(`l.action = ${arg(filter.action)}`);
+  if (filter.outcome === "ok") where.push(`coalesce(l.meta->>'outcome', '') NOT IN ('refused', 'failed')`);
+  else if (filter.outcome) where.push(`l.meta->>'outcome' = ${arg(filter.outcome)}`);
+  if (filter.from) where.push(`l.at >= (${arg(filter.from)}::date)::timestamp AT TIME ZONE ${arg(CLUB_TIME_ZONE)}`);
+  if (filter.to) where.push(`l.at < ((${arg(filter.to)}::date + 1)::timestamp AT TIME ZONE ${arg(CLUB_TIME_ZONE)})`);
+  const whereSql = where.join(" AND ");
+  const from = `FROM admin_audit_log l LEFT JOIN players p ON p.id = l.actor_player_id`;
+
+  const size = Math.min(Math.max(Math.floor(pageSize), 1), 200);
+  const count = await db.query(`SELECT count(*)::int AS n ${from} WHERE ${whereSql};`, params);
+  const total = Number(count.rows[0]?.n ?? 0);
+  const pages = Math.max(Math.ceil(total / size), 1);
+  const current = Math.min(Math.max(Math.floor(page) || 1, 1), pages);
+  const { rows } = await db.query(
+    `SELECT l.id, l.at, l.actor_player_id, l.actor_kind, l.action, l.target, l.meta,
+            nullif(trim(coalesce(p.first_name, '') || ' ' || coalesce(p.last_name, '')), '') AS actor_name
+     ${from} WHERE ${whereSql}
+     ORDER BY l.at DESC, l.id DESC LIMIT ${size} OFFSET ${(current - 1) * size};`,
+    params,
+  );
+  return { rows: rows.map(auditRowOf), total, page: current, pages, pageSize: size };
+}
+
+/** The actions this club's log has, most used first (the filter's list). */
+export async function auditActions(db: Db, limit = 200): Promise<string[]> {
+  const { rows } = await db.query(
+    `SELECT action FROM admin_audit_log WHERE tenant_id = ${club(1)} GROUP BY action ORDER BY count(*) DESC, action LIMIT ${Math.min(Math.max(limit, 1), 500)};`,
+    [defaultTenantSlug()],
+  );
+  return rows.map((r) => String(r.action));
 }
 
 /**

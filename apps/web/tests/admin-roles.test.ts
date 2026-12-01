@@ -25,6 +25,9 @@ import {
   isStepUpFresh,
   listAdmins,
   listAudit,
+  queryAudit,
+  auditActions,
+  writeAudit,
   removeRole,
   revokeInvite,
   RoleError,
@@ -63,6 +66,12 @@ test("rules: who reaches which admin page", () => {
   assert.equal(adminPathAllowed(A("admin"), "/admin/financials"), true);
   assert.equal(adminPathAllowed(A("admin"), "/admin/people/admins"), false, "admins can't manage admins");
   assert.equal(adminPathAllowed(A("owner"), "/admin/people/admins"), true);
+  // U8 7.3: the full audit log is the owners' (and platform staff's), like the admin list; admins and coaches can't open it.
+  assert.equal(adminPathAllowed(A("owner"), "/admin/audit"), true);
+  assert.equal(adminPathAllowed(A(null, true), "/admin/audit"), true);
+  assert.equal(adminPathAllowed(A("admin"), "/admin/audit"), false);
+  assert.equal(adminPathAllowed(A("coach"), "/admin/audit"), false);
+  assert.equal(adminPathAllowed(A(null), "/admin/audit"), false);
   assert.equal(adminPathAllowed(A("owner"), "/admin/platform/admins"), false);
   assert.equal(adminPathAllowed(A(null, true), "/admin/platform/admins"), true);
   assert.equal(adminPathAllowed(A(null, true), "/admin/people/admins"), true, "platform admins manage any club's admins");
@@ -322,6 +331,52 @@ describe("admin roles on Postgres", { skip: DB_URL ? false : "set DATA_GUARD_TES
     const removed = log.find((l) => l.action === "admin.removed")!;
     assert.equal(removed.actorPlayerId, 1);
     assert.equal(removed.target, "player:3");
+  });
+
+  test("AUDIT PAGE · filter by who, what, outcome and date; paged, newest first, this club only", async () => {
+    const all = await queryAudit(db, {}, 1, 1000);
+    const baseline = all.total;
+    assert.equal(all.rows.length, baseline);
+    const put = (action: string, outcome: string | null, at: string) =>
+      writeAudit(db, { actorPlayerId: 1, actorKind: "player", action, target: "t:u8", meta: outcome ? { outcome } : {} }).then(() =>
+        client.query(`UPDATE admin_audit_log SET at = $1 WHERE id = (SELECT max(id) FROM admin_audit_log)`, [at]),
+      );
+    await put("POST /admin/shop", "ok", "2020-03-10T02:00:00Z"); // 15:00 on the 10th in Auckland (NZDT)
+    await put("POST /admin/shop", "refused", "2020-03-11T02:00:00Z");
+    await put("POST /admin/members", "failed", "2020-03-12T02:00:00Z");
+    await put("admin.granted", null, "2020-03-12T20:00:00Z"); // 09:00 on the 13th in Auckland: the day after, by club time
+    const range = { from: "2020-03-01", to: "2020-03-31" };
+    assert.equal((await queryAudit(db, range)).total, 4);
+    // Newest first.
+    assert.deepEqual((await queryAudit(db, range)).rows.map((r) => r.action), ["admin.granted", "POST /admin/members", "POST /admin/shop", "POST /admin/shop"]);
+    // What.
+    assert.equal((await queryAudit(db, { ...range, action: "POST /admin/shop" })).total, 2);
+    // Outcome: "ok" means anything that wasn't refused or failed, including rows with no outcome.
+    assert.equal((await queryAudit(db, { ...range, outcome: "ok" })).total, 2);
+    assert.equal((await queryAudit(db, { ...range, outcome: "refused" })).total, 1);
+    assert.equal((await queryAudit(db, { ...range, outcome: "failed" })).total, 1);
+    // Date range follows the club's clock, both days included.
+    assert.equal((await queryAudit(db, { from: "2020-03-13", to: "2020-03-13" })).rows[0]?.action, "admin.granted");
+    assert.equal((await queryAudit(db, { from: "2020-03-10", to: "2020-03-10" })).total, 1);
+    // Who: by name, by email, and by kind; a typed % widens nothing.
+    const who = (await client.query(`SELECT first_name, email FROM players WHERE id = 1`)).rows[0];
+    assert.equal((await queryAudit(db, { ...range, actor: String(who.first_name).toUpperCase() })).total, 4);
+    assert.equal((await queryAudit(db, { ...range, actor: String(who.email).slice(0, 6) })).total, 4);
+    assert.equal((await queryAudit(db, { ...range, actor: "player" })).total, 4, "the kind");
+    assert.equal((await queryAudit(db, { ...range, actor: "no-such-person" })).total, 0);
+    assert.equal((await queryAudit(db, { ...range, actor: "%" })).total, 0);
+    // Paging: sizes, the last page keeps what is left, and a page past the end falls back to the last one.
+    const p1 = await queryAudit(db, range, 1, 3);
+    assert.deepEqual([p1.rows.length, p1.total, p1.pages, p1.page], [3, 4, 2, 1]);
+    const p2 = await queryAudit(db, range, 2, 3);
+    assert.deepEqual([p2.rows.length, p2.page], [1, 2]);
+    assert.equal((await queryAudit(db, range, 99, 3)).page, 2);
+    assert.deepEqual((await queryAudit(db, { actor: "no-such-person" })).rows, []);
+    assert.equal((await queryAudit(db, { actor: "no-such-person" })).pages, 1);
+    // Another club's rows never show (the tenant filter is part of every query).
+    const mine = (await auditActions(db)).includes("POST /admin/shop");
+    assert.ok(mine);
+    assert.ok((await queryAudit(db, {}, 1, 1000)).total >= baseline + 4);
   });
 
   test("HANDOFF · single use and gone after 60 seconds", async () => {

@@ -109,6 +109,7 @@ export const settings = defineModule({
       // Today's "Pricing & settings" page; the plans part moves to Memberships with the theming/settings work.
       { group: "Money", href: "/admin/settings", label: "Pricing & settings", order: 50 },
       { group: "Club", href: "/admin/people/admins", label: "Admins", order: 20 },
+      { group: "Club", href: "/admin/audit", label: "Audit log", order: 25 },
     ],
   },
 });

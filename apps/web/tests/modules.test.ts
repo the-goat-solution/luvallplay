@@ -76,6 +76,7 @@ const MENU_BEFORE_A1 = [
     items: [
       { href: "/admin/photos", label: "Photos", badge: "photos" },
       { href: "/admin/people/admins", label: "Admins" },
+      { href: "/admin/audit", label: "Audit log" },
     ],
   },
   // U8 (W7 7.2): the pages that aren't the club's own moved out of "Club" into a "Platform" group.
@@ -155,7 +156,7 @@ test("registry agreement: each menu page, badge and Today line is served by the 
   // A club with only the core sees §6.2.3's short menu and nothing on Today from a module.
   const coreOnly = new Set(MODULES.filter((m) => m.core).map((m) => m.id as string));
   const menu = adminMenu(MODULES, [], (i) => !blockedByModule(i.href, coreOnly)).flatMap((g) => g.items.map((i) => i.label));
-  assert.deepEqual(menu, ["Today", "Play days", "Players", "Inbox", "Pricing & settings", "Admins"]);
+  assert.deepEqual(menu, ["Today", "Play days", "Players", "Inbox", "Pricing & settings", "Admins", "Audit log"]);
   assert.deepEqual(ATTENTION.filter((a) => !blockedByModule(a.href, coreOnly)).map((a) => a.key), ["inbox", "checkins"]);
 });
 

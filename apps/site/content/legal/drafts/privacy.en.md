@@ -180,31 +180,33 @@ Apart from Akahu, these providers are based outside New Zealand, and your inform
 
 This is exactly what deleting your account does today. It deletes or empties:
 
-- On your account record: your email (replaced by a placeholder), first and last name, display name, phone number (both stored copies) and its confirmation. You're taken off the leaderboard.
+- On your account record: your email (replaced by a placeholder), first and last name, display name, mini-game name, phone number (both stored copies) and its confirmation. You're taken off the leaderboard.
 - Your profile picture, file included.
+- Your gallery photos, files included.
 - Your sessions, so you're signed out everywhere.
+- Your sign-in code records, app events and notification choices.
 - Your push addresses.
 - The link to Sign in with Apple, which is also revoked at Apple.
 - Everything you did in the club feed: your Social profile, posts, comments, kudos, follows, blocks (both ways), a club's switch-off of you, and your post photos with their files.
+- In every club on Luvallplay: your past absences, your casual-play name and level, the players you hid and who hid you, and any connected-app keys and webhooks.
 - Your active Arena pairs and your open challenges, which are ended or cancelled.
 - Your name and the details you wrote in reports you made. The report itself stays in the moderation queue.
 
 These stay, each for the reason given:
 
-- **The account record itself**, with its number, your language, your mini-game name and your Stripe customer number. The number keeps the club's other records consistent. The mini-game name and Stripe number aren't removed by deletion today.
+- **The account record itself**, with its number, your language and your Stripe customer number. The number keeps the club's other records consistent. The Stripe number lets the club match a refund to your payments.
 - **Payment records**: memberships, bookings, session fill-ins, shop orders, donations, jersey registrations and Vision passes, with the name, email and phone given at the time. These are payment records that we and your club must keep.
 - **Your customer record at Stripe**, which Stripe keeps under its own legal duties. Deleting your account doesn't delete it at Stripe today.
-- **Club records**: attendance, absences, casual-play name and level, round-robin results (by mini-game name), Arena history, match statistics and inbox messages. They are part of the club's history and of other players' results. Attendance, absences and casual-play records still hold your email address.
-- **Gallery photos.** They are hidden from the gallery, but the rows and files are not removed today, and a photo's address still opens for anyone who already has it.
-- **Sign-in records**: each sign-in code request keeps your email address (the code and your IP address only as one-way hashes). They aren't removed today; a planned daily clean-up will remove old ones.
-- **App events, your notification choices, your Vision "help train the AI" numbers and labelling sets, and any connected-app keys** (which stop working). These aren't removed by deletion today.
+- **Club records**: attendance, round-robin results (by mini-game name), the casual-play board of each play day (by first names), Arena history, match statistics and inbox messages. They are part of the club's history and of other players' results. Attendance records still hold your email address.
+- **Absences you gave for play days still to come**, with your email address, until each day has passed. Your membership is a payment record and stays, and the club's roster uses these to keep the spot you said you wouldn't use free for someone else. Each one is deleted once its day has passed.
+- **Your Vision "help train the AI" numbers and labelling sets**, with nothing left that says they were yours. They are numbers the shared shuttle checker was trained from.
 - **Hashed records of texts sent**, which limit how many codes a number can ask for. They hold no readable phone number.
 - **Other club records**: reasons you gave for cancelling a membership and, if you were club staff, your roles and the admin log. They are the club's records.
 - **Moderation records.** If you were suspended, a scrambled fingerprint of your email and phone is kept so a new account with them stays suspended. It can't be turned back into your email or phone.
-- **Evidence kept for a child-safety report**, including a reported photo. We may need it for the authorities.
+- **Evidence kept for a child-safety report**, including a reported photo or profile picture and its file, and, if a child-safety report is about something you posted, your profile picture's file. We may need it for the authorities.
 - **The database history**, for up to 6 hours (see "How long we keep it").
 
-We're widening account deletion to remove more of the items above. This policy will change when it does.
+If a gallery photo's file can't be removed at once, the photo is hidden straight away and we try again every day until the file is gone. A profile picture's file that can't be removed at once is tried again once our daily clean-up is switched on. [[OWNER: switch on the daily clean-up (HOUSEKEEPING_APPLY) once its rules are approved]].
 
 If you're the only owner of a club, you'll be asked to make someone else an owner first.
 

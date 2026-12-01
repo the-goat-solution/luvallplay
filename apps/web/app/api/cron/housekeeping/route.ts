@@ -1,8 +1,9 @@
 import { cronAuthorized } from "@/lib/cron";
-import { cronStatus, forEachClub } from "@/lib/tenant-context";
+import { cronStatus, forEachClub, runAsClub } from "@/lib/tenant-context";
 import { sql } from "@/lib/database";
 import { NextResponse } from "next/server";
 import { runHousekeeping } from "@/lib/housekeeping";
+import { sweepDeletedAccounts } from "@/lib/account-data";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -37,5 +38,11 @@ export async function GET(request: Request) {
       throw new Error("Housekeeping failed");
     }
   });
-  return NextResponse.json({ apply, platform, clubs }, { status: cronStatus(clubs) });
+  // Account deletions whose photo files the store couldn't remove at the time (lib/account-data.ts), in every
+  // club of the database (a deletion marks rows in all of them, not only this region's active clubs). The Gallery
+  // files always (they finish a deletion the person asked for, on rows it marked); the recorded profile pictures
+  // only with HOUSEKEEPING_APPLY=1, counted otherwise. Never throws; a part that failed makes the run a failed one (503).
+  const deletedAccounts = await sweepDeletedAccounts(sql, { asClub: runAsClub, apply });
+  const status = cronStatus([...clubs, { club: "deleted-accounts", ran: true, result: { failed: deletedAccounts.failed.length > 0 } }]);
+  return NextResponse.json({ apply, platform, clubs, deletedAccounts }, { status });
 }

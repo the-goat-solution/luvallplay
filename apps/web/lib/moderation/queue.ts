@@ -14,8 +14,12 @@
 // - Under TENANT_SCOPE=enforce a connection reads one club's roles. A club
 //   whose roles can't be read from here shows nothing and acts on nothing.
 // - The platform's queue is every open report in the platform's queue and
-//   every overdue one, wherever it is, except reports about the moderator
-//   looking.
+//   every club report from three quarters of its time (PLATFORM_SEES_AT: 18
+//   of 24 hours, when the deadlines job alerts the platform's moderators),
+//   overdue ones included, except reports about the moderator looking.
+//   Listing a club report there doesn't move it: it stays in the club's
+//   queue, and whichever side acts first closes it (act locks the row; the
+//   other side is then answered as for a closed report).
 // - The content is shown in place, as it is now: a post's or a comment's
 //   words, a profile's name and bio. Content that is gone (deleted, removed,
 //   or its author's account deleted) is `preview: null`, "content removed".
@@ -108,8 +112,16 @@ export type TryActError = ActError | "error";
 
 const isId = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v > 0;
 const iso = (v: unknown): string => new Date(v as string | Date).toISOString();
-/** How long a handled report stays in the handled list, where a decision can be put right. The community rules give it as the time to ask again. */
-export const HANDLED_DAYS = 14;
+/**
+ * How long a handled report stays in the handled list, where a decision can
+ * be put right (restore, lift). Well past APPEAL_DAYS, so an appeal sent on
+ * its last day can still be acted on when it is read.
+ */
+export const HANDLED_DAYS = 30;
+/** The days the community rules give a person to ask for a decision to be looked at again (by email to the safety contact). */
+export const APPEAL_DAYS = 14;
+/** From this share of its time an open club report is listed in the platform's queue too: when the deadlines job alerts the platform's moderators (deadlines.ts). */
+export const PLATFORM_SEES_AT = 0.75;
 const SHOWN = 200;
 /** The suspension lengths a platform moderator can choose, besides "for good". The community rules name them. */
 export const SUSPENSION_DAYS = [7, 30] as const;
@@ -252,8 +264,9 @@ export async function clubQueue(db: Db, who: { tenantId: number; viewerId: numbe
 
 /**
  * The platform's queue, for one of its moderators: every open report in the
- * platform's queue and every overdue one, soonest deadline first, except
- * reports about the moderator. Empty for anyone who isn't one.
+ * platform's queue, and every club report from three quarters of its time
+ * (PLATFORM_SEES_AT) or overdue, soonest deadline first, except reports
+ * about the moderator. Empty for anyone who isn't one.
  */
 export async function platformQueue(db: Db, who: { viewerId: number; platform: boolean }, options: QueueOptions = {}): Promise<QueueItem[]> {
   if (!who.platform || !isId(who.viewerId)) return [];
@@ -261,7 +274,7 @@ export async function platformQueue(db: Db, who: { viewerId: number; platform: b
   const handled = options.handled === true;
   const { rows } = await db.query(
     `${SELECT}
-     WHERE ${handled ? `r.status <> 'open' AND r.handled_at > now() - make_interval(days => ${HANDLED_DAYS})` : `r.status = 'open' AND (r.queue = 'platform' OR r.due_at <= now())`}
+     WHERE ${handled ? `r.status <> 'open' AND r.handled_at > now() - make_interval(days => ${HANDLED_DAYS})` : `r.status = 'open' AND (r.queue = 'platform' OR r.due_at <= now() OR now() >= r.created_at + (r.due_at - r.created_at) * ${PLATFORM_SEES_AT})`}
        AND a.author_id IS DISTINCT FROM $1::int
      ORDER BY ${handled ? "r.handled_at DESC, r.id DESC" : "r.due_at, r.id"} LIMIT ${SHOWN}`,
     [who.viewerId],

@@ -431,9 +431,29 @@ describe("review queues, moderators' actions and the deadlines job", { skip: !BA
           [justNowButDue, true],
           [longAgoNotDue, false],
         ]);
-        // Every overdue report is also the platform's to see, wherever it is.
+        // Every overdue report is also the platform's to see, wherever it is; so is one past three
+        // quarters of its time (the long-ago one, a minute before its deadline).
         const platform = await platformQueue(db, { viewerId: OLIVIA, platform: true });
-        assert.deepEqual(platform.map((i) => [i.reportId, i.overdue, i.queue]), [[justNowButDue, true, "club"]]);
+        assert.deepEqual(platform.map((i) => [i.reportId, i.overdue, i.queue]), [
+          [justNowButDue, true, "club"],
+          [longAgoNotDue, false, "club"],
+        ]);
+      });
+
+      test("a club's open report is in the platform's queue from three quarters of its time (18 of 24 hours), when the deadlines job alerts; still the club's to act on, and handled once", async () => {
+        const target = await post(MIA, 1);
+        const at80 = await rawReport({ reporter: PETE, target, club: 1, createdAgo: 19.2 * HOUR, dueIn: 4.8 * HOUR });
+        const at50 = await rawReport({ reporter: QUINN, target, club: 1, createdAgo: 12 * HOUR, dueIn: 12 * HOUR });
+        const platform = await platformQueue(db, { viewerId: OLIVIA, platform: true });
+        assert.deepEqual(platform.map((i) => [i.reportId, i.overdue, i.queue]), [[at80, false, "club"]], "80% listed, 50% not");
+        // Listing doesn't move it: the club still sees both, in its own queue.
+        assert.deepEqual(ids(await clubQueue(db, { tenantId: 1, viewerId: ADAM })), [at80, at50]);
+        // Both may act; the first closes it, and the second is answered as for a closed report, writing nothing.
+        assert.deepEqual(value(await act(db, platformAdmin(), at80, "dismiss")), { status: "dismissed" });
+        const before = (await actions()).length;
+        assert.deepEqual(await act(db, clubAdmin(), at80, "dismiss"), NOT_FOUND);
+        assert.deepEqual(await act(db, platformAdmin(), at80, "hide"), NOT_FOUND);
+        assert.equal((await actions()).length, before);
       });
 
       test("Review Focus 5: a report about content deleted since stays, reads as removed, and can be closed; a child-safety report keeps its sealed copy and the author after the account is gone", async () => {

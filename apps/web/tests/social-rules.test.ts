@@ -22,7 +22,7 @@ import {
 } from "@luvallplay/core/social";
 import { foldForSearch } from "@luvallplay/core/text-fold";
 import { social } from "@luvallplay/i18n/social";
-import { AFTERWARDS, HANDLED_DAYS, SUSPENSION_DAYS } from "../lib/moderation/queue.ts";
+import { AFTERWARDS, APPEAL_DAYS, HANDLED_DAYS, SUSPENSION_DAYS } from "../lib/moderation/queue.ts";
 
 // ── Limits and cleaning ─────────────────────────────────────────────────────
 
@@ -415,15 +415,30 @@ test("the community rules' times, serious reasons, suspension lengths and appeal
     assert.ok(social.en.rules_times.includes(`within ${n} hours`), `en: within ${n} hours`);
     assert.ok(social.vi.rules_times.includes(`trong vòng ${n} giờ`), `vi: trong vòng ${n} giờ`);
   }
+  // The hours drive the deadlines and alerts, but nobody guarantees weekend cover (owner, 1 Dec
+  // 2026): every published time is a goal, and says it can take longer at weekends.
+  assert.match(social.en.rules_times, /We aim to/);
+  assert.match(social.en.rules_times, /weekends and on public holidays it can take longer/);
+  assert.match(social.vi.rules_times, /cố gắng/);
+  assert.match(social.vi.rules_times, /cuối tuần và ngày lễ/);
+  for (const lang of ["en", "vi"] as const) {
+    for (const [k, v] of Object.entries(social[lang])) {
+      if (/within \d+ hours|trong vòng \d+ giờ/.test(v)) assert.match(v, /\baim|cố gắng/, `${lang}.${k} gives a time as a guarantee`);
+    }
+  }
   // How long a suspension lasts: what a platform moderator can choose (queue.ts, act).
   const [a, b] = SUSPENSION_DAYS;
   assert.ok(social.en.rules_enforce.includes(`for ${a} days, ${b} days or for good`), "en: the suspension lengths");
   assert.ok(social.vi.rules_enforce.includes(`${a} ngày, ${b} ngày hoặc vĩnh viễn`), "vi: the suspension lengths");
-  // Asking again: a decision can be put right while its report is in the handled list (queue.ts).
+  // Asking again: the rules give APPEAL_DAYS. A decision can be put right while its report is in
+  // the handled list (HANDLED_DAYS), which runs well past it, so an appeal sent on the last day can
+  // still be acted on when it is read days later.
   for (const key of ["rules_appeal", "rules_appeal_plain"] as const) {
-    assert.ok(social.en[key].includes(`within ${HANDLED_DAYS} days`), `en ${key}: ${HANDLED_DAYS} days`);
-    assert.ok(social.vi[key].includes(`trong vòng ${HANDLED_DAYS} ngày`), `vi ${key}: ${HANDLED_DAYS} ngày`);
+    assert.ok(social.en[key].includes(`within ${APPEAL_DAYS} days`), `en ${key}: ${APPEAL_DAYS} days`);
+    assert.ok(social.vi[key].includes(`trong vòng ${APPEAL_DAYS} ngày`), `vi ${key}: ${APPEAL_DAYS} ngày`);
   }
+  assert.equal(APPEAL_DAYS, 14);
+  assert.ok(HANDLED_DAYS >= APPEAL_DAYS + 14, `the handled list (${HANDLED_DAYS} days) runs at least two weeks past the appeal window (${APPEAL_DAYS} days)`);
   // What the rules say an appeal can undo (put back what was hidden, lift a suspension)
   // is exactly what can still be done once a report is closed.
   assert.deepEqual([...AFTERWARDS].sort(), ["restore", "unsuspend"]);

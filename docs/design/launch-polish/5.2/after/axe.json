@@ -1,0 +1,866 @@
+[
+ {
+  "name": "home-iphone-light-en",
+  "violations": []
+ },
+ {
+  "name": "home-new-iphone-light-en",
+  "violations": []
+ },
+ {
+  "name": "home-loading-iphone-light-en",
+  "violations": []
+ },
+ {
+  "name": "home-error-iphone-light-en",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-iphone-light-en",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-two-iphone-light-en",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-empty-iphone-light-en",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-loading-iphone-light-en",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-error-iphone-light-en",
+  "violations": []
+ },
+ {
+  "name": "arena-iphone-light-en",
+  "violations": []
+ },
+ {
+  "name": "arena-nopair-iphone-light-en",
+  "violations": []
+ },
+ {
+  "name": "arena-quiet-iphone-light-en",
+  "violations": []
+ },
+ {
+  "name": "arena-loading-iphone-light-en",
+  "violations": []
+ },
+ {
+  "name": "arena-error-iphone-light-en",
+  "violations": []
+ },
+ {
+  "name": "player-iphone-light-en",
+  "violations": []
+ },
+ {
+  "name": "player-new-iphone-light-en",
+  "violations": []
+ },
+ {
+  "name": "player-loading-iphone-light-en",
+  "violations": []
+ },
+ {
+  "name": "player-error-iphone-light-en",
+  "violations": []
+ },
+ {
+  "name": "home-iphone-light-vi",
+  "violations": []
+ },
+ {
+  "name": "home-new-iphone-light-vi",
+  "violations": []
+ },
+ {
+  "name": "home-loading-iphone-light-vi",
+  "violations": []
+ },
+ {
+  "name": "home-error-iphone-light-vi",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-iphone-light-vi",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-two-iphone-light-vi",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-empty-iphone-light-vi",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-loading-iphone-light-vi",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-error-iphone-light-vi",
+  "violations": []
+ },
+ {
+  "name": "arena-iphone-light-vi",
+  "violations": []
+ },
+ {
+  "name": "arena-nopair-iphone-light-vi",
+  "violations": []
+ },
+ {
+  "name": "arena-quiet-iphone-light-vi",
+  "violations": []
+ },
+ {
+  "name": "arena-loading-iphone-light-vi",
+  "violations": []
+ },
+ {
+  "name": "arena-error-iphone-light-vi",
+  "violations": []
+ },
+ {
+  "name": "player-iphone-light-vi",
+  "violations": []
+ },
+ {
+  "name": "player-new-iphone-light-vi",
+  "violations": []
+ },
+ {
+  "name": "player-loading-iphone-light-vi",
+  "violations": []
+ },
+ {
+  "name": "player-error-iphone-light-vi",
+  "violations": []
+ },
+ {
+  "name": "home-iphone-dark-en",
+  "violations": []
+ },
+ {
+  "name": "home-new-iphone-dark-en",
+  "violations": []
+ },
+ {
+  "name": "home-loading-iphone-dark-en",
+  "violations": []
+ },
+ {
+  "name": "home-error-iphone-dark-en",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-iphone-dark-en",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-two-iphone-dark-en",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-empty-iphone-dark-en",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-loading-iphone-dark-en",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-error-iphone-dark-en",
+  "violations": []
+ },
+ {
+  "name": "arena-iphone-dark-en",
+  "violations": []
+ },
+ {
+  "name": "arena-nopair-iphone-dark-en",
+  "violations": []
+ },
+ {
+  "name": "arena-quiet-iphone-dark-en",
+  "violations": []
+ },
+ {
+  "name": "arena-loading-iphone-dark-en",
+  "violations": []
+ },
+ {
+  "name": "arena-error-iphone-dark-en",
+  "violations": []
+ },
+ {
+  "name": "player-iphone-dark-en",
+  "violations": []
+ },
+ {
+  "name": "player-new-iphone-dark-en",
+  "violations": []
+ },
+ {
+  "name": "player-loading-iphone-dark-en",
+  "violations": []
+ },
+ {
+  "name": "player-error-iphone-dark-en",
+  "violations": []
+ },
+ {
+  "name": "home-iphone-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "home-new-iphone-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "home-loading-iphone-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "home-error-iphone-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-iphone-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-two-iphone-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-empty-iphone-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-loading-iphone-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-error-iphone-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "arena-iphone-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "arena-nopair-iphone-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "arena-quiet-iphone-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "arena-loading-iphone-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "arena-error-iphone-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "player-iphone-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "player-new-iphone-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "player-loading-iphone-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "player-error-iphone-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "home-ipad-light-en",
+  "violations": []
+ },
+ {
+  "name": "home-new-ipad-light-en",
+  "violations": []
+ },
+ {
+  "name": "home-loading-ipad-light-en",
+  "violations": []
+ },
+ {
+  "name": "home-error-ipad-light-en",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-ipad-light-en",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-two-ipad-light-en",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-empty-ipad-light-en",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-loading-ipad-light-en",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-error-ipad-light-en",
+  "violations": []
+ },
+ {
+  "name": "arena-ipad-light-en",
+  "violations": []
+ },
+ {
+  "name": "arena-nopair-ipad-light-en",
+  "violations": []
+ },
+ {
+  "name": "arena-quiet-ipad-light-en",
+  "violations": []
+ },
+ {
+  "name": "arena-loading-ipad-light-en",
+  "violations": []
+ },
+ {
+  "name": "arena-error-ipad-light-en",
+  "violations": []
+ },
+ {
+  "name": "player-ipad-light-en",
+  "violations": []
+ },
+ {
+  "name": "player-new-ipad-light-en",
+  "violations": []
+ },
+ {
+  "name": "player-loading-ipad-light-en",
+  "violations": []
+ },
+ {
+  "name": "player-error-ipad-light-en",
+  "violations": []
+ },
+ {
+  "name": "home-ipad-light-vi",
+  "violations": []
+ },
+ {
+  "name": "home-new-ipad-light-vi",
+  "violations": []
+ },
+ {
+  "name": "home-loading-ipad-light-vi",
+  "violations": []
+ },
+ {
+  "name": "home-error-ipad-light-vi",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-ipad-light-vi",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-two-ipad-light-vi",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-empty-ipad-light-vi",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-loading-ipad-light-vi",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-error-ipad-light-vi",
+  "violations": []
+ },
+ {
+  "name": "arena-ipad-light-vi",
+  "violations": []
+ },
+ {
+  "name": "arena-nopair-ipad-light-vi",
+  "violations": []
+ },
+ {
+  "name": "arena-quiet-ipad-light-vi",
+  "violations": []
+ },
+ {
+  "name": "arena-loading-ipad-light-vi",
+  "violations": []
+ },
+ {
+  "name": "arena-error-ipad-light-vi",
+  "violations": []
+ },
+ {
+  "name": "player-ipad-light-vi",
+  "violations": []
+ },
+ {
+  "name": "player-new-ipad-light-vi",
+  "violations": []
+ },
+ {
+  "name": "player-loading-ipad-light-vi",
+  "violations": []
+ },
+ {
+  "name": "player-error-ipad-light-vi",
+  "violations": []
+ },
+ {
+  "name": "home-ipad-dark-en",
+  "violations": []
+ },
+ {
+  "name": "home-new-ipad-dark-en",
+  "violations": []
+ },
+ {
+  "name": "home-loading-ipad-dark-en",
+  "violations": []
+ },
+ {
+  "name": "home-error-ipad-dark-en",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-ipad-dark-en",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-two-ipad-dark-en",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-empty-ipad-dark-en",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-loading-ipad-dark-en",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-error-ipad-dark-en",
+  "violations": []
+ },
+ {
+  "name": "arena-ipad-dark-en",
+  "violations": []
+ },
+ {
+  "name": "arena-nopair-ipad-dark-en",
+  "violations": []
+ },
+ {
+  "name": "arena-quiet-ipad-dark-en",
+  "violations": []
+ },
+ {
+  "name": "arena-loading-ipad-dark-en",
+  "violations": []
+ },
+ {
+  "name": "arena-error-ipad-dark-en",
+  "violations": []
+ },
+ {
+  "name": "player-ipad-dark-en",
+  "violations": []
+ },
+ {
+  "name": "player-new-ipad-dark-en",
+  "violations": []
+ },
+ {
+  "name": "player-loading-ipad-dark-en",
+  "violations": []
+ },
+ {
+  "name": "player-error-ipad-dark-en",
+  "violations": []
+ },
+ {
+  "name": "home-ipad-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "home-new-ipad-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "home-loading-ipad-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "home-error-ipad-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-ipad-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-two-ipad-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-empty-ipad-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-loading-ipad-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-error-ipad-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "arena-ipad-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "arena-nopair-ipad-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "arena-quiet-ipad-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "arena-loading-ipad-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "arena-error-ipad-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "player-ipad-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "player-new-ipad-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "player-loading-ipad-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "player-error-ipad-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "home-android-light-en",
+  "violations": []
+ },
+ {
+  "name": "home-new-android-light-en",
+  "violations": []
+ },
+ {
+  "name": "home-loading-android-light-en",
+  "violations": []
+ },
+ {
+  "name": "home-error-android-light-en",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-android-light-en",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-two-android-light-en",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-empty-android-light-en",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-loading-android-light-en",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-error-android-light-en",
+  "violations": []
+ },
+ {
+  "name": "arena-android-light-en",
+  "violations": []
+ },
+ {
+  "name": "arena-nopair-android-light-en",
+  "violations": []
+ },
+ {
+  "name": "arena-quiet-android-light-en",
+  "violations": []
+ },
+ {
+  "name": "arena-loading-android-light-en",
+  "violations": []
+ },
+ {
+  "name": "arena-error-android-light-en",
+  "violations": []
+ },
+ {
+  "name": "player-android-light-en",
+  "violations": []
+ },
+ {
+  "name": "player-new-android-light-en",
+  "violations": []
+ },
+ {
+  "name": "player-loading-android-light-en",
+  "violations": []
+ },
+ {
+  "name": "player-error-android-light-en",
+  "violations": []
+ },
+ {
+  "name": "home-android-light-vi",
+  "violations": []
+ },
+ {
+  "name": "home-new-android-light-vi",
+  "violations": []
+ },
+ {
+  "name": "home-loading-android-light-vi",
+  "violations": []
+ },
+ {
+  "name": "home-error-android-light-vi",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-android-light-vi",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-two-android-light-vi",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-empty-android-light-vi",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-loading-android-light-vi",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-error-android-light-vi",
+  "violations": []
+ },
+ {
+  "name": "arena-android-light-vi",
+  "violations": []
+ },
+ {
+  "name": "arena-nopair-android-light-vi",
+  "violations": []
+ },
+ {
+  "name": "arena-quiet-android-light-vi",
+  "violations": []
+ },
+ {
+  "name": "arena-loading-android-light-vi",
+  "violations": []
+ },
+ {
+  "name": "arena-error-android-light-vi",
+  "violations": []
+ },
+ {
+  "name": "player-android-light-vi",
+  "violations": []
+ },
+ {
+  "name": "player-new-android-light-vi",
+  "violations": []
+ },
+ {
+  "name": "player-loading-android-light-vi",
+  "violations": []
+ },
+ {
+  "name": "player-error-android-light-vi",
+  "violations": []
+ },
+ {
+  "name": "home-android-dark-en",
+  "violations": []
+ },
+ {
+  "name": "home-new-android-dark-en",
+  "violations": []
+ },
+ {
+  "name": "home-loading-android-dark-en",
+  "violations": []
+ },
+ {
+  "name": "home-error-android-dark-en",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-android-dark-en",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-two-android-dark-en",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-empty-android-dark-en",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-loading-android-dark-en",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-error-android-dark-en",
+  "violations": []
+ },
+ {
+  "name": "arena-android-dark-en",
+  "violations": []
+ },
+ {
+  "name": "arena-nopair-android-dark-en",
+  "violations": []
+ },
+ {
+  "name": "arena-quiet-android-dark-en",
+  "violations": []
+ },
+ {
+  "name": "arena-loading-android-dark-en",
+  "violations": []
+ },
+ {
+  "name": "arena-error-android-dark-en",
+  "violations": []
+ },
+ {
+  "name": "player-android-dark-en",
+  "violations": []
+ },
+ {
+  "name": "player-new-android-dark-en",
+  "violations": []
+ },
+ {
+  "name": "player-loading-android-dark-en",
+  "violations": []
+ },
+ {
+  "name": "player-error-android-dark-en",
+  "violations": []
+ },
+ {
+  "name": "home-android-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "home-new-android-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "home-loading-android-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "home-error-android-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-android-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-two-android-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-empty-android-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-loading-android-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "leaderboard-error-android-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "arena-android-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "arena-nopair-android-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "arena-quiet-android-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "arena-loading-android-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "arena-error-android-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "player-android-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "player-new-android-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "player-loading-android-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "player-error-android-dark-vi",
+  "violations": []
+ }
+]

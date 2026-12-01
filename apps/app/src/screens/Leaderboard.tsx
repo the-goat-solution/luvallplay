@@ -151,7 +151,10 @@ export default function LeaderboardScreen() {
             </div>
           )}
           {b.rows.length === 0 ? (
-            <p className="muted">{t("lb_empty")}</p>
+            <div className="card stack empty-state">
+              <span className="empty-icon"><Icon name="trophy" size={28} /></span>
+              <p className="muted">{t("lb_empty")}</p>
+            </div>
           ) : (
             <>
               <ol className="board" key={`${b.source}-${b.range.key}`}>

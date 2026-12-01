@@ -2,14 +2,18 @@
 # the Actions tab ("Run workflow"); never on a push. There is no free-text SQL:
 # each operation is a fixed statement in apps/web/scripts/db/ops.mjs (with tests).
 #
-# - check: read only (it ignores apply). Prints the tenants, the social and
-#   moderation switches per tenant, the three-wolves pricing plans, the connected
+# - check: read only (it ignores apply). Prints the tenants, the social,
+#   marketplace and moderation switches per tenant, the three-wolves pricing plans, the connected
 #   role, the SECURITY DEFINER functions in public and whether their owners bypass
 #   row-level security, whether backup_ro exists and is set up right, and the
 #   migration list.
 # - social-on / social-off: switch the social and moderation modules on / off for
 #   the club with slug three-wolves only (the SQL of docs/rehearsals/2026-12-social-switch-on.md).
 #   Prints the rows before and after. The Vercel SOCIAL_PILOT_TENANTS setting is not part of this.
+# - market-on / market-off: the same for the marketplace module (with moderation, which it
+#   requires; docs/rehearsals/2026-12-market-switch-on.md). The Vercel MARKET_PILOT_TENANTS
+#   setting is not part of this. Either -off leaves moderation on while the club's other
+#   module (social or marketplace) is still on: they share the club's report queue.
 # - backup-role: creates the backup_ro login (runbook 13.5) with a password made in
 #   the job. The connection string for the BACKUP_DATABASE_URL secret is encrypted
 #   to the owner's age PUBLIC key (input age_recipient) and uploaded as a workflow
@@ -46,6 +50,8 @@ on:
           - check
           - social-on
           - social-off
+          - market-on
+          - market-off
           - backup-role
           - backup-password-reset
       apply:

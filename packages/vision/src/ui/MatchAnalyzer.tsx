@@ -8,7 +8,7 @@ import { MatchEngine } from "../engine/engine";
 import { LENS_PRIOR, fitCamera, suspectTap, type CourtCamera, type LensPreset } from "../engine/lens";
 import type { CheckerWeights } from "../engine/checker";
 import { isTrial, trialDaysLeft } from "../trial";
-import { initialPayState, micNoteFor, shouldConsultPasses, VISION_STORE_UPDATING, type PayState } from "./access";
+import { initialPayState, micNoteFor, mayShareTraining, shouldConsultPasses, VISION_STORE_UPDATING, type PayState } from "./access";
 import { MatchSim, type SimOptions } from "../engine/sim";
 import { scoreHits } from "../engine/simrun";
 import type { MatchSetup, SavedMatchStats } from "../types";
@@ -626,6 +626,8 @@ export function MatchAnalyzer({
         micRef.current = mic;
         setMicNote(null);
         void mic.start((o) => pipe.pushOnset(o), clock).then((res) => {
+          // A late answer from a session that has since ended must not touch the current one.
+          if (micRef.current !== mic) return;
           engine.setAudio(res.audio);
           // Video only: say so, and where to turn the microphone back on.
           const note = micNoteFor(res);
@@ -708,7 +710,7 @@ export function MatchAnalyzer({
     videoRef.current?.pause();
     const part = e.finish();
     // Auto-training: send this session's fine-tuned checker weights (numbers only, never video).
-    if (shareTraining && e.checker && e.training.trained >= 200 && mode !== "demo" && payState !== "free") {
+    if (shareTraining && e.checker && e.training.trained >= 200 && mode !== "demo" && mayShareTraining(payState, storeAccess)) {
       void transport("model", {
         method: "POST",
         keepalive: true,
@@ -727,7 +729,7 @@ export function MatchAnalyzer({
     setSaveState({ kind: "idle" });
     setStep("summary");
     heartbeat("end");
-  }, [heartbeat, shareTraining, mode, payState]);
+  }, [heartbeat, shareTraining, mode, payState, storeAccess]);
 
   // Drawing + processing loop.
   useEffect(() => {

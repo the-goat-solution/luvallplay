@@ -30,3 +30,12 @@ export function micNoteFor(res: MicResult): "micDenied" | "micMissing" | null {
   if (res.audio) return null;
   return res.reason === "denied" ? "micDenied" : "micMissing";
 }
+
+/**
+ * Whether an opted-in session may send its training weights. "free" on the web
+ * means the server has no database to keep them in; in a store app "free" only
+ * means no pass is asked for, so the upload goes ahead as before.
+ */
+export function mayShareTraining(state: PayState, store: StoreAccess): boolean {
+  return state !== "free" || store !== undefined;
+}

@@ -14,4 +14,6 @@ interface ImportMetaEnv {
   readonly VITE_PLAY_STORE_URL?: string;
   /** "1" in a store test build (apps/native, server "test"): a TEST ribbon on every screen. */
   readonly VITE_TEST_BUILD?: string;
+  /** Sentry's DSN for crash reports (not secret). Without it Sentry is off: no init, no network. Native builds: repository variable SENTRY_DSN_APP. */
+  readonly VITE_SENTRY_DSN?: string;
 }

@@ -1,5 +1,6 @@
 import { applyDatabaseSwitch, guardPreviewDatabase } from "./lib/db-switch";
 import { assertDeploymentSettings } from "./lib/tenant-settings";
+import { reportRequestError, startCrashReporting } from "./lib/crash";
 
 // Runs once when a server instance starts, before any request.
 export async function register(): Promise<void> {
@@ -23,4 +24,15 @@ export async function register(): Promise<void> {
     const { configureLocalNeon } = await import("./lib/local-neon");
     await configureLocalNeon();
   }
+  // Crash reports (store plan Task 4.1): Sentry starts only with NEXT_PUBLIC_SENTRY_DSN,
+  // and what it sends has no person in it (lib/crash.ts).
+  await startCrashReporting();
+}
+
+/**
+ * An error in a page, route handler or server action. Only the path (no
+ * query) and the method go to Sentry, never the request's headers or cookies.
+ */
+export async function onRequestError(error: unknown, request: { path: string; method: string; headers: unknown }, context: Record<string, unknown>): Promise<void> {
+  await reportRequestError(error, request, context);
 }

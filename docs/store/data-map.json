@@ -152,7 +152,7 @@
     {
       "id": "sentry",
       "name": "Sentry",
-      "role": "Crash and error reports from the apps and server (added in the 1.0 release, store plan W4). Email, phone, tokens, the Authorization header and cookies are removed before sending.",
+      "role": "Crash and error reports from the apps and server (added in the 1.0 release, store plan W4). Email, phone, tokens, the Authorization header, cookies and ids in page paths are removed before sending. Crash reports are not linked to the person: the app sends no user details, and identifiers added by the crash library are removed before storage. Required Sentry project settings (owner, in Sentry: Project Settings > Security & Privacy): turn on \"Prevent Storing of IP Addresses\" and add advanced data scrubbing rules that delete `user.id`, `user.ip_address`, `contexts.device.id`, `contexts.app.device_app_hash` and `contexts.device.name` on every event (who strips what: JavaScript errors, on every phone and the web, are cleaned by the app's own scrubber, which drops `user`, `contexts.device.id`, `contexts.app.device_app_hash` and the device's name before sending; native crashes, ANRs and watchdog reports are cleaned by the repository's patch of the Sentry plugin (iOS: `user` and `device_app_hash`; Android: `user`, `device_app_hash` and `contexts.device.id`); anything that still gets through is for these Sentry project rules, which are the backstop).",
       "data": "Error details, device model and system version, app version; not linked to the account.",
       "processedIn": "United States (the region chosen when the Sentry account is created; store plan W4 Task 4.0)",
       "status": "planned",
@@ -1230,9 +1230,11 @@
       "data": "Crash and error reports: the error, device model, system and app version",
       "stored": "At Sentry, not in our database",
       "storage": "not-stored",
-      "status": "planned: store plan W4 Task 4.1, in the 1.0 release",
+      "status": "built (store plan W4 Task 4.1); off until the DSN settings are added (VITE_SENTRY_DSN for the app project, SENTRY_DSN_APP for the store builds)",
       "sources": [
-        "docs/superpowers/plans/2026-12-01-store-launch.md"
+        "packages/core/src/crash-config.ts",
+        "apps/app/src/lib/crash/sentry.ts",
+        "apps/web/instrumentation.ts"
       ],
       "collectedIn": [
         "app",
@@ -1243,7 +1245,8 @@
       "purpose": "Finding and fixing crashes. Not shared, not used for advertising.",
       "apple": [
         "NSPrivacyCollectedDataTypeCrashData",
-        "NSPrivacyCollectedDataTypeOtherDiagnosticData"
+        "NSPrivacyCollectedDataTypeOtherDiagnosticData",
+        "NSPrivacyCollectedDataTypePerformanceData"
       ],
       "play": [
         "App info and performance: Crash logs",
@@ -1255,7 +1258,7 @@
       ],
       "retention": "[[OWNER: confirm Sentry's retention on the plan chosen]].",
       "onAccountDeletion": "not linked to the account",
-      "notes": "W4 must check this against the privacy manifest that ships in Sentry's iOS SDK and against what the SDK is configured to send (no user id, no performance tracing). If tracing is on, add PerformanceData; if a user id is attached, make it linked."
+      "notes": "Checked against the manifest in sentry-cocoa 9.28.0 (the SDK inside @sentry/capacitor 4.6.0): it declares Crash Data, Performance Data and Other Diagnostic Data, all not linked, App Functionality, so ours does too. We send no performance data: no tracing, profiling, replay, session pings or app-hang tracking, and the app never sets a user. Crash reports are not linked to the person: the app sends no user details, and identifiers added by the crash library are removed before storage. The JavaScript reports are scrubbed in packages/core/src/crash-config.ts; the native crash, ANR and watchdog reports are produced by the native SDKs, which add a per-install user id and device_app_hash. patches/@sentry__capacitor@4.6.0.patch deletes both in the plugin's native beforeSend (Swift, Java) and forwards enableAutoSessionTracking:false; the Sentry project must also delete them (settings below), because the claim should not rest on one layer. Required Sentry project settings (owner, in Sentry: Project Settings > Security & Privacy): turn on \"Prevent Storing of IP Addresses\" and add advanced data scrubbing rules that delete `user.id`, `user.ip_address`, `contexts.device.id`, `contexts.app.device_app_hash` and `contexts.device.name` on every event (who strips what: JavaScript errors, on every phone and the web, are cleaned by the app's own scrubber, which drops `user`, `contexts.device.id`, `contexts.app.device_app_hash` and the device's name before sending; native crashes, ANRs and watchdog reports are cleaned by the repository's patch of the Sentry plugin (iOS: `user` and `device_app_hash`; Android: `user`, `device_app_hash` and `contexts.device.id`); anything that still gets through is for these Sentry project rules, which are the backstop). OWNER CHECK on a real device before submitting: a test crash arrives with no user and no IP."
     },
     {
       "id": "web.forms",

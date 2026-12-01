@@ -29,7 +29,7 @@ Store launch U7 (Apple guideline 1.2): report and block wherever another player'
 | Rollback (below), then a schema dump | Equal to a fresh database migrated to `0027`; the migrator applies `0029` again afterwards, and the dump then equals the one after the first run |
 | `docs/schema/production.sql` | Extended from this run's dump. On Postgres 16 the dump after `0029` equals it once the `NOT NULL` constraint lines that only Postgres 18 lists are set aside. The `NOT NULL` lines for `player_blocks` were written to the pattern of the existing tables and **have not been checked against a real Postgres 18** |
 | `packages/db/schema.ts` against `production.sql` (a database built from `schema.ts` alone, tables and indexes) | No difference, on Postgres 16, `NOT NULL` lines set aside |
-| `tests/report-targets.test.ts` | 31 of 31, each database test once as the owner and once under `TENANT_SCOPE=enforce` with two clubs |
+| `tests/report-targets.test.ts` | 28 of 28, each library test once as the owner and once under `TENANT_SCOPE=enforce` with two clubs; the `safety.*` routes through the real wrapper under `enforce` |
 | `tests/moderation*.test.ts`, `social-*.test.ts`, `tenant-*.test.ts`, `account-fks.test.ts`, `migration-journal.test.ts` | Pass on Postgres 16 |
 | Schema drift suite (`tests/schema-drift.test.ts`) | **Not run here**: it needs Postgres 18 (CI runs it) |
 

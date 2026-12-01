@@ -5,7 +5,7 @@
 // Everything is drawn here rather than photographed from the page: the page's
 // pictures and fonts can't be copied into an image reliably on every phone,
 // and a canvas that drew someone else's picture without permission refuses to
-// give its pixels back. The person's photo is fetched with CORS for that
+// give its pixels back. The person's photo is loaded with CORS for that
 // reason; when it can't be, their initials are drawn instead.
 
 export type RankPicture = {
@@ -77,19 +77,11 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
+/** Their photo, asked for with CORS (the page's CSP lets images come from any https host; a fetch couldn't), or null. */
 async function avatar(url: string | null): Promise<CanvasImageSource | null> {
   if (!url) return null;
   try {
-    const res = await fetch(url, { mode: "cors", credentials: "omit" });
-    if (!res.ok) return null;
-    const blob = await res.blob();
-    if (typeof createImageBitmap === "function") return await createImageBitmap(blob);
-    const src = URL.createObjectURL(blob);
-    try {
-      return await loadImage(src);
-    } finally {
-      URL.revokeObjectURL(src);
-    }
+    return await loadImage(url);
   } catch {
     return null;
   }

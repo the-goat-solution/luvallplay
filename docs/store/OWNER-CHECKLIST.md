@@ -112,7 +112,7 @@ Tell Claude "open the pull request". GitHub then runs every check, including som
 ### B2. Create the store apps (30 minutes)
 
 - **App Store Connect** → Apps → **+ → New App**:
-  - Platform iOS, name **Luvallplay**, primary language **English (Australia)**;
+  - Platform iOS, name **Luvallplay**, primary language **English (U.S.)** (the listing in `docs/store/app-store-en.md` is written for it; Play uses English (Australia));
   - bundle ID `com.luvallplay.app`, SKU `luvallplay-ios`, user access Full.
   - Then copy the **Apple ID** number shown under App Information.
 - **Play Console** → **Create app**: name **Luvallplay**, default language English (Australia), App, Free, accept the declarations.

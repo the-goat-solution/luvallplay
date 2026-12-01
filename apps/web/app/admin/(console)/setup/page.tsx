@@ -88,7 +88,7 @@ export default async function SystemCheckPage({ searchParams }: { searchParams: 
             </p>
           </Section>
           <Section title="Daily clean-up">
-            <p className={kit.muted} style={{ fontSize: 13, marginTop: 0 }}>
+            <p className={kit.muted}>
               {process.env.HOUSEKEEPING_APPLY === "1" ? "Runs every day and deletes these." : "Switched off: it only counts until HOUSEKEEPING_APPLY=1 is set."} What
               it would delete now:
             </p>
@@ -96,7 +96,7 @@ export default async function SystemCheckPage({ searchParams }: { searchParams: 
               <Badge>Unknown</Badge>
             ) : (
               cleanup.map((r) => (
-                <div key={r.id} className={kit.rowActions} style={{ borderTop: "1px solid #eee", padding: "8px 0", fontSize: 14 }}>
+                <div key={r.id} className={kit.rowActions}>
                   <strong>{r.label}</strong>
                   <Badge>{r.matched}</Badge>
                 </div>

@@ -43,10 +43,26 @@ test("the shell is bash (so -eo pipefail) by default and every multi-line run bl
 test("every production step needs apply AND a passed rehearsal", () => {
   const prod = named("Production,");
   assert.equal(prod.length, 3);
-  for (const s of prod) {
-    assert.match(s.cond, /inputs\.apply/, s.name);
-    assert.match(s.cond, /steps\.checked\.outputs\.passed == 'true'/, s.name);
+  // Exact strings: a loosened condition (e.g. "always() || ...") must fail this test.
+  const gate = "inputs.apply && steps.checked.outputs.passed == 'true'";
+  assert.deepEqual(
+    prod.map((s) => s.cond),
+    [`\${{ ${gate} }}`, `\${{ ${gate} }}`, `\${{ !cancelled() && ${gate} }}`],
+  );
+});
+
+test("every use of the production secret is on an allowed line (anywhere in the file, run: lines included)", () => {
+  const uses = [];
+  for (const s of steps) {
+    for (const line of s.body.split("\n")) {
+      if (line.includes("secrets.PRODUCTION_DATABASE_URL")) uses.push(`${s.name} :: ${line.trim()}`);
+    }
   }
+  assert.deepEqual(uses, [
+    "Inputs and secrets are there :: PRODUCTION_URL_PRESENT: ${{ secrets.PRODUCTION_DATABASE_URL != '' }}",
+    "Rehearsal, 1. make a copy of production :: PRODUCTION_DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}",
+    ...named("Production,").map((s) => `${s.name} :: POSTGRES_URL: \${{ secrets.PRODUCTION_DATABASE_URL }}`),
+  ]);
 });
 
 test("only the production steps use PRODUCTION_DATABASE_URL as POSTGRES_URL; no rehearsal step has it except the create step (for the role names)", () => {

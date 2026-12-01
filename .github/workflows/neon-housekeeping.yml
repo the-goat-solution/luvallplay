@@ -16,6 +16,7 @@ on:
     paths:
       - "scripts/neon/**"
       - ".github/workflows/neon-housekeeping.yml"
+      - ".github/workflows/db-migrate-production.yml"
 
 permissions:
   contents: read

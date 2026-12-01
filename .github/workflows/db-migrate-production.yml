@@ -211,7 +211,7 @@ jobs:
           NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
         run: |
           set -uo pipefail
-          rm -f "$WORK/uri"
+          rm -f "$WORK/uri" "$WORK/create.txt"
           # Tolerant: a failed delete must not block or hide the rehearsal's result; the weekly housekeeping removes it after 7 days.
           if node scripts/neon/rehearsal-branch.mjs delete --name "$REHEARSAL_BRANCH" | tee "$WORK/delete.txt"; then
             if grep -q 'does not exist' "$WORK/delete.txt"; then
@@ -256,7 +256,7 @@ jobs:
           if node scripts/db/migrate.mjs --production --to "$TO"; then
             echo "- Production: applied up to $TO" >> "$GITHUB_STEP_SUMMARY"
           else
-            echo "- **Production: the apply FAILED.** Read the log; each migration runs in its own transaction, so one that failed changed nothing." >> "$GITHUB_STEP_SUMMARY"
+            echo "- **Production: the apply FAILED.** Read the log; each migration runs in its own transaction, so one that failed changed nothing, but earlier ones in this run stay applied (see Production, migrations now)." >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
 

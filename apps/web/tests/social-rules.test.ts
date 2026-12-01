@@ -12,6 +12,7 @@ import {
   SOCIAL_LIMITS,
   SOCIAL_VISIBILITIES,
   TARGET_TYPES,
+  CLUB_TARGET_TYPES,
   canSeePost,
   cleanText,
   dueBy,
@@ -32,7 +33,9 @@ test("the limits and the rules version are the plan's", () => {
   assert.deepEqual(POST_STATES, ["visible", "held", "hidden", "removed"]);
   assert.deepEqual(POST_KINDS, ["match", "rank_up", "photo", "text"]);
   assert.deepEqual(SOCIAL_VISIBILITIES, ["club", "everyone"]);
-  assert.deepEqual(TARGET_TYPES, ["profile", "post", "comment", "listing", "question"]);
+  assert.deepEqual(TARGET_TYPES, ["profile", "post", "comment", "listing", "question", "arena_note", "pair_name", "avatar", "gallery_photo"]);
+  // Outside Social (store launch U7): a club's own content, reported from the club's screens.
+  assert.deepEqual(CLUB_TARGET_TYPES, ["arena_note", "pair_name", "avatar", "gallery_photo"]);
 });
 
 test("cleanText trims, collapses spaces, and counts characters not bytes", () => {

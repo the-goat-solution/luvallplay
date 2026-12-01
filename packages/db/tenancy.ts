@@ -56,6 +56,7 @@ export const CLUB_OWNED_TABLES = [
   "mini_game_draws",
   "mini_game_scores",
   "player_absences",
+  "player_blocks", // one player hides another's notes, pair name and photo, in one club (0029)
   "player_photos",
   "pricing_plans",
   "rr_results",

@@ -596,7 +596,7 @@ CREATE TABLE content_reports (
   CONSTRAINT content_reports_serious_is_platform_check CHECK (((severity <> 'serious'::text) OR (queue = 'platform'::text))),
   CONSTRAINT content_reports_severity_check CHECK ((severity = ANY (ARRAY['normal'::text, 'serious'::text]))),
   CONSTRAINT content_reports_status_check CHECK ((status = ANY (ARRAY['open'::text, 'actioned'::text, 'dismissed'::text]))),
-  CONSTRAINT content_reports_target_type_check CHECK ((target_type = ANY (ARRAY['profile'::text, 'post'::text, 'comment'::text, 'listing'::text, 'question'::text]))),
+  CONSTRAINT content_reports_target_type_check CHECK ((target_type = ANY (ARRAY['profile'::text, 'post'::text, 'comment'::text, 'listing'::text, 'question'::text, 'arena_note'::text, 'pair_name'::text, 'avatar'::text, 'gallery_photo'::text]))),
   CONSTRAINT content_reports_club_id_fkey FOREIGN KEY (club_id) REFERENCES tenants(id) ON DELETE RESTRICT,
   CONSTRAINT content_reports_reporter_id_fkey FOREIGN KEY (reporter_id) REFERENCES players(id) ON DELETE RESTRICT,
   CONSTRAINT content_reports_created_at_not_null NOT NULL created_at,
@@ -1204,7 +1204,7 @@ CREATE TABLE moderation_actions (
   club_id integer,
   CONSTRAINT moderation_actions_action_check CHECK ((action = ANY (ARRAY['hide'::text, 'restore'::text, 'remove'::text, 'suspend'::text, 'unsuspend'::text, 'club_ban'::text, 'club_unban'::text, 'dismiss'::text]))),
   CONSTRAINT moderation_actions_reason_check CHECK (((char_length(reason) >= 1) AND (char_length(reason) <= 200))),
-  CONSTRAINT moderation_actions_target_type_check CHECK ((target_type = ANY (ARRAY['profile'::text, 'post'::text, 'comment'::text, 'listing'::text, 'question'::text]))),
+  CONSTRAINT moderation_actions_target_type_check CHECK ((target_type = ANY (ARRAY['profile'::text, 'post'::text, 'comment'::text, 'listing'::text, 'question'::text, 'arena_note'::text, 'pair_name'::text, 'avatar'::text, 'gallery_photo'::text]))),
   CONSTRAINT moderation_actions_report_id_fkey FOREIGN KEY (report_id) REFERENCES content_reports(id) ON DELETE RESTRICT,
   CONSTRAINT moderation_actions_action_not_null NOT NULL action,
   CONSTRAINT moderation_actions_created_at_not_null NOT NULL created_at,
@@ -1295,6 +1295,24 @@ CREATE TABLE player_absences (
   CONSTRAINT player_absences_pkey PRIMARY KEY (tenant_id, session_date, email)
 );
 CREATE INDEX player_absences_user_id_idx ON public.player_absences USING btree (user_id);
+
+CREATE TABLE player_blocks (
+  tenant_id integer NOT NULL,
+  blocker_id integer NOT NULL,
+  blocked_id integer NOT NULL,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  CONSTRAINT player_blocks_not_self_check CHECK ((blocker_id <> blocked_id)),
+  CONSTRAINT player_blocks_blocked_id_fkey FOREIGN KEY (blocked_id) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT player_blocks_blocker_id_fkey FOREIGN KEY (blocker_id) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT player_blocks_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE RESTRICT,
+  CONSTRAINT player_blocks_blocked_id_not_null NOT NULL blocked_id,
+  CONSTRAINT player_blocks_blocker_id_not_null NOT NULL blocker_id,
+  CONSTRAINT player_blocks_created_at_not_null NOT NULL created_at,
+  CONSTRAINT player_blocks_tenant_id_not_null NOT NULL tenant_id,
+  CONSTRAINT player_blocks_pkey PRIMARY KEY (tenant_id, blocker_id, blocked_id)
+);
+CREATE INDEX player_blocks_blocked_id_idx ON public.player_blocks USING btree (blocked_id);
+CREATE INDEX player_blocks_blocker_id_idx ON public.player_blocks USING btree (blocker_id);
 
 CREATE TABLE player_events (
   id integer DEFAULT nextval('player_events_id_seq'::regclass) NOT NULL,
@@ -2517,6 +2535,32 @@ BEGIN
   END IF;
   RETURN NEW;
 END $function$;
+CREATE OR REPLACE FUNCTION public.moderation_club_target(p_type text, p_id bigint)
+ RETURNS TABLE(author_id integer, words text, picture_url text, state text)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  SELECT x.author_id, x.words, x.picture_url, x.state
+  FROM (
+    SELECT c.posted_by AS author_id, c.note AS words, NULL::text AS picture_url,
+           CASE WHEN c.note IS NOT NULL AND btrim(c.note) <> '' THEN 'visible' END AS state
+    FROM arena_challenges c WHERE p_type = 'arena_note' AND c.id = p_id
+    UNION ALL
+    SELECT NULL::integer, p.name, NULL::text,
+           CASE WHEN p.name IS NOT NULL AND btrim(p.name) <> '' THEN 'visible' END
+    FROM arena_pairs p WHERE p_type = 'pair_name' AND p.id = p_id
+    UNION ALL
+    SELECT pl.id, NULL::text, pl.avatar_url,
+           CASE WHEN pl.avatar_url IS NOT NULL AND pl.deleted_at IS NULL THEN 'visible' END
+    FROM players pl WHERE p_type = 'avatar' AND pl.id = p_id
+    UNION ALL
+    SELECT ph.player_id, ph.caption, ph.display_url,
+           CASE WHEN ph.status = 'approved' THEN 'visible' ELSE 'hidden' END
+    FROM player_photos ph WHERE p_type = 'gallery_photo' AND ph.id = p_id AND ph.purpose = 'gallery' AND ph.deleted_at IS NULL
+  ) x
+  WHERE EXISTS (SELECT 1 FROM content_reports r WHERE r.target_type = p_type AND r.target_id = p_id)
+$function$;
 CREATE OR REPLACE FUNCTION public.moderation_evidence_for_child_safety()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -2539,6 +2583,33 @@ AS $function$
   WHERE p.id = p_post_id
     AND EXISTS (SELECT 1 FROM content_reports r WHERE r.target_type = 'post' AND r.target_id = p.id)
 $function$;
+CREATE OR REPLACE FUNCTION public.moderation_take_down(p_type text, p_id bigint)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE
+  changed integer := 0;
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM content_reports r WHERE r.target_type = p_type AND r.target_id = p_id AND r.status = 'open') THEN
+    RETURN false;
+  END IF;
+  IF p_type = 'arena_note' THEN
+    UPDATE arena_challenges SET note = NULL WHERE id = p_id AND note IS NOT NULL;
+  ELSIF p_type = 'pair_name' THEN
+    UPDATE arena_pairs SET name = NULL WHERE id = p_id AND name IS NOT NULL;
+  ELSIF p_type = 'avatar' THEN
+    UPDATE players SET avatar_url = NULL WHERE id = p_id AND avatar_url IS NOT NULL;
+  ELSIF p_type = 'gallery_photo' THEN
+    UPDATE player_photos SET status = 'hidden', reviewed_at = now()
+    WHERE id = p_id AND purpose = 'gallery' AND deleted_at IS NULL AND status <> 'hidden';
+  ELSE
+    RETURN false;
+  END IF;
+  GET DIAGNOSTICS changed = ROW_COUNT;
+  RETURN changed > 0;
+END $function$;
 CREATE OR REPLACE FUNCTION public.player_photos_purpose_is_fixed()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -2660,6 +2731,7 @@ ALTER TABLE messages ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE mini_game_draws ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE mini_game_scores ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE player_absences ENABLE AND FORCE ROW LEVEL SECURITY;
+ALTER TABLE player_blocks ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE player_photos ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE pricing_plans ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE rr_results ENABLE AND FORCE ROW LEVEL SECURITY;
@@ -2729,6 +2801,7 @@ POLICY tenant_isolation ON messages (PERMISSIVE) FOR ALL TO {public} USING ((ten
 POLICY tenant_isolation ON mini_game_draws (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON mini_game_scores (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON player_absences (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
+POLICY tenant_isolation ON player_blocks (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON player_photos (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON pricing_plans (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON rr_results (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));

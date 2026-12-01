@@ -1,0 +1,3395 @@
+{
+  "recordedWith": "zod 3.25.76",
+  "cases": {
+    "admin/cancel-membership": [
+      {
+        "name": "valid",
+        "input": {
+          "membershipId": 3
+        },
+        "error": null
+      },
+      {
+        "name": "body null",
+        "input": null,
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"object\",\n    \"received\": \"null\",\n    \"path\": [],\n    \"message\": \"Expected object, received null\"\n  }\n]"
+      },
+      {
+        "name": "body an array",
+        "input": [],
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"object\",\n    \"received\": \"array\",\n    \"path\": [],\n    \"message\": \"Expected object, received array\"\n  }\n]"
+      },
+      {
+        "name": "body a string",
+        "input": "x",
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"object\",\n    \"received\": \"string\",\n    \"path\": [],\n    \"message\": \"Expected object, received string\"\n  }\n]"
+      },
+      {
+        "name": "body a number",
+        "input": 1,
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"object\",\n    \"received\": \"number\",\n    \"path\": [],\n    \"message\": \"Expected object, received number\"\n  }\n]"
+      },
+      {
+        "name": "body empty",
+        "input": {},
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"number\",\n    \"received\": \"undefined\",\n    \"path\": [\n      \"membershipId\"\n    ],\n    \"message\": \"Required\"\n  }\n]"
+      },
+      {
+        "name": "membershipId: missing",
+        "input": {},
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"number\",\n    \"received\": \"undefined\",\n    \"path\": [\n      \"membershipId\"\n    ],\n    \"message\": \"Required\"\n  }\n]"
+      },
+      {
+        "name": "membershipId: null",
+        "input": {
+          "membershipId": null
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"number\",\n    \"received\": \"null\",\n    \"path\": [\n      \"membershipId\"\n    ],\n    \"message\": \"Expected number, received null\"\n  }\n]"
+      },
+      {
+        "name": "membershipId: number",
+        "input": {
+          "membershipId": 1
+        },
+        "error": null
+      },
+      {
+        "name": "membershipId: boolean",
+        "input": {
+          "membershipId": true
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"number\",\n    \"received\": \"boolean\",\n    \"path\": [\n      \"membershipId\"\n    ],\n    \"message\": \"Expected number, received boolean\"\n  }\n]"
+      },
+      {
+        "name": "membershipId: array",
+        "input": {
+          "membershipId": []
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"number\",\n    \"received\": \"array\",\n    \"path\": [\n      \"membershipId\"\n    ],\n    \"message\": \"Expected number, received array\"\n  }\n]"
+      },
+      {
+        "name": "membershipId: array of strings",
+        "input": {
+          "membershipId": [
+            "a"
+          ]
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"number\",\n    \"received\": \"array\",\n    \"path\": [\n      \"membershipId\"\n    ],\n    \"message\": \"Expected number, received array\"\n  }\n]"
+      },
+      {
+        "name": "membershipId: object",
+        "input": {
+          "membershipId": {}
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"number\",\n    \"received\": \"object\",\n    \"path\": [\n      \"membershipId\"\n    ],\n    \"message\": \"Expected number, received object\"\n  }\n]"
+      },
+      {
+        "name": "membershipId: empty string",
+        "input": {
+          "membershipId": ""
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"number\",\n    \"received\": \"string\",\n    \"path\": [\n      \"membershipId\"\n    ],\n    \"message\": \"Expected number, received string\"\n  }\n]"
+      },
+      {
+        "name": "membershipId: zero",
+        "input": {
+          "membershipId": 0
+        },
+        "error": "[\n  {\n    \"code\": \"too_small\",\n    \"minimum\": 0,\n    \"type\": \"number\",\n    \"inclusive\": false,\n    \"exact\": false,\n    \"message\": \"Number must be greater than 0\",\n    \"path\": [\n      \"membershipId\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "membershipId: negative",
+        "input": {
+          "membershipId": -1
+        },
+        "error": "[\n  {\n    \"code\": \"too_small\",\n    \"minimum\": 0,\n    \"type\": \"number\",\n    \"inclusive\": false,\n    \"exact\": false,\n    \"message\": \"Number must be greater than 0\",\n    \"path\": [\n      \"membershipId\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "membershipId: float",
+        "input": {
+          "membershipId": 1.5
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"integer\",\n    \"received\": \"float\",\n    \"message\": \"Expected integer, received float\",\n    \"path\": [\n      \"membershipId\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "membershipId: numeric string",
+        "input": {
+          "membershipId": "3"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"number\",\n    \"received\": \"string\",\n    \"path\": [\n      \"membershipId\"\n    ],\n    \"message\": \"Expected number, received string\"\n  }\n]"
+      },
+      {
+        "name": "every field bad",
+        "input": {
+          "membershipId": -2
+        },
+        "error": "[\n  {\n    \"code\": \"too_small\",\n    \"minimum\": 0,\n    \"type\": \"number\",\n    \"inclusive\": false,\n    \"exact\": false,\n    \"message\": \"Number must be greater than 0\",\n    \"path\": [\n      \"membershipId\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "every field bad, keys reversed",
+        "input": {
+          "membershipId": -2
+        },
+        "error": "[\n  {\n    \"code\": \"too_small\",\n    \"minimum\": 0,\n    \"type\": \"number\",\n    \"inclusive\": false,\n    \"exact\": false,\n    \"message\": \"Number must be greater than 0\",\n    \"path\": [\n      \"membershipId\"\n    ]\n  }\n]"
+      }
+    ],
+    "create-donation-intent": [
+      {
+        "name": "valid",
+        "input": {
+          "amount": 25,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021 555 0101"
+        },
+        "error": null
+      },
+      {
+        "name": "body null",
+        "input": null,
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"object\",\n    \"received\": \"null\",\n    \"path\": [],\n    \"message\": \"Expected object, received null\"\n  }\n]"
+      },
+      {
+        "name": "body an array",
+        "input": [],
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"object\",\n    \"received\": \"array\",\n    \"path\": [],\n    \"message\": \"Expected object, received array\"\n  }\n]"
+      },
+      {
+        "name": "body a string",
+        "input": "x",
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"object\",\n    \"received\": \"string\",\n    \"path\": [],\n    \"message\": \"Expected object, received string\"\n  }\n]"
+      },
+      {
+        "name": "body a number",
+        "input": 1,
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"object\",\n    \"received\": \"number\",\n    \"path\": [],\n    \"message\": \"Expected object, received number\"\n  }\n]"
+      },
+      {
+        "name": "body empty",
+        "input": {},
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"number\",\n    \"received\": \"undefined\",\n    \"path\": [\n      \"amount\"\n    ],\n    \"message\": \"Required\"\n  },\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"undefined\",\n    \"path\": [\n      \"firstName\"\n    ],\n    \"message\": \"Required\"\n  },\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"undefined\",\n    \"path\": [\n      \"lastName\"\n    ],\n    \"message\": \"Required\"\n  },\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"undefined\",\n    \"path\": [\n      \"email\"\n    ],\n    \"message\": \"Required\"\n  }\n]"
+      },
+      {
+        "name": "amount: missing",
+        "input": {
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021 555 0101"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"number\",\n    \"received\": \"undefined\",\n    \"path\": [\n      \"amount\"\n    ],\n    \"message\": \"Required\"\n  }\n]"
+      },
+      {
+        "name": "amount: null",
+        "input": {
+          "amount": null,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021 555 0101"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"number\",\n    \"received\": \"null\",\n    \"path\": [\n      \"amount\"\n    ],\n    \"message\": \"Expected number, received null\"\n  }\n]"
+      },
+      {
+        "name": "amount: number",
+        "input": {
+          "amount": 1,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021 555 0101"
+        },
+        "error": null
+      },
+      {
+        "name": "amount: boolean",
+        "input": {
+          "amount": true,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021 555 0101"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"number\",\n    \"received\": \"boolean\",\n    \"path\": [\n      \"amount\"\n    ],\n    \"message\": \"Expected number, received boolean\"\n  }\n]"
+      },
+      {
+        "name": "amount: array",
+        "input": {
+          "amount": [],
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021 555 0101"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"number\",\n    \"received\": \"array\",\n    \"path\": [\n      \"amount\"\n    ],\n    \"message\": \"Expected number, received array\"\n  }\n]"
+      },
+      {
+        "name": "amount: array of strings",
+        "input": {
+          "amount": [
+            "a"
+          ],
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021 555 0101"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"number\",\n    \"received\": \"array\",\n    \"path\": [\n      \"amount\"\n    ],\n    \"message\": \"Expected number, received array\"\n  }\n]"
+      },
+      {
+        "name": "amount: object",
+        "input": {
+          "amount": {},
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021 555 0101"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"number\",\n    \"received\": \"object\",\n    \"path\": [\n      \"amount\"\n    ],\n    \"message\": \"Expected number, received object\"\n  }\n]"
+      },
+      {
+        "name": "amount: empty string",
+        "input": {
+          "amount": "",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021 555 0101"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"number\",\n    \"received\": \"string\",\n    \"path\": [\n      \"amount\"\n    ],\n    \"message\": \"Expected number, received string\"\n  }\n]"
+      },
+      {
+        "name": "amount: zero",
+        "input": {
+          "amount": 0,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021 555 0101"
+        },
+        "error": "[\n  {\n    \"code\": \"too_small\",\n    \"minimum\": 0,\n    \"type\": \"number\",\n    \"inclusive\": false,\n    \"exact\": false,\n    \"message\": \"Number must be greater than 0\",\n    \"path\": [\n      \"amount\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "amount: negative",
+        "input": {
+          "amount": -1,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021 555 0101"
+        },
+        "error": "[\n  {\n    \"code\": \"too_small\",\n    \"minimum\": 0,\n    \"type\": \"number\",\n    \"inclusive\": false,\n    \"exact\": false,\n    \"message\": \"Number must be greater than 0\",\n    \"path\": [\n      \"amount\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "amount: fraction",
+        "input": {
+          "amount": 0.5,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021 555 0101"
+        },
+        "error": null
+      },
+      {
+        "name": "amount: numeric string",
+        "input": {
+          "amount": "25",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021 555 0101"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"number\",\n    \"received\": \"string\",\n    \"path\": [\n      \"amount\"\n    ],\n    \"message\": \"Expected number, received string\"\n  }\n]"
+      },
+      {
+        "name": "firstName: missing",
+        "input": {
+          "amount": 25,
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021 555 0101"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"undefined\",\n    \"path\": [\n      \"firstName\"\n    ],\n    \"message\": \"Required\"\n  }\n]"
+      },
+      {
+        "name": "firstName: null",
+        "input": {
+          "amount": 25,
+          "firstName": null,
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021 555 0101"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"null\",\n    \"path\": [\n      \"firstName\"\n    ],\n    \"message\": \"Expected string, received null\"\n  }\n]"
+      },
+      {
+        "name": "firstName: number",
+        "input": {
+          "amount": 25,
+          "firstName": 1,
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021 555 0101"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"number\",\n    \"path\": [\n      \"firstName\"\n    ],\n    \"message\": \"Expected string, received number\"\n  }\n]"
+      },
+      {
+        "name": "firstName: boolean",
+        "input": {
+          "amount": 25,
+          "firstName": true,
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021 555 0101"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"boolean\",\n    \"path\": [\n      \"firstName\"\n    ],\n    \"message\": \"Expected string, received boolean\"\n  }\n]"
+      },
+      {
+        "name": "firstName: array",
+        "input": {
+          "amount": 25,
+          "firstName": [],
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021 555 0101"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"array\",\n    \"path\": [\n      \"firstName\"\n    ],\n    \"message\": \"Expected string, received array\"\n  }\n]"
+      },
+      {
+        "name": "firstName: array of strings",
+        "input": {
+          "amount": 25,
+          "firstName": [
+            "a"
+          ],
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021 555 0101"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"array\",\n    \"path\": [\n      \"firstName\"\n    ],\n    \"message\": \"Expected string, received array\"\n  }\n]"
+      },
+      {
+        "name": "firstName: object",
+        "input": {
+          "amount": 25,
+          "firstName": {},
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021 555 0101"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"object\",\n    \"path\": [\n      \"firstName\"\n    ],\n    \"message\": \"Expected string, received object\"\n  }\n]"
+      },
+      {
+        "name": "firstName: empty string",
+        "input": {
+          "amount": 25,
+          "firstName": "",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021 555 0101"
+        },
+        "error": "[\n  {\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at least 1 character(s)\",\n    \"path\": [\n      \"firstName\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "firstName: 101 characters",
+        "input": {
+          "amount": 25,
+          "firstName": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021 555 0101"
+        },
+        "error": "[\n  {\n    \"code\": \"too_big\",\n    \"maximum\": 100,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at most 100 character(s)\",\n    \"path\": [\n      \"firstName\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "firstName: 100 characters",
+        "input": {
+          "amount": 25,
+          "firstName": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021 555 0101"
+        },
+        "error": null
+      },
+      {
+        "name": "firstName: space",
+        "input": {
+          "amount": 25,
+          "firstName": " ",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021 555 0101"
+        },
+        "error": null
+      },
+      {
+        "name": "lastName: missing",
+        "input": {
+          "amount": 25,
+          "firstName": "Ana",
+          "email": "ana@example.test",
+          "phone": "021 555 0101"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"undefined\",\n    \"path\": [\n      \"lastName\"\n    ],\n    \"message\": \"Required\"\n  }\n]"
+      },
+      {
+        "name": "lastName: null",
+        "input": {
+          "amount": 25,
+          "firstName": "Ana",
+          "lastName": null,
+          "email": "ana@example.test",
+          "phone": "021 555 0101"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"null\",\n    \"path\": [\n      \"lastName\"\n    ],\n    \"message\": \"Expected string, received null\"\n  }\n]"
+      },
+      {
+        "name": "lastName: number",
+        "input": {
+          "amount": 25,
+          "firstName": "Ana",
+          "lastName": 1,
+          "email": "ana@example.test",
+          "phone": "021 555 0101"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"number\",\n    \"path\": [\n      \"lastName\"\n    ],\n    \"message\": \"Expected string, received number\"\n  }\n]"
+      },
+      {
+        "name": "lastName: boolean",
+        "input": {
+          "amount": 25,
+          "firstName": "Ana",
+          "lastName": true,
+          "email": "ana@example.test",
+          "phone": "021 555 0101"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"boolean\",\n    \"path\": [\n      \"lastName\"\n    ],\n    \"message\": \"Expected string, received boolean\"\n  }\n]"
+      },
+      {
+        "name": "lastName: array",
+        "input": {
+          "amount": 25,
+          "firstName": "Ana",
+          "lastName": [],
+          "email": "ana@example.test",
+          "phone": "021 555 0101"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"array\",\n    \"path\": [\n      \"lastName\"\n    ],\n    \"message\": \"Expected string, received array\"\n  }\n]"
+      },
+      {
+        "name": "lastName: array of strings",
+        "input": {
+          "amount": 25,
+          "firstName": "Ana",
+          "lastName": [
+            "a"
+          ],
+          "email": "ana@example.test",
+          "phone": "021 555 0101"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"array\",\n    \"path\": [\n      \"lastName\"\n    ],\n    \"message\": \"Expected string, received array\"\n  }\n]"
+      },
+      {
+        "name": "lastName: object",
+        "input": {
+          "amount": 25,
+          "firstName": "Ana",
+          "lastName": {},
+          "email": "ana@example.test",
+          "phone": "021 555 0101"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"object\",\n    \"path\": [\n      \"lastName\"\n    ],\n    \"message\": \"Expected string, received object\"\n  }\n]"
+      },
+      {
+        "name": "lastName: empty string",
+        "input": {
+          "amount": 25,
+          "firstName": "Ana",
+          "lastName": "",
+          "email": "ana@example.test",
+          "phone": "021 555 0101"
+        },
+        "error": "[\n  {\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at least 1 character(s)\",\n    \"path\": [\n      \"lastName\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "lastName: 101 characters",
+        "input": {
+          "amount": 25,
+          "firstName": "Ana",
+          "lastName": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "email": "ana@example.test",
+          "phone": "021 555 0101"
+        },
+        "error": "[\n  {\n    \"code\": \"too_big\",\n    \"maximum\": 100,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at most 100 character(s)\",\n    \"path\": [\n      \"lastName\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "email: missing",
+        "input": {
+          "amount": 25,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "phone": "021 555 0101"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"undefined\",\n    \"path\": [\n      \"email\"\n    ],\n    \"message\": \"Required\"\n  }\n]"
+      },
+      {
+        "name": "email: null",
+        "input": {
+          "amount": 25,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": null,
+          "phone": "021 555 0101"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"null\",\n    \"path\": [\n      \"email\"\n    ],\n    \"message\": \"Expected string, received null\"\n  }\n]"
+      },
+      {
+        "name": "email: number",
+        "input": {
+          "amount": 25,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": 1,
+          "phone": "021 555 0101"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"number\",\n    \"path\": [\n      \"email\"\n    ],\n    \"message\": \"Expected string, received number\"\n  }\n]"
+      },
+      {
+        "name": "email: boolean",
+        "input": {
+          "amount": 25,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": true,
+          "phone": "021 555 0101"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"boolean\",\n    \"path\": [\n      \"email\"\n    ],\n    \"message\": \"Expected string, received boolean\"\n  }\n]"
+      },
+      {
+        "name": "email: array",
+        "input": {
+          "amount": 25,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": [],
+          "phone": "021 555 0101"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"array\",\n    \"path\": [\n      \"email\"\n    ],\n    \"message\": \"Expected string, received array\"\n  }\n]"
+      },
+      {
+        "name": "email: array of strings",
+        "input": {
+          "amount": 25,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": [
+            "a"
+          ],
+          "phone": "021 555 0101"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"array\",\n    \"path\": [\n      \"email\"\n    ],\n    \"message\": \"Expected string, received array\"\n  }\n]"
+      },
+      {
+        "name": "email: object",
+        "input": {
+          "amount": 25,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": {},
+          "phone": "021 555 0101"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"object\",\n    \"path\": [\n      \"email\"\n    ],\n    \"message\": \"Expected string, received object\"\n  }\n]"
+      },
+      {
+        "name": "email: empty string",
+        "input": {
+          "amount": 25,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "",
+          "phone": "021 555 0101"
+        },
+        "error": "[\n  {\n    \"validation\": \"email\",\n    \"code\": \"invalid_string\",\n    \"message\": \"Invalid email\",\n    \"path\": [\n      \"email\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "email: no at",
+        "input": {
+          "amount": 25,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "nope",
+          "phone": "021 555 0101"
+        },
+        "error": "[\n  {\n    \"validation\": \"email\",\n    \"code\": \"invalid_string\",\n    \"message\": \"Invalid email\",\n    \"path\": [\n      \"email\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "email: no domain dot",
+        "input": {
+          "amount": 25,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "a@b",
+          "phone": "021 555 0101"
+        },
+        "error": "[\n  {\n    \"validation\": \"email\",\n    \"code\": \"invalid_string\",\n    \"message\": \"Invalid email\",\n    \"path\": [\n      \"email\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "email: 201 characters",
+        "input": {
+          "amount": 25,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx@b.co",
+          "phone": "021 555 0101"
+        },
+        "error": null
+      },
+      {
+        "name": "email: 201 characters and invalid",
+        "input": {
+          "amount": 25,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "phone": "021 555 0101"
+        },
+        "error": "[\n  {\n    \"validation\": \"email\",\n    \"code\": \"invalid_string\",\n    \"message\": \"Invalid email\",\n    \"path\": [\n      \"email\"\n    ]\n  },\n  {\n    \"code\": \"too_big\",\n    \"maximum\": 200,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at most 200 character(s)\",\n    \"path\": [\n      \"email\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "email: double dot",
+        "input": {
+          "amount": 25,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "a..b@x.com",
+          "phone": "021 555 0101"
+        },
+        "error": "[\n  {\n    \"validation\": \"email\",\n    \"code\": \"invalid_string\",\n    \"message\": \"Invalid email\",\n    \"path\": [\n      \"email\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "phone: missing",
+        "input": {
+          "amount": 25,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test"
+        },
+        "error": null
+      },
+      {
+        "name": "phone: null",
+        "input": {
+          "amount": 25,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": null
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"null\",\n    \"path\": [\n      \"phone\"\n    ],\n    \"message\": \"Expected string, received null\"\n  }\n]"
+      },
+      {
+        "name": "phone: number",
+        "input": {
+          "amount": 25,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": 1
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"number\",\n    \"path\": [\n      \"phone\"\n    ],\n    \"message\": \"Expected string, received number\"\n  }\n]"
+      },
+      {
+        "name": "phone: boolean",
+        "input": {
+          "amount": 25,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": true
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"boolean\",\n    \"path\": [\n      \"phone\"\n    ],\n    \"message\": \"Expected string, received boolean\"\n  }\n]"
+      },
+      {
+        "name": "phone: array",
+        "input": {
+          "amount": 25,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": []
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"array\",\n    \"path\": [\n      \"phone\"\n    ],\n    \"message\": \"Expected string, received array\"\n  }\n]"
+      },
+      {
+        "name": "phone: array of strings",
+        "input": {
+          "amount": 25,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": [
+            "a"
+          ]
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"array\",\n    \"path\": [\n      \"phone\"\n    ],\n    \"message\": \"Expected string, received array\"\n  }\n]"
+      },
+      {
+        "name": "phone: object",
+        "input": {
+          "amount": 25,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": {}
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"object\",\n    \"path\": [\n      \"phone\"\n    ],\n    \"message\": \"Expected string, received object\"\n  }\n]"
+      },
+      {
+        "name": "phone: empty string",
+        "input": {
+          "amount": 25,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": ""
+        },
+        "error": null
+      },
+      {
+        "name": "phone: 31 characters",
+        "input": {
+          "amount": 25,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        },
+        "error": "[\n  {\n    \"code\": \"too_big\",\n    \"maximum\": 30,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at most 30 character(s)\",\n    \"path\": [\n      \"phone\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "phone: 30 characters",
+        "input": {
+          "amount": 25,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        },
+        "error": null
+      },
+      {
+        "name": "every field bad",
+        "input": {
+          "amount": 0,
+          "firstName": "",
+          "lastName": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "email": "nope",
+          "phone": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        },
+        "error": "[\n  {\n    \"code\": \"too_small\",\n    \"minimum\": 0,\n    \"type\": \"number\",\n    \"inclusive\": false,\n    \"exact\": false,\n    \"message\": \"Number must be greater than 0\",\n    \"path\": [\n      \"amount\"\n    ]\n  },\n  {\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at least 1 character(s)\",\n    \"path\": [\n      \"firstName\"\n    ]\n  },\n  {\n    \"code\": \"too_big\",\n    \"maximum\": 100,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at most 100 character(s)\",\n    \"path\": [\n      \"lastName\"\n    ]\n  },\n  {\n    \"validation\": \"email\",\n    \"code\": \"invalid_string\",\n    \"message\": \"Invalid email\",\n    \"path\": [\n      \"email\"\n    ]\n  },\n  {\n    \"code\": \"too_big\",\n    \"maximum\": 30,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at most 30 character(s)\",\n    \"path\": [\n      \"phone\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "every field bad, keys reversed",
+        "input": {
+          "phone": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "email": "nope",
+          "lastName": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "firstName": "",
+          "amount": 0
+        },
+        "error": "[\n  {\n    \"code\": \"too_small\",\n    \"minimum\": 0,\n    \"type\": \"number\",\n    \"inclusive\": false,\n    \"exact\": false,\n    \"message\": \"Number must be greater than 0\",\n    \"path\": [\n      \"amount\"\n    ]\n  },\n  {\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at least 1 character(s)\",\n    \"path\": [\n      \"firstName\"\n    ]\n  },\n  {\n    \"code\": \"too_big\",\n    \"maximum\": 100,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at most 100 character(s)\",\n    \"path\": [\n      \"lastName\"\n    ]\n  },\n  {\n    \"validation\": \"email\",\n    \"code\": \"invalid_string\",\n    \"message\": \"Invalid email\",\n    \"path\": [\n      \"email\"\n    ]\n  },\n  {\n    \"code\": \"too_big\",\n    \"maximum\": 30,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at most 30 character(s)\",\n    \"path\": [\n      \"phone\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "two fields missing, one wrong type",
+        "input": {
+          "amount": 25,
+          "firstName": "Ana",
+          "lastName": []
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"array\",\n    \"path\": [\n      \"lastName\"\n    ],\n    \"message\": \"Expected string, received array\"\n  },\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"undefined\",\n    \"path\": [\n      \"email\"\n    ],\n    \"message\": \"Required\"\n  }\n]"
+      }
+    ],
+    "create-donation-subscription": [
+      {
+        "name": "valid",
+        "input": {
+          "amount": 12.5,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test"
+        },
+        "error": null
+      },
+      {
+        "name": "body null",
+        "input": null,
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"object\",\n    \"received\": \"null\",\n    \"path\": [],\n    \"message\": \"Expected object, received null\"\n  }\n]"
+      },
+      {
+        "name": "body an array",
+        "input": [],
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"object\",\n    \"received\": \"array\",\n    \"path\": [],\n    \"message\": \"Expected object, received array\"\n  }\n]"
+      },
+      {
+        "name": "body a string",
+        "input": "x",
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"object\",\n    \"received\": \"string\",\n    \"path\": [],\n    \"message\": \"Expected object, received string\"\n  }\n]"
+      },
+      {
+        "name": "body a number",
+        "input": 1,
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"object\",\n    \"received\": \"number\",\n    \"path\": [],\n    \"message\": \"Expected object, received number\"\n  }\n]"
+      },
+      {
+        "name": "body empty",
+        "input": {},
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"number\",\n    \"received\": \"undefined\",\n    \"path\": [\n      \"amount\"\n    ],\n    \"message\": \"Required\"\n  },\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"undefined\",\n    \"path\": [\n      \"firstName\"\n    ],\n    \"message\": \"Required\"\n  },\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"undefined\",\n    \"path\": [\n      \"lastName\"\n    ],\n    \"message\": \"Required\"\n  },\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"undefined\",\n    \"path\": [\n      \"email\"\n    ],\n    \"message\": \"Required\"\n  }\n]"
+      },
+      {
+        "name": "amount: missing",
+        "input": {
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"number\",\n    \"received\": \"undefined\",\n    \"path\": [\n      \"amount\"\n    ],\n    \"message\": \"Required\"\n  }\n]"
+      },
+      {
+        "name": "amount: null",
+        "input": {
+          "amount": null,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"number\",\n    \"received\": \"null\",\n    \"path\": [\n      \"amount\"\n    ],\n    \"message\": \"Expected number, received null\"\n  }\n]"
+      },
+      {
+        "name": "amount: number",
+        "input": {
+          "amount": 1,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test"
+        },
+        "error": null
+      },
+      {
+        "name": "amount: boolean",
+        "input": {
+          "amount": true,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"number\",\n    \"received\": \"boolean\",\n    \"path\": [\n      \"amount\"\n    ],\n    \"message\": \"Expected number, received boolean\"\n  }\n]"
+      },
+      {
+        "name": "amount: array",
+        "input": {
+          "amount": [],
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"number\",\n    \"received\": \"array\",\n    \"path\": [\n      \"amount\"\n    ],\n    \"message\": \"Expected number, received array\"\n  }\n]"
+      },
+      {
+        "name": "amount: array of strings",
+        "input": {
+          "amount": [
+            "a"
+          ],
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"number\",\n    \"received\": \"array\",\n    \"path\": [\n      \"amount\"\n    ],\n    \"message\": \"Expected number, received array\"\n  }\n]"
+      },
+      {
+        "name": "amount: object",
+        "input": {
+          "amount": {},
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"number\",\n    \"received\": \"object\",\n    \"path\": [\n      \"amount\"\n    ],\n    \"message\": \"Expected number, received object\"\n  }\n]"
+      },
+      {
+        "name": "amount: empty string",
+        "input": {
+          "amount": "",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"number\",\n    \"received\": \"string\",\n    \"path\": [\n      \"amount\"\n    ],\n    \"message\": \"Expected number, received string\"\n  }\n]"
+      },
+      {
+        "name": "amount: zero",
+        "input": {
+          "amount": 0,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test"
+        },
+        "error": "[\n  {\n    \"code\": \"too_small\",\n    \"minimum\": 0,\n    \"type\": \"number\",\n    \"inclusive\": false,\n    \"exact\": false,\n    \"message\": \"Number must be greater than 0\",\n    \"path\": [\n      \"amount\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "amount: negative",
+        "input": {
+          "amount": -1,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test"
+        },
+        "error": "[\n  {\n    \"code\": \"too_small\",\n    \"minimum\": 0,\n    \"type\": \"number\",\n    \"inclusive\": false,\n    \"exact\": false,\n    \"message\": \"Number must be greater than 0\",\n    \"path\": [\n      \"amount\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "amount: fraction",
+        "input": {
+          "amount": 0.5,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test"
+        },
+        "error": null
+      },
+      {
+        "name": "amount: numeric string",
+        "input": {
+          "amount": "25",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"number\",\n    \"received\": \"string\",\n    \"path\": [\n      \"amount\"\n    ],\n    \"message\": \"Expected number, received string\"\n  }\n]"
+      },
+      {
+        "name": "firstName: missing",
+        "input": {
+          "amount": 12.5,
+          "lastName": "Ngata",
+          "email": "ana@example.test"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"undefined\",\n    \"path\": [\n      \"firstName\"\n    ],\n    \"message\": \"Required\"\n  }\n]"
+      },
+      {
+        "name": "firstName: null",
+        "input": {
+          "amount": 12.5,
+          "firstName": null,
+          "lastName": "Ngata",
+          "email": "ana@example.test"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"null\",\n    \"path\": [\n      \"firstName\"\n    ],\n    \"message\": \"Expected string, received null\"\n  }\n]"
+      },
+      {
+        "name": "firstName: number",
+        "input": {
+          "amount": 12.5,
+          "firstName": 1,
+          "lastName": "Ngata",
+          "email": "ana@example.test"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"number\",\n    \"path\": [\n      \"firstName\"\n    ],\n    \"message\": \"Expected string, received number\"\n  }\n]"
+      },
+      {
+        "name": "firstName: boolean",
+        "input": {
+          "amount": 12.5,
+          "firstName": true,
+          "lastName": "Ngata",
+          "email": "ana@example.test"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"boolean\",\n    \"path\": [\n      \"firstName\"\n    ],\n    \"message\": \"Expected string, received boolean\"\n  }\n]"
+      },
+      {
+        "name": "firstName: array",
+        "input": {
+          "amount": 12.5,
+          "firstName": [],
+          "lastName": "Ngata",
+          "email": "ana@example.test"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"array\",\n    \"path\": [\n      \"firstName\"\n    ],\n    \"message\": \"Expected string, received array\"\n  }\n]"
+      },
+      {
+        "name": "firstName: array of strings",
+        "input": {
+          "amount": 12.5,
+          "firstName": [
+            "a"
+          ],
+          "lastName": "Ngata",
+          "email": "ana@example.test"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"array\",\n    \"path\": [\n      \"firstName\"\n    ],\n    \"message\": \"Expected string, received array\"\n  }\n]"
+      },
+      {
+        "name": "firstName: object",
+        "input": {
+          "amount": 12.5,
+          "firstName": {},
+          "lastName": "Ngata",
+          "email": "ana@example.test"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"object\",\n    \"path\": [\n      \"firstName\"\n    ],\n    \"message\": \"Expected string, received object\"\n  }\n]"
+      },
+      {
+        "name": "firstName: empty string",
+        "input": {
+          "amount": 12.5,
+          "firstName": "",
+          "lastName": "Ngata",
+          "email": "ana@example.test"
+        },
+        "error": "[\n  {\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at least 1 character(s)\",\n    \"path\": [\n      \"firstName\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "firstName: 101 characters",
+        "input": {
+          "amount": 12.5,
+          "firstName": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "lastName": "Ngata",
+          "email": "ana@example.test"
+        },
+        "error": "[\n  {\n    \"code\": \"too_big\",\n    \"maximum\": 100,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at most 100 character(s)\",\n    \"path\": [\n      \"firstName\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "firstName: 100 characters",
+        "input": {
+          "amount": 12.5,
+          "firstName": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "lastName": "Ngata",
+          "email": "ana@example.test"
+        },
+        "error": null
+      },
+      {
+        "name": "firstName: space",
+        "input": {
+          "amount": 12.5,
+          "firstName": " ",
+          "lastName": "Ngata",
+          "email": "ana@example.test"
+        },
+        "error": null
+      },
+      {
+        "name": "lastName: missing",
+        "input": {
+          "amount": 12.5,
+          "firstName": "Ana",
+          "email": "ana@example.test"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"undefined\",\n    \"path\": [\n      \"lastName\"\n    ],\n    \"message\": \"Required\"\n  }\n]"
+      },
+      {
+        "name": "lastName: null",
+        "input": {
+          "amount": 12.5,
+          "firstName": "Ana",
+          "lastName": null,
+          "email": "ana@example.test"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"null\",\n    \"path\": [\n      \"lastName\"\n    ],\n    \"message\": \"Expected string, received null\"\n  }\n]"
+      },
+      {
+        "name": "lastName: number",
+        "input": {
+          "amount": 12.5,
+          "firstName": "Ana",
+          "lastName": 1,
+          "email": "ana@example.test"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"number\",\n    \"path\": [\n      \"lastName\"\n    ],\n    \"message\": \"Expected string, received number\"\n  }\n]"
+      },
+      {
+        "name": "lastName: boolean",
+        "input": {
+          "amount": 12.5,
+          "firstName": "Ana",
+          "lastName": true,
+          "email": "ana@example.test"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"boolean\",\n    \"path\": [\n      \"lastName\"\n    ],\n    \"message\": \"Expected string, received boolean\"\n  }\n]"
+      },
+      {
+        "name": "lastName: array",
+        "input": {
+          "amount": 12.5,
+          "firstName": "Ana",
+          "lastName": [],
+          "email": "ana@example.test"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"array\",\n    \"path\": [\n      \"lastName\"\n    ],\n    \"message\": \"Expected string, received array\"\n  }\n]"
+      },
+      {
+        "name": "lastName: array of strings",
+        "input": {
+          "amount": 12.5,
+          "firstName": "Ana",
+          "lastName": [
+            "a"
+          ],
+          "email": "ana@example.test"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"array\",\n    \"path\": [\n      \"lastName\"\n    ],\n    \"message\": \"Expected string, received array\"\n  }\n]"
+      },
+      {
+        "name": "lastName: object",
+        "input": {
+          "amount": 12.5,
+          "firstName": "Ana",
+          "lastName": {},
+          "email": "ana@example.test"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"object\",\n    \"path\": [\n      \"lastName\"\n    ],\n    \"message\": \"Expected string, received object\"\n  }\n]"
+      },
+      {
+        "name": "lastName: empty string",
+        "input": {
+          "amount": 12.5,
+          "firstName": "Ana",
+          "lastName": "",
+          "email": "ana@example.test"
+        },
+        "error": "[\n  {\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at least 1 character(s)\",\n    \"path\": [\n      \"lastName\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "lastName: 101 characters",
+        "input": {
+          "amount": 12.5,
+          "firstName": "Ana",
+          "lastName": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "email": "ana@example.test"
+        },
+        "error": "[\n  {\n    \"code\": \"too_big\",\n    \"maximum\": 100,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at most 100 character(s)\",\n    \"path\": [\n      \"lastName\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "email: missing",
+        "input": {
+          "amount": 12.5,
+          "firstName": "Ana",
+          "lastName": "Ngata"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"undefined\",\n    \"path\": [\n      \"email\"\n    ],\n    \"message\": \"Required\"\n  }\n]"
+      },
+      {
+        "name": "email: null",
+        "input": {
+          "amount": 12.5,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": null
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"null\",\n    \"path\": [\n      \"email\"\n    ],\n    \"message\": \"Expected string, received null\"\n  }\n]"
+      },
+      {
+        "name": "email: number",
+        "input": {
+          "amount": 12.5,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": 1
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"number\",\n    \"path\": [\n      \"email\"\n    ],\n    \"message\": \"Expected string, received number\"\n  }\n]"
+      },
+      {
+        "name": "email: boolean",
+        "input": {
+          "amount": 12.5,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": true
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"boolean\",\n    \"path\": [\n      \"email\"\n    ],\n    \"message\": \"Expected string, received boolean\"\n  }\n]"
+      },
+      {
+        "name": "email: array",
+        "input": {
+          "amount": 12.5,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": []
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"array\",\n    \"path\": [\n      \"email\"\n    ],\n    \"message\": \"Expected string, received array\"\n  }\n]"
+      },
+      {
+        "name": "email: array of strings",
+        "input": {
+          "amount": 12.5,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": [
+            "a"
+          ]
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"array\",\n    \"path\": [\n      \"email\"\n    ],\n    \"message\": \"Expected string, received array\"\n  }\n]"
+      },
+      {
+        "name": "email: object",
+        "input": {
+          "amount": 12.5,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": {}
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"object\",\n    \"path\": [\n      \"email\"\n    ],\n    \"message\": \"Expected string, received object\"\n  }\n]"
+      },
+      {
+        "name": "email: empty string",
+        "input": {
+          "amount": 12.5,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": ""
+        },
+        "error": "[\n  {\n    \"validation\": \"email\",\n    \"code\": \"invalid_string\",\n    \"message\": \"Invalid email\",\n    \"path\": [\n      \"email\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "email: no at",
+        "input": {
+          "amount": 12.5,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "nope"
+        },
+        "error": "[\n  {\n    \"validation\": \"email\",\n    \"code\": \"invalid_string\",\n    \"message\": \"Invalid email\",\n    \"path\": [\n      \"email\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "email: no domain dot",
+        "input": {
+          "amount": 12.5,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "a@b"
+        },
+        "error": "[\n  {\n    \"validation\": \"email\",\n    \"code\": \"invalid_string\",\n    \"message\": \"Invalid email\",\n    \"path\": [\n      \"email\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "email: 201 characters",
+        "input": {
+          "amount": 12.5,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx@b.co"
+        },
+        "error": null
+      },
+      {
+        "name": "email: 201 characters and invalid",
+        "input": {
+          "amount": 12.5,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        },
+        "error": "[\n  {\n    \"validation\": \"email\",\n    \"code\": \"invalid_string\",\n    \"message\": \"Invalid email\",\n    \"path\": [\n      \"email\"\n    ]\n  },\n  {\n    \"code\": \"too_big\",\n    \"maximum\": 200,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at most 200 character(s)\",\n    \"path\": [\n      \"email\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "email: double dot",
+        "input": {
+          "amount": 12.5,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "a..b@x.com"
+        },
+        "error": "[\n  {\n    \"validation\": \"email\",\n    \"code\": \"invalid_string\",\n    \"message\": \"Invalid email\",\n    \"path\": [\n      \"email\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "phone: missing",
+        "input": {
+          "amount": 12.5,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test"
+        },
+        "error": null
+      },
+      {
+        "name": "phone: null",
+        "input": {
+          "amount": 12.5,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": null
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"null\",\n    \"path\": [\n      \"phone\"\n    ],\n    \"message\": \"Expected string, received null\"\n  }\n]"
+      },
+      {
+        "name": "phone: number",
+        "input": {
+          "amount": 12.5,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": 1
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"number\",\n    \"path\": [\n      \"phone\"\n    ],\n    \"message\": \"Expected string, received number\"\n  }\n]"
+      },
+      {
+        "name": "phone: boolean",
+        "input": {
+          "amount": 12.5,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": true
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"boolean\",\n    \"path\": [\n      \"phone\"\n    ],\n    \"message\": \"Expected string, received boolean\"\n  }\n]"
+      },
+      {
+        "name": "phone: array",
+        "input": {
+          "amount": 12.5,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": []
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"array\",\n    \"path\": [\n      \"phone\"\n    ],\n    \"message\": \"Expected string, received array\"\n  }\n]"
+      },
+      {
+        "name": "phone: array of strings",
+        "input": {
+          "amount": 12.5,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": [
+            "a"
+          ]
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"array\",\n    \"path\": [\n      \"phone\"\n    ],\n    \"message\": \"Expected string, received array\"\n  }\n]"
+      },
+      {
+        "name": "phone: object",
+        "input": {
+          "amount": 12.5,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": {}
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"object\",\n    \"path\": [\n      \"phone\"\n    ],\n    \"message\": \"Expected string, received object\"\n  }\n]"
+      },
+      {
+        "name": "phone: empty string",
+        "input": {
+          "amount": 12.5,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": ""
+        },
+        "error": null
+      },
+      {
+        "name": "phone: 31 characters",
+        "input": {
+          "amount": 12.5,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        },
+        "error": "[\n  {\n    \"code\": \"too_big\",\n    \"maximum\": 30,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at most 30 character(s)\",\n    \"path\": [\n      \"phone\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "phone: 30 characters",
+        "input": {
+          "amount": 12.5,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        },
+        "error": null
+      },
+      {
+        "name": "every field bad",
+        "input": {
+          "amount": 0,
+          "firstName": "",
+          "lastName": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "email": "nope",
+          "phone": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        },
+        "error": "[\n  {\n    \"code\": \"too_small\",\n    \"minimum\": 0,\n    \"type\": \"number\",\n    \"inclusive\": false,\n    \"exact\": false,\n    \"message\": \"Number must be greater than 0\",\n    \"path\": [\n      \"amount\"\n    ]\n  },\n  {\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at least 1 character(s)\",\n    \"path\": [\n      \"firstName\"\n    ]\n  },\n  {\n    \"code\": \"too_big\",\n    \"maximum\": 100,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at most 100 character(s)\",\n    \"path\": [\n      \"lastName\"\n    ]\n  },\n  {\n    \"validation\": \"email\",\n    \"code\": \"invalid_string\",\n    \"message\": \"Invalid email\",\n    \"path\": [\n      \"email\"\n    ]\n  },\n  {\n    \"code\": \"too_big\",\n    \"maximum\": 30,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at most 30 character(s)\",\n    \"path\": [\n      \"phone\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "every field bad, keys reversed",
+        "input": {
+          "phone": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "email": "nope",
+          "lastName": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "firstName": "",
+          "amount": 0
+        },
+        "error": "[\n  {\n    \"code\": \"too_small\",\n    \"minimum\": 0,\n    \"type\": \"number\",\n    \"inclusive\": false,\n    \"exact\": false,\n    \"message\": \"Number must be greater than 0\",\n    \"path\": [\n      \"amount\"\n    ]\n  },\n  {\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at least 1 character(s)\",\n    \"path\": [\n      \"firstName\"\n    ]\n  },\n  {\n    \"code\": \"too_big\",\n    \"maximum\": 100,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at most 100 character(s)\",\n    \"path\": [\n      \"lastName\"\n    ]\n  },\n  {\n    \"validation\": \"email\",\n    \"code\": \"invalid_string\",\n    \"message\": \"Invalid email\",\n    \"path\": [\n      \"email\"\n    ]\n  },\n  {\n    \"code\": \"too_big\",\n    \"maximum\": 30,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at most 30 character(s)\",\n    \"path\": [\n      \"phone\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "two fields missing, one wrong type",
+        "input": {
+          "amount": 12.5,
+          "firstName": "Ana",
+          "lastName": []
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"array\",\n    \"path\": [\n      \"lastName\"\n    ],\n    \"message\": \"Expected string, received array\"\n  },\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"undefined\",\n    \"path\": [\n      \"email\"\n    ],\n    \"message\": \"Required\"\n  }\n]"
+      }
+    ],
+    "create-payment-intent": [
+      {
+        "name": "valid",
+        "input": {
+          "sessionDate": "2026-12-03",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "turnstileToken": "tok"
+        },
+        "error": null
+      },
+      {
+        "name": "body null",
+        "input": null,
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"object\",\n    \"received\": \"null\",\n    \"path\": [],\n    \"message\": \"Expected object, received null\"\n  }\n]"
+      },
+      {
+        "name": "body an array",
+        "input": [],
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"object\",\n    \"received\": \"array\",\n    \"path\": [],\n    \"message\": \"Expected object, received array\"\n  }\n]"
+      },
+      {
+        "name": "body a string",
+        "input": "x",
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"object\",\n    \"received\": \"string\",\n    \"path\": [],\n    \"message\": \"Expected object, received string\"\n  }\n]"
+      },
+      {
+        "name": "body a number",
+        "input": 1,
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"object\",\n    \"received\": \"number\",\n    \"path\": [],\n    \"message\": \"Expected object, received number\"\n  }\n]"
+      },
+      {
+        "name": "body empty",
+        "input": {},
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"undefined\",\n    \"path\": [\n      \"sessionDate\"\n    ],\n    \"message\": \"Required\"\n  },\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"undefined\",\n    \"path\": [\n      \"firstName\"\n    ],\n    \"message\": \"Required\"\n  },\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"undefined\",\n    \"path\": [\n      \"lastName\"\n    ],\n    \"message\": \"Required\"\n  },\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"undefined\",\n    \"path\": [\n      \"email\"\n    ],\n    \"message\": \"Required\"\n  }\n]"
+      },
+      {
+        "name": "sessionDate: missing",
+        "input": {
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "turnstileToken": "tok"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"undefined\",\n    \"path\": [\n      \"sessionDate\"\n    ],\n    \"message\": \"Required\"\n  }\n]"
+      },
+      {
+        "name": "sessionDate: null",
+        "input": {
+          "sessionDate": null,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "turnstileToken": "tok"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"null\",\n    \"path\": [\n      \"sessionDate\"\n    ],\n    \"message\": \"Expected string, received null\"\n  }\n]"
+      },
+      {
+        "name": "sessionDate: number",
+        "input": {
+          "sessionDate": 1,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "turnstileToken": "tok"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"number\",\n    \"path\": [\n      \"sessionDate\"\n    ],\n    \"message\": \"Expected string, received number\"\n  }\n]"
+      },
+      {
+        "name": "sessionDate: boolean",
+        "input": {
+          "sessionDate": true,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "turnstileToken": "tok"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"boolean\",\n    \"path\": [\n      \"sessionDate\"\n    ],\n    \"message\": \"Expected string, received boolean\"\n  }\n]"
+      },
+      {
+        "name": "sessionDate: array",
+        "input": {
+          "sessionDate": [],
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "turnstileToken": "tok"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"array\",\n    \"path\": [\n      \"sessionDate\"\n    ],\n    \"message\": \"Expected string, received array\"\n  }\n]"
+      },
+      {
+        "name": "sessionDate: array of strings",
+        "input": {
+          "sessionDate": [
+            "a"
+          ],
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "turnstileToken": "tok"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"array\",\n    \"path\": [\n      \"sessionDate\"\n    ],\n    \"message\": \"Expected string, received array\"\n  }\n]"
+      },
+      {
+        "name": "sessionDate: object",
+        "input": {
+          "sessionDate": {},
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "turnstileToken": "tok"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"object\",\n    \"path\": [\n      \"sessionDate\"\n    ],\n    \"message\": \"Expected string, received object\"\n  }\n]"
+      },
+      {
+        "name": "sessionDate: empty string",
+        "input": {
+          "sessionDate": "",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "turnstileToken": "tok"
+        },
+        "error": "[\n  {\n    \"validation\": \"regex\",\n    \"code\": \"invalid_string\",\n    \"message\": \"Invalid\",\n    \"path\": [\n      \"sessionDate\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "sessionDate: short month",
+        "input": {
+          "sessionDate": "2026-1-03",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "turnstileToken": "tok"
+        },
+        "error": "[\n  {\n    \"validation\": \"regex\",\n    \"code\": \"invalid_string\",\n    \"message\": \"Invalid\",\n    \"path\": [\n      \"sessionDate\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "sessionDate: words",
+        "input": {
+          "sessionDate": "next friday",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "turnstileToken": "tok"
+        },
+        "error": "[\n  {\n    \"validation\": \"regex\",\n    \"code\": \"invalid_string\",\n    \"message\": \"Invalid\",\n    \"path\": [\n      \"sessionDate\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "sessionDate: with time",
+        "input": {
+          "sessionDate": "2026-12-03T10:00",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "turnstileToken": "tok"
+        },
+        "error": "[\n  {\n    \"validation\": \"regex\",\n    \"code\": \"invalid_string\",\n    \"message\": \"Invalid\",\n    \"path\": [\n      \"sessionDate\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "firstName: missing",
+        "input": {
+          "sessionDate": "2026-12-03",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "turnstileToken": "tok"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"undefined\",\n    \"path\": [\n      \"firstName\"\n    ],\n    \"message\": \"Required\"\n  }\n]"
+      },
+      {
+        "name": "firstName: null",
+        "input": {
+          "sessionDate": "2026-12-03",
+          "firstName": null,
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "turnstileToken": "tok"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"null\",\n    \"path\": [\n      \"firstName\"\n    ],\n    \"message\": \"Expected string, received null\"\n  }\n]"
+      },
+      {
+        "name": "firstName: number",
+        "input": {
+          "sessionDate": "2026-12-03",
+          "firstName": 1,
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "turnstileToken": "tok"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"number\",\n    \"path\": [\n      \"firstName\"\n    ],\n    \"message\": \"Expected string, received number\"\n  }\n]"
+      },
+      {
+        "name": "firstName: boolean",
+        "input": {
+          "sessionDate": "2026-12-03",
+          "firstName": true,
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "turnstileToken": "tok"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"boolean\",\n    \"path\": [\n      \"firstName\"\n    ],\n    \"message\": \"Expected string, received boolean\"\n  }\n]"
+      },
+      {
+        "name": "firstName: array",
+        "input": {
+          "sessionDate": "2026-12-03",
+          "firstName": [],
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "turnstileToken": "tok"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"array\",\n    \"path\": [\n      \"firstName\"\n    ],\n    \"message\": \"Expected string, received array\"\n  }\n]"
+      },
+      {
+        "name": "firstName: array of strings",
+        "input": {
+          "sessionDate": "2026-12-03",
+          "firstName": [
+            "a"
+          ],
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "turnstileToken": "tok"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"array\",\n    \"path\": [\n      \"firstName\"\n    ],\n    \"message\": \"Expected string, received array\"\n  }\n]"
+      },
+      {
+        "name": "firstName: object",
+        "input": {
+          "sessionDate": "2026-12-03",
+          "firstName": {},
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "turnstileToken": "tok"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"object\",\n    \"path\": [\n      \"firstName\"\n    ],\n    \"message\": \"Expected string, received object\"\n  }\n]"
+      },
+      {
+        "name": "firstName: empty string",
+        "input": {
+          "sessionDate": "2026-12-03",
+          "firstName": "",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "turnstileToken": "tok"
+        },
+        "error": "[\n  {\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at least 1 character(s)\",\n    \"path\": [\n      \"firstName\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "firstName: 101 characters",
+        "input": {
+          "sessionDate": "2026-12-03",
+          "firstName": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "turnstileToken": "tok"
+        },
+        "error": "[\n  {\n    \"code\": \"too_big\",\n    \"maximum\": 100,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at most 100 character(s)\",\n    \"path\": [\n      \"firstName\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "firstName: 100 characters",
+        "input": {
+          "sessionDate": "2026-12-03",
+          "firstName": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "turnstileToken": "tok"
+        },
+        "error": null
+      },
+      {
+        "name": "firstName: space",
+        "input": {
+          "sessionDate": "2026-12-03",
+          "firstName": " ",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "turnstileToken": "tok"
+        },
+        "error": null
+      },
+      {
+        "name": "lastName: missing",
+        "input": {
+          "sessionDate": "2026-12-03",
+          "firstName": "Ana",
+          "email": "ana@example.test",
+          "phone": "021",
+          "turnstileToken": "tok"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"undefined\",\n    \"path\": [\n      \"lastName\"\n    ],\n    \"message\": \"Required\"\n  }\n]"
+      },
+      {
+        "name": "lastName: null",
+        "input": {
+          "sessionDate": "2026-12-03",
+          "firstName": "Ana",
+          "lastName": null,
+          "email": "ana@example.test",
+          "phone": "021",
+          "turnstileToken": "tok"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"null\",\n    \"path\": [\n      \"lastName\"\n    ],\n    \"message\": \"Expected string, received null\"\n  }\n]"
+      },
+      {
+        "name": "lastName: number",
+        "input": {
+          "sessionDate": "2026-12-03",
+          "firstName": "Ana",
+          "lastName": 1,
+          "email": "ana@example.test",
+          "phone": "021",
+          "turnstileToken": "tok"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"number\",\n    \"path\": [\n      \"lastName\"\n    ],\n    \"message\": \"Expected string, received number\"\n  }\n]"
+      },
+      {
+        "name": "lastName: boolean",
+        "input": {
+          "sessionDate": "2026-12-03",
+          "firstName": "Ana",
+          "lastName": true,
+          "email": "ana@example.test",
+          "phone": "021",
+          "turnstileToken": "tok"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"boolean\",\n    \"path\": [\n      \"lastName\"\n    ],\n    \"message\": \"Expected string, received boolean\"\n  }\n]"
+      },
+      {
+        "name": "lastName: array",
+        "input": {
+          "sessionDate": "2026-12-03",
+          "firstName": "Ana",
+          "lastName": [],
+          "email": "ana@example.test",
+          "phone": "021",
+          "turnstileToken": "tok"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"array\",\n    \"path\": [\n      \"lastName\"\n    ],\n    \"message\": \"Expected string, received array\"\n  }\n]"
+      },
+      {
+        "name": "lastName: array of strings",
+        "input": {
+          "sessionDate": "2026-12-03",
+          "firstName": "Ana",
+          "lastName": [
+            "a"
+          ],
+          "email": "ana@example.test",
+          "phone": "021",
+          "turnstileToken": "tok"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"array\",\n    \"path\": [\n      \"lastName\"\n    ],\n    \"message\": \"Expected string, received array\"\n  }\n]"
+      },
+      {
+        "name": "lastName: object",
+        "input": {
+          "sessionDate": "2026-12-03",
+          "firstName": "Ana",
+          "lastName": {},
+          "email": "ana@example.test",
+          "phone": "021",
+          "turnstileToken": "tok"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"object\",\n    \"path\": [\n      \"lastName\"\n    ],\n    \"message\": \"Expected string, received object\"\n  }\n]"
+      },
+      {
+        "name": "lastName: empty string",
+        "input": {
+          "sessionDate": "2026-12-03",
+          "firstName": "Ana",
+          "lastName": "",
+          "email": "ana@example.test",
+          "phone": "021",
+          "turnstileToken": "tok"
+        },
+        "error": "[\n  {\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at least 1 character(s)\",\n    \"path\": [\n      \"lastName\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "lastName: 101 characters",
+        "input": {
+          "sessionDate": "2026-12-03",
+          "firstName": "Ana",
+          "lastName": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "email": "ana@example.test",
+          "phone": "021",
+          "turnstileToken": "tok"
+        },
+        "error": "[\n  {\n    \"code\": \"too_big\",\n    \"maximum\": 100,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at most 100 character(s)\",\n    \"path\": [\n      \"lastName\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "email: missing",
+        "input": {
+          "sessionDate": "2026-12-03",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "phone": "021",
+          "turnstileToken": "tok"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"undefined\",\n    \"path\": [\n      \"email\"\n    ],\n    \"message\": \"Required\"\n  }\n]"
+      },
+      {
+        "name": "email: null",
+        "input": {
+          "sessionDate": "2026-12-03",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": null,
+          "phone": "021",
+          "turnstileToken": "tok"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"null\",\n    \"path\": [\n      \"email\"\n    ],\n    \"message\": \"Expected string, received null\"\n  }\n]"
+      },
+      {
+        "name": "email: number",
+        "input": {
+          "sessionDate": "2026-12-03",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": 1,
+          "phone": "021",
+          "turnstileToken": "tok"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"number\",\n    \"path\": [\n      \"email\"\n    ],\n    \"message\": \"Expected string, received number\"\n  }\n]"
+      },
+      {
+        "name": "email: boolean",
+        "input": {
+          "sessionDate": "2026-12-03",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": true,
+          "phone": "021",
+          "turnstileToken": "tok"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"boolean\",\n    \"path\": [\n      \"email\"\n    ],\n    \"message\": \"Expected string, received boolean\"\n  }\n]"
+      },
+      {
+        "name": "email: array",
+        "input": {
+          "sessionDate": "2026-12-03",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": [],
+          "phone": "021",
+          "turnstileToken": "tok"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"array\",\n    \"path\": [\n      \"email\"\n    ],\n    \"message\": \"Expected string, received array\"\n  }\n]"
+      },
+      {
+        "name": "email: array of strings",
+        "input": {
+          "sessionDate": "2026-12-03",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": [
+            "a"
+          ],
+          "phone": "021",
+          "turnstileToken": "tok"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"array\",\n    \"path\": [\n      \"email\"\n    ],\n    \"message\": \"Expected string, received array\"\n  }\n]"
+      },
+      {
+        "name": "email: object",
+        "input": {
+          "sessionDate": "2026-12-03",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": {},
+          "phone": "021",
+          "turnstileToken": "tok"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"object\",\n    \"path\": [\n      \"email\"\n    ],\n    \"message\": \"Expected string, received object\"\n  }\n]"
+      },
+      {
+        "name": "email: empty string",
+        "input": {
+          "sessionDate": "2026-12-03",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "",
+          "phone": "021",
+          "turnstileToken": "tok"
+        },
+        "error": "[\n  {\n    \"validation\": \"email\",\n    \"code\": \"invalid_string\",\n    \"message\": \"Invalid email\",\n    \"path\": [\n      \"email\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "email: no at",
+        "input": {
+          "sessionDate": "2026-12-03",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "nope",
+          "phone": "021",
+          "turnstileToken": "tok"
+        },
+        "error": "[\n  {\n    \"validation\": \"email\",\n    \"code\": \"invalid_string\",\n    \"message\": \"Invalid email\",\n    \"path\": [\n      \"email\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "email: no domain dot",
+        "input": {
+          "sessionDate": "2026-12-03",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "a@b",
+          "phone": "021",
+          "turnstileToken": "tok"
+        },
+        "error": "[\n  {\n    \"validation\": \"email\",\n    \"code\": \"invalid_string\",\n    \"message\": \"Invalid email\",\n    \"path\": [\n      \"email\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "email: 201 characters",
+        "input": {
+          "sessionDate": "2026-12-03",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx@b.co",
+          "phone": "021",
+          "turnstileToken": "tok"
+        },
+        "error": null
+      },
+      {
+        "name": "email: 201 characters and invalid",
+        "input": {
+          "sessionDate": "2026-12-03",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "phone": "021",
+          "turnstileToken": "tok"
+        },
+        "error": "[\n  {\n    \"validation\": \"email\",\n    \"code\": \"invalid_string\",\n    \"message\": \"Invalid email\",\n    \"path\": [\n      \"email\"\n    ]\n  },\n  {\n    \"code\": \"too_big\",\n    \"maximum\": 200,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at most 200 character(s)\",\n    \"path\": [\n      \"email\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "email: double dot",
+        "input": {
+          "sessionDate": "2026-12-03",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "a..b@x.com",
+          "phone": "021",
+          "turnstileToken": "tok"
+        },
+        "error": "[\n  {\n    \"validation\": \"email\",\n    \"code\": \"invalid_string\",\n    \"message\": \"Invalid email\",\n    \"path\": [\n      \"email\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "phone: missing",
+        "input": {
+          "sessionDate": "2026-12-03",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "turnstileToken": "tok"
+        },
+        "error": null
+      },
+      {
+        "name": "phone: null",
+        "input": {
+          "sessionDate": "2026-12-03",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": null,
+          "turnstileToken": "tok"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"null\",\n    \"path\": [\n      \"phone\"\n    ],\n    \"message\": \"Expected string, received null\"\n  }\n]"
+      },
+      {
+        "name": "phone: number",
+        "input": {
+          "sessionDate": "2026-12-03",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": 1,
+          "turnstileToken": "tok"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"number\",\n    \"path\": [\n      \"phone\"\n    ],\n    \"message\": \"Expected string, received number\"\n  }\n]"
+      },
+      {
+        "name": "phone: boolean",
+        "input": {
+          "sessionDate": "2026-12-03",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": true,
+          "turnstileToken": "tok"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"boolean\",\n    \"path\": [\n      \"phone\"\n    ],\n    \"message\": \"Expected string, received boolean\"\n  }\n]"
+      },
+      {
+        "name": "phone: array",
+        "input": {
+          "sessionDate": "2026-12-03",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": [],
+          "turnstileToken": "tok"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"array\",\n    \"path\": [\n      \"phone\"\n    ],\n    \"message\": \"Expected string, received array\"\n  }\n]"
+      },
+      {
+        "name": "phone: array of strings",
+        "input": {
+          "sessionDate": "2026-12-03",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": [
+            "a"
+          ],
+          "turnstileToken": "tok"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"array\",\n    \"path\": [\n      \"phone\"\n    ],\n    \"message\": \"Expected string, received array\"\n  }\n]"
+      },
+      {
+        "name": "phone: object",
+        "input": {
+          "sessionDate": "2026-12-03",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": {},
+          "turnstileToken": "tok"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"object\",\n    \"path\": [\n      \"phone\"\n    ],\n    \"message\": \"Expected string, received object\"\n  }\n]"
+      },
+      {
+        "name": "phone: empty string",
+        "input": {
+          "sessionDate": "2026-12-03",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "",
+          "turnstileToken": "tok"
+        },
+        "error": null
+      },
+      {
+        "name": "phone: 31 characters",
+        "input": {
+          "sessionDate": "2026-12-03",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "turnstileToken": "tok"
+        },
+        "error": "[\n  {\n    \"code\": \"too_big\",\n    \"maximum\": 30,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at most 30 character(s)\",\n    \"path\": [\n      \"phone\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "phone: 30 characters",
+        "input": {
+          "sessionDate": "2026-12-03",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "turnstileToken": "tok"
+        },
+        "error": null
+      },
+      {
+        "name": "turnstileToken: missing",
+        "input": {
+          "sessionDate": "2026-12-03",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021"
+        },
+        "error": null
+      },
+      {
+        "name": "turnstileToken: null",
+        "input": {
+          "sessionDate": "2026-12-03",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "turnstileToken": null
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"null\",\n    \"path\": [\n      \"turnstileToken\"\n    ],\n    \"message\": \"Expected string, received null\"\n  }\n]"
+      },
+      {
+        "name": "turnstileToken: number",
+        "input": {
+          "sessionDate": "2026-12-03",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "turnstileToken": 1
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"number\",\n    \"path\": [\n      \"turnstileToken\"\n    ],\n    \"message\": \"Expected string, received number\"\n  }\n]"
+      },
+      {
+        "name": "turnstileToken: boolean",
+        "input": {
+          "sessionDate": "2026-12-03",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "turnstileToken": true
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"boolean\",\n    \"path\": [\n      \"turnstileToken\"\n    ],\n    \"message\": \"Expected string, received boolean\"\n  }\n]"
+      },
+      {
+        "name": "turnstileToken: array",
+        "input": {
+          "sessionDate": "2026-12-03",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "turnstileToken": []
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"array\",\n    \"path\": [\n      \"turnstileToken\"\n    ],\n    \"message\": \"Expected string, received array\"\n  }\n]"
+      },
+      {
+        "name": "turnstileToken: array of strings",
+        "input": {
+          "sessionDate": "2026-12-03",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "turnstileToken": [
+            "a"
+          ]
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"array\",\n    \"path\": [\n      \"turnstileToken\"\n    ],\n    \"message\": \"Expected string, received array\"\n  }\n]"
+      },
+      {
+        "name": "turnstileToken: object",
+        "input": {
+          "sessionDate": "2026-12-03",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "turnstileToken": {}
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"object\",\n    \"path\": [\n      \"turnstileToken\"\n    ],\n    \"message\": \"Expected string, received object\"\n  }\n]"
+      },
+      {
+        "name": "turnstileToken: empty string",
+        "input": {
+          "sessionDate": "2026-12-03",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "turnstileToken": ""
+        },
+        "error": null
+      },
+      {
+        "name": "every field bad",
+        "input": {
+          "sessionDate": "x",
+          "firstName": "",
+          "lastName": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "email": "nope",
+          "phone": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "turnstileToken": 5
+        },
+        "error": "[\n  {\n    \"validation\": \"regex\",\n    \"code\": \"invalid_string\",\n    \"message\": \"Invalid\",\n    \"path\": [\n      \"sessionDate\"\n    ]\n  },\n  {\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at least 1 character(s)\",\n    \"path\": [\n      \"firstName\"\n    ]\n  },\n  {\n    \"code\": \"too_big\",\n    \"maximum\": 100,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at most 100 character(s)\",\n    \"path\": [\n      \"lastName\"\n    ]\n  },\n  {\n    \"validation\": \"email\",\n    \"code\": \"invalid_string\",\n    \"message\": \"Invalid email\",\n    \"path\": [\n      \"email\"\n    ]\n  },\n  {\n    \"code\": \"too_big\",\n    \"maximum\": 30,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at most 30 character(s)\",\n    \"path\": [\n      \"phone\"\n    ]\n  },\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"number\",\n    \"path\": [\n      \"turnstileToken\"\n    ],\n    \"message\": \"Expected string, received number\"\n  }\n]"
+      },
+      {
+        "name": "every field bad, keys reversed",
+        "input": {
+          "turnstileToken": 5,
+          "phone": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "email": "nope",
+          "lastName": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "firstName": "",
+          "sessionDate": "x"
+        },
+        "error": "[\n  {\n    \"validation\": \"regex\",\n    \"code\": \"invalid_string\",\n    \"message\": \"Invalid\",\n    \"path\": [\n      \"sessionDate\"\n    ]\n  },\n  {\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at least 1 character(s)\",\n    \"path\": [\n      \"firstName\"\n    ]\n  },\n  {\n    \"code\": \"too_big\",\n    \"maximum\": 100,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at most 100 character(s)\",\n    \"path\": [\n      \"lastName\"\n    ]\n  },\n  {\n    \"validation\": \"email\",\n    \"code\": \"invalid_string\",\n    \"message\": \"Invalid email\",\n    \"path\": [\n      \"email\"\n    ]\n  },\n  {\n    \"code\": \"too_big\",\n    \"maximum\": 30,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at most 30 character(s)\",\n    \"path\": [\n      \"phone\"\n    ]\n  },\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"number\",\n    \"path\": [\n      \"turnstileToken\"\n    ],\n    \"message\": \"Expected string, received number\"\n  }\n]"
+      },
+      {
+        "name": "two fields missing, one wrong type",
+        "input": {
+          "sessionDate": "2026-12-03",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": []
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"array\",\n    \"path\": [\n      \"email\"\n    ],\n    \"message\": \"Expected string, received array\"\n  }\n]"
+      }
+    ],
+    "create-subscription": [
+      {
+        "name": "valid",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": false
+        },
+        "error": null
+      },
+      {
+        "name": "body null",
+        "input": null,
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"object\",\n    \"received\": \"null\",\n    \"path\": [],\n    \"message\": \"Expected object, received null\"\n  }\n]"
+      },
+      {
+        "name": "body an array",
+        "input": [],
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"object\",\n    \"received\": \"array\",\n    \"path\": [],\n    \"message\": \"Expected object, received array\"\n  }\n]"
+      },
+      {
+        "name": "body a string",
+        "input": "x",
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"object\",\n    \"received\": \"string\",\n    \"path\": [],\n    \"message\": \"Expected object, received string\"\n  }\n]"
+      },
+      {
+        "name": "body a number",
+        "input": 1,
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"object\",\n    \"received\": \"number\",\n    \"path\": [],\n    \"message\": \"Expected object, received number\"\n  }\n]"
+      },
+      {
+        "name": "body empty",
+        "input": {},
+        "error": "[\n  {\n    \"expected\": \"'monthly' | 'quarterly'\",\n    \"received\": \"undefined\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"plan\"\n    ],\n    \"message\": \"Required\"\n  },\n  {\n    \"expected\": \"'friday' | 'wednesday'\",\n    \"received\": \"undefined\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"day\"\n    ],\n    \"message\": \"Required\"\n  },\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"undefined\",\n    \"path\": [\n      \"firstName\"\n    ],\n    \"message\": \"Required\"\n  },\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"undefined\",\n    \"path\": [\n      \"lastName\"\n    ],\n    \"message\": \"Required\"\n  },\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"undefined\",\n    \"path\": [\n      \"email\"\n    ],\n    \"message\": \"Required\"\n  }\n]"
+      },
+      {
+        "name": "plan: missing",
+        "input": {
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"expected\": \"'monthly' | 'quarterly'\",\n    \"received\": \"undefined\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"plan\"\n    ],\n    \"message\": \"Required\"\n  }\n]"
+      },
+      {
+        "name": "plan: null",
+        "input": {
+          "plan": null,
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"expected\": \"'monthly' | 'quarterly'\",\n    \"received\": \"null\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"plan\"\n    ],\n    \"message\": \"Expected 'monthly' | 'quarterly', received null\"\n  }\n]"
+      },
+      {
+        "name": "plan: number",
+        "input": {
+          "plan": 1,
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"expected\": \"'monthly' | 'quarterly'\",\n    \"received\": \"number\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"plan\"\n    ],\n    \"message\": \"Expected 'monthly' | 'quarterly', received number\"\n  }\n]"
+      },
+      {
+        "name": "plan: boolean",
+        "input": {
+          "plan": true,
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"expected\": \"'monthly' | 'quarterly'\",\n    \"received\": \"boolean\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"plan\"\n    ],\n    \"message\": \"Expected 'monthly' | 'quarterly', received boolean\"\n  }\n]"
+      },
+      {
+        "name": "plan: array",
+        "input": {
+          "plan": [],
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"expected\": \"'monthly' | 'quarterly'\",\n    \"received\": \"array\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"plan\"\n    ],\n    \"message\": \"Expected 'monthly' | 'quarterly', received array\"\n  }\n]"
+      },
+      {
+        "name": "plan: array of strings",
+        "input": {
+          "plan": [
+            "a"
+          ],
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"expected\": \"'monthly' | 'quarterly'\",\n    \"received\": \"array\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"plan\"\n    ],\n    \"message\": \"Expected 'monthly' | 'quarterly', received array\"\n  }\n]"
+      },
+      {
+        "name": "plan: object",
+        "input": {
+          "plan": {},
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"expected\": \"'monthly' | 'quarterly'\",\n    \"received\": \"object\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"plan\"\n    ],\n    \"message\": \"Expected 'monthly' | 'quarterly', received object\"\n  }\n]"
+      },
+      {
+        "name": "plan: empty string",
+        "input": {
+          "plan": "",
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"received\": \"\",\n    \"code\": \"invalid_enum_value\",\n    \"options\": [\n      \"monthly\",\n      \"quarterly\"\n    ],\n    \"path\": [\n      \"plan\"\n    ],\n    \"message\": \"Invalid enum value. Expected 'monthly' | 'quarterly', received ''\"\n  }\n]"
+      },
+      {
+        "name": "plan: unknown option",
+        "input": {
+          "plan": "yearly",
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"received\": \"yearly\",\n    \"code\": \"invalid_enum_value\",\n    \"options\": [\n      \"monthly\",\n      \"quarterly\"\n    ],\n    \"path\": [\n      \"plan\"\n    ],\n    \"message\": \"Invalid enum value. Expected 'monthly' | 'quarterly', received 'yearly'\"\n  }\n]"
+      },
+      {
+        "name": "plan: capitalised",
+        "input": {
+          "plan": "Monthly",
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"received\": \"Monthly\",\n    \"code\": \"invalid_enum_value\",\n    \"options\": [\n      \"monthly\",\n      \"quarterly\"\n    ],\n    \"path\": [\n      \"plan\"\n    ],\n    \"message\": \"Invalid enum value. Expected 'monthly' | 'quarterly', received 'Monthly'\"\n  }\n]"
+      },
+      {
+        "name": "day: missing",
+        "input": {
+          "plan": "monthly",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"expected\": \"'friday' | 'wednesday'\",\n    \"received\": \"undefined\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"day\"\n    ],\n    \"message\": \"Required\"\n  }\n]"
+      },
+      {
+        "name": "day: null",
+        "input": {
+          "plan": "monthly",
+          "day": null,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"expected\": \"'friday' | 'wednesday'\",\n    \"received\": \"null\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"day\"\n    ],\n    \"message\": \"Expected 'friday' | 'wednesday', received null\"\n  }\n]"
+      },
+      {
+        "name": "day: number",
+        "input": {
+          "plan": "monthly",
+          "day": 1,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"expected\": \"'friday' | 'wednesday'\",\n    \"received\": \"number\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"day\"\n    ],\n    \"message\": \"Expected 'friday' | 'wednesday', received number\"\n  }\n]"
+      },
+      {
+        "name": "day: boolean",
+        "input": {
+          "plan": "monthly",
+          "day": true,
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"expected\": \"'friday' | 'wednesday'\",\n    \"received\": \"boolean\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"day\"\n    ],\n    \"message\": \"Expected 'friday' | 'wednesday', received boolean\"\n  }\n]"
+      },
+      {
+        "name": "day: array",
+        "input": {
+          "plan": "monthly",
+          "day": [],
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"expected\": \"'friday' | 'wednesday'\",\n    \"received\": \"array\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"day\"\n    ],\n    \"message\": \"Expected 'friday' | 'wednesday', received array\"\n  }\n]"
+      },
+      {
+        "name": "day: array of strings",
+        "input": {
+          "plan": "monthly",
+          "day": [
+            "a"
+          ],
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"expected\": \"'friday' | 'wednesday'\",\n    \"received\": \"array\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"day\"\n    ],\n    \"message\": \"Expected 'friday' | 'wednesday', received array\"\n  }\n]"
+      },
+      {
+        "name": "day: object",
+        "input": {
+          "plan": "monthly",
+          "day": {},
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"expected\": \"'friday' | 'wednesday'\",\n    \"received\": \"object\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"day\"\n    ],\n    \"message\": \"Expected 'friday' | 'wednesday', received object\"\n  }\n]"
+      },
+      {
+        "name": "day: empty string",
+        "input": {
+          "plan": "monthly",
+          "day": "",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"received\": \"\",\n    \"code\": \"invalid_enum_value\",\n    \"options\": [\n      \"friday\",\n      \"wednesday\"\n    ],\n    \"path\": [\n      \"day\"\n    ],\n    \"message\": \"Invalid enum value. Expected 'friday' | 'wednesday', received ''\"\n  }\n]"
+      },
+      {
+        "name": "day: unknown option",
+        "input": {
+          "plan": "monthly",
+          "day": "saturday",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"received\": \"saturday\",\n    \"code\": \"invalid_enum_value\",\n    \"options\": [\n      \"friday\",\n      \"wednesday\"\n    ],\n    \"path\": [\n      \"day\"\n    ],\n    \"message\": \"Invalid enum value. Expected 'friday' | 'wednesday', received 'saturday'\"\n  }\n]"
+      },
+      {
+        "name": "firstName: missing",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"undefined\",\n    \"path\": [\n      \"firstName\"\n    ],\n    \"message\": \"Required\"\n  }\n]"
+      },
+      {
+        "name": "firstName: null",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": null,
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"null\",\n    \"path\": [\n      \"firstName\"\n    ],\n    \"message\": \"Expected string, received null\"\n  }\n]"
+      },
+      {
+        "name": "firstName: number",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": 1,
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"number\",\n    \"path\": [\n      \"firstName\"\n    ],\n    \"message\": \"Expected string, received number\"\n  }\n]"
+      },
+      {
+        "name": "firstName: boolean",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": true,
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"boolean\",\n    \"path\": [\n      \"firstName\"\n    ],\n    \"message\": \"Expected string, received boolean\"\n  }\n]"
+      },
+      {
+        "name": "firstName: array",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": [],
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"array\",\n    \"path\": [\n      \"firstName\"\n    ],\n    \"message\": \"Expected string, received array\"\n  }\n]"
+      },
+      {
+        "name": "firstName: array of strings",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": [
+            "a"
+          ],
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"array\",\n    \"path\": [\n      \"firstName\"\n    ],\n    \"message\": \"Expected string, received array\"\n  }\n]"
+      },
+      {
+        "name": "firstName: object",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": {},
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"object\",\n    \"path\": [\n      \"firstName\"\n    ],\n    \"message\": \"Expected string, received object\"\n  }\n]"
+      },
+      {
+        "name": "firstName: empty string",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": "",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at least 1 character(s)\",\n    \"path\": [\n      \"firstName\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "firstName: 101 characters",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"code\": \"too_big\",\n    \"maximum\": 100,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at most 100 character(s)\",\n    \"path\": [\n      \"firstName\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "firstName: 100 characters",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": false
+        },
+        "error": null
+      },
+      {
+        "name": "firstName: space",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": " ",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": false
+        },
+        "error": null
+      },
+      {
+        "name": "lastName: missing",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": "Ana",
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"undefined\",\n    \"path\": [\n      \"lastName\"\n    ],\n    \"message\": \"Required\"\n  }\n]"
+      },
+      {
+        "name": "lastName: null",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": null,
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"null\",\n    \"path\": [\n      \"lastName\"\n    ],\n    \"message\": \"Expected string, received null\"\n  }\n]"
+      },
+      {
+        "name": "lastName: number",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": 1,
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"number\",\n    \"path\": [\n      \"lastName\"\n    ],\n    \"message\": \"Expected string, received number\"\n  }\n]"
+      },
+      {
+        "name": "lastName: boolean",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": true,
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"boolean\",\n    \"path\": [\n      \"lastName\"\n    ],\n    \"message\": \"Expected string, received boolean\"\n  }\n]"
+      },
+      {
+        "name": "lastName: array",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": [],
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"array\",\n    \"path\": [\n      \"lastName\"\n    ],\n    \"message\": \"Expected string, received array\"\n  }\n]"
+      },
+      {
+        "name": "lastName: array of strings",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": [
+            "a"
+          ],
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"array\",\n    \"path\": [\n      \"lastName\"\n    ],\n    \"message\": \"Expected string, received array\"\n  }\n]"
+      },
+      {
+        "name": "lastName: object",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": {},
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"object\",\n    \"path\": [\n      \"lastName\"\n    ],\n    \"message\": \"Expected string, received object\"\n  }\n]"
+      },
+      {
+        "name": "lastName: empty string",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": "",
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at least 1 character(s)\",\n    \"path\": [\n      \"lastName\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "lastName: 101 characters",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"code\": \"too_big\",\n    \"maximum\": 100,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at most 100 character(s)\",\n    \"path\": [\n      \"lastName\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "email: missing",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "phone": "021",
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"undefined\",\n    \"path\": [\n      \"email\"\n    ],\n    \"message\": \"Required\"\n  }\n]"
+      },
+      {
+        "name": "email: null",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": null,
+          "phone": "021",
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"null\",\n    \"path\": [\n      \"email\"\n    ],\n    \"message\": \"Expected string, received null\"\n  }\n]"
+      },
+      {
+        "name": "email: number",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": 1,
+          "phone": "021",
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"number\",\n    \"path\": [\n      \"email\"\n    ],\n    \"message\": \"Expected string, received number\"\n  }\n]"
+      },
+      {
+        "name": "email: boolean",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": true,
+          "phone": "021",
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"boolean\",\n    \"path\": [\n      \"email\"\n    ],\n    \"message\": \"Expected string, received boolean\"\n  }\n]"
+      },
+      {
+        "name": "email: array",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": [],
+          "phone": "021",
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"array\",\n    \"path\": [\n      \"email\"\n    ],\n    \"message\": \"Expected string, received array\"\n  }\n]"
+      },
+      {
+        "name": "email: array of strings",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": [
+            "a"
+          ],
+          "phone": "021",
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"array\",\n    \"path\": [\n      \"email\"\n    ],\n    \"message\": \"Expected string, received array\"\n  }\n]"
+      },
+      {
+        "name": "email: object",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": {},
+          "phone": "021",
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"object\",\n    \"path\": [\n      \"email\"\n    ],\n    \"message\": \"Expected string, received object\"\n  }\n]"
+      },
+      {
+        "name": "email: empty string",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "",
+          "phone": "021",
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"validation\": \"email\",\n    \"code\": \"invalid_string\",\n    \"message\": \"Invalid email\",\n    \"path\": [\n      \"email\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "email: no at",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "nope",
+          "phone": "021",
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"validation\": \"email\",\n    \"code\": \"invalid_string\",\n    \"message\": \"Invalid email\",\n    \"path\": [\n      \"email\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "email: no domain dot",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "a@b",
+          "phone": "021",
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"validation\": \"email\",\n    \"code\": \"invalid_string\",\n    \"message\": \"Invalid email\",\n    \"path\": [\n      \"email\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "email: 201 characters",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx@b.co",
+          "phone": "021",
+          "recurring": false
+        },
+        "error": null
+      },
+      {
+        "name": "email: 201 characters and invalid",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "phone": "021",
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"validation\": \"email\",\n    \"code\": \"invalid_string\",\n    \"message\": \"Invalid email\",\n    \"path\": [\n      \"email\"\n    ]\n  },\n  {\n    \"code\": \"too_big\",\n    \"maximum\": 200,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at most 200 character(s)\",\n    \"path\": [\n      \"email\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "email: double dot",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "a..b@x.com",
+          "phone": "021",
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"validation\": \"email\",\n    \"code\": \"invalid_string\",\n    \"message\": \"Invalid email\",\n    \"path\": [\n      \"email\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "phone: missing",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "recurring": false
+        },
+        "error": null
+      },
+      {
+        "name": "phone: null",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": null,
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"null\",\n    \"path\": [\n      \"phone\"\n    ],\n    \"message\": \"Expected string, received null\"\n  }\n]"
+      },
+      {
+        "name": "phone: number",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": 1,
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"number\",\n    \"path\": [\n      \"phone\"\n    ],\n    \"message\": \"Expected string, received number\"\n  }\n]"
+      },
+      {
+        "name": "phone: boolean",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": true,
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"boolean\",\n    \"path\": [\n      \"phone\"\n    ],\n    \"message\": \"Expected string, received boolean\"\n  }\n]"
+      },
+      {
+        "name": "phone: array",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": [],
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"array\",\n    \"path\": [\n      \"phone\"\n    ],\n    \"message\": \"Expected string, received array\"\n  }\n]"
+      },
+      {
+        "name": "phone: array of strings",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": [
+            "a"
+          ],
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"array\",\n    \"path\": [\n      \"phone\"\n    ],\n    \"message\": \"Expected string, received array\"\n  }\n]"
+      },
+      {
+        "name": "phone: object",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": {},
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"object\",\n    \"path\": [\n      \"phone\"\n    ],\n    \"message\": \"Expected string, received object\"\n  }\n]"
+      },
+      {
+        "name": "phone: empty string",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "",
+          "recurring": false
+        },
+        "error": null
+      },
+      {
+        "name": "phone: 31 characters",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "recurring": false
+        },
+        "error": "[\n  {\n    \"code\": \"too_big\",\n    \"maximum\": 30,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at most 30 character(s)\",\n    \"path\": [\n      \"phone\"\n    ]\n  }\n]"
+      },
+      {
+        "name": "phone: 30 characters",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "recurring": false
+        },
+        "error": null
+      },
+      {
+        "name": "recurring: missing",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021"
+        },
+        "error": null
+      },
+      {
+        "name": "recurring: null",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": null
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"boolean\",\n    \"received\": \"null\",\n    \"path\": [\n      \"recurring\"\n    ],\n    \"message\": \"Expected boolean, received null\"\n  }\n]"
+      },
+      {
+        "name": "recurring: number",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": 1
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"boolean\",\n    \"received\": \"number\",\n    \"path\": [\n      \"recurring\"\n    ],\n    \"message\": \"Expected boolean, received number\"\n  }\n]"
+      },
+      {
+        "name": "recurring: boolean",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": true
+        },
+        "error": null
+      },
+      {
+        "name": "recurring: array",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": []
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"boolean\",\n    \"received\": \"array\",\n    \"path\": [\n      \"recurring\"\n    ],\n    \"message\": \"Expected boolean, received array\"\n  }\n]"
+      },
+      {
+        "name": "recurring: array of strings",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": [
+            "a"
+          ]
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"boolean\",\n    \"received\": \"array\",\n    \"path\": [\n      \"recurring\"\n    ],\n    \"message\": \"Expected boolean, received array\"\n  }\n]"
+      },
+      {
+        "name": "recurring: object",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": {}
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"boolean\",\n    \"received\": \"object\",\n    \"path\": [\n      \"recurring\"\n    ],\n    \"message\": \"Expected boolean, received object\"\n  }\n]"
+      },
+      {
+        "name": "recurring: empty string",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": ""
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"boolean\",\n    \"received\": \"string\",\n    \"path\": [\n      \"recurring\"\n    ],\n    \"message\": \"Expected boolean, received string\"\n  }\n]"
+      },
+      {
+        "name": "recurring: string",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": "yes"
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"boolean\",\n    \"received\": \"string\",\n    \"path\": [\n      \"recurring\"\n    ],\n    \"message\": \"Expected boolean, received string\"\n  }\n]"
+      },
+      {
+        "name": "turnstileToken: missing",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": false
+        },
+        "error": null
+      },
+      {
+        "name": "turnstileToken: null",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": false,
+          "turnstileToken": null
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"null\",\n    \"path\": [\n      \"turnstileToken\"\n    ],\n    \"message\": \"Expected string, received null\"\n  }\n]"
+      },
+      {
+        "name": "turnstileToken: number",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": false,
+          "turnstileToken": 1
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"number\",\n    \"path\": [\n      \"turnstileToken\"\n    ],\n    \"message\": \"Expected string, received number\"\n  }\n]"
+      },
+      {
+        "name": "turnstileToken: boolean",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": false,
+          "turnstileToken": true
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"boolean\",\n    \"path\": [\n      \"turnstileToken\"\n    ],\n    \"message\": \"Expected string, received boolean\"\n  }\n]"
+      },
+      {
+        "name": "turnstileToken: array",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": false,
+          "turnstileToken": []
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"array\",\n    \"path\": [\n      \"turnstileToken\"\n    ],\n    \"message\": \"Expected string, received array\"\n  }\n]"
+      },
+      {
+        "name": "turnstileToken: array of strings",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": false,
+          "turnstileToken": [
+            "a"
+          ]
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"array\",\n    \"path\": [\n      \"turnstileToken\"\n    ],\n    \"message\": \"Expected string, received array\"\n  }\n]"
+      },
+      {
+        "name": "turnstileToken: object",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": false,
+          "turnstileToken": {}
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"object\",\n    \"path\": [\n      \"turnstileToken\"\n    ],\n    \"message\": \"Expected string, received object\"\n  }\n]"
+      },
+      {
+        "name": "turnstileToken: empty string",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": "021",
+          "recurring": false,
+          "turnstileToken": ""
+        },
+        "error": null
+      },
+      {
+        "name": "every field bad",
+        "input": {
+          "plan": "yearly",
+          "day": 3,
+          "firstName": "",
+          "lastName": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "email": "nope",
+          "phone": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "recurring": "no",
+          "turnstileToken": 5
+        },
+        "error": "[\n  {\n    \"received\": \"yearly\",\n    \"code\": \"invalid_enum_value\",\n    \"options\": [\n      \"monthly\",\n      \"quarterly\"\n    ],\n    \"path\": [\n      \"plan\"\n    ],\n    \"message\": \"Invalid enum value. Expected 'monthly' | 'quarterly', received 'yearly'\"\n  },\n  {\n    \"expected\": \"'friday' | 'wednesday'\",\n    \"received\": \"number\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"day\"\n    ],\n    \"message\": \"Expected 'friday' | 'wednesday', received number\"\n  },\n  {\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at least 1 character(s)\",\n    \"path\": [\n      \"firstName\"\n    ]\n  },\n  {\n    \"code\": \"too_big\",\n    \"maximum\": 100,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at most 100 character(s)\",\n    \"path\": [\n      \"lastName\"\n    ]\n  },\n  {\n    \"validation\": \"email\",\n    \"code\": \"invalid_string\",\n    \"message\": \"Invalid email\",\n    \"path\": [\n      \"email\"\n    ]\n  },\n  {\n    \"code\": \"too_big\",\n    \"maximum\": 30,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at most 30 character(s)\",\n    \"path\": [\n      \"phone\"\n    ]\n  },\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"boolean\",\n    \"received\": \"string\",\n    \"path\": [\n      \"recurring\"\n    ],\n    \"message\": \"Expected boolean, received string\"\n  },\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"number\",\n    \"path\": [\n      \"turnstileToken\"\n    ],\n    \"message\": \"Expected string, received number\"\n  }\n]"
+      },
+      {
+        "name": "every field bad, keys reversed",
+        "input": {
+          "turnstileToken": 5,
+          "recurring": "no",
+          "phone": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "email": "nope",
+          "lastName": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "firstName": "",
+          "day": 3,
+          "plan": "yearly"
+        },
+        "error": "[\n  {\n    \"received\": \"yearly\",\n    \"code\": \"invalid_enum_value\",\n    \"options\": [\n      \"monthly\",\n      \"quarterly\"\n    ],\n    \"path\": [\n      \"plan\"\n    ],\n    \"message\": \"Invalid enum value. Expected 'monthly' | 'quarterly', received 'yearly'\"\n  },\n  {\n    \"expected\": \"'friday' | 'wednesday'\",\n    \"received\": \"number\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"day\"\n    ],\n    \"message\": \"Expected 'friday' | 'wednesday', received number\"\n  },\n  {\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at least 1 character(s)\",\n    \"path\": [\n      \"firstName\"\n    ]\n  },\n  {\n    \"code\": \"too_big\",\n    \"maximum\": 100,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at most 100 character(s)\",\n    \"path\": [\n      \"lastName\"\n    ]\n  },\n  {\n    \"validation\": \"email\",\n    \"code\": \"invalid_string\",\n    \"message\": \"Invalid email\",\n    \"path\": [\n      \"email\"\n    ]\n  },\n  {\n    \"code\": \"too_big\",\n    \"maximum\": 30,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at most 30 character(s)\",\n    \"path\": [\n      \"phone\"\n    ]\n  },\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"boolean\",\n    \"received\": \"string\",\n    \"path\": [\n      \"recurring\"\n    ],\n    \"message\": \"Expected boolean, received string\"\n  },\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"number\",\n    \"path\": [\n      \"turnstileToken\"\n    ],\n    \"message\": \"Expected string, received number\"\n  }\n]"
+      },
+      {
+        "name": "two fields missing, one wrong type",
+        "input": {
+          "plan": "monthly",
+          "day": "friday",
+          "firstName": "Ana",
+          "lastName": "Ngata",
+          "email": "ana@example.test",
+          "phone": []
+        },
+        "error": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"array\",\n    \"path\": [\n      \"phone\"\n    ],\n    \"message\": \"Expected string, received array\"\n  }\n]"
+      }
+    ]
+  }
+}

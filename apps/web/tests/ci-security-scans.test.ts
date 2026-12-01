@@ -75,9 +75,12 @@ test("the audit ignores exactly the Sanity CLI chain's advisories, each explaine
 });
 
 test("every zod in the tree has the fix for GHSA-mrhx-c7xc-m3w5 (4.6.6 or later)", () => {
-  // Our own: zod 4 in the web app and the API contract.
+  // Our own: zod 4 in the web app and the API contract, a caret range from 4.6.6 up.
   for (const pkg of ["../package.json", "../../../packages/api/package.json"]) {
-    assert.match(read(pkg), /"zod": "\^4\.(?:[6-9]|\d{2,})\.\d+"/, `${pkg} asks for zod 4.6 or later`);
+    const range = /"zod": "\^(\d+)\.(\d+)\.(\d+)"/.exec(read(pkg));
+    assert.ok(range, `${pkg} asks for zod with a ^x.y.z range`);
+    const [major, minor, patch] = range.slice(1).map(Number);
+    assert.ok(major === 4 && (minor > 6 || (minor === 6 && patch >= 6)), `${pkg} asks for zod ^${major}.${minor}.${patch}: 4.6.6 or later, within 4`);
   }
   // Two dependencies pin or cap zod below the fix: @vercel/cli-config pins
   // 4.1.11, and @sanity/codegen asks for zod 3. Both are overridden.

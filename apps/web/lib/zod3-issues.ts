@@ -6,11 +6,30 @@
 // orders its issues differently, so `parseBody` puts them back in zod 3's
 // form, for the kinds of issue those routes' schemas can raise: a wrong
 // type or a missing field, an integer, min/max on strings, numbers and
-// arrays, email and regex formats without a custom message, and enums.
-// Anything else keeps zod 4's code and message.
+// arrays, email and regex formats, and enums. tests/zod3-issues.test.ts pins
+// the result against answers recorded from zod 3.25.76.
+//
+// Only for those five schemas, and schemas like them. Limits:
+// - Messages are zod 3's defaults. A custom message given to a check
+//   (`.min(1, "…")`) is not kept: zod 4 doesn't say whether a message is
+//   the default, so a schema with custom messages must not use this.
+// - InvalidBodyError is not a z.ZodError (`instanceof z.ZodError` is false)
+//   and its `issues` are zod 3-shaped plain objects. The five routes only
+//   read `message`.
+// - Where zod 3 and 4 accept different values there is no zod 3 answer to
+//   copy, so the closest zod 3 wording is used: ±Infinity (zod 3 accepted
+//   it as a number) gets zod 3's `.finite()` refusal, "Number must be
+//   finite"; an integer beyond ±2^53 (zod 3's `.int()` accepted it) gets
+//   "Number must be less than or equal to 9007199254740991" (or greater
+//   than or equal to -9007199254740991).
+// - zod 4 stops at a failed `.int()`, so a value that is also out of range
+//   (-1.5 for `.int().positive()`) gets one issue where zod 3 gave two.
+// - Limits are numbers; a bigint limit is written with String() like any
+//   other.
+// Any other kind of issue keeps zod 4's code and message.
 import type { z } from "zod";
 
-/** What `schema.parse` threw before zod 4: its message is zod 3's issues, as JSON. */
+/** What `schema.parse` threw before zod 4: its message is zod 3's issues, as JSON. Not a z.ZodError. */
 export class InvalidBodyError extends Error {
   readonly issues: Record<string, unknown>[];
   constructor(issues: Record<string, unknown>[]) {
@@ -84,6 +103,11 @@ export function zod3Issues(issues: readonly z.core.$ZodIssue[]): Record<string, 
           break;
         }
         wrongType.add(at);
+        if (typeof input === "number" && !Number.isNaN(input) && !Number.isFinite(input)) {
+          // ±Infinity: zod 4 refuses it as a number; the nearest zod 3 words are .finite()'s.
+          out.push({ code: "not_finite", message: "Number must be finite", path });
+          break;
+        }
         const received = parsedType(input);
         out.push({ code: "invalid_type", expected: issue.expected, received, path, message: typeMessage(issue.expected, received) });
         break;
@@ -94,7 +118,9 @@ export function zod3Issues(issues: readonly z.core.$ZodIssue[]): Record<string, 
         const limit = issue.code === "too_small" ? issue.minimum : issue.maximum;
         const inclusive = issue.inclusive ?? false;
         const exact = issue.exact ?? false;
-        out.push({ code: issue.code, [limitKey]: limit, type: issue.origin, inclusive, exact, message: sizeMessage(issue.code, issue.origin, limit, inclusive, exact), path });
+        // "int": zod 4's safe-integer range on .int(); zod 3 only had number limits.
+        const type = issue.origin === "int" ? "number" : issue.origin;
+        out.push({ code: issue.code, [limitKey]: limit, type, inclusive, exact, message: sizeMessage(issue.code, type, limit, inclusive, exact), path });
         break;
       }
       case "invalid_format": {

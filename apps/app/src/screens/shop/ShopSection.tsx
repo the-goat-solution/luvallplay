@@ -26,6 +26,7 @@ function ProductCard({ p, cash }: { p: Product; cash: boolean }) {
   const [variantId, setVariantId] = useState<number | null>(!p.hasFit && !p.hasSizes ? (p.variants[0]?.id ?? null) : null);
   const [checkout, setCheckout] = useState<{ id: number; clientSecret: string } | null>(null);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [paying, setPaying] = useState(false);
   // A photo full screen (its index), and the size guide for the fit chosen.
   const [viewing, setViewing] = useState<number | null>(null);
   const [sizeGuide, setSizeGuide] = useState(false);
@@ -58,6 +59,7 @@ function ProductCard({ p, cash }: { p: Product; cash: boolean }) {
     );
   };
   const abandon = () => {
+    if (paying) return;
     if (checkout) cancel.mutate(checkout.id);
     setCheckout(null);
   };
@@ -130,6 +132,7 @@ function ProductCard({ p, cash }: { p: Product; cash: boolean }) {
             clientSecret={checkout.clientSecret}
             label={t("shop_pay_card", { price })}
             returnPath="/home"
+            onBusy={setPaying}
             onDone={() => {
               const id = checkout.id;
               setCheckout(null);
@@ -140,7 +143,7 @@ function ProductCard({ p, cash }: { p: Product; cash: boolean }) {
               });
             }}
           />
-          <div><button type="button" className="button button-quiet" onClick={abandon}>{t("cancel")}</button></div>
+          <div><button type="button" className="button button-quiet" disabled={paying} onClick={abandon}>{t("cancel")}</button></div>
         </Dialog>
       )}
     </article>
@@ -179,7 +182,9 @@ export function ShopSection({ head = true }: { head?: boolean } = {}) {
   const shop = useShop();
   const s = shop.data;
   if (config?.modules.includes("shop") && !s && shop.isError) return <LoadError compact onRetry={() => void shop.refetch()} />;
-  if (!config?.modules.includes("shop") || !s || (s.products.length === 0 && s.orders.length === 0)) return null;
+  if (!config?.modules.includes("shop") || !s) return null;
+  // Nothing to sell yet: say so, rather than a title over a blank page.
+  if (s.products.length === 0 && s.orders.length === 0) return <p className="muted" role="status">{t("shop_empty")}</p>;
   return (
     <section className="stack" aria-labelledby={head ? titleId : undefined}>
       {head && (

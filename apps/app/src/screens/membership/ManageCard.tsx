@@ -25,6 +25,7 @@ export function ManageCard({ m, state, cardUpdated }: { m: Member; state: Member
   const refreshSoon = useRefreshSoon();
   const [sheet, setSheet] = useState<Sheet>(null);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(cardUpdated ? { ok: true, text: t("mem_card_updated") } : null);
+  const [paying, setPaying] = useState(false);
   const [renewPlan, setRenewPlan] = useState<Plan>(m.plan);
   const [payment, setPayment] = useState<{ clientSecret: string; label: string; mode: "payment" | "setup"; periodStart?: string } | null>(null);
   const b = billing.data;
@@ -47,13 +48,19 @@ export function ManageCard({ m, state, cardUpdated }: { m: Member; state: Member
     });
   const startRenew = () =>
     action.mutate(sheet === "renew" ? { action: "renew", plan: renewPlan } : { action: "autorenew_setup" }, {
-      onSuccess: (r) =>
-        r.clientSecret &&
+      onSuccess: (r) => {
+        if (!r.clientSecret) {
+          // No payment to take: say so instead of leaving the button looking dead.
+          setMessage({ ok: false, text: t("mem_err_generic") });
+          setSheet(null);
+          return;
+        }
         setPayment(
           sheet === "renew"
             ? { clientSecret: r.clientSecret, label: t("mem_pay", { amount: price(renewPlan) }), mode: "payment", periodStart: r.periodStart }
             : { clientSecret: r.clientSecret, label: t("mem_autorenew_save"), mode: "setup" },
-        ),
+        );
+      },
       onError: (e) => {
         setMessage({ ok: false, text: t(ERR[(e as { code?: string }).code ?? ""] ?? "mem_err_generic") });
         setSheet(null);
@@ -76,6 +83,7 @@ export function ManageCard({ m, state, cardUpdated }: { m: Member; state: Member
       onError: () => setMessage({ ok: false, text: t("mem_err_generic") }),
     });
   const close = () => {
+    if (paying) return;
     setSheet(null);
     setPayment(null);
   };
@@ -212,7 +220,10 @@ export function ManageCard({ m, state, cardUpdated }: { m: Member; state: Member
               </div>
             </>
           ) : (
-            <CardPayment clientSecret={payment.clientSecret} label={payment.label} mode={payment.mode} returnPath="/membership" onDone={paid} />
+            <>
+              <CardPayment clientSecret={payment.clientSecret} label={payment.label} mode={payment.mode} returnPath="/membership" onDone={paid} onBusy={setPaying} />
+              <div><button type="button" className="button button-quiet" disabled={paying} onClick={close}>{t("cancel")}</button></div>
+            </>
           )}
         </Dialog>
       )}

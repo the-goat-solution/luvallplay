@@ -35,6 +35,23 @@ export function confirmWordMatches(lang: Lang, typed: string): boolean {
   return typedPlain !== "" && typedPlain === plain(confirmWordFor(lang));
 }
 
+/**
+ * Whether the page offers the web form. The code email needs the API's bot check when the API has one, and that
+ * check has its own key: the site key of the API's Turnstile widget (allowed on luvallplay.com), NOT the one the
+ * site's own forms use. A production build without it can only fail with 403 captcha, so it offers the app
+ * and email instead.
+ */
+export function deleteMode(env: Env): { mode: "form"; siteKey: string | undefined } | { mode: "fallback" } {
+  const siteKey = (env.NEXT_PUBLIC_APP_TURNSTILE_SITE_KEY ?? "").trim() || undefined;
+  if (!siteKey && env.NODE_ENV === "production") return { mode: "fallback" };
+  return { mode: "form", siteKey };
+}
+
+/** "Send me a code" needs an email and, when a check is on the page, its token. */
+export function canSendCode(input: { email: string; siteKey: string | undefined; token: string }): boolean {
+  return input.email.trim() !== "" && (!input.siteKey || input.token !== "");
+}
+
 export type StepResult = { ok: true } | { ok: false; code: string };
 
 type Fetch = typeof fetch;
@@ -63,7 +80,7 @@ export function createDeleteFlow(base: string, fetchFn: Fetch = (...args) => fet
 
   const codeOf = (r: { status: number; body: Record<string, unknown> } | null): string => {
     if (!r) return "offline";
-    if (typeof r.body.error === "string") return r.body.error;
+    if (typeof r.body.error === "string") return r.body.error === "rate_limited" ? "too_many" : r.body.error;
     return r.status === 429 ? "too_many" : "failed";
   };
 

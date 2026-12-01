@@ -302,7 +302,12 @@ for (const lang of LANGS) {
       const body = path === "/auth/email/verify" ? { ok: true, token: "tok-ann", needsDetails: false, phoneTaken: false } : { ok: true };
       return route.fulfill({ status: 200, headers, body: JSON.stringify(body) });
     });
+    // Cloudflare's script, stood in for: the check answers at once with a token. (Build with NEXT_PUBLIC_APP_TURNSTILE_SITE_KEY set.)
+    await page.route("https://challenges.cloudflare.com/**", (route) =>
+      route.fulfill({ contentType: "text/javascript", body: "window.turnstile={render(el,o){setTimeout(()=>o.callback('cf-ok'),50);return 'w1'},reset(){},getResponse(){return ''}};" }),
+    );
     await page.goto(`${BASE}/${lang}/delete-account`);
+    assert.equal(await page.locator("button[type=submit]").isDisabled(), true, "no code can be asked for before the check has a token");
     await page.getByRole("textbox").first().fill("ann@example.test");
     await page.locator("button[type=submit]").click();
     await page.locator("input[name=code]").fill("123456");
@@ -316,6 +321,7 @@ for (const lang of LANGS) {
     await page.locator("button[type=submit]").click();
     await page.locator("[role=status]").waitFor();
     assert.deepEqual(calls.map((c) => c.path), ["/auth/email/start", "/auth/email/verify", "/account/delete"]);
+    assert.equal(calls[0].body.turnstileToken, "cf-ok");
     assert.equal(calls[2].auth, "Bearer tok-ann");
     assert.deepEqual(calls[2].body, { confirm: "DELETE" });
     assert.equal(calls[0].auth, undefined);
@@ -324,6 +330,17 @@ for (const lang of LANGS) {
     await ctx.close();
   });
 }
+
+test("delete account: a blocked check script says so and leaves the button disabled", async () => {
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  await page.route("https://challenges.cloudflare.com/**", (route) => route.abort());
+  await page.goto(`${BASE}/en/delete-account`);
+  await page.getByRole("textbox").first().fill("ann@example.test");
+  await page.locator(".form-error").waitFor();
+  assert.equal(await page.locator("button[type=submit]").isDisabled(), true);
+  await ctx.close();
+});
 
 test("home page budgets: JavaScript and total weight", async () => {
   const ctx = await browser.newContext();

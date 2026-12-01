@@ -5,7 +5,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { ROUTES, API_PREFIX } from "../../../packages/api/src/routes.gen.ts";
-import { appApiBase, confirmWordMatches, confirmWordFor, createDeleteFlow } from "../lib/delete-account.ts";
+import { appApiBase, canSendCode, confirmWordMatches, confirmWordFor, createDeleteFlow, deleteMode } from "../lib/delete-account.ts";
+import { messages } from "../lib/messages.ts";
+import { app } from "../../../packages/i18n/src/app.ts";
 
 type Call = { url: string; method?: string; headers: Record<string, string>; body: unknown; credentials?: string };
 
@@ -147,4 +149,43 @@ test("the session token is never written anywhere: no storage, no cookie, in the
     const src = readFileSync(new URL(file, import.meta.url), "utf8").replace(/\/\/.*$/gm, "");
     assert.doesNotMatch(src, /localStorage|sessionStorage|document\.cookie|indexedDB/, file);
   }
+});
+
+test("the bot check uses its own key, the API widget's; in production without it the page offers the app and email instead of a form that can only fail", () => {
+  const KEY = "NEXT_PUBLIC_APP_TURNSTILE_SITE_KEY";
+  assert.deepEqual(deleteMode({ NODE_ENV: "production", [KEY]: "0x4AAA" }), { mode: "form", siteKey: "0x4AAA" });
+  assert.deepEqual(deleteMode({ NODE_ENV: "production" }), { mode: "fallback" });
+  assert.deepEqual(deleteMode({ NODE_ENV: "production", [KEY]: "  " }), { mode: "fallback" });
+  // The site's own forms' key is not the API's: it is never used here.
+  assert.deepEqual(deleteMode({ NODE_ENV: "production", NEXT_PUBLIC_TURNSTILE_SITE_KEY: "site-forms" }), { mode: "fallback" });
+  // Development and tests: a form without a check, as the API has none there.
+  assert.deepEqual(deleteMode({ NODE_ENV: "development" }), { mode: "form", siteKey: undefined });
+});
+
+test("'Send me a code' waits for the email, and for a check token when a key is set", () => {
+  assert.equal(canSendCode({ email: "", siteKey: undefined, token: "" }), false);
+  assert.equal(canSendCode({ email: "a@example.test", siteKey: undefined, token: "" }), true);
+  assert.equal(canSendCode({ email: "a@example.test", siteKey: "k", token: "" }), false);
+  assert.equal(canSendCode({ email: "a@example.test", siteKey: "k", token: "t" }), true);
+  assert.equal(canSendCode({ email: "  ", siteKey: "k", token: "t" }), false);
+});
+
+test("the form and page use those, and a blocked check script is handled", () => {
+  const form = readFileSync(new URL("../components/DeleteAccountForm.tsx", import.meta.url), "utf8");
+  assert.match(form, /canSendCode\(/);
+  assert.match(form, /addEventListener\("error"/);
+  assert.doesNotMatch(form, /NEXT_PUBLIC_TURNSTILE_SITE_KEY/);
+  assert.match(readFileSync(new URL("../app/[lang]/delete-account/page.tsx", import.meta.url), "utf8"), /deleteMode\(/);
+});
+
+test("the in-app path names the app's own labels, in both languages", () => {
+  const path = (lang: "en" | "vi") => messages[lang].del.inAppSteps.join(" ");
+  for (const lang of ["en", "vi"] as const) {
+    for (const key of ["nav_profile", "profile_settings", "acc_data", "acc_delete"] as const) assert.ok(path(lang).includes(app[lang][key]), `${lang} ${key}: ${app[lang][key]}`);
+  }
+});
+
+test("a rate-limited answer reads as 'too many'", async () => {
+  const { fetchFn } = fake({ [route("auth.emailStart")]: { status: 429, body: { error: "rate_limited" } } });
+  assert.deepEqual(await createDeleteFlow(BASE, fetchFn).requestCode({ email: "a@example.test", lang: "en", turnstileToken: null }), { ok: false, code: "too_many" });
 });

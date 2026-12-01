@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import { render } from "@/components/Pages";
 import { DeleteAccountForm } from "@/components/DeleteAccountForm";
 import { getContent } from "@/lib/content";
+import { deleteMode } from "@/lib/delete-account";
 import { pageMeta } from "@/lib/meta";
 import { t } from "@/lib/messages";
-import { href } from "@/lib/site";
+import { SUPPORT_EMAIL, href } from "@/lib/site";
 import type { Lang } from "@/lib/types";
 
 type Props = { params: Promise<{ lang: string }> };
@@ -22,6 +23,7 @@ export default async function Page({ params }: Props) {
   const lang = (await params).lang as Lang;
   const m = t(lang).del;
   const content = await getContent();
+  const mode = deleteMode({ NODE_ENV: process.env.NODE_ENV, NEXT_PUBLIC_APP_TURNSTILE_SITE_KEY: process.env.NEXT_PUBLIC_APP_TURNSTILE_SITE_KEY });
   return render(
     lang,
     PATH,
@@ -38,8 +40,15 @@ export default async function Page({ params }: Props) {
             <ol className="steps">{m.inAppSteps.map((s) => <li key={s}>{s}</li>)}</ol>
           </section>
           <section aria-labelledby="del-web" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-            <h2 className="h-small" id="del-web">{m.webTitle}</h2>
-            <DeleteAccountForm lang={lang} />
+            <h2 className="h-small" id="del-web">{mode.mode === "form" ? m.webTitle : m.fallbackTitle}</h2>
+            {mode.mode === "form" ? (
+              <DeleteAccountForm lang={lang} siteKey={mode.siteKey} />
+            ) : (
+              <div className="card psec">
+                <p>{m.fallbackBody(SUPPORT_EMAIL)}</p>
+                <p><a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a></p>
+              </div>
+            )}
           </section>
         </div>
         <aside className="aside" aria-labelledby="del-what">

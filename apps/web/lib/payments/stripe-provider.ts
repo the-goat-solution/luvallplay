@@ -317,6 +317,18 @@ export function stripeProvider(client: () => Stripe, webhookSecret: () => string
         return out;
       }),
 
+    openInvoiceUrl: ({ subscriptionId }) =>
+      wrap(async () => {
+        const stripe = client();
+        const invoice = (await stripe.invoices.list({ subscription: subscriptionId, status: "open", limit: 1 })).data[0];
+        if (!invoice) return { url: null, mismatch: false };
+        // The subscription's own customer is the authority (the player's saved customer id can differ after a merge).
+        const sub = await stripe.subscriptions.retrieve(subscriptionId);
+        const idOf = (c: string | { id: string } | null | undefined) => (typeof c === "string" ? c : c?.id);
+        if (!idOf(invoice.customer) || idOf(invoice.customer) !== idOf(sub.customer)) return { url: null, mismatch: true };
+        return { url: invoice.hosted_invoice_url ?? null, mismatch: false };
+      }),
+
     setCancelAtPeriodEnd: (id, cancel) =>
       wrap(async () => {
         await client().subscriptions.update(id, { cancel_at_period_end: cancel });

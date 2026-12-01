@@ -9,7 +9,7 @@ export const membershipEndpoints = defineEndpoints("membership", {
   // and booking a casual spot (a payment). Refusals are 409 with a code
   // (day_paused, sessions_full, already_member, already_renewed,
   // not_one_time, card_not_saved, cancelling, not_recurring, not_active,
-  // full, locked); 404 no_membership.
+  // full, locked, nothing_to_pay, contact_club); 404 no_membership.
   "membership.state": {
     method: "GET", path: "/clubs/{club}/membership", auth: "session", scope: "club", module: "memberships",
     params: S.clubParams, response: S.membershipStateResponse,

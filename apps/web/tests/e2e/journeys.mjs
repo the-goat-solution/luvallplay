@@ -674,6 +674,10 @@ const SESSION_ENDPOINTS = [
   ["POST", "/clubs/{club}/messages"],
   ["GET", "/clubs/{club}/messages/{id}"],
   ["POST", "/clubs/{club}/messages/{id}"],
+  ["GET", "/clubs/{club}/blocks"],
+  ["PUT", "/clubs/{club}/blocks/{id}"],
+  ["DELETE", "/clubs/{club}/blocks/{id}"],
+  ["POST", "/clubs/{club}/reports"],
   ["GET", "/account/profile"],
   ["POST", "/account/details"],
   ["POST", "/account/language"],
@@ -1538,7 +1542,7 @@ describe("API · the players' app API", () => {
       if (someone) {
         const card = await appApi("GET", `/clubs/${CLUB}/players/${someone.playerId}`, { token: mia.token });
         assert.equal(card.status, 200);
-        assert.deepEqual(Object.keys(card.json.card).sort(), ["avatarUrl", "form", "id", "initials", "isMe", "name", "openChallengeId", "partner", "rankIndex", "seat", "tarnishing", "wp90", "wpTotal"]);
+        assert.deepEqual(Object.keys(card.json.card).sort(), ["avatarUrl", "blocked", "blockedInSocial", "form", "id", "initials", "isMe", "name", "openChallengeId", "partner", "rankIndex", "seat", "tarnishing", "wp90", "wpTotal"]);
       }
       assert.equal((await appApi("GET", `/clubs/${CLUB}/players/${hanaId}`, { token: mia.token })).status, 404);
       const own = await appApi("GET", `/clubs/${CLUB}/players/${hanaId}`, { token: hana.token });

@@ -76,6 +76,7 @@
 // more than one club.
 //
 // Takes a small `Db`, like lib/juniors/family.ts, so tests and scripts share it.
+import { runIfTableExists } from "../moderation/optional-table.ts";
 import { moderationSeal, type ModerationSeal } from "../moderation/seal.ts";
 import { carrySuspensions, notSuspendedSql } from "../moderation/suspensions.ts";
 import { deleteSocialPhotos, deleteUnregisteredPhotoFiles, type DeleteOptions, type FileLister } from "./photos.ts";
@@ -181,6 +182,10 @@ async function forgetOnce(db: RightsDb, playerId: number, { env = process.env, d
     const posts = (await client.query(`DELETE FROM social_posts WHERE author_id = $1 RETURNING id, photo_id`, [playerId])).rows;
     await client.query(`DELETE FROM social_follows WHERE follower_id = $1 OR followee_id = $1`, [playerId]);
     await client.query(`DELETE FROM user_blocks WHERE blocker_id = $1 OR blocked_id = $1`, [playerId]);
+    // Blocks outside Social (0029), both ways. A club's table: under TENANT_SCOPE=enforce, this club's rows here;
+    // every other club's go in forgetAccountData (lib/account-data.ts), which the delete paths run next.
+    // (Skipped, with a log line, where migration 0029 isn't applied yet.)
+    await runIfTableExists(client, "player_blocks", `DELETE FROM player_blocks WHERE blocker_id = $1 OR blocked_id = $1`, [playerId]);
     await client.query(`DELETE FROM social_club_bans WHERE player_id = $1`, [playerId]);
     await client.query(`UPDATE social_club_bans SET created_by = NULL WHERE created_by = $1`, [playerId]);
     // Their reports stay for the moderators, without them and without their words.

@@ -142,7 +142,7 @@ test("step-up: a sensitive route needs a code entered in the last five minutes",
   assert.equal(away.headers.get("location"), "http://club.test/login?stepup=action&next=%2Fadmin");
   assert.equal(ran, 1, "nothing ran without a fresh code");
 
-  // Without stepUp (a receipt, a free month) an older sign-in is enough, as before.
+  // Without stepUp (opening a receipt) an older sign-in is enough, as before.
   const d = harness(stale);
   assert.equal((await auditedRoute("finance.receipt_view", handler, { deps: d.deps })(new Request("http://club.test/x"))).status, 200);
 });

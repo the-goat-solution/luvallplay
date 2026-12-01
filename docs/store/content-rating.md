@@ -15,7 +15,7 @@ For Play Console → App content → Content rating (IARC questionnaire) and Tar
 | Gambling or simulated gambling | **No.** Points and ranks have no cash value and can't be bought. |
 | Horror or fear | No |
 | Discrimination, hate | No |
-| Do users interact or exchange content? | **Yes**: club messages and photos shared with a club. Moderation: report, block and moderation within 24 hours (§4.3, rule 1.2; **OWNER CHECK:** confirm those controls are in the app before answering "report and block available") |
+| Do users interact or exchange content? | **Yes**: club messages and photos shared with a club. Moderation: report and block, and we aim to act on reports within 24 hours (serious ones within 12), and at weekends and on public holidays it can take longer (§4.3, rule 1.2; **OWNER CHECK:** confirm those controls are in the app before answering "report and block available") |
 | Does the app share the user's location with other users? | No |
 | Does it allow digital purchases? | **No in this build** (passes are hidden until Play Billing exists). Club memberships and session fees are real-world services paid through Stripe. Change this answer when Vision passes ship. |
 | Does it let users send unrestricted web access or open links? | The app opens `https` pages in an in-app browser (Stripe's billing page, receipts, a club's website). Answer as Play defines "web browsing": **No**, it isn't a browser. |

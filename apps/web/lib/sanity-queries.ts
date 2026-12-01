@@ -7,7 +7,6 @@ import {
   type LocaleText,
 } from "@/lib/sanity";
 import type { Lang } from "@/lib/i18n";
-import type { PlanId } from "@/lib/constants";
 import type { SanityImageSource } from "@sanity/image-url/lib/types/types";
 
 export type CmsReview = {
@@ -167,47 +166,4 @@ export async function fetchReviews(lang: Lang): Promise<CmsReview[] | null> {
     initial: r.authorInitial,
     meta: `${r.membershipType} · Google Review`,
   }));
-}
-
-export async function fetchPricingPlans(): Promise<
-  import("@/lib/pricing-plans").CmsPricingPlan[] | null
-> {
-  const rows = await cmsFetch<
-    {
-      planId?: string;
-      name?: LocaleString;
-      description?: LocaleText;
-      priceNzd?: number;
-      periodLabel?: LocaleString;
-      featured?: boolean;
-      features?: LocaleString[];
-      stripePriceId?: string;
-    }[]
-  >(
-    `*[_type == "pricingPlan"] | order(order asc) {
-      planId, name, description, priceNzd, periodLabel, featured, features, stripePriceId
-    }`,
-  );
-  if (!rows?.length) return null;
-  const valid = new Set<PlanId>([
-    "casual",
-    "fridayMonthly",
-    "fridayQuarterly",
-    "wednesdayMonthly",
-    "wednesdayQuarterly",
-  ]);
-  return rows
-    .filter((r): r is typeof r & { planId: PlanId } =>
-      Boolean(r.planId && valid.has(r.planId as PlanId)),
-    )
-    .map((r) => ({
-      planId: r.planId,
-      name: r.name,
-      description: r.description,
-      priceNzd: r.priceNzd,
-      periodLabel: r.periodLabel,
-      featured: r.featured,
-      features: r.features,
-      stripePriceId: r.stripePriceId,
-    }));
 }

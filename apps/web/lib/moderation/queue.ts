@@ -14,8 +14,12 @@
 // - Under TENANT_SCOPE=enforce a connection reads one club's roles. A club
 //   whose roles can't be read from here shows nothing and acts on nothing.
 // - The platform's queue is every open report in the platform's queue and
-//   every overdue one, wherever it is, except reports about the moderator
-//   looking.
+//   every club report from three quarters of its time (PLATFORM_SEES_AT: 18
+//   of 24 hours, when the deadlines job alerts the platform's moderators),
+//   overdue ones included, except reports about the moderator looking.
+//   Listing a club report there doesn't move it: it stays in the club's
+//   queue, and whichever side acts first closes it (act locks the row; the
+//   other side is then answered as for a closed report).
 // - The content is shown in place, as it is now: a post's or a comment's
 //   words, a profile's name and bio. Content that is gone (deleted, removed,
 //   or its author's account deleted) is `preview: null`, "content removed".
@@ -41,10 +45,18 @@
 //   queue shows every club's reports.
 // - `remove` changes the state only: a removed post keeps its photo's file
 //   (a reported post's file may be evidence; Task 6's note).
+// - A club's own content (an Arena note, a pair's name, a player's photo, a
+//   Gallery photo; lib/moderation/club-content.ts) is read and taken down
+//   through moderation_club_target and moderation_take_down (0029, SECURITY
+//   DEFINER): those are clubs' tables, and the platform's queue shows every
+//   club's. Hiding (or, for the platform, removing) takes it down: the note,
+//   the name or the photo is cleared, a Gallery photo is hidden. There is
+//   nothing to restore (the club's Admin -> Photos can show a Gallery photo
+//   again). Switching a person off in a club is Social's, not for these.
 //
 // Takes a small `Db`, like lib/juniors/family.ts. `act` needs `connect()`
 // (one transaction): the app's `sql`, or { query, connect } in tests.
-import { type ReportReason, type ReportSeverity, type TargetType } from "@luvallplay/core/social";
+import { CLUB_TARGET_TYPES, isClubTargetType, type ReportReason, type ReportSeverity, type TargetType } from "@luvallplay/core/social";
 import { ACTION_REASON_MAX, recordAction, type ModerationAction } from "./actions.ts";
 import { err, ok, type Result } from "./result.ts";
 import { moderationSeal, type ModerationSeal } from "./seal.ts";
@@ -108,14 +120,26 @@ export type TryActError = ActError | "error";
 
 const isId = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v > 0;
 const iso = (v: unknown): string => new Date(v as string | Date).toISOString();
-const HANDLED_DAYS = 14;
+/**
+ * How long a handled report stays in the handled list, where a decision can
+ * be put right (restore, lift). Well past APPEAL_DAYS, so an appeal sent on
+ * its last day can still be acted on when it is read.
+ */
+export const HANDLED_DAYS = 30;
+/** The days the community rules give a person to ask for a decision to be looked at again (by email to the safety contact). */
+export const APPEAL_DAYS = 14;
+/** From this share of its time an open club report is listed in the platform's queue too: when the deadlines job alerts the platform's moderators (deadlines.ts). */
+export const PLATFORM_SEES_AT = 0.75;
 const SHOWN = 200;
+/** The suspension lengths a platform moderator can choose, besides "for good". The community rules name them. */
+export const SUSPENSION_DAYS = [7, 30] as const;
+const isSuspensionDays = (v: unknown): v is (typeof SUSPENSION_DAYS)[number] => (SUSPENSION_DAYS as readonly unknown[]).includes(v);
 
 /** What a club's admins may do; the platform's moderators may do these and remove and suspend. */
 const CLUB_ACTIONS: readonly ModerationAction[] = ["hide", "restore", "dismiss", "club_ban"];
 const PLATFORM_ACTIONS: readonly ModerationAction[] = ["hide", "restore", "remove", "dismiss", "suspend", "unsuspend"];
 /** What can still be done once a report is closed: putting a decision right. */
-const AFTERWARDS: readonly ModerationAction[] = ["restore", "unsuspend"];
+export const AFTERWARDS: readonly ModerationAction[] = ["restore", "unsuspend"];
 
 // The account a report is about: a profile's own; a post's or comment's author while the row is
 // there; else the author a child-safety report's evidence kept.
@@ -124,6 +148,9 @@ export const AUTHOR_SQL = `COALESCE(
       WHEN 'profile' THEN r.target_id::int
       WHEN 'post' THEN (SELECT x.author_id FROM social_posts x WHERE x.id = r.target_id)
       WHEN 'comment' THEN (SELECT x.author_id FROM social_comments x WHERE x.id = r.target_id)
+      WHEN 'avatar' THEN r.target_id::int
+      WHEN 'arena_note' THEN (SELECT x.author_id FROM moderation_club_target(r.target_type, r.target_id) x)
+      WHEN 'gallery_photo' THEN (SELECT x.author_id FROM moderation_club_target(r.target_type, r.target_id) x)
     END,
     (SELECT e.author_player_id FROM moderation_evidence e WHERE e.report_id = r.id))`;
 
@@ -142,6 +169,7 @@ const SELECT = `
          p.state AS post_state, p.kind AS post_kind, p.body AS post_body, CASE WHEN p.photo_id IS NOT NULL THEN moderation_post_photo_url(p.id) END AS photo_url,
          c.state AS comment_state, c.body AS comment_body,
          tp.display_name AS profile_name, tp.bio AS profile_bio,
+         ct.state AS club_state, ct.words AS club_words, ct.picture_url AS club_picture,
          au.public_id AS author_public_id, au.display_name AS author_name,
          ap.deleted_at IS NOT NULL AS author_deleted,
          (SELECT count(*)::int FROM content_reports o WHERE o.target_type = r.target_type AND o.target_id = r.target_id AND o.status = 'open') AS reports
@@ -152,6 +180,8 @@ const SELECT = `
   LEFT JOIN social_posts p ON r.target_type = 'post' AND p.id = r.target_id
   LEFT JOIN social_comments c ON r.target_type = 'comment' AND c.id = r.target_id
   LEFT JOIN social_profiles tp ON r.target_type = 'profile' AND tp.player_id = r.target_id
+  LEFT JOIN LATERAL (SELECT x.state, x.words, x.picture_url FROM moderation_club_target(r.target_type, r.target_id) x
+                     WHERE r.target_type IN (${CLUB_TARGET_TYPES.map((t) => `'${t}'`).join(", ")})) ct ON true
   LEFT JOIN players ap ON ap.id = a.author_id
   LEFT JOIN social_profiles au ON au.player_id = a.author_id AND ap.deleted_at IS NULL`;
 
@@ -184,6 +214,13 @@ function toItem(row: Record<string, unknown>, seal: ModerationSeal, { words, evi
     if (state !== "removed" && !gone) preview = String(row.comment_body);
   } else if (type === "profile" && row.profile_name && !gone) {
     preview = row.profile_bio ? `${row.profile_name} · ${row.profile_bio}` : String(row.profile_name);
+  } else if (isClubTargetType(type) && row.club_state) {
+    // A note or a name is its words; a photo is its picture (and a Gallery photo's caption, if any).
+    state = row.club_state as TargetState;
+    if (!gone) {
+      preview = (row.club_words as string | null) ?? "";
+      photoUrl = (row.club_picture as string | null) ?? null;
+    }
   }
   if (gone) state = null;
   const sealedDetails = typeof row.details_sealed === "string" ? row.details_sealed : null;
@@ -248,8 +285,9 @@ export async function clubQueue(db: Db, who: { tenantId: number; viewerId: numbe
 
 /**
  * The platform's queue, for one of its moderators: every open report in the
- * platform's queue and every overdue one, soonest deadline first, except
- * reports about the moderator. Empty for anyone who isn't one.
+ * platform's queue, and every club report from three quarters of its time
+ * (PLATFORM_SEES_AT) or overdue, soonest deadline first, except reports
+ * about the moderator. Empty for anyone who isn't one.
  */
 export async function platformQueue(db: Db, who: { viewerId: number; platform: boolean }, options: QueueOptions = {}): Promise<QueueItem[]> {
   if (!who.platform || !isId(who.viewerId)) return [];
@@ -257,7 +295,7 @@ export async function platformQueue(db: Db, who: { viewerId: number; platform: b
   const handled = options.handled === true;
   const { rows } = await db.query(
     `${SELECT}
-     WHERE ${handled ? `r.status <> 'open' AND r.handled_at > now() - make_interval(days => ${HANDLED_DAYS})` : `r.status = 'open' AND (r.queue = 'platform' OR r.due_at <= now())`}
+     WHERE ${handled ? `r.status <> 'open' AND r.handled_at > now() - make_interval(days => ${HANDLED_DAYS})` : `r.status = 'open' AND (r.queue = 'platform' OR r.due_at <= now() OR now() >= r.created_at + (r.due_at - r.created_at) * ${PLATFORM_SEES_AT})`}
        AND a.author_id IS DISTINCT FROM $1::int
      ORDER BY ${handled ? "r.handled_at DESC, r.id DESC" : "r.due_at, r.id"} LIMIT ${SHOWN}`,
     [who.viewerId],
@@ -337,7 +375,12 @@ export async function act(
     const table = targetType === "post" ? "social_posts" : targetType === "comment" ? "social_comments" : null;
     let recordAs: { type: TargetType; id: number } = { type: targetType, id: targetId };
 
-    if (action === "hide" || action === "remove" || action === "restore") {
+    if (isClubTargetType(targetType) && (action === "hide" || action === "remove" || action === "restore" || action === "club_ban")) {
+      // Taken down in place (its own club's row, whichever queue): nothing to restore, and Social's switch-off isn't for these.
+      if (action === "restore" || action === "club_ban" || !isOpen) return err("invalid");
+      const done = (await tx.query(`SELECT moderation_take_down($1, $2, $3) AS done`, [reportId, targetType, targetId])).rows[0];
+      if (done?.done !== true) return err("invalid");
+    } else if (action === "hide" || action === "remove" || action === "restore") {
       if (!table) return err("invalid");
       if (action === "restore" && asClub) {
         // Not what the platform decided: the latest hide or removal must be this club's own.
@@ -356,7 +399,7 @@ export async function act(
       const changed = await tx.query(`UPDATE ${table} SET state = $2 WHERE id = $1 AND state IN (${from}) RETURNING id`, [targetId, to]);
       if (changed.rows.length === 0) return err("invalid");
     } else if (action === "suspend") {
-      if (days !== 7 && days !== 30 && days !== null) return err("invalid");
+      if (days !== null && !isSuspensionDays(days)) return err("invalid");
       if (authorId === null) return err("invalid");
       const until = days === null ? null : new Date(Date.now() + days * 24 * 60 * 60 * 1000);
       const s = await suspend(tx, { playerId: authorId, scope: "all", until, reasonCode: String(row.reason), actorId: actor.playerId }, env);

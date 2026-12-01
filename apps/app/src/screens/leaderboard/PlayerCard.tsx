@@ -9,6 +9,7 @@ import { useCurrentClub, useT } from "../../hooks.tsx";
 import { usePlayerCard } from "./data.ts";
 import { useState } from "react";
 import { RankIcon } from "../../components/RankIcon.tsx";
+import { CardMore, useSafety } from "../safety/Safety.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { LazyShareRank } from "./LazyShareRank.tsx";
 
@@ -20,6 +21,8 @@ export function PlayerCard({ id, onClose }: { id: number; onClose: () => void })
   const action = useArenaAction();
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
+  // Report their photo, block or unblock them (Apple 1.2): the card's "···".
+  const safety = useSafety();
   const [sharing, setSharing] = useState(false);
   const c = card.data?.card;
   const challenge = () => {
@@ -94,6 +97,8 @@ export function PlayerCard({ id, onClose }: { id: number; onClose: () => void })
             </>
           )}
           {error && <p className="notice notice-error" role="alert">{error}</p>}
+          <CardMore card={c} onAsk={safety.ask} />
+          {safety.element}
         </>
       )}
       {!sharing && <div><button type="button" className="button button-quiet" onClick={onClose}>{t("card_close")}</button></div>}

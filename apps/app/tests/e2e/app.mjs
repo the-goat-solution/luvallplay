@@ -374,7 +374,7 @@ describe("APP · the Luvallplay frame and the club's look (decision AM)", () => 
     const page = await context.newPage();
     const problems = watch(page);
     await page.goto(`${APP}/c/three-wolves`);
-    await page.waitForSelector("text=You're joining Three Wolves Badminton Club");
+    await page.waitForSelector("text=Sign in to open Three Wolves Badminton Club in the app.");
     assert.deepEqual(await look(page), { primary: NAVY, look: "club", mode: "light", lang: "en" });
     assert.equal(await page.locator("h1").textContent(), "Three Wolves Badminton Club");
     assert.match(await page.locator("footer").textContent(), /on Luvallplay/);
@@ -1324,7 +1324,7 @@ describe("APP · settings: the account", () => {
       await a.context.close();
 
       const b = await signUp(second);
-      await b.page.getByRole("link", { name: "Cancel" }).click();
+      await b.page.getByRole("link", { name: "Not now" }).click();
       await b.page.waitForURL(`${APP}/home`);
       await b.page.getByRole("link", { name: "Add my name" }).click();
       await b.page.waitForURL(`${APP}/welcome`);
@@ -2478,14 +2478,22 @@ describe("APP · Family (Phase 3b: a guardian's children; journey J1, the guardi
       await page.goto(`${APP}/settings`);
       await page.getByRole("button", { name: "Club admin" }).click();
       await page.waitForURL(`${env.base}/admin`);
-      // Off: no menu entry, and the page isn't served.
-      assert.equal(await page.getByRole("link", { name: "Juniors", exact: true }).count(), 0);
+      // The menu is a drawer on a phone (hidden, so out of the accessibility tree, until opened): open it before looking.
+      const openMenu = async () => {
+        await page.locator('button[aria-controls="admin-sidebar"]').click();
+        await page.locator("#admin-sidebar").waitFor({ state: "visible" });
+      };
+      // Off: no menu entry, and the page isn't served. The menu is open and has its other entries, so "none" means something.
+      await openMenu();
+      assert.ok((await page.locator("#admin-sidebar").getByRole("link").count()) > 3, "the open menu lists the club's pages");
+      assert.equal(await page.locator("#admin-sidebar").getByRole("link", { name: "Juniors", exact: true }).count(), 0);
       assert.equal((await page.goto(`${env.base}/admin/juniors`)).status(), 404);
 
       await juniorsOn();
       await page.goto(`${env.base}/admin`);
-      // On: the menu has it (the menu can sit behind its drawer at this window size, so the page is opened by its address).
-      assert.equal(await page.getByRole("link", { name: "Juniors", exact: true }).first().getAttribute("href"), "/admin/juniors");
+      // On: the (opened) menu has it.
+      await openMenu();
+      assert.equal(await page.locator("#admin-sidebar").getByRole("link", { name: "Juniors", exact: true }).getAttribute("href"), "/admin/juniors");
       assert.equal((await page.goto(`${env.base}/admin/juniors`)).status(), 200);
       await page.getByRole("heading", { name: "Safety checks" }).waitFor();
       await page.getByText(/no current safety check\./).waitFor();
@@ -2770,6 +2778,99 @@ describe("APP · Vision", () => {
       assert.deepEqual(row.hits.map((h) => [h.player, h.rally]), [[0, 0], [3, 1]]);
       await db.query(`DELETE FROM wv_labels WHERE id = $1`, [row.id]);
       assert.deepEqual(problems.filter((p) => !/MEDIA_ERR|media|video|Failed to load resource/i.test(p)), []);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("APP41b · the microphone denied: the live tracker carries on with video only, says where to turn the microphone on, and the page is not blank", async () => {
+    // A phone (the live camera is offered on phones only: packages/vision isPhone), as the APP-DUO journeys open one.
+    const { context } = await signedIn(PEOPLE.member.email, {
+      userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+      hasTouch: true,
+      isMobile: true,
+    });
+    // The camera is a drawn canvas; the microphone says no, as a phone does when its setting is off.
+    await context.addInitScript(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 640;
+      canvas.height = 360;
+      const g = canvas.getContext("2d");
+      setInterval(() => {
+        g.fillStyle = "#1b5e3a";
+        g.fillRect(0, 0, 640, 360);
+      }, 40);
+      const video = canvas.captureStream(25);
+      const md = navigator.mediaDevices;
+      md.getUserMedia = async (c) => {
+        if (c?.audio) throw Object.assign(new Error("Permission denied"), { name: "NotAllowedError" });
+        return video;
+      };
+      md.enumerateDevices = async () => [{ kind: "videoinput", deviceId: "cam", label: "Back camera", groupId: "g", toJSON() {} }];
+      // The court the player marked last time, so the screen can go straight to tracking.
+      localStorage.setItem(
+        "tw-match-analyzer-court-v3",
+        JSON.stringify({
+          taps: [
+            { court: { x: 0, y: 0 }, image: { x: 80, y: 330 } },
+            { court: { x: 6.1, y: 0 }, image: { x: 560, y: 330 } },
+            { court: { x: 6.1, y: 13.4 }, image: { x: 430, y: 110 } },
+            { court: { x: 0, y: 13.4 }, image: { x: 210, y: 110 } },
+          ],
+          w: 640,
+          h: 360,
+          lens: "wide",
+        }),
+      );
+    });
+    const page = await context.newPage();
+    const problems = watch(page);
+    try {
+      await page.goto(`${APP}/vision/track`);
+      await page.getByTestId("mode-camera").click();
+      // The set-up step (lens, sound, positions) comes first; Continue opens the camera.
+      await page.getByRole("button", { name: "Continue", exact: true }).click();
+      await page.getByRole("button", { name: "Use last court" }).click();
+      await page.getByRole("button", { name: "Start tracking" }).click();
+      const note = page.getByTestId("mic-note");
+      await note.waitFor();
+      assert.match(await note.textContent(), /Microphone is off, so hits are judged from the video alone\. .*turn on the microphone for Luvallplay in Settings/);
+      assert.ok(await page.getByTestId("stage").isVisible(), "the stage is still there, not a blank page");
+      assert.deepEqual(problems.filter((p) => !/NotAllowedError|Permission denied|Failed to load resource|MEDIA_ERR|mediapipe|wasm|model/i.test(p)), []);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("APP41c · the camera denied: a plain 'turn it on in Settings' screen with Try again and a video instead, not a blank stage or a dead Continue", async () => {
+    // A phone, as in APP41b: the live camera is offered on phones only (packages/vision isPhone).
+    const { context } = await signedIn(PEOPLE.member.email, {
+      userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+      hasTouch: true,
+      isMobile: true,
+    });
+    await context.addInitScript(() => {
+      const md = navigator.mediaDevices;
+      md.getUserMedia = async () => {
+        throw Object.assign(new Error("Permission denied"), { name: "NotAllowedError" });
+      };
+      md.enumerateDevices = async () => [];
+    });
+    const page = await context.newPage();
+    const problems = watch(page);
+    try {
+      await page.goto(`${APP}/vision/track`);
+      await page.getByTestId("mode-camera").click();
+      // Listing the cameras is refused already, so the card shows at once, before any Continue.
+      const card = page.getByTestId("camera-problem");
+      await card.waitFor();
+      assert.equal(await card.getAttribute("data-problem"), "denied");
+      assert.match(await card.textContent(), /The camera is off/);
+      assert.match(await card.textContent(), /(turn on Camera|Allow the camera for this site)/);
+      assert.equal(await page.getByRole("button", { name: "Continue" }).count(), 0, "no Continue that can only fail again");
+      assert.ok(await page.getByTestId("camera-retry").isVisible());
+      assert.ok(await page.getByTestId("camera-use-video").isVisible());
+      assert.deepEqual(problems.filter((p) => !/NotAllowedError|Permission denied|Failed to load resource|MEDIA_ERR|mediapipe|wasm|model/i.test(p)), []);
     } finally {
       await context.close();
     }
@@ -4418,7 +4519,7 @@ describe("APP · the club feed (Social)", () => {
       // Tap one: the reason. Tap two: send (the details are optional).
       await sheet.getByRole("button", { name: "Spam or advertising" }).click();
       await sheet.getByRole("button", { name: "Send report" }).click();
-      await sheet.getByRole("status").filter({ hasText: "Thanks. A moderator will look at it within 24 hours." }).waitFor();
+      await sheet.getByRole("status").filter({ hasText: "Thanks. We aim to have a moderator look at it within 24 hours." }).waitFor();
       const reports = async () => (await db.query(`SELECT reason, queue, details_sealed FROM content_reports WHERE target_type = 'post' AND target_id = $1 AND reporter_id = $2`, [post.id, await idOf(PEOPLE.player.email)])).rows;
       assert.deepEqual(await reports(), [{ reason: "spam", queue: "club", details_sealed: null }]);
 
@@ -4428,7 +4529,7 @@ describe("APP · the club feed (Social)", () => {
       await page.getByRole("menuitem", { name: "Report" }).click();
       await sheet.getByRole("button", { name: "Spam or advertising" }).click();
       await sheet.getByRole("button", { name: "Send report" }).click();
-      await sheet.getByRole("status").filter({ hasText: "Thanks. A moderator will look at it within 24 hours." }).waitFor();
+      await sheet.getByRole("status").filter({ hasText: "Thanks. We aim to have a moderator look at it within 24 hours." }).waitFor();
       assert.equal(await sheet.getByRole("alert").count(), 0, "no error");
       assert.equal((await reports()).length, 1);
 
@@ -4776,7 +4877,7 @@ describe("APP · the club feed (Social)", () => {
       const sheet = page.getByRole("dialog", { name: "Report this post" });
       await sheet.getByRole("button", { name: "Spam or advertising" }).click();
       await sheet.getByRole("button", { name: "Send report" }).click();
-      await sheet.getByRole("status").filter({ hasText: "Thanks. A moderator will look at it within 24 hours." }).waitFor();
+      await sheet.getByRole("status").filter({ hasText: "Thanks. We aim to have a moderator look at it within 24 hours." }).waitFor();
       const demoId = (await db.query(`SELECT id FROM players WHERE email = $1 AND deleted_at IS NULL`, [DEMO])).rows[0].id;
       const reports = (await db.query(`SELECT reason, queue, club_id FROM content_reports WHERE reporter_id = $1`, [demoId])).rows;
       assert.deepEqual(reports, [{ reason: "spam", queue: "club", club_id: clubId }], "in the demo club's own queue");
@@ -4798,5 +4899,151 @@ describe("APP · the club feed (Social)", () => {
       await db.query(`DELETE FROM player_settings WHERE key = 'database_copy'`);
     }
     assert.equal((await db.query(`SELECT count(*)::int AS n FROM players WHERE email LIKE '%@review.example'`)).rows[0].n, 0);
+  });
+});
+
+describe("APP · report and block outside Social (store launch U7, Apple 1.2)", () => {
+  const act = async (token, body) => {
+    const r = await fetch(`${api}/clubs/three-wolves/arena`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const json = await r.json();
+    if (!r.ok) throw new Error(`${body.action}: ${r.status} ${json.error}`);
+    return json;
+  };
+  const pairUp = async (a, b) => {
+    const { code } = await act(a, { action: "pair_code" });
+    await act(b, { action: "pair_enter", code: code.code });
+    await act(a, { action: "pair_respond", accept: true });
+  };
+  const ARENA_READY = '[data-screen="nav_arena"][data-state="ready"]';
+  /** Cora and Adam put a challenge up with these words as its note; its id. */
+  const challengeWith = async (cora, adam, note) => {
+    await pairUp(cora, adam);
+    const posted = await act(cora, { action: "post", days: 3, note });
+    return posted.state.mine.find((c) => c.status === "open").id;
+  };
+
+  test("APP-R1 · reporting an Arena note takes two taps from its card's ···; it waits in Admin → Moderation, and Hide takes the note off the board", async () => {
+    const mia = await signedIn(PEOPLE.member.email);
+    const cora = await sessionToken(PEOPLE.coach.email);
+    const adam = await sessionToken(PEOPLE.admin.email);
+    const owner = await signedIn(PEOPLE.owner.email, { viewport: { width: 1200, height: 900 } });
+    let id = 0;
+    try {
+      const words = `Losers buy the shuttles ${Date.now()}`;
+      id = await challengeWith(cora, adam, words);
+
+      const page = await mia.context.newPage();
+      const problems = watch(page);
+      await page.goto(`${APP}/arena`);
+      await page.waitForSelector(ARENA_READY);
+      const card = page.locator(`#challenge-${id}`);
+      await card.getByText(words).waitFor();
+      await card.getByRole("button", { name: "More actions" }).click();
+      // Their note and their players; nothing of Mia's own.
+      const items = await page.getByRole("menuitem").allTextContents();
+      assert.ok(items.includes("Report this note"), items.join(" | "));
+      assert.ok(items.some((x) => /^Block Cora/.test(x)) && items.some((x) => /^Block Adam/.test(x)), items.join(" | "));
+      await page.getByRole("menuitem", { name: "Report this note" }).click();
+      const sheet = page.getByRole("dialog", { name: "Report this note" });
+      await sheet.getByRole("button", { name: "Bullying or harassment" }).click();
+      await sheet.getByLabel("Anything the moderator should know? (optional)").fill("Mean to beginners");
+      await sheet.getByRole("button", { name: "Send report" }).click();
+      await sheet.getByRole("status").waitFor();
+      await sheet.getByRole("button", { name: "Close" }).click();
+      const report = (await db.query(`SELECT id, queue, club_id FROM content_reports WHERE target_type = 'arena_note' AND target_id = $1 AND status = 'open'`, [id])).rows[0];
+      assert.ok(report, "the report was taken");
+      assert.equal(report.queue, "club", "Moderation is on for the club here: its own queue");
+
+      // The club's owner, on the website's admin (a fresh session, so no code screen).
+      await owner.context.addCookies([{ name: "tw_player", value: owner.token, url: env.base }]);
+      const admin = await owner.context.newPage();
+      admin.on("dialog", (d) => d.accept());
+      assert.equal((await admin.goto(`${env.base}/admin/moderation`)).status(), 200);
+      const row = admin.locator("tr", { hasText: words });
+      await row.waitFor();
+      assert.match(await row.innerText(), /Arena note/);
+      assert.ok((await row.innerHTML()).includes("Mean to beginners"), "the reporter's words, for the moderator");
+      assert.equal(await row.getByRole("button", { name: "Switch off in this club" }).count(), 0, "Social's switch-off isn't offered for an Arena note");
+      await row.getByRole("button", { name: "Hide" }).click();
+      await admin.getByText("Hidden from every feed.").waitFor();
+      assert.equal((await db.query(`SELECT note FROM arena_challenges WHERE id = $1`, [id])).rows[0].note, null);
+      assert.deepEqual(
+        (await db.query(`SELECT target_type, target_id::int AS target_id, action FROM moderation_actions WHERE report_id = $1`, [report.id])).rows,
+        [{ target_type: "arena_note", target_id: id, action: "hide" }],
+      );
+
+      // The board the app polls (every 5 s) is the Arena's world, cached for up to 3 s: the note goes at its next read.
+      await page.reload();
+      await page.waitForSelector(ARENA_READY);
+      await page.locator(`#challenge-${id}`).getByText(words).waitFor({ state: "detached", timeout: 15_000 });
+      await page.locator(`#challenge-${id}`).waitFor();
+      assert.deepEqual(problems, []);
+    } finally {
+      if (id) await act(cora, { action: "cancel", id }).catch(() => {});
+      await mia.context.close();
+      await owner.context.close();
+    }
+  });
+
+  test("APP-R2 · blocking a player from an Arena card hides their pair's note and name from you alone; their card offers Unblock, Settings lists them, and Unblock brings them back", async () => {
+    const mia = await signedIn(PEOPLE.member.email);
+    const pete = await sessionToken(PEOPLE.player.email);
+    const cora = await sessionToken(PEOPLE.coach.email);
+    const adam = await sessionToken(PEOPLE.admin.email);
+    let id = 0;
+    try {
+      const words = `Bring your A game ${Date.now()}`;
+      id = await challengeWith(cora, adam, words);
+      const coraId = (await db.query(`SELECT id FROM players WHERE email = $1`, [PEOPLE.coach.email])).rows[0].id;
+
+      const page = await mia.context.newPage();
+      const problems = watch(page);
+      await page.goto(`${APP}/arena`);
+      await page.waitForSelector(ARENA_READY);
+      const card = page.locator(`#challenge-${id}`);
+      await card.getByText(words).waitFor();
+      await card.getByRole("button", { name: "More actions" }).click();
+      await page.getByRole("menuitem", { name: /^Block Cora/ }).click();
+      const confirm = page.getByRole("dialog", { name: /^Block Cora/ });
+      await confirm.getByText("They aren't told.", { exact: false }).waitFor();
+      await confirm.getByRole("button", { name: "Block", exact: true }).click();
+      await page.getByRole("status").filter({ hasText: /^Cora .* is blocked\.$/ }).waitFor();
+      await card.getByText(words).waitFor({ state: "detached" });
+      assert.equal((await db.query(`SELECT count(*)::int AS n FROM player_blocks WHERE blocked_id = $1`, [coraId])).rows[0].n, 1);
+      // Only from Mia: Pete still sees it.
+      const state = await (await fetch(`${api}/clubs/three-wolves/arena`, { headers: { Authorization: `Bearer ${pete}` } })).json();
+      assert.equal(state.open.find((c) => c.id === id).note, words);
+
+      // Her card says so (and offers Unblock, when she is on the board to open it).
+      const card2 = await (await fetch(`${api}/clubs/three-wolves/players/${coraId}`, { headers: { Authorization: `Bearer ${mia.token}` } })).json();
+      assert.equal(card2.card.blocked, true);
+      await page.goto(`${APP}/leaderboard`);
+      await page.waitForSelector('[data-screen="nav_leaderboard"][data-state="ready"]');
+      const rowOf = page.locator(".board-row", { hasText: card2.card.name }).first();
+      if (await rowOf.count()) {
+        await rowOf.getByRole("button").click();
+        const dialog = page.getByRole("dialog", { name: card2.card.name });
+        await dialog.getByRole("button", { name: "More actions" }).click();
+        await page.getByRole("menuitem", { name: `Unblock ${card2.card.name}` }).waitFor();
+        await page.keyboard.press("Escape");
+        await page.keyboard.press("Escape");
+      }
+      // Settings lists her, whoever can't be found on the board, and lifts it.
+      await page.goto(`${APP}/profile`);
+      const blockedCard = page.locator("#club-blocks");
+      await blockedCard.getByRole("heading", { name: /^Players you blocked in / }).waitFor();
+      await blockedCard.getByText(card2.card.name).waitFor();
+      await blockedCard.getByRole("button", { name: `Unblock ${card2.card.name}` }).click();
+      await blockedCard.getByRole("status").filter({ hasText: `${card2.card.name} is unblocked.` }).waitFor();
+      assert.equal((await db.query(`SELECT count(*)::int AS n FROM player_blocks WHERE blocked_id = $1`, [coraId])).rows[0].n, 0);
+      await page.goto(`${APP}/arena`);
+      await page.waitForSelector(ARENA_READY);
+      await page.locator(`#challenge-${id}`).getByText(words).waitFor();
+      assert.deepEqual(problems, []);
+    } finally {
+      if (id) await act(cora, { action: "cancel", id }).catch(() => {});
+      await db.query(`DELETE FROM player_blocks`);
+      await mia.context.close();
+    }
   });
 });

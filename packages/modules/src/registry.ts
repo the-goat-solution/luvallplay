@@ -39,6 +39,7 @@ export const playDays = defineModule({
     { id: "headcount-alerts", schedule: "0 18 * * *", path: "/api/cron/headcount-alerts" },
     { id: "send-roster", schedule: "0 3 * * *", path: "/api/cron/send-roster" },
     { id: "roster-attendance", schedule: "5 19 * * *", path: "/api/cron/roster-attendance" },
+    { id: "housekeeping", schedule: "30 19 * * *", path: "/api/cron/housekeeping" },
   ],
   emails: ["headcount-alert", "play-day-roster"],
   webhooks: ["attendance.recorded"],
@@ -108,6 +109,7 @@ export const settings = defineModule({
       // Today's "Pricing & settings" page; the plans part moves to Memberships with the theming/settings work.
       { group: "Money", href: "/admin/settings", label: "Pricing & settings", order: 50 },
       { group: "Club", href: "/admin/people/admins", label: "Admins", order: 20 },
+      { group: "Club", href: "/admin/audit", label: "Audit log", order: 25 },
     ],
   },
 });
@@ -450,14 +452,14 @@ export type ModuleId = (typeof MODULES)[number]["id"];
 
 /**
  * Admin pages that aren't club features: they move to the Luvallplay platform
- * console, which only platform admins see (§6.2.3).
+ * console, which only platform admins see (§6.2.3). They sit in the "Platform" menu group.
  */
 export const PLATFORM_CONSOLE_PAGES: readonly AdminNavItem[] = [
-  { group: "Club", href: "/admin/platform/admins", label: "Platform staff", order: 30 },
-  { group: "Club", href: "/admin/setup", label: "System check", order: 40, match: ["/admin/device-check"] },
+  { group: "Platform", href: "/admin/platform/admins", label: "Platform staff", order: 30 },
+  { group: "Platform", href: "/admin/setup", label: "System check", order: 40, match: ["/admin/device-check"] },
   // Moderation's platform queue (serious and overdue reports, every club). Left out of the menu while
   // Moderation can't be on for any club (apps/web/lib/moderation/menu.ts).
-  { group: "Club", href: "/admin/platform/moderation", label: "Moderation (all clubs)", order: 50 },
+  { group: "Platform", href: "/admin/platform/moderation", label: "Moderation (all clubs)", order: 50 },
 ];
 
 /** Three Wolves: online payments, and every module it uses today switched on (not the hidden ones: Juniors stays off). */

@@ -196,6 +196,12 @@ export interface Subscriptions {
   clearScheduledChange(subscription: Subscription): Promise<void>;
   /** Makes the next renewal free, once. `alreadyQueued`: one was already waiting, nothing changed. */
   skipNextCharge(id: string): Promise<{ alreadyQueued: boolean }>;
+  /**
+   * Read-only: the provider's own hosted page for the subscription's latest
+   * OPEN invoice. `url` is null when there is none (paid, void). `mismatch`:
+   * there is one, but it isn't the subscription's own customer's, so it isn't shown.
+   */
+  openInvoiceUrl(input: { subscriptionId: string }): Promise<{ url: string | null; mismatch: boolean }>;
   /** Pushes the next charge out by `days`; the price afterwards is unchanged. Returns the new date. */
   postponeNextCharge(id: string, days: number): Promise<number>;
 }

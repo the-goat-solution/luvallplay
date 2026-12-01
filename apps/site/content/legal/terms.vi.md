@@ -1,7 +1,7 @@
 ---
 title: "Điều khoản sử dụng trang web"
 summary: "Điều khoản viết dễ hiểu cho việc sử dụng trang web Luvallplay. Điều khoản cho các ứng dụng sẽ được công bố riêng."
-updated: 2026-11-30
+updated: 2026-12-01
 ---
 
 Đây là thông báo viết bằng ngôn ngữ dễ hiểu, dành cho trang web. Điều khoản và chính sách quyền riêng tư riêng cho các ứng dụng Luvallplay sẽ được công bố trước khi các câu lạc bộ đi vào hoạt động.
@@ -82,7 +82,7 @@ Các điều khoản này được điều chỉnh theo pháp luật New Zealand
 
 Các điều khoản này chỉ nói về trang web. Điều khoản dành cho CLB và cho người chơi dùng các ứng dụng Luvallplay sẽ được công bố riêng, trước khi các CLB đi vào hoạt động. Nếu bạn vào danh sách chờ, bạn sẽ có dịp đọc chúng trước khi CLB của bạn bắt đầu.
 
-Một phần của ứng dụng đã có quy tắc riêng: bảng tin câu lạc bộ, nơi người chơi trưởng thành chia sẻ kết quả trận đấu và bài viết ngắn. Trước khi tham gia, mỗi người chơi xác nhận mình từ 18 tuổi trở lên và đồng ý với quy tắc cộng đồng (phiên bản 2026-12). Ở đó không chấp nhận nội dung phản cảm hay hành vi lăng mạ: không bắt nạt, thù ghét, nội dung tình dục, bạo lực, bất cứ điều gì gây nguy hiểm cho trẻ em, thư rác hay lừa đảo. Ai cũng có thể báo cáo một bài viết, bình luận hay trang cá nhân và chặn một người, và người kiểm duyệt xử lý báo cáo trong vòng 24 giờ, hoặc 12 giờ với báo cáo nghiêm trọng. Quy tắc được hiển thị trong ứng dụng, và [tiêu chuẩn an toàn trẻ em](/safety/child-safety) của chúng tôi nói cách chúng tôi xử lý các vấn đề an toàn trẻ em.
+Một phần của ứng dụng đã có quy tắc riêng: bảng tin câu lạc bộ, nơi người chơi trưởng thành chia sẻ kết quả trận đấu và bài viết ngắn. Trước khi tham gia, mỗi người chơi xác nhận mình từ 18 tuổi trở lên và đồng ý với quy tắc cộng đồng (phiên bản 2026-12). Ở đó không chấp nhận nội dung phản cảm hay hành vi lăng mạ: không bắt nạt, thù ghét, nội dung tình dục, bạo lực, bất cứ điều gì gây nguy hiểm cho trẻ em, thư rác hay lừa đảo. Ai cũng có thể báo cáo một bài viết, bình luận hay trang cá nhân và chặn một người, và người kiểm duyệt cố gắng xử lý báo cáo trong vòng 24 giờ, hoặc 12 giờ với báo cáo nghiêm trọng (vào cuối tuần và ngày lễ, việc này có thể lâu hơn). Quy tắc được hiển thị trong ứng dụng, và [tiêu chuẩn an toàn trẻ em](/safety/child-safety) của chúng tôi nói cách chúng tôi xử lý các vấn đề an toàn trẻ em.
 
 ## Thay đổi đối với các điều khoản này
 

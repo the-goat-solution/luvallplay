@@ -674,6 +674,10 @@ const SESSION_ENDPOINTS = [
   ["POST", "/clubs/{club}/messages"],
   ["GET", "/clubs/{club}/messages/{id}"],
   ["POST", "/clubs/{club}/messages/{id}"],
+  ["GET", "/clubs/{club}/blocks"],
+  ["PUT", "/clubs/{club}/blocks/{id}"],
+  ["DELETE", "/clubs/{club}/blocks/{id}"],
+  ["POST", "/clubs/{club}/reports"],
   ["GET", "/account/profile"],
   ["POST", "/account/details"],
   ["POST", "/account/language"],
@@ -1538,7 +1542,7 @@ describe("API · the players' app API", () => {
       if (someone) {
         const card = await appApi("GET", `/clubs/${CLUB}/players/${someone.playerId}`, { token: mia.token });
         assert.equal(card.status, 200);
-        assert.deepEqual(Object.keys(card.json.card).sort(), ["avatarUrl", "form", "id", "initials", "isMe", "name", "openChallengeId", "partner", "rankIndex", "seat", "tarnishing", "wp90", "wpTotal"]);
+        assert.deepEqual(Object.keys(card.json.card).sort(), ["avatarUrl", "blocked", "blockedInSocial", "form", "id", "initials", "isMe", "name", "openChallengeId", "partner", "rankIndex", "seat", "tarnishing", "wp90", "wpTotal"]);
       }
       assert.equal((await appApi("GET", `/clubs/${CLUB}/players/${hanaId}`, { token: mia.token })).status, 404);
       const own = await appApi("GET", `/clubs/${CLUB}/players/${hanaId}`, { token: hana.token });
@@ -2280,7 +2284,7 @@ describe("S · modules", () => {
         for (const dep of [...neededBy(id), id]) await set(dep, false);
         for (const [prefix, status, body] of await routes(id)) {
           assert.equal(status, 404, `${id} off: ${prefix} is still served`);
-          assert.ok(prefix.startsWith("/api/") ? body === '{"error":"not_found"}' : body.includes("This page isn't available."), `${id} off: ${prefix} isn't stopped by the switch (${body.slice(0, 80)})`);
+          assert.ok(prefix.startsWith("/api/") ? body === '{"error":"not_found"}' : body.includes("This page isn't available.") || (prefix.startsWith("/admin") && body.includes("Page not found")), `${id} off: ${prefix} isn't stopped by the switch (${body.slice(0, 80)})`);
         }
         for (const [eid, status, code] of await endpoints(id)) assert.deepEqual([status, code], [404, "module_off"], `${id} off: ${eid}`);
         const menuOff = await adminMenu();

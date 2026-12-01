@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { parseBody } from "@/lib/zod3-issues";
 import { getAvailableSpots, isRegistrationLocked } from "@/lib/db";
 import { isSessionDatePaused } from "@/lib/day-requests";
 import { getWeekdayForDate } from "@/lib/dates";
@@ -29,7 +30,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const body = bodySchema.parse(await request.json());
+    const body = parseBody(bodySchema, await request.json());
     // Casual play stays bookable without an account. A signed-in player
     // books under their account email and skips the bot check.
     const player = process.env.POSTGRES_URL ? await getPlayerFromRequest(request).catch(() => null) : null;

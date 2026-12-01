@@ -10,6 +10,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { platformOf, PUSH_FILES } from "./push-file.mjs";
+import { appDsn } from "./sentry-dsn.mjs";
 
 const apiBase = (process.env.NATIVE_API_BASE ?? "").replace(/\/+$/, "");
 if (!/^https:\/\/[^\s/]+$/.test(apiBase)) {
@@ -27,6 +28,20 @@ for (const host of apiHosts) {
 }
 const testBuild = process.env.NATIVE_TEST_BUILD === "1";
 if (testBuild) console.log(`Test build: API ${apiBase}${apiHosts.length ? ` and ${apiHosts.join(", ")}` : ""}, with the TEST ribbon.`);
+// A one-off test-crash build (the workflows' test_crash option, NATIVE_TEST_CRASH=1): the app gets "Send a test
+// crash" in Settings → About. Always passed explicitly (empty otherwise), so nothing in the environment or a .env
+// file can turn it on by accident; `release:check --built-web` checks the result (scripts/test-crash.mjs).
+const testCrash = process.env.NATIVE_TEST_CRASH === "1";
+if (testCrash) console.log("TEST-CRASH BUILD: Settings → About has \"Send a test crash\". Never submit this build.");
+// Crash reports (SENTRY_DSN_APP, a repository variable): no DSN, no Sentry in the app.
+let sentryDsn = "";
+try {
+  sentryDsn = appDsn(process.env);
+} catch (error) {
+  console.error(error.message);
+  process.exit(1);
+}
+console.log(sentryDsn ? "Crash reports: on (SENTRY_DSN_APP set)." : "Crash reports: off (no SENTRY_DSN_APP).");
 const appDir = path.resolve(import.meta.dirname, "..", "..", "app");
 const out = path.resolve(import.meta.dirname, "..", "www");
 // Push notifications are in the build only when the Firebase project's file for
@@ -45,6 +60,6 @@ console.log(push ? `Push notifications: on (${path.basename(pushFile)} found for
 const build = spawnSync("npx", ["vite", "build", "--outDir", out, "--emptyOutDir"], {
   cwd: appDir,
   stdio: "inherit",
-  env: { ...process.env, VITE_API_BASE: apiBase, VITE_API_HOSTS: apiHosts.join(","), VITE_TEST_BUILD: testBuild ? "1" : "", VITE_PUSH: push ? "1" : "" },
+  env: { ...process.env, VITE_API_BASE: apiBase, VITE_API_HOSTS: apiHosts.join(","), VITE_TEST_BUILD: testBuild ? "1" : "", VITE_TEST_CRASH: testCrash ? "1" : "",VITE_PUSH: push ? "1" : "", VITE_SENTRY_DSN: sentryDsn },
 });
 process.exit(build.status ?? 1);

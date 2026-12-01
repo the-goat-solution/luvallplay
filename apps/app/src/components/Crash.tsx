@@ -6,7 +6,9 @@
 // with may be gone from the server. The router reloads the page once for
 // that by itself; if the file still can't be fetched, this screen shows, and
 // "Try again" reloads (asking for the same file again can't work).
+import { useEffect } from "react";
 import { useRouter, type ErrorComponentProps } from "@tanstack/react-router";
+import { reportCrash } from "../lib/crash/index.ts";
 import { useT } from "../hooks.tsx";
 
 /** A screen's code file couldn't be fetched (each browser's own wording). */
@@ -18,6 +20,10 @@ export function isChunkError(error: unknown): boolean {
 export function Crash({ error, reset }: ErrorComponentProps) {
   const t = useT();
   const router = useRouter();
+  // The failure goes to crash reports (a missing code file after an update is not a crash: it reloads).
+  useEffect(() => {
+    if (!isChunkError(error)) reportCrash(error);
+  }, [error]);
   return (
     <div className="crash" data-testid="crash">
       <div className="card stack" role="alert">

@@ -2,6 +2,7 @@
 // the website. Managing or joining opens the Membership screen (/membership).
 // On Home the way in is one line in the status card (JoinLine); the plans
 // themselves are on /membership.
+import { standingKind } from "./standing.ts";
 import type { Me } from "./data.ts";
 import { dayLabel, money } from "../../lib/format.ts";
 import { Link } from "@tanstack/react-router";
@@ -24,10 +25,11 @@ export function MembershipCard({ m }: { m: Membership }) {
   const { t, locale } = usePlace();
   const id = useId();
   const enter = useEnterClub();
+  const kind = standingKind(m);
   const when =
-    m.status === "upcoming"
+    kind === "starts"
       ? t("mem_starts_on", { date: dayLabel(m.periodStart, locale) })
-      : m.autoRenews
+      : kind === "renews"
         ? dayLabel(m.periodEnd, locale)
         : t("mem_ends_on", { date: dayLabel(m.periodEnd, locale) });
   return (
@@ -36,9 +38,9 @@ export function MembershipCard({ m }: { m: Membership }) {
       <div className="card-head">
         <div className="stack-tight">
           <h2 className="title" id={id}>{t("mem_plan_line", { plan: planName(t, m.plan), day: daysName(t, m.day) })}</h2>
-          {(!m.autoRenews || m.method === "cash" || m.method === "bank_transfer") && (
+          {(kind === "past_due" || !m.autoRenews || m.method === "cash" || m.method === "bank_transfer") && (
             <p className="muted small">
-              {m.autoRenews ? "" : t("mem_one_time")}
+              {kind === "past_due" ? t("mem_past_due_note") : m.autoRenews ? "" : t("mem_one_time")}
               {m.method === "cash" ? `${m.autoRenews ? "" : " · "}${t("mem_cash")}` : m.method === "bank_transfer" ? `${m.autoRenews ? "" : " · "}${t("mem_bank_transfer")}` : ""}
             </p>
           )}
@@ -50,10 +52,10 @@ export function MembershipCard({ m }: { m: Membership }) {
           <dt>{t("mem_days_left")}</dt>
           <dd className="stat-value">{m.daysLeft}</dd>
         </div>
-        <div className="stat">
-          <dt>{m.autoRenews && m.status !== "upcoming" ? t("mem_renews") : t("mem_period", { start: dayLabel(m.periodStart, locale), end: dayLabel(m.periodEnd, locale) })}</dt>
+        {kind !== "past_due" && <div className="stat">
+          <dt>{kind === "renews" ? t("mem_renews") : t("mem_period", { start: dayLabel(m.periodStart, locale), end: dayLabel(m.periodEnd, locale) })}</dt>
           <dd className="stat-when">{when}</dd>
-        </div>
+        </div>}
       </dl>
       {m.next && <p className="muted small icon-line"><Icon name="check" size={16} />{t("mem_continuation", { plan: planName(t, m.next.plan), date: dayLabel(m.next.periodStart, locale, true) })}</p>}
       <div><Link to="/membership" className="button" onClick={enter}>{t("me_manage")}</Link></div>

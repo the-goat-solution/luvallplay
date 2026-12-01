@@ -40,4 +40,4 @@ export const newWebhookRequest = z.object({
   events: z.array(webhookEvent).min(1).optional(),
 });
 export const newWebhookResponse = z.object({ secret: z.string(), endpoint: webhookSchema });
-export const integrationParams = z.object({ id: z.coerce.number().int().positive().max(2147483647) });
+export const integrationParams = z.object({ id: z.coerce.number<number>().int().positive().max(2147483647) });

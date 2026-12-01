@@ -1,0 +1,237 @@
+# Fixed, reviewed operations on the PRODUCTION database, started by hand from
+# the Actions tab ("Run workflow"); never on a push. There is no free-text SQL:
+# each operation is a fixed statement in apps/web/scripts/db/ops.mjs (with tests).
+#
+# - check: read only (it ignores apply). Prints the tenants, the social and
+#   moderation switches per tenant, the three-wolves pricing plans, the connected
+#   role, the SECURITY DEFINER functions in public and whether their owners bypass
+#   row-level security, whether backup_ro exists and is set up right, and the
+#   migration list.
+# - social-on / social-off: switch the social and moderation modules on / off for
+#   the club with slug three-wolves only (the SQL of docs/rehearsals/2026-12-social-switch-on.md).
+#   Prints the rows before and after. The Vercel SOCIAL_PILOT_TENANTS setting is not part of this.
+# - backup-role: creates the backup_ro login (runbook 13.5) with a password made in
+#   the job. The connection string for the BACKUP_DATABASE_URL secret is encrypted
+#   to the owner's age PUBLIC key (input age_recipient) and uploaded as a workflow
+#   artifact that is deleted after 1 day. Only the owner's private key opens it;
+#   the job summary says the two commands that decrypt it into the secret.
+#
+# - apply off (default): a dry run. It prints the SQL it would run and, where
+#   useful, the rows it would touch, and changes nothing.
+# - apply on: only when confirm is exactly the operation's name (e.g. social-on).
+#
+# Needs: the repository secret PRODUCTION_DATABASE_URL (production's DIRECT, not
+# pooled, connection string). It is given only to the steps that run on
+# production, as POSTGRES_URL. Neither it, nor the backup password, nor the new
+# connection string is printed. Its own concurrency group; with apply on it also
+# refuses to start while a production migration run is in progress or queued.
+#
+# Runs only from main or claude/pensive-dirac-j0r4ll (the first step fails otherwise).
+name: Production database operations
+run-name: Production database operations (${{ inputs.operation }}, ${{ inputs.operation == 'check' && 'read only' || (inputs.apply && 'apply' || 'dry run') }})
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: "What to do (check is read only)"
+        type: choice
+        required: true
+        options:
+          - check
+          - social-on
+          - social-off
+          - backup-role
+      apply:
+        description: "Change production (off means a dry run; check ignores it)"
+        type: boolean
+        default: false
+      confirm:
+        description: "With apply on: type the operation's name again (e.g. social-on)"
+        type: string
+        default: ""
+      age_recipient:
+        description: "backup-role only: your age PUBLIC key (age1...), to encrypt the new connection string to"
+        type: string
+        default: ""
+
+concurrency:
+  group: production-database-ops
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  # Only to ask whether a production migration run is in progress (gh run list).
+  actions: read
+
+defaults:
+  run:
+    # bash -eo pipefail: a failing command on the left of a pipe fails the step.
+    shell: bash
+
+jobs:
+  ops:
+    name: Operation
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      OPERATION: ${{ inputs.operation }}
+      APPLY: ${{ inputs.apply }}
+      CONFIRM: ${{ inputs.confirm }}
+      WORK: ${{ github.workspace }}/ops-work
+    steps:
+      - name: Allowed branch
+        # Reviewed branches only: this touches production. A failing step, not a silent skip.
+        if: ${{ !(github.ref == 'refs/heads/main' || github.ref == 'refs/heads/claude/pensive-dirac-j0r4ll') }}
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          echo "::error title=Branch::$REF is not an allowed branch. Run this workflow from main or claude/pensive-dirac-j0r4ll (the reviewed branches). Nothing was run."
+          exit 1
+
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Inputs and secrets are there
+        env:
+          PRODUCTION_URL_PRESENT: ${{ secrets.PRODUCTION_DATABASE_URL != '' }}
+          AGE_RECIPIENT: ${{ inputs.age_recipient }}
+        run: |
+          set -euo pipefail
+          if [ "$PRODUCTION_URL_PRESENT" != "true" ]; then
+            echo "::error title=PRODUCTION_DATABASE_URL::Add the repository secret PRODUCTION_DATABASE_URL (production's direct connection string)."
+            exit 1
+          fi
+          if [ "$OPERATION" != "check" ] && [ "$APPLY" = "true" ] && [ "$CONFIRM" != "$OPERATION" ]; then
+            echo "::error title=confirm::apply is on, so confirm must be exactly: $OPERATION. Nothing was run."
+            exit 1
+          fi
+          if [ "$OPERATION" = "backup-role" ] && [ "$APPLY" = "true" ]; then
+            if ! [[ "$AGE_RECIPIENT" =~ ^age1[a-z0-9]{58}$ ]]; then
+              echo "::error title=age_recipient::age_recipient must be your age PUBLIC key (age1 followed by 58 letters and digits). Never paste a private key. Nothing was run."
+              exit 1
+            fi
+          fi
+          mkdir -p "$WORK"
+          mode="dry run (production is not changed)"
+          if [ "$OPERATION" = "check" ]; then mode="read only"; fi
+          if [ "$OPERATION" != "check" ] && [ "$APPLY" = "true" ]; then mode="APPLY (production changes)"; fi
+          {
+            echo "## Production database operations: $OPERATION"
+            echo ""
+            echo "- Mode: $mode"
+            echo "- Run: ${GITHUB_RUN_ID}, attempt ${GITHUB_RUN_ATTEMPT}, ref \`${GITHUB_REF_NAME}\`, started by \`${GITHUB_ACTOR}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: No production migration is running
+        if: ${{ inputs.operation != 'check' && inputs.apply }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for status in in_progress queued; do
+            n="$(gh run list -R "$GITHUB_REPOSITORY" --workflow db-migrate-production.yml --status "$status" --json databaseId --jq length)"
+            if [ "$n" != "0" ]; then
+              echo "::error title=Migration::A Production database migration run is $status. Wait for it to finish, then run this again. Nothing was run."
+              exit 1
+            fi
+          done
+
+      - name: Age works with this recipient (before any production change)
+        if: ${{ inputs.operation == 'backup-role' && inputs.apply && inputs.confirm == 'backup-role' }}
+        env:
+          AGE_RECIPIENT: ${{ inputs.age_recipient }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq && sudo apt-get install -y -qq age > /dev/null
+          printf test | age -r "$AGE_RECIPIENT" > /dev/null
+          echo "- age is installed and the recipient key works" >> "$GITHUB_STEP_SUMMARY"
+
+      - id: operation
+        name: Operation on production
+        working-directory: apps/web
+        env:
+          POSTGRES_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          flags=()
+          if [ "$APPLY" = "true" ]; then flags+=(--apply --confirm "$CONFIRM"); fi
+          if [ "$OPERATION" = "backup-role" ] && [ "$APPLY" = "true" ]; then
+            # Made here, masked at once, handed to the script through its environment only.
+            BACKUP_ROLE_PASSWORD="$(openssl rand -hex 24)"
+            echo "::add-mask::$BACKUP_ROLE_PASSWORD"
+            export BACKUP_ROLE_PASSWORD
+            mkdir -p "$WORK/url"
+            chmod 700 "$WORK/url"
+            export BACKUP_URL_FILE="$WORK/url/backup-database-url"
+          fi
+          code=0
+          node scripts/db/ops.mjs "$OPERATION" "${flags[@]}" > "$WORK/out.txt" 2>&1 || code=$?
+          cat "$WORK/out.txt"
+          {
+            echo ""
+            echo '```'
+            cat "$WORK/out.txt"
+            echo '```'
+            if [ "$code" != 0 ]; then echo "- **FAILED** (exit $code). Read the log above; each change runs in one transaction, so a failed one changed nothing."; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$code" = 0 ] && [ -f "$WORK/url/backup-database-url" ]; then echo "url_written=true" >> "$GITHUB_OUTPUT"; fi
+          exit "$code"
+
+      - name: Migrations on production (check only)
+        if: ${{ inputs.operation == 'check' }}
+        working-directory: apps/web
+        env:
+          POSTGRES_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          node scripts/db/migrate.mjs --status | tee "$WORK/status.txt"
+          {
+            echo ""
+            echo "### Migrations"
+            echo '```'
+            cat "$WORK/status.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Encrypt the backup connection string to the owner's age key
+        if: ${{ steps.operation.outputs.url_written == 'true' }}
+        env:
+          AGE_RECIPIENT: ${{ inputs.age_recipient }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$WORK/out"
+          age -r "$AGE_RECIPIENT" -o "$WORK/out/backup-database-url.age" "$WORK/url/backup-database-url"
+          rm -f "$WORK/url/backup-database-url"
+          head -c 21 "$WORK/out/backup-database-url.age" | grep -q '^age-encryption.org/v1' || { echo "::error title=age::The output is not an age file."; exit 1; }
+          {
+            echo ""
+            echo "### The new backup connection string (encrypted)"
+            echo "It is in this run's artifact \`backup-database-url-${GITHUB_RUN_ID}\`, encrypted to your age public key, and the artifact is deleted after 1 day. Only your private key opens it. On your Mac, with the key file from the password manager:"
+            echo '```'
+            echo "gh run download ${GITHUB_RUN_ID} -R ${GITHUB_REPOSITORY} -n backup-database-url-${GITHUB_RUN_ID} -D /tmp/backup-url"
+            echo "age -d -i luvallplay-backup-key.txt /tmp/backup-url/backup-database-url.age | gh secret set BACKUP_DATABASE_URL -R ${GITHUB_REPOSITORY}"
+            echo '```'
+            echo "Then delete \`/tmp/backup-url\`. The second command pipes the plain text straight into the secret; it never lands in a file."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the encrypted file (kept 1 day)
+        if: ${{ steps.operation.outputs.url_written == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: backup-database-url-${{ github.run_id }}
+          path: ${{ github.workspace }}/ops-work/out/backup-database-url.age
+          retention-days: 1
+          if-no-files-found: error
+
+      - name: Remove the plain text
+        if: ${{ always() }}
+        run: |
+          set -euo pipefail
+          rm -rf "$WORK/url"

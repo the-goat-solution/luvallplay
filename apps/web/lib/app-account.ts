@@ -1,6 +1,7 @@
 // The players' app's account settings (/api/v1/app/account/...): the same
 // changes the website's Settings page makes, from the same functions.
 import { revalidateTag } from "next/cache";
+import { finishAccountData, forgetAccountData, forgetAvatar } from "./account-data";
 import { audit, db as adminDb } from "./admin-access";
 import { createHandoff, getAccess, hasAdminAccess, isLastOwner, isStepUpFresh } from "./admin-roles";
 import { endPlayerArena } from "./arena-db";
@@ -14,6 +15,7 @@ import { EVENTS, createApiToken, createWebhookEndpoint, isAllowedWebhookUrl, lis
 import { deletePublicBlobs } from "./public-blob";
 import { errorLabel, forgetSocial } from "./social/data-rights";
 import { publicStorage } from "./storage";
+import { runAsClub } from "./tenant-context";
 import { countUpload } from "./usage-hooks";
 
 const MAX_BYTES = 2 * 1024 * 1024;
@@ -79,10 +81,15 @@ export async function adminHandoff(session: AppSession, requestUrl: string): Pro
  * Deleting the account, as the website's /api/profile/delete: the club keeps
  * an owner, the arena and the picture go, every session ends, the admins hear.
  *
- * Their Social data goes first (lib/social/data-rights.ts), and if that
- * fails nothing else is done: `500 delete_failed`, the account as it was and
- * still signed in, so the person can try again. Nobody is signed out with
- * their posts still online.
+ * Their Social data goes first (lib/social/data-rights.ts), then what the
+ * account left in every club and in the account's own tables
+ * (lib/account-data.ts). If either fails nothing else is done:
+ * `500 delete_failed`, the account row as it was and still signed in, so the
+ * person can try again. Nobody is signed out with their posts still online.
+ * Both run once more at the end, for anything written while the account was
+ * going (the final pass also removes the notification choices). A profile
+ * picture a child-safety report or another account refers to stays in the
+ * store (the account loses it).
  */
 export async function deleteAccount(player: AppSession["player"]): Promise<{ ok: true } | { ok: false; status: 409; code: "last_owner" } | { ok: false; status: 500; code: "delete_failed" }> {
   if (await isLastOwner(adminDb, player.id)) return { ok: false, status: 409, code: "last_owner" };
@@ -93,13 +100,23 @@ export async function deleteAccount(player: AppSession["player"]): Promise<{ ok:
     console.error(`[app-api] account not deleted: its Social data couldn't be removed: ${errorLabel(err)}`);
     return { ok: false, status: 500, code: "delete_failed" };
   }
+  try {
+    await forgetAccountData(sql, player, { asClub: runAsClub });
+  } catch (err) {
+    console.error(`[app-api] account not deleted: its data couldn't be removed: ${errorLabel(err)}`);
+    return { ok: false, status: 500, code: "delete_failed" };
+  }
   await endPlayerArena(player.id).catch((err) => console.error("[app-api] arena cleanup failed:", err));
-  await deletePublicBlobs([await setPlayerAvatar(player.id, null).catch(() => null)]);
+  // Its file too, unless a child-safety report or another account refers to it; one the store can't remove is recorded for the retry.
+  await forgetAvatar(sql, player.id, await setPlayerAvatar(player.id, null).catch(() => null));
   await deletePlayerAccount(player.id);
   // Once more, now that no request of theirs can sign in: anything sent while the account was going.
   await forgetSocial(sql, player.id, { carry: false }).catch((err) => console.error(`[app-api] second Social sweep failed: ${errorLabel(err)}`));
   await forgetPushDevices(player.id, { all: true });
   await forgetAppleSignIn(player.id);
+  // Last, the final pass: also the event forgetAppleSignIn records, and the notification choices (only now the account row is scrubbed).
+  // Never throws; a failure is logged as needing action (lib/account-data.ts).
+  await finishAccountData(sql, player, { asClub: runAsClub });
   refreshLeaderboard();
   await sendAdminAlertEmail({
     subject: `Account deleted: ${player.email}`,

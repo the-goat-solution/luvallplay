@@ -23,7 +23,9 @@ export function StripeSyncButton() {
     try {
       const res = await fetch("/api/admin/stripe-sync", { method: "POST" });
       if (res.status === 401) {
-        window.location.assign(new URL(`/login?stepup=1&next=${encodeURIComponent(window.location.pathname)}`, window.location.origin));
+        // "step_up": the sync needs a code entered in the last five minutes (H8).
+        const kind = ((await res.json().catch(() => null)) as { scope?: string } | null)?.scope === "action" ? "action" : "1";
+        window.location.assign(new URL(`/login?stepup=${kind}&next=${encodeURIComponent(window.location.pathname)}`, window.location.origin));
         return;
       }
       const data = await res.json().catch(() => null);

@@ -67,6 +67,7 @@ export const ROUTE_OWNERS: readonly (readonly [prefix: string, owner: RouteOwner
   ["/api/cron/headcount-alerts", "core"],
   ["/api/cron/send-roster", "core"],
   ["/api/cron/roster-attendance", "core"],
+  ["/api/cron/housekeeping", "core"],
   // One endpoint for every kind of payment; each handler checks its own module.
   ["/api/stripe-webhook", "core"],
   // ── API: platform ───────────────────────────────────────────────────────

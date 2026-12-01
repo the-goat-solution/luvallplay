@@ -101,8 +101,13 @@ test("the child-safety standards page says what Play asks for, in both languages
   assert.ok(doc, "content/legal/child-safety.{en,vi}.md");
   assert.equal(legalPath("child-safety"), "/safety/child-safety");
   const says: Record<"en" | "vi", RegExp[]> = {
-    en: [/child sexual abuse/i, /18 or older/i, /\bReport\b/, /\{\{safetyEmail\}\}/],
-    vi: [/xâm hại tình dục trẻ em/i, /18 tuổi/i, /Báo cáo/, /\{\{safetyEmail\}\}/],
+    // The response times are the code's deadlines (REPORT_DUE_HOURS: 12 for serious reports, 24 for
+    // the rest), and the reason to pick is the app's own label (packages/i18n social.ts, reason_child_safety).
+    // A suspension follows a new account only through the email or phone it shares (keyed
+    // fingerprints, CONTACT_INDEX_KEYS): the page says so, not "signs up again" alone.
+    // The times are a goal, not a guarantee (owner, 1 Dec 2026: no guaranteed weekend cover).
+    en: [/child sexual abuse/i, /18 or older/i, /\bReport\b/, /\{\{safetyEmail\}\}/, /within 12 hours/, /within 24 hours/, /We aim to/, /weekends and on public holidays/, /"A child's safety"/, /signs up again with the same email address or phone number/],
+    vi: [/xâm hại tình dục trẻ em/i, /18 tuổi/i, /Báo cáo/, /\{\{safetyEmail\}\}/, /trong vòng 12 giờ/, /trong vòng 24 giờ/, /cố gắng/, /cuối tuần và ngày lễ/, /"An toàn của trẻ em"/, /đăng ký lại bằng cùng địa chỉ email hoặc số điện thoại/],
   };
   for (const lang of ["en", "vi"] as const) {
     const text = blocksToText(doc.body[lang]);
@@ -111,6 +116,25 @@ test("the child-safety standards page says what Play asks for, in both languages
     assert.ok(`${doc.title[lang]} · Luvallplay`.length <= 70, `${lang}: title over 70 characters`);
     assert.ok(doc.body[lang].some((b) => b.markDefs?.some((m) => m.href === "/contact")), `${lang}: links to the contact page`);
   }
+});
+
+// Every published notice that gives a time for acting on reports gives it as a goal ("aim to"),
+// never as a guarantee: nobody guarantees weekend cover (owner, 1 Dec 2026).
+test("published response times for reports are a goal, in every notice and both languages", () => {
+  const time = { en: /within (12|24) hours|or 12 for serious/, vi: /trong vòng (12|24) giờ|hoặc 12 giờ với báo cáo nghiêm trọng/ };
+  const goal = { en: /\baim/i, vi: /cố gắng/ };
+  let seen = 0;
+  for (const page of docs.filter((d): d is LegalPage => d._type === "legalPage")) {
+    for (const lang of ["en", "vi"] as const) {
+      for (const block of page.body[lang]) {
+        const text = blocksToText([block]);
+        if (!time[lang].test(text) || !/report|báo cáo/i.test(text)) continue;
+        seen++;
+        assert.match(text, goal[lang], `${page.slug}.${lang}: "${text.slice(0, 120)}…" states a report time as a guarantee`);
+      }
+    }
+  }
+  assert.ok(seen >= 4, "the standards page and the terms give the times");
 });
 
 test("content rules: no prices, no invented placeholders, tagline exact", () => {

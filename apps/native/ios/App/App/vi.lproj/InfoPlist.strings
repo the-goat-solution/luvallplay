@@ -1,0 +1,5 @@
+/* The permission questions iOS shows, in Vietnamese.
+   DRAFT: natural Vietnamese written without a native speaker; needs native review before submission. */
+"NSCameraUsageDescription" = "Luvallplay dùng camera cho Vision để theo dõi trận đấu của bạn từ sân, và để chụp ảnh đại diện.";
+"NSMicrophoneUsageDescription" = "Luvallplay lắng nghe tiếng mỗi cú đánh khi Vision theo dõi trận đấu của bạn. Không có gì được ghi âm hay gửi đi.";
+"NSPhotoLibraryUsageDescription" = "Chọn một bức ảnh cho hồ sơ của bạn hoặc thư viện ảnh của câu lạc bộ.";

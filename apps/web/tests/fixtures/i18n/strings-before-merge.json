@@ -235,7 +235,12 @@
    "lb_teaser_cta": "See the full board in the app",
    "lb_teaser_empty": "The board fills up after the first play day of the month.",
    "lb_teaser_hidden": "Done: you're hidden from the leaderboard. You can change this any time in the app's Settings.",
-   "lb_teaser_wp": "7 WP"
+   "lb_teaser_wp": "7 WP",
+   "getapp_label": "Get the app",
+   "getapp_title": "The club in your pocket",
+   "getapp_sub": "Book play days, follow the leaderboard and message the club from the Luvallplay app.",
+   "getapp_appstore": "Download on the App Store",
+   "getapp_play": "Get it on Google Play"
   },
   "vi": {
    "nav_about": "Giới Thiệu",
@@ -472,7 +477,12 @@
    "lb_teaser_cta": "Xem toàn bộ bảng xếp hạng trong ứng dụng",
    "lb_teaser_empty": "Bảng xếp hạng sẽ có sau ngày chơi đầu tiên của tháng.",
    "lb_teaser_hidden": "Xong: bạn đã được ẩn khỏi bảng xếp hạng. Bạn có thể đổi lại bất cứ lúc nào trong phần Cài đặt của ứng dụng.",
-   "lb_teaser_wp": "7 WP"
+   "lb_teaser_wp": "7 WP",
+   "getapp_label": "Tải ứng dụng",
+   "getapp_title": "Câu lạc bộ trong túi bạn",
+   "getapp_sub": "Đặt buổi chơi, xem bảng xếp hạng và nhắn tin cho câu lạc bộ ngay trong ứng dụng Luvallplay.",
+   "getapp_appstore": "Tải trên App Store",
+   "getapp_play": "Tải trên Google Play"
   }
  },
  "profile": {
@@ -581,7 +591,7 @@
    "acc_leaderboard_hint": "Your display name, play days and round robin points appear on the public leaderboard.",
    "acc_download": "Download my data",
    "acc_delete": "Delete my account",
-   "acc_delete_confirm": "Delete your account? You'll be signed out everywhere. Payment records stay with the club as the law requires.",
+   "acc_delete_confirm": "Delete your account? You'll be signed out everywhere. Payment records stay with the club as the law requires. A membership that renews automatically keeps renewing until you or your club cancel it, so cancel it first under Membership.",
    "acc_delete_type": "Type DELETE to confirm",
    "acc_devices": "Signed-in devices",
    "acc_devices_hint": "Lost a phone? Sign out everywhere, then sign in again here.",
@@ -1042,7 +1052,7 @@
    "acc_leaderboard_hint": "Tên hiển thị, số buổi chơi và điểm vòng tròn của bạn sẽ xuất hiện trên bảng xếp hạng công khai.",
    "acc_download": "Tải dữ liệu của tôi",
    "acc_delete": "Xoá tài khoản",
-   "acc_delete_confirm": "Xoá tài khoản? Bạn sẽ bị đăng xuất khỏi mọi thiết bị. Hồ sơ thanh toán vẫn được CLB lưu theo quy định pháp luật.",
+   "acc_delete_confirm": "Xoá tài khoản? Bạn sẽ bị đăng xuất khỏi mọi thiết bị. Hồ sơ thanh toán vẫn được CLB lưu theo quy định pháp luật. Gói thành viên tự động gia hạn sẽ tiếp tục gia hạn cho đến khi bạn hoặc CLB huỷ, nên hãy huỷ trước trong mục Thành viên.",
    "acc_delete_type": "Gõ DELETE để xác nhận",
    "acc_devices": "Thiết bị đã đăng nhập",
    "acc_devices_hint": "Mất điện thoại? Đăng xuất khỏi mọi nơi rồi đăng nhập lại tại đây.",

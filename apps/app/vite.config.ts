@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { defineConfig, loadEnv, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
+import { buildId } from "./build-id.ts";
+import { ingestOrigin } from "../../packages/core/src/crash-config.ts";
 
 // The API hosts the built app may talk to (CSP connect-src). Images may come
 // from any https host (a club's logo on its own site, profile photos in
@@ -41,6 +43,9 @@ function csp(env: Record<string, string>): Plugin {
     apply: "build",
     transformIndexHtml(html) {
       const hosts = apiHosts(env).join(" ");
+      // Crash reports go to the DSN's ingest host and nowhere else; no DSN, no reach.
+      const sentry = ingestOrigin(env.VITE_SENTRY_DSN);
+      const crash = sentry ? ` ${sentry}` : "";
       const turnstile = env.VITE_TURNSTILE_SITE_KEY ? ` ${TURNSTILE}` : "";
       const policy = [
         "default-src 'self'",
@@ -56,7 +61,7 @@ function csp(env: Record<string, string>): Plugin {
         // Videos chosen on the device (the tracker and the labelling tool play them from a blob: address).
         "media-src 'self' blob:",
         // The tracker's detection models (Google's MediaPipe model storage).
-        `connect-src 'self' ${hosts} ${STRIPE.connect} ${MODELS} ${PHOTO_STORE}`,
+        `connect-src 'self' ${hosts} ${STRIPE.connect} ${MODELS} ${PHOTO_STORE}${crash}`,
         "worker-src 'self' blob:",
         `frame-src ${STRIPE.frame}${turnstile}`,
         "base-uri 'self'",
@@ -112,7 +117,7 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react(), csp(env), serviceWorker()],
     // This build's id (lib/build.ts): what the app saved under another build isn't read back.
-    define: { __APP_BUILD__: JSON.stringify((process.env.VERCEL_GIT_COMMIT_SHA ?? "").slice(0, 12) || `t${Date.now().toString(36)}`) },
+    define: { __APP_BUILD__: JSON.stringify(buildId(process.env)) },
     build: {
       target: "es2022",
       sourcemap: false,

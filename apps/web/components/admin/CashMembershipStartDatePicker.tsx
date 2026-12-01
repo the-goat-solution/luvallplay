@@ -9,22 +9,11 @@ import {
 } from "@/lib/constants";
 import { formatDateLong, getClubTodayDate, getDayName, toDateKey } from "@/lib/dates";
 import { LoadingIcon } from "@/components/LoadingIcon";
+import { useAdminText } from "@/components/admin/AdminLang";
 
-const MONTH_NAMES = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
-const DOW_NAMES = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+// Month and weekday names come from the browser in the admin's language (2023-01-01 was a Sunday).
+const monthName = (lang: string, m: number) => new Date(2023, m, 1).toLocaleDateString(lang, { month: "long" });
+const dowNames = (lang: string) => [0, 1, 2, 3, 4, 5, 6].map((d) => new Date(2023, 0, 1 + d).toLocaleDateString(lang, { weekday: "short" }).toUpperCase());
 const NO_SPOTS: Record<string, number> = {};
 const NO_MINI_GAMES: Record<string, boolean> = {};
 
@@ -34,6 +23,7 @@ const NO_MINI_GAMES: Record<string, boolean> = {};
 // and the public booking-window/cutoff rules, since an admin assigning a
 // membership isn't a customer booking a casual session.
 export function CashMembershipStartDatePicker({ day }: { day: MembershipDay }) {
+  const { t, lang } = useAdminText();
   const now = useMemo(() => new Date(), []);
   const club = useClub();
   const today = useMemo(() => getClubTodayDate(now, club.clock), [now, club.clock]);
@@ -147,7 +137,7 @@ export function CashMembershipStartDatePicker({ day }: { day: MembershipDay }) {
   const todayMs = today.getTime();
 
   const cells: React.ReactNode[] = [];
-  DOW_NAMES.forEach((d) => cells.push(<div key={d} className="sess-dn">{d}</div>));
+  dowNames(lang).forEach((d) => cells.push(<div key={d} className="sess-dn">{d}</div>));
   for (let i = 0; i < firstDay; i++) {
     cells.push(<div key={`e${i}`} className="sess-d empty" />);
   }
@@ -177,7 +167,7 @@ export function CashMembershipStartDatePicker({ day }: { day: MembershipDay }) {
       );
     } else if (isSessionDay && isFull && !isPast && !loading) {
       cells.push(
-        <div key={d} className="sess-d game-locked" title="Full — no room for another member">
+        <div key={d} className="sess-d game-locked" title={t("cashstart_full_title")}>
           {d}
         </div>,
       );
@@ -217,7 +207,7 @@ export function CashMembershipStartDatePicker({ day }: { day: MembershipDay }) {
           &#8249;
         </button>
         <div className="sess-cal-nav-month">
-          {MONTH_NAMES[m]} {y}
+          {monthName(lang, m)} {y}
         </div>
         <button
           type="button"
@@ -252,24 +242,24 @@ export function CashMembershipStartDatePicker({ day }: { day: MembershipDay }) {
             }}
           >
             <LoadingIcon size="sm" />
-            Loading dates…
+            {t("cashstart_loading")}
           </div>
         ) : null}
       </div>
       <div className="sess-cal-legend">
         <div className="sess-legend-item">
           <div className="sess-legend-dot" style={{ background: "var(--navy)", opacity: 0.7 }} />
-          Open
+          {t("cashstart_open")}
         </div>
         <div className="sess-legend-item">
           <div className="sess-legend-dot" style={{ border: "2px dashed var(--steel)" }} />
-          Full
+          {t("cashstart_full")}
         </div>
       </div>
       {selectedDateObj && (
         <div className="selected-session-box">
           <div className="selected-session-label">
-            {getDayName(selectedDateObj, "en")}, {formatDateLong(selectedDateObj, "en")}
+            {getDayName(selectedDateObj, lang)}, {formatDateLong(selectedDateObj, lang)}
           </div>
           <button
             type="button"
@@ -284,7 +274,7 @@ export function CashMembershipStartDatePicker({ day }: { day: MembershipDay }) {
               cursor: "pointer",
             }}
           >
-            Clear
+            {t("cashstart_clear")}
           </button>
         </div>
       )}

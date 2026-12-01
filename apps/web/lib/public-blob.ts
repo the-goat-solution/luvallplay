@@ -60,6 +60,9 @@ export async function deletePublicBlobs(urls: (string | null | undefined)[]): Pr
     if (!storage.configured() || ours.length === 0) return;
     await storage.delete(ours);
   } catch (err) {
-    console.error("[blob] delete failed:", err);
+    // The error's name and code only: a store's message can carry the file's URL, and a URL names an account (avatars/<id>/…).
+    const name = err instanceof Error ? err.name : typeof err;
+    const code = (err as { code?: unknown } | null)?.code;
+    console.error(`[blob] delete failed: ${typeof code === "string" || typeof code === "number" ? `${name} (${code})` : name}`);
   }
 }

@@ -45,6 +45,8 @@ export const membershipActionRequest = z.discriminatedUnion("action", [
   z.object({ action: z.literal("resume") }),
   z.object({ action: z.literal("renew"), plan: tier }),
   z.object({ action: z.literal("autorenew_setup") }),
+  /** A past-due subscription: Stripe's hosted page for its open invoice. Nothing is taken from the client. */
+  z.object({ action: z.literal("pay_overdue") }),
   z.object({ action: z.literal("autorenew_confirm"), plan: tier, setupIntentId: z.string().min(5).max(100) }),
 ]);
 export const membershipActionResponse = z.object({
@@ -58,6 +60,8 @@ export const membershipActionResponse = z.object({
   clientSecret: z.string().optional(),
   periodStart: z.string().optional(),
   periodEnd: z.string().optional(),
+  /** pay_overdue: Stripe's hosted invoice page (409 nothing_to_pay when there is none). */
+  url: z.string().url().optional(),
   /** renew: the price in major units, as the website shows it. */
   priceNzd: z.number().optional(),
 });

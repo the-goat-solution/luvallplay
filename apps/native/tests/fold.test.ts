@@ -47,4 +47,6 @@ test("the iOS workflows pick Xcode with one script and pass FOLD_API only when i
     assert.match(w, /vars\.IOS_RUNNER \|\| 'xcode-27'/, file);
   }
   assert.doesNotMatch(read("../scripts/select-xcode.sh"), /FOLD_API=\$READY/, "a 0 would count as set");
+  // App Store Connect takes only iOS 27 SDK builds from April 2027: an older Xcode stops the build.
+  assert.match(read("../scripts/select-xcode.sh"), /\[ "\$MAJOR" -ge 27 \]/);
 });

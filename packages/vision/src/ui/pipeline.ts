@@ -11,6 +11,7 @@ import type { MatchSim, SimFrame } from "../engine/sim";
 import { detectPeople } from "./detector";
 import { fromCrop, mergeDetections } from "../engine/detections";
 import type { PoseRunner } from "./pose";
+import { browserGetUserMedia, startAudio, type MicResult } from "./mic";
 
 /** Analysis frame width: enough for a shuttle at the far baseline, light enough for an iPhone 14. */
 export const ANALYSIS_W = 640;
@@ -144,11 +145,20 @@ export class MicListener {
   private ctx: AudioContext | null = null;
   private stream: MediaStream | null = null;
   private raf = 0;
+  /** stop() ran: a microphone that was still being asked for must be released when it arrives. */
+  private stopped = false;
   ok = false;
 
-  async start(onOnset: (o: Onset) => void, clock: () => number): Promise<boolean> {
+  /** Never throws: without a microphone the match carries on on video alone, and the result says why. */
+  async start(onOnset: (o: Onset) => void, clock: () => number): Promise<MicResult> {
+    this.stopped = false;
+    const mic = await startAudio(browserGetUserMedia(), () => this.stopped);
+    if (!mic.audio) {
+      this.ok = false;
+      return mic;
+    }
+    this.stream = mic.stream;
     try {
-      this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
       const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       this.ctx = new AC();
       const src = this.ctx.createMediaStreamSource(this.stream);
@@ -168,14 +178,16 @@ export class MicListener {
       };
       loop();
       this.ok = true;
-      return true;
+      return mic;
     } catch {
-      this.ok = false;
-      return false;
+      // Granted, but the audio graph could not start: release the microphone and go on without it.
+      this.stop();
+      return { audio: false, reason: "unavailable" };
     }
   }
 
   stop() {
+    this.stopped = true;
     cancelAnimationFrame(this.raf);
     this.stream?.getTracks().forEach((t) => t.stop());
     this.ctx?.close().catch(() => {});

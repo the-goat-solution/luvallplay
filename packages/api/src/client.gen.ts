@@ -260,6 +260,20 @@ export function createApi(transport: Transport) {
       stats: (params: ParamsOf<"player.stats">, options?: Options) =>
         transport.call("player.stats", { params, signal: options?.signal }) as Promise<ResponseOf<"player.stats">>,
     },
+    safety: {
+      /** PUT /clubs/{club}/blocks/{id} (signed in) */
+      block: (params: ParamsOf<"safety.block">, options?: Options) =>
+        transport.call("safety.block", { params, signal: options?.signal }) as Promise<ResponseOf<"safety.block">>,
+      /** GET /clubs/{club}/blocks (signed in) */
+      blocks: (params: ParamsOf<"safety.blocks">, options?: Options) =>
+        transport.call("safety.blocks", { params, signal: options?.signal }) as Promise<ResponseOf<"safety.blocks">>,
+      /** POST /clubs/{club}/reports (signed in) */
+      report: (params: ParamsOf<"safety.report">, body: BodyOf<"safety.report">, options?: Options) =>
+        transport.call("safety.report", { params, body, signal: options?.signal }) as Promise<ResponseOf<"safety.report">>,
+      /** DELETE /clubs/{club}/blocks/{id} (signed in) */
+      unblock: (params: ParamsOf<"safety.unblock">, options?: Options) =>
+        transport.call("safety.unblock", { params, signal: options?.signal }) as Promise<ResponseOf<"safety.unblock">>,
+    },
     shop: {
       /** POST /clubs/{club}/shop/orders/{id}/cancel (signed in) */
       cancel: (params: ParamsOf<"shop.cancel">, body: BodyOf<"shop.cancel">, options?: Options) =>

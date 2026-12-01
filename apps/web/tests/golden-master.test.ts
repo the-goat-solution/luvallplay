@@ -633,6 +633,8 @@ const NOT_COVERED: Partial<Record<ModName, Record<string, string>>> = {
   "membership-self-service": {
     formatNzDate: "date formatting only",
     cardUpdatePortalUrl: "Stripe only (no database)",
+    payOverdueUrl: "Stripe only: looks up the member's open Stripe invoice and returns its hosted page (needs live Stripe, no database)",
+    isStripeInvoicePage: "pure URL check on a string, no database",
     scheduleChangeAtRenewal: "Stripe subscription schedule (needs live Stripe)",
     cancelPendingChange: "Stripe subscription schedule (needs live Stripe)",
     cancelAtPeriodEnd: "Stripe first, then the same update as setMembershipCancelAtPeriodEnd (covered)",

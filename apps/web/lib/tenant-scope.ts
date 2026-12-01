@@ -74,8 +74,15 @@ export function isReadOnlyStatement(text: string): boolean {
   const t = text.trim();
   if (!/^(select|with)\b/i.test(t)) return false;
   if (t.replace(/;\s*$/, "").includes(";")) return false;
+  if (WRITE_FUNCTIONS.test(t)) return false;
   return !/\b(insert|update|delete|merge|truncate|create|alter|drop|grant|nextval|setval|set_config|pg_advisory\w*|pg_notify|lo_\w+|for\s+(update|share|no\s+key|key\s+share))\b/i.test(t);
 }
+
+/**
+ * The app's own database functions that write, called as `SELECT f(...)`:
+ * their text reads like a query, so they are named here. Add any new one.
+ */
+const WRITE_FUNCTIONS = /\b(moderation_take_down)\s*\(/i;
 
 /**
  * Wraps one connection so every statement runs as the app's role for

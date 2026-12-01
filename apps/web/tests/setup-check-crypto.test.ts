@@ -28,5 +28,5 @@ test("a row is a System check row: a missing list is 'Needs fixing' (red), and i
   // The page shows each row's name, its state's badge, its detail and its fix: all of them words made in crypto-health.ts.
   const page = source("../app/admin/(console)/setup/page.tsx");
   for (const shown of ["c.name", "LOOK[c.status]", "c.detail", "c.fix"]) assert.ok(page.includes(shown), shown);
-  assert.match(page, /fail: \{ label: "Needs fixing", tone: "bad" \}/);
+  assert.match(page, /fail: \{ label: "sys_st_fail", tone: "bad" \}/); // the words "Needs fixing" are now the admin namespace's (sys_st_fail)
 });

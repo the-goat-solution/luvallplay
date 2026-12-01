@@ -36,6 +36,7 @@ function usePill(clubs: Club[], results: MeQuery[], multi: boolean): { text: str
   }
   const m = loaded[0].data?.membership;
   if (!m) return { text: t("me_pill_none"), active: false };
+  if (m.status === "past_due") return { text: t("mem_status_past_due"), active: false };
   if (m.autoRenews && m.periodEnd) return { text: t("me_pill_renews", { date: dayLabel(m.periodEnd, locale) }), active: true };
   // A paid follow-on membership carries them on: the pill shows when that one ends (as on the website).
   const end = m.next?.periodEnd ?? m.periodEnd;

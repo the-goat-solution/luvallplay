@@ -328,7 +328,7 @@ export async function deletePlayerAccount(id: number): Promise<void> {
   // The sealed copy of the number and its index go too (lib/pii/contact.ts).
   await sql.query(
     `UPDATE players SET deleted_at = NOW(), email = 'deleted-' || id || '@deleted.invalid',
-      phone = NULL, phone_e164 = NULL, phone_verified_at = NULL, display_name = NULL,
+      phone = NULL, phone_e164 = NULL, phone_verified_at = NULL, display_name = NULL, minigame_name = NULL,
       first_name = '', last_name = '', leaderboard_visible = FALSE${sealedPhoneCleared()}
     WHERE id = $1;`,
     [id],

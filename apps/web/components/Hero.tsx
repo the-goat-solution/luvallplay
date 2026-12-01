@@ -40,7 +40,7 @@ export function Hero({
       <div className="hero-overlay" />
       <div className="hero-content">
         <img
-          src="/uploads/Three wolves logo transparent.svg"
+          src="/uploads/three-wolves-logo-transparent.svg"
           className="hero-logo"
           alt="Three Wolves Badminton Club"
         />

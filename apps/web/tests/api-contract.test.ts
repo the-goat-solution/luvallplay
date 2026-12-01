@@ -49,7 +49,7 @@ describe("contract snapshot", () => {
 
 describe("breaking-change detection", () => {
   const before = z.object({ id: z.number(), name: z.string(), nick: z.string().optional(), kind: z.enum(["a", "b"]), tags: z.array(z.object({ t: z.string() })) });
-  const check = (after: z.ZodTypeAny, direction: "request" | "response") => breakingChanges(shapeOf(before), shapeOf(after), direction);
+  const check = (after: z.ZodType, direction: "request" | "response") => breakingChanges(shapeOf(before), shapeOf(after), direction);
 
   test("response: adding a field is fine", () => {
     assert.deepEqual(check(before.extend({ extra: z.string() }), "response"), []);
@@ -184,7 +184,7 @@ describe("contract ↔ routes", () => {
 });
 
 describe("request validation (what the wrapper applies)", () => {
-  const body = (id: keyof typeof ENDPOINTS) => (ENDPOINTS[id] as { body: z.ZodTypeAny }).body;
+  const body = (id: keyof typeof ENDPOINTS) => (ENDPOINTS[id] as { body: z.ZodType }).body;
   test("sign-in bodies accept null for empty optional fields (browsers send null)", () => {
     assert.ok(body("auth.emailStart").safeParse({ email: "a@b.co", lang: null, turnstileToken: null }).success);
     assert.ok(body("auth.emailVerify").safeParse({ email: "a@b.co", code: "123456", phoneProof: null }).success);
@@ -199,7 +199,7 @@ describe("request validation (what the wrapper applies)", () => {
     assert.equal(body("auth.logout").safeParse({ all: "yes" }).success, false);
   });
   test("a club slug is lower-case words and hyphens only", () => {
-    const params = (ENDPOINTS["clubs.config"] as { params: z.ZodTypeAny }).params;
+    const params = (ENDPOINTS["clubs.config"] as { params: z.ZodType }).params;
     assert.ok(params.safeParse({ club: "three-wolves" }).success);
     for (const bad of ["Three-Wolves", "a b", "../x", "", "a--b", "x".repeat(80), "a/b"]) assert.equal(params.safeParse({ club: bad }).success, false, bad);
   });

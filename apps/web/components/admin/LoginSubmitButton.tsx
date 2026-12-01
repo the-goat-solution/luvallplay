@@ -1,11 +1,13 @@
 "use client";
 
 import { PlainSubmitButton } from "@/components/admin/PlainSubmitButton";
+import { useAdminText } from "@/components/admin/AdminLang";
 
 export function LoginSubmitButton() {
+  const { t } = useAdminText();
   return (
     <PlainSubmitButton
-      loadingText="Logging in…"
+      loadingText={t("loginbtn_busy")}
       style={{
         width: "100%",
         padding: "8px 10px",
@@ -17,7 +19,7 @@ export function LoginSubmitButton() {
         justifyContent: "center",
       }}
     >
-      Log in
+      {t("loginbtn_label")}
     </PlainSubmitButton>
   );
 }

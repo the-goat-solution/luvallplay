@@ -43,9 +43,10 @@ test("the limit options are additive: the contract old apps were built against i
   // An endpoint may say them; none has to.
   const limits: Endpoint["rateLimit"][] = [{ limit: 1, windowMs: 1 }, { limit: 1, windowMs: 1, shared: true, failClosed: true }];
   assert.equal(limits.length, 2);
-  // Only Social's and Moderation's writes (Social plan, Task 5) ask to fail closed; nothing built before them
-  // does, so nothing built before them changes its answer to a store error.
-  const failsClosed = (id: string) => id.startsWith("social.") || id.startsWith("moderation.");
+  // Only Social's and Moderation's writes (Social plan, Task 5), and the reports and blocks outside Social
+  // (safety.*, store launch U7), ask to fail closed; nothing built before them does, so nothing built before
+  // them changes its answer to a store error.
+  const failsClosed = (id: string) => id.startsWith("social.") || id.startsWith("moderation.") || id.startsWith("safety.");
   for (const [id, e] of Object.entries(ENDPOINTS as Record<string, Endpoint>)) {
     if (failsClosed(id) && e.method !== "GET") assert.equal(e.rateLimit.failClosed, true, `${id} failClosed`);
     else assert.equal(e.rateLimit.failClosed, undefined, `${id} failClosed`);

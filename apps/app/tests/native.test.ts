@@ -3,7 +3,7 @@
 // a browser nothing changes.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isNative, platform, plugin, sellsPasses } from "../src/lib/native/platform.ts";
+import { isNative, platform, plugin, sellsPasses, visionFreeInNative, storeVisionAccess, VISION_TRIAL_END } from "../src/lib/native/platform.ts";
 import { nativeSecrets } from "../src/lib/native/secure-storage.ts";
 import { memoryStorage, type SecretStore } from "../src/lib/storage.ts";
 import { createStore } from "../src/lib/store.ts";
@@ -125,4 +125,19 @@ test("Vision passes are sold in a browser and never in a store app (until Play B
   }
   delete g.Capacitor;
   assert.equal(sellsPasses(), true);
+});
+
+test("Vision is free in a store app until 31 March 2027 (NZ time), and the notice takes over after", () => {
+  const g = globalThis as { Capacitor?: unknown };
+  const before = Date.parse("2027-03-31T23:59:59+13:00");
+  const after = Date.parse("2027-04-01T00:00:00+13:00");
+  assert.equal(VISION_TRIAL_END, after);
+  assert.equal(visionFreeInNative(before), false, "a browser is never covered by the store-app trial");
+  g.Capacitor = { isNativePlatform: () => true, getPlatform: () => "ios" };
+  assert.equal(visionFreeInNative(before), true);
+  assert.equal(visionFreeInNative(after), false);
+  assert.equal(storeVisionAccess(before), "open");
+  assert.equal(storeVisionAccess(after), "update");
+  delete g.Capacitor;
+  assert.equal(storeVisionAccess(before), undefined, "the web is unchanged");
 });

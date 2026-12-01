@@ -222,6 +222,36 @@ async function currentSubscription(m: MemberView): Promise<Subscription> {
 }
 
 /**
+ * Stripe's hosted page for the latest open invoice of a past-due membership's
+ * own subscription. Read-only: paying it there (any card) brings the
+ * subscription back. The caller passes the player's own membership
+ * (getCurrentMembership by their email), so the membership row is the
+ * authority; the invoice must belong to that subscription's own customer.
+ * `contact_club`: something doesn't line up (a different customer, or a page
+ * that isn't Stripe's), so the bill isn't opened; the ids are logged.
+ */
+export async function payOverdueUrl(player: Player, m: MemberView): Promise<string> {
+  if (m.status !== "past_due" || !m.recurring || !m.stripeSubscriptionId) throw new SelfServiceError("nothing_to_pay");
+  const { url, mismatch } = await subscriptionsOf(payments()).openInvoiceUrl({ subscriptionId: m.stripeSubscriptionId });
+  if (mismatch || (url && !isStripeInvoicePage(url))) {
+    console.warn(`[pay-overdue] not opened: player ${player.id}, membership ${m.id}, subscription ${m.stripeSubscriptionId}, ${mismatch ? "invoice customer differs" : "not a Stripe invoice page"}`);
+    throw new SelfServiceError("contact_club");
+  }
+  if (!url) throw new SelfServiceError("nothing_to_pay");
+  return url;
+}
+
+/** Only Stripe's hosted invoice page is ever handed to the app. */
+export function isStripeInvoicePage(url: string): boolean {
+  try {
+    const u = new URL(url);
+    return u.protocol === "https:" && u.hostname === "invoice.stripe.com";
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Switches plan and/or day from the next renewal. Re-scheduling replaces
  * any change already pending; choosing the current plan and day just
  * cancels the pending change.

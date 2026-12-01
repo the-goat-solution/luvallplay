@@ -28,6 +28,11 @@ export function clubPrices(): { monthly: number; quarterly: number; casual: numb
   return { monthly: MONTHLY_PRICE_CENTS, quarterly: QUARTERLY_PRICE_CENTS, casual: CASUAL_PRICE_CENTS };
 }
 
+/** Renews by itself: a subscription that is not ending, and not past due (it renews again once the overdue bill is paid). */
+export function autoRenewsOf(m: Pick<MemberView, "recurring" | "cancelAtPeriodEnd" | "status">): boolean {
+  return m.recurring && !m.cancelAtPeriodEnd && m.status !== "past_due";
+}
+
 type MembershipStatus = NonNullable<MeResponse["membership"]>["status"];
 
 /** As the website's membership card words it: payment due, ending, starts soon, or active. */
@@ -76,7 +81,7 @@ export async function meHome(player: Player, club: ClubConfig): Promise<MeRespon
             status: membershipStatus(membership, today),
             periodStart: membership.periodStart,
             periodEnd: membership.periodEnd,
-            autoRenews: membership.recurring && !membership.cancelAtPeriodEnd,
+            autoRenews: autoRenewsOf(membership),
             method: membership.method,
             daysLeft,
             next: membership.continuation

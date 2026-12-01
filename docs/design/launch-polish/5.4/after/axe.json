@@ -1,0 +1,858 @@
+[
+ {
+  "name": "mem-join-ipad-light-en",
+  "violations": []
+ },
+ {
+  "name": "mem-join-pay-ipad-light-en",
+  "violations": []
+ },
+ {
+  "name": "mem-join-declined-ipad-light-en",
+  "violations": []
+ },
+ {
+  "name": "mem-join-offline-ipad-light-en",
+  "violations": []
+ },
+ {
+  "name": "mem-join-stripe-down-ipad-light-en",
+  "violations": []
+ },
+ {
+  "name": "mem-join-full-ipad-light-en",
+  "violations": []
+ },
+ {
+  "name": "mem-manage-ipad-light-en",
+  "violations": []
+ },
+ {
+  "name": "mem-manage-lapsed-ipad-light-en",
+  "violations": []
+ },
+ {
+  "name": "mem-manage-once-ipad-light-en",
+  "violations": []
+ },
+ {
+  "name": "mem-renew-pay-ipad-light-en",
+  "violations": []
+ },
+ {
+  "name": "mem-renew-nosecret-ipad-light-en",
+  "violations": []
+ },
+ {
+  "name": "mem-error-ipad-light-en",
+  "violations": []
+ },
+ {
+  "name": "shop-ipad-light-en",
+  "violations": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "nodes": 1,
+    "target": [
+     "#product-1"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "shop-card-ipad-light-en",
+  "violations": []
+ },
+ {
+  "name": "shop-card-declined-ipad-light-en",
+  "violations": []
+ },
+ {
+  "name": "shop-card-offline-ipad-light-en",
+  "violations": []
+ },
+ {
+  "name": "shop-cash-ipad-light-en",
+  "violations": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "nodes": 1,
+    "target": [
+     "#product-1"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "shop-soldout-ipad-light-en",
+  "violations": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "nodes": 1,
+    "target": [
+     "#product-1"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "shop-empty-ipad-light-en",
+  "violations": []
+ },
+ {
+  "name": "shop-error-ipad-light-en",
+  "violations": []
+ },
+ {
+  "name": "mem-join-ipad-light-vi",
+  "violations": []
+ },
+ {
+  "name": "mem-join-pay-ipad-light-vi",
+  "violations": []
+ },
+ {
+  "name": "mem-join-declined-ipad-light-vi",
+  "violations": []
+ },
+ {
+  "name": "mem-join-offline-ipad-light-vi",
+  "violations": []
+ },
+ {
+  "name": "mem-join-stripe-down-ipad-light-vi",
+  "violations": []
+ },
+ {
+  "name": "mem-join-full-ipad-light-vi",
+  "violations": []
+ },
+ {
+  "name": "mem-manage-ipad-light-vi",
+  "violations": []
+ },
+ {
+  "name": "mem-manage-lapsed-ipad-light-vi",
+  "violations": []
+ },
+ {
+  "name": "mem-manage-once-ipad-light-vi",
+  "violations": []
+ },
+ {
+  "name": "mem-renew-pay-ipad-light-vi",
+  "violations": []
+ },
+ {
+  "name": "mem-renew-nosecret-ipad-light-vi",
+  "violations": []
+ },
+ {
+  "name": "mem-error-ipad-light-vi",
+  "violations": []
+ },
+ {
+  "name": "shop-ipad-light-vi",
+  "violations": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "nodes": 1,
+    "target": [
+     "#product-1"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "shop-card-ipad-light-vi",
+  "violations": []
+ },
+ {
+  "name": "shop-card-declined-ipad-light-vi",
+  "violations": []
+ },
+ {
+  "name": "shop-card-offline-ipad-light-vi",
+  "violations": []
+ },
+ {
+  "name": "shop-cash-ipad-light-vi",
+  "violations": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "nodes": 1,
+    "target": [
+     "#product-1"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "shop-soldout-ipad-light-vi",
+  "violations": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "nodes": 1,
+    "target": [
+     "#product-1"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "shop-empty-ipad-light-vi",
+  "violations": []
+ },
+ {
+  "name": "shop-error-ipad-light-vi",
+  "violations": []
+ },
+ {
+  "name": "mem-join-ipad-dark-en",
+  "violations": []
+ },
+ {
+  "name": "mem-join-pay-ipad-dark-en",
+  "violations": []
+ },
+ {
+  "name": "mem-join-declined-ipad-dark-en",
+  "violations": []
+ },
+ {
+  "name": "mem-join-offline-ipad-dark-en",
+  "violations": []
+ },
+ {
+  "name": "mem-join-stripe-down-ipad-dark-en",
+  "violations": []
+ },
+ {
+  "name": "mem-join-full-ipad-dark-en",
+  "violations": []
+ },
+ {
+  "name": "mem-manage-ipad-dark-en",
+  "violations": []
+ },
+ {
+  "name": "mem-manage-lapsed-ipad-dark-en",
+  "violations": []
+ },
+ {
+  "name": "mem-manage-once-ipad-dark-en",
+  "violations": []
+ },
+ {
+  "name": "mem-renew-pay-ipad-dark-en",
+  "violations": []
+ },
+ {
+  "name": "mem-renew-nosecret-ipad-dark-en",
+  "violations": []
+ },
+ {
+  "name": "mem-error-ipad-dark-en",
+  "violations": []
+ },
+ {
+  "name": "shop-ipad-dark-en",
+  "violations": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "nodes": 1,
+    "target": [
+     "#product-1"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "shop-card-ipad-dark-en",
+  "violations": []
+ },
+ {
+  "name": "shop-card-declined-ipad-dark-en",
+  "violations": []
+ },
+ {
+  "name": "shop-card-offline-ipad-dark-en",
+  "violations": []
+ },
+ {
+  "name": "shop-cash-ipad-dark-en",
+  "violations": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "nodes": 1,
+    "target": [
+     "#product-1"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "shop-soldout-ipad-dark-en",
+  "violations": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "nodes": 1,
+    "target": [
+     "#product-1"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "shop-empty-ipad-dark-en",
+  "violations": []
+ },
+ {
+  "name": "shop-error-ipad-dark-en",
+  "violations": []
+ },
+ {
+  "name": "mem-join-ipad-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "mem-join-pay-ipad-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "mem-join-declined-ipad-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "mem-join-offline-ipad-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "mem-join-stripe-down-ipad-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "mem-join-full-ipad-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "mem-manage-ipad-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "mem-manage-lapsed-ipad-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "mem-manage-once-ipad-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "mem-renew-pay-ipad-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "mem-renew-nosecret-ipad-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "mem-error-ipad-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "shop-ipad-dark-vi",
+  "violations": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "nodes": 1,
+    "target": [
+     "#product-1"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "shop-card-ipad-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "shop-card-declined-ipad-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "shop-card-offline-ipad-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "shop-cash-ipad-dark-vi",
+  "violations": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "nodes": 1,
+    "target": [
+     "#product-1"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "shop-soldout-ipad-dark-vi",
+  "violations": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "nodes": 1,
+    "target": [
+     "#product-1"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "shop-empty-ipad-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "shop-error-ipad-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "mem-join-android-light-en",
+  "violations": []
+ },
+ {
+  "name": "mem-join-pay-android-light-en",
+  "violations": []
+ },
+ {
+  "name": "mem-join-declined-android-light-en",
+  "violations": []
+ },
+ {
+  "name": "mem-join-offline-android-light-en",
+  "violations": []
+ },
+ {
+  "name": "mem-join-stripe-down-android-light-en",
+  "violations": []
+ },
+ {
+  "name": "mem-join-full-android-light-en",
+  "violations": []
+ },
+ {
+  "name": "mem-manage-android-light-en",
+  "violations": []
+ },
+ {
+  "name": "mem-manage-lapsed-android-light-en",
+  "violations": []
+ },
+ {
+  "name": "mem-manage-once-android-light-en",
+  "violations": []
+ },
+ {
+  "name": "mem-renew-pay-android-light-en",
+  "violations": []
+ },
+ {
+  "name": "mem-renew-nosecret-android-light-en",
+  "violations": []
+ },
+ {
+  "name": "mem-error-android-light-en",
+  "violations": []
+ },
+ {
+  "name": "shop-android-light-en",
+  "violations": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "nodes": 1,
+    "target": [
+     "#product-1"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "shop-card-android-light-en",
+  "violations": []
+ },
+ {
+  "name": "shop-card-declined-android-light-en",
+  "violations": []
+ },
+ {
+  "name": "shop-card-offline-android-light-en",
+  "violations": []
+ },
+ {
+  "name": "shop-cash-android-light-en",
+  "violations": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "nodes": 1,
+    "target": [
+     "#product-1"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "shop-soldout-android-light-en",
+  "violations": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "nodes": 1,
+    "target": [
+     "#product-1"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "shop-empty-android-light-en",
+  "violations": []
+ },
+ {
+  "name": "shop-error-android-light-en",
+  "violations": []
+ },
+ {
+  "name": "mem-join-android-light-vi",
+  "violations": []
+ },
+ {
+  "name": "mem-join-pay-android-light-vi",
+  "violations": []
+ },
+ {
+  "name": "mem-join-declined-android-light-vi",
+  "violations": []
+ },
+ {
+  "name": "mem-join-offline-android-light-vi",
+  "violations": []
+ },
+ {
+  "name": "mem-join-stripe-down-android-light-vi",
+  "violations": []
+ },
+ {
+  "name": "mem-join-full-android-light-vi",
+  "violations": []
+ },
+ {
+  "name": "mem-manage-android-light-vi",
+  "violations": []
+ },
+ {
+  "name": "mem-manage-lapsed-android-light-vi",
+  "violations": []
+ },
+ {
+  "name": "mem-manage-once-android-light-vi",
+  "violations": []
+ },
+ {
+  "name": "mem-renew-pay-android-light-vi",
+  "violations": []
+ },
+ {
+  "name": "mem-renew-nosecret-android-light-vi",
+  "violations": []
+ },
+ {
+  "name": "mem-error-android-light-vi",
+  "violations": []
+ },
+ {
+  "name": "shop-android-light-vi",
+  "violations": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "nodes": 1,
+    "target": [
+     "#product-1"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "shop-card-android-light-vi",
+  "violations": []
+ },
+ {
+  "name": "shop-card-declined-android-light-vi",
+  "violations": []
+ },
+ {
+  "name": "shop-card-offline-android-light-vi",
+  "violations": []
+ },
+ {
+  "name": "shop-cash-android-light-vi",
+  "violations": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "nodes": 1,
+    "target": [
+     "#product-1"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "shop-soldout-android-light-vi",
+  "violations": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "nodes": 1,
+    "target": [
+     "#product-1"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "shop-empty-android-light-vi",
+  "violations": []
+ },
+ {
+  "name": "shop-error-android-light-vi",
+  "violations": []
+ },
+ {
+  "name": "mem-join-android-dark-en",
+  "violations": []
+ },
+ {
+  "name": "mem-join-pay-android-dark-en",
+  "violations": []
+ },
+ {
+  "name": "mem-join-declined-android-dark-en",
+  "violations": []
+ },
+ {
+  "name": "mem-join-offline-android-dark-en",
+  "violations": []
+ },
+ {
+  "name": "mem-join-stripe-down-android-dark-en",
+  "violations": []
+ },
+ {
+  "name": "mem-join-full-android-dark-en",
+  "violations": []
+ },
+ {
+  "name": "mem-manage-android-dark-en",
+  "violations": []
+ },
+ {
+  "name": "mem-manage-lapsed-android-dark-en",
+  "violations": []
+ },
+ {
+  "name": "mem-manage-once-android-dark-en",
+  "violations": []
+ },
+ {
+  "name": "mem-renew-pay-android-dark-en",
+  "violations": []
+ },
+ {
+  "name": "mem-renew-nosecret-android-dark-en",
+  "violations": []
+ },
+ {
+  "name": "mem-error-android-dark-en",
+  "violations": []
+ },
+ {
+  "name": "shop-android-dark-en",
+  "violations": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "nodes": 1,
+    "target": [
+     "#product-1"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "shop-card-android-dark-en",
+  "violations": []
+ },
+ {
+  "name": "shop-card-declined-android-dark-en",
+  "violations": []
+ },
+ {
+  "name": "shop-card-offline-android-dark-en",
+  "violations": []
+ },
+ {
+  "name": "shop-cash-android-dark-en",
+  "violations": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "nodes": 1,
+    "target": [
+     "#product-1"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "shop-soldout-android-dark-en",
+  "violations": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "nodes": 1,
+    "target": [
+     "#product-1"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "shop-empty-android-dark-en",
+  "violations": []
+ },
+ {
+  "name": "shop-error-android-dark-en",
+  "violations": []
+ },
+ {
+  "name": "mem-join-android-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "mem-join-pay-android-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "mem-join-declined-android-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "mem-join-offline-android-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "mem-join-stripe-down-android-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "mem-join-full-android-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "mem-manage-android-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "mem-manage-lapsed-android-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "mem-manage-once-android-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "mem-renew-pay-android-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "mem-renew-nosecret-android-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "mem-error-android-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "shop-android-dark-vi",
+  "violations": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "nodes": 1,
+    "target": [
+     "#product-1"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "shop-card-android-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "shop-card-declined-android-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "shop-card-offline-android-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "shop-cash-android-dark-vi",
+  "violations": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "nodes": 1,
+    "target": [
+     "#product-1"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "shop-soldout-android-dark-vi",
+  "violations": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "nodes": 1,
+    "target": [
+     "#product-1"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "shop-empty-android-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "shop-error-android-dark-vi",
+  "violations": []
+ }
+]

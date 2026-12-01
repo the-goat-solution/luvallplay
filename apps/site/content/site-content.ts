@@ -18,7 +18,10 @@ export const settings: SiteSettings = {
   appStoreUrl: "",
   playStoreUrl: "",
   bookingUrl: "",
-  contactEmail: "support@thegoatsolution.com",
+  // Luvallplay's role mailboxes (owner, 1 Dec 2026): support, and the child-safety contact
+  // that the child-safety lead and their backup read (docs/plans/store/child-safety-process.md).
+  contactEmail: "hello@luvallplay.com",
+  safetyEmail: "safety@luvallplay.com",
   companyName: "The GOAT Solution",
   // As published on thegoatsolution.com (read 24 Nov 2026).
   companyAddress: "No. 11, lane 17, Huong Vien street, Dong Mac ward, Hai Ba Trung district, Hanoi, Vietnam 10000",

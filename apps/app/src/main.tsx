@@ -18,10 +18,14 @@ import { api, storage, store } from "./app.ts";
 import { watchInstall } from "./lib/install.ts";
 import { clearOffline, restoreCache, saveCache } from "./lib/offline.ts";
 import { startQueue } from "./lib/queue.ts";
+import { guardStartup, listenForCrashes, startCrashReporting } from "./lib/crash/index.ts";
 import { isNative } from "./lib/native/platform.ts";
 import { loadLang, pickLang } from "./lib/messages.ts";
 import { resolveMode } from "./lib/theme.ts";
 import { router } from "./router.tsx";
+
+// Errors while the page starts up are kept for crash reports (off without VITE_SENTRY_DSN).
+listenForCrashes();
 
 // The right light or dark before the first paint.
 document.documentElement.setAttribute("data-theme", resolveMode(store.get().theme, window.matchMedia("(prefers-color-scheme: dark)").matches));
@@ -40,7 +44,7 @@ const queryClient = new QueryClient({
 
 // In the store app the token comes from the phone's secret store: wait for
 // it, so the first screen is the right one (Home, not sign-in). At once in a browser.
-await store.ready();
+await guardStartup(() => store.ready());
 
 // What was on screen last time opens at once, also offline (lib/offline.ts).
 restoreCache(queryClient, storage, store.get().token);
@@ -70,7 +74,7 @@ if (import.meta.env.PROD && "serviceWorker" in navigator && !isNative()) {
 // The text of the language the first screen will be in, before it draws
 // (English is built in). Without a connection or in time: English for now,
 // and the screens draw again when it arrives.
-await Promise.race([loadLang(pickLang(store.get().lang, null, navigator.language)).catch(() => {}), new Promise((done) => setTimeout(done, 3000))]);
+await guardStartup(() => Promise.race([loadLang(pickLang(store.get().lang, null, navigator.language)).catch(() => {}), new Promise((done) => setTimeout(done, 3000))]));
 
 // The store app only: links that open the app land on their screen, and the
 // Android back button closes sheets before it goes back (lib/native/shell.ts).
@@ -85,6 +89,9 @@ if (isNative()) {
     if (store.get().token) void import("./lib/native/push-device.ts").then((p) => p.refreshPush({ storage, server: { register: (v) => api.account.pushDevice(v), remove: (v) => api.account.pushRemoveDevice(v) } })).catch(() => {});
   });
 }
+
+// Crash reports (off without VITE_SENTRY_DSN): Sentry loads once the browser is idle, after the first screen.
+startCrashReporting();
 
 createRoot(document.getElementById("root") as HTMLElement).render(
   <StrictMode>

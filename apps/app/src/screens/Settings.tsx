@@ -4,16 +4,21 @@
 // signing out. Language is kept on the account too, so the website and the
 // club's emails follow. Still to come (they touch signing in): changing the
 // phone number (it needs text-message codes).
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { api, storage, store } from "../app.ts";
 import { takePushToken } from "../lib/native/push-device.ts";
-import { useClubs, useCurrentClub, useLang, usePrefs, useSession, useT } from "../hooks.tsx";
+import { BUILD_ID } from "../lib/build.ts";
+import { legalUrls } from "../lib/legal.ts";
+import { useAnySocialClub, useClubs, useCurrentClub, useLang, usePrefs, useSession, useT } from "../hooks.tsx";
+import { Link } from "@tanstack/react-router";
+import { OutsideLink } from "../components/OutsideLink.tsx";
 import { AccountCards } from "./settings/Account.tsx";
 import { ClubAdmin } from "./settings/ClubAdmin.tsx";
 import { InstallCard } from "./settings/Install.tsx";
 import { NotificationsCard } from "./settings/Notifications.tsx";
 import { LazySocialSettings } from "./settings/LazySocial.tsx";
+import { ClubBlocksCard } from "./settings/ClubBlocks.tsx";
 import { useSaveLanguage } from "./settings/data.ts";
 import type { ThemeChoice } from "../lib/theme.ts";
 
@@ -83,10 +88,12 @@ export function SettingsSections() {
         <NotificationsCard t={t} />
         <AccountCards part="privacy" />
         <LazySocialSettings />
+        <ClubBlocksCard />
         <InstallCard t={t} />
         {multi
           ? clubs.filter((c) => c.canOpenAdmin).map((c) => <ClubAdmin key={c.slug} clubName={c.name} email={session.data?.player.email} apiBase={c.apiBase} />)
           : current?.canOpenAdmin && <ClubAdmin clubName={current.name} email={session.data?.player.email} />}
+        <AboutCard t={t} lang={lang} />
         <div className="card stack">
           <h2>{t("settings_account")}</h2>
           {session.data && <p className="muted">{t("settings_signed_in_as", { email: session.data.player.email })}</p>}
@@ -99,6 +106,36 @@ export function SettingsSections() {
           <p className="muted small" id="sign-out-all-hint">{t("settings_sign_out_all_hint")}</p>
         </div>
       </div>
+    </section>
+  );
+}
+
+// Only in a test-crash build (VITE_TEST_CRASH=1, never a store build): the replaced env check leaves the item and its code out of every other build.
+const TestCrash = import.meta.env.VITE_TEST_CRASH === "1" ? lazy(() => import("./settings/TestCrash.tsx")) : null;
+
+/** About: the legal and support pages (luvallplay.com, in the person's language), the rules where Social is on, and this build. */
+function AboutCard({ t, lang }: { t: ReturnType<typeof useT>; lang: "en" | "vi" }) {
+  const urls = legalUrls(lang);
+  const social = useAnySocialClub();
+  return (
+    <section className="card stack" aria-labelledby="settings-about-title" data-screen="settings_about">
+      <h2 id="settings-about-title">{t("about_title")}</h2>
+      <ul className="stack-tight">
+        <li><OutsideLink href={urls.privacy}>{t("about_privacy")}</OutsideLink></li>
+        <li><OutsideLink href={urls.terms}>{t("about_terms")}</OutsideLink></li>
+        {social && <li><Link to="/community/rules">{t("about_rules")}</Link></li>}
+        <li><OutsideLink href={urls.support}>{t("about_support")}</OutsideLink></li>
+        <li>
+          <OutsideLink href={urls.deleteAccount}>{t("about_delete")}</OutsideLink>
+          <p className="muted small">{t("about_delete_hint")}</p>
+        </li>
+        {TestCrash && (
+          <Suspense fallback={null}>
+            <TestCrash />
+          </Suspense>
+        )}
+      </ul>
+      <p className="muted small">{t("about_version", { version: BUILD_ID })}</p>
     </section>
   );
 }

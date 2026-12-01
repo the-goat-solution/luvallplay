@@ -8,6 +8,7 @@ import { MatchEngine } from "../engine/engine";
 import { LENS_PRIOR, fitCamera, suspectTap, type CourtCamera, type LensPreset } from "../engine/lens";
 import type { CheckerWeights } from "../engine/checker";
 import { isTrial, trialDaysLeft } from "../trial";
+import { initialPayState, micNoteFor, mayShareTraining, shouldConsultPasses, VISION_STORE_UPDATING, type PayState } from "./access";
 import { MatchSim, type SimOptions } from "../engine/sim";
 import { scoreHits } from "../engine/simrun";
 import type { MatchSetup, SavedMatchStats } from "../types";
@@ -27,7 +28,7 @@ import {
   type Wolf,
 } from "./session";
 import { WolfAvatar, WolfPicker } from "./WolfPicker";
-import { isPhone, listCameras, openCamera, pickCamera, type CameraChoice } from "./camera";
+import { cameraProblemFor, isPhone, listCameras, openCamera, pickCamera, type CameraChoice } from "./camera";
 import { loadPersonDetector } from "./detector";
 import { PLAYER_COLORS, drawOverlay, setOverlayTheme, type OverlayPlayer } from "./overlay";
 import { MicListener, Pipeline, onsetsFromFile, type FrameSource } from "./pipeline";
@@ -117,6 +118,8 @@ export function MatchAnalyzer({
   const { lang, setLang, termed, transport, links } = host;
   /** False in the Android store app until Play Billing exists: no prices, no buying. */
   const sells = host.purchases !== false;
+  /** The store apps: free until their trial ends ("open"), then an update notice ("update"). */
+  const storeAccess = host.storeAccess;
   // The club's own name for the tracker is filled in as each line is read.
   const c = useMemo(() => fillTerms(termed(COPY[lang], lang), (text) => fillWords(text, lang, host)), [lang, termed, host]);
   /** English, for the stats emailed to players who aren't registered. */
@@ -160,14 +163,15 @@ export function MatchAnalyzer({
   // ── Paywall: $5 live match, $2 video analysis (the test scenario is free) ──
   const [passes, setPasses] = useState<{ live: PassInfo; upload: PassInfo }>({ live: null, upload: null });
   /** "free": no paywall here (local runs without a database). "trial": free for everyone until the end of Feb 2027. */
-  const [payState, setPayState] = useState<"loading" | "ready" | "signed_out" | "free" | "trial">(() => (isTrial() ? "trial" : "loading"));
+  const [payState, setPayState] = useState<PayState>(() => initialPayState(storeAccess, isTrial()));
   const [testMode, setTestMode] = useState(false);
 
   // ── Passes ────────────────────────────────────────────────────────────
   useEffect(() => {
     const loadPasses = async () => {
-      // payState already started as "trial" (isTrial() only ever turns from true to false).
-      if (isTrial()) return;
+      // payState already started as "trial" (isTrial() only ever turns from true to false),
+      // or as "free" in a store app: no pass is asked for there.
+      if (!shouldConsultPasses(payState) || isTrial()) return;
       const url = new URL(window.location.href);
       const paidKind = url.searchParams.get("wv_paid");
       const sessionId = url.searchParams.get("session_id");
@@ -206,8 +210,12 @@ export function MatchAnalyzer({
   const [step, setStep] = useState<Step>("start");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  /** The microphone's note stays until the match ends: its own state, so the short flash messages can't clear it. */
+  const [micNote, setMicNote] = useState<string | null>(null);
   const [lens, setLens] = useState<LensPreset>("wide");
   const [cameras, setCameras] = useState<CameraChoice[]>([]);
+  /** The camera would not open: its own screen (say where to turn it on, try again, or use a video), not a line above the set-up. */
+  const [cameraProblem, setCameraProblem] = useState<"denied" | "failed" | null>(null);
   const [deviceId, setDeviceId] = useState<string>("");
   /** order[slot] = player index (0,1 posting pair; 2,3 accepting pair). Slots: near-left, near-right, far-left, far-right. */
   const [order, setOrder] = useState<number[]>([0, 1, 2, 3]);
@@ -332,12 +340,14 @@ export function MatchAnalyzer({
   const stopEverything = () => {
     micRef.current?.stop();
     micRef.current = null;
+    setMicNote(null);
     if (recorderRef.current?.active) recorderRef.current.stop();
   };
 
   // ── Starting ──────────────────────────────────────────────────────────
   /** Opens a mode if a pass covers it, otherwise shows the paywall for it. */
   const gate = (kind: "live" | "upload", go: () => void) => {
+    if (storeAccess === "update") return; // the update notice is showing
     if (payState === "free" || payState === "trial" || passes[kind]) {
       passIdRef.current = passes[kind]?.id ?? null;
       go();
@@ -371,14 +381,15 @@ export function MatchAnalyzer({
 
   const chooseCamera = async () => {
     setError(null);
+    setCameraProblem(null);
     setMode("camera");
     setStep("setup");
     try {
       const list = await listCameras();
       setCameras(list);
       setDeviceId(pickCamera(list, lens)?.deviceId ?? list[0]?.deviceId ?? "");
-    } catch {
-      setError(c.cameraFailed);
+    } catch (e) {
+      setCameraProblem(cameraProblemFor(e));
     }
   };
 
@@ -410,6 +421,7 @@ export function MatchAnalyzer({
 
   const chooseVideo = (file: File) => {
     setError(null);
+    setCameraProblem(null);
     setMode("video");
     fileObj.current = file;
     if (urlRef.current) URL.revokeObjectURL(urlRef.current);
@@ -468,8 +480,8 @@ export function MatchAnalyzer({
         v.srcObject = stream;
         v.muted = true;
         await v.play();
-      } catch {
-        return setError(c.cameraFailed);
+      } catch (e) {
+        return setCameraProblem(cameraProblemFor(e));
       }
     }
     ensureDetector();
@@ -616,7 +628,15 @@ export function MatchAnalyzer({
       if (sound) {
         const mic = new MicListener();
         micRef.current = mic;
-        void mic.start((o) => pipe.pushOnset(o), clock).then((ok) => engine.setAudio(ok));
+        setMicNote(null);
+        void mic.start((o) => pipe.pushOnset(o), clock).then((res) => {
+          // A late answer from a session that has since ended must not touch the current one.
+          if (micRef.current !== mic) return;
+          engine.setAudio(res.audio);
+          // Video only: say so, and where to turn the microphone back on.
+          const note = micNoteFor(res);
+          setMicNote(note ? c[note] : null);
+        });
       }
     } else {
       srcRef.current = { kind: "video", video: v, clock: () => v.currentTime };
@@ -694,7 +714,7 @@ export function MatchAnalyzer({
     videoRef.current?.pause();
     const part = e.finish();
     // Auto-training: send this session's fine-tuned checker weights (numbers only, never video).
-    if (shareTraining && e.checker && e.training.trained >= 200 && mode !== "demo" && payState !== "free") {
+    if (shareTraining && e.checker && e.training.trained >= 200 && mode !== "demo" && mayShareTraining(payState, storeAccess)) {
       void transport("model", {
         method: "POST",
         keepalive: true,
@@ -713,7 +733,7 @@ export function MatchAnalyzer({
     setSaveState({ kind: "idle" });
     setStep("summary");
     heartbeat("end");
-  }, [heartbeat, shareTraining, mode, payState]);
+  }, [heartbeat, shareTraining, mode, payState, storeAccess]);
 
   // Drawing + processing loop.
   useEffect(() => {
@@ -1012,6 +1032,7 @@ export function MatchAnalyzer({
     syncSize(null);
     setMode(null);
     setStep("start");
+    setCameraProblem(null);
     carriedRef.current = null;
     resumeAtRef.current = 0;
     clearAutosave();
@@ -1172,6 +1193,9 @@ export function MatchAnalyzer({
   };
   const swap = (a: number, b: number) => setOrder((o) => o.map((v, i) => (i === a ? o[b] : i === b ? o[a] : v)));
 
+  // Inside the app's own <main> a second one would be a nested landmark.
+  const Body = embedded ? "div" : "main";
+
   return (
     <div className={`${s.page} ${embedded ? (inSession ? s.focus : s.embedded) : ""}`}>
       <header className={s.top}>
@@ -1196,7 +1220,20 @@ export function MatchAnalyzer({
         ) : null}
       </header>
 
-      <main className={s.body}>
+      <Body className={s.body}>
+        {/* Always mounted: "Analyse a video instead" on the camera screen opens it too. */}
+        <input
+          ref={fileRef}
+          type="file"
+          accept="video/*"
+          hidden
+          data-testid="video-file"
+          onChange={(ev) => {
+            const f = ev.target.files?.[0];
+            if (f) chooseVideo(f);
+            ev.target.value = "";
+          }}
+        />
         {error ? (
           <div className={s.error} role="alert">
             {error}
@@ -1259,9 +1296,14 @@ export function MatchAnalyzer({
                 </div>
               </section>
             ) : null}
+            {storeAccess === "update" ? (
+              <p className={s.notice} role="status" data-testid="vision-updating">
+                {VISION_STORE_UPDATING[lang]}
+              </p>
+            ) : null}
             <div className={s.modes}>
-              <button className={s.mode} type="button" onClick={() => gate("live", () => void chooseCamera())} disabled={blocked || !phone} data-testid="mode-camera">
-                <strong>📱 {c.cameraTitle}</strong>
+              <button className={s.mode} type="button" onClick={() => gate("live", () => void chooseCamera())} disabled={blocked || !phone || storeAccess === "update"} data-testid="mode-camera">
+                <strong><span aria-hidden="true">📱 </span>{c.cameraTitle}</strong>
                 <small>{phone ? c.cameraSub : c.cameraOnlyPhone}</small>
                 {payState === "trial" ? (
                   <span className={s.freeChipRow}>
@@ -1272,8 +1314,8 @@ export function MatchAnalyzer({
                   <span className={s.price}>{passes.live ? c.passReady("live") : sells ? c.priceLive : ""}</span>
                 )}
               </button>
-              <button className={s.mode} type="button" onClick={() => gate("upload", () => fileRef.current?.click())} disabled={blocked} data-testid="mode-video">
-                <strong>🎞️ {c.videoTitle}</strong>
+              <button className={s.mode} type="button" onClick={() => gate("upload", () => fileRef.current?.click())} disabled={blocked || storeAccess === "update"} data-testid="mode-video">
+                <strong><span aria-hidden="true">🎞️ </span>{c.videoTitle}</strong>
                 <small>{c.videoSub}</small>
                 {payState === "trial" ? (
                   <span className={s.freeChipRow}>
@@ -1286,22 +1328,10 @@ export function MatchAnalyzer({
               </button>
               {sandbox ? (
                 <button className={`${s.mode} ${s.modeDemo}`} type="button" onClick={() => startDemo()} data-testid="demo">
-                  <strong>🧪 {c.demoTitle}</strong>
+                  <strong><span aria-hidden="true">🧪 </span>{c.demoTitle}</strong>
                   <small>{c.demoSub}</small>
                 </button>
               ) : null}
-              <input
-                ref={fileRef}
-                type="file"
-                accept="video/*"
-                hidden
-                data-testid="video-file"
-                onChange={(ev) => {
-                  const f = ev.target.files?.[0];
-                  if (f) chooseVideo(f);
-                  ev.target.value = "";
-                }}
-              />
             </div>
             {paywallFor ? (
               <section className={`${s.card} ${s.paywall}`} data-testid="paywall">
@@ -1354,7 +1384,29 @@ export function MatchAnalyzer({
           </>
         ) : null}
 
-        {step === "setup" ? (
+        {step === "setup" && cameraProblem ? (
+          <section className={`${s.card} ${s.blocked}`} data-testid="camera-problem" data-problem={cameraProblem}>
+            <svg className={s.blockedIcon} viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M2 2l20 20" />
+              <path d="M9.5 5h5l1.5 2H19a2 2 0 0 1 2 2v7M16 19H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1" />
+              <path d="M9.9 9.9a3.5 3.5 0 0 0 4.2 4.2" />
+            </svg>
+            <div role="alert">
+              <h2>{cameraProblem === "denied" ? c.cameraDeniedTitle : c.cameraFailedTitle}</h2>
+              <p>{cameraProblem === "denied" ? (storeAccess ? c.cameraDeniedApp : c.cameraDeniedWeb) : c.cameraFailed}</p>
+            </div>
+            <div className={s.row}>
+              <button className={s.btn} type="button" onClick={() => void chooseCamera()} data-testid="camera-retry">
+                {c.tryAgain}
+              </button>
+              <button className={s.btnGhost} type="button" onClick={() => gate("upload", () => fileRef.current?.click())} disabled={storeAccess === "update"} data-testid="camera-use-video">
+                {c.cameraUseVideo}
+              </button>
+            </div>
+          </section>
+        ) : null}
+
+        {step === "setup" && !cameraProblem ? (
           <section className={s.card}>
             <h2>{c.setupTitle}</h2>
             <div className={s.setupGrid}>
@@ -1448,6 +1500,11 @@ export function MatchAnalyzer({
           />
           <video ref={videoRef} className={s.hiddenVideo} playsInline muted preload="auto" />
           {banner ? <div className={s.banner}>{banner}</div> : null}
+          {micNote && step === "track" ? (
+            <div className={s.micNote} role="status" data-testid="mic-note">
+              {micNote}
+            </div>
+          ) : null}
           {step === "calibrate" ? (
             showPicker ? (
               <div className={s.pickerOverlay}>
@@ -1772,7 +1829,7 @@ export function MatchAnalyzer({
             </div>
           </section>
         ) : null}
-      </main>
+      </Body>
 
       {choosing !== null ? (
         <WolfPicker

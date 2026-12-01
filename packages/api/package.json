@@ -21,7 +21,7 @@
     "compat": "node scripts/compat.ts"
   },
   "dependencies": {
-    "zod": "^3.25.67"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.15.30",

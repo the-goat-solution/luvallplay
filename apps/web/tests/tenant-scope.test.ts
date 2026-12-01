@@ -28,7 +28,11 @@ test("only statements that can't change anything are run a second time", () => {
     "WITH x AS (DELETE FROM t RETURNING *) SELECT * FROM x",
     "SELECT nextval('s')", "SELECT set_config('app.tenant_id', '2', false)", "SELECT pg_advisory_lock(1)", "SELECT pg_advisory_xact_lock(1)",
     "SELECT * FROM t FOR UPDATE", "SELECT * FROM t FOR NO KEY UPDATE", "SELECT 1; DROP TABLE t", "BEGIN", "",
+    // A function that writes, called from a SELECT (migration 0029): a write, not a read to run twice.
+    "SELECT moderation_take_down($1, $2, $3) AS done", "select  MODERATION_TAKE_DOWN (1, 'avatar', 2)",
   ]) assert.equal(isReadOnlyStatement(t), false, t);
+  // Its reading neighbour is a read.
+  assert.equal(isReadOnlyStatement("SELECT * FROM moderation_club_target($1, $2)"), true);
 });
 
 test("the scope statement names the role and one club, and takes nothing but a whole number", () => {

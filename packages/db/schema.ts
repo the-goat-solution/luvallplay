@@ -708,6 +708,26 @@ export const notify_channels = pgTable("notify_channels", {
 	primaryKey({ columns: [table.player_id], name: "notify_channels_pkey" }),
 ]);
 
+// Which Apple ID belongs to which account (Sign in with Apple); the refresh token only sealed.
+export const player_identities = pgTable("player_identities", {
+	id: serial().primaryKey().notNull(),
+	player_id: integer().notNull(),
+	provider: text().notNull(),
+	subject: text().notNull(),
+	client_id: text().notNull(),
+	// The refresh token, encrypted by the application. Never plain text.
+	refresh_token_sealed: text(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	last_used_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "player_identities_player_id_fkey" }).onDelete("restrict"),
+	unique("player_identities_provider_subject_key").on(table.provider, table.subject),
+	unique("player_identities_player_provider_key").on(table.player_id, table.provider),
+	check("player_identities_provider_check", sql`provider = 'apple'::text`),
+	check("player_identities_subject_check", sql`subject ~ '^[A-Za-z0-9._-]{1,255}$'::text`),
+	check("player_identities_sealed_check", sql`refresh_token_sealed ~ '^v1\\.[a-z0-9-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$'::text`),
+]);
+
 export const player_settings = pgTable("player_settings", {
 	key: text().primaryKey().notNull(),
 	value: text().notNull(),
@@ -1990,6 +2010,24 @@ export const user_blocks = pgTable("user_blocks", {
 	check("user_blocks_not_self_check", sql`blocker_id <> blocked_id`),
 ]);
 
+// One player hides another's Arena notes, pair name and photo from
+// themselves, in one club (store launch U7, migration 0029). Club-owned, with
+// row-level security; not Social's user_blocks, which is platform-wide.
+export const player_blocks = pgTable("player_blocks", {
+	tenant_id: integer().notNull(),
+	blocker_id: integer().notNull(),
+	blocked_id: integer().notNull(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("player_blocks_blocker_id_idx").using("btree", table.blocker_id.asc().nullsLast()),
+	index("player_blocks_blocked_id_idx").using("btree", table.blocked_id.asc().nullsLast()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "player_blocks_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.blocker_id], foreignColumns: [players.id], name: "player_blocks_blocker_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.blocked_id], foreignColumns: [players.id], name: "player_blocks_blocked_id_fkey" }).onDelete("restrict"),
+	primaryKey({ columns: [table.tenant_id, table.blocker_id, table.blocked_id], name: "player_blocks_pkey" }),
+	check("player_blocks_not_self_check", sql`blocker_id <> blocked_id`),
+]);
+
 // A moderator's decisions about a person. Insert only (the app's role can't
 // update or delete); the latest row wins. player_id and created_by have no
 // foreign key on purpose: the row outlives the account. The email and phone
@@ -2051,7 +2089,7 @@ export const content_reports = pgTable("content_reports", {
 	index("content_reports_target_idx").using("btree", table.target_type.asc().nullsLast(), table.target_id.asc().nullsLast()),
 	foreignKey({ columns: [table.reporter_id], foreignColumns: [players.id], name: "content_reports_reporter_id_fkey" }).onDelete("restrict"),
 	foreignKey({ columns: [table.club_id], foreignColumns: [tenants.id], name: "content_reports_club_id_fkey" }).onDelete("restrict"),
-	check("content_reports_target_type_check", sql`target_type = ANY (ARRAY['profile'::text, 'post'::text, 'comment'::text, 'listing'::text, 'question'::text])`),
+	check("content_reports_target_type_check", sql`target_type = ANY (ARRAY['profile'::text, 'post'::text, 'comment'::text, 'listing'::text, 'question'::text, 'arena_note'::text, 'pair_name'::text, 'avatar'::text, 'gallery_photo'::text])`),
 	check("content_reports_reason_check", sql`reason = ANY (ARRAY['spam'::text, 'harassment'::text, 'hate'::text, 'sexual'::text, 'violence'::text, 'self_harm'::text, 'child_safety'::text, 'scam'::text, 'prohibited_item'::text, 'other'::text])`),
 	check("content_reports_severity_check", sql`severity = ANY (ARRAY['normal'::text, 'serious'::text])`),
 	check("content_reports_queue_check", sql`queue = ANY (ARRAY['club'::text, 'platform'::text])`),
@@ -2081,7 +2119,7 @@ export const moderation_actions = pgTable("moderation_actions", {
 	index("moderation_actions_target_idx").using("btree", table.target_type.asc().nullsLast(), table.target_id.asc().nullsLast(), table.id.desc().nullsFirst()),
 	index("moderation_actions_report_id_idx").using("btree", table.report_id.asc().nullsLast()).where(sql`(report_id IS NOT NULL)`),
 	foreignKey({ columns: [table.report_id], foreignColumns: [content_reports.id], name: "moderation_actions_report_id_fkey" }).onDelete("restrict"),
-	check("moderation_actions_target_type_check", sql`target_type = ANY (ARRAY['profile'::text, 'post'::text, 'comment'::text, 'listing'::text, 'question'::text])`),
+	check("moderation_actions_target_type_check", sql`target_type = ANY (ARRAY['profile'::text, 'post'::text, 'comment'::text, 'listing'::text, 'question'::text, 'arena_note'::text, 'pair_name'::text, 'avatar'::text, 'gallery_photo'::text])`),
 	check("moderation_actions_action_check", sql`action = ANY (ARRAY['hide'::text, 'restore'::text, 'remove'::text, 'suspend'::text, 'unsuspend'::text, 'club_ban'::text, 'club_unban'::text, 'dismiss'::text])`),
 	check("moderation_actions_reason_check", sql`char_length(reason) >= 1 AND char_length(reason) <= 200`),
 ]);

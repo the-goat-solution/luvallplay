@@ -5,7 +5,11 @@
 // back to app.luvallplay.com) returns to it.
 import { plugin } from "./platform.ts";
 
-type BrowserPlugin = { open(options: { url: string }): Promise<void>; close(): Promise<void> };
+type BrowserPlugin = {
+  open(options: { url: string }): Promise<void>;
+  close(): Promise<void>;
+  addListener?(event: "browserFinished", cb: () => void): Promise<{ remove(): Promise<void> }>;
+};
 
 const browser = () => plugin<BrowserPlugin>("Browser");
 
@@ -22,6 +26,22 @@ export function isOutsideLink(url: string): boolean {
 export function openOutside(url: string, native: BrowserPlugin | undefined = browser(), navigate: (url: string) => void = (u) => window.location.assign(u)): void {
   if (native && isOutsideLink(url)) void native.open({ url }).catch(() => navigate(url));
   else navigate(url);
+}
+
+/** Stripe's hosted invoice page: https on invoice.stripe.com, nothing else. */
+export function isStripeInvoiceLink(url: string): boolean {
+  try {
+    const u = new URL(url);
+    return u.protocol === "https:" && u.hostname === "invoice.stripe.com";
+  } catch {
+    return false;
+  }
+}
+
+/** Calls `cb` when the person closes the in-app browser (the store app only). Returns the remover. */
+export function onOutsideClosed(cb: () => void, native: BrowserPlugin | undefined = browser()): () => void {
+  const handle = native?.addListener?.("browserFinished", cb);
+  return () => void handle?.then((h) => h.remove()).catch(() => {});
 }
 
 /** Closes the in-app browser, when the person has come back to the app through a link. */

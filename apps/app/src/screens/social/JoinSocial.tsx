@@ -99,7 +99,7 @@ function Join({ me }: { me: SocialMe }) {
       {rules && (
         <Dialog label={t("rules_title")} onClose={() => setRules(false)} className="social-rules-dialog">
           <h2>{t("rules_title")}</h2>
-          <RulesText headingLevel={3} />
+          <RulesText headingLevel={3} safetyContact={me.safetyContact} />
           <div className="actions">
             <button type="button" className="button button-primary" onClick={() => { setAgree(true); setRules(false); }}>{t("join_agree")}</button>
             <button type="button" className="button" onClick={() => setRules(false)}>{t("close")}</button>

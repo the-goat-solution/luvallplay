@@ -101,7 +101,12 @@ function ClubHome() {
   if (!me.data) {
     return (
       <section className="screen stack" data-screen="nav_home" data-state={me.isError ? "error" : "loading"}>
-        {me.isError ? <LoadError onRetry={() => void me.refetch()} /> : <HomeLoading />}
+        {me.isError ? (
+          <>
+            <Greeting firstName={session.data?.player.firstName ?? ""} />
+            <LoadError onRetry={() => void me.refetch()} />
+          </>
+        ) : <HomeLoading />}
       </section>
     );
   }

@@ -26,12 +26,13 @@ test("the app is bundled (not a remote website), https only, and release builds 
   assert.equal(config.android?.webContentsDebuggingEnabled, false);
 });
 
-test("Android: the newest target Play requires, the internet and camera permissions only (camera hardware not required), no backups of app data, no orientation lock", () => {
+test("Android: the newest target Play requires, internet, camera and microphone permissions only (neither camera nor microphone hardware required), no backups of app data, no orientation lock", () => {
   const vars = read("../android/variables.gradle");
   assert.match(vars, /targetSdkVersion = 36/);
   assert.match(vars, /compileSdkVersion = 36/);
   const manifest = read("../android/app/src/main/AndroidManifest.xml");
-  assert.deepEqual([...manifest.matchAll(/<uses-permission android:name="([^"]+)"/g)].map((m) => m[1]), ["android.permission.INTERNET", "android.permission.CAMERA"]);
+  assert.deepEqual([...manifest.matchAll(/<uses-permission android:name="([^"]+)"/g)].map((m) => m[1]), ["android.permission.INTERNET", "android.permission.CAMERA", "android.permission.RECORD_AUDIO", "android.permission.MODIFY_AUDIO_SETTINGS"]);
+  assert.match(manifest, /<uses-feature android:name="android.hardware.microphone" android:required="false"\s*\/>/, "a phone without a microphone must still be able to install");
   assert.match(manifest, /<uses-feature android:name="android.hardware.camera" android:required="false" \/>/, "a phone without a camera must still be able to install");
   assert.deepEqual([...manifest.matchAll(/<uses-feature android:name="([^"]+)" android:required="true"/g)], []);
   assert.match(manifest, /android:allowBackup="false"/, "a restored copy on another phone couldn't read the Keystore anyway");
@@ -83,4 +84,60 @@ test("release signing: the upload key comes from the environment only, and the r
   const uses = [...flow.matchAll(/uses:\s*([^\s@]+)@/g)].map((m) => m[1]);
   assert.deepEqual([...new Set(uses)].filter((u) => !/^(actions|pnpm)\//.test(u)), []);
   assert.match(flow, /PLAY_SERVICE_ACCOUNT_JSON: \$\{\{ secrets\.PLAY_SERVICE_ACCOUNT_JSON \}\}/);
+});
+
+const plistKey = (plist: string, key: string) => plist.match(new RegExp(`<key>${key}</key>\\s*<string>([^<]*)</string>`))?.[1];
+const parseStrings = (file: string) => Object.fromEntries([...read(file).matchAll(/^"([^"]+)"\s*=\s*"([^"]*)";/gm)].map((m) => [m[1], m[2]]));
+const USAGE_KEYS = ["NSCameraUsageDescription", "NSPhotoLibraryUsageDescription", "NSMicrophoneUsageDescription"];
+
+test("iOS: the microphone is explained, and the app is 64-bit only", () => {
+  const plist = read("../ios/App/App/Info.plist");
+  const mic = plistKey(plist, "NSMicrophoneUsageDescription");
+  assert.ok(mic && mic.length > 20, "Apple rejects a build that records without saying why");
+  assert.match(mic, /Nothing is recorded or sent/);
+  assert.doesNotMatch(plist, /armv7/);
+  assert.match(plist, /<key>UIRequiredDeviceCapabilities<\/key>\s*<array>\s*<string>arm64<\/string>/);
+});
+
+test("iOS: English and Vietnamese permission texts have the same keys, and English matches Info.plist", () => {
+  const plist = read("../ios/App/App/Info.plist");
+  assert.match(plist, /<key>CFBundleLocalizations<\/key>\s*<array>\s*<string>en<\/string>\s*<string>vi<\/string>\s*<\/array>/);
+  const en = parseStrings("../ios/App/App/en.lproj/InfoPlist.strings");
+  const vi = parseStrings("../ios/App/App/vi.lproj/InfoPlist.strings");
+  assert.deepEqual(Object.keys(en).sort(), [...USAGE_KEYS].sort());
+  assert.deepEqual(Object.keys(vi).sort(), Object.keys(en).sort());
+  for (const k of USAGE_KEYS) {
+    assert.equal(en[k], plistKey(plist, k), `${k}: the English file says what Info.plist says`);
+    assert.ok(vi[k].length > 20 && vi[k] !== en[k], `${k}: translated`);
+  }
+});
+
+test("iOS: the Xcode project ships both InfoPlist.strings as one variant group", () => {
+  const pbx = read("../ios/App/App.xcodeproj/project.pbxproj");
+  assert.match(pbx, /path = en\.lproj\/InfoPlist\.strings;/);
+  assert.match(pbx, /path = vi\.lproj\/InfoPlist\.strings;/);
+  const group = pbx.match(/\/\* InfoPlist\.strings \*\/ = \{\s*isa = PBXVariantGroup;\s*children = \(([^)]*)\);\s*name = InfoPlist\.strings;/);
+  assert.ok(group, "InfoPlist.strings is a PBXVariantGroup");
+  assert.match(group[1], /\ben\b/);
+  assert.match(group[1], /\bvi\b/);
+  assert.match(pbx, /InfoPlist\.strings in Resources/, "and the group is in the Resources build phase");
+  assert.match(pbx, /knownRegions = \(\s*en,\s*Base,\s*vi,\s*\)/);
+});
+
+test("iOS: every object id defined in the Xcode project is unique (Xcode rejects duplicates)", () => {
+  const ids = [...read("../ios/App/App.xcodeproj/project.pbxproj").matchAll(/^\s*([0-9A-F]{24}) \/\*.*?\*\/ = \{/gm)].map((m) => m[1]);
+  assert.ok(ids.length > 20);
+  assert.deepEqual(ids.filter((id, i) => ids.indexOf(id) !== i), []);
+});
+
+test("Android: a Vietnamese resource set and the per-app language list", () => {
+  const manifest = read("../android/app/src/main/AndroidManifest.xml");
+  assert.match(manifest, /android:localeConfig="@xml\/locales_config"/);
+  const locales = read("../android/app/src/main/res/xml/locales_config.xml");
+  assert.deepEqual([...locales.matchAll(/<locale android:name="([^"]+)"/g)].map((m) => m[1]), ["en", "vi"]);
+  const names = (f: string) => [...read(f).matchAll(/<string name="([^"]+)"/g)].map((m) => m[1]);
+  const vi = names("../android/app/src/main/res/values-vi/strings.xml");
+  assert.ok(vi.length > 0);
+  const en = names("../android/app/src/main/res/values/strings.xml");
+  for (const k of vi) assert.ok(en.includes(k), `${k} also exists in the default strings`);
 });

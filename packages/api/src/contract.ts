@@ -58,8 +58,8 @@ export const ENDPOINTS = {
 
 export type EndpointId = keyof typeof ENDPOINTS;
 type Def<K extends EndpointId> = (typeof ENDPOINTS)[K];
-type Infer<T> = T extends z.ZodTypeAny ? z.input<T> : undefined;
-type Out<T> = T extends z.ZodTypeAny ? z.output<T> : undefined;
+type Infer<T> = T extends z.ZodType ? z.input<T> : undefined;
+type Out<T> = T extends z.ZodType ? z.output<T> : undefined;
 
 export type ParamsOf<K extends EndpointId> = Def<K> extends { params: infer P } ? Infer<P> : undefined;
 export type QueryOf<K extends EndpointId> = Def<K> extends { query: infer Q } ? Infer<Q> : undefined;

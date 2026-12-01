@@ -69,7 +69,7 @@ export const arenaMeSchema = z.object({
   incomingRequest: playerChipSchema.nullable(),
   outgoingRequest: playerChipSchema.nullable(),
   /** Achievement key → when it was earned. */
-  achievements: z.record(z.string()),
+  achievements: z.record(z.string(), z.string()),
   after: z.array(afterGameSchema),
 });
 export const arenaStateSchema = z.object({

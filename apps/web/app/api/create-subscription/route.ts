@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { parseBody } from "@/lib/zod3-issues";
 import { joinMembership } from "@/lib/payments/membership";
 import { checkRateLimit, getClientIp, verifyTurnstile } from "@/lib/security";
 import { getPlayerFromRequest } from "@/lib/player-auth";
@@ -22,7 +23,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const body = bodySchema.parse(await request.json());
+    const body = parseBody(bodySchema, await request.json());
     // Joining as a member needs a Three Wolves account: the membership is
     // then managed from the profile. The account's email is the one used,
     // whatever the form sent. A signed-in player has already proven they're

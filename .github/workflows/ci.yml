@@ -157,8 +157,7 @@ jobs:
       # Blocking: any high or critical advisory fails the build. The few that
       # can't be fixed yet are ignored in pnpm-workspace.yaml (auditConfig),
       # each with its reason and a review date: the Sanity CLI chain (Studio
-      # tooling) and zod's, whose fix is the zod 3 → 4 migration, tracked as
-      # its own unit.
+      # tooling).
       - name: Dependency audit (production, high and critical)
         run: pnpm audit --prod --audit-level high
 

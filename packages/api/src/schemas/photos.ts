@@ -35,4 +35,4 @@ export const photoAddRequest = z.object({
   consent: z.literal(true),
 });
 export const photoAddResponse = z.object({ ok: z.literal(true), id: z.number().int(), status: z.enum(["pending", "approved", "needs_review", "rejected", "hidden"]) });
-export const photoParams = clubParams.extend({ id: z.coerce.number().int().positive().max(2147483647) });
+export const photoParams = clubParams.extend({ id: z.coerce.number<number>().int().positive().max(2147483647) });

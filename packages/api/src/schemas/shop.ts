@@ -55,5 +55,5 @@ export const shopOrderResponse = z.object({
   /** Cash: the play day to bring it to. */
   playDay: z.string().nullable(),
 });
-export const orderParams = clubParams.extend({ id: z.coerce.number().int().positive().max(2147483647) });
+export const orderParams = clubParams.extend({ id: z.coerce.number<number>().int().positive().max(2147483647) });
 export const orderResponse = z.object({ order: orderSchema });

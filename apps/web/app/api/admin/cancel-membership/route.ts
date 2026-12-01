@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { parseBody } from "@/lib/zod3-issues";
 import {
   cancelMembershipImmediately,
   getMembershipById,
@@ -30,7 +31,7 @@ export const POST = auditedRoute("membership.cancel", async function POST(reques
   }
 
   try {
-    const body = bodySchema.parse(await request.json());
+    const body = parseBody(bodySchema, await request.json());
     const membership = await getMembershipById(body.membershipId);
     if (!membership) {
       return NextResponse.json({ error: "Membership not found" }, { status: 404 });

@@ -35,7 +35,7 @@ export const familyResponse = z.object({
   consentVersion: z.string(),
 });
 export const familyChildResponse = z.object({ child: familyChild });
-export const familyChildParams = clubParams.extend({ id: z.coerce.number().int().positive().max(2147483647) });
+export const familyChildParams = clubParams.extend({ id: z.coerce.number<number>().int().positive().max(2147483647) });
 export const familyAddRequest = z.object({
   name: z.string().min(1).max(200),
   birthYear: z.number().int().min(1900).max(2200),
@@ -82,7 +82,7 @@ export const familyBookingResponse = z.object({ booking: familyBooking });
 /** A card payment for the app to confirm; the place is booked when the payment succeeds. */
 export const familyPayResponse = z.object({ clientSecret: z.string(), amountMinor: z.number().int(), currency: z.string() });
 export type FamilyPayResponse = z.infer<typeof familyPayResponse>;
-export const familyBookingParams = clubParams.extend({ id: z.coerce.number().int().positive().max(2147483647) });
+export const familyBookingParams = clubParams.extend({ id: z.coerce.number<number>().int().positive().max(2147483647) });
 // A child's "Safety details": who to call, and the medical note (stored encrypted).
 export const familyContact = z.object({ name: z.string(), phone: z.string(), relationship: z.string().nullable() });
 export const familyCareResponse = z.object({
@@ -108,7 +108,7 @@ export const familyForm = z.object({
   signedName: z.string().nullable(),
 });
 export const familyFormsResponse = z.object({ forms: z.array(familyForm), limits: z.object({ nameMax: z.number().int() }) });
-export const familyFormParams = familyChildParams.extend({ formId: z.coerce.number().int().positive().max(2147483647) });
+export const familyFormParams = familyChildParams.extend({ formId: z.coerce.number<number>().int().positive().max(2147483647) });
 export const familySignRequest = z.object({ name: z.string().max(400) });
 export const familyFormResponse = z.object({ form: familyForm });
 export type FamilyFormsResponse = z.infer<typeof familyFormsResponse>;

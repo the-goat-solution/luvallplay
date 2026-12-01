@@ -480,8 +480,8 @@ const allow = z.array(z.object({ target: z.string().min(1), reason: z.string().m
 export const ExpectationsSchema = z.object({
   change: z.string().min(1),
   description: z.string().min(1),
-  renamedTables: z.record(z.string()).default({}),
-  renamedColumns: z.record(z.string()).default({}),
+  renamedTables: z.record(z.string(), z.string()).default({}),
+  renamedColumns: z.record(z.string(), z.string()).default({}),
   allowDroppedTables: allow.default([]),
   allowDroppedColumns: allow.default([]),
   allowChangedColumns: allow.default([]),

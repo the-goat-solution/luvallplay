@@ -49,4 +49,4 @@ export const clubReportRequest = z.object({
 /** `name` is null for someone the person no longer sees in the club (hidden from the board, or gone): the app says "a player". */
 export const clubBlockedPlayer = z.object({ playerId: z.number().int(), name: z.string().nullable(), blockedAt: z.string() });
 export const clubBlocksResponse = z.object({ blocked: z.array(clubBlockedPlayer) });
-export const clubBlockParams = clubParams.extend({ id: z.coerce.number().int().positive().max(2147483647) });
+export const clubBlockParams = clubParams.extend({ id: z.coerce.number<number>().int().positive().max(2147483647) });

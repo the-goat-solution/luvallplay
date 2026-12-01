@@ -6,6 +6,12 @@ overrides:
   # @vercel/cli-config (via @vercel/blob > @vercel/oidc) pins zod 4.1.11,
   # which has GHSA-mrhx-c7xc-m3w5; 4.6.7 is the same major with the fix.
   "@vercel/cli-config>zod": 4.6.7
+  # @sanity/codegen (via sanity > @sanity/cli, the Studios' `sanity typegen`,
+  # which we don't run) asks for zod ^3.22.4, and every zod 3 has
+  # GHSA-mrhx-c7xc-m3w5 (fixed only in 4.6.6). It reads one small config
+  # object with string, array, boolean and .default(), which zod 4 parses the
+  # same way.
+  "@sanity/codegen>zod": 4.6.7
 
 # pnpm audit (CI's blocking "Dependency audit" step, .github/workflows/ci.yml).
 # Each ignored advisory says why, and when it is looked at again.
@@ -35,14 +41,3 @@ auditConfig:
     # matches through a shell; we never run that command. Fixed in 10.5.0,
     # which @architect doesn't accept yet. Review by 2027-03-01.
     - GHSA-5j98-mcp5-4vw2
-    # zod: memory exhaustion while validating oversized constrained
-    # collections. A direct dependency of the web runtime: zod 3.25 in
-    # apps/web and packages/api (and the 4.1.11 copy via @vercel/blob, which
-    # the override above moves to 4.6.7). Fixed only in zod 4.6.6, so the fix
-    # is the zod 3 → 4 migration, which breaks packages/api/src/shape.ts and
-    # the API contract check; it is tracked as its own unit. Until then the
-    # exposure is bounded by the request body size: Vercel functions accept
-    # at most 4.5 MB, and server actions are capped at 4.5mb
-    # (next.config.ts); the app API routes add no cap of their own
-    # (lib/app-api.ts reads the whole body). Review by 2027-01-31.
-    - GHSA-mrhx-c7xc-m3w5

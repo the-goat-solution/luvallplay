@@ -10,9 +10,9 @@
 //   child's medical note, junior_medical_notes, sealed). Juniors is hidden in
 //   the 1.0 store build (owner decision D1), so the build collects none. Add
 //   it in the release that shows Juniors in the app.
-// - Location, contacts, audio, browsing and search history, financial info
-//   (card details go straight to Stripe's own form), advertising data: the
-//   code collects none of them. Vision reads the camera on the phone and
+// - Location, contacts, audio, browsing and search history, credit info,
+//   advertising data: the code collects none of them. (Card details are
+//   declared: Stripe's form runs inside the app.) Vision reads the camera on the phone and
 //   uploads no frames or video.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -33,8 +33,15 @@ const EXPECTED_TYPES: Record<string, { linked: boolean }> = {
   NSPrivacyCollectedDataTypeUserID: { linked: true },
   NSPrivacyCollectedDataTypeDeviceID: { linked: true },
   NSPrivacyCollectedDataTypeProductInteraction: { linked: true },
-  // Sentry crash reports (store plan W4), scrubbed of the person: not linked.
+  // Card details typed into Stripe's form inside the app (Stripe Elements in
+  // the WebView): the stores count what third-party code in the app collects.
+  NSPrivacyCollectedDataTypePaymentInfo: { linked: true },
+  // The Social 18+ confirmation, declared as Play's "Other info" too.
+  NSPrivacyCollectedDataTypeOtherDataTypes: { linked: true },
+  // Sentry crash and diagnostic reports (store plan W4), scrubbed of the
+  // person: not linked. W4 checks this against Sentry's own SDK manifest.
   NSPrivacyCollectedDataTypeCrashData: { linked: false },
+  NSPrivacyCollectedDataTypeOtherDiagnosticData: { linked: false },
 };
 
 type Collected = { type: string; linked: boolean; tracking: boolean; purposes: string[] };

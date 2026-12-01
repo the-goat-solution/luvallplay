@@ -1,197 +1,130 @@
 ---
-title: "Privacy policy"
-summary: "What the Luvallplay apps and website collect, why, who helps us run them, how long we keep it, and how to download or delete your data."
-updated: 2026-12-01
-status: "DRAFT, awaiting the owner's approval (store plan D4), then counsel review in January 2027. Not in force."
+title: "Privacy notice"
+summary: "What the Luvallplay website collects, why, how long we keep it and how to get your details removed."
+updated: 2026-11-24
 ---
 
-**Draft.** This policy is waiting for the owner's approval, and then for review by our lawyers. Items marked [[OWNER: …]] are still to be filled in. It isn't in force yet.
+This is a plain-language notice for the website. Separate terms and a privacy policy for the Luvallplay apps will be published before clubs go live.
 
 ## The short version
 
-- This policy covers the Luvallplay apps (on iPhone, Android and the web) and the website luvallplay.com.
-- We collect what you give us (your name, email, phone if you add it, photos and posts you share), what your club records about your play, and a little technical information to keep things working and safe.
-- We use it to run your account and your club's activities. We don't sell it, we don't show ads, and we don't track you across other apps or websites.
-- Companies that host and run parts of the service for us see some of it. They are listed below.
-- You can download your data or delete your account at any time, in the app or on the web. Some records stay after you delete your account, and we say which and why.
-- Questions: email hello@luvallplay.com.
+- We only collect what you type into a form on this website.
+- We use it to reply to you, to send the updates you asked for and to invite you when clubs can be set up. Nothing else.
+- No advertising, no tracking cookies, no following you across other websites, and we never sell your details.
+- You can have your details removed at any time. Every email we send has a one-click link for it.
 
 ## Who we are
 
-Luvallplay is run by {{company}} ("Luvallplay", "we", "us"). [[OWNER: the full registered legal name and company number of the business that runs Luvallplay, and which entity is responsible for personal information under New Zealand's Privacy Act 2020]].
+This website is run by {{company}} ("Luvallplay", "we", "us"). Luvallplay is a product of The GOAT Solution.
 
 - Postal address: {{address}}
-- Email: hello@luvallplay.com
-- Privacy officer: [[OWNER: the name or role of our privacy officer]], at hello@luvallplay.com
+- Email: {{contactEmail}}
 
-## Luvallplay and your club
+## What this notice covers
 
-Luvallplay is a tool that sports clubs use to run memberships, play days, bookings, a shop, a leaderboard and a club feed. When you join a club on Luvallplay, the club's admins can see your name, contact details, membership, bookings, payments and attendance, so they can run the club. Each club decides how it uses what it sees. If you have a question about how your club uses your information, ask your club as well as us.
+This notice covers this website only: luvallplay.com, and the language and redirect domains luvallplay.org, luvallplay.nz and luvallplay.vn.
 
-[[OWNER: counsel to confirm how responsibility is split between Luvallplay and each club, and to say so here]].
+It doesn't cover club apps or club websites. They have their own notices. If you're a member of a club, ask your club how it handles your information.
 
 ## What we collect
 
-**Your account**
+We only collect what you type into one of the forms on this site:
 
-- Your email address. You sign in with a code we email you.
-- Your first and last name, and a display name if you choose one.
-- Your phone number, if you add it. You can then sign in with a code by text message.
-- If you use Sign in with Apple on iPhone: Apple's id for you, and the name and email (or Apple's "Hide My Email" address) Apple shares with us.
-- Your language, whether you appear on the club leaderboard, and which notifications you want.
-- A profile picture, if you add one.
+- Start your club (the waitlist)
+- Book a walkthrough
+- Invite a club
+- Get the app: notify me
+- Contact
 
-**Your club activity**
+Depending on the form, that can include:
 
-- Memberships, session bookings and shop orders: what you chose, when, the price and whether it's paid, with the name, email and phone you gave.
-- Play days you attended and absences you told the club about.
-- Arena challenges, scores and ranks, and match statistics you save from Vision.
-- Messages between you and your club in the inbox.
-- Photos you share to the club gallery.
+- Your email address
+- Your name
+- Your club's name
+- Your sport
+- Your city
+- Your role (organiser or player)
+- Your message
 
-**The club feed (Social)**
+With each form we also record:
 
-The club feed is for adults only and is switched on club by club. If you join it, we keep:
+- The wording of the consent you agreed to, and when you agreed
+- Whether you confirmed your email address (we use double opt-in, so we ask you to confirm from your own inbox)
+- The language you were using
 
-- Your Social display name, bio, and who may see your profile.
-- That you confirmed you're 18 or older, and which version of the community rules you agreed to, with the time. We don't ask for your date of birth.
-- Your posts, photos, comments and kudos, who you follow and who you block.
-- Reports you make. The details you write in a report are stored encrypted, and only moderators can read them.
+If you tell us about another person or another club, for example through the invite form, please only share details you're entitled to share.
 
-**Vision**
+## How we stop spam
 
-Vision reads a match from your phone's camera or from a video you choose. It does this on your phone. We never receive the camera picture, the video or any sound. What reaches us:
+- **Rate limiting.** To limit how many forms one source can send, we keep a salted one-way hash of the IP address for up to 24 hours. We don't keep the IP address itself, and the hash can't be turned back into it.
+- **A hidden field.** Each form has a hidden anti-spam field that people don't see and automated senders tend to fill in.
+- **A human check.** If it's enabled, Cloudflare Turnstile checks that you're human before a form is sent.
 
-- The match statistics, if you save them.
-- If you turn on "help train the AI": the tracker's learned numbers after a session, never video. If you send a labelling set, it holds the video's file name, its length and the times of the shots.
-- If you send the statistics to players who aren't registered, the email addresses you type in. We send the email once and don't keep the addresses.
+## Cookies and browser storage
 
-**Your phone**
+- We use no tracking cookies and no advertising cookies.
+- We use one functional cookie, named "lang". It remembers your language choice and lasts 1 year.
+- Your light or dark theme choice is kept in your browser's local storage. It stays on your device.
 
-- If you turn on notifications, your phone's push address. We store it encrypted.
-- On your phone, the app keeps your sign-in in the phone's secure storage, and a few choices such as the theme. They stay on your phone.
+## Analytics
 
-**Technical and safety information**
+We use Vercel Web Analytics. It's cookieless. It gives us aggregated page-view counts, so we can see which pages are useful. It doesn't build a personal profile of you, and it doesn't track you across other websites.
 
-- Signed-in sessions, with the type of browser or app you used.
-- A few app events kept with your account, such as "welcome card dismissed" or "signed in with Apple", so the app doesn't show you the same thing twice and we can help when a sign-in goes wrong.
-- Your IP address, which reaches our hosting provider with every request. For rate limits and spam checks we keep only a one-way hash of it.
-- Crash reports, so we can fix problems. They have your email, phone, tokens and cookies removed, and aren't linked to your account.
+## Why we use your information
 
-**The website, luvallplay.com**
+- To reply to you
+- To send you the updates you asked for
+- To invite you when clubs can be set up
 
-The website's forms (the waitlist, booking a walkthrough, inviting a club, "notify me", contact) collect what you type: your email, name, club, sport, city, role and message, the consent you gave and the language you used. We ask you to confirm your email from your own inbox, and every email the website sends has a one-click link to remove your details. To stop spam, forms have a hidden field, may use Cloudflare Turnstile, and we keep a salted one-way hash of your IP address for about a day. The website uses no tracking or advertising cookies. One cookie, "lang", remembers your language for a year. We count page views with Vercel Web Analytics, which uses no cookies and doesn't build a profile of you.
+We don't use it for anything else. We don't use it for advertising, and we don't sell or rent it to anyone.
 
-## What we don't collect
+## Who processes information for us
 
-- Your location. The app doesn't ask for it.
-- Your card details. You type them into Stripe's secure form, and they never reach our servers.
-- Your contacts, health information, browsing history or advertising id.
-- Private messages between players. The club feed has none.
+These companies process information on our behalf, so we can run the website:
 
-## Why we use it
+- **Vercel:** hosting and analytics
+- **Neon:** the database. It's stored in Sydney, Australia.
+- **Resend:** sending email
+- **Sanity:** page content only. It holds no visitor data.
+- **Cloudflare:** Turnstile, only if it's enabled
 
-We use your information only to:
-
-- Run your account and sign you in.
-- Run your club's memberships, bookings, play days, shop, leaderboard, Arena and club feed.
-- Take payments and send receipts, reminders and the messages you asked for.
-- Keep the service safe: stop spam and abuse, and act on reports.
-- Fix problems and keep the service working.
-- Meet our legal duties, such as keeping payment records.
-
-We don't sell your information, we don't use it for advertising, and we don't use it to track you across other companies' apps or websites.
-
-## Who can see it
-
-- **Your club's admins** see what they need to run the club (see "Luvallplay and your club").
-- **Other players** see your name or display name, your profile picture, your rank and results on the leaderboard (unless you switch the leaderboard off), and in the club feed your posts, photos, comments and Social profile.
-- **Moderators** see reports and the content reported.
-- **Service providers** that run parts of Luvallplay for us, listed below.
-- **Authorities**, when the law requires it. If someone reports content that endangers a child, we may pass what we hold to the police or the relevant authority.
-
-## Service providers
-
-These companies process information for us, under contract, to run Luvallplay. They may not use it for their own purposes.
-
-- **Vercel:** hosts the apps, the website and our server, stores photos and files, keeps short request logs, and counts website page views.
-- **Neon:** our database, in Sydney, Australia.
-- **Stripe:** card payments for memberships, session fees and shop orders.
-- **Firebase Cloud Messaging** (Google): delivers push notifications.
-- **Google Identity Platform:** sends sign-in codes by text message, with Google reCAPTCHA to stop abuse.
-- **Google Cloud Vision:** checks uploaded photos for unsafe images before they are shown, when this check is switched on.
-- **Google Cloud Storage:** serves the file Vision downloads to run on your phone. It sees the download request, nothing else.
-- **Resend:** sends our emails.
-- **Sanity:** holds the website's pages. It holds no information about you.
-- **Cloudflare Turnstile:** checks that a person, not a bot, is using a form.
-- **Apple:** Sign in with Apple, if you use it.
-- **Akahu:** a New Zealand bank feed that lets a club match bank transfers to its records. It sees the names and references on transfers to the club's account.
-- **Sentry:** crash and error reports.
-
-## Information sent overseas
-
-Apart from Akahu, these providers are based outside New Zealand, and your information may be processed in Australia, the United States and other countries. Before we send it, we make sure the provider protects it in a way that, overall, gives comparable safeguards to New Zealand's Privacy Act 2020 (information privacy principle 12). [[OWNER: counsel to confirm the safeguards relied on for each provider]].
+Some of these companies are based outside New Zealand, so your information may be processed in other countries. We don't share your information with anyone else, unless the law requires us to.
 
 ## How long we keep it
 
-- **Your account and profile:** until you delete your account.
-- **Club feed posts, comments, photos, follows and blocks:** until you delete them or your account.
-- **Sessions:** a sign-in lasts 90 days from the last time you used it, or until you sign out.
-- **Sign-in codes:** they work for 10 minutes. [[OWNER: confirm the clean-up period for old sign-in records once the daily clean-up runs]].
-- **Push addresses:** until you turn notifications off or delete your account.
-- **Payment records** (memberships, bookings, shop orders, with the name, email and phone given at the time): [[OWNER: the retention period for payment records; New Zealand tax law usually requires 7 years, confirm with counsel]]. They stay after you delete your account.
-- **Club records** (attendance, Arena results, match statistics, inbox messages, gallery photos): [[OWNER: the retention period for club records; nothing deletes them on a timer today]].
-- **Moderation records and suspensions:** kept so that safety decisions still hold, including after an account is deleted. [[OWNER: the retention period, with counsel]].
-- **Evidence for a child-safety report:** kept until the authorities have what they need. [[OWNER: the retention period, with counsel]].
-- **Website form details:** unconfirmed sign-ups are deleted after 30 days. Confirmed details are kept until you ask us to remove them. [[OWNER: confirm the 24-month limit and build its clean-up, or drop it]].
-- **Hashed IP addresses** for rate limits: about a day.
-- **Hosting logs:** [[OWNER: Vercel's log retention on our plan]].
-- **Crash reports:** [[OWNER: Sentry's retention on our plan]].
-- **Backups:** our database keeps a 6-hour history for recovery, so deleted information can remain in it for up to 6 hours. [[OWNER: once nightly backups run, say they are kept for 30 days]].
+- **Unconfirmed sign-ups** are deleted after 30 days.
+- **Confirmed details** are kept until you ask us to remove them, or until 24 months after our last contact with you, whichever comes first.
+- **The hashed IP address** used for rate limiting is kept for up to 24 hours.
 
-## Downloading or deleting your data
+## How to remove your details
 
-**In the app:** go to **My profile**, then **Settings**, then **Your data**.
-
-- **Download my data** gives you a file of your account and club data: your profile, memberships, bookings, orders, attendance, messages, photos, challenges and club feed.
-- **Delete my account** deletes it. You are signed out everywhere.
-
-**On the web:** sign in to your club's website, open your profile's **Settings** and use the **Privacy** section, which has the same two buttons. Or use our account deletion page at [luvallplay.com/delete-account](/delete-account), which works without the app.
-
-When you delete your account, we delete or empty your name, email, phone, display name, profile picture, sessions, push addresses, the link to Sign in with Apple, and everything you did in the club feed. These stay, for the reasons above:
-
-- Payment records, with the name, email and phone given at the time.
-- Club records about your play: attendance, Arena results, match statistics, inbox messages and gallery photos (no longer shown in the gallery). Attendance records still hold the email address you used. [[OWNER: decide whether deleting an account should remove these, or the email in them]].
-- Reports you made, with your name and the details you wrote removed.
-- Moderation records. If you were suspended, a scrambled fingerprint of your email and phone is kept so a new account with them stays suspended. It can't be turned back into your email or phone.
-- Evidence kept for a child-safety report.
-
-If you're the only owner of a club, you'll be asked to make someone else an owner first.
+- Every email we send has a one-click "remove my details" link.
+- You can also email {{contactEmail}} or use the [contact page](/contact).
 
 ## Your rights
 
-Under New Zealand's Privacy Act 2020 you can ask us for the information we hold about you (information privacy principle 6), and ask us to correct it (principle 7). You can also ask us to delete it. Most of this you can do yourself in the app. For anything else, email hello@luvallplay.com. We answer within 20 working days.
+You can ask us:
 
-If you're not happy with how we've handled your information, please tell us first so we can put it right. You can also complain to the Office of the Privacy Commissioner at [privacy.org.nz](https://www.privacy.org.nz).
+- What information we hold about you
+- To correct it
+- To delete it
 
-**If you live in Australia,** you can also contact the Office of the Australian Information Commissioner at [oaic.gov.au](https://www.oaic.gov.au). [[OWNER: counsel to confirm whether the Australian Privacy Act 1988 applies to us]].
+Email {{contactEmail}}. We answer within 20 working days.
 
-**If you live in Vietnam,** Vietnam's Law on Personal Data Protection gives you the rights to be informed, to consent and withdraw consent, to access, correct and delete your data, to restrict or object to processing, and to complain. You can withdraw your consent at any time by deleting your account. Your data is processed outside Vietnam, by the providers above. [[OWNER: counsel to confirm the Vietnamese notice, including the transfer impact assessment and any representative in Vietnam]].
+In New Zealand, the Privacy Act 2020 gives you rights over your personal information. If you're not happy with how we've handled your information or your request, please tell us first so we can put it right. You can also complain to the Office of the Privacy Commissioner at [privacy.org.nz](https://www.privacy.org.nz).
 
-## Safety and young people
+## Children and young people
 
-The Luvallplay apps are for people aged 18 and over. The club feed asks every member to confirm they are 18 or older. If you believe a child is using Luvallplay, or you have a concern about a child's safety, email safety@luvallplay.com. Our [child safety standards](/safety/child-safety) say how we act.
+If you're under 16, please ask a parent or guardian before you use the forms on this site.
 
 ## Keeping it safe
 
-We protect your information with encryption in transit (HTTPS), encryption of the most sensitive items (your push address, report details and Sign in with Apple tokens), one-way hashes of sign-in codes, sessions and IP addresses, and limits on who can see what. No service can promise perfect security. If a breach is likely to cause you serious harm, we will tell you and the Privacy Commissioner.
+We take reasonable steps to protect the information we hold, and we limit who can see it. No website can promise perfect security. If something goes wrong that could seriously affect you, we'll tell you.
 
-## Changes to this policy
+## Changes to this notice
 
-If we change this policy, we update the date at the top. If a change is significant, we tell you in the app or by email before it applies.
+If we change this notice, we update the date at the top of this page.
 
 ## Contact
 
-- Questions about your information: hello@luvallplay.com
-- Safety concerns: safety@luvallplay.com
-- Post: {{company}}, {{address}}
+Questions about this notice or your information? Email {{contactEmail}}, write to {{company}}, {{address}}, or use the [contact page](/contact).

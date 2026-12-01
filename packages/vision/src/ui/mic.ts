@@ -12,11 +12,21 @@ const AUDIO: MediaStreamConstraints = { audio: { echoCancellation: false, noiseS
 export const browserGetUserMedia = (): GetUserMedia | undefined =>
   typeof navigator !== "undefined" && navigator.mediaDevices?.getUserMedia ? navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices) : undefined;
 
-/** Never throws. `getUserMedia` is a parameter so tests can stand in for the browser. */
-export async function startAudio(getUserMedia: GetUserMedia | undefined): Promise<MicResult> {
+/**
+ * Never throws. `getUserMedia` is a parameter so tests can stand in for the
+ * browser. `stopped` says the caller gave up while the prompt was open: a
+ * stream that arrives after that is stopped here (the microphone indicator
+ * would otherwise stay on) and the result is video-only.
+ */
+export async function startAudio(getUserMedia: GetUserMedia | undefined, stopped: () => boolean = () => false): Promise<MicResult> {
   if (!getUserMedia) return { audio: false, reason: "unavailable" };
   try {
-    return { audio: true, stream: await getUserMedia(AUDIO) };
+    const stream = await getUserMedia(AUDIO);
+    if (stopped()) {
+      stream.getTracks().forEach((t) => t.stop());
+      return { audio: false, reason: "unavailable" };
+    }
+    return { audio: true, stream };
   } catch (e) {
     const name = (e as { name?: string } | null)?.name;
     // The person (or the phone's settings) said no, as opposed to there being no microphone to ask.

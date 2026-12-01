@@ -414,6 +414,23 @@
   opacity: 0;
   pointer-events: none;
 }
+/* The microphone's note: along the top of the stage, so it never sits under the banner. */
+.micNote {
+  position: absolute;
+  left: 50%;
+  top: 12px;
+  transform: translateX(-50%);
+  background: rgba(8, 19, 31, 0.9);
+  border: 1px solid rgba(255, 213, 74, 0.4);
+  color: var(--cream);
+  padding: 8px 14px;
+  border-radius: 12px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  max-width: 92%;
+  text-align: center;
+  pointer-events: none;
+}
 .banner {
   position: absolute;
   left: 50%;

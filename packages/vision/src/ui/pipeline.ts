@@ -145,11 +145,14 @@ export class MicListener {
   private ctx: AudioContext | null = null;
   private stream: MediaStream | null = null;
   private raf = 0;
+  /** stop() ran: a microphone that was still being asked for must be released when it arrives. */
+  private stopped = false;
   ok = false;
 
   /** Never throws: without a microphone the match carries on on video alone, and the result says why. */
   async start(onOnset: (o: Onset) => void, clock: () => number): Promise<MicResult> {
-    const mic = await startAudio(browserGetUserMedia());
+    this.stopped = false;
+    const mic = await startAudio(browserGetUserMedia(), () => this.stopped);
     if (!mic.audio) {
       this.ok = false;
       return mic;
@@ -184,6 +187,7 @@ export class MicListener {
   }
 
   stop() {
+    this.stopped = true;
     cancelAnimationFrame(this.raf);
     this.stream?.getTracks().forEach((t) => t.stop());
     this.ctx?.close().catch(() => {});

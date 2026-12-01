@@ -8,6 +8,7 @@ import { MatchEngine } from "../engine/engine";
 import { LENS_PRIOR, fitCamera, suspectTap, type CourtCamera, type LensPreset } from "../engine/lens";
 import type { CheckerWeights } from "../engine/checker";
 import { isTrial, trialDaysLeft } from "../trial";
+import { initialPayState, micNoteFor, shouldConsultPasses, VISION_STORE_UPDATING, type PayState } from "./access";
 import { MatchSim, type SimOptions } from "../engine/sim";
 import { scoreHits } from "../engine/simrun";
 import type { MatchSetup, SavedMatchStats } from "../types";
@@ -117,6 +118,8 @@ export function MatchAnalyzer({
   const { lang, setLang, termed, transport, links } = host;
   /** False in the Android store app until Play Billing exists: no prices, no buying. */
   const sells = host.purchases !== false;
+  /** The store apps: free until their trial ends ("open"), then an update notice ("update"). */
+  const storeAccess = host.storeAccess;
   // The club's own name for the tracker is filled in as each line is read.
   const c = useMemo(() => fillTerms(termed(COPY[lang], lang), (text) => fillWords(text, lang, host)), [lang, termed, host]);
   /** English, for the stats emailed to players who aren't registered. */
@@ -160,14 +163,15 @@ export function MatchAnalyzer({
   // ── Paywall: $5 live match, $2 video analysis (the test scenario is free) ──
   const [passes, setPasses] = useState<{ live: PassInfo; upload: PassInfo }>({ live: null, upload: null });
   /** "free": no paywall here (local runs without a database). "trial": free for everyone until the end of Feb 2027. */
-  const [payState, setPayState] = useState<"loading" | "ready" | "signed_out" | "free" | "trial">(() => (isTrial() ? "trial" : "loading"));
+  const [payState, setPayState] = useState<PayState>(() => initialPayState(storeAccess, isTrial()));
   const [testMode, setTestMode] = useState(false);
 
   // ── Passes ────────────────────────────────────────────────────────────
   useEffect(() => {
     const loadPasses = async () => {
-      // payState already started as "trial" (isTrial() only ever turns from true to false).
-      if (isTrial()) return;
+      // payState already started as "trial" (isTrial() only ever turns from true to false),
+      // or as "free" in a store app: no pass is asked for there.
+      if (!shouldConsultPasses(payState) || isTrial()) return;
       const url = new URL(window.location.href);
       const paidKind = url.searchParams.get("wv_paid");
       const sessionId = url.searchParams.get("session_id");
@@ -206,6 +210,8 @@ export function MatchAnalyzer({
   const [step, setStep] = useState<Step>("start");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  /** The microphone's note stays until the match ends: its own state, so the short flash messages can't clear it. */
+  const [micNote, setMicNote] = useState<string | null>(null);
   const [lens, setLens] = useState<LensPreset>("wide");
   const [cameras, setCameras] = useState<CameraChoice[]>([]);
   const [deviceId, setDeviceId] = useState<string>("");
@@ -332,12 +338,14 @@ export function MatchAnalyzer({
   const stopEverything = () => {
     micRef.current?.stop();
     micRef.current = null;
+    setMicNote(null);
     if (recorderRef.current?.active) recorderRef.current.stop();
   };
 
   // ── Starting ──────────────────────────────────────────────────────────
   /** Opens a mode if a pass covers it, otherwise shows the paywall for it. */
   const gate = (kind: "live" | "upload", go: () => void) => {
+    if (storeAccess === "update") return; // the update notice is showing
     if (payState === "free" || payState === "trial" || passes[kind]) {
       passIdRef.current = passes[kind]?.id ?? null;
       go();
@@ -616,10 +624,12 @@ export function MatchAnalyzer({
       if (sound) {
         const mic = new MicListener();
         micRef.current = mic;
+        setMicNote(null);
         void mic.start((o) => pipe.pushOnset(o), clock).then((res) => {
           engine.setAudio(res.audio);
           // Video only: say so, and where to turn the microphone back on.
-          if (!res.audio) setNotice(res.reason === "denied" ? c.micDenied : c.micMissing);
+          const note = micNoteFor(res);
+          setMicNote(note ? c[note] : null);
         });
       }
     } else {
@@ -1263,8 +1273,13 @@ export function MatchAnalyzer({
                 </div>
               </section>
             ) : null}
+            {storeAccess === "update" ? (
+              <p className={s.notice} role="status" data-testid="vision-updating">
+                {VISION_STORE_UPDATING[lang]}
+              </p>
+            ) : null}
             <div className={s.modes}>
-              <button className={s.mode} type="button" onClick={() => gate("live", () => void chooseCamera())} disabled={blocked || !phone} data-testid="mode-camera">
+              <button className={s.mode} type="button" onClick={() => gate("live", () => void chooseCamera())} disabled={blocked || !phone || storeAccess === "update"} data-testid="mode-camera">
                 <strong>📱 {c.cameraTitle}</strong>
                 <small>{phone ? c.cameraSub : c.cameraOnlyPhone}</small>
                 {payState === "trial" ? (
@@ -1276,7 +1291,7 @@ export function MatchAnalyzer({
                   <span className={s.price}>{passes.live ? c.passReady("live") : sells ? c.priceLive : ""}</span>
                 )}
               </button>
-              <button className={s.mode} type="button" onClick={() => gate("upload", () => fileRef.current?.click())} disabled={blocked} data-testid="mode-video">
+              <button className={s.mode} type="button" onClick={() => gate("upload", () => fileRef.current?.click())} disabled={blocked || storeAccess === "update"} data-testid="mode-video">
                 <strong>🎞️ {c.videoTitle}</strong>
                 <small>{c.videoSub}</small>
                 {payState === "trial" ? (
@@ -1452,6 +1467,11 @@ export function MatchAnalyzer({
           />
           <video ref={videoRef} className={s.hiddenVideo} playsInline muted preload="auto" />
           {banner ? <div className={s.banner}>{banner}</div> : null}
+          {micNote && step === "track" ? (
+            <div className={s.micNote} role="status" data-testid="mic-note">
+              {micNote}
+            </div>
+          ) : null}
           {step === "calibrate" ? (
             showPicker ? (
               <div className={s.pickerOverlay}>

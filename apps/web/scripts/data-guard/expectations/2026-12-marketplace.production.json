@@ -1,0 +1,19 @@
+{
+  "change": "2026-12-marketplace (production run)",
+  "description": "Marketplace plan Task 2 (lane S; migration 0031_marketplace): six new, empty, platform-wide tables (market_members, market_listings, market_listing_photos, market_questions, market_commitments, market_contact_reveals), the pg_trgm extension for the listings' search index, and two functions that read across clubs (market_clubs_of, a person's clubs with the Marketplace on; market_photo_states, the photos of given listings with what may be shown of each; SECURITY DEFINER, callable by the app's role only). The app's role can add and read market_contact_reveals and cannot update or delete it. Nothing existing is altered. Additive: no row, account, email, phone, session, role or membership may change. Live traffic keeps writing while the migration runs, so the tables below are listed as volatile.",
+  "volatile": [
+    "player_sessions",
+    "players.claimed_at",
+    "player_settings",
+    "player_events",
+    "message_threads",
+    "messages",
+    "finance_sync_state",
+    "admin_audit_log",
+    "admin_handoffs",
+    "admin_invites",
+    "auth_codes",
+    "sms_sends",
+    "usage_counters"
+  ]
+}

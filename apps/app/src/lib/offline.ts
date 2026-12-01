@@ -156,10 +156,19 @@ export function enqueue(storage: KeyValue, item: Omit<QueuedAbsence, "kind" | "a
   put(storage, QUEUE_KEY, [...rest, { kind: "absence", at: now, ...item }]);
 }
 
-export function clearOffline(storage: KeyValue): void {
+export function clearOffline(storage: KeyValue, local: Pick<Storage, "length" | "key" | "removeItem"> | undefined = globalThis.localStorage): void {
   storage.remove(CACHE_KEY);
   storage.remove(QUEUE_KEY);
   storage.remove(DROPPED_KEY);
+  // A listing being written (screens/market/ListingForm.tsx keeps it by account): not for the phone's next person.
+  try {
+    for (let i = (local?.length ?? 0) - 1; i >= 0; i--) {
+      const key = local?.key(i);
+      if (key?.startsWith("lp.market.draft.")) local?.removeItem(key);
+    }
+  } catch {
+    // Storage refused: nothing was kept there.
+  }
   changed();
 }
 

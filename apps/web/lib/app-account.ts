@@ -13,6 +13,7 @@ import { deletePlayerAccount, setPlayerAvatar } from "./player-db";
 import { sendAdminAlertEmail } from "./player-email";
 import { EVENTS, createApiToken, createWebhookEndpoint, isAllowedWebhookUrl, listApiTokens, listWebhookEndpoints, type Scope, type WebhookEvent } from "./webhooks";
 import { deletePublicBlobs } from "./public-blob";
+import { forgetMarket } from "./marketplace/data-rights";
 import { errorLabel, forgetSocial } from "./social/data-rights";
 import { publicStorage } from "./storage";
 import { runAsClub } from "./tenant-context";
@@ -81,18 +82,27 @@ export async function adminHandoff(session: AppSession, requestUrl: string): Pro
  * Deleting the account, as the website's /api/profile/delete: the club keeps
  * an owner, the arena and the picture go, every session ends, the admins hear.
  *
- * Their Social data goes first (lib/social/data-rights.ts), then what the
+ * Their Marketplace data goes first (lib/marketplace/data-rights.ts: before
+ * Social's, because a listing's photo can't be deleted while the listing
+ * uses it), then their Social data (lib/social/data-rights.ts), then what the
  * account left in every club and in the account's own tables
- * (lib/account-data.ts). If either fails nothing else is done:
+ * (lib/account-data.ts). If any fails nothing else is done:
  * `500 delete_failed`, the account row as it was and still signed in, so the
- * person can try again. Nobody is signed out with their posts still online.
- * Both run once more at the end, for anything written while the account was
- * going (the final pass also removes the notification choices). A profile
- * picture a child-safety report or another account refers to stays in the
- * store (the account loses it).
+ * person can try again. Nobody is signed out with their posts or listings
+ * still online. All run once more at the end, for anything written while the
+ * account was going (the final pass also removes the notification choices).
+ * A profile picture a child-safety report or another account refers to stays
+ * in the store (the account loses it).
  */
 export async function deleteAccount(player: AppSession["player"]): Promise<{ ok: true } | { ok: false; status: 409; code: "last_owner" } | { ok: false; status: 500; code: "delete_failed" }> {
   if (await isLastOwner(adminDb, player.id)) return { ok: false, status: 409, code: "last_owner" };
+  try {
+    await forgetMarket(sql, player.id);
+  } catch (err) {
+    // The error's name and code only: a store's message can carry a photo's URL, which names the account.
+    console.error(`[app-api] account not deleted: its Marketplace data couldn't be removed: ${errorLabel(err)}`);
+    return { ok: false, status: 500, code: "delete_failed" };
+  }
   try {
     await forgetSocial(sql, player.id);
   } catch (err) {
@@ -111,6 +121,7 @@ export async function deleteAccount(player: AppSession["player"]): Promise<{ ok:
   await forgetAvatar(sql, player.id, await setPlayerAvatar(player.id, null).catch(() => null));
   await deletePlayerAccount(player.id);
   // Once more, now that no request of theirs can sign in: anything sent while the account was going.
+  await forgetMarket(sql, player.id).catch((err) => console.error(`[app-api] second Marketplace sweep failed: ${errorLabel(err)}`));
   await forgetSocial(sql, player.id, { carry: false }).catch((err) => console.error(`[app-api] second Social sweep failed: ${errorLabel(err)}`));
   await forgetPushDevices(player.id, { all: true });
   await forgetAppleSignIn(player.id);

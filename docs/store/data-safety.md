@@ -40,6 +40,22 @@ For Play Console → App content → Data safety. Answers describe the **1.0 sto
 | **Health and fitness** | **No** | | | | Not in the store apps. Juniors keeps a child's medical note (encrypted) on club websites that turn it on; it is hidden in 1.0 |
 | **Contacts, calendar, web history, files and docs** | **No** | | | | |
 
+## When the Marketplace is switched on (not in 1.0)
+
+Hidden in 1.0; switched on for Three Wolves with 1.1 ([`../plans/store/marketplace-review-notes.md`](../plans/store/marketplace-review-notes.md), Ruling). It adds **no new data type** to this form: each row below is already "Yes". Before submitting that version, widen the rows' "What it is" as below and set the `market.*` rows of [`data-map.json`](./data-map.json) to `inStoreBuild: true`. Detail: [`../plans/store/data-safety.md`](../plans/store/data-safety.md), "The Marketplace".
+
+| Row (already declared) | Add to "What it is" | Required or optional |
+|---|---|---|
+| **Personal info → Name** | a name chosen for the Marketplace (`market.membership`) | unchanged |
+| **Personal info → Email address** | given to the one person the user agreed a sale with, at the user's action (`market.contact`) | unchanged |
+| **Personal info → User IDs** | a random public id for the Marketplace (`market.membership`) | unchanged |
+| **Personal info → Other info** | the Marketplace's 18+ confirmation and rules version (`market.membership`) | "Optional (only to join Social or the Marketplace)" |
+| **Photos and videos → Photos** | photos of items listed for sale, checked before others see them (`market.listing-photo`) | unchanged |
+| **App activity → App interactions** | requests to buy and their in-app notices (`market.commitments`) | unchanged |
+| **App activity → Other user-generated content** | listings, public questions and answers (`market.listings`) | unchanged |
+
+**Shared: still No** for the email address. Google's definition leaves out a transfer the user starts and reasonably expects: the buyer sends the request after reading "If the seller accepts, they'll get your email address, and you'll get theirs", and the seller accepts it. Say so in the form's notes. If counsel reads it otherwise, mark Email address Shared, purpose App functionality. **Not added:** Purchase history for requests to buy (no payment is made or recorded in the app), Location (the town is typed into the listing), Financial info (no payments). **Deletion** also removes the person's Marketplace data (listings and their questions, their questions, requests, notices, membership, listing photos and files); it keeps the record of each Contact press (ids and a time) and a club's own listing (the club's).
+
 ## Notes for the form
 
 - **Clubs and "Shared: No".** A club's admins see members' details to run the club (name, contact, membership, bookings, payments, attendance). We answer "not shared" because the person chooses to join that club and gives the details to it (a user-initiated transfer), and because the club is the customer for whom Luvallplay provides the service. This rests on the **[[OWNER]]** decision on how responsibility is split between Luvallplay and each club (the privacy policy's "Luvallplay and your club"). If counsel says the club is an independent third party, change these rows to Shared: Yes, purpose App functionality.

@@ -89,6 +89,13 @@ export const PLATFORM_TABLES = [
   "admin_handoffs", // single-use sign-in handoff for an account
   "auth_codes", // sign-in codes
   "content_reports", // a report about a profile, post or comment (club_id, not tenant_id; the reporter's words sealed)
+  "market_commitments", // a buyer's "I want to buy" on a listing
+  "market_contact_reveals", // each time the contact button gave someone an email (insert only)
+  "market_listing_photos",
+  "market_listings", // an item for sale, seen across clubs (club_id; seller_club_id for a club's own listing)
+  "market_members", // a person who joined the Marketplace (18+, the rules, a display name)
+  "market_notices", // a person's Marketplace notices, in-app only (ids and a kind)
+  "market_questions", // public questions on a listing, and the seller's answers
   "moderation_actions", // what a moderator did, by id (insert only)
   "moderation_evidence", // a sealed copy of the content of a child-safety report (insert only)
   "plans", // what Luvallplay offers, per country and sport

@@ -728,6 +728,160 @@
       "onAccountDeletion": "deleted, file included, unless a child-safety report keeps it"
     },
     {
+      "id": "market.membership",
+      "data": "Joining the Marketplace: a display name for it, a random public id, the \"I'm 18 or older\" confirmation and the Marketplace rules version, with times",
+      "stored": "market_members",
+      "storage": "plain",
+      "sources": [
+        "packages/db/schema.ts",
+        "apps/web/lib/marketplace/members.ts"
+      ],
+      "collectedIn": [
+        "app"
+      ],
+      "inStoreBuild": false,
+      "linked": true,
+      "required": "optional",
+      "purpose": "The Marketplace (adults only): how other members see a seller or a buyer, never by real name. Hidden in the 1.0 store build (marketplace-review-notes.md, Ruling: switched off in 1.0, on with 1.1), so not declared there; set inStoreBuild to true, and widen the store sheets' rows, on the day it is switched on.",
+      "apple": [
+        "NSPrivacyCollectedDataTypeName",
+        "NSPrivacyCollectedDataTypeUserID",
+        "NSPrivacyCollectedDataTypeOtherDataTypes"
+      ],
+      "play": [
+        "Personal info: Name",
+        "Personal info: User IDs",
+        "Personal info: Other info"
+      ],
+      "processors": [
+        "vercel",
+        "neon"
+      ],
+      "retention": "Until the account is deleted.",
+      "onAccountDeletion": "deleted"
+    },
+    {
+      "id": "market.listings",
+      "data": "Listings (title, description, price, category, condition, sport, a town typed by the seller, never an address or a device location), public questions and the seller's answers",
+      "stored": "market_listings, market_questions",
+      "storage": "plain",
+      "sources": [
+        "packages/db/schema.ts",
+        "apps/web/lib/marketplace/listings.ts",
+        "apps/web/lib/marketplace/questions.ts"
+      ],
+      "collectedIn": [
+        "app"
+      ],
+      "inStoreBuild": false,
+      "linked": true,
+      "required": "optional",
+      "purpose": "The Marketplace: members of the same club sell sport gear to each other; nothing is paid in the app. Hidden in the 1.0 store build (marketplace-review-notes.md, Ruling: switched off in 1.0, on with 1.1), so not declared there; set inStoreBuild to true, and widen the store sheets' rows, on the day it is switched on.",
+      "apple": [
+        "NSPrivacyCollectedDataTypeOtherUserContent"
+      ],
+      "play": [
+        "App activity: Other user-generated content"
+      ],
+      "processors": [
+        "vercel",
+        "neon"
+      ],
+      "retention": "Until the seller removes it, or the account is deleted; a listing expires after 30 days (renewable three times) and leaves browse.",
+      "onAccountDeletion": "deleted (their listings with every question on them, and the questions they asked); a club's own listing stays with the club"
+    },
+    {
+      "id": "market.listing-photo",
+      "data": "Photos of items listed for sale",
+      "stored": "player_photos (purpose 'market'); files in the photo store",
+      "storage": "plain",
+      "sources": [
+        "packages/db/schema.ts",
+        "apps/web/lib/social/photos.ts",
+        "apps/web/lib/marketplace/data-rights.ts"
+      ],
+      "collectedIn": [
+        "app"
+      ],
+      "inStoreBuild": false,
+      "linked": true,
+      "required": "optional",
+      "purpose": "Shown with the listing once approved (the image check, or an admin in Admin -> Photos). Hidden in the 1.0 store build (marketplace-review-notes.md, Ruling: switched off in 1.0, on with 1.1), so not declared there; set inStoreBuild to true, and widen the store sheets' rows, on the day it is switched on.",
+      "apple": [
+        "NSPrivacyCollectedDataTypePhotosorVideos"
+      ],
+      "play": [
+        "Photos and videos: Photos"
+      ],
+      "processors": [
+        "vercel",
+        "neon",
+        "google-vision"
+      ],
+      "retention": "Until the listing or the account is deleted, except a photo under a child-safety report (see moderation.evidence).",
+      "onAccountDeletion": "deleted, file included, unless a child-safety report keeps it"
+    },
+    {
+      "id": "market.commitments",
+      "data": "Requests to buy (\"I want to buy\"), the seller's answer, and when the buyer agreed that their email is given to the seller if accepted; in-app notices about them (a kind and a listing id, no words)",
+      "stored": "market_commitments, market_notices",
+      "storage": "plain",
+      "sources": [
+        "packages/db/schema.ts",
+        "apps/web/lib/marketplace/commitments.ts",
+        "apps/web/lib/marketplace/notices.ts"
+      ],
+      "collectedIn": [
+        "app"
+      ],
+      "inStoreBuild": false,
+      "linked": true,
+      "required": "optional",
+      "purpose": "Agreeing a sale between two members; no payment is made or recorded. Hidden in the 1.0 store build (marketplace-review-notes.md, Ruling: switched off in 1.0, on with 1.1), so not declared there; set inStoreBuild to true, and widen the store sheets' rows, on the day it is switched on.",
+      "apple": [
+        "NSPrivacyCollectedDataTypeOtherUserContent"
+      ],
+      "play": [
+        "App activity: App interactions"
+      ],
+      "processors": [
+        "vercel",
+        "neon"
+      ],
+      "retention": "Until the account is deleted.",
+      "onAccountDeletion": "deleted"
+    },
+    {
+      "id": "market.contact",
+      "data": "The account's email address, given to the one person they agreed a sale with when that person presses Contact (the buyer agrees first; the seller accepts), and a record of each such press (ids and a time, no email)",
+      "stored": "read from players.email at that moment (not copied); the record in market_contact_reveals",
+      "storage": "plain",
+      "sources": [
+        "packages/db/schema.ts",
+        "apps/web/lib/marketplace/contact.ts"
+      ],
+      "collectedIn": [
+        "app"
+      ],
+      "inStoreBuild": false,
+      "linked": true,
+      "required": "optional",
+      "purpose": "So buyer and seller can arrange payment and pick-up by email (there is no chat). A club's own listing gives the club's contact address, never an admin's own. The record traces misuse of someone's email. Hidden in the 1.0 store build (marketplace-review-notes.md, Ruling: switched off in 1.0, on with 1.1), so not declared there; set inStoreBuild to true, and widen the store sheets' rows, on the day it is switched on.",
+      "apple": [
+        "NSPrivacyCollectedDataTypeEmailAddress"
+      ],
+      "play": [
+        "Personal info: Email address"
+      ],
+      "processors": [
+        "vercel",
+        "neon"
+      ],
+      "retention": "The record has no end date in the code: [[OWNER]] and counsel decide, as for moderation records.",
+      "onAccountDeletion": "the email goes with the account (a copy the other person already has is theirs); the record is kept with ids only",
+      "notes": "Play: a transfer the user starts and expects (the request sentence is shown first), so read as not shared; marketplace-review-notes.md and plans/store/data-safety.md say why. If counsel reads it otherwise, declare Email address shared, purpose App functionality."
+    },
+    {
       "id": "moderation.blocks-and-bans",
       "data": "Who the person blocked; a club switching a person off in its space",
       "stored": "user_blocks; social_club_bans; player_blocks (hiding a player's notes, pair name and photo outside the club feed, per club)",
@@ -1504,6 +1658,7 @@
       "apps/web/lib/app-account.ts",
       "apps/web/app/api/profile/delete/route.ts",
       "apps/web/lib/player-db.ts",
+      "apps/web/lib/marketplace/data-rights.ts",
       "apps/web/lib/social/data-rights.ts",
       "apps/web/lib/account-data.ts",
       "apps/web/lib/arena-db.ts",
@@ -1521,6 +1676,7 @@
       "push_devices; push_prefs and notify_channels (in the final pass, once the account row is scrubbed)",
       "player_events",
       "player_identities (Sign in with Apple), revoked at Apple",
+      "Marketplace (forgetMarket, first, so a listing's photo can go): market_members, their listings with every question on them, the questions they asked, their requests to buy, their notices, and their listing photos with their files (except evidence)",
       "Social: social_profiles, social_posts, social_comments and social_kudos (theirs and on their posts), social_follows and user_blocks both ways, social_club_bans of them, post and listing photos with their files (except evidence)",
       "content_reports they filed: reporter_id and details_sealed emptied; created_by and handled_by emptied where they were the admin",
       "In every club on Luvallplay (one transaction each, as that club's under TENANT_SCOPE=enforce; every club is gone through even when one fails): casual_play_profiles and past-dated player_absences (the account's, and rows under its email that no other account is linked to), player_blocks both ways, api_tokens, webhook_endpoints with their webhook_deliveries",
@@ -1568,6 +1724,10 @@
       {
         "what": "moderation_evidence, the photo (row and files) of a reported post or Gallery photo, and the file of a reported profile picture; the person's profile picture file when a child-safety report is about something they posted (sealed evidence names them as author); also a profile picture file another account still points at (after a merge)",
         "why": "Child-safety evidence for the authorities: the profile picture is the identifier they would want, and nothing else keeps it; a picture that is another account's after a merge"
+      },
+      {
+        "what": "market_contact_reveals (which listing, who pressed Contact, whose email or which club's; ids and a time); a club's own listing they created (it moves to one of the club's owners)",
+        "why": "To trace misuse of someone's email address; the club's listing is the club's"
       },
       {
         "what": "Database history (Neon Free: 6 hours)",

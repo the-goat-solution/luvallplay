@@ -52,6 +52,22 @@ Apple's wording changed in 2025 (the tiers are now 4+, 9+, 13+, 16+ and 18+ in t
 - **Juniors** (under 16) are profiles a guardian manages, with no sign-in (build plan §6.8). They can't join Social.
 - **Moderation is real only when someone is on it.** The "moderated" answers rest on a named moderator and the response times (gate Z). Until then Social is on for the review demo club only.
 
+## The Marketplace
+
+Added 30 Nov 2026 (Marketplace plan Task 7b). The Marketplace doesn't change the answers above or the tier: it is adults-only like Social (18+ and its own rules at Join; juniors have no sign-in), and the rating is already set for user-generated content. What it adds to the questionnaires:
+
+| Question | Answer with the Marketplace | Changed? |
+|---|---|---|
+| Do users interact or exchange content? | **Yes**: listings, listing photos, public questions and answers, in the person's own clubs | Wider |
+| Is user-generated content moderated? | **Yes**: banned items and contact details refused before saving, every listing photo checked before it shows, report on every listing, question and answer, block, a 24-hour queue with prohibited items and scams first, an automatic hide after three reports | Wider |
+| Does the app share users' personal information with other users? (IARC) | **Yes, only at the user's action**: when a seller accepts a buyer's request, the two get each other's email address (the buyer agrees before sending the request) | **New**. **To confirm with lane N** how IARC words it on the day |
+| Can users communicate privately? | **No** in the Marketplace: no chat. Buyer and seller write to each other from their own email app once the email is given | No |
+| Digital purchases; can users buy physical goods? | No payment goes through the app. People agree a sale and pay each other in person; Luvallplay takes nothing. Answer "physical goods" only if the form asks whether users can arrange to buy things from each other | **To confirm with lane N** |
+| Unrestricted web access / links | **No**: contact details and links are refused in listings, questions and answers | No |
+| Apple: **User-generated content** | **Yes** (already) | No |
+| Apple: **Messaging and chat** | No change: the Marketplace has none | No |
+| Banned items (weapons, drugs or medicine, alcohol, tobacco or vapes, animals, fakes, adult content, gift cards, vouchers, tickets) | Refused by the rules and the word screen, so "the app's own content" stays **None** for weapons, drugs, alcohol and tobacco; the questionnaire's user-content answers cover what someone might try to list | No |
+
 ## To confirm
 
 - With **lane N**: that `docs/store/content-rating.md` is updated in the same release that puts Social in the build, so the two sheets never disagree.

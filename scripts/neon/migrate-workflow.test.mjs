@@ -88,7 +88,7 @@ test("NEON_API_KEY is given only to the create and delete steps", () => {
 
 test("the copy is deleted whatever happened, and the apply input and default are as agreed", () => {
   assert.match(named("Rehearsal, 5.")[0].cond, /always\(\)/);
-  assert.match(text, /to:\n(?: {8}.*\n)*? {8}default: "0030"/);
+  assert.match(text, /to:\n(?: {8}.*\n)*? {8}default: "0035"/);
   assert.match(text, /apply:\n(?: {8}.*\n)*? {8}default: false/);
   assert.match(text, /^permissions:\n {2}contents: read$/m);
   assert.match(text, /group: production-database-migration/);

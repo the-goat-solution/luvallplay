@@ -1,5 +1,5 @@
 import { playerLink } from "./player-links";
-import { getResend } from "./email";
+import { getResend, getSignInResend } from "./email";
 import {
   contactFooterNote,
   contactFooterNoteText,
@@ -76,7 +76,7 @@ export async function sendLoginCodeEmail(input: {
     ${ctaButton(t.button, input.linkUrl)}
     ${paragraph(t.expiry)}` : paragraph(t.expiryCode)}
   `;
-  await getResend().emails.send({
+  await getSignInResend(input.to).emails.send({
     from: from(),
     to: input.to,
     subject: t.subject.replace("{code}", input.code),

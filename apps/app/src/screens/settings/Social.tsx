@@ -1,24 +1,43 @@
-// Social's part of Settings, only for someone who has Social (loaded by
-// LazySocial.tsx only then): the people they blocked (shown when asked,
-// each with Unblock), and where to report a safety concern
+// Social's part of Settings, for someone who has Social or the Marketplace
+// (loaded by LazySocial.tsx only then): the people they blocked (shown when
+// asked, each with Unblock: moderation.blocks names each as the blocker can
+// see them, by Social or Marketplace name), and, with Social, where to
+// report a safety concern
 // (Luvallplay's published contact, SAFETY_CONTACT_EMAIL, when the server
 // gives one, and the public child-safety standards page).
 import { useId, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { LoadError } from "../../components/LoadError.tsx";
 import { Icon } from "../../components/Icon.tsx";
+import { useQueryClient } from "@tanstack/react-query";
+import { useWho } from "../../hooks.tsx";
 import { useBlocked, useSocialActions, useSocialMe } from "../social/data.ts";
+import { useMarketMe } from "../market/data.ts";
 import { useSocialT } from "../social/words.ts";
 import { InfoTip } from "../../components/InfoTip.tsx";
 import { useT } from "../../hooks.tsx";
 
-export function SocialSettings() {
+/** `market`: one of the person's clubs has the Marketplace (Blocked people shows for it, even without Social). */
+export function SocialSettings({ market = false }: { market?: boolean }) {
+  const { t } = useSocialT();
   const me = useSocialMe();
-  if (me.state === "off" || me.state === "loading" || me.state === "error") return null;
+  // market.me is asked only when a club has the Marketplace (useMarketMe's own check).
+  const marketMe = useMarketMe();
+  const social = !(me.state === "off" || me.state === "loading" || me.state === "error");
+  const marketOn = market && marketMe.state !== "off" && marketMe.state !== "loading" && marketMe.state !== "error";
+  if (!social && !marketOn) return null;
   return (
     <>
-      <BlockedPeople />
-      <SafetyContact contact={me.data?.safetyContact ?? null} />
+      <BlockedPeople social={social} />
+      <SafetyContact contact={me.data?.safetyContact ?? marketMe.data?.safetyContact ?? null} />
+      {marketOn && (
+        <div className="card stack">
+          <Link to="/market/$id" params={{ id: "rules" }} className="row" data-testid="settings-market-rules">
+            <span className="row-text"><strong>{t("settings_market_rules")}</strong></span>
+            <Icon name="chevronRight" size={20} />
+          </Link>
+        </div>
+      )}
     </>
   );
 }
@@ -27,9 +46,11 @@ export function SocialSettings() {
  * The people blocked, asked for only when opened ("Show the people you
  * blocked"): most people have blocked nobody, and Settings opens often.
  */
-function BlockedPeople() {
+function BlockedPeople({ social }: { social: boolean }) {
   const { t, locale } = useSocialT();
   const id = useId();
+  const who = useWho();
+  const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const blocked = useBlocked(open);
   const { unblock } = useSocialActions();
@@ -47,9 +68,13 @@ function BlockedPeople() {
           blocked.isError ? <LoadError compact onRetry={() => void blocked.refetch()} /> : <div className="skeleton skeleton-short" aria-busy="true" />
         ) : blocked.data.length === 0 ? (
           <>
-            <p className="muted">{t("settings_blocked_none")}</p>
+            <p className="muted">{t(social ? "settings_blocked_none" : "settings_blocked_none_market")}</p>
             <div>
-              <Link to="/community" className="button">{t("settings_blocked_open")}</Link>
+              {social ? (
+                <Link to="/community" className="button">{t("settings_blocked_open")}</Link>
+              ) : (
+                <Link to="/market" search={{}} className="button">{t("settings_blocked_open_market")}</Link>
+              )}
             </div>
           </>
         ) : (
@@ -64,7 +89,15 @@ function BlockedPeople() {
                   type="button"
                   className="button button-small"
                   disabled={unblock.isPending}
-                  onClick={() => unblock.mutate(b.publicId, { onSuccess: () => setDone(t("unblocked_done", { name: b.displayName })) })}
+                  onClick={() =>
+                    unblock.mutate(b.publicId, {
+                      onSuccess: () => {
+                        setDone(t("unblocked_done", { name: b.displayName }));
+                        // Their listings and questions show again.
+                        void qc.invalidateQueries({ queryKey: ["market", who] });
+                      },
+                    })
+                  }
                 >
                   {t("unblock")}
                 </button>

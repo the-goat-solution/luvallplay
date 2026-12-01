@@ -66,23 +66,17 @@ You already set `REVIEW_SIGNIN_EMAIL` and `REVIEW_SIGNIN_CODE_SHA256`. Remaining
 
 Without it, luvallplay.com/delete-account shows "delete in the app, or email hello@luvallplay.com" instead of the form. That's acceptable to the stores, but the form is better.
 
-### A6. Apply database migration 0029 (30 minutes; full steps: `docs/plans/phase-3-runbook.md` §13.4a)
+### A6. Apply database migrations 0028–0030 (5 minutes for you; full steps: `docs/plans/phase-3-runbook.md` §13.4a)
 
-1. GitHub → **Actions** → **Production database migration** → **Run workflow**. Use workflow from: `claude/pensive-dirac-j0r4ll`. **apply: unticked**. **to: `0029`**. Run.
-2. When it finishes, open the run → **Summary**. You need all of:
-   - `RESULT: ✔ passed.` (the data check on the copy);
-   - "no drift" (the schema check);
-   - "Rehearsal: passed";
-   - the copy was deleted.
+Production has `0000`–`0027`; `0028`, `0029` and `0030` are pending (`0030` only records the Sign in with Apple table production already has, and changes nothing there).
 
-   Nothing in production changes in this run. If it's red, send Claude the summary (no connection strings are in it).
-   - "branch limit reached": in the Neon console delete an old branch (not `main`, not `tw-test`), and run it again.
-3. Make the restore point **in the Neon console**: project `three-wolves-sydney` → **Branches** → **Create branch** → name `restore-0029`, parent `main`, "Current point in time" → Create. (The **Neon restore point** workflow, which Claude would run for you, cannot be started yet: GitHub only offers "Run workflow" for workflow files that are on `main`. It works after the merge, or after a small pull request that adds just the two new workflow files and their scripts to `main`, which you may approve; see runbook §13.6. Use it for later restore points. A restore point counts toward the 10-branch limit.)
-4. Run the workflow again exactly as in step 1 but with **apply: ticked**. It tests on a fresh copy again, then applies to production. Its summary ends with the production migration list: `0029` must say `applied`.
+1. ✅ **Done by Claude (1 Dec):** the check run to `0030` with apply off passed: each migration's data check `RESULT: ✔ passed.`, no schema drift, copy deleted. Production unchanged. (For the record, the steps: GitHub → **Actions** → **Production database migration** → **Run workflow**, from `claude/pensive-dirac-j0r4ll`, **apply** off, **to** `0030`.)
+2. Make the restore point **in the Neon console** (if the Neon console says the branch limit is reached, delete an old branch that isn't `main` or `tw-test` first): project `three-wolves-sydney` → **Branches** → **Create branch** → name `restore-0028-0030`, parent `main`, "Current point in time" → Create. (The **Neon restore point** workflow, which Claude would run for you, cannot be started yet: GitHub only offers "Run workflow" for workflow files that are on `main`. It works after the merge, or after a small pull request that adds just the two new workflow files and their scripts to `main`, which you may approve; see runbook §13.6. Use it for later restore points. A restore point counts toward the 10-branch limit.)
+3. Tell Claude "go" once the restore point exists. Claude runs the workflow again with **apply** on and **to** `0030`: it tests on a fresh copy again, then applies to production, and Claude sends you the summary (`0028`, `0029` and `0030` must say `applied`).
 
-### A7. The UI thread's unfinished work (5 minutes)
+### A7. The UI thread's work ✅
 
-This branch includes 22 commits from the other Claude session working on the UI (`claude/eloquent-dirac-0em7t0`) that are not on main yet, including one marked "(in progress)". Merging this branch publishes them. Open that session and ask: "Is your branch ready for production? If not, finish or tell me what's unfinished." Merge only when it says yes.
+The UI session's work reached `main` as pull requests #299–#304, and this branch has merged `main` since, so nothing unfinished rides along any more.
 
 ### A8. Merge (10 minutes, once A6 and A7 are done)
 

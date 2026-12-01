@@ -32,7 +32,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test scripts/neon/branches.test.mjs
+      - run: node --test scripts/neon/branches.test.mjs scripts/neon/rehearsal-branch.test.mjs
 
   housekeeping:
     runs-on: ubuntu-latest

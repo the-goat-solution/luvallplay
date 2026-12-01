@@ -15,21 +15,22 @@ const NOW = new Date("2026-12-10T12:00:00Z");
 const DAY = 86_400_000;
 const ago = (days: number) => new Date(NOW.getTime() - days * DAY).toISOString();
 
-test("the rules are exactly the five the brief lists, one statement each", () => {
+test("the rules are exactly the five the brief lists and U15's deleted-account absences, one statement each", () => {
   assert.deepEqual(
     HOUSEKEEPING_RULES.map((r) => r.id),
-    ["player_sessions", "auth_codes", "rate_limits", "stripe_events", "shadow_log"],
+    ["player_sessions", "auth_codes", "rate_limits", "stripe_events", "shadow_log", "deleted_account_absences"],
   );
   for (const r of HOUSEKEEPING_RULES) {
     for (const text of [r.deleteSql, r.countSql]) {
       assert.equal(text.trim().replace(/;$/, "").includes(";"), false, `${r.id} is one statement`);
       assert.match(text, /\$1/, `${r.id} is parameterised`);
     }
-    assert.match(r.deleteSql, /^\s*DELETE FROM (player_sessions|auth_codes|rate_limits|stripe_events|admin_audit_log)\b/, r.id);
+    assert.match(r.deleteSql, /^\s*DELETE FROM (player_sessions|auth_codes|rate_limits|stripe_events|admin_audit_log|player_absences)\b/, r.id);
     assert.match(r.deleteSql, /\bWHERE\b/, `${r.id} has a WHERE`);
   }
   // The club-owned rule names its club; the platform rules don't have one.
-  assert.deepEqual(HOUSEKEEPING_RULES.filter((r) => r.scope === "club").map((r) => r.id), ["shadow_log"]);
+  assert.deepEqual(HOUSEKEEPING_RULES.filter((r) => r.scope === "club").map((r) => r.id), ["shadow_log", "deleted_account_absences"]);
+  assert.match(HOUSEKEEPING_RULES.find((r) => r.id === "deleted_account_absences")!.deleteSql, /tenant_id = \(SELECT id FROM tenants WHERE slug = \$\d\)/);
   assert.match(HOUSEKEEPING_RULES.find((r) => r.id === "shadow_log")!.deleteSql, /tenant_id = \(SELECT id FROM tenants WHERE slug = \$\d\)/);
 });
 
@@ -133,7 +134,7 @@ describe("housekeeping rules against a database", { skip: !BASE_URL && !REQUIRE_
   test("the shadow-log rule deletes one club's old shadow rows and nothing of another club's", async () => {
     const total = await count("admin_audit_log");
     const out = await runHousekeeping(c, { apply: true, now: NOW, scope: "club", clubSlug: "club-b" });
-    assert.deepEqual(out.map((r) => [r.id, r.deleted]), [["shadow_log", 1]]);
+    assert.deepEqual(out.map((r) => [r.id, r.deleted]), [["shadow_log", 1], ["deleted_account_absences", 0]]);
     assert.equal(await count("admin_audit_log"), total - 1);
     const { rows } = await c.query(
       `SELECT t.slug, a.action FROM admin_audit_log a JOIN tenants t ON t.id = a.tenant_id WHERE a.action IN ('shadow.settings', 'shadow.routing', 'member.removed', 'shadowy.thing') ORDER BY 1, 2`,

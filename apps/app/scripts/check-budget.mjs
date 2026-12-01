@@ -19,7 +19,10 @@ import path from "node:path";
 // loader (about 1.6 KB gzipped; the gesture code itself is a separate chunk, loaded on a touch screen only).
 // js: 154 (was 152) and css: 17 (was 16) for the top bar's Back on every inner screen, the club's sport mark and the
 // Duo's native bars bridge (about 1.6 KB of script and 0.5 KB of styles gzipped).
-const BUDGET_KB = { js: 154, css: 17, fonts: 150 };
+// js: 155 (was 154) and css: 17.5 (was 17) for the focus pages' title bar and their move in and out, the app icon's
+// badge, info notes that keep to the screen and the dark-mode contrast fixes (about 0.2 KB of script and 0.2 KB of
+// styles gzipped over the old budget; the Composer's photos and My photos are separate chunks).
+const BUDGET_KB = { js: 155, css: 17.5, fonts: 150 };
 const dist = path.resolve(import.meta.dirname, "..", process.argv[2] ?? "dist");
 const html = readFileSync(path.join(dist, "index.html"), "utf8");
 const kb = (file) => gzipSync(readFileSync(path.join(dist, file)), { level: 9 }).length / 1024;

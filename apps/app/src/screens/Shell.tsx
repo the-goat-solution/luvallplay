@@ -23,7 +23,7 @@ import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ArenaState } from "./arena/data.ts";
 import { useVersus } from "./arena/versus-store.ts";
 import { cssToHex, onNavEvents, pushNav, startNav } from "../lib/native/nav.ts";
-import { setAppBadge } from "../lib/native/status.ts";
+import { setAppBadge } from "../lib/native/badge.ts";
 
 // iPhone Duo's native bars (lib/native/nav.ts): where the shell has them, the page draws neither its tab bar nor its
 // messages and picture; the system's own do that. Everywhere else the report says "not available".

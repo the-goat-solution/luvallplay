@@ -1704,6 +1704,11 @@ const en = {
   rep_note_2: "Card payments are shown at their full amount. Stripe's processing fees and any refunds are shown as payments.",
   rep_note_3: "The club is not registered for GST. All amounts are in New Zealand dollars.",
   rep_note_4: "Financial year: 1 April to 31 March.",
+  // Admin frame accessibility (W7 7.5)
+  shell_skip: "Skip to main content",
+  shell_main_menu: "Main menu",
+  shell_new_tab: "(opens in a new tab)",
+  shell_new_count: "{n} new",
 } as const;
 
 const vi: Messages<keyof typeof en> = {
@@ -3395,6 +3400,11 @@ const vi: Messages<keyof typeof en> = {
   rep_note_2: "Thanh toán bằng thẻ được ghi đủ số tiền. Phí xử lý của Stripe và các khoản hoàn tiền được ghi là khoản chi.",
   rep_note_3: "Câu lạc bộ không đăng ký GST. Mọi số tiền tính bằng đô la New Zealand.",
   rep_note_4: "Năm tài chính: từ 1 tháng 4 đến 31 tháng 3.",
+  // Admin frame accessibility (W7 7.5)
+  shell_skip: "Bỏ qua để tới nội dung chính",
+  shell_main_menu: "Menu chính",
+  shell_new_tab: "(mở trong tab mới)",
+  shell_new_count: "{n} mới",
 };
 
 export const admin = { en, vi };

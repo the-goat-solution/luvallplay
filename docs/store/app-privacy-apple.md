@@ -8,22 +8,23 @@ Written 1 Dec 2026 from [`data-map.json`](./data-map.json), which traces every f
 
 | Question | Answer |
 |---|---|
-| Privacy policy URL | `https://luvallplay.com/en/privacy` (**OWNER CHECK:** live, and the app policy approved under D4, before submitting) |
+| Privacy policy URL | `https://luvallplay.com/en/privacy` (**OWNER CHECK:** the app policy, drafted in `apps/site/content/legal/drafts/`, is approved under D4 and published before submitting) |
 | Do you or your third-party partners collect data from this app? | **Yes** |
 | Is any data used to track people? | **No.** No advertising, no data brokers, no advertising id, no App Tracking Transparency prompt. `NSPrivacyTracking` is false. |
 
-"Third-party partners" are our service providers ([`data-map.json`](./data-map.json) `processors`). They process data for us only. None uses it for its own purposes or for advertising.
+"Third-party partners" are our service providers ([`data-map.json`](./data-map.json) `processors`) and the third-party code that runs in the app (Stripe's payment form). They process data to provide their service to us, and none uses it for advertising or tracking. Some also use it for their own purposes under their own terms: **Stripe** is responsible in its own right for fraud prevention and financial compliance; **Google reCAPTCHA** and **Cloudflare Turnstile** use the signals for their own bot detection; **Apple** handles Sign in with Apple under its own terms. Apple's form counts what third-party code collects, so their collection is declared below.
 
 ## Data types
 
-Every type: **Purpose: App Functionality** only. **Used for tracking: No.** Linked to the person's identity unless the row says not.
+Every type: **Purpose: App Functionality** only (Apple's App Functionality includes preventing fraud and keeping the service secure). **Used for tracking: No.** Linked to the person's identity unless the row says not.
 
 | Apple category → type | Collected | Linked | What it is in Luvallplay | Data-map rows |
 |---|---|---|---|---|
 | Contact Info → **Name** | Yes | Yes | First and last name; a display name; the Social display name | `account.name`, `social.profile`, `club.bookings` |
-| Contact Info → **Email Address** | Yes | Yes | Sign-in by code, receipts, club messages. With Sign in with Apple it can be Apple's relay address | `account.email`, `club.bookings` |
+| Contact Info → **Email Address** | Yes | Yes | Sign-in by code, receipts, club messages; keyed fingerprints for suspensions. With Sign in with Apple it can be Apple's relay address | `account.email`, `club.bookings` |
 | Contact Info → **Phone Number** | Yes | Yes | Optional: sign-in by text message, club contact, a booking's contact number | `account.phone`, `club.bookings` |
-| Purchases → **Purchase History** | Yes | Yes | Memberships, session fees and shop orders (real-world services and goods, paid through Stripe). Card details never reach us | `club.membership`, `club.bookings`, `club.shop`, `club.payment-customer` |
+| Financial Info → **Payment Info** | Yes | Yes | Card details typed into Stripe's payment form, which runs inside the app (Stripe.js and Elements in the WebView), with the device signals Stripe uses against fraud. They go to Stripe, never to our server; Stripe links them to the customer record we create | `club.card-details` |
+| Purchases → **Purchase History** | Yes | Yes | Memberships, session fees and shop orders (real-world services and goods, paid through Stripe) | `club.membership`, `club.bookings`, `club.shop`, `club.payment-customer` |
 | User Content → **Photos or Videos** | Yes | Yes | Profile picture, club gallery photos, photos attached to Social posts. **No video:** Vision works on the phone | `profile.photo`, `photos.gallery`, `social.post-photo` |
 | User Content → **Gameplay Content** | Yes | Yes | Arena challenges and scores, match statistics saved from Vision, attendance and round-robin results | `club.arena`, `vision.match-stats`, `club.attendance` |
 | User Content → **Customer Support** | Yes | Yes | The inbox: messages between the person and their club | `club.inbox` |
@@ -32,24 +33,27 @@ Every type: **Purpose: App Functionality** only. **Used for tracking: No.** Link
 | Identifiers → **Device ID** | Yes | Yes | The push address, only if notifications are turned on | `account.push-device` |
 | Usage Data → **Product Interaction** | Yes | Yes | A few app events kept with the account: welcome card dismissed, sign-in handed over from the website, Sign in with Apple used | `account.app-events` |
 | Diagnostics → **Crash Data** | Yes | **No** | Sentry crash reports, scrubbed of email, phone, tokens and cookies, with no account id | `diagnostics.crash` |
+| Diagnostics → **Other Diagnostic Data** | Yes | **No** | The device model, system and app version Sentry sends with each report. Matches Play's "Diagnostics" | `diagnostics.crash` |
+| Other Data → **Other Data Types** | Yes | Yes | The Social "I'm 18 or older" confirmation and the rules version accepted, with times. Not a birth date. Matches Play's "Other info" | `social.profile` |
 
 ## Not collected (answer "No")
 
 | Apple category | Why not |
 |---|---|
-| Health and Fitness | Only Juniors stores health data (a child's medical note), and Juniors is hidden in 1.0. Declare **Health** in the release that shows Juniors |
-| Financial Info (payment, credit) | Card details go to Stripe's own form, never to our servers |
+| Health and Fitness | Not in the store apps. Only Juniors stores health data (a child's medical note, encrypted, on club websites that turn it on), and Juniors is hidden in 1.0. Declare **Health** in the release that shows Juniors |
+| Financial Info → Credit Info, Other Financial Info | Not collected |
 | Location (precise, coarse) | No location permission; nothing reads location |
-| Sensitive Info | Not collected. The 18+ step records a yes and a time, not a date of birth |
+| Sensitive Info | Not collected |
 | Contacts, Emails or Text Messages | No address book; no player-to-player private messages (the club inbox is declared as Customer Support) |
 | Audio Data, Videos | Vision analyses the camera on the phone and uploads no frame, video or sound |
 | Browsing History, Search History | Not collected |
-| Performance Data, Other Diagnostic Data | Not collected beyond the crash reports above. **Re-check** when Sentry is set up (W4): if performance tracing is turned on, add Performance Data |
-| Advertising Data, Other Data Types | Not collected |
+| Performance Data | Not collected while Sentry's performance tracing is off. **W4:** if tracing is turned on, declare it |
+| Advertising Data | Not collected |
 
 ## Notes for the reviewer and the owner
 
-- **Sentry must stay "not linked".** W4 Task 4.1 must not attach the account id, email or phone to Sentry events. If it does, change Crash Data to linked here and in the manifest (the test will fail until they agree).
+- **Stripe's guidance:** [stripe-ios PRIVACY.md](https://github.com/stripe/stripe-ios/blob/master/PRIVACY.md) lists Payment Info (App Functionality; linked if tied to a Customer), and device and interaction data collected to prevent fraud. [Stripe Mobile SDK Privacy Details](https://support.stripe.com/questions/stripe-mobile-sdk-privacy-details) is Stripe's support page for this form (found by search; it could not be opened from the session that wrote this sheet: **OWNER CHECK** it before submitting). The app uses Stripe.js and Elements in the WebView, not Stripe's native SDK, so the table is guidance. Stripe's SDK table also lists Product Interaction (not linked) for analytics; we declare Product Interaction already, App Functionality only. **OWNER CHECK** whether Stripe.js's telemetry needs the Analytics purpose added.
+- **W4 must verify the Sentry answers** against the privacy manifest that ships in Sentry's iOS SDK (`sentry-cocoa`) and the SDK's settings: Crash Data and Other Diagnostic Data, not linked, App Functionality. W4 Task 4.1 must not attach the account id, email or phone. If it does, make both types linked here and in the manifest (the test fails until they agree). If performance tracing is on, add Performance Data.
 - **Purchase History, not In-App Purchases.** Memberships, session fees and shop goods are real-world services (guideline 3.1.3(e)); no digital goods are sold in the store apps.
-- **Data kept after account deletion** (payment records, moderation records, child-safety evidence) is described in the privacy policy. Apple's form doesn't ask about it, but the policy must be true.
-- The website-only data (club website forms, donations, jersey registrations, Vision passes) is in the data map with `inStoreBuild: false`. It isn't collected by the app, so it isn't declared here.
+- **Deletion.** Apple's form doesn't ask, but the policy must be true. Deletion today keeps a good deal: payment records with name, email and phone, the customer at Stripe, club records (some with the email), gallery photos and their public files, sign-in records, app events, notification choices, Vision training data, moderation records and child-safety evidence. The full list with reasons is `accountDeletion` in the data map, mirrored in the privacy policy.
+- The website-only data (club website forms, donations, jersey registrations, Vision passes, connected apps, staff and finance records, Juniors) is in the data map with `inStoreBuild: false`. It isn't collected by the store app, so it isn't declared here.

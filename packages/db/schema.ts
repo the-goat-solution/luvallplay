@@ -240,6 +240,8 @@ export const bookings = pgTable("bookings", {
 	// email stays as the contact field; people without an account have no link.
 	user_id: integer(),
 }, (table) => [
+	// Lane O (0031): the players_link_rows trigger's lookup, lower(trim(email)).
+	index("bookings_email_lower_idx").using("btree", sql`lower(TRIM(BOTH FROM email))`),
 	index("bookings_user_id_idx").using("btree", table.user_id.asc().nullsLast()),
 	foreignKey({
 			columns: [table.user_id],
@@ -302,6 +304,8 @@ export const casual_play_profiles = pgTable("casual_play_profiles", {
 	// email stays as the contact field; people without an account have no link.
 	user_id: integer(),
 }, (table) => [
+	// Lane O (0031): the players_link_rows trigger's lookup, lower(trim(email)).
+	index("casual_play_profiles_email_lower_idx").using("btree", sql`lower(TRIM(BOTH FROM email))`),
 	// The key is per club.
 	primaryKey({ columns: [table.tenant_id, table.email], name: "casual_play_profiles_pkey"}),
 	index("casual_play_profiles_user_id_idx").using("btree", table.user_id.asc().nullsLast()),
@@ -337,6 +341,8 @@ export const day_requests = pgTable("day_requests", {
 	// email stays as the contact field; people without an account have no link.
 	user_id: integer(),
 }, (table) => [
+	// Lane O (0031): the players_link_rows trigger's lookup, lower(trim(email)).
+	index("day_requests_email_lower_idx").using("btree", sql`lower(TRIM(BOTH FROM email))`),
 	// One per club.
 	uniqueIndex("day_requests_pending_idx").using("btree", table.tenant_id.asc().nullsLast(), table.day.asc().nullsLast(), sql`lower(email)`).where(sql`(notified_at IS NULL)`),
 	index("day_requests_user_id_idx").using("btree", table.user_id.asc().nullsLast()),
@@ -375,6 +381,8 @@ export const donations = pgTable("donations", {
 	// email stays as the contact field; people without an account have no link.
 	user_id: integer(),
 }, (table) => [
+	// Lane O (0031): the players_link_rows trigger's lookup, lower(trim(email)).
+	index("donations_email_lower_idx").using("btree", sql`lower(TRIM(BOTH FROM email))`),
 	index("donations_user_id_idx").using("btree", table.user_id.asc().nullsLast()),
 	foreignKey({
 			columns: [table.user_id],
@@ -514,6 +522,8 @@ export const jersey_registrations = pgTable("jersey_registrations", {
 	// email stays as the contact field; people without an account have no link.
 	user_id: integer(),
 }, (table) => [
+	// Lane O (0031): the players_link_rows trigger's lookup, lower(trim(email)).
+	index("jersey_registrations_email_lower_idx").using("btree", sql`lower(TRIM(BOTH FROM email))`),
 	// One per club.
 	uniqueIndex("jersey_one_per_email").using("btree", table.tenant_id.asc().nullsLast(), table.email_normalized.asc().nullsLast()).where(sql`(status = ANY (ARRAY['pending'::text, 'paid'::text]))`),
 	index("jersey_registrations_user_id_idx").using("btree", table.user_id.asc().nullsLast()),
@@ -554,6 +564,8 @@ export const memberships = pgTable("memberships", {
 	// email stays as the contact field; people without an account have no link.
 	user_id: integer(),
 }, (table) => [
+	// Lane O (0031): the players_link_rows trigger's lookup, lower(trim(email)).
+	index("memberships_email_lower_idx").using("btree", sql`lower(TRIM(BOTH FROM email))`),
 	index("memberships_user_id_idx").using("btree", table.user_id.asc().nullsLast()),
 	foreignKey({
 			columns: [table.user_id],
@@ -937,6 +949,8 @@ export const session_fill_ins = pgTable("session_fill_ins", {
 	// email stays as the contact field; people without an account have no link.
 	user_id: integer(),
 }, (table) => [
+	// Lane O (0031): the players_link_rows trigger's lookup, lower(trim(email)).
+	index("session_fill_ins_email_lower_idx").using("btree", sql`lower(TRIM(BOTH FROM email))`),
 	index("session_fill_ins_user_id_idx").using("btree", table.user_id.asc().nullsLast()),
 	foreignKey({
 			columns: [table.user_id],
@@ -998,6 +1012,8 @@ export const waitlist = pgTable("waitlist", {
 	// email stays as the contact field; people without an account have no link.
 	user_id: integer(),
 }, (table) => [
+	// Lane O (0031): the players_link_rows trigger's lookup, lower(trim(email)).
+	index("waitlist_email_lower_idx").using("btree", sql`lower(TRIM(BOTH FROM email))`),
 	index("waitlist_user_id_idx").using("btree", table.user_id.asc().nullsLast()),
 	foreignKey({
 			columns: [table.user_id],
@@ -1277,6 +1293,8 @@ export const player_absences = pgTable("player_absences", {
 	// email stays as the contact field; people without an account have no link.
 	user_id: integer(),
 }, (table) => [
+	// Lane O (0031): the players_link_rows trigger's lookup, lower(trim(email)).
+	index("player_absences_email_lower_idx").using("btree", sql`lower(TRIM(BOTH FROM email))`),
 	// The key is per club.
 	primaryKey({ columns: [table.tenant_id, table.session_date, table.email], name: "player_absences_pkey"}),
 	index("player_absences_user_id_idx").using("btree", table.user_id.asc().nullsLast()),
@@ -1377,6 +1395,8 @@ export const attendance = pgTable("attendance", {
 	// email stays as the contact field; people without an account have no link.
 	user_id: integer(),
 }, (table) => [
+	// Lane O (0031): the players_link_rows trigger's lookup, lower(trim(email)).
+	index("attendance_email_lower_idx").using("btree", sql`lower(TRIM(BOTH FROM email))`),
 	// The key is per club.
 	primaryKey({ columns: [table.tenant_id, table.session_date, table.email], name: "attendance_pkey"}),
 	index("attendance_user_id_idx").using("btree", table.user_id.asc().nullsLast()),
@@ -1839,8 +1859,6 @@ export const plans = pgTable("plans", {
 	check("plans_billing_interval_check", sql`billing_interval = ANY (ARRAY['month'::text, 'year'::text])`),
 ]);
 
-// Which plan a club is on, and since when. One current row per club (ends_at
-// IS NULL); a change of plan closes the row and opens another.
 // A new club being set up from the platform console (lane O, migration
 // 0031): the wizard's answers, saved as you go, and the club once created.
 // Platform-wide: it exists before the club does, so it has club_id, not tenant_id.
@@ -1866,6 +1884,8 @@ export const club_onboardings = pgTable("club_onboardings", {
 	check("club_onboardings_created_check", sql`(status = 'created'::text) = (club_id IS NOT NULL)`),
 ]);
 
+// Which plan a club is on, and since when. One current row per club (ends_at
+// IS NULL); a change of plan closes the row and opens another.
 export const club_plans = pgTable("club_plans", {
 	id: serial().primaryKey().notNull(),
 	tenant_id: integer().notNull(),

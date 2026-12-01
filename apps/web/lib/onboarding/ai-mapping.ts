@@ -2,9 +2,11 @@
 // small Claude model, with the column-name matcher as the floor and the
 // fallback (lane O; docs/superpowers/plans/2026-12-02-club-onboarding.md §3).
 //
-// What leaves the server: the header row and at most five rows, every email,
-// phone number and name masked (packages/core/src/onboarding/sheet.ts
-// maskedSample). Nothing else. The key is ANTHROPIC_API_KEY (server only);
+// What leaves the server: the header row (a heading that isn't made of usual
+// heading words is masked) and at most five rows with every email, name and
+// digit masked, dates kept only in the columns the matcher already took for
+// membership dates (packages/core/src/onboarding/sheet.ts maskedSample).
+// Nothing else. The key is ANTHROPIC_API_KEY (server only);
 // unset, or any failure (timeout, refusal, rate limit, an answer that doesn't
 // parse), and the matcher answers instead. The admin can change every column
 // before anything is imported, whichever answered.
@@ -53,9 +55,9 @@ export type MappingClient = {
 
 const SYSTEM = [
   "You map the columns of a sports club's member spreadsheet to the fields of a club app.",
-  "The cell values are masked: names keep their first letter, emails and phone numbers only their shape. Judge by the headers and the shapes.",
+  "The cell values are masked: words keep their first letter, emails only their shape, and digits are 9s except in membership date columns. Judge by the headers and the shapes.",
   "Fields: email (the member's email address), first_name, last_name, full_name (one column with the whole name; use it only when there are no separate first and last name columns), phone, membership_plan (monthly, quarterly, term...), membership_day (the weekday the membership is for), membership_start (start or joined date), membership_end (expiry, paid until, renewal date), or none.",
-  "Use each field at most once. Columns that are none of these (notes, date of birth, gender, emergency contacts, payments, ids) are none.",
+  "Use each field at most once. Any other column (notes, gender, emergency contacts, payments, ids) is none.",
   "date_order: the order of day, month and year in the date columns (dmy if they can't be told apart).",
 ].join("\n");
 
@@ -84,7 +86,7 @@ export async function suggestMapping(sheet: Sheet, opts: { client?: MappingClien
   if (!client) return fallback("no-key");
   if (!sheet.headers.length) return fallback("empty");
 
-  const sample = maskedSample(sheet);
+  const sample = maskedSample(sheet, new Set(dateCols));
   const table = [sample.headers, ...sample.rows].map((r, i) => `${i === 0 ? "header" : `row ${i}`}: ${JSON.stringify(r)}`).join("\n");
   try {
     const response = await client.messages.parse(

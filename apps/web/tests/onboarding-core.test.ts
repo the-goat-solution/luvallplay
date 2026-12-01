@@ -13,6 +13,7 @@ import {
   draftProblems,
   headerSignature,
   maskCell,
+  maskHeader,
   maskedSample,
   matchByNames,
   normaliseDate,
@@ -272,7 +273,44 @@ describe("CSV and the AI's sample", () => {
     assert.equal(maskCell("Nguyễn Văn An"), "N***** V** A*");
     assert.equal(maskCell("Monthly"), "Monthly");
     assert.equal(maskCell("Tue"), "Tue");
-    assert.equal(maskCell("3/2/2026"), "3/2/2026");
+    assert.equal(maskCell("3 months"), "3 months");
+    // Digits inside text are masked as well as the words around them.
+    assert.equal(maskCell("Mobile: 021 555 1234"), "M*****: 999 999 9999");
+    assert.equal(maskCell("Jane Doe 0211234567"), "J*** D** 9999999999");
+    // Dates are kept only in a column the matcher took for a membership date; anywhere else (a date of birth) they are masked.
+    assert.equal(maskCell("3/2/2026", { dateColumn: true }), "3/2/2026");
+    assert.equal(maskCell("3/2/1987"), "9/9/9999");
+    assert.equal(maskCell("1987-02-03"), "9999-99-99");
+    // Five or more digits (an Excel day number, a member number) only in a membership date column.
+    assert.equal(maskCell("46056", { dateColumn: true }), "46056");
+    assert.equal(maskCell("46056"), "99999");
+    assert.equal(maskCell("123456"), "999999");
+  });
+
+  test("headings: usual heading words are sent; anything else is masked like a cell", () => {
+    assert.equal(maskHeader("First Name"), "First Name");
+    assert.equal(maskHeader("E-mail Address"), "E-mail Address");
+    assert.equal(maskHeader("Date of birth"), "Date of birth");
+    assert.equal(maskHeader("Họ và tên"), "Họ và tên");
+    assert.equal(maskHeader("Column C"), "Column C");
+    assert.equal(maskHeader("Jane Doe"), "J*** D**");
+    assert.equal(maskHeader("jane@club.example"), "j***@***.***");
+    assert.equal(maskHeader("021 555 1234"), "999 999 9999");
+  });
+
+  test("a sheet with no header row: its first member, read as the headings, is masked too", () => {
+    const sheet = { headers: ["Jane Doe", "jane@club.example", "021 555 1234", "12/04/1987", "Monthly"], rows: [["Tom Lee", "tom@club.example", "022 765 4321", "03/09/1990", "Quarterly"]] };
+    const sent = JSON.stringify(maskedSample(sheet));
+    for (const secret of ["Jane", "Doe", "club.example", "555", "1234", "1987", "Tom", "Lee", "765", "1990"]) assert.ok(!sent.includes(secret), `${secret} was sent: ${sent}`);
+    assert.ok(sent.includes("Monthly") && sent.includes("Quarterly"));
+  });
+
+  test("the sample keeps dates only in the membership date columns it is given", () => {
+    const sheet = { headers: ["Name", "Date of birth", "Paid until"], rows: [["Jane Doe", "12/04/1987", "28/02/2026"]] };
+    assert.deepEqual(maskedSample(sheet, new Set([2])).rows, [["J*** D**", "99/99/9999", "28/02/2026"]]);
+  });
+
+  test("the sample is at most five rows, with nothing about anyone", () => {
     const rows = Array.from({ length: 9 }, (_, i) => [`Person${i} Smith`, `p${i}@club.example`, `021 555 00${i}${i}`, "Monthly"]);
     const sample = maskedSample({ headers: ["Name", "Email", "Phone", "Plan"], rows });
     assert.equal(sample.rows.length, 5);

@@ -4,12 +4,13 @@
 // memory for this one request only and never stored.
 import ExcelJS from "exceljs";
 import { parseDelimited, toSheet, type Sheet } from "@luvallplay/core/onboarding";
+import { checkZip } from "./zip-guard.ts";
 
 export const SPREADSHEET_MAX_BYTES = 2 * 1024 * 1024;
 export const SPREADSHEET_MAX_ROWS = 2_000;
 export const SPREADSHEET_MAX_COLUMNS = 60;
 
-export type SheetError = "empty" | "too_big" | "too_many_rows" | "too_many_columns" | "old_excel" | "unreadable" | "wrong_type";
+export type SheetError = "empty" | "too_big" | "unpacks_too_big" | "too_many_rows" | "too_many_columns" | "old_excel" | "unreadable" | "wrong_type";
 export class SpreadsheetError extends Error {
   readonly code: SheetError;
   constructor(code: SheetError) {
@@ -36,6 +37,9 @@ function cellText(v: ExcelJS.CellValue): string {
 }
 
 async function readXlsx(bytes: Uint8Array): Promise<string[][]> {
+  // A zip that would unpack past its ceiling is refused before exceljs unpacks it (lib/onboarding/zip-guard.ts).
+  const zip = checkZip(bytes);
+  if (!zip.ok) throw new SpreadsheetError(zip.reason === "too_big" || zip.reason === "too_many_entries" ? "unpacks_too_big" : "unreadable");
   const book = new ExcelJS.Workbook();
   try {
     await book.xlsx.load(Buffer.from(bytes) as unknown as ArrayBuffer);

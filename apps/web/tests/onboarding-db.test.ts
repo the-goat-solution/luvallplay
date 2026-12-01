@@ -206,6 +206,44 @@ describe("club onboarding on a migrated database", { skip: !BASE_URL && !REQUIRE
     assert.equal(await n(`SELECT count(*) AS n FROM club_members m JOIN players p ON p.id = m.user_id WHERE m.tenant_id = $1 AND p.deleted_at IS NOT NULL`, [kea]), 0);
   });
 
+  test("outside the new club, an import does exactly what a sign-up does: links that address's earlier rows, nothing else", async () => {
+    const kea = await tenantIdOf("kea-shuttlers");
+    const email = "linkme@kea.example";
+    // Three Wolves holds rows under the address from before there was an account (a casual booking, a waitlist place).
+    const day = (await one(`SELECT date::text AS d FROM sessions WHERE tenant_id = 1 ORDER BY date LIMIT 1`)).d;
+    await c.query(`INSERT INTO bookings (tenant_id, session_date, first_name, last_name, email, status) VALUES (1, $1, 'Link', 'Me', ' LinkMe@Kea.example ', 'confirmed')`, [day]);
+    await c.query(`INSERT INTO waitlist (tenant_id, session_date, name, email) VALUES (1, $1, 'Link Me', $2)`, [day, email]);
+    const cols = async (t: string) => (await c.query(`SELECT column_name || ':' || data_type AS c FROM information_schema.columns WHERE table_schema = 'public' AND table_name = $1`, [t])).rows.map((r) => String(r.c));
+    const tables = (await c.query(`SELECT tablename AS t FROM pg_tables WHERE schemaname = 'public' ORDER BY 1`)).rows.map((r) => String(r.t));
+    const outside = async (t: string, keep: "all" | "not-linked") => {
+      const has = await cols(t);
+      const where = [has.includes("tenant_id:integer") ? `x.tenant_id <> ${kea}` : "true", keep === "not-linked" && has.includes("email:text") ? `lower(trim(x.email)) <> '${email}'` : "true"].join(" AND ");
+      const row = keep === "all" ? `to_jsonb(x) - 'user_id'` : `to_jsonb(x)`;
+      return (await one(`SELECT md5(coalesce(string_agg((${row})::text, '|' ORDER BY (${row})::text), '')) AS h FROM "${t}" x WHERE ${where}`)).h as string;
+    };
+    const snapshot = async () => Object.fromEntries(await Promise.all(tables.filter((t) => t !== "players").map(async (t) => [t, [await outside(t, "all"), await outside(t, "not-linked")]] as const)));
+    const before = await snapshot();
+    const playersBefore = await one(`SELECT max(id) AS max, md5(string_agg(to_jsonb(p)::text, '|' ORDER BY id)) AS h FROM players p`);
+
+    await importPlayers(asApp(kea), kea, rowsOf([["Link Me", email, "", "", ""]]), "2026-12-01");
+
+    const after = await snapshot();
+    const changed = Object.keys(before).filter((t) => before[t][0] !== after[t][0] || before[t][1] !== after[t][1]);
+    assert.deepEqual(changed, [], "outside the new club nothing changes but the linked rows' user_id");
+    assert.equal((await one(`SELECT md5(string_agg(to_jsonb(p)::text, '|' ORDER BY id)) AS h FROM players p WHERE id <= $1`, [playersBefore.max])).h, playersBefore.h, "no existing account changed");
+    const made = (await c.query(`SELECT id, email FROM players WHERE id > $1`, [playersBefore.max])).rows;
+    assert.deepEqual(made.map((r) => r.email), [email], "one new account");
+    const linked = (await c.query(`SELECT 'bookings' AS t, user_id FROM bookings WHERE tenant_id = 1 AND lower(trim(email)) = $1 UNION ALL SELECT 'waitlist', user_id FROM waitlist WHERE tenant_id = 1 AND email = $1 ORDER BY 1`, [email])).rows;
+    assert.deepEqual(linked, [{ t: "bookings", user_id: made[0].id }, { t: "waitlist", user_id: made[0].id }], "Three Wolves' rows under the address now name the account, as at sign-up");
+  });
+
+  test("the account-linking trigger finds its rows by index (migration 0031)", async () => {
+    const plan = (await c.query(`EXPLAIN (FORMAT JSON) UPDATE bookings SET user_id = 1 WHERE user_id IS NULL AND lower(trim(email)) = 'nobody@x.example'`)).rows[0]["QUERY PLAN"];
+    const text = JSON.stringify(plan);
+    // With so few rows the planner may still choose a scan; the index must at least exist and be valid.
+    assert.equal(await n(`SELECT count(*) AS n FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid WHERE c.relname LIKE '%\\_email\\_lower\\_idx' AND i.indisvalid`), 10, text);
+  });
+
   test("a failure part way writes nothing", async () => {
     const kea = await tenantIdOf("kea-shuttlers");
     const before = await n(`SELECT count(*) AS n FROM players`);

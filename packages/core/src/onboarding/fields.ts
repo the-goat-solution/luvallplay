@@ -36,6 +36,22 @@ const SYNONYMS: Record<ImportField, readonly string[]> = {
   membership_end: ["end", "end date", "expiry", "expires", "expiry date", "expiration", "valid until", "renewal date", "paid until", "until", "to", "ngay het han", "het han"],
 };
 
+/**
+ * Every word a member list's headings are made of: the matcher's own, and the
+ * usual columns it doesn't take (notes, gender, ids...). A heading made only
+ * of these is shown to the AI as written; anything else is masked.
+ */
+export const HEADING_WORDS: ReadonlySet<string> = new Set([
+  ...Object.values(SYNONYMS).flatMap((list) => list.flatMap((s) => s.split(" "))),
+  ...("name names member members player players first last given family middle preferred nickname surname full e mail email address addresses phone mobile cell tel " +
+    "number no num id ids code date dates day days start end from to until expiry expires expiration joined join since valid paid renewal renew " +
+    "plan type membership memberships subscription fee fees amount payment payments status level grade team division age gender sex dob birth birthday " +
+    "of the and or in on at for by notes note comments comment remarks emergency contact contacts parent guardian next kin relationship " +
+    "club night nights session sessions term season year month week weekly monthly quarterly annual casual paid unpaid yes no active " +
+    "home work street city town suburb postcode post zip country region school class coach captain role position rating rank handicap " +
+    "column total balance due owing receipt invoice ref reference hoc vien goi ngay bat dau het han ten ho va so dien thoai").split(" "),
+].filter(Boolean));
+
 const fold = (s: string) => foldForSearch(s).replace(/[^a-z0-9]+/g, " ").trim();
 
 /** How well a header names a field: 3 exact, 2 starts or ends with it, 1 contains it, 0 not at all. */

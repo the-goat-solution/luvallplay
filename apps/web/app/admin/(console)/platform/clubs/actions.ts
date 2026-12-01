@@ -10,6 +10,7 @@ import {
   cleanMapping,
   draftProblems,
   headerSignature,
+  SLUG_RE,
   readDraft,
   slugify,
   stepProblems,
@@ -25,8 +26,7 @@ import { requireFreshAdminActor } from "@/lib/admin-step-up";
 import { recordAdminAction } from "@/lib/admin-audit";
 import { adminLang } from "@/lib/admin-lang";
 import { rateLimit } from "@/lib/security";
-import { uploadPublicImage } from "@/lib/public-blob";
-import { publicStorage } from "@/lib/storage";
+import { UploadError, deleteClubFiles, ownClubFile, uploadClubFile } from "@/lib/onboarding/uploads";
 import { creationGate } from "@/lib/onboarding/gate";
 import { suggestMapping } from "@/lib/onboarding/ai-mapping";
 import { SpreadsheetError, readSpreadsheet } from "@/lib/onboarding/spreadsheet";
@@ -59,7 +59,10 @@ export async function removeClubAction(fd: FormData): Promise<void> {
   const { ctx } = await requireAdminActor(BASE);
   const lang = await adminLang();
   const id = Number(fd.get("id"));
+  const o = await getOnboarding(platformDb, id);
   const ok = await abandonOnboarding(platformDb, id);
+  // A removed draft's logo and font go with it.
+  if (ok && o) await deleteClubFiles([o.draft.look.logoUrl, o.draft.look.font?.src], id);
   await recordAdminAction(ctx, { action: "platform.club_removed", target: `onboarding:${id}`, outcome: ok ? "ok" : "refused" });
   back(BASE, ok ? "toast" : "toastError", ot(lang, ok ? "removed" : "err_generic"));
 }
@@ -73,13 +76,16 @@ export async function saveClubAction(fd: FormData): Promise<void> {
   const o = await loadOr404(id);
   if (o.status !== "draft") redirect(stepUrl(id, 2));
   const name = str(fd, "name");
+  // A typed address must be a well-formed one; a bad one isn't saved (the last good one stays).
+  const typedSlug = str(fd, "slug").toLowerCase();
+  const slugOk = !typedSlug || (SLUG_RE.test(typedSlug) && typedSlug.length <= 40);
   const draft = readDraft({
     ...o.draft,
     club: {
       ...o.draft.club,
       name,
       shortName: str(fd, "shortName"),
-      slug: str(fd, "slug").toLowerCase() || slugify(str(fd, "shortName") || name),
+      slug: slugOk ? typedSlug || slugify(str(fd, "shortName") || name) : o.draft.club.slug,
       sport: str(fd, "sport"),
       country: str(fd, "country"),
       timezone: str(fd, "timezone"),
@@ -91,6 +97,7 @@ export async function saveClubAction(fd: FormData): Promise<void> {
   });
   const next = str(fd, "go") === "next";
   await saveAnswers(platformDb, id, draft, next ? 2 : 1);
+  if (!slugOk) back(stepUrl(id, 1), "toastError", ot(lang, "err_slug"));
   if (draft.club.slug && !(await slugAvailable(platformDb, draft.club.slug, id))) back(stepUrl(id, 1), "toastError", ot(lang, "err_slug_taken"));
   const problem = stepProblems(draft, 1)[0];
   if (next && problem) back(stepUrl(id, 1), "toastError", ot(lang, problem.key as OnboardingKey));
@@ -98,18 +105,6 @@ export async function saveClubAction(fd: FormData): Promise<void> {
 }
 
 // ── 2 Look & play ─────────────────────────────────────────────────────────
-
-const FONT_TYPES: Record<string, string> = { woff2: "font/woff2", woff: "font/woff", ttf: "font/ttf", otf: "font/otf" };
-const FONT_MAX_BYTES = 2 * 1024 * 1024;
-
-async function uploadFont(file: File, id: number): Promise<string> {
-  const ext = file.name.toLowerCase().split(".").pop() ?? "";
-  if (!FONT_TYPES[ext] || file.size > FONT_MAX_BYTES) throw new Error("font-type");
-  const storage = publicStorage();
-  if (!storage.configured()) throw new Error("storage-off");
-  const stored = await storage.put(`clubs/new-${id}/font.${ext}`, Buffer.from(await file.arrayBuffer()), { contentType: FONT_TYPES[ext] });
-  return stored.url;
-}
 
 export async function saveLookAction(fd: FormData): Promise<void> {
   await requireAdminActor(BASE);
@@ -119,28 +114,33 @@ export async function saveLookAction(fd: FormData): Promise<void> {
   if (o.status !== "draft") redirect(stepUrl(id, 3));
   const go = str(fd, "go");
   const scheme = str(fd, "scheme");
-  let logoUrl = fd.get("removeLogo") ? null : o.draft.look.logoUrl;
-  let font = fd.get("removeFont") ? null : o.draft.look.font;
+  // Only this draft's own files in our store are kept (lib/onboarding/uploads.ts).
+  let logoUrl = fd.get("removeLogo") || !ownClubFile(o.draft.look.logoUrl, id) ? null : o.draft.look.logoUrl;
+  let font = fd.get("removeFont") || !ownClubFile(o.draft.look.font?.src, id) ? null : o.draft.look.font;
+  const removed = [fd.get("removeLogo") ? o.draft.look.logoUrl : null, fd.get("removeFont") ? o.draft.look.font?.src : null];
   let uploadProblem: string | null = null;
+  const uploadMessage = (err: unknown, kind: "logo_bad_type" | "font_bad_type") =>
+    err instanceof UploadError && err.code === "storage_off" ? ot(lang, "upload_off") : ot(lang, "upload_bad", { why: ot(lang, kind) });
 
   const logo = fd.get("logo");
   if (logo instanceof File && logo.size > 0) {
-    if (!publicStorage().configured()) uploadProblem = ot(lang, "upload_off");
-    else {
-      try {
-        logoUrl = await uploadPublicImage(logo, `clubs/new-${id}`);
-      } catch {
-        uploadProblem = ot(lang, "upload_bad", { why: ot(lang, "logo_bad_type") });
-      }
+    try {
+      removed.push(logoUrl);
+      logoUrl = await uploadClubFile("logo", logo, id);
+    } catch (err) {
+      removed.pop();
+      uploadProblem = uploadMessage(err, "logo_bad_type");
     }
   }
   const fontFile = fd.get("font");
   if (fontFile instanceof File && fontFile.size > 0) {
     try {
-      const src = await uploadFont(fontFile, id);
+      removed.push(font?.src);
+      const src = await uploadClubFile("font", fontFile, id);
       font = { family: str(fd, "fontFamily") || fontFile.name.replace(/\.[a-z0-9]+$/i, "").replace(/[^A-Za-z0-9 -]+/g, " ").trim().slice(0, 60) || "Club", src };
     } catch (err) {
-      uploadProblem = (err as Error).message === "storage-off" ? ot(lang, "upload_off") : ot(lang, "upload_bad", { why: ot(lang, "font_bad_type") });
+      removed.pop();
+      uploadProblem = uploadMessage(err, "font_bad_type");
     }
   } else if (font && str(fd, "fontFamily")) font = { ...font, family: str(fd, "fontFamily") };
 
@@ -157,6 +157,8 @@ export async function saveLookAction(fd: FormData): Promise<void> {
   });
   const nextStep = go === "next" ? 3 : go === "back" ? 1 : 2;
   await saveAnswers(platformDb, id, draft, Math.max(nextStep, 2));
+  // A replaced or removed file is deleted once the draft no longer names it.
+  await deleteClubFiles(removed.filter((u) => u !== draft.look.logoUrl && u !== draft.look.font?.src), id);
   if (uploadProblem) back(stepUrl(id, 2), "toastError", uploadProblem);
   const problem = stepProblems(draft, 2)[0];
   if (go === "next" && problem) back(stepUrl(id, 2), "toastError", ot(lang, problem.key as OnboardingKey));
@@ -166,6 +168,8 @@ export async function saveLookAction(fd: FormData): Promise<void> {
 // ── 3 Players ─────────────────────────────────────────────────────────────
 
 const ANALYSES_PER_10_MIN = 30;
+const IMPORTS_PER_10_MIN = 10;
+const OWNER_LINKS_PER_HOUR = 3;
 
 async function readFile(fd: FormData): Promise<{ sheet: Awaited<ReturnType<typeof readSpreadsheet>> } | { error: OnboardingKey }> {
   const file = fd.get("file");
@@ -223,7 +227,7 @@ function analysisOf(sheet: { headers: string[]; rows: string[][] }, mapping: Map
 /** Reads the file, suggests (or takes) the mapping, and previews the rows. Writes only the mapping. */
 export async function analyseSpreadsheetAction(id: number, fd: FormData): Promise<Analysis> {
   const { ctx } = await requireAdminActor(BASE);
-  if (!(await rateLimit(`club-import:${ctx.player.id}`, ANALYSES_PER_10_MIN, 600_000))) return { ok: false, error: "file_rate_limited" };
+  if (!(await rateLimit(`club-analyse:${ctx.player.id}`, ANALYSES_PER_10_MIN, 600_000))) return { ok: false, error: "file_rate_limited" };
   const o = await getOnboarding(platformDb, id);
   if (!o || o.status === "abandoned") return { ok: false, error: "err_generic" };
   const read = await readFile(fd);
@@ -255,7 +259,7 @@ export async function analyseSpreadsheetAction(id: number, fd: FormData): Promis
 /** Creates the club when it isn't yet, then imports the rows the preview showed. Nobody is emailed. */
 export async function importSpreadsheetAction(id: number, fd: FormData): Promise<ImportOutcome> {
   const { ctx, actor } = await requireFreshAdminActor(stepUrl(id, 3), "platform.club_import", `onboarding:${id}`);
-  if (!(await rateLimit(`club-import:${ctx.player.id}`, ANALYSES_PER_10_MIN, 600_000))) return { ok: false, error: "file_rate_limited" };
+  if (!(await rateLimit(`club-import:${ctx.player.id}`, IMPORTS_PER_10_MIN, 600_000))) return { ok: false, error: "file_rate_limited" };
   if (!creationGate().allowed) return { ok: false, error: "gate_off" };
   let o = await getOnboarding(platformDb, id);
   if (!o || o.status === "abandoned") return { ok: false, error: "err_generic" };
@@ -266,8 +270,18 @@ export async function importSpreadsheetAction(id: number, fd: FormData): Promise
   if (o.status === "draft") {
     const problem = draftProblems(o.draft)[0];
     if (problem) return { ok: false, error: problem.key as OnboardingKey };
-    const made = await createClubFor(actor, o);
-    if (!made.ok) return { ok: false, error: made.reason === "slug_taken" ? "err_slug_taken" : "err_generic" };
+    let made: Awaited<ReturnType<typeof createClubFor>>;
+    try {
+      made = await createClubFor(actor, o);
+    } catch (err) {
+      console.error(`[onboarding] creating ${o.draft.club.slug} before its import stopped part way:`, (err as { code?: string })?.code ?? (err as Error)?.name);
+      await recordAdminAction(ctx, { action: "platform.club_created", target: `club:${o.draft.club.slug}`, outcome: "failed" });
+      return { ok: false, error: "create_failed" };
+    }
+    if (!made.ok) {
+      await recordAdminAction(ctx, { action: "platform.club_created", target: `club:${o.draft.club.slug}`, outcome: "refused", reason: made.reason });
+      return { ok: false, error: made.reason === "slug_taken" ? "err_slug_taken" : "err_generic" };
+    }
     await recordAdminAction(ctx, { action: "platform.club_created", target: `club:${made.slug}`, outcome: "ok", meta: { sessions: made.sessions, owner: made.owner } });
     o = (await getOnboarding(platformDb, id))!;
   }
@@ -320,6 +334,7 @@ export async function emailOwnerAction(fd: FormData): Promise<void> {
   const lang = await adminLang();
   const o = await loadOr404(id);
   if (o.status !== "created") back(stepUrl(id, 4), "toastError", ot(lang, "err_generic"));
+  if (!(await rateLimit(`club-owner-link:${id}`, OWNER_LINKS_PER_HOUR, 3_600_000))) back(stepUrl(id, 4), "toastError", ot(lang, "owner_rate_limited"));
   const d: Draft = o.draft;
   const ownerLang = d.club.languages[0] === "vi" ? "vi" : "en";
   try {
@@ -332,7 +347,8 @@ export async function emailOwnerAction(fd: FormData): Promise<void> {
       button: ot(ownerLang, "owner_email_button", { club: d.club.shortName || d.club.name }),
     });
   } catch (err) {
-    console.error("[onboarding] the owner's sign-in link was not sent:", (err as Error)?.message?.slice(0, 120));
+    // The error's name or code only: a provider's message can quote the address.
+    console.error(`[onboarding] the sign-in link for the owner of onboarding ${id} was not sent:`, (err as { code?: string })?.code ?? (err as Error)?.name ?? "error");
     await recordAdminAction(ctx, { action: "platform.club_owner_link", target: `club:${d.club.slug}`, outcome: "failed" });
     back(stepUrl(id, 4), "toastError", ot(lang, "err_generic"));
   }

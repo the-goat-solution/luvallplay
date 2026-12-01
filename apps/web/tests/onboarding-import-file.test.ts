@@ -3,7 +3,9 @@
 // API is never called: every test passes its own client, or none.
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
+import { deflateRawSync } from "node:zlib";
 import ExcelJS from "exceljs";
+import { checkZip } from "../lib/onboarding/zip-guard.ts";
 import { MAPPING_MODEL, suggestMapping, type MappingClient } from "../lib/onboarding/ai-mapping.ts";
 import { SPREADSHEET_MAX_BYTES, SpreadsheetError, readSpreadsheet } from "../lib/onboarding/spreadsheet.ts";
 
@@ -51,6 +53,68 @@ describe("reading the spreadsheet", () => {
   });
 });
 
+/** A zip of deflated entries; `declare` overrides the uncompressed size the zip states (a lying bomb). */
+function zipOf(entries: { name: string; data: Uint8Array; declare?: number }[]): Uint8Array {
+  const parts: Buffer[] = [];
+  const central: Buffer[] = [];
+  let offset = 0;
+  for (const e of entries) {
+    const name = Buffer.from(e.name);
+    const deflated = deflateRawSync(e.data, { level: 9 });
+    const size = e.declare ?? e.data.length;
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(8, 8);
+    local.writeUInt32LE(deflated.length, 18);
+    local.writeUInt32LE(size, 22);
+    local.writeUInt16LE(name.length, 26);
+    const dir = Buffer.alloc(46);
+    dir.writeUInt32LE(0x02014b50, 0);
+    dir.writeUInt16LE(20, 4);
+    dir.writeUInt16LE(20, 6);
+    dir.writeUInt16LE(8, 10);
+    dir.writeUInt32LE(deflated.length, 20);
+    dir.writeUInt32LE(size, 24);
+    dir.writeUInt16LE(name.length, 28);
+    dir.writeUInt32LE(offset, 42);
+    parts.push(local, name, deflated);
+    central.push(dir, name);
+    offset += local.length + name.length + deflated.length;
+  }
+  const dirBytes = Buffer.concat(central);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(entries.length, 8);
+  end.writeUInt16LE(entries.length, 10);
+  end.writeUInt32LE(dirBytes.length, 12);
+  end.writeUInt32LE(offset, 16);
+  return new Uint8Array(Buffer.concat([...parts, dirBytes, end]));
+}
+
+describe("an .xlsx that would unpack past its ceiling (a zip bomb)", () => {
+  const zeros = (mb: number) => new Uint8Array(mb * 1024 * 1024);
+  test("a high-ratio entry is refused before exceljs sees it, whatever size it declares", async () => {
+    const honest = zipOf([{ name: "xl/worksheets/sheet1.xml", data: zeros(30) }]);
+    assert.ok(honest.length < 100_000, `crafted at ${honest.length} bytes for 30 MB`);
+    assert.deepEqual(checkZip(honest), { ok: false, reason: "too_big" });
+    const lying = zipOf([{ name: "xl/worksheets/sheet1.xml", data: zeros(30), declare: 1000 }]);
+    assert.deepEqual(checkZip(lying), { ok: false, reason: "too_big" }, "inflated with a ceiling, not trusted");
+    const spread = zipOf(Array.from({ length: 3 }, (_, i) => ({ name: `xl/part${i}.xml`, data: zeros(8), declare: 10 })));
+    assert.deepEqual(checkZip(spread), { ok: false, reason: "too_big" }, "the total counts too");
+    for (const bytes of [honest, lying]) {
+      await assert.rejects(readSpreadsheet(fileOf("members.xlsx", bytes)), (err: unknown) => err instanceof SpreadsheetError && err.code === "unpacks_too_big");
+    }
+  });
+  test("a real workbook passes the check; a cut one is unreadable", async () => {
+    const book = new ExcelJS.Workbook();
+    book.addWorksheet("Members").addRow(["Name", "Email"]);
+    const bytes = new Uint8Array(await book.xlsx.writeBuffer());
+    assert.equal(checkZip(bytes).ok, true);
+    assert.equal(checkZip(bytes.subarray(0, bytes.length - 30)).ok, false);
+  });
+});
+
 describe("the AI column mapping", () => {
   const sheet = {
     headers: ["Member", "E-mail", "Cell", "Type", "Paid until", "Notes"],
@@ -93,6 +157,16 @@ describe("the AI column mapping", () => {
     const sent = JSON.stringify(seen[0]);
     for (const secret of ["jane@kea.example", "kea.example", "Jane", "Doe", "Tom", "123 4567", "765", "Left-handed"]) assert.ok(!sent.includes(secret), `${secret} was sent`);
     assert.ok(sent.includes("Monthly") && sent.includes("28/02/2026") && sent.includes("Paid until"), "headers, plan words and dates are sent");
+  });
+
+  test("a date of birth or a member number never reaches the AI; the membership dates do", async () => {
+    const seen: Body[] = [];
+    const withDob = { headers: [...sheet.headers, "Date of birth", "Member no"], rows: sheet.rows.map((r, i) => [...r, i ? "03/09/1990" : "12/04/1987", i ? "100234" : "100233"]) };
+    await suggestMapping(withDob, { client: fake({ columns: [], date_order: "dmy" }, { seen }) });
+    const sent = JSON.stringify(seen[0]);
+    for (const secret of ["1987", "1990", "12/04", "100233", "100234"]) assert.ok(!sent.includes(secret), `${secret} was sent`);
+    assert.ok(sent.includes("28/02/2026") && sent.includes("Date of birth"));
+    assert.ok(!/date of birth/i.test(String(seen[0].system)), "the instructions don't ask about dates of birth");
   });
 
   test("the AI names no email column: the matcher's is kept", async () => {

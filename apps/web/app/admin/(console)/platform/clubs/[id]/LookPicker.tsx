@@ -37,7 +37,7 @@ export function LookPicker({ lang, scheme, primary, accent, clubName, logoUrl, d
                 <span className={`${s.dot} ${s.dotPrimary}`} />
                 <span className={`${s.dot} ${s.dotAccent}`} />
               </span>
-              {c.name}
+              {t(`scheme_${c.id}` as OnboardingKey)}
             </label>
           ))}
           <label className={s.choice}>

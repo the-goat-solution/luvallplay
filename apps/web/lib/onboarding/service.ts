@@ -22,6 +22,8 @@ import { sealStoredPhone } from "@/lib/pii/contact";
 import { getResend } from "@/lib/email";
 import { escapeHtml } from "@/lib/email-layout";
 import { createClub, type CreateResult } from "./create-club.ts";
+import { ownClubFile } from "./uploads.ts";
+export { clubHost } from "./launch.ts";
 import { importPlayers, type ImportResult } from "./import-players.ts";
 import type { Db, Onboarding } from "./store.ts";
 
@@ -71,10 +73,16 @@ export async function inviteOwner(actor: Actor, slug: string, rawEmail: string):
 }
 
 export async function createClubFor(actor: Actor, o: Onboarding): Promise<CreateResult> {
+  // The theme names only this draft's own files in our store (lib/onboarding/uploads.ts).
+  const look = o.draft.look;
+  const pinned: Onboarding = {
+    ...o,
+    draft: { ...o.draft, look: { ...look, logoUrl: ownClubFile(look.logoUrl, o.id) ? look.logoUrl : null, font: look.font && ownClubFile(look.font.src, o.id) ? look.font : null } },
+  };
   return createClub(
     { db: platformDb, withClub, modules: WIZARD_MODULES, today: (tz) => clubToday(tz), inviteOwner: (slug, email) => inviteOwner(actor, slug, email) },
-    o,
-    themeFor(o.draft),
+    pinned,
+    themeFor(pinned.draft),
   );
 }
 
@@ -116,12 +124,6 @@ export async function createdClubState(slug: string, tenantId: number): Promise<
     );
     return { members: Number(rows[0]?.members ?? 0), complete: Number(rows[0]?.modules ?? 0) >= WIZARD_MODULES.length };
   });
-}
-
-/** The club's address, as the launch screen and the owner's email give it. */
-export function clubHost(slug: string, env: Record<string, string | undefined> = process.env): string {
-  const domain = (env.PLATFORM_DOMAINS ?? "").split(",").map((s) => s.trim().toLowerCase()).find(Boolean) ?? "luvallplay.com";
-  return `${slug}.${domain}`;
 }
 
 /** The one email the wizard sends, only when the admin presses the button: the owner's sign-in link. */

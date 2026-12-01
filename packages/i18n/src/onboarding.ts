@@ -75,7 +75,7 @@ const en = {
   // 2 Look & play
   look_title: "Look",
   f_logo: "Logo",
-  f_logo_hint: "PNG, JPG or WebP, up to 8 MB. A square logo works best.",
+  f_logo_hint: "PNG, JPG or WebP, up to 4 MB. A square logo works best.",
   logo_current: "The club's logo",
   logo_remove: "Remove the logo",
   f_colours: "Colours",
@@ -126,7 +126,7 @@ const en = {
   upload_off: "File uploads aren't set up here, so the logo or font wasn't saved. Everything else was.",
   upload_bad: "That file wasn't saved: {why}",
   font_bad_type: "choose a WOFF2, WOFF, TTF or OTF font file of up to 2 MB.",
-  logo_bad_type: "choose a PNG, JPG or WebP image of up to 8 MB.",
+  logo_bad_type: "choose a PNG, JPG or WebP image of up to 4 MB.",
 
   // 3 Players
   players_title: "Players from a spreadsheet",
@@ -193,6 +193,7 @@ const en = {
   file_empty: "The file has no rows with data.",
   file_too_big: "The file is over 2 MB. Remove columns you don't need, or split it.",
   file_too_many_rows: "The file has more than 2,000 rows. Split it into smaller files.",
+  file_unpacks_too_big: "This Excel file holds far more than a member list. Save just the members' sheet as .xlsx or .csv and try again.",
   file_too_many_columns: "The file has more than 60 columns. Remove the ones you don't need.",
   file_old_excel: "This is an old Excel file (.xls). Save it as .xlsx or .csv and try again.",
   file_unreadable: "The file couldn't be read. Save it again as .xlsx or .csv.",
@@ -247,6 +248,20 @@ const en = {
   err_colors: "Choose both colours, or one of the colour schemes.",
   err_play_day_time: "A play day must end after it starts.",
   err_generic: "That didn't work, and nothing was changed. Try again.",
+  create_failed: "The club couldn't be created, so nothing was imported. Press the button again: it finishes what is missing.",
+  owner_rate_limited: "The sign-in link was sent a few times already. Wait an hour before sending it again.",
+  "scheme_court-green": "Court Green",
+  "scheme_midnight-rally": "Midnight Rally",
+  "scheme_shuttle-mono": "Shuttle Mono",
+  "scheme_sunset-smash": "Sunset Smash",
+  "scheme_ocean-drive": "Ocean Drive",
+  "scheme_royal-drop": "Royal Drop",
+  "scheme_cherry-net": "Cherry Net",
+  "scheme_electric-serve": "Electric Serve",
+  "scheme_jungle-rally": "Jungle Rally",
+  scheme_aurora: "Aurora",
+  "scheme_plum-clear": "Plum Clear",
+  "scheme_arctic-smash": "Arctic Smash",
 };
 
 const vi: Messages<keyof typeof en> = {
@@ -313,7 +328,7 @@ const vi: Messages<keyof typeof en> = {
 
   look_title: "Giao diện",
   f_logo: "Logo",
-  f_logo_hint: "PNG, JPG hoặc WebP, tối đa 8 MB. Logo hình vuông là đẹp nhất.",
+  f_logo_hint: "PNG, JPG hoặc WebP, tối đa 4 MB. Logo hình vuông là đẹp nhất.",
   logo_current: "Logo của câu lạc bộ",
   logo_remove: "Bỏ logo",
   f_colours: "Màu sắc",
@@ -364,7 +379,7 @@ const vi: Messages<keyof typeof en> = {
   upload_off: "Việc tải tệp lên chưa được thiết lập ở đây, nên logo hoặc phông chữ chưa được lưu. Mọi thứ khác đã được lưu.",
   upload_bad: "Tệp đó chưa được lưu: {why}",
   font_bad_type: "hãy chọn tệp phông chữ WOFF2, WOFF, TTF hoặc OTF, tối đa 2 MB.",
-  logo_bad_type: "hãy chọn ảnh PNG, JPG hoặc WebP, tối đa 8 MB.",
+  logo_bad_type: "hãy chọn ảnh PNG, JPG hoặc WebP, tối đa 4 MB.",
 
   players_title: "Người chơi từ bảng tính",
   players_hint: "Tải lên danh sách thành viên của câu lạc bộ (CSV hoặc Excel .xlsx, tối đa 2 MB và 2.000 dòng). Chúng tôi gợi ý cột nào là gì: hãy kiểm tra, xem trước, rồi nhập. Không ai nhận email.",
@@ -430,6 +445,7 @@ const vi: Messages<keyof typeof en> = {
   file_empty: "Tệp không có dòng dữ liệu nào.",
   file_too_big: "Tệp lớn hơn 2 MB. Hãy bỏ các cột không cần, hoặc chia nhỏ tệp.",
   file_too_many_rows: "Tệp có hơn 2.000 dòng. Hãy chia thành các tệp nhỏ hơn.",
+  file_unpacks_too_big: "Tệp Excel này chứa nhiều hơn hẳn một danh sách thành viên. Hãy chỉ lưu trang thành viên thành .xlsx hoặc .csv rồi thử lại.",
   file_too_many_columns: "Tệp có hơn 60 cột. Hãy bỏ các cột không cần.",
   file_old_excel: "Đây là tệp Excel cũ (.xls). Hãy lưu thành .xlsx hoặc .csv rồi thử lại.",
   file_unreadable: "Không đọc được tệp. Hãy lưu lại thành .xlsx hoặc .csv.",
@@ -482,6 +498,20 @@ const vi: Messages<keyof typeof en> = {
   err_colors: "Hãy chọn cả hai màu, hoặc một bảng màu có sẵn.",
   err_play_day_time: "Buổi chơi phải kết thúc sau khi bắt đầu.",
   err_generic: "Không thực hiện được, và không có gì thay đổi. Hãy thử lại.",
+  create_failed: "Chưa tạo được câu lạc bộ, nên chưa nhập gì. Hãy bấm nút lần nữa: nút này hoàn tất những phần còn thiếu.",
+  owner_rate_limited: "Đường dẫn đăng nhập đã được gửi vài lần. Hãy chờ một giờ trước khi gửi lại.",
+  "scheme_court-green": "Sân xanh",
+  "scheme_midnight-rally": "Đêm thi đấu",
+  "scheme_shuttle-mono": "Cầu trắng đen",
+  "scheme_sunset-smash": "Hoàng hôn",
+  "scheme_ocean-drive": "Đại dương",
+  "scheme_royal-drop": "Hoàng gia",
+  "scheme_cherry-net": "Anh đào",
+  "scheme_electric-serve": "Giao cầu điện",
+  "scheme_jungle-rally": "Rừng xanh",
+  scheme_aurora: "Cực quang",
+  "scheme_plum-clear": "Mận tím",
+  "scheme_arctic-smash": "Băng giá",
 };
 
 export type OnboardingKey = keyof typeof en;

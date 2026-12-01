@@ -33,7 +33,8 @@ import { ot, type OnboardingKey } from "@luvallplay/i18n/onboarding";
 import type { Lang, Vars } from "@luvallplay/i18n";
 import { creationGate } from "@/lib/onboarding/gate";
 import { getOnboarding, type Onboarding } from "@/lib/onboarding/store";
-import { WIZARD_MODULES, clubHost, createdClubState, platformDb } from "@/lib/onboarding/service";
+import { WIZARD_MODULES, createdClubState, platformDb } from "@/lib/onboarding/service";
+import { clubHost, vercelScript } from "@/lib/onboarding/launch";
 import { createClubAction, emailOwnerAction, saveClubAction, saveLookAction } from "../actions";
 import { LookPicker } from "./LookPicker";
 import { PlayerImport } from "./PlayerImport";
@@ -274,27 +275,6 @@ function projectSettings(d: Draft, t: T): { setting: string; value: string }[] {
     { setting: "DEPLOYMENT_HOSTS", value: host },
     { setting: "CRON_SECRET", value: t("value_unset") },
   ];
-}
-
-function vercelScript(d: Draft): string {
-  const slug = d.club.slug || "your-club";
-  const host = clubHost(slug);
-  const project = `luvallplay-club-${slug}`;
-  const env = (k: string, v: string) => `printf '%s' '${v}' | vercel env add ${k} production`;
-  return [
-    "cd apps/web",
-    `vercel project add ${project}`,
-    `vercel link --yes --project ${project}`,
-    env("TENANT_SLUG", slug),
-    env("CLUB_SETTINGS_SOURCE", "database"),
-    env("TENANT_SCOPE", "enforce"),
-    env("NEXT_PUBLIC_SITE_URL", `https://${host}`),
-    env("REGION", countryOf(d.club.country)?.region ?? "syd"),
-    env("DEPLOYMENT_HOSTS", host),
-    "# APP_DATABASE_URL, POSTGRES_URL and the other production settings: copy them from the main project",
-    `vercel domains add ${host} ${project}`,
-    "vercel deploy --prod",
-  ].join("\n");
 }
 
 async function LaunchStep({ o, t }: { o: Onboarding; t: T }) {

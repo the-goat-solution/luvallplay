@@ -1,4 +1,6 @@
--- Lane O: a new club set up from the platform console, saved as you go.
+-- migrate: no-transaction
+-- Lane O: a new club set up from the platform console, saved as you go; and
+-- the indexes that keep importing its players cheap.
 --
 -- club_onboardings  one row per club being set up: the wizard's answers
 --                   (name, country, look, modules, play days, the owner's
@@ -13,8 +15,27 @@
 -- Create, which production refuses until Phase 3 step 11 is live
 -- (apps/web/lib/onboarding/gate.ts).
 --
--- Additive: one new, empty table. No row of any existing table changes.
-CREATE TABLE club_onboardings (
+-- <table>_email_lower_idx, on the ten tables whose rows find their account by
+-- email (packages/db/tenancy.ts EMAIL_LINKED_TABLES): an expression index on
+-- lower(trim(email)), the exact expression of the players_link_rows trigger
+-- (migration 0005). Every new account runs ten UPDATE … WHERE user_id IS NULL
+-- AND lower(trim(email)) = <its email>; without an index each one reads the
+-- whole table. Measured on Postgres 18 with 50,000 bookings and attendance
+-- rows: importing 2,000 new accounts took 185 s without these indexes and
+-- 0.17 s with them. Sign-up (one account) gets the same saving.
+--
+-- No transaction: the indexes are built CONCURRENTLY, so the tables keep
+-- taking writes. Each statement is idempotent (IF NOT EXISTS), so a run that
+-- stopped part way is run again. If an index build itself failed, Postgres
+-- leaves an INVALID index of that name: drop it (DROP INDEX CONCURRENTLY
+-- <name>) before running again, or IF NOT EXISTS keeps it.
+--
+-- Additive: one new, empty table and ten indexes. No row of any table changes.
+SET lock_timeout = '3s';
+--> statement-breakpoint
+SET statement_timeout = '15min';
+--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS club_onboardings (
   id serial NOT NULL,
   answers jsonb DEFAULT '{}'::jsonb NOT NULL,
   step smallint DEFAULT 1 NOT NULL,
@@ -37,3 +58,27 @@ CREATE TABLE club_onboardings (
 GRANT SELECT, INSERT, UPDATE, DELETE ON club_onboardings TO luvallplay_app;
 --> statement-breakpoint
 GRANT USAGE, SELECT ON SEQUENCE club_onboardings_id_seq TO luvallplay_app;
+--> statement-breakpoint
+CREATE INDEX CONCURRENTLY IF NOT EXISTS attendance_email_lower_idx ON attendance (lower(trim(email)));
+--> statement-breakpoint
+CREATE INDEX CONCURRENTLY IF NOT EXISTS bookings_email_lower_idx ON bookings (lower(trim(email)));
+--> statement-breakpoint
+CREATE INDEX CONCURRENTLY IF NOT EXISTS casual_play_profiles_email_lower_idx ON casual_play_profiles (lower(trim(email)));
+--> statement-breakpoint
+CREATE INDEX CONCURRENTLY IF NOT EXISTS day_requests_email_lower_idx ON day_requests (lower(trim(email)));
+--> statement-breakpoint
+CREATE INDEX CONCURRENTLY IF NOT EXISTS donations_email_lower_idx ON donations (lower(trim(email)));
+--> statement-breakpoint
+CREATE INDEX CONCURRENTLY IF NOT EXISTS jersey_registrations_email_lower_idx ON jersey_registrations (lower(trim(email)));
+--> statement-breakpoint
+CREATE INDEX CONCURRENTLY IF NOT EXISTS memberships_email_lower_idx ON memberships (lower(trim(email)));
+--> statement-breakpoint
+CREATE INDEX CONCURRENTLY IF NOT EXISTS player_absences_email_lower_idx ON player_absences (lower(trim(email)));
+--> statement-breakpoint
+CREATE INDEX CONCURRENTLY IF NOT EXISTS session_fill_ins_email_lower_idx ON session_fill_ins (lower(trim(email)));
+--> statement-breakpoint
+CREATE INDEX CONCURRENTLY IF NOT EXISTS waitlist_email_lower_idx ON waitlist (lower(trim(email)));
+--> statement-breakpoint
+RESET statement_timeout;
+--> statement-breakpoint
+RESET lock_timeout;

@@ -177,3 +177,17 @@ test("each frame fits its picture, and the app is laid out at the size's width",
     assert.ok(Math.abs(g.dpr * g.cssW - g.innerW) < 1e-6);
   }
 });
+
+test("the Play listings don't mention Apple sign-in (Sign in with Apple is iOS only)", () => {
+  for (const file of ["listing-en-AU.md", "listing-vi.md"]) assert.doesNotMatch(doc(file), /\bApple\b/, `${file} mentions Apple`);
+});
+
+test("wherever the docs/store files state response hours, they say \"aim to\" and that weekends and public holidays can take longer", () => {
+  for (const file of ["app-store-en.md", "app-store-vi.md", "listing-en-AU.md", "listing-vi.md", "content-rating.md", "data-safety.md", "app-privacy-apple.md", "README.md"]) {
+    const text = doc(file);
+    if (!/\b(12|24) (hours|giờ)\b/i.test(text)) continue;
+    assert.match(text, /aim to/, `${file} states hours without "aim to"`);
+    assert.match(text, /at weekends and on public holidays it can take longer/, `${file} states hours without the weekend clause`);
+  }
+  assert.match(doc("app-store-en.md"), /12 hours[\s\S]*24 hours; at weekends and on public holidays it can take longer/);
+});

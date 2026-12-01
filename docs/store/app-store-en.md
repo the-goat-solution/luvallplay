@@ -110,7 +110,7 @@ USER-GENERATED CONTENT (guideline 1.2)
 - Terms: the community rules must be accepted before joining, forbid objectionable content and abusive behaviour with no tolerance for it, and are always available at the foot of the feed.
 - Filter: text is screened before it is saved; clearly abusive text is refused and borderline text is shown only to its author.
 - Report and block: every post, comment and profile has a More actions menu (the three dots) with Report and Block. Blocked people are listed under My profile → Blocked people, with Unblock.
-- Moderation: reports about child safety, sexual content, self-harm, violence or hate go to Luvallplay's own moderators. We aim to act on serious reports within 12 hours and on others within 24 hours. A moderator can remove content or suspend someone.
+- Moderation: reports about child safety, sexual content, self-harm, violence or hate go to Luvallplay's own moderators. We aim to act on serious reports within 12 hours and on others within 24 hours; at weekends and on public holidays it can take longer. A moderator can remove content or suspend someone.
 - Contact: safety@luvallplay.com, also shown in the app under My profile → Report a safety concern.
 
 ACCOUNT DELETION (guideline 5.1.1(v))

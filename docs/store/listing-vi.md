@@ -42,7 +42,7 @@ Giữ liên lạc
 • Tự chọn loại thông báo bạn muốn nhận: thách đấu, kết quả trận, nhắc lịch chơi và nhiều hơn. Không có gì được bật cho đến khi bạn đồng ý
 
 Dữ liệu của bạn, do bạn quyết định
-• Đăng nhập bằng mã dùng một lần gửi qua email, hoặc bằng Apple: không cần nhớ mật khẩu
+• Đăng nhập bằng mã dùng một lần gửi qua email: không cần nhớ mật khẩu
 • Tải bản sao dữ liệu của bạn, hoặc xóa tài khoản, ngay trong Hồ sơ của tôi
 • Có tiếng Anh và tiếng Việt
 

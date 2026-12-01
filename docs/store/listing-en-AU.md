@@ -44,7 +44,7 @@ Stay in touch
 • Choose which notifications you want: challenges, match results, play-day reminders and more. Nothing is switched on until you say so
 
 Your data, your control
-• Sign in with a one-time code sent to your email, or with Apple: no password to remember
+• Sign in with a one-time code sent to your email: no password to remember
 • Download a copy of your data, or delete your account, from My profile
 • English and Vietnamese
 

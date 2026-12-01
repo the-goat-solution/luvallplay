@@ -89,8 +89,6 @@ class ShellViewController: CAPBridgeViewController {
 
         #if FOLD_API
         bridge?.registerPluginInstance(fold)
-        // The bars keep to one side of a vertical fold.
-        fold.onChange = { [weak self] report in self?.nav.foldChanged(report) }
 
         // The fold API is iOS 27.1 (the app runs from iOS 15): on an older iOS
         // the plugin answers "no fold" and nothing reads the regions.

@@ -6,6 +6,8 @@ import { NO_NAV, normalizeNav, onNavEvents, pushNav, startNav, type NavPlugin, t
 const state: NavState = {
   tabs: [{ id: "home", label: "Home", symbol: "house" }, { id: "arena", label: "Arena", symbol: "sportscourt", badge: 2 }],
   selected: "home",
+  title: "Home",
+  back: null,
   messages: { badge: 3, label: "Messages" },
   profile: { label: "Profile", initials: "AB", avatarUrl: null },
   visible: true,
@@ -89,13 +91,14 @@ test("a failed send is tried again next time", async () => {
 test("taps reach the handlers, and stopping removes the listeners", async () => {
   const { native, listeners, removed } = fake();
   const seen: string[] = [];
-  const stop = onNavEvents({ onTab: (id) => seen.push(`tab:${id}`), onMessages: () => seen.push("messages"), onProfile: () => seen.push("profile") }, native);
+  const stop = onNavEvents({ onTab: (id) => seen.push(`tab:${id}`), onMessages: () => seen.push("messages"), onProfile: () => seen.push("profile"), onBack: () => seen.push("back") }, native);
   listeners.tabSelected?.({ id: "arena" });
   listeners.tabSelected?.({ id: 5 });
   listeners.messagesTapped?.();
   listeners.profileTapped?.();
-  assert.deepEqual(seen, ["tab:arena", "messages", "profile"]);
+  listeners.backTapped?.();
+  assert.deepEqual(seen, ["tab:arena", "messages", "profile", "back"]);
   stop();
   await new Promise((done) => setTimeout(done));
-  assert.deepEqual(removed.sort(), ["messagesTapped", "profileTapped", "tabSelected"]);
+  assert.deepEqual(removed.sort(), ["backTapped", "messagesTapped", "profileTapped", "tabSelected"]);
 });

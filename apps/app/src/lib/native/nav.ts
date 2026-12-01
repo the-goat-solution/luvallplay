@@ -1,8 +1,9 @@
 // The system's own navigation controls on iPhone Duo, in the store app.
 //
-// On a Duo the iOS shell shows a standard UITabBar (the app's tabs) and a
-// standard UINavigationBar (the messages and profile buttons) instead of the
-// page's own bar and top actions: the native `Nav` plugin builds them from what
+// On a Duo the iOS shell is a standard UITabBarController (the app's tabs, which
+// the system places and adapts to the display and the fold) with standard
+// UINavigationController bars (Back, the screen's title, the picture and the
+// messages), instead of the page's own bar and top bar: the native `Nav` plugin builds them from what
 // the page sends here, and tells the page when one is tapped. Everywhere else
 // (a browser, Android, an ordinary iPhone or iPad, an older build of the shell)
 // the plugin is missing or says `available: false`, and the page keeps its own.
@@ -27,6 +28,10 @@ export type NavState = {
   tabs: NavTab[];
   /** The selected tab's id, or null when none is (a page that isn't a tab). */
   selected: string | null;
+  /** The screen's name, for the top bar's title. */
+  title: string;
+  /** Back's label (the screen it leads to), or null when this screen has none. */
+  back: { label: string } | null;
   messages: { badge: number; label: string };
   profile: { label: string; initials: string; avatarUrl?: string | null };
   /** False hides both bars (a full-screen page) and frees their room. */
@@ -38,7 +43,7 @@ export type NavPlugin = {
   get(): Promise<NavReport>;
   set(state: NavState): Promise<NavReport>;
   addListener(event: "tabSelected", listener: (e: { id: string }) => void): Handle;
-  addListener(event: "messagesTapped" | "profileTapped", listener: () => void): Handle;
+  addListener(event: "messagesTapped" | "profileTapped" | "backTapped", listener: () => void): Handle;
   addListener(event: "navChange", listener: (report: NavReport) => void): Handle;
 };
 
@@ -112,7 +117,7 @@ export async function pushNav(state: NavState, native: NavPlugin | undefined = p
 
 /** Calls back when a system bar is tapped. Returns a function that stops listening. */
 export function onNavEvents(
-  handlers: { onTab?: (id: string) => void; onMessages?: () => void; onProfile?: () => void },
+  handlers: { onTab?: (id: string) => void; onMessages?: () => void; onProfile?: () => void; onBack?: () => void },
   native: NavPlugin | undefined = plugin<NavPlugin>("Nav"),
 ): () => void {
   if (!native) return () => {};
@@ -122,6 +127,7 @@ export function onNavEvents(
     }),
     native.addListener("messagesTapped", () => handlers.onMessages?.()),
     native.addListener("profileTapped", () => handlers.onProfile?.()),
+    native.addListener("backTapped", () => handlers.onBack?.()),
   ];
   return () => handles.forEach(remove);
 }

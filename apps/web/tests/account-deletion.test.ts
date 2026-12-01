@@ -34,13 +34,15 @@ test("both delete paths and the housekeeping job call the account-data pass, eve
   for (const file of ["lib/app-account.ts", "app/api/profile/delete/route.ts"]) {
     const source = fs.readFileSync(path.join(root, file), "utf8");
     // Once before the account goes (a failure stops the deletion), once after (best effort, the final pass).
-    assert.equal(source.match(/forgetAccountData\(sql, /g)?.length, 2, file);
-    assert.equal(source.match(/asClub: runAsClub, final: true/g)?.length, 1, file);
+    assert.equal(source.match(/forgetAccountData\(sql, /g)?.length, 1, file);
+    assert.equal(source.match(/finishAccountData\(sql, player, \{ asClub: runAsClub \}\)/g)?.length, 1, file);
     assert.match(source, /forgetAvatar\(sql, /, file);
     assert.doesNotMatch(source, /deletePublicBlobs\(\[avatar\]\)/, file);
   }
   const cron = fs.readFileSync(path.join(root, "app/api/cron/housekeeping/route.ts"), "utf8");
   assert.match(cron, /sweepDeletedAccounts\(sql, \{ asClub: runAsClub, apply \}\)/);
+  // A sweep that failed shows as a failed run (503), as a club's half-failed job does.
+  assert.match(cron, /cronStatus\(\[\.\.\.clubs, \{ club: "deleted-accounts", ran: true, result: \{ failed: deletedAccounts\.failed\.length > 0 \} \}\]\)/);
   // No sweep by listing the store's folders: a merge moves a picture's URL onto a live account (review, U15 round 1).
   const lib = fs.readFileSync(path.join(root, "lib/account-data.ts"), "utf8");
   assert.doesNotMatch(lib, /\.list\(|listFiles|sweepDeletedAccountAvatars/);
@@ -511,6 +513,49 @@ describe("deleting an account removes what it should, in every club", { skip: !B
           assert.ok(store.objects.has(w.avatarPath));
         });
       }
+
+      test("sealed avatar evidence that can't be opened: the picture's file is kept AND recorded, so the retry asks again every run; the line says why, by the error's name only", async () => {
+        const w = await zedEverywhere({ evidence: false });
+        // Evidence about someone else's picture, sealed under a key this deployment doesn't hold (rotated away).
+        const other = moderationSeal({ MODERATION_KEKS: `m9:${randomBytes(32).toString("base64")}` });
+        const report = Number((await one(`INSERT INTO content_reports (reporter_id, target_type, target_id, reason, severity, queue, due_at) VALUES ($1, 'avatar', $2, 'child_safety', 'serious', 'platform', now()) RETURNING id`, [w.olive.id, MIA])).id);
+        await admin.query(`INSERT INTO moderation_evidence (report_id, sealed, author_player_id) VALUES ($1, $2, $3)`, [report, other.sealEvidence(report, JSON.stringify({ targetType: "avatar", targetId: MIA, content: { avatarUrl: "https://elsewhere.example/a.jpg" } })), MIA]);
+        try {
+          const lines = await quietly(async () => assert.deepEqual(await account.deleteAccount(asPlayer(w.zed)), { ok: true }));
+          const said = lines.filter((l) => l.includes("profile picture"));
+          assert.equal(said.length, 1, lines.join("\n"));
+          assert.match(said[0], /^\[account\] account deletion: the profile picture's file is kept for retry: evidence could not be opened \([A-Za-z]+( \([^()]*\))?\)\.$/);
+          assert.ok(!said[0].includes(String(w.zed.id)) && !said[0].includes("store.example"));
+          assert.ok(store.objects.has(w.avatarPath));
+          assert.deepEqual((await rows(`SELECT display_url FROM player_photos WHERE caption = $1 AND player_id = $2`, [data.AVATAR_PENDING, w.zed.id])).map((r) => r.display_url), [`${STORE}/${w.avatarPath}`]);
+          // While it can't be opened, every run asks again and keeps the file.
+          assert.deepEqual(await sweep(true), { photos: 0, avatars: { deleted: 0, waiting: 0, protected: 1 }, failed: [] });
+          assert.ok(store.objects.has(w.avatarPath));
+        } finally {
+          await admin.query(`DELETE FROM moderation_evidence WHERE report_id = $1`, [report]);
+          await admin.query(`DELETE FROM content_reports WHERE id = $1`, [report]);
+        }
+        // Once nothing unopenable is left (the key is back, or the evidence is dealt with), the retry finishes.
+        assert.deepEqual(await sweep(true), { photos: 0, avatars: { deleted: 1, waiting: 0, protected: 0 }, failed: [] });
+        assert.equal(store.objects.has(w.avatarPath), false);
+      });
+
+      test("the final pass failing is logged as needing action, by the account id only; running it again finishes", async () => {
+        const w = await zedEverywhere({ evidence: false });
+        const undo = failing((text) => /DELETE FROM notify_channels/.test(text));
+        let lines: string[] = [];
+        try {
+          lines = await quietly(async () => assert.deepEqual(await account.deleteAccount(asPlayer(w.zed)), { ok: true }));
+        } finally {
+          undo();
+        }
+        assert.deepEqual(lines.filter((l) => l.includes("final pass")), [
+          `[account] account deletion: the final pass failed (Error (XX000)); needs action: run it again for account id ${w.zed.id} (until then its notification choices stay and its future absences aren't linked to it).`,
+        ]);
+        assert.equal(await count(`SELECT 1 FROM notify_channels WHERE player_id = $1`, [w.zed.id]), 1);
+        await data.finishAccountData(db, w.zed, options());
+        assert.deepEqual(await zedRows(w), { ...DONE, player_photos: 0 });
+      });
 
       test("a merge: the kept account's picture (the duplicate's file) and evidence about it survive the duplicate's retirement, the sweep, and a recorded retry", async () => {
         const kept = await person("Kim", "Kept", [1]);

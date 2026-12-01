@@ -17,6 +17,10 @@ on:
       - "scripts/neon/**"
       - ".github/workflows/neon-housekeeping.yml"
       - ".github/workflows/db-migrate-production.yml"
+      - ".github/workflows/neon-restore-point.yml"
+      - ".github/workflows/db-production-ops.yml"
+      - "apps/web/scripts/db/ops.mjs"
+      - "apps/web/scripts/db/ops.test.mjs"
 
 permissions:
   contents: read
@@ -33,7 +37,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test scripts/neon/branches.test.mjs scripts/neon/rehearsal-branch.test.mjs scripts/neon/migrate-workflow.test.mjs
+      - run: node --test scripts/neon/branches.test.mjs scripts/neon/rehearsal-branch.test.mjs scripts/neon/migrate-workflow.test.mjs scripts/neon/ops-workflows.test.mjs apps/web/scripts/db/ops.test.mjs
 
   housekeeping:
     runs-on: ubuntu-latest

@@ -4,7 +4,7 @@
 
 **Goal:** Luvallplay 1.0 live on the App Store and Google Play, with Three Wolves Badminton Club as the launch club, its members moved from the website's `/profile` into the app, and the club admin at `www.threewolvesbadminton.org/admin` polished and safe, as soon as possible (target: **approved on both stores by Fri 18 Dec 2026**, before the holiday review slowdown).
 
-**Architecture:** Ship what is already built (the players' app `apps/app` in the Capacitor shell `apps/native`, the API and admin in `apps/web`, the marketing/legal site `apps/site`). Everything not ready (Social, Marketplace, Juniors, Vision passes, a second club, `admin.luvallplay.com`) stays **hidden** in 1.0 and ships in later updates. The work is store blockers first, then polish, then the release pipeline, then the cutover of Three Wolves members.
+**Architecture:** Ship what is already built (the players' app `apps/app` in the Capacitor shell `apps/native`, the API and admin in `apps/web`, the marketing/legal site `apps/site`). **Social is in 1.0 for Three Wolves** (owner decision D1, 1 Dec). Everything else not ready (Marketplace, Juniors, Vision passes, a second club, `admin.luvallplay.com`) stays **hidden** in 1.0 and ships in later updates. The work is store blockers first, then polish, then the release pipeline, then the cutover of Three Wolves members.
 
 **Tech Stack:** Vite + React + TanStack Router/Query (app), Capacitor 8 (iOS/Android shell), Next.js 16 on Vercel (web, admin, API, site), Neon Postgres + Drizzle, Stripe, Firebase Cloud Messaging, Sanity, GitHub Actions (CI, `ios-release.yml`, `android-release.yml`).
 
@@ -46,15 +46,15 @@
 - **Bundle id / package:** `com.luvallplay.app`. It can never change. Apple team `75XLUPLLJ9`. Play organisation account "The GOAT Solution".
 - **Builds:** Xcode 26 / iOS 26 SDK or later (Apple, enforced since 28 Apr 2026). Android target SDK 36 (Play, since 31 Aug 2026).
 - **Apple age rating:** the new age-rating questions must be answered in App Store Connect by **12 Jan 2027**.
-- **1.0 scope:** Social, Marketplace, Juniors, Vision passes, Find a club and Connected apps stay hidden in store builds. The listing promises only what the build does (`docs/store/README.md` rules).
-- **Audience:** 18+ only in 1.0 (`docs/store/content-rating.md`). There is no Families policy.
+- **1.0 scope:** Social is on for Three Wolves only (`SOCIAL_PILOT_TENANTS` = Three Wolves' tenant id). Marketplace, Juniors, Vision passes, Find a club and Connected apps stay hidden in store builds. The listing promises only what the build does (`docs/store/README.md` rules).
+- **Audience and rating:** 18+ only. With Social in the build the rating is **17+ on the App Store and Mature 17+ on Google Play** (`docs/plans/store/age-rating.md`, which supersedes `docs/store/content-rating.md` where they differ). There is no Families policy. Play's Child Safety Standards declaration is required (social app).
 - **Payments:**
   - Memberships, session fees and shop goods stay on Stripe. These are real-world services, so Apple 3.1.3(e) applies; say so in the review notes.
   - No digital goods are sold in the store apps.
 - **Data and money changes:** no production data change, migration or environment switch without the owner's explicit OK. This follows the existing protocol: rehearsal on a Neon branch → dry run → owner OK → run → recorded in a runbook.
 - **Copy:**
   - Every new string goes in `packages/i18n` in **en and vi**. The `Messages<AppKey>` type enforces this.
-  - Vietnamese drafts are flagged for native review.
+  - Vietnamese drafts are flagged for native review. The Social strings (`packages/i18n/src/social.ts`, an unreviewed first draft) must be reviewed before submission, because Social is in 1.0.
   - No new "Three Wolves" literal outside club data (`tests/club-literals.test.ts`).
 - **Secrets:** never in the repo or chat. They go in GitHub Actions secrets or Vercel env only.
 - **Branches:** work lands by PR to `main`, one PR per task or task group. CI (`ci.yml`) must be green.
@@ -69,14 +69,14 @@
 
 ---
 
-## Decisions needed from the owner (asked in chat; defaults are used if none given)
+## Owner decisions (answered 1 Dec 2026)
 
-| # | Decision | Recommended default |
+| # | Decision | Answer |
 |---|---|---|
-| D1 | 1.0 scope | Three Wolves only. Social, Marketplace, Juniors and passes hidden |
-| D2 | App Review demo account | The review address is a **member of Three Wolves on production**, with the committee's OK. Leaderboard and Arena then show real members' display names and avatars to Apple's and Google's reviewers. Alternative: a seeded demo club on production, which needs step 11 + a multi-club API (adds ~1 week) |
-| D3 | Vision in store apps | Free in store builds until 28 Feb 2027; no pass check in native. StoreKit/Play Billing via RevenueCat in 1.1 (Jan 2027) |
-| D4 | Privacy policy and terms for the apps | Claude drafts from the real data map; the owner reads them, then they are published. Counsel review follows in January |
+| D1 | 1.0 scope | **Three Wolves, with Social on.** Marketplace, Juniors and passes are hidden. Gate Z becomes a launch blocker (W10) |
+| D2 | App Review demo account | **The review address is a member of Three Wolves on production**, with the committee's OK. Reviewers see real members' display names, avatars and Social posts. It goes through Join Social (18+ and the rules) like anyone else |
+| D3 | Vision in store apps | **Free in store builds until 31 Mar 2027**; no pass check in native. StoreKit/Play Billing via RevenueCat in 1.1, shipped before 31 Mar 2027 |
+| D4 | Privacy policy and terms for the apps | **Claude drafts, the owner approves, then they are published.** Counsel review follows in January |
 
 Other owner-only items are in **W9**.
 
@@ -86,13 +86,13 @@ Other owner-only items are in **W9**.
 
 | Days | Dates | Work |
 |---|---|---|
-| 0–1 | 1–2 Dec | Decisions D1–D4. Owner starts the W9 setup items, which run in parallel |
+| 0–1 | 1–2 Dec | Decisions D1–D4 (done). Owner starts the W9 setup items and names the child-safety moderators (W10), in parallel |
 | 1–5 | 2–6 Dec | W1 store blockers, W2 legal pages, W3 security, W4 crash reporting. Run by agents in parallel |
 | 3–9 | 4–10 Dec | W5 UI polish, W7 admin polish, W8 Three Wolves assets. Step 11 (owner OK, earliest after the 3 Dec heartbeat) |
 | 6–10 | 7–11 Dec | W6: release pipeline, screenshots, TestFlight external beta and Play closed testing **with Three Wolves members** |
 | 10 | Fri 11 Dec | **Submit both stores.** Apple usually reviews in 24–48 h; a new Play app takes up to ~7 days |
 | 14–17 | 15–18 Dec | Approved. Phased release (iOS 7-day phased, Play staged 20% → 100%). Three Wolves cutover begins (W8 Task 8.5) |
-| — | Jan 2027 | 1.1: RevenueCat passes, Social pilot (gate Z), `admin.luvallplay.com`, counsel-reviewed legal |
+| — | Jan–Mar 2027 | 1.1 (by early March): RevenueCat passes before 31 Mar, `admin.luvallplay.com`, counsel-reviewed legal and community rules |
 
 ---
 
@@ -130,7 +130,7 @@ Other owner-only items are in **W9**.
 ### Task 1.3: Privacy manifest and store labels match the real data
 
 **Files:**
-- Modify: `apps/native/ios/App/App/PrivacyInfo.xcprivacy`. Add `NSPrivacyCollectedDataTypeHealth` (only if Juniors ships; with D1 it stays hidden, so **don't add it**, and record why in the test), `PhoneNumber`, `PurchaseHistory`, `OtherUserContent`/`CustomerSupport` (inbox), and `GameplayContent` (match stats). Each is linked, not used for tracking, purpose App Functionality.
+- Modify: `apps/native/ios/App/App/PrivacyInfo.xcprivacy`. Add `NSPrivacyCollectedDataTypeHealth` (only if Juniors ships; with D1 it stays hidden, so **don't add it**, and record why in the test). Keep the Social lines already present, and check them against `docs/plans/store/data-safety.md`, `PhoneNumber`, `PurchaseHistory`, `OtherUserContent`/`CustomerSupport` (inbox), and `GameplayContent` (match stats). Each is linked, not used for tracking, purpose App Functionality.
 - Modify: `docs/store/data-safety.md`; new file `docs/store/app-privacy-apple.md` with the App Store Connect "App Privacy" answers.
 - Test: `apps/native/tests/privacy-manifest.test.ts`. It parses the plist and asserts the set of collected types equals `EXPECTED_TYPES` in that test. It also checks each type is justified by a data-map entry in `docs/store/data-map.json` (new: one row per collected field with its source file).
 
@@ -139,8 +139,8 @@ Other owner-only items are in **W9**.
 ### Task 1.4: Vision in store builds (D3)
 
 **Files:**
-- Modify: `apps/app/src/lib/native/platform.ts`: new `visionFreeInNative(): boolean`. It returns `isNative() && Date.now() < VISION_TRIAL_END` (`2027-03-01T00:00:00+13:00`).
-- Modify: `packages/vision/src/ui/MatchAnalyzer.tsx:1272,1307-1315`. In native, no pass state and no paywall: every feature is open until the trial end. After the trial end, native shows "Vision is being updated, check for an app update". A 1.1 build with IAP is required before that date, and this is tracked in W9.
+- Modify: `apps/app/src/lib/native/platform.ts`: new `visionFreeInNative(): boolean`. It returns `isNative() && Date.now() < VISION_TRIAL_END` (`2027-04-01T00:00:00+13:00`).
+- Modify: `packages/vision/src/ui/MatchAnalyzer.tsx:1272,1307-1315`. In native, no pass state and no paywall: every feature is open until the trial end. After the trial end, native shows "Vision is being updated, check for an app update". A 1.1 build with IAP is required before that date, and this is tracked in W9. Update the "free during the trial" line in `docs/store/listing-*.md` to 31 March 2027.
 - Test: `apps/app/tests/platform.test.ts`.
 
 - [ ] Failing tests:
@@ -157,7 +157,9 @@ Other owner-only items are in **W9**.
 - Create: `apps/native/android/app/src/main/res/values-vi/strings.xml` and `res/xml/locales_config.xml`, referenced from the manifest's `android:localeConfig`.
 - Test: `apps/native/tests/shell.test.ts`: both languages exist and have the same keys.
 
-### Task 1.6: Report and block wherever another player's words or pictures appear (B7)
+### Task 1.6: Report and block wherever another player's words or pictures appear outside Social (B7)
+
+Social already has report and block on every post, comment and profile (journeys APP65, APP70). This task covers the rest of the app.
 
 **Files:**
 - Reuse: `apps/app/src/components/ReportSheet.tsx` and the moderation API (`apps/web/lib/moderation`). A new report target kind `arena_note | pair_name | avatar | gallery_photo` needs a migration that widens the `content_reports.target_kind` CHECK. It follows the data-change protocol, and the owner OKs the production run.
@@ -395,24 +397,43 @@ Start today, in parallel. Each is short; the ones marked ★ block submission.
   - the report-targets migration (W1.6);
   - PII reads switch (W3.7);
   - `PLAYER_APP_URL` (cutover).
-- Three Wolves committee: OK for the review account in the club (if D2 default), beta invites, and the use of the club's look and photos in screenshots; plus the gate 3 answers (font licence, art, photos, footage).
+- Three Wolves committee: OK for the review account in the club (D2), for Social being switched on, beta invites, and the use of the club's look and photos in screenshots; plus the gate 3 answers (font licence, art, photos, footage).
 - ★ Paste the store forms (Data safety, App Privacy, age rating, content rating, target audience) from the prepared docs. **You attest them**, so read them.
 - ★ Final go/no-go for each store.
-- Before 28 Feb 2027: approve RevenueCat (Vision passes) for 1.1.
+- ★ W10 items 10.1–10.3, 10.6, 10.9 (Social).
+- By early March 2027: approve RevenueCat (Vision passes) for 1.1, live before 31 Mar.
 
 **Later (not blocking 1.0):**
 - gate 1 legal pack (company, Three Wolves licence and minutes, counsel on community rules);
 - trademarks;
-- gate Z for Social (named child-safety moderator);
 - Stripe Connect sign-up;
 - DNS for .org/.vn;
 - the Vietnamese native review of `docs/i18n/vi-review-*.md`.
 
 ---
 
+## W10 — Social on for Three Wolves (gate Z; code built, switch-on needs the owner)
+
+Social is merged and runs hidden (#284; migrations 0022–0027 are on production). 1.0 turns it on for Three Wolves only.
+
+| Task | What | Who |
+|---|---|---|
+| 10.1 | ★ Name the **child-safety lead** and a **backup**. Put their sign-in emails in `PLATFORM_MODERATOR_EMAILS`, and fill in `docs/plans/store/child-safety-process.md:11-12,100-108` | Owner |
+| 10.2 | ★ `SAFETY_CONTACT_EMAIL`: one mailbox read by a person, including at weekends. ★ `MODERATION_KEKS` set in Vercel Production (without it no evidence copy is kept; System check shows red) | Owner sets them; Claude verifies on the System check page |
+| 10.3 | ★ Publish the response times (24 h, and 12 h for serious reports) on `/safety/child-safety` and in the review notes, only once 10.1 is filled in | Owner OK; Claude edits `apps/site` |
+| 10.4 | ★ Community rules: Claude finalises `docs/plans/store/counsel-brief-community-rules.md` into the in-app rules (en, vi). The owner approves under D4; counsel reviews in January. Update the stale "Social isn't merged" line (`:3`) | Claude drafts, owner approves |
+| 10.5 | Switch-on rehearsal on `tw-test.luvallplay.com`: put Three Wolves' tenant id in `SOCIAL_PILOT_TENANTS`, enable the club's social module row, run journeys APP65/APP70, and check the moderation queues in Admin → Moderation and `/admin/platform/moderation` | Claude |
+| 10.6 | ★ Production switch-on (same two settings), on the day the review build is submitted, so the reviewer can Join | Owner OK |
+| 10.7 | Store forms with Social: age rating 17+ / Mature 17+, "Users interact", UGC moderated, report and block yes, Play Child Safety Standards (standards page URL + contact), App Privacy Social rows. All taken from `docs/plans/store/age-rating.md`, `data-safety.md` and `social-review-notes.md` (Social part kept) | Claude prepares, owner pastes and attests |
+| 10.8 | Seed some first posts so the feed isn't empty for reviewers and members. The committee posts a welcome and a few photos from real play days (with permission). No made-up members in a real club | Owner / committee |
+| 10.9 | Density threshold (gate Z "enough players"): owner override for the Three Wolves pilot, recorded in the build plan's decision log | Owner |
+| 10.10 | Moderation drill before submission: file one report of each reason on `tw-test`; check the alerts arrive by email, the deadlines job fires at 75% (9 h for serious), and the hide/restore/suspend actions are audited | Claude runs it, owner receives the alerts |
+
+---
+
 ## Execution model (what runs without you)
 
-- **Parallel agents:** W1, W2-drafts, W3, W4, W5, W7 and W8 run as separate worktree branches (`superpowers:dispatching-parallel-agents`). Each task goes through `superpowers:test-driven-development`, gets one PR, and is reviewed by a fresh reviewer (`superpowers:requesting-code-review` / `code-review`) before merge.
+- **Parallel agents:** W1, W2-drafts, W3, W4, W5, W7, W8 and the W10 rehearsal run as separate worktree branches (`superpowers:dispatching-parallel-agents`). Each task goes through `superpowers:test-driven-development`, gets one PR, and is reviewed by a fresh reviewer (`superpowers:requesting-code-review` / `code-review`) before merge.
 - **Waits on you:** a PR touching a migration, a production setting, legal copy or a store form waits for your OK. Everything else merges on green CI plus review.
 - **Daily summary:** a status message once a day (`zizi-skills:status-update`) with the merged PRs, what is waiting on you (only ★ items first), and the TestFlight/Play build numbers.
 - **Monitoring:** once submitted, subscribe to the PRs and watch the review status. On a rejection, `zizi-skills:app-store` maps the guideline cited to a fix, a new build, and a reply in Resolution Center (drafted for you to send).

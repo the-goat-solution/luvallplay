@@ -168,6 +168,29 @@ test("robots, sitemap, 404, language redirect, Open Graph images", async () => {
   assert.equal(new URL(deep.headers.get("location"), BASE).pathname, "/vi/pricing");
 });
 
+test("the header has What’s live and Log in / Sign up, in both languages, on desktop and in the mobile menu", async () => {
+  for (const [lang, live, login] of [["en", "What’s live", "Log in / Sign up"], ["vi", "Đã có gì", "Đăng nhập / Đăng ký"]]) {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const page = await ctx.newPage();
+    await page.goto(`${BASE}/${lang}`);
+    const nav = page.locator(".nav-desktop .nav");
+    assert.equal(await nav.getByRole("link", { name: live }).getAttribute("href"), `/${lang}/availability`);
+    assert.equal(await nav.getByRole("link", { name: /inside|bên trong/i }).count(), 0, "What’s inside is gone");
+    const btn = page.locator(".hdr-cta .btn-login");
+    assert.equal(await btn.textContent(), login);
+    assert.equal(await btn.getAttribute("href"), "https://app.luvallplay.com");
+    assert.equal(await btn.getAttribute("target"), null, "opens in the same tab");
+    assert.ok((await btn.boundingBox()).height >= 44, "44px target");
+    await page.setViewportSize({ width: 393, height: 852 });
+    assert.equal(await btn.isVisible(), false, "the bar keeps only the menu on a phone");
+    await page.locator(".menu summary").click();
+    const inMenu = page.locator(".menu-panel").getByRole("link", { name: login });
+    assert.equal(await inMenu.getAttribute("href"), "https://app.luvallplay.com");
+    assert.ok((await inMenu.boundingBox()).height >= 44);
+    await ctx.close();
+  }
+});
+
 test("the language switch is remembered, and `lang` is the only cookie", async () => {
   const ctx = await browser.newContext({ locale: "en-NZ" });
   const page = await ctx.newPage();

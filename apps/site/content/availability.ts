@@ -22,10 +22,10 @@ const rows: Row[] = [
   ["memberships", "players", "limited", l("Memberships", "Hội viên"), FIRST_CLUB],
   ["challenges", "players", "limited", l("Challenges", "Thách đấu"), FIRST_CLUB],
   ["rankings", "players", "limited", l("Rankings", "Xếp hạng"), l("Badminton, at the first club on Luvallplay. Other sports are coming soon.", "Cầu lông, tại câu lạc bộ đầu tiên trên Luvallplay. Các môn khác sắp có.")],
-  ["vision", "players", "limited", l("Vision", "Vision"), l("Vision works for badminton today, at the first club on Luvallplay. More sports and clubs are coming soon.", "Hiện Vision dùng cho cầu lông, tại câu lạc bộ đầu tiên trên Luvallplay. Các môn và câu lạc bộ khác sắp có.")],
+  ["vision", "players", "limited", l("Vision", "Vision"), l("Vision works for badminton today, at the first club on Luvallplay. Vision is planned to be free in the iPhone and Android apps until 31 March 2027. More sports and clubs are coming soon.", "Hiện Vision dùng cho cầu lông, tại câu lạc bộ đầu tiên trên Luvallplay. Dự kiến Vision miễn phí trong ứng dụng iPhone và Android đến hết ngày 31 tháng 3 năm 2027. Các môn và câu lạc bộ khác sắp có.")],
   ["finder", "players", "limited", l("Club finder", "Tìm câu lạc bộ"), l("A short list for now. It grows as founding clubs join.", "Hiện danh sách còn ngắn và sẽ dài thêm khi các câu lạc bộ sáng lập tham gia.")],
-  ["storeApps", "players", "soon", l("App Store and Google Play apps", "Ứng dụng trên App Store và Google Play"), l("The store apps are coming soon. Today Luvallplay runs in your phone’s browser.", "Ứng dụng trên các kho sắp ra mắt. Hiện Luvallplay chạy ngay trên trình duyệt điện thoại.")],
-  ["social", "players", "soon", l("Social", "Kết nối"), l("Kudos and follows are coming soon.", "Lời khen và theo dõi sắp có.")],
+  ["storeApps", "players", "soon", l("App Store and Google Play apps", "Ứng dụng trên App Store và Google Play"), l("The iPhone and Android apps are coming to the App Store and Google Play. They are being sent to Apple and Google for review, so we can’t give a day yet. Today Luvallplay runs in your phone’s browser.", "Ứng dụng iPhone và Android sắp có trên App Store và Google Play. Chúng tôi đang gửi ứng dụng cho Apple và Google xét duyệt nên chưa có ngày cụ thể. Hiện Luvallplay chạy ngay trên trình duyệt điện thoại.")],
+  ["social", "players", "soon", l("Social", "Kết nối"), l("The club feed, with posts, match results and comments, starts as a pilot at Three Wolves, in the store apps. Kudos and follows, and other clubs, are coming soon.", "Bảng tin câu lạc bộ, gồm bài đăng, kết quả trận và bình luận, bắt đầu thử nghiệm tại Three Wolves, trong ứng dụng trên các kho. Lời khen, theo dõi và các câu lạc bộ khác sắp có.")],
   ["playersApp", "players", "limited", l("The players’ app: install it on your phone, use it offline", "Ứng dụng cho người chơi: cài lên điện thoại, dùng cả khi không có mạng"), l("In use at the first club on Luvallplay, in your phone’s browser.", "Đang dùng tại câu lạc bộ đầu tiên trên Luvallplay, ngay trên trình duyệt điện thoại.")],
   ["messages", "players", "limited", l("Messages and announcements from your club", "Tin nhắn và thông báo từ câu lạc bộ"), FIRST_CLUB],
   ["matchDay", "players", "limited", l("Court board, round robins and mini games", "Bảng sân, đấu vòng tròn và mini game"), FIRST_CLUB],
@@ -55,6 +55,6 @@ const rows: Row[] = [
 export const availability: Availability = {
   _id: "availability",
   _type: "availability",
-  updated: "2026-11-26",
+  updated: "2026-12-01",
   items: rows.map(([key, group, status, name, note]) => ({ _key: key, key, group, status, name, note })),
 };

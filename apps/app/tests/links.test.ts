@@ -44,6 +44,15 @@ test("back on Android: a sheet closes first, then one screen back, then the app 
   assert.deepEqual(log, ["back", "exit"]);
 });
 
+test("back on Android after a sign-out: the app steps aside, it never walks into the signed-in screens behind sign-in", () => {
+  const log: string[] = [];
+  const host = { go: (p: string) => void log.push(`go ${p}`), back: () => void log.push("back"), signedIn: () => false };
+  onBack({ canGoBack: true }, host, () => void log.push("exit"), () => false);
+  assert.deepEqual(log, ["exit"]);
+  onBack({ canGoBack: true }, { ...host, signedIn: () => true }, () => void log.push("exit"), () => false);
+  assert.deepEqual(log, ["exit", "back"], "signed in, Back is one screen back as before");
+});
+
 test("the shell listens for links and back; without the plugin (a browser) nothing happens", () => {
   const went: string[] = [];
   const host = { go: (p: string) => void went.push(p), back: () => {} };

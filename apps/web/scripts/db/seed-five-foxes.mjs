@@ -12,6 +12,12 @@
 //   --social-for <slug>         also switch Social and Moderation on for that club
 //                               (repeatable; e.g. three-wolves). Its rows as they
 //                               were are kept, and --remove puts them back
+//   --market-for <slug>         also switch the Marketplace and Moderation on for
+//                               that club (repeatable), rows kept as --social-for's.
+//                               For three-wolves it also makes 3 made-up members of
+//                               Three Wolves (on @foxes.example, kept off its boards)
+//                               and one listing each; never a listing by a real
+//                               account. Other clubs get the switch only
 //   --remove                    dry run of taking away everything the seed made
 //   --remove --apply            takes it away
 //   --production-ok-step-11-live  see "Production" below
@@ -38,6 +44,8 @@
 // Production: only with TENANT_SCOPE=enforce AND APP_DATABASE_URL set AND
 // --production-ok-step-11-live, and even then the owner must approve the run
 // first (the script prints a warning). TENANT_SCOPE must be exactly "enforce".
+// --market-for is refused on production whatever the flags: it makes made-up
+// members in a club this script didn't create, a real club there.
 //
 // WHAT IT MAKES (all marked; everything is found again through the marker):
 //   - the club: tenants row "5 Foxes Badminton Club" (slug five-foxes) in
@@ -69,6 +77,15 @@
 //   - Social: 20 profiles (18+ confirmed, current rules), follows, match posts
 //     for the games (one per side, as lib/social/auto-posts.ts writes them),
 //     rank-ups, a few text posts, comments and kudos.
+//   - the Marketplace (marker "market"; added to a club seeded before it on the
+//     next --apply): 10 made-up members joined, 7 of their listings (racquets,
+//     shoes, a bag, shuttles, string and grips, each with a town near
+//     Whanganui), one club listing with the Club badge (the club's contact
+//     hello@foxes.example), two answered questions and one open request to buy.
+//     Listings are dated from the day the Marketplace part was made and last
+//     30 days, as the app's do. Their photos are rows only: approved listing
+//     photos holding a flat drawing as a data: URL (no file anywhere; the app
+//     shows only https photos, so it shows its picture placeholder).
 //   The rows are written with the same columns and values the app's own code
 //   writes (lib/arena-db.ts, lib/shop-db.ts, lib/messages-db.ts,
 //   lib/social/*.ts), but directly: nothing that sends is called, and nothing
@@ -78,8 +95,9 @@
 //     profile isn't made for them: Social is opt-in (one who already has one
 //     sees 5 Foxes' posts at once). An email with no account is skipped.
 //
-// The deployment also needs SOCIAL_PILOT_TENANTS (club ids, comma-separated,
-// read by lib/juniors/switch-rule.ts): the script prints the value to set.
+// The deployment also needs SOCIAL_PILOT_TENANTS and MARKET_PILOT_TENANTS (club
+// ids, comma-separated, read by lib/juniors/switch-rule.ts): the script prints
+// the values to set.
 //
 // POSTGRES_URL chooses the database (the owner's connection). DB_DRIVER=neon-ws
 // works as in the other operator scripts.
@@ -87,6 +105,7 @@ import { dbClient } from "../db-client.mjs";
 import { MODULES } from "@luvallplay/modules";
 import { indexForWp, isValidGameScore, replayChallenges, WP } from "@luvallplay/core/ranks";
 import { COMMUNITY_RULES_VERSION } from "@luvallplay/core/social";
+import { MARKET_LIMITS, MARKET_RULES_VERSION, checkListing, checkMarketText, cleanCity } from "@luvallplay/core/marketplace";
 import { newPublicId } from "../../lib/social/public-id.ts";
 import { pilotClubs } from "../../lib/juniors/switch-rule.ts";
 import { databaseEndpoint, previewDatabaseVerdict } from "../../lib/db-switch.ts";
@@ -276,6 +295,33 @@ const ORDERS = [
   { who: 4, product: 2, fit: "unisex", size: "One size", status: "paid", day: -3 },
 ];
 
+// The Marketplace. key, seller (a person above), title, description, price (cents), category, condition, town, photos (drawings), days before the market date.
+const LISTINGS = [
+  ["racquet", 2, "Victor Thruster K 9900, 3U, strung at 26 lbs", "Head-heavy and powerful. Strung with BG80 last month. A few scuffs on the top of the frame, no cracks. Comes with a full cover.", 14000, "racquets", "good", "Whanganui", ["racquet", "racquet2"], 6],
+  ["shoes", 5, "Li-Ning court shoes, women's size 39", "Worn for one season of club nights. Plenty of grip left on the soles. Too small for me now.", 4500, "shoes", "good", "Marton", ["shoes"], 4],
+  ["bag", 6, "Yonex Pro racket bag, holds 9 racquets", "Thermal lining and a separate shoe pocket. Used a handful of times.", 7000, "bags", "like_new", "Whanganui", ["bag"], 9],
+  ["shuttles", 8, "Aerosensa 30 feather shuttles, 3 tubes", "Three sealed tubes, speed 77. Bought for a tournament that got cancelled.", 9000, "balls_shuttles", "new", "Whanganui", ["tube"], 2],
+  ["string", 13, "BG80 string reel, about half left", "White, roughly half of a 200 m reel left. Enough for about ten restrings.", 5000, "strings_grips", "good", "Bulls", ["strings"], 11],
+  ["grips", 15, "Towel grips, pack of 4, never opened", "Bought the wrong kind for my racquet. Still sealed.", 1200, "strings_grips", "new", "Hāwera", ["grips"], 3],
+  ["beginner", 9, "Beginner racquet, light, with cover", "My first racquet. Original strings, still tight. Good for someone starting out.", 2000, "racquets", "fair", "Whanganui", ["racquet2"], 7],
+];
+/** The club's own listing (the Club badge), made by the owner (person 0) for the club. */
+const CLUB_LISTING = ["club", 0, "Spare club racquets, set of 4", "Four older club racquets, freshly restrung. Pay the club at the hall and pick them up on a club night.", 8000, "racquets", "fair", "Whanganui", ["racquet"], 5];
+// listing key, asker, question, answer, days before the market date (asked; answered a day later).
+const QUESTIONS = [
+  ["racquet", 17, "Any cracks or chips on the frame?", "None at all. It has lived in a full cover since I bought it.", 5],
+  ["shoes", 10, "Do they run true to size?", "A little small. I'm usually a 40 in other brands.", 3],
+];
+// listing key, buyer, days before the market date: a request the seller hasn't answered yet.
+const REQUEST = ["shuttles", 4, 1];
+// Three Wolves (--market-for three-wolves): made-up members and one listing each, in and around Christchurch.
+const WOLVES = [
+  ["Linh", "Pham", "racquet", "Yonex Nanoflare 700, 4U, light and fast", "Great for doubles at the front. Strung at 25 lbs. Selling because I've moved to a heavier racquet.", 15000, "racquets", "like_new", "Christchurch", ["racquet2", "racquet"], 3],
+  ["Nikau", "Rewiti", "shoes", "Victor court shoes, size 44, one season old", "Good grip left, clean inside. Swapped to a wider fit.", 5500, "shoes", "good", "Rolleston", ["shoes"], 6],
+  ["Charlotte", "Hughes", "grips", "Overgrips, bundle of 12, mixed colours", "Twelve overgrips in four colours, still in their wrappers.", 1800, "strings_grips", "new", "Rangiora", ["grips"], 2],
+];
+const wolfEmail = ([first, last]) => `wolves.${first}.${last}`.toLowerCase() + `@${DOMAIN}`;
+
 const emailOf = (i) => `${PEOPLE[i][0]}.${PEOPLE[i][1]}`.toLowerCase().replace(/[^a-z.]/g, "") + `@${DOMAIN}`;
 const displayNameOf = (i) => `${PEOPLE[i][0]} ${PEOPLE[i][1][0]}`;
 
@@ -433,6 +479,36 @@ export function buildPlan(anchor) {
   return plan;
 }
 
+const spec = ([key, seller, title, description, priceMinor, category, condition, city, photos, daysAgo]) => ({ key, seller, title, description, priceMinor, category, condition, city, photos, daysAgo });
+
+/** The Marketplace part, built from the day it is first made (marker.market.anchor). Every listing and question passes the app's own checks, or this throws. */
+export function buildMarketPlan(anchor) {
+  const listings = LISTINGS.map((l) => marketListing(spec(l), "NZD", ["badminton"]));
+  const club = marketListing(spec(CLUB_LISTING), "NZD", ["badminton"]);
+  const questions = QUESTIONS.map(([listing, asker, body, answer, daysAgo]) => ({ listing, asker, ...marketQuestion(body, answer), askedAt: at(addDays(anchor, -daysAgo), "20:40"), answeredAt: at(addDays(anchor, -daysAgo + 1), "07:55") }));
+  const [listing, buyer, daysAgo] = REQUEST;
+  const request = { listing, buyer, at: at(addDays(anchor, -daysAgo), "21:10") };
+  const members = [...new Set([...listings.map((l) => l.seller), ...questions.map((q) => q.asker), buyer])].sort((a, b) => a - b);
+  return { anchor, listings, club, questions, request, members };
+}
+
+/** The Three Wolves part of --market-for three-wolves. The club's currency and sports are its own. */
+export function buildWolvesPlan(anchor, currency, sports) {
+  return WOLVES.map((w, n) => ({
+    first: w[0], last: w[1], email: wolfEmail(w), createdAt: at(addDays(anchor, -40 + n * 3), "19:30"),
+    listing: marketListing(spec([w[2], n, ...w.slice(3)]), currency, sports),
+  }));
+}
+
+function marketPlanCounts(m) {
+  const all = [...m.listings, m.club];
+  const photos = all.reduce((n, l) => n + l.photos.length, 0);
+  return {
+    market_members: m.members.length, market_listings: all.length, market_listing_photos: photos, player_photos: photos,
+    market_questions: m.questions.length, market_commitments: 1, market_notices: m.questions.length + 1,
+  };
+}
+
 /** Rows the plan makes, per table. */
 function planCounts(plan) {
   const variants = plan.products.reduce((n, p) => n + p.variants.length, 0);
@@ -445,6 +521,144 @@ function planCounts(plan) {
     messages: plan.threads.reduce((n, t) => n + t.messages.length, 0), social_profiles: plan.profiles.length, social_follows: plan.follows.length,
     social_posts: plan.posts.length, social_comments: plan.comments.length, social_kudos: plan.kudos.length,
   };
+}
+
+// ---------------------------------------------------------------------------
+// The Marketplace, shared with seed-review-demo.mjs: rows as lib/marketplace
+// writes them (members.ts, listings.ts, questions.ts, commitments.ts,
+// notices.ts), written directly. Nothing sends: market_notices is the in-app
+// list only (lib/marketplace/notices.ts).
+// ---------------------------------------------------------------------------
+
+// Flat drawings on a light ground, for listing photos with no file anywhere.
+const svg = (bg, body) => `<rect width="400" height="400" fill="${bg}"/>${body}`;
+const DRAWINGS = {
+  racquet: svg("#e9eef2", `<ellipse cx="200" cy="130" rx="78" ry="100" fill="none" stroke="#1d3b57" stroke-width="14"/><path d="M200 230 L200 360" stroke="#1d3b57" stroke-width="16" stroke-linecap="round"/><rect x="186" y="300" width="28" height="70" rx="8" fill="#c9572c"/>`),
+  racquet2: svg("#eef0ea", `<ellipse cx="200" cy="130" rx="78" ry="100" fill="none" stroke="#3d5a2a" stroke-width="14"/><path d="M200 230 L200 360" stroke="#3d5a2a" stroke-width="16" stroke-linecap="round"/><rect x="186" y="300" width="28" height="70" rx="8" fill="#e8e2d0"/>`),
+  shoes: svg("#f2efe9", `<path d="M60 250 Q70 180 140 190 L210 200 Q260 210 300 250 L340 262 Q356 270 350 290 L70 290 Q54 280 60 250 Z" fill="#ffffff" stroke="#2c3e50" stroke-width="8"/><path d="M70 290 L350 290" stroke="#c9572c" stroke-width="14"/>`),
+  bag: svg("#edf1ef", `<rect x="70" y="150" width="260" height="170" rx="40" fill="#1f3550"/><path d="M130 150 Q130 90 200 90 Q270 90 270 150" fill="none" stroke="#1f3550" stroke-width="16"/><rect x="90" y="200" width="220" height="16" fill="#c9572c"/>`),
+  tube: svg("#eef2ee", `<rect x="160" y="60" width="80" height="290" rx="20" fill="#2d6a3e"/><rect x="160" y="150" width="80" height="70" fill="#ffffff" opacity=".85"/><circle cx="200" cy="60" r="32" fill="#ffffff" stroke="#2d6a3e" stroke-width="8"/>`),
+  strings: svg("#f1f0ec", `<circle cx="200" cy="200" r="120" fill="none" stroke="#9aa3ab" stroke-width="40"/><circle cx="200" cy="200" r="50" fill="#1d3b57"/>`),
+  grips: svg("#f3eef0", `<g transform="rotate(-20 200 200)"><rect x="90" y="120" width="220" height="44" rx="22" fill="#7a1f3d"/><rect x="90" y="180" width="220" height="44" rx="22" fill="#e9b949"/><rect x="90" y="240" width="220" height="44" rx="22" fill="#1d3b57"/></g>`),
+  shirt: svg("#eef1f4", `<path d="M140 80 L80 120 L104 172 L128 160 L128 320 L272 320 L272 160 L296 172 L320 120 L260 80 Q200 116 140 80 Z" fill="#184467"/>`),
+};
+
+/** A drawing as a data: URL. `id` makes each one its own (one file, one photo: player_photos_file_key). */
+export function drawingUrl(id, name) {
+  if (!DRAWINGS[name]) throw new Error(`no drawing ${name}`);
+  return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"><desc>${id}</desc>${DRAWINGS[name]}</svg>`)}`;
+}
+
+/** A listing spec checked as the app checks one (checkListing, cleanCity); throws when the app would refuse it. */
+export function marketListing(s, currency, sports) {
+  const r = checkListing({ title: s.title, description: s.description, priceMinor: s.priceMinor, category: s.category, condition: s.condition, sport: "badminton", photoIds: s.photos.map((_, n) => n + 1) }, { currency, sports });
+  if (!r.ok) throw new Error(`listing "${s.title}": ${r.errors.join(", ")}`);
+  if (s.city !== null && cleanCity(s.city) !== s.city) throw new Error(`listing "${s.title}": town ${s.city}`);
+  if (s.photos.length > MARKET_LIMITS.photos[1]) throw new Error(`listing "${s.title}": too many photos`);
+  return { ...s, value: r.value };
+}
+
+/** A question and its answer, checked as ask and answer check them: neither may be held or refused. */
+export function marketQuestion(body, answer) {
+  const q = checkMarketText(body, "question");
+  const a = answer === null ? null : checkMarketText(answer, "answer");
+  if (!q.ok || q.held || (a && (!a.ok || a.held))) throw new Error(`question "${body}" wouldn't pass the app's check`);
+  return { body: q.text, answer: a ? a.text : null };
+}
+
+/** Joined the Marketplace: 18+ confirmed and the current rules, under this name. A clash of the random public id draws again. */
+export async function writeMarketMember(c, playerId, displayName, ts) {
+  for (let attempt = 0; ; attempt++) {
+    await c.query("SAVEPOINT market_member");
+    try {
+      await insert(c, "market_members", { player_id: playerId, public_id: newPublicId(), display_name: displayName, adult_confirmed_at: ts, rules_version: MARKET_RULES_VERSION, created_at: ts, updated_at: ts });
+      await c.query("RELEASE SAVEPOINT market_member");
+      return;
+    } catch (e) {
+      await c.query("ROLLBACK TO SAVEPOINT market_member");
+      if (e.constraint !== "market_members_public_id_key" || attempt >= 4) throw e;
+    }
+  }
+}
+
+/**
+ * A listing, active, made `daysAgo` before `anchor` and lasting the app's 30 days, with its photos: each an approved
+ * listing photo of the seller's, filed under the listing's club (what the photo check and an admin's approval leave).
+ * `clubListing`: the club's own (the Club badge); `sellerId` is then the owner or admin who listed it.
+ */
+export async function writeMarketListing(c, { sellerId, clubId, clubListing = false, listing, anchor, photoKey }) {
+  const v = listing.value;
+  const createdAt = at(addDays(anchor, -listing.daysAgo), "19:15");
+  const row = await insert(c, "market_listings", {
+    seller_player_id: sellerId, club_id: clubId, seller_club_id: clubListing ? clubId : null, sport: v.sport, category: v.category, condition: v.condition,
+    title: v.title, description: v.description, search_text: v.searchText, price_minor: v.priceMinor, currency: v.currency, city: listing.city,
+    expires_at: at(addDays(anchor, -listing.daysAgo + MARKET_LIMITS.days), "19:15"), created_at: createdAt, updated_at: createdAt,
+  }, "id");
+  for (const [n, name] of listing.photos.entries()) {
+    const url = drawingUrl(`${photoKey}/${listing.key}/${n + 1}`, name);
+    const photo = await insert(c, "player_photos", { tenant_id: clubId, player_id: sellerId, purpose: "market", status: "approved", original_url: url, display_url: url, thumb_url: url, width: 400, height: 400, bytes: url.length, created_at: createdAt }, "id");
+    await insert(c, "market_listing_photos", { listing_id: row.id, position: n + 1, photo_id: photo.id });
+  }
+  return Number(row.id);
+}
+
+/** A public question, answered by the seller; the asker's "answered" notice, already read. */
+export async function writeMarketQuestion(c, { listingId, askerId, q }) {
+  await insert(c, "market_questions", { listing_id: listingId, asker_id: askerId, body: q.body, answer: q.answer, answered_at: q.answer ? q.answeredAt : null, state: "visible", created_at: q.askedAt });
+  if (q.answer) await insert(c, "market_notices", { player_id: askerId, kind: "answered", listing_id: listingId, created_at: q.answeredAt, read_at: q.answeredAt });
+}
+
+/** A request to buy the seller hasn't answered (the email sentence agreed), and the seller's unread notice. */
+export async function writeMarketRequest(c, { listingId, buyerId, sellerId, ts }) {
+  await insert(c, "market_commitments", { listing_id: listingId, buyer_id: buyerId, state: "requested", terms_version: 1, email_share_consented_at: ts, created_at: ts, updated_at: ts });
+  await insert(c, "market_notices", { player_id: sellerId, kind: "wants_to_buy", listing_id: listingId, created_at: ts });
+}
+
+/** The club's Marketplace row on (made if the club was seeded before the module existed). */
+export async function marketplaceOn(c, clubId) {
+  await c.query(
+    `INSERT INTO tenant_modules (tenant_id, module_id, enabled, enabled_at, updated_at) VALUES ($1, 'marketplace', TRUE, now(), now())
+     ON CONFLICT (tenant_id, module_id) DO UPDATE SET enabled = TRUE, enabled_at = now(), updated_at = now() WHERE NOT tenant_modules.enabled`,
+    [clubId],
+  );
+}
+
+/** The parameters a statement takes: none when it names none (pg refuses extra ones). */
+const withParams = (sql, params) => (/\$\d/.test(sql) ? params : []);
+
+/** Marketplace rows that belong with these listings (`listings`: SQL for their ids) or these people (`people`: SQL for their ids). */
+export async function marketCounts(c, listings, people, params) {
+  const one = async (sql) => Number((await c.query(sql, withParams(sql, params))).rows[0].count);
+  return {
+    market_members: await one(`SELECT count(*) FROM market_members WHERE player_id IN (${people})`),
+    market_listings: await one(`SELECT count(*) FROM market_listings WHERE id IN (${listings})`),
+    market_listing_photos: await one(`SELECT count(*) FROM market_listing_photos WHERE listing_id IN (${listings})`),
+    market_questions: await one(`SELECT count(*) FROM market_questions WHERE listing_id IN (${listings}) OR asker_id IN (${people})`),
+    market_commitments: await one(`SELECT count(*) FROM market_commitments WHERE listing_id IN (${listings}) OR buyer_id IN (${people})`),
+    market_notices: await one(`SELECT count(*) FROM market_notices WHERE listing_id IN (${listings}) OR player_id IN (${people})`),
+    market_contact_reveals: await one(`SELECT count(*) FROM market_contact_reveals WHERE listing_id IN (${listings}) OR viewer_id IN (${people}) OR other_id IN (${people})`),
+  };
+}
+
+/**
+ * Takes away the Marketplace rows of these listings and people: reports on them (refused, nothing
+ * taken, if a moderator acted on one: the moderation log is append-only), contact reveals, the
+ * listings (their photo links, questions, requests and notices go with them), what the people did on
+ * other listings, their memberships of the Marketplace and their listing photos.
+ */
+export async function removeMarket(c, listings, people, params, { reportsToo = "FALSE" } = {}) {
+  const q = (sql) => c.query(sql, withParams(sql, params));
+  const questions = `SELECT id FROM market_questions WHERE listing_id IN (${listings}) OR asker_id IN (${people})`;
+  const reports = `FROM content_reports r WHERE ((${reportsToo}) OR r.reporter_id IN (${people}) OR (r.target_type = 'listing' AND r.target_id IN (${listings})) OR (r.target_type IN ('question', 'answer') AND r.target_id IN (${questions})))`;
+  const kept = Number((await q(`SELECT count(*) ${reports} AND (EXISTS (SELECT 1 FROM moderation_actions a WHERE a.report_id = r.id) OR EXISTS (SELECT 1 FROM moderation_evidence e WHERE e.report_id = r.id))`)).rows[0].count);
+  if (kept) throw new Exit(1, `${kept} report(s) here have a moderator's action or evidence, which are kept by design (the moderation log is append-only). Nothing was removed; ask lane S.`);
+  await q(`DELETE FROM content_reports WHERE id IN (SELECT r.id ${reports})`);
+  await q(`DELETE FROM market_contact_reveals WHERE listing_id IN (${listings}) OR viewer_id IN (${people}) OR other_id IN (${people})`);
+  await q(`DELETE FROM market_listings WHERE id IN (${listings})`);
+  for (const [table, col] of [["market_questions", "asker_id"], ["market_commitments", "buyer_id"], ["market_notices", "player_id"], ["market_members", "player_id"]]) {
+    await q(`DELETE FROM ${table} WHERE ${col} IN (${people})`);
+  }
+  await q(`DELETE FROM player_photos WHERE purpose = 'market' AND player_id IN (${people})`);
 }
 
 // ---------------------------------------------------------------------------
@@ -609,11 +823,44 @@ async function writeClub(c, plan) {
   return T;
 }
 
+/** 5 Foxes' Marketplace: its made-up members join, list, ask and ask to buy. */
+async function writeFoxesMarket(c, T, m) {
+  const { rows } = await c.query(`SELECT id, email FROM players WHERE email = ANY($1)`, [PEOPLE.map((_, i) => emailOf(i))]);
+  const ids = new Map(rows.map((r) => [r.email, r.id]));
+  const idOf = (i) => {
+    if (!ids.has(emailOf(i))) throw new Exit(1, `${emailOf(i)} is missing from 5 Foxes: run --remove --apply, then --apply.`);
+    return ids.get(emailOf(i));
+  };
+  await marketplaceOn(c, T);
+  for (const i of m.members) await writeMarketMember(c, idOf(i), displayNameOf(i), at(addDays(m.anchor, -20 + (i % 7)), "20:05"));
+  const listingId = new Map();
+  for (const l of m.listings) listingId.set(l.key, await writeMarketListing(c, { sellerId: idOf(l.seller), clubId: T, listing: l, anchor: m.anchor, photoKey: SLUG }));
+  await writeMarketListing(c, { sellerId: idOf(m.club.seller), clubId: T, clubListing: true, listing: m.club, anchor: m.anchor, photoKey: SLUG });
+  for (const q of m.questions) await writeMarketQuestion(c, { listingId: listingId.get(q.listing), askerId: idOf(q.asker), q });
+  const seller = m.listings.find((l) => l.key === m.request.listing).seller;
+  await writeMarketRequest(c, { listingId: listingId.get(m.request.listing), buyerId: idOf(m.request.buyer), sellerId: idOf(seller), ts: m.request.at });
+}
+
+/** Made-up members of another club (--market-for three-wolves), each joined and with one listing. Returns their ids. */
+async function writeWolves(c, club, slug, wolves, anchor) {
+  const ids = [];
+  for (const w of wolves) {
+    const p = await insert(c, "players", { email: w.email, first_name: w.first, last_name: w.last, leaderboard_visible: false, created_via: "admin", lang: "en", created_at: w.createdAt }, "id");
+    await insert(c, "club_members", { tenant_id: club.id, user_id: p.id, role: "member", status: "active", joined_at: w.createdAt, leaderboard_visible: false, updated_at: w.createdAt });
+    await writeMarketMember(c, p.id, `${w.first} ${w.last[0]}`, at(addDays(anchor, -14), "20:00"));
+    await writeMarketListing(c, { sellerId: p.id, clubId: club.id, listing: w.listing, anchor, photoKey: `${SLUG}/${slug}` });
+    ids.push(p.id);
+  }
+  return ids;
+}
+
 // ---------------------------------------------------------------------------
 // Counting and removing (everything found through the marker)
 // ---------------------------------------------------------------------------
 
 const SEEDED_PLAYERS = `SELECT id FROM players WHERE email LIKE '%@${DOMAIN}'`;
+/** 5 Foxes' listings (anyone's, the owners' included: they go with the club) and every made-up member's, in any club. `$1` is the club. */
+const SEEDED_LISTINGS = `SELECT id FROM market_listings WHERE club_id = $1 OR seller_player_id IN (${SEEDED_PLAYERS})`;
 
 export async function clubTables(c) {
   const { rows } = await c.query(`SELECT table_name AS t FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'tenant_id' AND table_name NOT LIKE 'pv\\_%' ORDER BY 1`);
@@ -645,6 +892,7 @@ async function counts(c, T) {
   out.social_posts = await one(`SELECT count(*) FROM social_posts WHERE club_id = $1 OR author_id IN (${SEEDED_PLAYERS})`, [T ?? 0]);
   out.social_comments = await one(`SELECT count(*) FROM social_comments WHERE author_id IN (${SEEDED_PLAYERS}) OR post_id IN (SELECT id FROM social_posts WHERE club_id = $1)`, [T ?? 0]);
   out.social_kudos = await one(`SELECT count(*) FROM social_kudos WHERE player_id IN (${SEEDED_PLAYERS}) OR post_id IN (SELECT id FROM social_posts WHERE club_id = $1)`, [T ?? 0]);
+  Object.assign(out, await marketCounts(c, SEEDED_LISTINGS, SEEDED_PLAYERS, [T ?? 0]));
   return out;
 }
 
@@ -668,8 +916,12 @@ async function remove(c, apply) {
   if (!found.marker) throw new Exit(1, `A club with the slug ${SLUG} exists but this script didn't make it (no ${MARKER_KEY} marker). Not touching it.`);
   const T = found.tenantId;
   printCounts(`${apply ? "Removing" : "DRY RUN: would remove"} (club ${T}):`, await counts(c, T));
-  for (const s of found.marker.socialFor ?? []) console.log(`  and put back club ${s.tenantId}'s social/moderation module rows as they were`);
+  const switched = [...(found.marker.socialFor ?? []), ...(found.marker.marketFor ?? [])];
+  for (const s of switched) console.log(`  and put back club ${s.tenantId}'s ${Object.keys(s.before).join("/")} module rows as they were`);
+  for (const s of found.marker.marketFor ?? []) if (s.members?.length) console.log(`  and the ${s.members.length} made-up members of ${s.slug} and their listings`);
   if (!apply) return;
+  // The Marketplace first: listings hold their photos (RESTRICT), and reports on them name the club.
+  await removeMarket(c, SEEDED_LISTINGS, SEEDED_PLAYERS, [T], { reportsToo: "r.club_id = $1" });
   for (const t of await clubTables(c)) await c.query(`DELETE FROM ${t} WHERE tenant_id = $1`, [T]);
   await c.query(`DELETE FROM social_club_bans WHERE club_id = $1`, [T]);
   await c.query(`DELETE FROM social_posts WHERE club_id = $1`, [T]);
@@ -679,8 +931,11 @@ async function remove(c, apply) {
   await c.query(`DELETE FROM user_blocks WHERE blocker_id IN (${SEEDED_PLAYERS}) OR blocked_id IN (${SEEDED_PLAYERS})`);
   await c.query(`DELETE FROM social_posts WHERE author_id IN (${SEEDED_PLAYERS})`);
   await c.query(`DELETE FROM social_profiles WHERE player_id IN (${SEEDED_PLAYERS})`);
+  // The made-up members of other clubs (--market-for): their places there.
+  await c.query(`DELETE FROM club_roles WHERE player_id IN (${SEEDED_PLAYERS})`);
+  await c.query(`DELETE FROM club_members WHERE user_id IN (${SEEDED_PLAYERS})`);
   await c.query(`DELETE FROM players WHERE email LIKE '%@${DOMAIN}'`);
-  for (const s of found.marker.socialFor ?? []) {
+  for (const s of switched) {
     for (const [moduleId, before] of Object.entries(s.before)) {
       await c.query(`DELETE FROM tenant_modules WHERE tenant_id = $1 AND module_id = $2`, [s.tenantId, moduleId]);
       if (before) await c.query(`INSERT INTO tenant_modules SELECT * FROM jsonb_populate_record(NULL::tenant_modules, $1::jsonb)`, [JSON.stringify(before)]);
@@ -702,16 +957,16 @@ export class Exit extends Error {
 }
 
 function parseArgs(argv) {
-  const o = { apply: false, remove: false, emails: [], socialFor: [], productionOk: false };
+  const o = { apply: false, remove: false, emails: [], socialFor: [], marketFor: [], productionOk: false };
   for (let n = 0; n < argv.length; n++) {
     const a = argv[n];
     if (a === "--apply") o.apply = true;
     else if (a === "--remove") o.remove = true;
     else if (a === "--production-ok-step-11-live") o.productionOk = true;
-    else if (a === "--member-email" || a === "--social-for") {
+    else if (a === "--member-email" || a === "--social-for" || a === "--market-for") {
       const v = argv[++n];
       if (!v || v.startsWith("--")) throw new Exit(2, `${a} needs a value.`);
-      (a === "--member-email" ? o.emails : o.socialFor).push(v.trim());
+      ({ "--member-email": o.emails, "--social-for": o.socialFor, "--market-for": o.marketFor })[a].push(v.trim());
     } else if (a === "--help" || a === "-h") o.help = true;
     else throw new Exit(2, `Unknown option ${a}. See the header of scripts/db/seed-five-foxes.mjs.`);
   }
@@ -721,22 +976,47 @@ function parseArgs(argv) {
 /** JSON with keys sorted: jsonb stores keys in its own order, so compare this way. */
 export const canon = (v) => JSON.stringify(v, (_, x) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a.localeCompare(b))) : x));
 
+/**
+ * Another club's module rows as they are now, to put back on --remove. Only the modules no earlier
+ * --social-for or --market-for recorded for that club: each row's first state is the one kept, so
+ * putting them back in any order restores it exactly.
+ */
+async function rowsBefore(c, marker, tenantId, moduleIds) {
+  const done = new Set([...(marker.socialFor ?? []), ...(marker.marketFor ?? [])].filter((s) => s.tenantId === tenantId).flatMap((s) => Object.keys(s.before)));
+  const before = {};
+  for (const moduleId of moduleIds.filter((m) => !done.has(m))) {
+    before[moduleId] = (await c.query(`SELECT to_jsonb(m) AS row FROM tenant_modules m WHERE tenant_id = $1 AND module_id = $2`, [tenantId, moduleId])).rows[0]?.row ?? null;
+  }
+  return before;
+}
+
 export const nzToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "Pacific/Auckland" });
 
 async function seed(c, o) {
   const found = await readMarker(c);
   if (found && !found.marker) throw new Exit(1, `A club with the slug ${SLUG} exists but this script didn't make it (no ${MARKER_KEY} marker). Not touching it.`);
   const marker = found?.marker ? structuredClone(found.marker) : { script: "seed-five-foxes", version: 1, anchor: nzToday(), owners: [], socialFor: [] };
+  marker.marketFor ??= [];
   const plan = buildPlan(marker.anchor);
+  const market = buildMarketPlan(marker.market?.anchor ?? nzToday());
   let T = found?.tenantId ?? null;
   const taken = Number((await c.query(`SELECT count(*) FROM players WHERE email = ANY($1)`, [plan.people.map((p) => p.email)])).rows[0].count);
   if (!T && taken) throw new Exit(1, `${taken} @${DOMAIN} accounts exist without the club: run --remove --apply first.`);
 
   if (T) console.log(`5 Foxes is already seeded (club ${T}, counted from ${marker.anchor}): its content is left as it is.`);
-  else if (!o.apply) printCounts(`DRY RUN: would make 5 Foxes (counted from ${marker.anchor}):`, planCounts(plan));
+  else if (!o.apply) printCounts(`DRY RUN: would make 5 Foxes (counted from ${marker.anchor}):`, { ...planCounts(plan), ...marketPlanCounts(market) });
   else {
     T = await writeClub(c, plan);
     console.log(`Made 5 Foxes: club ${T}.`);
+  }
+  // The Marketplace part, once (a club seeded before it gets it now).
+  if (T && !marker.market) {
+    if (!o.apply) printCounts(`DRY RUN: would add 5 Foxes' Marketplace (dated from ${market.anchor}):`, marketPlanCounts(market));
+    else {
+      await writeFoxesMarket(c, T, market);
+      marker.market = { anchor: market.anchor };
+      console.log(`5 Foxes' Marketplace: ${market.listings.length + 1} listings, dated from ${market.anchor}.`);
+    }
   }
 
   // The members passed at run time: memberships only, their accounts untouched.
@@ -779,22 +1059,51 @@ async function seed(c, o) {
     }
     pilot.add(club.id);
     if (club.id === T) continue;
-    const before = {};
-    for (const moduleId of ["social", "moderation"]) {
-      before[moduleId] = (await c.query(`SELECT to_jsonb(m) AS row FROM tenant_modules m WHERE tenant_id = $1 AND module_id = $2`, [club.id, moduleId])).rows[0]?.row ?? null;
-    }
     const recorded = marker.socialFor.some((s) => s.tenantId === club.id);
     if (!o.apply) {
       console.log(`  ${slug} (club ${club.id}): would switch Social and Moderation on${recorded ? " (already done)" : ""}.`);
       continue;
     }
-    if (!recorded) marker.socialFor.push({ tenantId: club.id, slug, before });
+    if (!recorded) marker.socialFor.push({ tenantId: club.id, slug, before: await rowsBefore(c, marker, club.id, ["social", "moderation"]) });
     await c.query(
       `INSERT INTO tenant_modules (tenant_id, module_id, enabled, enabled_at, updated_at) SELECT $1, x, TRUE, now(), now() FROM unnest(ARRAY['moderation', 'social']) x
        ON CONFLICT (tenant_id, module_id) DO UPDATE SET enabled = TRUE, enabled_at = now(), updated_at = now() WHERE NOT tenant_modules.enabled`,
       [club.id],
     );
     console.log(`  ${slug} (club ${club.id}): Social and Moderation on.`);
+  }
+
+  // The Marketplace and Moderation for other clubs, rows kept as for Social; Three Wolves also gets made-up sellers.
+  const marketPilot = new Set(pilotClubs(process.env.MARKET_PILOT_TENANTS));
+  if (T) marketPilot.add(T);
+  for (const slug of o.marketFor) {
+    const club = (await c.query(`SELECT id, currency, sports FROM tenants WHERE slug = $1`, [slug])).rows[0];
+    if (!club) {
+      console.log(`  --market-for ${slug}: no such club, skipped.`);
+      continue;
+    }
+    marketPilot.add(club.id);
+    if (club.id === T) continue;
+    const recorded = marker.marketFor.find((s) => s.tenantId === club.id);
+    const anchor = recorded?.anchor ?? nzToday();
+    const wolves = slug === "three-wolves" ? buildWolvesPlan(anchor, club.currency, club.sports) : [];
+    const made = wolves.length ? `, with ${wolves.length} made-up members and their ${wolves.length} listings` : " (no made-up members or listings are made for this club)";
+    if (!o.apply) {
+      console.log(`  ${slug} (club ${club.id}): would switch the Marketplace and Moderation on${made}${recorded ? " (already done)" : ""}.`);
+      continue;
+    }
+    if (!recorded) {
+      const taken = Number((await c.query(`SELECT count(*) FROM players WHERE email = ANY($1)`, [wolves.map((w) => w.email)])).rows[0].count);
+      if (taken) throw new Exit(1, `${taken} of the made-up ${slug} members' addresses already have accounts this script didn't record: run --remove --apply first.`);
+      const before = await rowsBefore(c, marker, club.id, ["marketplace", "moderation"]);
+      marker.marketFor.push({ tenantId: club.id, slug, anchor, before, members: await writeWolves(c, club, slug, wolves, anchor) });
+    }
+    await c.query(
+      `INSERT INTO tenant_modules (tenant_id, module_id, enabled, enabled_at, updated_at) SELECT $1, x, TRUE, now(), now() FROM unnest(ARRAY['marketplace', 'moderation']) x
+       ON CONFLICT (tenant_id, module_id) DO UPDATE SET enabled = TRUE, enabled_at = now(), updated_at = now() WHERE NOT tenant_modules.enabled`,
+      [club.id],
+    );
+    console.log(`  ${slug} (club ${club.id}): the Marketplace and Moderation on${recorded ? "" : made.replace(", with", "; made")}.`);
   }
 
   if (o.apply && canon(marker) !== canon(found?.marker ?? null)) {
@@ -804,9 +1113,12 @@ async function seed(c, o) {
     );
   }
   if (T && (o.apply || found)) printCounts(`Rows now (club ${T}, 5 Foxes):`, await counts(c, T));
-  const ids = [...pilot].sort((a, b) => a - b).join(",");
-  console.log(`\nClubs: five-foxes = ${T ?? "(made by --apply)"}${o.socialFor.length ? `; --social-for: ${o.socialFor.join(", ")}` : ""}.`);
+  const list = (set) => [...set].sort((a, b) => a - b).join(",");
+  const ids = list(pilot);
+  const marketIds = list(marketPilot);
+  console.log(`\nClubs: five-foxes = ${T ?? "(made by --apply)"}${o.socialFor.length ? `; --social-for: ${o.socialFor.join(", ")}` : ""}${o.marketFor.length ? `; --market-for: ${o.marketFor.join(", ")}` : ""}.`);
   console.log(`The deployment also needs (Vercel env, then redeploy):\n  SOCIAL_PILOT_TENANTS=${T ? ids : `${ids ? `${ids},` : ""}<five-foxes id>`}`);
+  console.log(`  MARKET_PILOT_TENANTS=${T ? marketIds : `${marketIds ? `${marketIds},` : ""}<five-foxes id>`}`);
   console.log("Nothing was sent: no email, text or notification, and nothing queued.");
 }
 
@@ -826,6 +1138,11 @@ export async function runOnCopy(env, o, name, body) {
   if (unreadable.length) throw new Exit(2, `Refusing: ${unreadable.join("; ")}. Give the plain URL of the copy. Nothing was written.`);
   const live = stepElevenLive(env, o.productionOk);
   const refuse = (why) => {
+    // Even with step 11 live: --market-for makes made-up members (and their listings) in a club this script didn't
+    // create, which on production is a real club with real people. Never there.
+    if (live && o.marketFor?.length) {
+      throw new Exit(2, `Refusing: this looks like production (${why.join("; ")}), and --market-for would put made-up people into a real club (${o.marketFor.join(", ")}). Switch the Marketplace on there through Admin instead. Nothing was written.`);
+    }
     if (live) return;
     throw new Exit(2, `Refusing: this looks like production (${why.join("; ")}). No second club in the shared database until Phase 3 step 11 (TENANT_SCOPE=enforce with APP_DATABASE_URL) is live; run it on a copy. Nothing was written.`);
   };

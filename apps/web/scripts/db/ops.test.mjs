@@ -11,6 +11,11 @@ import {
   backupPasswordResetStatements,
   backupPasswordResetStatementsForPrint,
   GateError,
+  MARKET_OFF_SQL,
+  MARKET_ON_SQL,
+  MARKET_ROWS_SQL,
+  MARKET_TABLES_MISSING,
+  MARKET_TABLES_SQL,
   OPERATIONS,
   SOCIAL_OFF_SQL,
   SOCIAL_ON_SQL,
@@ -23,6 +28,7 @@ import {
   gate,
   runOperation,
   table,
+  isNeonHost,
 } from "./ops.mjs";
 
 const PW = "A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6";
@@ -33,6 +39,7 @@ const PROD_URL = "postgresql://neondb_owner:prod-secret@ep-shiny-pooler.ap-south
 const BASE_ANSWERS = [
   [/\(rolsuper OR rolbypassrls\) AS ok/, [{ ok: true }]],
   [/^SELECT id FROM tenants WHERE slug/, [{ id: 1 }]],
+  [/AS market_ready$/, [{ market_ready: true }]],
   [/AS can_grant_pg_read_all_data/, [{ role_name: "neondb_owner", rolsuper: false, rolcreaterole: true, rolbypassrls: true, can_grant_pg_read_all_data: true }]],
 ];
 
@@ -65,7 +72,7 @@ const writes = (log) => log.filter((s) => /^(INSERT|UPDATE|CREATE|GRANT|ALTER|DR
 
 test("gate: check always reads; others dry-run unless apply AND the exact confirm", () => {
   assert.equal(gate({ operation: "check", apply: true, confirm: "nope" }), "read");
-  for (const op of ["social-on", "social-off", "backup-role", "backup-password-reset"]) {
+  for (const op of ["social-on", "social-off", "market-on", "market-off", "backup-role", "backup-password-reset"]) {
     assert.equal(gate({ operation: op }), "dry-run");
     assert.equal(gate({ operation: op, apply: false, confirm: op }), "dry-run");
     assert.equal(gate({ operation: op, apply: true, confirm: op }), "apply");
@@ -74,7 +81,7 @@ test("gate: check always reads; others dry-run unless apply AND the exact confir
     }
   }
   assert.throws(() => gate({ operation: "drop-everything", apply: true, confirm: "drop-everything" }), GateError);
-  assert.deepEqual(OPERATIONS, ["check", "social-on", "social-off", "backup-role", "backup-password-reset"]);
+  assert.deepEqual(OPERATIONS, ["check", "social-on", "social-off", "market-on", "market-off", "backup-role", "backup-password-reset"]);
 });
 
 test("a refused apply runs no statement at all", async () => {
@@ -100,9 +107,30 @@ test("the SQL is exactly the reviewed text (runbook / social-switch page)", () =
     [
       "UPDATE tenant_modules SET enabled = FALSE, updated_at = now()",
       "WHERE tenant_id = (SELECT id FROM tenants WHERE slug = 'three-wolves')",
-      "  AND module_id IN ('social', 'moderation')",
+      "  AND (module_id = 'social'",
+      "    OR (module_id = 'moderation' AND NOT EXISTS (",
+      "      SELECT 1 FROM tenant_modules o WHERE o.tenant_id = tenant_modules.tenant_id AND o.module_id = 'marketplace' AND o.enabled)))",
     ].join("\n"),
   );
+  // The Marketplace's switches: Social's, with 'marketplace' for 'social' (it requires moderation too).
+  assert.equal(MARKET_ON_SQL, SOCIAL_ON_SQL.replace("ARRAY['moderation', 'social']", "ARRAY['marketplace', 'moderation']"));
+  assert.equal(
+    MARKET_OFF_SQL,
+    [
+      "UPDATE tenant_modules SET enabled = FALSE, updated_at = now()",
+      "WHERE tenant_id = (SELECT id FROM tenants WHERE slug = 'three-wolves')",
+      "  AND (module_id = 'marketplace'",
+      "    OR (module_id = 'moderation' AND NOT EXISTS (",
+      "      SELECT 1 FROM tenant_modules o WHERE o.tenant_id = tenant_modules.tenant_id AND o.module_id = 'social' AND o.enabled)))",
+    ].join("\n"),
+  );
+  assert.match(MARKET_ROWS_SQL, /WHERE t\.slug = 'three-wolves' AND tm\.module_id IN \('marketplace', 'moderation', 'social'\)/);
+  // Every switch names the club by slug only, and writes tenant_modules only.
+  for (const sql of [SOCIAL_ON_SQL, SOCIAL_OFF_SQL, MARKET_ON_SQL, MARKET_OFF_SQL]) {
+    assert.match(sql, /slug = 'three-wolves'/);
+    assert.doesNotMatch(sql, /\b(DELETE|DROP|ALTER|GRANT|TRUNCATE)\b/);
+    assert.deepEqual([...sql.matchAll(/^(?:INSERT INTO|UPDATE) (\w+)/gm)].map((m) => m[1]), ["tenant_modules"]);
+  }
   const st = backupRoleStatements(PW, Buffer.alloc(16, 7));
   assert.equal(st[0], `CREATE ROLE backup_ro LOGIN BYPASSRLS PASSWORD '${scramVerifier(PW, Buffer.alloc(16, 7))}'`);
   assert.deepEqual(st.slice(1), [
@@ -148,12 +176,14 @@ test("check queries are scoped: pricing only for three-wolves, definer functions
   assert.ok(CHECK_QUERIES.every((c) => !/\b(INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|GRANT)\b/i.test(c.sql.replace(/'[^']*'/g, "''"))));
 });
 
-for (const [operation, sql, wantEnabled] of [
-  ["social-on", SOCIAL_ON_SQL, true],
-  ["social-off", SOCIAL_OFF_SQL, false],
+for (const [operation, sql, wantEnabled, module] of [
+  ["social-on", SOCIAL_ON_SQL, true, "social"],
+  ["social-off", SOCIAL_OFF_SQL, false, "social"],
+  ["market-on", MARKET_ON_SQL, true, "marketplace"],
+  ["market-off", MARKET_OFF_SQL, false, "marketplace"],
 ]) {
   test(`${operation}: a dry run prints the SQL and the rows, and changes nothing`, async () => {
-    const client = mockClient([[/FROM tenant_modules tm/, [{ tenant_id: 1, slug: "three-wolves", module_id: "social", enabled: !wantEnabled }]]]);
+    const client = mockClient([[/FROM tenant_modules tm/, [{ tenant_id: 1, slug: "three-wolves", module_id: module, enabled: !wantEnabled }]]]);
     const o = collect();
     await runOperation({ operation, apply: false, client, out: o.out });
     assert.ok(o.text().includes(sql));
@@ -167,7 +197,7 @@ for (const [operation, sql, wantEnabled] of [
     let written = false;
     const rows = () => [
       { tenant_id: 1, slug: "three-wolves", module_id: "moderation", enabled: written ? wantEnabled : !wantEnabled },
-      { tenant_id: 1, slug: "three-wolves", module_id: "social", enabled: written ? wantEnabled : !wantEnabled },
+      { tenant_id: 1, slug: "three-wolves", module_id: module, enabled: written ? wantEnabled : !wantEnabled },
     ];
     const client = mockClient([
       [/^(INSERT|UPDATE)/, () => ((written = true), { rows: [], rowCount: 2 })],
@@ -186,11 +216,78 @@ for (const [operation, sql, wantEnabled] of [
   test(`${operation}: apply rolls back when the rows do not end up as expected`, async () => {
     const client = mockClient([
       [/^(INSERT|UPDATE)/, { rows: [], rowCount: 0 }],
-      [/FROM tenant_modules tm/, [{ tenant_id: 1, slug: "three-wolves", module_id: "social", enabled: !wantEnabled }]],
+      [/FROM tenant_modules tm/, [{ tenant_id: 1, slug: "three-wolves", module_id: module, enabled: !wantEnabled }]],
     ]);
     await assert.rejects(runOperation({ operation, apply: true, confirm: operation, client, out() {} }), /rolled back/);
     assert.equal(client.log.at(-1), "ROLLBACK");
     assert.ok(!client.log.includes("COMMIT"));
+  });
+
+  test(`${operation}: apply rolls back when only the module's row ends up right and moderation doesn't`, async () => {
+    let written = false;
+    const client = mockClient([
+      [/^(INSERT|UPDATE)/, () => ((written = true), { rows: [], rowCount: 1 })],
+      [
+        /FROM tenant_modules tm/,
+        () => [
+          { tenant_id: 1, slug: "three-wolves", module_id: "moderation", enabled: !wantEnabled },
+          { tenant_id: 1, slug: "three-wolves", module_id: module, enabled: written ? wantEnabled : !wantEnabled },
+        ],
+      ],
+    ]);
+    await assert.rejects(runOperation({ operation, apply: true, confirm: operation, client, out() {} }), /rolled back/);
+    assert.equal(client.log.at(-1), "ROLLBACK");
+    assert.ok(!client.log.includes("COMMIT"));
+  });
+}
+
+// One club with Social and the Marketplace both on: switching either off keeps the club's report desk (moderation) for the other.
+const MARKETPLACE_ROW = /FROM tenant_modules m\nJOIN tenants t ON t\.id = m\.tenant_id\nWHERE t\.slug = 'three-wolves' AND m\.module_id = 'marketplace'$/;
+for (const [operation, module, other] of [
+  ["social-off", "social", "marketplace"],
+  ["market-off", "marketplace", "social"],
+]) {
+  test(`${operation}: with ${other} on, ${module} goes off and moderation stays on; a lock 'on' on moderation then doesn't stop it`, async () => {
+    let written = false;
+    const rows = () => [
+      ...(other === "social" ? [{ tenant_id: 1, slug: "three-wolves", module_id: "social", enabled: true }] : []),
+      { tenant_id: 1, slug: "three-wolves", module_id: "moderation", enabled: true, locked: "on" },
+      { tenant_id: 1, slug: "three-wolves", module_id: module, enabled: !written },
+    ];
+    const answers = [
+      [/^(INSERT|UPDATE)/, () => ((written = true), { rows: [], rowCount: 1 })],
+      [MARKETPLACE_ROW, [{ enabled: true }]],
+      [/FROM tenant_modules tm/, () => rows()],
+    ];
+    const client = mockClient(answers);
+    const o = collect();
+    await runOperation({ operation, apply: true, confirm: operation, client, out: o.out });
+    assert.equal(client.log.at(-1), "COMMIT");
+    assert.match(o.text(), new RegExp(`moderation stays on: the club's ${other} row is on`));
+    if (operation === "social-off") assert.ok(client.log.some((x) => MARKETPLACE_ROW.test(x)), "social-off reads the Marketplace's row");
+    const dry = collect();
+    written = false;
+    await runOperation({ operation, client: mockClient(answers), out: dry.out });
+    assert.match(dry.text(), /moderation would stay on/);
+    assert.doesNotMatch(dry.text(), /NOTE: a row is locked/);
+  });
+
+  test(`${operation}: with ${other} on, apply refuses when moderation was turned off anyway`, async () => {
+    let written = false;
+    const client = mockClient([
+      [/^(INSERT|UPDATE)/, () => ((written = true), { rows: [], rowCount: 2 })],
+      [MARKETPLACE_ROW, [{ enabled: true }]],
+      [
+        /FROM tenant_modules tm/,
+        () => [
+          ...(other === "social" ? [{ tenant_id: 1, slug: "three-wolves", module_id: "social", enabled: true }] : []),
+          { tenant_id: 1, slug: "three-wolves", module_id: "moderation", enabled: !written },
+          { tenant_id: 1, slug: "three-wolves", module_id: module, enabled: !written },
+        ],
+      ],
+    ]);
+    await assert.rejects(runOperation({ operation, apply: true, confirm: operation, client, out() {} }), /moderation to stay on/);
+    assert.equal(client.log.at(-1), "ROLLBACK");
   });
 }
 
@@ -207,7 +304,7 @@ test("social-off with no rows at all is a success that says so, after the role a
   assert.ok(iRole > 0 && iTenant > iRole && iRows > iTenant);
 });
 
-for (const operation of ["social-on", "social-off"]) {
+for (const operation of ["social-on", "social-off", "market-on", "market-off"]) {
   test(`${operation}: apply refuses (rolled back, no write) when the role cannot bypass RLS, or the club is missing`, async () => {
     for (const [answers, re] of [
       [[[/\(rolsuper OR rolbypassrls\) AS ok/, [{ ok: false }]]], /neither a superuser nor BYPASSRLS/],
@@ -222,14 +319,70 @@ for (const operation of ["social-on", "social-off"]) {
   });
 }
 
-test("a locked row stops the switch: social-on refuses a row locked off, social-off a row locked on", async () => {
-  for (const [operation, locked] of [["social-on", "off"], ["social-off", "on"]]) {
-    const client = mockClient([[/FROM tenant_modules tm/, [{ module_id: "social", enabled: operation === "social-off", locked }]]]);
+test("a locked row stops the switch: social-on and market-on refuse a row locked off, social-off and market-off a row locked on", async () => {
+  for (const [operation, locked, module] of [
+    ["social-on", "off", "social"],
+    ["social-off", "on", "social"],
+    ["market-on", "off", "marketplace"],
+    ["market-off", "on", "marketplace"],
+  ]) {
+    const client = mockClient([[/FROM tenant_modules tm/, [{ module_id: module, enabled: operation.endsWith("-off"), locked }]]]);
     await assert.rejects(runOperation({ operation, apply: true, confirm: operation, client, out() {} }), new RegExp(`locked '${locked}'`));
     assert.equal(writes(client.log).length, 0);
     assert.equal(client.log.at(-1), "ROLLBACK");
   }
   assert.match(SOCIAL_ROWS_SQL, /tm\.locked/);
+  assert.match(MARKET_ROWS_SQL, /tm\.locked/);
+});
+
+test("market-off with no rows at all is a success that says so, after the role and club checks", async () => {
+  const client = mockClient();
+  const o = collect();
+  await runOperation({ operation: "market-off", apply: true, confirm: "market-off", client, out: o.out });
+  assert.match(o.text(), /^0 rows: nothing was on$/m);
+  assert.equal(client.log.at(-1), "COMMIT");
+  assert.deepEqual(writes(client.log), []);
+  assert.match(o.text(), /The Vercel MARKET_PILOT_TENANTS setting is separate/);
+  const iRole = client.log.findIndex((x) => /rolsuper OR rolbypassrls/.test(x));
+  const iTenant = client.log.findIndex((x) => /^SELECT id FROM tenants WHERE slug/.test(x));
+  const iRows = client.log.findIndex((x) => /FROM tenant_modules tm/.test(x));
+  assert.ok(iRole > 0 && iTenant > iRole && iRows > iTenant);
+});
+
+test("market-on refuses while the Marketplace's tables are missing (migrations 0031–0035 not applied): no write, and the dry run says so", async () => {
+  const missing = [[/AS market_ready$/, [{ market_ready: false }]]];
+  const client = mockClient(missing);
+  await assert.rejects(runOperation({ operation: "market-on", apply: true, confirm: "market-on", client, out() {} }), (err) => err.message.startsWith(MARKET_TABLES_MISSING) && /rolled back, nothing changed/.test(err.message));
+  assert.deepEqual(writes(client.log), []);
+  assert.equal(client.log.at(-1), "ROLLBACK");
+  assert.equal(MARKET_TABLES_MISSING, "Marketplace tables missing: apply migrations 0031–0035 first");
+  const dry = collect();
+  await runOperation({ operation: "market-on", client: mockClient(missing), out: dry.out });
+  assert.match(dry.text(), /tables \(migrations 0031–0035\) are there: NO \(apply would refuse: Marketplace tables missing/);
+  // The check is the schema's, read only: every table of 0031, 0032's notices, 0031's function and 0035's columns.
+  for (const t of ["market_members", "market_listings", "market_listing_photos", "market_questions", "market_commitments", "market_contact_reveals", "market_notices"]) assert.ok(MARKET_TABLES_SQL.includes(`to_regclass('public.${t}')`), t);
+  assert.match(MARKET_TABLES_SQL, /to_regprocedure\('public\.market_clubs_of\(integer\)'\)/);
+  assert.match(MARKET_TABLES_SQL, /column_name = 'terms_changed_at'/);
+  assert.match(MARKET_TABLES_SQL, /column_name = 'blocked_via'/);
+  assert.doesNotMatch(MARKET_TABLES_SQL, /\b(INSERT|UPDATE|DELETE|CREATE|ALTER|DROP)\b/);
+  // The other switches don't ask (Social's tables are older; market-off writes tenant_modules only).
+  for (const operation of ["social-on", "social-off", "market-off"]) {
+    const c = mockClient(missing);
+    await runOperation({ operation, client: c, out() {} });
+    assert.ok(!c.log.some((x) => /market_ready/.test(x)), operation);
+  }
+});
+
+test("a dry run of market-on shows the preflight and the club's rows (Social's too)", async () => {
+  const o = collect();
+  await runOperation({
+    operation: "market-on",
+    client: mockClient([[/FROM tenant_modules tm/, [{ tenant_id: 1, slug: "three-wolves", module_id: "social", enabled: true }]]]),
+    out: o.out,
+  });
+  assert.match(o.text(), /Preflight: the role is a superuser or BYPASSRLS: yes; the club 'three-wolves' exists: yes/);
+  assert.match(o.text(), /three-wolves +social +true/);
+  assert.ok(o.text().includes(MARKET_ON_SQL));
 });
 
 test("a failing ROLLBACK does not hide the original error", async () => {
@@ -283,7 +436,7 @@ test("backup-role dry run says whether the connected role can do it", async () =
   await runOperation({ operation: "backup-role", client: mockClient(weak), env, out: no.out });
   assert.match(no.text(), /may be refused by Postgres/);
   assert.match(o.text(), /CONNECTION LIMIT 3/);
-  assert.match(o.text(), /PASSWORD '<SCRAM-SHA-256 verifier/);
+  assert.match(o.text(), /PASSWORD '<a random password made in the job/);
 });
 
 test("check warns about a backup_ro that can create objects", async () => {
@@ -311,7 +464,7 @@ test("backup password: only 32 to 128 letters and digits (nothing that could bre
     assert.throws(() => backupRoleStatements(bad), /32 to 128 letters and digits/, bad);
   }
   assert.ok(!backupRoleStatementsForPrint().join("\n").includes("xxxxxxxx"));
-  assert.match(backupRoleStatementsForPrint()[0], /PASSWORD '<SCRAM-SHA-256 verifier/);
+  assert.match(backupRoleStatementsForPrint()[0], /PASSWORD '<a random password made in the job/);
 });
 
 function backupEnv() {
@@ -326,7 +479,7 @@ test("backup-role dry run: SQL printed without the password, whether it exists i
   const client = mockClient();
   const o = collect();
   await runOperation({ operation: "backup-role", apply: false, client, env, out: o.out });
-  assert.match(o.text(), /CREATE ROLE backup_ro LOGIN BYPASSRLS PASSWORD '<SCRAM-SHA-256 verifier/);
+  assert.match(o.text(), /CREATE ROLE backup_ro LOGIN BYPASSRLS PASSWORD '<a random password made in the job/);
   assert.match(o.text(), /backup_ro does not exist yet/);
   assert.ok(!o.text().includes(PW));
   assert.equal(writes(client.log).length, 0);
@@ -348,7 +501,8 @@ test("backup-role apply: creates the role in one transaction, proves the login, 
     connect: async (url) => (connected.push(url), (await goodLogin().connect())),
   });
   const w = writes(client.log);
-  assert.match(w[0], /^CREATE ROLE backup_ro LOGIN BYPASSRLS PASSWORD 'SCRAM-SHA-256\$4096:[^']+'$/);
+  // PROD_URL is a Neon host, and Neon takes only plain passwords: sent to the server, never printed.
+  assert.equal(w[0], `CREATE ROLE backup_ro LOGIN BYPASSRLS PASSWORD '${PW}'`);
   assert.deepEqual(w.slice(1), backupRoleStatements(PW).slice(1));
   assert.ok(client.log.includes("BEGIN") && client.log.at(-1) === "COMMIT");
   assert.equal(connected.length, 1);
@@ -422,7 +576,7 @@ test("backup-password-reset: the SQL is the password verifier, the connection li
   assert.deepEqual(st.slice(1), ["ALTER ROLE backup_ro CONNECTION LIMIT 3", "ALTER ROLE backup_ro SET default_transaction_read_only = on"]);
   assert.ok(!st.join("\n").includes(PW));
   assert.ok(!/BYPASSRLS|GRANT|REVOKE|DROP|CREATE/i.test(st.join("\n")));
-  assert.match(backupPasswordResetStatementsForPrint()[0], /PASSWORD '<SCRAM-SHA-256 verifier/);
+  assert.match(backupPasswordResetStatementsForPrint()[0], /PASSWORD '<a random password made in the job/);
   assert.throws(() => backupPasswordResetStatements("short"), /32 to 128/);
 });
 
@@ -461,11 +615,12 @@ test("backup-password-reset: apply alters only the password, limit and default i
   const connected = [];
   await runOperation({ ...resetArgs(), client, env, out: o.out, connect: async (url) => (connected.push(url), await goodLogin().connect()) });
   const w = writes(client.log);
-  assert.match(w[0], /^ALTER ROLE backup_ro PASSWORD 'SCRAM-SHA-256\$4096:[^']+'$/);
+  // PROD_URL is a Neon host, and Neon takes only plain passwords: sent to the server, never printed.
+  assert.equal(w[0], `ALTER ROLE backup_ro PASSWORD '${PW}'`);
   assert.deepEqual(w.slice(1), ["ALTER ROLE backup_ro CONNECTION LIMIT 3", "ALTER ROLE backup_ro SET default_transaction_read_only = on"]);
   assert.equal(client.log.at(-1), "COMMIT");
   assert.ok(!client.log.some((x) => /DROP|GRANT|BYPASSRLS/.test(x)));
-  assert.ok(client.log.every((x) => !x.includes(PW)));
+  assert.deepEqual(client.log.filter((x) => x.includes(PW)), [w[0]], "the password is only in the one ALTER sent to the server");
   assert.equal(new URL(connected[0]).username, "backup_ro");
   assert.ok(!o.text().includes(PW) && !o.text().includes("postgresql://"));
   assert.equal(readFileSync(file, "utf8"), connected[0]);
@@ -571,4 +726,17 @@ test("table formats rows, nulls and dates, and the empty case", () => {
 test("scramVerifier matches RFC 7677's example (user/pencil, salt W22ZaJ0SNY7soEsUEjb6gQ==, 4096 iterations)", () => {
   const v = scramVerifier("pencil", Buffer.from("W22ZaJ0SNY7soEsUEjb6gQ==", "base64"), 4096);
   assert.equal(v, "SCRAM-SHA-256$4096:W22ZaJ0SNY7soEsUEjb6gQ==$WG5d8oPm3OtcPnkdi4Uo7BkeZkBFzpcXkuLmtbsT4qY=:wfPLwcE6nTWhTAmQ7tl2KeoiWGPlZqQxSrmfPwDl2dU=");
+});
+
+test("on Neon the password goes in plain form (Neon refuses verifiers), elsewhere as a SCRAM verifier; never printed", () => {
+  assert.equal(isNeonHost("postgresql://u:p@ep-shiny-rain-a76n3kg6.ap-southeast-2.aws.neon.tech/neondb?sslmode=require"), true);
+  assert.equal(isNeonHost("postgres://postgres:postgres@localhost:5432/x"), false);
+  assert.equal(isNeonHost("not a url"), false);
+  assert.equal(isNeonHost("postgres://u:p@evil.neon.tech.example.com/x"), false);
+  const plain = backupPasswordResetStatements(PW, undefined, { plaintext: true });
+  assert.equal(plain[0], `ALTER ROLE backup_ro PASSWORD '${PW}'`);
+  const created = backupRoleStatements(PW, undefined, { plaintext: true });
+  assert.equal(created[0], `CREATE ROLE backup_ro LOGIN BYPASSRLS PASSWORD '${PW}'`);
+  assert.match(backupPasswordResetStatements(PW, Buffer.alloc(16, 3))[0], /PASSWORD 'SCRAM-SHA-256\$4096:/);
+  for (const st of [...backupPasswordResetStatementsForPrint(), ...backupRoleStatementsForPrint()]) assert.ok(!st.includes(PW));
 });

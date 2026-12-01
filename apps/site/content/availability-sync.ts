@@ -46,10 +46,11 @@ export const MODULE_LINES: Readonly<Record<string, ModuleLines>> = {
   integrations: { lines: ["integrations"] },
   "forms-waivers": { lines: ["forms"] },
   juniors: { lines: ["juniors"] },
-  // Global modules, built hidden (decision AQ): both lines stay "soon".
+  // Global modules, built hidden (decision AQ): their lines stay "soon".
   // Moderation is the report queue Social and the Marketplace share.
   moderation: { lines: ["social", "marketplace"] },
   social: { lines: ["social"] },
+  marketplace: { lines: ["marketplace"] },
 };
 
 /**

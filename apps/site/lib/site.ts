@@ -85,6 +85,22 @@ export function safetyContact(settings: Pick<SiteSettings, "contactEmail" | "saf
   return settings.contactEmail || undefined;
 }
 
+/**
+ * The players' web app (Vercel project luvallplay-app): where "Log in / Sign up"
+ * leads. NEXT_PUBLIC_APP_URL overrides it (read when the page is built). The app
+ * takes no language or return parameter, so the link is the bare address.
+ */
+export const DEFAULT_APP_URL = "https://app.luvallplay.com";
+export function appUrl(env: Env = process.env): string {
+  try {
+    const u = new URL((env.NEXT_PUBLIC_APP_URL ?? "").trim());
+    if (u.protocol === "https:" || u.hostname === "localhost") return u.origin + u.pathname.replace(/\/+$/, "");
+  } catch {
+    // not an address: use the default
+  }
+  return DEFAULT_APP_URL;
+}
+
 export function href(lang: Lang, path: string): string {
   if (/^(https?:|mailto:|#)/.test(path)) return path;
   return `/${lang}${path === "/" ? "" : path.replace(/^\/#/, "#")}`;

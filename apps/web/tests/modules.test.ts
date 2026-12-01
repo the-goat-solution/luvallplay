@@ -186,19 +186,19 @@ test("routes, admin pages and API paths named by modules exist in the app", () =
   }
 });
 
-test("every module has an English and a Vietnamese name and is on the Free plan; the only global modules are the hidden Social and Moderation", () => {
+test("every module has an English and a Vietnamese name and is on the Free plan; the only global modules are the hidden Social, Moderation and Marketplace", () => {
   for (const m of MODULES) {
     assert.ok(m.name.en && m.name.vi, m.id);
     assert.equal(m.plan, "free");
     assert.equal(m.scope === "global", m.group === "global", `${m.id}: a global module is in the global group, and nothing else is`);
     if (m.scope === "global") assert.equal(m.availability, "hidden", `${m.id}: global modules are built hidden (decision AQ)`);
   }
-  assert.deepEqual(MODULES.filter((m) => m.scope === "global").map((m) => m.id), ["moderation", "social"]);
+  assert.deepEqual(MODULES.filter((m) => m.scope === "global").map((m) => m.id), ["moderation", "social", "marketplace"]);
 });
 
-test("Social and Moderation are hidden platform-wide: the ordinary switch refuses them, for owners and for Luvallplay staff", () => {
+test("Social, Moderation and the Marketplace are hidden platform-wide: the ordinary switch refuses them, for owners and for Luvallplay staff", () => {
   const ctx: SwitchContext = { paymentMode: "online", enabled: [...THREE_WOLVES.modules], actor: "owner" };
-  for (const id of ["social", "moderation"]) {
+  for (const id of ["social", "moderation", "marketplace"]) {
     assert.match((canTurnOn(MODULES, id, ctx) as { reason: string }).reason, /isn't available right now/);
     assert.equal(canTurnOn(MODULES, id, { ...ctx, actor: "platform-admin" }).ok, false, id);
     assert.ok(!(THREE_WOLVES.modules as readonly string[]).includes(id), `${id} ships dark`);
@@ -207,6 +207,26 @@ test("Social and Moderation are hidden platform-wide: the ordinary switch refuse
   assert.deepEqual(withRequirements(MODULES, "social"), ["social", "moderation"]);
   assert.deepEqual(MODULES.find((m) => m.id === "social")?.requires, ["moderation"]);
   assert.match((canTurnOff(MODULES, "moderation", { ...ctx, enabled: ["social", "moderation"] }) as { reason: string }).reason, /Social needs Moderation/);
+  // The Marketplace's reports and blocks go through the same queue.
+  assert.deepEqual(withRequirements(MODULES, "marketplace"), ["marketplace", "moderation"]);
+  assert.match((canTurnOff(MODULES, "moderation", { ...ctx, enabled: ["marketplace", "moderation"] }) as { reason: string }).reason, /Marketplace needs Moderation/);
+});
+
+test("the Marketplace: global and hidden, its daily expiry job, and the club's own listings under Club, only for a club with it on", () => {
+  const m = MODULES.find((x) => x.id === "marketplace")!;
+  assert.deepEqual([m.scope, m.group, m.availability, m.payments, m.plan], ["global", "global", "hidden", "none", "free"]);
+  assert.deepEqual(m.name, { en: "Marketplace", vi: "Chợ đồ thể thao" });
+  assert.deepEqual(m.crons, [{ id: "market-expire", schedule: "0 15 * * *", path: "/api/cron/market-expire" }]);
+  assert.equal(routeOwner("/api/cron/market-expire"), "marketplace");
+  const without = new Set(MODULES.map((x) => x.id as string).filter((id) => id !== "marketplace"));
+  assert.equal(blockedByModule("/api/cron/market-expire", without), "marketplace", "the job stops where the Marketplace is off");
+  // Task 6: the club's own listings, after the Club group's pages that were there.
+  assert.deepEqual(m.admin?.nav, [{ group: "Club", href: "/admin/marketplace", label: "Club listings", order: 60 }]);
+  assert.equal(m.admin?.attention, undefined, "no Today line");
+  assert.equal(routeOwner("/admin/marketplace"), "marketplace");
+  assert.equal(blockedByModule("/admin/marketplace", without), "marketplace", "the page stops where the Marketplace is off");
+  const club = NAV_GROUPS.find((g) => g.label === "Club")!;
+  assert.equal(club.items.at(-1)?.href, "/admin/marketplace", "last in Club");
 });
 
 test("Three Wolves: online payments, every optional module on (not the hidden ones), and every one of them allowed", () => {

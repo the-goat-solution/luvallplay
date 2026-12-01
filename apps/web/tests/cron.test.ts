@@ -75,6 +75,7 @@ test("a module switched off stops its own jobs and no other module's (audit H2)"
   assert.deepEqual(stopped("memberships"), ["membership-reminders"]);
   assert.deepEqual(stopped("integrations"), ["webhook-retries"]);
   assert.deepEqual(stopped("shop"), ["shop-upkeep"]);
+  assert.deepEqual(stopped("marketplace"), ["market-expire"]);
   // The core's jobs never stop.
   for (const id of ["headcount-alerts", "send-roster", "roster-attendance"]) assert.equal(routeOwner(`/api/cron/${id}`), "core", id);
   // And the reminders job no longer does the others' work.

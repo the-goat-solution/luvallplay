@@ -433,7 +433,7 @@ Social is merged and runs hidden (#284; migrations 0022–0027 are on production
 | 10.6 | ★ Production switch-on (same two settings), on the day the review build is submitted, so the reviewer can Join | Owner OK |
 | 10.7 | Store forms with Social: age rating 17+ / Mature 17+, "Users interact", UGC moderated, report and block yes, Play Child Safety Standards (standards page URL + contact), App Privacy Social rows. All taken from `docs/plans/store/age-rating.md`, `data-safety.md` and `social-review-notes.md` (Social part kept) | Claude prepares, owner pastes and attests |
 | 10.8 | Seed some first posts so the feed isn't empty for reviewers and members. The committee posts a welcome and a few photos from real play days (with permission). No made-up members in a real club | Owner / committee |
-| 10.9 | Density threshold (gate Z "enough players"): owner override for the Three Wolves pilot, recorded in the build plan's decision log | Owner |
+| 10.9 | ✅ Density threshold (gate Z "enough players"): owner override for the Three Wolves pilot, recorded in the build plan's decision log (**AR**, owner, 1 Dec: Social and the Marketplace with one club). The Marketplace's own switch-on (`market-on`, `MARKET_PILOT_TENANTS`) waits for 1.1 (`docs/plans/store/marketplace-review-notes.md`, Ruling) | Owner |
 | 10.10 | Moderation drill before submission: file one report of each reason on `tw-test`; check the alerts arrive by email, the deadlines job fires at 75% (9 h for serious), and the hide/restore/suspend actions are audited | Claude runs it, owner receives the alerts |
 
 ---

@@ -267,6 +267,11 @@ test("accents fold away, composed or decomposed", () => {
   assert.equal(stripDiacritics("Đặng Đức"), "Dang Duc");
   assert.equal(stripDiacritics("Nguyễn".normalize("NFD")), "Nguyen");
   assert.equal(foldForSearch("  NGUYỄN   văn A "), "nguyen van a");
+  // Scripts whose letters are not Latin letter + accent come back as they were typed (composed), not split apart.
+  assert.equal(foldForSearch("배드민턴 라켓"), "배드민턴 라켓");
+  assert.equal(foldForSearch("배드민턴".normalize("NFD")), "배드민턴");
+  assert.equal(foldForSearch("ラケットが"), "ラケットが");
+  assert.equal(foldForSearch("Crème Brûlée Ångström"), "creme brulee angstrom");
   assert.equal(foldedIncludes("Nguyễn Thị Hương", "nguyen"), true);
   assert.equal(foldedIncludes("Nguyễn Thị Hương", "HUONG nguyen"), true);
   assert.equal(foldedIncludes("Nguyễn Thị Hương", "Nguyễn"), true);

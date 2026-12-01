@@ -69,6 +69,17 @@ describe("theme", () => {
     assert.equal(root.attrs.get("data-theme"), "dark");
   });
 
+  test("a club's fonts go to their own properties, never over the app's (--font-display, --font-text stay Luvallplay's)", () => {
+    const root = fakeRoot();
+    applyTheme(root, { light: { primary: "#184467", "font-display": "'Copperplate', serif", "font-text": "'Montserrat', sans-serif" }, dark: {} }, "light");
+    assert.equal(root.props.get("--club-font-display"), "'Copperplate', serif");
+    assert.equal(root.props.get("--club-font-text"), "'Montserrat', sans-serif");
+    assert.equal(root.props.has("--font-display"), false);
+    assert.equal(root.props.has("--font-text"), false);
+    applyTheme(root, null, "light");
+    assert.deepEqual([...root.props], [], "and they go with the club");
+  });
+
   test("switching clubs leaves nothing of the last club; signing out leaves nothing at all", () => {
     const root = fakeRoot();
     applyTheme(root, club, "light");
@@ -164,7 +175,7 @@ describe("window classes (build plan §4.4)", () => {
 });
 
 // The semantic tokens (packages/ui semantic.ts), and the custom properties a component sets on its own element.
-const SEMANTIC = ["primary", "on-primary", "accent", "on-accent", "surface", "surface-raised", "ink", "ink-muted", "line", "control-border", "focus", "danger", "font-display", "font-text"];
+const SEMANTIC = ["primary", "on-primary", "accent", "on-accent", "surface", "surface-raised", "ink", "ink-muted", "line", "control-border", "focus", "danger", "font-display", "font-text", "club-font-display", "club-font-text", "brand-font-display", "brand-font-text"];
 // nav-size and head-size: the shell's. club and on-club: components/ClubTag.tsx. The rest: per-element values set
 // inline by components/Stage.tsx and the stage screens (a confetti piece's place and colour, a meter's value, a stagger index),
 // and the fold's width on a foldable opened like a book (styles/stage.css).
@@ -215,7 +226,7 @@ describe("the stylesheet's rules", () => {
     const hex = css.match(/#[0-9a-f]{3,8}\b/gi) ?? [];
     assert.deepEqual(hex, []);
     const tokens = new Set([...css.matchAll(/var\(--([a-z0-9-]+)/g)].map((m) => m[1]));
-    const semantic = ["primary", "on-primary", "accent", "on-accent", "surface", "surface-raised", "ink", "ink-muted", "line", "control-border", "focus", "danger", "font-display", "font-text"];
+    const semantic = ["primary", "on-primary", "accent", "on-accent", "surface", "surface-raised", "ink", "ink-muted", "line", "control-border", "focus", "danger", "font-display", "font-text", "club-font-display", "club-font-text", "brand-font-display", "brand-font-text"];
     // packages/ui/src/system.css: the design system's derived tokens, scale, elevation and motion.
     const system = [...read("../../../packages/ui/src/system.css").matchAll(/^\s*--([a-z0-9-]+):/gm)].map((m) => m[1]);
     // Set on an element by components/ClubTag.tsx: a club's own colour, beside the page's theme.

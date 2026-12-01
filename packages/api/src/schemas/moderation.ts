@@ -7,7 +7,7 @@ import { socialPublicId } from "./social.ts";
 import { clubParams } from "./clubs.ts";
 
 /** What can be reported. A profile by its public id; a post or comment by its number. */
-export const reportTargetType = z.enum(["profile", "post", "comment", "listing", "question"]);
+export const reportTargetType = z.enum(["profile", "post", "comment", "listing", "question", "answer"]);
 /**
  * A report. Refusals: 400 invalid_reason, details_too_long; 404 not_found.
  * A repeat of the person's own open report is accepted the same way.

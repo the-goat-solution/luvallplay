@@ -22,7 +22,7 @@ import { sendQueued } from "../lib/queue.ts";
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ArenaState } from "./arena/data.ts";
 import { useVersus } from "./arena/versus-store.ts";
-import { cssToHex, onNavEvents, pushNav, startNav } from "../lib/native/nav.ts";
+import { cssToHex, hideNav, onNavEvents, pushNav, startNav } from "../lib/native/nav.ts";
 import { setAppBadge } from "../lib/native/badge.ts";
 
 // iPhone Duo's native bars (lib/native/nav.ts): where the shell has them, the page draws neither its tab bar nor its
@@ -445,6 +445,8 @@ export function Shell() {
   const navInitials = avatar ? `${avatar.firstName.trim()[0] ?? ""}${avatar.lastName.trim()[0] ?? ""}`.toUpperCase() || (avatar.displayName.trim()[0] ?? "").toUpperCase() : "";
   const tabKey = tabs.map((x) => `${x.id}:${tabLabel(x)}`).join("|");
   useEffect(() => {
+    // Signed out: the system's bars go with the signed-in screens, so sign-in looks as it does on first launch.
+    if (native && !prefs.token) void hideNav();
     if (!native || !ready) return;
     void pushNav({
       tabs: tabs.map((x) => ({ id: x.id, label: tabLabel(x), symbol: TAB_SYMBOL[x.id], badge: x.id === "arena" ? arenaCount : 0 })),
@@ -461,7 +463,7 @@ export function Shell() {
       visible: !focused && !pathname.startsWith("/vision/track"),
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [native, ready, tabKey, here?.id, arenaCount, unreadAll, navInitials, avatar?.avatarUrl, focused, pathname, lang, titleKey, back?.parent, config?.club.name, dark, config?.theme, focusPage]);
+  }, [native, ready, tabKey, here?.id, arenaCount, unreadAll, navInitials, avatar?.avatarUrl, focused, pathname, lang, titleKey, back?.parent, config?.club.name, dark, config?.theme, focusPage, prefs.token]);
   // How tall the system's top bar is, for the page's first heading to share its row (styles/app.css data-native-top).
   useLayoutEffect(() => {
     const el = shellRef.current;

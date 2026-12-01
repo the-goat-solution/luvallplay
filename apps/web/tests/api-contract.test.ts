@@ -23,8 +23,10 @@ import { API_PREFIX, API_VERSION, ENDPOINTS, fillPath } from "@luvallplay/api/co
 import * as S from "@luvallplay/api/schemas";
 import { breakingChanges, shapeOf } from "@luvallplay/api/shape";
 import { contractBreaks, currentSnapshot, type ContractSnapshot } from "../../../packages/api/src/snapshot.ts";
-import { generateClient, generateRoutes } from "../../../packages/api/scripts/generate.ts";
+import { argsOf, generateClient, generateRoutes } from "../../../packages/api/scripts/generate.ts";
 import { ROUTES } from "@luvallplay/api/routes";
+import { createApi } from "@luvallplay/api/client.gen";
+import type { CallInput } from "@luvallplay/api/client";
 import { MODULES, routeOwner } from "@luvallplay/modules";
 
 const PKG = new URL("../../../packages/api/", import.meta.url);
@@ -92,7 +94,10 @@ describe("generated client", () => {
   test("routes.gen.ts (the zod-free route table the client ships) is current and matches the contract", () => {
     assert.equal(readFileSync(new URL("src/routes.gen.ts", PKG), "utf8"), generateRoutes());
     assert.deepEqual(Object.keys(ROUTES).sort(), Object.keys(ENDPOINTS).sort());
-    for (const [id, e] of Object.entries(ENDPOINTS)) assert.deepEqual(ROUTES[id as keyof typeof ROUTES], { method: e.method, path: e.path, auth: e.auth }, id);
+    for (const [id, e] of Object.entries(ENDPOINTS)) {
+      const args = argsOf(e);
+      assert.deepEqual(ROUTES[id as keyof typeof ROUTES], { method: e.method, path: e.path, auth: e.auth, ...(args ? { args } : {}) }, id);
+    }
   });
   test("the client doesn't import the schemas (the app's bundle carries no zod)", () => {
     for (const f of ["src/client.ts", "src/client.gen.ts", "src/routes.gen.ts"]) {
@@ -100,9 +105,21 @@ describe("generated client", () => {
       assert.doesNotMatch(src, /^import (?!type)[^;]*from "(\.\/contract|\.\/schemas|zod)/m, f);
     }
   });
-  test("it has one method per endpoint", () => {
+  test("it has one method per endpoint, typed, which sends the endpoint its params, query and body in that order", async () => {
     const src = generateClient();
-    for (const id of Object.keys(ENDPOINTS)) assert.ok(src.includes(`transport.call("${id}"`), id);
+    const calls: { id: string; input: CallInput | undefined }[] = [];
+    const api = createApi({ call: async (id, input) => void calls.push({ id, input }), url: () => "" }) as unknown as Record<string, Record<string, (...a: unknown[]) => Promise<unknown>>>;
+    const signal = new AbortController().signal;
+    for (const [id, e] of Object.entries(ENDPOINTS)) {
+      const [group, name] = id.split(".");
+      assert.ok(src.includes(`    ${name}: (`) && src.includes(`Promise<ResponseOf<"${id}">>;`), `${id}: no typed method`);
+      const keys = (["params", "query", "body"] as const).filter((k) => (e as Record<string, unknown>)[k]);
+      await api[group][name](...keys.map((k) => ({ k })), { signal });
+      const sent = calls.at(-1)!;
+      assert.equal(sent.id, id);
+      assert.deepEqual(sent.input, { signal, ...Object.fromEntries(keys.map((k) => [k, { k }])) }, id);
+    }
+    assert.equal(calls.length, Object.keys(ENDPOINTS).length);
   });
 });
 

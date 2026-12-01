@@ -14,8 +14,13 @@ export type ReportSeverity = "normal" | "serious";
 export const CLUB_TARGET_TYPES = ["arena_note", "pair_name", "avatar", "gallery_photo"] as const;
 export type ClubTargetType = (typeof CLUB_TARGET_TYPES)[number];
 
-/** What a report can be about. `listing` and `question` are the Marketplace's; the last four are CLUB_TARGET_TYPES. */
-export const TARGET_TYPES = ["profile", "post", "comment", "listing", "question", ...CLUB_TARGET_TYPES] as const;
+/**
+ * What a report can be about. `listing`, `question` and `answer` are the
+ * Marketplace's; an `answer` is named by its question's id, and its author
+ * is the seller who wrote it (migration 0033). The last four are
+ * CLUB_TARGET_TYPES.
+ */
+export const TARGET_TYPES = ["profile", "post", "comment", "listing", "question", "answer", ...CLUB_TARGET_TYPES] as const;
 export type TargetType = (typeof TARGET_TYPES)[number];
 
 export function isClubTargetType(value: unknown): value is ClubTargetType {
@@ -35,6 +40,25 @@ export function isReportReason(value: unknown): value is ReportReason {
 
 export function severityOf(reason: ReportReason): ReportSeverity {
   return SERIOUS.includes(reason) ? "serious" : "normal";
+}
+
+/**
+ * Reports on a listing that go first in their queue, due in 12 hours like a
+ * serious one (Marketplace plan, Task 6): a prohibited item or a scam is
+ * money or safety at stake today. Their severity stays `normal` (so a
+ * player's listing stays in its club's queue); only the deadline and the
+ * order change. A report never hides a listing by itself.
+ */
+export const URGENT_LISTING_REASONS: readonly ReportReason[] = ["prohibited_item", "scam"];
+
+/** Whether a report about this kind of target, for this reason, goes first with the shorter deadline. */
+export function isUrgentReport(targetType: TargetType, reason: ReportReason): boolean {
+  return targetType === "listing" && URGENT_LISTING_REASONS.includes(reason);
+}
+
+/** How many hours a report has: a serious one, or an urgent one on a listing, 12; any other 24. */
+export function reportDueHours(targetType: TargetType, reason: ReportReason): number {
+  return severityOf(reason) === "serious" || isUrgentReport(targetType, reason) ? REPORT_DUE_HOURS.serious : REPORT_DUE_HOURS.normal;
 }
 
 /** When a report filed at `createdAt` must have been handled. */

@@ -45,9 +45,20 @@
 //   - Social: a match post for each side of each game (as
 //     lib/social/auto-posts.ts writes them), a rank-up, three text posts,
 //     comments and kudos;
+//   - the Marketplace (its module row on for this club; marker "market", added
+//     to a club seeded before it on the next --apply): five made-up members
+//     joined, a listing each ("Yonex Astrox 88D, 4U, restrung in October",
+//     "Court shoes, size 42, worn twice", a bag, shuttles, overgrips), the
+//     club's own listing with the Club badge, and a public question with the
+//     seller's answer. Dated from the day the Marketplace part was made; a
+//     listing lasts 30 days, so reseed (--remove --apply, then --apply) within
+//     about three weeks of a review. Photos are rows only: approved listing
+//     photos holding a flat drawing as a data: URL (no file anywhere; the app
+//     shows only https photos, so it shows its picture placeholder);
 //   - the demo account (--demo-email): a member of this club with an active
 //     quarterly membership, never signed in, and NOT in Social, so the
-//     reviewer goes through Join (18+ and the community rules) as anyone does.
+//     reviewer goes through Join (18+ and the community rules) as anyone does,
+//     and the same for the Marketplace (18+ and the Marketplace rules).
 //     If a reviewer deleted it (Settings → Delete account), the next --apply
 //     makes a new one with the same address; --remove takes away both.
 //
@@ -58,15 +69,18 @@
 // must be one the owner can read, and the owner gives App Review the code
 // another way (see the review notes). This script sends nothing either way.
 //
-// The deployment also needs SOCIAL_PILOT_TENANTS (lib/juniors/switch-rule.ts):
-// the script prints the value, the demo club's id added to the list it is
-// given.
+// The deployment also needs SOCIAL_PILOT_TENANTS and MARKET_PILOT_TENANTS
+// (lib/juniors/switch-rule.ts): the script prints the values, the demo club's
+// id added to the lists it is given.
 import { MODULES } from "@luvallplay/modules";
 import { isValidGameScore } from "@luvallplay/core/ranks";
 import { COMMUNITY_RULES_VERSION } from "@luvallplay/core/social";
 import { newPublicId } from "../../lib/social/public-id.ts";
 import { pilotClubs } from "../../lib/juniors/switch-rule.ts";
-import { Exit, addDays, at, canon, clubTables, insert, moduleRow, nzToday, onOrBefore, plusMinutes, printCounts, runOnCopy } from "./seed-five-foxes.mjs";
+import {
+  Exit, addDays, at, canon, clubTables, insert, marketCounts, marketListing, marketQuestion, marketplaceOn, moduleRow, nzToday, onOrBefore, plusMinutes, printCounts,
+  removeMarket, runOnCopy, writeMarketListing, writeMarketMember, writeMarketQuestion,
+} from "./seed-five-foxes.mjs";
 
 export const SLUG = "review-demo";
 export const DOMAIN = "review.example";
@@ -97,6 +111,35 @@ const TEXT_POSTS = [
 const RANK_UP = { who: 2, index: 2 };
 // post key, commenter, words
 const COMMENTS = [["text:0", 3, "See you Tuesday!"], ["text:4", 2, "Count me in."], ["match:2:posting", 4, "Great game, that last rally!"], ["match:2:posting", 5, "Rematch next week?"]];
+
+// The Marketplace. key, seller (a person above), title, description, price (cents), category, condition, town, photos (drawings), days before the market date.
+const LISTINGS = [
+  ["racquet", 2, "Yonex Astrox 88D, 4U, restrung in October", "Restrung at 24 lbs in October. A small chip on the top of the frame that doesn't affect play. Comes with a full-length cover.", 12000, "racquets", "good", "Wellington", ["racquet", "racquet2"], 5],
+  ["shoes", 5, "Court shoes, size 42, worn twice", "Bought the wrong size and only wore them twice, indoors. Non-marking soles, box included.", 6000, "shoes", "like_new", "Lower Hutt", ["shoes"], 3],
+  ["bag", 4, "Racquet bag, holds 6, black and red", "Two zip sections and a shoe pocket. Some wear on the strap.", 3500, "bags", "good", "Porirua", ["bag"], 8],
+  ["shuttles", 3, "Feather shuttles, 2 tubes, speed 77", "Two unopened tubes of 12. Bought too many for the season.", 4000, "balls_shuttles", "new", "Wellington", ["tube"], 2],
+  ["grips", 6, "Overgrips, pack of 10, mixed colours", "Ten overgrips, still in their wrappers. My racquet only needs one a month.", 1500, "strings_grips", "new", "Upper Hutt", ["grips"], 1],
+];
+/** The club's own listing (the Club badge), listed by the owner (person 0) for the club. */
+const CLUB_LISTING = ["club", 0, "Club tee, size M, never worn", "Our navy club tee, a spare from this year's order. Pay the club at the hall and collect it on a club night.", 2500, "clothing", "new", "Wellington", ["shirt"], 4];
+// listing, asker, question, answer, days before the market date (asked; answered a day later).
+const QUESTION = ["racquet", 3, "Is the grip original, or has it been replaced?", "The original grip, with an overgrip on top. Happy to put a fresh overgrip on for you.", 4];
+const spec = ([key, seller, title, description, priceMinor, category, condition, city, photos, daysAgo]) => ({ key, seller, title, description, priceMinor, category, condition, city, photos, daysAgo });
+
+/** The Marketplace part, from the day it is first made (marker.market.anchor). Everything passes the app's own checks, or this throws. */
+export function buildMarketPlan(anchor) {
+  const listings = LISTINGS.map((l) => marketListing(spec(l), "NZD", ["badminton"]));
+  const club = marketListing(spec(CLUB_LISTING), "NZD", ["badminton"]);
+  const [listing, asker, body, answer, daysAgo] = QUESTION;
+  const question = { listing, asker, ...marketQuestion(body, answer), askedAt: at(addDays(anchor, -daysAgo), "20:40"), answeredAt: at(addDays(anchor, -daysAgo + 1), "07:55") };
+  const members = [...new Set([...listings.map((l) => l.seller), asker])].sort((a, b) => a - b);
+  return { anchor, listings, club, question, members };
+}
+
+function marketPlanCounts(m) {
+  const photos = [...m.listings, m.club].reduce((n, l) => n + l.photos.length, 0);
+  return { market_members: m.members.length, market_listings: m.listings.length + 1, market_listing_photos: photos, player_photos: photos, market_questions: 1, market_notices: 1 };
+}
 
 const emailOf = (i) => `${PEOPLE[i][0]}.${PEOPLE[i][1]}`.toLowerCase() + `@${DOMAIN}`;
 
@@ -241,12 +284,31 @@ async function writeClub(c, plan) {
   return T;
 }
 
+/** The demo club's Marketplace: its made-up members join, list, ask and answer; the owner lists for the club. */
+async function writeDemoMarket(c, T, m) {
+  const { rows } = await c.query(`SELECT id, email FROM players WHERE email = ANY($1)`, [PEOPLE.map((_, i) => emailOf(i))]);
+  const ids = new Map(rows.map((r) => [r.email, r.id]));
+  const idOf = (i) => {
+    if (!ids.has(emailOf(i))) throw new Exit(1, `${emailOf(i)} is missing from the demo club: run --remove --apply, then --apply.`);
+    return ids.get(emailOf(i));
+  };
+  await marketplaceOn(c, T);
+  const name = (i) => `${PEOPLE[i][0]} ${PEOPLE[i][1][0]}`;
+  for (const i of m.members) await writeMarketMember(c, idOf(i), name(i), at(addDays(m.anchor, -20 + i), "20:05"));
+  const listingId = new Map();
+  for (const l of m.listings) listingId.set(l.key, await writeMarketListing(c, { sellerId: idOf(l.seller), clubId: T, listing: l, anchor: m.anchor, photoKey: SLUG }));
+  await writeMarketListing(c, { sellerId: idOf(m.club.seller), clubId: T, clubListing: true, listing: m.club, anchor: m.anchor, photoKey: SLUG });
+  await writeMarketQuestion(c, { listingId: listingId.get(m.question.listing), askerId: idOf(m.question.asker), q: m.question });
+}
+
 // ---------------------------------------------------------------------------
 // Counting and removing (everything found through the marker)
 // ---------------------------------------------------------------------------
 
 /** The made-up members and every demo account this seed made (a reviewer may have deleted one; its row stays, renamed). */
 const seededPlayers = (demoIds) => `SELECT id FROM players WHERE email LIKE '%@${DOMAIN}' OR id = ANY('{${demoIds.map(Number).join(",")}}'::int[])`;
+/** The demo club's listings, and any the seeded people (the demo account included) made anywhere. `$1` is the club. */
+const seededListings = (P) => `SELECT id FROM market_listings WHERE club_id = $1 OR seller_player_id IN (${P})`;
 
 async function counts(c, T, demoIds) {
   const out = { tenants: 1 };
@@ -263,6 +325,7 @@ async function counts(c, T, demoIds) {
   out.social_kudos = await one(`SELECT count(*) FROM social_kudos WHERE player_id IN (${P}) OR post_id IN (SELECT id FROM social_posts WHERE club_id = $1)`);
   out.user_blocks = await one(`SELECT count(*) FROM user_blocks WHERE (blocker_id IN (${P}) OR blocked_id IN (${P})) AND $1::int IS NOT NULL`);
   out.content_reports = await one(`SELECT count(*) FROM content_reports WHERE club_id = $1 OR reporter_id IN (${P})`);
+  Object.assign(out, await marketCounts(c, seededListings(P), P, [T]));
   return out;
 }
 
@@ -294,6 +357,8 @@ async function remove(c, apply) {
   printCounts(`${apply ? "Removing" : "DRY RUN: would remove"} (club ${T}, ${CLUB_NAME}):`, await counts(c, T, demoIds));
   if (!apply) return;
   await c.query(`DELETE FROM content_reports WHERE club_id = $1 OR reporter_id IN (${P})`, [T]);
+  // The Marketplace before the club's own tables: listings hold their photos (RESTRICT).
+  await removeMarket(c, seededListings(P), P, [T]);
   for (const t of await clubTables(c)) await c.query(`DELETE FROM ${t} WHERE tenant_id = $1`, [T]);
   await c.query(`DELETE FROM social_club_bans WHERE club_id = $1 OR player_id IN (${P}) OR created_by IN (${P})`, [T]);
   await c.query(`DELETE FROM social_posts WHERE club_id = $1`, [T]);
@@ -313,7 +378,7 @@ async function remove(c, apply) {
     throw e;
   });
   await c.query(`DELETE FROM tenants WHERE id = $1`, [T]);
-  console.log(`Removed. Take ${T} out of SOCIAL_PILOT_TENANTS on the deployment.`);
+  console.log(`Removed. Take ${T} out of SOCIAL_PILOT_TENANTS and MARKET_PILOT_TENANTS on the deployment.`);
 }
 
 // ---------------------------------------------------------------------------
@@ -345,6 +410,7 @@ async function seed(c, o) {
   const marker = found?.marker ? structuredClone(found.marker) : { script: "seed-review-demo", version: 1, anchor: nzToday(), demoEmail: o.demoEmail ?? DEFAULT_DEMO_EMAIL, demoIds: [] };
   if (o.demoEmail && o.demoEmail !== marker.demoEmail) throw new Exit(1, `The demo club is already seeded with the demo account ${marker.demoEmail}. Run --remove --apply first to change it.`);
   const plan = buildPlan(marker.anchor, marker.demoEmail);
+  const market = buildMarketPlan(marker.market?.anchor ?? nzToday());
   let T = found?.tenantId ?? null;
 
   if (!T) {
@@ -357,10 +423,19 @@ async function seed(c, o) {
   const liveDemo = demoNow && !demoNow.deleted_at ? demoNow.id : null;
 
   if (T) console.log(`The review demo club is already seeded (club ${T}, counted from ${marker.anchor}): its content is left as it is.`);
-  else if (!o.apply) printCounts(`DRY RUN: would make ${CLUB_NAME} (counted from ${marker.anchor}):`, planCounts(plan));
+  else if (!o.apply) printCounts(`DRY RUN: would make ${CLUB_NAME} (counted from ${marker.anchor}):`, { ...planCounts(plan), ...marketPlanCounts(market) });
   else {
     T = await writeClub(c, plan);
     console.log(`Made ${CLUB_NAME}: club ${T}.`);
+  }
+  // The Marketplace part, once (a club seeded before it gets it now).
+  if (T && !marker.market) {
+    if (!o.apply) printCounts(`DRY RUN: would add the demo club's Marketplace (dated from ${market.anchor}):`, marketPlanCounts(market));
+    else {
+      await writeDemoMarket(c, T, market);
+      marker.market = { anchor: market.anchor };
+      console.log(`The demo club's Marketplace: ${market.listings.length + 1} listings, dated from ${market.anchor} (they last 30 days).`);
+    }
   }
   if (liveDemo) console.log(`Demo account: ${marker.demoEmail} (account ${liveDemo}).`);
   else if (!o.apply) console.log(`Demo account: would make ${marker.demoEmail}${marker.demoIds.length ? " again (a reviewer deleted the last one)" : ""}.`);
@@ -380,8 +455,12 @@ async function seed(c, o) {
   const pilot = pilotClubs(process.env.SOCIAL_PILOT_TENANTS);
   if (T) pilot.add(T);
   const ids = [...pilot].sort((a, b) => a - b).join(",");
+  const marketPilot = pilotClubs(process.env.MARKET_PILOT_TENANTS);
+  if (T) marketPilot.add(T);
+  const marketIds = [...marketPilot].sort((a, b) => a - b).join(",");
   console.log(`\nThe deployment the review build talks to also needs (then redeploy):\n  SOCIAL_PILOT_TENANTS=${T ? ids : `${ids ? `${ids},` : ""}<the demo club's id>`}`);
-  console.log(`The reviewer signs in with ${marker.demoEmail} and the emailed code (docs/plans/store/social-review-notes.md).`);
+  console.log(`  MARKET_PILOT_TENANTS=${T ? marketIds : `${marketIds ? `${marketIds},` : ""}<the demo club's id>`}`);
+  console.log(`The reviewer signs in with ${marker.demoEmail} and the emailed code (docs/plans/store/social-review-notes.md, marketplace-review-notes.md).`);
   console.log("Nothing was sent: no email, text or notification, and nothing queued.");
 }
 

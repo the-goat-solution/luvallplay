@@ -254,7 +254,7 @@ body:has([data-stage][data-theme="light"]) { background: var(--stage-deep); }
 .stage .tag-quiet { background: transparent; box-shadow: none; border: 1px solid var(--stage-edge); color: var(--ink-muted); }
 .stage .note { color: var(--ink); padding: 0.5rem 0.75rem; border-radius: var(--radius-sm); background: var(--stage-wash); font-weight: 600; }
 .fight-foot { display: flex; justify-content: flex-end; }
-.stage .button-accent { box-shadow: 0 0.25rem 0 var(--flood-shadow); font-family: var(--font-display); font-size: var(--text-lg); font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; }
+.stage .button-accent { box-shadow: 0 0.1875rem 0 var(--flood-shadow); font-family: var(--font-display); font-size: var(--text-md); font-weight: 800; letter-spacing: 0.03em; text-transform: uppercase; }
 .empty-court { text-align: center; padding-block: 1.5rem; }
 
 /* Live now: the LIVE badge in the middle, the ball's arc over the court. */

@@ -7,6 +7,8 @@ Drafts for Play Console, for the **internal testing** step and the store-and-pol
 | [`listing-en-AU.md`](./listing-en-AU.md) | Default listing, English (Australia) | Grow → Store presence → Main store listing |
 | [`listing-vi.md`](./listing-vi.md) | Vietnamese translation | Same page, add the language |
 | [`data-safety.md`](./data-safety.md) | Data safety form answers | Policy and programs → App content → Data safety |
+| [`app-privacy-apple.md`](./app-privacy-apple.md) | App Store "App Privacy" answers (Apple) | App Store Connect → the app → App Privacy |
+| [`data-map.json`](./data-map.json) | Every personal data field, traced to its code: the source for both forms, the iOS privacy manifest and the privacy policy | Not submitted |
 | [`content-rating.md`](./content-rating.md) | IARC questionnaire answers and target audience | App content → Content rating / Target audience |
 
 **Rules these drafts follow**

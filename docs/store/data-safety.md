@@ -1,6 +1,8 @@
 # Data safety form: draft answers
 
-For Play Console → App content → Data safety. Answers describe the Android app **as built on 26 Nov 2026** (`com.luvallplay.app`, permissions: `INTERNET`, `CAMERA` (Vision live-camera mode; camera hardware is optional), plus the push-notification permission the plugin adds). The form must match what the app really collects (§4.5.1 step 5): re-check every row against the app and the server before submitting, and again whenever a feature ships.
+For Play Console → App content → Data safety. Answers describe the **1.0 store build** (`com.luvallplay.app`; permissions `INTERNET`, `CAMERA` for Vision's live camera and the profile photo (camera hardware optional), and the push-notification permission the plugin adds), with Social on for the pilot club and Sentry crash reports added in the same release.
+
+**Source of truth:** [`data-map.json`](./data-map.json), which traces every field to the code that stores it (checked 1 Dec 2026 against the code at `feb89f7`). This sheet, Apple's [`app-privacy-apple.md`](./app-privacy-apple.md), the iOS privacy manifest and the privacy policy all follow it. Re-check before submitting, and again whenever a feature ships. Social's own detail is in [`../plans/store/data-safety.md`](../plans/store/data-safety.md); its rows are folded in below, so the two are submitted as one form.
 
 ## Overview questions
 
@@ -8,36 +10,42 @@ For Play Console → App content → Data safety. Answers describe the Android a
 |---|---|
 | Does the app collect or share any of the required user data types? | **Yes** |
 | Is all of the user data collected by the app encrypted in transit? | **Yes** (HTTPS only) |
-| Do you provide a way for users to request that their data be deleted? | **Yes**: in the app (Settings → delete account) **and** on a public web page. **OWNER CHECK:** the web page must be live; paste its URL in "Delete account URL". |
-| Does the app follow the Families policy? | **No** for now (target audience 18+, see `content-rating.md`). Revisit when Juniors is switched on. |
+| Do you provide a way for users to request that their data be deleted? | **Yes**: in the app (**My profile → Settings → Your data → Delete my account**) **and** on a public web page. **OWNER CHECK:** the web page (store plan Task 2.2) must be live; paste its URL in "Delete account URL". |
+| Does the app follow the Families policy? | **No** (18+ only; Mature 17+ rating, `docs/plans/store/age-rating.md`). Revisit when Juniors is switched on. |
 | Independent security review | No |
 
 ## Data types
 
-"Shared" below follows Google's definition: **not** counting a service provider processing on our behalf (Stripe for payments, Firebase for push, hosting and database providers), which Google exempts. Nothing is sold, and nothing is used for advertising or analytics across apps.
+"Shared" follows Google's definition: a service provider processing on our behalf (hosting, database, Stripe, Firebase, the email sender, Google Cloud Vision, Sentry) is **not** sharing. Nothing is sold, and nothing is used for advertising or for analytics across apps. Third-party code inside the app counts as the app collecting: that is why card details are declared (Stripe's form runs in the app).
 
-| Category → type | Collected | Shared | Required or optional | Why (purposes) |
-|---|---|---|---|---|
-| **Personal info → Name** | Yes | No | Required | App functionality, account management |
-| **Personal info → Email address** | Yes | No | Required | App functionality (sign-in code, receipts, club messages), account management |
-| **Personal info → Phone number** | Yes | No | Optional | App functionality, account management, club contact |
-| **Personal info → User IDs** (account id) | Yes | No | Required | App functionality, account management |
-| **Personal info → Other** (date of birth, if the club asks) | **OWNER CHECK**: answer Yes only if the player profile stores it; the Juniors design does | No | Optional | App functionality |
-| **Financial info → Purchase history** (memberships, session fees, orders) | Yes | No | Required to buy | App functionality |
-| **Financial info → Payment info** (card number etc.) | **No**: card details go to Stripe's secure form and never reach our servers | n/a | n/a | n/a |
-| **Photos and videos → Photos** (profile photo, club gallery) | Yes | No | Optional | App functionality |
-| **Photos and videos → Videos** | **No**: the Vision tracker analyses the live camera (`CAMERA` permission, asked when you start live mode) or a chosen video **on the phone**; the vision code makes no network calls, so frames and video are not uploaded or stored | n/a | n/a | n/a |
-| **Audio → Voice or sound recordings** | **No** (the tracker doesn't send audio anywhere) | n/a | n/a | n/a |
-| **Messages → Other in-app messages** (club inbox, challenges) | Yes | No | Required to use messaging | App functionality |
-| **App activity → App interactions** (bookings, challenges, match results, points) | Yes | No | Required | App functionality |
-| **App activity → Other user-generated content** (match statistics saved from Vision) | Yes | No | Optional | App functionality |
-| **Device or other IDs** (push device address) | Yes, **only if the person turns notifications on** | No | Optional | App functionality (notifications) |
-| **App info and performance → Crash logs, Diagnostics** | **OWNER CHECK:** No today (no crash reporter is in the app). Plan §4.5 adds Sentry: answer **Yes** (not shared, purpose "Analytics"/"App functionality") in the same release that adds it. | | | |
-| **Location** (approximate or precise) | **No** (the app has no location permission) | n/a | n/a | n/a |
-| **Contacts, calendar, health, web history, files** | No | n/a | n/a | n/a |
+| Category → type | Collected | Shared | Required or optional | Purposes | What it is (data-map rows) |
+|---|---|---|---|---|---|
+| **Personal info → Name** | Yes | No | Required | App functionality, Account management | First and last name; display name; the Social display name (`account.name`, `social.profile`) |
+| **Personal info → Email address** | Yes | No | Required | App functionality, Account management, **Fraud prevention, security, and compliance** | Sign-in codes, receipts, club messages; keyed fingerprints of it for suspensions; sign-in rate limits (`account.email`) |
+| **Personal info → User IDs** | Yes | No | Required | App functionality, Account management, **Fraud prevention, security, and compliance** | Account id; the Social profile's random public id; ids on reports and moderation records (`account.ids`) |
+| **Personal info → Phone number** | Yes | No | Optional | App functionality, Account management, **Fraud prevention, security, and compliance** | Sign-in by text, club contact, a booking's contact number; keyed fingerprints for suspensions; texting limits. Stored plain and, while the plain column is phased out, sealed too (`account.phone`, `club.bookings`) |
+| **Personal info → Other info** | Yes | No | Optional (only to join Social) | App functionality | The "I'm 18 or older" confirmation and the community-rules version, each with a time. Not a birth date. Declared the same way on Apple, as Other Data Types (`social.profile`) |
+| **Financial info → User payment info** | Yes | No | Optional | App functionality, **Fraud prevention, security, and compliance** | Card details typed into Stripe's payment form inside the app, and the device signals Stripe uses against fraud. They go to Stripe, never to our server (`club.card-details`) |
+| **Financial info → Purchase history** | Yes | No | Optional | App functionality | Memberships, session fees, shop orders (`club.membership`, `club.bookings`, `club.shop`) |
+| **Photos and videos → Photos** | Yes | No | Optional | App functionality | Profile picture, club gallery, photos attached to posts. Gallery and feed photos get an automated image check only when `GOOGLE_VISION_ENABLED=1`; profile pictures are never checked (`profile.photo`, `photos.gallery`, `social.post-photo`) |
+| **Photos and videos → Videos** | **No** | | | | Vision analyses the live camera or a chosen video **on the phone**; no frame or video is uploaded |
+| **Audio** | **No** | | | | |
+| **Messages → Other in-app messages** | Yes | No | Optional | App functionality | The club inbox (`club.inbox`). Social has no private messages |
+| **App activity → App interactions** | Yes | No | Required | App functionality | Bookings, attendance, Arena challenges and results, follows, kudos, blocks, and a few app events kept with the account (`club.attendance`, `club.arena`, `social.content`, `moderation.blocks-and-bans`, `account.app-events`) |
+| **App activity → Other user-generated content** | Yes | No | Optional | App functionality | Social posts, comments, bio and reports; match statistics saved from Vision; the optional "help train the AI" numbers and labelling set (`social.content`, `moderation.reports`, `vision.match-stats`, `vision.training`) |
+| **Device or other IDs** | Yes | No | Optional | App functionality | The push address, only if the person turns notifications on (`account.push-device`) |
+| **App info and performance → Crash logs** | Yes | No | Required | App functionality | Sentry crash reports, scrubbed of email, phone, tokens and cookies (`diagnostics.crash`). **OWNER CHECK:** Sentry is in the build (store plan W4) before submitting |
+| **App info and performance → Diagnostics** | Yes | No | Required | App functionality | The same Sentry reports: device model, system and app version. Apple: Crash Data and Other Diagnostic Data, not linked |
+| **Location** (approximate or precise) | **No** | | | | No location permission |
+| **Health and fitness** | **No** | | | | Not in the store apps. Juniors keeps a child's medical note (encrypted) on club websites that turn it on; it is hidden in 1.0 |
+| **Contacts, calendar, web history, files and docs** | **No** | | | | |
 
 ## Notes for the form
 
-- Optional "Help train the AI" sharing in the Vision tracker sends **the AI's learned numbers only, never video** (the in-app wording). If the numbers can't identify a person, no row is needed; **OWNER CHECK** with whoever built it before answering.
+- **Clubs and "Shared: No".** A club's admins see members' details to run the club (name, contact, membership, bookings, payments, attendance). We answer "not shared" because the person chooses to join that club and gives the details to it (a user-initiated transfer), and because the club is the customer for whom Luvallplay provides the service. This rests on the **[[OWNER]]** decision on how responsibility is split between Luvallplay and each club (the privacy policy's "Luvallplay and your club"). If counsel says the club is an independent third party, change these rows to Shared: Yes, purpose App functionality.
+- **Fraud prevention.** Email, phone and user ids are used for keyed suspension fingerprints (`player_suspensions`), sign-in and texting limits (`auth_codes`, `sms_sends`, `rate_limits`) and report handling. Card details are used by Stripe against fraud.
+- **Stripe's guidance** on what its code collects: [stripe-ios PRIVACY.md](https://github.com/stripe/stripe-ios/blob/master/PRIVACY.md) (payment info for app functionality; device characteristics and interactions to prevent fraud), and [Stripe Mobile SDK Privacy Details](https://support.stripe.com/questions/stripe-mobile-sdk-privacy-details) and the [Stripe Android SDK's Play SDK Index page](https://play.google.com/sdks/details/com-stripe-stripe-android) (both found by search; they could not be opened from the session that wrote this sheet: **OWNER CHECK** them before submitting). The app uses Stripe.js and Elements in the WebView, not Stripe's native SDK, so Stripe's SDK tables are guidance, not an exact match.
+- **"Help train the AI"** in Vision sends the tracker's learned numbers, never video, and they are stored with the account id (`wv_updates.player_id`). So they are declared above as user-generated content, optional.
+- **Deletion, exactly as the code does it today** (the full list with reasons is `accountDeletion` in the data map and "Downloading or deleting your data" in the privacy policy). Deleted or emptied: the account row's email (replaced), names, display name, phone (both copies); the profile picture; sessions; push addresses; the Sign in with Apple link; all Social data; active Arena pairs and open challenges; the reporter and details on reports filed. **Kept:** the account row with its id, language, mini-game name and Stripe customer id; payment records with name, email and phone; the customer at Stripe; attendance, absences and casual-play records with the email; round-robin results, Arena history, match statistics and inbox messages; gallery photos (hidden, rows and public files kept); sign-in code records with the email; app events, notification choices, Vision training data, connected-app keys; hashed texting records; cancellation reasons and staff records; moderation records and suspension fingerprints; child-safety evidence; 6 hours of database history. A later unit widens deletion; update this note then.
 - The session token lives in the Android Keystore; backups are off (`allowBackup="false"`), so nothing is restored on another phone.
-- The privacy policy (luvallplay.com) must say the same as this table. **OWNER CHECK:** read it against this sheet.
+- The privacy policy (drafted under store plan Task 2.1 in `apps/site/content/legal/drafts/`, awaiting the owner's approval) says the same as this table. **OWNER CHECK:** it is published at `luvallplay.com/privacy` before submitting.

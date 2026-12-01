@@ -243,6 +243,15 @@ Then run `zizi-skills:adversarial-review` on the merged diff.
 
 ## W4 — Crash reporting and monitoring (automated after the owner creates the Sentry org)
 
+### Task 4.0: Create Sentry (owner, about 5 minutes, through Vercel)
+
+Vercel's Sentry integration creates the Sentry organisation and puts its settings into the Vercel projects, so no keys are copied by hand:
+
+1. Vercel dashboard → team → **Integrations → Browse Marketplace → Sentry → Install**.
+2. Choose **Create a new Sentry account** (or link an existing one). Pick the free Developer plan. Data region **US** unless you prefer EU; the region can't be changed later.
+3. Connect projects **luvallplay** (web, admin, API) and **luvallplay-app** (players' app). Vercel adds `SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_DSN`, `SENTRY_ORG`, `SENTRY_PROJECT` and `SENTRY_AUTH_TOKEN` to them.
+4. In Sentry → Settings → **Auth Tokens → Create organisation token**, and add it as GitHub secret `SENTRY_AUTH_TOKEN`. The native release workflows need it to upload source maps. Tell Claude when it's done; Claude reads the variable *names* through Vercel to confirm.
+
 ### Task 4.1: Sentry on web, app and native
 
 - `apps/web`: `@sentry/nextjs`, `instrumentation.ts` `onRequestError`, and `app/global-error.tsx`. Scrub PII with `beforeSend` (drop email, phone, token, `Authorization` header and cookies).
@@ -369,23 +378,21 @@ Three Wolves is already tenant #1 (theme, terms "Wolf Points"/"Wolf Vision", 42 
 
 Start today, in parallel. Each is short; the ones marked ★ block submission.
 
-**Accounts and money**
-- ★ Vercel **Pro** under the company. Hobby forbids commercial use.
-- ★ Neon **paid** plan (7-day restore history).
-- A Sentry organisation; invite the GitHub app.
+**Accounts and money** (status 1 Dec)
+- ✅ Vercel **Pro** is purchased. Check that the team "Timba Le's projects" shows Pro; renaming it to the company can wait.
+- **Neon stays on the Free plan** (owner, 1 Dec). The 6-hour restore window and the 10-branch limit are covered by W11 (regular clean-up, nightly encrypted backups, a monthly restore drill).
+- Sentry: the owner installs it through Vercel (steps in W4 Task 4.0); Claude does the rest.
 - Confirm the Apple Developer account is an **organisation** account (the seller name shows on the store) and that the D-U-N-S number is on it.
-- Paid GitHub plan, so CI can be **required** on `main` (C3).
+- Paid GitHub plan, so CI can be **required** on `main` (C3). Not blocking.
 
 **Secrets and settings** (exact steps in `apps/native/README.md`, `docs/SETUP-push.md`, `docs/SETUP-apple-signin.md`, `docs/plans/store/review-signin.md`)
 - Push and Firebase:
-  - ★ Firebase: the iOS app plus `GOOGLE_SERVICE_INFO_PLIST` secret, the APNs `.p8` uploaded to Firebase, and `GOOGLE_SERVICES_JSON`;
-  - Vercel `PUSH_KEKS` and `FCM_SERVICE_ACCOUNT`.
+  - Firebase: the owner believes the iOS app, `GOOGLE_SERVICE_INFO_PLIST` and the APNs key are done. `PUSH_KEKS` and `FCM_SERVICE_ACCOUNT` are set in Vercel (seen 1 Dec). **Proof:** the first `ios-release` run after #295 merges must log that it found `GoogleService-Info.plist`, and a TestFlight build must receive a test push.
 - Sign in with Apple:
-  - ★ the App ID capability, the `.p8` key, the email relay domain;
-  - the 5 Vercel variables;
-  - OK to merge #273.
-- ★ Review sign-in: create the `appreview@` mailbox, pick the 6-digit code, and set `REVIEW_SIGNIN_EMAIL` and `REVIEW_SIGNIN_CODE_SHA256` in Vercel Production. Put the code only in App Store Connect and Play Console.
-- ★ Support email address (the `SUPPORT_EMAIL` setting) and who answers it.
+  - The owner has the key and the `.p8` (1 Dec). `APPLE_SIGNIN_CLIENT_IDS` and `APPLE_TEAM_ID` are set in Vercel. ★ Check that `APPLE_SIGNIN_KEY_ID`, `APPLE_SIGNIN_PRIVATE_KEY` and `APPLE_TOKEN_KEKS` are set too (`docs/SETUP-apple-signin.md`), and that the email relay domain is registered for `luvallplay.com`;
+  - OK to merge #273 (`player_identities` already ran on production).
+- ★ Review sign-in. **No mailbox is needed:** the server sends no email to the review address (`docs/plans/store/review-signin.md`), so `appreview@luvallplay.com` works before any mailbox exists, because only we control the domain. The owner generates the 6-digit code on their own machine and sets `REVIEW_SIGNIN_EMAIL` and `REVIEW_SIGNIN_CODE_SHA256` in Vercel Production. The code goes only into the store consoles and the password manager. Add the account to Three Wolves as an ordinary member (the committee has agreed).
+- ✅ Support email: **hello@luvallplay.com** (used in W2 pages, store listings and the app's About group).
 - Turnstile: add the app hostnames to the site key.
 
 **Decisions and approvals**
@@ -397,8 +404,8 @@ Start today, in parallel. Each is short; the ones marked ★ block submission.
   - the report-targets migration (W1.6);
   - PII reads switch (W3.7);
   - `PLAYER_APP_URL` (cutover).
-- Three Wolves committee: OK for the review account in the club (D2), for Social being switched on, beta invites, and the use of the club's look and photos in screenshots; plus the gate 3 answers (font licence, art, photos, footage).
-- ★ Paste the store forms (Data safety, App Privacy, age rating, content rating, target audience) from the prepared docs. **You attest them**, so read them.
+- ✅ Three Wolves committee: has agreed (1 Dec) to the review account in the club, Social being switched on, beta invites, and the club's look and photos in screenshots. Still to record for gate 3: the font licence, art ownership and footage consent answers.
+- ★ Paste the store forms (Data safety, App Privacy, age rating, content rating, target audience) from the prepared docs. **You attest them**, so read them. The owner does this later, in the submission week (8–11 Dec).
 - ★ Final go/no-go for each store.
 - ★ W10 items 10.1–10.3, 10.6, 10.9 (Social).
 - By early March 2027: approve RevenueCat (Vision passes) for 1.1, live before 31 Mar.
@@ -418,8 +425,8 @@ Social is merged and runs hidden (#284; migrations 0022–0027 are on production
 
 | Task | What | Who |
 |---|---|---|
-| 10.1 | ★ Name the **child-safety lead** and a **backup**. Put their sign-in emails in `PLATFORM_MODERATOR_EMAILS`, and fill in `docs/plans/store/child-safety-process.md:11-12,100-108` | Owner |
-| 10.2 | ★ `SAFETY_CONTACT_EMAIL`: one mailbox read by a person, including at weekends. ★ `MODERATION_KEKS` set in Vercel Production (without it no evidence copy is kept; System check shows red) | Owner sets them; Claude verifies on the System check page |
+| 10.1 | ★ Name the **child-safety lead** and a **backup** (the people who read safety@luvallplay.com). `PLATFORM_MODERATOR_EMAILS` is already set in Vercel; check that it holds both. Fill in `docs/plans/store/child-safety-process.md:11-12,100-108` | Owner names them; Claude writes them in |
+| 10.2 | ✅ `SAFETY_CONTACT_EMAIL` = **safety@luvallplay.com** (owner, 1 Dec); it is set in Vercel. `MODERATION_KEKS` is set. Claude checks both are green on the System check page | Claude verifies |
 | 10.3 | ★ Publish the response times (24 h, and 12 h for serious reports) on `/safety/child-safety` and in the review notes, only once 10.1 is filled in | Owner OK; Claude edits `apps/site` |
 | 10.4 | ★ Community rules: Claude finalises `docs/plans/store/counsel-brief-community-rules.md` into the in-app rules (en, vi). The owner approves under D4; counsel reviews in January. Update the stale "Social isn't merged" line (`:3`) | Claude drafts, owner approves |
 | 10.5 | Switch-on rehearsal on `tw-test.luvallplay.com`: put Three Wolves' tenant id in `SOCIAL_PILOT_TENANTS`, enable the club's social module row, run journeys APP65/APP70, and check the moderation queues in Admin → Moderation and `/admin/platform/moderation` | Claude |
@@ -431,9 +438,26 @@ Social is merged and runs hidden (#284; migrations 0022–0027 are on production
 
 ---
 
+## W11 — Staying on Neon Free: regular clean-up and backups (automated)
+
+The Free plan gives a 6-hour restore window, 10 branches and a small storage quota. The work below makes those limits safe.
+
+| Task | What | Files |
+|---|---|---|
+| 11.1 | **Branch clean-up.** A weekly GitHub Action lists Neon branches through the Neon API and deletes branches matching `rehearsal-*`, `restore-*`, `copy-*` and `ci-*` that are older than 7 days. It never touches `main`, `tw-test` or any branch with `keep` in its name. Dry run on pull requests; the report goes to the job summary | `.github/workflows/neon-housekeeping.yml`, `scripts/neon/branches.mjs` (dry run by default, `--apply`), tests `scripts/neon/branches.test.mjs`. Secret `NEON_API_KEY` (owner, once) |
+| 11.2 | **Storage watch.** The same job reports the project's size and fails (an email from GitHub) at 80% of the Free quota, and lists the 10 biggest tables | Same script, `--usage` |
+| 11.3 | **Data clean-up in the database.** A daily cron deletes expired sessions, used or expired sign-in codes, `rate_limits` rows older than 2 days, processed Stripe event ids older than 90 days and old shadow-log rows. Each rule is one SQL statement, reviewed, with a dry-run count shown on the System check page | `apps/web/app/api/cron/housekeeping/route.ts`, `apps/web/lib/housekeeping.ts`, `vercel.json` cron, tests `apps/web/tests/housekeeping.test.ts`. Retention periods follow the privacy policy (W2.1) |
+| 11.4 | **Nightly encrypted backup.** `pg_dump` is encrypted with `age` to the owner's public key (the private key stays offline with the owner) and stored in a private Vercel Blob store, keeping 30 days. This makes up for the 6-hour restore window | `.github/workflows/db-backup.yml`, `scripts/db/backup.mjs`. Secrets: `BACKUP_DATABASE_URL` (a read-only role), `BACKUP_AGE_RECIPIENT`, `BLOB_READ_WRITE_TOKEN` |
+| 11.5 | **Monthly restore drill.** Restore the newest backup into a temporary Neon branch, run `verify.mjs` and the data guard, then delete the branch. The result goes into `docs/rehearsals/` | `scripts/db/restore-drill.mjs` |
+| 11.6 | **Before every migration:** a `restore-<migration>` branch, deleted by 11.1 after 7 quiet days | Added to the data-change protocol in `docs/plans/phase-3-runbook.md` |
+
+The owner gives one OK for the clean-up rules (what is deleted and when), then they run unattended.
+
+---
+
 ## Execution model (what runs without you)
 
-- **Parallel agents:** W1, W2-drafts, W3, W4, W5, W7, W8 and the W10 rehearsal run as separate worktree branches (`superpowers:dispatching-parallel-agents`). Each task goes through `superpowers:test-driven-development`, gets one PR, and is reviewed by a fresh reviewer (`superpowers:requesting-code-review` / `code-review`) before merge.
+- **Parallel agents:** W1, W2-drafts, W3, W4, W5, W7, W8, W11 and the W10 rehearsal run as separate worktree branches (`superpowers:dispatching-parallel-agents`). Each task goes through `superpowers:test-driven-development`, gets one PR, and is reviewed by a fresh reviewer (`superpowers:requesting-code-review` / `code-review`) before merge.
 - **Waits on you:** a PR touching a migration, a production setting, legal copy or a store form waits for your OK. Everything else merges on green CI plus review.
 - **Daily summary:** a status message once a day (`zizi-skills:status-update`) with the merged PRs, what is waiting on you (only ★ items first), and the TestFlight/Play build numbers.
 - **Monitoring:** once submitted, subscribe to the PRs and watch the review status. On a rejection, `zizi-skills:app-store` maps the guideline cited to a fix, a new build, and a reply in Resolution Center (drafted for you to send).

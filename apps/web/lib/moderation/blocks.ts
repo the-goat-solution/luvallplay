@@ -4,17 +4,33 @@
 // comments, and neither can follow the other. Blocking removes any follow
 // between the two, in the same statement as the block.
 //
-// People are named here by their PUBLIC id (social_profiles.public_id), never
-// by account id, and a list of blocked people shows display names. A block
-// can only be put on someone the blocker can see, or who has interacted with
-// them (follows them, or commented on or gave kudos to one of their posts).
+// People are named here by a PUBLIC id, never by account id: a Social one
+// (social_profiles.public_id) or a Marketplace one (market_members.public_id),
+// both 12 letters and digits; either names the same account, and a block is
+// the account's, so it applies in both. A list of blocked people shows
+// display names. A block can only be put on someone the blocker can reach:
+// - by a Social id: someone whose profile they can see, or who has
+//   interacted with them (follows them, or commented on or gave kudos to one
+//   of their posts);
+// - by a Marketplace id: someone who shares a club with the Marketplace on
+//   with them (the club's row, through market_clubs_of, AND this deployment's
+//   switch), or who has interacted with them (a commitment or a question on
+//   one of the blocker's listings, or the blocker on one of theirs).
 // Anyone else answers `not_found`, exactly as an id nobody has: blocking
-// can't be used to find out whether a hidden profile exists.
+// can't be used to find out whether a hidden profile or member exists.
+//
+// The list never links the two identities: a block records which public id
+// it was made with (user_blocks.blocked_via, 0035), and the list shows the
+// person by that identity only. A person without Social never gets a Social
+// id or name back, and a block made from the Marketplace is listed by the
+// market id and name, even when the blocker can also reach that person's
+// Social profile.
 //
 // Takes a small `Db`, like lib/juniors/family.ts, so tests and scripts share it.
 import { err, ok, type Result } from "./result.ts";
 import { isPublicId } from "../social/public-id.ts";
 import { profileVisibleSql, socialClubsParam } from "../social/visible.ts";
+import { pilotScope } from "../juniors/switch-rule.ts";
 import { withPlayerLock, type LockPool } from "../player-lock.ts";
 
 export type Db = { query: (text: string, params?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }> };
@@ -43,6 +59,9 @@ const BLOCK_TRIES = 3;
 
 export type BlockedPerson = { publicId: string; displayName: string; blockedAt: string };
 
+/** Which public id a block was made with (user_blocks.blocked_via). */
+export type BlockedVia = "social" | "market";
+
 /**
  * A feed query's condition that the row's author and the viewer haven't
  * blocked each other. `viewerParam` is a query parameter ("$1") and
@@ -65,47 +84,85 @@ export async function blockedEitherWay(db: Db, a: number, b: number): Promise<bo
 }
 
 /**
- * The account behind a public id that `blockerId` may block: someone they
- * already blocked (so a repeat is the same answer), someone whose profile
- * they can see, or someone who interacted with them. Never themselves, never
- * a deleted account. Null for everyone else. One statement, so two blocks of
- * the same person at once both see the same state.
+ * The query parameter that says which clubs this deployment lets have the
+ * Marketplace: null for every club, or the pilot clubs' ids (empty: none).
  */
-async function blockable(db: Db, blockerId: number, publicId: string, env: Env): Promise<number | null> {
-  const { rows } = await db.query(
-    `SELECT sp.player_id
-     FROM social_profiles sp
-     JOIN players p ON p.id = sp.player_id AND p.deleted_at IS NULL
-     WHERE sp.public_id = $2 AND sp.player_id <> $1
-       AND (EXISTS (SELECT 1 FROM user_blocks b WHERE b.blocker_id = $1 AND b.blocked_id = sp.player_id)
-         OR EXISTS (SELECT 1 FROM social_follows f WHERE f.follower_id = sp.player_id AND f.followee_id = $1)
-         OR EXISTS (SELECT 1 FROM social_comments c JOIN social_posts po ON po.id = c.post_id WHERE c.author_id = sp.player_id AND po.author_id = $1)
-         OR EXISTS (SELECT 1 FROM social_kudos k JOIN social_posts po ON po.id = k.post_id WHERE k.player_id = sp.player_id AND po.author_id = $1)
-         OR ${profileVisibleSql("$1", "$3")})`,
-    [blockerId, publicId, socialClubsParam(env)],
-  );
-  return rows[0] ? Number(rows[0].player_id) : null;
+function marketClubsParam(env: Env): number[] | null {
+  const scope = pilotScope("marketplace", env);
+  return scope === "all" ? null : scope;
 }
 
 /**
- * Blocks the person with this public id and removes any follow between the
- * two. Doing it again changes nothing and answers the same. `not_found` for
+ * The person in `targetColumn` interacted with the blocker in `blockerParam`
+ * on Social: follows them, or commented on or gave kudos to one of their posts.
+ */
+function socialInteractedSql(blockerParam: string, targetColumn: string): string {
+  return `(EXISTS (SELECT 1 FROM social_follows f WHERE f.follower_id = ${targetColumn} AND f.followee_id = ${blockerParam})
+         OR EXISTS (SELECT 1 FROM social_comments c JOIN social_posts po ON po.id = c.post_id WHERE c.author_id = ${targetColumn} AND po.author_id = ${blockerParam})
+         OR EXISTS (SELECT 1 FROM social_kudos k JOIN social_posts po ON po.id = k.post_id WHERE k.player_id = ${targetColumn} AND po.author_id = ${blockerParam}))`;
+}
+
+/**
+ * The Marketplace member in `mm` is someone the blocker in `blockerParam`
+ * can reach there: they share a club with the Marketplace on (its row and
+ * this deployment's switch, `clubsParam`), or one committed to or asked on
+ * a listing of the other's, either way round.
+ */
+function marketReachSql(blockerParam: string, clubsParam: string): string {
+  return `(EXISTS (SELECT 1 FROM market_clubs_of(${blockerParam}) AS a(c) JOIN market_clubs_of(mm.player_id) AS t(c) USING (c)
+                 WHERE ${clubsParam}::int[] IS NULL OR c = ANY(${clubsParam}::int[]))
+         OR EXISTS (SELECT 1 FROM market_commitments mc JOIN market_listings ml ON ml.id = mc.listing_id
+                    WHERE (mc.buyer_id = mm.player_id AND ml.seller_player_id = ${blockerParam}) OR (mc.buyer_id = ${blockerParam} AND ml.seller_player_id = mm.player_id))
+         OR EXISTS (SELECT 1 FROM market_questions mq JOIN market_listings ml ON ml.id = mq.listing_id
+                    WHERE (mq.asker_id = mm.player_id AND ml.seller_player_id = ${blockerParam}) OR (mq.asker_id = ${blockerParam} AND ml.seller_player_id = mm.player_id)))`;
+}
+
+/**
+ * The account behind a public id (Social or Marketplace) that `blockerId`
+ * may block: someone they already blocked (so a repeat is the same answer),
+ * or someone they can reach under that id (see the top of the file). Never
+ * themselves, never a deleted account. Null for everyone else. One
+ * statement, so two blocks of the same person at once both see the same state.
+ */
+async function blockable(db: Db, blockerId: number, publicId: string, env: Env): Promise<{ id: number; via: BlockedVia } | null> {
+  const already = (column: string) => `EXISTS (SELECT 1 FROM user_blocks b WHERE b.blocker_id = $1 AND b.blocked_id = ${column})`;
+  const { rows } = await db.query(
+    `SELECT t.player_id, t.via
+     FROM (SELECT sp.player_id, 'social' AS via FROM social_profiles sp
+           WHERE sp.public_id = $2 AND (${already("sp.player_id")} OR ${socialInteractedSql("$1", "sp.player_id")} OR ${profileVisibleSql("$1", "$3")})
+           UNION ALL
+           SELECT mm.player_id, 'market' AS via FROM market_members mm
+           WHERE mm.public_id = $2 AND (${already("mm.player_id")} OR ${marketReachSql("$1", "$4")})) t
+     JOIN players p ON p.id = t.player_id AND p.deleted_at IS NULL
+     WHERE t.player_id <> $1
+     LIMIT 1`,
+    [blockerId, publicId, socialClubsParam(env), marketClubsParam(env)],
+  );
+  return rows[0] ? { id: Number(rows[0].player_id), via: rows[0].via === "market" ? "market" : "social" } : null;
+}
+
+/**
+ * Blocks the person with this public id (Social or Marketplace) and removes
+ * any follow between the two, recording which kind of id it was made with.
+ * Doing it again, by either id, changes nothing and answers the same: the
+ * block keeps the identity it was first made with. `not_found` for
  * an id nobody has, a person the blocker can't see and who never interacted
  * with them, the blocker themselves, and a blocker that isn't an account.
  */
 export async function block(db: PairDb, blockerId: number, publicId: unknown, { env = process.env }: { env?: Env } = {}): Promise<Result<null, "not_found">> {
   if (!Number.isInteger(blockerId) || !isPublicId(publicId)) return err("not_found");
-  const blockedId = await blockable(db, blockerId, publicId, env);
-  if (blockedId === null) return err("not_found");
+  const target = await blockable(db, blockerId, publicId, env);
+  if (target === null) return err("not_found");
+  const { id: blockedId, via } = target;
   // Behind the pair's lock: a follow of the same two has either committed (and goes here) or waits and then sees the block.
   const write = () =>
     withPairLock(db, blockerId, blockedId, async (tx) => {
       await tx.query(
         `WITH blocked AS (
-           INSERT INTO user_blocks (blocker_id, blocked_id) VALUES ($1, $2) ON CONFLICT (blocker_id, blocked_id) DO NOTHING
+           INSERT INTO user_blocks (blocker_id, blocked_id, blocked_via) VALUES ($1, $2, $3) ON CONFLICT (blocker_id, blocked_id) DO NOTHING
          )
          DELETE FROM social_follows WHERE (follower_id = $1 AND followee_id = $2) OR (follower_id = $2 AND followee_id = $1)`,
-        [blockerId, blockedId],
+        [blockerId, blockedId, via],
       );
     });
   for (let attempt = 1; ; attempt++) {
@@ -124,16 +181,20 @@ export async function block(db: PairDb, blockerId: number, publicId: unknown, { 
 }
 
 /**
- * Lifts the blocker's own block of the person with this public id. Always
+ * Lifts the blocker's own block of the person with this public id, Social or
+ * Marketplace. Always
  * the same answer, whether or not there was one: it says nothing about who
  * exists. The other person's block of the blocker, if any, stays. It only
- * needs the person's profile row, not that the blocker can still see it: a
- * suspended or out-of-sight person can be unblocked.
+ * needs the person's profile or membership row, not that the blocker can
+ * still see it: a suspended or out-of-sight person can be unblocked.
  */
 export async function unblock(db: Db, blockerId: number, publicId: unknown): Promise<Result<null, never>> {
   if (Number.isInteger(blockerId) && isPublicId(publicId)) {
     await db.query(
-      `DELETE FROM user_blocks b USING social_profiles sp WHERE b.blocker_id = $1 AND b.blocked_id = sp.player_id AND sp.public_id = $2`,
+      `DELETE FROM user_blocks b
+       WHERE b.blocker_id = $1
+         AND b.blocked_id IN (SELECT sp.player_id FROM social_profiles sp WHERE sp.public_id = $2
+                              UNION ALL SELECT mm.player_id FROM market_members mm WHERE mm.public_id = $2)`,
       [blockerId, publicId],
     );
   }
@@ -145,15 +206,44 @@ export async function unblock(db: Db, blockerId: number, publicId: unknown): Pro
  * public id (so each can be unblocked). A suspended or out-of-sight person is
  * still listed; a deleted account is not. (Deleting an account removes its
  * profile and its blocks both ways: lib/social/data-rights.ts, Task 6.)
+ *
+ * Which identity: the one the block was made with (user_blocks.blocked_via),
+ * and only that one, so the list never links a Marketplace identity to a
+ * Social profile, whatever else the blocker can see.
+ * - Made by a Marketplace id: the person's Marketplace id and name.
+ * - Made by a Social id: the person's Social id and name, to a blocker who
+ *   has Social (a profile, and a club with Social on under this deployment's
+ *   switch), even if the profile has since gone out of sight, so the block
+ *   can still be lifted. A blocker who has lost Social isn't told it (they
+ *   can again when they have Social).
+ * - Otherwise nothing.
+ * Never a real name: display names are the ones each person chose.
  */
-export async function listBlocked(db: Db, playerId: number): Promise<BlockedPerson[]> {
+export async function listBlocked(db: Db, playerId: number, { env = process.env }: { env?: Env } = {}): Promise<BlockedPerson[]> {
+  if (!Number.isInteger(playerId)) return [];
   const { rows } = await db.query(
-    `SELECT sp.public_id, sp.display_name, b.created_at
+    `WITH me AS (
+       SELECT EXISTS (SELECT 1 FROM social_profiles s WHERE s.player_id = $1)
+          AND EXISTS (SELECT 1 FROM social_clubs_of($1) AS vc(c) WHERE $2::int[] IS NULL OR vc.c = ANY($2::int[])) AS social
+     )
+     SELECT b.created_at, b.blocked_via, sp.public_id AS social_id, sp.display_name AS social_name, mm.public_id AS market_id, mm.display_name AS market_name,
+            me.social AS has_social
      FROM user_blocks b
-     JOIN social_profiles sp ON sp.player_id = b.blocked_id
+     CROSS JOIN me
      JOIN players p ON p.id = b.blocked_id AND p.deleted_at IS NULL
-     WHERE b.blocker_id = $1 ORDER BY b.created_at DESC, sp.public_id LIMIT 500`,
-    [playerId],
+     LEFT JOIN social_profiles sp ON sp.player_id = b.blocked_id
+     LEFT JOIN market_members mm ON mm.player_id = b.blocked_id
+     WHERE b.blocker_id = $1 ORDER BY b.created_at DESC, b.blocked_id LIMIT 500`,
+    [playerId, socialClubsParam(env)],
   );
-  return rows.map((r) => ({ publicId: String(r.public_id), displayName: String(r.display_name), blockedAt: new Date(r.created_at as string | Date).toISOString() }));
+  const listed: BlockedPerson[] = [];
+  for (const r of rows) {
+    const blockedAt = new Date(r.created_at as string | Date).toISOString();
+    const social = r.social_id !== null && r.social_id !== undefined;
+    const market = r.market_id !== null && r.market_id !== undefined;
+    if (r.blocked_via === "market") {
+      if (market) listed.push({ publicId: String(r.market_id), displayName: String(r.market_name), blockedAt });
+    } else if (social && r.has_social === true) listed.push({ publicId: String(r.social_id), displayName: String(r.social_name), blockedAt });
+  }
+  return listed;
 }

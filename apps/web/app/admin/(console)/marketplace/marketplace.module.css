@@ -1,0 +1,32 @@
+/* Admin → Club listings (Marketplace plan, Task 6): layout only, on the admin's tokens. */
+.item {
+  display: flex;
+  gap: 12px;
+}
+
+.thumb {
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--primary, #1a2a4a) 8%, transparent);
+}
+
+.photos {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.choice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}

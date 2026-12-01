@@ -218,6 +218,41 @@
       "when": 1796158277689,
       "tag": "0030_player_identities",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796158337689,
+      "tag": "0031_marketplace",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1796158397689,
+      "tag": "0032_market_notices",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796158457689,
+      "tag": "0033_market_after_review",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796158517689,
+      "tag": "0034_market_forget_photos",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1796158577689,
+      "tag": "0035_market_security_review",
+      "breakpoints": true
     }
   ]
 }

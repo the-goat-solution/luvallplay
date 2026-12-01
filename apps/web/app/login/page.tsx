@@ -6,11 +6,16 @@ import { getRecaptchaSiteKey, isSmsAvailable } from "@/lib/sms";
 import { LoginForm } from "@/components/profile/LoginForm";
 import { LangSync, LangToggle } from "@/components/profile/LangToggle";
 import styles from "@/components/profile/profile.module.css";
+import { smartAppBannerMeta, storeLinks } from "@/lib/store-links";
 
-export const metadata: Metadata = {
-  title: "Sign in — Three Wolves Badminton Club",
-  robots: { index: false },
-};
+export function generateMetadata(): Metadata {
+  return {
+    title: "Sign in — Three Wolves Badminton Club",
+    robots: { index: false },
+    // Smart App Banner: only once NEXT_PUBLIC_APPLE_APP_ID is set (lib/store-links.ts).
+    other: smartAppBannerMeta(),
+  };
+}
 
 export const viewport: Viewport = {
   themeColor: "#0e2c3f",
@@ -32,6 +37,7 @@ export default async function LoginPage({
   // bouncing straight back.
   // stepup=action: a sensitive admin action needs a code entered in the last
   // five minutes (lib/admin-step-up.ts); same form, its own wording.
+  const stores = storeLinks();
   const stepUpAction = params.stepup === "action";
   const stepUp = params.stepup === "1" || stepUpAction;
   const current = dbReady ? await getCurrentPlayer() : null;
@@ -61,6 +67,13 @@ export default async function LoginPage({
       </div>
       <div className={styles.authFoot}>
         <LangToggle dark />
+        {stores.any && (
+          <span>
+            {stores.appStore && <a href={stores.appStore}>App Store</a>}
+            {stores.appStore && stores.playStore && " · "}
+            {stores.playStore && <a href={stores.playStore}>Google Play</a>}
+          </span>
+        )}
         <Link href="/">← Three Wolves Badminton Club</Link>
       </div>
     </main>

@@ -85,7 +85,7 @@ const ALLOWED: Record<string, { lines: number; why: string }> = {
   "lib/jersey.ts": { lines: 1, why: "Three Wolves' jersey campaign's bank account name; becomes the club's payout details (lane W, Payments)" },
   "lib/jersey-server.ts": { lines: 1, why: "the jersey hashes' fallback secret; changing it would orphan existing duplicate checks" },
   "lib/notify.ts": { lines: 1, why: "the default alert sender on Three Wolves' domain when ALERT_FROM_EMAIL is unset; a club's sender comes with its email domain (lane W)" },
-  "lib/redirects.ts": { lines: 2, why: "Three Wolves' website's /studio redirect to its Sanity studio (decision D moves content per club, lane W)" },
+  "lib/redirects.ts": { lines: 4, why: "Three Wolves' website's /studio redirect to its Sanity studio (decision D moves content per club, lane W), and the old URL of its renamed logo file (unit U17)" },
   "lib/setup-check.ts": { lines: 1, why: "an operator hint naming Three Wolves' site address; per-club addresses come with custom domains (lane W)" },
   "lib/sms.ts": { lines: 1, why: "an operator hint naming Three Wolves' domains for Firebase; per-club domains come with custom domains (lane W)" },
   // Another lane's files: the owner makes the change (§9.4 rule 2). Each entry goes when its lane cleans the file.

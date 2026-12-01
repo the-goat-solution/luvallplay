@@ -4,11 +4,16 @@ import { getCurrentPlayer } from "@/lib/player-auth";
 import { getProfileBadges } from "@/lib/profile-badges";
 import { liveMatchFor } from "@/lib/arena-db";
 import { ProfileShell } from "@/components/profile/ProfileShell";
+import { smartAppBannerMeta } from "@/lib/store-links";
 
-export const metadata: Metadata = {
-  title: "My Three Wolves",
-  robots: { index: false },
-};
+export function generateMetadata(): Metadata {
+  return {
+    title: "My Three Wolves",
+    robots: { index: false },
+    // Smart App Banner: only once NEXT_PUBLIC_APPLE_APP_ID is set (lib/store-links.ts).
+    other: smartAppBannerMeta(),
+  };
+}
 
 // viewport-fit=cover lets the app use the whole screen (notch, Dynamic
 // Island, home indicator); every edge pads itself with the safe-area insets.

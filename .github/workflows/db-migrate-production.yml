@@ -1,0 +1,74 @@
+# Applies pending database migrations to PRODUCTION, started by hand from the
+# Actions tab ("Run workflow"); never on a push. Production migrations are a
+# deliberate step (test plan §4.4), so:
+#
+# - apply off (default): only lists which migrations are applied and pending,
+#   and checks the live schema against docs/schema/production.sql. Changes nothing.
+# - apply on: runs the pending migrations up to and including `to`
+#   (default 0028, the notification choices table), one at a time as the
+#   migration script does (each in its own transaction with short timeouts),
+#   then lists them again.
+#
+# Needs the repository secret PRODUCTION_DATABASE_URL: production's DIRECT
+# (not pooled) connection string, from Vercel / Neon. It is never printed.
+name: Production database migration
+run-name: Production database migration (${{ inputs.apply && 'apply' || 'check only' }}, to ${{ inputs.to }})
+
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: "Apply the pending migrations (off means only check and list)"
+        type: boolean
+        default: false
+      to:
+        description: "Apply up to and including this migration (its number, e.g. 0028)"
+        type: string
+        default: "0028"
+
+concurrency:
+  group: production-database-migration
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    name: Production migrations
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      POSTGRES_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+      PRODUCTION_DATABASE_HOSTS: ep-shiny-rain-a76n3kg6.ap-southeast-2.aws.neon.tech
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: The secret is there
+        run: |
+          if [ -z "$POSTGRES_URL" ]; then
+            echo "::error title=PRODUCTION_DATABASE_URL::Add the repository secret PRODUCTION_DATABASE_URL (production's direct connection string)."
+            exit 1
+          fi
+      - name: Which migrations are applied and pending
+        working-directory: apps/web
+        run: node scripts/db/migrate.mjs --status
+      - name: The live schema against the expected one
+        working-directory: apps/web
+        # Reported, not blocking: a drift is something to look at before applying, not something this job can fix.
+        run: node scripts/db/migrate.mjs --drift || echo "::warning title=Schema drift::The live schema differs from docs/schema/production.sql; read the log above before applying."
+      - name: Apply
+        if: ${{ inputs.apply }}
+        working-directory: apps/web
+        env:
+          TO: ${{ inputs.to }}
+        run: node scripts/db/migrate.mjs --production --to "$TO"
+      - name: Which migrations are applied and pending now
+        if: ${{ inputs.apply }}
+        working-directory: apps/web
+        run: node scripts/db/migrate.mjs --status

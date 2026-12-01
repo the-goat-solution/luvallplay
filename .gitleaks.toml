@@ -1,0 +1,35 @@
+# The secret scan's settings (gitleaks, run by .github/workflows/ci.yml).
+#
+# Every default rule applies. The only exceptions are the made-up values
+# that tests use to prove a token is kept out of storage or scrubbed from a
+# log, or to stand in for a Sign in with Apple token. Each is allowed only as
+# that exact value AND only under a tests folder: the same value anywhere
+# else, or any other value in a test, is still reported.
+#
+# A new fake value in a test that the scan flags: make it obviously fake and
+# add it here. A real secret is never allowed here: it goes in GitHub Actions
+# secrets or Vercel env, and a leaked one is rotated.
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Made-up tokens in tests"
+# Tied to the rules these values trip. A global allowlist with `paths` would
+# skip whole test files before any rule runs, whatever the condition says.
+targetRules = ["generic-api-key", "jwt", "stripe-access-token"]
+condition = "AND"
+paths = [
+  '''(^|/)apps/(web|app)/tests/''',
+]
+regexTarget = "match"
+regexes = [
+  # A session token shape (apps/app/tests/offline.test.ts).
+  '''tw_0123456789abcdef0123456789abcdef''',
+  # Secrets the log redaction must scrub (apps/web/tests/integrations-framework.test.ts).
+  '''eyJhbGciOiJSUzI1NiJ9\.eyJzdWIiOiIxMjM0NTY3ODkwIn0\.abcdefghijklmnop''',
+  '''sk_test_51Habcdefgh''',
+  # Unsigned stand-ins for Apple's identity token (the web and app journeys).
+  '''eyJhbGciOiJSUzI1NiJ9\.e30\.c2lnbmF0dXJl''',
+  '''eyJhbGciOiJSUzI1NiIsImtpZCI6IngifQ\.e30\.c2lnbmF0dXJl''',
+]

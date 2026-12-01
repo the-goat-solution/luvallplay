@@ -504,6 +504,7 @@ export const vi: Messages<AppKey> = {
   getapp_later: "Để sau",
   getapp_close: "Đóng",
   nav_home: "Trang chủ",
+  info_label: "Thông tin thêm",
   nav_back_to: "Quay lại {page}",
   nav_family: "Gia đình",
   nav_profile: "Hồ sơ của tôi",

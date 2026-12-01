@@ -21,7 +21,7 @@ test("the plugin is named Nav, as the page asks for it, with the methods and eve
     assert.match(page, new RegExp(`"${event}"`), `the page listens to ${event}`);
   }
   // What `set` reads and what the reports hold.
-  for (const key of ["tabs", "selected", "title", "active", "tint", "background", "barTop", "back", "messages", "profile", "visible", "label", "symbol", "badge", "initials", "avatarUrl", "available", "insets", "top", "bottom", "leading", "trailing"]) {
+  for (const key of ["tabs", "selected", "title", "focus", "active", "tint", "background", "barTop", "back", "messages", "profile", "visible", "label", "symbol", "badge", "initials", "avatarUrl", "available", "insets", "top", "bottom", "leading", "trailing"]) {
     assert.match(nav, new RegExp(`"${key}"`), key);
   }
 });

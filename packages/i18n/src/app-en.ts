@@ -511,6 +511,7 @@ export const en = {
   getapp_later: "Not now",
   getapp_close: "Close",
   nav_home: "Home",
+  info_label: "More information",
   nav_back_to: "Back to {page}",
   nav_family: "Family",
   nav_profile: "My profile",

@@ -9,6 +9,9 @@ import journal from "@luvallplay/db/migrations/meta/_journal.json";
 import { compareClubConfig } from "./club-config";
 import { newestMigrationApplied } from "./migration-history";
 import { cryptoCheckRows } from "./crypto-health";
+import { getClubConfig } from "./club-config";
+import { clubCutoverDeps, inspectCutover } from "./cutover-run";
+import { defaultTenantSlug } from "./tenant-members";
 
 // Live checks behind Admin → Setup check: each piece the player accounts
 // rely on, tested for real (no secrets are shown), with what to do if it
@@ -18,6 +21,33 @@ export type CheckStatus = "ok" | "warn" | "fail" | "off";
 export type Check = { area: string; name: string; status: CheckStatus; detail: string; fix?: string };
 
 const STRIPE_EVENTS = ["payment_intent.succeeded", "invoice.payment_succeeded", "customer.subscription.updated", "customer.subscription.deleted"];
+
+const STAGE_NAMES = ["before the move", "invite", "redirect", "links", "closed"];
+
+/**
+ * The automatic cutover (lib/cutover-run.ts) as its daily job sees it today:
+ * the stage, who decides it, the share of recently active members in the app,
+ * and the next stage's day or what it waits for. Reads only.
+ */
+async function cutoverCheck(): Promise<Check> {
+  const area = "App move";
+  const name = "Members' pages → app";
+  const { decision, pending, state } = await inspectCutover(clubCutoverDeps({ db: sql, clubSlug: defaultTenantSlug(), config: await getClubConfig(sql) }));
+  const s = decision.share;
+  const share = s.percent === null ? "no recently active members yet" : `${s.percent}% of ${s.active} recently active members use the app (${s.inApp}); stage 2 needs 60% of at least 10`;
+  const who = { off: "off (PLAYER_APP_URL not set)", override: `set by hand (PLAYER_APP_STAGE=${decision.stage})`, hold: "frozen (PLAYER_APP_CUTOVER=hold)", auto: "automatic" }[decision.mode];
+  const next = decision.next ? `Next: stage ${decision.next.stage} (${STAGE_NAMES[decision.next.stage]})${decision.next.earliest ? `, not before ${decision.next.earliest}` : ""}.` : "";
+  const told = state.pagesMove ? ` Members were told My profile opens the app from ${state.pagesMove.date}.` : "";
+  const emails = process.env.CUTOVER_EMAILS?.trim().toLowerCase() === "send" ? "Member emails: sent." : "Member emails: dry run (CUTOVER_EMAILS isn't \"send\").";
+  const toGo = pending.invite || pending.pages_move ? ` Still to email: ${pending.invite} invitation(s), ${pending.pages_move} "pages move".` : "";
+  return {
+    area,
+    name,
+    status: decision.mode === "off" ? "off" : decision.mode === "auto" ? "ok" : "warn",
+    detail: `Stage ${decision.stage} (${STAGE_NAMES[decision.stage]}), ${who}. ${share}. ${next}${told} ${emails}${toGo}`.replace(/\s+/g, " ").trim(),
+    ...(decision.waiting.length ? { fix: `Waiting: ${decision.waiting.join(" ")}` } : {}),
+  };
+}
 
 async function safe(area: string, name: string, fn: () => Promise<Check>): Promise<Check> {
   try {
@@ -218,6 +248,9 @@ export async function runSetupChecks(): Promise<Check[]> {
       ? { area: "Basics", name: "Daily jobs", status: "ok", detail: "CRON_SECRET is set (shop reminders, releasing lapsed holds and webhook retries run with the daily reminders job)." }
       : { area: "Basics", name: "Daily jobs", status: "warn", detail: "CRON_SECRET isn't set.", fix: "Vercel sets it automatically for projects with cron jobs; check Settings → Environment Variables." },
   );
+
+  // --- The members' move to the app (the sunset plan) ------------------------
+  checks.push(await safe("App move", "Members' pages → app", cutoverCheck));
 
   // --- Encryption keys ------------------------------------------------------
   // One row per key list (lib/crypto-health.ts): its state and its key ids,

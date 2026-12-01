@@ -25,6 +25,8 @@ import { slideSession } from "./repos/sessions";
 import { checkRateLimit, getClientIp, rateLimit } from "./security";
 import { defaultTenantSlug } from "./tenant-members";
 import { deploymentRegion } from "./tenant-routing";
+import { CLUB_TIME_ZONE } from "./constants";
+import { recordSurfaceLater, surfaceForOrigin } from "./surface-seen";
 
 const SESSION_REFRESH_AFTER_MS = 60 * 60 * 1000;
 
@@ -284,6 +286,11 @@ export function appRoute<K extends EndpointId, A = undefined>(id: K, handler: Ha
       const session = endpoint.auth === "session" || sessionTokenFrom(request) ? await sessionFrom(request) : null;
       if (endpoint.auth === "session" && !session) return error(request, fail(401, "unauthorized"));
       if (session?.via === "cookie" && endpoint.method !== "GET" && !cookieWriteAllowed(request)) return error(request, fail(403, "bad_origin"));
+      // Where members use their account, once a day (lib/surface-seen.ts; the cutover's 60%). After the answer.
+      if (session) {
+        const surface = surfaceForOrigin(request.headers.get("origin"), allowedOrigins());
+        if (surface) recordSurfaceLater(session.player.id, surface, CLUB_TIME_ZONE);
+      }
 
       // Is the endpoint there for this person? Before anything they sent is
       // read, and before the request is counted.

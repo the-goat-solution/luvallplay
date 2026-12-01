@@ -5,6 +5,8 @@ import { getProfileBadges } from "@/lib/profile-badges";
 import { liveMatchFor } from "@/lib/arena-db";
 import { ProfileShell } from "@/components/profile/ProfileShell";
 import { smartAppBannerMeta } from "@/lib/store-links";
+import { recordSurfaceLater } from "@/lib/surface-seen";
+import { CLUB_TIME_ZONE } from "@/lib/constants";
 
 export function generateMetadata(): Metadata {
   return {
@@ -28,6 +30,8 @@ export const dynamic = "force-dynamic";
 export default async function ProfileLayout({ children }: { children: React.ReactNode }) {
   const player = await getCurrentPlayer();
   if (!player) redirect("/login?next=/profile");
+  // Where members use their account, once a day (lib/surface-seen.ts; the cutover's 60%). After the page is sent.
+  recordSurfaceLater(player.id, "web_profile", CLUB_TIME_ZONE);
   const [badges, liveMatchId] = await Promise.all([getProfileBadges(player.id), liveMatchFor(player.id).catch(() => null)]);
   return (
     <ProfileShell

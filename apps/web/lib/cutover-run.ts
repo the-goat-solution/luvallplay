@@ -1,0 +1,274 @@
+// The daily cutover job's work (app/api/cron/app-cutover runs it each
+// morning): gather what the rules need, decide (lib/cutover-engine.ts), and
+// act on it: move the stage, email members, tell the platform admins, write
+// the admin audit log. lib/setup-check.ts shows the same inputs and decision
+// without acting.
+//
+// Takes its database and its senders as arguments, so tests run it against a
+// real Postgres with stand-in senders (tests/cutover-run.test.ts).
+import { cutoverStage, playerAppUrl, stageOverride } from "./app-cutover.ts";
+import {
+  decideCutover,
+  readCutoverEnv,
+  addDays,
+  type CutoverDecision,
+  type CutoverEmailKind,
+  type CutoverState,
+  type DateKey,
+} from "./cutover-engine.ts";
+import { readCutoverState, releaseCutoverLease, saveCutoverState, takeCutoverLease, forgetStoredCutoverStage, type Db } from "./cutover-state.ts";
+import { ACTIVE_DAYS, IN_APP, clubIdSql, cutoverUsage, dayIn } from "./surface-seen.ts";
+import type { ClubConfig } from "./club-config.ts";
+import { DOW_TO_WEEKDAY } from "./constants.ts";
+import { storeLinks } from "./store-links.ts";
+
+export type CutoverRecipient = { id: number; email: string; firstName: string; lang: "en" | "vi" };
+
+export type CutoverDeps = {
+  db: Db;
+  clubSlug: string;
+  now: Date;
+  env: Record<string, string | undefined>;
+  timeZone: string;
+  /** The club's play weekdays (0 = Sunday): Wednesday and Friday for Three Wolves. Sessions in the calendar count too. */
+  playWeekdays: readonly number[];
+  /** Both store links are real store addresses (lib/store-links.ts). */
+  storeLinks: boolean;
+  /** Member emails one run sends at most (Resend's free plan allows 100 a day, rosters and reminders included). */
+  batch: number;
+};
+
+/** Member emails per run unless CUTOVER_EMAIL_BATCH says otherwise: Resend's free plan allows 100 a day, rosters and reminders included. */
+export const DEFAULT_EMAIL_BATCH = 40;
+
+/** This deployment's club as the cutover sees it: its database, time zone, play weekdays, store links and email batch. */
+export function clubCutoverDeps(input: { db: Db; clubSlug: string; config: ClubConfig; now?: Date; env?: Record<string, string | undefined> }): CutoverDeps {
+  const env = input.env ?? process.env;
+  const links = storeLinks();
+  const batch = Number(env.CUTOVER_EMAIL_BATCH);
+  return {
+    db: input.db,
+    clubSlug: input.clubSlug,
+    now: input.now ?? new Date(),
+    env,
+    timeZone: input.config.timezone,
+    playWeekdays: input.config.memberships.days.map((d) => DOW_TO_WEEKDAY.indexOf(d)).filter((d) => d >= 0),
+    storeLinks: Boolean(links.appStore && links.playStore),
+    batch: Number.isInteger(batch) && batch >= 0 && batch <= 500 && env.CUTOVER_EMAIL_BATCH?.trim() ? batch : DEFAULT_EMAIL_BATCH,
+  };
+}
+
+export type RunDeps = CutoverDeps & {
+  /** Sends one member's email; throws when it wasn't sent. */
+  sendMember: (to: CutoverRecipient, kind: CutoverEmailKind, pagesMoveDate: DateKey | null) => Promise<void>;
+  /** Tells the platform admins (never throws for the run's sake: failures are logged). */
+  notifyAdmins: (subject: string, lines: string[]) => Promise<void>;
+  log?: (line: string) => void;
+};
+
+// ── Members to email ─────────────────────────────────────────────────────────
+
+export const CUTOVER_EMAIL_EVENT = "cutover_email";
+
+/** The record of one email to one member, in player_events: the club and the email (each club's cutover is its own). */
+export const cutoverEmailDetail = (clubSlug: string, kind: CutoverEmailKind) => `${clubSlug}:${kind}`;
+
+/**
+ * Members `kind` is still to go to: an active member of the club with an
+ * email, who hasn't turned club emails off (Settings → Notifications:
+ * notify_channels), hasn't had it yet, and isn't using the app already (seen
+ * there in the last 30 days: they have moved).
+ */
+const RECIPIENTS = `
+  FROM players p
+  JOIN club_members cm ON cm.user_id = p.id AND cm.status = 'active' AND cm.tenant_id = ${clubIdSql(1)}
+  WHERE p.deleted_at IS NULL AND position('@' in p.email) > 1
+    AND NOT EXISTS (SELECT 1 FROM notify_channels n WHERE n.player_id = p.id AND n.email = false)
+    AND NOT EXISTS (SELECT 1 FROM player_events e WHERE e.player_id = p.id AND e.event = '${CUTOVER_EMAIL_EVENT}' AND e.detail = $2)
+    AND NOT ${IN_APP("p.id", 3)}`;
+
+const since = (now: Date) => new Date(now.getTime() - ACTIVE_DAYS * 86_400_000).toISOString();
+
+export async function countCutoverRecipients(db: Db, clubSlug: string, kind: CutoverEmailKind, now: Date): Promise<number> {
+  const { rows } = await db.query(`SELECT count(*)::int AS n ${RECIPIENTS};`, [clubSlug, cutoverEmailDetail(clubSlug, kind), since(now)]);
+  return Number(rows[0]?.n ?? 0);
+}
+
+export async function listCutoverRecipients(db: Db, clubSlug: string, kind: CutoverEmailKind, limit: number, now: Date): Promise<CutoverRecipient[]> {
+  const { rows } = await db.query(`SELECT p.id, p.email, p.first_name, p.lang ${RECIPIENTS} ORDER BY p.id LIMIT $4;`, [
+    clubSlug,
+    cutoverEmailDetail(clubSlug, kind),
+    since(now),
+    Math.max(0, limit),
+  ]);
+  return rows.map((r) => ({ id: Number(r.id), email: String(r.email), firstName: String(r.first_name ?? ""), lang: r.lang === "vi" ? "vi" : "en" }));
+}
+
+/** Claims one member's email before sending it: true when no record exists yet. The run's lease keeps other runs out meanwhile. */
+async function claimEmail(db: Db, playerId: number, detail: string): Promise<boolean> {
+  const res = await db.query(
+    `INSERT INTO player_events (player_id, event, detail)
+     SELECT $1, '${CUTOVER_EMAIL_EVENT}', $2
+     WHERE NOT EXISTS (SELECT 1 FROM player_events WHERE player_id = $1 AND event = '${CUTOVER_EMAIL_EVENT}' AND detail = $2);`,
+    [playerId, detail],
+  );
+  return (res.rowCount ?? 0) > 0;
+}
+
+async function releaseEmail(db: Db, playerId: number, detail: string): Promise<void> {
+  await db.query(`DELETE FROM player_events WHERE player_id = $1 AND event = '${CUTOVER_EMAIL_EVENT}' AND detail = $2;`, [playerId, detail]);
+}
+
+// ── Inputs and decision ──────────────────────────────────────────────────────
+
+/** Days with a play session in the calendar, from `from` for `days` days. */
+async function sessionDays(db: Db, clubSlug: string, from: DateKey, days: number): Promise<Set<DateKey>> {
+  const { rows } = await db.query(
+    `SELECT date::text AS d FROM sessions WHERE tenant_id = ${clubIdSql(1)} AND date >= $2::date AND date <= $3::date AND google_event_id IS NOT NULL;`,
+    [clubSlug, from, addDays(from, days)],
+  );
+  return new Set(rows.map((r) => String(r.d)));
+}
+
+export type CutoverView = { today: DateKey; state: CutoverState & { lastRun: unknown }; decision: CutoverDecision; pending: Record<CutoverEmailKind, number> };
+
+/** Everything the rules look at, and what they decide today. Reads only. */
+export async function inspectCutover(deps: CutoverDeps): Promise<CutoverView> {
+  const { db, clubSlug, now, env } = deps;
+  const today = dayIn(deps.timeZone, now);
+  const [state, usage, invite, pagesMove, sessions] = await Promise.all([
+    readCutoverState(db, clubSlug),
+    cutoverUsage(db, clubSlug, now),
+    countCutoverRecipients(db, clubSlug, "invite", now),
+    countCutoverRecipients(db, clubSlug, "pages_move", now),
+    sessionDays(db, clubSlug, today, 120),
+  ]);
+  const isPlayDay = (d: DateKey) => sessions.has(d) || deps.playWeekdays.includes(new Date(`${d}T00:00:00Z`).getUTCDay());
+  const pending = { invite, pages_move: pagesMove };
+  const decision = decideCutover({
+    today,
+    env: readCutoverEnv(env, { appUrl: Boolean(playerAppUrl(env.PLAYER_APP_URL ?? "")), storeLinks: deps.storeLinks, override: stageOverride(env) }),
+    state,
+    isPlayDay,
+    usage,
+    pending,
+    batch: deps.batch,
+  });
+  return { today, state, decision, pending };
+}
+
+// ── The run ──────────────────────────────────────────────────────────────────
+
+export type RunResult =
+  | { ran: false; reason: string }
+  | {
+      ran: true;
+      today: DateKey;
+      stage: number;
+      mode: CutoverDecision["mode"];
+      advancedTo: number | null;
+      announced: DateKey | null;
+      emails: Record<CutoverEmailKind, { sent: number; failed: number; dryRun: number }>;
+      share: CutoverDecision["share"];
+      waiting: string[];
+      failed?: true;
+    };
+
+async function audit(db: Db, clubSlug: string, action: string, target: string, meta: Record<string, unknown>): Promise<void> {
+  await db.query(
+    `INSERT INTO admin_audit_log (tenant_id, actor_player_id, actor_kind, action, target, meta) VALUES (${clubIdSql(1)}, NULL, 'system', $2, $3, $4::jsonb);`,
+    [clubSlug, action, target, JSON.stringify(meta)],
+  );
+}
+
+const STAGE_NAMES: Record<number, string> = { 0: "before the move", 1: "invite", 2: "redirect", 3: "links", 4: "closed" };
+
+export async function runCutover(deps: RunDeps): Promise<RunResult> {
+  const { db, clubSlug, now } = deps;
+  const log = deps.log ?? ((l: string) => console.log(`[cutover] ${l}`));
+  if (!(await takeCutoverLease(db, clubSlug, now))) return { ran: false, reason: "Another run holds the lease." };
+  try {
+    const { today, state, decision } = await inspectCutover(deps);
+    const next: CutoverState = { stage: state.stage, reached: { ...state.reached }, pagesMove: state.pagesMove };
+    const emails: Record<CutoverEmailKind, { sent: number; failed: number; dryRun: number }> = {
+      invite: { sent: 0, failed: 0, dryRun: 0 },
+      pages_move: { sent: 0, failed: 0, dryRun: 0 },
+    };
+    const sharePct = decision.share.percent === null ? "not known yet" : `${decision.share.percent}% (${decision.share.inApp} of ${decision.share.active})`;
+    const send = deps.env.CUTOVER_EMAILS?.trim().toLowerCase() === "send";
+
+    if (decision.advanceTo !== null) {
+      const to = decision.advanceTo;
+      next.stage = to;
+      next.reached[`${to}`] = today;
+      await audit(db, clubSlug, "cutover.stage", `stage ${to}`, { from: state.stage, to, day: today, share: decision.share });
+      log(`stage ${state.stage} → ${to} (${STAGE_NAMES[to]})`);
+      await deps
+        .notifyAdmins(`App move: stage ${to} (${STAGE_NAMES[to]}) today`, [
+          `The cutover job moved the members' pages to stage ${to} (${STAGE_NAMES[to]}) this morning (${today}).`,
+          `Recently active members using the app: ${sharePct}.`,
+          decision.next ? `Next: stage ${decision.next.stage}${decision.next.earliest ? `, not before ${decision.next.earliest}` : ""}.` : "That was the last stage the job makes.",
+          "To undo: set PLAYER_APP_STAGE to the stage wanted in Vercel and redeploy. To freeze: PLAYER_APP_CUTOVER=hold.",
+        ])
+        .catch((err) => log(`admin email failed: ${(err as Error)?.message ?? err}`));
+    }
+
+    if (decision.announce) {
+      next.pagesMove = { date: decision.announce.date, announcedOn: today };
+      await audit(db, clubSlug, "cutover.pages_move_announced", decision.announce.date, { day: today, share: decision.share });
+      log(`members told: My profile opens the app from ${decision.announce.date}`);
+      await deps
+        .notifyAdmins(`App move: members told "My profile opens the app from ${decision.announce.date}"`, [
+          `${sharePct} of recently active members already use the app, so the job has started emailing the rest: from ${decision.announce.date}, My profile opens the app.`,
+          `Stage 2 (redirect) follows on ${decision.announce.date} unless PLAYER_APP_CUTOVER=hold or PLAYER_APP_STAGE is set.`,
+        ])
+        .catch((err) => log(`admin email failed: ${(err as Error)?.message ?? err}`));
+    }
+
+    let budget = Math.max(0, deps.batch);
+    let failedAny = false;
+    for (const kind of decision.send) {
+      if (budget <= 0) break;
+      const list = await listCutoverRecipients(db, clubSlug, kind, budget, now);
+      const date = kind === "pages_move" ? next.pagesMove?.date ?? null : null;
+      const detail = cutoverEmailDetail(clubSlug, kind);
+      for (const r of list) {
+        budget--;
+        if (!send) {
+          emails[kind].dryRun++;
+          log(`dry run: would send "${kind}" to member #${r.id} (${r.lang})`);
+          continue;
+        }
+        if (!(await claimEmail(db, r.id, detail))) continue;
+        try {
+          await deps.sendMember(r, kind, date);
+          emails[kind].sent++;
+        } catch (err) {
+          failedAny = true;
+          emails[kind].failed++;
+          await releaseEmail(db, r.id, detail).catch(() => {});
+          log(`"${kind}" to member #${r.id} failed: ${(err as Error)?.message ?? err}`);
+        }
+      }
+    }
+
+    const result = {
+      ran: true as const,
+      today,
+      stage: cutoverStage(deps.env, next.stage),
+      mode: decision.mode,
+      advancedTo: decision.advanceTo,
+      announced: decision.announce?.date ?? null,
+      emails,
+      share: decision.share,
+      waiting: decision.waiting,
+      ...(failedAny ? { failed: true as const } : {}),
+    };
+    await saveCutoverState(db, clubSlug, next, { at: now.toISOString(), day: today, advancedTo: result.advancedTo, emails, waiting: result.waiting.slice(0, 8) });
+    forgetStoredCutoverStage();
+    return result;
+  } catch (err) {
+    await releaseCutoverLease(db, clubSlug).catch(() => {});
+    throw err;
+  }
+}

@@ -412,7 +412,7 @@ export async function sendCasualBookingConfirmationEmail(
     : location;
 
   // Once player emails go to the app (lib/player-links.ts): its sign-in, which makes the account.
-  const accountUrl = playerLink("/signin", `${getSiteUrl()}/login?email=${encodeURIComponent(to)}&next=/profile`);
+  const accountUrl = await playerLink("/signin", `${getSiteUrl()}/login?email=${encodeURIComponent(to)}&next=/profile`);
   const bodyHtml = `
     ${heading("You're confirmed!")}
     ${paragraph(`Hi ${escapeHtml(input.firstName)}, you're booked in for play on <strong>${escapeHtml(displayDate)}</strong>, ${whenWhere}.`)}

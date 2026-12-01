@@ -577,7 +577,7 @@ export const en = {
   push_kind_roster: "The roster is out",
   push_kind_payment: "A problem with a payment",
   settings_theme: "Appearance",
-  settings_theme_system: "Match my device",
+  settings_theme_system: "Auto",
   settings_theme_light: "Light",
   settings_theme_dark: "Dark",
   settings_account: "Account",

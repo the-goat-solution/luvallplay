@@ -2,7 +2,7 @@
 // live now, open challenges, and the crown, feed and hot streak.
 import { useState, type CSSProperties, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
-import { useCurrentClub } from "../../hooks.tsx";
+import { useCurrentClub, useT } from "../../hooks.tsx";
 import { localeOf, openFor } from "../../lib/format.ts";
 import { errorCode, pairTitle, useArenaAction, type ArenaState, type Challenge, type Chip, type Pair } from "./data.ts";
 import type { ArenaT } from "./words.ts";
@@ -11,6 +11,7 @@ import { RankIcon } from "../../components/RankIcon.tsx";
 import { useVisionStatus } from "../vision/data.ts";
 import { Icon } from "../../components/Icon.tsx";
 import { Duo, Rays, Sticker } from "../../components/Stage.tsx";
+import { InfoTip } from "../../components/InfoTip.tsx";
 
 /** "Set up {visionName}", with "Free now" during the tracker's free trial (as on the website). */
 function RecordStats({ id, t, hint = false }: { id: number; t: ArenaT; hint?: boolean }) {
@@ -206,6 +207,7 @@ function MyChallenge({ c, t, rank, onError, onScore }: { c: Challenge; onScore: 
   const run = (a: Parameters<typeof action.mutate>[0]) => action.mutate(a, { onError: (e) => onError(errorCode(e)) });
   const [disputing, setDisputing] = useState(false);
   const visionOn = !!useCurrentClub().config?.modules.includes("vision");
+  const info = useT(useCurrentClub().config)("info_label");
   const [note, setNote] = useState("");
   const them = c.mySide === "posting" ? c.accepting : c.posting;
   const names = them ? pairTitle(them) : "";
@@ -236,7 +238,7 @@ function MyChallenge({ c, t, rank, onError, onScore }: { c: Challenge; onScore: 
         </>
       )}
       {c.status === "awaiting" && c.enteredByMySide && (
-        <p className="muted">{t("st_awaiting_mine", { names, score: scoreText(c, t) })} {t("auto_confirm")}</p>
+        <p className="muted">{t("st_awaiting_mine", { names, score: scoreText(c, t) })} <InfoTip label={info}>{t("auto_confirm")}</InfoTip></p>
       )}
       {c.status === "awaiting" && !c.enteredByMySide && (
         <>
@@ -366,10 +368,7 @@ export function Open({ state, ...props }: { state: ArenaState } & Props) {
   const now = Date.parse(state.now);
   return (
     <section className="stack" aria-labelledby="open-title">
-      <div className="section-head">
-        <h2 id="open-title" className="stage-title">{props.t("open_title")}</h2>
-        <p className="muted small">{props.t("open_sub")}</p>
-      </div>
+      <h2 id="open-title" className="stage-title">{props.t("open_title")}</h2>
       {state.open.length ? (
         state.open.map((c, i) => <FightCard key={c.id} c={c} i={i} count={state.open.length} me={state.me} now={now} {...props} />)
       ) : (
@@ -383,6 +382,7 @@ export function Side({ state, t, rank, lang }: { state: ArenaState; lang: string
   const now = Date.parse(state.now);
   const when = (iso: string) => new Date(iso).toLocaleString(localeOf(lang, ""), { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
   const [statsFor, setStatsFor] = useState<number | null>(null);
+  const info = useT(useCurrentClub().config)("info_label");
   return (
     <div className="stack">
       {statsFor !== null && <MatchStats id={statsFor} t={t} onClose={() => setStatsFor(null)} />}
@@ -399,8 +399,7 @@ export function Side({ state, t, rank, lang }: { state: ArenaState; lang: string
           </>
         ) : (
           <>
-            <strong>{t("crown_vacant")}</strong>
-            <p className="muted small">{t("crown_vacant_body")}</p>
+            <strong>{t("crown_vacant")}<InfoTip label={info}>{t("crown_vacant_body")}</InfoTip></strong>
           </>
         )}
         {state.packLeader && (

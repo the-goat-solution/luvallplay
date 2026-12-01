@@ -145,6 +145,7 @@ const en = {
 
   mine: "Your challenges",
   st_open: "Waiting for a challenger",
+  open_sub: "Tap to take them on",
   st_accepted: "Agree a time and place, then check in when you meet.",
   call_off: "Call it off",
   were_here: "We're here",
@@ -409,6 +410,7 @@ const vi: Messages<ArenaKey> = {
 
   mine: "Trận của bạn",
   st_open: "Đang chờ đối thủ",
+  open_sub: "Chạm để nhận lời",
   st_accepted: "Hẹn giờ và sân, rồi xác nhận khi gặp nhau.",
   call_off: "Huỷ trận",
   were_here: "Chúng tôi đã đến",

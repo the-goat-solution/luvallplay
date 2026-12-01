@@ -1461,7 +1461,7 @@ describe("APP · the Arena", () => {
       await mp.waitForSelector('[data-screen="nav_arena"][data-state="ready"]');
       assert.equal(await splash.count(), 0, "seen: not shown again");
       const mine = mp.locator(`#challenge-${id}`);
-      await mine.getByText("Challenge accepted!").waitFor();
+      await mine.getByText("Agree a time and place").waitFor();
       await mine.getByRole("button", { name: "We're here" }).click();
       await mine.getByText("Game on!").waitFor();
       // Tracking the game: free during the trial, as on the website.

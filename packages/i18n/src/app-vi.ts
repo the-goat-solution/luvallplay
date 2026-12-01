@@ -570,7 +570,7 @@ export const vi: Messages<AppKey> = {
   push_kind_roster: "Danh sách thi đấu đã có",
   push_kind_payment: "Sự cố với một khoản thanh toán",
   settings_theme: "Giao diện",
-  settings_theme_system: "Theo thiết bị",
+  settings_theme_system: "Tự động",
   settings_theme_light: "Sáng",
   settings_theme_dark: "Tối",
   settings_account: "Tài khoản",

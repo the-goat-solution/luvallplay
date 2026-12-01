@@ -73,3 +73,44 @@ test("where Stripe sends people back: the store app's web view gets the app's pu
     assert.equal(appReturnOrigin(origin, prod), null, String(origin));
   }
 });
+
+// U13: the body is size-capped before it is parsed.
+test("body cap: 256 KB by default, more only for the few endpoints whose contract needs it", async () => {
+  const { bodyLimitFor, DEFAULT_BODY_LIMIT } = await import("../lib/app-api.ts");
+  assert.equal(DEFAULT_BODY_LIMIT, 256 * 1024);
+  assert.equal(bodyLimitFor("account.update" as never), DEFAULT_BODY_LIMIT);
+  // The profile picture is a data URL of up to 2.9 MB in the contract.
+  assert.ok(bodyLimitFor("account.photo") >= 2_900_000);
+  assert.ok(bodyLimitFor("vision.labels") > DEFAULT_BODY_LIMIT);
+});
+
+test("body cap: readBodyText answers the text, or null when the body is over the cap", async () => {
+  const { readBodyText } = await import("../lib/app-api.ts");
+  const post = (body: string, headers: Record<string, string> = {}) => new Request("https://club.example/x", { method: "POST", body, headers });
+  assert.equal(await readBodyText(post('{"a":1}'), 100), '{"a":1}');
+  assert.equal(await readBodyText(post("x".repeat(101)), 100), null);
+  assert.equal(await readBodyText(post("x".repeat(100)), 100), "x".repeat(100));
+  // An honest length header is refused before the body is read.
+  assert.equal(await readBodyText(post("x", { "content-length": "999999" }), 100), null);
+  // A body with no length is counted as it streams in.
+  const enc = new TextEncoder();
+  const chunks = new ReadableStream({
+    start(c) {
+      c.enqueue(enc.encode("x".repeat(60)));
+      c.enqueue(enc.encode("x".repeat(60)));
+      c.close();
+    },
+  });
+  const streamed = new Request("https://club.example/x", { method: "POST", body: chunks, duplex: "half" } as RequestInit);
+  assert.equal(await readBodyText(streamed, 100), null);
+});
+
+test("body cap: the route answers 413 payload_too_large, in the API's error shape, before zod sees the body", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../lib/app-api.ts", import.meta.url), "utf8");
+  const read = src.indexOf("await readBodyText(request");
+  assert.ok(read > 0, "handle reads the body through readBodyText");
+  assert.match(src.slice(read, read + 400), /fail\(413, "payload_too_large"\)/);
+  assert.ok(read < src.indexOf("endpoint.body.safeParse"));
+  assert.ok(!/request\.text\(\)/.test(src), "no unbounded request.text()");
+});

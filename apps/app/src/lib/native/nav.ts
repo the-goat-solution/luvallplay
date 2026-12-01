@@ -23,13 +23,23 @@ export type NavTab = {
   badge?: number;
 };
 export type NavInsets = { top: number; bottom: number; leading: number; trailing: number };
-export type NavReport = { available: boolean; insets: NavInsets };
+export type NavReport = {
+  available: boolean;
+  insets: NavInsets;
+  /** How tall the system's top bar is (points): the part of the safe area at the top that is the bar's, which the page's first heading shares. */
+  barTop: number;
+};
 export type NavState = {
   tabs: NavTab[];
   /** The selected tab's id, or null when none is (a page that isn't a tab). */
   selected: string | null;
-  /** The screen's name, for the top bar's title. */
+  /** The screen's name (spoken for the bar; the bar draws no title: the page's own heading is the title). */
   title: string;
+  /** Which of the two top buttons is the screen being shown (Messages, My profile), so it reads as selected. */
+  active: "messages" | "profile" | null;
+  /** The page's own colours, so the system's bars and whatever shows under them match it: its main colour and its ground, as #rrggbb. */
+  tint: string;
+  background: string;
   /** Back's label (the screen it leads to), or null when this screen has none. */
   back: { label: string } | null;
   messages: { badge: number; label: string };
@@ -54,7 +64,7 @@ export type NavStore = {
 };
 
 export const NO_INSETS: NavInsets = { top: 0, bottom: 0, leading: 0, trailing: 0 };
-export const NO_NAV: NavReport = { available: false, insets: NO_INSETS };
+export const NO_NAV: NavReport = { available: false, insets: NO_INSETS, barTop: 0 };
 
 const num = (n: unknown): number => (typeof n === "number" && Number.isFinite(n) && n > 0 ? n : 0);
 
@@ -63,11 +73,11 @@ export function normalizeNav(raw: unknown): NavReport {
   const r = (raw ?? {}) as { available?: unknown; insets?: Partial<Record<keyof NavInsets, unknown>> };
   if (r.available !== true) return NO_NAV;
   const i = r.insets ?? {};
-  return { available: true, insets: { top: num(i.top), bottom: num(i.bottom), leading: num(i.leading), trailing: num(i.trailing) } };
+  return { available: true, insets: { top: num(i.top), bottom: num(i.bottom), leading: num(i.leading), trailing: num(i.trailing) }, barTop: num((raw as { barTop?: unknown })?.barTop) };
 }
 
 const same = (a: NavReport, b: NavReport) =>
-  a.available === b.available && (Object.keys(NO_INSETS) as (keyof NavInsets)[]).every((k) => a.insets[k] === b.insets[k]);
+  a.available === b.available && a.barTop === b.barTop && (Object.keys(NO_INSETS) as (keyof NavInsets)[]).every((k) => a.insets[k] === b.insets[k]);
 
 const remove = (handle: Handle) => void Promise.resolve(handle).then((h) => h.remove()).catch(() => {});
 
@@ -130,4 +140,16 @@ export function onNavEvents(
     native.addListener("backTapped", () => handlers.onBack?.()),
   ];
   return () => handles.forEach(remove);
+}
+
+/** A CSS colour as "#rrggbb" (what the native bars take), or "" when it isn't a plain colour. */
+export function cssToHex(value: string, doc: Pick<Document, "createElement"> = document): string {
+  const text = value.trim();
+  if (!text) return "";
+  const ctx = (doc.createElement("canvas") as HTMLCanvasElement).getContext("2d");
+  if (!ctx) return "";
+  ctx.fillStyle = "#000000";
+  ctx.fillStyle = text;
+  const out = String(ctx.fillStyle);
+  return /^#[0-9a-f]{6}$/i.test(out) ? out.toLowerCase() : "";
 }

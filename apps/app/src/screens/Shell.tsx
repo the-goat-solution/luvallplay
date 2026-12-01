@@ -22,7 +22,7 @@ import { sendQueued } from "../lib/queue.ts";
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ArenaState } from "./arena/data.ts";
 import { useVersus } from "./arena/versus-store.ts";
-import { onNavEvents, pushNav, startNav } from "../lib/native/nav.ts";
+import { cssToHex, onNavEvents, pushNav, startNav } from "../lib/native/nav.ts";
 
 // iPhone Duo's native bars (lib/native/nav.ts): where the shell has them, the page draws neither its tab bar nor its
 // messages and picture; the system's own do that. Everywhere else the report says "not available".
@@ -230,7 +230,8 @@ export function Shell() {
   const clubsQuery = useClubs();
   const lang = useLang();
   const cls = useWindowClass();
-  const native = useSyncExternalStore(navStore.subscribe, navStore.get).available;
+  const navReport = useSyncExternalStore(navStore.subscribe, navStore.get);
+  const native = navReport.available;
   // The native bars are a bottom tab bar: never the web's side bar beside them.
   const nav = useNavKind();
   const side = nav === "side" && !native;
@@ -391,12 +392,23 @@ export function Shell() {
       selected: here?.id ?? null,
       title: titleKey ? t(titleKey) : (config?.club.name ?? t("brand")),
       back: back ? { label: t(back.parent) } : null,
+      active: /^\/inbox(\/|$)/.test(pathname) ? "messages" : /^\/(profile|settings)(\/|$)/.test(pathname) ? "profile" : null,
+      // The page's own colours (read after the look is applied), so the bars and what shows beside them match it.
+      tint: cssToHex(getComputedStyle(document.documentElement).getPropertyValue("--primary")),
+      background: cssToHex(getComputedStyle(document.body).backgroundColor),
       messages: { badge: unreadAll, label: t("msg_title") },
       profile: { label: t("nav_profile"), initials: navInitials, avatarUrl: avatar?.avatarUrl ?? null },
       visible: !focused && !pathname.startsWith("/vision/track"),
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [native, ready, tabKey, here?.id, arenaCount, unreadAll, navInitials, avatar?.avatarUrl, focused, pathname, lang, titleKey, back?.parent, config?.club.name]);
+  }, [native, ready, tabKey, here?.id, arenaCount, unreadAll, navInitials, avatar?.avatarUrl, focused, pathname, lang, titleKey, back?.parent, config?.club.name, dark, config?.theme]);
+  // How tall the system's top bar is, for the page's first heading to share its row (styles/app.css data-native-top).
+  useLayoutEffect(() => {
+    const el = shellRef.current;
+    if (!el || !native) return;
+    el.style.setProperty("--native-bar-h", `${navReport.barTop}px`);
+    return () => void el.style.removeProperty("--native-bar-h");
+  }, [native, navReport.barTop, ready]);
   useEffect(() => {
     if (!native) return;
     return onNavEvents({
@@ -442,7 +454,7 @@ export function Shell() {
   const screen = waiting ? <Splash /> : <Suspense fallback={<Splash />}>{gone ? null : <Fragment key={fresh}><Outlet /></Fragment>}</Suspense>;
 
   return (
-    <div ref={shellRef} className="shell" data-scroll-restoration-id="shell" data-tabs={noClub ? "none" : undefined} data-window-class={cls} data-nav={native ? "bar" : nav} data-native-nav={native ? "" : undefined} data-edge={side ? edge : undefined} data-focus={focused ? "on" : undefined}>
+    <div ref={shellRef} className="shell" data-scroll-restoration-id="shell" data-tabs={noClub ? "none" : undefined} data-window-class={cls} data-nav={native ? "bar" : nav} data-native-nav={native ? "" : undefined} data-native-top={native ? (here && !back ? "overlap" : "clear") : undefined} data-page={pathname === "/home" ? "home" : undefined} data-edge={side ? edge : undefined} data-focus={focused ? "on" : undefined}>
       <a className="skip-link" href="#main">{t("skip_to_content")}</a>
       {TOUCH && (
         <Suspense fallback={null}>

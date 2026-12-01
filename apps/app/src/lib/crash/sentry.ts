@@ -41,3 +41,9 @@ export async function startSentry({ dsn, release, native }: LoadOptions): Promis
   }
   return { capture: (error) => void Sentry.captureException(error) };
 }
+
+/** The native crash of the test-crash build (lib/crash/test-crash.ts): closes the app; the report is sent when it next opens. */
+export async function nativeTestCrash(): Promise<void> {
+  const Capacitor = await import("@sentry/capacitor");
+  Capacitor.nativeCrash();
+}

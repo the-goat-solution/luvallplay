@@ -2,7 +2,7 @@
 // Play Developer API and the owner's service account: no third-party action
 // ever sees the key.
 //
-//   PLAY_SERVICE_ACCOUNT_JSON=… pnpm --filter native play:upload [--aab path] [--track internal] [--status draft]
+//   PLAY_SERVICE_ACCOUNT_JSON=… pnpm --filter native play:upload [--aab path] [--track internal] [--status draft] [--name "release name"]
 //
 // - The first build of an app must be uploaded by hand in Play Console; this
 //   is for the builds after it.
@@ -101,7 +101,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   }
   const aab = path.resolve(flag("aab", path.resolve(import.meta.dirname, "../android/app/build/outputs/bundle/release/app-release.aab")));
   try {
-    const result = await upload({ account: read.account, bundle: readFileSync(aab), track: flag("track", "internal"), status: flag("status", "draft") });
+    const result = await upload({ account: read.account, bundle: readFileSync(aab), track: flag("track", "internal"), status: flag("status", "draft"), releaseName: flag("name", undefined) });
     console.log(`✓ Version ${result.versionCode} is on the ${result.track} track as a ${result.status} release.`);
   } catch (e) {
     console.error(`✗ ${e instanceof Error ? e.message : e}`);

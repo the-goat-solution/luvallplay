@@ -15,7 +15,7 @@ test("the iOS release has a server choice that defaults to production, and test 
   assert.match(w, /if \[ "\$SERVER" = "test" \]; then\n\s+export NATIVE_API_BASE="\$TEST_API_BASE" NATIVE_API_HOSTS="\$TEST_API_HOSTS" NATIVE_TEST_BUILD=1\n\s+else\n\s+export NATIVE_API_BASE="\$PRODUCTION_API_BASE"/);
   assert.match(w, /NOTE="\(test\) Test build\./);
   assert.match(w, /CURRENT_PROJECT_VERSION="\$BUILD_NUMBER"/, "the archive uses the build number");
-  assert.match(w, /echo "BUILD_NUMBER=\$\(\(GITHUB_RUN_NUMBER \* 10 \+ GITHUB_RUN_ATTEMPT\)\)" >> "\$GITHUB_ENV"/, "the build number follows the run number and attempt (shell arithmetic: expressions have none)");
+  assert.match(w, /echo "BUILD_NUMBER=\$\(\(GITHUB_RUN_NUMBER \* 10 \+ GITHUB_RUN_ATTEMPT\)\)(?:\$\{TEST_CRASH:\+\.1\})?" >> "\$GITHUB_ENV"/, "the build number follows the run number and attempt (shell arithmetic: expressions have none)");
   assert.doesNotMatch(w, /github\.run_number \*/, "no arithmetic inside a GitHub expression");
   assert.match(w, /what-to-test:\n[\s\S]*needs: archive\n\s+if: \$\{\{ inputs\.upload \}\}/);
 });

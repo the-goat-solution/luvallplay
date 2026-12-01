@@ -129,7 +129,13 @@ Tell Claude "open the pull request". GitHub then runs every check, including som
    - book a session;
    - open Arena and Wolf Vision;
    - allow notifications when asked, and choose push for club messages in the app's settings. Then from Admin → Messages send an announcement to a group that holds only you, and check it arrives on both phones.
-4. **Test crash for Sentry:** the app has no crash button. Ask Claude for a one-off test-crash build, which is never submitted. In Sentry, open the event: there must be **no user and no IP address**. If either shows, tell Claude before pasting the privacy forms.
+4. **Test crash for Sentry** (a one-off build that can never go to a store):
+   1. Actions → **iOS release** → Run workflow → **upload: ticked**, **test_crash: ticked**. The run is named "… TEST CRASH BUILD", its build number ends in `.1`, and TestFlight's "What to Test" says "TEST CRASH BUILD — do not submit". Then Actions → **Android release** → Run workflow → **upload: ticked**, **test_crash: ticked**: version name `…-crashtest`, a draft release on the internal track named "TEST CRASH BUILD - do not promote". Roll that draft out to internal testers in Play Console (internal track only).
+   2. Install them: TestFlight on the iPhone, the internal-testing link on the Android phone.
+   3. In the app: Settings → About → **Send a test crash**. It throws a JavaScript error at once; about 4 seconds later the app closes with a native crash. **Open the app again** (the native report is sent on the next start), wait a minute, and repeat on the other phone.
+   4. Sentry → project `luvallplay-app` → Issues. Open the event "luvallplay-test-crash: JavaScript test error" and the native crash from the same phone. In each, check: **no user** (no id, email, username), **no IP address**, and **no device id and no device name** (Context → Device: no `id`, no `name`; App: no `device_app_hash`). If any shows, tell Claude before pasting the privacy forms.
+   5. Clean up: TestFlight → the build ending `.1` → **Expire build** (or delete it), and Play Console → the draft or internal release named "TEST CRASH BUILD" → delete or leave it unrolled. Never add either to a store submission or promote it. Resolve the two test issues in Sentry.
+   - Why it can't reach a store: the app only has the button when built with the `test_crash` option; a normal build's check (`release:check`) fails if that option's variable is set, and a second check fails if the built app contains the test-crash code (`release:check --built-web`). The iOS build is only uploaded to TestFlight, the Android one only to the internal track.
 
 ### B4. Beta with Three Wolves members (1 hour, then a few days)
 

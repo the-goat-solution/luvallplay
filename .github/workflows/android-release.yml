@@ -11,6 +11,14 @@
 #   built, nothing is uploaded. Pull requests never run this file (the debug
 #   build in ci.yml covers them), so no secret reaches code from a fork.
 #
+# - "Run workflow" with "test_crash" ticked: the one-off build for checking Sentry crash
+#   reports on a real phone (docs/store/OWNER-CHECKLIST.md B3 step 4). Its app has
+#   "Send a test crash" in Settings → About. It can never be a store build: the version
+#   name ends in "-crashtest", the bundle is the "android-crashtest-aab" artifact, the
+#   Play draft release is named "TEST CRASH BUILD - do not promote", it goes to the
+#   internal track only (checked), and release:check refuses the flag anywhere else
+#   (scripts/test-crash.mjs). Never promote it; delete the draft after the check.
+#
 # Secrets (GitHub → Settings → Secrets and variables → Actions), set by the
 # owner; steps in apps/native/README.md:
 #   ANDROID_UPLOAD_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS,
@@ -35,6 +43,10 @@ on:
         type: choice
         options: [internal]
         default: internal
+      test_crash:
+        description: "TEST CRASH BUILD, never for the store: adds Send a test crash to Settings → About, to check Sentry reports. Internal track only"
+        type: boolean
+        default: false
 
 concurrency:
   group: android-release
@@ -49,6 +61,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
+      TEST_CRASH: ${{ inputs.test_crash && '1' || '' }}
       HAVE_KEY: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' && secrets.ANDROID_KEY_ALIAS != '' && secrets.ANDROID_KEY_PASSWORD != '' }}
     steps:
       - name: Is the upload key set up?
@@ -97,10 +110,13 @@ jobs:
       - name: The marketing version
         id: version
         if: env.HAVE_KEY == 'true'
-        run: echo "name=$(node -p "require('./apps/native/package.json').version")" >> "$GITHUB_OUTPUT"
+        run: echo "name=$(node -p "require('./apps/native/package.json').version")${TEST_CRASH:+-crashtest}" >> "$GITHUB_OUTPUT"
       - name: Release checks
-        if: env.HAVE_KEY == 'true'
+        if: env.HAVE_KEY == 'true' && !inputs.test_crash
         run: pnpm --filter native release:check
+      - name: Release checks (a TEST CRASH build, never for the store)
+        if: env.HAVE_KEY == 'true' && inputs.test_crash
+        run: pnpm --filter native release:check --test-crash-build
       - name: The players' app, built for the shell
         if: env.HAVE_KEY == 'true'
         run: |
@@ -110,8 +126,13 @@ jobs:
           fi
           pnpm --filter native web
         env:
+          NATIVE_TEST_CRASH: ${{ inputs.test_crash && '1' || '' }}
           NATIVE_API_BASE: ${{ vars.NATIVE_API_BASE }}
           SENTRY_DSN_APP: ${{ vars.SENTRY_DSN_APP || 'https://58b0d7bc16bff49a23bed6ca3fb66f8f@o4512523692736512.ingest.us.sentry.io/4512528327704576' }}
+      # The built app has the test-crash item exactly when this is a test-crash build.
+      - name: The built app is the kind of build that was asked for
+        if: env.HAVE_KEY == 'true'
+        run: pnpm --filter native release:check --built-web ${TEST_CRASH:+--test-crash-build}
       - run: pnpm --filter native sync:android
         if: env.HAVE_KEY == 'true'
       - name: Release bundle, signed with the upload key
@@ -142,13 +163,20 @@ jobs:
         if: env.HAVE_KEY == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: android-release-aab
+          name: ${{ inputs.test_crash && 'android-crashtest-aab' || 'android-release-aab' }}
           path: apps/native/android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 30
       - name: Upload to Play (only when asked for in "Run workflow")
         if: env.HAVE_KEY == 'true' && github.event_name == 'workflow_dispatch' && inputs.upload
-        run: pnpm --filter native play:upload --track "$TRACK" --status draft
+        run: |
+          if [ -n "$TEST_CRASH" ]; then
+            [ "$TRACK" = "internal" ] || { echo "::error title=Test crash::A test-crash build goes to the internal track only."; exit 1; }
+            pnpm --filter native play:upload --track internal --status draft --name "TEST CRASH BUILD - do not promote ($VERSION_NAME)"
+          else
+            pnpm --filter native play:upload --track "$TRACK" --status draft
+          fi
         env:
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           TRACK: ${{ inputs.track }}
+          VERSION_NAME: ${{ steps.version.outputs.name }}

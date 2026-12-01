@@ -49,7 +49,7 @@ function ignoredWithComments(): Map<string, string> {
   return out;
 }
 
-test("the audit ignores exactly the Sanity CLI chain's advisories and zod's, each explained with a review date", () => {
+test("the audit ignores exactly the Sanity CLI chain's advisories, each explained with a review date", () => {
   // pnpm 10 reads auditConfig from pnpm-workspace.yaml.
   assert.match(read("../../../package.json"), /"packageManager": "pnpm@10\./);
   assert.doesNotMatch(read("../../../package.json"), /auditConfig|ignoreGhsas/, "one place only");
@@ -64,26 +64,52 @@ test("the audit ignores exactly the Sanity CLI chain's advisories and zod's, eac
     "GHSA-8238-w5pm-2374": "adm-zip",
     "GHSA-5j98-mcp5-4vw2": "glob",
   };
-  const ZOD = "GHSA-mrhx-c7xc-m3w5";
-  assert.deepEqual([...ignored.keys()].sort(), [...Object.keys(sanity), ZOD].sort());
-  for (const [id, comment] of ignored) assert.match(comment, /Review by \d{4}-\d{2}-\d{2}\./, `${id} has a review date`);
+  assert.deepEqual([...ignored.keys()].sort(), Object.keys(sanity).sort());
   for (const [id, pkg] of Object.entries(sanity)) {
     const comment = ignored.get(id)!;
     assert.ok(comment.includes(pkg) && comment.includes("@sanity/cli"), `${id}: ${pkg} through the Sanity CLI`);
     assert.ok(comment.includes("Review by 2027-03-01."), `${id}: reviewed by 1 March 2027`);
   }
-  // zod is the web runtime's own: said so, why it can't be fixed here, and an earlier review.
-  const zod = ignored.get(ZOD)!;
-  for (const words of ["direct dependency", "apps/web", "packages/api", "@vercel/blob", "zod 3 → 4 migration", "packages/api/src/shape.ts", "its own unit", "request body", "Review by 2027-01-31."]) {
-    assert.ok(zod.includes(words), `the zod comment says: ${words}`);
+  // zod's (GHSA-mrhx-c7xc-m3w5) is fixed, not ignored: see the next test.
+  assert.ok(!read("../../../pnpm-workspace.yaml").includes("- GHSA-mrhx-c7xc-m3w5"));
+});
+
+test("every zod in the tree has the fix for GHSA-mrhx-c7xc-m3w5 (4.6.6 or later)", () => {
+  // Our own: zod 4 in the web app and the API contract, a caret range from 4.6.6 up.
+  for (const pkg of ["../package.json", "../../../packages/api/package.json"]) {
+    const range = /"zod": "\^(\d+)\.(\d+)\.(\d+)"/.exec(read(pkg));
+    assert.ok(range, `${pkg} asks for zod with a ^x.y.z range`);
+    const [major, minor, patch] = range.slice(1).map(Number);
+    assert.ok(major === 4 && (minor > 6 || (minor === 6 && patch >= 6)), `${pkg} asks for zod ^${major}.${minor}.${patch}: 4.6.6 or later, within 4`);
+  }
+  // Two dependencies pin or cap zod below the fix: @vercel/cli-config pins
+  // 4.1.11, and @sanity/codegen asks for zod 3. Both are overridden.
+  const ws = read("../../../pnpm-workspace.yaml");
+  assert.match(ws, /\noverrides:\n(?:\s+#[^\n]*\n)*\s+"@vercel\/cli-config>zod": 4\.(?:[6-9]|\d{2,})\.\d+\n/);
+  assert.match(ws, /\n\s+"@sanity\/codegen>zod": 4\.(?:[6-9]|\d{2,})\.\d+\n/);
+  const lock = read("../../../pnpm-lock.yaml");
+  assert.match(lock, /\noverrides:\n(?: {2}[^\n]+\n)* {2}'@vercel\/cli-config>zod': 4\.\d+\.\d+\n/);
+  assert.match(lock, /\noverrides:\n(?: {2}[^\n]+\n)* {2}'@sanity\/codegen>zod': 4\.\d+\.\d+\n/);
+  const versions = [...lock.matchAll(/\n {2}zod@(\d+)\.(\d+)\.(\d+):/g)].map((m) => m.slice(1).map(Number));
+  assert.ok(versions.length > 0, "zod is in the lockfile");
+  for (const [major, minor, patch] of versions) {
+    assert.ok(major > 4 || (major === 4 && (minor > 6 || (minor === 6 && patch >= 6))), `zod@${major}.${minor}.${patch} has the fix`);
   }
 });
 
-test("the zod copy pinned by @vercel/cli-config is overridden to a fixed version", () => {
+test("no cross-spawn in the tree is in GHSA-ghv9-86vm-4v8m's range (7.0.x)", () => {
+  // Only the vulnerable range is overridden, wherever it comes from
+  // (@vercel/blob's CLI helper, eslint, the Capacitor and Sanity CLIs).
   const ws = read("../../../pnpm-workspace.yaml");
-  assert.match(ws, /\noverrides:\n(?:\s+#[^\n]*\n)*\s+"@vercel\/cli-config>zod": 4\.(?:[6-9]|\d{2,})\.\d+\n/);
-  assert.match(read("../../../pnpm-lock.yaml"), /\noverrides:\n {2}'@vercel\/cli-config>zod': 4\.\d+\.\d+\n/);
-  assert.doesNotMatch(read("../../../pnpm-lock.yaml"), /\n {2}zod@4\.[0-5]\./, "no zod 4 below 4.6 left in the lockfile");
+  const override = /\n {2}# [^\n]*GHSA-ghv9-86vm-4v8m[^\n]*\n(?: {2}#[^\n]*\n)* {2}"cross-spawn@>=7\.0\.0 <7\.1\.0": 7\.(\d+)\.\d+\n/.exec(ws);
+  assert.ok(override && Number(override[1]) >= 1, "pnpm-workspace.yaml overrides cross-spawn 7.0.x to 7.1 or later, with its reason");
+  const lock = read("../../../pnpm-lock.yaml");
+  assert.match(lock, /\noverrides:\n(?: {2}[^\n]+\n)* {2}cross-spawn@>=7\.0\.0 <7\.1\.0: 7\.\d+\.\d+\n/);
+  const versions = [...lock.matchAll(/\n {2}cross-spawn@(\d+)\.(\d+)\.(\d+):/g)].map((m) => m.slice(1).map(Number));
+  assert.ok(versions.length > 0, "cross-spawn is in the lockfile");
+  for (const [major, minor, patch] of versions) {
+    assert.ok(!(major === 7 && minor < 1), `cross-spawn@${major}.${minor}.${patch} is outside the vulnerable range (>=7.0.0 <7.1.0)`);
+  }
 });
 
 test("CI scans for secrets with the gitleaks CLI at a pinned version, never a licensed marketplace action", () => {

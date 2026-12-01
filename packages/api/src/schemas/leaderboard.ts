@@ -44,7 +44,7 @@ export const boardResponse = z.object({
     ladder: z.object({ index: z.number().int(), wpTotal: z.number() }).nullable(),
   }),
 });
-export const playerParams = clubParams.extend({ id: z.coerce.number().int().positive().max(2147483647) });
+export const playerParams = clubParams.extend({ id: z.coerce.number<number>().int().positive().max(2147483647) });
 export const playerCardResponse = z.object({
   card: z.object({
     id: z.number().int(),

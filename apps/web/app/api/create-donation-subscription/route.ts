@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { parseBody } from "@/lib/zod3-issues";
 import { insertMonthlyDonation } from "@/lib/repos/donations";
 import { clubConfig } from "@/lib/club";
 import { customersOf, payments, subscriptionsOf } from "@/lib/payments";
@@ -22,7 +23,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const body = bodySchema.parse(await request.json());
+    const body = parseBody(bodySchema, await request.json());
     const club = await clubConfig();
     const amountCents = roundToMinor(body.amount, club.currency);
     // The club's donation limits (Phase 3 step 4: settings, not constants).

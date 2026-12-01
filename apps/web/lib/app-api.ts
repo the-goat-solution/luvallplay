@@ -271,7 +271,7 @@ export async function readBodyText(request: Request, limit: number): Promise<str
 }
 
 export function appRoute<K extends EndpointId, A = undefined>(id: K, handler: Handler<K, A>, options: Options<A> = {}) {
-  const endpoint = ENDPOINTS[id] as (typeof ENDPOINTS)[EndpointId] & { params?: import("zod").ZodTypeAny; query?: import("zod").ZodTypeAny; body?: import("zod").ZodTypeAny; module?: string };
+  const endpoint = ENDPOINTS[id] as (typeof ENDPOINTS)[EndpointId] & { params?: import("zod").ZodType; query?: import("zod").ZodType; body?: import("zod").ZodType; module?: string };
 
   const answer = (request: Request, data: unknown, status = 200) => NextResponse.json(data, { status, headers: corsHeaders(request) });
   const error = (request: Request, e: AppApiError) => answer(request, { error: e.code, ...e.extra }, e.status);

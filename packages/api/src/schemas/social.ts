@@ -90,7 +90,7 @@ export const socialPersonResponse = z.object({ profile: socialPerson });
 /** A page of the feed: send the previous answer's `next` back as both values. Both or neither. */
 export const socialPageQuery = z.object({
   before: z.string().max(40).optional(),
-  beforeId: z.coerce.number().int().positive().max(MAX_ROW_ID).optional(),
+  beforeId: z.coerce.number<number>().int().positive().max(MAX_ROW_ID).optional(),
 });
 /**
  * The feed's page, optionally narrowed to posts in some clubs' spaces: `club`
@@ -144,7 +144,7 @@ export const socialPostRequest = z.object({
 });
 export const socialCreatedPost = z.object({ id: z.number().int(), kind: z.enum(["text", "photo"]), state: z.enum(["visible", "held"]), createdAt: z.string() });
 export const socialCreatedPostResponse = z.object({ post: socialCreatedPost });
-export const socialPostParams = z.object({ id: z.coerce.number().int().positive().max(MAX_ROW_ID) });
+export const socialPostParams = z.object({ id: z.coerce.number<number>().int().positive().max(MAX_ROW_ID) });
 
 export const socialComment = z.object({
   id: z.number().int(),
@@ -161,7 +161,7 @@ export const socialCommentResponse = z.object({ comment: socialComment });
 export const socialKudosResponse = z.object({ kudos: z.number().int(), kudosByMe: z.boolean() });
 
 /** A post's photo: the club it is for travels in the path (the store's handshake has no room for it). */
-export const socialPhotoParams = z.object({ clubId: z.coerce.number().int().positive().max(2147483647) });
+export const socialPhotoParams = z.object({ clubId: z.coerce.number<number>().int().positive().max(2147483647) });
 export const socialPhotoUploadRequest = z.record(z.string(), z.unknown());
 export const socialPhotoUploadResponse = z.record(z.string(), z.unknown());
 /** The one uploaded file (social-photos/<you>/…), checked before it can go in a post. */

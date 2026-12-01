@@ -4,7 +4,8 @@ import { z } from "zod";
 import { Notice, PageHeader, Section, TextAreaField, TextField, kit } from "@/components/admin/kit";
 import { SubmitButton } from "@/components/admin/SubmitButton";
 import adminStyles from "@/components/admin/admin.module.css";
-import { audit, requireAdminActor } from "@/lib/admin-access";
+import { audit } from "@/lib/admin-access";
+import { requireFreshAdminActor } from "@/lib/admin-step-up";
 import {
   PLAN_IDS,
   loadClubSetting,
@@ -22,6 +23,8 @@ import { getDefaultRoundsSetting, saveDefaultRounds } from "@/lib/mini-game-setu
 // database (Phase 2 PR 6). Pricing plans (names, descriptions, prices,
 // features, Stripe price ids) and session settings. Full club admins only
 // (lib/admin-roles.ts); the proxy also records every change in the audit log.
+// Both forms change what members pay or can book, so each save needs a code
+// entered in the last five minutes (lib/admin-step-up.ts).
 
 export const dynamic = "force-dynamic";
 const PATH = "/admin/settings";
@@ -57,7 +60,9 @@ const lines = (s: string) => s.split(/\r?\n/).map((l) => l.trim());
 
 async function savePlan(formData: FormData) {
   "use server";
-  const { ctx } = await requireAdminActor(PATH);
+  // The refusal row names the plan only when it is one of ours (never free text).
+  const planId = String(formData.get("planId") ?? "");
+  const { ctx } = await requireFreshAdminActor(PATH, "settings.pricing_plan_saved", (PLAN_IDS as string[]).includes(planId) ? planId : undefined);
   const parsed = planSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) back("toastError", parsed.error.issues[0]?.message ?? "Check the form.");
   const p = parsed.data;
@@ -92,7 +97,7 @@ const settingsSchema = z.object({
 
 async function saveSettings(formData: FormData) {
   "use server";
-  const { ctx } = await requireAdminActor(PATH);
+  const { ctx } = await requireFreshAdminActor(PATH, "settings.club_saved", "club_settings");
   const parsed = settingsSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) back("toastError", parsed.error.issues[0]?.message ?? "Check the form.");
   const actor = ctx.kind === "player" ? ctx.player.id : null;

@@ -22,7 +22,8 @@ function sourceFiles(dir: string, out: string[] = []): string[] {
 
 test("the club's time zone is written once (lib/constants.ts), not typed into pages and helpers", () => {
   const dirs = ["app", "lib", "components", "context", "hooks"].map((d) => join(WEB, d)).concat(join(ROOT, "packages"));
-  const allowed = new Set(["apps/web/lib/constants.ts"]);
+  // The new-club wizard's country list names each country's time zones (a choice offered, not a club's own).
+  const allowed = new Set(["apps/web/lib/constants.ts", "packages/core/src/onboarding/countries.ts"]);
   const offenders: string[] = [];
   for (const dir of dirs) {
     for (const file of sourceFiles(dir)) {

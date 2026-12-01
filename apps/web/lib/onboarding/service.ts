@@ -88,6 +88,7 @@ export function normaliseFor(d: Draft, sheet: Sheet, mapping: Mapping, dateOrder
     membershipDays: days,
     cycleDays: { monthly: 28, quarterly: 84 },
     memberships: chosenModules(d, WIZARD_MODULES).has("memberships"),
+    firstLine: sheet.firstLine,
   });
 }
 
@@ -105,6 +106,18 @@ export async function importInto(slug: string, tenantId: number, timezone: strin
   return result;
 }
 
+/** A created club as the launch screen shows it: its members, and whether every part of it exists. Read as the club. */
+export async function createdClubState(slug: string, tenantId: number): Promise<{ members: number; complete: boolean }> {
+  return withClub(slug, async (c) => {
+    const { rows } = await c.query(
+      `SELECT (SELECT count(*) FROM club_members WHERE tenant_id = $1)::int AS members,
+              (SELECT count(*) FROM tenant_modules WHERE tenant_id = $1)::int AS modules`,
+      [tenantId],
+    );
+    return { members: Number(rows[0]?.members ?? 0), complete: Number(rows[0]?.modules ?? 0) >= WIZARD_MODULES.length };
+  });
+}
+
 /** The club's address, as the launch screen and the owner's email give it. */
 export function clubHost(slug: string, env: Record<string, string | undefined> = process.env): string {
   const domain = (env.PLATFORM_DOMAINS ?? "").split(",").map((s) => s.trim().toLowerCase()).find(Boolean) ?? "luvallplay.com";
@@ -112,7 +125,7 @@ export function clubHost(slug: string, env: Record<string, string | undefined> =
 }
 
 /** The one email the wizard sends, only when the admin presses the button: the owner's sign-in link. */
-export async function sendOwnerLink(input: { to: string; ownerName: string; clubName: string; host: string; lang: "en" | "vi"; subject: string; body: string; button: string }): Promise<void> {
+export async function sendOwnerLink(input: { to: string; host: string; lang: "en" | "vi"; subject: string; body: string; button: string }): Promise<void> {
   const from = process.env.EMAIL_FROM;
   if (!from) throw new Error("EMAIL_FROM is not configured");
   const link = `https://${input.host}/login?next=%2Fadmin`;

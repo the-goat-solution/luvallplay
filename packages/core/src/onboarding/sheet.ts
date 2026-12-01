@@ -1,7 +1,7 @@
 // A spreadsheet as text: CSV reading, and the masked sample the AI mapping
 // sees. Pure. (XLSX is read in apps/web with exceljs, into the same shape.)
 
-export type Sheet = { headers: string[]; rows: string[][] };
+export type Sheet = { headers: string[]; rows: string[][]; /** The row number the first data row has in the file (1-based; 2 when the header is the first row). */ firstLine?: number };
 
 /** Comma, semicolon or tab: whichever splits the first lines into the most columns (outside quotes). A title line above the header doesn't decide it. */
 export function sniffDelimiter(text: string): "," | ";" | "\t" {
@@ -67,7 +67,7 @@ export function toSheet(table: readonly (readonly unknown[])[]): Sheet {
   const letter = (n: number): string => (n < 26 ? String.fromCharCode(65 + n) : letter(Math.floor(n / 26) - 1) + String.fromCharCode(65 + (n % 26)));
   const headers = Array.from({ length: width }, (_, c) => (text[at][c] ?? "").trim().replace(/\s+/g, " ").slice(0, 80) || `Column ${letter(c)}`);
   const rows = text.slice(at + 1).map((r) => Array.from({ length: width }, (_, c) => (r[c] ?? "").trim()));
-  return { headers, rows };
+  return { headers, rows, firstLine: at + 2 };
 }
 
 // ── What the AI mapping is shown ───────────────────────────────────────────

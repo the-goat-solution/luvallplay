@@ -83,6 +83,15 @@
 - `apps/web/app/admin/(console)/platform/clubs/`: list page, `[id]/page.tsx` (the four steps by `?step=`), `actions.ts`, client pieces for the look preview and the import.
 - Menu: "New club" in `PLATFORM_CONSOLE_PAGES`.
 
+### As built (2 Dec)
+
+- **Screens:** `/admin/platform/clubs` (list, Start a new club, Remove draft) and `/admin/platform/clubs/<id>?step=1..4`. The steps are the kit's `Tabs` (each has its own address); each form saves on Save, Save and continue, and Back. Step 2's colour picker and step 3's import are the only client code (`LookPicker.tsx`, `PlayerImport.tsx`). Menu: Platform → New clubs.
+- **Ruling R14:** after Create, steps 1–2 are read-only (the club's own admin is where it changes); Create can be pressed again ("Finish setting up") and only adds what is missing. *Cost if wrong: low.*
+- **Ruling R15:** Import on step 3 creates the club first when it doesn't exist yet ("Create the club and import N players"), so the shortest path is ① → ② → ③ and the launch checklist. *Cost if wrong: low; Create stays on ④ for clubs without a spreadsheet.*
+- **Ruling R16:** the `anthropic` service is in the regional services matrix: approved for Sydney, switched off for Hanoi while `ANTHROPIC_API_KEY` is unset (the matcher answers there). *Cost if wrong: none until a Hanoi deployment exists.*
+- **Owner settings:** `ANTHROPIC_API_KEY` (server only; optional). Migration `0031_club_onboardings` through the owner's migration workflow (expectations `apps/web/scripts/data-guard/expectations/2026-12-club-onboardings*.json`). Nothing else for drafts; Create waits for step 11.
+- **Known limit:** a club's uploaded font is stored and saved in its theme, but the web app's Content-Security-Policy (`font-src 'self'`) only loads fonts from its own host, so the font is not shown on the club's website until that policy names the public Blob host (one line in `apps/web/next.config.ts`, left for the lane that owns the policy).
+
 ## 5. Open items (not built here)
 
 - **O-1 (lane T/A):** scheduled emails for a second club are built with the deployment's own `NEXT_PUBLIC_SITE_URL`. Until they use the club's own address, keep new clubs in `setup`. Then switching to `active` is one statement (or a button added then).

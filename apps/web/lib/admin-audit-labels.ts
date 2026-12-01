@@ -15,6 +15,10 @@ export const LABELS: Record<string, string> = {
   "admin.handoff_used": "Opened admin from the app",
   "platform.granted": "Added platform staff",
   "platform.removed": "Removed platform staff",
+  "platform.club_created": "Created a club",
+  "platform.club_import": "Imported a club's players",
+  "platform.club_owner_link": "Emailed a new club's owner their sign-in link",
+  "platform.club_removed": "Removed a club draft",
   // Per-action rows with an outcome (lib/admin-audit.ts).
   "module.switch": "Switched a module",
   "module.lock": "Locked or unlocked a module",

@@ -15,7 +15,7 @@ const fileOf = (name: string, data: Uint8Array | string) => {
 describe("reading the spreadsheet", () => {
   test("CSV with a semicolon, a BOM and a title line", async () => {
     const sheet = await readSpreadsheet(fileOf("members.csv", "\uFEFFKea members\nName;Email;Phone\nJane Doe;jane@kea.example;021 123 4567\n"));
-    assert.deepEqual(sheet, { headers: ["Name", "Email", "Phone"], rows: [["Jane Doe", "jane@kea.example", "021 123 4567"]] });
+    assert.deepEqual(sheet, { headers: ["Name", "Email", "Phone"], rows: [["Jane Doe", "jane@kea.example", "021 123 4567"]], firstLine: 3 });
   });
 
   test("XLSX: the first sheet with data, dates as dates, formulas as their result", async () => {

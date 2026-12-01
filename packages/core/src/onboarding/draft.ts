@@ -6,7 +6,7 @@
 // built here are the same columns the seeds write (scripts/db/
 // seed-five-foxes.mjs writeClub), with every setting parseClubConfig asks
 // for, so a new club's settings load with no "problems".
-import { WEEKDAYS, countryOf, ONBOARDING_SPORTS, type Weekday } from "./countries.ts";
+import { WEEKDAYS, countryOf, ONBOARDING_COUNTRIES, ONBOARDING_SPORTS, type Weekday } from "./countries.ts";
 
 export const PRESETS = ["free-social", "social", "competitive", "academy"] as const;
 export type Preset = (typeof PRESETS)[number];
@@ -52,7 +52,7 @@ export type Draft = {
 };
 
 export const EMPTY_DRAFT: Draft = {
-  club: { name: "", shortName: "", slug: "", sport: "badminton", country: "NZ", city: "", timezone: "Pacific/Auckland", contactEmail: "", languages: ["en"] },
+  club: { name: "", shortName: "", slug: "", sport: "badminton", country: ONBOARDING_COUNTRIES[0].code, city: "", timezone: ONBOARDING_COUNTRIES[0].timezone, contactEmail: "", languages: ["en"] },
   owner: { name: "", email: "" },
   look: { scheme: "court-green", primary: "", accent: "", logoUrl: null, font: null },
   setup: { preset: "social", paymentMode: "free", playDays: [], memberships: false },

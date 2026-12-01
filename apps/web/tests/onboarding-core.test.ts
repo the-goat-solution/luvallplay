@@ -263,6 +263,7 @@ describe("CSV and the AI's sample", () => {
     const sheet = toSheet([["Members 2026"], ["Name", "Email", ""], ["Jane", "j@x.example", "x"]]);
     assert.deepEqual(sheet.headers, ["Name", "Email", "Column C"]);
     assert.deepEqual(sheet.rows, [["Jane", "j@x.example", "x"]]);
+    assert.equal(sheet.firstLine, 3, "rows are numbered as the file shows them");
   });
   test("what leaves the server: no address, number or name, at most five rows", () => {
     assert.equal(maskCell("jane.doe@example.com"), "j***@***.***");

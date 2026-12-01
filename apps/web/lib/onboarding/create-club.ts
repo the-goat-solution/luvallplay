@@ -125,9 +125,3 @@ export async function createClub(deps: CreateDeps, o: Onboarding, theme: Record<
   const owner = await deps.inviteOwner(slug, d.owner.email);
   return { ok: true, tenantId, slug, createdNow, sessions, owner };
 }
-
-/** Whether every part of the club exists (a Create that stopped half way is pressed again to finish). */
-export async function clubComplete(db: Db, tenantId: number, moduleCount: number): Promise<boolean> {
-  const { rows } = await db.query(`SELECT count(*)::int AS n FROM tenant_modules WHERE tenant_id = $1`, [tenantId]);
-  return Number(rows[0]?.n) >= moduleCount;
-}

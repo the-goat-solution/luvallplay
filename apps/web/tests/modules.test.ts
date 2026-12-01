@@ -83,6 +83,8 @@ const MENU_BEFORE_A1 = [
   {
     label: "Platform",
     items: [
+      // Lane O: starting a new club, platform admins only.
+      { href: "/admin/platform/clubs", label: "New clubs" },
       { href: "/admin/platform/admins", label: "Platform staff" },
       { href: "/admin/setup", label: "System check", match: ["/admin/device-check"] },
     ],
@@ -298,7 +300,7 @@ test("U8 7.2: the Platform group is for platform admins only, and each role sees
   const platformGroup = (a: A) => navGroups((i) => menuShows(a, i)).find((g) => g.label === "Platform")?.items.map((i) => i.label);
   assert.equal(platformGroup({ role: "owner", platformAdmin: false }), undefined, "an owner has no Platform group");
   assert.equal(platformGroup({ role: "admin", platformAdmin: false }), undefined);
-  assert.deepEqual(platformGroup({ role: null, platformAdmin: true }), ["Platform staff", "System check", "Moderation (all clubs)"]);
+  assert.deepEqual(platformGroup({ role: null, platformAdmin: true }), ["New clubs", "Platform staff", "System check", "Moderation (all clubs)"]);
   assert.deepEqual(labels({ role: "owner", platformAdmin: false }), [["People", "Moderation"]]);
   assert.deepEqual(labels({ role: null, platformAdmin: true }), [["Platform", "Moderation (all clubs)"]], "platform staff: one Moderation entry");
   assert.equal(menuShows(null, { href: "/admin", module: "home" }), false);

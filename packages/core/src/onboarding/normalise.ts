@@ -147,6 +147,8 @@ export type NormaliseOptions = {
   cycleDays: { monthly: number; quarterly: number };
   /** Whether the club has memberships at all; without, membership columns are ignored (and say so). */
   memberships: boolean;
+  /** The row number of the first data row as the spreadsheet shows it (default 2: right under the header). */
+  firstLine?: number;
 };
 
 /** Every data row (headers excluded) through the mapping. Rows with no value at all are left out silently. */
@@ -161,7 +163,7 @@ export function normaliseRows(data: readonly (readonly string[])[], mapping: Map
   const warnings: RowProblem[] = [];
   const seen = new Map<string, number>();
   data.forEach((r, i) => {
-    const line = i + 2;
+    const line = i + (o.firstLine ?? 2);
     if (!r.some((c) => String(c ?? "").trim())) return;
     const bad: string[] = [];
     const warn: string[] = [];

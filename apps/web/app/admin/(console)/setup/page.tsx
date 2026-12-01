@@ -5,6 +5,9 @@ import { DeviceCheck } from "@/components/admin/DeviceCheck";
 import { runSetupChecks, type CheckStatus } from "@/lib/setup-check";
 import { photoStorageBytes } from "@/lib/photos-db";
 import { publicBlobConfigured } from "@/lib/public-blob";
+import { runHousekeeping } from "@/lib/housekeeping";
+import { sql } from "@/lib/database";
+import { defaultTenantSlug } from "@/lib/tenant-members";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +31,13 @@ export default async function SystemCheckPage({ searchParams }: { searchParams: 
   const tab = tabParam === "device" ? "device" : "services";
   const hasDb = Boolean(process.env.POSTGRES_URL);
   const [checks, used] = tab === "services" && hasDb ? await Promise.all([runSetupChecks(), photoStorageBytes().catch(() => null)]) : [[], null];
+  // Dry-run counts for the daily clean-up (lib/housekeeping.ts): nothing is deleted here.
+  const cleanup =
+    tab === "services" && hasDb
+      ? await Promise.all([runHousekeeping(sql, { scope: "platform" }), runHousekeeping(sql, { scope: "club", clubSlug: defaultTenantSlug() })])
+          .then(([a, b]) => [...a, ...b])
+          .catch(() => null)
+      : null;
   const areas = [...new Set(checks.map((c) => c.area))];
   const failing = checks.filter((c) => c.status === "fail").length;
   const pct = used === null ? null : Math.round((used / STORAGE_FREE_BYTES) * 100);
@@ -76,6 +86,22 @@ export default async function SystemCheckPage({ searchParams }: { searchParams: 
                 ? "Google SafeSearch is off (GOOGLE_VISION_ENABLED), so every shared photo waits for review on the Photos page."
                 : "Google SafeSearch checks every shared photo."}
             </p>
+          </Section>
+          <Section title="Daily clean-up">
+            <p className={kit.muted}>
+              {process.env.HOUSEKEEPING_APPLY === "1" ? "Runs every day and deletes these." : "Switched off: it only counts until HOUSEKEEPING_APPLY=1 is set."} What
+              it would delete now:
+            </p>
+            {cleanup === null ? (
+              <Badge>Unknown</Badge>
+            ) : (
+              cleanup.map((r) => (
+                <div key={r.id} className={kit.rowActions}>
+                  <strong>{r.label}</strong>
+                  <Badge>{r.matched}</Badge>
+                </div>
+              ))
+            )}
           </Section>
           {areas.map((area) => (
             <Section key={area} title={area}>

@@ -39,6 +39,7 @@ export const playDays = defineModule({
     { id: "headcount-alerts", schedule: "0 18 * * *", path: "/api/cron/headcount-alerts" },
     { id: "send-roster", schedule: "0 3 * * *", path: "/api/cron/send-roster" },
     { id: "roster-attendance", schedule: "5 19 * * *", path: "/api/cron/roster-attendance" },
+    { id: "housekeeping", schedule: "30 19 * * *", path: "/api/cron/housekeeping" },
   ],
   emails: ["headcount-alert", "play-day-roster"],
   webhooks: ["attendance.recorded"],

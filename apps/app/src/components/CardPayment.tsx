@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useCurrentClub, useT } from "../hooks.tsx";
 import { loadStripe, type Stripe, type StripeElements } from "../lib/stripe.ts";
+import { publicAppUrl } from "../lib/native/public-url.ts";
 
 function appearance() {
   const css = getComputedStyle(document.documentElement);
@@ -68,7 +69,7 @@ export function CardPayment({
     if (!s) return;
     setBusy(true);
     setError(null);
-    const args = { elements: s.elements, confirmParams: { return_url: `${window.location.origin}${returnPath}` }, redirect: "if_required" as const };
+    const args = { elements: s.elements, confirmParams: { return_url: publicAppUrl(returnPath) }, redirect: "if_required" as const };
     const result = mode === "setup" ? await s.stripe.confirmSetup(args) : await s.stripe.confirmPayment(args);
     setBusy(false);
     if (result.error) return setError(result.error.message ?? t("error_generic"));

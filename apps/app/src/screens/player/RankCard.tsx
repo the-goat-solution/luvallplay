@@ -7,7 +7,10 @@ import { ACHIEVEMENTS, ITEMS, LADDER, LEAGUES, nextRank } from "@luvallplay/core
 import type { ArenaState } from "../arena/data.ts";
 import { useArenaT } from "../arena/words.ts";
 import { InfoTip } from "../../components/InfoTip.tsx";
-import { useCurrentClub, useT } from "../../hooks.tsx";
+import { useCurrentClub, useSession, useT } from "../../hooks.tsx";
+import { Dialog } from "../../components/Dialog.tsx";
+import { Icon } from "../../components/Icon.tsx";
+import { LazyShareRank } from "../leaderboard/LazyShareRank.tsx";
 
 type Me = NonNullable<ArenaState["me"]>;
 
@@ -19,6 +22,8 @@ export function RankCard({ me, locale }: { me: Me; locale: string }) {
   const next = nextRank(Math.min(r.earned, LADDER.length - 1));
   const kit = LADDER.slice(0, Math.min(LADDER.length, r.earned + 4));
   const [picked, setPicked] = useState<number | null>(null);
+  const [sharing, setSharing] = useState(false);
+  const myId = useSession().data?.player.id ?? null;
   return (
     <>
       <section className="card stack rank-card" aria-labelledby="rank-title">
@@ -37,6 +42,14 @@ export function RankCard({ me, locale }: { me: Me; locale: string }) {
           )}
         </div>
         </div>
+        {myId !== null && (
+          <div>
+            <button type="button" className="button button-small" aria-haspopup="dialog" onClick={() => setSharing(true)}>
+              <Icon name="share" size={18} />
+              {app("share_open")}
+            </button>
+          </div>
+        )}
         <progress max={1} value={r.progress} aria-label={next ? t("to_next", { n: Math.max(0, next.wp - r.wpTotal), rank: name(next.index) }) : t("top")} />
         <p className="small">{next ? t("to_next", { n: Math.max(0, next.wp - r.wpTotal), rank: name(next.index) }) : t("top")}</p>
         {r.tarnishing && <p className="notice">{r.daysToSlip ? t("tarnishing", { d: r.daysToSlip }) : t("tarnishing_floor")}</p>}
@@ -46,6 +59,11 @@ export function RankCard({ me, locale }: { me: Me; locale: string }) {
           ))}
         </dl>
       </section>
+      {sharing && myId !== null && (
+        <Dialog label={app("share_title")} onClose={() => setSharing(false)} className="share-card">
+          <LazyShareRank id={myId} onClose={() => setSharing(false)} />
+        </Dialog>
+      )}
       <section className="card stack" aria-labelledby="kit-title">
         <h2 id="kit-title">{t("kit_bag")}<InfoTip label={app("info_label")}>{t("kit_bag_body")}</InfoTip></h2>
         <ul className="kit">

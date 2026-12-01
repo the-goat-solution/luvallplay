@@ -238,6 +238,7 @@ export const LINK_ONLY_HOSTS: readonly string[] = [
   "api.luvallplay.com",
   "apps.apple.com", // store links
   "play.google.com",
+  "maps.apple.com", // "Directions" on the next play day: a link the phone opens in Maps
   "files.test", // the in-memory test storage
 ];
 

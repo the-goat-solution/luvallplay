@@ -2,18 +2,19 @@
 // renewal, a pending change, the card on file (update it in Stripe's page),
 // upgrade, change day, renew or turn on auto-renew (Stripe), downgrade or
 // turn off (the leave flow), resume, and receipts.
-import { useState } from "react";
-import { openOutside } from "../../lib/native/open.ts";
+import { useEffect, useState } from "react";
+import { isStripeInvoiceLink, onOutsideClosed, openOutside } from "../../lib/native/open.ts";
 import type { AppKey } from "@luvallplay/i18n/app";
 import { CardPayment } from "../../components/CardPayment.tsx";
 import { Dialog } from "../../components/Dialog.tsx";
 import { dayLabel, money } from "../../lib/format.ts";
 import { daysName, planName, usePlace } from "../me/parts.tsx";
+import { membershipAction } from "./action.ts";
 import { LeaveFlow } from "./LeaveFlow.tsx";
 import { useBilling, useMembershipAction, usePortal, useRefreshSoon, type Member, type MembershipState, type Plan } from "./data.ts";
 import { Icon } from "../../components/Icon.tsx";
 
-const ERR: Record<string, AppKey> = { day_paused: "mem_err_day_paused", sessions_full: "mem_err_sessions_full", already_renewed: "mem_err_already_renewed" };
+const ERR: Record<string, AppKey> = { day_paused: "mem_err_day_paused", sessions_full: "mem_err_sessions_full", already_renewed: "mem_err_already_renewed", nothing_to_pay: "mem_err_nothing_to_pay", contact_club: "mem_err_contact_club" };
 const STATUS = { active: "mem_status_active", ending: "mem_status_ending", upcoming: "mem_status_upcoming", past_due: "mem_status_past_due" } as const;
 type Sheet = null | "upgrade" | "day" | "renew" | "autorenew" | "cancel" | "downgrade";
 
@@ -26,6 +27,7 @@ export function ManageCard({ m, state, cardUpdated }: { m: Member; state: Member
   const [sheet, setSheet] = useState<Sheet>(null);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(cardUpdated ? { ok: true, text: t("mem_card_updated") } : null);
   const [paying, setPaying] = useState(false);
+  const [openedBill, setOpenedBill] = useState(false);
   const [renewPlan, setRenewPlan] = useState<Plan>(m.plan);
   const [payment, setPayment] = useState<{ clientSecret: string; label: string; mode: "payment" | "setup"; periodStart?: string } | null>(null);
   const b = billing.data;
@@ -33,6 +35,39 @@ export function ManageCard({ m, state, cardUpdated }: { m: Member; state: Member
   const renewsOn = b?.nextCharge?.date ?? m.periodEnd;
   const date = (d: string | null | undefined, year = false) => dayLabel(d ?? null, locale, year);
   const price = (p: Plan) => money(state.prices[p], currency);
+  const pastDue = m.status === "past_due";
+  const offer = membershipAction(m);
+
+  // Back from Stripe's invoice page: look again for the paid membership.
+  useEffect(() => {
+    if (!openedBill) return;
+    const back = () => {
+      if (document.visibilityState === "hidden") return;
+      setOpenedBill(false);
+      refreshSoon(500);
+      void billing.refetch();
+    };
+    document.addEventListener("visibilitychange", back);
+    window.addEventListener("focus", back);
+    const offFinished = onOutsideClosed(back);
+    return () => {
+      offFinished();
+      document.removeEventListener("visibilitychange", back);
+      window.removeEventListener("focus", back);
+    };
+  }, [openedBill]); // eslint-disable-line react-hooks/exhaustive-deps
+  const payOverdue = () =>
+    action.mutate(
+      { action: "pay_overdue" },
+      {
+        onSuccess: (r) => {
+          if (!r.url || !isStripeInvoiceLink(r.url)) return setMessage({ ok: false, text: t("mem_err_generic") });
+          setOpenedBill(true);
+          openOutside(r.url);
+        },
+        onError: (e) => setMessage({ ok: false, text: t(ERR[(e as { code?: string }).code ?? ""] ?? "mem_err_generic") }),
+      },
+    );
 
   const run = (body: Parameters<typeof action.mutate>[0], ok: (r: Record<string, unknown>) => string) =>
     action.mutate(body, {
@@ -93,10 +128,10 @@ export function ManageCard({ m, state, cardUpdated }: { m: Member; state: Member
       <div className="card-head">
         <div className="stack-tight">
           <h2 className="title" id="mem-title">{t("mem_plan_line", { plan: planName(t, m.plan), day: daysName(t, m.day) })}</h2>
-          {(!m.recurring || m.method === "cash" || m.method === "bank_transfer") && (
+          {(pastDue || !m.recurring || m.method === "cash" || m.method === "bank_transfer") && (
             <p className="muted small">
-              {m.recurring ? "" : t("mem_one_time")}
-              {m.method === "cash" ? `${m.recurring ? "" : " · "}${t("mem_cash")}` : m.method === "bank_transfer" ? `${m.recurring ? "" : " · "}${t("mem_bank_transfer")}` : ""}
+              {pastDue ? t("mem_past_due_note") : m.recurring ? "" : t("mem_one_time")}
+              {m.method === "cash" ? `${m.recurring && !pastDue ? "" : " · "}${t("mem_cash")}` : m.method === "bank_transfer" ? `${m.recurring && !pastDue ? "" : " · "}${t("mem_bank_transfer")}` : ""}
             </p>
           )}
         </div>
@@ -105,12 +140,12 @@ export function ManageCard({ m, state, cardUpdated }: { m: Member; state: Member
       {message && <p className={`notice${message.ok ? "" : " notice-error"}`} role={message.ok ? "status" : "alert"}>{message.text}</p>}
       <dl className="stats">
         <div className="stat"><dt>{t("mem_days_left")}</dt><dd className="stat-value">{m.daysLeft}</dd></div>
-        <div className="stat">
+        {!pastDue && <div className="stat">
           <dt>{m.recurring && !m.cancelAtPeriodEnd ? t("mem_auto_renews") : t("mem_period", { start: date(m.periodStart), end: date(m.periodEnd) })}</dt>
           <dd className="stat-when">
             {m.status === "upcoming" ? t("mem_starts_on", { date: date(m.periodStart) }) : m.recurring && !m.cancelAtPeriodEnd ? t("mem_renews_on", { date: date(renewsOn) }) : t("mem_ends_on", { date: date(m.periodEnd) })}
           </dd>
-        </div>
+        </div>}
       </dl>
       {m.cancelAtPeriodEnd && (
         <div className="notice stack-tight">
@@ -133,7 +168,7 @@ export function ManageCard({ m, state, cardUpdated }: { m: Member; state: Member
           </span>
           {b?.nextCharge && <span className="muted small">{t("mem_next_charge", { amount: money(b.nextCharge.amountCents, currency), date: date(b.nextCharge.date) })}</span>}
         </span>
-        {(m.recurring || b?.card) && (
+        {(offer.updateCard || m.recurring || b?.card) && (
           <button type="button" className="button button-quiet button-small" disabled={portal.isPending} onClick={openPortal}>{portal.isPending ? t("processing") : t("mem_update_card")}</button>
         )}
       </div>
@@ -144,7 +179,10 @@ export function ManageCard({ m, state, cardUpdated }: { m: Member; state: Member
         {m.manageable && otherDay && !state.pausedDays.includes(otherDay) && (
           <button type="button" className="button" onClick={() => setSheet("day")}>{t("mem_change_day")}</button>
         )}
-        {!m.recurring && !m.continuation && m.periodEnd && (
+        {offer.action === "pay_overdue" && (
+          <button type="button" className="button button-primary" disabled={action.isPending} onClick={payOverdue}>{action.isPending ? t("processing") : t("mem_pay_overdue")}</button>
+        )}
+        {offer.action === "renew" && (
           <div className="actions">
             <button type="button" className="button button-primary" onClick={() => setSheet("autorenew")}>{t("mem_autorenew_on")}</button>
             <button type="button" className="button" onClick={() => setSheet("renew")}>{t("mem_renew")}</button>

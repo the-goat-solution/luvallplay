@@ -1,5 +1,6 @@
 import UIKit
 import Capacitor
+import UserNotifications
 
 /// The store app's web view controller: Capacitor's own, plus Sign in with
 /// Apple and the fold of a foldable iPhone (iPhone Duo) for the page.
@@ -181,12 +182,28 @@ public final class StatusPlugin: CAPPlugin, CAPBridgedPlugin {
     public let jsName = "Status"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "get", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setBadge", returnType: CAPPluginReturnPromise),
     ]
 
     private var report: [String: Any] = ["frame": ["x": 0.0, "y": 0.0, "width": 0.0, "height": 0.0], "width": 0.0, "height": 0.0]
 
     @objc func get(_ call: CAPPluginCall) {
         call.resolve(report)
+    }
+
+    /// The app icon's red count (`{ count }`, 0 clears it): what the person has unread, set by the page while it is open
+    /// (a push sets it while the app is closed). Needs the notification permission the app already asks for; without it
+    /// iOS shows no badge, and this answers all the same.
+    @objc func setBadge(_ call: CAPPluginCall) {
+        let count = max(0, min(call.getInt("count") ?? 0, 9999))
+        DispatchQueue.main.async {
+            if #available(iOS 16.0, *) {
+                UNUserNotificationCenter.current().setBadgeCount(count) { _ in call.resolve() }
+            } else {
+                UIApplication.shared.applicationIconBadgeNumber = count
+                call.resolve()
+            }
+        }
     }
 
     func publish(_ next: [String: Any]) {

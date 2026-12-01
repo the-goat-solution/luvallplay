@@ -94,6 +94,21 @@ test("every zod in the tree has the fix for GHSA-mrhx-c7xc-m3w5 (4.6.6 or later)
   }
 });
 
+test("no cross-spawn in the tree is in GHSA-ghv9-86vm-4v8m's range (7.0.x)", () => {
+  // Only the vulnerable range is overridden, wherever it comes from
+  // (@vercel/blob's CLI helper, eslint, the Capacitor and Sanity CLIs).
+  const ws = read("../../../pnpm-workspace.yaml");
+  const override = /\n {2}# [^\n]*GHSA-ghv9-86vm-4v8m[^\n]*\n(?: {2}#[^\n]*\n)* {2}"cross-spawn@>=7\.0\.0 <7\.1\.0": 7\.(\d+)\.\d+\n/.exec(ws);
+  assert.ok(override && Number(override[1]) >= 1, "pnpm-workspace.yaml overrides cross-spawn 7.0.x to 7.1 or later, with its reason");
+  const lock = read("../../../pnpm-lock.yaml");
+  assert.match(lock, /\noverrides:\n(?: {2}[^\n]+\n)* {2}cross-spawn@>=7\.0\.0 <7\.1\.0: 7\.\d+\.\d+\n/);
+  const versions = [...lock.matchAll(/\n {2}cross-spawn@(\d+)\.(\d+)\.(\d+):/g)].map((m) => m.slice(1).map(Number));
+  assert.ok(versions.length > 0, "cross-spawn is in the lockfile");
+  for (const [major, minor, patch] of versions) {
+    assert.ok(!(major === 7 && minor < 1), `cross-spawn@${major}.${minor}.${patch} is outside the vulnerable range (>=7.0.0 <7.1.0)`);
+  }
+});
+
 test("CI scans for secrets with the gitleaks CLI at a pinned version, never a licensed marketplace action", () => {
   assert.doesNotMatch(ci, /uses: [^\n]*gitleaks/i, "no gitleaks marketplace action");
   assert.doesNotMatch(ci, /GITLEAKS_LICENSE/);

@@ -4832,3 +4832,149 @@ describe("APP · the club feed (Social)", () => {
     assert.equal((await db.query(`SELECT count(*)::int AS n FROM players WHERE email LIKE '%@review.example'`)).rows[0].n, 0);
   });
 });
+
+describe("APP · report and block outside Social (store launch U7, Apple 1.2)", () => {
+  const act = async (token, body) => {
+    const r = await fetch(`${api}/clubs/three-wolves/arena`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const json = await r.json();
+    if (!r.ok) throw new Error(`${body.action}: ${r.status} ${json.error}`);
+    return json;
+  };
+  const pairUp = async (a, b) => {
+    const { code } = await act(a, { action: "pair_code" });
+    await act(b, { action: "pair_enter", code: code.code });
+    await act(a, { action: "pair_respond", accept: true });
+  };
+  const ARENA_READY = '[data-screen="nav_arena"][data-state="ready"]';
+  /** Cora and Adam put a challenge up with these words as its note; its id. */
+  const challengeWith = async (cora, adam, note) => {
+    await pairUp(cora, adam);
+    const posted = await act(cora, { action: "post", days: 3, note });
+    return posted.state.mine.find((c) => c.status === "open").id;
+  };
+
+  test("APP-R1 · reporting an Arena note takes two taps from its card's ···; it waits in Admin → Moderation, and Hide takes the note off the board", async () => {
+    const mia = await signedIn(PEOPLE.member.email);
+    const cora = await sessionToken(PEOPLE.coach.email);
+    const adam = await sessionToken(PEOPLE.admin.email);
+    const owner = await signedIn(PEOPLE.owner.email, { viewport: { width: 1200, height: 900 } });
+    let id = 0;
+    try {
+      const words = `Losers buy the shuttles ${Date.now()}`;
+      id = await challengeWith(cora, adam, words);
+
+      const page = await mia.context.newPage();
+      const problems = watch(page);
+      await page.goto(`${APP}/arena`);
+      await page.waitForSelector(ARENA_READY);
+      const card = page.locator(`#challenge-${id}`);
+      await card.getByText(words).waitFor();
+      await card.getByRole("button", { name: "More actions" }).click();
+      // Their note and their players; nothing of Mia's own.
+      const items = await page.getByRole("menuitem").allTextContents();
+      assert.ok(items.includes("Report this note"), items.join(" | "));
+      assert.ok(items.some((x) => /^Block Cora/.test(x)) && items.some((x) => /^Block Adam/.test(x)), items.join(" | "));
+      await page.getByRole("menuitem", { name: "Report this note" }).click();
+      const sheet = page.getByRole("dialog", { name: "Report this note" });
+      await sheet.getByRole("button", { name: "Bullying or harassment" }).click();
+      await sheet.getByLabel("Anything the moderator should know? (optional)").fill("Mean to beginners");
+      await sheet.getByRole("button", { name: "Send report" }).click();
+      await sheet.getByRole("status").waitFor();
+      await sheet.getByRole("button", { name: "Close" }).click();
+      const report = (await db.query(`SELECT id, queue, club_id FROM content_reports WHERE target_type = 'arena_note' AND target_id = $1 AND status = 'open'`, [id])).rows[0];
+      assert.ok(report, "the report was taken");
+      assert.equal(report.queue, "club", "Moderation is on for the club here: its own queue");
+
+      // The club's owner, on the website's admin (a fresh session, so no code screen).
+      await owner.context.addCookies([{ name: "tw_player", value: owner.token, url: env.base }]);
+      const admin = await owner.context.newPage();
+      admin.on("dialog", (d) => d.accept());
+      assert.equal((await admin.goto(`${env.base}/admin/moderation`)).status(), 200);
+      const row = admin.locator("tr", { hasText: words });
+      await row.waitFor();
+      assert.match(await row.innerText(), /Arena note/);
+      assert.ok((await row.innerHTML()).includes("Mean to beginners"), "the reporter's words, for the moderator");
+      assert.equal(await row.getByRole("button", { name: "Switch off in this club" }).count(), 0, "Social's switch-off isn't offered for an Arena note");
+      await row.getByRole("button", { name: "Hide" }).click();
+      await admin.getByText("Hidden from every feed.").waitFor();
+      assert.equal((await db.query(`SELECT note FROM arena_challenges WHERE id = $1`, [id])).rows[0].note, null);
+      assert.deepEqual(
+        (await db.query(`SELECT target_type, target_id::int AS target_id, action FROM moderation_actions WHERE report_id = $1`, [report.id])).rows,
+        [{ target_type: "arena_note", target_id: id, action: "hide" }],
+      );
+
+      // The board the app polls (every 5 s) is the Arena's world, cached for up to 3 s: the note goes at its next read.
+      await page.reload();
+      await page.waitForSelector(ARENA_READY);
+      await page.locator(`#challenge-${id}`).getByText(words).waitFor({ state: "detached", timeout: 15_000 });
+      await page.locator(`#challenge-${id}`).waitFor();
+      assert.deepEqual(problems, []);
+    } finally {
+      if (id) await act(cora, { action: "cancel", id }).catch(() => {});
+      await mia.context.close();
+      await owner.context.close();
+    }
+  });
+
+  test("APP-R2 · blocking a player from an Arena card hides their pair's note and name from you alone; their card offers Unblock, Settings lists them, and Unblock brings them back", async () => {
+    const mia = await signedIn(PEOPLE.member.email);
+    const pete = await sessionToken(PEOPLE.player.email);
+    const cora = await sessionToken(PEOPLE.coach.email);
+    const adam = await sessionToken(PEOPLE.admin.email);
+    let id = 0;
+    try {
+      const words = `Bring your A game ${Date.now()}`;
+      id = await challengeWith(cora, adam, words);
+      const coraId = (await db.query(`SELECT id FROM players WHERE email = $1`, [PEOPLE.coach.email])).rows[0].id;
+
+      const page = await mia.context.newPage();
+      const problems = watch(page);
+      await page.goto(`${APP}/arena`);
+      await page.waitForSelector(ARENA_READY);
+      const card = page.locator(`#challenge-${id}`);
+      await card.getByText(words).waitFor();
+      await card.getByRole("button", { name: "More actions" }).click();
+      await page.getByRole("menuitem", { name: /^Block Cora/ }).click();
+      const confirm = page.getByRole("dialog", { name: /^Block Cora/ });
+      await confirm.getByText("They aren't told.", { exact: false }).waitFor();
+      await confirm.getByRole("button", { name: "Block", exact: true }).click();
+      await page.getByRole("status").filter({ hasText: /^Cora .* is blocked\.$/ }).waitFor();
+      await card.getByText(words).waitFor({ state: "detached" });
+      assert.equal((await db.query(`SELECT count(*)::int AS n FROM player_blocks WHERE blocked_id = $1`, [coraId])).rows[0].n, 1);
+      // Only from Mia: Pete still sees it.
+      const state = await (await fetch(`${api}/clubs/three-wolves/arena`, { headers: { Authorization: `Bearer ${pete}` } })).json();
+      assert.equal(state.open.find((c) => c.id === id).note, words);
+
+      // Her card says so (and offers Unblock, when she is on the board to open it).
+      const card2 = await (await fetch(`${api}/clubs/three-wolves/players/${coraId}`, { headers: { Authorization: `Bearer ${mia.token}` } })).json();
+      assert.equal(card2.card.blocked, true);
+      await page.goto(`${APP}/leaderboard`);
+      await page.waitForSelector('[data-screen="nav_leaderboard"][data-state="ready"]');
+      const rowOf = page.locator(".board-row", { hasText: card2.card.name }).first();
+      if (await rowOf.count()) {
+        await rowOf.getByRole("button").click();
+        const dialog = page.getByRole("dialog", { name: card2.card.name });
+        await dialog.getByRole("button", { name: "More actions" }).click();
+        await page.getByRole("menuitem", { name: `Unblock ${card2.card.name}` }).waitFor();
+        await page.keyboard.press("Escape");
+        await page.keyboard.press("Escape");
+      }
+      // Settings lists her, whoever can't be found on the board, and lifts it.
+      await page.goto(`${APP}/profile`);
+      const blockedCard = page.locator("#club-blocks");
+      await blockedCard.getByRole("heading", { name: /^Players you blocked in / }).waitFor();
+      await blockedCard.getByText(card2.card.name).waitFor();
+      await blockedCard.getByRole("button", { name: `Unblock ${card2.card.name}` }).click();
+      await blockedCard.getByRole("status").filter({ hasText: `${card2.card.name} is unblocked.` }).waitFor();
+      assert.equal((await db.query(`SELECT count(*)::int AS n FROM player_blocks WHERE blocked_id = $1`, [coraId])).rows[0].n, 0);
+      await page.goto(`${APP}/arena`);
+      await page.waitForSelector(ARENA_READY);
+      await page.locator(`#challenge-${id}`).getByText(words).waitFor();
+      assert.deepEqual(problems, []);
+    } finally {
+      if (id) await act(cora, { action: "cancel", id }).catch(() => {});
+      await db.query(`DELETE FROM player_blocks`);
+      await mia.context.close();
+    }
+  });
+});

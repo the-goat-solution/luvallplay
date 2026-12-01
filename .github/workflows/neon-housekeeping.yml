@@ -48,7 +48,7 @@ jobs:
         with:
           node-version: 22
       - uses: pnpm/action-setup@v4
-      - run: pnpm install --frozen-lockfile --filter web...
+      - run: pnpm install --frozen-lockfile
       - name: Branches
         if: env.NEON_API_KEY != ''
         shell: bash

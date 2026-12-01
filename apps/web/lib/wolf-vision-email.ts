@@ -1,5 +1,6 @@
 import { visionName } from "./club-terms.ts";
 import { clubContactEmail, clubEmailLogoPath, clubName, clubShortName } from "./club-brand";
+import { emailStoreLinksHtml, emailStoreLinksText } from "./store-links";
 // "Your match stats" email from Wolf Vision: sent after a free (non-Arena)
 // session to the players who were added by email (not registered yet).
 // Wolf Vision's own look, the "night court": deep navy, floodlight yellow,
@@ -154,7 +155,7 @@ export function renderStatsEmail(input: StatsEmailInput): { subject: string; htm
         </table>
       </td></tr>
       <tr><td style="padding:16px 26px 22px;border-top:1px solid rgba(255,255,255,0.07);font-family:${SANS};font-size:11px;line-height:1.6;color:${STEEL};opacity:0.75">
-        You got this email because ${esc(input.recordedBy)} added you to a ${visionName()} session at ${clubName()}. The video stayed on their phone: only these numbers were sent. Questions? Email <a href="mailto:${clubContactEmail()}" style="color:${BRONZE}">${clubContactEmail()}</a>.
+        You got this email because ${esc(input.recordedBy)} added you to a ${visionName()} session at ${clubName()}. The video stayed on their phone: only these numbers were sent. Questions? Email <a href="mailto:${clubContactEmail()}" style="color:${BRONZE}">${clubContactEmail()}</a>.${emailStoreLinksHtml(BRONZE)}
       </td></tr>
     </table>
   </td></tr>
@@ -177,6 +178,7 @@ export function renderStatsEmail(input: StatsEmailInput): { subject: string; htm
     `Track your own matches: ${site}/login`,
     "",
     `${clubName()} · ${clubContactEmail()}`,
+    ...(emailStoreLinksText() ? ["", emailStoreLinksText()] : []),
   ].join("\n");
 
   return { subject, html, text };

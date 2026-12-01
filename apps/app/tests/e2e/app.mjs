@@ -600,7 +600,7 @@ describe("APP · Me (the home tab)", () => {
     const nextCard = page.getByRole("region", { name: "Next up" });
     assert.equal(await nextCard.locator(".next-date").textContent(), await dayKey(page, next.date));
     assert.match(await nextCard.textContent(), /Pioneer Stadium/);
-    assert.match(await nextCard.textContent(), /Included in your membership/);
+    assert.match(await nextCard.textContent(), /Included/);
     assert.equal(await page.locator(".membership").count(), 0, "the membership is in My profile");
     assert.equal(await page.locator(".join").count(), 0, "no join card for a member");
     // Calendar: the next few days (not the one Next up shows); Show all opens out every play day, by month, her Fridays marked as hers.
@@ -1461,7 +1461,7 @@ describe("APP · the Arena", () => {
       await mp.waitForSelector('[data-screen="nav_arena"][data-state="ready"]');
       assert.equal(await splash.count(), 0, "seen: not shown again");
       const mine = mp.locator(`#challenge-${id}`);
-      await mine.getByText("Challenge accepted!").waitFor();
+      await mine.getByText("Agree a time and place").waitFor();
       await mine.getByRole("button", { name: "We're here" }).click();
       await mine.getByText("Game on!").waitFor();
       // Tracking the game: free during the trial, as on the website.
@@ -1645,7 +1645,7 @@ describe("APP · the Player tab", () => {
       await page.getByRole("heading", { name: "Wolf Points", level: 2 }).waitFor();
       await page.getByRole("heading", { name: "Kit bag" }).waitFor();
       await page.getByRole("heading", { name: "Achievements" }).waitFor();
-      const allTime = page.locator(".stat", { hasText: "Play days · All time" });
+      const allTime = page.locator("[aria-labelledby=days-title] .stat", { hasText: "All time" });
       assert.equal(await allTime.locator("dd").textContent(), String(stats.attended.lifetime));
       assert.match(await page.locator(".stat-feature dd").textContent(), new RegExp(`${stats.streak.current}$`));
       await page.getByRole("img", { name: "Last 26 weeks" }).waitFor();
@@ -4790,7 +4790,7 @@ describe("APP · the club feed (Social)", () => {
       // Home → "Your club" → the Club feed card: not joined yet, so one sentence and Join.
       const card = page.locator(".home-area-club section.feed-preview");
       await card.getByRole("heading", { name: "Club feed" }).waitFor();
-      await card.getByText("Share your Arena games and rank-ups with your club, and see theirs.").waitFor();
+      await card.getByText("Share your games with your club, and see theirs.").waitFor();
       await card.getByRole("link", { name: "Join" }).click();
       await page.waitForURL(`${APP}/community/join`);
       assert.equal(await page.getByLabel("Display name").inputValue(), "App R.");

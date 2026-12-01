@@ -36,10 +36,12 @@ export function MembershipCard({ m }: { m: Membership }) {
       <div className="card-head">
         <div className="stack-tight">
           <h2 className="title" id={id}>{t("mem_plan_line", { plan: planName(t, m.plan), day: daysName(t, m.day) })}</h2>
-          <p className="muted small">
-            {m.autoRenews ? t("mem_auto_renews") : t("mem_one_time")}
-            {m.method === "cash" ? ` · ${t("mem_cash")}` : m.method === "bank_transfer" ? ` · ${t("mem_bank_transfer")}` : ""}
-          </p>
+          {(!m.autoRenews || m.method === "cash" || m.method === "bank_transfer") && (
+            <p className="muted small">
+              {m.autoRenews ? "" : t("mem_one_time")}
+              {m.method === "cash" ? `${m.autoRenews ? "" : " · "}${t("mem_cash")}` : m.method === "bank_transfer" ? `${m.autoRenews ? "" : " · "}${t("mem_bank_transfer")}` : ""}
+            </p>
+          )}
         </div>
         <span className={`status status-${m.status}`}>{t(STATUS[m.status])}</span>
       </div>
@@ -68,7 +70,6 @@ export function JoinCard({ join }: { join: NonNullable<Me["join"]> }) {
       <ScopeTag />
       <div className="stack-tight">
         <h2 className="title" id={id}>{t("mem_join_title")}</h2>
-        <p className="muted">{t("mem_join_sub")}</p>
       </div>
       <ul className="plans">
         <li className="plan">

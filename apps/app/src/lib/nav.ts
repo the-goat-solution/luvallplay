@@ -75,6 +75,15 @@ export function isGenericPath(pathname: string): boolean {
   return /^\/(profile|settings|inbox|community)(\/|$)/.test(pathname);
 }
 
+/**
+ * The screens the top bar's buttons open (Messages, My profile and its Settings). They open as a page of their own, as
+ * the heart's does in Instagram: the buttons that led there and the tab bar step aside, leaving only Back, so the page
+ * has the whole window.
+ */
+export function isFocusPath(pathname: string): boolean {
+  return /^\/(inbox|profile|settings)(\/|$)/.test(pathname);
+}
+
 // ── Several clubs (hooks.tsx explains the idea) ──────────────────────────
 
 /**

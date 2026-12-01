@@ -11,7 +11,7 @@ import type { Me, PlayDay } from "./data.ts";
 import { useAbsence } from "./data.ts";
 import { dayLabel, dayTile, timeRange } from "../../lib/format.ts";
 import { daysUntil, todayAt, whenNear } from "../../lib/home.ts";
-import { daysName, planName, usePlace } from "./parts.tsx";
+import { usePlace } from "./parts.tsx";
 import { CourtArt } from "../../components/CourtArt.tsx";
 import { ScopeTag } from "../../components/ClubTag.tsx";
 import { Icon } from "../../components/Icon.tsx";
@@ -23,20 +23,13 @@ function Standing({ m }: { m: Membership }) {
   const { t, locale } = usePlace();
   const when = m.status === "upcoming" ? t("mem_starts_on", { date: dayLabel(m.periodStart, locale) }) : m.autoRenews ? t("mem_renews_on", { date: dayLabel(m.periodEnd, locale) }) : t("mem_ends_on", { date: dayLabel(m.periodEnd, locale) });
   return (
-    <dl className="hero-stats">
-      <div className="hero-stat">
-        <dt>{t("mem_days_left")}</dt>
-        <dd className="hero-stat-value">{m.daysLeft}</dd>
-      </div>
-      <div className="hero-stat">
-        <dt>{t("mem_plan_line", { plan: planName(t, m.plan), day: daysName(t, m.day) })}</dt>
-        <dd className="hero-stat-when">{when}</dd>
-      </div>
-    </dl>
+    <p className="hero-standing">
+      <span className="hero-stat-value">{m.daysLeft}</span> {t("home_days_left")} · {when}
+    </p>
   );
 }
 
-/** What they have going: play days in a row (two or more), and their place on this month's attendance board. */
+/** What they have going: play days in a row (two or more), else their place on this month's attendance board. One chip, not two. */
 function Going({ stats }: { stats: Me["stats"] }) {
   const { t } = usePlace();
   const streak = stats.streak >= 2;
@@ -44,7 +37,7 @@ function Going({ stats }: { stats: Me["stats"] }) {
   return (
     <ul className="hero-chips">
       {streak && <li className="hero-chip"><Icon name="flame" size={16} />{t("home_streak", { n: stats.streak })}</li>}
-      {stats.monthRank ? <li className="hero-chip"><Icon name="star" size={16} />{t("home_month_rank", { n: stats.monthRank })}</li> : null}
+      {!streak && stats.monthRank ? <li className="hero-chip"><Icon name="star" size={16} />{t("home_month_rank", { n: stats.monthRank })}</li> : null}
     </ul>
   );
 }

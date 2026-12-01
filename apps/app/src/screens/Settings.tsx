@@ -56,29 +56,32 @@ export function SettingsSections() {
         <AccountCards />
         {/* Connected apps (screens/settings/ConnectedApps.tsx) is kept but not shown for now. */}
         {/* A card with its label above, and the choices as one radio group named by it (a fieldset's legend sits on the card's border). */}
-        <section className="card stack" aria-labelledby="settings-language-title">
-          <h2 id="settings-language-title">{t("settings_language")}</h2>
-          <div className="stack-tight" role="radiogroup" aria-labelledby="settings-language-title">
-            {(["en", "vi"] as const).map((l) => (
-              <label className="choice" key={l}>
-                <input type="radio" name="lang" value={l} checked={lang === l} onChange={() => {
-                    store.set({ lang: l });
-                    saveLanguage.mutate(l);
-                  }} />
-                <span lang={l}>{t(l === "en" ? "settings_lang_en" : "settings_lang_vi")}</span>
-              </label>
-            ))}
+        <section className="card stack" aria-labelledby="settings-look-title">
+          <h2 id="settings-look-title">{t("settings_look")}</h2>
+          <div className="stack-tight">
+            <span className="field-label" id="settings-language-title">{t("settings_language")}</span>
+            <div className="choice-row" role="radiogroup" aria-labelledby="settings-language-title">
+              {(["en", "vi"] as const).map((l) => (
+                <label className="choice" key={l}>
+                  <input type="radio" name="lang" value={l} checked={lang === l} onChange={() => {
+                      store.set({ lang: l });
+                      saveLanguage.mutate(l);
+                    }} />
+                  <span lang={l}>{t(l === "en" ? "settings_lang_en" : "settings_lang_vi")}</span>
+                </label>
+              ))}
+            </div>
           </div>
-        </section>
-        <section className="card stack" aria-labelledby="settings-theme-title">
-          <h2 id="settings-theme-title">{t("settings_theme")}</h2>
-          <div className="stack-tight" role="radiogroup" aria-labelledby="settings-theme-title">
-            {themes.map(([value, label]) => (
-              <label className="choice" key={value}>
-                <input type="radio" name="theme" value={value} checked={theme === value} onChange={() => store.set({ theme: value })} />
-                <span>{label}</span>
-              </label>
-            ))}
+          <div className="stack-tight">
+            <span className="field-label" id="settings-theme-title">{t("settings_theme")}</span>
+            <div className="choice-row" role="radiogroup" aria-labelledby="settings-theme-title">
+              {themes.map(([value, label]) => (
+                <label className="choice" key={value}>
+                  <input type="radio" name="theme" value={value} checked={theme === value} onChange={() => store.set({ theme: value })} />
+                  <span>{label}</span>
+                </label>
+              ))}
+            </div>
           </div>
         </section>
         <NotificationsCard t={t} />
@@ -98,7 +101,7 @@ export function SettingsSections() {
           <button className="button button-danger" type="button" disabled={busy} aria-describedby="sign-out-all-hint" onClick={() => void signOut(true)}>
             {t("settings_sign_out_all")}
           </button>
-          <p className="muted" id="sign-out-all-hint">{t("settings_sign_out_all_hint")}</p>
+          <p className="muted small" id="sign-out-all-hint">{t("settings_sign_out_all_hint")}</p>
         </div>
       </div>
     </section>

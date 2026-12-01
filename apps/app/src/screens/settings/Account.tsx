@@ -7,6 +7,7 @@ import { squarePhoto } from "../../lib/photo.ts";
 import { useDeleteAccount, useDownloadData, usePhoto, useProfile, useSaveDetails, useSavePrivacy, type Profile } from "./data.ts";
 import { LoadError } from "../../components/LoadError.tsx";
 import { Icon } from "../../components/Icon.tsx";
+import { InfoTip } from "../../components/InfoTip.tsx";
 
 type T = ReturnType<typeof useT>;
 
@@ -36,29 +37,28 @@ function Photo({ p, t }: { p: Profile; t: T }) {
   };
   return (
     <section className="card stack" aria-labelledby="photo-title">
-      <h2 id="photo-title">{t("av_title")}</h2>
+      <h2 id="photo-title">{t("av_title")}<InfoTip label={t("info_label")}>{t("av_sub")}</InfoTip></h2>
       <div className="photo-row">
         <div className="avatar" aria-hidden="true">
           {p.avatarUrl ? <img src={p.avatarUrl} alt="" width={64} height={64} /> : initials(p)}
         </div>
-        <p className="muted small">{t("av_sub")}</p>
+        <div className="actions">
+          <button type="button" className="button" disabled={busy} onClick={() => input.current?.click()}>
+            {p.avatarUrl ? t("av_change") : t("av_add")}
+          </button>
+          {p.avatarUrl && (
+            <button
+              type="button"
+              className="button button-quiet"
+              disabled={busy}
+              onClick={() => remove.mutate(undefined, { onSuccess: () => setMessage({ ok: true, text: t("av_removed") }), onError: () => setMessage({ ok: false, text: t("av_failed") }) })}
+            >
+              {t("av_remove")}
+            </button>
+          )}
+        </div>
       </div>
       <input ref={input} type="file" accept="image/jpeg,image/png,image/webp,image/heic" className="visually-hidden" tabIndex={-1} aria-hidden="true" onChange={(e) => void choose(e.target.files?.[0]).finally(() => (e.target.value = ""))} />
-      <div className="actions">
-        <button type="button" className="button" disabled={busy} onClick={() => input.current?.click()}>
-          {p.avatarUrl ? t("av_change") : t("av_add")}
-        </button>
-        {p.avatarUrl && (
-          <button
-            type="button"
-            className="button button-quiet"
-            disabled={busy}
-            onClick={() => remove.mutate(undefined, { onSuccess: () => setMessage({ ok: true, text: t("av_removed") }), onError: () => setMessage({ ok: false, text: t("av_failed") }) })}
-          >
-            {t("av_remove")}
-          </button>
-        )}
-      </div>
       {message && <p className={`notice${message.ok ? "" : " notice-error"}`} role={message.ok ? "status" : "alert"}>{message.text}</p>}
     </section>
   );
@@ -77,7 +77,7 @@ function Details({ p, t }: { p: Profile; t: T }) {
   };
   return (
     <form className="card stack" aria-labelledby={`${id}-title`} onSubmit={submit}>
-      <h2 id={`${id}-title`}>{t("acc_details")}</h2>
+      <h2 id={`${id}-title`}>{t("acc_details")}<InfoTip label={t("info_label")}>{t("acc_display_name_hint", { name: p.defaultDisplayName })} {t("acc_email_locked")}</InfoTip></h2>
       <label className="field">
         <span>{t("acc_first_name")}</span>
         <input value={form.firstName} onChange={(e) => setForm({ ...form, firstName: e.target.value })} required maxLength={60} autoComplete="given-name" />
@@ -88,15 +88,13 @@ function Details({ p, t }: { p: Profile; t: T }) {
       </label>
       <label className="field">
         <span>{t("acc_display_name")}</span>
-        <input value={form.displayName} onChange={(e) => setForm({ ...form, displayName: e.target.value })} maxLength={40} placeholder={p.defaultDisplayName} aria-describedby={`${id}-dn`} autoComplete="nickname" />
-        <span className="muted small field-hint" id={`${id}-dn`}>{t("acc_display_name_hint", { name: p.defaultDisplayName })}</span>
+        <input value={form.displayName} onChange={(e) => setForm({ ...form, displayName: e.target.value })} maxLength={40} placeholder={p.defaultDisplayName} autoComplete="nickname" />
       </label>
       <dl className="facts">
         <div>
           <dt>{t("acc_email")}</dt>
           <dd>
             {p.email}
-            <span className="muted small field-hint">{t("acc_email_locked")}</span>
           </dd>
         </div>
         <div>
@@ -129,12 +127,11 @@ function Privacy({ p, t }: { p: Profile; t: T }) {
   };
   return (
     <section className="card stack" aria-labelledby={`${id}-title`}>
-      <h2 id={`${id}-title`}>{t("acc_privacy")}</h2>
+      <h2 id={`${id}-title`}>{t("acc_privacy")}<InfoTip label={t("info_label")}>{t("acc_leaderboard_hint")}</InfoTip></h2>
       <label className="choice">
-        <input type="checkbox" checked={on} onChange={(e) => change(e.target.checked)} aria-describedby={`${id}-hint`} />
+        <input type="checkbox" checked={on} onChange={(e) => change(e.target.checked)} />
         <span>{t("acc_leaderboard_toggle")}</span>
       </label>
-      <p className="muted small" id={`${id}-hint`}>{t("acc_leaderboard_hint")}</p>
       {save.isError && <p className="notice notice-error" role="alert">{t("error_generic")}</p>}
     </section>
   );
@@ -153,8 +150,7 @@ function YourData({ t }: { t: T }) {
   const lastOwner = (remove.error as { code?: string } | null)?.code === "last_owner";
   return (
     <section className="card stack" aria-labelledby={`${id}-title`}>
-      <h2 id={`${id}-title`}>{t("acc_data")}</h2>
-      <p className="muted small">{t("acc_download_hint")}</p>
+      <h2 id={`${id}-title`}>{t("acc_data")}<InfoTip label={t("info_label")}>{t("acc_download_hint")}</InfoTip></h2>
       <div className="actions">
         <button type="button" className="button" disabled={download.isPending} onClick={() => download.mutate()}>
           {download.isPending ? t("loading") : t("acc_download")}

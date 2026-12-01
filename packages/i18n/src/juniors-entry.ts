@@ -5,12 +5,12 @@ import type { Messages } from "./format.ts";
 
 const en = {
   family_entry: "Family",
-  family_entry_sub: "Add and manage your children at {club}",
+  family_entry_sub: "Your children at {club}",
 } as const;
 
 const vi: Messages<keyof typeof en> = {
   family_entry: "Gia đình",
-  family_entry_sub: "Thêm và quản lý con của bạn tại {club}",
+  family_entry_sub: "Con của bạn tại {club}",
 };
 
 export const juniorsEntry = { en, vi };

@@ -24,7 +24,7 @@ import { Dialog } from "../../components/Dialog.tsx";
 import { useBook, useRefreshSoon } from "../membership/data.ts";
 import { Icon } from "../../components/Icon.tsx";
 
-function DayRow({ d, casualPrice }: { d: PlayDay; casualPrice: number }) {
+function DayRow({ d, casualPrice, hideVenue }: { d: PlayDay; casualPrice: number; hideVenue?: boolean }) {
   const { t, locale, timezone, currency } = usePlace();
   const absence = useAbsence();
   const book = useBook();
@@ -56,7 +56,7 @@ function DayRow({ d, casualPrice }: { d: PlayDay; casualPrice: number }) {
         <ScopeTag quiet />
         <span className="muted small day-detail">
           {detail}
-          {d.location ? ` · ${d.location}` : ""}
+          {d.location && !hideVenue ? ` · ${d.location}` : ""}
         </span>
         {saved && d.absent && !absence.waits(d.date) && <span className="small" role="status">{t("cal_absence_saved")}</span>}
         {absence.waits(d.date) && <span className="small muted" role="status">{t("cal_queued")}</span>}
@@ -111,13 +111,13 @@ export function PlayCalendar({ days, casualPrice, limit, skip }: { days: PlayDay
   return <CalendarCard rows={days.map((day) => ({ club: null, day, casualPrice }))} limit={limit} skip={skip ? (r) => r.day.date === skip : undefined} />;
 }
 
-function Row({ r }: { r: CalendarRow }) {
+function Row({ r, hideVenue }: { r: CalendarRow; hideVenue?: boolean }) {
   return r.club ? (
     <ClubScopeProvider club={r.club}>
-      <DayRow d={r.day} casualPrice={r.casualPrice} />
+      <DayRow d={r.day} casualPrice={r.casualPrice} hideVenue={hideVenue} />
     </ClubScopeProvider>
   ) : (
-    <DayRow d={r.day} casualPrice={r.casualPrice} />
+    <DayRow d={r.day} casualPrice={r.casualPrice} hideVenue={hideVenue} />
   );
 }
 
@@ -132,10 +132,16 @@ export function CalendarCard({ rows, sub, limit, skip }: { rows: CalendarRow[]; 
   const months = byMonth(shown.map((r) => ({ ...r, date: r.day.date })));
   // A "Can't make it" (or its undo) the club's server refused: said, not silently put back.
   const { dropped } = useQueue();
+  // One venue for every shown day: said once under the title, not on each row.
+  const places = new Set(shown.map((r) => r.day.location ?? ""));
+  const venue = shown.length > 0 && places.size === 1 ? [...places][0] : "";
   return (
     <section className="card stack" aria-labelledby="cal-title">
       <div className="card-head">
-        <h2 id="cal-title">{t("cal_title")}</h2>
+        <div className="card-title-line">
+          <h2 id="cal-title">{t("cal_title")}</h2>
+          {venue && <span className="muted small">{venue}</span>}
+        </div>
         {more && (
           <button type="button" className="button button-quiet button-small" aria-expanded={expanded} aria-controls={listId} onClick={() => setExpanded(!expanded)}>
             {expanded ? t("home_cal_show_less") : t("home_cal_show_all", { n: rows.length })}
@@ -161,11 +167,11 @@ export function CalendarCard({ rows, sub, limit, skip }: { rows: CalendarRow[]; 
           months.map(([month, list]) => (
             <div key={month} className="stack-tight">
               <h3 className="month">{monthLabel(month, locale)}</h3>
-              <ul className="days">{list.map((r) => <Row key={rowKey(r)} r={r} />)}</ul>
+              <ul className="days">{list.map((r) => <Row key={rowKey(r)} r={r} hideVenue={!!venue} />)}</ul>
             </div>
           ))
         ) : (
-          shown.length > 0 && <ul className="days">{shown.map((r) => <Row key={rowKey(r)} r={r} />)}</ul>
+          shown.length > 0 && <ul className="days">{shown.map((r) => <Row key={rowKey(r)} r={r} hideVenue={!!venue} />)}</ul>
         )}
       </div>
     </section>

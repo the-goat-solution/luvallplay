@@ -7,6 +7,7 @@ const state: NavState = {
   tabs: [{ id: "home", label: "Home", symbol: "house" }, { id: "arena", label: "Arena", symbol: "sportscourt", badge: 2 }],
   selected: "home",
   title: "Home",
+  focus: false,
   active: null,
   tint: "#0e6b4f",
   background: "#f6f8f7",

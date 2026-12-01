@@ -93,10 +93,12 @@ export function ManageCard({ m, state, cardUpdated }: { m: Member; state: Member
       <div className="card-head">
         <div className="stack-tight">
           <h2 className="title" id="mem-title">{t("mem_plan_line", { plan: planName(t, m.plan), day: daysName(t, m.day) })}</h2>
-          <p className="muted small">
-            {m.recurring ? t("mem_auto_renews") : t("mem_one_time")}
-            {m.method === "cash" ? ` · ${t("mem_cash")}` : m.method === "bank_transfer" ? ` · ${t("mem_bank_transfer")}` : ""}
-          </p>
+          {(!m.recurring || m.method === "cash" || m.method === "bank_transfer") && (
+            <p className="muted small">
+              {m.recurring ? "" : t("mem_one_time")}
+              {m.method === "cash" ? `${m.recurring ? "" : " · "}${t("mem_cash")}` : m.method === "bank_transfer" ? `${m.recurring ? "" : " · "}${t("mem_bank_transfer")}` : ""}
+            </p>
+          )}
         </div>
         <span className={`status status-${m.status}`}>{t(STATUS[m.status])}</span>
       </div>

@@ -65,9 +65,7 @@ export function HomeArea(props: (ClubArea | AcrossArea) & { children: ReactNode 
             <ClubBadge club={props.clubs[0].club} config={props.clubs[0].config} />
             <span>
               {props.clubs[0].club.name}
-              <span aria-hidden="true"> · </span>
-              <span className="visually-hidden">, </span>
-              {t("home_your_club")}
+              <span className="visually-hidden">, {t("home_your_club")}</span>
             </span>
           </>
         ) : (

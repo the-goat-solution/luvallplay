@@ -24,7 +24,7 @@ const en = {
   my_profile: "My profile",
   rules_link: "Community rules",
   feed_empty: "No games shared in your club yet",
-  feed_empty_hint: "Confirmed Arena games and rank-ups show up here. Posts from people you follow do too.",
+  feed_empty_hint: "Confirmed Arena games and posts from people you follow show up here.",
   feed_empty_button: "Write the first post",
 
   // The Home card.
@@ -33,7 +33,7 @@ const en = {
   preview_none: "No games shared in your club yet",
   preview_none_hint: "Confirmed Arena games show up here.",
   preview_write: "Write the first post",
-  preview_join_body: "Share your Arena games and rank-ups with your club, and see theirs.",
+  preview_join_body: "Share your games with your club, and see theirs.",
   preview_join: "Join",
 
   // Posts.
@@ -151,10 +151,10 @@ const en = {
 
   // Joining.
   join_title: "Join the club feed",
-  join_intro: "Share your Arena games and rank-ups with your club, and see theirs. Adults only.",
+  join_intro: "Share your games with your club, and see theirs. Adults only.",
   join_again_intro: "The community rules have changed since you joined. Read them and agree to keep using the club feed.",
   join_name: "Display name",
-  join_name_hint: "What other players see. Up to {n} characters.",
+  join_name_hint: "Up to {n} characters.",
   join_who: "Who can see my posts",
   join_adult: "I'm 18 or older",
   join_agree: "I agree to the community rules",
@@ -188,7 +188,7 @@ const en = {
   // The rules.
   rules_title: "Community rules",
   rules_version: "Version {version}, in force from {date}",
-  rules_intro: "These rules are for everyone in the club feed, in every club on Luvallplay. They cover everything you post, comment and write in your profile. We don't tolerate content or behaviour that breaks them.",
+  rules_intro: "These rules cover everything you post, comment and write in your profile, in any club feed.",
   rule_1_title: "Be a good sport",
   rule_1: "Respect other players, win or lose. No bullying, harassment, threats or personal attacks.",
   rule_2_title: "No hate",
@@ -217,7 +217,7 @@ const en = {
 
   // Settings.
   settings_blocked: "Blocked people",
-  settings_blocked_none: "You haven't blocked anyone. To block someone, open the menu on their post or profile.",
+  settings_blocked_none: "You haven't blocked anyone. Use the menu on a post or profile to block.",
   settings_blocked_open: "Open the club feed",
   settings_blocked_show: "Show the people you blocked",
   settings_blocked_hide: "Hide the list",
@@ -225,7 +225,8 @@ const en = {
   unblock: "Unblock",
   unblocked_done: "{name} is unblocked.",
   safety_title: "Report a safety concern",
-  safety_body: "If someone is in danger, call your local emergency number first. To report one post or person, use the menu on it. For anything else that worries you about a player's safety, write to Luvallplay's safety team.",
+  safety_body: "If someone is in danger, call your local emergency number first.",
+  safety_more: "To report a post or person, use the menu on it. For other safety worries, write to Luvallplay's safety team.",
   safety_email: "Email {email}",
   safety_page: "Our child safety standards",
 
@@ -245,7 +246,7 @@ const vi: Messages<keyof typeof en> = {
   my_profile: "Trang của tôi",
   rules_link: "Quy tắc cộng đồng",
   feed_empty: "Câu lạc bộ của bạn chưa chia sẻ trận nào",
-  feed_empty_hint: "Các trận Arena đã xác nhận và lần lên hạng sẽ hiện ở đây. Bài của những người bạn theo dõi cũng vậy.",
+  feed_empty_hint: "Các trận Arena đã xác nhận và bài của người bạn theo dõi sẽ hiện ở đây.",
   feed_empty_button: "Viết bài đầu tiên",
 
   preview_title: "Bảng tin câu lạc bộ",
@@ -253,7 +254,7 @@ const vi: Messages<keyof typeof en> = {
   preview_none: "Câu lạc bộ của bạn chưa chia sẻ trận nào",
   preview_none_hint: "Các trận Arena đã xác nhận sẽ hiện ở đây.",
   preview_write: "Viết bài đầu tiên",
-  preview_join_body: "Chia sẻ trận Arena và lần lên hạng của bạn với câu lạc bộ, và xem của mọi người.",
+  preview_join_body: "Chia sẻ trận đấu với câu lạc bộ và xem của mọi người.",
   preview_join: "Tham gia",
 
   pair: "{a} và {b}",
@@ -364,10 +365,10 @@ const vi: Messages<keyof typeof en> = {
   post_missing: "Bài viết này không còn xem được.",
 
   join_title: "Tham gia bảng tin câu lạc bộ",
-  join_intro: "Chia sẻ trận Arena và lần lên hạng của bạn với câu lạc bộ, và xem của mọi người. Chỉ dành cho người từ 18 tuổi.",
+  join_intro: "Chia sẻ trận đấu với câu lạc bộ và xem của mọi người. Chỉ dành cho người từ 18 tuổi.",
   join_again_intro: "Quy tắc cộng đồng đã thay đổi kể từ khi bạn tham gia. Hãy đọc và đồng ý để tiếp tục dùng bảng tin.",
   join_name: "Tên hiển thị",
-  join_name_hint: "Tên người chơi khác nhìn thấy. Tối đa {n} ký tự.",
+  join_name_hint: "Tối đa {n} ký tự.",
   join_who: "Ai được xem bài của tôi",
   join_adult: "Tôi từ 18 tuổi trở lên",
   join_agree: "Tôi đồng ý với quy tắc cộng đồng",
@@ -399,7 +400,7 @@ const vi: Messages<keyof typeof en> = {
 
   rules_title: "Quy tắc cộng đồng",
   rules_version: "Phiên bản {version}, áp dụng từ {date}",
-  rules_intro: "Các quy tắc này dành cho mọi người trên bảng tin, ở mọi câu lạc bộ trên Luvallplay. Chúng áp dụng cho mọi thứ bạn đăng, bình luận và viết trong hồ sơ của mình. Chúng tôi không chấp nhận nội dung hay hành vi vi phạm.",
+  rules_intro: "Các quy tắc này áp dụng cho mọi thứ bạn đăng, bình luận và viết trong hồ sơ của mình, trên mọi bảng tin câu lạc bộ.",
   rule_1_title: "Chơi đẹp",
   rule_1: "Tôn trọng người chơi khác, dù thắng hay thua. Không bắt nạt, quấy rối, đe doạ hay công kích cá nhân.",
   rule_2_title: "Không thù ghét",
@@ -427,7 +428,7 @@ const vi: Messages<keyof typeof en> = {
   rules_changes: "Khi quy tắc thay đổi, mọi người sẽ được hỏi đồng ý lại trước khi tiếp tục dùng bảng tin.",
 
   settings_blocked: "Người đã chặn",
-  settings_blocked_none: "Bạn chưa chặn ai. Để chặn ai đó, hãy mở menu trên bài viết hoặc trang của họ.",
+  settings_blocked_none: "Bạn chưa chặn ai. Dùng menu trên bài viết hoặc trang để chặn.",
   settings_blocked_open: "Mở bảng tin câu lạc bộ",
   settings_blocked_show: "Xem những người bạn đã chặn",
   settings_blocked_hide: "Ẩn danh sách",
@@ -435,7 +436,8 @@ const vi: Messages<keyof typeof en> = {
   unblock: "Bỏ chặn",
   unblocked_done: "Đã bỏ chặn {name}.",
   safety_title: "Báo cáo lo ngại về an toàn",
-  safety_body: "Nếu có người đang gặp nguy hiểm, hãy gọi số khẩn cấp tại nơi bạn ở trước. Để báo cáo một bài viết hay một người, hãy dùng menu trên đó. Với những lo ngại khác về an toàn của người chơi, hãy viết cho đội an toàn của Luvallplay.",
+  safety_body: "Nếu có người đang gặp nguy hiểm, hãy gọi số khẩn cấp tại nơi bạn ở trước.",
+  safety_more: "Để báo cáo một bài viết hay một người, hãy dùng menu trên đó. Với lo ngại khác về an toàn, hãy viết cho đội an toàn của Luvallplay.",
   safety_email: "Gửi email tới {email}",
   safety_page: "Tiêu chuẩn an toàn trẻ em của chúng tôi",
 

@@ -10,6 +10,7 @@ import { usePlace } from "./me/parts.tsx";
 import { useVisionChallenge, useVisionStatus, type VisionChallenge } from "./vision/data.ts";
 import { LoadError } from "../components/LoadError.tsx";
 import { Icon } from "../components/Icon.tsx";
+import { InfoTip } from "../components/InfoTip.tsx";
 import { Duo, Stage, Sticker } from "../components/Stage.tsx";
 import { MatchReport } from "../components/MatchReport.tsx";
 import { useArenaT } from "./arena/words.ts";
@@ -71,7 +72,6 @@ export default function VisionScreen() {
       <div className="mode-head">
         <span className="mode-icon"><Icon name={icon} size={28} /></span>
         <h3>{title}</h3>
-        {s?.trial && <Sticker>{t("vision_free_now")}</Sticker>}
       </div>
       <p className="muted small">{sub}</p>
       {sells && <p className="small mode-price">{s?.trial ? t("vision_then", { price }) : price}</p>}
@@ -130,8 +130,7 @@ export default function VisionScreen() {
       <section className="card stack" aria-labelledby="vision-about">
         <span className="tag tag-bonus"><Icon name="sparkles" size={14} />{t("vision_ai_badge")}</span>
         <h2 id="vision-about" className="visually-hidden">{t("vision_ai_badge")}</h2>
-        <p>{t("vision_intro")}</p>
-        <p className="muted small">{t("vision_ai_layers")}</p>
+        <p>{t("vision_intro")} <InfoTip label={t("info_label")}>{t("vision_ai_layers")}</InfoTip></p>
         <p className="muted small">{t("vision_privacy")}</p>
       </section>
       <section className="card stack" aria-labelledby="vision-train">

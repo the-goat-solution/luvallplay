@@ -19,7 +19,7 @@ export function useArenaT() {
     (key, vars) => {
       setTerms(terms ?? { pointsName: "", visionName: "" });
       const d = arena[lang] as Record<string, string>;
-      if (key === "eyebrow") return [clubName, d.seg_challenges].filter(Boolean).join(" · ");
+      if (key === "eyebrow") return d.seg_challenges;
       if (key === "invite_text") return [d.team_title, clubName].filter(Boolean).join(" · ");
       return format(d[key] ?? (arena.en as Record<string, string>)[key] ?? key, vars, lang);
     },

@@ -6,6 +6,7 @@
 import { useId, useRef, useState } from "react";
 import { ScopeTag } from "../../components/ClubTag.tsx";
 import { Icon } from "../../components/Icon.tsx";
+import { InfoTip } from "../../components/InfoTip.tsx";
 import type { AppKey } from "@luvallplay/i18n/app";
 import type { T } from "../../lib/messages.ts";
 import { LoadError } from "../../components/LoadError.tsx";
@@ -70,8 +71,7 @@ export function PhotosCard({ t, playerId, onlyWhenOn = false }: { t: T; playerId
   return (
     <section className="card stack" aria-labelledby={titleId} data-testid="my-photos">
       <ScopeTag />
-      <h2 id={titleId}>{t("ph_title")}</h2>
-      <p className="muted small">{t("ph_sub")}</p>
+      <h2 id={titleId}>{t("ph_title")}<InfoTip label={t("info_label")}>{t("ph_sub")}</InfoTip></h2>
       {!enabled ? (
         <p className="muted">{t("ph_not_configured")}</p>
       ) : (
@@ -113,7 +113,7 @@ export function PhotosCard({ t, playerId, onlyWhenOn = false }: { t: T; playerId
         </>
       )}
       {data.photos.length === 0 ? (
-        <p className="muted">{t("ph_empty")}</p>
+        enabled ? <p className="muted">{t("ph_empty")}</p> : null
       ) : (
         <ul className="photo-grid">
           {data.photos.map((ph) => {

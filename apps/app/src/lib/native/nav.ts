@@ -35,6 +35,8 @@ export type NavState = {
   selected: string | null;
   /** The screen's name (spoken for the bar; the bar draws no title: the page's own heading is the title). */
   title: string;
+  /** A page the top buttons open (Messages, My profile): the tab bar and the buttons step aside and only Back stays. */
+  focus: boolean;
   /** Which of the two top buttons is the screen being shown (Messages, My profile), so it reads as selected. */
   active: "messages" | "profile" | null;
   /** The page's own colours, so the system's bars and whatever shows under them match it: its main colour and its ground, as #rrggbb. */

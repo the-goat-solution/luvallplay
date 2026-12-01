@@ -9,6 +9,7 @@ import type { ResponseOf } from "@luvallplay/api/contract";
 import { api, storage } from "../../app.ts";
 import { useWho, type useT } from "../../hooks.tsx";
 import { disablePush, enablePush, rememberedPushToken, type PushDeps } from "../../lib/native/push-device.ts";
+import { InfoTip } from "../../components/InfoTip.tsx";
 import { pushPlugin, type PushState } from "../../lib/native/push.ts";
 
 type T = ReturnType<typeof useT>;
@@ -85,8 +86,7 @@ export function NotificationsCard({ t }: { t: T }) {
   const pushOn = !!native && !!push.data?.available;
   return (
     <section className="card stack" aria-labelledby={`${id}-title`} data-card="notifications">
-      <h2 id={`${id}-title`}>{t("notify_title")}</h2>
-      <p className="muted small">{t("notify_hint")}</p>
+      <h2 id={`${id}-title`}>{t("notify_title")}<InfoTip label={t("info_label")}>{t("notify_hint")}{pushOn && push.data ? ` ${t("push_hint")}` : ""}</InfoTip></h2>
       {channels.isError && <p className="notice notice-error" role="alert">{t("error_generic")}</p>}
       <label className="choice">
         <input type="checkbox" checked={channels.data?.email ?? true} disabled={!channels.data} onChange={(e) => setChannels.mutate({ email: e.target.checked })} />
@@ -100,10 +100,9 @@ export function NotificationsCard({ t }: { t: T }) {
       {pushOn && push.data && (
         <>
           <label className="choice">
-            <input type="checkbox" checked={here} disabled={toggle.isPending} onChange={(e) => toggle.mutate(e.target.checked)} aria-describedby={`${id}-hint`} />
+            <input type="checkbox" checked={here} disabled={toggle.isPending} onChange={(e) => toggle.mutate(e.target.checked)} />
             <span>{t("notify_push")}</span>
           </label>
-          <p className="muted small" id={`${id}-hint`}>{t("push_hint")}</p>
           {state === "blocked" && <p className="notice" role="status">{t("push_blocked")}</p>}
           {(toggle.isError || setKinds.isError) && <p className="notice notice-error" role="alert">{t("error_generic")}</p>}
           {here && (

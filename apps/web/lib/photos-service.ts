@@ -117,23 +117,20 @@ export function ownStoreHost(): string | null {
 }
 
 /**
- * Only files in this player's own folder of a public Blob store (the
- * Gallery's folder unless another is named).
- *
- * Without `pin` any Vercel public store's host passes, which is how the
- * Gallery has always checked it: a file in somebody else's store, under the
- * same folder name, is accepted, and its owner could change it after the
- * image check. With `pin` the host must be exactly `pin.host` (ownStoreHost());
- * a null host accepts nothing. Photos for posts and listings pin. The
- * Gallery's own check is left as it was for lane H to tighten, once the
- * derived host has been compared with the live store's real URLs.
+ * Only files in this player's own folder (the Gallery's folder unless
+ * another is named) of OUR public Blob store: the host must be exactly
+ * `pin.host`, which is ownStoreHost() unless a caller names it. A file in
+ * somebody else's Vercel store, under the same folder name, is refused: its
+ * owner could change it after the image check. A null host (no store
+ * connected) accepts nothing. The Gallery, posts and listings all pin
+ * (store launch, task 3.3).
  */
-export function ownBlob(raw: string, playerId: number, folder: string = GALLERY_FOLDER, pin?: { host: string | null }): boolean {
+export function ownBlob(raw: string, playerId: number, folder: string = GALLERY_FOLDER, pin: { host: string | null } = { host: ownStoreHost() }): boolean {
   if (!FOLDER.test(folder) || !Number.isSafeInteger(playerId) || playerId < 1) return false;
-  if (pin && !pin.host) return false;
+  if (!pin.host) return false;
   try {
     const u = new URL(raw);
-    const host = pin ? u.hostname === pin.host && !u.port && !u.username && !u.password : u.hostname.endsWith(".public.blob.vercel-storage.com");
+    const host = u.hostname === pin.host && !u.port && !u.username && !u.password;
     return u.protocol === "https:" && host && u.pathname.startsWith(`/${folder}/${playerId}/`) && !u.pathname.includes("..");
   } catch {
     return false;

@@ -69,9 +69,13 @@ test("our own store's host comes from the store's token or id; nothing connected
 test("a file is the player's own only in our own store, in the folder it was uploaded for", () => {
   assert.equal(GALLERY_FOLDER, "photos");
   assert.deepEqual(SOCIAL_PHOTO_FOLDERS, { social: "social-photos", market: "market-photos" });
-  // The Gallery's check, as it has always been: its own folder, any Vercel public store.
+  // The Gallery's check (store launch, task 3.3): its own folder, and pinned
+  // to our own store by default, like posts and listings. Another Vercel
+  // public store's file in a "photos/<id>/" folder is not the player's own.
   assert.equal(ownBlob(`${STORE}/photos/3/a.jpg`, 3), true);
-  assert.equal(ownBlob(`https://store.public.blob.vercel-storage.com/photos/3/a.jpg`, 3), true);
+  assert.equal(ownBlob(`https://store.public.blob.vercel-storage.com/photos/3/a.jpg`, 3), false);
+  assert.equal(ownBlob(`https://attacker-own-store.public.blob.vercel-storage.com/photos/3/a.jpg`, 3), false);
+  assert.equal(ownBlob(`https://x.${HOST}/photos/3/a.jpg`, 3), false);
   assert.equal(ownBlob(`${STORE}/social-photos/3/a.jpg`, 3), false);
   assert.equal(ownBlob(`${STORE}/photos/3/../../social-photos/3/a.jpg`, 3), false);
   // Pinned (posts and listings): our store's exact host, nothing else.
@@ -99,6 +103,32 @@ test("a file is the player's own only in our own store, in the folder it was upl
   // No store connected: a pinned check accepts nothing.
   assert.equal(ownBlob(`${STORE}/social-photos/3/a.jpg`, 3, "social-photos", { host: null }), false);
   assert.equal(ownBlob(`${STORE}/social-photos/3/a.jpg`, 3, "social-photos", { host: "" }), false);
+});
+
+test("a Gallery photo is registered only from our own store; with no store connected nothing is", async () => {
+  const { registerPhoto } = await import("../lib/photos-service.ts");
+  const who = { id: 3, email: "p3@e2e.test", firstName: "P", lastName: "Three" };
+  const body = (host: string) => ({
+    originalUrl: `https://${host}/photos/3/o.jpg`,
+    displayUrl: `https://${host}/photos/3/d.jpg`,
+    thumbUrl: `https://${host}/photos/3/t.jpg`,
+    width: 10,
+    height: 10,
+    bytes: 100,
+    caption: null,
+    consent: true as const,
+  });
+  // Refused before anything is counted or stored (no database is reached).
+  assert.deepEqual(await registerPhoto(who, body("attacker-own-store.public.blob.vercel-storage.com")), { status: 400, json: { error: "invalid" } });
+  // One of the three files elsewhere is enough to refuse.
+  assert.deepEqual(await registerPhoto(who, { ...body(HOST), thumbUrl: "https://attacker-own-store.public.blob.vercel-storage.com/photos/3/t.jpg" }), { status: 400, json: { error: "invalid" } });
+  const token = process.env.PHOTO_BLOB_READ_WRITE_TOKEN;
+  delete process.env.PHOTO_BLOB_READ_WRITE_TOKEN;
+  try {
+    assert.deepEqual(await registerPhoto(who, body(HOST)), { status: 400, json: { error: "invalid" } });
+  } finally {
+    process.env.PHOTO_BLOB_READ_WRITE_TOKEN = token;
+  }
 });
 
 test("Admin → Photos: changing a photo's status needs a fresh sign-in code and writes an audit row with the id and status only", () => {

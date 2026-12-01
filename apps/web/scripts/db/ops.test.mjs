@@ -23,6 +23,7 @@ import {
   gate,
   runOperation,
   table,
+  isNeonHost,
 } from "./ops.mjs";
 
 const PW = "A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6";
@@ -283,7 +284,7 @@ test("backup-role dry run says whether the connected role can do it", async () =
   await runOperation({ operation: "backup-role", client: mockClient(weak), env, out: no.out });
   assert.match(no.text(), /may be refused by Postgres/);
   assert.match(o.text(), /CONNECTION LIMIT 3/);
-  assert.match(o.text(), /PASSWORD '<SCRAM-SHA-256 verifier/);
+  assert.match(o.text(), /PASSWORD '<a random password made in the job/);
 });
 
 test("check warns about a backup_ro that can create objects", async () => {
@@ -311,7 +312,7 @@ test("backup password: only 32 to 128 letters and digits (nothing that could bre
     assert.throws(() => backupRoleStatements(bad), /32 to 128 letters and digits/, bad);
   }
   assert.ok(!backupRoleStatementsForPrint().join("\n").includes("xxxxxxxx"));
-  assert.match(backupRoleStatementsForPrint()[0], /PASSWORD '<SCRAM-SHA-256 verifier/);
+  assert.match(backupRoleStatementsForPrint()[0], /PASSWORD '<a random password made in the job/);
 });
 
 function backupEnv() {
@@ -326,7 +327,7 @@ test("backup-role dry run: SQL printed without the password, whether it exists i
   const client = mockClient();
   const o = collect();
   await runOperation({ operation: "backup-role", apply: false, client, env, out: o.out });
-  assert.match(o.text(), /CREATE ROLE backup_ro LOGIN BYPASSRLS PASSWORD '<SCRAM-SHA-256 verifier/);
+  assert.match(o.text(), /CREATE ROLE backup_ro LOGIN BYPASSRLS PASSWORD '<a random password made in the job/);
   assert.match(o.text(), /backup_ro does not exist yet/);
   assert.ok(!o.text().includes(PW));
   assert.equal(writes(client.log).length, 0);
@@ -348,7 +349,8 @@ test("backup-role apply: creates the role in one transaction, proves the login, 
     connect: async (url) => (connected.push(url), (await goodLogin().connect())),
   });
   const w = writes(client.log);
-  assert.match(w[0], /^CREATE ROLE backup_ro LOGIN BYPASSRLS PASSWORD 'SCRAM-SHA-256\$4096:[^']+'$/);
+  // PROD_URL is a Neon host, and Neon takes only plain passwords: sent to the server, never printed.
+  assert.equal(w[0], `CREATE ROLE backup_ro LOGIN BYPASSRLS PASSWORD '${PW}'`);
   assert.deepEqual(w.slice(1), backupRoleStatements(PW).slice(1));
   assert.ok(client.log.includes("BEGIN") && client.log.at(-1) === "COMMIT");
   assert.equal(connected.length, 1);
@@ -422,7 +424,7 @@ test("backup-password-reset: the SQL is the password verifier, the connection li
   assert.deepEqual(st.slice(1), ["ALTER ROLE backup_ro CONNECTION LIMIT 3", "ALTER ROLE backup_ro SET default_transaction_read_only = on"]);
   assert.ok(!st.join("\n").includes(PW));
   assert.ok(!/BYPASSRLS|GRANT|REVOKE|DROP|CREATE/i.test(st.join("\n")));
-  assert.match(backupPasswordResetStatementsForPrint()[0], /PASSWORD '<SCRAM-SHA-256 verifier/);
+  assert.match(backupPasswordResetStatementsForPrint()[0], /PASSWORD '<a random password made in the job/);
   assert.throws(() => backupPasswordResetStatements("short"), /32 to 128/);
 });
 
@@ -461,11 +463,12 @@ test("backup-password-reset: apply alters only the password, limit and default i
   const connected = [];
   await runOperation({ ...resetArgs(), client, env, out: o.out, connect: async (url) => (connected.push(url), await goodLogin().connect()) });
   const w = writes(client.log);
-  assert.match(w[0], /^ALTER ROLE backup_ro PASSWORD 'SCRAM-SHA-256\$4096:[^']+'$/);
+  // PROD_URL is a Neon host, and Neon takes only plain passwords: sent to the server, never printed.
+  assert.equal(w[0], `ALTER ROLE backup_ro PASSWORD '${PW}'`);
   assert.deepEqual(w.slice(1), ["ALTER ROLE backup_ro CONNECTION LIMIT 3", "ALTER ROLE backup_ro SET default_transaction_read_only = on"]);
   assert.equal(client.log.at(-1), "COMMIT");
   assert.ok(!client.log.some((x) => /DROP|GRANT|BYPASSRLS/.test(x)));
-  assert.ok(client.log.every((x) => !x.includes(PW)));
+  assert.deepEqual(client.log.filter((x) => x.includes(PW)), [w[0]], "the password is only in the one ALTER sent to the server");
   assert.equal(new URL(connected[0]).username, "backup_ro");
   assert.ok(!o.text().includes(PW) && !o.text().includes("postgresql://"));
   assert.equal(readFileSync(file, "utf8"), connected[0]);
@@ -571,4 +574,17 @@ test("table formats rows, nulls and dates, and the empty case", () => {
 test("scramVerifier matches RFC 7677's example (user/pencil, salt W22ZaJ0SNY7soEsUEjb6gQ==, 4096 iterations)", () => {
   const v = scramVerifier("pencil", Buffer.from("W22ZaJ0SNY7soEsUEjb6gQ==", "base64"), 4096);
   assert.equal(v, "SCRAM-SHA-256$4096:W22ZaJ0SNY7soEsUEjb6gQ==$WG5d8oPm3OtcPnkdi4Uo7BkeZkBFzpcXkuLmtbsT4qY=:wfPLwcE6nTWhTAmQ7tl2KeoiWGPlZqQxSrmfPwDl2dU=");
+});
+
+test("on Neon the password goes in plain form (Neon refuses verifiers), elsewhere as a SCRAM verifier; never printed", () => {
+  assert.equal(isNeonHost("postgresql://u:p@ep-shiny-rain-a76n3kg6.ap-southeast-2.aws.neon.tech/neondb?sslmode=require"), true);
+  assert.equal(isNeonHost("postgres://postgres:postgres@localhost:5432/x"), false);
+  assert.equal(isNeonHost("not a url"), false);
+  assert.equal(isNeonHost("postgres://u:p@evil.neon.tech.example.com/x"), false);
+  const plain = backupPasswordResetStatements(PW, undefined, { plaintext: true });
+  assert.equal(plain[0], `ALTER ROLE backup_ro PASSWORD '${PW}'`);
+  const created = backupRoleStatements(PW, undefined, { plaintext: true });
+  assert.equal(created[0], `CREATE ROLE backup_ro LOGIN BYPASSRLS PASSWORD '${PW}'`);
+  assert.match(backupPasswordResetStatements(PW, Buffer.alloc(16, 3))[0], /PASSWORD 'SCRAM-SHA-256\$4096:/);
+  for (const st of [...backupPasswordResetStatementsForPrint(), ...backupRoleStatementsForPrint()]) assert.ok(!st.includes(PW));
 });

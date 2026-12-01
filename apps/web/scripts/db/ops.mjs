@@ -126,7 +126,7 @@ SELECT current_user AS who,
        has_database_privilege(current_database(), 'CREATE') AS can_create_in_database`);
 
 export const PASSWORD_PATTERN = /^[A-Za-z0-9]{32,128}$/;
-const VERIFIER_PLACEHOLDER = "<SCRAM-SHA-256 verifier of a random password made in the job; the password is never printed>";
+const VERIFIER_PLACEHOLDER = "<a random password made in the job (a SCRAM-SHA-256 verifier, or plain on Neon); the password is never printed>";
 const SCRAM_ITERATIONS = 4096;
 
 /** A SCRAM-SHA-256 verifier for Postgres (RFC 5802 / 7677), so the plain password never reaches the server's statement log. */
@@ -139,13 +139,28 @@ export function scramVerifier(password, salt = randomBytes(16), iterations = SCR
 }
 
 /**
- * docs/plans/phase-3-runbook.md §13.5, plus a connection limit. The password (letters and digits only) is
- * sent as a SCRAM-SHA-256 verifier; its characters (base64, $, :) cannot break out of the quotes.
+ * Neon's control plane takes role passwords only in plain form ("Neon only supports being given
+ * plaintext passwords", seen on production 1 Dec 2026): on a *.neon.tech host the password goes as a
+ * literal, over the TLS connection; elsewhere as a SCRAM-SHA-256 verifier. Either way the password is
+ * letters and digits only (PASSWORD_PATTERN), so it cannot break out of the quotes, and it is never printed.
  */
-export function backupRoleStatements(password, salt) {
+export const isNeonHost = (url) => {
+  try {
+    return /\.neon\.tech$/i.test(new URL(String(url)).hostname);
+  } catch {
+    return false;
+  }
+};
+const passwordLiteral = (password, salt, plaintext) => (plaintext ? String(password) : scramVerifier(password, salt));
+
+/**
+ * docs/plans/phase-3-runbook.md §13.5, plus a connection limit. The password (letters and digits only) is
+ * sent as a SCRAM-SHA-256 verifier, or as itself on Neon (see isNeonHost).
+ */
+export function backupRoleStatements(password, salt, { plaintext = false } = {}) {
   if (!PASSWORD_PATTERN.test(String(password))) throw new Error("The backup password must be 32 to 128 letters and digits.");
   return [
-    `CREATE ROLE backup_ro LOGIN BYPASSRLS PASSWORD '${scramVerifier(password, salt)}'`,
+    `CREATE ROLE backup_ro LOGIN BYPASSRLS PASSWORD '${passwordLiteral(password, salt, plaintext)}'`,
     "GRANT pg_read_all_data TO backup_ro",
     "ALTER ROLE backup_ro SET default_transaction_read_only = on",
     "ALTER ROLE backup_ro CONNECTION LIMIT 3",
@@ -153,10 +168,10 @@ export function backupRoleStatements(password, salt) {
 }
 
 /** backup-password-reset: only the password, the connection limit and the read-only default. BYPASSRLS and the grants are left alone. */
-export function backupPasswordResetStatements(password, salt) {
+export function backupPasswordResetStatements(password, salt, { plaintext = false } = {}) {
   if (!PASSWORD_PATTERN.test(String(password))) throw new Error("The backup password must be 32 to 128 letters and digits.");
   return [
-    `ALTER ROLE backup_ro PASSWORD '${scramVerifier(password, salt)}'`,
+    `ALTER ROLE backup_ro PASSWORD '${passwordLiteral(password, salt, plaintext)}'`,
     "ALTER ROLE backup_ro CONNECTION LIMIT 3",
     "ALTER ROLE backup_ro SET default_transaction_read_only = on",
   ];
@@ -416,7 +431,7 @@ async function runBackupPasswordReset({ mode, client, out, env, connect }) {
   }
   if (problems.length) throw new Error(`backup_ro is not a clean read-only backup login (${problems.join("; ")}); refusing. Nothing was changed. ${BACKUP_ROLE_FIX}`);
   const password = env.BACKUP_ROLE_PASSWORD ?? "";
-  const statements = backupPasswordResetStatements(password);
+  const statements = backupPasswordResetStatements(password, undefined, { plaintext: isNeonHost(env.POSTGRES_URL) });
   const file = env.BACKUP_URL_FILE;
   if (!file) throw new Error("BACKUP_URL_FILE is required.");
   const url = backupConnectionString(env.POSTGRES_URL, password);
@@ -428,7 +443,7 @@ async function runBackupPasswordReset({ mode, client, out, env, connect }) {
     await client.query("COMMIT");
   } catch (err) {
     await rollback(client);
-    // Never echo the statement: it holds the verifier.
+    // Never echo the statement: it holds the password (or its verifier).
     throw new Error(`Resetting backup_ro failed and was rolled back: ${String(err.message).split("\n")[0].replaceAll(password, "***")}`);
   }
   out("backup_ro: new password, connection limit 3, read-only default.");
@@ -465,7 +480,7 @@ async function runBackupRole({ mode, client, out, env, connect }) {
   }
   if (exists) throw new Error("backup_ro already exists; refusing to change it. Drop it by hand first if you want a new password.");
   const password = env.BACKUP_ROLE_PASSWORD ?? "";
-  const statements = backupRoleStatements(password);
+  const statements = backupRoleStatements(password, undefined, { plaintext: isNeonHost(env.POSTGRES_URL) });
   const file = env.BACKUP_URL_FILE;
   if (!file) throw new Error("BACKUP_URL_FILE is required.");
   const url = backupConnectionString(env.POSTGRES_URL, password);
@@ -477,7 +492,7 @@ async function runBackupRole({ mode, client, out, env, connect }) {
     await client.query("COMMIT");
   } catch (err) {
     await rollback(client);
-    // Never echo the statement: it holds the verifier.
+    // Never echo the statement: it holds the password (or its verifier).
     throw new Error(`Creating backup_ro failed and was rolled back: ${String(err.message).split("\n")[0].replaceAll(password, "***")}`);
   }
   out("backup_ro created.");

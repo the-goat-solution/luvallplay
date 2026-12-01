@@ -5,8 +5,9 @@
 //
 // - Who is calling: `Authorization: Bearer <session token>` (the app) or the
 //   web's session cookie. Both are rows in player_sessions.
-// - CORS: an allow-list (the app's host, the Capacitor web view origins),
-//   never "*", because these routes accept credentials.
+// - CORS: an allow-list (the app's host, the Capacitor web view origins, the
+//   public site's two hosts), never "*". The app's origins get credentials; the
+//   public site gets none and cannot make a cookie-authenticated write (bearer only).
 // - Bad input is always a 400 with a stable code, never a 500.
 // - An endpoint can have an `access` check (Social, Moderation): asked right
 //   after the session, before the limiter and before anything sent is read.
@@ -30,7 +31,7 @@ const SESSION_REFRESH_AFTER_MS = 60 * 60 * 1000;
 // ── CORS ────────────────────────────────────────────────────────────────────
 
 // The public site's two hosts: its delete-account page signs in and deletes
-// through this API from the browser (never with cookies: it sends a bearer token).
+// through this API from the browser (bearer only: no credentials, no cookie writes).
 const SITE_ORIGINS = ["https://luvallplay.com", "https://www.luvallplay.com"];
 const FIXED_ORIGINS = ["https://app.luvallplay.com", "capacitor://localhost", "https://localhost", ...SITE_ORIGINS];
 const DEV_ORIGINS = ["http://localhost:5173", "http://localhost:4173", "http://127.0.0.1:5173", "http://127.0.0.1:4173"];
@@ -64,7 +65,7 @@ export function corsHeaders(request: Request): Record<string, string> {
   const origin = request.headers.get("origin");
   if (origin && allowedOrigins().includes(origin)) {
     headers["Access-Control-Allow-Origin"] = origin;
-    headers["Access-Control-Allow-Credentials"] = "true";
+    if (!SITE_ORIGINS.includes(origin)) headers["Access-Control-Allow-Credentials"] = "true";
     headers["Access-Control-Allow-Methods"] = "GET, POST, PUT, PATCH, DELETE, OPTIONS";
     headers["Access-Control-Allow-Headers"] = "Authorization, Content-Type";
     headers["Access-Control-Max-Age"] = "600";
@@ -137,7 +138,7 @@ export async function sessionFrom(request: Request): Promise<AppSession | null> 
  * something and is authenticated by cookie must come from a page we trust
  * (same host, or the allow-list). A bearer token is only ever sent on purpose.
  */
-function cookieWriteAllowed(request: Request): boolean {
+export function cookieWriteAllowed(request: Request): boolean {
   const origin = request.headers.get("origin");
   if (!origin) return request.headers.get("sec-fetch-site") !== "cross-site";
   try {
@@ -145,7 +146,8 @@ function cookieWriteAllowed(request: Request): boolean {
   } catch {
     return false;
   }
-  return allowedOrigins().includes(origin);
+  // The public site only ever sends a bearer token: a cookie write from it is refused.
+  return !SITE_ORIGINS.includes(origin) && allowedOrigins().includes(origin);
 }
 
 // ── Clubs ───────────────────────────────────────────────────────────────────

@@ -80,6 +80,12 @@ test("Hanoi: a switched-off service blocks the build when its setting is in the 
   assert.deepEqual(bad({ ...HANOI_SETTINGS, GOOGLE_VISION_ENABLED: "1" }), ["google-vision"], "photos would go to Google");
   assert.deepEqual(bad({ ...HANOI_SETTINGS, AKAHU_APP_TOKEN: "app_token_x" }), ["akahu"]);
   assert.deepEqual(bad({ ...HANOI_SETTINGS, APPLE_SIGNIN_CLIENT_IDS: "com.luvallplay.app" }), ["sign-in-with-apple"], "sign-ins would be checked with Apple");
+  // Crash reports are off in Hanoi only if the web, the app and the store builds all have no DSN.
+  for (const name of ["NEXT_PUBLIC_SENTRY_DSN", "VITE_SENTRY_DSN", "SENTRY_DSN_APP"]) {
+    assert.deepEqual(bad({ ...HANOI_SETTINGS, [name]: "https://k@o1.ingest.sentry.io/1" }), ["sentry"], name);
+  }
+  assert.equal(serviceSwitchedOff({ env: "X", also: ["Y"], is: [""] }, { Y: "1" }), false, "a second setting counts");
+  assert.equal(serviceSwitchedOff({ env: "X", also: ["Y"], is: [""] }, {}), true);
   assert.equal(serviceSwitchedOff({ env: "X", is: [""] }, {}), true);
   assert.equal(serviceSwitchedOff({ env: "X", is: [""] }, { X: " " }), true);
   assert.equal(serviceSwitchedOff({ env: "X", isNot: ["1"] }, { X: "1" }), false);

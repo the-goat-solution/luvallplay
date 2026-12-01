@@ -4245,7 +4245,7 @@ describe("APP · the club feed (Social)", () => {
       await page.goto(`${APP}/community`);
       await page.waitForURL(`${APP}/community/join`);
       await page.getByRole("heading", { name: "Join the club feed" }).waitFor();
-      assert.equal(await page.title(), "Club feed · Three Wolves Badminton Club · Luvallplay");
+      assert.equal(await page.title(), "Club feed · Luvallplay");
       assert.equal(await page.getByLabel("Display name").inputValue(), "Cora C.", "first name and last initial to start with");
       assert.equal(await page.getByLabel("Club members").isChecked(), true, "club members only, unless they choose");
 
@@ -4333,7 +4333,7 @@ describe("APP · the club feed (Social)", () => {
       await page.getByRole("status").getByRole("link", { name: "See your post" }).click();
       await page.waitForURL(`${APP}/community/posts/${id}`);
       await page.waitForSelector(FEED_READY);
-      assert.equal(await page.title(), "Club feed · Three Wolves Badminton Club · Luvallplay");
+      assert.equal(await page.title(), "Club feed · Luvallplay");
       const single = postCard(page, words);
       await single.getByText("No comments yet. Be the first to say well played.").waitFor();
       await single.getByLabel("Add a comment").fill("Good games, all of you");
@@ -4351,7 +4351,7 @@ describe("APP · the club feed (Social)", () => {
       assert.equal(await commentRow(), "removed");
 
       // Back in the feed: delete the post.
-      await page.getByRole("link", { name: "Back to the feed" }).click();
+      await page.locator(".shell-head").getByRole("link", { name: "Back to Club feed" }).click();
       await page.waitForSelector(FEED_READY);
       await card.getByRole("button", { name: "More actions" }).click();
       assert.equal(await page.getByRole("menuitem", { name: "Report" }).count(), 0, "nobody reports their own post");

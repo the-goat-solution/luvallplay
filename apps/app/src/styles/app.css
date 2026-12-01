@@ -333,7 +333,7 @@ html[data-theme="dark"] .button-apple { background: white; border-color: white; 
 /* Back (Shell.tsx BackButton): the system's own place for it, the top bar's leading edge, a chevron and the name of the
    screen it leads to (‹ Home), as iOS's bars do. */
 .head-back {
-  display: inline-flex; align-items: center; gap: 0.125rem; flex: none; min-height: 44px; min-width: 44px; max-width: 60%;
+  display: inline-flex; align-items: center; gap: 0.125rem; flex: 0 1 auto; min-height: 44px; min-width: 44px; max-width: 60%;
   margin-left: -0.5rem; padding: 0 0.625rem 0 0.25rem; border-radius: var(--radius-pill);
   color: var(--on-primary-strong); font-size: var(--text-md); font-weight: 600; text-decoration: none;
   transition: background var(--ease);
@@ -469,11 +469,11 @@ html[data-theme="dark"] .button-apple { background: white; border-color: white; 
   column-gap: 0;
   grid-template-areas: "head" "main";
   /* The head scrolls with the page here, so the shell itself is the scroller (the window's
-     height still), with the two capsules fixed over it (fixed, so the scroller's own rubber band
-     doesn't carry them). */
+     height still), with the two capsules fixed over it. It doesn't bounce: a bounce could carry
+     what it holds (tests/e2e APP-NAV-FIXED holds this). */
   grid-template-rows: auto 1fr;
   overflow: hidden auto;
-  overscroll-behavior: contain;
+  overscroll-behavior: none;
 }
 .shell[data-nav="side"] .shell-main { overflow: visible; }
 .shell[data-nav="side"] .shell-head {

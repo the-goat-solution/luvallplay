@@ -6,6 +6,7 @@
 // The day is on a tile as on the calendar below (the weekday and the date),
 // with a chip when it is near ("Tomorrow"), over a court drawn in lines; a
 // member also sees their days left and when it ends.
+import { standingKind } from "./standing.ts";
 import type { ReactNode } from "react";
 import type { Me, PlayDay } from "./data.ts";
 import { useAbsence } from "./data.ts";
@@ -21,7 +22,8 @@ type Membership = NonNullable<Me["membership"]>;
 /** A member's place in the cycle: the days left, and the plan and when it ends or renews. */
 function Standing({ m }: { m: Membership }) {
   const { t, locale } = usePlace();
-  const when = m.status === "upcoming" ? t("mem_starts_on", { date: dayLabel(m.periodStart, locale) }) : m.autoRenews ? t("mem_renews_on", { date: dayLabel(m.periodEnd, locale) }) : t("mem_ends_on", { date: dayLabel(m.periodEnd, locale) });
+  const kind = standingKind(m);
+  const when = kind === "past_due" ? t("mem_past_due_note") : kind === "starts" ? t("mem_starts_on", { date: dayLabel(m.periodStart, locale) }) : kind === "renews" ? t("mem_renews_on", { date: dayLabel(m.periodEnd, locale) }) : t("mem_ends_on", { date: dayLabel(m.periodEnd, locale) });
   return (
     <p className="hero-standing">
       <span className="hero-stat-value">{m.daysLeft}</span> {t("home_days_left")} · {when}

@@ -404,6 +404,11 @@ export const vi: Messages<AppKey> = {
   mem_card: "Thẻ",
   mem_card_none: "Chưa lưu thẻ",
   mem_update_card: "Cập nhật thẻ",
+  // vi draft (mem_past_due_note, mem_pay_overdue, mem_err_nothing_to_pay, mem_err_contact_club): needs native review before launch.
+  mem_past_due_note: "Khoản thanh toán gần nhất chưa thành công",
+  mem_pay_overdue: "Thanh toán khoản còn nợ",
+  mem_err_nothing_to_pay: "Không còn khoản nào cần thanh toán. Nếu bạn vừa thanh toán, hãy chờ một chút.",
+  mem_err_contact_club: "Chúng tôi không mở được hóa đơn của bạn ở đây. Vui lòng liên hệ câu lạc bộ của bạn.",
   mem_card_updated: "Đã cập nhật thẻ của bạn.",
   mem_pending_change: "Sẽ đổi sang {plan} · {day} từ {date}.",
   mem_cancel_change: "Giữ gói hiện tại",

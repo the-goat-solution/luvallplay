@@ -2,14 +2,25 @@
 // themselves are exercised end to end (tests/e2e/journeys.mjs, "API").
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PUBLIC_APP_ORIGIN, allowedOrigins, appReturnOrigin, corsHeaders, sessionTokenFrom } from "../lib/app-api.ts";
+import { PUBLIC_APP_ORIGIN, allowedOrigins, appReturnOrigin, cookieWriteAllowed, corsHeaders, sessionTokenFrom } from "../lib/app-api.ts";
 
 const req = (headers: Record<string, string>) => new Request("https://club.example/api/v1/app/auth/session", { headers });
 
 test("CORS: the app host and the Capacitor web views, never a wildcard", () => {
   const prod = allowedOrigins({ NODE_ENV: "production" });
-  assert.deepEqual(prod, ["https://app.luvallplay.com", "capacitor://localhost", "https://localhost"]);
+  assert.deepEqual(prod, ["https://app.luvallplay.com", "capacitor://localhost", "https://localhost", "https://luvallplay.com", "https://www.luvallplay.com"]);
   assert.ok(!prod.includes("*"));
+});
+
+test("CORS: the public site (the delete-account page) is allowed, only its two hosts; a payment never returns to it", () => {
+  const prod = allowedOrigins({ NODE_ENV: "production" });
+  assert.deepEqual(prod.filter((o) => o.endsWith("luvallplay.com")), ["https://app.luvallplay.com", "https://luvallplay.com", "https://www.luvallplay.com"]);
+  for (const origin of ["https://luvallplay.com", "https://www.luvallplay.com"]) {
+    assert.equal(corsHeaders(req({ origin }))["Access-Control-Allow-Origin"], origin);
+    assert.equal(appReturnOrigin(origin, { NODE_ENV: "production" }), null);
+  }
+  assert.equal(corsHeaders(req({ origin: "https://evil.luvallplay.com" }))["Access-Control-Allow-Origin"], undefined);
+  assert.equal(corsHeaders(req({ origin: "https://luvallplay.com.evil.example" }))["Access-Control-Allow-Origin"], undefined);
 });
 
 test("CORS: APP_ORIGINS adds exact origins and ignores anything that isn't one", () => {
@@ -72,4 +83,20 @@ test("where Stripe sends people back: the store app's web view gets the app's pu
   for (const origin of [null, "", "https://evil.example", "http://localhost", "https://localhost:8443", "https://localhost.evil.example", "capacitor://evil", "http://localhost:5173", "null"]) {
     assert.equal(appReturnOrigin(origin, prod), null, String(origin));
   }
+});
+
+test("the public site: bearer calls get CORS without credentials, and a cookie write from it is refused", () => {
+  for (const origin of ["https://luvallplay.com", "https://www.luvallplay.com"]) {
+    const h = corsHeaders(req({ origin }));
+    assert.equal(h["Access-Control-Allow-Origin"], origin);
+    assert.equal(h["Access-Control-Allow-Credentials"], undefined, "the site sends a bearer token, never cookies");
+    assert.match(h["Access-Control-Allow-Headers"] ?? "", /Authorization/);
+    // A no-preflight text/plain POST with a cookie attached is the case to refuse (the wrapper answers 403 bad_origin).
+    const post = new Request("https://www.threewolvesbadminton.org/api/v1/app/account/language", { method: "POST", headers: { origin, "content-type": "text/plain", cookie: "tw_player=x" }, body: "{}" });
+    assert.equal(cookieWriteAllowed(post), false, origin);
+  }
+  // The app's own origins are unchanged: credentials, and cookie writes allowed.
+  const app = new Request("https://www.threewolvesbadminton.org/api/v1/app/account/language", { method: "POST", headers: { origin: "https://app.luvallplay.com" } });
+  assert.equal(cookieWriteAllowed(app), true);
+  assert.equal(corsHeaders(req({ origin: "https://app.luvallplay.com" }))["Access-Control-Allow-Credentials"], "true");
 });

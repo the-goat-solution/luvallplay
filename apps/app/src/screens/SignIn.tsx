@@ -9,7 +9,9 @@ import { appNext } from "../lib/next-path.ts";
 import { signInErrorKey as errorKey } from "../lib/signin-errors.ts";
 import type { AppKey } from "@luvallplay/i18n/app";
 import { LuvallplayMark, Notice, OnLuvallplay, useLook } from "../Frame.tsx";
+import { OutsideLink } from "../components/OutsideLink.tsx";
 import { Turnstile } from "../components/Turnstile.tsx";
+import { legalUrls } from "../lib/legal.ts";
 import { platform, plugin } from "../lib/native/platform.ts";
 import type { ResponseOf } from "@luvallplay/api/contract";
 
@@ -137,6 +139,7 @@ export function SignInForm({ club, next }: { club?: string; next?: string }) {
         <button className="button button-primary" type="submit" disabled={busy || !email.trim() || needsCheck}>
           {busy ? t("signin_sending") : t("signin_send")}
         </button>
+        <TermsLine />
       </form>
     );
   }
@@ -161,6 +164,23 @@ export function SignInForm({ club, next }: { club?: string; next?: string }) {
         {t("signin_change_email")}
       </button>
     </form>
+  );
+}
+
+/** "By continuing you agree to the Terms and the Privacy policy": the two are links to luvallplay.com in the person's language. */
+function TermsLine() {
+  const t = useT();
+  const urls = legalUrls(useLang());
+  const [before, rest = ""] = t("signin_terms", { terms: "\u0000", privacy: "\u0001" }).split("\u0000");
+  const [between, after = ""] = rest.split("\u0001");
+  return (
+    <p className="muted small">
+      {before}
+      <OutsideLink href={urls.terms}>{t("signin_terms_link")}</OutsideLink>
+      {between}
+      <OutsideLink href={urls.privacy}>{t("signin_privacy_link")}</OutsideLink>
+      {after}
+    </p>
   );
 }
 

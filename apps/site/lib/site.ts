@@ -49,6 +49,16 @@ export const STATIC_PATHS = [
   "/safety/child-safety",
 ] as const;
 
+/**
+ * Pages whose words live in lib/messages.ts, not in the Studio: the support
+ * page and the account-deletion page the stores link to. Also in the sitemap.
+ */
+export const FIXED_PATHS = ["/support", "/delete-account"] as const;
+
+/** Where people write for help, and for a safety concern (the stores' listings use the same addresses). */
+export const SUPPORT_EMAIL = "hello@luvallplay.com";
+export const SAFETY_EMAIL = "safety@luvallplay.com";
+
 /** The notices kept in content/legal, one file per language. */
 export const LEGAL_SLUGS = ["privacy", "terms", "child-safety"] as const;
 export type LegalSlug = (typeof LEGAL_SLUGS)[number];

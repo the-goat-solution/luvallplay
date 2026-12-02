@@ -597,6 +597,59 @@ describe("posts, comments, kudos, the feed and automatic posts", { skip: !BASE_U
         assert.deepEqual([await count(TAMA, tamas), await count(PETE, tamas), await count(QUINN, tamas)], [2, 1, 1]);
       });
 
+      test("a block made from a player's card in the club (player_blocks) holds in the feed too: posts, comments and kudos hidden, and no more interaction", async () => {
+        await everyone();
+        await admin.query(`TRUNCATE player_blocks`);
+        const clubBlock = (a: number, b: number) => admin.query(`INSERT INTO player_blocks (tenant_id, blocker_id, blocked_id) VALUES (1, $1, $2)`, [a, b]);
+        const petes = await rawPost(PETE, 1);
+        const quinns = await rawPost(QUINN, 1);
+        assert.equal((await addComment(db, QUINN, petes, "First!")).ok, true);
+        assert.equal((await addComment(db, MIA, petes, "Second")).ok, true);
+        assert.equal((await setKudos(db, QUINN, petes, true)).ok, true);
+        assert.equal((await setKudos(db, MIA, petes, true)).ok, true);
+        const bodies = async (viewer: number, of = petes) => {
+          const r = await listComments(db, viewer, of);
+          return r.ok ? r.value.map((c) => c.body) : r.code;
+        };
+        const card = async (viewer: number, of = petes) => (await feed(db, viewer)).posts.find((p) => p.id === of);
+        assert.deepEqual(ids(await feed(db, PETE)).filter((id) => id === quinns), [quinns]);
+        assert.deepEqual([(await card(PETE))?.comments, (await card(PETE))?.kudos], [2, 2]);
+
+        // Pete blocks Quinn from Quinn's card (the Arena's block, no Social block at all).
+        await clubBlock(PETE, QUINN);
+        assert.equal((await rows(`SELECT count(*)::int AS n FROM user_blocks`))[0].n, 0);
+        try {
+          // Quinn's posts, comments and kudos are gone from what Pete sees.
+          assert.ok(!ids(await feed(db, PETE)).includes(quinns), "Quinn's post isn't in Pete's feed");
+          assert.equal(await loadVisiblePost(db, PETE, quinns), null);
+          assert.deepEqual(await bodies(PETE), ["Second"]);
+          assert.deepEqual([(await card(PETE))?.comments, (await card(PETE))?.kudos], [1, 1]);
+          assert.deepEqual(await bodies(MIA), ["Second"], "nor does Quinn's comment stay under Pete's post for anyone else");
+          // And Quinn can no longer interact with Pete's posts: the same answer as a post that isn't there.
+          assert.deepEqual(await addComment(db, QUINN, petes, "Still here"), NOT_FOUND);
+          assert.deepEqual(await setKudos(db, QUINN, petes, true), NOT_FOUND);
+          assert.deepEqual(await bodies(QUINN), "not_found");
+          assert.ok(!ids(await feed(db, QUINN)).includes(petes));
+          // Between those two only: everyone else sees both, and a third person's post takes both their comments.
+          assert.ok(ids(await feed(db, MIA)).includes(quinns) && ids(await feed(db, MIA)).includes(petes));
+          const tamas = await rawPost(TAMA, 1);
+          assert.equal((await addComment(db, QUINN, tamas, "From Quinn")).ok, true);
+          assert.equal((await addComment(db, PETE, tamas, "From Pete")).ok, true);
+          assert.deepEqual(await bodies(TAMA, tamas), ["From Quinn", "From Pete"]);
+          assert.deepEqual(await bodies(PETE, tamas), ["From Pete"]);
+          // Lifted (the card's Unblock): everything is back.
+          await admin.query(`DELETE FROM player_blocks WHERE blocker_id = $1 AND blocked_id = $2`, [PETE, QUINN]);
+          assert.ok(ids(await feed(db, PETE)).includes(quinns));
+          assert.deepEqual(await bodies(PETE), ["First!", "Second"]);
+          assert.equal((await addComment(db, QUINN, petes, "Back")).ok, true);
+          // Another club's block is that club's: under row-level security this club's connection doesn't apply it.
+          await admin.query(`INSERT INTO player_blocks (tenant_id, blocker_id, blocked_id) VALUES ($1, $2, $3)`, [club2, PETE, QUINN]);
+          assert.equal(ids(await feed(db, PETE)).includes(quinns), mode === "enforce", "seen under enforce; hidden where the connection sees every club's blocks");
+        } finally {
+          await admin.query(`TRUNCATE player_blocks`);
+        }
+      });
+
       test("counts and lists leave out a suspended, deleted or club-banned commenter; kudos twice counts once", async () => {
         await everyone();
         const post = await rawPost(PETE, 1);

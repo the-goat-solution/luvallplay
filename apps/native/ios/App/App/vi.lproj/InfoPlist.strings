@@ -1,5 +1,6 @@
 /* The permission questions iOS shows, in Vietnamese.
    DRAFT: natural Vietnamese written without a native speaker; needs native review before submission. */
-"NSCameraUsageDescription" = "Luvallplay dùng camera cho Vision để theo dõi trận đấu của bạn từ sân, và để chụp ảnh đại diện.";
+"NSCameraUsageDescription" = "Luvallplay dùng camera cho Vision để theo dõi trận đấu của bạn từ sân, để quét mã ghép cặp của đồng đội, và để chụp ảnh cho hồ sơ của bạn hoặc câu lạc bộ.";
 "NSMicrophoneUsageDescription" = "Luvallplay lắng nghe tiếng mỗi cú đánh khi Vision theo dõi trận đấu của bạn. Không có gì được ghi âm hay gửi đi.";
+"NSPhotoLibraryAddUsageDescription" = "Luvallplay chỉ lưu ảnh vào thư viện ảnh của bạn khi bạn chọn Lưu hình ảnh.";
 "NSPhotoLibraryUsageDescription" = "Chọn một bức ảnh cho hồ sơ của bạn hoặc thư viện ảnh của câu lạc bộ.";

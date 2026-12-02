@@ -290,6 +290,11 @@ type SpotDb = { query: (text: string, params?: unknown[]) => Promise<{ rowCount?
  * column. The day CASE mirrors MEMBERSHIP_DAY_TO_DOW; a NULL result (a
  * casual-only day) never matches memberships.day, so the subquery counts
  * zero on those days without needing a separate ELSE 0 branch.
+ *
+ * A membership that is being paid for right now counts too: a 'pending' row
+ * inside the club's hold (memberships.pendingHoldMinutes, the same window
+ * assignAndReserveMembershipAccessStart holds a place for). Without it a
+ * casual player could take the place a member's payment is about to land on.
  */
 export async function claimSessionSpot(client: SpotDb, date: string, cfg?: Awaited<ReturnType<typeof getClubConfig>>): Promise<boolean> {
   const c = cfg ?? (await getClubConfig(sql));
@@ -304,12 +309,15 @@ export async function claimSessionSpot(client: SpotDb, date: string, cfg?: Await
        END
      ) - (
        SELECT COUNT(*)::int FROM memberships
-       WHERE status = 'active'
+       WHERE (
+           status = 'active'
+           OR (status = 'pending' AND created_at > NOW() - ($5 * INTERVAL '1 minute'))
+         )
          AND day = ${membershipDayOfDateSql("sessions.date")}
          AND ${membershipCoversDateSql("$1")}
          AND ${memberNotAbsentSql("$1::date")}
      );`,
-    [date, c.playDays.sessionCapacity, c.roundRobin.miniGameMaxPlayers, JSON.stringify(c.playDays.courtsToMaxPlayers)],
+    [date, c.playDays.sessionCapacity, c.roundRobin.miniGameMaxPlayers, JSON.stringify(c.playDays.courtsToMaxPlayers), c.memberships.pendingHoldMinutes],
   );
   return Boolean(slot.rowCount);
 }
@@ -1350,6 +1358,41 @@ export async function activateMembershipBySubscriptionId(
   return row
     ? mapMembershipRow(row as Parameters<typeof mapMembershipRow>[0])
     : null;
+}
+
+/**
+ * For a membership that was paid AFTER its checkout hold had lapsed: its play
+ * days, today onward, that now have more people than places.
+ *
+ * The hold (memberships.pendingHoldMinutes) keeps the place while the member
+ * pays. Once it lapses the place can go to someone else, and a payment that
+ * still arrives later activates the membership anyway (they paid). Nothing
+ * re-checks capacity at that point, so the caller asks here and tells the
+ * admins. Empty for a membership paid inside its hold (its place was kept),
+ * and for one that doesn't exist. A mini game day always has room for members.
+ */
+export async function overbookedDaysForLateMembership(membershipId: number): Promise<string[]> {
+  const cfg = await getClubConfig(sql);
+  const { dateKey: clubToday } = getClubToday(new Date(), await clubClock());
+  const { rows } = await sql.query(
+    `SELECT s.date::text AS date, s.booked_spots, s.courts, s.mini_game,
+       (
+         SELECT COUNT(*)::int FROM memberships o
+         WHERE o.status = 'active' AND o.day = m.day
+           AND ${membershipCoversDateSql("s.date", "o")}
+           AND ${memberNotAbsentSql("s.date", "o")}
+       ) AS members
+     FROM memberships m
+     JOIN sessions s
+       ON s.date >= m.period_start AND s.date <= m.period_end AND s.date >= $3::date
+      AND m.day = ${membershipDayOfDateSql("s.date")}
+     WHERE m.id = $1 AND m.created_at <= NOW() - ($2 * INTERVAL '1 minute')
+     ORDER BY s.date;`,
+    [membershipId, cfg.memberships.pendingHoldMinutes, clubToday],
+  );
+  return (rows as { date: string; booked_spots: number; courts: number; mini_game: boolean; members: number }[])
+    .filter((r) => !r.mini_game && r.members + r.booked_spots > sessionCapacityFor(cfg, r.courts, r.mini_game))
+    .map((r) => r.date);
 }
 
 export type MembershipReminderTarget = {

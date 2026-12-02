@@ -43,7 +43,7 @@ export function statusWord(t: T, s: DayStatus, d: PlayDay): string {
   return s === "included" ? t("cal_included")
     : s === "booked" ? t("cal_booked")
     : s === "absent" ? t("cal_cant_make_it")
-    : s === "open" ? t("cal_spots", { n: d.spots })
+    : s === "open" ? (d.spots === 1 ? t("cal_spots_one") : t("cal_spots", { n: d.spots }))
     : s === "full" ? t("cal_full")
     : s === "closed" ? t("cal_closed")
     : s === "paused" ? t("cal_paused")

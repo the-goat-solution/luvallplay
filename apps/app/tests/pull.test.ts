@@ -1,7 +1,7 @@
 // The pull gestures' rules (lib/pull.ts): the rubber band, which end a pull belongs to, and when it refreshes.
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { mayPull, PULL_LIMIT_BOTTOM, PULL_LIMIT_TOP, PULL_TRIGGER, pullEdge, pullProgress, rubber, stretch } from "../src/lib/pull.ts";
+import { holdsInput, mayPull, PULL_LIMIT_BOTTOM, PULL_LIMIT_TOP, PULL_TRIGGER, pullEdge, pullProgress, rubber, stretch } from "../src/lib/pull.ts";
 
 describe("the rubber band", () => {
   test("nothing for no movement or the wrong way; follows closely at first; never passes its limit", () => {
@@ -67,5 +67,26 @@ describe("when it refreshes", () => {
     assert.equal(mayPull(on(false)), true);
     assert.equal(mayPull(on(true)), false);
     assert.equal(mayPull(null), false);
+  });
+});
+
+describe("a refresh keeps what the person hasn't sent", () => {
+  const page = (...fields: { tagName: string; type?: string; value?: string; files?: { length: number }; textContent?: string }[]) => ({ querySelectorAll: () => fields });
+  const input = (type: string, value = "") => ({ tagName: "INPUT", type, value });
+  const area = (value = "") => ({ tagName: "TEXTAREA", type: "textarea", value });
+  test("an empty screen, empty fields, switches and buttons: drawn anew", () => {
+    assert.equal(holdsInput(null), false);
+    assert.equal(holdsInput(page()), false);
+    assert.equal(holdsInput(page(area(), input("text"), input("search", "  "), input("checkbox", "on"), input("radio", "a"), input("hidden", "x"), { tagName: "INPUT", type: "file", files: { length: 0 } })), false);
+  });
+  test("a post's draft, a reply, a typed code, a chosen photo or a field being typed in: kept", () => {
+    assert.equal(holdsInput(page(area("Anyone for Thursday?"))), true);
+    assert.equal(holdsInput(page(input("text", "Mia"))), true);
+    assert.equal(holdsInput(page({ tagName: "INPUT", type: "file", files: { length: 1 } })), true);
+    assert.equal(holdsInput(page({ tagName: "DIV", textContent: "a draft" })), true);
+    const empty = area();
+    assert.equal(holdsInput(page(empty), empty), true, "the field the person is in, even while empty");
+    const tick = input("checkbox");
+    assert.equal(holdsInput(page(tick), tick), false, "a focused switch is not unsent words");
   });
 });

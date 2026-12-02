@@ -57,3 +57,23 @@ test("signed out: no myFeed", () => {
   assert.equal(ids(feed).length, 1);
   assert.deepEqual(myFeed, []);
 });
+
+test("a pair's name and a challenge's note go through Social's word filter: cleaned, cut to length, refused on a reject or a hold", async () => {
+  const { ArenaError, arenaText } = await import("../lib/arena-db.ts");
+  const refused = (fn: () => unknown, code: string) => assert.throws(fn, (e: unknown) => e instanceof ArenaError && e.code === code);
+  // As before: spaces squeezed, cut to the length, nothing typed is no text.
+  assert.equal(arenaText("  evening\n game? ", 120, "bad_note"), "evening game?");
+  assert.equal(arenaText("Sixes", 24, "bad_name"), "Sixes");
+  assert.equal(arenaText("   ", 120, "bad_note"), null);
+  assert.equal(arenaText("abcdefghij klmnopqrstuvwxyz", 12, "bad_name"), "abcdefghij k");
+  assert.equal(arenaText("abcdefghijk lmnop", 12, "bad_name"), "abcdefghijk", "no space left at the cut");
+  // The filter: each with the code its screen has words for (err_bad_name, err_bad_note).
+  refused(() => arenaText("f4ggot squad", 24, "bad_name"), "bad_name");
+  refused(() => arenaText("come on then, faggots", 120, "bad_note"), "bad_note");
+  refused(() => arenaText("kill yourself", 120, "bad_note"), "bad_note");
+  refused(() => arenaText("you slut", 24, "bad_name"), "bad_name");
+  // The Arena screen shows err_<code>: both codes have words in both languages.
+  const { arena } = await import("@luvallplay/i18n/arena");
+  for (const lang of ["en", "vi"] as const) for (const key of ["err_bad_name", "err_bad_note"] as const) assert.ok(arena[lang][key].length > 10, `${lang} ${key}`);
+});
+

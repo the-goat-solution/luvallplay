@@ -110,7 +110,8 @@ function Scan({ t, onError, onDone }: { t: ArenaT; onError: (code: string) => vo
         if (!navigator.mediaDevices?.getUserMedia) throw new Error("no camera");
         const [{ default: jsQR }, s] = await Promise.all([import("jsqr"), navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } })]);
         stream = s;
-        if (stopped || !video.current) return;
+        // Left before the camera answered: the clean-up below ran with no stream yet, so the camera is let go here.
+        if (stopped || !video.current) return s.getTracks().forEach((tr) => tr.stop());
         video.current.srcObject = s;
         await video.current.play();
         const tick = () => {

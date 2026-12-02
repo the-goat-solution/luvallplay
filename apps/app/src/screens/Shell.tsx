@@ -442,7 +442,7 @@ export function Shell() {
 
   // Pull down from the top to refresh (components/PullToRefresh.tsx): everything on screen is asked for again,
   // what waits on this device is sent, and the screen is drawn anew, which clears any control left in a state
-  // only a fresh load would. Pulling past the bottom only stretches the page, as every iPhone list does.
+  // only a fresh load would (unless it holds unsent words or a chosen file: lib/pull.ts holdsInput). Pulling past the bottom only stretches the page, as every iPhone list does.
   const [fresh, setFresh] = useState(0);
   const mainRef = useRef<HTMLElement>(null);
   // The elements are there once the shell is (not while the splash is up), so these wait for that.
@@ -455,14 +455,16 @@ export function Shell() {
     side,
     // Not while a screen has the touch to itself: the camera and the labelling tool.
     enabled: ready && !pathname.startsWith("/vision/track") && !pathname.startsWith("/vision/label") && !focused,
-    refresh: async () => {
-      await Promise.allSettled([
+    refresh: () =>
+      Promise.allSettled([
         sendQueued(queryClient),
         // Not a query that is only there to read another's answer (skipToken), nor one switched off.
         queryClient.refetchQueries({ type: "active", predicate: (q) => q.options.queryFn !== skipToken && !q.isDisabled() }),
-      ]);
-      setFresh((n) => n + 1);
-    },
+      ]),
+    // After the refresh the screen is drawn anew, unless it holds what the person hasn't sent (a post's draft, a
+    // reply, a chosen photo): the data is fresh either way, and their words stay (components/PullToRefresh.tsx).
+    page: mainRef,
+    redraw: () => setFresh((n) => n + 1),
   };
 
   // On a Duo: hand the tabs, the messages count and the picture to the native bars, and follow their taps.

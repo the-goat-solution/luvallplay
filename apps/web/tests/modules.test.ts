@@ -134,9 +134,12 @@ test("A1: the generated Today list is exactly the hand-written one it replaced, 
 test("Moderation: its deadlines job, the club's queue under People with its Today line, and the platform's queue in the platform console", () => {
   const m = MODULES.find((x) => x.id === "moderation")!;
   assert.deepEqual(m.crons, [{ id: "moderation-deadlines", schedule: "*/30 * * * *", path: "/api/cron/moderation-deadlines" }]);
-  assert.equal(routeOwner("/api/cron/moderation-deadlines"), "moderation");
+  // The job is the platform's: reports are filed in every club (Arena notes, pair names, player and Gallery photos),
+  // so their deadlines and emails run also where the Moderation module is off.
+  assert.equal(routeOwner("/api/cron/moderation-deadlines"), "platform");
   const without = new Set(MODULES.map((x) => x.id as string).filter((id) => id !== "moderation"));
-  assert.equal(blockedByModule("/api/cron/moderation-deadlines", without), "moderation", "the job stops where Moderation is off");
+  assert.equal(blockedByModule("/api/cron/moderation-deadlines", without), null, "the job runs where Moderation is off");
+  assert.equal(blockedByModule("/api/cron/moderation-deadlines", new Set()), null);
   assert.deepEqual(m.admin?.nav, [{ group: "People", href: "/admin/moderation", label: "Moderation", order: 50, badge: "moderationOpen" }]);
   assert.deepEqual(m.admin?.attention?.map((a) => [a.key, a.href, a.urgency, a.sentence(1), a.sentence(3), a.action]), [
     ["moderationOpen", "/admin/moderation", 25, "1 report to review", "3 reports to review", "Review"],

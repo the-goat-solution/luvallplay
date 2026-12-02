@@ -48,7 +48,7 @@ Your data, your control
 • Download a copy of your data, or delete your account, from My profile
 • English and Vietnamese
 
-Luvallplay is made for clubs of every size. Ask your club to join, or start your own at luvallplay.com.
+Luvallplay is made for clubs of every size. Ask your club to join at luvallplay.com.
 
 Players aged 18 and over. Questions or a safety concern: hello@luvallplay.com and safety@luvallplay.com.
 ```

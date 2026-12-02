@@ -10,6 +10,9 @@ export const ARENA_COPY = {
     throw_hint: "Any pair can take you on.",
     rec_stats_hint: "AI tracking from a phone on a tripod · NZ$5 a match",
     rec_stats_hint_trial: "AI tracking from a phone on a tripod · free until 28 Feb 2027",
+    // The store app (lib/native/platform.ts recordStatsHint): its own free period, and no price (passes aren't sold there).
+    rec_stats_hint_store: "AI tracking from a phone on a tripod · free until 31 March 2027",
+    rec_stats_hint_plain: "AI tracking from a phone on a tripod",
     open_sub: "Tap to take them on",
     st_accepted: "Agree a time and place, then check in when you meet.",
     checkin_read: "Read this code to {names}. They type it in to start.",
@@ -35,6 +38,8 @@ export const ARENA_COPY = {
     throw_hint: "Cặp nào cũng có thể nhận lời.",
     rec_stats_hint: "Theo dõi AI bằng điện thoại trên chân máy · NZ$5 một trận",
     rec_stats_hint_trial: "Theo dõi AI bằng điện thoại trên chân máy · miễn phí đến hết 28/2/2027",
+    rec_stats_hint_store: "Theo dõi AI bằng điện thoại trên chân máy · miễn phí đến hết 31/3/2027",
+    rec_stats_hint_plain: "Theo dõi AI bằng điện thoại trên chân máy",
     open_sub: "Chạm để nhận lời",
     st_accepted: "Hẹn giờ và sân, rồi xác nhận khi gặp nhau.",
     checkin_read: "Đọc mã này cho {names}. Họ nhập vào để bắt đầu.",

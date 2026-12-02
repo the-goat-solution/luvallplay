@@ -19,7 +19,7 @@
 # Same secrets as the iOS release: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8. The
 # key is only ever read from the environment and never printed.
 name: Store listing
-run-name: Store listing (${{ inputs.apply && 'apply' || 'dry run' }}${{ inputs.screenshots && ', screenshots' || '' }})
+run-name: Store listing (${{ inputs.apply && 'apply' || 'dry run' }}${{ inputs.screenshots && ', screenshots' || '' }}${{ inputs.submit_ios && ', SUBMIT iOS' || '' }}${{ inputs.play_release != 'none' && inputs.play_release && format(', Play {0}', inputs.play_release) || '' }})
 
 on:
   workflow_dispatch:
@@ -41,6 +41,24 @@ on:
         type: choice
         options: [APP_IPHONE_67, APP_IPHONE_69]
         default: APP_IPHONE_67
+
+      submit_ios:
+        description: "SEND FOR APP REVIEW (needs apply): attaches the newest build and submits the version to Apple"
+        type: boolean
+        default: false
+      ios_build:
+        description: "The iOS build number to attach (empty = the newest processed build of this version)"
+        type: string
+        default: ""
+      play_release:
+        description: "Google Play production release (needs apply): none, staged (20%) or full"
+        type: choice
+        options: [none, staged, full]
+        default: none
+      play_version_code:
+        description: "The Play version code to release (empty = the newest on the internal track)"
+        type: string
+        default: ""
 
 concurrency:
   group: store-listing
@@ -86,7 +104,7 @@ jobs:
       - name: Screenshots
         if: ${{ inputs.screenshots }}
         run: |
-          pnpm --filter native exec node scripts/store-screenshots.mjs --only ios --out "$RUNNER_TEMP/store-shots"
+          pnpm --filter native exec node scripts/store-screenshots.mjs --out "$RUNNER_TEMP/store-shots"
           echo "SCREENSHOT_DIR=$RUNNER_TEMP/store-shots" >> "$GITHUB_ENV"
       - name: The listing (dry run unless apply is on)
         env:
@@ -97,9 +115,17 @@ jobs:
           SCREENSHOTS: ${{ inputs.screenshots }}
           VERSION: ${{ inputs.version }}
           ASC_IPHONE_DISPLAY_TYPE: ${{ inputs.iphone_display_type }}
-        run: |
-          if [ -z "$ASC_KEY_P8" ] || [ -z "$ASC_KEY_ID" ] || [ -z "$ASC_ISSUER_ID" ]; then
-            echo "::error title=App Store Connect::ASC_KEY_P8, ASC_KEY_ID and ASC_ISSUER_ID must all be set."
-            exit 1
-          fi
-          node .github/scripts/asc-store-listing.mjs
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          SUBMIT_IOS: ${{ inputs.submit_ios }}
+          IOS_BUILD: ${{ inputs.ios_build }}
+          PLAY_RELEASE: ${{ inputs.play_release }}
+          PLAY_VERSION_CODE: ${{ inputs.play_version_code }}
+        run: node .github/scripts/asc-store-listing.mjs
+      # The pictures that went (or would go) up, to look at: kept 14 days.
+      - name: Keep the screenshots
+        if: ${{ always() && inputs.screenshots }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: store-screenshots
+          path: ${{ runner.temp }}/store-shots
+          retention-days: 14

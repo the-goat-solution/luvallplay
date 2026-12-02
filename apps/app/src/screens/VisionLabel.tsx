@@ -89,7 +89,7 @@ export default function VisionLabelScreen() {
   const store = () => {
     setStatus({ ok: true, text: t("label_saving") });
     save.mutate(payload(), {
-      onSuccess: () => setStatus({ ok: true, text: t("label_saved", { n: hits.length }) }),
+      onSuccess: () => setStatus({ ok: true, text: hits.length === 1 ? t("label_saved_one") : t("label_saved", { n: hits.length }) }),
       onError: () => setStatus({ ok: false, text: t("label_save_failed") }),
     });
   };

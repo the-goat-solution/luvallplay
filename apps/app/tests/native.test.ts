@@ -3,7 +3,7 @@
 // a browser nothing changes.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isNative, platform, plugin, sellsPasses, visionFreeInNative, storeVisionAccess, VISION_TRIAL_END } from "../src/lib/native/platform.ts";
+import { isNative, platform, plugin, sellsPasses, visionFreeInNative, storeVisionAccess, recordStatsHint, VISION_TRIAL_END } from "../src/lib/native/platform.ts";
 import { nativeSecrets } from "../src/lib/native/secure-storage.ts";
 import { memoryStorage, type SecretStore } from "../src/lib/storage.ts";
 import { createStore } from "../src/lib/store.ts";
@@ -140,4 +140,26 @@ test("Vision is free in a store app until 31 March 2027 (NZ time), and the notic
   assert.equal(storeVisionAccess(after), "update");
   delete g.Capacitor;
   assert.equal(storeVisionAccess(before), undefined, "the web is unchanged");
+});
+
+test("the Arena's line under Record stats: the website's trial and price in a browser; the store app's own date, and never a price", async () => {
+  const { ARENA_COPY } = await import("../src/screens/arena/copy.ts");
+  const g = globalThis as { Capacitor?: unknown };
+  const before = VISION_TRIAL_END - 1;
+  delete g.Capacitor;
+  assert.deepEqual(recordStatsHint(true, before), { free: true, hint: "rec_stats_hint_trial" });
+  assert.deepEqual(recordStatsHint(false, before), { free: false, hint: "rec_stats_hint" }, "a browser after the website's trial: the price");
+  g.Capacitor = { isNativePlatform: () => true, getPlatform: () => "ios" };
+  try {
+    // The website's trial ends a month earlier: the store app doesn't follow it either way.
+    for (const webTrial of [true, false]) {
+      assert.deepEqual(recordStatsHint(webTrial, before), { free: true, hint: "rec_stats_hint_store" });
+      assert.deepEqual(recordStatsHint(webTrial, VISION_TRIAL_END), { free: false, hint: "rec_stats_hint_plain" });
+    }
+  } finally {
+    delete g.Capacitor;
+  }
+  assert.match(ARENA_COPY.en.rec_stats_hint_store, /free until 31 March 2027/);
+  assert.match(ARENA_COPY.vi.rec_stats_hint_store, /31\/3\/2027/);
+  for (const lang of ["en", "vi"] as const) for (const key of ["rec_stats_hint_store", "rec_stats_hint_plain"] as const) assert.doesNotMatch(ARENA_COPY[lang][key], /\$|28/, `${lang} ${key}: no price, not the website's date`);
 });

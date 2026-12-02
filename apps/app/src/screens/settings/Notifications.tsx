@@ -6,7 +6,8 @@
 import { useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ResponseOf } from "@luvallplay/api/contract";
-import { api, storage } from "../../app.ts";
+import { api, storage, store } from "../../app.ts";
+import { ownerOf } from "../../lib/offline.ts";
 import { useWho, type useT } from "../../hooks.tsx";
 import { disablePush, enablePush, rememberedPushToken, type PushDeps } from "../../lib/native/push-device.ts";
 import { InfoTip } from "../../components/InfoTip.tsx";
@@ -26,7 +27,8 @@ const KINDS: readonly [Kind, Parameters<T>[0]][] = [
   ["payment", "push_kind_payment"],
 ];
 
-const deps = (): PushDeps => ({ storage, server: { register: (v) => api.account.pushDevice(v), remove: (v) => api.account.pushRemoveDevice(v) } });
+// `owner`: the address is kept with whose sign-in registered it (lib/native/push-device.ts).
+const deps = (): PushDeps => ({ storage, owner: ((token) => (token ? ownerOf(token) : null))(store.get().token), server: { register: (v) => api.account.pushDevice(v), remove: (v) => api.account.pushRemoveDevice(v) } });
 
 export function NotificationsCard({ t }: { t: T }) {
   const native = pushPlugin();

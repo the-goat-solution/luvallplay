@@ -16,10 +16,11 @@ import { Duo, Rays, Sticker } from "../../components/Stage.tsx";
 import { ChallengeMore, PairMore } from "../safety/Safety.tsx";
 import type { SafetyAsk } from "../safety/logic.ts";
 import { InfoTip } from "../../components/InfoTip.tsx";
+import { recordStatsHint } from "../../lib/native/platform.ts";
 
-/** "Set up {visionName}", with "Free now" during the tracker's free trial (as on the website). */
+/** "Set up {visionName}", with "Free now" during the tracker's free trial (as on the website; the store app has its own dates and names no price). */
 function RecordStats({ id, t, hint = false }: { id: number; t: ArenaT; hint?: boolean }) {
-  const trial = !!useVisionStatus().data?.trial;
+  const { free: trial, hint: hintKey } = recordStatsHint(!!useVisionStatus().data?.trial);
   return (
     <span className="stack-tight">
       <Link to="/vision" search={{ challenge: id } as never} className="button">
@@ -27,7 +28,7 @@ function RecordStats({ id, t, hint = false }: { id: number; t: ArenaT; hint?: bo
         {noEmoji(t("rec_stats"))}
         {trial && <em className="tag free-tag">{t("rec_stats_free")}</em>}
       </Link>
-      {hint && <span className="muted small">{t(trial ? "rec_stats_hint_trial" : "rec_stats_hint")}</span>}
+      {hint && <span className="muted small">{t(hintKey)}</span>}
     </span>
   );
 }

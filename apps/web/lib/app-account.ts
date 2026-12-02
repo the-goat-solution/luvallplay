@@ -9,6 +9,7 @@ import type { AppSession } from "./app-api";
 import { forgetAppleSignIn } from "./app-apple";
 import { forgetPushDevices } from "./app-push";
 import { sql } from "./database";
+import { moderateBytes, type ModerationResult } from "./photo-moderation";
 import { deletePlayerAccount, setPlayerAvatar } from "./player-db";
 import { sendAdminAlertEmail } from "./player-email";
 import { EVENTS, createApiToken, createWebhookEndpoint, isAllowedWebhookUrl, listApiTokens, listWebhookEndpoints, type Scope, type WebhookEvent } from "./webhooks";
@@ -21,6 +22,44 @@ import { countUpload } from "./usage-hooks";
 
 const MAX_BYTES = 2 * 1024 * 1024;
 const TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/webp": "webp", "image/png": "png" };
+
+/**
+ * What kind of image these bytes really are, read from their first bytes:
+ * JPEG, PNG or WebP, or null for anything else. The type a caller declares
+ * (a data URL's prefix, a form file's type) is only their word for it: a
+ * file is stored and served as what it is, or not at all.
+ */
+export function sniffImageType(bytes: Uint8Array): "image/jpeg" | "image/png" | "image/webp" | null {
+  const starts = (sig: number[], at = 0) => bytes.length >= at + sig.length && sig.every((b, i) => bytes[at + i] === b);
+  if (starts([0xff, 0xd8, 0xff])) return "image/jpeg";
+  if (starts([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return "image/png";
+  if (starts([0x52, 0x49, 0x46, 0x46]) && starts([0x57, 0x45, 0x42, 0x50], 8)) return "image/webp";
+  return null;
+}
+
+export type AvatarCheck = { ok: true; type: string; ext: string } | { ok: false; status: 400; code: "bad_type" | "too_large" | "not_allowed" };
+
+/**
+ * Whether these bytes may become a profile picture, for the app's route and
+ * the website's (/api/profile/avatar) alike: a real JPEG, PNG or WebP (by
+ * its bytes), at most 2 MB, and not rejected by the image check the Gallery
+ * and posts use (SafeSearch). A profile picture shows in every club the
+ * person is in, with nobody looking at it first.
+ *
+ * Only a positive "rejected" refuses. When the check isn't set up
+ * (GOOGLE_VISION_ENABLED unset), fails, or is merely unsure, the picture is
+ * taken as before: a profile picture has no "held for an admin" state, and
+ * a missing setting must not stop everyone's uploads. It can still be
+ * reported from the player's card.
+ */
+export async function checkAvatar(bytes: Buffer, moderate: (bytes: Buffer) => Promise<ModerationResult> = moderateBytes): Promise<AvatarCheck> {
+  const type = sniffImageType(bytes);
+  if (!type) return { ok: false, status: 400, code: "bad_type" };
+  if (bytes.length > MAX_BYTES) return { ok: false, status: 400, code: "too_large" };
+  const verdict = await moderate(bytes);
+  if (verdict.reason === "checked" && verdict.status === "rejected") return { ok: false, status: 400, code: "not_allowed" };
+  return { ok: true, type, ext: TYPES[type] };
+}
 
 /** The public leaderboard and photo credits show names and pictures: refresh them after a change. */
 export function refreshLeaderboard(): void {
@@ -35,18 +74,21 @@ export type PhotoResult = { ok: true; url: string } | { ok: false; status: numbe
 
 /**
  * A profile picture from a data URL the app made (already cut square and
- * shrunk), with the website's rules: JPEG, WebP or PNG, at most 2 MB, stored
- * in the public Blob store. The old picture is removed.
+ * shrunk), with the website's rules (checkAvatar): really a JPEG, WebP or
+ * PNG, at most 2 MB, not rejected by the image check; stored in the public
+ * Blob store. The old picture is removed.
  */
 export async function savePhoto(playerId: number, dataUrl: string): Promise<PhotoResult> {
   const m = /^data:(image\/(?:jpeg|webp|png));base64,(.+)$/.exec(dataUrl);
-  const ext = m ? TYPES[m[1]] : undefined;
-  if (!m || !ext) return { ok: false, status: 400, code: "bad_type" };
+  if (!m) return { ok: false, status: 400, code: "bad_type" };
   const bytes = Buffer.from(m[2], "base64");
   if (bytes.length === 0) return { ok: false, status: 400, code: "bad_type" };
   if (bytes.length > MAX_BYTES) return { ok: false, status: 400, code: "too_large" };
   if (!publicStorage().configured()) return { ok: false, status: 503, code: "not_configured" };
-  const blob = await publicStorage().put(`avatars/${playerId}/avatar.${ext}`, bytes, { contentType: m[1] });
+  // The real type (not the data URL's word for it) and the image check, before anything is stored.
+  const checked = await checkAvatar(bytes);
+  if (!checked.ok) return checked;
+  const blob = await publicStorage().put(`avatars/${playerId}/avatar.${checked.ext}`, bytes, { contentType: checked.type });
   await countUpload(bytes.length);
   const old = await setPlayerAvatar(playerId, blob.url);
   if (old !== blob.url) await deletePublicBlobs([old]);
@@ -72,7 +114,7 @@ export async function adminHandoff(session: AppSession, requestUrl: string): Pro
   const access = await getAccess(adminDb, player.id, player.email);
   if (!hasAdminAccess(access)) return { ok: false, status: 403, code: "forbidden" };
   if (!isStepUpFresh(signedInAt)) return { ok: false, status: 403, code: "step_up" };
-  const { token, expiresInSeconds } = await createHandoff(adminDb, player.id);
+  const { token, expiresInSeconds } = await createHandoff(adminDb, player.id, signedInAt);
   const ctx = { kind: "player" as const, player: { id: player.id, email: player.email, firstName: player.firstName, lastName: player.lastName }, access, signedInAt, stepUpFresh: true };
   await audit(ctx, { action: "admin.handoff_created", target: `player:${player.id}` });
   return { ok: true, url: new URL(`/admin/handoff?token=${encodeURIComponent(token)}`, requestUrl).toString(), expiresInSeconds };
@@ -96,6 +138,19 @@ export async function adminHandoff(session: AppSession, requestUrl: string): Pro
  */
 export async function deleteAccount(player: AppSession["player"]): Promise<{ ok: true } | { ok: false; status: 409; code: "last_owner" } | { ok: false; status: 500; code: "delete_failed" }> {
   if (await isLastOwner(adminDb, player.id)) return { ok: false, status: 409, code: "last_owner" };
+  // First of all, an auto-renewing membership is set to end with its paid
+  // period (lib/membership-self-service.ts). The membership stays as a
+  // payment record but the sign-in goes, so one left renewing would keep
+  // charging someone who can no longer stop it. If the payment provider
+  // can't, nothing is deleted: `500 delete_failed`, as below.
+  try {
+    const { stopAutoRenewForDeletedAccount } = await import("./membership-self-service");
+    await stopAutoRenewForDeletedAccount(player.email, { asClub: runAsClub });
+  } catch (err) {
+    // The error's name and code only: a provider's message can name the person.
+    console.error(`[app-api] account not deleted: its auto-renewing membership couldn't be set to stop: ${errorLabel(err)}`);
+    return { ok: false, status: 500, code: "delete_failed" };
+  }
   try {
     await forgetMarket(sql, player.id);
   } catch (err) {

@@ -88,7 +88,8 @@ test("release signing: the upload key comes from the environment only, and the r
 
 const plistKey = (plist: string, key: string) => plist.match(new RegExp(`<key>${key}</key>\\s*<string>([^<]*)</string>`))?.[1];
 const parseStrings = (file: string) => Object.fromEntries([...read(file).matchAll(/^"([^"]+)"\s*=\s*"([^"]*)";/gm)].map((m) => [m[1], m[2]]));
-const USAGE_KEYS = ["NSCameraUsageDescription", "NSPhotoLibraryUsageDescription", "NSMicrophoneUsageDescription"];
+// NSPhotoLibraryAddUsageDescription: the share sheet's "Save Image" ends the app without it (shareImage in apps/app).
+const USAGE_KEYS = ["NSCameraUsageDescription", "NSPhotoLibraryUsageDescription", "NSPhotoLibraryAddUsageDescription", "NSMicrophoneUsageDescription"];
 
 test("iOS: the microphone is explained, and the app is 64-bit only", () => {
   const plist = read("../ios/App/App/Info.plist");
@@ -110,6 +111,13 @@ test("iOS: English and Vietnamese permission texts have the same keys, and Engli
     assert.equal(en[k], plistKey(plist, k), `${k}: the English file says what Info.plist says`);
     assert.ok(vi[k].length > 20 && vi[k] !== en[k], `${k}: translated`);
   }
+});
+
+test("iOS: the camera text names every use of the camera", () => {
+  const cam = plistKey(read("../ios/App/App/Info.plist"), "NSCameraUsageDescription") ?? "";
+  assert.match(cam, /Vision/);
+  assert.match(cam, /pair code/, "Team up scans a partner's code");
+  assert.match(cam, /club/, "a photo taken for the club's gallery");
 });
 
 test("iOS: the Xcode project ships both InfoPlist.strings as one variant group", () => {

@@ -107,7 +107,9 @@ export const ROUTE_OWNERS: readonly (readonly [prefix: string, owner: RouteOwner
   ["/api/v1", "integrations"],
   ["/api/mcp", "integrations"],
   ["/api/cron/webhook-retries", "integrations"],
-  ["/api/cron/moderation-deadlines", "moderation"],
+  // The platform's, not the Moderation module's: reports are filed in every club (Arena notes, pair names, player
+  // and Gallery photos), also where that module is off, and their deadlines and emails must still run.
+  ["/api/cron/moderation-deadlines", "platform"],
   // A club's review queue. The platform's (/admin/platform/moderation) is the platform console's.
   ["/admin/moderation", "moderation"],
   // The Marketplace's daily expiry, and the club's own listings (Task 6).

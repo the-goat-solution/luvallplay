@@ -27,8 +27,13 @@ export function ascClient(env = process.env, fetchImpl = fetch) {
   return { get: (p) => call("GET", p), post: (p, d) => call("POST", p, d), patch: (p, d) => call("PATCH", p, d), del: (p) => call("DELETE", p) };
 }
 
-export async function appId(asc, bundleId) {
-  const apps = await asc.get(`/v1/apps?filter[bundleId]=${encodeURIComponent(bundleId)}&fields[apps]=name,bundleId`);
+/** The app's record (id and attributes, the primary language among them). */
+export async function appRecord(asc, bundleId) {
+  const apps = await asc.get(`/v1/apps?filter[bundleId]=${encodeURIComponent(bundleId)}&fields[apps]=name,bundleId,primaryLocale,contentRightsDeclaration`);
   if (!apps.data[0]) throw new Error(`No app with bundle id ${bundleId}.`);
-  return apps.data[0].id;
+  return apps.data[0];
+}
+
+export async function appId(asc, bundleId) {
+  return (await appRecord(asc, bundleId)).id;
 }

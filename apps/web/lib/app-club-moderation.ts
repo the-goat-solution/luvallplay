@@ -9,7 +9,8 @@
 // own queue only when the club's Moderation module is on (its Admin →
 // Moderation is open); otherwise to Luvallplay's moderators, so none waits
 // where nobody can see it. A serious one (child safety among them) is always
-// the platform's, and the platform's moderators are emailed at once.
+// the platform's. The platform's moderators are emailed at once about every
+// serious report, and about every report from a club with no queue of its own.
 import type { BodyOf } from "@luvallplay/api/contract";
 import { dueBy, isReportReason, severityOf, type ReportReason } from "@luvallplay/core/social";
 import { fail } from "./app-api";
@@ -54,10 +55,14 @@ export async function clubReport(player: Player, club: ClubConfig, body: BodyOf<
     clubId,
     clubQueue,
   });
-  // As moderation.report: a new serious report is emailed (its reason and number, never words); a failed email doesn't fail it.
-  if (r.ok && isReportReason(body.reason) && severityOf(body.reason) === "serious") {
-    await sendModerationAlert({ serious: [{ id: r.value.id, reason: body.reason, dueAt: dueBy(new Date(), "serious").toISOString() }], nearing: [], escalated: [] }).catch((e) =>
-      console.error(`[moderation] the serious-report email failed: ${(e as Error)?.name ?? "Error"}`),
+  // A new serious report is emailed, as moderation.report does. So is every new report made in a club whose own
+  // queue is closed (its Moderation module off): it goes to the platform's queue, and without the email nobody
+  // would know it is there. Its reason and number only, never words; a failed email doesn't fail the report.
+  if (r.ok && isReportReason(body.reason) && (severityOf(body.reason) === "serious" || !clubQueue)) {
+    const severity = severityOf(body.reason);
+    const told = [{ id: r.value.id, reason: body.reason, dueAt: dueBy(new Date(), severity).toISOString() }];
+    await sendModerationAlert(severity === "serious" ? { serious: told, nearing: [], escalated: [] } : { serious: [], nearing: [], escalated: [], filed: told }).catch((e) =>
+      console.error(`[moderation] the report email failed: ${(e as Error)?.name ?? "Error"}`),
     );
   }
   if (r.ok || r.code === "duplicate") return { ok: true as const };

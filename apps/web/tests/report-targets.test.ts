@@ -333,8 +333,30 @@ describe("reports and blocks outside Social", { skip: !BASE_URL && !REQUIRE_DB ?
       assert.deepEqual(await rows(`SELECT queue, severity, club_id FROM content_reports WHERE target_type = 'avatar'`), [{ queue: "platform", severity: "normal", club_id: 1 }]);
       await moderationOn(false);
       (await import("../lib/club-modules.ts")).resetClubModulesCache();
-      assert.equal(await call("safety.report", PETE, { body }), '201 {"ok":true}');
-      assert.equal((await rows(`SELECT queue FROM content_reports WHERE reporter_id = $1`, [PETE]))[0].queue, "platform", "nobody would see it in the club's queue");
+      // With the club's queue closed the report is the platform's, and its moderators are emailed though it isn't a
+      // serious one: nobody at the club can see it. The email names its number and reason, never the words.
+      const { capturedOutbox, clearCapturedOutbox } = await import("../lib/side-effects.ts");
+      const mail = { RESEND_API_KEY: "re_test_captured", EMAIL_FROM: "Luvallplay <noreply@platform.test>", PLATFORM_MODERATOR_EMAILS: "mods@platform.test", VERCEL_ENV: undefined };
+      const was = Object.fromEntries(Object.keys(mail).map((k) => [k, process.env[k]]));
+      for (const [k, v] of Object.entries(mail)) if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+      try {
+        clearCapturedOutbox();
+        assert.equal(await call("safety.report", PETE, { body }), '201 {"ok":true}');
+        const pete = (await rows(`SELECT id, queue FROM content_reports WHERE reporter_id = $1`, [PETE]))[0];
+        assert.equal(pete.queue, "platform", "nobody would see it in the club's queue");
+        const box = capturedOutbox();
+        assert.equal(box.length, 1, "the platform's moderators are told at once");
+        assert.deepEqual(box[0].to, ["mods@platform.test"]);
+        const all = `${box[0].subject}\n${box[0].text}`;
+        assert.ok(all.includes(`#${pete.id}`) && all.includes("harassment") && all.includes("/admin/platform/moderation"), all);
+        assert.ok(!all.includes("Rude"), "never the reporter's words");
+        assert.equal(await call("safety.report", PETE, { body }), '201 {"ok":true}');
+        assert.equal(capturedOutbox().length, 1, "a repeat is not emailed again");
+      } finally {
+        for (const [k, v] of Object.entries(was)) if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
     });
 
     test("scoped to the club: another club's content, someone outside it, another club's address, Social's kinds and bad numbers are refused", async () => {
@@ -368,6 +390,12 @@ describe("reports and blocks outside Social", { skip: !BASE_URL && !REQUIRE_DB ?
       const card = (await playerCard(MIA, 1, RUA))!;
       assert.deepEqual([card.avatarUrl, card.blocked], [null, true]);
       assert.deepEqual([(await playerCard(PETE, 1, RUA))!.avatarUrl, (await playerCard(PETE, 1, RUA))!.blocked], [`https://blob.test/av${RUA}`, false]);
+      // The Vision tab's player picker too: the blocked player is still listed by name, without their photo.
+      const { visionPlayers } = await import("../lib/app-vision.ts");
+      const picker = async (viewer: number) => (await visionPlayers({ id: viewer } as Parameters<typeof visionPlayers>[0], 1)).players.find((p) => p.id === RUA);
+      assert.equal((await picker(MIA))?.avatarUrl, null, "hidden from the one who blocked");
+      assert.ok((await picker(MIA))?.name, "still named");
+      assert.equal((await picker(PETE))?.avatarUrl, `https://blob.test/av${RUA}`, "and nobody else");
 
       assert.equal(await call("safety.unblock", MIA, { id: String(RUA) }), '200 {"ok":true}');
       assert.equal(await call("safety.unblock", MIA, { id: String(RUA) }), '200 {"ok":true}', "again: the same");

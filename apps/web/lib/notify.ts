@@ -48,11 +48,17 @@ export async function sendHeadcountAlertEmail(input: {
   const text = `Session ${input.date}: ${input.total} total players (${input.casual} casual + ${input.members} active members).\n\n${action}`;
 
   const resend = getResend();
-  await resend.emails.send({
+  const result = await resend.emails.send({
     from: withDisplayName(process.env.ALERT_FROM_EMAIL ?? "alerts@threewolvesbadminton.com"),
     to,
     subject,
     html: renderEmailLayout({ title: subject, bodyHtml }),
     text,
   });
+  // Resend answers a refused email with `error` instead of throwing. The
+  // caller (the headcount cron) only records the alert as sent when this
+  // returns, so a refusal has to reach it as an error.
+  if (result?.error) {
+    throw new Error(`Headcount alert email not sent: ${result.error.name ?? "error"}`);
+  }
 }

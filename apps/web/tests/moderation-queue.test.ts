@@ -134,15 +134,17 @@ test("an action that throws is answered `error` (never a 500), logged without it
   assert.ok(!said.includes("private words"), said);
 });
 
-test("the pages' server actions: an error is caught and audited; the platform's refuses while Moderation can't be on anywhere, as its page does", () => {
+test("the pages' server actions: an error is caught and audited; the platform's page and menu entry are never hidden by the pilot lists", () => {
   const code = (rel: string) => fs.readFileSync(path.join(WEB, rel), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
   const shared = code("app/admin/(console)/moderation/act.ts");
   assert.match(shared, /await tryAct\(/, "the form uses tryAct, which never throws");
   assert.doesNotMatch(shared, /await act\(/);
   assert.match(shared, /"error" \? "err_invalid"/, "an error is shown as the invalid-error message");
   const platform = code("app/admin/(console)/platform/moderation/page.tsx");
-  const action = platform.slice(platform.indexOf("async function run("), platform.indexOf("export default"));
-  assert.match(action, /"use server";\s*if \(!moderationAnywhere\(\)\) notFound\(\);/, "the action checks first, like the page");
+  // Reports about Arena notes, pair names, players' photos and Gallery photos reach the platform's queue from every
+  // club, with Social and the Marketplace hidden too: the page must not answer 404 then (it once did).
+  assert.doesNotMatch(platform, /moderationAnywhere|notFound/);
+  assert.doesNotMatch(code("app/admin/(console)/layout.tsx"), /moderationAnywhere/, "nor is it left out of the menu");
 });
 
 describe("review queues, moderators' actions and the deadlines job", { skip: !BASE_URL && !REQUIRE_DB ? "set DATA_GUARD_TEST_URL" : false }, () => {

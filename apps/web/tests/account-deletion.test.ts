@@ -64,6 +64,46 @@ test("public-blob logs a failed delete by the error's name and code only: no URL
   assert.deepEqual(lines, ["[blob] delete failed: BlobError (store_down)"]);
 });
 
+test("a profile picture: the real type is read from the bytes, and only a positive reject by the image check refuses it", async () => {
+  const { checkAvatar, sniffImageType } = await import("../lib/app-account.ts");
+  const { TEST_JPEG } = await import("../lib/photo-moderation.ts");
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(32)]);
+  const webp = Buffer.concat([Buffer.from("RIFF"), Buffer.from([0x24, 0, 0, 0]), Buffer.from("WEBPVP8 "), Buffer.alloc(16)]);
+  assert.equal(sniffImageType(TEST_JPEG), "image/jpeg");
+  assert.equal(sniffImageType(png), "image/png");
+  assert.equal(sniffImageType(webp), "image/webp");
+  for (const not of [Buffer.from("<svg xmlns='http://www.w3.org/2000/svg'><script>alert(1)</script></svg>"), Buffer.from("<!doctype html><script>1</script>"), Buffer.from("GIF89a"), Buffer.from("RIFF0000WAVE"), Buffer.alloc(0)]) {
+    assert.equal(sniffImageType(not), null);
+  }
+
+  type Verdict = Awaited<ReturnType<Parameters<typeof checkAvatar>[1] & {}>>;
+  const says = (v: Verdict) => async () => v;
+  let asked = 0;
+  // Not an image, whatever the data URL or the browser called it: refused before the check is asked.
+  assert.deepEqual(await checkAvatar(Buffer.from("<html>"), async () => (asked++, { status: "approved", safesearch: null, reason: "checked" })), { ok: false, status: 400, code: "bad_type" });
+  assert.equal(asked, 0);
+  assert.deepEqual(await checkAvatar(Buffer.concat([TEST_JPEG, Buffer.alloc(2 * 1024 * 1024)]), says({ status: "approved", safesearch: null, reason: "checked" })), { ok: false, status: 400, code: "too_large" });
+  // The type stored and served is the real one (a PNG sent as image/jpeg is kept as a PNG).
+  assert.deepEqual(await checkAvatar(png, says({ status: "approved", safesearch: {}, reason: "checked" })), { ok: true, type: "image/png", ext: "png" });
+  assert.deepEqual(await checkAvatar(TEST_JPEG, says({ status: "rejected", safesearch: { adult: "VERY_LIKELY" }, reason: "checked" })), { ok: false, status: 400, code: "not_allowed" });
+  // Unsure, failed, or not set up: taken as before. A missing GOOGLE_VISION_ENABLED must not stop every upload.
+  const taken = { ok: true, type: "image/jpeg", ext: "jpg" };
+  assert.deepEqual(await checkAvatar(TEST_JPEG, says({ status: "needs_review", safesearch: { racy: "POSSIBLE" }, reason: "checked" })), taken);
+  assert.deepEqual(await checkAvatar(TEST_JPEG, says({ status: "needs_review", safesearch: null, reason: "error", detail: "quota" })), taken);
+  assert.deepEqual(await checkAvatar(TEST_JPEG, says({ status: "needs_review", safesearch: null, reason: "not_configured" })), taken);
+  const was = process.env.GOOGLE_VISION_ENABLED;
+  delete process.env.GOOGLE_VISION_ENABLED;
+  try {
+    assert.deepEqual(await checkAvatar(TEST_JPEG), taken, "with the real check and no GOOGLE_VISION_ENABLED");
+  } finally {
+    if (was !== undefined) process.env.GOOGLE_VISION_ENABLED = was;
+  }
+  // Both ways in use it: the app's route (savePhoto) and the website's.
+  const web = fs.readFileSync(new URL("../app/api/profile/avatar/route.ts", import.meta.url), "utf8");
+  assert.match(web, /await checkAvatar\(bytes\)/);
+  assert.ok(web.indexOf("checkAvatar(bytes)") < web.indexOf("publicStorage().put("), "checked before it is stored");
+});
+
 describe("deleting an account removes what it should, in every club", { skip: !BASE_URL && !REQUIRE_DB ? "set DATA_GUARD_TEST_URL" : false }, () => {
   const urlFor = (db: string) => {
     const u = new URL(BASE_URL!);
@@ -585,6 +625,103 @@ describe("deleting an account removes what it should, in every club", { skip: !B
         assert.deepEqual(await sweep(true), { photos: 0, avatars: { deleted: 0, waiting: 0, protected: 1 }, failed: [] });
         assert.ok(store.objects.has(dupeAvatar), "the evidence's picture is still in the store");
         await admin.query(`DELETE FROM player_photos WHERE caption = $1 AND player_id = $2`, [data.AVATAR_PENDING, dupe.id]);
+      });
+
+      // ---- An auto-renewing membership is set to stop before the account goes ----
+
+      /** A fake payment provider with one running subscription per club given; a recurring membership of `who` on each. */
+      async function autoRenewing(who: Person, clubs: number[]) {
+        const { fakeProvider } = await import("../lib/payments/fake-provider.ts");
+        const { setPaymentsProvider } = await import("../lib/payments/index.ts");
+        const provider = fakeProvider();
+        const subs: string[] = [];
+        for (const club of clubs) {
+          const { subscriptionId } = await provider.subscriptions!.startLater({ customerId: "cus_deletion", price: { priceId: "price_monthly" }, paymentMethodId: "pm_1", firstChargeAt: Date.now() + 86_400_000, metadata: {} });
+          subs.push(subscriptionId);
+          await admin.query(
+            `INSERT INTO memberships (tenant_id, email, plan, first_name, last_name, period_start, period_end, status, day, recurring, stripe_subscription_id)
+             VALUES ($1, $2, 'monthly', $3, $4, current_date - 10, current_date + 18, 'active', 'wednesday', TRUE, $5)`,
+            [club, who.email, who.firstName, who.lastName, subscriptionId],
+          );
+        }
+        setPaymentsProvider(provider);
+        const state = async () => ({
+          provider: await Promise.all(subs.map(async (id) => (await provider.subscriptions!.get(id)).cancelAtPeriodEnd)),
+          rows: (await rows(`SELECT cancel_at_period_end FROM memberships WHERE stripe_subscription_id = ANY($1::text[]) ORDER BY id`, [subs])).map((r) => r.cancel_at_period_end),
+        });
+        return { provider, subs, state, done: () => setPaymentsProvider(null) };
+      }
+      const stillThere = async (who: Person) => one(`SELECT deleted_at IS NULL AS live, email, (SELECT count(*)::int FROM player_sessions WHERE player_id = $1) AS sessions FROM players WHERE id = $1`, [who.id]);
+
+      test("an auto-renewing membership is set to end with its paid period before the account goes, in every club; the payment record stays", async () => {
+        const zed = await person("Zara", "Renews", [1, club2]);
+        const renewing = await autoRenewing(zed, [1, club2]);
+        try {
+          await quietly(async () => assert.deepEqual(await account.deleteAccount(asPlayer(zed)), { ok: true }));
+          assert.deepEqual(await renewing.state(), { provider: [true, true], rows: [true, true] }, "no more charges, and the rows say so");
+          assert.equal((await stillThere(zed)).live, false);
+          assert.equal(await count(`SELECT 1 FROM memberships WHERE stripe_subscription_id = ANY($1::text[]) AND email = $2`, [renewing.subs, zed.email]), 2, "the memberships are payment records: kept, with their email");
+        } finally {
+          renewing.done();
+        }
+      });
+
+      test("the payment provider can't stop the renewal: nothing is deleted (500 delete_failed, still signed in); trying again finishes", async () => {
+        for (const path of ["app", "website"] as const) {
+          const zed = await person("Zeno", "Charged", [1]);
+          const renewing = await autoRenewing(zed, [1]);
+          const working = renewing.provider.subscriptions!.setCancelAtPeriodEnd;
+          renewing.provider.subscriptions!.setCancelAtPeriodEnd = async () => {
+            throw Object.assign(new Error(`no such subscription for ${zed.email}`), { name: "StripeConnectionError" });
+          };
+          const del = async () => {
+            if (path === "app") return account.deleteAccount(asPlayer(zed));
+            const res = await website.POST(new Request("https://club.test/api/profile/delete", { method: "POST", headers: { cookie: `${auth.PLAYER_COOKIE}=${zed.token}`, "content-type": "application/json" }, body: JSON.stringify({ confirm: "DELETE" }) }));
+            return res.status === 200 ? { ok: true } : { ok: false, status: res.status, code: ((await res.json()) as { error: string }).error };
+          };
+          try {
+            const lines = await quietly(async () => assert.deepEqual(await del(), { ok: false, status: 500, code: "delete_failed" }));
+            // The error's name only: its message can name the person.
+            assert.deepEqual(lines, [`[${path === "app" ? "app-api" : "profile"}] account not deleted: its auto-renewing membership couldn't be set to stop: StripeConnectionError`]);
+            assert.deepEqual(await stillThere(zed), { live: true, email: zed.email, sessions: 1 }, "the account is as it was, still signed in");
+            assert.deepEqual(await renewing.state(), { provider: [false], rows: [false] });
+            // The provider is back: the same request finishes.
+            renewing.provider.subscriptions!.setCancelAtPeriodEnd = working;
+            await quietly(async () => assert.deepEqual(await del(), { ok: true }));
+            assert.deepEqual(await renewing.state(), { provider: [true], rows: [true] });
+            assert.equal((await stillThere(zed)).live, false);
+          } finally {
+            renewing.done();
+          }
+        }
+      });
+
+      test("a membership already ending, a one-time one, and a subscription that has ended or is gone: nothing to stop, the deletion goes through", async () => {
+        const zed = await person("Zoe", "Ending", [1]);
+        const renewing = await autoRenewing(zed, [1]);
+        try {
+          // Already set to stop (and the row says so): not asked again.
+          await renewing.provider.subscriptions!.setCancelAtPeriodEnd(renewing.subs[0], true);
+          await admin.query(`UPDATE memberships SET cancel_at_period_end = TRUE WHERE stripe_subscription_id = $1`, [renewing.subs[0]]);
+          // A subscription the provider no longer has, and a one-time membership.
+          await admin.query(
+            `INSERT INTO memberships (tenant_id, email, plan, first_name, last_name, period_start, period_end, status, day, recurring, stripe_subscription_id)
+             VALUES (1, $1, 'monthly', 'Zoe', 'Ending', current_date - 10, current_date + 18, 'active', 'friday', TRUE, 'sub_long_gone'),
+                    (1, $1, 'monthly', 'Zoe', 'Ending', current_date - 40, current_date - 12, 'active', 'friday', FALSE, NULL)`,
+            [zed.email],
+          );
+          let asked = 0;
+          const real = renewing.provider.subscriptions!.setCancelAtPeriodEnd;
+          renewing.provider.subscriptions!.setCancelAtPeriodEnd = async (id, cancel) => {
+            asked++;
+            return real(id, cancel);
+          };
+          await quietly(async () => assert.deepEqual(await account.deleteAccount(asPlayer(zed)), { ok: true }));
+          assert.equal(asked, 0);
+          assert.equal((await stillThere(zed)).live, false);
+        } finally {
+          renewing.done();
+        }
       });
 
       test("a failing club doesn't stop the others: every club is gone through, then 500 delete_failed, still signed in; trying again finishes", async () => {

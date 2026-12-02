@@ -4,6 +4,7 @@ import type { MembershipDay } from "./constants";
 import type Stripe from "stripe";
 import { clubCurrencyLower } from "./money";
 import { getStripe } from "./stripe";
+import { invoiceSubscriptionId, invoiceSubscriptionMetadata } from "./stripe-invoice";
 import { clubDateKeyForInstant } from "./dates";
 import { getSyncState, markSyncFailed, markSyncSucceeded, upsertStripeLines, type StripeLedgerLine } from "./finance-db";
 import type { FinanceKind } from "./finance";
@@ -143,11 +144,12 @@ async function describeCharge(
         const invoice = payments.data[0]?.invoice;
         if (invoice && typeof invoice === "object" && !("deleted" in invoice && invoice.deleted)) {
           const inv = invoice as Stripe.Invoice;
-          const subMeta = inv.parent?.subscription_details?.metadata ?? null;
+          // Either shape Stripe sends (lib/stripe-invoice.ts).
+          const subMeta = invoiceSubscriptionMetadata(inv);
           const meta = { ...(inv.metadata ?? {}), ...(subMeta ?? {}) };
           const fromInvoice = describeFromMetadata(meta, {
             renewal: inv.billing_reason === "subscription_cycle",
-            subscription: Boolean(inv.parent?.subscription_details),
+            subscription: Boolean(invoiceSubscriptionId(inv)),
           });
           if (fromInvoice) {
             described = {

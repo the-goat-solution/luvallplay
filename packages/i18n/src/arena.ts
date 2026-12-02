@@ -241,6 +241,7 @@ const en = {
   err_bad_score: "That isn't a valid score for a game to 21.",
   err_other_pair_confirms: "The other pair confirms the score.",
   err_bad_name: "Please choose another name.",
+  err_bad_note: "Please change your note: some of those words aren't allowed here.",
   err_generic: "Something went wrong. Please try again.",
   err_signed_out: "Please sign in again.",
   // Phase 1: Arena segments, player card, ranks.
@@ -506,6 +507,7 @@ const vi: Messages<ArenaKey> = {
   err_bad_score: "Tỉ số không hợp lệ cho ván đến 21.",
   err_other_pair_confirms: "Cặp bên kia sẽ xác nhận tỉ số.",
   err_bad_name: "Hãy chọn tên khác.",
+  err_bad_note: "Hãy sửa ghi chú: có từ không được phép dùng ở đây.",
   err_generic: "Có lỗi xảy ra. Vui lòng thử lại.",
   err_signed_out: "Vui lòng đăng nhập lại.",
   // Phase 1: Arena segments, player card, ranks.

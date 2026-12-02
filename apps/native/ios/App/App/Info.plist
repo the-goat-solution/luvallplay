@@ -30,9 +30,11 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSCameraUsageDescription</key>
-	<string>Luvallplay uses the camera for Vision, to read your match from the court, and to take your profile photo.</string>
+	<string>Luvallplay uses the camera for Vision, to read your match from the court, to scan your partner's pair code, and to take a photo for your profile or your club.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Luvallplay listens for the sound of each hit while Vision tracks your match. Nothing is recorded or sent.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Luvallplay saves a picture to your photos only when you choose Save Image.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Choose a photo for your profile or your club's gallery.</string>
 	<key>UIBackgroundModes</key>

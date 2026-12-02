@@ -26,7 +26,7 @@
 //
 // Takes a small `Db`, like lib/juniors/family.ts, so tests and scripts share it.
 import { SOCIAL_LIMITS, cleanText, screenText } from "@luvallplay/core/social";
-import { notBlockedSql } from "../moderation/blocks.ts";
+import { noClubBlockSql, notBlockedSql } from "../moderation/blocks.ts";
 import { registerReportTarget } from "../moderation/reports.ts";
 import { err, ok, type Result } from "../moderation/result.ts";
 import { notSuspendedSql } from "../moderation/suspensions.ts";
@@ -54,7 +54,10 @@ export function commentVisibleSql(viewerParam: string, { report = false }: { rep
   // the viewer's own, nor (when the viewer wrote the post) the one between the post's author and the commenter.
   // Only for a comment written BEFORE that block: one written after it stays hidden, so reporting can't tell
   // a blocked person whether the other has written since.
-  const postAuthorsBlock = `NOT EXISTS (SELECT 1 FROM user_blocks pb WHERE (pb.blocker_id = p.author_id AND pb.blocked_id = c.author_id) OR (pb.blocker_id = c.author_id AND pb.blocked_id = p.author_id))`;
+  // A block between the post's author and the commenter hides the comment from everyone: one made in Social, or
+  // from a card in the club (player_blocks), so a blocked player's words don't stay under the blocker's posts.
+  const postAuthorsBlock = `(NOT EXISTS (SELECT 1 FROM user_blocks pb WHERE (pb.blocker_id = p.author_id AND pb.blocked_id = c.author_id) OR (pb.blocker_id = c.author_id AND pb.blocked_id = p.author_id))
+       AND ${noClubBlockSql("p.author_id", "c.author_id", "pcb")})`;
   const noBlockBeforeComment = `NOT EXISTS (SELECT 1 FROM user_blocks rb WHERE ((rb.blocker_id = ${viewerParam} AND rb.blocked_id = c.author_id) OR (rb.blocker_id = c.author_id AND rb.blocked_id = ${viewerParam})) AND rb.created_at <= c.created_at)`;
   return `(c.state <> 'removed'
      AND EXISTS (SELECT 1 FROM social_profiles csp JOIN players cp ON cp.id = csp.player_id AND cp.deleted_at IS NULL WHERE csp.player_id = c.author_id)

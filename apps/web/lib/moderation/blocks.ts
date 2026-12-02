@@ -65,15 +65,40 @@ export type BlockedPerson = { publicId: string; displayName: string; blockedAt: 
 export type BlockedVia = "social" | "market";
 
 /**
+ * No block made in a club (player_blocks: a player's card or an Arena card,
+ * lib/moderation/club-content.ts) stands between the accounts in `a` and
+ * `b`, either way round. `a` and `b` are SQL the caller has already checked
+ * (a parameter or a column), and `alias` a table alias not used around it.
+ *
+ * A person who blocks someone from their card means "I don't want to see
+ * this person or hear from them": it must also hold in the feed, or their
+ * posts and comments stay in front of the blocker and they can still comment
+ * on the blocker's posts. Both tables name people by account id
+ * (players.id), so the two are compared as they are. Inside Social and the
+ * Marketplace it works both ways, as a block made there does.
+ *
+ * player_blocks is a club's table. Under row-level security the connection
+ * sees its own club's rows only, so a block applies where it was made; a
+ * connection that sees every club's rows (TENANT_SCOPE=off) applies them
+ * all, which only ever hides more. The table (migration 0029) is older than
+ * everything these gates already read (posts' visibility is 0038).
+ */
+export function noClubBlockSql(a: string, b: string, alias: string): string {
+  return `NOT EXISTS (SELECT 1 FROM player_blocks ${alias} WHERE (${alias}.blocker_id = ${a} AND ${alias}.blocked_id = ${b}) OR (${alias}.blocker_id = ${b} AND ${alias}.blocked_id = ${a}))`;
+}
+
+/**
  * A feed query's condition that the row's author and the viewer haven't
- * blocked each other. `viewerParam` is a query parameter ("$1") and
- * `authorColumn` a column ("p.author_id"); anything else throws, so text
- * from a request can never reach the SQL through here.
+ * blocked each other: in Social or the Marketplace (user_blocks) or from a
+ * card in a club (player_blocks, noClubBlockSql). `viewerParam` is a query
+ * parameter ("$1") and `authorColumn` a column ("p.author_id"); anything
+ * else throws, so text from a request can never reach the SQL through here.
  */
 export function notBlockedSql(viewerParam: string, authorColumn: string): string {
   if (!/^\$[1-9][0-9]*$/.test(viewerParam)) throw new Error(`notBlockedSql: "${viewerParam}" is not a parameter like $1.`);
   if (!/^[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)?$/.test(authorColumn)) throw new Error(`notBlockedSql: "${authorColumn}" is not a column.`);
-  return `NOT EXISTS (SELECT 1 FROM user_blocks ub WHERE (ub.blocker_id = ${viewerParam} AND ub.blocked_id = ${authorColumn}) OR (ub.blocker_id = ${authorColumn} AND ub.blocked_id = ${viewerParam}))`;
+  return `(NOT EXISTS (SELECT 1 FROM user_blocks ub WHERE (ub.blocker_id = ${viewerParam} AND ub.blocked_id = ${authorColumn}) OR (ub.blocker_id = ${authorColumn} AND ub.blocked_id = ${viewerParam}))
+     AND ${noClubBlockSql(viewerParam, authorColumn, "cb")})`;
 }
 
 /** Whether either of the two has blocked the other. The same answer whichever way round they are given. */

@@ -92,3 +92,16 @@ export function openFor(leftMs: number): { unit: "today" } | { unit: "hours" | "
   if (leftMs < 24 * HOUR_MS) return { unit: "hours", n: Math.round(leftMs / HOUR_MS) };
   return { unit: "days", n: Math.floor(leftMs / (24 * HOUR_MS)) };
 }
+
+/**
+ * The words for a placing: 1st, 2nd and 3rd have their own; after that English follows the last digit (21st, 22nd,
+ * 23rd), except 11th to 13th (and 111th...). Vietnamese says every one of these the same way ("Hạng 21").
+ */
+export function ordinalKey(n: number): "ord_1" | "ord_2" | "ord_3" | "ord_n" | "ord_n_st" | "ord_n_nd" | "ord_n_rd" {
+  if (n === 1) return "ord_1";
+  if (n === 2) return "ord_2";
+  if (n === 3) return "ord_3";
+  const teen = n % 100 >= 11 && n % 100 <= 13;
+  const last = n % 10;
+  return teen ? "ord_n" : last === 1 ? "ord_n_st" : last === 2 ? "ord_n_nd" : last === 3 ? "ord_n_rd" : "ord_n";
+}

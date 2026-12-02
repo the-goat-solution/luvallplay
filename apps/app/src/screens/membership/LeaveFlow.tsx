@@ -55,7 +55,7 @@ export function LeaveFlow({ kind, m, state, renewsOn, onClose, onChangeDay }: { 
             <>
               <strong>{t("leave_miss_title")}</strong>
               <ul className="leave-list">
-                {m.daysLeft > 0 && <li>{t("leave_miss_days", { n: m.daysLeft })}</li>}
+                {m.daysLeft > 0 && <li>{m.daysLeft === 1 ? t("leave_miss_days_one") : t("leave_miss_days", { n: m.daysLeft })}</li>}
                 <li>{t("leave_miss_price", { plan: planName(t, m.plan), price: price(m.plan) })}</li>
                 {m.plan === "quarterly" && <li>{t("leave_miss_quarterly_saving", { save: saving })}</li>}
                 {state.streak > 1 && <li>{t("leave_miss_streak", { n: state.streak })}</li>}

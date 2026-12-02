@@ -67,7 +67,8 @@ before(async () => {
   api = `${env.base}/api/v1/app`;
 
   // Store links as if the store apps were live, so "Get the app" can be seen (APP49); computers never get it.
-  const build = spawnSync("npx", ["vite", "build", "--outDir", OUT, "--emptyOutDir"], { cwd: APP_DIR, encoding: "utf8", env: { ...process.env, VITE_API_BASE: env.base, VITE_APP_STORE_URL: STORE.ios, VITE_PLAY_STORE_URL: STORE.android } });
+  // VITE_E2E: /vision/track?demo=1 (the tracker's demo sandbox) is honoured only in this build, a test build or dev.
+  const build = spawnSync("npx", ["vite", "build", "--outDir", OUT, "--emptyOutDir"], { cwd: APP_DIR, encoding: "utf8", env: { ...process.env, VITE_API_BASE: env.base, VITE_APP_STORE_URL: STORE.ios, VITE_PLAY_STORE_URL: STORE.android, VITE_E2E: "1" } });
   assert.equal(build.status, 0, `app build failed:\n${build.stdout}\n${build.stderr}`);
   preview = spawn("npx", ["vite", "preview", "--outDir", OUT, "--port", String(APP_PORT), "--strictPort"], { cwd: APP_DIR, stdio: "ignore", detached: true });
   for (let i = 0; ; i++) {

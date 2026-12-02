@@ -75,3 +75,27 @@ export function mayPull(target: { closest(selector: string): unknown } | null): 
 export function appleTouch(userAgent: string, platform: string, touchPoints: number): boolean {
   return /iPhone|iPad|iPod/.test(userAgent) || (platform === "MacIntel" && touchPoints > 1);
 }
+
+type Field = { tagName: string; type?: string; value?: string; files?: { length: number } | null; textContent?: string | null };
+/** Inputs that hold no words of the person's own: switches, buttons and the like. */
+const NOT_TEXT = new Set(["checkbox", "radio", "button", "submit", "reset", "hidden", "range", "color", "image"]);
+
+/**
+ * Whether the screen holds something the person hasn't sent yet: a field they are in (`active`), a text field or a
+ * box with words in it (a post's draft, a reply, an inline form), or a chosen file. Refreshing then only asks for
+ * the data again; the screen isn't drawn anew, which would throw that away.
+ */
+export function holdsInput(root: { querySelectorAll(selector: string): Iterable<Field> } | null | undefined, active?: unknown): boolean {
+  if (!root) return false;
+  for (const el of root.querySelectorAll("input, textarea, [contenteditable='true']")) {
+    const type = (el.type ?? "").toLowerCase();
+    if (el.tagName === "INPUT" && NOT_TEXT.has(type)) continue;
+    if (el === active) return true;
+    if (type === "file") {
+      if ((el.files?.length ?? 0) > 0) return true;
+    } else if (el.tagName === "INPUT" || el.tagName === "TEXTAREA") {
+      if ((el.value ?? "").trim() !== "") return true;
+    } else if ((el.textContent ?? "").trim() !== "") return true;
+  }
+  return false;
+}

@@ -35,7 +35,7 @@ function usePill(clubs: Club[], results: MeQuery[], multi: boolean): { text: str
   if (loaded.length === 0) return null;
   if (multi) {
     const members = loaded.filter((r) => r.data?.membership).length;
-    return members > 0 ? { text: t("home_pill_member", { n: members, total: clubs.length }), active: true } : { text: t("home_pill_clubs", { n: clubs.length }), active: false };
+    return members > 0 ? { text: t("home_pill_member", { n: members, total: clubs.length }), active: true } : { text: clubs.length === 1 ? t("home_pill_clubs_one") : t("home_pill_clubs", { n: clubs.length }), active: false };
   }
   const m = loaded[0].data?.membership;
   if (!m) return { text: t("me_pill_none"), active: false };

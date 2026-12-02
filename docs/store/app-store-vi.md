@@ -51,7 +51,7 @@ Dữ liệu của bạn, do bạn quyết định
 • Tải bản sao dữ liệu của bạn, hoặc xóa tài khoản, ngay trong Hồ sơ của tôi
 • Có tiếng Anh và tiếng Việt
 
-Luvallplay dành cho câu lạc bộ ở mọi quy mô. Hãy nhờ câu lạc bộ của bạn tham gia, hoặc tự lập câu lạc bộ tại luvallplay.com.
+Luvallplay dành cho câu lạc bộ ở mọi quy mô. Hãy nhờ câu lạc bộ của bạn tham gia tại luvallplay.com.
 
 Dành cho người từ 18 tuổi trở lên. Câu hỏi hoặc lo ngại về an toàn: hello@luvallplay.com và safety@luvallplay.com.
 ```

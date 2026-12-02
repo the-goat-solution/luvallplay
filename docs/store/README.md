@@ -1,6 +1,6 @@
-# Play Store listing pack (lane N)
+# Store listing pack (lane N)
 
-Drafts for Play Console, for the **internal testing** step and the store-and-policy step (build plan §4.5.1, step 5). Nothing here is submitted by CI: the owner pastes it into Play Console.
+The text, answers and pictures for both stores. The **Store listing** workflow (below) sends what the stores' APIs take; the forms they don't take are the owner's to paste.
 
 | File | For | Play Console page |
 |---|---|---|
@@ -22,9 +22,13 @@ Drafts for Play Console, for the **internal testing** step and the store-and-pol
 
 **Store pictures.** `pnpm --filter native store:screenshots` makes the iPhone 6.9", iPad 13", Play phone, 7" and 10" tablet screenshots and the Play feature graphic, in English and Vietnamese, into `docs/store/screenshots/` (git-ignored). The app's screens are still changing, so run it once, right before submission, from the release build's code. `apps/native/tests/store-listing.test.ts` checks every length limit in this folder.
 
-**Store listing workflow (App Store only).** The Actions workflow **Store listing** (`.github/workflows/store-listing.yml`, started by hand from the Actions tab) pushes `app-store-en.md` and `app-store-vi.md` and the iPhone 6.9" and iPad 13" screenshots to App Store Connect, with the same `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8` secrets as the iOS release. English goes to the primary locale (en-US, as `app-store-en.md` says), Vietnamese to vi.
+**Store listing workflow (both stores).** The Actions workflow **Store listing** (`.github/workflows/store-listing.yml`, started by hand from the Actions tab) first prints what each store holds today (read only, also in the run's Summary), then compares or writes:
 
-- **Inputs:** `apply` (default off: a dry run that only reads App Store Connect and prints, field by field, what would change, after checking every length limit); `screenshots` (default on: makes them with `store:screenshots` in the job and replaces the screenshot sets); `version` (default 1.0.0, created if missing; a version already in review is refused); `iphone_display_type` (`APP_IPHONE_67` by default, `APP_IPHONE_69` if App Store Connect asks for it).
-- **What it writes:** app information (name, subtitle, privacy URL) and the version page (description, keywords, promotional text, support and marketing URLs, What's New) for both languages, and the two screenshot sets per language. Everything else in App Store Connect is left alone.
-- **Not done by it:** App Privacy, Age Rating, App Review information and sign-in, the build, the release choice, and everything in Play Console. Those stay manual.
-- **Locally, without the key:** `node .github/scripts/asc-store-listing.mjs` parses and validates the two files (and, with `SCREENSHOT_DIR=<folder>`, checks the pictures' sizes). The parser and the request building are tested in `apps/native/tests/store-upload.test.ts` with a mocked fetch.
+- **App Store Connect** (`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`): the listing text of `app-store-en.md` (to the app's primary language, English (Australia)) and `app-store-vi.md`, the iPhone 6.9" and iPad 13" screenshots, the categories, the age rating answers (`age-rating-apple.json`), the content rights answer, the copyright, "release by hand", the App Review notes, and the build. A new app's own "1.0" version is renamed to ours, never doubled.
+- **Google Play** (`PLAY_SERVICE_ACCOUNT_JSON`): the listing text of `listing-en-AU.md` and `listing-vi.md`, the contact email and website, the icon, feature graphic and phone, 7" and 10" screenshots.
+
+**Inputs:** `apply` (default off: a dry run that only reads and prints, field by field, what would change); `screenshots` (default on); `version` (default 1.0.0); `submit_ios` (sends the version to App Review; needs `apply`; refuses while a page has no screenshots or description, no build is ready, or the review sign-in is empty); `ios_build`; `play_release` (`none`, `staged` 20% or `full`: puts the newest internal build on production; an app Play has never published only takes a draft, which the run says); `play_version_code`.
+
+**Not possible through any API, so the owner's, in the consoles:** Apple's App Privacy answers ([`app-privacy-apple.md`](./app-privacy-apple.md)) and the App Review contact and sign-in; Play's Data safety ([`data-safety.md`](./data-safety.md)), Content rating, Target audience, Ads, Child safety standards and App access ([`content-rating.md`](./content-rating.md)). Each store refuses a submission until its forms are done.
+
+**Locally, without any key:** `node .github/scripts/asc-store-listing.mjs` parses and validates every file (and, with `SCREENSHOT_DIR=<folder>`, checks the pictures). The requests are tested with mocked stores in `apps/native/tests/store-upload.test.ts` and `store-submit.test.ts`.

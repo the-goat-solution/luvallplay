@@ -8,7 +8,7 @@ Written 1 Dec 2026 from [`data-map.json`](./data-map.json), which traces every f
 
 | Question | Answer |
 |---|---|
-| Privacy policy URL | `https://luvallplay.com/en/privacy` (**OWNER CHECK:** the app policy, drafted in `apps/site/content/legal/drafts/`, is approved under D4 and published before submitting) |
+| Privacy policy URL | `https://luvallplay.com/en/privacy` (the apps' policy, approved by the owner and published 2 Dec 2026) |
 | Do you or your third-party partners collect data from this app? | **Yes** |
 | Is any data used to track people? | **No.** No advertising, no data brokers, no advertising id, no App Tracking Transparency prompt. `NSPrivacyTracking` is false. |
 

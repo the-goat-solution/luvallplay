@@ -58,3 +58,14 @@ export function storeVisionAccess(now: number = Date.now()): "open" | "update" |
   if (!isNative()) return undefined;
   return visionFreeInNative(now) ? "open" : "update";
 }
+
+/**
+ * The Arena's line under "Record stats" (screens/arena/copy.ts), and whether "Free now" shows. A browser follows the
+ * website's trial (`webTrial`, from the server) and names the price after it. The store app follows its own rules:
+ * free until 31 March 2027, and never a price, because passes are not sold there.
+ */
+export function recordStatsHint(webTrial: boolean, now: number = Date.now()): { free: boolean; hint: "rec_stats_hint" | "rec_stats_hint_trial" | "rec_stats_hint_store" | "rec_stats_hint_plain" } {
+  if (sellsPasses()) return { free: webTrial, hint: webTrial ? "rec_stats_hint_trial" : "rec_stats_hint" };
+  const free = visionFreeInNative(now);
+  return { free, hint: free ? "rec_stats_hint_store" : "rec_stats_hint_plain" };
+}

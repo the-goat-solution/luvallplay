@@ -107,7 +107,7 @@ This part happens after the merge, so the new workflows are on `main` by then. C
   - Then copy the **Apple ID** number shown under App Information.
 - **Play Console** → **Create app**: name **Luvallplay**, default language English (Australia), App, Free, accept the declarations.
 - **Play Console → Dashboard**: read whether "Run a closed test with at least 12 testers for 14 days" is listed. If it is, start B4's Play closed test **today**: it decides the earliest date you can publish on Play.
-- **Not before the app is approved and released** (a store link before then opens a "not available" page, and the same setting adds it to members' emails). On release day, set in the web project (Production), together with `PLAYER_APP_URL` (the Three Wolves move, `docs/superpowers/plans/2026-12-02-three-wolves-sunset.md` §5 Phase 1): `NEXT_PUBLIC_APP_STORE_URL` = `https://apps.apple.com/app/id<Apple ID>`, `NEXT_PUBLIC_APPLE_APP_ID` = the Apple ID, and `NEXT_PUBLIC_PLAY_STORE_URL` = `https://play.google.com/store/apps/details?id=com.luvallplay.app`. Redeploy. The "Get the app" buttons on the Three Wolves site appear.
+- **Not before the app is approved and released** (a store link before then opens a "not available" page, and the same setting adds it to members' emails). On release day, set in the web project (Production), together with `PLAYER_APP_URL` (the Three Wolves move, `docs/superpowers/plans/2026-12-02-three-wolves-sunset.md` §5 Phase 1): `NEXT_PUBLIC_APP_STORE_URL` = `https://apps.apple.com/app/id<Apple ID>`, `NEXT_PUBLIC_APPLE_APP_ID` = the Apple ID, and `NEXT_PUBLIC_PLAY_STORE_URL` = `https://play.google.com/store/apps/details?id=com.luvallplay.app`. Also set `PLAYER_APP_CUTOVER_START` = the approval day (`YYYY-MM-DD`) and `CUTOVER_EMAILS` = `send`: from the next morning without play, the cutover job moves members to the app by itself and emails them (sunset plan §5, §7; `PLAYER_APP_CUTOVER=hold` stops it). Redeploy. The "Get the app" buttons on the Three Wolves site appear.
 
 ### B3. First store builds (20 minutes plus waiting)
 
@@ -187,7 +187,7 @@ The Store listing workflow covers only the App Store version page, app informati
 
 ## Later (not blocking 1.0)
 
-- **Daily housekeeping:** set `HOUSEKEEPING_APPLY=1` only after a week of its counts look right. Ask Claude to read the logs first.
+- **Daily housekeeping:** set `HOUSEKEEPING_APPLY=1` only after a week of its counts look right. Ask Claude to read the logs first. Until it is set nothing is deleted, including the members' daily "where used" records, which the privacy notes say are kept 90 days (the Three Wolves move, sunset plan §3.1).
 - **Monthly restore drill:** runbook §13.5.
 - **Before 31 Jan 2027:** the zod security upgrade (ask Claude).
 - **January:** counsel reviews the legal texts and community rules.

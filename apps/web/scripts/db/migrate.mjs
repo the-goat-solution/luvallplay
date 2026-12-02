@@ -99,7 +99,13 @@ export async function plan(c, migrations = loadMigrations()) {
 async function runOne(c, m, log) {
   const started = Date.now();
   if (m.noTransaction) {
-    for (const s of m.statements) await c.query(s);
+    // Statement by statement, recorded only after the last one: a failure leaves
+    // what ran before it (each such migration is written to be run again).
+    try {
+      for (const s of m.statements) await c.query(s);
+    } catch (err) {
+      throw new Error(`Migration ${m.tag} failed part way and was not recorded (it runs outside a transaction, so its statements before the failure stay; it is written to be run again once the cause is fixed): ${err.message}`);
+    }
     await c.query(`INSERT INTO drizzle.__drizzle_migrations (hash, created_at) VALUES ($1, $2)`, [m.hash, m.when]);
   } else {
     await c.query("BEGIN");
@@ -137,7 +143,25 @@ export function resolveTarget(migrations, to) {
  * Applies pending migrations. Returns the tags applied. With `to`, stops
  * after that migration: the ones after it stay pending.
  */
-export async function migrate(c, { migrations = loadMigrations(), log = console.log, to } = {}) {
+/**
+ * Why these migrations can't run through this connection (null: they can).
+ * A no-transaction migration (CREATE INDEX CONCURRENTLY, session settings)
+ * needs one session from start to end; a pooled endpoint (a "-pooler" host,
+ * transaction pooling) can hand each statement to a different session.
+ */
+export function poolerProblem(url, migrations) {
+  let host = "";
+  try {
+    host = new URL(url ?? "").hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+  const outside = migrations.filter((m) => m.noTransaction);
+  if (!host.split(".")[0].endsWith("-pooler") || !outside.length) return null;
+  return `${outside.map((m) => m.tag).join(", ")} must run outside a transaction, which a pooled connection (${host}) can't do: use the database's direct connection string (the host without "-pooler").`;
+}
+
+export async function migrate(c, { migrations = loadMigrations(), log = console.log, to, url } = {}) {
   let { pending } = await plan(c, migrations);
   if (to !== undefined) {
     // Resolved before anything runs: a mistyped target must not migrate at all.
@@ -155,6 +179,9 @@ export async function migrate(c, { migrations = loadMigrations(), log = console.
     log("Nothing to migrate: the database is up to date.");
     return [];
   }
+  // Before anything runs: a pooled connection can't run a no-transaction migration.
+  const pooled = poolerProblem(url, pending);
+  if (pooled) throw new Error(pooled);
   await ensureJournal(c);
   for (const m of pending) await runOne(c, m, log);
   return pending.map((m) => m.tag);
@@ -228,7 +255,7 @@ async function main() {
     } else {
       const at = args.indexOf("--to");
       // "--to" with nothing after it is an error, not "everything".
-      await migrate(c, at === -1 ? {} : { to: args[at + 1] ?? "" });
+      await migrate(c, at === -1 ? { url } : { to: args[at + 1] ?? "", url });
     }
   } catch (err) {
     console.error(err.message);

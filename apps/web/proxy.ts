@@ -7,6 +7,10 @@ import { moduleBlocking } from "@/lib/club-modules";
 import { sql } from "@/lib/database";
 import { recordShadow } from "@/lib/shadow-log";
 import { firstRefusalOf, routeHost, routingMode } from "@/lib/tenant-routing";
+import { playerAppUrl } from "@/lib/app-cutover";
+import { currentCutoverStage } from "@/lib/cutover-state";
+import { closedToChanges, isProfilePage, movedToAppBody, profileForward } from "@/lib/cutover-routes";
+import { PLAYER_COOKIE } from "@/lib/player-auth";
 
 // The proxy (Next.js 16's name for middleware) runs on the Node runtime: the
 // admin check reads the player's session and role from the database, and it
@@ -58,11 +62,31 @@ function notFound(api: boolean): NextResponse {
   return new NextResponse(html, { status: 404, headers: { "Content-Type": "text/html; charset=utf-8" } });
 }
 
+// The members' move to the app (the sunset plan's T2.1; lib/cutover-routes.ts):
+// from stage 2 every /profile… page forwards to the same screen in the app,
+// before anything else looks at it. Null below stage 2.
+async function forwardProfile(request: NextRequest): Promise<NextResponse | null> {
+  const forward = profileForward(
+    {
+      pathname: request.nextUrl.pathname,
+      search: request.nextUrl.search,
+      method: request.method,
+      hasSessionCookie: Boolean(request.cookies.get(PLAYER_COOKIE)?.value),
+      appUrl: playerAppUrl(),
+    },
+    await currentCutoverStage(),
+  );
+  if (!forward) return null;
+  const response = NextResponse.redirect(new URL(forward.location, request.url), forward.status);
+  response.headers.set("Cache-Control", "no-store");
+  return response;
+}
+
 // Player profile pages: only checks a session cookie is present, so signed-
 // out visitors go straight to sign-in. The session itself is verified (and
 // refreshed) by the page against the database.
 function guardProfile(request: NextRequest): NextResponse {
-  if (request.cookies.get("tw_player")?.value) return NextResponse.next();
+  if (request.cookies.get(PLAYER_COOKIE)?.value) return NextResponse.next();
   const loginUrl = new URL("/login", request.url);
   loginUrl.searchParams.set("next", request.nextUrl.pathname + request.nextUrl.search);
   return NextResponse.redirect(loginUrl, request.method === "GET" ? 307 : 303);
@@ -185,6 +209,15 @@ export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
   const refused = await guardHost(request, path.startsWith("/api/"));
   if (refused) return refused;
+  // From stage 2 the old members' pages are the app's (before the module check: the app answers for its own modules).
+  if (isProfilePage(path)) {
+    const forwarded = await forwardProfile(request);
+    if (forwarded) return forwarded;
+  }
+  // From stage 4 the old members' API routes refuse changes (T4.1). The stage is read only for such a request.
+  if (closedToChanges(path, request.method, 4) && closedToChanges(path, request.method, await currentCutoverStage())) {
+    return NextResponse.json(movedToAppBody(playerAppUrl()), { status: 410, headers: { "Cache-Control": "no-store" } });
+  }
   // First: is this path's module on for the club? (Never throws; a database
   // problem counts every module as on.)
   if (await moduleBlocking(sql, path)) {

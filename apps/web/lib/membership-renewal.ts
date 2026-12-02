@@ -24,7 +24,7 @@ export function renewalUrl(token: string): string {
 // Reminders now send members to their profile, where they can renew or turn
 // on auto-renew. The private token is still issued, so links in reminders
 // sent before accounts existed keep working (renewalUrl above).
-export function profileRenewalUrl(email: string): string {
+export async function profileRenewalUrl(email: string): Promise<string> {
   // Once player emails go to the app (lib/player-links.ts): its Membership screen.
   return playerLink("/membership", `${getSiteUrl()}/login?email=${encodeURIComponent(email)}&next=${encodeURIComponent("/profile")}`, { club: true });
 }
@@ -65,7 +65,7 @@ export async function sendRenewalReminders(): Promise<{
         plan: m.plan,
         day: m.day,
         periodEnd: m.periodEnd,
-        renewUrl: profileRenewalUrl(m.email),
+        renewUrl: await profileRenewalUrl(m.email),
       });
       sent++;
     } catch (err) {

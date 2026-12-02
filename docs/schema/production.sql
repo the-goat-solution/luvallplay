@@ -275,6 +275,7 @@ CREATE TABLE attendance (
   CONSTRAINT attendance_pkey PRIMARY KEY (tenant_id, session_date, email)
 );
 CREATE INDEX attendance_email_idx ON public.attendance USING btree (email, session_date);
+CREATE INDEX attendance_email_lower_idx ON public.attendance USING btree (lower(TRIM(BOTH FROM email)));
 CREATE INDEX attendance_user_id_idx ON public.attendance USING btree (user_id);
 
 CREATE TABLE auth_codes (
@@ -408,6 +409,7 @@ CREATE TABLE bookings (
   CONSTRAINT bookings_pkey PRIMARY KEY (id),
   CONSTRAINT bookings_payment_intent_id_key UNIQUE (payment_intent_id)
 );
+CREATE INDEX bookings_email_lower_idx ON public.bookings USING btree (lower(TRIM(BOTH FROM email)));
 CREATE INDEX bookings_user_id_idx ON public.bookings USING btree (user_id);
 
 CREATE TABLE cancellation_feedback (
@@ -443,6 +445,7 @@ CREATE TABLE casual_play_profiles (
   CONSTRAINT casual_play_profiles_updated_at_not_null NOT NULL updated_at,
   CONSTRAINT casual_play_profiles_pkey PRIMARY KEY (tenant_id, email)
 );
+CREATE INDEX casual_play_profiles_email_lower_idx ON public.casual_play_profiles USING btree (lower(TRIM(BOTH FROM email)));
 CREATE INDEX casual_play_profiles_user_id_idx ON public.casual_play_profiles USING btree (user_id);
 
 CREATE TABLE casual_play_sessions (
@@ -515,6 +518,32 @@ CREATE TABLE club_members (
   CONSTRAINT club_members_pkey PRIMARY KEY (tenant_id, user_id)
 );
 CREATE INDEX club_members_user_id_idx ON public.club_members USING btree (user_id);
+
+CREATE TABLE club_onboardings (
+  id integer DEFAULT nextval('club_onboardings_id_seq'::regclass) NOT NULL,
+  answers jsonb DEFAULT '{}'::jsonb NOT NULL,
+  step smallint DEFAULT 1 NOT NULL,
+  status text DEFAULT 'draft'::text NOT NULL,
+  import_mapping jsonb,
+  last_import jsonb,
+  club_id integer,
+  created_by integer,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  updated_at timestamp with time zone DEFAULT now() NOT NULL,
+  CONSTRAINT club_onboardings_created_check CHECK (((status = 'created'::text) = (club_id IS NOT NULL))),
+  CONSTRAINT club_onboardings_status_check CHECK ((status = ANY (ARRAY['draft'::text, 'created'::text, 'abandoned'::text]))),
+  CONSTRAINT club_onboardings_step_check CHECK (((step >= 1) AND (step <= 4))),
+  CONSTRAINT club_onboardings_club_id_fkey FOREIGN KEY (club_id) REFERENCES tenants(id) ON DELETE RESTRICT,
+  CONSTRAINT club_onboardings_created_by_fkey FOREIGN KEY (created_by) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT club_onboardings_answers_not_null NOT NULL answers,
+  CONSTRAINT club_onboardings_created_at_not_null NOT NULL created_at,
+  CONSTRAINT club_onboardings_id_not_null NOT NULL id,
+  CONSTRAINT club_onboardings_status_not_null NOT NULL status,
+  CONSTRAINT club_onboardings_step_not_null NOT NULL step,
+  CONSTRAINT club_onboardings_updated_at_not_null NOT NULL updated_at,
+  CONSTRAINT club_onboardings_pkey PRIMARY KEY (id),
+  CONSTRAINT club_onboardings_club_id_key UNIQUE (club_id)
+);
 
 CREATE TABLE club_plans (
   id integer DEFAULT nextval('club_plans_id_seq'::regclass) NOT NULL,
@@ -634,6 +663,7 @@ CREATE TABLE day_requests (
   CONSTRAINT day_requests_tenant_id_not_null NOT NULL tenant_id,
   CONSTRAINT day_requests_pkey PRIMARY KEY (id)
 );
+CREATE INDEX day_requests_email_lower_idx ON public.day_requests USING btree (lower(TRIM(BOTH FROM email)));
 CREATE UNIQUE INDEX day_requests_pending_idx ON public.day_requests USING btree (tenant_id, day, lower(email)) WHERE (notified_at IS NULL);
 CREATE INDEX day_requests_user_id_idx ON public.day_requests USING btree (user_id);
 
@@ -678,6 +708,7 @@ CREATE TABLE donations (
   CONSTRAINT donations_stripe_payment_intent_id_key UNIQUE (stripe_payment_intent_id),
   CONSTRAINT donations_stripe_subscription_id_key UNIQUE (stripe_subscription_id)
 );
+CREATE INDEX donations_email_lower_idx ON public.donations USING btree (lower(TRIM(BOTH FROM email)));
 CREATE INDEX donations_user_id_idx ON public.donations USING btree (user_id);
 
 CREATE TABLE finance_entries (
@@ -845,6 +876,7 @@ CREATE TABLE jersey_registrations (
   CONSTRAINT jersey_registrations_ref_code_key UNIQUE (ref_code)
 );
 CREATE UNIQUE INDEX jersey_one_per_email ON public.jersey_registrations USING btree (tenant_id, email_normalized) WHERE (status = ANY (ARRAY['pending'::text, 'paid'::text]));
+CREATE INDEX jersey_registrations_email_lower_idx ON public.jersey_registrations USING btree (lower(TRIM(BOTH FROM email)));
 CREATE INDEX jersey_registrations_user_id_idx ON public.jersey_registrations USING btree (user_id);
 
 CREATE TABLE junior_attendance (
@@ -1298,6 +1330,7 @@ CREATE TABLE memberships (
   CONSTRAINT memberships_stripe_payment_intent_id_key UNIQUE (stripe_payment_intent_id),
   CONSTRAINT memberships_stripe_subscription_id_key UNIQUE (stripe_subscription_id)
 );
+CREATE INDEX memberships_email_lower_idx ON public.memberships USING btree (lower(TRIM(BOTH FROM email)));
 CREATE INDEX memberships_user_id_idx ON public.memberships USING btree (user_id);
 
 CREATE TABLE message_threads (
@@ -1487,6 +1520,7 @@ CREATE TABLE player_absences (
   CONSTRAINT player_absences_tenant_id_not_null NOT NULL tenant_id,
   CONSTRAINT player_absences_pkey PRIMARY KEY (tenant_id, session_date, email)
 );
+CREATE INDEX player_absences_email_lower_idx ON public.player_absences USING btree (lower(TRIM(BOTH FROM email)));
 CREATE INDEX player_absences_user_id_idx ON public.player_absences USING btree (user_id);
 
 CREATE TABLE player_blocks (
@@ -2049,6 +2083,7 @@ CREATE TABLE session_fill_ins (
   CONSTRAINT session_fill_ins_pkey PRIMARY KEY (id)
 );
 CREATE UNIQUE INDEX session_fill_ins_booking_idx ON public.session_fill_ins USING btree (session_date, booking_id) WHERE (booking_id IS NOT NULL);
+CREATE INDEX session_fill_ins_email_lower_idx ON public.session_fill_ins USING btree (lower(TRIM(BOTH FROM email)));
 CREATE UNIQUE INDEX session_fill_ins_membership_idx ON public.session_fill_ins USING btree (session_date, membership_id) WHERE (membership_id IS NOT NULL);
 CREATE INDEX session_fill_ins_user_id_idx ON public.session_fill_ins USING btree (user_id);
 
@@ -2505,6 +2540,7 @@ CREATE TABLE waitlist (
   CONSTRAINT waitlist_tenant_id_not_null NOT NULL tenant_id,
   CONSTRAINT waitlist_pkey PRIMARY KEY (id)
 );
+CREATE INDEX waitlist_email_lower_idx ON public.waitlist USING btree (lower(TRIM(BOTH FROM email)));
 CREATE INDEX waitlist_user_id_idx ON public.waitlist USING btree (user_id);
 
 CREATE TABLE webhook_deliveries (
@@ -2656,6 +2692,7 @@ CREATE SEQUENCE bank_transactions_id_seq AS integer OWNED BY bank_transactions.i
 CREATE SEQUENCE bookings_id_seq AS integer OWNED BY bookings.id;
 CREATE SEQUENCE cancellation_feedback_id_seq AS integer OWNED BY cancellation_feedback.id;
 CREATE SEQUENCE club_forms_id_seq AS integer OWNED BY club_forms.id;
+CREATE SEQUENCE club_onboardings_id_seq AS integer OWNED BY club_onboardings.id;
 CREATE SEQUENCE club_plans_id_seq AS integer OWNED BY club_plans.id;
 CREATE SEQUENCE content_reports_id_seq AS bigint OWNED BY content_reports.id;
 CREATE SEQUENCE day_requests_id_seq AS integer OWNED BY day_requests.id;

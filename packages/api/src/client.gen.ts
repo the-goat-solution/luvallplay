@@ -22,6 +22,8 @@ export type Api = {
     language: (body: BodyOf<"account.language">, options?: Options) => Promise<ResponseOf<"account.language">>;
     /** GET /account/notify-channels (signed in) */
     notifyChannels: (options?: Options) => Promise<ResponseOf<"account.notifyChannels">>;
+    /** POST /account/phone (signed in) */
+    phone: (body: BodyOf<"account.phone">, options?: Options) => Promise<ResponseOf<"account.phone">>;
     /** POST /account/photo (signed in) */
     photo: (body: BodyOf<"account.photo">, options?: Options) => Promise<ResponseOf<"account.photo">>;
     /** POST /account/privacy (signed in) */

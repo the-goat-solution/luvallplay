@@ -13,6 +13,12 @@ export const accountEndpoints = defineEndpoints("account", {
     body: S.detailsRequest, response: S.okResponse,
     rateLimit: { limit: 30, windowMs: MIN },
   },
+  // 400 invalid_number: not a mobile number. Changing the number drops its confirmation.
+  "account.phone": {
+    method: "POST", path: "/account/phone", auth: "session", scope: "account",
+    body: S.phoneRequest, response: S.phoneResponse,
+    rateLimit: { limit: 10, windowMs: MIN },
+  },
   "account.language": {
     method: "POST", path: "/account/language", auth: "session", scope: "account",
     body: S.languageRequest, response: S.okResponse,

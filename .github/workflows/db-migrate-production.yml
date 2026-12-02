@@ -35,9 +35,9 @@ on:
         type: boolean
         default: false
       to:
-        description: "Apply up to and including this migration (its number, e.g. 0035: the Marketplace, 0031-0035, applied before the code that reads it is deployed)"
+        description: "Apply up to and including this migration (its number, e.g. 0036: new clubs and the email indexes, after the Marketplace's 0031-0035)"
         type: string
-        default: "0035"
+        default: "0036"
 
 concurrency:
   group: production-database-migration
@@ -253,10 +253,18 @@ jobs:
           POSTGRES_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
         run: |
           set -euo pipefail
-          if node scripts/db/migrate.mjs --production --to "$TO"; then
+          if node scripts/db/migrate.mjs --production --to "$TO" 2>&1 | tee "$WORK/apply.txt"; then
             echo "- Production: applied up to $TO" >> "$GITHUB_STEP_SUMMARY"
           else
-            echo "- **Production: the apply FAILED.** Read the log; each migration runs in its own transaction, so one that failed changed nothing, but earlier ones in this run stay applied (see Production, migrations now)." >> "$GITHUB_STEP_SUMMARY"
+            # Which migration failed, and whether it ran in a transaction (its first line says when it doesn't).
+            failed="$(grep -oE 'Migration [0-9]{4}_[a-z0-9_]+ failed' "$WORK/apply.txt" | head -1 | cut -d' ' -f2 || true)"
+            if [ -z "$failed" ]; then
+              echo "- **Production: the apply FAILED** before any migration ran. Read the log." >> "$GITHUB_STEP_SUMMARY"
+            elif head -1 "../../packages/db/migrations/$failed.sql" | grep -q 'migrate: no-transaction'; then
+              echo "- **Production: the apply FAILED at \`$failed\`.** It runs outside a transaction, so its statements before the failure stay and it was not recorded. Read the log, fix the cause (for an INVALID index see its migration's notes and the runbook), and run again: it is written to be run again. Earlier migrations in this run stay applied (see Production, migrations now)." >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "- **Production: the apply FAILED at \`$failed\`.** It ran in its own transaction, so it changed nothing. Earlier migrations in this run stay applied (see Production, migrations now)." >> "$GITHUB_STEP_SUMMARY"
+            fi
             exit 1
           fi
 

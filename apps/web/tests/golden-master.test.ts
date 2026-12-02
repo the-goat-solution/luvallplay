@@ -414,6 +414,7 @@ function cases(): Case[] {
     { mod: "player-db", fn: "ensurePlayerForEmail", args: ["New.Person@golden.test", { via: "signup", details: { firstName: "New", lastName: "Person", phone: null } }] },
     { mod: "player-db", fn: "linkMemberAccount", args: ["no-account@golden.test", { firstName: "Nobody", lastName: "Account", phone: null }] },
     { mod: "player-db", fn: "updatePlayerProfile", args: [PETE, { firstName: "Peter", lastName: "Golden4", displayName: null, phone: "021 555 0004", lang: "vi" }] },
+    { mod: "player-db", fn: "updatePlayerPhone", args: [8, "022 555 0008"] },
     { mod: "player-db", fn: "setLeaderboardVisible", args: [7, true] },
     { mod: "player-db", fn: "markPhoneVerified", args: [9, "+64215550009"] },
     { mod: "player-db", fn: "markClaimed", args: [8] },

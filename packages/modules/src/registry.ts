@@ -40,6 +40,8 @@ export const playDays = defineModule({
     { id: "send-roster", schedule: "0 3 * * *", path: "/api/cron/send-roster" },
     { id: "roster-attendance", schedule: "5 19 * * *", path: "/api/cron/roster-attendance" },
     { id: "housekeeping", schedule: "30 19 * * *", path: "/api/cron/housekeeping" },
+    // The sunset plan's automatic stages (apps/web/lib/cutover-run.ts): only with PLAYER_APP_URL set.
+    { id: "app-cutover", schedule: "45 19 * * *", path: "/api/cron/app-cutover" },
   ],
   emails: ["headcount-alert", "play-day-roster"],
   webhooks: ["attendance.recorded"],
@@ -478,6 +480,8 @@ export type ModuleId = (typeof MODULES)[number]["id"];
  * console, which only platform admins see (§6.2.3). They sit in the "Platform" menu group.
  */
 export const PLATFORM_CONSOLE_PAGES: readonly AdminNavItem[] = [
+  // Starting a new club: the four-step wizard and the spreadsheet import (lane O).
+  { group: "Platform", href: "/admin/platform/clubs", label: "New clubs", order: 20 },
   { group: "Platform", href: "/admin/platform/admins", label: "Platform staff", order: 30 },
   { group: "Platform", href: "/admin/setup", label: "System check", order: 40, match: ["/admin/device-check"] },
   // Moderation's platform queue (serious and overdue reports, every club). Left out of the menu while

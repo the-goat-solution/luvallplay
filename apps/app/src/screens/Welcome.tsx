@@ -1,37 +1,55 @@
-// The first sign-in of a brand-new account: just a name, as on the website's
-// /login/details. Skippable (the reminder stays until a name is saved).
-import { useState, type FormEvent } from "react";
+// The first sign-in of a brand-new account: a name and, if they like, a
+// mobile number, as on the website's /login/details. Skippable (the reminder
+// stays until a name is saved). The number is saved as the website saves it
+// (POST /account/phone; the sunset plan's parity gap G2).
+import { useId, useState, type FormEvent } from "react";
 import { useRouter, useSearch } from "@tanstack/react-router";
 import { store } from "../app.ts";
 import { appNext } from "../lib/next-path.ts";
 import { useCurrentClub, useT } from "../hooks.tsx";
-import { useSaveDetails } from "./settings/data.ts";
+import { useSaveDetails, useSavePhone } from "./settings/data.ts";
+import { checkPhone } from "./settings/phone.ts";
 
 export default function Welcome() {
   const { config } = useCurrentClub();
   const t = useT(config);
   const router = useRouter();
+  const id = useId();
   // The screen asked for before sign-in, if any (lib/next-path.ts); Home otherwise.
   const { next } = useSearch({ from: "/shell/welcome" });
   const after = appNext(next);
   const save = useSaveDetails();
+  const savePhone = useSavePhone();
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [phoneError, setPhoneError] = useState(false);
+  const busy = save.isPending || savePhone.isPending;
+  const done = () => {
+    store.set({ needsDetails: false });
+    router.history.replace(after);
+  };
   const submit = (e: FormEvent) => {
     e.preventDefault();
+    // An empty number is no number: nothing to save. A number that can't be a mobile is said before anything is sent.
+    const number = phone.trim() ? checkPhone(phone, null) : null;
+    if (number && !number.ok) {
+      setPhoneError(true);
+      return;
+    }
     save.mutate(
       { firstName: firstName.trim(), lastName: lastName.trim(), displayName: null },
       {
         onSuccess: () => {
-          store.set({ needsDetails: false });
-          router.history.replace(after);
+          if (!number?.ok) return done();
+          savePhone.mutate(number.phone, { onSuccess: done, onError: (err) => setPhoneError((err as { code?: string }).code === "invalid_number") });
         },
       },
     );
   };
   return (
     <div className="screen" data-screen="welcome">
-      <form className="card stack narrow" onSubmit={submit} aria-labelledby="welcome-title">
+      <form className="card stack narrow" onSubmit={submit} aria-labelledby="welcome-title" noValidate>
         <h1 id="welcome-title">{t("name_step_title")}</h1>
         <p className="muted">{t("name_step_lead")}</p>
         <label className="field">
@@ -42,10 +60,28 @@ export default function Welcome() {
           <span>{t("acc_last_name")}</span>
           <input value={lastName} onChange={(e) => setLastName(e.target.value)} maxLength={60} autoComplete="family-name" />
         </label>
-        {save.isError && <p className="notice notice-error" role="alert">{t("error_generic")}</p>}
+        <label className="field">
+          <span>{t("name_step_phone")}</span>
+          <input
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            maxLength={30}
+            placeholder="021 123 4567"
+            value={phone}
+            onChange={(e) => {
+              setPhone(e.target.value);
+              setPhoneError(false);
+            }}
+            aria-invalid={phoneError || undefined}
+            aria-describedby={phoneError ? `${id}-phone-error` : undefined}
+          />
+        </label>
+        {phoneError && <p id={`${id}-phone-error`} className="notice notice-error" role="alert">{t("acc_phone_invalid")}</p>}
+        {(save.isError || (savePhone.isError && !phoneError)) && <p className="notice notice-error" role="alert">{t("error_generic")}</p>}
         <div className="actions">
-          <button type="submit" className="button button-primary" disabled={save.isPending || !firstName.trim()}>
-            {save.isPending ? t("acc_saving") : t("name_step_save")}
+          <button type="submit" className="button button-primary" disabled={busy || !firstName.trim()}>
+            {busy ? t("acc_saving") : t("name_step_save")}
           </button>
           <a href={after} className="button button-quiet" onClick={(e) => { e.preventDefault(); router.history.replace(after); }}>{t("getapp_later")}</a>
         </div>

@@ -11,6 +11,7 @@ export const ROUTES = {
   "account.export": { method: "GET", path: "/account/export", auth: "session" },
   "account.language": { method: "POST", path: "/account/language", auth: "session", args: "b" },
   "account.notifyChannels": { method: "GET", path: "/account/notify-channels", auth: "session" },
+  "account.phone": { method: "POST", path: "/account/phone", auth: "session", args: "b" },
   "account.photo": { method: "POST", path: "/account/photo", auth: "session", args: "b" },
   "account.privacy": { method: "POST", path: "/account/privacy", auth: "session", args: "b" },
   "account.profile": { method: "GET", path: "/account/profile", auth: "session" },

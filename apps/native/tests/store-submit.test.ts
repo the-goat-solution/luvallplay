@@ -53,6 +53,10 @@ function fakeAsc(world: any = {}) {
       return json({ data: w.versions.filter((v: any) => v.attributes.versionString === want) });
     }
     if (is("GET", /^\/v1\/apps\/APP1\/appStoreVersions\?/)) return json({ data: w.versions });
+    if (is("GET", /appPriceSchedule\/manualPrices/)) return json({ data: w.priced ? [{ id: "PR1" }] : [] });
+    if (is("GET", /appPricePoints/)) return json({ data: [{ id: "PP99", attributes: { customerPrice: "0.99" } }, { id: "PP0", attributes: { customerPrice: "0.0" } }] });
+    if (is("GET", /appAvailabilityV2/)) return w.available ? json({ data: { id: "AV1" } }) : json({ errors: [] }, 404);
+    if (is("GET", /^\/v1\/territories/)) return json({ data: [{ id: "USA" }, { id: "NZL" }, { id: "VNM" }] });
     if (is("GET", /^\/v1\/apps\/APP1\/appInfos/)) return json({ data: [{ id: "INFO1", attributes: { state: "PREPARE_FOR_SUBMISSION" }, relationships: { primaryCategory: { data: null }, secondaryCategory: { data: null } } }] });
     if (is("GET", /appInfoLocalizations/)) return json({ data: w.infoLocs });
     if (is("GET", /appStoreVersionLocalizations\/VL\w+\/appScreenshotSets/)) return json({ data: w.shots ? [{ id: "S1", attributes: { screenshotDisplayType: "APP_IPHONE_67" }, relationships: { appScreenshots: { data: Array.from({ length: w.shots }, (_, i) => ({ id: `SH${i}` })) } } }] : [] });
@@ -231,4 +235,49 @@ test("Play release: the newest internal build goes to production, staged; an unp
   assert.equal(d.calls.filter((c) => c.method === "PUT" && c.path.endsWith("/tracks/production")).at(-1)!.body.releases[0].status, "draft");
   assert.match(didDraft.at(-1), /as a draft, to send for review in Play Console/);
   await assert.rejects(syncPlay({ client: fakePlay().client, listings: PLS, images: null, release: { fraction: 1, versionCode: "777" }, apply: true }), /777 isn't on the internal track/);
+});
+
+test("a refusal shows Apple's own reasons, the associated ones too", async () => {
+  const body = { errors: [{ detail: "This resource cannot be reviewed, please check associated errors to see why.", meta: { associatedErrors: { "/v1/appStoreVersions/VER1": [{ detail: "App Privacy answers are missing." }, { code: "STATE_ERROR.NO_PRICE" }] } } }] };
+  const asc = ascClient(ENV, async () => new Response(JSON.stringify(body), { status: 409 }));
+  await assert.rejects(asc.post("/v1/reviewSubmissionItems", {}), /cannot be reviewed.* \| App Privacy answers are missing\. \[no code at \/v1\/appStoreVersions\/VER1\] \|  \[STATE_ERROR\.NO_PRICE at/);
+});
+
+test("price and availability: a new app is made free and available everywhere; one already set is left alone", async () => {
+  const f = fakeAsc({ versions: [{ id: "VER1", attributes: { versionString: "1.0.0", appStoreState: "PREPARE_FOR_SUBMISSION" } }] });
+  await prepareSubmission({ asc: f.asc, bundleId: "com.luvallplay.app", version: "1.0.0", texts: TEXTS, ageFile: AGE, apply: true, submit: false });
+  const price = f.writes().find((c) => c.path === "/v1/appPriceSchedules")!;
+  assert.equal(price.body.included[0].relationships.appPricePoint.data.id, "PP0", "the free price point");
+  assert.equal(price.body.data.relationships.baseTerritory.data.id, "USA");
+  const avail = f.writes().find((c) => c.path === "/v2/appAvailabilities")!;
+  assert.equal(avail.body.data.attributes.availableInNewTerritories, true);
+  assert.deepEqual(avail.body.included.map((i: any) => i.relationships.territory.data.id), ["USA", "NZL", "VNM"]);
+  assert.ok(avail.body.included.every((i: any) => i.attributes.available === true));
+
+  const set = fakeAsc({ priced: true, available: true, versions: [{ id: "VER1", attributes: { versionString: "1.0.0", appStoreState: "PREPARE_FOR_SUBMISSION" } }] });
+  await prepareSubmission({ asc: set.asc, bundleId: "com.luvallplay.app", version: "1.0.0", texts: TEXTS, ageFile: AGE, apply: true, submit: false });
+  assert.ok(!set.writes().some((c) => /appPriceSchedules|appAvailabilities/.test(c.path)));
+});
+
+test("Play, one part at a time: a details-only edit touches no listing and no track", async () => {
+  const f = fakePlay();
+  await syncPlay({ client: f.client, listings: PLS, images: null, release: { fraction: 0.2 }, apply: true, only: "details" });
+  const seq = f.calls.filter((c) => c.method !== "GET").map((c) => `${c.method} ${c.path}`);
+  assert.deepEqual(seq, ["POST /edits", "PATCH /edits/E1/details", "POST /edits/E1:commit"]);
+});
+
+test("Play release: when Play refuses a staged rollout only at the commit (a draft app), the release is redone as a draft in a new edit", async () => {
+  const calls: string[] = [];
+  let edits = 0;
+  const call = async (_w: string, path: string, init: any = {}) => {
+    const method = init.method ?? "GET";
+    calls.push(`${method} ${path}${init.body && /tracks\/production/.test(path) ? ` ${JSON.parse(init.body).releases[0].status}` : ""}`);
+    if (method === "POST" && path === "/edits") return { id: `E${++edits}` };
+    if (path.endsWith("/tracks") && method === "GET") return { tracks: [{ track: "internal", releases: [{ versionCodes: ["972"] }] }] };
+    if (path === "/edits/E1:commit") throw new Error("Committing the edit failed (HTTP 400): Staged rollout is not permitted on draft app.");
+    return {};
+  };
+  const did = await syncPlay({ client: { call, upload: async () => ({}) }, listings: PLS, images: null, release: { fraction: 0.2 }, apply: true, only: "release" });
+  assert.deepEqual(calls.filter((c) => !c.startsWith("GET")), ["POST /edits", "PUT /edits/E1/tracks/production inProgress", "POST /edits/E1:commit", "POST /edits", "PUT /edits/E2/tracks/production draft", "POST /edits/E2:commit"]);
+  assert.match(did.at(-1), /as a draft, to send for review in Play Console/);
 });

@@ -63,6 +63,32 @@ export async function prepareSubmission({ asc, bundleId, version, texts, ageFile
     if (apply) await asc.patch(`/v1/apps/${app}`, { data: { type: "apps", id: app, attributes: { contentRightsDeclaration: "DOES_NOT_USE_THIRD_PARTY_CONTENT" } } });
   }
 
+  // Price and availability: free, everywhere. Apple takes no version for review until a price is set.
+  const prices = await asc.get(`/v1/apps/${app}/appPriceSchedule/manualPrices?limit=5`).catch(() => null);
+  if (!prices?.data?.length) {
+    act("set the price: free (base territory USA)");
+    if (apply) {
+      const points = await asc.get(`/v1/apps/${app}/appPricePoints?filter[territory]=USA&limit=200`);
+      const free = points.data.find((p) => Number(p.attributes?.customerPrice) === 0);
+      if (!free) throw new Error("App Store Connect lists no free price point for the USA.");
+      await asc.post("/v1/appPriceSchedules", {
+        data: { type: "appPriceSchedules", relationships: { app: { data: { type: "apps", id: app } }, baseTerritory: { data: { type: "territories", id: "USA" } }, manualPrices: { data: [{ type: "appPrices", id: "${price1}" }] } } },
+        included: [{ type: "appPrices", id: "${price1}", attributes: { startDate: null }, relationships: { appPricePoint: { data: { type: "appPricePoints", id: free.id } } } }],
+      });
+    }
+  }
+  const availability = await asc.get(`/v1/apps/${app}/appAvailabilityV2`).catch(() => null);
+  if (!availability?.data) {
+    act("make the app available in every country and region, new ones included");
+    if (apply) {
+      const territories = (await asc.get("/v1/territories?limit=200")).data;
+      await asc.post("/v2/appAvailabilities", {
+        data: { type: "appAvailabilities", attributes: { availableInNewTerritories: true }, relationships: { app: { data: { type: "apps", id: app } }, territoryAvailabilities: { data: territories.map((t) => ({ type: "territoryAvailabilities", id: `\${${t.id}}` })) } } },
+        included: territories.map((t) => ({ type: "territoryAvailabilities", id: `\${${t.id}}`, attributes: { available: true }, relationships: { territory: { data: { type: "territories", id: t.id } } } })),
+      });
+    }
+  }
+
   // Categories and the age rating live on the app information.
   const infos = await asc.get(`/v1/apps/${app}/appInfos?include=primaryCategory,secondaryCategory&limit=10`);
   const info = infos.data.find((i) => EDITABLE.has(stateOf(i))) ?? infos.data[0];

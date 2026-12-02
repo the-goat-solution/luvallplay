@@ -111,7 +111,9 @@ export async function playClient(account, fetchFn = fetch) {
  * `release`: null, or { fraction } to put the newest internal build on production (fraction 1 = everyone).
  * Returns the lines of what changed (or would change).
  */
-export async function syncPlay({ client, listings, images, release, apply, log = () => {} }) {
+export async function syncPlay({ client, listings, images, release, apply, only, log = () => {} }) {
+  // `only`: one part ("details", "listing" or "release") in an edit of its own, so one refused part can't hold back the others.
+  const part = (name) => !only || only === name;
   const { call, upload } = client;
   const did = [];
   const act = (s) => {
@@ -121,16 +123,17 @@ export async function syncPlay({ client, listings, images, release, apply, log =
   const edit = await call("Opening an edit", "/edits", { method: "POST", body: "{}" });
   const e = `/edits/${edit.id}`;
   let changed = false;
+  let draftBody = null;
   try {
     const details = await call("Reading the app details", `${e}/details`).catch(() => ({}));
     const wantDetails = Object.fromEntries(Object.entries(CONTACT).filter(([k, v]) => details[k] !== v));
-    if (Object.keys(wantDetails).length) {
+    if (part("details") && Object.keys(wantDetails).length) {
       act(`set the contact details: ${Object.entries(wantDetails).map(([k, v]) => `${k} ${v}`).join(", ")}`);
       if (apply) await call("Setting the contact details", `${e}/details`, { method: "PATCH", body: JSON.stringify(wantDetails) });
       changed = true;
     }
     const have = (await call("Reading the listings", `${e}/listings`).catch(() => ({}))).listings ?? [];
-    for (const { lang, language, listing: l } of listings) {
+    for (const { lang, language, listing: l } of part("listing") ? listings : []) {
       log(`\n${lang} → ${language}`);
       const now = have.find((x) => x.language === language);
       const want = { title: l.title, shortDescription: l.shortDescription, fullDescription: l.fullDescription };
@@ -153,7 +156,7 @@ export async function syncPlay({ client, listings, images, release, apply, log =
         for (const f of files) await upload(`Uploading ${f.name} (${language} ${type})`, `${e}/listings/${language}/${type}`, f.data);
       }
     }
-    if (release) {
+    if (part("release") && release) {
       const tracks = (await call("Reading the tracks", `${e}/tracks`)).tracks ?? [];
       const codes = (tracks.find((t) => t.track === "internal")?.releases ?? []).flatMap((r) => (r.versionCodes ?? []).map(Number));
       const code = release.versionCode ? Number(release.versionCode) : Math.max(...codes);
@@ -161,6 +164,7 @@ export async function syncPlay({ client, listings, images, release, apply, log =
       const staged = release.fraction > 0 && release.fraction < 1;
       const releaseNotes = listings.map(({ language, listing }) => ({ language, text: listing.releaseNotes }));
       const body = (status) => ({ track: "production", releases: [{ name: release.name ?? "1.0.0", versionCodes: [String(code)], status, ...(status === "inProgress" ? { userFraction: release.fraction } : {}), releaseNotes }] });
+      draftBody = body("draft");
       act(`put version code ${code} on production${staged ? ` for ${Math.round(release.fraction * 100)}% of people` : ""}`);
       changed = true;
       if (apply) {
@@ -174,7 +178,18 @@ export async function syncPlay({ client, listings, images, release, apply, log =
         }
       }
     }
-    if (apply && changed) await call("Committing the edit", `${e}:commit`, { method: "POST", body: "{}" });
+    if (apply && changed) {
+      try {
+        await call("Committing the edit", `${e}:commit`, { method: "POST", body: "{}" });
+      } catch (err) {
+        // Play says this only at the commit: an app it has never published takes a draft release, nothing else.
+        if (!draftBody || !/draft app/i.test(err.message)) throw err;
+        const again = await call("Opening an edit", "/edits", { method: "POST", body: "{}" });
+        await call("Putting the build on production as a draft", `/edits/${again.id}/tracks/production`, { method: "PUT", body: JSON.stringify(draftBody) });
+        await call("Committing the edit", `/edits/${again.id}:commit`, { method: "POST", body: "{}" });
+        act("Play only takes a draft release for an app that isn't published yet: it is on production as a draft, to send for review in Play Console (Publishing overview)");
+      }
+    }
   } finally {
     if (!apply || !changed) await call("Closing the edit", e, { method: "DELETE" }).catch(() => {});
   }

@@ -118,11 +118,15 @@ if (!account.ok) {
   console.log(`\nGoogle Play: nothing compared (${account.problem})`);
 } else {
   console.log(apply ? "\nApplying to Google Play." : "\nDry run against Google Play: nothing is written.");
-  try {
-    const did = await syncPlay({ client: await playClient(account.account), listings: play, images: playImages, release: playRelease && { ...playRelease, versionCode: PLAY_VERSION_CODE || undefined, name: VERSION }, apply, log: (l) => console.log(l) });
-    console.log(`\n${apply ? "Done" : "Dry run"}: ${did.length} Play ${apply ? "changes made" : "changes would be made"}.`);
-  } catch (e) {
-    failures.push(`Google Play: ${e.message}`);
+  // Each part in an edit of its own: Play refuses a whole edit for one change the account may not make.
+  const client = await playClient(account.account).catch((e) => (failures.push(`Google Play: ${e.message}`), null));
+  for (const only of client ? ["details", "listing", "release"] : []) {
+    try {
+      const did = await syncPlay({ client, listings: play, images: playImages, release: playRelease && { ...playRelease, versionCode: PLAY_VERSION_CODE || undefined, name: VERSION }, apply, only, log: (l) => console.log(l) });
+      console.log(`${apply ? "Done" : "Dry run"} (${only}): ${did.length} Play ${apply ? "changes made" : "changes would be made"}.`);
+    } catch (e) {
+      failures.push(`Google Play (${only}): ${e.message}`);
+    }
   }
 }
 if (failures.length) fail("Store listing", failures);

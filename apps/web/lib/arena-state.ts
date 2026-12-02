@@ -7,6 +7,7 @@ import {
   T,
   acceptBlocker,
   achievementsOf,
+  historyFor,
   avgRank,
   bonusesOnOffer,
   headToHead,
@@ -20,7 +21,7 @@ import {
   type PlayerRank,
   type World,
 } from "./arena-db";
-import type { AchievementKey, Seat } from "./ranks";
+import { achievementProgressFrom, type AchievementKey, type AchievementProgress, type Seat } from "./ranks";
 
 // One JSON snapshot of the Arena for a viewer (signed in or not). The page
 // renders it on the server, then polls /api/arena for fresh copies.
@@ -79,6 +80,8 @@ export type MeView = {
   incomingRequest: PlayerChip | null;
   outgoingRequest: PlayerChip | null;
   achievements: Partial<Record<AchievementKey, string>>;
+  /** Counted-up achievements: how far on (3 of 10 pairs). */
+  progress: Partial<Record<AchievementKey, AchievementProgress>>;
   after: AfterGame[];
 };
 export type ArenaState = {
@@ -276,6 +279,7 @@ async function meView(
     });
   }
 
+  const history = historyFor(world, id);
   return {
     id,
     name: p.name,
@@ -285,7 +289,8 @@ async function meView(
     pair: pair ? { ...pairView(pair.id, pair.players), record: pairRecord(world, pair.id) } : null,
     incomingRequest: incoming.rows[0] ? chip(incoming.rows[0].consumed_by) : null,
     outgoingRequest: outgoing.rows[0] ? chip(outgoing.rows[0].owner_id) : null,
-    achievements: achievementsOf(world, id, polishedAt),
+    achievements: achievementsOf(world, id, polishedAt, history),
+    progress: achievementProgressFrom(history),
     after,
   };
 }

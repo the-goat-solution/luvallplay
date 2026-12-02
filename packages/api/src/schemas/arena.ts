@@ -70,6 +70,8 @@ export const arenaMeSchema = z.object({
   outgoingRequest: playerChipSchema.nullable(),
   /** Achievement key → when it was earned. */
   achievements: z.record(z.string(), z.string()),
+  /** Achievement key → how far on, for the counted-up ones (3 of 10 pairs). Older servers send none. */
+  progress: z.record(z.string(), z.object({ have: z.number().int(), need: z.number().int() })).optional(),
   after: z.array(afterGameSchema),
 });
 export const arenaStateSchema = z.object({

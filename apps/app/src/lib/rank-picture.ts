@@ -24,11 +24,11 @@ export type RankPicture = {
   footer: string;
 };
 
-const W = 1080;
-const H = 1350;
+export const PICTURE_W = 1080;
+export const PICTURE_H = 1350;
 
 /** A CSS colour (a variable's value, color-mix(), oklab()) as one the canvas surely reads, or the fallback. */
-function resolveColor(css: string, fallback: string): string {
+export function resolveColor(css: string, fallback: string): string {
   const el = document.createElement("span");
   el.style.color = fallback;
   el.style.color = css;
@@ -47,7 +47,7 @@ function resolveColor(css: string, fallback: string): string {
   return `rgb(${r}, ${g}, ${b})`;
 }
 
-function themeColors() {
+export function themeColors() {
   return {
     deep: resolveColor("var(--stage-deep, var(--primary-strong))", "#0d1b2a"),
     base: resolveColor("var(--primary-strong)", "#16324f"),
@@ -58,17 +58,17 @@ function themeColors() {
   };
 }
 
-function displayFont(): string {
+export function displayFont(): string {
   const style = getComputedStyle(document.documentElement);
   const v = (style.getPropertyValue("--club-font-display") || style.getPropertyValue("--font-display")).trim();
   return v || "Georgia, serif";
 }
 
-function bodyFont(): string {
+export function bodyFont(): string {
   return getComputedStyle(document.body).fontFamily || "system-ui, sans-serif";
 }
 
-function loadImage(src: string): Promise<HTMLImageElement> {
+export function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.crossOrigin = "anonymous";
@@ -79,7 +79,7 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 }
 
 /** Their photo, asked for with CORS (the page's CSP lets images come from any https host; a fetch couldn't), or null. */
-async function avatar(url: string | null): Promise<CanvasImageSource | null> {
+export async function avatar(url: string | null): Promise<CanvasImageSource | null> {
   if (!url) return null;
   try {
     return await loadImage(url);
@@ -88,13 +88,13 @@ async function avatar(url: string | null): Promise<CanvasImageSource | null> {
   }
 }
 
-function svgImage(markup: string, color: string, px: number): Promise<HTMLImageElement> {
+export function svgImage(markup: string, color: string, px: number): Promise<HTMLImageElement> {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="${px}" height="${px}" color="${color}" style="color:${color}">${markup}</svg>`;
   return loadImage(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`);
 }
 
 /** Text no wider than `max`: made smaller down to `min` px, then cut with an ellipsis. */
-function fitText(ctx: CanvasRenderingContext2D, text: string, font: (px: number) => string, start: number, min: number, max: number): number {
+export function fitText(ctx: CanvasRenderingContext2D, text: string, font: (px: number) => string, start: number, min: number, max: number): number {
   let px = start;
   ctx.font = font(px);
   while (px > min && ctx.measureText(text).width > max) {
@@ -104,14 +104,14 @@ function fitText(ctx: CanvasRenderingContext2D, text: string, font: (px: number)
   return px;
 }
 
-function ellipsis(ctx: CanvasRenderingContext2D, text: string, max: number): string {
+export function ellipsis(ctx: CanvasRenderingContext2D, text: string, max: number): string {
   if (ctx.measureText(text).width <= max) return text;
   let t = text;
   while (t.length > 1 && ctx.measureText(`${t}…`).width > max) t = t.slice(0, -1);
   return `${t}…`;
 }
 
-function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+export function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath();
   ctx.moveTo(x + r, y);
   ctx.arcTo(x + w, y, x + w, y + h, r);
@@ -123,59 +123,59 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 
 export async function drawRankPicture(p: RankPicture): Promise<Blob> {
   const canvas = document.createElement("canvas");
-  canvas.width = W;
-  canvas.height = H;
+  canvas.width = PICTURE_W;
+  canvas.height = PICTURE_H;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("no_canvas");
   await document.fonts?.ready.catch(() => undefined);
   const c = themeColors();
   const display = displayFont();
   const body = bodyFont();
-  const cx = W / 2;
+  const cx = PICTURE_W / 2;
 
   // The ground: the club's deep colour, a glow behind the rank, a court drawn in lines.
-  const ground = ctx.createLinearGradient(0, 0, 0, H);
+  const ground = ctx.createLinearGradient(0, 0, 0, PICTURE_H);
   ground.addColorStop(0, c.base);
   ground.addColorStop(1, c.deep);
   ctx.fillStyle = ground;
-  ctx.fillRect(0, 0, W, H);
+  ctx.fillRect(0, 0, PICTURE_W, PICTURE_H);
   const glow = ctx.createRadialGradient(cx, 400, 40, cx, 400, 560);
   glow.addColorStop(0, c.accent);
   glow.addColorStop(1, c.deep);
   ctx.globalAlpha = 0.45;
   ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, W, H);
+  ctx.fillRect(0, 0, PICTURE_W, PICTURE_H);
   ctx.globalAlpha = 1;
   ctx.save();
   ctx.globalAlpha = 0.09;
   ctx.strokeStyle = c.ink;
   ctx.lineWidth = 4;
-  ctx.strokeRect(90, 70, W - 180, H - 140);
+  ctx.strokeRect(90, 70, PICTURE_W - 180, PICTURE_H - 140);
   ctx.beginPath();
-  ctx.moveTo(90, H / 2);
-  ctx.lineTo(W - 90, H / 2);
+  ctx.moveTo(90, PICTURE_H / 2);
+  ctx.lineTo(PICTURE_W - 90, PICTURE_H / 2);
   ctx.moveTo(cx, 70);
-  ctx.lineTo(cx, H - 70);
+  ctx.lineTo(cx, PICTURE_H - 70);
   ctx.moveTo(90, 290);
-  ctx.lineTo(W - 90, 290);
-  ctx.moveTo(90, H - 290);
-  ctx.lineTo(W - 90, H - 290);
+  ctx.lineTo(PICTURE_W - 90, 290);
+  ctx.moveTo(90, PICTURE_H - 290);
+  ctx.lineTo(PICTURE_W - 90, PICTURE_H - 290);
   ctx.stroke();
   ctx.restore();
   // A frame in the accent colour.
   ctx.strokeStyle = c.accent;
   ctx.lineWidth = 6;
-  roundRect(ctx, 36, 36, W - 72, H - 72, 48);
+  roundRect(ctx, 36, 36, PICTURE_W - 72, PICTURE_H - 72, 48);
   ctx.stroke();
 
   // The club's name at the top.
   ctx.fillStyle = c.ink;
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
-  const clubPx = fitText(ctx, p.club.toUpperCase(), (px) => `700 ${px}px ${display}`, 40, 24, W - 220);
+  const clubPx = fitText(ctx, p.club.toUpperCase(), (px) => `700 ${px}px ${display}`, 40, 24, PICTURE_W - 220);
   ctx.font = `700 ${clubPx}px ${display}`;
   ctx.globalAlpha = 0.85;
-  ctx.fillText(ellipsis(ctx, p.club.toUpperCase(), W - 220), cx, 140);
+  ctx.fillText(ellipsis(ctx, p.club.toUpperCase(), PICTURE_W - 220), cx, 140);
   ctx.globalAlpha = 1;
 
   // The rank's drawing, and the person's photo on its shoulder.
@@ -211,12 +211,12 @@ export async function drawRankPicture(p: RankPicture): Promise<Blob> {
 
   // The name, the rank, the seat's sticker.
   ctx.fillStyle = c.ink;
-  const namePx = fitText(ctx, p.name, (px) => `700 ${px}px ${display}`, 104, 56, W - 200);
+  const namePx = fitText(ctx, p.name, (px) => `700 ${px}px ${display}`, 104, 56, PICTURE_W - 200);
   ctx.font = `700 ${namePx}px ${display}`;
-  ctx.fillText(ellipsis(ctx, p.name, W - 200), cx, 610);
+  ctx.fillText(ellipsis(ctx, p.name, PICTURE_W - 200), cx, 610);
   ctx.font = `600 52px ${body}`;
   ctx.fillStyle = c.accent;
-  ctx.fillText(ellipsis(ctx, p.rank, W - 200), cx, 682);
+  ctx.fillText(ellipsis(ctx, p.rank, PICTURE_W - 200), cx, 682);
   let y = 712;
   if (p.seat) {
     ctx.font = `italic 800 44px ${body}`;
@@ -241,7 +241,7 @@ export async function drawRankPicture(p: RankPicture): Promise<Blob> {
   // The numbers, side by side on glass tiles.
   const stats = p.stats.slice(0, 2);
   const gap = 32;
-  const tileW = (W - 200 - gap * (stats.length - 1)) / Math.max(1, stats.length);
+  const tileW = (PICTURE_W - 200 - gap * (stats.length - 1)) / Math.max(1, stats.length);
   stats.forEach((s, i) => {
     const x = 100 + i * (tileW + gap);
     ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
@@ -291,7 +291,7 @@ export async function drawRankPicture(p: RankPicture): Promise<Blob> {
   ctx.fillStyle = c.ink;
   ctx.globalAlpha = 0.7;
   ctx.font = `600 30px ${body}`;
-  ctx.fillText(ellipsis(ctx, p.footer, W - 200), cx, H - 78);
+  ctx.fillText(ellipsis(ctx, p.footer, PICTURE_W - 200), cx, PICTURE_H - 78);
   ctx.globalAlpha = 1;
 
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("no_picture"))), "image/jpeg", 0.92));

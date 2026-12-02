@@ -5848,3 +5848,238 @@ describe("APP · one club, the production switch", () => {
     }
   });
 });
+
+// ---------------------------------------------------------------------------
+// Achievements: a badge opens to its story (what it is, how it's earned, the
+// day, how far on), and an earned one is shared as a 1080 × 1350 JPEG, to the
+// club feed or to other apps (a download where the browser can't share files).
+// ---------------------------------------------------------------------------
+
+describe("APP · achievements", () => {
+  const SHOTS = path.resolve(APP_DIR, "..", "..", ".scratch");
+  const call = async (method, p, token, body) => {
+    const r = await fetch(`${api}${p}`, { method, headers: { Authorization: `Bearer ${token}`, ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    return { status: r.status, json: await r.json().catch(() => ({})) };
+  };
+  /** The Player tab with these badges earned and this progress (the person has none of their own in the test club). */
+  const withBadges = async (context) => {
+    await context.route(`${api}/clubs/three-wolves/arena`, async (route) => {
+      if (route.request().method() !== "GET") return route.fallback();
+      const response = await route.fetch();
+      const json = await response.json();
+      if (json.me) {
+        json.me.achievements = { "first-blood": "2026-11-02" };
+        json.me.progress = { "hot-streak": { have: 3, need: 5 }, "social-wolf": { have: 4, need: 10 } };
+      }
+      return route.fulfill({ response, json });
+    });
+  };
+  /** The shared picture as the sheet shows it (the page's CSP keeps it from reading a blob's bytes: the download below does). */
+  const pictureOf = (page) => page.evaluate(() => {
+    const img = document.querySelector(".ach-share .share-rank-preview img");
+    return { blob: img.src.startsWith("blob:"), width: img.naturalWidth, height: img.naturalHeight };
+  });
+  /** A JPEG's size, read from its first start-of-frame marker; null when the bytes aren't a JPEG. */
+  const jpegSize = (bytes) => {
+    if (bytes[0] !== 0xff || bytes[1] !== 0xd8) return null;
+    for (let i = 2; i < bytes.length - 9; ) {
+      if (bytes[i] !== 0xff) return null;
+      const marker = bytes[i + 1];
+      if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) return { height: (bytes[i + 5] << 8) | bytes[i + 6], width: (bytes[i + 7] << 8) | bytes[i + 8] };
+      i += 2 + ((bytes[i + 2] << 8) | bytes[i + 3]);
+    }
+    return null;
+  };
+
+  test("ACH1 · a badge opens: locked says how far on, earned says the day; Escape closes it and focus returns to the badge", async () => {
+    const { context } = await signedIn(PEOPLE.member.email);
+    await withBadges(context);
+    const page = await context.newPage();
+    const problems = watch(page);
+    try {
+      await page.goto(`${APP}/player`);
+      await page.waitForSelector('[data-screen="nav_player"][data-state="ready"]');
+      const tile = page.getByRole("button", { name: /Hot Streak/ });
+      await tile.click();
+      const sheet = page.getByRole("dialog", { name: "Hot Streak" });
+      await sheet.waitFor();
+      await sheet.getByText("Not yet earned").waitFor();
+      await sheet.getByText("Five challenge wins in a row", { exact: false }).first().waitFor();
+      await sheet.getByText("3 of 5 wins in a row").waitFor();
+      assert.equal(await sheet.locator("progress").getAttribute("value"), "3");
+      assert.equal(await sheet.getByRole("button", { name: "Share" }).count(), 0, "nothing to share until it's earned");
+      await page.keyboard.press("Escape");
+      await sheet.waitFor({ state: "detached" });
+      assert.equal(await page.evaluate(() => document.activeElement?.textContent?.includes("Hot Streak")), true, "focus is back on the badge");
+
+      await page.getByRole("button", { name: /First Blood/ }).click();
+      const earned = page.getByRole("dialog", { name: "First Blood" });
+      await earned.getByText("Earned on 2 Nov 2026").waitFor();
+      await earned.getByText("Win your first challenge").waitFor();
+      assert.equal(await earned.locator("progress").count(), 0);
+      await earned.getByRole("button", { name: "Share" }).waitFor();
+      await earned.getByRole("button", { name: "Close" }).last().click();
+      await earned.waitFor({ state: "detached" });
+      assert.deepEqual(problems, []);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("ACH2 · Share on an earned badge, Social on and joined: the picture is a 1080 × 1350 JPEG; Post to the club feed sends it with the caption the person edited", async () => {
+    const { context, token } = await signedIn(PEOPLE.member.email);
+    await withBadges(context);
+    const now = (await call("GET", "/social/me", token)).json;
+    if (!now.profile || !now.rulesCurrent) assert.equal((await call("POST", "/social/me", token, { displayName: "Mia M", visibility: "club", adultConfirmed: true, rulesVersion: now.rulesVersion })).status, 200);
+    const clubId = (await call("GET", "/social/me", token)).json.clubs[0].id;
+    // The photo store is stood in for (as in the photos journey): the handshake and the store's upload API.
+    const cors = { ...CORS, "access-control-allow-methods": "GET, POST, DELETE, OPTIONS" };
+    const stored = [];
+    // No photo store is connected in this environment: its handshake and the store itself are stood in for, and Social says uploads are on.
+    await context.route(`${api}/social/me`, async (route) => {
+      if (route.request().method() !== "GET") return route.fallback();
+      const response = await route.fetch();
+      return route.fulfill({ response, json: { ...(await response.json()), photoUpload: "token" } });
+    });
+    // Registering is stood in for too (the image check needs the store): a photo row that is waiting for a moderator.
+    const miaId = (await db.query(`SELECT id FROM players WHERE email = $1`, [PEOPLE.member.email])).rows[0].id;
+    let registered = 0;
+    await context.route(`${api}/social/clubs/${clubId}/photos`, async (route) => {
+      const r = route.request();
+      if (r.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+      const { url, width, height, bytes } = r.postDataJSON();
+      registered = (await db.query(`INSERT INTO player_photos (tenant_id, player_id, purpose, status, original_url, display_url, thumb_url, width, height, bytes) VALUES (1, $1, 'social', 'needs_review', $2, $2, $2, $3, $4, $5) RETURNING id`, [miaId, url, width, height, bytes])).rows[0].id;
+      return route.fulfill({ status: 200, headers: { ...cors, "content-type": "application/json" }, body: JSON.stringify({ ok: true, id: registered, status: "needs_review" }) });
+    });
+    await context.route(`${api}/social/clubs/${clubId}/photos/upload`, async (route) => {
+      if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+      return route.fulfill({ status: 200, headers: { ...cors, "content-type": "application/json" }, body: JSON.stringify({ type: "blob.generate-client-token", clientToken: "vercel_blob_client_e2estore_dGVzdA" }) });
+    });
+    await context.route("https://vercel.com/api/blob/**", async (route) => {
+      const r = route.request();
+      const open = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "PUT, POST, OPTIONS", "access-control-expose-headers": "*" };
+      if (r.method() === "OPTIONS") return route.fulfill({ status: 204, headers: open });
+      const pathname = new URL(r.url()).searchParams.get("pathname");
+      stored.push(pathname);
+      const url = `https://e2estore.public.blob.vercel-storage.com/${pathname}`;
+      return route.fulfill({ status: 200, headers: { ...open, "content-type": "application/json" }, body: JSON.stringify({ url, downloadUrl: `${url}?download=1`, pathname, contentType: "image/webp", contentDisposition: "inline" }) });
+    });
+    const page = await context.newPage();
+    const problems = watch(page);
+    const caption = `Unlocked First Blood 🏸 (${Date.now().toString(36)})`;
+    try {
+      await page.goto(`${APP}/player`);
+      await page.waitForSelector('[data-screen="nav_player"][data-state="ready"]');
+      await page.getByRole("button", { name: /First Blood/ }).click();
+      const sheet = page.getByRole("dialog", { name: "First Blood" });
+      await sheet.getByRole("button", { name: "Share" }).click();
+      const share = page.getByRole("dialog", { name: "Share this achievement" });
+      await share.locator(".share-rank-preview img").waitFor();
+      const pic = await pictureOf(page);
+      assert.deepEqual(pic, { blob: true, width: 1080, height: 1350 });
+      await share.getByRole("img", { name: /^The card for First Blood, earned by .* on 2 Nov 2026\.$/ }).waitFor();
+      const box = share.getByLabel("Caption");
+      assert.equal(await box.inputValue(), "Unlocked First Blood 🏸", "the caption starts filled in");
+      await share.getByRole("button", { name: /^(Share image…|Download image)$/ }).waitFor();
+      await box.fill(caption);
+      await share.getByRole("button", { name: "Post to the club feed" }).click();
+      await share.getByRole("status").getByText(/^(Posted to your club feed\.|Sent\. A moderator looks at the picture before it shows\.)$/).waitFor({ timeout: 15000 });
+      const row = (await db.query(`SELECT kind, photo_id, state FROM social_posts WHERE body = $1`, [caption])).rows[0];
+      assert.equal(row?.kind, "photo");
+      assert.equal(Number(row.photo_id), registered, "the picture is the post's photo");
+      assert.equal(row.state, "held", "waiting for a moderator, and the sheet said so");
+      await share.getByRole("status").getByText("Sent. A moderator looks at the picture before it shows.").waitFor();
+      assert.ok(stored.some((p) => p.startsWith("social-photos/")), "uploaded into the person's social folder");
+      assert.deepEqual(problems.filter((p) => !/Failed to load resource/i.test(p)), []);
+    } finally {
+      await db.query(`DELETE FROM social_posts WHERE body = $1`, [caption]);
+      if (registered) await db.query(`DELETE FROM player_photos WHERE id = $1`, [registered]);
+      await context.close();
+    }
+  });
+
+  test("ACH3 · Social off for the club: no Post to the club feed; a browser that can't share files downloads the JPEG; in Vietnamese; at 320 wide nothing scrolls sideways", async () => {
+    const { context } = await signedIn(PEOPLE.member.email, { viewport: { width: 320, height: 640 } });
+    await withBadges(context);
+    await context.addInitScript(() => {
+      localStorage.setItem("lp.lang", "vi");
+      Object.defineProperty(navigator, "share", { value: undefined, configurable: true });
+      Object.defineProperty(navigator, "canShare", { value: undefined, configurable: true });
+    });
+    await db.query(`UPDATE tenant_modules SET enabled = FALSE WHERE tenant_id = 1 AND module_id = 'social'`);
+    try {
+      const page = await context.newPage();
+      const problems = watch(page);
+      await page.goto(`${APP}/player`);
+      await page.waitForSelector('[data-screen="nav_player"][data-state="ready"]');
+      await page.getByRole("button", { name: /Trận Đầu/ }).click();
+      const sheet = page.getByRole("dialog", { name: "Trận Đầu" });
+      await sheet.getByText(/^Đạt ngày .*2026$/).waitFor();
+      await sheet.getByText("Thắng thách đấu đầu tiên").first().waitFor();
+      assert.equal(await sideways(page), 0);
+      await sheet.getByRole("button", { name: "Chia sẻ" }).click();
+      const share = page.getByRole("dialog", { name: "Chia sẻ thành tích này" });
+      await share.locator(".share-rank-preview img").waitFor();
+      assert.equal(await share.getByRole("button", { name: "Đăng lên bảng tin câu lạc bộ" }).count(), 0, "Social is off: no feed to post to");
+      assert.equal(await share.getByLabel("Chú thích").count(), 0);
+      assert.deepEqual(await pictureOf(page), { blob: true, width: 1080, height: 1350 });
+      assert.equal(await sideways(page), 0);
+      const [download] = await Promise.all([page.waitForEvent("download"), share.getByRole("button", { name: "Tải ảnh xuống" }).click()]);
+      assert.match(download.suggestedFilename(), /^tran-dau-achievement\.jpg$/);
+      const { readFile } = await import("node:fs/promises");
+      const bytes = await readFile(await download.path());
+      assert.deepEqual(jpegSize(bytes), { width: 1080, height: 1350 }, "the download is a 1080 × 1350 JPEG");
+      // Back to the badge, then Escape closes.
+      await share.getByRole("button", { name: "Quay lại huy hiệu" }).click();
+      await sheet.getByRole("heading", { name: "Trận Đầu" }).waitFor();
+      await page.keyboard.press("Escape");
+      await sheet.waitFor({ state: "detached" });
+      assert.deepEqual(problems, []);
+    } finally {
+      await db.query(`UPDATE tenant_modules SET enabled = TRUE WHERE tenant_id = 1 AND module_id = 'social'`);
+      await context.close();
+    }
+  });
+
+  // Pictures for the pull request (E2E_SHOTS=1): the sheet locked, earned and sharing, light and dark, at 393 × 852; and the card itself.
+  test("ACH4 · screenshots of the sheet and the card", { skip: !process.env.E2E_SHOTS }, async () => {
+    const { mkdir, writeFile } = await import("node:fs/promises");
+    await mkdir(SHOTS, { recursive: true });
+    for (const colorScheme of ["light", "dark"]) {
+      const { context } = await signedIn(PEOPLE.member.email, { viewport: { width: 393, height: 852 }, colorScheme, deviceScaleFactor: 2 });
+      await withBadges(context);
+      await context.addInitScript(() => {
+        Object.defineProperty(navigator, "share", { value: undefined, configurable: true });
+        Object.defineProperty(navigator, "canShare", { value: undefined, configurable: true });
+      });
+      const page = await context.newPage();
+      try {
+        await page.goto(`${APP}/player`);
+        await page.waitForSelector('[data-screen="nav_player"][data-state="ready"]');
+        await page.getByRole("heading", { name: "Achievements" }).scrollIntoViewIfNeeded();
+        await page.screenshot({ path: `${SHOTS}/achievements-grid-${colorScheme}.png` });
+        await page.getByRole("button", { name: /Hot Streak/ }).click();
+        await page.getByRole("dialog", { name: "Hot Streak" }).getByText("3 of 5 wins in a row").waitFor();
+        await page.waitForTimeout(500);
+        await page.screenshot({ path: `${SHOTS}/achievement-sheet-locked-${colorScheme}.png` });
+        await page.keyboard.press("Escape");
+        await page.getByRole("button", { name: /First Blood/ }).click();
+        const sheet = page.getByRole("dialog", { name: "First Blood" });
+        await sheet.getByText("Earned on 2 Nov 2026").waitFor();
+        await page.waitForTimeout(500);
+        await page.screenshot({ path: `${SHOTS}/achievement-sheet-earned-${colorScheme}.png` });
+        await sheet.getByRole("button", { name: "Share" }).click();
+        const share = page.getByRole("dialog", { name: "Share this achievement" });
+        await share.locator(".share-rank-preview img").waitFor();
+        await page.waitForTimeout(500);
+        await page.screenshot({ path: `${SHOTS}/achievement-share-${colorScheme}.png` });
+        if (colorScheme === "light") {
+          const [download] = await Promise.all([page.waitForEvent("download"), share.getByRole("button", { name: "Download image" }).click()]);
+          await writeFile(`${SHOTS}/achievement-card.jpg`, await (await import("node:fs/promises")).readFile(await download.path()));
+        }
+      } finally {
+        await context.close();
+      }
+    }
+  });
+});

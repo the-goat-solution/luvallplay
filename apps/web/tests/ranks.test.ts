@@ -7,6 +7,7 @@ import {
   TOP_INDEX,
   WOODEN_INDEX,
   achievementsFrom,
+  achievementProgressFrom,
   assignSeats,
   crownStillHeld,
   indexForWp,
@@ -203,4 +204,26 @@ test("caps: revenge is allowed, the same four can't trade wins without end", () 
 
 test("caps: there is no per-player daily limit any more", () => {
   assert.deepEqual(Object.keys(CAPS).sort(), ["sameFourPer30Days", "sameFourPerDay"]);
+});
+
+test("achievement progress: counted-up badges say how far on, and stop short of the goal", () => {
+  const g = (i: number, won: boolean, extra: Partial<{ partner: number; opp: string; retired: boolean }> = {}) => ({
+    challengeId: i,
+    date: `2027-02-${String(i).padStart(2, "0")}`,
+    won,
+    retired: extra.retired ?? false,
+    own: 21,
+    other: 10,
+    partnerId: extra.partner ?? 2,
+    opponentPairKey: extra.opp ?? `o${i}`,
+    giantKiller: false,
+    crownBounty: false,
+  });
+  const p = achievementProgressFrom([g(1, true), g(2, false), g(3, true), g(4, true, { opp: "o3" }), g(5, true, { retired: true }), g(6, true, { partner: 9 })]);
+  assert.deepEqual(p["hot-streak"], { have: 3, need: 5 }, "wins since the last loss; a retired game counts for nothing");
+  assert.deepEqual(p["social-wolf"], { have: 4, need: 10 }, "different pairs met");
+  assert.deepEqual(p["loyal-partner"], { have: 4, need: 20 }, "games with the most frequent partner");
+  assert.deepEqual(achievementProgressFrom([]), { "social-wolf": { have: 0, need: 10 }, "loyal-partner": { have: 0, need: 20 }, "hot-streak": { have: 0, need: 5 } });
+  const long = Array.from({ length: 8 }, (_, i) => g(i + 1, true));
+  assert.equal(achievementProgressFrom(long)["hot-streak"]?.have, 4, "at the goal it is earned, so the bar never reads full");
 });

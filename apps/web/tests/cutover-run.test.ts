@@ -308,6 +308,25 @@ describe("the cutover job, against Postgres", { skip: !BASE_URL && !REQUIRE_DB ?
     assert.deepEqual((await state.readCutoverState(c, "three-wolves")).pagesMove, { date: "2027-01-05", announcedOn: "2027-01-02" });
   });
 
+  test("a second run the same day (a cron delivered twice) sends only what is left of the day's batch", async () => {
+    await c.query(`DELETE FROM club_members`);
+    for (let i = 0; i < 5; i++) await member();
+    const first: Sent[] = [];
+    await run.runCutover(deps({ batch: 2 }, first));
+    assert.equal(first.length, 2);
+    const twice: Sent[] = [];
+    const r = await run.runCutover(deps({ batch: 2, now: LATER_SAME_DAY }, twice));
+    assert.ok(r.ran);
+    assert.equal(twice.length, 0, "the day's 2 are spent");
+    assert.equal(await run.cutoverEmailsSentToday(c, "three-wolves", TZ, LATER_SAME_DAY), 2);
+    const bigger: Sent[] = [];
+    await run.runCutover(deps({ batch: 3, now: new Date(LATER_SAME_DAY.getTime() + 11 * 60_000) }, bigger));
+    assert.equal(bigger.length, 1, "a larger batch set later the same day tops up to it");
+    const tomorrow: Sent[] = [];
+    await run.runCutover(deps({ batch: 2, now: new Date("2026-12-17T19:45:00Z") }, tomorrow));
+    assert.equal(tomorrow.length, 2);
+  });
+
   test("one run at a time: a second run while the first holds the lease does nothing", async () => {
     assert.equal(await state.takeCutoverLease(c, "three-wolves", THU_17_DEC), true);
     const r = await run.runCutover(deps());

@@ -104,15 +104,34 @@ export async function listCutoverRecipients(db: Db, clubSlug: string, kind: Cuto
   return rows.map((r) => ({ id: Number(r.id), email: String(r.email), firstName: String(r.first_name ?? ""), lang: r.lang === "vi" ? "vi" : "en" }));
 }
 
-/** Claims one member's email before sending it: true when no record exists yet. The run's lease keeps other runs out meanwhile. */
-async function claimEmail(db: Db, playerId: number, detail: string): Promise<boolean> {
+/**
+ * Claims one member's email before sending it: true when no record exists yet.
+ * The run's lease keeps other runs out meanwhile. The record carries the run's
+ * time, which is what "sent today" counts.
+ */
+async function claimEmail(db: Db, playerId: number, detail: string, now: Date): Promise<boolean> {
   const res = await db.query(
-    `INSERT INTO player_events (player_id, event, detail)
-     SELECT $1, '${CUTOVER_EMAIL_EVENT}', $2
+    `INSERT INTO player_events (player_id, event, detail, created_at)
+     SELECT $1, '${CUTOVER_EMAIL_EVENT}', $2, $3::timestamptz
      WHERE NOT EXISTS (SELECT 1 FROM player_events WHERE player_id = $1 AND event = '${CUTOVER_EMAIL_EVENT}' AND detail = $2);`,
-    [playerId, detail],
+    [playerId, detail, now.toISOString()],
   );
   return (res.rowCount ?? 0) > 0;
+}
+
+/**
+ * Member emails of this club's cutover already sent on the club's day of `now`:
+ * a second run the same day (a cron delivered twice, a call by hand) sends only
+ * what is left of the day's batch.
+ */
+export async function cutoverEmailsSentToday(db: Db, clubSlug: string, timeZone: string, now: Date): Promise<number> {
+  const { rows } = await db.query(
+    `SELECT count(*)::int AS n FROM player_events
+     WHERE event = '${CUTOVER_EMAIL_EVENT}' AND detail LIKE $1
+       AND (created_at AT TIME ZONE $2)::date = ($3::timestamptz AT TIME ZONE $2)::date;`,
+    [`${clubSlug}:%`, timeZone, now.toISOString()],
+  );
+  return Number(rows[0]?.n ?? 0);
 }
 
 async function releaseEmail(db: Db, playerId: number, detail: string): Promise<void> {
@@ -235,7 +254,8 @@ export async function runCutover(deps: RunDeps): Promise<RunResult> {
         .catch((err) => log(`admin email failed: ${(err as Error)?.message ?? err}`));
     }
 
-    let budget = Math.max(0, deps.batch);
+    // The day's batch, less what an earlier run sent today.
+    let budget = Math.max(0, deps.batch - (decision.send.length ? await cutoverEmailsSentToday(db, clubSlug, deps.timeZone, now) : 0));
     let failedAny = false;
     for (const kind of decision.send) {
       if (budget <= 0) break;
@@ -250,7 +270,7 @@ export async function runCutover(deps: RunDeps): Promise<RunResult> {
           continue;
         }
         try {
-          if (!(await claimEmail(db, r.id, detail))) continue;
+          if (!(await claimEmail(db, r.id, detail, now))) continue;
           await deps.sendMember(r, kind, date);
           emails[kind].sent++;
         } catch (err) {

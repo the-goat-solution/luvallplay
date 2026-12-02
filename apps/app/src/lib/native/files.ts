@@ -90,3 +90,13 @@ export async function shareImage(name: string, blob: Blob, native: FilePlugins |
   a.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
+
+/** Whether "Share image…" reaches a share sheet here (the store app, or a browser that can share files); if not, it is a download. */
+export function canShareImage(native: FilePlugins | undefined = plugins(), web: WebShare = globalThis.navigator as WebShare): boolean {
+  if (native) return true;
+  try {
+    return !!web?.share && !!web.canShare?.({ files: [new File([""], "x.jpg", { type: "image/jpeg" })] });
+  } catch {
+    return false;
+  }
+}

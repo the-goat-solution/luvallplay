@@ -1,9 +1,9 @@
 // The Player tab's rank: points, league step, how far to the next rank, the
 // split by source, the kit bag and achievements; then the whole ladder. With
 // the ladder's own pictures, as on the website.
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { AchievementIcon, RankIcon } from "../../components/RankIcon.tsx";
-import { ACHIEVEMENTS, ITEMS, LADDER, LEAGUES, nextRank } from "@luvallplay/core/ranks";
+import { ACHIEVEMENTS, ITEMS, LADDER, LEAGUES, nextRank, type AchievementKey } from "@luvallplay/core/ranks";
 import type { ArenaState } from "../arena/data.ts";
 import { useArenaT } from "../arena/words.ts";
 import { InfoTip } from "../../components/InfoTip.tsx";
@@ -11,6 +11,8 @@ import { useCurrentClub, useSession, useT } from "../../hooks.tsx";
 import { Dialog } from "../../components/Dialog.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { LazyShareRank } from "../leaderboard/LazyShareRank.tsx";
+
+const AchievementSheet = lazy(() => import("./AchievementSheet.tsx").then((m) => ({ default: m.AchievementSheet })));
 
 type Me = NonNullable<ArenaState["me"]>;
 
@@ -23,6 +25,7 @@ export function RankCard({ me, locale }: { me: Me; locale: string }) {
   const kit = LADDER.slice(0, Math.min(LADDER.length, r.earned + 4));
   const [picked, setPicked] = useState<number | null>(null);
   const [sharing, setSharing] = useState(false);
+  const [opened, setOpened] = useState<AchievementKey | null>(null);
   const myId = useSession().data?.player.id ?? null;
   return (
     <>
@@ -85,16 +88,23 @@ export function RankCard({ me, locale }: { me: Me; locale: string }) {
             const when = me.achievements[a.key];
             return (
               <li key={a.key} className={when ? "earned" : "locked"}>
-                <AchievementIcon kind={a.key} px={52} />
-                <strong>{a[lang]}</strong>
-                <span className="muted small">
-                  {when ? new Date(`${when}T00:00:00Z`).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : a.how[lang]}
-                </span>
+                <button type="button" className="ach-tile" aria-haspopup="dialog" onClick={() => setOpened(a.key)}>
+                  <AchievementIcon kind={a.key} px={52} />
+                  <strong>{a[lang]}</strong>
+                  <span className="muted small">
+                    {when ? new Date(`${when}T00:00:00Z`).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : a.how[lang]}
+                  </span>
+                </button>
               </li>
             );
           })}
         </ul>
       </section>
+      {opened && (
+        <Suspense fallback={null}>
+          <AchievementSheet kind={opened} earned={me.achievements[opened]} progress={me.progress} player={me.name} locale={locale} onClose={() => setOpened(null)} />
+        </Suspense>
+      )}
     </>
   );
 }

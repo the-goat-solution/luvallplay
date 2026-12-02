@@ -1,6 +1,19 @@
-# Launch checklist: what the owner does (1 Dec 2026)
+# Launch checklist: what the owner does (updated 2 Dec 2026)
 
-Everything Claude could do is done and pushed to `claude/pensive-dirac-j0r4ll`. What is left needs your accounts, your keys or your signature. Do the parts in order; inside a part, the order doesn't matter unless it says so.
+**Where things stand (2 Dec, after the pre-release sweep).** Parts A and B below are done except where a line says otherwise: the launch work is on `main`, production's database is at `0038`, Social is on for Three Wolves, the review sign-in and Sign in with Apple are set, and signed builds are on TestFlight and on Play's internal track. The apps' privacy policy and terms are published (owner's approval, 2 Dec). What is left for you is **only what no API can do**:
+
+| # | Where | What | From |
+|---|---|---|---|
+| 1 | App Store Connect → the app → **App Privacy** | Answer the privacy questions and press Publish | `docs/store/app-privacy-apple.md` |
+| 2 | Play Console → App content → **Data safety** | Fill in and save | `docs/store/data-safety.md` |
+| 3 | Play Console → App content → **Content rating**, **Target audience**, **Ads**, **Child safety standards** | Fill in and save | `docs/store/content-rating.md` |
+| 4 | Play Console → App content → **App access** | The review address and its fixed code (as you typed them in App Store Connect) | the password manager |
+| 5 | Play Console → Store settings → **Privacy policy** | `https://luvallplay.com/en/privacy` | |
+| 6 | Vercel → the web project → Production | `GOOGLE_VISION_ENABLED` = `1` if it isn't set (without it every Community photo waits for a moderator), and `PLATFORM_MODERATOR_EMAILS` holds every person who should get reports. Then **Admin → Setup check**: "Moderators' emails" must be green | |
+
+Everything else Claude does with the **Store listing** workflow (`docs/store/README.md`): both stores' listing text and pictures, Apple's categories, age rating answers, review notes and build, and, when you say go, **sending to App Review** (`submit_ios`) and the **Play production release** (`play_release`). Each store refuses a submission until its forms above are done, and the run says which.
+
+Still to do later, not blocking: nightly backups (B1 below), `HOUSEKEEPING_APPLY`, counsel's review of the legal texts in January.
 
 Rules for every step:
 - **Secrets never go in chat, a ticket or the repository.** Paste them only into the Vercel, GitHub, Apple, Google or Neon field named, and keep a copy in the password manager.
@@ -8,6 +21,8 @@ Rules for every step:
 - "The web project" below means the Vercel project that serves `www.threewolvesbadminton.org` (site, admin and API). `luvallplay-app` is the players' app, `luvallplay-site` is luvallplay.com.
 
 ---
+
+> The parts below are the record of the launch steps as they were written on 1 Dec. Where they disagree with the table above, the table wins: A6 is done (production is at `0038`), A8 is done, B6 is done, the App Store app's primary language is English (Australia), and C2's App Store rows and screenshots are the workflow's.
 
 ## Part A: before merging (this week)
 

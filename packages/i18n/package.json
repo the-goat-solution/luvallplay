@@ -20,7 +20,8 @@
     "./signin-apple": "./src/signin-apple.ts",
     "./app-en": "./src/app-en.ts",
     "./app-vi": "./src/app-vi.ts",
-    "./format": "./src/format.ts"
+    "./format": "./src/format.ts",
+    "./onboarding": "./src/onboarding.ts"
   },
   "dependencies": {
     "@luvallplay/core": "workspace:*"

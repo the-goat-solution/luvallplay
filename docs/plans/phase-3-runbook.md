@@ -600,6 +600,18 @@ Production must be at `0030` first (13.4a).
 
 The `five-foxes-test` copy ran these migrations under their old numbers (`0028`–`0032`); rebuild it from production rather than migrating it.
 
+### 13.4c Migration 0036 (new clubs, lane O)
+
+`0036_club_onboardings` adds the platform table `club_onboardings` (the new-club wizard's saved answers; empty) and ten indexes on `lower(trim(email))`, one on each email-linked table (attendance, bookings, casual_play_profiles, day_requests, donations, jersey_registrations, memberships, player_absences, session_fill_ins, waitlist), which the account-linking trigger uses at every sign-up and import. No row changes. Production must be at `0035` first (13.4b, done 2 Dec).
+
+**It runs outside a transaction** (its first line is `-- migrate: no-transaction`): `migrate.mjs` sends it statement by statement, because `CREATE INDEX CONCURRENTLY` cannot run in a transaction, so the tables keep taking writes while the indexes build. It sets its own `lock_timeout` (60 s: a concurrent build waits for older transactions, but never blocks reads or writes) and `statement_timeout` (15 min) for its session and resets them at the end, and every statement is `IF NOT EXISTS`. `migrate.mjs` refuses it on a pooled (`-pooler`) connection: the workflow uses production's direct connection string. Because it is not one transaction, a run that fails part way leaves what it already did: the migration is then not recorded, and running the workflow again finishes it. One case needs a hand first: if an index build itself failed, Postgres leaves an `INVALID` index of that name (`SELECT indexrelid::regclass FROM pg_index WHERE NOT indisvalid`); its last statement then fails the run, so the migration is not recorded with an index missing; drop it (`DROP INDEX CONCURRENTLY <name>`) and run again. A failed apply's summary names the migration and says it ran outside a transaction. The data guard compares rows, which this migration never changes, so its expectations file (`2026-12-club-onboardings.json`) allows no row change at all, and the schema check then needs the ten indexes and the table, as `docs/schema/production.sql` has them.
+
+1. GitHub, **Actions**, **Production database migration**, **Run workflow**, from the branch that has `0036`. **apply: off**, **to: 0036** (the default). The summary must list `0036_club_onboardings` pending before and applied after on the copy, its data guard `RESULT: ✔ passed.`, the schema check `no drift`, and the copy deleted.
+2. If green: the restore point (13.4: `restore-0036`), then the same run with **to: 0036** and **apply: on**.
+3. Then deploy. The wizard (Platform → New clubs) saves drafts; creating a club stays refused on production until Phase 3 step 11 is live.
+
+**Local and preview databases** that ran this migration under its earlier number, `0031_club_onboardings` (the `club-onboarding` branch before the Marketplace merge), must be recreated: their history names a `0031` this repository no longer has, and their `0031_marketplace` would be pending behind it. Drop and migrate them again (a preview's own Neon branch: delete it and let the next build make it again).
+
 ### 13.5 The backup role, and restoring into a new project (W11 tasks 11.4 and 11.5)
 
 > **Status 1 Dec 2026: `backup_ro` already exists in production** (a production `check` showed it: login allowed, BYPASSRLS, read-only by default, `pg_read_all_data`, no CREATE rights, connection limit -1), but nobody has its password and `BACKUP_DATABASE_URL` is not set. Do not run `backup-role` (it refuses an existing role): use `backup-password-reset` (13.6).

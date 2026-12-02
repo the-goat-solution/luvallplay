@@ -117,6 +117,17 @@ export const REGIONAL_SERVICES: readonly RegionalService[] = [
     regions: { syd: sydney, han: undecided("A Vietnamese SMS provider or Zalo notifications for sign-in codes (§6.9), or a written decision.") },
   },
   {
+    id: "anthropic",
+    name: "Anthropic Claude API",
+    purpose: "Suggesting which column of a new club's member spreadsheet is which (platform console, lane O)",
+    processedIn: "Outside Vietnam",
+    // Only the header row and five rows with every name, email and phone number masked (packages/core/src/onboarding/sheet.ts).
+    personalData: ["spreadsheet column headings and masked sample cells (dates, plan words)"],
+    packages: ["@anthropic-ai/sdk"],
+    hosts: ["api.anthropic.com"],
+    regions: { syd: sydney, han: { status: "switched-off", by: { env: "ANTHROPIC_API_KEY", is: [""] }, instead: "The column-name matcher (no outside service) until a decision that the masked sample may leave Vietnam" } },
+  },
+  {
     id: "google-vision",
     name: "Google Cloud Vision SafeSearch",
     purpose: "Checking uploaded photos before they are shown",

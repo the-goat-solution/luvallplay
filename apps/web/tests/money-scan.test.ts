@@ -79,6 +79,7 @@ test("the currency code is written once, not typed into payment calls", () => {
     "apps/web/lib/payments/fake-provider.ts", // the test provider's currencies
     "packages/core/src/vietqr.ts", // VietQR is Vietnam's bank-transfer code: it only carries dong
     "packages/core/src/country-pack-vn.ts", // the Vietnam country pack: where Vietnam's currency is written down
+    "packages/core/src/onboarding/countries.ts", // the new-club wizard's countries: the currency each country sets for a new club
   ]);
   const offenders: string[] = [];
   for (const dir of dirs) {

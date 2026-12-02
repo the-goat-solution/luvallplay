@@ -1,0 +1,4 @@
+{
+  "change": "2026-12-club-onboardings",
+  "description": "New clubs set up from the platform console (lane O; migration 0036_club_onboardings): one new, empty, platform-wide table, club_onboardings (a club being set up: the wizard's answers, the step reached, the spreadsheet's column mapping, and the club's id once created), and its sequence, with the app role's grants; and ten expression indexes on lower(trim(email)), built CONCURRENTLY, on the email-linked tables (attendance, bookings, casual_play_profiles, day_requests, donations, jersey_registrations, memberships, player_absences, session_fill_ins, waitlist), the players_link_rows trigger's lookup. Nothing existing is altered. Additive: no row, account, email, phone, session, role or membership may change. Rehearsal on a copy, so nothing is volatile."
+}

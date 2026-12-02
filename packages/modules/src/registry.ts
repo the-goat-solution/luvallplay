@@ -478,6 +478,8 @@ export type ModuleId = (typeof MODULES)[number]["id"];
  * console, which only platform admins see (§6.2.3). They sit in the "Platform" menu group.
  */
 export const PLATFORM_CONSOLE_PAGES: readonly AdminNavItem[] = [
+  // Starting a new club: the four-step wizard and the spreadsheet import (lane O).
+  { group: "Platform", href: "/admin/platform/clubs", label: "New clubs", order: 20 },
   { group: "Platform", href: "/admin/platform/admins", label: "Platform staff", order: 30 },
   { group: "Platform", href: "/admin/setup", label: "System check", order: 40, match: ["/admin/device-check"] },
   // Moderation's platform queue (serious and overdue reports, every club). Left out of the menu while

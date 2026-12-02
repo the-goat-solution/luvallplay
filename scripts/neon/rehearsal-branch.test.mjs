@@ -204,6 +204,11 @@ test("plan: the Marketplace's run to 0035 (0031 to 0035 pending, renumbered on m
   ]);
 });
 
+test("plan: new clubs (0036) after the Marketplace already on production finds its own expectations file", () => {
+  const status = ["applied  0034_market_forget_photos", "applied  0035_market_security_review", "pending  0036_club_onboardings"].join("\n");
+  assert.deepEqual(planMigrations(status, "0036"), [{ tag: "0036_club_onboardings", expectations: "2026-12-club-onboardings.json" }]);
+});
+
 test("plan: nothing pending is an empty plan; an unknown --to and a migration without expectations fail", () => {
   assert.deepEqual(planMigrations("applied  0029_club_content_reports", "0029"), []);
   assert.throws(() => planMigrations("applied  0029_club_content_reports", "0099"), /No migration 0099/);

@@ -3,6 +3,7 @@
 // (src/screens/safety/logic.ts), and its words in both languages.
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { format } from "@luvallplay/i18n/format";
 import { en, type AppKey } from "@luvallplay/i18n/app-en";
 import { vi } from "@luvallplay/i18n/app-vi";
@@ -74,3 +75,19 @@ test("every new line is in Vietnamese too, with the same {placeholders}", () => 
     assert.deepEqual(vars(vi[k]), vars(en[k]), k);
   }
 });
+
+describe("Settings → Report a safety concern", () => {
+  const src = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+
+  test("shown to every signed-in member, not only with Social or the Marketplace: every club has Arena notes, pair names and photos", () => {
+    const lazy = src("../src/screens/settings/LazySocial.tsx");
+    assert.doesNotMatch(lazy, /if \(!social && !market\) return null/, "the part isn't skipped for a club without Social");
+    assert.match(lazy, /if \(!who\) return null/);
+    const part = src("../src/screens/settings/Social.tsx");
+    const body = part.slice(part.indexOf("export function SocialSettings"), part.indexOf("function BlockedPeople"));
+    assert.doesNotMatch(body, /if \(!social && !marketOn\) return null/);
+    assert.match(body, /\{\(social \|\| marketOn\) && <BlockedPeople/, "Blocked people stays Social's and the Marketplace's");
+    assert.match(body, /\n\s*<SafetyContact /, "the safety card is outside that condition");
+  });
+});
+

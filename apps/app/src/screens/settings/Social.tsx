@@ -1,10 +1,11 @@
-// Social's part of Settings, for someone who has Social or the Marketplace
-// (loaded by LazySocial.tsx only then): the people they blocked (shown when
-// asked, each with Unblock: moderation.blocks names each as the blocker can
-// see them, by Social or Marketplace name), and, with Social, where to
-// report a safety concern
-// (Luvallplay's published contact, SAFETY_CONTACT_EMAIL, when the server
-// gives one, and the public child-safety standards page).
+// Social's part of Settings (loaded by LazySocial.tsx). For someone who has
+// Social or the Marketplace: the people they blocked (shown when asked, each
+// with Unblock: moderation.blocks names each as the blocker can see them, by
+// Social or Marketplace name). For every signed-in member: where to report a
+// safety concern (the public child-safety standards page, and Luvallplay's
+// published contact, SAFETY_CONTACT_EMAIL, when the server gives one: it
+// comes with social.me or market.me). Every club has Arena notes, pair
+// names and players' photos, so the safety card isn't Social's alone.
 import { useId, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { LoadError } from "../../components/LoadError.tsx";
@@ -26,10 +27,12 @@ export function SocialSettings({ market = false }: { market?: boolean }) {
   const marketMe = useMarketMe();
   const social = !(me.state === "off" || me.state === "loading" || me.state === "error");
   const marketOn = market && marketMe.state !== "off" && marketMe.state !== "loading" && marketMe.state !== "error";
-  if (!social && !marketOn) return null;
+  const who = useWho();
+  if (!who) return null;
   return (
     <>
-      <BlockedPeople social={social} />
+      {(social || marketOn) && <BlockedPeople social={social} />}
+      {/* Always, with or without Social: the published way to raise a safety concern (Apple 1.2, Play's UGC policy). */}
       <SafetyContact contact={me.data?.safetyContact ?? marketMe.data?.safetyContact ?? null} />
       {marketOn && (
         <div className="card stack">

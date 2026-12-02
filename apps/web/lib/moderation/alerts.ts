@@ -59,6 +59,31 @@ export function missingAlertSettings(env: Env = process.env): string[] {
 }
 
 /**
+ * The System check's row for these emails (Admin → System check, lib/setup-check.ts).
+ * `moderationOn`: Social or the Marketplace may be on for a club here, so
+ * Moderation is (lib/moderation/menu.ts moderationAnywhere). Then a missing
+ * setting is red: a serious report would wait with nobody told. Otherwise it
+ * is a warning, because every club's members can still report an Arena note,
+ * a pair's name or a photo. Setting names only, never an address.
+ */
+export function moderationAlertCheck(moderationOn: boolean, env: Env = process.env): { area: string; name: string; status: "ok" | "warn" | "fail"; detail: string; fix?: string } {
+  const area = "Moderation";
+  const name = "Moderators' emails";
+  const missing = missingAlertSettings(env);
+  if (missing.length === 0) {
+    const n = moderatorRecipients(env).length;
+    return { area, name, status: "ok", detail: `Reports are emailed to ${n} moderator address${n === 1 ? "" : "es"} (PLATFORM_MODERATOR_EMAILS).` };
+  }
+  return {
+    area,
+    name,
+    status: moderationOn ? "fail" : "warn",
+    detail: `Not set: ${missing.join(", ")}. Nobody is emailed about a serious report, a report from a club with no review queue of its own, or one close to its deadline${moderationOn ? "; Social or the Marketplace is on here" : ""}.`,
+    fix: `Set ${missing.join(", ")} in the hosting environment's settings (PLATFORM_MODERATOR_EMAILS: Luvallplay's moderators' addresses, comma-separated), then redeploy.`,
+  };
+}
+
+/**
  * Says in the server's log that an alert could not be sent, and why. A
  * moderator who is never emailed can't know a report is waiting, so this
  * must not pass silently. Setting names and a count only: never an address,

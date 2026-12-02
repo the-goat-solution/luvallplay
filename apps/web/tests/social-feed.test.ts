@@ -597,6 +597,24 @@ describe("posts, comments, kudos, the feed and automatic posts", { skip: !BASE_U
         assert.deepEqual([await count(TAMA, tamas), await count(PETE, tamas), await count(QUINN, tamas)], [2, 1, 1]);
       });
 
+      test("posting and commenting need the current community rules: someone who agreed to older ones is asked again, by the server too", async () => {
+        await everyone();
+        const petes = await rawPost(PETE, 1);
+        await admin.query(`UPDATE social_profiles SET rules_version = '2020-01' WHERE player_id = $1`, [MIA]);
+        const OUTDATED = { ok: false, code: "rules_outdated" } as const;
+        assert.deepEqual(await createPost(db, MIA, { clubId: 1, body: "Hello all" }), OUTDATED);
+        assert.deepEqual(await addComment(db, MIA, petes, "Nice one"), OUTDATED);
+        assert.equal((await rows(`SELECT count(*)::int AS n FROM social_posts WHERE author_id = $1`, [MIA]))[0].n, 0, "nothing was written");
+        assert.equal((await rows(`SELECT count(*)::int AS n FROM social_comments WHERE author_id = $1`, [MIA]))[0].n, 0);
+        // The app has words for the code ("The community rules have changed…"), in both languages.
+        const { social } = await import("@luvallplay/i18n/social");
+        for (const lang of ["en", "vi"] as const) assert.ok(social[lang].err_rules_outdated.length > 10);
+        // Agreed again: both work.
+        await admin.query(`UPDATE social_profiles SET rules_version = $2 WHERE player_id = $1`, [MIA, COMMUNITY_RULES_VERSION]);
+        assert.equal((await createPost(db, MIA, { clubId: 1, body: "Hello all" })).ok, true);
+        assert.equal((await addComment(db, MIA, petes, "Nice one")).ok, true);
+      });
+
       test("a block made from a player's card in the club (player_blocks) holds in the feed too: posts, comments and kudos hidden, and no more interaction", async () => {
         await everyone();
         await admin.query(`TRUNCATE player_blocks`);

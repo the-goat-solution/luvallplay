@@ -633,7 +633,8 @@ describe("deleting an account removes what it should, in every club", { skip: !B
       async function autoRenewing(who: Person, clubs: number[]) {
         const { fakeProvider } = await import("../lib/payments/fake-provider.ts");
         const { setPaymentsProvider } = await import("../lib/payments/index.ts");
-        const provider = fakeProvider();
+        // Its own id: subscription ids are unique in memberships, across tests.
+        const provider = fakeProvider({ id: `fake${++n}` });
         const subs: string[] = [];
         for (const club of clubs) {
           const { subscriptionId } = await provider.subscriptions!.startLater({ customerId: "cus_deletion", price: { priceId: "price_monthly" }, paymentMethodId: "pm_1", firstChargeAt: Date.now() + 86_400_000, metadata: {} });
@@ -706,9 +707,9 @@ describe("deleting an account removes what it should, in every club", { skip: !B
           // A subscription the provider no longer has, and a one-time membership.
           await admin.query(
             `INSERT INTO memberships (tenant_id, email, plan, first_name, last_name, period_start, period_end, status, day, recurring, stripe_subscription_id)
-             VALUES (1, $1, 'monthly', 'Zoe', 'Ending', current_date - 10, current_date + 18, 'active', 'friday', TRUE, 'sub_long_gone'),
+             VALUES (1, $1, 'monthly', 'Zoe', 'Ending', current_date - 10, current_date + 18, 'active', 'friday', TRUE, $2),
                     (1, $1, 'monthly', 'Zoe', 'Ending', current_date - 40, current_date - 12, 'active', 'friday', FALSE, NULL)`,
-            [zed.email],
+            [zed.email, `sub_long_gone_${++n}`],
           );
           let asked = 0;
           const real = renewing.provider.subscriptions!.setCancelAtPeriodEnd;

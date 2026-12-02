@@ -182,7 +182,8 @@ function warnIfOtherBlobHost(urls: string[]): void {
   }
 }
 
-const SEVERITY: Record<ModerationResult["status"], number> = { approved: 0, needs_review: 1, rejected: 2 };
+/** How bad a verdict is. The check answers approved, needs_review or rejected; anything else counts as "hold for an admin". */
+const severity = (status: ModerationResult["status"]): number => (status === "approved" ? 0 : status === "rejected" ? 2 : 1);
 
 /**
  * The image check on every file of one photo: the display copy, the
@@ -197,7 +198,7 @@ export async function moderateEveryFile(urls: string[], moderate: (url: string) 
   let worst: ModerationResult | null = null;
   for (const url of [...new Set(urls)]) {
     const result = await moderate(url);
-    if (!worst || SEVERITY[result.status] > SEVERITY[worst.status]) worst = result;
+    if (!worst || severity(result.status) > severity(worst.status)) worst = result;
     // Nothing can be worse, and with no check set up every file answers the same: stop here.
     if (result.status === "rejected" || result.reason === "not_configured") break;
   }

@@ -141,10 +141,12 @@ export async function addComment(
   postId: unknown,
   body: unknown,
   { env = process.env }: { env?: Env } = {},
-): Promise<Result<Comment, "not_found" | "not_joined" | "required" | "too_long" | "not_allowed" | "rate_limited">> {
+): Promise<Result<Comment, "not_found" | "not_joined" | "rules_outdated" | "required" | "too_long" | "not_allowed" | "rate_limited">> {
   const access = await socialAccess(db, authorId, env);
   if (!access.ok) return err("not_found");
   if (!access.profile) return err("not_joined");
+  // As createPost: the current community rules are agreed to before writing (lib/social/posts.ts).
+  if (!access.rulesCurrent) return err("rules_outdated");
   const cleaned = cleanText(body, SOCIAL_LIMITS.comment);
   if (!cleaned.ok) return err(cleaned.code);
   const screened = screenText(cleaned.text);

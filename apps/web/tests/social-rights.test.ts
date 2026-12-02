@@ -847,7 +847,8 @@ describe("deleting an account deletes its Social data; the download includes it"
         assert.deepEqual({ ...out.profile, adultConfirmedAt: null, joinedAt: null, updatedAt: null }, {
           publicId: pid(zed), displayName: "Zed the Lobber", bio: "zedbio left-handed", visibility: "club", rulesVersion: COMMUNITY_RULES_VERSION, adultConfirmedAt: null, joinedAt: null, updatedAt: null,
         });
-        // Every post of theirs, held and removed ones too, with its state.
+        // Every post of theirs, held and removed ones too, with its state and who it was for.
+        assert.ok(out.posts.every((p) => p.visibility === "club"), "every post is for the club unless shared with everyone");
         assert.deepEqual(out.posts.map((p) => [p.id, p.kind, p.state, p.body, p.photoUrl]), [
           [s.words, "text", "visible", "zedword alpha post", null],
           [s.withPhoto, "photo", "visible", "zedword photo post", s.pic.url],

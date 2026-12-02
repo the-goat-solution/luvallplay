@@ -269,7 +269,7 @@ jobs:
           if [ -n "$TEST_CRASH" ]; then
             NOTE="TEST CRASH BUILD — do not submit. For checking Sentry crash reports only (Settings → About → Send a test crash); delete it from TestFlight afterwards. From $GITHUB_REF_NAME ($GITHUB_SHA)."
           elif [ "$SERVER" = "test" ]; then
-            NOTE="(test) Test build. It talks to the test clubs (Three Wolves' test copy and 5 Foxes), not the live app, and shows a TEST ribbon on every screen. Preview the new Home and the club feed here. From $GITHUB_REF_NAME ($GITHUB_SHA)."
+            NOTE="(test) Test build. It talks to the test clubs (Three Wolves' test copy and 5 Foxes), not the live app, and shows a TEST ribbon on every screen. Preview the new Home and Community here. From $GITHUB_REF_NAME ($GITHUB_SHA)."
           else
             NOTE="Production build from $GITHUB_REF_NAME ($GITHUB_SHA)."
           fi

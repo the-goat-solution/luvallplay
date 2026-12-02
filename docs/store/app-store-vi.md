@@ -1,6 +1,6 @@
 # App Store Connect: bản tiếng Việt
 
-> Bản nháp. **OWNER CHECK:** nhờ một người nói tiếng Việt đọc lại trước khi gửi, nhất là đoạn về bảng tin câu lạc bộ (Social), vì phần chữ tiếng Việt của Social vẫn là bản nháp đầu tiên (`packages/i18n/src/social.ts`). Giữ nội dung khớp với [`app-store-en.md`](./app-store-en.md) (cùng tính năng, cùng giới hạn). Ghi chú cho App Review (App Review notes), thông tin đăng nhập và các mục khác chỉ có một bản, bằng tiếng Anh, trong tệp tiếng Anh. Giới hạn ghi ở mỗi tiêu đề là của Apple; `apps/native/tests/store-listing.test.ts` kiểm tra từng giới hạn.
+> Bản nháp. **OWNER CHECK:** nhờ một người nói tiếng Việt đọc lại trước khi gửi, nhất là đoạn về Cộng đồng (Social), vì phần chữ tiếng Việt của Social vẫn là bản nháp đầu tiên (`packages/i18n/src/social.ts`). Giữ nội dung khớp với [`app-store-en.md`](./app-store-en.md) (cùng tính năng, cùng giới hạn). Ghi chú cho App Review (App Review notes), thông tin đăng nhập và các mục khác chỉ có một bản, bằng tiếng Anh, trong tệp tiếng Anh. Giới hạn ghi ở mỗi tiêu đề là của Apple; `apps/native/tests/store-listing.test.ts` kiểm tra từng giới hạn.
 
 ## Tên (tối đa 30)
 ```
@@ -37,7 +37,7 @@ Theo dõi trận đấu với Vision
 • Việc phân tích chạy ngay trên điện thoại của bạn: video của bạn ở lại với bạn
 • Vision miễn phí trong ứng dụng đến hết ngày 31 tháng 3 năm 2027
 
-Bảng tin câu lạc bộ (với những câu lạc bộ đã bật)
+Cộng đồng: bài đăng và kết quả của câu lạc bộ (với những câu lạc bộ đã bật)
 • Kết quả trận, lên hạng và bài viết ngắn của người chơi trong câu lạc bộ, kèm lượt khen và bình luận
 • Chỉ dành cho người lớn: bạn xác nhận mình từ 18 tuổi trở lên và đồng ý với quy tắc cộng đồng trước khi tham gia
 • Báo cáo hoặc chặn bất kỳ ai từ menu trên mỗi bài viết, bình luận hay hồ sơ
@@ -63,7 +63,7 @@ cầu lông,câu lạc bộ,thể thao,đặt sân,thành viên,bảng xếp h�
 
 ## Có gì mới (tối đa 4000)
 ```
-Chào mừng đến với Luvallplay 1.0. Đặt và hủy buổi chơi, xem gói thành viên, thách đấu trong Đấu trường, leo bảng xếp hạng, theo dõi trận đấu với Vision và xem bảng tin câu lạc bộ.
+Chào mừng đến với Luvallplay 1.0. Đặt và hủy buổi chơi, xem gói thành viên, thách đấu trong Đấu trường, leo bảng xếp hạng, theo dõi trận đấu với Vision và theo dõi câu lạc bộ trong Cộng đồng.
 ```
 
 ## URL

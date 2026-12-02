@@ -76,7 +76,8 @@ describe("0036 on Postgres when an index build failed", { skip: !BASE_URL && !RE
     assert.equal((await c.query(`SELECT count(*)::int AS n FROM pg_index i JOIN pg_class x ON x.oid = i.indexrelid WHERE x.relname LIKE '%\\_email\\_lower\\_idx' AND i.indisvalid`)).rows[0].n, 9);
 
     await c.query(`DROP INDEX CONCURRENTLY waitlist_email_lower_idx`);
-    assert.deepEqual(await migrate(c, { log: () => {} }), [TAG]);
+    // To 0036 itself: the migrations after it are pending too.
+    assert.deepEqual(await migrate(c, { log: () => {}, to: "0036" }), [TAG]);
     assert.equal(await recorded(), 1);
     assert.equal((await c.query(`SELECT count(*)::int AS n FROM pg_index i JOIN pg_class x ON x.oid = i.indexrelid WHERE x.relname LIKE '%\\_email\\_lower\\_idx' AND i.indisvalid`)).rows[0].n, 10);
   });

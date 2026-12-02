@@ -1979,6 +1979,8 @@ export const social_posts = pgTable("social_posts", {
 	photo_id: integer(),
 	state: text().default('visible').notNull(),
 	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	// 0038: who can see it. 'club' (the default, every post before 0038) or 'everyone' (Community, across clubs).
+	visibility: text().default('club').notNull(),
 }, (table) => [
 	index("social_posts_created_idx").using("btree", table.created_at.desc().nullsFirst(), table.id.desc().nullsFirst()),
 	index("social_posts_club_created_idx").using("btree", table.club_id.asc().nullsLast(), table.created_at.desc().nullsFirst(), table.id.desc().nullsFirst()),
@@ -1997,6 +1999,9 @@ export const social_posts = pgTable("social_posts", {
 	check("social_posts_ref_key_check", sql`char_length(ref_key) BETWEEN 1 AND 80`),
 	check("social_posts_text_has_body_check", sql`kind <> 'text'::text OR (body IS NOT NULL AND char_length(body) >= 1)`),
 	check("social_posts_auto_has_key_check", sql`(kind <> ALL (ARRAY['match'::text, 'rank_up'::text])) OR ref_key IS NOT NULL`),
+	check("social_posts_visibility_check", sql`visibility = ANY (ARRAY['club'::text, 'everyone'::text])`),
+	// Only a person's own words or photo may be shared with everyone; automatic posts stay in their club.
+	check("social_posts_everyone_kind_check", sql`visibility = 'club'::text OR (kind = ANY (ARRAY['text'::text, 'photo'::text]))`),
 ]);
 
 export const social_comments = pgTable("social_comments", {

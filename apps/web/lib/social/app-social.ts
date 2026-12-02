@@ -26,7 +26,7 @@ import { fileReport } from "../moderation/reports.ts";
 import { moderationSeal } from "../moderation/seal.ts";
 import { socialAccess, type SocialAccess } from "./access.ts";
 import { addComment, deleteComment, listComments, setKudos } from "./comments.ts";
-import { feed, onePost, profilePosts, type FeedCursor } from "./feed.ts";
+import { feed, onePost, profilePosts, type FeedCursor, type FeedScope } from "./feed.ts";
 import { follow, unfollow } from "./follows.ts";
 import { registerSocialPhoto, socialPhotoUploadAnswer } from "./photos.ts";
 import { createPost, deletePost } from "./posts.ts";
@@ -153,12 +153,14 @@ async function clubIdsOf(slugs: string): Promise<number[]> {
   return rows.map((r) => Number(r.id));
 }
 
-export async function socialFeed(player: Player, query: { before?: string; beforeId?: number; club?: string } | undefined) {
+export async function socialFeed(player: Player, query: { before?: string; beforeId?: number; club?: string; scope?: FeedScope } | undefined) {
   const cursor = cursorOf(query);
   if (cursor instanceof AppApiError) return cursor;
   // Narrowed to some clubs' spaces: the library keeps only those where the person has Social.
   const clubs = query?.club === undefined ? undefined : await clubIdsOf(query.club);
-  return feed(sql, player.id, cursor, undefined, clubs === undefined ? {} : { clubs });
+  // "all" (left out) or "club": the contract has already refused anything else.
+  const scope: FeedScope = query?.scope === "club" ? "club" : "all";
+  return feed(sql, player.id, cursor, undefined, clubs === undefined ? { scope } : { clubs, scope });
 }
 
 export async function socialPersonPosts(player: Player, publicId: string, query: { before?: string; beforeId?: number } | undefined) {
@@ -170,7 +172,7 @@ export async function socialPersonPosts(player: Player, publicId: string, query:
 
 // ── Posts, comments, kudos ──────────────────────────────────────────────────
 
-export async function socialCreatePost(player: Player, body: { clubId: number; body?: string | null; photoId?: number | null }) {
+export async function socialCreatePost(player: Player, body: { clubId: number; body?: string | null; photoId?: number | null; visibility?: "club" | "everyone" }) {
   const r = await createPost(sql, player.id, body);
   return r.ok ? { post: r.value } : refuse(r.code, { not_member: 403, not_joined: 409, photo_not_found: 404, rate_limited: 429 });
 }

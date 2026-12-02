@@ -157,7 +157,7 @@ This part happens after the merge, so the new workflows are on `main` by then. C
 2. **Claude finds N and switches the modules** (after the merge) with the workflow **Production database operations** (runbook §13.6): `check` lists the tenants (the `id` of `three-wolves` is N; don't assume 1), then `social-on` (dry run, then apply with `confirm` = `social-on`) runs the page's SQL for `three-wolves` only and shows the rows before and after. You only tick **apply** and type the confirm if Claude asks you to start it. (By hand instead: the SQL in `docs/rehearsals/2026-12-social-switch-on.md`, step 2.)
 3. (No owner step: it is part of step 2.)
 4. Vercel → the web project → `SOCIAL_PILOT_TENANTS` = `N` (just the number), Production → redeploy.
-5. Check: as a member, Home shows **Club feed**, Join works, a post has Report and Block. Have someone report one of your posts with a serious reason: Kim, you and safety@ each get the email. Then Dismiss it in Admin → Moderation.
+5. Check: as a member, Home shows **Community**, Join works, a post has Report and Block. Have someone report one of your posts with a serious reason: Kim, you and safety@ each get the email. Then Dismiss it in Admin → Moderation.
 6. Undo at any time: empty `SOCIAL_PILOT_TENANTS` and redeploy. To switch the rows off as well: the same workflow, operation `social-off`.
 
 ### C2. Paste the store forms (2 hours; you attest these, so read them)

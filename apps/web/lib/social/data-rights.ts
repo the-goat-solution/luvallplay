@@ -274,7 +274,8 @@ export type ExportedPerson = { publicId: string; displayName: string | null; sin
 export type SocialExport = {
   profile: { publicId: string; displayName: string; bio: string; visibility: string; adultConfirmedAt: string; rulesVersion: string; joinedAt: string; updatedAt: string } | null;
   /** Every post of theirs that still exists, whatever its state (held, hidden and removed ones too). */
-  posts: { id: number; kind: string; state: string; body: string | null; photoUrl: string | null; createdAt: string }[];
+  /** `visibility`: who each post was for, "club" or "everyone" (Community, 0038). */
+  posts: { id: number; kind: string; state: string; visibility: string; body: string | null; photoUrl: string | null; createdAt: string }[];
   /** Their comments, with the id of the post each is on (not the post's words: someone else may have written it). */
   comments: { id: number; postId: number; state: string; body: string; createdAt: string }[];
   /** Posts they gave kudos to. */
@@ -311,7 +312,7 @@ export async function exportSocial(db: Db, playerId: number, { env = process.env
   const person = (r: Record<string, unknown>): ExportedPerson => ({ publicId: String(r.public_id), displayName: typeof r.display_name === "string" ? r.display_name : null, since: iso(r.created_at) });
   const [profile] = await q(`SELECT public_id, display_name, bio, visibility, adult_confirmed_at, rules_version, created_at, updated_at FROM social_profiles WHERE player_id = $1`);
   const posts = await q(
-    `SELECT p.id, p.kind, p.state, p.body, p.created_at, ph.display_url
+    `SELECT p.id, p.kind, p.state, p.visibility, p.body, p.created_at, ph.display_url
      FROM social_posts p
      LEFT JOIN player_photos ph ON ph.id = p.photo_id AND ph.player_id = p.author_id AND ph.purpose = 'social' AND ph.deleted_at IS NULL
      WHERE p.author_id = $1 ORDER BY p.created_at, p.id`,
@@ -371,7 +372,7 @@ export async function exportSocial(db: Db, playerId: number, { env = process.env
           updatedAt: iso(profile.updated_at),
         }
       : null,
-    posts: posts.map((r) => ({ id: Number(r.id), kind: String(r.kind), state: String(r.state), body: r.body === null ? null : String(r.body), photoUrl: typeof r.display_url === "string" ? r.display_url : null, createdAt: iso(r.created_at) })),
+    posts: posts.map((r) => ({ id: Number(r.id), kind: String(r.kind), state: String(r.state), visibility: String(r.visibility), body: r.body === null ? null : String(r.body), photoUrl: typeof r.display_url === "string" ? r.display_url : null, createdAt: iso(r.created_at) })),
     comments: comments.map((r) => ({ id: Number(r.id), postId: Number(r.post_id), state: String(r.state), body: String(r.body), createdAt: iso(r.created_at) })),
     kudos: kudos.map((r) => ({ postId: Number(r.post_id), createdAt: iso(r.created_at) })),
     following: following.map(person),

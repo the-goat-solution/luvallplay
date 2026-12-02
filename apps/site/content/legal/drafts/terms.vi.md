@@ -48,9 +48,9 @@ Quản trị viên CLB thấy được những thông tin họ cần để vận
 
 Vision đọc trận đấu từ camera điện thoại hoặc từ video, ngay trên điện thoại của bạn. Số liệu của Vision là ước tính: xin đừng dựa vào chúng cho việc gì quan trọng, chẳng hạn một tỉ số đang tranh chấp. Vision miễn phí trong ứng dụng iPhone và Android đến hết ngày 31 tháng 3 năm 2027.
 
-## Bảng tin CLB và quy tắc cộng đồng
+## Cộng đồng và quy tắc cộng đồng
 
-Một số CLB có bảng tin, nơi người chơi trưởng thành chia sẻ kết quả trận đấu và bài viết ngắn. Trước khi tham gia, mỗi người chơi xác nhận mình từ 18 tuổi trở lên và đồng ý với quy tắc cộng đồng (phiên bản 2026-12). Ở đó không chấp nhận nội dung phản cảm hay hành vi lăng mạ: không bắt nạt, thù ghét, nội dung tình dục, bạo lực, bất cứ điều gì gây nguy hiểm cho trẻ em, thư rác hay lừa đảo. Ai cũng có thể báo cáo một bài viết, bình luận hay trang cá nhân và chặn một người, và người kiểm duyệt xử lý báo cáo trong vòng 24 giờ, hoặc 12 giờ với báo cáo nghiêm trọng. Quy tắc được hiển thị trong ứng dụng, và [tiêu chuẩn an toàn trẻ em](/safety/child-safety) của chúng tôi nói cách chúng tôi xử lý các vấn đề an toàn trẻ em.
+Một số CLB có Cộng đồng, nơi người chơi trưởng thành chia sẻ kết quả trận đấu và bài viết ngắn. Mỗi bài viết có lựa chọn "Ai có thể xem": "CLB của tôi" (mặc định) chỉ cho thành viên của CLB đó xem, còn "Mọi người trên Luvallplay" cho cả người chơi ở các CLB khác đã tham gia Cộng đồng xem bài viết, ảnh, bình luận, lượt khen và tên hiển thị của bạn. Bạn chọn cho từng bài viết, và mỗi bài viết được kiểm duyệt bởi chính CLB của nó và bởi Luvallplay. Trước khi tham gia, mỗi người chơi xác nhận mình từ 18 tuổi trở lên và đồng ý với quy tắc cộng đồng (phiên bản 2026-12). Ở đó không chấp nhận nội dung phản cảm hay hành vi lăng mạ: không bắt nạt, thù ghét, nội dung tình dục, bạo lực, bất cứ điều gì gây nguy hiểm cho trẻ em, thư rác hay lừa đảo. Ai cũng có thể báo cáo một bài viết, bình luận hay trang cá nhân và chặn một người, và người kiểm duyệt xử lý báo cáo trong vòng 24 giờ, hoặc 12 giờ với báo cáo nghiêm trọng. Quy tắc được hiển thị trong ứng dụng, và [tiêu chuẩn an toàn trẻ em](/safety/child-safety) của chúng tôi nói cách chúng tôi xử lý các vấn đề an toàn trẻ em.
 
 Để báo một lo ngại về an toàn mà không cần ứng dụng, hãy gửi email đến safety@luvallplay.com.
 

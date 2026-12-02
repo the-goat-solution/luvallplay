@@ -26,7 +26,7 @@ Luvallplay do {{company}} vận hành (gọi là "Luvallplay", "chúng tôi"). [
 
 ## Luvallplay và CLB của bạn
 
-Luvallplay là công cụ các CLB thể thao dùng để quản lý hội viên, ngày chơi, đặt chỗ, cửa hàng, bảng xếp hạng và bảng tin CLB. Khi bạn tham gia một CLB trên Luvallplay, quản trị viên của CLB thấy được tên, thông tin liên hệ, gói hội viên, lượt đặt chỗ, khoản thanh toán và lịch sử tham gia của bạn, để vận hành CLB. Mỗi CLB tự quyết định cách dùng những gì họ thấy. Nếu bạn có câu hỏi về cách CLB dùng thông tin của bạn, hãy hỏi cả CLB lẫn chúng tôi.
+Luvallplay là công cụ các CLB thể thao dùng để quản lý hội viên, ngày chơi, đặt chỗ, cửa hàng, bảng xếp hạng và Cộng đồng. Khi bạn tham gia một CLB trên Luvallplay, quản trị viên của CLB thấy được tên, thông tin liên hệ, gói hội viên, lượt đặt chỗ, khoản thanh toán và lịch sử tham gia của bạn, để vận hành CLB. Mỗi CLB tự quyết định cách dùng những gì họ thấy. Nếu bạn có câu hỏi về cách CLB dùng thông tin của bạn, hãy hỏi cả CLB lẫn chúng tôi.
 
 [[OWNER: luật sư xác nhận cách phân chia trách nhiệm giữa Luvallplay và từng CLB, và ghi rõ tại đây]].
 
@@ -51,11 +51,11 @@ Luvallplay là công cụ các CLB thể thao dùng để quản lý hội viên
 - Tin nhắn giữa bạn và CLB trong hộp thư.
 - Ảnh bạn chia sẻ vào thư viện ảnh của CLB.
 
-**Bảng tin CLB (Social)**
+**Cộng đồng**
 
-Bảng tin CLB chỉ dành cho người lớn và được bật theo từng CLB. Nếu bạn tham gia, chúng tôi giữ:
+Cộng đồng chỉ dành cho người lớn và được bật theo từng CLB. Mỗi bài viết có lựa chọn "Ai có thể xem": "CLB của tôi" (mặc định) hoặc "Mọi người trên Luvallplay", và bạn chọn cho từng bài viết. Nếu bạn tham gia, chúng tôi giữ:
 
-- Tên hiển thị trên Social, phần giới thiệu, và ai được xem hồ sơ của bạn.
+- Tên hiển thị trên Cộng đồng, phần giới thiệu, và ai được xem hồ sơ của bạn.
 - Việc bạn đã xác nhận mình từ 18 tuổi trở lên, và phiên bản quy tắc cộng đồng bạn đã đồng ý, kèm thời điểm. Chúng tôi không hỏi ngày sinh của bạn.
 - Bài đăng, ảnh, bình luận và lượt khen của bạn, người bạn theo dõi và người bạn chặn.
 - Các báo cáo bạn gửi. Phần chi tiết bạn viết trong báo cáo được lưu ở dạng mã hoá, và chỉ người kiểm duyệt đọc được.
@@ -104,14 +104,14 @@ Các biểu mẫu trên trang web (danh sách chờ, đặt lịch xem giới th
 - Số thẻ của bạn trên máy chủ của chúng tôi. Số thẻ chỉ đến Stripe (xem "Hoạt động trong CLB").
 - Thông tin sức khoẻ trong ứng dụng iPhone và Android. Chỉ Juniors, trên trang web của CLB, giữ ghi chú y tế của trẻ (xem "Trang web và khu quản trị của CLB").
 - Danh bạ, lịch sử duyệt web hay mã quảng cáo của bạn.
-- Tin nhắn riêng giữa người chơi với nhau. Bảng tin CLB không có tính năng này.
+- Tin nhắn riêng giữa người chơi với nhau. Cộng đồng không có tính năng này.
 
 ## Vì sao chúng tôi dùng thông tin
 
 Chúng tôi chỉ dùng thông tin của bạn để:
 
 - Vận hành tài khoản và cho bạn đăng nhập.
-- Vận hành gói hội viên, đặt chỗ, ngày chơi, cửa hàng, bảng xếp hạng, Arena và bảng tin của CLB.
+- Vận hành gói hội viên, đặt chỗ, ngày chơi, cửa hàng, bảng xếp hạng, Arena và Cộng đồng.
 - Nhận thanh toán và gửi biên nhận, lời nhắc và những tin bạn đã yêu cầu.
 - Giữ dịch vụ an toàn: chặn thư rác và hành vi lạm dụng, và xử lý các báo cáo.
 - Sửa lỗi và giữ cho dịch vụ hoạt động.
@@ -122,7 +122,7 @@ Chúng tôi không bán thông tin của bạn, không dùng để quảng cáo,
 ## Ai được xem thông tin
 
 - **Quản trị viên CLB của bạn** thấy những gì họ cần để vận hành CLB (xem "Luvallplay và CLB của bạn").
-- **Người chơi khác** thấy tên hoặc tên hiển thị, ảnh hồ sơ, thứ hạng và kết quả của bạn trên bảng xếp hạng (trừ khi bạn tắt bảng xếp hạng), và trên bảng tin CLB là bài đăng, ảnh, bình luận và hồ sơ Social của bạn.
+- **Người chơi khác** thấy tên hoặc tên hiển thị, ảnh hồ sơ, thứ hạng và kết quả của bạn trên bảng xếp hạng (trừ khi bạn tắt bảng xếp hạng), và trong Cộng đồng là bài đăng, ảnh, bình luận và hồ sơ Cộng đồng của bạn. Mặc định chỉ thành viên CLB của bạn thấy một bài viết; nếu bạn chọn "Mọi người trên Luvallplay" cho bài viết đó, người chơi ở các CLB khác đã tham gia Cộng đồng cũng thấy bài viết, ảnh, bình luận, lượt khen và tên hiển thị của bạn.
 - **Người kiểm duyệt** thấy các báo cáo và nội dung bị báo cáo.
 - **Nhà cung cấp dịch vụ** vận hành một phần Luvallplay cho chúng tôi, liệt kê bên dưới.
 - **Cơ quan chức năng**, khi pháp luật yêu cầu. Nếu có người báo cáo nội dung gây nguy hiểm cho trẻ em, chúng tôi có thể chuyển những gì đang giữ cho cảnh sát hoặc cơ quan có thẩm quyền.
@@ -136,7 +136,7 @@ Những công ty sau xử lý thông tin để cung cấp dịch vụ của họ
 - **Stripe:** thanh toán bằng thẻ cho gói hội viên, phí buổi chơi và đơn hàng ở cửa hàng.
 - **Firebase Cloud Messaging** (Google): gửi thông báo đẩy.
 - **Google Identity Platform:** gửi mã đăng nhập qua tin nhắn, kèm Google reCAPTCHA để chống lạm dụng.
-- **Google Cloud Vision:** khi chúng tôi bật tính năng kiểm tra này, kiểm tra ảnh trong thư viện và trên bảng tin CLB xem có hình ảnh không an toàn hay không, trước khi ảnh được hiển thị. Ảnh hồ sơ không được kiểm tra.
+- **Google Cloud Vision:** khi chúng tôi bật tính năng kiểm tra này, kiểm tra ảnh trong thư viện và trong Cộng đồng xem có hình ảnh không an toàn hay không, trước khi ảnh được hiển thị. Ảnh hồ sơ không được kiểm tra.
 - **Google Cloud Storage:** cung cấp tệp mà Vision tải về để chạy trên điện thoại của bạn. Họ chỉ thấy yêu cầu tải về, không gì khác.
 - **Resend:** gửi email của chúng tôi.
 - **Sanity:** giữ các trang của trang web. Không giữ thông tin nào về bạn.
@@ -154,7 +154,7 @@ Ngoài Akahu, các nhà cung cấp trên đặt trụ sở ngoài New Zealand, n
 ## Chúng tôi giữ thông tin trong bao lâu
 
 - **Tài khoản và hồ sơ của bạn:** cho đến khi bạn xoá tài khoản.
-- **Bài đăng, bình luận, ảnh, lượt theo dõi và lượt chặn trên bảng tin CLB:** cho đến khi bạn xoá chúng hoặc xoá tài khoản.
+- **Bài đăng, bình luận, ảnh, lượt theo dõi và lượt chặn trong Cộng đồng:** cho đến khi bạn xoá chúng hoặc xoá tài khoản.
 - **Phiên đăng nhập:** kéo dài 90 ngày kể từ lần bạn dùng gần nhất, hoặc đến khi bạn đăng xuất.
 - **Mã đăng nhập:** có hiệu lực trong 10 phút. [[OWNER: xác nhận thời hạn dọn dẹp hồ sơ đăng nhập cũ khi tác vụ dọn dẹp hằng ngày đã chạy]].
 - **Địa chỉ nhận thông báo đẩy:** cho đến khi bạn tắt thông báo hoặc xoá tài khoản.
@@ -173,7 +173,7 @@ Ngoài Akahu, các nhà cung cấp trên đặt trụ sở ngoài New Zealand, n
 
 **Trong ứng dụng:** vào **Hồ sơ của tôi**, rồi **Cài đặt**, rồi **Dữ liệu của bạn**.
 
-- **Tải dữ liệu của tôi** cho bạn một tệp gồm dữ liệu tài khoản và CLB của bạn: hồ sơ, gói hội viên, lượt đặt chỗ, đơn hàng, lịch sử tham gia, tin nhắn, ảnh, thách đấu và bảng tin CLB.
+- **Tải dữ liệu của tôi** cho bạn một tệp gồm dữ liệu tài khoản và CLB của bạn: hồ sơ, gói hội viên, lượt đặt chỗ, đơn hàng, lịch sử tham gia, tin nhắn, ảnh, thách đấu và Cộng đồng.
 - **Xoá tài khoản** sẽ xoá tài khoản của bạn. Bạn bị đăng xuất trên mọi thiết bị.
 
 **Trên web:** đăng nhập vào trang web của CLB, mở **Cài đặt** trong hồ sơ và dùng mục **Quyền riêng tư**, nơi có đúng hai nút đó. Hoặc dùng trang xoá tài khoản của chúng tôi tại [luvallplay.com/delete-account](/delete-account), không cần ứng dụng.
@@ -187,7 +187,7 @@ Ngoài Akahu, các nhà cung cấp trên đặt trụ sở ngoài New Zealand, n
 - Hồ sơ yêu cầu mã đăng nhập, sự kiện trong ứng dụng và lựa chọn thông báo của bạn.
 - Địa chỉ nhận thông báo đẩy.
 - Liên kết Đăng nhập bằng Apple, đồng thời thu hồi ở phía Apple.
-- Mọi thứ bạn đã làm trên bảng tin CLB: hồ sơ Social, bài đăng, bình luận, lượt khen, lượt theo dõi, lượt chặn (cả hai chiều), việc một CLB tắt quyền của bạn, và ảnh trong bài đăng cùng tệp ảnh.
+- Mọi thứ bạn đã làm trong Cộng đồng: hồ sơ Cộng đồng, bài đăng, bình luận, lượt khen, lượt theo dõi, lượt chặn (cả hai chiều), việc một CLB tắt quyền của bạn, và ảnh trong bài đăng cùng tệp ảnh.
 - Ở mọi CLB trên Luvallplay: các lần vắng mặt đã qua, tên và trình độ khi chơi tự do, những người bạn đã ẩn và những người đã ẩn bạn, cùng các khoá ứng dụng kết nối và webhook.
 - Các cặp Arena đang hoạt động và các thách đấu đang mở của bạn, được kết thúc hoặc huỷ.
 - Tên bạn và phần chi tiết bạn viết trong các báo cáo bạn đã gửi. Bản thân báo cáo vẫn nằm trong hàng chờ kiểm duyệt.
@@ -222,7 +222,7 @@ Nếu chưa hài lòng với cách chúng tôi xử lý thông tin của bạn, 
 
 ## An toàn và người trẻ tuổi
 
-Các ứng dụng Luvallplay dành cho người từ 18 tuổi trở lên. Bảng tin CLB yêu cầu mọi thành viên xác nhận mình từ 18 tuổi trở lên. Nếu bạn cho rằng có trẻ em đang dùng Luvallplay, hoặc bạn lo ngại về an toàn của một trẻ em, hãy gửi email đến safety@luvallplay.com. [Tiêu chuẩn an toàn trẻ em](/safety/child-safety) của chúng tôi nói rõ chúng tôi xử lý ra sao.
+Các ứng dụng Luvallplay dành cho người từ 18 tuổi trở lên. Cộng đồng yêu cầu mọi thành viên xác nhận mình từ 18 tuổi trở lên. Nếu bạn cho rằng có trẻ em đang dùng Luvallplay, hoặc bạn lo ngại về an toàn của một trẻ em, hãy gửi email đến safety@luvallplay.com. [Tiêu chuẩn an toàn trẻ em](/safety/child-safety) của chúng tôi nói rõ chúng tôi xử lý ra sao.
 
 ## Giữ thông tin an toàn
 

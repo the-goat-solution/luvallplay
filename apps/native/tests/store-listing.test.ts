@@ -94,7 +94,7 @@ test("App Review notes: at most 4000 characters, with every point Apple needs, a
     ["Sign in with Apple", /Sign in with Apple/],
     ["how to reach Arena", /Arena \(third tab\)/],
     ["how to reach Vision", /Vision \(fifth tab\)/],
-    ["how to reach Social", /Home → Club feed card → Join/],
+    ["how to reach Social", /Home → Community card → Join/],
     ["Join asks for 18+ and the rules", /18 or older[\s\S]*community rules/],
     ["report and block (1.2)", /Report[\s\S]*Block/],
     ["account deletion (5.1.1(v))", /Delete my account/],
@@ -128,7 +128,7 @@ for (const [file, heads] of PLAY) {
     assert.match(text, /31 March 2027|31 tháng 3 năm 2027/);
     assert.match(text, /18/);
     assert.match(text, /safety@luvallplay\.com/);
-    assert.match(text, /feed|bảng tin/i, "Social is in 1.0");
+    assert.match(text, /Community|Cộng đồng/, "Social (Community) is in 1.0");
     for (const banned of [/marketplace/i, /juniors?\b/i, /find a club/i, /coming (later|soon)/i, /sắp có|sẽ có sau/i, /\$\d|\bNZD\b/]) assert.doesNotMatch(text, banned, String(banned));
     assert.doesNotMatch(doc(file), /\(\d+ (characters|ký tự)\)/, "a hand-written count goes stale; the test counts");
   });

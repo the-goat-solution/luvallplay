@@ -157,6 +157,8 @@ const en = {
   blocked_page: "You blocked {name}.",
   post_title: "Post",
   post_missing: "This post isn't available.",
+  photo_by: "Photo by {name}",
+  photo_open: "Open {name}'s photo full screen",
   // Joining in one step (JoinSocial.tsx): the name, the rules in short, one button.
   join_name_seen: "Others see this name on your posts and comments. Up to {n} characters.",
   join_rules_short: "The community rules, in short",
@@ -390,6 +392,8 @@ const vi: Messages<keyof typeof en> = {
   blocked_page: "Bạn đã chặn {name}.",
   post_title: "Bài viết",
   post_missing: "Bài viết này không còn xem được.",
+  photo_by: "Ảnh của {name}",
+  photo_open: "Mở ảnh của {name} toàn màn hình",
   join_name_seen: "Mọi người thấy tên này trên bài viết và bình luận của bạn. Tối đa {n} ký tự.",
   join_rules_short: "Tóm tắt quy tắc cộng đồng",
   join_consent: "Khi tham gia, bạn xác nhận mình từ 18 tuổi trở lên và đồng ý với quy tắc cộng đồng.",

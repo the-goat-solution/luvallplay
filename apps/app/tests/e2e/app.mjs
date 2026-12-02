@@ -4887,6 +4887,86 @@ describe("APP · the club feed (Social)", () => {
     }
   });
 
+  test("APP63P · a post's photo: at its own shape, never cropped, its room kept before it loads and capped on a phone; a tap opens it full screen in the shop's viewer (loaded only then), in the feed and on the post's page; Home's thumbnail opens the post", async () => {
+    const { context, token } = await signedIn(PEOPLE.member.email);
+    await joinAs(token, "Smash Queen");
+    const mia = await idOf(PEOPLE.member.email);
+    const clubId = (await call("GET", "/social/me", token)).json.clubs[0].id;
+    const url = `https://img.example/feed-${Date.now().toString(36)}.svg`;
+    const words = `Club night, the whole court ${Date.now().toString(36)}`;
+    // A tall photo (2:3) from the photo store, approved, on a post of Mia's.
+    const photo = (await db.query(`INSERT INTO player_photos (tenant_id, player_id, purpose, status, original_url, display_url, thumb_url, width, height, bytes) VALUES (1, $1, 'social', 'approved', $2, $2, $2, 600, 900, 1000) RETURNING id`, [mia, url])).rows[0].id;
+    const post = (await db.query(`INSERT INTO social_posts (author_id, club_id, kind, body, photo_id, state) VALUES ($1, $2, 'photo', $3, $4, 'visible') RETURNING id`, [mia, clubId, words, photo])).rows[0].id;
+    // The photo arrives late, so the room it keeps before it loads can be measured.
+    let release;
+    const late = new Promise((r) => (release = r));
+    await context.route("https://img.example/**", async (route) => {
+      await late;
+      return route.fulfill({ status: 200, contentType: "image/svg+xml", headers: { "access-control-allow-origin": "*" }, body: `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="900" viewBox="0 0 600 900"><rect width="600" height="900" fill="#2a7"/><rect y="860" width="600" height="40" fill="#a72"/></svg>` });
+    });
+    const page = await context.newPage();
+    const problems = watch(page);
+    const requested = [];
+    page.on("request", (r) => requested.push(r.url()));
+    try {
+      await page.goto(`${APP}/community`);
+      await page.waitForSelector(FEED_READY);
+      const card = postCard(page, words);
+      const opener = card.getByRole("button", { name: "Open Smash Queen's photo full screen" });
+      await opener.scrollIntoViewIfNeeded();
+      const before = await opener.boundingBox();
+      release();
+      await page.waitForFunction((u) => [...document.querySelectorAll(".social-photo")].some((i) => i.src === u && i.complete && i.naturalWidth > 0), url);
+      const after = await opener.boundingBox();
+      assert.ok(Math.abs(before.height - after.height) < 1 && Math.abs(before.width - after.width) < 1, `no shift when it loads: ${JSON.stringify(before)} → ${JSON.stringify(after)}`);
+      assert.ok(Math.abs(after.width / after.height - 600 / 900) < 0.01, `its own shape: ${after.width} × ${after.height}`);
+      assert.ok(after.height <= Math.min(PHONE.height * 0.7, 512) + 1, `capped on a phone: ${after.height}`);
+      const img = card.locator(".social-photo");
+      const shown = await img.boundingBox();
+      assert.ok(Math.abs(shown.height - after.height) < 1 && Math.abs(shown.width - after.width) < 1, "the whole photo, nothing cut off");
+      assert.ok(await opener.locator(".photo-expand").count(), "the shop's expand mark");
+      await card.scrollIntoViewIfNeeded();
+      await shots(page, "feed-photo", card);
+
+      // Full screen: the viewer's code only now; Escape closes and focus goes back to the photo.
+      assert.equal(requested.some((u) => /PhotoViewer/.test(u)), false, "not loaded with the feed");
+      await opener.click();
+      const viewer = page.locator("dialog.photo-viewer[open]");
+      await viewer.waitFor();
+      assert.equal(requested.some((u) => /PhotoViewer/.test(u)), true);
+      assert.equal(await viewer.getAttribute("aria-label"), "Photo by Smash Queen");
+      await viewer.getByRole("button", { name: "Zoom in" }).click();
+      await page.waitForFunction(() => document.querySelector(".viewer-slide img").style.transform.includes("scale(2.5)"));
+      await viewer.getByRole("button", { name: "Zoom out" }).click();
+      await shots(page, "feed-photo-viewer");
+      await page.keyboard.press("Escape");
+      await viewer.waitFor({ state: "detached" });
+      assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "Open Smash Queen's photo full screen");
+
+      // The post's own page: the same.
+      await page.goto(`${APP}/community/posts/${post}`);
+      await page.waitForSelector(FEED_READY);
+      await page.getByRole("button", { name: "Open Smash Queen's photo full screen" }).click();
+      await viewer.waitFor();
+      await viewer.getByRole("button", { name: "Close" }).click();
+      await viewer.waitFor({ state: "detached" });
+
+      // Home's card: the thumbnail is part of the post's entry, and opens the post.
+      await page.goto(`${APP}/home`);
+      await page.waitForSelector(ME_READY);
+      const entry = page.locator(".feed-preview .feed-post", { hasText: words });
+      await entry.locator(".feed-thumb").click();
+      await page.waitForURL(`${APP}/community/posts/${post}`);
+      await page.getByRole("button", { name: "Open Smash Queen's photo full screen" }).waitFor();
+      assert.deepEqual(problems.filter((p) => !/Failed to load resource/i.test(p)), []);
+    } finally {
+      await db.query(`DELETE FROM social_posts WHERE id = $1`, [post]);
+      await db.query(`DELETE FROM player_photos WHERE id = $1`, [photo]);
+      await context.unrouteAll({ behavior: "ignoreErrors" });
+      await context.close();
+    }
+  });
+
   test("APP64 · posting: a length counted as the server counts it; write a post, open it on its own page, comment and delete the comment, kudos (counted on the server), delete it", async () => {
     const { context, token } = await signedIn(PEOPLE.member.email);
     try {

@@ -179,8 +179,8 @@ const SEMANTIC = ["primary", "on-primary", "accent", "on-accent", "surface", "su
 // nav-size and head-size: the shell's. club and on-club: components/ClubTag.tsx. The rest: per-element values set
 // inline by components/Stage.tsx and the stage screens (a confetti piece's place and colour, a meter's value, a stagger index),
 // and the fold's width on a foldable opened like a book (styles/stage.css). keyboard-inset: the on-screen keyboard's room
-// and lift (lib/keyboard-inset.ts); join-gap: the Join screen's bar (styles/social.css).
-const LOCAL = ["keyboard-inset", "keyboard-lift", "join-gap", "nav-size", "head-size", "club", "on-club", "x", "delay", "turn", "drift", "c", "v", "i", "h", "fold", "seg-0-left", "seg-0-right", "seg-0-width", "seg-1-left", "seg-1-right", "seg-1-width", "side-item", "side-pad", "side-w", "side-safe", "side-edge", "side-column", "side-bottom", "side-nav-h", "pull", "pull-n", "ptr", "ptr-top", "status-bottom", "native-bar-h", "native-pill-w"];
+// and lift (lib/keyboard-inset.ts); join-gap, photo-cap and photo-ratio: the Join screen's bar and a post's photo (styles/social.css).
+const LOCAL = ["keyboard-inset", "keyboard-lift", "join-gap", "photo-cap", "photo-ratio", "nav-size", "head-size", "club", "on-club", "x", "delay", "turn", "drift", "c", "v", "i", "h", "fold", "seg-0-left", "seg-0-right", "seg-0-width", "seg-1-left", "seg-1-right", "seg-1-width", "side-item", "side-pad", "side-w", "side-safe", "side-edge", "side-column", "side-bottom", "side-nav-h", "pull", "pull-n", "ptr", "ptr-top", "status-bottom", "native-bar-h", "native-pill-w"];
 
 /** Each `animation:` (other than none) that isn't inside an @media (prefers-reduced-motion: no-preference) block. */
 function unguardedAnimations(css: string): string[] {

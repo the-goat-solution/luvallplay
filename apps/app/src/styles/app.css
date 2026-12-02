@@ -1032,7 +1032,7 @@ progress { width: 100%; height: 0.5rem; accent-color: var(--primary); }
 
 /* ── Shop and card payments ────────────────────────────────────────────── */
 /* A product's photos take their own shape (the window's aspect-ratio is set from the photo, screens/shop/ProductPhotos.tsx),
-   never taller than 70% of the screen. A photo opens full screen (screens/shop/PhotoViewer.tsx). */
+   never taller than 70% of the screen. A photo opens full screen (components/PhotoViewer.tsx). */
 .product-photos-frame { position: relative; }
 .product-photos { display: flex; width: 100%; overflow-x: auto; scroll-snap-type: x mandatory; border-radius: 0.75rem; max-height: min(70dvh, 40rem); background: var(--surface); scrollbar-width: none; }
 .product-photo { position: relative; flex: none; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; scroll-snap-align: start; scroll-snap-stop: always; }

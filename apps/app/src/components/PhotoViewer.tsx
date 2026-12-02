@@ -1,13 +1,14 @@
-// The shop's photos full screen (a gap the cutover listed; the website's
+// A photo full screen, shared by the club shop (screens/shop/ShopSection.tsx)
+// and the club feed (screens/social/PostPhoto.tsx; the website's
 // PhotoViewer): swipe or ‹ › between photos, Escape or ✕ to close, pinch or
 // double-tap to zoom (and a zoom button, for those who can't pinch), swipe
 // down to close. A native modal <dialog> (components/Dialog.tsx), so focus
 // stays in it and returns to the photo that opened it. Loaded when a photo is
-// opened (ShopSection lazy-loads it), not with the shop.
+// opened (each screen lazy-loads it), not with the screen that shows the photo.
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { Dialog } from "../../components/Dialog.tsx";
-import { Icon } from "../../components/Icon.tsx";
-import "../../styles/photo-viewer.css";
+import { Dialog } from "./Dialog.tsx";
+import { Icon } from "./Icon.tsx";
+import "../styles/photo-viewer.css";
 
 type Key = "close" | "shop_photo_failed" | "shop_prev_photo" | "shop_next_photo" | "shop_zoom_in" | "shop_zoom_out";
 type View = { s: number; x: number; y: number };

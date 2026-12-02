@@ -1,6 +1,6 @@
 # Brief for counsel: the club feed's community rules (lane S)
 
-Written 30 Nov 2026 for the company's legal counsel; brought up to date on 1 Dec 2026 with the final rules. It covers Social, the club feed in the players' app. Social is merged (#284) and runs hidden: its database changes (migrations 0022 to 0027) are on production, and no club has it switched on. The 1.0 store build switches it on for one pilot club only (store plan, Task 10.6). Every file path below is on `main`.
+Written 30 Nov 2026 for the company's legal counsel; brought up to date on 1 Dec 2026 with the final rules, and on 2 Dec 2026 for joining in one step (question 6). It covers Social, the club feed in the players' app. Social is merged (#284) and runs hidden: its database changes (migrations 0022 to 0027) are on production, and no club has it switched on. The 1.0 store build switches it on for one pilot club only (store plan, Task 10.6). Every file path below is on `main`.
 
 **Status of the rules: approved by the owner (1 Dec 2026, under D4), counsel review pending (January 2027).** The rules below are the final text for 1.0. The child-safety lead and backup are named (`child-safety-process.md`), and the response times are published **as a goal, not a guarantee** ("we aim to"; "at weekends and on public holidays it can take longer"): nobody guarantees weekend cover (owner, 1 Dec 2026). This is our answer so far to question 3.
 
@@ -8,7 +8,7 @@ This brief describes what is built. It is not legal advice. Where your answers c
 
 ## In one paragraph
 
-The club feed lets adult players share match results, rank-ups and short posts with their club. Others can give kudos and comment. There are no private messages. To join, a player must tick "I'm 18 or older" and "I agree to the community rules". The rules are ten short rules and four short paragraphs after them. Anyone can report a post, comment or profile, and block a person. A club's admins handle ordinary reports, and Luvallplay's own moderators see any still open after 18 hours; Luvallplay's moderators handle serious reports. We aim to act within 24 hours, or 12 for serious reports, and say it can take longer at weekends and on public holidays. Moderators can hide or remove content, switch a person off in one club, or suspend them from every club. A suspension survives account deletion. For child-safety reports we keep a sealed copy of the reported words. A person who thinks a moderator got it wrong can email the safety contact within 14 days.
+The club feed lets adult players share match results, rank-ups and short posts with their club. Others can give kudos and comment. There are no private messages. To join, a player presses one button, "Agree and join", which sits directly under the statement "By joining, you confirm you're 18 or older and agree to the community rules." (since 2 Dec 2026; before that, two boxes to tick). There is no other way to join. The rules are ten short rules and four short paragraphs after them. Anyone can report a post, comment or profile, and block a person. A club's admins handle ordinary reports, and Luvallplay's own moderators see any still open after 18 hours; Luvallplay's moderators handle serious reports. We aim to act within 24 hours, or 12 for serious reports, and say it can take longer at weekends and on public holidays. Moderators can hide or remove content, switch a person off in one club, or suspend them from every club. A suspension survives account deletion. For child-safety reports we keep a sealed copy of the reported words. A person who thinks a moderator got it wrong can email the safety contact within 14 days.
 
 ## Where the words live
 
@@ -73,7 +73,7 @@ The version stays 2026-12: nobody has agreed to the rules on production yet (Soc
 
 | The rules say | Kept by |
 |---|---|
-| 18 or older to join | The server refuses a join without the 18+ box (`apps/web/lib/social/profiles.ts`, `adult_required`). Juniors have no sign-in of their own. A self-declaration only (question 6) |
+| 18 or older to join | The only way to join is the "Agree and join" button under the 18-or-older statement (`apps/app/src/screens/social/JoinSocial.tsx`); the server refuses a join without that confirmation (`apps/web/lib/social/profiles.ts`, `adult_required`) and stores it with its time. Juniors have no sign-in of their own. A self-declaration only (question 6) |
 | Moderators act on breaches | `apps/web/lib/moderation/queue.ts` `act`: hide, restore, remove, dismiss, switch off in a club (`club_ban`), suspend, lift |
 | Suspended from the club feed in every club | `act("suspend")` writes a suspension with scope `all` (`suspensions.ts`); every club feed page then answers "suspended" |
 | We report child sexual abuse material | **Not code.** Step 4 of `child-safety-process.md`, by the child-safety lead. The sealed evidence copy that makes it possible is code (`reports.ts`, `moderation_evidence`) |
@@ -100,14 +100,17 @@ The version stays 2026-12: nobody has agreed to the rules on production yet (Soc
 
 ### The words around joining
 
+Since 2 Dec 2026 joining is one screen with one button (`apps/app/src/screens/social/JoinSocial.tsx`): the display name, the ten rules by title with a link that opens the full rules, then this statement directly above the button. The full rules end with the same statement and button. Pressing Enter in the name field does not join. There are no boxes to tick any more.
+
 From `packages/i18n/src/social.ts`:
 
-- `join_intro`: "Share your Arena games and rank-ups with your club, and see theirs. Adults only."
-- `join_adult`: "I'm 18 or older"
-- `join_agree`: "I agree to the community rules"
+- `join_intro`: "Share your games with your club, and see theirs. Adults only."
+- `join_consent` (the statement, above the button): "By joining, you confirm you're 18 or older and agree to the community rules." Vietnamese: "Khi tham gia, bạn xác nhận mình từ 18 tuổi trở lên và đồng ý với quy tắc cộng đồng."
+- `join_agree_button` (the button): "Agree and join". Vietnamese: "Đồng ý và tham gia"
 - `join_again_intro`: "The community rules have changed since you joined. Read them and agree to keep using the club feed."
-- `err_adult_required`: "Tick the box to confirm you're 18 or older."
-- `err_rules_required`: "Tick the box to agree to the community rules."
+- `join_again_consent` (agreeing to changed rules, above "Agree and continue"): "By continuing, you confirm you're 18 or older and agree to the community rules as they are now." Vietnamese: "Khi tiếp tục, bạn xác nhận mình từ 18 tuổi trở lên và đồng ý với quy tắc cộng đồng hiện hành."
+- `err_adult_required` (only if a join reaches the server without the confirmation): "You need to be 18 or older to join."
+- `err_rules_app_old` (the server has newer rules than the app on the phone shows, so the app's agreement is refused): "The community rules have changed since this version of the app. Update the app to read the new rules and agree to them."
 
 ### The words around reporting, blocking and suspension
 
@@ -134,7 +137,7 @@ From `apps/site/content/legal/terms.en.md`, line 85:
 
 ### Joining
 
-- Both boxes must be ticked. The server refuses a join without them.
+- Joining takes the one "Agree and join" button, directly under the statement that the person is 18 or older and agrees to the rules (since 2 Dec 2026; there were two boxes to tick before). The app sends the confirmation and the rules version it shows; the server refuses a join without the confirmation, or with another version than the one in force.
 - The 18+ answer is a **self-declaration**. We store the time it was given. We do not store a date of birth. We do not check a document.
 - Juniors (under 16) have no sign-in. A guardian manages their profile. A junior profile cannot join.
 - The accepted rules version is stored with its time. When the version changes, everyone must agree again before they can use the feed.
@@ -248,7 +251,7 @@ Please answer in writing. Where your answer differs from our documents, your ans
 
 **Age**
 
-6. Is a ticked "I'm 18 or older" box enough in New Zealand and in Vietnam? Do we need any age check beyond it?
+6. Instead of a ticked box, joining is now a statement directly above one button. English: "By joining, you confirm you're 18 or older and agree to the community rules." and the button "Agree and join". Vietnamese: "Khi tham gia, bạn xác nhận mình từ 18 tuổi trở lên và đồng ý với quy tắc cộng đồng." and the button "Đồng ý và tham gia". Is that wording, with the button, enough as the age confirmation and as acceptance of the rules in New Zealand and in Vietnam, or do we need separate ticked boxes again? Do we need any age check beyond it?
 7. Does Vietnam ask for an age label of its own (Decree 147/2024)?
 
 **Enforcement and appeals**

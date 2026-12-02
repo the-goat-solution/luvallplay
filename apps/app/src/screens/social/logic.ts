@@ -45,6 +45,12 @@ export function defaultDisplayName(first: string, last: string): string {
   return [...name].slice(0, 40).join("");
 }
 
+/** What is wrong with a display name as the server checks its length (characters, not UTF-16 units), or null. */
+export function nameProblem(name: string, limit: number): "err_name_required" | "err_name_too_long" | null {
+  const n = name.trim();
+  return !n ? "err_name_required" : textLength(n) > limit ? "err_name_too_long" : null;
+}
+
 /** A score as the club writes it: en dashes between the points ("21–17, 19–21"). */
 export function scoreText(score: string): string {
   return score.replace(/(\d)\s*-\s*(\d)/g, "$1–$2");

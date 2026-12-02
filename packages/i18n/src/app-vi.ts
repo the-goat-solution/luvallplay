@@ -181,7 +181,6 @@ export const vi: Messages<AppKey> = {
   share_open: "Chia sẻ",
   share_title: "Chia sẻ hạng của bạn",
   share_feed: "Đăng lên bảng tin câu lạc bộ",
-  share_more: "Tùy chọn khác",
   share_making: "Đang tạo ảnh…",
   share_posting: "Đang đăng…",
   share_posted: "Đã đăng lên bảng tin câu lạc bộ.",

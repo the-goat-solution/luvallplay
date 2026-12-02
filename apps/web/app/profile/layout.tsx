@@ -1,5 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
+import { BANNER_COOKIE, bannerShown } from "@/lib/app-offer";
+import { currentCutoverStage } from "@/lib/cutover-state";
 import { getCurrentPlayer } from "@/lib/player-auth";
 import { getProfileBadges } from "@/lib/profile-badges";
 import { liveMatchFor } from "@/lib/arena-db";
@@ -32,13 +35,14 @@ export default async function ProfileLayout({ children }: { children: React.Reac
   if (!player) redirect("/login?next=/profile");
   // Where members use their account, once a day (lib/surface-seen.ts; the cutover's 60%). After the page is sent.
   recordSurfaceLater(player.id, "web_profile", CLUB_TIME_ZONE);
-  const [badges, liveMatchId] = await Promise.all([getProfileBadges(player.id), liveMatchFor(player.id).catch(() => null)]);
+  const [badges, liveMatchId, stage, jar] = await Promise.all([getProfileBadges(player.id), liveMatchFor(player.id).catch(() => null), currentCutoverStage(), cookies()]);
   return (
     <ProfileShell
       player={{ firstName: player.firstName, lastName: player.lastName, email: player.email, lang: player.lang, avatarUrl: player.avatarUrl }}
       showInstallGuide={!player.installHintShown && !player.installedAt}
       badges={badges}
       liveMatchId={liveMatchId}
+      appBanner={bannerShown(stage, jar.get(BANNER_COOKIE)?.value)}
     >
       {children}
     </ProfileShell>

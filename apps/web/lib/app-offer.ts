@@ -4,8 +4,13 @@
 // and no server-only code: the banner and the header are client components.
 import { appScreenFor, handoverHref, type CutoverStage } from "./app-cutover.ts";
 
-/** This device's "Not today" on the banner: the day it was pressed (localStorage). */
-export const BANNER_DISMISSED_KEY = "tw-app-banner-dismissed";
+/**
+ * This device's "Not today" on the banner: a cookie holding the day it was
+ * pressed, which ends at the device's next midnight. A cookie (not
+ * localStorage) so the server already knows, and the page doesn't jump when
+ * the banner appears or goes.
+ */
+export const BANNER_COOKIE = "lvp_app_banner";
 
 /** The device's calendar day, YYYY-MM-DD. */
 export function localDay(now: Date = new Date()): string {
@@ -15,11 +20,18 @@ export function localDay(now: Date = new Date()): string {
 
 /**
  * The banner shows from stage 1 (from stage 2 the pages forward to the app, so
- * nobody stays to see it), unless it was put away on this device today. It
- * comes back the next day: it is never hidden for good.
+ * nobody stays to see it), unless it was put away on this device today (the
+ * cookie is there). It comes back the next day: it is never hidden for good.
  */
-export function bannerShown(stage: CutoverStage, dismissedOn: string | null, today: string): boolean {
-  return stage >= 1 && dismissedOn !== today;
+export function bannerShown(stage: CutoverStage, dismissedCookie: string | null | undefined): boolean {
+  return stage >= 1 && !dismissedCookie;
+}
+
+/** The cookie "Not today" sets: the device's day, until its next midnight. */
+export function dismissCookie(now: Date = new Date()): string {
+  const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const seconds = Math.max(60, Math.round((midnight.getTime() - now.getTime()) / 1000));
+  return `${BANNER_COOKIE}=${localDay(now)}; Path=/; Max-Age=${seconds}; SameSite=Lax`;
 }
 
 /**

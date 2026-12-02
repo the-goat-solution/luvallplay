@@ -61,6 +61,8 @@ export const APP_SHARE_NEEDED = 0.6;
 export const APP_PERCENT_NEEDED = 60;
 /** Fewer recently active members than this is too few to judge by (one person in the app would be 100%). */
 export const MIN_ACTIVE_MEMBERS = 10;
+/** Stage 2 waits while more than 1 member in this many couldn't be emailed the day (given up on). */
+export const MAX_UNDELIVERABLE_IN = 10;
 /** The "pages move" email goes out this many days before stage 2. */
 export const NOTICE_DAYS = { min: 2, max: 3 } as const;
 
@@ -101,6 +103,8 @@ export type CutoverInputs = {
   usage: { active: number; inApp: number };
   /** Members each email is still to go to. */
   pending: Record<CutoverEmailKind, number>;
+  /** The "pages move" email: members given up on (3 failed tries) of all it went or goes to. */
+  undeliverable?: { gaveUp: number; total: number };
   /** How many member emails one run sends. */
   batch: number;
   built?: Record<NextStage, boolean>;
@@ -265,6 +269,10 @@ export function decideCutover(input: CutoverInputs): CutoverDecision {
       if (today < pm.date) why.push(`Members were told ${pm.date}.`);
       if (daysBetween(pm.announcedOn, today) < NOTICE_DAYS.min) why.push(`Members were told on ${pm.announcedOn}: at least ${NOTICE_DAYS.min} days' notice.`);
       if (pending.pages_move > 0) why.push(`The "pages move" email is still to go to ${pending.pages_move} member(s).`);
+      const u = input.undeliverable;
+      if (u && u.gaveUp * MAX_UNDELIVERABLE_IN > u.total) {
+        why.push(`${u.gaveUp} of ${u.total} members couldn't be emailed the day (more than 1 in ${MAX_UNDELIVERABLE_IN}): check their addresses before the pages move.`);
+      }
     }
   }
   // The state as it will be after today's move, if any.

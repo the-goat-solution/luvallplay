@@ -4,26 +4,16 @@
 // cutover's stage 1 (the sunset plan's T1.1): "Open in the app" hands the
 // member over signed in, on the same screen (lib/app-offer.ts), and the store
 // buttons appear once the store links are set. "Not today" puts it away on
-// this device until tomorrow; it is never hidden for good.
-import { useId, useState, useSyncExternalStore } from "react";
+// this device until midnight, with a cookie the server reads, so the banner is
+// in the page from the first paint (no jump); it is never hidden for good.
+import { useId, useState, type MouseEvent } from "react";
 import { usePathname } from "next/navigation";
-import { useClub } from "@/context/ClubContext";
 import { useProfileT } from "@/lib/profile-i18n";
 import { clubShortName } from "@/lib/club-brand";
-import { BANNER_DISMISSED_KEY, bannerHref, bannerShown, localDay } from "@/lib/app-offer";
+import { appScreenFor, handoverHref } from "@/lib/app-cutover";
+import { bannerHref, dismissCookie } from "@/lib/app-offer";
 import { STORE_BADGES, storeLinks } from "@/lib/store-links";
 import styles from "./profile.module.css";
-
-const noopSubscribe = () => () => {};
-const serverNone = () => "";
-
-function readDismissed(): string | null {
-  try {
-    return localStorage.getItem(BANNER_DISMISSED_KEY);
-  } catch {
-    return null;
-  }
-}
 
 /** The store's official badge once its artwork is in public/badges/ (STORE_BADGES), else a plain button: never a lookalike. */
 function StoreLink({ href, name, badge }: { href: string; name: string; badge: string | undefined }) {
@@ -34,24 +24,20 @@ function StoreLink({ href, name, badge }: { href: string; name: string; badge: s
   );
 }
 
+/** Rendered by the shell only when the server says it shows (stage and cookie: app/profile/layout.tsx). */
 export function AppBanner() {
   const { lang, tr } = useProfileT();
-  const { app } = useClub();
   const pathname = usePathname() ?? "/profile";
   const id = useId();
-  // Decided in the browser only (localStorage and the address's # are the browser's): the server renders nothing.
-  const href = useSyncExternalStore(
-    noopSubscribe,
-    () => (bannerShown(app.stage, readDismissed(), localDay()) ? bannerHref(pathname, window.location.search, window.location.hash) : ""),
-    serverNone,
-  );
   const [hidden, setHidden] = useState(false);
-  if (!href || hidden) return null;
+  if (hidden) return null;
   const { appStore, playStore } = storeLinks();
+  // The page's own screen; the query and # are added when pressed (only the browser has the #).
+  const open = (e: MouseEvent<HTMLAnchorElement>) => {
+    e.currentTarget.href = bannerHref(pathname, window.location.search, window.location.hash);
+  };
   const dismiss = () => {
-    try {
-      localStorage.setItem(BANNER_DISMISSED_KEY, localDay());
-    } catch {}
+    document.cookie = dismissCookie();
     setHidden(true);
   };
   return (
@@ -61,7 +47,7 @@ export function AppBanner() {
       </h2>
       <p className={styles.appBannerLine}>{tr("app_banner_line")}</p>
       <div className={styles.btnRow}>
-        <a href={href} className={`${styles.btn} ${styles.primary}`}>
+        <a href={handoverHref(appScreenFor(pathname))} onClick={open} className={`${styles.btn} ${styles.primary}`}>
           {tr("app_banner_open")}
         </a>
       </div>

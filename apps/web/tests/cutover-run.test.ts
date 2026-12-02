@@ -15,7 +15,7 @@ import assert from "node:assert/strict";
 import pg from "pg";
 import { migrate } from "../scripts/db/migrate.mjs";
 import { surfaceForOrigin, dayIn } from "../lib/surface-seen.ts";
-import { renderCutoverEmail, cutoverReplyTo, cutoverFrom, cutoverDay, resendSaysNotNow, CutoverEmailRateLimited } from "../lib/cutover-emails.ts";
+import { renderCutoverEmail, cutoverReplyTo, cutoverFrom, cutoverDay, resendSaysNotNow, classifyResendError, CutoverEmailRateLimited, CutoverEmailRecipientError } from "../lib/cutover-emails.ts";
 
 const BASE_URL = process.env.DATA_GUARD_TEST_URL;
 const REQUIRE_DB = process.env.DATA_GUARD_REQUIRE_DB === "1";
@@ -235,14 +235,14 @@ describe("the cutover job, against Postgres", { skip: !BASE_URL && !REQUIRE_DB ?
     await member();
     const r = await run.runCutover(deps({ sendMember: async () => Promise.reject(new Error("Resend refused")) }));
     assert.ok(r.ran && r.failed);
-    assert.deepEqual(r.emails.invite, { sent: 0, failed: 1, dryRun: 0, gaveUp: 0 });
+    assert.deepEqual(r.emails.invite, { sent: 0, failed: 0, dryRun: 0, gaveUp: 0 }, "a refusal that isn't about the address charges nobody a try");
     assert.equal((await c.query(`SELECT count(*)::int AS n FROM player_events WHERE event = 'cutover_email'`)).rows[0].n, 0);
     const sent: Sent[] = [];
     await run.runCutover(deps({ now: new Date("2026-12-17T19:45:00Z") }, sent));
     assert.equal(sent.length, 1);
   });
 
-  test("after 3 failed tries a member is given up on, no longer counted as still to email, so one bad address can't hold stage 2 back", async () => {
+  test("after 3 failed tries a member is given up on (a 422 about their address), no longer counted as still to email, so one bad address can't hold stage 2 back", async () => {
     await c.query(`DELETE FROM club_members`);
     const bad = await member();
     const good = await member();
@@ -250,7 +250,7 @@ describe("the cutover job, against Postgres", { skip: !BASE_URL && !REQUIRE_DB ?
     const tries: string[] = [];
     const flaky = async (to: { email: string }) => {
       tries.push(to.email);
-      if (to.email === badEmail) throw new Error("Resend refused: invalid address");
+      if (to.email === badEmail) throw new CutoverEmailRecipientError("Resend refused the email: Invalid `to` field.");
     };
     let at = THU_17_DEC.getTime();
     const results = [];
@@ -392,6 +392,50 @@ describe("the cutover job, against Postgres", { skip: !BASE_URL && !REQUIRE_DB ?
     ]);
   });
 
+  test("a missing key or an outage over many mornings: nobody is given up on, the admins are told once, and stage 2 doesn't happen", async () => {
+    await c.query(`DELETE FROM club_members`);
+    const web = [await member(), await member(), await member()];
+    for (const id of web) await c.query(`INSERT INTO player_events (player_id, event, detail) VALUES ($1, 'cutover_email', 'three-wolves:invite')`, [id]);
+    await state.takeCutoverLease(c, "three-wolves", THU_17_DEC);
+    await state.saveCutoverState(c, "three-wolves", { stage: 1, reached: { "1": "2026-12-17" }, pagesMove: { date: "2027-01-05", announcedOn: "2027-01-02" } }, null);
+    const admin: string[] = [];
+    let tries = 0;
+    const errors = [new Error("RESEND_API_KEY is not configured"), new Error("Resend refused the email: Something went wrong")];
+    let at = new Date("2027-01-03T19:45:00Z").getTime(); // Mon 4 Jan, then Tue 5, Wed 6, Thu 7, Fri 8
+    for (let i = 0; i < 5; i++) {
+      const failing = async () => {
+        tries++;
+        throw errors[i < 3 ? 0 : 1];
+      };
+      const r = await run.runCutover(deps({ now: new Date(at), sendMember: failing }, [], admin));
+      assert.ok(r.ran);
+      assert.equal(r.advancedTo, null, `morning ${i + 1}`);
+      assert.equal(r.failed, true);
+      at += 24 * 3600_000;
+    }
+    assert.equal(tries, 5, "one try a morning, then the day stops");
+    assert.equal((await c.query(`SELECT count(*)::int AS n FROM player_events WHERE event = 'cutover_email_failed'`)).rows[0].n, 0, "nobody charged a try");
+    assert.equal(await run.countCutoverRecipients(c, "three-wolves", "pages_move", new Date(at)), 3, "all three still to tell");
+    assert.deepEqual(admin, ["App move: member emails stopped", "App move: member emails stopped"], "told when it stopped, and again only when the reason changed");
+    assert.equal((await state.readCutoverState(c, "three-wolves")).stage, 1);
+    assert.match(run.emailsStoppedReason((await state.readCutoverState(c, "three-wolves")).lastRun) ?? "", /Something went wrong/);
+    // Fixed: everyone told, and the note goes away.
+    await run.runCutover(deps({ now: new Date(at) }, []));
+    assert.equal(run.emailsStoppedReason((await state.readCutoverState(c, "three-wolves")).lastRun), null);
+  });
+
+  test("an address our own check refuses is a failed try for that member only, without asking the email service", async () => {
+    await c.query(`DELETE FROM club_members`);
+    const odd = await member();
+    await c.query(`UPDATE players SET email = 'odd@nodot' WHERE id = $1`, [odd]);
+    await member();
+    const sent: Sent[] = [];
+    const r = await run.runCutover(deps({}, sent));
+    assert.ok(r.ran);
+    assert.equal(sent.length, 1);
+    assert.equal((await c.query(`SELECT count(*)::int AS n FROM player_events WHERE player_id = $1 AND event = 'cutover_email_failed'`, [odd])).rows[0].n, 1);
+  });
+
   test("one run at a time: a second run while the first holds the lease does nothing", async () => {
     assert.equal(await state.takeCutoverLease(c, "three-wolves", THU_17_DEC), true);
     const r = await run.runCutover(deps());
@@ -464,6 +508,16 @@ describe("the two member emails", () => {
     assert.equal(resendSaysNotNow({ name: "monthly_quota_exceeded", statusCode: null }), true);
     assert.equal(resendSaysNotNow({ name: "validation_error", statusCode: 422 }), false);
     assert.equal(new CutoverEmailRateLimited("x").rateLimited, true, "the run reads it by this flag");
+  });
+
+  test("only a refusal of this member's address counts against them; anything else is the service's or ours", () => {
+    assert.equal(classifyResendError({ statusCode: 422, name: "validation_error", message: "Invalid `to` field. The email address needs to follow the `email@example.com` format." }), "recipient");
+    assert.equal(classifyResendError({ statusCode: 422, name: "validation_error", message: "Invalid `from` field." }), "service");
+    assert.equal(classifyResendError({ statusCode: 401, name: "missing_api_key", message: "Missing API key" }), "service");
+    assert.equal(classifyResendError({ statusCode: 403, name: "invalid_access", message: "You can only send to your own address" }), "service");
+    assert.equal(classifyResendError({ statusCode: 500, name: "internal_server_error", message: "Something went wrong" }), "service");
+    assert.equal(classifyResendError({ statusCode: 429, name: "rate_limit_exceeded", message: "Too many requests" }), "not_now");
+    assert.equal(new CutoverEmailRecipientError("x").recipientProblem, true, "the run reads it by this flag");
   });
 
   test("the email service gets the idempotency key as its request option, and the cron passes the run's key on", async () => {

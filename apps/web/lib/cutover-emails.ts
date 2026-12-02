@@ -141,6 +141,24 @@ export function resendSaysNotNow(error: { name?: string; statusCode?: number | n
   return error.statusCode === 429 || RATE_LIMITED.has(error.name ?? "");
 }
 
+/** Resend refused this member's address (a 422 about the `to` field): a try that counts against the member. */
+export class CutoverEmailRecipientError extends Error {
+  readonly recipientProblem = true;
+}
+
+/**
+ * What a Resend error means for the run: "not_now" (try again tomorrow),
+ * "recipient" (this member's address: counts as a failed try), or "service"
+ * (our side or theirs: a key, a sender, an outage; stops the day's sends and
+ * counts against nobody).
+ */
+export function classifyResendError(error: { name?: string; statusCode?: number | null; message?: string }): "not_now" | "recipient" | "service" {
+  if (resendSaysNotNow(error)) return "not_now";
+  const aboutTo = /`to`|"to"|'to'|\bto field\b|recipient/i.test(error.message ?? "");
+  if ((error.statusCode === 422 || error.name === "validation_error") && aboutTo) return "recipient";
+  return "service";
+}
+
 export type CutoverEmail = { from: string; replyTo: string | null; to: string; subject: string; html: string; text: string };
 
 /** The email as it would be sent (the dry run logs its subject; tests read all of it). */
@@ -197,7 +215,9 @@ export async function sendCutoverEmail(email: CutoverEmail, opts: { idempotencyK
   )) as { error?: { message?: string; name?: string; statusCode?: number | null } | null } | undefined;
   if (res?.error) {
     const message = `Resend refused the email: ${res.error.message ?? "unknown error"}`;
-    if (resendSaysNotNow(res.error)) throw new CutoverEmailRateLimited(message);
+    const kind = classifyResendError(res.error);
+    if (kind === "not_now") throw new CutoverEmailRateLimited(message);
+    if (kind === "recipient") throw new CutoverEmailRecipientError(message);
     throw new Error(message);
   }
 }

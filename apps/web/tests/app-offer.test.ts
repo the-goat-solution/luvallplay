@@ -4,19 +4,21 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { bannerHref, bannerShown, headerAppLink, localDay } from "../lib/app-offer.ts";
+import { BANNER_COOKIE, bannerHref, bannerShown, dismissCookie, headerAppLink, localDay } from "../lib/app-offer.ts";
 import { DEFAULT_PUBLIC_CLUB, publicClub } from "../lib/club-public.ts";
 import { DEFAULT_CLUB_CONFIG } from "../lib/club-config.ts";
 
 const read = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8");
 
 describe("the members' banner", () => {
-  test("shown from stage 1, not before; 'Not today' hides it on this device for the day only", () => {
-    assert.equal(bannerShown(0, null, "2026-12-17"), false);
-    for (const stage of [1, 2, 3, 4] as const) assert.equal(bannerShown(stage, null, "2026-12-17"), true, `stage ${stage}`);
-    assert.equal(bannerShown(1, "2026-12-17", "2026-12-17"), false);
-    assert.equal(bannerShown(1, "2026-12-16", "2026-12-17"), true, "back the next day");
-    assert.equal(bannerShown(1, "garbage", "2026-12-17"), true);
+  test("shown from stage 1, not before; 'Not today' hides it on this device until midnight (a cookie the server reads)", () => {
+    assert.equal(bannerShown(0, null), false);
+    for (const stage of [1, 2, 3, 4] as const) assert.equal(bannerShown(stage, undefined), true, `stage ${stage}`);
+    assert.equal(bannerShown(1, "2026-12-17"), false);
+    assert.equal(BANNER_COOKIE, "lvp_app_banner");
+    const evening = new Date(2026, 11, 17, 21, 30);
+    assert.equal(dismissCookie(evening), "lvp_app_banner=2026-12-17; Path=/; Max-Age=9000; SameSite=Lax", "ends at the device's midnight: back the next day");
+    assert.match(dismissCookie(new Date(2026, 11, 17, 23, 59, 50)), /Max-Age=60;/, "at least a minute");
     assert.equal(localDay(new Date(2026, 11, 5, 23, 59)), "2026-12-05");
   });
 
@@ -29,11 +31,15 @@ describe("the members' banner", () => {
     assert.equal(bannerHref("/profile/settings", "", "#shop"), "/app-handover?to=%2Fsettings");
   });
 
-  test("it is on every members' page (the shell), in both languages, and only the browser decides to show it", () => {
+  test("it is on every members' page (the shell), decided on the server (no jump), and the browser adds the query and # when pressed", () => {
     const shell = read("../components/profile/ProfileShell.tsx");
-    assert.match(shell, /<AppBanner \/>/);
+    assert.match(shell, /appBanner && <AppBanner \/>/);
+    const layout = read("../app/profile/layout.tsx");
+    assert.match(layout, /bannerShown\(stage, jar\.get\(BANNER_COOKIE\)\?\.value\)/);
     const banner = read("../components/profile/AppBanner.tsx");
-    assert.match(banner, /useSyncExternalStore\([\s\S]*serverNone/, "the server renders nothing (no hydration mismatch)");
+    assert.doesNotMatch(banner, /localStorage|useSyncExternalStore|useEffect/);
+    assert.match(banner, /document\.cookie = dismissCookie\(\)/);
+    assert.match(banner, /e\.currentTarget\.href = bannerHref\(pathname, window\.location\.search, window\.location\.hash\)/);
     assert.match(banner, /aria-labelledby/);
     assert.match(banner, /type="button"/);
   });

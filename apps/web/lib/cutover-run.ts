@@ -83,8 +83,41 @@ export const CUTOVER_EMAIL_FAILED_EVENT = "cutover_email_failed";
 /** After this many failed tries a member isn't tried again: one bad address never holds stage 2 back. */
 export const MAX_EMAIL_ATTEMPTS = 3;
 
-/** The email service's key for one email to one member: the same on every try. */
+/**
+ * The email service's key for one email to one member: the same on every try.
+ * Resend keeps a key 24 hours and a failed try is retried the next morning, so
+ * the key mostly guards a retry within a run. The window it leaves: Resend
+ * accepted an email but its answer was lost, the run recorded a failure, and
+ * the next morning's retry comes after the key expired: that member gets the
+ * email twice. A lost answer is rare and a duplicate of these emails is
+ * harmless, so the window is accepted (Ruling R24).
+ */
 export const cutoverIdempotencyKey = (detail: string, playerId: number) => `cutover/${detail}/${playerId}`;
+
+/** An address our own check refuses before anything is sent: counts as a failed try. */
+const SENDABLE = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
+
+/** Given-up members of an email over all it went or goes to: stage 2 waits while more than 1 in 10 couldn't be told. */
+async function undeliverable(db: Db, clubSlug: string, kind: CutoverEmailKind, pending: number): Promise<{ gaveUp: number; total: number }> {
+  const detail = cutoverEmailDetail(clubSlug, kind);
+  const { rows } = await db.query(
+    `SELECT
+       (SELECT count(*)::int FROM (
+          SELECT player_id FROM player_events WHERE event = '${CUTOVER_EMAIL_FAILED_EVENT}' AND detail = $1
+          GROUP BY player_id HAVING count(*) >= ${MAX_EMAIL_ATTEMPTS}) g
+        WHERE NOT EXISTS (SELECT 1 FROM player_events s WHERE s.player_id = g.player_id AND s.event = '${CUTOVER_EMAIL_EVENT}' AND s.detail = $1)) AS gave_up,
+       (SELECT count(*)::int FROM player_events WHERE event = '${CUTOVER_EMAIL_EVENT}' AND detail = $1) AS told;`,
+    [detail],
+  );
+  const gaveUp = Number(rows[0]?.gave_up ?? 0);
+  return { gaveUp, total: gaveUp + Number(rows[0]?.told ?? 0) + pending };
+}
+
+/** Why the member emails stopped on the last run (a key, the sender, the service), if they did. */
+export function emailsStoppedReason(lastRun: unknown): string | null {
+  const v = (lastRun as { emailsStopped?: unknown } | null)?.emailsStopped;
+  return typeof v === "string" && v ? v : null;
+}
 
 /** The record of one email to one member, in player_events: the club and the email (each club's cutover is its own). */
 export const cutoverEmailDetail = (clubSlug: string, kind: CutoverEmailKind) => `${clubSlug}:${kind}`;
@@ -186,6 +219,7 @@ export async function inspectCutover(deps: CutoverDeps): Promise<CutoverView> {
   ]);
   const isPlayDay = (d: DateKey) => sessions.has(d) || deps.playWeekdays.includes(new Date(`${d}T00:00:00Z`).getUTCDay());
   const pending = { invite, pages_move: pagesMove };
+  const notReached = await undeliverable(db, clubSlug, "pages_move", pagesMove);
   const decision = decideCutover({
     today,
     env: readCutoverEnv(env, { appUrl: Boolean(playerAppUrl(env.PLAYER_APP_URL ?? "")), storeLinks: deps.storeLinks, override: stageOverride(env) }),
@@ -193,6 +227,7 @@ export async function inspectCutover(deps: CutoverDeps): Promise<CutoverView> {
     isPlayDay,
     usage,
     pending,
+    undeliverable: notReached,
     batch: deps.batch,
   });
   return { today, state, decision, pending };
@@ -281,6 +316,7 @@ export async function runCutover(deps: RunDeps): Promise<RunResult> {
     let failedAny = false;
     let sentOne = false;
     let stopForToday = false;
+    let stoppedBecause: string | null = null;
     const pause = deps.pause ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
     for (const kind of decision.send) {
       if (budget <= 0 || stopForToday) break;
@@ -297,6 +333,7 @@ export async function runCutover(deps: RunDeps): Promise<RunResult> {
         }
         try {
           if (!(await claimEmail(db, r.id, detail, now))) continue;
+          if (!SENDABLE.test(r.email)) throw Object.assign(new Error("not an email address our checks accept"), { recipientProblem: true });
           if (sentOne) await pause(SEND_GAP_MS);
           sentOne = true;
           await deps.sendMember(r, kind, date, { idempotencyKey: cutoverIdempotencyKey(detail, r.id) });
@@ -309,6 +346,16 @@ export async function runCutover(deps: RunDeps): Promise<RunResult> {
             log(`the email service is rate-limiting: the rest of today's member emails wait for tomorrow`);
             continue;
           }
+          if ((err as { recipientProblem?: unknown })?.recipientProblem !== true) {
+            // Not this member's address (a missing key or sender, a refused login, an outage, an email that
+            // couldn't be built): it would fail for everyone. Nobody is charged a try; the day's sends stop.
+            await db.query(`DELETE FROM player_events WHERE player_id = $1 AND event = '${CUTOVER_EMAIL_EVENT}' AND detail = $2;`, [r.id, detail]).catch(() => {});
+            stopForToday = true;
+            failedAny = true;
+            stoppedBecause = String((err as Error)?.message ?? err).slice(0, 200);
+            log(`member emails stopped for today: ${stoppedBecause}`);
+            continue;
+          }
           failedAny = true;
           emails[kind].failed++;
           const tries = await failEmail(db, r.id, detail, now).catch(() => 0);
@@ -317,6 +364,19 @@ export async function runCutover(deps: RunDeps): Promise<RunResult> {
         }
       }
     }
+
+    // Said once: the admins hear about a stop the first run it happens, not every morning it goes on.
+    const stoppedBefore = emailsStoppedReason(state.lastRun);
+    if (stoppedBecause && stoppedBecause !== stoppedBefore) {
+      await audit(db, clubSlug, "cutover.emails_stopped", stoppedBecause, { day: today });
+      await deps
+        .notifyAdmins("App move: member emails stopped", [
+          `The cutover job couldn't send members' emails this morning (${today}): ${stoppedBecause}`,
+          "Nobody was charged a failed try; the job tries again each morning. Fix the cause (Setup check shows it); stage 2 waits until everyone has been told.",
+        ])
+        .catch((e) => log(`admin email failed: ${(e as Error)?.message ?? e}`));
+    }
+    const emailsStopped = stoppedBecause ?? (decision.send.length && send && !sentOne ? stoppedBefore : null);
 
     const result = {
       ran: true as const,
@@ -330,7 +390,7 @@ export async function runCutover(deps: RunDeps): Promise<RunResult> {
       waiting: decision.waiting,
       ...(failedAny ? { failed: true as const } : {}),
     };
-    await saveCutoverState(db, clubSlug, next, { at: now.toISOString(), day: today, advancedTo: result.advancedTo, emails, waiting: result.waiting.slice(0, 8) });
+    await saveCutoverState(db, clubSlug, next, { at: now.toISOString(), day: today, advancedTo: result.advancedTo, emails, emailsStopped, waiting: result.waiting.slice(0, 8) });
     forgetStoredCutoverStage();
     return result;
   } catch (err) {

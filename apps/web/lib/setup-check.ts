@@ -10,7 +10,7 @@ import { compareClubConfig } from "./club-config";
 import { newestMigrationApplied } from "./migration-history";
 import { cryptoCheckRows } from "./crypto-health";
 import { getClubConfig } from "./club-config";
-import { clubCutoverDeps, inspectCutover } from "./cutover-run";
+import { clubCutoverDeps, emailsStoppedReason, inspectCutover } from "./cutover-run";
 import { defaultTenantSlug } from "./tenant-members";
 
 // Live checks behind Admin → Setup check: each piece the player accounts
@@ -40,6 +40,16 @@ async function cutoverCheck(): Promise<Check> {
   const told = state.pagesMove ? ` Members were told My profile opens the app from ${state.pagesMove.date}.` : "";
   const emails = process.env.CUTOVER_EMAILS?.trim().toLowerCase() === "send" ? "Member emails: sent." : "Member emails: dry run (CUTOVER_EMAILS isn't \"send\").";
   const toGo = pending.invite || pending.pages_move ? ` Still to email: ${pending.invite} invitation(s), ${pending.pages_move} "pages move".` : "";
+  const stopped = emailsStoppedReason(state.lastRun);
+  if (stopped) {
+    return {
+      area,
+      name,
+      status: "warn",
+      detail: `Member emails stopped: ${stopped}. Stage ${decision.stage} (${STAGE_NAMES[decision.stage]}), ${who}. ${share}.`,
+      fix: "Fix the cause (EMAIL_FROM, RESEND_API_KEY, the email service); the job tries again each morning.",
+    };
+  }
   return {
     area,
     name,

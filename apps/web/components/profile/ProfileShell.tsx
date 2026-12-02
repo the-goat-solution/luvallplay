@@ -206,6 +206,7 @@ export function ProfileShell({
   showInstallGuide,
   badges,
   liveMatchId = null,
+  appBanner = false,
   children,
 }: {
   player: ShellPlayer;
@@ -213,6 +214,8 @@ export function ProfileShell({
   badges?: Partial<Record<"account" | "membership" | "player" | "arena", number>>;
   /** An accepted challenge waiting to be played (for the minimized "Let's go" pill). */
   liveMatchId?: number | null;
+  /** The "moving to the app" banner shows (stage 1 or later, not put away today: app/profile/layout.tsx). */
+  appBanner?: boolean;
   children: ReactNode;
 }) {
   const { tr } = useProfileT();
@@ -365,7 +368,7 @@ export function ProfileShell({
         )}
 
         <main className={focus ? styles.mainFocus : styles.main}>
-          {!focus && <AppBanner />}
+          {!focus && appBanner && <AppBanner />}
           {children}
         </main>
         {!focus && !pathname?.startsWith("/profile/arena") && <MatchPill id={liveMatchId} />}

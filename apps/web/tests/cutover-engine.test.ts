@@ -183,6 +183,14 @@ describe("stage 2: by itself at 60% (D4), with members told 2–3 days before (D
     assert.equal(decideCutover(inputs({ today: "2027-01-07", state: told })).advanceTo, 2);
   });
 
+  test("stage 2 waits while more than 1 in 10 of those to tell couldn't be emailed (given up on)", () => {
+    const told = at(1, { "1": "2026-12-17" }, { date: "2027-01-05", announcedOn: "2027-01-02" });
+    assert.equal(decideCutover(inputs({ today: "2027-01-05", state: told, undeliverable: { gaveUp: 1, total: 10 } })).advanceTo, 2);
+    const d = decideCutover(inputs({ today: "2027-01-05", state: told, undeliverable: { gaveUp: 2, total: 10 } }));
+    assert.equal(d.advanceTo, null);
+    assert.match(d.waiting.join(" "), /2 of 10 members couldn't be emailed/);
+  });
+
   test("a week of invitations first: stage 1 on Mon 4 Jan's approval means stage 2 no earlier than Mon 11 Jan", () => {
     assert.equal(decideCutover(inputs({ today: "2027-01-08", state: at(1, { "1": "2027-01-05" }), pending: { invite: 0, pages_move: 10 } })).announce, null);
     const d = decideCutover(inputs({ today: "2027-01-09", state: at(1, { "1": "2027-01-05" }), pending: { invite: 0, pages_move: 10 } }));

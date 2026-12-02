@@ -10,6 +10,7 @@ import { firstRefusalOf, routeHost, routingMode } from "@/lib/tenant-routing";
 import { playerAppUrl } from "@/lib/app-cutover";
 import { currentCutoverStage } from "@/lib/cutover-state";
 import { closedToChanges, isProfilePage, movedToAppBody, profileForward } from "@/lib/cutover-routes";
+import { PLAYER_COOKIE } from "@/lib/player-auth";
 
 // The proxy (Next.js 16's name for middleware) runs on the Node runtime: the
 // admin check reads the player's session and role from the database, and it
@@ -70,7 +71,7 @@ async function forwardProfile(request: NextRequest): Promise<NextResponse | null
       pathname: request.nextUrl.pathname,
       search: request.nextUrl.search,
       method: request.method,
-      hasSessionCookie: Boolean(request.cookies.get("tw_player")?.value),
+      hasSessionCookie: Boolean(request.cookies.get(PLAYER_COOKIE)?.value),
       appUrl: playerAppUrl(),
     },
     await currentCutoverStage(),
@@ -85,7 +86,7 @@ async function forwardProfile(request: NextRequest): Promise<NextResponse | null
 // out visitors go straight to sign-in. The session itself is verified (and
 // refreshed) by the page against the database.
 function guardProfile(request: NextRequest): NextResponse {
-  if (request.cookies.get("tw_player")?.value) return NextResponse.next();
+  if (request.cookies.get(PLAYER_COOKIE)?.value) return NextResponse.next();
   const loginUrl = new URL("/login", request.url);
   loginUrl.searchParams.set("next", request.nextUrl.pathname + request.nextUrl.search);
   return NextResponse.redirect(loginUrl, request.method === "GET" ? 307 : 303);

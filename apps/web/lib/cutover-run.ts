@@ -59,8 +59,12 @@ export function clubCutoverDeps(input: { db: Db; clubSlug: string; config: ClubC
 }
 
 export type RunDeps = CutoverDeps & {
-  /** Sends one member's email; throws when it wasn't sent. */
-  sendMember: (to: CutoverRecipient, kind: CutoverEmailKind, pagesMoveDate: DateKey | null) => Promise<void>;
+  /**
+   * Sends one member's email; throws when it wasn't sent. `idempotencyKey` is
+   * the same for every try of the same email to the same member, so the email
+   * service never delivers it twice (a retry after a lost answer).
+   */
+  sendMember: (to: CutoverRecipient, kind: CutoverEmailKind, pagesMoveDate: DateKey | null, opts: { idempotencyKey: string }) => Promise<void>;
   /** Tells the platform admins (never throws for the run's sake: failures are logged). */
   notifyAdmins: (subject: string, lines: string[]) => Promise<void>;
   log?: (line: string) => void;
@@ -69,6 +73,13 @@ export type RunDeps = CutoverDeps & {
 // ── Members to email ─────────────────────────────────────────────────────────
 
 export const CUTOVER_EMAIL_EVENT = "cutover_email";
+/** A try that failed, one row each (player_events, the same detail). */
+export const CUTOVER_EMAIL_FAILED_EVENT = "cutover_email_failed";
+/** After this many failed tries a member isn't tried again: one bad address never holds stage 2 back. */
+export const MAX_EMAIL_ATTEMPTS = 3;
+
+/** The email service's key for one email to one member: the same on every try. */
+export const cutoverIdempotencyKey = (detail: string, playerId: number) => `cutover/${detail}/${playerId}`;
 
 /** The record of one email to one member, in player_events: the club and the email (each club's cutover is its own). */
 export const cutoverEmailDetail = (clubSlug: string, kind: CutoverEmailKind) => `${clubSlug}:${kind}`;
@@ -76,8 +87,9 @@ export const cutoverEmailDetail = (clubSlug: string, kind: CutoverEmailKind) => 
 /**
  * Members `kind` is still to go to: an active member of the club with an
  * email, who hasn't turned club emails off (Settings → Notifications:
- * notify_channels), hasn't had it yet, and isn't using the app already (seen
- * there in the last 30 days: they have moved).
+ * notify_channels), hasn't had it yet, isn't using the app already (seen
+ * there in the last 30 days: they have moved), and hasn't failed it
+ * MAX_EMAIL_ATTEMPTS times (given up on).
  */
 const RECIPIENTS = `
   FROM players p
@@ -85,6 +97,7 @@ const RECIPIENTS = `
   WHERE p.deleted_at IS NULL AND position('@' in p.email) > 1
     AND NOT EXISTS (SELECT 1 FROM notify_channels n WHERE n.player_id = p.id AND n.email = false)
     AND NOT EXISTS (SELECT 1 FROM player_events e WHERE e.player_id = p.id AND e.event = '${CUTOVER_EMAIL_EVENT}' AND e.detail = $2)
+    AND (SELECT count(*) FROM player_events f WHERE f.player_id = p.id AND f.event = '${CUTOVER_EMAIL_FAILED_EVENT}' AND f.detail = $2) < ${MAX_EMAIL_ATTEMPTS}
     AND NOT ${IN_APP("p.id", 3)}`;
 
 const since = (now: Date) => new Date(now.getTime() - ACTIVE_DAYS * 86_400_000).toISOString();
@@ -134,8 +147,12 @@ export async function cutoverEmailsSentToday(db: Db, clubSlug: string, timeZone:
   return Number(rows[0]?.n ?? 0);
 }
 
-async function releaseEmail(db: Db, playerId: number, detail: string): Promise<void> {
+/** A failed try: the claim is given back and the try counted. Returns how many tries have failed. */
+async function failEmail(db: Db, playerId: number, detail: string, now: Date): Promise<number> {
   await db.query(`DELETE FROM player_events WHERE player_id = $1 AND event = '${CUTOVER_EMAIL_EVENT}' AND detail = $2;`, [playerId, detail]);
+  await db.query(`INSERT INTO player_events (player_id, event, detail, created_at) VALUES ($1, '${CUTOVER_EMAIL_FAILED_EVENT}', $2, $3::timestamptz);`, [playerId, detail, now.toISOString()]);
+  const { rows } = await db.query(`SELECT count(*)::int AS n FROM player_events WHERE player_id = $1 AND event = '${CUTOVER_EMAIL_FAILED_EVENT}' AND detail = $2;`, [playerId, detail]);
+  return Number(rows[0]?.n ?? 0);
 }
 
 // ── Inputs and decision ──────────────────────────────────────────────────────
@@ -187,7 +204,7 @@ export type RunResult =
       mode: CutoverDecision["mode"];
       advancedTo: number | null;
       announced: DateKey | null;
-      emails: Record<CutoverEmailKind, { sent: number; failed: number; dryRun: number }>;
+      emails: Record<CutoverEmailKind, { sent: number; failed: number; dryRun: number; gaveUp: number }>;
       share: CutoverDecision["share"];
       waiting: string[];
       failed?: true;
@@ -209,9 +226,9 @@ export async function runCutover(deps: RunDeps): Promise<RunResult> {
   try {
     const { today, state, decision } = await inspectCutover(deps);
     const next: CutoverState = { stage: state.stage, reached: { ...state.reached }, pagesMove: state.pagesMove };
-    const emails: Record<CutoverEmailKind, { sent: number; failed: number; dryRun: number }> = {
-      invite: { sent: 0, failed: 0, dryRun: 0 },
-      pages_move: { sent: 0, failed: 0, dryRun: 0 },
+    const emails: Record<CutoverEmailKind, { sent: number; failed: number; dryRun: number; gaveUp: number }> = {
+      invite: { sent: 0, failed: 0, dryRun: 0, gaveUp: 0 },
+      pages_move: { sent: 0, failed: 0, dryRun: 0, gaveUp: 0 },
     };
     const sharePct = decision.share.percent === null ? "not known yet" : `${decision.share.percent}% (${decision.share.inApp} of ${decision.share.active})`;
     const send = deps.env.CUTOVER_EMAILS?.trim().toLowerCase() === "send";
@@ -271,13 +288,14 @@ export async function runCutover(deps: RunDeps): Promise<RunResult> {
         }
         try {
           if (!(await claimEmail(db, r.id, detail, now))) continue;
-          await deps.sendMember(r, kind, date);
+          await deps.sendMember(r, kind, date, { idempotencyKey: cutoverIdempotencyKey(detail, r.id) });
           emails[kind].sent++;
         } catch (err) {
           failedAny = true;
           emails[kind].failed++;
-          await releaseEmail(db, r.id, detail).catch(() => {});
-          log(`"${kind}" to member #${r.id} failed: ${(err as Error)?.message ?? err}`);
+          const tries = await failEmail(db, r.id, detail, now).catch(() => 0);
+          if (tries >= MAX_EMAIL_ATTEMPTS) emails[kind].gaveUp++;
+          log(`"${kind}" to member #${r.id} failed (try ${tries} of ${MAX_EMAIL_ATTEMPTS}${tries >= MAX_EMAIL_ATTEMPTS ? ", given up" : ""}): ${(err as Error)?.message ?? err}`);
         }
       }
     }

@@ -56,7 +56,7 @@ describe("the cutover job, against Postgres", { skip: !BASE_URL && !REQUIRE_DB ?
   const seenIn = (id: number, detail: string, daysAgo = 1, from: Date = new Date()) =>
     c.query(`INSERT INTO player_events (player_id, event, detail, created_at) VALUES ($1, 'surface_seen', $2, $4::timestamptz - $3 * interval '1 day')`, [id, detail, daysAgo, from.toISOString()]);
 
-  type Sent = { to: string; kind: string; date: string | null };
+  type Sent = { to: string; kind: string; date: string | null; key?: string };
   function deps(over: Partial<import("../lib/cutover-run.ts").RunDeps> = {}, sent: Sent[] = [], admin: string[] = []): import("../lib/cutover-run.ts").RunDeps {
     return {
       db: c,
@@ -67,8 +67,8 @@ describe("the cutover job, against Postgres", { skip: !BASE_URL && !REQUIRE_DB ?
       playWeekdays: [3, 5],
       storeLinks: true,
       batch: 40,
-      sendMember: async (to, kind, date) => {
-        sent.push({ to: to.email, kind, date });
+      sendMember: async (to, kind, date, opts) => {
+        sent.push({ to: to.email, kind, date, key: opts.idempotencyKey });
       },
       notifyAdmins: async (subject) => {
         admin.push(subject);
@@ -193,7 +193,8 @@ describe("the cutover job, against Postgres", { skip: !BASE_URL && !REQUIRE_DB ?
     assert.ok(r.ran);
     assert.equal(r.advancedTo, 1);
     assert.equal(r.stage, 1);
-    assert.deepEqual(r.emails.invite, { sent: 2, failed: 0, dryRun: 0 });
+    assert.deepEqual(r.emails.invite, { sent: 2, failed: 0, dryRun: 0, gaveUp: 0 });
+    assert.deepEqual(sent.map((s) => s.key), [`cutover/three-wolves:invite/${ids[0]}`, `cutover/three-wolves:invite/${ids[1]}`], "one key per email per member, the same on every try");
     assert.deepEqual(sent.map((s) => s.kind), ["invite", "invite"]);
     assert.equal(admin.length, 1);
     assert.match(admin[0], /stage 1/);
@@ -223,7 +224,7 @@ describe("the cutover job, against Postgres", { skip: !BASE_URL && !REQUIRE_DB ?
     const r = await run.runCutover(deps({ env: { PLAYER_APP_URL: APP, PLAYER_APP_CUTOVER_START: "2026-12-16" } }, sent));
     assert.ok(r.ran);
     assert.equal(r.advancedTo, 1);
-    assert.deepEqual(r.emails.invite, { sent: 0, failed: 0, dryRun: 1 });
+    assert.deepEqual(r.emails.invite, { sent: 0, failed: 0, dryRun: 1, gaveUp: 0 });
     assert.equal(sent.length, 0);
     assert.equal((await c.query(`SELECT count(*)::int AS n FROM player_events WHERE event = 'cutover_email'`)).rows[0].n, 0);
   });
@@ -233,11 +234,36 @@ describe("the cutover job, against Postgres", { skip: !BASE_URL && !REQUIRE_DB ?
     await member();
     const r = await run.runCutover(deps({ sendMember: async () => Promise.reject(new Error("Resend refused")) }));
     assert.ok(r.ran && r.failed);
-    assert.deepEqual(r.emails.invite, { sent: 0, failed: 1, dryRun: 0 });
+    assert.deepEqual(r.emails.invite, { sent: 0, failed: 1, dryRun: 0, gaveUp: 0 });
     assert.equal((await c.query(`SELECT count(*)::int AS n FROM player_events WHERE event = 'cutover_email'`)).rows[0].n, 0);
     const sent: Sent[] = [];
     await run.runCutover(deps({ now: new Date("2026-12-17T19:45:00Z") }, sent));
     assert.equal(sent.length, 1);
+  });
+
+  test("after 3 failed tries a member is given up on, no longer counted as still to email, so one bad address can't hold stage 2 back", async () => {
+    await c.query(`DELETE FROM club_members`);
+    const bad = await member();
+    const good = await member();
+    const badEmail = `m${n - 1}@cutover.test`;
+    const tries: string[] = [];
+    const flaky = async (to: { email: string }) => {
+      tries.push(to.email);
+      if (to.email === badEmail) throw new Error("Resend refused: invalid address");
+    };
+    let at = THU_17_DEC.getTime();
+    const results = [];
+    for (let i = 0; i < 4; i++) {
+      results.push(await run.runCutover(deps({ now: new Date(at), sendMember: flaky })));
+      at += 24 * 3600_000;
+    }
+    assert.deepEqual(tries.filter((e) => e === badEmail).length, 3, "three tries, then no more");
+    assert.equal(tries.filter((e) => e !== badEmail).length, 1, "the good address once");
+    assert.deepEqual(results.map((r) => (r.ran ? r.emails.invite.gaveUp : -1)), [0, 0, 1, 0]);
+    assert.equal(await run.countCutoverRecipients(c, "three-wolves", "invite", new Date(at)), 0, "nobody left to email: the given-up member doesn't block");
+    const failures = await c.query(`SELECT count(*)::int AS n FROM player_events WHERE player_id = $1 AND event = 'cutover_email_failed' AND detail = 'three-wolves:invite'`, [bad]);
+    assert.equal(failures.rows[0].n, 3);
+    assert.equal((await c.query(`SELECT count(*)::int AS n FROM player_events WHERE player_id = $1 AND event = 'cutover_email'`, [good])).rows[0].n, 1);
   });
 
   test("hold, the owner's hand, and no store links: nothing moves and nobody is emailed", async () => {
@@ -390,6 +416,14 @@ describe("the two member emails", () => {
     assert.equal(cutoverReplyTo({}), "threewolvesbadminton@gmail.com");
     assert.equal(cutoverReplyTo({ CUTOVER_REPLY_TO: "committee@example.org" }), "committee@example.org");
     assert.equal(cutoverReplyTo({ CUTOVER_REPLY_TO: "not an address" }), null);
+  });
+
+  test("the email service gets the idempotency key as its request option, and the cron passes the run's key on", async () => {
+    const { readFileSync } = await import("node:fs");
+    const emails = readFileSync(new URL("../lib/cutover-emails.ts", import.meta.url), "utf8");
+    assert.match(emails, /opts\.idempotencyKey \? \{ idempotencyKey: opts\.idempotencyKey \} : undefined/);
+    const cron = readFileSync(new URL("../app/api/cron/app-cutover/route.ts", import.meta.url), "utf8");
+    assert.match(cron, /sendCutoverEmail\(renderCutoverEmail\([^)]*\), opts\)/);
   });
 
   test("the invitation, in English: the stores, the app's address, sign in with this email, Share My Email, no date promised", () => {

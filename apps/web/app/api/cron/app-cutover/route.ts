@@ -39,8 +39,8 @@ export async function GET(request: Request) {
       await clubBrand();
       return runCutover({
         ...clubCutoverDeps({ db: sql, clubSlug: club, config }),
-        sendMember: (to, kind, pagesMoveDate) =>
-          sendCutoverEmail(renderCutoverEmail({ kind, to: to.email, firstName: to.firstName, lang: to.lang, pagesMoveDate })),
+        sendMember: (to, kind, pagesMoveDate, opts) =>
+          sendCutoverEmail(renderCutoverEmail({ kind, to: to.email, firstName: to.firstName, lang: to.lang, pagesMoveDate }), opts),
         notifyAdmins: async (subject, lines) =>
           sendAdminAlertEmail({ to: await platformAdminEmails(), subject, heading: subject, lines, cta: { label: "Setup check", path: "/admin/setup" } }),
       });

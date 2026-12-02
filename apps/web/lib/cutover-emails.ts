@@ -166,15 +166,23 @@ export function renderCutoverEmail(input: { kind: CutoverEmailKind; to: string; 
   };
 }
 
-/** Sends it through Resend (captured, never sent, outside production). Throws when Resend refuses it. */
-export async function sendCutoverEmail(email: CutoverEmail): Promise<void> {
-  const res = (await getResend().emails.send({
-    from: email.from,
-    to: email.to,
-    subject: email.subject,
-    html: email.html,
-    text: email.text,
-    ...(email.replyTo ? { replyTo: email.replyTo } : {}),
-  })) as { error?: { message?: string } | null } | undefined;
+/**
+ * Sends it through Resend (captured, never sent, outside production). Throws
+ * when Resend refuses it. `idempotencyKey`: Resend sends one email for every
+ * request with the same key, so a try repeated after a lost answer isn't a
+ * second email.
+ */
+export async function sendCutoverEmail(email: CutoverEmail, opts: { idempotencyKey?: string } = {}): Promise<void> {
+  const res = (await getResend().emails.send(
+    {
+      from: email.from,
+      to: email.to,
+      subject: email.subject,
+      html: email.html,
+      text: email.text,
+      ...(email.replyTo ? { replyTo: email.replyTo } : {}),
+    },
+    opts.idempotencyKey ? { idempotencyKey: opts.idempotencyKey } : undefined,
+  )) as { error?: { message?: string } | null } | undefined;
   if (res?.error) throw new Error(`Resend refused the email: ${res.error.message ?? "unknown error"}`);
 }

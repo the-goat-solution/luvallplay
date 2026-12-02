@@ -616,7 +616,7 @@ export const en = {
   home_across: "Across Luvallplay",
   home_cal_show_all: "Show all ({n})",
   home_cal_show_less: "Show less",
-  home_see_all: "See all",
+  home_see_all: "Show all",
   home_join_line: "Membership from {price} / 4 weeks",
   home_join: "Join",
   home_join_more: "{n} more to join",

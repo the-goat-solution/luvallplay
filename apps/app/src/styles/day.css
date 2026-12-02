@@ -7,6 +7,8 @@
 
 /* The day's page: its date on a big tile, the club; then the facts, then the actions. */
 .day-head { display: flex; align-items: flex-start; gap: 0.875rem; min-width: 0; }
+/* The date, time and club beside the tile take what is left and no more: a long club name ends in an ellipsis (no sideways scroll at 320). */
+.day-head > .stack-tight { flex: 1; min-width: 0; }
 .day-card .cal-tile { width: 3.75rem; padding: 0.5rem 0; background: var(--surface-sunken); }
 .day-card .cal-tile-in { background: var(--primary); }
 .day-card .cal-tile-day { font-size: 1.875rem; }

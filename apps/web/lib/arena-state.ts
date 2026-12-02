@@ -279,6 +279,7 @@ async function meView(
     });
   }
 
+  const history = historyFor(world, id);
   return {
     id,
     name: p.name,
@@ -288,8 +289,8 @@ async function meView(
     pair: pair ? { ...pairView(pair.id, pair.players), record: pairRecord(world, pair.id) } : null,
     incomingRequest: incoming.rows[0] ? chip(incoming.rows[0].consumed_by) : null,
     outgoingRequest: outgoing.rows[0] ? chip(outgoing.rows[0].owner_id) : null,
-    achievements: achievementsOf(world, id, polishedAt),
-    progress: achievementProgressFrom(historyFor(world, id)),
+    achievements: achievementsOf(world, id, polishedAt, history),
+    progress: achievementProgressFrom(history),
     after,
   };
 }

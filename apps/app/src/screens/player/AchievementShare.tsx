@@ -89,7 +89,8 @@ export function AchievementShare({ kind, name, how, player, date, onBack, onClos
     if (!picture) return;
     try {
       await shareImage(fileName, picture.blob);
-      setStatus({ kind: "idle" });
+      // Clear an earlier error only: a "Posted" stays, so the post button can't come back.
+      setStatus((s) => (s.kind === "error" ? { kind: "idle" } : s));
     } catch {
       setStatus({ kind: "error" });
     }

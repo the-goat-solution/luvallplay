@@ -5,7 +5,6 @@
 import type { AchievementKey } from "@luvallplay/core/ranks";
 
 const en = {
-  unlocked: "Unlocked",
   locked: "Not yet earned",
   earned_on: "Earned on {date}",
   what: "What it is",
@@ -38,7 +37,6 @@ const en = {
 type Key = keyof typeof en;
 
 const vi: Record<Key, string> = {
-  unlocked: "Đã mở khóa",
   locked: "Chưa đạt",
   earned_on: "Đạt ngày {date}",
   what: "Đây là gì",
@@ -59,7 +57,7 @@ const vi: Record<Key, string> = {
   picture_alt: "Thẻ thành tích {name}, {player} đạt ngày {date}.",
   d_first_blood: "Chiến thắng đầu tiên của bạn trong một trận thách đấu. Ai cũng nhớ trận đầu của mình.",
   d_golden_point: "Thắng chỉ hơn một điểm, 30–29: kết quả sát nút nhất có thể.",
-  d_nail_biter: "Thắng hơn hai điểm hoặc ít hơn, với đội thắng từ 22 điểm. Trận đấu có thể nghiêng về bên nào cũng được.",
+  d_nail_biter: "Thắng cách biệt không quá hai điểm, khi đội thắng đạt từ 22 điểm trở lên. Trận đấu có thể nghiêng về bên nào cũng được.",
   d_social_wolf: "Bạn đã gặp mười cặp khác nhau trong các trận thách đấu. Càng chơi với nhiều người, bạn càng tiến nhanh.",
   d_loyal_partner: "Hai mươi trận thách đấu sát cánh cùng một đồng đội.",
   d_giant_killer: "Bạn và đồng đội đã thắng một cặp cao hơn bạn bốn bậc trở lên.",

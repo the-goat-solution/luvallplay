@@ -998,6 +998,21 @@
                     },
                     "nullable": true
                   },
+                  "progress": {
+                    "t": "record",
+                    "of": {
+                      "t": "object",
+                      "fields": {
+                        "have": {
+                          "t": "number"
+                        },
+                        "need": {
+                          "t": "number"
+                        }
+                      }
+                    },
+                    "optional": true
+                  },
                   "rank": {
                     "t": "object",
                     "fields": {
@@ -2051,6 +2066,21 @@
                   }
                 },
                 "nullable": true
+              },
+              "progress": {
+                "t": "record",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "have": {
+                      "t": "number"
+                    },
+                    "need": {
+                      "t": "number"
+                    }
+                  }
+                },
+                "optional": true
               },
               "rank": {
                 "t": "object",

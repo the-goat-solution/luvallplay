@@ -7,6 +7,7 @@ The text, answers and pictures for both stores. The **Store listing** workflow (
 | [`listing-en-AU.md`](./listing-en-AU.md) | Default listing, English (Australia) | Grow → Store presence → Main store listing |
 | [`listing-vi.md`](./listing-vi.md) | Vietnamese translation | Same page, add the language |
 | [`data-safety.md`](./data-safety.md) | Data safety form answers | Policy and programs → App content → Data safety |
+| [`data-safety-play.csv`](./data-safety-play.csv) | The same answers in Play's own CSV format, to import instead of ticking each box. Play offers the Families policy and security review questions only to some apps: they stay blank | App content → Data safety → Import from CSV |
 | [`app-privacy-apple.md`](./app-privacy-apple.md) | App Store "App Privacy" answers (Apple) | App Store Connect → the app → App Privacy |
 | [`data-map.json`](./data-map.json) | Every personal data field, traced to its code: the source for both forms, the iOS privacy manifest and the privacy policy | Not submitted |
 | [`app-store-en.md`](./app-store-en.md), [`app-store-vi.md`](./app-store-vi.md) | App Store Connect: name, subtitle, promotional text, description, keywords, URLs, App Review notes | App Store Connect → the version → each language |

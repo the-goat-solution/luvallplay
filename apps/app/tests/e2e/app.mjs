@@ -5282,7 +5282,7 @@ describe("APP · the club feed (Social)", () => {
     }
   });
 
-  test("APP66 · Social off for the club: no Club feed card on Home, no Social in Settings or after a game, none of its code downloaded, no Social request, and its addresses land on Home", async () => {
+  test("APP66 · Social off for the club: no Club feed card on Home, only the safety contact in Settings, no Social after a game, none of its code downloaded, no Social request, and its addresses land on Home", async () => {
     const { context, token } = await signedIn(PEOPLE.member.email);
     await joinAs(token, "Smash Queen");
     await db.query(`UPDATE tenant_modules SET enabled = FALSE WHERE tenant_id = 1 AND module_id = 'social'`);
@@ -5293,8 +5293,9 @@ describe("APP · the club feed (Social)", () => {
       const code = [];
       page.on("request", (r) => {
         if (/\/api\/v1\/app\/(social|moderation)\//.test(r.url())) asked.push(r.url());
-        // Social's own chunks (the card, Settings' part, the Arena's line, the pages): nobody without Social downloads them.
-        if (/\/assets\/(FeedPreview|Social|SharedToFeed|SocialProfile|PostPage|JoinSocial|Feed|PostCard)-[\w-]+\.js$/.test(r.url())) code.push(r.url());
+        // Social's own chunks (the card, the Arena's line, the pages): nobody without Social downloads them. Settings' part is
+        // not among them: it holds "Report a safety concern", which every member has (below).
+        if (/\/assets\/(FeedPreview|SharedToFeed|SocialProfile|PostPage|JoinSocial|Feed|PostCard)-[\w-]+\.js$/.test(r.url())) code.push(r.url());
       });
       await page.goto(`${APP}/home`);
       await page.waitForSelector(ME_READY);
@@ -5305,7 +5306,10 @@ describe("APP · the club feed (Social)", () => {
       assert.equal(await page.locator('a[href^="/community"]').count(), 0, "no way into the club feed on Home");
       await page.goto(`${APP}/profile`);
       await page.waitForSelector("text=Signed in as");
-      for (const heading of ["Blocked people", "Report a safety concern"]) assert.equal(await page.getByRole("heading", { name: heading }).count(), 0, heading);
+      // The published way to raise a safety concern is there for every member (Arena notes, pair names and photos exist
+      // in every club); Blocked people is Social's and the Marketplace's.
+      await page.getByRole("heading", { name: "Report a safety concern" }).waitFor();
+      assert.equal(await page.getByRole("heading", { name: "Blocked people" }).count(), 0, "Blocked people");
       await page.goto(`${APP}/arena`);
       await page.waitForSelector('[data-screen="nav_arena"][data-state="ready"]');
       // Home, Settings and the Arena fetched none of Social's code (its addresses below load their own page's chunk, then go Home).

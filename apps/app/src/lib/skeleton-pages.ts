@@ -51,7 +51,7 @@ export const PAGES = {
   post: page(/^\/community\/posts\//, "nav_community", "stack social", "T", "C260 R2"),
   person: page(/^\/community\/people\//, "nav_community", "stack social", "{profile-head O80.avatar-large {profile-who T P}}", "C201 C201"),
   communityCard: page(/^\/community\/(join|rules)$/, "nav_community", "stack social", "", "C640"),
-  market: page(/^\/market$/, "nav_market", "stack market", "{market-head T K2} B48", "K4 G6"),
+  market: page(/^\/market$/, "nav_market", "stack market", "{sk-split T K2} B48", "K4 G6"),
   listing: page(/^\/market\/\d+$/, "nav_market", "stack market", "T", "B320 C220"),
   marketCard: page(/^\/market\//, "nav_market", "stack market", "T", "C480"),
 } satisfies Record<string, SkeletonPage>;

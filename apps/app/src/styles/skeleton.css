@@ -14,13 +14,17 @@
 }
 @keyframes sk-in { from { opacity: 0; } }
 
-/* A line of text: as tall as the line it stands in for, the block a little less, centred in it. */
-.sk-line { display: block; height: 0.75em; margin-block: calc((1lh - 0.75em) / 2); border-radius: var(--radius-xs); max-width: 100%; }
+/* A line of text: as tall as the line it stands in for, the block drawn a little less, centred in it (clipped, not
+   margins: they would collapse between lines). */
+.sk-line { display: block; height: 1lh; clip-path: inset(calc((1lh - 0.75em) / 2) 0 round var(--radius-xs)); max-width: 100%; }
 .sk-dot { flex: none; border-radius: 50%; }
 .sk-card { gap: 0.625rem; overflow: hidden; }
 .sk-mt { margin-top: 0.5rem; }
 .sk-pill { width: 9rem; border-radius: var(--radius-pill) !important; }
 .sk-btn { width: 9rem; }
+/* A heading with its buttons beside it. */
+.sk-split { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 2.75rem; }
+.sk-split > h1 { flex: 1; }
 .sk-bubble { width: 75%; border-radius: var(--radius-lg) !important; }
 .sk-hero .sk-chips { justify-content: center; margin-top: 0.25rem; }
 .sk-part .skeleton:not(.sk-line, .sk-dot) { border-radius: var(--radius-md); }

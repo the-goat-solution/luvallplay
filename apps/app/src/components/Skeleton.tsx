@@ -53,7 +53,8 @@ function draw(p: Piece, i: number): ReactNode {
       return (
         <div key={i} className={`card stack sk-card ${p.cls}`} style={{ height: n }}>
           <Line w={36} />
-          {n > 90 && <p><Line w={90} />{n > 130 && <Line w={68} />}</p>}
+          {/* A tall card reads as a list (play days, posts, products); a short one as a few lines. */}
+          {n > 300 ? rows(Math.floor((n - 60) / 64)) : n > 90 && <p><Line w={90} />{n > 130 && <Line w={68} />}</p>}
         </div>
       );
     case "R":

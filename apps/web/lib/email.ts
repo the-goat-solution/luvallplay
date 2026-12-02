@@ -2,7 +2,7 @@ import { playerLink } from "./player-links";
 import { meteredResend } from "./usage-hooks";
 import { CLUB_TIME_ZONE } from "./constants";
 import { Resend } from "resend";
-import { capturingResend, sideEffectAllowed } from "./side-effects.ts";
+import { capturingResend, previewSignInAllowed, sideEffectAllowed } from "./side-effects.ts";
 import type { RosterEntry } from "./db";
 import type { MembershipDay, MembershipTier } from "./constants";
 import { BANK_ACCOUNT_NAME, BANK_ACCOUNT_NUMBER } from "./jersey";
@@ -29,6 +29,21 @@ export function getResend(): Resend {
   }
   // Outside production every email is captured, never sent (lib/side-effects.ts).
   if (!sideEffectAllowed("email")) return capturingResend() as unknown as Resend;
+  if (!resend) {
+    resend = meteredResend(new Resend(process.env.RESEND_API_KEY));
+  }
+  return resend;
+}
+
+/**
+ * The client for one sign-in code: as getResend(), except that on a preview a
+ * code to an address in PREVIEW_SIGNIN_EMAILS really sends (lib/side-effects.ts).
+ */
+export function getSignInResend(to: string): Resend {
+  if (!process.env.RESEND_API_KEY) {
+    throw new Error("RESEND_API_KEY is not configured");
+  }
+  if (!sideEffectAllowed("email") && !previewSignInAllowed(to)) return capturingResend() as unknown as Resend;
   if (!resend) {
     resend = meteredResend(new Resend(process.env.RESEND_API_KEY));
   }

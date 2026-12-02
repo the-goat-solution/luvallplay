@@ -1,6 +1,7 @@
 import { arenaExport } from "./arena-db";
 import { sql } from "./database";
 import type { Player } from "./player-db";
+import { exportMarket, type MarketExport } from "./marketplace/data-rights";
 import { exportSocial, type SocialExport } from "./social/data-rights";
 
 // Everything the club holds about a player, for "Download my data". Tables
@@ -22,6 +23,16 @@ async function rowsOrEmpty(query: string, params: unknown[]): Promise<Record<str
 async function socialOrNull(playerId: number): Promise<SocialExport | null> {
   try {
     return await exportSocial(sql, playerId);
+  } catch (err) {
+    if ((err as { code?: string }).code === "42P01") return null;
+    throw err;
+  }
+}
+
+/** Their Marketplace data (lib/marketplace/data-rights.ts), or null where the Marketplace's tables aren't set up. */
+async function marketOrNull(playerId: number): Promise<MarketExport | null> {
+  try {
+    return await exportMarket(sql, playerId);
   } catch (err) {
     if ((err as { code?: string }).code === "42P01") return null;
     throw err;
@@ -66,8 +77,14 @@ export async function collectPlayerData(player: Player): Promise<Record<string, 
        FROM rr_results WHERE lower(mg_name) = lower($1) ORDER BY session_date, draw_id;`,
       [player.minigameName ?? ""],
     ),
+    // The photos they uploaded. A post's or a listing's photo can be held by someone else than its uploader (a club's
+    // listing handed to its owner when the admin who made it left, or an admin's photo added to it): the file's path
+    // names the uploader (<folder>/<account id>/…, lib/social/photos.ts), so only those in their own folder are theirs.
     rowsOrEmpty(
-      `SELECT caption, status, created_at FROM player_photos WHERE player_id = $1 AND deleted_at IS NULL ORDER BY created_at, id;`,
+      `SELECT caption, status, created_at FROM player_photos
+       WHERE player_id = $1 AND deleted_at IS NULL
+         AND (purpose = 'gallery' OR strpos(display_url, '/' || CASE purpose WHEN 'social' THEN 'social-photos' WHEN 'market' THEN 'market-photos' END || '/' || $1 || '/') > 0)
+       ORDER BY created_at, id;`,
       [player.id],
     ),
   ]);
@@ -96,5 +113,7 @@ export async function collectPlayerData(player: Player): Promise<Record<string, 
     challenges: await arenaExport(player.id).catch(() => null),
     // Their own profile, posts, comments, follows, blocks and reports; nothing anyone else wrote.
     social: await socialOrNull(player.id),
+    // Their own listings, questions, answers, commitments, contact log and notices; nothing anyone else wrote.
+    marketplace: await marketOrNull(player.id),
   };
 }

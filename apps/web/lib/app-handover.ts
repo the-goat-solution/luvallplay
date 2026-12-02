@@ -24,23 +24,9 @@ const LABEL = "luvallplay/app-handover/v1\n";
 
 export const appHandoverHash = (token: string): string => sha256(LABEL + token);
 
-/**
- * The players' app address, from the `PLAYER_APP_URL` setting (its origin,
- * https only; http only for a local address). Unset or malformed: null, and
- * the handover is off (the website behaves exactly as before the cutover).
- */
-export function playerAppUrl(value: string | undefined = process.env.PLAYER_APP_URL): string | null {
-  if (!value) return null;
-  try {
-    const url = new URL(value);
-    const local = url.hostname === "localhost" || url.hostname === "127.0.0.1";
-    if (url.protocol !== "https:" && !(local && url.protocol === "http:")) return null;
-    if (url.username || url.password) return null;
-    return url.origin;
-  } catch {
-    return null;
-  }
-}
+// The players' app address (PLAYER_APP_URL) is read in lib/app-cutover.ts,
+// which has no server-only imports, so pages' client code can use it too.
+export { playerAppUrl } from "./app-cutover";
 
 /** A new handover token for this player, carrying the website session's sign-in time. */
 export async function createAppHandover(playerId: number, signedInAt: Date): Promise<string> {

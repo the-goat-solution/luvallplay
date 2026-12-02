@@ -325,7 +325,7 @@ describe("review queues, moderators' actions and the deadlines job", { skip: !BA
             overdue: false,
             reports: 3,
             details: "Selling things in the club feed",
-            target: { type: "post", id: miaPost, state: "visible", preview: "Selling my old racket, DM me", photoUrl: null, author: { publicId: publicIds.get(MIA), displayName: "Smash Queen" } },
+            target: { type: "post", id: miaPost, state: "visible", preview: "Selling my old racket, DM me", photoUrl: null, author: { publicId: publicIds.get(MIA), displayName: "Smash Queen" }, link: null },
           },
         );
         assert.equal(Date.parse(first.dueAt) - Date.parse(first.createdAt), 24 * HOUR);
@@ -337,6 +337,7 @@ describe("review queues, moderators' actions and the deadlines job", { skip: !BA
           preview: "Quinn Q · Bio of Quinn Q",
           photoUrl: null,
           author: { publicId: publicIds.get(QUINN), displayName: "Quinn Q" },
+          link: null,
         });
         assert.equal(queue.find((i) => i.reportId === other)!.details, null, "no words, nothing to open");
         await assertNoIdentity(queue);

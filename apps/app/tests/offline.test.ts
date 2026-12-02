@@ -253,3 +253,38 @@ test("a club's saved settings show at once but are checked again on every start;
   assert.equal(b.getQueryState(["config", "three-wolves"])?.isInvalidated, true, "and fetched again when a screen uses it");
   assert.equal(b.getQueryState(["me", "three-wolves", ownerOf("token-a")])?.isInvalidated, false);
 });
+
+test("signing out deletes every listing draft kept on the phone (Marketplace), and nothing else of the app's", () => {
+  const disk = new Map<string, string>([["lp.market.draft.12", "{}"], ["lp.market.draft.40", "{}"], ["lp.theme", "dark"], ["other.market.draft.1", "x"]]);
+  const local = {
+    get length() {
+      return disk.size;
+    },
+    key: (i: number) => [...disk.keys()][i] ?? null,
+    removeItem: (k: string) => void disk.delete(k),
+  };
+  clearOffline(memoryStorage(), local);
+  assert.deepEqual([...disk.keys()].sort(), ["lp.theme", "other.market.draft.1"]);
+});
+
+test("going to the background writes a save still waiting at once (APP17's flake: a reload within the wait opened the copy from before Can't make it)", () => {
+  const storage = memoryStorage();
+  const client = new QueryClient();
+  const page = new EventTarget();
+  const g = globalThis as unknown as { document?: unknown };
+  const had = g.document;
+  g.document = { visibilityState: "visible" };
+  try {
+    const stop = saveCache(client, storage, () => "token-a", 60_000, undefined, page);
+    client.setQueryData(["me", "three-wolves", ownerOf("token-a")], { absent: true });
+    assert.equal(storage.get("cache"), null, "waiting");
+    page.dispatchEvent(new Event("visibilitychange"));
+    assert.equal(storage.get("cache"), null, "still visible: nothing yet");
+    (g.document as { visibilityState: string }).visibilityState = "hidden";
+    page.dispatchEvent(new Event("visibilitychange"));
+    assert.match(storage.get("cache") ?? "", /"absent":true/, "written as the app goes to the background");
+    stop();
+  } finally {
+    g.document = had;
+  }
+});

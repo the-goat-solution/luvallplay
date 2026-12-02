@@ -12,12 +12,18 @@ const NO_DECOMPOSITION: Record<string, string> = { đ: "d", Đ: "D", ł: "l", Ł
 /**
  * Removes diacritics, keeping case: "Nguyễn Thị Hương" → "Nguyen Thi Huong",
  * "Đặng" → "Dang". Works on composed (NFC) and decomposed (NFD) text alike.
+ * What is left is recomposed (NFC): only the Latin combining marks are
+ * removed, so a Hangul syllable, a kana with its voicing mark or any other
+ * letter that NFD splits comes back whole, as it was typed (and as the
+ * database's sqlFold, which starts from NFC, sees it). Without that a Korean
+ * text would grow to three times its length.
  */
 export function stripDiacritics(text: string): string {
   return text
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
-    .replace(/[đĐłŁøØßæÆœŒ]/g, (c) => NO_DECOMPOSITION[c] ?? c);
+    .replace(/[đĐłŁøØßæÆœŒ]/g, (c) => NO_DECOMPOSITION[c] ?? c)
+    .normalize("NFC");
 }
 
 /**

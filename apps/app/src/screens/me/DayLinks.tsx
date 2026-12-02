@@ -3,7 +3,7 @@
 // club's whole schedule as a calendar subscription. The sheets behind them are
 // in DaySheets.tsx, fetched when one is opened, and drawn after the hero card
 // (DaySheet), not inside it: the card's colours are for its own buttons.
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 import type { PlayDay } from "./data.ts";
 import { usePlace } from "./parts.tsx";
 import { Icon } from "../../components/Icon.tsx";
@@ -13,10 +13,11 @@ const CalendarChoice = lazy(() => import("./DaySheets.tsx").then((m) => ({ defau
 
 export type DaySheetKind = "map" | "calendar";
 
-export function DayLinks({ day, onOpen }: { day: PlayDay; onOpen: (kind: DaySheetKind) => void }) {
+/** `children`: the other action of the day ("Can't make it"), in the same row, so the card has one row of actions, not two stacked. */
+export function DayLinks({ day, onOpen, children }: { day: PlayDay; onOpen: (kind: DaySheetKind) => void; children?: ReactNode }) {
   const { t, webUrl } = usePlace();
   const place = day.location?.trim() || null;
-  if (!place && !webUrl) return null;
+  if (!place && !webUrl && !children) return null;
   return (
     <div className="actions next-up-links">
       {place && (
@@ -31,6 +32,7 @@ export function DayLinks({ day, onOpen }: { day: PlayDay; onOpen: (kind: DayShee
           {t("next_calendar")}
         </button>
       )}
+      {children}
     </div>
   );
 }

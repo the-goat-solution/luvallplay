@@ -88,21 +88,20 @@ export function NextUp({ day, membership, stats, children }: { day: PlayDay | nu
                   </div>
                 </div>
               </div>
-              <DayLinks day={day} onOpen={setSheet} />
-              {day.absent && <p className="muted">{t("cal_absent")}</p>}
-              {absence.waits(day.date) && <p className="muted small" role="status">{t("cal_queued")}</p>}
-              {day.included && !day.booked && (
-                <div className="next-up-action">
+              <DayLinks day={day} onOpen={setSheet}>
+                {day.included && !day.booked && (
                   <button
                     type="button"
-                    className={`button ${day.absent ? "button-primary" : ""}`}
+                    className={`button button-small ${day.absent ? "button-primary" : ""}`}
                     aria-pressed={day.absent}
                     onClick={() => absence.change({ date: day.date, absent: !day.absent })}
                   >
                     {day.absent ? t("cal_undo_absence") : t("cal_cant_make_it")}
                   </button>
-                </div>
-              )}
+                )}
+              </DayLinks>
+              {day.absent && <p className="muted">{t("cal_absent")}</p>}
+              {absence.waits(day.date) && <p className="muted small" role="status">{t("cal_queued")}</p>}
             </>
           )}
         </div>

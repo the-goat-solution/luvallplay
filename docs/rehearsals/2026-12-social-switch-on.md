@@ -161,7 +161,7 @@ Check: `SELECT module_id, enabled FROM tenant_modules WHERE tenant_id = N AND mo
 
 **To undo (any time).**
 - Fastest, no data touched: empty `SOCIAL_PILOT_TENANTS` in Vercel Production and redeploy. Social disappears for every member.
-- Also switch the rows off, if wanted: `UPDATE tenant_modules SET enabled = FALSE, updated_at = now() WHERE tenant_id = N AND module_id IN ('social', 'moderation');`
+- Also switch the rows off, if wanted: the *Production database operations* workflow's `social-off` (it leaves `moderation` on while the club's `marketplace` row is on, so the club keeps its report desk for the Marketplace; [`2026-12-market-switch-on.md`](./2026-12-market-switch-on.md)). With no Marketplace, it is the same as `UPDATE tenant_modules SET enabled = FALSE, updated_at = now() WHERE tenant_id = N AND module_id IN ('social', 'moderation');`
 - Posts, profiles, reports and records are kept; they are out of sight until Social is switched on again.
 - To end one person's access instead, suspend them from `/admin/platform/moderation`.
 

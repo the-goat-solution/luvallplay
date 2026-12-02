@@ -50,14 +50,22 @@
 //   and the account are deleted. With no key no copy can be kept (it is
 //   never stored plain): the report is taken without one, and the system
 //   check shows MODERATION_KEKS red.
-// - Nothing is hidden, and nobody is suspended, by a report or by a number
-//   of reports. A moderator decides.
+// - Nobody is suspended by a report or by a number of reports, and nothing
+//   is hidden by one report. A moderator decides. One exception, the
+//   Marketplace's (its plan, Task 6): a kind of target may register an
+//   `afterFiled` step, run after each new report is written. The listing's
+//   hides a listing once three different people with the Marketplace have
+//   reported it within 24 hours (lib/marketplace/visible.ts); the reports
+//   stay open, and a moderator then confirms (hide) or restores it.
+// - A prohibited-item or scam report on a listing goes first in its queue,
+//   due in 12 hours, without becoming serious (isUrgentReport,
+//   @luvallplay/core/social): a player's listing stays its club's to judge.
 // - Nothing here logs a report's words, the content, or a person.
 //
 // Takes a small `Db`, like lib/juniors/family.ts, so tests and scripts share
 // it. The report and its evidence are one statement, so it is all or nothing
 // on a pool too.
-import { SOCIAL_LIMITS, TARGET_TYPES, cleanText, dueBy, isReportReason, severityOf, type ReportReason, type TargetType } from "@luvallplay/core/social";
+import { SOCIAL_LIMITS, TARGET_TYPES, cleanText, dueBy, isReportReason, isUrgentReport, reportDueHours, severityOf, type ReportReason, type TargetType } from "@luvallplay/core/social";
 import { loadVisibleProfile } from "../social/visible.ts";
 import { err, ok, type Result } from "./result.ts";
 import type { ModerationSeal } from "./seal.ts";
@@ -98,14 +106,27 @@ export type ReportContext = { clubId: number | null };
  */
 export type TargetLoader = (db: Db, reporterId: number, id: unknown, context: ReportContext) => Promise<ReportTarget | null>;
 
-const loaders = new Map<TargetType, TargetLoader>();
+/**
+ * A step run after a new report on this kind of target is written (not
+ * after a repeat): `targetId` as stored on the report. It must not throw for
+ * anything a person did; if it throws anyway, the report still stands and
+ * the error is logged without words.
+ */
+export type AfterFiled = (db: Db, filed: { reportId: number; targetId: number }) => Promise<void>;
 
-/** Sets (or, with null, removes) the loader for one kind of target. */
-export function registerReportTarget(type: TargetType, loader: TargetLoader | null): void {
+const loaders = new Map<TargetType, TargetLoader>();
+const afterFiled = new Map<TargetType, AfterFiled>();
+
+/** Sets (or, with null, removes) the loader for one kind of target, and its optional step after a report is filed. */
+export function registerReportTarget(type: TargetType, loader: TargetLoader | null, options: { afterFiled?: AfterFiled } = {}): void {
   if (!(TARGET_TYPES as readonly unknown[]).includes(type)) throw new Error(`registerReportTarget: "${String(type)}" is not a kind of target.`);
   if (loader) loaders.set(type, loader);
   else loaders.delete(type);
+  if (loader && options.afterFiled) afterFiled.set(type, options.afterFiled);
+  else afterFiled.delete(type);
 }
+
+const HOUR = 60 * 60 * 1000;
 
 /**
  * A profile, by its public id. Its club is one the two people share with
@@ -213,6 +234,13 @@ export async function fileReport(db: Db, seal: ModerationSeal, input: ReportInpu
            WHERE id = $1 AND status = 'open' AND (severity <> 'serious' OR ($2 = 'child_safety' AND reason <> 'child_safety'))`,
           [openId, reason, dueBy(new Date(), "serious"), sealedDetails(openId)],
         );
+      } else if (isUrgentReport(input.targetType, reason) && isReportReason(open.reason) && !isUrgentReport(input.targetType, open.reason) && severityOf(open.reason) !== "serious") {
+        // A scam or prohibited item named on a listing they'd reported for something milder: first in the queue, 12 hours.
+        await db.query(
+          `UPDATE content_reports SET reason = $2, due_at = LEAST(due_at, $3::timestamptz), details_sealed = COALESCE($4::text, details_sealed)
+           WHERE id = $1 AND status = 'open' AND severity = 'normal' AND reason NOT IN ('prohibited_item', 'scam')`,
+          [openId, reason, new Date(Date.now() + reportDueHours(input.targetType, reason) * HOUR), sealedDetails(openId)],
+        );
       }
       // A child_safety report without its copy gets one: after being raised, or when the key wasn't there before.
       const evidence = sealedEvidence(openId);
@@ -254,14 +282,40 @@ export async function fileReport(db: Db, seal: ModerationSeal, input: ReportInpu
            RETURNING report_id
          )
          SELECT report.id, (SELECT count(*) FROM kept) AS kept FROM report`,
-        [id, input.reporterId, input.targetType, target.targetId, target.clubId, reason, severity, sealedDetails(id), dueBy(createdAt, severity), createdAt, sealedEvidence(id), target.authorId, people, clubQueueOpen],
+        [
+          id,
+          input.reporterId,
+          input.targetType,
+          target.targetId,
+          target.clubId,
+          reason,
+          severity,
+          sealedDetails(id),
+          new Date(createdAt.getTime() + reportDueHours(input.targetType, reason) * HOUR),
+          createdAt,
+          sealedEvidence(id),
+          target.authorId,
+          people,
+          clubQueueOpen,
+        ],
       ));
     } catch (e) {
       // The reporter is no account (their foreign key): the same answer as anything else that isn't there.
       if ((e as { code?: string }).code === "23503" && (e as { constraint?: string }).constraint === "content_reports_reporter_id_fkey") return err("not_found");
       throw e;
     }
-    if (rows.length) return ok({ id });
+    if (rows.length) {
+      const after = afterFiled.get(input.targetType);
+      if (after) {
+        try {
+          await after(db, { reportId: id, targetId: target.targetId });
+        } catch (e) {
+          const code = (e as { code?: unknown } | null)?.code;
+          console.error(`[moderation] the step after report:${id} failed (${typeof code === "string" ? code.slice(0, 40) : e instanceof Error ? e.name : "unknown"})`);
+        }
+      }
+      return ok({ id });
+    }
     // Nothing written: another request of theirs got there first. Round again, to raise that one if this is more serious.
   }
   return err("duplicate");

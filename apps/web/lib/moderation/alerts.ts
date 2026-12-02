@@ -1,6 +1,8 @@
 // The platform moderators' own emails (Social plan, Task 7): a serious
 // report has been filed, a report is three quarters of the way to its
-// deadline, an overdue club report has moved to the platform's queue.
+// deadline, an overdue club report has moved to the platform's queue. And
+// one more: an account's deletion finished but left photo files in a store
+// this deployment can't remove them from (sendFilesLeftAlert; counts only).
 //
 // Rules of this file:
 // - They go to PLATFORM_MODERATOR_EMAILS only: Luvallplay's moderators,
@@ -69,5 +71,43 @@ export async function sendModerationAlert(alert: ModerationAlert, env: Env = pro
   `;
   const text = [...shown.flatMap(([title, list]) => [title, ...list.map(line), ""]), url].join("\n");
   await getResend().emails.send({ from: withDisplayName(env.EMAIL_FROM), to, subject, html: renderEmailLayout({ title: "Reports to review", bodyHtml }), text });
+  return true;
+}
+
+/** Photo files a deleted account left in a store that this deployment can't remove them from (lib/social/photos.ts, UnremovableFiles). */
+export type FilesLeftAlert = {
+  /** Whose files: Social's post and listing photos (forgetSocial) or the Marketplace's listing photos (forgetMarket). */
+  area: "social" | "market";
+  /** How many files. */
+  files: number;
+  /** `no_store`: no photo store is connected. `not_ours`: the files are in a store this deployment doesn't use (it moved). */
+  reason: "no_store" | "not_ours";
+};
+
+const LEFT_BECAUSE: Record<FilesLeftAlert["reason"], string> = {
+  no_store: "no photo store is connected to this deployment",
+  not_ours: "they are in a photo store this deployment no longer uses",
+};
+
+/**
+ * Tells the platform's moderators (the same list, PLATFORM_MODERATOR_EMAILS)
+ * that an account's deletion finished but left photo files behind. Counts
+ * and the reason only: never a URL (a photo's URL carries the account's id),
+ * an id or a name. The server's log line next to it has the photo ids and
+ * the store's host. True when an email was handed to the sender; a sender's
+ * error is thrown (the deletion's callers log it and carry on).
+ */
+export async function sendFilesLeftAlert(alert: FilesLeftAlert, env: Env = process.env): Promise<boolean> {
+  const to = moderatorRecipients(env);
+  if (!(alert.files > 0) || to.length === 0 || !env.RESEND_API_KEY || !env.EMAIL_FROM) return false;
+  const what = alert.area === "market" ? "Marketplace listing" : "Social post or listing";
+  const lines = [
+    `An account was deleted. ${alert.files} of its ${what} photo file${alert.files === 1 ? "" : "s"} couldn't be removed: ${LEFT_BECAUSE[alert.reason]}.`,
+    "The photos' rows are gone, so nothing in the app shows them, but the files may still answer at their addresses.",
+    `The server's log has a line "[${alert.area}] account deletion: … can't be removed …" with the photo ids and the store's host. Remove the files there, or run the sweep of unregistered photo files against that store.`,
+  ];
+  const subject = `${alert.files} photo file${alert.files === 1 ? "" : "s"} left in a store after an account deletion`;
+  const bodyHtml = `${heading("Photo files left behind")}${lines.map((l) => paragraph(escapeHtml(l))).join("")}`;
+  await getResend().emails.send({ from: withDisplayName(env.EMAIL_FROM), to, subject, html: renderEmailLayout({ title: "Photo files left behind", bodyHtml }), text: lines.join("\n\n") });
   return true;
 }

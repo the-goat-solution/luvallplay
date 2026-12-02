@@ -9,6 +9,7 @@ import fs from "node:fs";
 import { createHash, randomBytes } from "node:crypto";
 import pg from "pg";
 import { COMMUNITY_RULES_VERSION } from "@luvallplay/core/social";
+import { MARKET_RULES_VERSION } from "@luvallplay/core/marketplace";
 import { migrate } from "../scripts/db/migrate.mjs";
 import { block } from "../lib/moderation/blocks.ts";
 import { fileReport } from "../lib/moderation/reports.ts";
@@ -19,6 +20,11 @@ import { joinSocial } from "../lib/social/profiles.ts";
 import { listComments } from "../lib/social/comments.ts";
 import { loadVisiblePost } from "../lib/social/posts.ts";
 import { exportSocial, forgetSocial } from "../lib/social/data-rights.ts";
+import { joinMarket } from "../lib/marketplace/members.ts";
+import { createListing } from "../lib/marketplace/listings.ts";
+import { answer, ask } from "../lib/marketplace/questions.ts";
+import { commit, confirmBuyer } from "../lib/marketplace/commitments.ts";
+import { contactFor } from "../lib/marketplace/contact.ts";
 import { memoryStorage, setPublicStorage, type MemoryStorage } from "../lib/storage.ts";
 
 const BASE_URL = process.env.DATA_GUARD_TEST_URL;
@@ -41,8 +47,11 @@ const TABLES = fs
 // Sealed columns, and how each opens: the search reads inside them too.
 const SEALED: Record<string, "details" | "evidence"> = { "content_reports.details_sealed": "details", "moderation_evidence.sealed": "evidence" };
 
-test("the tables searched are read from the migrations, and hold every one Social and moderation made", () => {
-  for (const t of ["social_profiles", "social_follows", "social_posts", "social_comments", "social_kudos", "social_club_bans", "user_blocks", "content_reports", "moderation_actions", "moderation_evidence", "player_suspensions"]) {
+test("the tables searched are read from the migrations, and hold every one Social, moderation and the Marketplace made", () => {
+  for (const t of [
+    "social_profiles", "social_follows", "social_posts", "social_comments", "social_kudos", "social_club_bans", "user_blocks", "content_reports", "moderation_actions", "moderation_evidence", "player_suspensions",
+    "market_members", "market_listings", "market_listing_photos", "market_questions", "market_commitments", "market_contact_reveals", "market_notices",
+  ]) {
     assert.ok(TABLES.includes(t), t);
   }
   assert.equal(new Set(TABLES).size, TABLES.length);
@@ -273,8 +282,12 @@ describe("deleting an account deletes its Social data; the download includes it"
       beforeEach(async () => {
         await admin.query(`TRUNCATE content_reports, moderation_evidence, moderation_actions CASCADE`);
         await admin.query(`TRUNCATE social_follows, user_blocks, social_kudos, social_comments, social_posts, social_club_bans, social_profiles, player_suspensions`);
+        await admin.query(`TRUNCATE market_notices, market_contact_reveals, market_commitments, market_questions, market_listing_photos, market_listings, market_members`);
         await admin.query(`DELETE FROM player_photos WHERE id > 10`);
-        await admin.query(`INSERT INTO tenant_modules (tenant_id, module_id, enabled) VALUES (1, 'social', true), ($1, 'social', true) ON CONFLICT (tenant_id, module_id) DO UPDATE SET enabled = true`, [club2]);
+        await admin.query(
+          `INSERT INTO tenant_modules (tenant_id, module_id, enabled) VALUES (1, 'social', true), ($1, 'social', true), (1, 'marketplace', true), ($1, 'marketplace', true) ON CONFLICT (tenant_id, module_id) DO UPDATE SET enabled = true`,
+          [club2],
+        );
         publicIds.clear();
         store = memoryStorage(STORE);
         setPublicStorage(store);
@@ -328,6 +341,35 @@ describe("deleting an account deletes its Social data; the download includes it"
       }
       const ZED_WORDS = ["zedword", "zedbio", "Zed the Lobber", "Zedekiah", "Smashington", "miaword on Zed's post"];
 
+      /**
+       * Zed in the Marketplace too (Marketplace plan, Task 5): a listing with
+       * its photo, Mia confirmed on it and the two given each other's email;
+       * a question on Mia's listing, answered (a notice for Zed).
+       */
+      async function zedInTheMarket(zedId: number) {
+        const env = { ...process.env, MARKET_AVAILABILITY: "available" };
+        const opt = { env };
+        for (const [p, name] of [[zedId, "Zedmarket Seller"], [MIA, "Mia Market"]] as const) {
+          assert.equal((await joinMarket(db, p, { adultConfirmed: true, rulesVersion: MARKET_RULES_VERSION, displayName: name }, opt)).ok, true);
+        }
+        const listing = async (seller: number, title: string) => {
+          const pic = await photo(seller, 1, "market");
+          const r = await createListing(db as never, seller, { clubId: 1, title, description: "Restrung.", priceMinor: 9000, category: "racquets", condition: "good", sport: "badminton", city: "Wellington", photoIds: [pic.id] }, opt);
+          assert.equal(r.ok, true, JSON.stringify(r));
+          return { id: r.ok ? r.value.id : 0, pic };
+        };
+        const zeds = await listing(zedId, "Zedmarket racquet");
+        const mias = await listing(MIA, "Mia's racquet");
+        const c = await commit(db as never, MIA, zeds.id, { termsVersion: 1, consentToShareEmail: true }, opt);
+        assert.equal(c.ok && (await confirmBuyer(db as never, zedId, c.value.id, opt)).ok, true);
+        assert.equal((await contactFor(db, MIA, zeds.id, opt)).ok && (await contactFor(db, zedId, zeds.id, opt)).ok, true);
+        const q = await ask(db as never, zedId, mias.id, "Zedmarket question?", opt);
+        assert.equal(q.ok && (await answer(db, MIA, q.value.id, "Yes", opt)).ok, true);
+        return { words: ["Zedmarket"], urls: [zeds.pic.url], miasPhoto: mias.pic };
+      }
+      // The contact button's log keeps ids (Marketplace plan, Task 5): who was given whose email, never the email.
+      const REVEALS = ["market_contact_reveals.other_id", "market_contact_reveals.viewer_id"];
+
       test("the connection is what the mode says", async () => {
         const who = (await db.query(`SELECT current_user AS role, current_setting('app.tenant_id', true) AS club`)).rows[0];
         if (mode === "enforce") assert.deepEqual(who, { role: "luvallplay_app", club: "1" });
@@ -342,7 +384,7 @@ describe("deleting an account deletes its Social data; the download includes it"
         const wasEvidence = await rows(`SELECT to_jsonb(t) AS row FROM moderation_evidence t ORDER BY report_id`);
 
         const done = await forgetSocial(db, zed);
-        assert.deepEqual(done, { posts: 4, comments: 1, photos: 2, unreachablePhotoIds: [], retainedForEvidence: [], unregisteredFiles: 0 });
+        assert.deepEqual(done, { posts: 4, comments: 1, photos: 2, unreachablePhotoIds: [], retainedForEvidence: [], unregisteredFiles: 0, filesLeft: 0 });
 
         assert.deepEqual(await traces(zed, [...ZED_WORDS, s.pic.url, s.listing.url]), KEPT);
         // Their rows are deleted, not marked.
@@ -385,19 +427,20 @@ describe("deleting an account deletes its Social data; the download includes it"
         assert.deepEqual(await accountRow(zed), { email: s.zed.email, first_name: "Zedekiah", last_name: "Smashington", deleted_at: null, sessions: 1 });
 
         // Again: nothing left to do, nothing breaks. And an account with no Social data at all.
-        assert.deepEqual(await forgetSocial(db, zed), { posts: 0, comments: 0, photos: 0, unreachablePhotoIds: [], retainedForEvidence: [], unregisteredFiles: 0 });
-        assert.deepEqual(await forgetSocial(db, (await person("Nobody", "Social")).id), { posts: 0, comments: 0, photos: 0, unreachablePhotoIds: [], retainedForEvidence: [], unregisteredFiles: 0 });
+        assert.deepEqual(await forgetSocial(db, zed), { posts: 0, comments: 0, photos: 0, unreachablePhotoIds: [], retainedForEvidence: [], unregisteredFiles: 0, filesLeft: 0 });
+        assert.deepEqual(await forgetSocial(db, (await person("Nobody", "Social")).id), { posts: 0, comments: 0, photos: 0, unreachablePhotoIds: [], retainedForEvidence: [], unregisteredFiles: 0, filesLeft: 0 });
         await assert.rejects(() => forgetSocial(db, 0), /account id/);
         await assert.rejects(() => forgetSocial({ query: db.query } as TestDb, zed), /connect\(\)/);
       });
 
-      test("the app's real delete: afterwards the person is found only in the action log, the suspension, the evidence and reports about them", async () => {
+      test("the app's real delete: afterwards the person is found only in the action log, the suspension, the evidence, reports about them and the contact log's ids", async () => {
         const s = await zedWithEverything();
         const zed = s.zed.id;
+        const market = await zedInTheMarket(zed);
         assert.deepEqual(await account.deleteAccount(asPlayer(s.zed)), { ok: true });
-        assert.deepEqual(await traces(zed, [...ZED_WORDS, s.zed.email, s.pic.url, s.listing.url]), KEPT);
-        // The Gallery photo goes with the account too since U15 (lib/account-data.ts; tests/account-deletion.test.ts).
-        assert.deepEqual([...store.objects.keys()], []);
+        assert.deepEqual(await traces(zed, [...ZED_WORDS, ...market.words, s.zed.email, s.pic.url, s.listing.url, ...market.urls]), [...KEPT, ...REVEALS].sort());
+        // The Gallery photo goes with the account too since U15 (lib/account-data.ts; tests/account-deletion.test.ts); Mia's listing photo is hers.
+        assert.deepEqual([...store.objects.keys()], [market.miasPhoto.path]);
         const gone = await accountRow(zed);
         assert.deepEqual([gone.email, gone.first_name, gone.last_name, gone.deleted_at !== null, gone.sessions], [`deleted-${zed}@deleted.invalid`, "", "", true, 0]);
         assert.equal(await auth.sessionForToken(s.zed.token), null);
@@ -439,7 +482,7 @@ describe("deleting an account deletes its Social data; the download includes it"
         assert.deepEqual([...store.objects.keys()], []);
       });
 
-      test("a statement failing half way rolls everything back, files included; no store connected fails the same way", async () => {
+      test("a statement failing half way rolls everything back, files included", async () => {
         const s = await zedWithEverything();
         const before = await everything();
         const failing: TestDb = {
@@ -471,19 +514,60 @@ describe("deleting an account deletes its Social data; the download includes it"
         };
         await assert.rejects(() => forgetSocial(swallowing, s.zed.id, { deleteFiles: async () => {} }), /didn't commit/);
         assert.deepEqual(await everything(), before);
-        // No photo store connected at all: the files can't be removed, so nothing is.
-        setPublicStorage({ ...store, configured: () => false });
-        await assert.rejects(() => forgetSocial(db, s.zed.id), /no photo store/);
-        assert.deepEqual(await everything(), before);
         // Someone with no post or listing photo needs no store.
         const plain = await person("Plain", "Texter");
         await join(plain.id, "Plain Texter");
         await rawPost(plain.id, "words only");
-        assert.deepEqual(await forgetSocial(db, plain.id), { posts: 1, comments: 0, photos: 0, unreachablePhotoIds: [], retainedForEvidence: [], unregisteredFiles: 0 });
+        assert.deepEqual(await forgetSocial(db, plain.id), { posts: 1, comments: 0, photos: 0, unreachablePhotoIds: [], retainedForEvidence: [], unregisteredFiles: 0, filesLeft: 0 });
+      });
+
+      test("a file the store can never remove (not the store's own, or no store connected) doesn't block Social's deletion: the rows go, the files are left for an operator, said with ids and counts only", async () => {
+        const s = await zedWithEverything();
+        const moved = Number(
+          (
+            await one(
+              `INSERT INTO player_photos (tenant_id, player_id, purpose, status, original_url, display_url, thumb_url, width, height, bytes)
+               VALUES (1, $1, 'social', 'approved', $2, $2, $2, 1200, 800, 1000) RETURNING id`,
+              [s.zed.id, `https://old-store.example/files/social-photos/${s.zed.id}/old-d.jpg`],
+            )
+          ).id,
+        );
+        const alerts: unknown[] = [];
+        let done: Awaited<ReturnType<typeof forgetSocial>> | undefined;
+        const lines = await quietly(async () => {
+          done = await forgetSocial(db, s.zed.id, { alert: async (a) => void alerts.push(a) });
+        });
+        assert.equal(done?.filesLeft, 1);
+        assert.equal(done?.photos, 3, "the post photo, the listing photo and the moved one: rows");
+        assert.equal((await one(`SELECT count(*)::int AS n FROM player_photos WHERE player_id = $1 AND purpose <> 'gallery'`, [s.zed.id])).n, 0);
+        assert.ok(!store.objects.has(s.pic.path) && !store.objects.has(s.listing.path), "the store's own files went");
+        const said = lines.filter((l) => l.includes("can't be removed"));
+        assert.deepEqual(said, [`[social] account deletion: 1 post or listing photo file(s) can't be removed by this deployment's photo store (not its own: old-store.example). The rows are gone; the files are left for an operator: player_photos ids ${moved}.`]);
+        assert.ok(!lines.join("").includes(String(s.zed.id)), "no account id in the log");
+        assert.deepEqual(alerts, [{ area: "social", files: 1, reason: "not_ours" }]);
+
+        // No store connected at all: the same.
+        const nia = await person("Nia", "Nostore");
+        await join(nia.id, "Nia N");
+        const pic = await photo(nia.id);
+        await rawPost(nia.id, "a photo post", { photoId: pic.id });
+        setPublicStorage({ ...store, configured: () => false });
+        try {
+          const told = await quietly(async () => {
+            done = await forgetSocial(db, nia.id, { alert: async (a) => void alerts.push(a) });
+          });
+          assert.deepEqual([done?.posts, done?.photos, done?.filesLeft], [1, 1, 1]);
+          assert.deepEqual(told, [`[social] account deletion: 1 post or listing photo file(s) can't be removed by this deployment's photo store (no photo store is connected; the files are at store.example). The rows are gone; the files are left for an operator: player_photos ids ${pic.id}.`]);
+          assert.deepEqual(alerts.at(-1), { area: "social", files: 1, reason: "no_store" });
+          assert.equal((await one(`SELECT count(*)::int AS n FROM player_photos WHERE id = $1`, [pic.id])).n, 0);
+        } finally {
+          setPublicStorage(store);
+        }
       });
 
       test("the website's delete path does the same: 500 delete_failed and still signed in when it can't, everything gone when it can", async () => {
         const s = await zedWithEverything();
+        const market = await zedInTheMarket(s.zed.id);
         const before = await everything();
         const request = () => new Request("https://club.test/api/profile/delete", { method: "POST", headers: { cookie: `${auth.PLAYER_COOKIE}=${s.zed.token}`, "content-type": "application/json" }, body: JSON.stringify({ confirm: "DELETE" }) });
         setPublicStorage({ ...store, delete: async (urls) => { throw new Error(`the store said no to ${urls.join(", ")}`); } });
@@ -491,11 +575,16 @@ describe("deleting an account deletes its Social data; the download includes it"
         const lines = await quietly(async () => {
           refused = await website.POST(request());
         });
-        assert.deepEqual(lines, ["[profile] account not deleted: its Social data couldn't be removed: Error"]);
+        // The Marketplace goes first, and its listing photo is the first file the store refuses.
+        assert.deepEqual(lines, ["[profile] account not deleted: its Marketplace data couldn't be removed: Error"]);
         assert.equal(refused.status, 500);
         assert.deepEqual(await refused.json(), { error: "delete_failed" });
         assert.equal(refused.headers.get("set-cookie"), null, "the sign-in cookie is not cleared");
-        assert.deepEqual(await everything(), before);
+        // The Marketplace's rows were committed before its files were asked for (the files are still there, and the
+        // retry's pass over the person's own folders removes them); Social's and everything else are as they were.
+        const after = await everything();
+        for (const t of Object.keys(before).filter((t) => !t.startsWith("market_") && t !== "player_photos")) assert.deepEqual(after[t], before[t], t);
+        assert.equal((await one(`SELECT count(*)::int AS n FROM market_listings WHERE seller_player_id = $1`, [s.zed.id])).n, 0);
         assert.equal((await accountRow(s.zed.id)).deleted_at, null);
         assert.equal((await auth.sessionForToken(s.zed.token))?.player.id, s.zed.id);
 
@@ -503,7 +592,7 @@ describe("deleting an account deletes its Social data; the download includes it"
         const done = await website.POST(request());
         assert.equal(done.status, 200);
         assert.match(String(done.headers.get("set-cookie")), new RegExp(`${auth.PLAYER_COOKIE}=;`));
-        assert.deepEqual(await traces(s.zed.id, [...ZED_WORDS, s.zed.email, s.pic.url]), KEPT);
+        assert.deepEqual(await traces(s.zed.id, [...ZED_WORDS, ...market.words, s.zed.email, s.pic.url, ...market.urls]), [...KEPT, ...REVEALS].sort());
         assert.notEqual((await accountRow(s.zed.id)).deleted_at, null);
       });
 
@@ -564,11 +653,11 @@ describe("deleting an account deletes its Social data; the download includes it"
         assert.ok(!store.objects.has(gallery.path));
         assert.deepEqual([...store.objects.keys()].sort(), [...others].sort());
         // The second pass, and any later one, finds nothing more.
-        assert.deepEqual(await forgetSocial(db, uma.id, { carry: false }), { posts: 0, comments: 0, photos: 0, unreachablePhotoIds: [], retainedForEvidence: [], unregisteredFiles: 0 });
+        assert.deepEqual(await forgetSocial(db, uma.id, { carry: false }), { posts: 0, comments: 0, photos: 0, unreachablePhotoIds: [], retainedForEvidence: [], unregisteredFiles: 0, filesLeft: 0 });
         // Counted when it removes them.
         const vic = await person("Vic", "Uploader");
         store.objects.set(`social-photos/${vic.id}/a.jpg`, { body: Buffer.from("x"), contentType: "image/jpeg" });
-        assert.deepEqual(await forgetSocial(db, vic.id), { posts: 0, comments: 0, photos: 0, unreachablePhotoIds: [], retainedForEvidence: [], unregisteredFiles: 1 });
+        assert.deepEqual(await forgetSocial(db, vic.id), { posts: 0, comments: 0, photos: 0, unreachablePhotoIds: [], retainedForEvidence: [], unregisteredFiles: 1, filesLeft: 0 });
         // The store can't delete them: the deletion fails, nothing is changed, and trying again works.
         await join(vic.id, "Vic V");
         store.objects.set(`social-photos/${vic.id}/b.jpg`, { body: Buffer.from("x"), contentType: "image/jpeg" });
@@ -595,7 +684,7 @@ describe("deleting an account deletes its Social data; the download includes it"
         // Both posts go either way: the posts table is platform-wide.
         assert.equal((await one(`SELECT count(*)::int AS n FROM social_posts WHERE author_id = $1`, [vy.id])).n, 0);
         if (mode === "off") {
-          assert.deepEqual(done, { posts: 2, comments: 0, photos: 4, unreachablePhotoIds: [], retainedForEvidence: [], unregisteredFiles: 0 });
+          assert.deepEqual(done, { posts: 2, comments: 0, photos: 4, unreachablePhotoIds: [], retainedForEvidence: [], unregisteredFiles: 0, filesLeft: 0 });
           assert.equal((await one(`SELECT count(*)::int AS n FROM player_photos WHERE player_id = $1`, [vy.id])).n, 0);
           assert.deepEqual([...store.objects.keys()], []);
           assert.deepEqual(lines, []);
@@ -603,7 +692,7 @@ describe("deleting an account deletes its Social data; the download includes it"
           // The known limit. The other club's rows are out of this connection's reach: the posted one is at least
           // known by its post and reported; the two no post points at can't even be counted.
           assert.deepEqual((await db.query(`SELECT id FROM player_photos WHERE player_id = $1`, [vy.id])).rows, [], "this connection sees none of them");
-          assert.deepEqual(done, { posts: 2, comments: 0, photos: 1, unreachablePhotoIds: [there.id], retainedForEvidence: [], unregisteredFiles: 0 });
+          assert.deepEqual(done, { posts: 2, comments: 0, photos: 1, unreachablePhotoIds: [there.id], retainedForEvidence: [], unregisteredFiles: 0, filesLeft: 0 });
           assert.deepEqual((await rows(`SELECT id FROM player_photos WHERE player_id = $1 ORDER BY id`, [vy.id])).map((r) => r.id), [there.id, loose.id, listing.id]);
           assert.deepEqual([...store.objects.keys()].sort(), [there.path, loose.path, listing.path].sort());
           assert.deepEqual(lines, [`[social] account deletion: 1 post photo(s) filed under another club can't be reached from this deployment and are still in the store: player_photos ids ${there.id}.`]);
@@ -658,7 +747,7 @@ describe("deleting an account deletes its Social data; the download includes it"
           "player_photos.thumb_url",
         ]);
         // Asking again (the second pass did, already) keeps them: the mark is on the row, the post is not needed.
-        assert.deepEqual(await forgetSocial(db, zed.id, { carry: false }), { posts: 0, comments: 0, photos: 0, unreachablePhotoIds: [], retainedForEvidence: [reported.id, closed.id], unregisteredFiles: 0 });
+        assert.deepEqual(await forgetSocial(db, zed.id, { carry: false }), { posts: 0, comments: 0, photos: 0, unreachablePhotoIds: [], retainedForEvidence: [reported.id, closed.id], unregisteredFiles: 0, filesLeft: 0 });
         assert.deepEqual([...store.objects.keys()].sort(), [reported.path, closed.path].sort());
       });
 

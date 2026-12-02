@@ -3,6 +3,7 @@
 // - The header: picture, name, email.
 // - Memberships: each club's (or the way in), with Manage.
 // - My photos, for the clubs that share them.
+// - My listings, with the Marketplace.
 // - Settings (screens/Settings.tsx): picture and details, privacy, language,
 //   appearance, connected apps, install, Club admin, signing out.
 // With several clubs it is Luvallplay's, like Home, each card tagged with
@@ -20,6 +21,7 @@ import { dayLabel } from "../lib/format.ts";
 import { LoadError } from "../components/LoadError.tsx";
 import { FamilyEntry } from "./family/Entry.tsx";
 import { WebsiteEntry } from "./me/WebsiteEntry.tsx";
+import { LazyMarketEntry } from "./market/LazyEntry.tsx";
 
 type MeQuery = { data?: Me; isError: boolean; refetch: () => unknown };
 
@@ -130,6 +132,8 @@ export default function ProfileScreen() {
           <FamilyEntry />
         </ClubScopeProvider>
       ))}
+      {/* My listings, for someone with the Marketplace (screens/market/LazyEntry.tsx); nothing otherwise. */}
+      <LazyMarketEntry />
       {/* Back to each club's own website (screens/me/WebsiteEntry.tsx); none for a club without one. With the club rows, above the settings. */}
       {clubs.map((club) => (
         <ClubScopeProvider key={`website:${club.slug}`} club={club}>

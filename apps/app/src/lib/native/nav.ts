@@ -127,6 +127,30 @@ export async function pushNav(state: NavState, native: NavPlugin | undefined = p
   }
 }
 
+/**
+ * Nothing to show: no tabs, no Back, both bars hidden. What the signed-out screens (sign-in, an invite) send, so the
+ * system's bars that the signed-in app raised don't stay over them after a sign-out (a stale "My profile" title with
+ * Back): the first launch never raised them, and a sign-out has to look the same.
+ */
+export const HIDDEN_NAV: NavState = {
+  tabs: [],
+  selected: null,
+  title: "",
+  focus: false,
+  active: null,
+  tint: "",
+  background: "",
+  back: null,
+  messages: { badge: 0, label: "" },
+  profile: { label: "", initials: "", avatarUrl: null },
+  visible: false,
+};
+
+/** Takes the system's bars away (see HIDDEN_NAV). Does nothing without the plugin, or when they are already hidden. */
+export function hideNav(native: NavPlugin | undefined = plugin<NavPlugin>("Nav")): Promise<void> {
+  return pushNav(HIDDEN_NAV, native);
+}
+
 /** Calls back when a system bar is tapped. Returns a function that stops listening. */
 export function onNavEvents(
   handlers: { onTab?: (id: string) => void; onMessages?: () => void; onProfile?: () => void; onBack?: () => void },

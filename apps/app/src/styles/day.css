@@ -1,7 +1,7 @@
 /* A play day's sheet and page (screens/me/DayActions.tsx, DaySheets.tsx, screens/Day.tsx). Loaded with them, not
    with the app's first screen. Layout only, on the app's tokens. */
 
-/* A sheet (its place and its move are every sheet's: styles/app.css .dialog.sheet): Cancel last, the rows a thumb's size. */
+/* A sheet (its place and its move are every sheet's: styles/dialog.css .dialog.sheet): Cancel last, the rows a thumb's size. */
 .sheet-cancel { width: 100%; }
 .sheet .pick-row { min-height: 3.25rem; }
 

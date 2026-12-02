@@ -24,7 +24,8 @@ import type { ArenaState } from "./arena/data.ts";
 import { useVersus } from "./arena/versus-store.ts";
 import { cssToHex, hideNav, onNavEvents, pushNav, startNav } from "../lib/native/nav.ts";
 import { setAppBadge } from "../lib/native/badge.ts";
-import { holdMove, moving } from "../lib/page-move.ts";
+import { holdMove, lastMove, moving } from "../lib/page-move.ts";
+import { closeTopDialog } from "../lib/top-dialog.ts";
 
 // iPhone Duo's native bars (lib/native/nav.ts): where the shell has them, the page draws neither its tab bar nor its
 // messages and picture; the system's own do that. Everywhere else the report says "not available".
@@ -67,6 +68,9 @@ function TopActions({ clubs, t }: { clubs: Club[] | null; t: ReturnType<typeof u
  * came from, as the system's own bars do, and when there is none (a link from a notification or an email opened it)
  * to the screen it belongs under. Always a real link, so it works with the keyboard, a long press and a screen reader.
  */
+// The top bar's Back was activated: the screen it leads to takes the focus, though Back itself is gone by then.
+let backTapped = false;
+
 function BackButton({ target, t, compact = false }: { target: BackTarget; t: ReturnType<typeof useT>; compact?: boolean }) {
   const router = useRouter();
   const canGoBack = useCanGoBack();
@@ -76,6 +80,7 @@ function BackButton({ target, t, compact = false }: { target: BackTarget; t: Ret
       className="head-back"
       aria-label={t("nav_back_to", { page: t(target.parent) })}
       onClick={(e) => {
+        backTapped = true;
         if (!canGoBack || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         e.preventDefault();
         router.history.back();
@@ -331,9 +336,11 @@ export function Shell() {
   useEffect(() => {
     if (lastPath.current === pathname) return;
     lastPath.current = pathname;
-    // Only when something was activated to get here (a tab, a link): a
+    // Only when something was activated to get here (a tab, a link, the top bar's Back, which is gone by now): a
     // redirect while the app opens leaves the keyboard's start where it is.
-    if (document.activeElement && document.activeElement !== document.body) mainRef.current?.focus({ preventScroll: true });
+    const tapped = backTapped;
+    backTapped = false;
+    if (tapped || (document.activeElement && document.activeElement !== document.body)) mainRef.current?.focus({ preventScroll: true });
   }, [pathname]);
 
   // In no club yet: Home explains, and there are no club tabs to show.
@@ -369,7 +376,9 @@ export function Shell() {
   useLayoutEffect(() => {
     if (wasFocus.current === focusPage) return;
     wasFocus.current = focusPage;
-    const dir = focusPage ? "in" : "out";
+    // Only for a move into a page or back out of it (lib/page-move.ts): not a tab tapped from a page of its own (the rail
+    // and the sidebar stay there), nor a back the browser has already animated (Safari's swipe from the edge).
+    const dir = lastMove() === (focusPage ? "forward" : "back") ? (focusPage ? "in" : "out") : null;
     settleFrom.current = navReport;
     if (moving()) {
       if (native) holdMove(new Promise<void>((done) => window.setTimeout((roomed.current = done), 350)));
@@ -379,6 +388,7 @@ export function Shell() {
       setEnter(dir);
       return;
     }
+    // (On a Duo the page still waits for the bars' new room, moving or not.)
     pending.current = dir;
     setEnter(null);
     setSettling(true);
@@ -497,7 +507,8 @@ export function Shell() {
       onProfile: () => void navigate({ to: "/profile" }),
       // Back, as the page's own button does it: the screen the person came from, else the one this belongs under.
       onBack: () => {
-        if (!back) return;
+        // A sheet or dialog open: it closes first, as Escape and Android's back button do.
+        if (closeTopDialog() || !back) return;
         if (router.history.canGoBack()) router.history.back();
         else void navigate({ to: back.to as "/home" });
       },

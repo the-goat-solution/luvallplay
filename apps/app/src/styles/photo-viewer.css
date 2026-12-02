@@ -15,7 +15,7 @@
 @media (prefers-reduced-motion: no-preference) { .viewer-slide:not([data-live]) img { transition: transform 0.22s cubic-bezier(0.2, 0, 0, 1), opacity 0.22s; } }
 .photo-viewer .icon-button { position: absolute; color: white; background: color-mix(in srgb, white 16%, transparent); }
 .photo-viewer .icon-button:hover { background: color-mix(in srgb, white 26%, transparent); }
-/* The controls keep to the dialog's sides (styles/app.css --dialog-*): on iPhone Duo's outer display, clear of the capsules. */
+/* The controls keep to the dialog's sides (styles/dialog.css --dialog-*): on iPhone Duo's outer display, clear of the capsules. */
 .viewer-close, .viewer-zoom { top: max(0.75rem, var(--dialog-top)); }
 .viewer-close { right: max(0.75rem, var(--dialog-right)); }
 .viewer-zoom { left: max(0.75rem, var(--dialog-left)); }

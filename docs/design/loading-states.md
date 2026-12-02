@@ -89,15 +89,20 @@ of its own and back out are now one move and its reverse (`lib/page-move.ts`, st
   bar and the tab bar are pictures of their own (`view-transition-name`) and cross-fade where they stand. Every way back
   goes through the router's load (the top bar's Back, the Duo's system Back, Android's back button, the browser's), so
   all move alike; a back the browser has already animated (Safari's edge swipe, `hasUAVisualTransition`) doesn't move
-  twice. A page whose code or data takes over 300 ms skips the move (no frozen screen) and shows its skeleton.
-- Without view transitions (iOS 15 to 17): the shell's CSS move (`data-enter`): only the page that comes moves (`in`:
-  from the trailing side; `out`: from just behind). Horizontal only, so Home's blocks keep their place.
+  twice. A page whose code or data takes over 300 ms skips the move (no frozen screen) and shows its skeleton. A tap
+  while it moves goes through to the page it moves to (`::view-transition { pointer-events: none }`).
+- Without view transitions (iOS 15 to 17, and a low-end Android phone: 2 GB or less, or 4 cores or fewer): the shell's
+  CSS move (`data-enter`): only the page that comes moves (`in`: from the trailing side; `out`: from just behind).
+  Horizontal only, so Home's blocks keep their place. It runs only for a move (`lastMove()`): not for a tab tapped from
+  a page of its own (on the rail and the sidebar), nor after the browser's own swipe back.
 - On a Duo the system's bars step aside or come back as you go; in a view transition the page you leave stays on screen
   until they report their new room (at most 0.35 s, `holdMove`), so the new page is pictured once, at its final width.
-- `prefers-reduced-motion: reduce`: the browser's plain cross-fade (with view transitions), else nothing.
+  The system's Back closes a sheet or dialog first, as Escape and Android's back button do.
+- `prefers-reduced-motion: reduce`: nothing moves (no view transition, no names for one, no CSS move).
+- After the top bar's Back, the focus goes to the page's content (`<main>`), as after any other link.
 
 APP83 records every frame forward and back with view transitions, without them, and with reduced motion: the move runs
-(or not, with reduced motion), and Home's scroll and its blocks' layout are the same on every frame; APP83b checks that a
+(nothing at all with reduced motion), and Home's scroll and its blocks' layout are the same on every frame; APP83b checks that a
 frame mid-move differs from where it ends; APP-DUO-BACK does it with the Duo's system Back.
 
 ## Adding a page

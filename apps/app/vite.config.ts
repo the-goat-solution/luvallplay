@@ -112,8 +112,12 @@ const SHELL_MODULES = new RegExp(
   ].join("|"),
 );
 
-/** Home's Play calendar's own modules (screens/me), shared by Home and the calendar's pages: one chunk. */
-const CALENDAR_MODULES = /apps[\\/]app[\\/]src[\\/]screens[\\/]me[\\/](PlayCalendar|calendar|calendar-data)\.tsx?$/;
+/**
+ * Home's Play calendar card's own modules (screens/me), shared by Home's card and the calendar's pages: one chunk, which
+ * Home loads beside its own (router.tsx, LazyCalendarCard.tsx). Not the rows' data (calendar-data.ts), which Home's own
+ * code needs: with it, Home would import the whole card again.
+ */
+const CALENDAR_MODULES = /apps[\\/]app[\\/]src[\\/]screens[\\/]me[\\/](PlayCalendar|calendar)\.tsx?$/;
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "VITE_");

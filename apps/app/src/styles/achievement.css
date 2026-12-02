@@ -1,6 +1,6 @@
 /* One badge, opened (screens/player/AchievementSheet.tsx): loaded with the sheet, not with the app. */
 .ach-dim { filter: grayscale(1); opacity: 0.55; }
-/* A sheet from the bottom on a phone, a dialog on a wide screen: placed as every sheet is (styles/app.css .dialog.sheet),
+/* A sheet from the bottom on a phone, a dialog on a wide screen: placed as every sheet is (styles/dialog.css .dialog.sheet),
    between the safe area's sides and, on iPhone Duo's outer display, clear of the capsules' column. */
 .ach-sheet { padding: 1rem 1.25rem; overscroll-behavior: contain; }
 .ach-top { position: relative; display: grid; place-items: center; padding-top: 0.5rem; }

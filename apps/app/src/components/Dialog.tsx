@@ -1,7 +1,9 @@
 // The app's modal: a native <dialog> that opens with its content and closes
 // with Escape. Shared by every screen (the Arena, membership, the calendar,
-// the shop), so it stays small and imports nothing of theirs.
+// the shop), so it stays small and imports nothing of theirs. Its styles (and
+// every sheet's place) come with it: styles/dialog.css.
 import { useEffect, useRef, type ReactNode } from "react";
+import "../styles/dialog.css";
 
 /**
  * A modal <dialog> that opens with its content and closes with Escape. On

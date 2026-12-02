@@ -279,6 +279,7 @@ const en = {
   getapp_sub: "Book play days, follow the leaderboard and message the club from the Luvallplay app.",
   getapp_appstore: "Download on the App Store",
   getapp_play: "Get it on Google Play",
+  nav_open_app: "Open the app",
 } as const;
 
 export type SiteKey = keyof typeof en;
@@ -559,6 +560,7 @@ const vi: Messages<SiteKey> = {
   getapp_sub: "Đặt buổi chơi, xem bảng xếp hạng và nhắn tin cho câu lạc bộ ngay trong ứng dụng Luvallplay.",
   getapp_appstore: "Tải trên App Store",
   getapp_play: "Tải trên Google Play",
+  nav_open_app: "Mở ứng dụng",
 };
 
 export const site = { en, vi };

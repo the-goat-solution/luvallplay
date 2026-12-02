@@ -25,6 +25,8 @@ import { slideSession } from "./repos/sessions";
 import { checkRateLimit, getClientIp, rateLimit } from "./security";
 import { defaultTenantSlug } from "./tenant-members";
 import { deploymentRegion } from "./tenant-routing";
+import { CLUB_TIME_ZONE } from "./constants";
+import { recordSurfaceLater, surfaceForOrigin } from "./surface-seen";
 
 const SESSION_REFRESH_AFTER_MS = 60 * 60 * 1000;
 
@@ -308,6 +310,11 @@ export function appRoute<K extends EndpointId, A = undefined>(id: K, handler: Ha
       const within = shared ? await rateLimit(key, limit, windowMs, options.rateLimitStore, { failClosed: limits.failClosed === true }) : checkRateLimit(key, limit, windowMs);
       if (within === "unavailable") return error(request, fail(503, "rate_limit_unavailable"));
       if (within !== true) return error(request, fail(429, "rate_limited"));
+      // Where members use their account, once a day (lib/surface-seen.ts; the cutover's 60%): only a call that got past the access and rate-limit checks, recorded after the answer.
+      if (session) {
+        const surface = surfaceForOrigin(request.headers.get("origin"), allowedOrigins());
+        if (surface) recordSurfaceLater(session.player.id, surface, CLUB_TIME_ZONE);
+      }
 
       const bad = fail(400, options.badRequestCode ?? "bad_request");
       let params: unknown;

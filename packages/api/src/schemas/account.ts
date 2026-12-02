@@ -1,5 +1,5 @@
 // The account: details, language, photo, privacy, data.
-// The same for every club. The phone number isn't changed here (changing it
+// The same for every club. The phone number has its own request (changing it
 // drops its confirmation, which signing in by text relies on).
 import { z } from "zod";
 import { langSchema } from "./common.ts";
@@ -29,6 +29,15 @@ export const detailsRequest = z.object({
 });
 
 export const languageRequest = z.object({ lang: langSchema });
+
+/**
+ * The person's mobile number, as the website's details form saves it: any
+ * number that can be a real mobile (NZ numbers may be typed locally, "021 123
+ * 4567"); empty or null removes it. A new number isn't confirmed (400
+ * invalid_number: not a mobile number).
+ */
+export const phoneRequest = z.object({ phone: z.string().trim().max(30).nullable() });
+export const phoneResponse = z.object({ ok: z.literal(true), phone: z.string().nullable(), phoneVerified: z.boolean() });
 
 export const privacyRequest = z.object({ leaderboardVisible: z.boolean() });
 

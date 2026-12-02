@@ -15,17 +15,17 @@ const NOW = new Date("2026-12-10T12:00:00Z");
 const DAY = 86_400_000;
 const ago = (days: number) => new Date(NOW.getTime() - days * DAY).toISOString();
 
-test("the rules are exactly the five the brief lists and U15's deleted-account absences, one statement each", () => {
+test("the rules are exactly the five the brief lists, U15's deleted-account absences and the cutover's where-used rows, one statement each", () => {
   assert.deepEqual(
     HOUSEKEEPING_RULES.map((r) => r.id),
-    ["player_sessions", "auth_codes", "rate_limits", "stripe_events", "shadow_log", "deleted_account_absences"],
+    ["player_sessions", "auth_codes", "rate_limits", "stripe_events", "surface_seen", "shadow_log", "deleted_account_absences"],
   );
   for (const r of HOUSEKEEPING_RULES) {
     for (const text of [r.deleteSql, r.countSql]) {
       assert.equal(text.trim().replace(/;$/, "").includes(";"), false, `${r.id} is one statement`);
       assert.match(text, /\$1/, `${r.id} is parameterised`);
     }
-    assert.match(r.deleteSql, /^\s*DELETE FROM (player_sessions|auth_codes|rate_limits|stripe_events|admin_audit_log|player_absences)\b/, r.id);
+    assert.match(r.deleteSql, /^\s*DELETE FROM (player_sessions|auth_codes|rate_limits|stripe_events|player_events|admin_audit_log|player_absences)\b/, r.id);
     assert.match(r.deleteSql, /\bWHERE\b/, `${r.id} has a WHERE`);
   }
   // The club-owned rule names its club; the platform rules don't have one.
@@ -91,6 +91,8 @@ describe("housekeeping rules against a database", { skip: !BASE_URL && !REQUIRE_
     }
     // stripe_events: 91 days (go), 89 days (stay).
     await c.query(`INSERT INTO stripe_events (event_id, type, processed_at) VALUES ('evt_old', 't', $1), ('evt_new', 't', $2)`, [ago(91), ago(89)]);
+    // player_events: where-used rows 91 days (go), 89 days (stay); another event 400 days old (stays).
+    await c.query(`INSERT INTO player_events (player_id, event, detail, created_at) VALUES ($1, 'surface_seen', 'app_ios', $2), ($1, 'surface_seen', 'web_profile', $3), ($1, 'app_handover_made', NULL, $4)`, [p.id, ago(91), ago(89), ago(400)]);
     // admin_audit_log, for each club: shadow rows 31d (go), 29d (stay); a real audit row 400d old (stays, always).
     for (const slug of ["three-wolves", "club-b"]) {
       const { rows } = await c.query(`SELECT id FROM tenants WHERE slug = $1`, [slug]);
@@ -113,7 +115,7 @@ describe("housekeeping rules against a database", { skip: !BASE_URL && !REQUIRE_
   test("a dry run counts and deletes nothing", async () => {
     const before = [await count("player_sessions"), await count("auth_codes"), await count("rate_limits"), await count("stripe_events"), await count("admin_audit_log")];
     const out = await runHousekeeping(c, { apply: false, now: NOW, scope: "platform" });
-    assert.deepEqual(Object.fromEntries(out.map((r) => [r.id, r.matched])), { player_sessions: 2, auth_codes: 2, rate_limits: 1, stripe_events: 1 });
+    assert.deepEqual(Object.fromEntries(out.map((r) => [r.id, r.matched])), { player_sessions: 2, auth_codes: 2, rate_limits: 1, stripe_events: 1, surface_seen: 1 });
     assert.ok(out.every((r) => r.deleted === 0));
     const after = [await count("player_sessions"), await count("auth_codes"), await count("rate_limits"), await count("stripe_events"), await count("admin_audit_log")];
     assert.deepEqual(after, before);
@@ -121,11 +123,12 @@ describe("housekeeping rules against a database", { skip: !BASE_URL && !REQUIRE_
 
   test("platform rules delete only what the brief lists", async () => {
     const out = await runHousekeeping(c, { apply: true, now: NOW, scope: "platform" });
-    assert.deepEqual(Object.fromEntries(out.map((r) => [r.id, r.deleted])), { player_sessions: 2, auth_codes: 2, rate_limits: 1, stripe_events: 1 });
+    assert.deepEqual(Object.fromEntries(out.map((r) => [r.id, r.deleted])), { player_sessions: 2, auth_codes: 2, rate_limits: 1, stripe_events: 1, surface_seen: 1 });
     assert.equal(await count("player_sessions"), 1);
     assert.equal(await count("auth_codes"), 3);
     assert.deepEqual((await c.query(`SELECT key_hash FROM rate_limits ORDER BY 1`)).rows.map((r) => r.key_hash), ["b", "c"]);
     assert.deepEqual((await c.query(`SELECT event_id FROM stripe_events`)).rows.map((r) => r.event_id), ["evt_new"]);
+    assert.deepEqual((await c.query(`SELECT coalesce(detail, event) AS d FROM player_events ORDER BY id`)).rows.map((r) => r.d), ["web_profile", "app_handover_made"]);
     // Run again: nothing left to do.
     const again = await runHousekeeping(c, { apply: true, now: NOW, scope: "platform" });
     assert.ok(again.every((r) => r.deleted === 0));

@@ -1,5 +1,7 @@
 // Cutover gap B4: player emails link to the players' app from the sunset
-// plan's stage 3 (PLAYER_APP_URL set, PLAYER_APP_STAGE 3 or more), and to the
+// plan's stage 3 (PLAYER_APP_URL set, and the stage 3 or more: here the
+// owner's PLAYER_APP_STAGE; the cutover job's stored stage is read the same
+// way, tests/cutover-run.test.ts), and to the
 // website exactly as today until then. Most tests here run with the stage at
 // 3 and switch the address; the stage rule has its own test. The
 // emails are rendered for real into the captured outbox (never sent off
@@ -34,37 +36,37 @@ describe("player email links", () => {
     }
   });
 
-  test("unset: the website's link, unchanged; set: the app's screen (in this club when asked)", () => {
-    assert.equal(linksToApp(), false);
-    assert.equal(playerLink("/inbox/4", "https://club.example/profile?thread=4", { club: true }), "https://club.example/profile?thread=4");
+  test("unset: the website's link, unchanged; set: the app's screen (in this club when asked)", async () => {
+    assert.equal(await linksToApp(), false);
+    assert.equal(await playerLink("/inbox/4", "https://club.example/profile?thread=4", { club: true }), "https://club.example/profile?thread=4");
     process.env.PLAYER_APP_URL = APP;
-    assert.equal(linksToApp(), true);
-    assert.equal(playerLink("/signin", "https://club.example/login"), `${APP}/signin`);
-    assert.equal(playerLink("/inbox/4", "x", { club: true }), `${APP}/inbox/4?club=three-wolves`);
-    assert.equal(playerLink("/membership?card=updated", "x", { club: true }), `${APP}/membership?card=updated&club=three-wolves`);
+    assert.equal(await linksToApp(), true);
+    assert.equal(await playerLink("/signin", "https://club.example/login"), `${APP}/signin`);
+    assert.equal(await playerLink("/inbox/4", "x", { club: true }), `${APP}/inbox/4?club=three-wolves`);
+    assert.equal(await playerLink("/membership?card=updated", "x", { club: true }), `${APP}/membership?card=updated&club=three-wolves`);
   });
 
-  test("before stage 3 (address set; stage unset, 1, 2 or nonsense): the website's links, as today", async () => {
+  test("before stage 3 (address set; stage unset with nothing stored, 0, 1, 2 or nonsense): the website's links, as today", async () => {
     process.env.PLAYER_APP_URL = APP;
-    for (const stage of [undefined, "", "1", "2", "two", "9"]) {
+    for (const stage of [undefined, "", "0", "1", "2", "two", "9"]) {
       if (stage === undefined) delete process.env.PLAYER_APP_STAGE;
       else process.env.PLAYER_APP_STAGE = stage;
-      assert.equal(linksToApp(), false, `stage ${stage}`);
-      assert.equal(playerLink("/inbox/4", "https://club.example/profile?thread=4", { club: true }), "https://club.example/profile?thread=4");
+      assert.equal(await linksToApp(), false, `stage ${stage}`);
+      assert.equal(await playerLink("/inbox/4", "https://club.example/profile?thread=4", { club: true }), "https://club.example/profile?thread=4");
     }
     process.env.PLAYER_APP_STAGE = "2";
     await notifyPlayerOfReply({ to: "hana@links.test", lang: "en", threadId: 41, subject: "Shuttles", body: "We have more on Friday." });
     assert.match(last().html, /\/profile\?thread=41/);
     assert.doesNotMatch(last().html, /app\.luvallplay\.example/);
-    assert.match(profileRenewalUrl("hana@links.test"), /\/login\?email=hana%40links\.test&next=%2Fprofile$/);
+    assert.match(await profileRenewalUrl("hana@links.test"), /\/login\?email=hana%40links\.test&next=%2Fprofile$/);
     process.env.PLAYER_APP_STAGE = "4";
-    assert.equal(linksToApp(), true);
+    assert.equal(await linksToApp(), true);
   });
 
-  test("a malformed address is the same as none: the website's links", () => {
+  test("a malformed address is the same as none: the website's links", async () => {
     process.env.PLAYER_APP_URL = "http://app.luvallplay.example";
-    assert.equal(linksToApp(), false);
-    assert.equal(playerLink("/home", "https://club.example/profile"), "https://club.example/profile");
+    assert.equal(await linksToApp(), false);
+    assert.equal(await playerLink("/home", "https://club.example/profile"), "https://club.example/profile");
   });
 
   test("the club's reply: the inbox thread in the app once set, the website's /profile?thread= until then", async () => {
@@ -85,10 +87,10 @@ describe("player email links", () => {
     assert.doesNotMatch(last().html, /app\.luvallplay\.example/);
   });
 
-  test("the renewal reminder: the app's Membership screen once set", () => {
-    assert.match(profileRenewalUrl("hana@links.test"), /\/login\?email=hana%40links\.test&next=%2Fprofile$/);
+  test("the renewal reminder: the app's Membership screen once set", async () => {
+    assert.match(await profileRenewalUrl("hana@links.test"), /\/login\?email=hana%40links\.test&next=%2Fprofile$/);
     process.env.PLAYER_APP_URL = APP;
-    assert.equal(profileRenewalUrl("hana@links.test"), `${APP}/membership?club=three-wolves`);
+    assert.equal(await profileRenewalUrl("hana@links.test"), `${APP}/membership?club=three-wolves`);
   });
 
   test("the sign-in email: with a link, the one-tap button as today; without (the app's, once set), the code alone", async () => {

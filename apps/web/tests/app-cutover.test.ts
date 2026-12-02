@@ -4,7 +4,7 @@
 // docs/plans/phase-4-cutover.md §6).
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { appScreenFor, cutoverStage, handoverHref } from "../lib/app-cutover.ts";
+import { appScreenFor, cutoverStage, handoverHref, stageOverride } from "../lib/app-cutover.ts";
 import { handoverScreen } from "../lib/app-handover.ts";
 
 const APP = "https://app.luvallplay.example";
@@ -17,12 +17,21 @@ describe("cutover stage", () => {
     assert.equal(cutoverStage({ PLAYER_APP_URL: "not a url", PLAYER_APP_STAGE: "2" }), 0);
   });
 
-  test("address set: 1 unless the stage is exactly 2, 3 or 4", () => {
-    assert.equal(cutoverStage({ PLAYER_APP_URL: APP }), 1);
-    for (const s of ["", "0", "1", "5", "-2", "2.5", "two", "02"]) assert.equal(cutoverStage({ PLAYER_APP_URL: APP, PLAYER_APP_STAGE: s }), 1, `stage ${JSON.stringify(s)}`);
-    assert.equal(cutoverStage({ PLAYER_APP_URL: APP, PLAYER_APP_STAGE: "2" }), 2);
-    assert.equal(cutoverStage({ PLAYER_APP_URL: APP, PLAYER_APP_STAGE: " 3 " }), 3);
+  test("address set: the stored stage (the cutover job's), 0 when there is none", () => {
+    assert.equal(cutoverStage({ PLAYER_APP_URL: APP }), 0);
+    for (const stored of [0, 1, 2, 3, 4] as const) assert.equal(cutoverStage({ PLAYER_APP_URL: APP }, stored), stored);
+  });
+
+  test("the owner's PLAYER_APP_STAGE wins over the stored stage when it is exactly 0 to 4; anything else is ignored", () => {
+    assert.equal(cutoverStage({ PLAYER_APP_URL: APP, PLAYER_APP_STAGE: "2" }, 3), 2);
+    assert.equal(cutoverStage({ PLAYER_APP_URL: APP, PLAYER_APP_STAGE: " 3 " }, 1), 3);
     assert.equal(cutoverStage({ PLAYER_APP_URL: APP, PLAYER_APP_STAGE: "4" }), 4);
+    assert.equal(cutoverStage({ PLAYER_APP_URL: APP, PLAYER_APP_STAGE: "0" }, 3), 0, "0 undoes everything by hand");
+    assert.equal(stageOverride({ PLAYER_APP_STAGE: "1" }), 1);
+    for (const s of [undefined, "", "5", "-2", "2.5", "two", "02", "auto"]) {
+      assert.equal(stageOverride({ PLAYER_APP_STAGE: s }), null, `stage ${JSON.stringify(s)}`);
+      assert.equal(cutoverStage({ PLAYER_APP_URL: APP, PLAYER_APP_STAGE: s }, 2), 2, `stage ${JSON.stringify(s)}`);
+    }
   });
 });
 

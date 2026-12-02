@@ -9,6 +9,7 @@ import { useProfileT, type ProfileKey } from "@/lib/profile-i18n";
 import type { Lang } from "@/lib/i18n";
 import { LangSync } from "./LangToggle";
 import { InstallGuide } from "./InstallGuide";
+import { AppBanner } from "./AppBanner";
 import { SignOutForm } from "./SignOutForm";
 import { ProfileFocusContext } from "./focus";
 import { isTrial } from "@/lib/wolf-vision-trial";
@@ -205,6 +206,7 @@ export function ProfileShell({
   showInstallGuide,
   badges,
   liveMatchId = null,
+  appBanner = false,
   children,
 }: {
   player: ShellPlayer;
@@ -212,6 +214,8 @@ export function ProfileShell({
   badges?: Partial<Record<"account" | "membership" | "player" | "arena", number>>;
   /** An accepted challenge waiting to be played (for the minimized "Let's go" pill). */
   liveMatchId?: number | null;
+  /** The "moving to the app" banner shows (stage 1 or later, not put away today: app/profile/layout.tsx). */
+  appBanner?: boolean;
   children: ReactNode;
 }) {
   const { tr } = useProfileT();
@@ -363,7 +367,10 @@ export function ProfileShell({
           </nav>
         )}
 
-        <main className={focus ? styles.mainFocus : styles.main}>{children}</main>
+        <main className={focus ? styles.mainFocus : styles.main}>
+          {!focus && appBanner && <AppBanner />}
+          {children}
+        </main>
         {!focus && !pathname?.startsWith("/profile/arena") && <MatchPill id={liveMatchId} />}
         {!focus && <InstallGuide autoShow={showInstallGuide} />}
       </div>

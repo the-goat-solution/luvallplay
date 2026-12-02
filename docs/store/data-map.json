@@ -277,7 +277,8 @@
         "packages/db/schema.ts",
         "apps/web/lib/pii/contact.ts",
         "apps/web/lib/crypto-purposes.ts",
-        "apps/web/lib/player-db.ts"
+        "apps/web/lib/player-db.ts",
+        "apps/web/app/api/v1/app/account/phone/route.ts"
       ],
       "collectedIn": [
         "app",
@@ -397,7 +398,7 @@
     },
     {
       "id": "account.app-events",
-      "data": "App events: welcome card dismissed, sign-in handed over from the website, Sign in with Apple used or unlinked, install hints",
+      "data": "App events: welcome card dismissed, sign-in handed over from the website, Sign in with Apple used or unlinked, install hints, and which of the club's two \"moving to the app\" emails a member was sent, or failed to reach them (the cutover)",
       "stored": "player_events (player_id, event, detail)",
       "storage": "plain",
       "sources": [
@@ -405,7 +406,9 @@
         "apps/web/lib/player-db.ts",
         "apps/web/app/api/profile/event/route.ts",
         "apps/web/app/api/v1/app/auth/apple/route.ts",
-        "apps/web/lib/account-data.ts"
+        "apps/web/lib/account-data.ts",
+        "apps/web/lib/cutover-run.ts",
+        "apps/web/lib/player-export.ts"
       ],
       "collectedIn": [
         "app",
@@ -425,6 +428,40 @@
         "neon"
       ],
       "retention": "No end date in the code today. [[OWNER]] decides a period (proposed with store plan W11.3).",
+      "onAccountDeletion": "deleted"
+    },
+    {
+      "id": "account.where-used",
+      "data": "Where a member used their account, once a day: the website's members' pages, or the app (in a browser, on iPhone, on Android). The account, the day and the place only: no page, address or device details",
+      "stored": "player_events (player_id, event 'surface_seen', detail = the place, created_at)",
+      "storage": "plain",
+      "sources": [
+        "packages/db/schema.ts",
+        "apps/web/lib/surface-seen.ts",
+        "apps/web/lib/app-api.ts",
+        "apps/web/app/profile/layout.tsx",
+        "apps/web/lib/housekeeping.ts",
+        "apps/web/lib/account-data.ts",
+        "apps/web/lib/player-export.ts"
+      ],
+      "collectedIn": [
+        "app",
+        "web"
+      ],
+      "inStoreBuild": true,
+      "required": "required",
+      "purpose": "Knowing how many members have moved from the website's members' pages to the app, so the pages move to the app only once most members use it (the sunset plan's 60% rule); the club's own count, no analytics company.",
+      "apple": [
+        "NSPrivacyCollectedDataTypeProductInteraction"
+      ],
+      "play": [
+        "App activity: App interactions"
+      ],
+      "linked": true,
+      "processors": [
+        "neon"
+      ],
+      "retention": "90 days (the daily clean-up's \"surface_seen\" rule; it deletes once HOUSEKEEPING_APPLY=1, which the owner sets after a week of dry-run counts).",
       "onAccountDeletion": "deleted"
     },
     {

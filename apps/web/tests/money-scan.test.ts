@@ -41,6 +41,7 @@ const NOT_MONEY: Record<string, [count: number, what: string]> = {
   "packages/vision/src/ui/MatchAnalyzer.tsx": [6, "scores and quality, as percentages"],
   "packages/vision/src/ui/overlay.ts": [4, "confidence, as percentages"],
   "apps/web/components/leaderboard/LeaderboardView.tsx": [1, "ladder progress bar"],
+  "apps/web/lib/cutover-engine.ts": [1, "members using the app, as a percentage"],
 };
 
 test("nothing outside the money helpers multiplies or divides by 100", () => {

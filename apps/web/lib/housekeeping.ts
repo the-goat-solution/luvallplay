@@ -10,6 +10,8 @@
 //                    code stays even when used)
 //   rate_limits      window ended more than 2 days ago
 //   stripe_events    processed more than 90 days ago
+//   surface_seen     player_events "where used" rows (lib/surface-seen.ts)
+//                    older than 90 days
 //   shadow_log       admin_audit_log rows 'shadow.*' older than 30 days
 //   deleted_account_absences
 //                    player_absences of a deleted account whose play day has
@@ -18,7 +20,7 @@
 //                    the deleted account; they go here once their day is over
 //                    (lib/account-data.ts).
 //
-// player_sessions, auth_codes, rate_limits and stripe_events are platform
+// player_sessions, auth_codes, rate_limits, stripe_events and player_events are platform
 // tables (no club: db/tenancy.ts PLATFORM_TABLES). admin_audit_log and
 // player_absences are a club's: their rules name the club themselves, so they
 // are safe under TENANT_SCOPE off, shadow and enforce alike, and the cron runs
@@ -89,6 +91,15 @@ export const HOUSEKEEPING_RULES: readonly HousekeepingRule[] = [
     cutoffDays: 90,
     table: "stripe_events",
     where: "processed_at < $1::timestamptz",
+  }),
+  rule({
+    id: "surface_seen",
+    scope: "platform",
+    label: "Where members used their account (website or app), day by day",
+    retention: "deleted after 90 days",
+    cutoffDays: 90,
+    table: "player_events",
+    where: "event = 'surface_seen' AND created_at < $1::timestamptz",
   }),
   rule({
     id: "shadow_log",

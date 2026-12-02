@@ -1,12 +1,17 @@
 // How far Three Wolves' members have been moved from the website's members'
 // pages (/profile…) to the players' app (the sunset plan,
-// docs/superpowers/plans/2026-12-02-three-wolves-sunset.md). Two settings on
-// the website's deployment:
+// docs/superpowers/plans/2026-12-02-three-wolves-sunset.md). The daily
+// cutover job moves the stage forward, one at a time, by the rules in
+// lib/cutover-engine.ts (run by lib/cutover-run.ts), and keeps it in the
+// club's settings (club_settings "player_app_cutover", lib/cutover-state.ts).
+// Two settings on the website's deployment decide whether it applies, and
+// can overrule it:
 //
 //   PLAYER_APP_URL    the app's address (lib/app-handover.ts). Unset: stage 0,
 //                     the website exactly as before any of this.
-//   PLAYER_APP_STAGE  1 to 4. Unset or not one of those: 1 while the address
-//                     is set.
+//   PLAYER_APP_STAGE  the owner's hand: exactly 0, 1, 2, 3 or 4 wins over the
+//                     stored stage (and the job then changes nothing). Unset
+//                     or anything else: the stored stage.
 //
 //   1 invite    /app-handover is on and the website offers the app (banners,
 //               the header's link). Nothing redirects, emails are unchanged.
@@ -18,11 +23,12 @@
 //               and booking forms don't use) refuse changes, ahead of
 //               removing the /profile pages from the code. The redirects stay.
 //
-// Each stage keeps everything the stages before it turned on. Undo: lower the
-// number (or unset it) and redeploy.
+// Each stage keeps everything the stages before it turned on. Undo: set
+// PLAYER_APP_STAGE to the stage wanted and redeploy.
 //
 // No imports and no server-only code: the path mapping below is for the
-// website's client components too (the stage-1 banner on /profile).
+// website's client components too (the stage-1 banner on /profile). The
+// stored stage is read on the server only (lib/cutover-state.ts).
 
 /**
  * The players' app address, from the `PLAYER_APP_URL` setting (its origin,
@@ -44,10 +50,20 @@ export function playerAppUrl(value: string | undefined = process.env.PLAYER_APP_
 
 export type CutoverStage = 0 | 1 | 2 | 3 | 4;
 
-export function cutoverStage(env: Record<string, string | undefined> = process.env): CutoverStage {
-  if (!playerAppUrl(env.PLAYER_APP_URL)) return 0;
+/** The owner's hand: PLAYER_APP_STAGE when it is exactly 0, 1, 2, 3 or 4, else null (the stored stage applies). */
+export function stageOverride(env: Record<string, string | undefined> = process.env): CutoverStage | null {
   const n = env.PLAYER_APP_STAGE?.trim();
-  return n === "2" || n === "3" || n === "4" ? (Number(n) as CutoverStage) : 1;
+  return n === "0" || n === "1" || n === "2" || n === "3" || n === "4" ? (Number(n) as CutoverStage) : null;
+}
+
+/**
+ * The stage in force: 0 without the app's address; else the owner's
+ * PLAYER_APP_STAGE when set; else `stored`, the stage the cutover job has
+ * reached (lib/cutover-state.ts reads it).
+ */
+export function cutoverStage(env: Record<string, string | undefined> = process.env, stored: CutoverStage = 0): CutoverStage {
+  if (!playerAppUrl(env.PLAYER_APP_URL ?? "")) return 0;
+  return stageOverride(env) ?? stored;
 }
 
 const ID = /^[1-9]\d{0,9}$/;

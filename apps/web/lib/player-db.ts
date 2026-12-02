@@ -284,6 +284,24 @@ export async function updatePlayerProfile(
   );
 }
 
+/**
+ * The mobile number alone (the app's Settings; the website saves it with the
+ * rest of the details, above, by the same rules): null removes it. A changed
+ * number drops its confirmation, and its sealed copy and index change with it
+ * (lib/pii/contact.ts).
+ */
+export async function updatePlayerPhone(id: number, phone: string | null): Promise<void> {
+  const phoneE164 = toE164(phone);
+  const sealed = sealedPhoneUpdate(id, phoneE164, { e164Param: "$3", firstParam: 4 });
+  await sql.query(
+    `UPDATE players SET
+       phone_verified_at = CASE WHEN phone_e164 IS DISTINCT FROM $3 THEN NULL ELSE phone_verified_at END,
+       phone = $2, phone_e164 = $3${sealed.set}
+     WHERE id = $1;`,
+    [id, phone?.trim() || null, phoneE164, ...sealed.params],
+  );
+}
+
 export async function setLeaderboardVisible(id: number, visible: boolean): Promise<void> {
   await sql`UPDATE players SET leaderboard_visible = ${visible} WHERE id = ${id};`;
   await mirrorClubMember(sql, id);

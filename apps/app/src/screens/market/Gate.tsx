@@ -2,7 +2,7 @@
 // of the Marketplace shows and the address goes Home, as an address the app
 // doesn't have does (router.tsx); not joined yet (or joined under older
 // rules) goes to Join where the page needs a member; suspended says so.
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, Navigate, useLocation } from "@tanstack/react-router";
 import { LoadError } from "../../components/LoadError.tsx";
 import { useT } from "../../hooks.tsx";
@@ -13,7 +13,10 @@ import "../../styles/market.css";
 
 export function MarketGate({ need, skeleton, children }: { need: "access" | "joined"; skeleton: ReactNode; children: (me: MarketMe) => ReactNode }) {
   const me = useMarketMe();
-  const path = useLocation({ select: (l) => l.pathname });
+  // The page asked for, as it was when this page opened: while the move to Join is under way the address is already
+  // /market/join, and a Navigate drawn again with that as `next` sent the person to Browse after joining, not back here.
+  const current = useLocation({ select: (l) => l.pathname });
+  const [path] = useState(current);
   switch (me.state) {
     case "off":
       return <Navigate to="/home" replace />;

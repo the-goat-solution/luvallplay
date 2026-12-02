@@ -23,7 +23,9 @@
   box-shadow: var(--shadow-2);
 }
 .dialog h2 { font-size: var(--title-md); }
-.dialog .icon-title .icon { color: var(--accent); }
+/* A dialog opened from inside a card (the shop's size guide, its card payment) keeps a dialog's title, not the card's small label. */
+.dialog > .stack > h2:not(.title) { font-family: var(--font-display); font-size: var(--title-md); letter-spacing: 0.02em; text-transform: none; line-height: 1.15; }
+.dialog .icon-title > .icon { color: color-mix(in oklab, var(--accent) 45%, var(--heading)); }
 .shell[data-nav="side"] .dialog { --dialog-right: var(--side-column); }
 .shell[data-nav="side"][data-edge="start"] .dialog { --dialog-right: env(safe-area-inset-right, 0px); --dialog-left: var(--side-column); }
 /* A sheet: on a phone it comes up from the bottom edge, as iOS's action sheets do (a thumb's reach), across the room

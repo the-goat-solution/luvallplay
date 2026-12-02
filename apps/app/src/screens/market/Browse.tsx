@@ -101,7 +101,7 @@ function Browse({ me }: { me: MarketMe }) {
           <h2 className="title">{emptyText}</h2>
           {shortOnly && <p className="muted">{t("browse_search_hint")}</p>}
           <div>
-            <Link to="/market/$id" params={{ id: "new" }} className="button button-primary">{t("browse_list")}</Link>
+            <Link to="/market/$id" params={{ id: "new" }} className="button button-primary">{t("preview_sell")}</Link>
           </div>
         </div>
       ) : (

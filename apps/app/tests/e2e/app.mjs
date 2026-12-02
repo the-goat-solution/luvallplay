@@ -4745,7 +4745,7 @@ describe("APP · the club feed (Social)", () => {
   const FEED_READY = '[data-screen="nav_community"][data-state="ready"]';
   const postCard = (page, words) => page.locator("article.social-post", { hasText: words });
 
-  test("APP63 · joining: from the feed's address to Join; the 18+ box and the rules can't be skipped; the rules open without leaving the form", async () => {
+  test("APP63 · joining in one step: from the feed's address to Join; the name to start with, the rules in short, and one button that says what it agrees to; the full rules over the screen end with the same button", async () => {
     await db.query(`DELETE FROM social_profiles WHERE player_id = $1`, [await idOf(PEOPLE.coach.email)]);
     const { context } = await signedIn(PEOPLE.coach.email);
     try {
@@ -4755,27 +4755,35 @@ describe("APP · the club feed (Social)", () => {
       await page.waitForURL(`${APP}/community/join`);
       await page.getByRole("heading", { name: "Join the club feed" }).waitFor();
       assert.equal(await page.title(), "Club feed · Luvallplay");
-      assert.equal(await page.getByLabel("Display name").inputValue(), "Cora C.", "first name and last initial to start with");
-      assert.equal(await page.getByLabel("Club members").isChecked(), true, "club members only, unless they choose");
+      const name = page.getByLabel("Display name");
+      assert.equal(await name.inputValue(), "Cora C.", "first name and last initial to start with");
+      await page.getByText("Others see this name on your posts and comments. Up to 40 characters.").waitFor();
+      assert.equal(await page.getByRole("checkbox").count(), 0, "no boxes to tick");
+      assert.equal(await page.getByRole("radio").count(), 0, "who sees the posts starts as club members, changed later in the profile");
+      const short = page.getByRole("region", { name: "The community rules, in short" });
+      assert.equal(await short.getByRole("listitem").count(), 10, "the ten rules by their titles");
+      await short.getByText("Be a good sport").waitFor();
+      await page.getByText("By joining, you confirm you're 18 or older and agree to the community rules.").waitFor();
+      const go = page.getByRole("button", { name: "Agree and join" });
+      assert.equal(await go.count(), 1, "one button");
 
-      await page.getByRole("button", { name: "Join", exact: true }).click();
-      await page.getByRole("alert").filter({ hasText: "Tick the box to confirm you're 18 or older." }).waitFor();
-      await page.getByLabel("I'm 18 or older").check();
-      await page.getByRole("button", { name: "Join", exact: true }).click();
-      await page.getByRole("alert").filter({ hasText: "Tick the box to agree to the community rules." }).waitFor();
+      // No name: said under the name, which takes the focus; nobody joined.
+      await name.fill("  ");
+      await go.click();
+      await page.getByText("Choose a display name.").waitFor();
+      assert.equal(await name.getAttribute("aria-invalid"), "true");
+      assert.equal(await name.evaluate((el) => el === document.activeElement), true, "focus on the name");
       assert.equal((await db.query(`SELECT count(*)::int AS n FROM social_profiles WHERE player_id = $1`, [await idOf(PEOPLE.coach.email)])).rows[0].n, 0, "nobody joined yet");
 
-      // The rules over the form: their version and date, the ten of them; agreeing there ticks the box.
-      await page.getByLabel("Display name").fill("Cora on court");
+      // The full rules over the screen: their version and date, the ten of them; "Agree and join" there joins, no second step.
+      await name.fill("Cora on court");
       await page.getByRole("button", { name: "Read the community rules" }).click();
       const rules = page.getByRole("dialog", { name: "Community rules" });
       await rules.getByText(/^Version 2026-12, in force from .*2026$/).waitFor();
       assert.equal(await rules.locator("ol > li").count(), 10);
-      await rules.getByRole("button", { name: "I agree to the community rules" }).click();
-      assert.equal(await page.getByLabel("I agree to the community rules").isChecked(), true);
-      assert.equal(await page.getByLabel("Display name").inputValue(), "Cora on court", "what was typed is still there");
-
-      await page.getByRole("button", { name: "Join", exact: true }).click();
+      await rules.getByText("By joining, you confirm you're 18 or older and agree to the community rules.").waitFor();
+      await shots(page, "join-rules");
+      await rules.getByRole("button", { name: "Agree and join" }).click();
       await page.waitForURL(`${APP}/community`);
       await page.waitForSelector(FEED_READY);
       await page.getByRole("heading", { name: "Club feed", level: 1 }).waitFor();
@@ -4789,6 +4797,93 @@ describe("APP · the club feed (Social)", () => {
       assert.deepEqual(problems, []);
     } finally {
       await context.close();
+    }
+  });
+
+  // iOS lays the keyboard over the page instead of shortening it (the shell is the window's height and only its content
+  // scrolls), so a button at the end of the form used to stay under the keyboard: here the keyboard is stood in for as
+  // iOS reports it (the visual viewport shortens while a field has the focus, the layout doesn't).
+  test("APP63K · joining with the keyboard up: after the name is changed, Agree and join is in view above the keyboard and joins in one tap, on an iPhone, at 320 wide and on iPhone Duo's outer display", async () => {
+    const POSES = [
+      { name: "iphone", viewport: { width: 393, height: 852 }, keyboard: 336 },
+      { name: "320", viewport: { width: 320, height: 568 }, keyboard: 260 },
+      { name: "duo-outer", viewport: { width: 466, height: 678 }, keyboard: 300 },
+    ];
+    const coach = await idOf(PEOPLE.coach.email);
+    for (const pose of POSES) {
+      await db.query(`DELETE FROM social_profiles WHERE player_id = $1`, [coach]);
+      const { context } = await signedIn(PEOPLE.coach.email, { viewport: pose.viewport, hasTouch: true, isMobile: true });
+      await context.addInitScript((keyboard) => {
+        const events = new EventTarget();
+        let up = false;
+        const view = {
+          get width() { return document.documentElement.clientWidth; },
+          get height() { return document.documentElement.clientHeight - (up ? keyboard : 0); },
+          offsetTop: 0, offsetLeft: 0, pageTop: 0, pageLeft: 0, scale: 1,
+          addEventListener: (...a) => events.addEventListener(...a),
+          removeEventListener: (...a) => events.removeEventListener(...a),
+        };
+        Object.defineProperty(window, "visualViewport", { value: view, configurable: true });
+        const typing = () => !!document.activeElement?.matches?.("input:not([type=checkbox]):not([type=radio]), textarea");
+        const sync = () => { if (typing() !== up) { up = !up; events.dispatchEvent(new Event("resize")); } };
+        document.addEventListener("focusin", sync);
+        document.addEventListener("focusout", () => setTimeout(sync));
+      }, pose.keyboard);
+      try {
+        const page = await context.newPage();
+        const problems = watch(page);
+        await page.goto(`${APP}/community/join`);
+        await page.getByRole("heading", { name: "Join the club feed" }).waitFor();
+        if (pose.name === "duo-outer") assert.equal(await page.locator(".shell").getAttribute("data-nav"), "side");
+        await shots(page, `join-${pose.name}`, page, pose.viewport);
+        // At rest the bar stands just above the tab bar (or the window's bottom edge where there is none).
+        const floor = await page.evaluate(() => {
+          const r = document.querySelector(".shell-nav")?.getBoundingClientRect();
+          return r && r.top > innerHeight / 2 && r.width > innerWidth / 2 ? r.top : innerHeight;
+        });
+        const rest = await page.locator(".social-join-foot").boundingBox();
+        assert.ok(rest.y + rest.height <= floor && rest.y + rest.height >= floor - 40, `on the tab bar: ${rest.y + rest.height} for ${floor}`);
+        const name = page.getByLabel("Display name");
+        await name.tap();
+        await name.fill(`Cora ${pose.name}`);
+        await page.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue("--keyboard-inset").trim() !== "" && getComputedStyle(document.documentElement).getPropertyValue("--keyboard-inset").trim() !== "0px");
+        await page.waitForTimeout(100);
+        // The button is whole and on top, above the keyboard's top edge, without scrolling.
+        const go = page.getByRole("button", { name: "Agree and join" });
+        const box = await go.boundingBox();
+        const visible = pose.viewport.height - pose.keyboard;
+        assert.ok(box && box.y >= 0 && box.y + box.height <= visible && box.y + box.height >= visible - 40, `just above the keyboard (${JSON.stringify(box)}, keyboard from ${visible})`);
+        const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest("button")?.textContent, [box.x + box.width / 2, box.y + box.height / 2]);
+        assert.equal(hit, "Agree and join", "nothing over it");
+        // Everything above the bar can still be scrolled clear of it and of the keyboard: at the end of the scroll, the rules link too.
+        const link = page.getByRole("button", { name: "Read the community rules" });
+        await page.evaluate(() => document.querySelectorAll(".shell, .shell-main").forEach((el) => el.scrollTo({ top: el.scrollHeight })));
+        await page.waitForTimeout(100);
+        const foot = await page.locator(".social-join-foot").boundingBox();
+        const linkBox = await link.boundingBox();
+        assert.ok(linkBox.y + linkBox.height <= foot.y, "the rules link scrolls out from under the bar");
+        if (pose.name === "iphone") {
+          // What it looks like, the keyboard drawn in where it would be.
+          await page.evaluate((k) => {
+            const kb = document.createElement("div");
+            kb.id = "e2e-keyboard";
+            kb.style.cssText = `position:fixed;left:0;right:0;bottom:0;height:${k}px;background:#c9ccd3;z-index:99`;
+            document.body.append(kb);
+          }, pose.keyboard);
+          await go.scrollIntoViewIfNeeded();
+          await shots(page, "join-keyboard", page, pose.viewport);
+          await page.evaluate(() => document.getElementById("e2e-keyboard")?.remove());
+        }
+        const at = await go.boundingBox();
+        await page.touchscreen.tap(at.x + at.width / 2, at.y + at.height / 2);
+        await page.waitForURL(`${APP}/community`);
+        await page.waitForSelector(FEED_READY);
+        assert.equal((await db.query(`SELECT display_name FROM social_profiles WHERE player_id = $1`, [coach])).rows[0]?.display_name, `Cora ${pose.name}`, "joined in one step, with the name as changed");
+        assert.equal(await page.evaluate(() => document.documentElement.style.getPropertyValue("--keyboard-inset")), "", "the keyboard's room goes with the screen");
+        assert.deepEqual(problems, []);
+      } finally {
+        await context.close();
+      }
     }
   });
 
@@ -5249,9 +5344,8 @@ describe("APP · the club feed (Social)", () => {
       await card.getByRole("link", { name: "Join" }).click();
       await page.waitForURL(`${APP}/community/join`);
       assert.equal(await page.getByLabel("Display name").inputValue(), "App R.");
-      await page.getByLabel("I'm 18 or older").check();
-      await page.getByLabel("I agree to the community rules").check();
-      await page.getByRole("button", { name: "Join", exact: true }).click();
+      // One step: the name as it is, and "Agree and join".
+      await page.getByRole("button", { name: "Agree and join" }).click();
       await page.waitForURL(`${APP}/community`);
       await page.waitForSelector(FEED_READY);
 

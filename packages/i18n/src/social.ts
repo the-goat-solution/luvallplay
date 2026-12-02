@@ -157,6 +157,12 @@ const en = {
   blocked_page: "You blocked {name}.",
   post_title: "Post",
   post_missing: "This post isn't available.",
+  // Joining in one step (JoinSocial.tsx): the name, the rules in short, one button.
+  join_name_seen: "Others see this name on your posts and comments. Up to {n} characters.",
+  join_rules_short: "The community rules, in short",
+  join_consent: "By joining, you confirm you're 18 or older and agree to the community rules.",
+  join_again_consent: "By continuing, you confirm you're 18 or older and agree to the community rules as they are now.",
+  join_agree_button: "Agree and join",
 
   // Joining.
   join_title: "Join the club feed",
@@ -384,6 +390,11 @@ const vi: Messages<keyof typeof en> = {
   blocked_page: "Bạn đã chặn {name}.",
   post_title: "Bài viết",
   post_missing: "Bài viết này không còn xem được.",
+  join_name_seen: "Mọi người thấy tên này trên bài viết và bình luận của bạn. Tối đa {n} ký tự.",
+  join_rules_short: "Tóm tắt quy tắc cộng đồng",
+  join_consent: "Khi tham gia, bạn xác nhận mình từ 18 tuổi trở lên và đồng ý với quy tắc cộng đồng.",
+  join_again_consent: "Khi tiếp tục, bạn xác nhận mình từ 18 tuổi trở lên và đồng ý với quy tắc cộng đồng hiện hành.",
+  join_agree_button: "Đồng ý và tham gia",
 
   join_title: "Tham gia bảng tin câu lạc bộ",
   join_intro: "Chia sẻ trận đấu với câu lạc bộ và xem của mọi người. Chỉ dành cho người từ 18 tuổi.",

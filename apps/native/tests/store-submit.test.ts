@@ -53,6 +53,10 @@ function fakeAsc(world: any = {}) {
       return json({ data: w.versions.filter((v: any) => v.attributes.versionString === want) });
     }
     if (is("GET", /^\/v1\/apps\/APP1\/appStoreVersions\?/)) return json({ data: w.versions });
+    if (is("GET", /appPriceSchedule\/manualPrices/)) return json({ data: w.priced ? [{ id: "PR1" }] : [] });
+    if (is("GET", /appPricePoints/)) return json({ data: [{ id: "PP99", attributes: { customerPrice: "0.99" } }, { id: "PP0", attributes: { customerPrice: "0.0" } }] });
+    if (is("GET", /appAvailabilityV2/)) return w.available ? json({ data: { id: "AV1" } }) : json({ errors: [] }, 404);
+    if (is("GET", /^\/v1\/territories/)) return json({ data: [{ id: "USA" }, { id: "NZL" }, { id: "VNM" }] });
     if (is("GET", /^\/v1\/apps\/APP1\/appInfos/)) return json({ data: [{ id: "INFO1", attributes: { state: "PREPARE_FOR_SUBMISSION" }, relationships: { primaryCategory: { data: null }, secondaryCategory: { data: null } } }] });
     if (is("GET", /appInfoLocalizations/)) return json({ data: w.infoLocs });
     if (is("GET", /appStoreVersionLocalizations\/VL\w+\/appScreenshotSets/)) return json({ data: w.shots ? [{ id: "S1", attributes: { screenshotDisplayType: "APP_IPHONE_67" }, relationships: { appScreenshots: { data: Array.from({ length: w.shots }, (_, i) => ({ id: `SH${i}` })) } } }] : [] });
@@ -237,4 +241,20 @@ test("a refusal shows Apple's own reasons, the associated ones too", async () =>
   const body = { errors: [{ detail: "This resource cannot be reviewed, please check associated errors to see why.", meta: { associatedErrors: { "/v1/appStoreVersions/VER1": [{ detail: "App Privacy answers are missing." }, { code: "STATE_ERROR.NO_PRICE" }] } } }] };
   const asc = ascClient(ENV, async () => new Response(JSON.stringify(body), { status: 409 }));
   await assert.rejects(asc.post("/v1/reviewSubmissionItems", {}), /cannot be reviewed.* \| App Privacy answers are missing\. \| STATE_ERROR\.NO_PRICE/);
+});
+
+test("price and availability: a new app is made free and available everywhere; one already set is left alone", async () => {
+  const f = fakeAsc({ versions: [{ id: "VER1", attributes: { versionString: "1.0.0", appStoreState: "PREPARE_FOR_SUBMISSION" } }] });
+  await prepareSubmission({ asc: f.asc, bundleId: "com.luvallplay.app", version: "1.0.0", texts: TEXTS, ageFile: AGE, apply: true, submit: false });
+  const price = f.writes().find((c) => c.path === "/v1/appPriceSchedules")!;
+  assert.equal(price.body.included[0].relationships.appPricePoint.data.id, "PP0", "the free price point");
+  assert.equal(price.body.data.relationships.baseTerritory.data.id, "USA");
+  const avail = f.writes().find((c) => c.path === "/v2/appAvailabilities")!;
+  assert.equal(avail.body.data.attributes.availableInNewTerritories, true);
+  assert.deepEqual(avail.body.included.map((i: any) => i.relationships.territory.data.id), ["USA", "NZL", "VNM"]);
+  assert.ok(avail.body.included.every((i: any) => i.attributes.available === true));
+
+  const set = fakeAsc({ priced: true, available: true, versions: [{ id: "VER1", attributes: { versionString: "1.0.0", appStoreState: "PREPARE_FOR_SUBMISSION" } }] });
+  await prepareSubmission({ asc: set.asc, bundleId: "com.luvallplay.app", version: "1.0.0", texts: TEXTS, ageFile: AGE, apply: true, submit: false });
+  assert.ok(!set.writes().some((c) => /appPriceSchedules|appAvailabilities/.test(c.path)));
 });

@@ -1227,6 +1227,12 @@
                   }
                 }
               },
+              "myFeed": {
+                "t": "array",
+                "of": {
+                  "t": "unknown"
+                }
+              },
               "now": {
                 "t": "string"
               },
@@ -2279,6 +2285,12 @@
                   "nullable": true
                 }
               }
+            }
+          },
+          "myFeed": {
+            "t": "array",
+            "of": {
+              "t": "unknown"
             }
           },
           "now": {

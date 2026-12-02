@@ -87,6 +87,8 @@ export const arenaStateSchema = z.object({
   open: z.array(challengeViewSchema),
   mine: z.array(challengeViewSchema),
   feed: z.array(feedItemSchema),
+  /** Your own games and rank-ups, newest first: the "Mine" filter of the feed. */
+  myFeed: z.array(feedItemSchema),
 });
 export const challengeId = z.number().int().positive().max(2147483647);
 /** One Arena action, as the website's POST /api/arena. */

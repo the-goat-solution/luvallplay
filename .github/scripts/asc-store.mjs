@@ -177,6 +177,8 @@ export async function syncStore({ asc, fetchImpl = fetch, bundleId, version, lis
         return fn(rest);
       }
     };
+    // Adding a language to the app information makes App Store Connect add its version page too: look again before creating one.
+    if (!verLoc && apply && ver) verLoc = (await asc.get(`/v1/appStoreVersions/${ver.id}/appStoreVersionLocalizations?limit=50`)).data.find((x) => x.attributes.locale === locale);
     if (!verLoc) {
       act(`create the ${locale} version page`);
       if (apply) {
@@ -184,6 +186,9 @@ export async function syncStore({ asc, fetchImpl = fetch, bundleId, version, lis
           await write((attributes) => asc.post("/v1/appStoreVersionLocalizations", { data: { type: "appStoreVersionLocalizations", attributes: { locale, ...attributes }, relationships: { appStoreVersion: { data: { type: "appStoreVersions", id: ver.id } } } } }), change)
         ).data;
       }
+    } else if (apply && !verLocs.includes(verLoc)) {
+      act(`fill in the ${locale} version page`);
+      await write((attributes) => asc.patch(`/v1/appStoreVersionLocalizations/${verLoc.id}`, { data: { type: "appStoreVersionLocalizations", id: verLoc.id, attributes } }), want);
     } else if (Object.keys(change).length) {
       act(`update the ${locale} version page: ${Object.keys(change).join(", ")}`);
       if (apply) await write((attributes) => asc.patch(`/v1/appStoreVersionLocalizations/${verLoc.id}`, { data: { type: "appStoreVersionLocalizations", id: verLoc.id, attributes } }), change);

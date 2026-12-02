@@ -1,15 +1,19 @@
-// Routes. Sign-in and the shell are in the first bundle; each tab's screen
-// is its own chunk, loaded when it is first opened.
+// Routes. The shell is in the first bundle; sign-in, an invite, the handover
+// and each tab's screen are chunks of their own, loaded when first opened
+// (sign-in's is fetched as the app starts without a token: main.tsx).
 import { createRootRoute, createRoute, createRouter, lazyRouteComponent, Navigate, Outlet, redirect } from "@tanstack/react-router";
 import { store } from "./app.ts";
 import { appNext, nextSearch } from "./lib/next-path.ts";
 import { boardSearch } from "./lib/board-search.ts";
+import { startMoves } from "./lib/page-move.ts";
 import { Crash } from "./components/Crash.tsx";
 import { loadSkeleton, PageSkeleton } from "./components/LazySkeleton.tsx";
-import { HandoverScreen } from "./screens/Handover.tsx";
-import { InviteScreen } from "./screens/Invite.tsx";
+import { loadCalendarCard } from "./screens/me/LazyCalendarCard.tsx";
+import { Splash } from "./Frame.tsx";
 import { Shell } from "./screens/Shell.tsx";
-import { SignInScreen } from "./screens/SignIn.tsx";
+
+/** Sign-in's code (main.tsx fetches it at once when there is no token). */
+export const loadSignIn = () => import("./screens/SignIn.tsx");
 
 const root = createRootRoute({ component: Outlet });
 
@@ -32,12 +36,14 @@ const signIn = createRoute({
   beforeLoad: ({ search }) => {
     if (store.get().token) throw redirect({ href: appNext(search.next), replace: true });
   },
-  component: SignInScreen,
+  component: lazyRouteComponent(loadSignIn, "SignInScreen"),
+  // While its code comes: the app's mark, never a page's skeleton.
+  pendingComponent: Splash,
 });
 
-const invite = createRoute({ getParentRoute: () => root, path: "/c/$club", component: InviteScreen });
+const invite = createRoute({ getParentRoute: () => root, path: "/c/$club", component: lazyRouteComponent(() => import("./screens/Invite.tsx"), "InviteScreen"), pendingComponent: Splash });
 // The cutover's handover from the club's website (lib/handover.ts): signed in or not, it decides where to go.
-const handover = createRoute({ getParentRoute: () => root, path: "/handover", component: HandoverScreen });
+const handover = createRoute({ getParentRoute: () => root, path: "/handover", component: lazyRouteComponent(() => import("./screens/Handover.tsx"), "HandoverScreen"), pendingComponent: Splash });
 
 const shell = createRoute({
   getParentRoute: () => root,
@@ -49,7 +55,9 @@ const shell = createRoute({
   component: Shell,
 });
 
-const home = createRoute({ getParentRoute: () => shell, path: "/home", component: lazyRouteComponent(() => import("./screens/Home.tsx")) });
+// Home's Play calendar card is a chunk of its own (screens/me/LazyCalendarCard.tsx), fetched with Home's, so the card is
+// there with Home's first frame.
+const home = createRoute({ getParentRoute: () => shell, path: "/home", component: lazyRouteComponent(() => Promise.all([import("./screens/Home.tsx"), loadCalendarCard()]).then(([m]) => m)) });
 // Me was the first tab before Home; Settings now lives in My profile. Old links still land.
 const me = createRoute({ getParentRoute: () => shell, path: "/me", beforeLoad: () => { throw redirect({ to: "/home", replace: true }); } });
 const profile = createRoute({ getParentRoute: () => shell, path: "/profile", component: lazyRouteComponent(() => import("./screens/Profile.tsx")) });
@@ -117,6 +125,8 @@ export const router = createRouter({
   defaultPendingComponent: () => <PageSkeleton now />,
   defaultPendingMs: 300,
 });
+// Into a page of its own and back out of it: the two pages move as a pair (lib/page-move.ts).
+startMoves(router);
 
 declare module "@tanstack/react-router" {
   interface Register {

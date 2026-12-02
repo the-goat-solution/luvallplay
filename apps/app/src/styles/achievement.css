@@ -1,11 +1,8 @@
 /* One badge, opened (screens/player/AchievementSheet.tsx): loaded with the sheet, not with the app. */
 .ach-dim { filter: grayscale(1); opacity: 0.55; }
-/* A sheet from the bottom on a phone, a dialog on a wide screen. */
-.ach-sheet {
-  width: 100%; max-width: 32rem; margin: auto auto 0; padding: 1rem 1.25rem max(1.25rem, env(safe-area-inset-bottom));
-  border-radius: var(--radius-xl) var(--radius-xl) 0 0; border-bottom: 0; overscroll-behavior: contain;
-}
-.shell[data-nav="side"] .ach-sheet { width: min(32rem, calc(100vw - env(safe-area-inset-left, 0px) - var(--side-column))); }
+/* A sheet from the bottom on a phone, a dialog on a wide screen: placed as every sheet is (styles/dialog.css .dialog.sheet),
+   between the safe area's sides and, on iPhone Duo's outer display, clear of the capsules' column. */
+.ach-sheet { padding: 1rem 1.25rem; overscroll-behavior: contain; }
 .ach-top { position: relative; display: grid; place-items: center; padding-top: 0.5rem; }
 .ach-badge-art { display: grid; place-items: center; width: 8.5rem; height: 8.5rem; border-radius: 50%; background: var(--surface-sunken); }
 .ach-close { position: absolute; top: -0.25rem; inset-inline-end: -0.5rem; }
@@ -21,9 +18,5 @@
 .ach-actions { display: grid; gap: 0.5rem; }
 .ach-actions .button { width: 100%; }
 @media (min-width: 600px) {
-  .ach-sheet { margin: auto; border-radius: var(--radius-xl); border-bottom: 1px solid var(--card-border); padding: 1.5rem; }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .ach-sheet[open] { animation: sheet-up 0.32s cubic-bezier(0.2, 0, 0, 1) both; }
-  @media (min-width: 600px) { .ach-sheet[open] { animation: rise 0.28s cubic-bezier(0.2, 0, 0, 1) both; } }
+  .ach-sheet { padding: 1.5rem; }
 }

@@ -13,12 +13,12 @@ This page sets out Luvallplay's standards against child sexual abuse and exploit
 - No content or behaviour that puts a child at risk of sexual abuse or exploitation.
 - There are no exceptions and no warnings. An account that breaks these standards is suspended in every club, and stays suspended if the person deletes the account and signs up again with the same email address or phone number.
 
-## Who the social features are for
+## Who Community is for
 
-- The social features (a profile, posts, comments and photos shared between players) are being switched on club by club. Wherever they are on, they are for adults only. Before you can join, you confirm that you are 18 or older and accept the community rules.
-- Children under 16 don't have their own sign-in. A parent or guardian manages a junior's profile, and a junior profile can't join the social features, post, comment or follow anyone.
+- Community (a profile, posts, comments and photos shared between players) is being switched on club by club. Wherever it is on, it is for adults only. Before you can join, you confirm that you are 18 or older and accept the community rules.
+- Children under 16 don't have their own sign-in. A parent or guardian manages a junior's profile, and a junior profile can't join Community, post, comment or follow anyone.
 - A photo is checked before it can appear in a post.
-- The social features have no private messages.
+- Community has no private messages.
 
 ## How to report
 

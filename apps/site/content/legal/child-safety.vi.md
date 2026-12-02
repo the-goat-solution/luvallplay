@@ -13,12 +13,12 @@ Trang này nêu các tiêu chuẩn của Luvallplay về phòng chống xâm h�
 - Không có nội dung hay hành vi nào đặt trẻ em vào nguy cơ bị xâm hại hoặc bóc lột tình dục.
 - Không có ngoại lệ và không có cảnh cáo trước. Tài khoản vi phạm sẽ bị đình chỉ ở mọi câu lạc bộ, và vẫn bị đình chỉ nếu người đó xoá tài khoản rồi đăng ký lại bằng cùng địa chỉ email hoặc số điện thoại.
 
-## Tính năng kết nối dành cho ai
+## Cộng đồng dành cho ai
 
-- Các tính năng kết nối (hồ sơ, bài đăng, bình luận và ảnh chia sẻ giữa người chơi) đang được bật dần cho từng câu lạc bộ. Ở đâu đã bật, các tính năng này chỉ dành cho người lớn. Trước khi tham gia, bạn xác nhận mình đã đủ 18 tuổi và đồng ý với quy tắc cộng đồng.
-- Trẻ em dưới 16 tuổi không có tài khoản đăng nhập riêng. Cha mẹ hoặc người giám hộ quản lý hồ sơ của trẻ, và hồ sơ của trẻ không thể tham gia tính năng kết nối, đăng bài, bình luận hay theo dõi ai.
+- Cộng đồng (hồ sơ, bài đăng, bình luận và ảnh chia sẻ giữa người chơi) đang được bật dần cho từng câu lạc bộ. Ở đâu đã bật, Cộng đồng chỉ dành cho người lớn. Trước khi tham gia, bạn xác nhận mình đã đủ 18 tuổi và đồng ý với quy tắc cộng đồng.
+- Trẻ em dưới 16 tuổi không có tài khoản đăng nhập riêng. Cha mẹ hoặc người giám hộ quản lý hồ sơ của trẻ, và hồ sơ của trẻ không thể tham gia Cộng đồng, đăng bài, bình luận hay theo dõi ai.
 - Ảnh được kiểm tra trước khi có thể xuất hiện trong bài đăng.
-- Các tính năng kết nối không có tin nhắn riêng.
+- Cộng đồng không có tin nhắn riêng.
 
 ## Cách báo cáo
 

@@ -265,3 +265,19 @@ test("Play, one part at a time: a details-only edit touches no listing and no tr
   const seq = f.calls.filter((c) => c.method !== "GET").map((c) => `${c.method} ${c.path}`);
   assert.deepEqual(seq, ["POST /edits", "PATCH /edits/E1/details", "POST /edits/E1:commit"]);
 });
+
+test("Play release: when Play refuses a staged rollout only at the commit (a draft app), the release is redone as a draft in a new edit", async () => {
+  const calls: string[] = [];
+  let edits = 0;
+  const call = async (_w: string, path: string, init: any = {}) => {
+    const method = init.method ?? "GET";
+    calls.push(`${method} ${path}${init.body && /tracks\/production/.test(path) ? ` ${JSON.parse(init.body).releases[0].status}` : ""}`);
+    if (method === "POST" && path === "/edits") return { id: `E${++edits}` };
+    if (path.endsWith("/tracks") && method === "GET") return { tracks: [{ track: "internal", releases: [{ versionCodes: ["972"] }] }] };
+    if (path === "/edits/E1:commit") throw new Error("Committing the edit failed (HTTP 400): Staged rollout is not permitted on draft app.");
+    return {};
+  };
+  const did = await syncPlay({ client: { call, upload: async () => ({}) }, listings: PLS, images: null, release: { fraction: 0.2 }, apply: true, only: "release" });
+  assert.deepEqual(calls.filter((c) => !c.startsWith("GET")), ["POST /edits", "PUT /edits/E1/tracks/production inProgress", "POST /edits/E1:commit", "POST /edits", "PUT /edits/E2/tracks/production draft", "POST /edits/E2:commit"]);
+  assert.match(did.at(-1), /as a draft, to send for review in Play Console/);
+});

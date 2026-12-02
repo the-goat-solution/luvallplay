@@ -64,6 +64,23 @@ test("the audit ignores exactly the Sanity CLI chain's advisories, each explaine
     "GHSA-8238-w5pm-2374": "adm-zip",
     "GHSA-5j98-mcp5-4vw2": "glob",
     "GHSA-25mm-r35j-6hgm": "tar",
+    // tar's December 2026 batch: the same tar, the same tooling-only paths.
+    "GHSA-mhqm-9wj8-w7r4": "tar",
+    "GHSA-jmj2-9c5q-vw73": "tar",
+    "GHSA-hqgx-p3r3-2cfg": "tar",
+    "GHSA-gvrf-jx37-rjv5": "tar",
+    "GHSA-6wwr-g865-f46r": "tar",
+    "GHSA-4pf9-5fpx-xmr6": "tar",
+    "GHSA-3wwj-8j6r-q339": "tar",
+    "GHSA-98v3-7xjr-fg83": "tar",
+    "GHSA-wpwg-r92p-fjjh": "tar",
+    "GHSA-rgjp-p5j7-w36x": "tar",
+    "GHSA-qv2w-fc3h-pm27": "tar",
+    "GHSA-mpg7-vg3p-wc3m": "tar",
+    "GHSA-ffhw-4r4q-5cwv": "tar",
+    "GHSA-7c32-79xj-j3jp": "tar",
+    "GHSA-72fp-85cc-g945": "tar",
+    "GHSA-ph3c-p786-j4rp": "tar",
   };
   assert.deepEqual([...ignored.keys()].sort(), Object.keys(sanity).sort());
   for (const [id, pkg] of Object.entries(sanity)) {

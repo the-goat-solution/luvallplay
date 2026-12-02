@@ -56,3 +56,29 @@ auditConfig:
     # extraction never finish. Fixed only in tar 8.0.0, a major version that
     # @sanity/export (^7) doesn't accept yet. Review by 2027-03-01.
     - GHSA-25mm-r35j-6hgm
+    # The same tar 7.5.23, same two paths (apps/site-studio > sanity >
+    # @sanity/export, which @sanity/cli runs; and @capacitor/cli), published
+    # 2 Dec 2026: crafted
+    # archives escaping the extraction folder through symlinks, forged PAX
+    # header fields, memory/CPU exhaustion and crashes while extracting. Both
+    # paths only ever extract archives a person chose on their own machine
+    # (a Sanity dataset export/import) or Capacitor's own templates on a build
+    # machine; no app, server or website runtime extracts with tar. Fixed only
+    # in tar 8.0.x, which @sanity/export (^7) doesn't accept yet: drop these
+    # once it does. Review by 2027-03-01.
+    - GHSA-mhqm-9wj8-w7r4
+    - GHSA-jmj2-9c5q-vw73
+    - GHSA-hqgx-p3r3-2cfg
+    - GHSA-gvrf-jx37-rjv5
+    - GHSA-6wwr-g865-f46r
+    - GHSA-4pf9-5fpx-xmr6
+    - GHSA-3wwj-8j6r-q339
+    - GHSA-98v3-7xjr-fg83
+    - GHSA-wpwg-r92p-fjjh
+    - GHSA-rgjp-p5j7-w36x
+    - GHSA-qv2w-fc3h-pm27
+    - GHSA-mpg7-vg3p-wc3m
+    - GHSA-ffhw-4r4q-5cwv
+    - GHSA-7c32-79xj-j3jp
+    - GHSA-72fp-85cc-g945
+    - GHSA-ph3c-p786-j4rp

@@ -11,7 +11,9 @@
 // display names. A block can only be put on someone the blocker can reach:
 // - by a Social id: someone whose profile they can see, or who has
 //   interacted with them (follows them, or commented on or gave kudos to one
-//   of their posts);
+//   of their posts), or whom they met through a post shared with everyone
+//   (Community, 0038) that they can see: its author, or someone whose
+//   comment on it they can read, whatever their profile's setting;
 // - by a Marketplace id: someone who shares a club with the Marketplace on
 //   with them (the club's row, through market_clubs_of, AND this deployment's
 //   switch), or who has interacted with them (a commitment or a question on
@@ -126,17 +128,28 @@ function marketReachSql(blockerParam: string, clubsParam: string): string {
  */
 async function blockable(db: Db, blockerId: number, publicId: string, env: Env): Promise<{ id: number; via: BlockedVia } | null> {
   const already = (column: string) => `EXISTS (SELECT 1 FROM user_blocks b WHERE b.blocker_id = $1 AND b.blocked_id = ${column})`;
+  // Loaded here, not at the top: lib/social/posts.ts and comments.ts import this file.
+  const [{ postVisibleSql }, { commentVisibleSql }, { socialClubIdsDespiteSuspension }] = await Promise.all([import("../social/posts.ts"), import("../social/comments.ts"), import("../social/access.ts")]);
+  // Community (0038): someone met through a post shared with everyone, theirs or one they commented on, that the
+  // blocker can see by the same gate as every read (postVisibleSql, commentVisibleSql), even when their profile is
+  // for their own clubs only. The blocker's clubs as Social reads them, a suspension aside (blocking stays open).
+  const metThroughEveryonePost = `EXISTS (SELECT 1 FROM social_posts p
+         JOIN players a ON a.id = p.author_id AND a.deleted_at IS NULL
+         JOIN social_profiles sp ON sp.player_id = p.author_id
+         WHERE p.visibility = 'everyone'
+           AND (p.author_id = tgt.id OR EXISTS (SELECT 1 FROM social_comments c WHERE c.post_id = p.id AND c.author_id = tgt.id AND ${commentVisibleSql("$1")}))
+           AND ${postVisibleSql("$1", "$5", "$3")})`;
   const { rows } = await db.query(
     `SELECT t.player_id, t.via
-     FROM (SELECT sp.player_id, 'social' AS via FROM social_profiles sp
-           WHERE sp.public_id = $2 AND (${already("sp.player_id")} OR ${socialInteractedSql("$1", "sp.player_id")} OR ${profileVisibleSql("$1", "$3")})
+     FROM (SELECT sp.player_id, 'social' AS via FROM social_profiles sp CROSS JOIN LATERAL (SELECT sp.player_id AS id) tgt
+           WHERE sp.public_id = $2 AND (${already("sp.player_id")} OR ${socialInteractedSql("$1", "sp.player_id")} OR ${profileVisibleSql("$1", "$3")} OR ${metThroughEveryonePost})
            UNION ALL
            SELECT mm.player_id, 'market' AS via FROM market_members mm
            WHERE mm.public_id = $2 AND (${already("mm.player_id")} OR ${marketReachSql("$1", "$4")})) t
      JOIN players p ON p.id = t.player_id AND p.deleted_at IS NULL
      WHERE t.player_id <> $1
      LIMIT 1`,
-    [blockerId, publicId, socialClubsParam(env), marketClubsParam(env)],
+    [blockerId, publicId, socialClubsParam(env), marketClubsParam(env), await socialClubIdsDespiteSuspension(db, blockerId, env)],
   );
   return rows[0] ? { id: Number(rows[0].player_id), via: rows[0].via === "market" ? "market" : "social" } : null;
 }

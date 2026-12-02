@@ -53,7 +53,7 @@ describe("the ··· menus", () => {
   test("blocked in the club feed only: no Unblock here (it would lift nothing), the way to lift it in Settings instead", () => {
     const card = { id: 6, name: "Rua", avatarUrl: null, isMe: false, blocked: false, blockedInSocial: true };
     const items = cardItems(card, t);
-    assert.deepEqual(labels(items), ["Blocked in the club feed: unblock in Settings"]);
+    assert.deepEqual(labels(items), ["Blocked in Community: unblock in Settings"]);
     assert.deepEqual(items[0].ask, { kind: "social" });
     // Blocked here as well: Unblock lifts this club's block (the Social one stays, as Social says).
     assert.deepEqual(labels(cardItems({ ...card, blocked: true }, t)), ["Unblock Rua"]);

@@ -35,9 +35,9 @@ on:
         type: boolean
         default: false
       to:
-        description: "Apply up to and including this migration (its number, e.g. 0036: new clubs and the email indexes, after the Marketplace's 0031-0035)"
+        description: "Apply up to and including this migration (its number, e.g. 0038: Community across clubs, after the new clubs' 0036)"
         type: string
-        default: "0036"
+        default: "0038"
 
 concurrency:
   group: production-database-migration

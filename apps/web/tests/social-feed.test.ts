@@ -10,6 +10,7 @@ import { randomBytes } from "node:crypto";
 import pg from "pg";
 import { COMMUNITY_RULES_VERSION, POST_STATES, SOCIAL_LIMITS, canSeePost, type PostState } from "@luvallplay/core/social";
 import { migrate } from "../scripts/db/migrate.mjs";
+import { block } from "../lib/moderation/blocks.ts";
 import { fileReport } from "../lib/moderation/reports.ts";
 import { moderationSeal } from "../lib/moderation/seal.ts";
 import { newPublicId } from "../lib/social/public-id.ts";
@@ -80,11 +81,11 @@ describe("posts, comments, kudos, the feed and automatic posts", { skip: !BASE_U
     await join(NAM, "Nam T");
   }
   /** A post written straight to the table. */
-  async function rawPost(authorId: number, clubId: number, o: { state?: PostState; body?: string; at?: string; kind?: string; refKey?: string; photoId?: number } = {}) {
+  async function rawPost(authorId: number, clubId: number, o: { state?: PostState; body?: string; at?: string; kind?: string; refKey?: string; photoId?: number; visibility?: "club" | "everyone" } = {}) {
     const kind = o.kind ?? (o.photoId ? "photo" : "text");
     const r = await rows(
-      `INSERT INTO social_posts (author_id, club_id, kind, body, ref_key, photo_id, state, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, COALESCE($8::timestamptz, clock_timestamp())) RETURNING id`,
-      [authorId, clubId, kind, kind === "text" || kind === "photo" ? (o.body ?? `post ${++n}`) : null, o.refKey ?? null, o.photoId ?? null, o.state ?? "visible", o.at ?? null],
+      `INSERT INTO social_posts (author_id, club_id, kind, body, ref_key, photo_id, state, created_at, visibility) VALUES ($1, $2, $3, $4, $5, $6, $7, COALESCE($8::timestamptz, clock_timestamp()), $9) RETURNING id`,
+      [authorId, clubId, kind, kind === "text" || kind === "photo" ? (o.body ?? `post ${++n}`) : null, o.refKey ?? null, o.photoId ?? null, o.state ?? "visible", o.at ?? null, o.visibility ?? "club"],
     );
     return Number(r[0].id);
   }
@@ -248,7 +249,7 @@ describe("posts, comments, kudos, the feed and automatic posts", { skip: !BASE_U
         await everyone();
         const post = await rawPost(PETE, 1);
         assert.equal((await loadVisiblePost(db, MIA, post))?.id, post);
-        assert.deepEqual(Object.keys((await loadVisiblePost(db, MIA, post))!).sort(), ["authorId", "body", "clubId", "createdAt", "id", "kind", "mine", "photoId", "state"]);
+        assert.deepEqual(Object.keys((await loadVisiblePost(db, MIA, post))!).sort(), ["authorId", "body", "clubId", "createdAt", "id", "kind", "mine", "photoId", "state", "visibility"]);
         // The club bans the AUTHOR: its space no longer shows them to anyone else.
         await banRow(1, PETE);
         assert.equal(await loadVisiblePost(db, MIA, post), null);
@@ -359,7 +360,8 @@ describe("posts, comments, kudos, the feed and automatic posts", { skip: !BASE_U
         await everyone();
         const made = await createPost(db, MIA, { clubId: 1, body: "  Great   games\ntonight " });
         assert.ok(made.ok);
-        assert.deepEqual(Object.keys(made.value).sort(), ["createdAt", "id", "kind", "state"]);
+        assert.deepEqual(Object.keys(made.value).sort(), ["createdAt", "id", "kind", "state", "visibility"]);
+        assert.equal(made.value.visibility, "club", "left out: for the club");
         assert.deepEqual([made.value.kind, made.value.state], ["text", "visible"]);
         assert.deepEqual((await posts())[0], { id: String(made.value.id), author_id: MIA, club_id: 1, kind: "text", ref_key: null, state: "visible", body: "Great games tonight", photo_id: null });
         // Not her club, not a club, a club that banned her; Sione posts in either of his.
@@ -662,8 +664,8 @@ describe("posts, comments, kudos, the feed and automatic posts", { skip: !BASE_U
         assert.deepEqual(page.next, null);
         assert.equal((await feed(db, MIA, null, 3)).next, null, "a page that ends the list has no next");
         assert.deepEqual((await feed(db, MIA, null, 2)).next?.beforeId, c);
-        assert.deepEqual(Object.keys(page.posts[1]).sort(), ["author", "body", "club", "comments", "createdAt", "id", "kind", "kudos", "kudosByMe", "mine", "state"]);
-        assert.deepEqual({ ...page.posts[1], createdAt: "" }, { id: c, kind: "text", state: "visible", author: { publicId: pid(NAM), displayName: "Nam T", avatarUrl: null }, club: { slug: "hanoi-smash", name: "Hanoi Smash" }, body: "club 2, Nam (everyone)", kudos: 0, kudosByMe: false, comments: 0, createdAt: "", mine: false });
+        assert.deepEqual(Object.keys(page.posts[1]).sort(), ["author", "body", "club", "comments", "createdAt", "id", "kind", "kudos", "kudosByMe", "mine", "state", "visibility"]);
+        assert.deepEqual({ ...page.posts[1], createdAt: "" }, { id: c, kind: "text", state: "visible", author: { publicId: pid(NAM), displayName: "Nam T", avatarUrl: null }, club: { slug: "hanoi-smash", name: "Hanoi Smash" }, visibility: "club", body: "club 2, Nam (everyone)", kudos: 0, kudosByMe: false, comments: 0, createdAt: "", mine: false });
         assert.deepEqual([page.posts[0].mine, page.posts[0].club.slug], [true, "three-wolves"]);
         await assertNoIdentity(page, [MIA, PETE, NAM]);
         // Nam switches to `club`: the follower in another club stops seeing his posts on the next read.
@@ -779,7 +781,7 @@ describe("posts, comments, kudos, the feed and automatic posts", { skip: !BASE_U
           [losers]: { partner: "Tama T", opponents: ["Smash Queen", "Pete the Smash"], score: "15-21", won: false },
         });
         const page = await feed(db, SIONE);
-        assert.deepEqual(Object.keys(page.posts[0]).sort(), ["author", "body", "club", "comments", "createdAt", "id", "kind", "kudos", "kudosByMe", "match", "mine", "state"]);
+        assert.deepEqual(Object.keys(page.posts[0]).sort(), ["author", "body", "club", "comments", "createdAt", "id", "kind", "kudos", "kudosByMe", "match", "mine", "state", "visibility"]);
         assert.deepEqual([page.posts[1].author, page.posts[1].body, page.posts[1].kind], [{ publicId: pid(MIA), displayName: "Smash Queen", avatarUrl: null }, null, "match"]);
         await assertNoIdentity(page, [MIA, PETE, QUINN, TAMA]);
         // Tama blocks Sione: Sione isn't told Tama played. Pete leaves Social: nobody is told he did.
@@ -985,6 +987,285 @@ describe("posts, comments, kudos, the feed and automatic posts", { skip: !BASE_U
         assert.deepEqual(await kept(e.value.id), { author: PETE, targetType: "post", targetId: withPhoto, content: { body: "Look", photoUrl: mine.url } });
         assert.deepEqual(await kept(f.value.id), { author: TAMA, targetType: "comment", targetId: comment, content: { body: "Scam!" } });
         assert.deepEqual(await report(e.value.id), { target_type: "post", target_id: String(withPhoto), club_id: 1, reason: "child_safety", severity: "serious", queue: "platform" });
+      });
+
+      // ── Community across clubs (migration 0038) ───────────────────────────
+      // Linh and Nam are in Hanoi Smash (club 2) only; Mia, Pete and Quinn in Three Wolves (club 1) only; Sione in both.
+      // Under enforce this connection is club 1's: Hanoi Smash's own rows (its photos, memberships) are out of its sight.
+
+      test("Community: the author picks who sees each post; 'club' is the default and stays in its club, 'everyone' reaches every club", async () => {
+        await everyone();
+        // Writing: left out is the club; "everyone" is kept; anything else is refused before anything is read.
+        const forClub = await createPost(db, LINH, { clubId: club2, body: "Hanoi only" });
+        const forAll = await createPost(db, LINH, { clubId: club2, body: "Hello from Hanoi", visibility: "everyone" });
+        const nullIsClub = await createPost(db, LINH, { clubId: club2, body: "null is the club", visibility: null });
+        assert.ok(forClub.ok && forAll.ok && nullIsClub.ok, JSON.stringify([forClub, forAll, nullIsClub]));
+        assert.deepEqual([forClub.value.visibility, forAll.value.visibility, nullIsClub.value.visibility], ["club", "everyone", "club"]);
+        for (const visibility of ["public", "EVERYONE", "", 1, true, {}, ["everyone"]]) assert.deepEqual(await createPost(db, LINH, { clubId: club2, body: "hi", visibility }), { ok: false, code: "invalid" }, JSON.stringify(visibility));
+        assert.deepEqual((await rows(`SELECT visibility FROM social_posts WHERE author_id = $1 ORDER BY id`, [LINH])).map((r) => r.visibility), ["club", "everyone", "club"]);
+        const mine = await rawPost(MIA, 1, { body: "Three Wolves only" });
+
+        // Mia (club 1): Linh's post for everyone, not the two for Hanoi Smash; through every by-id read the same.
+        assert.deepEqual(ids(await feed(db, MIA)), [mine, forAll.value.id]);
+        assert.equal((await loadVisiblePost(db, MIA, forAll.value.id))?.visibility, "everyone");
+        assert.equal(await loadVisiblePost(db, MIA, forClub.value.id), null);
+        assert.deepEqual(await onePost(db, MIA, forClub.value.id), NOT_FOUND);
+        const shown = await onePost(db, MIA, forAll.value.id);
+        assert.ok(shown.ok);
+        assert.deepEqual({ ...shown.value, createdAt: "" }, {
+          id: forAll.value.id, kind: "text", state: "visible",
+          // Linh's profile is for her clubs: her name is on the post, her profile stays closed to Mia.
+          author: { publicId: pid(LINH), displayName: "Linh N", avatarUrl: null, profile: false },
+          club: { slug: "hanoi-smash", name: "Hanoi Smash" }, visibility: "everyone", body: "Hello from Hanoi",
+          kudos: 0, kudosByMe: false, comments: 0, createdAt: "", mine: false,
+        });
+        await assertNoIdentity(shown.value, [LINH]);
+        assert.deepEqual(await profilePosts(db, MIA, pid(LINH)), NOT_FOUND, "the profile gate is unchanged");
+        // An `everyone` profile is open to her: no `profile: false` then.
+        await admin.query(`UPDATE social_profiles SET visibility = 'everyone' WHERE player_id = $1`, [LINH]);
+        assert.equal("profile" in (await feed(db, MIA)).posts[1].author, false);
+        await admin.query(`UPDATE social_profiles SET visibility = 'club' WHERE player_id = $1`, [LINH]);
+
+        // "My club": only her own clubs' posts. Home's card narrowed to a club: that club's space only.
+        assert.deepEqual(ids(await feed(db, MIA, null, undefined, { scope: "club" })), [mine]);
+        assert.deepEqual(ids(await feed(db, MIA, null, undefined, { clubs: [1] })), [mine]);
+        assert.deepEqual(ids(await feed(db, MIA, null, undefined, { scope: "nope" as "club" })), [], "a scope that isn't one gives nothing");
+        // Nam (club 2) sees all three of Linh's; "My club" too (they're Hanoi Smash's), and not Mia's.
+        assert.deepEqual(ids(await feed(db, NAM)), [nullIsClub.value.id, forAll.value.id, forClub.value.id]);
+        assert.deepEqual(ids(await feed(db, NAM, null, undefined, { scope: "club" })), [nullIsClub.value.id, forAll.value.id, forClub.value.id]);
+        // Sione (both clubs): everything, his clubs' own posts carry no `profile` flag.
+        assert.deepEqual(ids(await feed(db, SIONE)), [mine, nullIsClub.value.id, forAll.value.id, forClub.value.id]);
+        assert.ok((await feed(db, SIONE)).posts.every((p) => !("profile" in p.author)));
+
+        // Reacting and commenting from another club: anyone who can see it and has joined.
+        assert.deepEqual(await setKudos(db, MIA, forAll.value.id, true), { ok: true, value: { kudos: 1, kudosByMe: true } });
+        const said = await addComment(db, MIA, forAll.value.id, "Greetings from Three Wolves");
+        assert.ok(said.ok);
+        assert.deepEqual((await listComments(db, NAM, forAll.value.id)).ok && (await listComments(db, NAM, forAll.value.id) as { value: { body: string }[] }).value.map((c) => c.body), ["Greetings from Three Wolves"]);
+        const onHers = (await feed(db, LINH)).posts.find((p) => p.id === forAll.value.id)!;
+        assert.deepEqual([onHers.kudos, onHers.comments], [1, 1]);
+        assert.deepEqual(await addComment(db, MIA, forClub.value.id, "not hers to see"), NOT_FOUND);
+        assert.deepEqual(await setKudos(db, MIA, forClub.value.id, true), NOT_FOUND);
+        // Not joined (no profile): sees it, can't react.
+        await admin.query(`DELETE FROM social_profiles WHERE player_id = $1`, [QUINN]);
+        assert.deepEqual(await setKudos(db, QUINN, forAll.value.id, true), { ok: false, code: "not_joined" });
+        assert.deepEqual(await addComment(db, QUINN, forAll.value.id, "hi"), { ok: false, code: "not_joined" });
+        // Its author deletes it: gone for everyone.
+        assert.equal((await deletePost(db, LINH, forAll.value.id)).ok, true);
+        assert.deepEqual(ids(await feed(db, MIA)), [mine]);
+      });
+
+      test("Community: only words and photos can be shared with everyone; the database refuses an automatic post for everyone", async () => {
+        await everyone();
+        await assert.rejects(rawPost(MIA, 1, { kind: "rank_up", refKey: "rank:2", visibility: "everyone" }), (e: { code?: string; constraint?: string }) => e.code === "23514" && e.constraint === "social_posts_everyone_kind_check");
+        await assert.rejects(admin.query(`INSERT INTO social_posts (author_id, club_id, kind, body, visibility) VALUES ($1, 1, 'text', 'x', 'public')`, [MIA]), (e: { code?: string; constraint?: string }) => e.code === "23514" && e.constraint === "social_posts_visibility_check");
+        // An insert that doesn't name it (the app before 0038, the automatic posts) gets the club.
+        await admin.query(`INSERT INTO social_posts (author_id, club_id, kind, body) VALUES ($1, 1, 'text', 'old app')`, [MIA]);
+        assert.deepEqual((await posts()).length, 1);
+        assert.equal((await rows(`SELECT visibility FROM social_posts`))[0].visibility, "club");
+      });
+
+      test("Community: a post for everyone keeps every rule of the gate, both ways: blocks, suspensions, bans, its state, its club", async () => {
+        await everyone();
+        const post = await rawPost(LINH, club2, { body: "for everyone", visibility: "everyone" });
+        const seenBy = async (viewer: number, env?: Record<string, string>) => (await loadVisiblePost(db, viewer, post, env ? { env } : {})) !== null && ids(await feed(db, viewer, null, undefined, env ? { env } : {})).includes(post);
+        assert.equal(await seenBy(MIA), true);
+        // Against the rule written out, for a viewer in another club (Mia) and one in the post's club (Nam).
+        let checked = 0;
+        for (const postState of POST_STATES)
+          for (const blocked of ["no", "viewer", "author"] as const)
+            for (const authorSuspended of [false, true])
+              for (const bannedInPostClub of [false, true])
+                for (const viewer of [MIA, NAM]) {
+                  await admin.query(
+                    `TRUNCATE user_blocks, social_club_bans, player_suspensions;
+                     UPDATE social_posts SET state = '${postState}' WHERE id = ${post};
+                     ${blocked === "viewer" ? `INSERT INTO user_blocks (blocker_id, blocked_id) VALUES (${viewer}, ${LINH});` : ""}
+                     ${blocked === "author" ? `INSERT INTO user_blocks (blocker_id, blocked_id) VALUES (${LINH}, ${viewer});` : ""}
+                     ${authorSuspended ? `INSERT INTO player_suspensions (player_id, scope, reason_code) VALUES (${LINH}, 'social', 'spam');` : ""}
+                     ${bannedInPostClub ? `INSERT INTO social_club_bans (club_id, player_id) VALUES (${club2}, ${viewer});` : ""}`,
+                  );
+                  const facts = { viewerId: viewer, authorId: LINH, authorSuspended, authorDeleted: false, authorVisibility: "club" as const, postState, blockedEitherWay: blocked !== "no", follows: false, sharesPostClub: viewer === NAM, bannedInPostClub, postVisibility: "everyone" as const, postClubLive: true };
+                  assert.equal((await loadVisiblePost(db, viewer, post)) !== null, canSeePost(facts), JSON.stringify(facts));
+                  checked++;
+                }
+        assert.equal(checked, 4 * 3 * 2 * 2 * 2);
+        await admin.query(`TRUNCATE user_blocks, social_club_bans, player_suspensions; UPDATE social_posts SET state = 'visible' WHERE id = ${post}`);
+        assert.equal(await seenBy(MIA), true);
+        // The post's club bans its AUTHOR: the club's space no longer shows them, whoever looks.
+        await banRow(club2, LINH);
+        assert.equal(await seenBy(MIA), false);
+        await admin.query(`TRUNCATE social_club_bans`);
+        // A comment from someone the viewer blocked, or who blocked the author, isn't counted or listed for them.
+        const fromPete = await rawComment(post, PETE, "Hi Linh");
+        await blockRow(MIA, PETE);
+        assert.equal((await feed(db, MIA)).posts.find((p) => p.id === post)?.comments, 0);
+        assert.equal((await feed(db, NAM)).posts.find((p) => p.id === post)?.comments, 1);
+        await blockRow(LINH, PETE);
+        assert.equal((await feed(db, NAM)).posts.find((p) => p.id === post)?.comments, 0, "the post's author blocked the commenter: gone from her post");
+        assert.deepEqual(await addComment(db, PETE, post, "again"), NOT_FOUND, "and he can't see it to write");
+        await admin.query(`TRUNCATE user_blocks`);
+        assert.ok(fromPete);
+
+        // Its club: the author left it, or the club switched Social off, or this deployment doesn't have it on: gone across clubs.
+        const sione = await rawPost(SIONE, club2, { body: "Sione in Hanoi, for everyone", visibility: "everyone" });
+        assert.equal((await loadVisiblePost(db, MIA, sione))?.id, sione, "Mia shares club 1 with Sione, not club 2: she sees it because it's for everyone");
+        await admin.query(`UPDATE club_members SET status = 'disabled' WHERE tenant_id = $1 AND user_id = $2`, [club2, SIONE]);
+        assert.equal(await loadVisiblePost(db, MIA, sione), null, "he left the post's club: its moderators no longer answer for him");
+        assert.equal((await loadVisiblePost(db, SIONE, sione))?.mine, true, "his own, still his");
+        await admin.query(`UPDATE club_members SET status = 'active' WHERE tenant_id = $1 AND user_id = $2`, [club2, SIONE]);
+        assert.equal(await seenBy(MIA, prod(`1`)), false, "Hanoi Smash isn't on the pilot list");
+        assert.equal((await loadVisiblePost(db, MIA, sione, { env: prod("1") })), null);
+        assert.equal(await seenBy(MIA, prod(`1,${club2}`)), true);
+        await admin.query(`UPDATE tenant_modules SET enabled = false WHERE tenant_id = $1 AND module_id = 'social'`, [club2]);
+        assert.equal(await seenBy(MIA), false, "Hanoi Smash switched Social off");
+        assert.equal(await loadVisiblePost(db, MIA, sione), null);
+      });
+
+      test("Community: a photo shared with everyone shows in every club, through the one narrow function; nothing else crosses", async () => {
+        await everyone();
+        // Linh's photos, filed under Hanoi Smash: under enforce, club 1's connection can't read them itself.
+        const open = await photo(LINH, "approved", club2);
+        const closed = await photo(LINH, "approved", club2);
+        const forAll = await rawPost(LINH, club2, { photoId: open.id, body: "Our courts", visibility: "everyone" });
+        const forClub = await rawPost(LINH, club2, { photoId: closed.id, body: "Members only" });
+        const seen = (await feed(db, MIA)).posts.find((p) => p.id === forAll);
+        assert.deepEqual([seen?.photoUrl, seen?.photoWidth, seen?.photoHeight], [open.url, 1200, 800]);
+        assert.deepEqual(ids(await feed(db, MIA)), [forAll]);
+        // In the post's club, the club's own row (Nam): the same.
+        assert.equal((await feed(db, NAM)).posts.find((p) => p.id === forAll)?.photoUrl, open.url);
+        // The function itself, as the app's role (enforce) or the owner: only the shared post, only for someone it may reach.
+        const fn = async (postId: number, viewer: number) => (await db.query(`SELECT display_url FROM social_everyone_post_photo($1, $2)`, [postId, viewer])).rows.map((r) => r.display_url);
+        assert.deepEqual(await fn(forAll, MIA), [open.url]);
+        assert.deepEqual(await fn(forClub, MIA), [], "a post for the club: never");
+        assert.deepEqual(await fn(forClub, NAM), [], "not even for its own club: that goes through the club's own row");
+        await blockRow(LINH, MIA);
+        assert.deepEqual(await fn(forAll, MIA), [], "a block, either way");
+        await admin.query(`TRUNCATE user_blocks`);
+        await banRow(club2, MIA);
+        assert.deepEqual(await fn(forAll, MIA), [], "banned in the post's club");
+        await admin.query(`TRUNCATE social_club_bans`);
+        await admin.query(`UPDATE social_posts SET state = 'held' WHERE id = $1`, [forAll]);
+        assert.deepEqual(await fn(forAll, MIA), [], "held");
+        await admin.query(`UPDATE social_posts SET state = 'visible' WHERE id = $1`, [forAll]);
+        await admin.query(`UPDATE player_photos SET status = 'hidden' WHERE id = $1`, [open.id]);
+        assert.deepEqual(await fn(forAll, MIA), [], "an admin hid the photo");
+        assert.equal((await feed(db, MIA)).posts.find((p) => p.id === forAll)?.photoUrl, undefined, "the post stays, without its photo");
+        await admin.query(`UPDATE player_photos SET status = 'approved' WHERE id = $1`, [open.id]);
+        const nobody = 2_000_000_000;
+        assert.deepEqual(await fn(forAll, nobody), [], "someone with no club");
+        assert.deepEqual(await fn(nobody, MIA), [], "an id nobody has");
+        // Its author: a live account, not suspended from Social, still in the post's club with Social on there.
+        await suspendRow(LINH);
+        assert.deepEqual(await fn(forAll, MIA), [], "the author is suspended");
+        await admin.query(`INSERT INTO player_suspensions (player_id, action, scope, reason_code) VALUES ($1, 'unsuspend', 'all', 'appeal_upheld')`, [LINH]);
+        assert.deepEqual(await fn(forAll, MIA), [open.url], "a lift brings it back");
+        await admin.query(`UPDATE players SET deleted_at = now() WHERE id = $1`, [LINH]);
+        assert.deepEqual(await fn(forAll, MIA), [], "the author's account is deleted");
+        await admin.query(`UPDATE players SET deleted_at = NULL WHERE id = $1`, [LINH]);
+        await admin.query(`UPDATE club_members SET status = 'disabled' WHERE tenant_id = $1 AND user_id = $2`, [club2, LINH]);
+        assert.deepEqual(await fn(forAll, MIA), [], "the author left the post's club");
+        await admin.query(`UPDATE club_members SET status = 'active' WHERE tenant_id = $1 AND user_id = $2`, [club2, LINH]);
+        await admin.query(`UPDATE tenant_modules SET enabled = false WHERE tenant_id = $1 AND module_id = 'social'`, [club2]);
+        assert.deepEqual(await fn(forAll, MIA), [], "Social is off in the post's club");
+        await admin.query(`UPDATE tenant_modules SET enabled = true WHERE tenant_id = $1 AND module_id = 'social'`, [club2]);
+        // For a report only: a block made after the post doesn't hide its photo; one made before it does.
+        const forReport = async (postId: number, viewer: number) => (await db.query(`SELECT display_url FROM social_everyone_post_photo($1, $2, true)`, [postId, viewer])).rows.map((r) => r.display_url);
+        await blockRow(MIA, LINH);
+        assert.deepEqual(await fn(forAll, MIA), [], "blocked: not for reading");
+        assert.deepEqual(await forReport(forAll, MIA), [open.url], "but for a report about a post made before the block");
+        await admin.query(`UPDATE user_blocks SET created_at = (SELECT created_at - interval '1 minute' FROM social_posts WHERE id = $1)`, [forAll]);
+        assert.deepEqual(await forReport(forAll, MIA), [], "a block older than the post hides it from a report too");
+        await admin.query(`TRUNCATE user_blocks`);
+        // Only the app's role may run it.
+        const grants = (await rows(
+          `SELECT has_function_privilege('luvallplay_app', 'social_everyone_post_photo(bigint, integer, boolean)', 'EXECUTE') AS app,
+                  EXISTS (SELECT 1 FROM pg_proc p, aclexplode(p.proacl) a WHERE p.proname = 'social_everyone_post_photo' AND a.grantee = 0) AS anyone,
+                  (SELECT prosecdef FROM pg_proc WHERE proname = 'social_everyone_post_photo') AS definer`,
+        ))[0];
+        assert.deepEqual(grants, { app: true, anyone: false, definer: true });
+      });
+
+      test("Community: a report about a post shared with everyone goes to the post's own club, with its photo kept for child safety", async () => {
+        await everyone();
+        const pic = await photo(LINH, "approved", club2);
+        const post = await rawPost(LINH, club2, { photoId: pic.id, body: "Look", visibility: "everyone" });
+        const report = async (id: number) => (await rows(`SELECT target_type, target_id, club_id, reason, severity, queue FROM content_reports WHERE id = $1`, [id]))[0];
+        const spam = await fileReport(db, seal, { reporterId: MIA, targetType: "post", targetId: post, reason: "spam" });
+        assert.ok(spam.ok);
+        // Filed in the post's club. Its club's queue, unless this connection can't read that club's admins (enforce,
+        // club 1's connection): then Luvallplay's moderators take it, as for any report it can't check (lib/moderation/reports.ts).
+        assert.deepEqual(await report(spam.value.id), { target_type: "post", target_id: String(post), club_id: club2, reason: "spam", severity: "normal", queue: mode === "enforce" ? "platform" : "club" });
+        const serious = await fileReport(db, seal, { reporterId: PETE, targetType: "post", targetId: post, reason: "child_safety" });
+        assert.ok(serious.ok);
+        assert.deepEqual(await report(serious.value.id), { target_type: "post", target_id: String(post), club_id: club2, reason: "child_safety", severity: "serious", queue: "platform" });
+        const r = (await rows(`SELECT sealed FROM moderation_evidence WHERE report_id = $1`, [serious.value.id]))[0];
+        assert.deepEqual(JSON.parse(seal.openEvidence(serious.value.id, String(r.sealed))).content, { body: "Look", photoUrl: pic.url });
+        // A comment on it from another club: filed in the post's club too.
+        const comment = await rawComment(post, MIA, "Rude words");
+        const c = await fileReport(db, seal, { reporterId: NAM, targetType: "comment", targetId: comment, reason: "harassment" });
+        assert.ok(c.ok);
+        assert.equal((await report(c.value.id)).club_id, club2);
+        // A post for the club can't be reported from another club: it isn't there for them.
+        const clubOnly = await rawPost(LINH, club2, { body: "Members only" });
+        assert.deepEqual(await fileReport(db, seal, { reporterId: MIA, targetType: "post", targetId: clubOnly, reason: "spam" }), NOT_FOUND);
+
+        // Block, then report: the post was there before the block, so it stays reportable, its photo kept as evidence
+        // (under enforce, club 2's photo row comes through the function's report rule).
+        await blockRow(QUINN, LINH);
+        const afterBlock = await fileReport(db, seal, { reporterId: QUINN, targetType: "post", targetId: post, reason: "child_safety" });
+        assert.ok(afterBlock.ok, JSON.stringify(afterBlock));
+        const kept = (await rows(`SELECT sealed FROM moderation_evidence WHERE report_id = $1`, [afterBlock.value.id]))[0];
+        assert.deepEqual(JSON.parse(seal.openEvidence(afterBlock.value.id, String(kept.sealed))).content, { body: "Look", photoUrl: pic.url });
+        // A post made after the block stays out of reach, report or not: reporting can't tell whether she has posted since.
+        const later = await rawPost(LINH, club2, { photoId: (await photo(LINH, "approved", club2)).id, body: "After", visibility: "everyone", at: new Date(Date.now() + 1000).toISOString() });
+        assert.deepEqual(await fileReport(db, seal, { reporterId: QUINN, targetType: "post", targetId: later, reason: "child_safety" }), NOT_FOUND);
+      });
+
+      test("Community: someone met through a post shared with everyone can be blocked, profile closed or not: its author, a commenter from a third club; nobody else", async () => {
+        await everyone();
+        // A third club, Tui's only.
+        const club3 = Number((await rows(
+          `INSERT INTO tenants (slug, name, status, country, region, timezone, currency, languages, sports, payment_mode, incorporated, stripe_status, bank_details, theme, terms)
+           SELECT 'third-club', 'Third Club', status, country, region, timezone, currency, languages, sports, payment_mode, incorporated, 'none', '{}'::jsonb, theme, terms FROM tenants WHERE slug = 'three-wolves'
+           ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name RETURNING id`,
+        ))[0].id);
+        const tui = Number((await rows(`INSERT INTO players (email, first_name, last_name) VALUES ('tui@third.test', 'Tui', 'Thirdova') ON CONFLICT (email) DO UPDATE SET deleted_at = NULL RETURNING id`))[0].id);
+        await admin.query(`INSERT INTO club_members (tenant_id, user_id, role, status) VALUES ($1, $2, 'member', 'active') ON CONFLICT (tenant_id, user_id) DO UPDATE SET status = 'active'`, [club3, tui]);
+        await admin.query(`INSERT INTO tenant_modules (tenant_id, module_id, enabled) VALUES ($1, 'social', true) ON CONFLICT (tenant_id, module_id) DO UPDATE SET enabled = true`, [club3]);
+        await join(tui, "Tui T");
+        try {
+          const shared = await rawPost(LINH, club2, { body: "Hello everyone", visibility: "everyone" });
+          await rawComment(shared, tui, "Kia ora from the third club");
+          // Both profiles are for their own clubs: closed to Mia and Pete (club 1).
+          assert.deepEqual(await profilePosts(db, MIA, pid(LINH)), NOT_FOUND);
+          assert.deepEqual(await profilePosts(db, PETE, pid(tui)), NOT_FOUND);
+          // The comment list says so, so the app names them without a link; in the post's club Linh's is open.
+          const seenByMia = await listComments(db, MIA, shared);
+          assert.ok(seenByMia.ok);
+          assert.deepEqual(seenByMia.value.map((c) => c.author), [{ publicId: pid(tui), displayName: "Tui T", avatarUrl: null, profile: false }]);
+          await rawComment(shared, LINH, "Thanks!");
+          const seenByNam = await listComments(db, NAM, shared);
+          assert.ok(seenByNam.ok);
+          assert.deepEqual(seenByNam.value.map((c) => [c.author.displayName, "profile" in c.author]), [["Tui T", true], ["Linh N", false]]);
+          // Blocking them through what was seen: the author, and the commenter.
+          assert.deepEqual(await block(db, MIA, pid(LINH)), { ok: true, value: null });
+          assert.deepEqual(await block(db, PETE, pid(tui)), { ok: true, value: null });
+          assert.deepEqual(await block(db, MIA, pid(LINH)), { ok: true, value: null }, "twice is the same");
+          assert.equal((await rows(`SELECT count(*)::int AS n FROM user_blocks WHERE (blocker_id, blocked_id) IN (($1, $2), ($3, $4))`, [MIA, LINH, PETE, tui]))[0].n, 2);
+          // Nobody else: someone only in another club with nothing shared with everyone, a held comment, a post for the club.
+          assert.deepEqual(await block(db, QUINN, pid(NAM)), NOT_FOUND);
+          await rawComment(shared, NAM, "waiting", "held");
+          assert.deepEqual(await block(db, QUINN, pid(NAM)), NOT_FOUND, "a held comment isn't there for him");
+          await rawPost(NAM, club2, { body: "for Hanoi" });
+          assert.deepEqual(await block(db, QUINN, pid(NAM)), NOT_FOUND, "a post for the club isn't either");
+          // A comment on a post shared with everyone, readable: then he can.
+          await rawComment(shared, NAM, "Welcome!");
+          assert.deepEqual(await block(db, QUINN, pid(NAM)), { ok: true, value: null });
+        } finally {
+          await admin.query(`DELETE FROM social_profiles WHERE player_id = $1`, [tui]);
+          await admin.query(`UPDATE tenant_modules SET enabled = false WHERE tenant_id = $1 AND module_id = 'social'`, [club3]);
+        }
       });
     });
   }

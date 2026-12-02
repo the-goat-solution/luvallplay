@@ -1,4 +1,4 @@
-// Social (Social plan, Task 8): the club feed in the players' app, its
+// Social (Social plan, Task 8): Community (once the club feed) in the players' app, its
 // report and block sheets, the community rules, and Social's lines in
 // Settings. Its own namespace, owned by lane S.
 // English is the source; Vietnamese must have every key (the type says so),
@@ -13,7 +13,7 @@ export const RULES_DATE = "2026-12-01";
 export const RULE_COUNT = 10;
 
 const en = {
-  title: "Club feed",
+  title: "Community",
   loading: "Loading…",
   refresh: "Refresh",
   refreshing: "Checking for new posts…",
@@ -24,17 +24,17 @@ const en = {
   my_profile: "My profile",
   rules_link: "Community rules",
   feed_empty: "No games shared in your club yet",
-  feed_empty_hint: "Confirmed Arena games and posts from people you follow show up here.",
+  feed_empty_hint: "Confirmed Arena games, posts from people you follow and posts shared with everyone show up here.",
   feed_empty_button: "Write the first post",
 
   // The Home card.
-  preview_title: "Club feed",
-  preview_open: "Open feed",
+  preview_title: "Community",
+  preview_open: "Open Community",
   preview_none: "No games shared in your club yet",
   preview_none_hint: "Confirmed Arena games show up here.",
   preview_write: "Write the first post",
   preview_write_prompt: "Write a post…",
-  preview_join_body: "Share your games with your club, and see theirs.",
+  preview_join_body: "Share your games with your club, and with players in other clubs when you choose.",
   preview_join: "Join",
 
   // Posts.
@@ -58,7 +58,7 @@ const en = {
   comments_one: "1 comment",
   comments_n: "{n} comments",
   comments_none_btn: "Comment",
-  state_held: "Only you can see this. A photo still being checked will show in the club feed once it passes. Words we don't show stay hidden.",
+  state_held: "Only you can see this. A photo still being checked will show in Community once it passes. Words we don't show stay hidden.",
   state_hidden: "A moderator hid this. Only you can see it.",
   deleted: "Deleted.",
 
@@ -103,7 +103,7 @@ const en = {
   report_failed: "The report didn't go through. Try again.",
 
   // The composer.
-  compose_label: "Share something with your club",
+  compose_label: "Share something",
   compose_placeholder: "How did tonight's games go?",
   compose_club: "Post in",
   compose_left: "{n} left",
@@ -121,6 +121,20 @@ const en = {
   compose_photo_rejected: "That photo can't be posted. Try another one.",
   compose_gallery: "Also add it to the club's Gallery",
   compose_gallery_done: "It's in your photos for the Gallery too.",
+  compose_who: "Who can see",
+  compose_who_club: "My club",
+  compose_who_everyone: "Everyone",
+  compose_who_club_hint: "Members of {club}.",
+  compose_who_club_hint_followers: "Members of {club}, and your followers in other clubs.",
+  compose_who_everyone_hint: "Everyone on Luvallplay who has joined Community.",
+
+  // The feed's filter, and a post shared with everyone.
+  scope_label: "Show posts from",
+  scope_all: "All",
+  scope_club: "My club",
+  scope_clubs: "My clubs",
+  feed_empty_club_hint: "Confirmed Arena games and posts in your club show up here. To see posts from other clubs too, choose All.",
+  post_everyone: "Shared with everyone on Luvallplay",
 
   // Comments.
   comments_title: "Comments",
@@ -128,6 +142,7 @@ const en = {
   comment_label: "Add a comment",
   comment_send: "Send",
   comment_sending: "Sending…",
+  comments_everyone_hint: "Comments on this post are seen by everyone on Luvallplay who has joined Community.",
 
   // A profile.
   followers_one: "1 follower",
@@ -140,7 +155,7 @@ const en = {
   posts_none_mine: "You haven't posted yet.",
   posts_none: "No posts yet.",
   posts_none_mine_btn: "Write your first post",
-  back_to_feed: "Back to the feed",
+  back_to_feed: "Back to Community",
   profile_missing: "This profile isn't available.",
   visibility_club: "Club members",
   visibility_club_hint: "People in your clubs.",
@@ -168,18 +183,18 @@ const en = {
   err_rules_app_old: "The community rules have changed since this version of the app. Update the app to read the new rules and agree to them.",
 
   // Joining.
-  join_title: "Join the club feed",
-  join_intro: "Share your games with your club, and see theirs. Adults only.",
-  join_again_intro: "The community rules have changed since you joined. Read them and agree to keep using the club feed.",
+  join_title: "Join Community",
+  join_intro: "Share your games with your club, and with players in other clubs when you choose. Adults only.",
+  join_again_intro: "The community rules have changed since you joined. Read them and agree to keep using Community.",
   join_name: "Display name",
   join_name_hint: "Up to {n} characters.",
   join_who: "Who can see my posts",
   join_read_rules: "Read the community rules",
   join_again_button: "Agree and continue",
   joining: "Joining…",
-  suspended_title: "Your club feed is paused",
-  suspended_body: "A moderator paused your access to the club feed after a report. While it's paused, its pages are closed to you. If you think this is a mistake, email {email}.",
-  suspended_body_plain: "A moderator paused your access to the club feed after a report. While it's paused, its pages are closed to you. If you think this is a mistake, write to Luvallplay's safety team.",
+  suspended_title: "Your Community access is paused",
+  suspended_body: "A moderator paused your access to Community after a report. While it's paused, its pages are closed to you. If you think this is a mistake, email {email}.",
+  suspended_body_plain: "A moderator paused your access to Community after a report. While it's paused, its pages are closed to you. If you think this is a mistake, write to Luvallplay's safety team.",
   suspended_settings: "Blocked people and safety, in Settings",
 
   // Refusals.
@@ -192,23 +207,23 @@ const en = {
   err_not_allowed: "Some of those words aren't allowed here. Check the community rules.",
   err_rules_outdated: "The community rules have changed. Read them again and agree.",
   err_not_member: "You can't post in that club.",
-  err_not_joined: "Join the club feed first.",
+  err_not_joined: "Join Community first.",
   err_not_found: "This isn't available any more.",
   err_rate_limited: "That's the most for now. Try again later.",
-  err_suspended: "Your access to the club feed is paused.",
+  err_suspended: "Your access to Community is paused.",
   err_self: "That's you.",
   err_generic: "Something went wrong. Nothing was changed.",
 
   // The rules.
   rules_title: "Community rules",
   rules_version: "Version {version}, in force from {date}",
-  rules_intro: "These rules cover everything you post, comment and write in your profile, in any club feed.",
+  rules_intro: "These rules cover everything you post, comment and write in your profile, in Community.",
   rule_1_title: "Be a good sport",
   rule_1: "Respect other players, win or lose. No bullying, harassment, threats or personal attacks.",
   rule_2_title: "No hate",
   rule_2: "Nothing that attacks people for their race, ethnicity, nationality, religion, gender, sexual orientation, disability, age or any other part of who they are.",
   rule_3_title: "Adults only. Children are off limits",
-  rule_3: "You must be 18 or older to join. Never post anything that sexualises, endangers or exploits a child. An account that does is suspended from the club feed in every club, and we report child sexual abuse material to the authorities.",
+  rule_3: "You must be 18 or older to join. Never post anything that sexualises, endangers or exploits a child. An account that does is suspended from Community in every club, and we report child sexual abuse material to the authorities.",
   rule_4_title: "No sexual content",
   rule_4: "No nudity, sexual content or sexual messages.",
   rule_5_title: "No violence or self-harm",
@@ -224,15 +239,15 @@ const en = {
   rule_10_title: "Report and block",
   rule_10: "Every post, comment and profile has a More actions menu with Report and Block. The person you report is never told who reported them. A block works both ways at once: you stop seeing each other's posts, comments and profile, and they aren't told. You can unblock them in Settings.",
   rules_times: "Reports about a child's safety, sexual content, violence, self-harm or hate are serious: they go to Luvallplay's own moderators. Other reports are handled by your club's admins or by Luvallplay's moderators, who also see any report still open after 18 hours. We aim to act on serious reports within 12 hours, and on other reports within 24 hours. At weekends and on public holidays it can take longer.",
-  rules_enforce: "Some words can't be posted at all, and posts or comments with certain other words are held: only you see them. A report alone takes nothing down: a moderator decides. A moderator can hide or remove what breaks the rules, switch the club feed off for someone in one club, or suspend them from it in every club for 7 days, 30 days or for good.",
+  rules_enforce: "Some words can't be posted at all, and posts or comments with certain other words are held: only you see them. A report alone takes nothing down: a moderator decides. A moderator can hide or remove what breaks the rules, switch Community off for someone in one club, or suspend them from it in every club for 7 days, 30 days or for good.",
   rules_appeal: "If you think a moderator got it wrong, email {email} within 14 days of the decision. Luvallplay's moderators look again, and can put back what was hidden or lift a suspension.",
   rules_appeal_plain: "If you think a moderator got it wrong, write to Luvallplay's safety team within 14 days of the decision. Luvallplay's moderators look again, and can put back what was hidden or lift a suspension.",
-  rules_changes: "When the rules change, everyone is asked to agree again before using the club feed.",
+  rules_changes: "When the rules change, everyone is asked to agree again before using Community.",
 
   // Settings.
   settings_blocked: "Blocked people",
   settings_blocked_none: "You haven't blocked anyone. Use the menu on a post or profile to block.",
-  settings_blocked_open: "Open the club feed",
+  settings_blocked_open: "Open Community",
   settings_blocked_none_market: "You haven't blocked anyone. To block someone, open the menu on their listing or question.",
   settings_blocked_open_market: "Open the Marketplace",
   settings_market_rules: "Marketplace rules",
@@ -248,11 +263,11 @@ const en = {
   safety_page: "Our child safety standards",
 
   // The Arena.
-  arena_shared: "Shared to your club feed",
+  arena_shared: "Shared to Community",
 } as const;
 
 const vi: Messages<keyof typeof en> = {
-  title: "Bảng tin câu lạc bộ",
+  title: "Cộng đồng",
   loading: "Đang tải…",
   refresh: "Làm mới",
   refreshing: "Đang tìm bài mới…",
@@ -263,16 +278,16 @@ const vi: Messages<keyof typeof en> = {
   my_profile: "Trang của tôi",
   rules_link: "Quy tắc cộng đồng",
   feed_empty: "Câu lạc bộ của bạn chưa chia sẻ trận nào",
-  feed_empty_hint: "Các trận Arena đã xác nhận và bài của người bạn theo dõi sẽ hiện ở đây.",
+  feed_empty_hint: "Các trận Arena đã xác nhận, bài của người bạn theo dõi và bài được chia sẻ với mọi người sẽ hiện ở đây.",
   feed_empty_button: "Viết bài đầu tiên",
 
-  preview_title: "Bảng tin câu lạc bộ",
-  preview_open: "Mở bảng tin",
+  preview_title: "Cộng đồng",
+  preview_open: "Mở Cộng đồng",
   preview_none: "Câu lạc bộ của bạn chưa chia sẻ trận nào",
   preview_none_hint: "Các trận Arena đã xác nhận sẽ hiện ở đây.",
   preview_write: "Viết bài đầu tiên",
   preview_write_prompt: "Viết bài…",
-  preview_join_body: "Chia sẻ trận đấu với câu lạc bộ và xem của mọi người.",
+  preview_join_body: "Chia sẻ trận đấu với câu lạc bộ, và với người chơi ở câu lạc bộ khác khi bạn muốn.",
   preview_join: "Tham gia",
 
   pair: "{a} và {b}",
@@ -295,7 +310,7 @@ const vi: Messages<keyof typeof en> = {
   comments_one: "1 bình luận",
   comments_n: "{n} bình luận",
   comments_none_btn: "Bình luận",
-  state_held: "Chỉ bạn thấy được nội dung này. Ảnh đang được kiểm tra sẽ hiện trên bảng tin khi được chấp nhận. Từ ngữ không được hiển thị sẽ luôn bị ẩn.",
+  state_held: "Chỉ bạn thấy được nội dung này. Ảnh đang được kiểm tra sẽ hiện trong Cộng đồng khi được chấp nhận. Từ ngữ không được hiển thị sẽ luôn bị ẩn.",
   state_hidden: "Người kiểm duyệt đã ẩn bài này. Chỉ bạn thấy được.",
   deleted: "Đã xoá.",
 
@@ -337,7 +352,7 @@ const vi: Messages<keyof typeof en> = {
   report_block_too: "Chặn luôn {name}",
   report_failed: "Chưa gửi được báo cáo. Hãy thử lại.",
 
-  compose_label: "Chia sẻ với câu lạc bộ",
+  compose_label: "Chia sẻ điều gì đó",
   compose_placeholder: "Tối nay bạn đánh thế nào?",
   compose_club: "Đăng ở",
   compose_left: "Còn {n} ký tự",
@@ -355,12 +370,26 @@ const vi: Messages<keyof typeof en> = {
   compose_photo_rejected: "Không thể đăng ảnh này. Hãy thử ảnh khác.",
   compose_gallery: "Thêm cả vào Thư viện ảnh của CLB",
   compose_gallery_done: "Ảnh cũng đã có trong ảnh của bạn cho Thư viện.",
+  compose_who: "Ai có thể xem",
+  compose_who_club: "CLB của tôi",
+  compose_who_everyone: "Mọi người",
+  compose_who_club_hint: "Thành viên {club}.",
+  compose_who_club_hint_followers: "Thành viên {club}, và người theo dõi bạn ở câu lạc bộ khác.",
+  compose_who_everyone_hint: "Mọi người trên Luvallplay đã tham gia Cộng đồng.",
+
+  scope_label: "Hiện bài từ",
+  scope_all: "Tất cả",
+  scope_club: "CLB của tôi",
+  scope_clubs: "Các CLB của tôi",
+  feed_empty_club_hint: "Các trận Arena đã xác nhận và bài trong câu lạc bộ của bạn sẽ hiện ở đây. Để xem cả bài từ câu lạc bộ khác, hãy chọn Tất cả.",
+  post_everyone: "Đã chia sẻ với mọi người trên Luvallplay",
 
   comments_title: "Bình luận",
   comments_none: "Chưa có bình luận. Hãy là người đầu tiên khen một câu.",
   comment_label: "Viết bình luận",
   comment_send: "Gửi",
   comment_sending: "Đang gửi…",
+  comments_everyone_hint: "Bình luận ở bài này được mọi người trên Luvallplay đã tham gia Cộng đồng nhìn thấy.",
 
   followers_one: "1 người theo dõi",
   followers: "{n} người theo dõi",
@@ -372,7 +401,7 @@ const vi: Messages<keyof typeof en> = {
   posts_none_mine: "Bạn chưa đăng bài nào.",
   posts_none: "Chưa có bài viết.",
   posts_none_mine_btn: "Viết bài đầu tiên",
-  back_to_feed: "Về bảng tin",
+  back_to_feed: "Về Cộng đồng",
   profile_missing: "Trang này không còn xem được.",
   visibility_club: "Thành viên câu lạc bộ",
   visibility_club_hint: "Những người trong các câu lạc bộ của bạn.",
@@ -398,18 +427,18 @@ const vi: Messages<keyof typeof en> = {
   join_agree_button: "Đồng ý và tham gia",
   err_rules_app_old: "Quy tắc cộng đồng đã thay đổi so với phiên bản ứng dụng này. Hãy cập nhật ứng dụng để đọc và đồng ý với quy tắc mới.",
 
-  join_title: "Tham gia bảng tin câu lạc bộ",
-  join_intro: "Chia sẻ trận đấu với câu lạc bộ và xem của mọi người. Chỉ dành cho người từ 18 tuổi.",
-  join_again_intro: "Quy tắc cộng đồng đã thay đổi kể từ khi bạn tham gia. Hãy đọc và đồng ý để tiếp tục dùng bảng tin.",
+  join_title: "Tham gia Cộng đồng",
+  join_intro: "Chia sẻ trận đấu với câu lạc bộ, và với người chơi ở câu lạc bộ khác khi bạn muốn. Chỉ dành cho người từ 18 tuổi.",
+  join_again_intro: "Quy tắc cộng đồng đã thay đổi kể từ khi bạn tham gia. Hãy đọc và đồng ý để tiếp tục dùng Cộng đồng.",
   join_name: "Tên hiển thị",
   join_name_hint: "Tối đa {n} ký tự.",
   join_who: "Ai được xem bài của tôi",
   join_read_rules: "Đọc quy tắc cộng đồng",
   join_again_button: "Đồng ý và tiếp tục",
   joining: "Đang tham gia…",
-  suspended_title: "Bảng tin của bạn đang tạm dừng",
-  suspended_body: "Người kiểm duyệt đã tạm dừng quyền dùng bảng tin của bạn sau một báo cáo. Trong thời gian này, bạn không mở được các trang của bảng tin. Nếu bạn nghĩ đây là nhầm lẫn, hãy gửi email tới {email}.",
-  suspended_body_plain: "Người kiểm duyệt đã tạm dừng quyền dùng bảng tin của bạn sau một báo cáo. Trong thời gian này, bạn không mở được các trang của bảng tin. Nếu bạn nghĩ đây là nhầm lẫn, hãy viết cho đội an toàn của Luvallplay.",
+  suspended_title: "Quyền dùng Cộng đồng của bạn đang tạm dừng",
+  suspended_body: "Người kiểm duyệt đã tạm dừng quyền dùng Cộng đồng của bạn sau một báo cáo. Trong thời gian này, bạn không mở được các trang của Cộng đồng. Nếu bạn nghĩ đây là nhầm lẫn, hãy gửi email tới {email}.",
+  suspended_body_plain: "Người kiểm duyệt đã tạm dừng quyền dùng Cộng đồng của bạn sau một báo cáo. Trong thời gian này, bạn không mở được các trang của Cộng đồng. Nếu bạn nghĩ đây là nhầm lẫn, hãy viết cho đội an toàn của Luvallplay.",
   suspended_settings: "Người đã chặn và an toàn, trong Cài đặt",
 
   err_adult_required: "Bạn cần từ 18 tuổi trở lên để tham gia.",
@@ -421,22 +450,22 @@ const vi: Messages<keyof typeof en> = {
   err_not_allowed: "Có từ không được phép dùng ở đây. Hãy xem quy tắc cộng đồng.",
   err_rules_outdated: "Quy tắc cộng đồng đã thay đổi. Hãy đọc lại và đồng ý.",
   err_not_member: "Bạn không thể đăng ở câu lạc bộ đó.",
-  err_not_joined: "Hãy tham gia bảng tin trước.",
+  err_not_joined: "Hãy tham gia Cộng đồng trước.",
   err_not_found: "Nội dung này không còn nữa.",
   err_rate_limited: "Bạn đã đạt giới hạn. Hãy thử lại sau.",
-  err_suspended: "Quyền dùng bảng tin của bạn đang tạm dừng.",
+  err_suspended: "Quyền dùng Cộng đồng của bạn đang tạm dừng.",
   err_self: "Đó là bạn.",
   err_generic: "Đã xảy ra lỗi. Không có gì thay đổi.",
 
   rules_title: "Quy tắc cộng đồng",
   rules_version: "Phiên bản {version}, áp dụng từ {date}",
-  rules_intro: "Các quy tắc này áp dụng cho mọi thứ bạn đăng, bình luận và viết trong hồ sơ của mình, trên mọi bảng tin câu lạc bộ.",
+  rules_intro: "Các quy tắc này áp dụng cho mọi thứ bạn đăng, bình luận và viết trong hồ sơ của mình, trong Cộng đồng.",
   rule_1_title: "Chơi đẹp",
   rule_1: "Tôn trọng người chơi khác, dù thắng hay thua. Không bắt nạt, quấy rối, đe doạ hay công kích cá nhân.",
   rule_2_title: "Không thù ghét",
   rule_2: "Không công kích ai vì chủng tộc, dân tộc, quốc tịch, tôn giáo, giới tính, xu hướng tính dục, khuyết tật, tuổi tác hay bất kỳ điều gì thuộc về con người họ.",
   rule_3_title: "Chỉ dành cho người lớn. Không bao giờ đụng đến trẻ em",
-  rule_3: "Bạn phải từ 18 tuổi trở lên mới được tham gia. Không bao giờ đăng nội dung tình dục hoá, gây nguy hiểm hay bóc lột trẻ em. Tài khoản vi phạm sẽ bị đình chỉ khỏi bảng tin ở mọi câu lạc bộ, và chúng tôi báo tài liệu xâm hại tình dục trẻ em cho cơ quan chức năng.",
+  rule_3: "Bạn phải từ 18 tuổi trở lên mới được tham gia. Không bao giờ đăng nội dung tình dục hoá, gây nguy hiểm hay bóc lột trẻ em. Tài khoản vi phạm sẽ bị đình chỉ khỏi Cộng đồng ở mọi câu lạc bộ, và chúng tôi báo tài liệu xâm hại tình dục trẻ em cho cơ quan chức năng.",
   rule_4_title: "Không nội dung tình dục",
   rule_4: "Không ảnh khoả thân, nội dung hay tin nhắn tình dục.",
   rule_5_title: "Không bạo lực hay tự làm hại",
@@ -452,14 +481,14 @@ const vi: Messages<keyof typeof en> = {
   rule_10_title: "Báo cáo và chặn",
   rule_10: "Mỗi bài viết, bình luận và hồ sơ đều có menu Thêm thao tác với Báo cáo và Chặn. Người bị báo cáo không bao giờ được biết ai đã báo cáo họ. Chặn có hiệu lực hai chiều ngay lập tức: hai bạn không còn thấy bài viết, bình luận hay hồ sơ của nhau, và họ không được báo. Bạn có thể bỏ chặn trong Cài đặt.",
   rules_times: "Báo cáo về an toàn của trẻ em, nội dung tình dục, bạo lực, tự làm hại bản thân hay thù ghét là báo cáo nghiêm trọng: chúng được chuyển tới đội kiểm duyệt của chính Luvallplay. Các báo cáo khác do quản trị viên câu lạc bộ của bạn hoặc đội kiểm duyệt của Luvallplay xử lý, và đội kiểm duyệt của Luvallplay cũng thấy mọi báo cáo vẫn chưa được xử lý sau 18 giờ. Chúng tôi cố gắng xử lý báo cáo nghiêm trọng trong vòng 12 giờ, và các báo cáo khác trong vòng 24 giờ. Vào cuối tuần và ngày lễ, việc này có thể lâu hơn.",
-  rules_enforce: "Một số từ không thể đăng được. Bài viết hay bình luận có một số từ khác sẽ bị giữ lại: chỉ bạn thấy chúng. Chỉ một báo cáo thì không gỡ được gì: người kiểm duyệt quyết định. Người kiểm duyệt có thể ẩn hoặc gỡ hẳn nội dung vi phạm, tắt bảng tin của một người ở một câu lạc bộ, hoặc đình chỉ họ khỏi bảng tin ở mọi câu lạc bộ trong 7 ngày, 30 ngày hoặc vĩnh viễn.",
+  rules_enforce: "Một số từ không thể đăng được. Bài viết hay bình luận có một số từ khác sẽ bị giữ lại: chỉ bạn thấy chúng. Chỉ một báo cáo thì không gỡ được gì: người kiểm duyệt quyết định. Người kiểm duyệt có thể ẩn hoặc gỡ hẳn nội dung vi phạm, tắt Cộng đồng của một người ở một câu lạc bộ, hoặc đình chỉ họ khỏi Cộng đồng ở mọi câu lạc bộ trong 7 ngày, 30 ngày hoặc vĩnh viễn.",
   rules_appeal: "Nếu bạn nghĩ người kiểm duyệt đã quyết định sai, hãy gửi email tới {email} trong vòng 14 ngày kể từ quyết định đó. Đội kiểm duyệt của Luvallplay sẽ xem lại, và có thể khôi phục nội dung đã bị ẩn hoặc gỡ bỏ việc đình chỉ.",
   rules_appeal_plain: "Nếu bạn nghĩ người kiểm duyệt đã quyết định sai, hãy viết cho đội an toàn của Luvallplay trong vòng 14 ngày kể từ quyết định đó. Đội kiểm duyệt của Luvallplay sẽ xem lại, và có thể khôi phục nội dung đã bị ẩn hoặc gỡ bỏ việc đình chỉ.",
-  rules_changes: "Khi quy tắc thay đổi, mọi người sẽ được hỏi đồng ý lại trước khi tiếp tục dùng bảng tin.",
+  rules_changes: "Khi quy tắc thay đổi, mọi người sẽ được hỏi đồng ý lại trước khi tiếp tục dùng Cộng đồng.",
 
   settings_blocked: "Người đã chặn",
   settings_blocked_none: "Bạn chưa chặn ai. Dùng menu trên bài viết hoặc trang để chặn.",
-  settings_blocked_open: "Mở bảng tin câu lạc bộ",
+  settings_blocked_open: "Mở Cộng đồng",
   settings_blocked_none_market: "Bạn chưa chặn ai. Để chặn ai đó, hãy mở menu trên tin rao hoặc câu hỏi của họ.",
   settings_blocked_open_market: "Mở Chợ",
   settings_market_rules: "Quy định của Chợ",
@@ -474,7 +503,7 @@ const vi: Messages<keyof typeof en> = {
   safety_email: "Gửi email tới {email}",
   safety_page: "Tiêu chuẩn an toàn trẻ em của chúng tôi",
 
-  arena_shared: "Đã chia sẻ lên bảng tin câu lạc bộ",
+  arena_shared: "Đã chia sẻ lên Cộng đồng",
 };
 
 export type SocialKey = keyof typeof en;

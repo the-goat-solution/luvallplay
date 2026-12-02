@@ -612,6 +612,16 @@ The `five-foxes-test` copy ran these migrations under their old numbers (`0028`â
 
 **Local and preview databases** that ran this migration under its earlier number, `0031_club_onboardings` (the `club-onboarding` branch before the Marketplace merge), must be recreated: their history names a `0031` this repository no longer has, and their `0031_marketplace` would be pending behind it. Drop and migrate them again (a preview's own Neon branch: delete it and let the next build make it again).
 
+### 13.4e Migration 0038 (Community across clubs, lane S): the one to apply now
+
+`0038_social_post_visibility` adds `social_posts.visibility` (`text NOT NULL DEFAULT 'club'`: a constant default, so Postgres adds it in the catalog only, no table rewrite, and every existing post reads `club`) with two checks in the same `ALTER TABLE` (`social_posts_visibility_check`: `club` or `everyone`; `social_posts_everyone_kind_check`: only text and photo posts may be `everyone`), and one function, `social_everyone_post_photo(post_id, viewer_id, report)` (SECURITY DEFINER, the app's role only: the photo of a post shared with everyone, for someone in another club, whose `player_photos` row this deployment's connection can't read under `TENANT_SCOPE=enforce`; with `report`, a block made after the post doesn't hide it, so child-safety evidence keeps the photo). No row changes. It runs in one transaction with the usual 3 s lock timeout: `social_posts` is locked for milliseconds (no rewrite; one read of a pilot-sized table for the checks). Like `0029`, it first checks its role is a superuser or has `BYPASSRLS`.
+
+**Order.** `0038` is applied now, right after `0036` (production is at `0036`, 13.4c). The legal branch's migration, first numbered `0037`, comes later as `0039` (it is renumbered on its own branch). **The code needs `0038` before it is deployed**: the feed, the posts and the data download read `social_posts.visibility` and would answer 500 on a database without it.
+
+1. GitHub, **Actions**, **Production database migration**, **Run workflow**, from the branch that has `0038`. **apply: off**, **to: 0038** (the default). The summary must list `0038_social_post_visibility` pending before and applied after on the copy, its data guard `RESULT: âœ” passed.` (against `2026-12-social-post-visibility.json`: a new column never trips it), the schema check `no drift`, and the copy deleted.
+2. If green: the restore point (13.4: `restore-0038`), then the same run with **to: 0038** and **apply: on**.
+3. Then deploy. Nothing is shared with everyone until someone chooses it in the composer; every post made before stays in its club.
+
 ### 13.5 The backup role, and restoring into a new project (W11 tasks 11.4 and 11.5)
 
 > **Status 1 Dec 2026: `backup_ro` already exists in production** (a production `check` showed it: login allowed, BYPASSRLS, read-only by default, `pg_read_all_data`, no CREATE rights, connection limit -1), but nobody has its password and `BACKUP_DATABASE_URL` is not set. Do not run `backup-role` (it refuses an existing role): use `backup-password-reset` (13.6).

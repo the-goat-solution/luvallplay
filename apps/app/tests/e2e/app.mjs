@@ -1603,7 +1603,7 @@ describe("APP · the Arena", () => {
     }
   });
 
-  test("APP34 · a whole game: accepted (the versus splash), checked in, the score entered and confirmed, then the after-game card (with \"Shared to your club feed\" for someone in the club feed)", async () => {
+  test("APP34 · a whole game: accepted (the versus splash), checked in, the score entered and confirmed, then the after-game card (with \"Shared to Community\" for someone in the club feed)", async () => {
     const mia = await signedIn(PEOPLE.member.email, { viewport: { width: 1000, height: 1000 } });
     const pete = await sessionToken(PEOPLE.player.email);
     const cora = await signedIn(PEOPLE.coach.email);
@@ -1669,7 +1669,7 @@ describe("APP · the Arena", () => {
       const after = mp.getByRole("dialog", { name: "Victory!" });
       await after.waitFor({ timeout: 15000 });
       assert.match(await after.textContent(), /\+\d+ WP/);
-      assert.equal(await after.getByRole("link", { name: "Shared to your club feed" }).getAttribute("href"), "/community");
+      assert.equal(await after.getByRole("link", { name: "Shared to Community" }).getAttribute("href"), "/community");
       // And it is: her side's match post, in the club feed (posted after the answer, so asked a few times).
       let shared = false;
       for (let i = 0; i < 20 && !shared; i++) {
@@ -2085,12 +2085,12 @@ describe("APP · Home's two areas (docs/design/home-makeover.md)", () => {
       assert.match(await area.locator(".home-area-head").textContent(), /^Three Wolves Badminton Club\b.*Your club$/, "the club's name over its area");
       assert.equal(await area.locator(".home-area-head .club-badge").count(), 1, "and its mark");
       // Inside it (a phone: one column), the club feed first, right under the status card, then the play days and the shop.
-      await area.getByRole("region", { name: "Club feed" }).waitFor();
+      await area.getByRole("region", { name: "Community" }).waitFor();
       await area.getByRole("region", { name: "Club shop" }).getByRole("link", { name: /E2E Tee/ }).waitFor();
       const order = await area.locator("section.card h2").allTextContents();
-      assert.deepEqual(order.slice(0, 3), ["Club feed", "Play calendar", "Club shop"]);
+      assert.deepEqual(order.slice(0, 3), ["Community", "Play calendar", "Club shop"]);
       // The club feed is a block, not a shortcut as well.
-      assert.equal(await page.locator(".quick-links").getByRole("link", { name: "Club feed" }).count(), 0);
+      assert.equal(await page.locator(".quick-links").getByRole("link", { name: "Community" }).count(), 0);
       // The messages are not a card on Home: a shortcut under the status card, and the icon in the top bar.
       assert.equal(await area.getByRole("region", { name: "Messages" }).count(), 0);
       // Nothing of Luvallplay's own to show (no Marketplace yet): no area, no "coming soon".
@@ -2125,7 +2125,7 @@ describe("APP · Home's two areas (docs/design/home-makeover.md)", () => {
       await page.goto(`${APP}/home`);
       await page.waitForSelector(ME_READY);
       await page.getByRole("region", { name: "Club shop" }).waitFor();
-      assert.equal(await page.getByRole("region", { name: "Club feed" }).count(), 0);
+      assert.equal(await page.getByRole("region", { name: "Community" }).count(), 0);
       assert.deepEqual(asked, []);
       assert.deepEqual(problems, []);
     } finally {
@@ -4753,8 +4753,8 @@ describe("APP · the club feed (Social)", () => {
       const problems = watch(page);
       await page.goto(`${APP}/community`);
       await page.waitForURL(`${APP}/community/join`);
-      await page.getByRole("heading", { name: "Join the club feed" }).waitFor();
-      assert.equal(await page.title(), "Club feed · Luvallplay");
+      await page.getByRole("heading", { name: "Join Community" }).waitFor();
+      assert.equal(await page.title(), "Community · Luvallplay");
       const name = page.getByLabel("Display name");
       assert.equal(await name.inputValue(), "Cora C.", "first name and last initial to start with");
       await page.getByText("Others see this name on your posts and comments. Up to 40 characters.").waitFor();
@@ -4809,7 +4809,7 @@ describe("APP · the club feed (Social)", () => {
       await agreeThere.click();
       await page.waitForURL(`${APP}/community`);
       await page.waitForSelector(FEED_READY);
-      await page.getByRole("heading", { name: "Club feed", level: 1 }).waitFor();
+      await page.getByRole("heading", { name: "Community", level: 1 }).waitFor();
       const row = (await db.query(`SELECT display_name, visibility, rules_version, adult_confirmed_at IS NOT NULL AS adult FROM social_profiles WHERE player_id = $1`, [await idOf(PEOPLE.coach.email)])).rows[0];
       assert.deepEqual(row, { display_name: "Cora on court", visibility: "club", rules_version: RULES, adult: true });
       // Joined: Join sends them to the feed; the rules page is a page of its own too.
@@ -4893,7 +4893,7 @@ describe("APP · the club feed (Social)", () => {
         const page = await context.newPage();
         const problems = watch(page);
         await page.goto(`${APP}/community/join`);
-        await page.getByRole("heading", { name: "Join the club feed" }).waitFor();
+        await page.getByRole("heading", { name: "Join Community" }).waitFor();
         if (pose.name === "duo-outer") assert.equal(await page.locator(".shell").getAttribute("data-nav"), "side");
         await shots(page, `join-${pose.name}`, page, pose.viewport);
         // At rest the bar stands just above the tab bar (or the window's bottom edge where there is none).
@@ -5040,7 +5040,7 @@ describe("APP · the club feed (Social)", () => {
       const problems = watch(page);
       await page.goto(`${APP}/community`);
       await page.waitForSelector(FEED_READY);
-      const box = page.getByLabel("Share something with your club");
+      const box = page.getByLabel("Share something");
       const post = page.getByRole("button", { name: "Post", exact: true });
       // 501 shuttlecocks are 501 characters (not 1,002 UTF-16 units): one too many, and Post waits.
       await box.fill("🏸".repeat(501));
@@ -5082,7 +5082,7 @@ describe("APP · the club feed (Social)", () => {
       await page.getByRole("status").getByRole("link", { name: "See your post" }).click();
       await page.waitForURL(`${APP}/community/posts/${id}`);
       await page.waitForSelector(FEED_READY);
-      assert.equal(await page.title(), "Club feed · Luvallplay");
+      assert.equal(await page.title(), "Community · Luvallplay");
       const single = postCard(page, words);
       await single.getByText("No comments yet. Be the first to say well played.").waitFor();
       await single.getByLabel("Add a comment").fill("Good games, all of you");
@@ -5100,7 +5100,7 @@ describe("APP · the club feed (Social)", () => {
       assert.equal(await commentRow(), "removed");
 
       // Back in the feed: delete the post.
-      await page.locator(".shell-head").getByRole("link", { name: "Back to Club feed" }).click();
+      await page.locator(".shell-head").getByRole("link", { name: "Back to Community" }).click();
       await page.waitForSelector(FEED_READY);
       await card.getByRole("button", { name: "More actions" }).click();
       assert.equal(await page.getByRole("menuitem", { name: "Report" }).count(), 0, "nobody reports their own post");
@@ -5108,7 +5108,7 @@ describe("APP · the club feed (Social)", () => {
       await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
       await card.waitFor({ state: "detached" });
       await page.getByRole("status").filter({ hasText: "Deleted." }).waitFor();
-      assert.equal(await page.evaluate(() => document.activeElement?.textContent), "Club feed", "focus goes to the page's heading, not the page");
+      assert.equal(await page.evaluate(() => document.activeElement?.textContent), "Community", "focus goes to the page's heading, not the page");
       assert.equal((await db.query(`SELECT state FROM social_posts WHERE id = $1`, [id])).rows[0]?.state ?? "gone", "removed");
       await page.reload();
       await page.waitForSelector(FEED_READY);
@@ -5168,7 +5168,7 @@ describe("APP · the club feed (Social)", () => {
       await confirm.getByRole("button", { name: "Block", exact: true }).click();
       await page.getByRole("status").filter({ hasText: "Smash Queen is blocked." }).waitFor();
       await card.waitFor({ state: "detached" });
-      await page.waitForFunction(() => document.activeElement?.tagName === "H1" && document.activeElement.textContent === "Club feed");
+      await page.waitForFunction(() => document.activeElement?.tagName === "H1" && document.activeElement.textContent === "Community");
       assert.equal(await postCard(page, older).count(), 0, "every post of hers left the feed");
       await page.reload();
       await page.waitForSelector(FEED_READY);
@@ -5298,7 +5298,7 @@ describe("APP · the club feed (Social)", () => {
       // Home places the Club feed card in "Your club" (APP67 shows it with Social on): here it isn't there at all.
       await page.locator(".home-area").first().waitFor();
       assert.equal(await page.getByTestId("feed-preview").count(), 0, "no Club feed card");
-      assert.equal(await page.getByRole("heading", { name: "Club feed" }).count(), 0, "not even its heading");
+      assert.equal(await page.getByRole("heading", { name: "Community" }).count(), 0, "not even its heading");
       assert.equal(await page.locator('a[href^="/community"]').count(), 0, "no way into the club feed on Home");
       await page.goto(`${APP}/profile`);
       await page.waitForSelector("text=Signed in as");
@@ -5354,7 +5354,7 @@ describe("APP · the club feed (Social)", () => {
       for (const p of [`/community/posts/${post.id}`, "/community/posts/2147483000", "/community/posts/abc"]) {
         await page.goto(`${APP}${p}`);
         await page.getByRole("heading", { name: "This post isn't available.", level: 1 }).waitFor();
-        await page.getByRole("link", { name: "Back to the feed" }).waitFor();
+        await page.getByRole("link", { name: "Back to Community" }).waitFor();
       }
       problems.splice(0, problems.length, ...problems.filter((p) => !/status of 404/.test(p)));
 
@@ -5403,7 +5403,7 @@ describe("APP · the club feed (Social)", () => {
       await db.query(`INSERT INTO player_suspensions (player_id, scope, reason_code) VALUES ($1, 'social', 'e2e')`, [miaId]);
       await page.getByRole("button", { name: "Refresh" }).click();
       await page.waitForSelector('[data-screen="nav_community"][data-state="suspended"]');
-      await page.getByRole("heading", { name: "Your club feed is paused" }).waitFor();
+      await page.getByRole("heading", { name: "Your Community access is paused" }).waitFor();
       const body = await page.locator('[data-state="suspended"] p').first().textContent();
       assert.doesNotMatch(body, /still report/, "it doesn't promise what the closed pages can't do");
       assert.match(body, /safety@e2e\.test/);
@@ -5484,8 +5484,8 @@ describe("APP · the club feed (Social)", () => {
 
       // Home → "Your club" → the Club feed card: not joined yet, so one sentence and Join.
       const card = page.locator(".home-area-club section.feed-preview");
-      await card.getByRole("heading", { name: "Club feed" }).waitFor();
-      await card.getByText("Share your games with your club, and see theirs.").waitFor();
+      await card.getByRole("heading", { name: "Community" }).waitFor();
+      await card.getByText("Share your games with your club, and with players in other clubs when you choose.").waitFor();
       await card.getByRole("link", { name: "Join" }).click();
       await page.waitForURL(`${APP}/community/join`);
       assert.equal(await page.getByLabel("Display name").inputValue(), "App R.");
@@ -5531,6 +5531,175 @@ describe("APP · the club feed (Social)", () => {
       await db.query(`DELETE FROM player_settings WHERE key = 'database_copy'`);
     }
     assert.equal((await db.query(`SELECT count(*)::int AS n FROM players WHERE email LIKE '%@review.example'`)).rows[0].n, 0);
+  });
+
+  // ── Community across clubs (migration 0038) ─────────────────────────────
+  /**
+   * A second club with Community on, Hanoi Smash, and Linh in it only, with a profile for her club: one post shared
+   * with everyone and one for her club. Written straight to the database (a member of another club can't be made
+   * through this club's API). Returns the two posts' words and a way to take it all away.
+   */
+  async function hanoiClub() {
+    const stamp = Date.now();
+    const club = (
+      await db.query(
+        `INSERT INTO tenants (slug, name, status, country, region, timezone, currency, languages, sports, payment_mode, incorporated, stripe_status, bank_details, theme, terms)
+         SELECT 'hanoi-smash', 'Hanoi Smash', status, 'VN', 'han', 'Asia/Ho_Chi_Minh', 'VND', languages, sports, payment_mode, incorporated, 'none', '{}'::jsonb, theme, terms FROM tenants WHERE slug = 'three-wolves'
+         ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name RETURNING id`,
+      )
+    ).rows[0].id;
+    await db.query(`INSERT INTO tenant_modules (tenant_id, module_id, enabled) VALUES ($1, 'social', TRUE), ($1, 'moderation', TRUE) ON CONFLICT (tenant_id, module_id) DO UPDATE SET enabled = TRUE`, [club]);
+    const linh = (await db.query(`INSERT INTO players (email, first_name, last_name) VALUES ('linh.hanoi@e2e.test', 'Linh', 'Hanoi') ON CONFLICT (email) DO UPDATE SET deleted_at = NULL RETURNING id`)).rows[0].id;
+    await db.query(`INSERT INTO club_members (tenant_id, user_id, role, status) VALUES ($1, $2, 'member', 'active') ON CONFLICT (tenant_id, user_id) DO UPDATE SET status = 'active'`, [club, linh]);
+    await db.query(
+      `INSERT INTO social_profiles (player_id, public_id, display_name, visibility, adult_confirmed_at, rules_version) VALUES ($1, 'HanoiLinh001', 'Linh from Hanoi', 'club', now(), '2026-12')
+       ON CONFLICT (player_id) DO UPDATE SET display_name = EXCLUDED.display_name, visibility = 'club'`,
+      [linh],
+    );
+    const shared = `Hello from Hanoi Smash, see you on court ${stamp}`;
+    const clubOnly = `Hanoi members only: Friday's courts ${stamp}`;
+    await db.query(`INSERT INTO social_posts (author_id, club_id, kind, body, visibility, created_at) VALUES ($1, $2, 'text', $3, 'everyone', clock_timestamp()), ($1, $2, 'text', $4, 'club', clock_timestamp() - interval '1 second')`, [linh, club, shared, clubOnly]);
+    const remove = async () => {
+      await db.query(`DELETE FROM social_posts WHERE author_id = $1`, [linh]);
+      await db.query(`UPDATE tenant_modules SET enabled = FALSE WHERE tenant_id = $1`, [club]);
+    };
+    return { club, linh, shared, clubOnly, remove };
+  }
+
+  test("APP86 · Community: the composer asks who can see the post (My club unless chosen, every time); Everyone is saved as such, shows a globe, and stays the author's to delete", async () => {
+    const { context, token } = await signedIn(PEOPLE.member.email);
+    try {
+      await joinAs(token, "Smash Queen");
+      const page = await context.newPage();
+      const problems = watch(page);
+      await page.goto(`${APP}/community`);
+      await page.waitForSelector(FEED_READY);
+      await page.getByRole("heading", { name: "Community", level: 1 }).waitFor();
+      const composer = page.locator("form.social-composer");
+      const who = composer.getByRole("group", { name: "Who can see" });
+      const mine = who.getByRole("button", { name: "My club" });
+      const all = who.getByRole("button", { name: "Everyone" });
+      // My club to start with, said in words: the club's members.
+      assert.equal(await mine.getAttribute("aria-pressed"), "true");
+      assert.equal(await all.getAttribute("aria-pressed"), "false");
+      await composer.getByText("Members of Three Wolves Badminton Club.").waitFor();
+
+      // Everyone: the words change, and the post goes out for everyone.
+      const words = `Open courts this Saturday, all clubs welcome ${Date.now()}`;
+      await composer.getByLabel("Share something").fill(words);
+      await all.click();
+      assert.equal(await all.getAttribute("aria-pressed"), "true");
+      await composer.getByText("Everyone on Luvallplay who has joined Community.").waitFor();
+      await shots(page, "community-composer-everyone");
+      await composer.getByRole("button", { name: "Post", exact: true }).click();
+      const card = postCard(page, words);
+      await card.waitFor();
+      const id = Number((await card.getAttribute("id")).replace("post-", ""));
+      assert.deepEqual((await db.query(`SELECT visibility, state FROM social_posts WHERE id = $1`, [id])).rows[0], { visibility: "everyone", state: "visible" });
+      await card.getByRole("img", { name: "Shared with everyone on Luvallplay" }).waitFor();
+      // The choice goes back to My club after posting: the next post is for the club unless chosen again.
+      assert.equal(await mine.getAttribute("aria-pressed"), "true");
+      const plain = `Just for us: bring a can of shuttles ${Date.now()}`;
+      await composer.getByLabel("Share something").fill(plain);
+      await composer.getByRole("button", { name: "Post", exact: true }).click();
+      const plainCard = postCard(page, plain);
+      await plainCard.waitFor();
+      const plainId = Number((await plainCard.getAttribute("id")).replace("post-", ""));
+      assert.equal((await db.query(`SELECT visibility FROM social_posts WHERE id = $1`, [plainId])).rows[0].visibility, "club");
+      assert.equal(await plainCard.getByRole("img", { name: "Shared with everyone on Luvallplay" }).count(), 0, "no globe on a post for the club");
+      // A reload starts at My club again: never remembered.
+      await page.reload();
+      await page.waitForSelector(FEED_READY);
+      assert.equal(await page.locator("form.social-composer").getByRole("group", { name: "Who can see" }).getByRole("button", { name: "My club" }).getAttribute("aria-pressed"), "true");
+
+      // Still the author's own: deleting the post shared with everyone works as for any other.
+      for (const [postId, text] of [[id, words], [plainId, plain]]) {
+        const c = postCard(page, text);
+        await c.getByRole("button", { name: "More actions" }).click();
+        await page.getByRole("menuitem", { name: "Delete" }).click();
+        await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
+        await c.waitFor({ state: "detached" });
+        assert.equal((await db.query(`SELECT state FROM social_posts WHERE id = $1`, [postId])).rows[0].state, "removed");
+      }
+      assert.deepEqual(problems, []);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("APP87 · Community: All (the default) shows another club's post shared with everyone, never its club-only one; My club hides it; the choice is kept on the device and Home's card follows it; a comment from here reaches its author", async () => {
+    const hanoi = await hanoiClub();
+    const { context, token } = await signedIn(PEOPLE.member.email);
+    try {
+      await joinAs(token, "Smash Queen");
+      const page = await context.newPage();
+      const problems = watch(page);
+      await page.goto(`${APP}/community`);
+      await page.waitForSelector(FEED_READY);
+      const filter = page.getByRole("group", { name: "Show posts from" });
+      const all = filter.getByRole("button", { name: "All" });
+      const mine = filter.getByRole("button", { name: "My club" });
+      assert.equal(await all.getAttribute("aria-pressed"), "true", "All to start with");
+
+      // All: Linh's post for everyone, with her club's name and a globe; her name without a link (her profile is for her club).
+      const card = postCard(page, hanoi.shared);
+      await card.waitFor();
+      await card.getByText("Hanoi Smash", { exact: false }).first().waitFor();
+      await card.getByRole("img", { name: "Shared with everyone on Luvallplay" }).waitFor();
+      await card.getByText("Linh from Hanoi").waitFor();
+      assert.equal(await card.getByRole("link", { name: "Linh from Hanoi" }).count(), 0, "no way to a profile that isn't there for her");
+      assert.equal(await postCard(page, hanoi.clubOnly).count(), 0, "her club's own post never crosses");
+      await card.scrollIntoViewIfNeeded();
+      await shots(page, "community-global-post", card, { width: 393, height: 852 });
+
+      // A comment and kudos from Three Wolves: Linh sees both on her post.
+      await card.getByRole("button", { name: /^Give kudos/ }).click();
+      await page.waitForFunction((sel) => document.querySelector(sel)?.getAttribute("aria-pressed") === "true", `${await card.evaluate((el) => `#${el.id}`)} .social-kudos`);
+      await card.getByRole("button", { name: "Comment", exact: true }).click();
+      await card.getByText("Comments on this post are seen by everyone on Luvallplay who has joined Community.").waitFor();
+      await card.getByLabel("Add a comment").fill("Greetings from Three Wolves");
+      await card.getByRole("button", { name: "Send" }).click();
+      await card.locator(".social-comment", { hasText: "Greetings from Three Wolves" }).waitFor();
+      const postId = Number((await card.getAttribute("id")).replace("post-", ""));
+      assert.deepEqual(
+        (await db.query(`SELECT (SELECT count(*)::int FROM social_kudos WHERE post_id = $1) AS kudos, (SELECT count(*)::int FROM social_comments WHERE post_id = $1 AND state = 'visible') AS comments`, [postId])).rows[0],
+        { kudos: 1, comments: 1 },
+      );
+
+      // My club: only Three Wolves' posts; the choice stays after a reload.
+      await mine.click();
+      assert.equal(await mine.getAttribute("aria-pressed"), "true");
+      await card.waitFor({ state: "detached" });
+      await page.evaluate(() => document.querySelector(".social-scope")?.scrollIntoView({ block: "start" }));
+      await shots(page, "community-feed-my-club");
+      await page.reload();
+      await page.waitForSelector(FEED_READY);
+      assert.equal(await page.getByRole("group", { name: "Show posts from" }).getByRole("button", { name: "My club" }).getAttribute("aria-pressed"), "true", "kept on this device");
+      assert.equal(await postCard(page, hanoi.shared).count(), 0);
+
+      // Home's Community card follows it: My club, nothing from Hanoi; All, Linh's post, named by its club.
+      await page.goto(`${APP}/home`);
+      await page.waitForSelector(ME_READY);
+      const homeCard = page.locator(".home-area-club section.feed-preview");
+      await homeCard.getByRole("heading", { name: "Community" }).waitFor();
+      await homeCard.locator(".feed-posts, p.muted").first().waitFor();
+      assert.equal(await homeCard.getByText(hanoi.shared).count(), 0, "My club: not on Home either");
+      await page.goto(`${APP}/community`);
+      await page.waitForSelector(FEED_READY);
+      await page.getByRole("group", { name: "Show posts from" }).getByRole("button", { name: "All" }).click();
+      await postCard(page, hanoi.shared).waitFor();
+      await page.evaluate(() => document.querySelector(".social-scope")?.scrollIntoView({ block: "start" }));
+      await shots(page, "community-feed-all");
+      await page.goto(`${APP}/home`);
+      await page.waitForSelector(ME_READY);
+      const entry = page.locator(".home-area-club section.feed-preview").locator(".feed-post", { hasText: hanoi.shared });
+      await entry.waitFor();
+      await entry.locator(".feed-post-club", { hasText: "Hanoi Smash" }).waitFor();
+      assert.deepEqual(problems, []);
+    } finally {
+      await context.close();
+      await hanoi.remove();
+    }
   });
 });
 
@@ -6438,7 +6607,7 @@ describe("APP · one club, the production switch", () => {
 
       await page.goto(`${APP}/home`);
       await page.waitForSelector(ME_READY);
-      await page.locator(".home-area-club section.feed-preview").getByRole("heading", { name: "Club feed" }).waitFor();
+      await page.locator(".home-area-club section.feed-preview").getByRole("heading", { name: "Community" }).waitFor();
       await page.locator(".home-area-club section.feed-preview").getByText(words).waitFor();
       const market = page.getByTestId("market-preview");
       await market.getByRole("heading", { name: "From players" }).waitFor();
@@ -6615,7 +6784,7 @@ describe("APP · achievements", () => {
       assert.equal(await box.inputValue(), "Unlocked First Blood 🏸", "the caption starts filled in");
       await share.getByRole("button", { name: /^(Share image…|Download image)$/ }).waitFor();
       await box.fill(caption);
-      await share.getByRole("button", { name: "Post to the club feed" }).click();
+      await share.getByRole("button", { name: "Post to Community" }).click();
       await share.getByRole("status").getByText(/^(Posted to your club feed\.|Sent\. A moderator looks at the picture before it shows\.)$/).waitFor({ timeout: 15000 });
       const row = (await db.query(`SELECT kind, photo_id, state FROM social_posts WHERE body = $1`, [caption])).rows[0];
       assert.equal(row?.kind, "photo");
@@ -6693,10 +6862,10 @@ describe("APP · achievements", () => {
       await share.getByRole("img", { name: /^Your rank card: / }).waitFor();
       const box = share.getByLabel("Caption");
       assert.match(await box.inputValue(), /^.+ at .+\.$/, "the caption starts as the rank and the club");
-      await share.getByText("Shown with the picture in your club's feed.").waitFor();
+      await share.getByText("Shown with the picture in Community.").waitFor();
       // Title, picture, caption, then Post, Share image (or Download), and Close: as an achievement's.
       const order = await share.evaluate((d) => [...d.querySelectorAll("h2, figure, textarea, button")].map((e) => (e.tagName === "BUTTON" ? e.textContent.trim() : e.tagName.toLowerCase())));
-      assert.deepEqual(order.map((x) => x.replace(/^(Share image…|Download image)$/, "Share image")), ["h2", "figure", "textarea", "Post to the club feed", "Share image", "Close"]);
+      assert.deepEqual(order.map((x) => x.replace(/^(Share image…|Download image)$/, "Share image")), ["h2", "figure", "textarea", "Post to Community", "Share image", "Close"]);
       await box.fill(caption);
       await shots(page, "rank-share-caption");
       // A refusal says what the server said (as the composer does), and a try after it posts the picture already up.
@@ -6706,12 +6875,12 @@ describe("APP · achievements", () => {
         if (method === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
         return route.fulfill({ status: 400, headers: { ...CORS, "content-type": "application/json" }, body: '{"error":"not_allowed"}' });
       });
-      await share.getByRole("button", { name: "Post to the club feed" }).click();
+      await share.getByRole("button", { name: "Post to Community" }).click();
       await share.getByRole("status").getByText("Some of those words aren't allowed here. Check the community rules.").waitFor({ timeout: 15000 });
       const once = stored.length;
       assert.ok(once > 0 && stored.every((p) => p.startsWith("social-photos/")), "the picture went up once, into the person's social folder");
       await page.unroute(postsUrl);
-      await share.getByRole("button", { name: "Post to the club feed" }).click();
+      await share.getByRole("button", { name: "Post to Community" }).click();
       await share.getByRole("status").getByText("Sent. A moderator looks at the picture before it shows.").waitFor({ timeout: 15000 });
       const row = (await db.query(`SELECT kind, photo_id, state FROM social_posts WHERE body = $1`, [caption])).rows[0];
       assert.equal(row?.kind, "photo", "posted with the caption the person wrote");

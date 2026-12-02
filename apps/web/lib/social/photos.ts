@@ -280,11 +280,28 @@ const ALIAS = /^[a-z_][a-z0-9_]*$/;
  * aliases from the code; anything else throws. Use it as
  *   FROM social_posts p ${postPhotoJoinSql("p", "ph")}
  * and read ph.display_url (the checked file), ph.width and ph.height.
+ *
+ * `viewerParam` ("$1", the account reading): a post shared with everyone
+ * (0038) from a club whose rows this connection can't read (another club's,
+ * under TENANT_SCOPE=enforce) gets its photo through
+ * social_everyone_post_photo, under the same conditions and the function's
+ * own floor (the post is `everyone` and `visible`, no block either way, no
+ * ban). Asked only when the club's own row isn't readable, and never for a
+ * `club` post: those cross no club.
  */
-export function postPhotoJoinSql(post: string, photo: string): string {
+export function postPhotoJoinSql(post: string, photo: string, viewerParam?: string): string {
   for (const alias of [post, photo]) if (!ALIAS.test(alias)) throw new Error(`postPhotoJoinSql: "${alias}" is not a table alias.`);
   if (post === photo) throw new Error("postPhotoJoinSql: the two aliases must differ.");
-  return `LEFT JOIN player_photos ${photo} ON ${photo}.id = ${post}.photo_id AND ${photo}.player_id = ${post}.author_id AND ${photo}.tenant_id = ${post}.club_id AND ${photo}.purpose = 'social' AND ${photo}.status = 'approved' AND ${photo}.deleted_at IS NULL`;
+  if (viewerParam !== undefined && !/^\$[1-9][0-9]*$/.test(viewerParam)) throw new Error(`postPhotoJoinSql: "${viewerParam}" is not a parameter like $1.`);
+  const checked = (t: string) => `${t}.id = ${post}.photo_id AND ${t}.player_id = ${post}.author_id AND ${t}.tenant_id = ${post}.club_id AND ${t}.purpose = 'social' AND ${t}.status = 'approved' AND ${t}.deleted_at IS NULL`;
+  if (viewerParam === undefined) return `LEFT JOIN player_photos ${photo} ON ${checked(photo)}`;
+  // The club's own row first; the function only when that isn't readable here. Both give id, display_url, width, height.
+  return `LEFT JOIN LATERAL (
+       (SELECT ppj.id, ppj.display_url, ppj.width, ppj.height FROM player_photos ppj WHERE ${checked("ppj")})
+       UNION ALL
+       (SELECT ${post}.photo_id, ppg.display_url, ppg.width, ppg.height FROM social_everyone_post_photo(${post}.id, ${viewerParam}::int, false) ppg
+        WHERE ${post}.visibility = 'everyone' AND ${post}.photo_id IS NOT NULL)
+       LIMIT 1) ${photo} ON true`;
 }
 
 /**

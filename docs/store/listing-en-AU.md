@@ -34,7 +34,7 @@ Track your matches with the Vision tracker
 • The analysis runs on your phone: your video stays with you
 • Vision is free in the app until 31 March 2027
 
-Your club's feed (for clubs that have switched it on)
+Community: your club's posts and results (for clubs that have switched it on)
 • Match results, rank-ups and short posts from players at your club, with kudos and comments
 • For adults only: you confirm you are 18 or older and agree to the community rules before you join
 • Report or block anyone from the menu on any post, comment or profile
@@ -55,7 +55,7 @@ Players aged 18 and over. Questions or a safety concern: hello@luvallplay.com an
 
 ## Release notes (version 1.0; max 500)
 ```
-Welcome to Luvallplay 1.0. Book and cancel sessions, see your membership, challenge players in the Arena, climb the leaderboard, track matches with Vision and follow your club's feed.
+Welcome to Luvallplay 1.0. Book and cancel sessions, see your membership, challenge players in the Arena, climb the leaderboard, track matches with Vision and follow your club in Community.
 ```
 
 ## Graphics (generated, not drafted by hand)

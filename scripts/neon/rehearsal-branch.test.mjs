@@ -209,6 +209,11 @@ test("plan: new clubs (0036) after the Marketplace already on production finds i
   assert.deepEqual(planMigrations(status, "0036"), [{ tag: "0036_club_onboardings", expectations: "2026-12-club-onboardings.json" }]);
 });
 
+test("plan: Community across clubs (0038) finds its own expectations file", () => {
+  const status = ["applied  0036_club_onboardings", "pending  0038_social_post_visibility"].join("\n");
+  assert.deepEqual(planMigrations(status, "0038"), [{ tag: "0038_social_post_visibility", expectations: "2026-12-social-post-visibility.json" }]);
+});
+
 test("plan: nothing pending is an empty plan; an unknown --to and a migration without expectations fail", () => {
   assert.deepEqual(planMigrations("applied  0029_club_content_reports", "0029"), []);
   assert.throws(() => planMigrations("applied  0029_club_content_reports", "0099"), /No migration 0099/);

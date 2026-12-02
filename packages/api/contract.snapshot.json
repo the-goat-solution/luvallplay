@@ -8712,6 +8712,11 @@
                   "displayName": {
                     "t": "string"
                   },
+                  "profile": {
+                    "t": "literal",
+                    "value": false,
+                    "optional": true
+                  },
                   "publicId": {
                     "t": "string"
                   }
@@ -8771,6 +8776,11 @@
                     },
                     "displayName": {
                       "t": "string"
+                    },
+                    "profile": {
+                      "t": "literal",
+                      "value": false,
+                      "optional": true
                     },
                     "publicId": {
                       "t": "string"
@@ -8865,6 +8875,14 @@
           "club": {
             "t": "string",
             "optional": true
+          },
+          "scope": {
+            "t": "enum",
+            "values": [
+              "all",
+              "club"
+            ],
+            "optional": true
           }
         }
       },
@@ -8897,6 +8915,11 @@
                     },
                     "displayName": {
                       "t": "string"
+                    },
+                    "profile": {
+                      "t": "literal",
+                      "value": false,
+                      "optional": true
                     },
                     "publicId": {
                       "t": "string"
@@ -8993,6 +9016,14 @@
                     "held",
                     "hidden"
                   ]
+                },
+                "visibility": {
+                  "t": "enum",
+                  "values": [
+                    "club",
+                    "everyone"
+                  ],
+                  "optional": true
                 }
               }
             }
@@ -9049,6 +9080,11 @@
                   },
                   "displayName": {
                     "t": "string"
+                  },
+                  "profile": {
+                    "t": "literal",
+                    "value": false,
+                    "optional": true
                   },
                   "publicId": {
                     "t": "string"
@@ -9145,6 +9181,14 @@
                   "held",
                   "hidden"
                 ]
+              },
+              "visibility": {
+                "t": "enum",
+                "values": [
+                  "club",
+                  "everyone"
+                ],
+                "optional": true
               }
             }
           }
@@ -9398,6 +9442,11 @@
                     "displayName": {
                       "t": "string"
                     },
+                    "profile": {
+                      "t": "literal",
+                      "value": false,
+                      "optional": true
+                    },
                     "publicId": {
                       "t": "string"
                     }
@@ -9493,6 +9542,14 @@
                     "held",
                     "hidden"
                   ]
+                },
+                "visibility": {
+                  "t": "enum",
+                  "values": [
+                    "club",
+                    "everyone"
+                  ],
+                  "optional": true
                 }
               }
             }
@@ -9592,6 +9649,14 @@
             "t": "number",
             "nullable": true,
             "optional": true
+          },
+          "visibility": {
+            "t": "enum",
+            "values": [
+              "club",
+              "everyone"
+            ],
+            "optional": true
           }
         }
       },
@@ -9620,6 +9685,14 @@
                   "visible",
                   "held"
                 ]
+              },
+              "visibility": {
+                "t": "enum",
+                "values": [
+                  "club",
+                  "everyone"
+                ],
+                "optional": true
               }
             }
           }

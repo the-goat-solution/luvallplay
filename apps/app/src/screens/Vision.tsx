@@ -9,6 +9,8 @@ import { sellsPasses, storeVisionAccess, VISION_TRIAL_END } from "../lib/native/
 import { usePlace } from "./me/parts.tsx";
 import { useVisionChallenge, useVisionStatus, type VisionChallenge } from "./vision/data.ts";
 import { LoadError } from "../components/LoadError.tsx";
+import { Bones } from "../components/Skeleton.tsx";
+import { useSkeleton } from "../lib/skeleton-timing.ts";
 import { Icon } from "../components/Icon.tsx";
 import { InfoTip } from "../components/InfoTip.tsx";
 import { Duo, Stage, Sticker } from "../components/Stage.tsx";
@@ -58,6 +60,7 @@ export default function VisionScreen() {
   const status = useVisionStatus();
   const challenge = useVisionChallenge(challengeId);
   const s = status.data;
+  const phase = useSkeleton(!s && !status.isError);
   const sells = sellsPasses();
   // In the store app Vision is free until the store's own date, not the web trial's; after it, an app update is asked for.
   const storeAccess = storeVisionAccess();
@@ -110,12 +113,12 @@ export default function VisionScreen() {
               )}
             </>
           ) : (
-            <div className="skeleton skeleton-short" aria-busy="true" />
+            <Bones spec="B112" />
           )}
         </section>
       )}
-      {!s ? (
-        status.isError ? <LoadError onRetry={() => void status.refetch()} /> : <div className="skeleton skeleton-tall" role="status" aria-busy="true"><span className="visually-hidden">{t("loading")}</span></div>
+      {!s || phase === 1 ? (
+        !s && status.isError ? <LoadError onRetry={() => void status.refetch()} /> : <Bones page="vision" />
       ) : (
         <>
           {updating && <p className="notice" role="status" data-testid="vision-updating">{t("vision_updating")}</p>}

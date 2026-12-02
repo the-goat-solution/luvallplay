@@ -3,7 +3,7 @@
 // Directions and Add to calendar), where the person stands, the spots left
 // and a casual spot's price, and the day's actions as buttons (Book, Can't
 // make it or its undo). Everything is what the club's Me already says
-// (screens/me/calendar-data.ts); nothing more about other people is shown.
+// (screens/me/calendar-rows.ts); nothing more about other people is shown.
 // A day that isn't on the calendar (gone, or a made-up address) says so.
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearch } from "@tanstack/react-router";
@@ -12,9 +12,12 @@ import { ClubScopeProvider, useCurrentClub, useT } from "../hooks.tsx";
 import { ClubTag } from "../components/ClubTag.tsx";
 import { Icon } from "../components/Icon.tsx";
 import { LoadError } from "../components/LoadError.tsx";
+import { Bones } from "../components/Skeleton.tsx";
+import { useSkeleton } from "../lib/skeleton-timing.ts";
 import { dayTile, money, timeRange } from "../lib/format.ts";
 import { dayStatus, longDay } from "./me/calendar.ts";
-import { useCalendarRows, type CalendarRow } from "./me/calendar-data.ts";
+import type { CalendarRow } from "./me/calendar-data.ts";
+import { useCalendarRows } from "./me/calendar-rows.ts";
 import { useAbsence } from "./me/data.ts";
 import { CalendarChoice, MapChoice } from "./me/DaySheets.tsx";
 import { useBooking } from "./me/DayActions.tsx";
@@ -145,18 +148,19 @@ export default function DayScreen() {
   }, [search.club, known]);
   const row = cal.rows.find((r) => r.day.date === date && (!slug || r.club?.slug === slug)) ?? null;
   const state = row ? "ready" : !cal.settled ? "loading" : cal.failed ? "error" : "missing";
+  const phase = useSkeleton(state === "loading");
   return (
     <div className="screen" data-screen="day" data-state={state}>
       <h1 className="page-title">{t("day_title")}</h1>
-      {row?.club ? (
+      {state === "error" ? (
+        <LoadError onRetry={cal.retry} />
+      ) : row?.club && phase !== 1 ? (
         <ClubScopeProvider club={row.club}>
           <DroppedNotices />
           <DayDetail row={row} />
         </ClubScopeProvider>
-      ) : state === "loading" ? (
-        <div className="card skeleton skeleton-tall" aria-busy="true" />
-      ) : state === "error" ? (
-        <LoadError onRetry={cal.retry} />
+      ) : state === "loading" || phase === 1 ? (
+        <Bones page="day" />
       ) : (
         <div className="card stack">
           <p>{t("day_missing")}</p>

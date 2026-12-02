@@ -10,6 +10,7 @@ import { CardPayment } from "../../components/CardPayment.tsx";
 import { Dialog } from "../../components/Dialog.tsx";
 import { useShop, useShopActions, type Order, type Product } from "./data.ts";
 import { LoadError } from "../../components/LoadError.tsx";
+import { Bones } from "../../components/Skeleton.tsx";
 import { InfoTip } from "../../components/InfoTip.tsx";
 import { ProductPhotos } from "./ProductPhotos.tsx";
 
@@ -184,7 +185,9 @@ export function ShopSection({ head = true }: { head?: boolean } = {}) {
   const shop = useShop();
   const s = shop.data;
   if (config?.modules.includes("shop") && !s && shop.isError) return <LoadError compact onRetry={() => void shop.refetch()} />;
-  if (!config?.modules.includes("shop") || !s) return null;
+  if (!config?.modules.includes("shop")) return null;
+  // Its products' blocks while they load (one club's section on /shop; with several, each its own).
+  if (!s) return head ? <Bones spec="{stack {stack-tight B26.sk-pill H} C535}" /> : <Bones page="shop" />;
   // Nothing to sell yet: say so, rather than a title over a blank page.
   if (s.products.length === 0 && s.orders.length === 0) return <p className="muted" role="status">{t("shop_empty")}</p>;
   return (

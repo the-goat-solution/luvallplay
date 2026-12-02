@@ -1,0 +1,43 @@
+/* Loading skeletons (components/Skeleton.tsx, docs/design/loading-states.md). The blocks themselves are
+   .skeleton (app.css: a shade of the ink with a light passing over it, still with reduced motion).
+   Loaded with the skeleton's own chunk, not with the first screen. */
+
+/* Unseen for the first moment (a quick load shows nothing), with its room kept; then it fades in. The page's status
+   (Skeleton.tsx) stays outside, never hidden. */
+.sk-part[data-wait] > * { visibility: hidden; }
+.sk-part { display: contents; }
+@media (prefers-reduced-motion: no-preference) {
+  .sk-part:not([data-wait]) > * { animation: sk-in 0.2s ease-out; }
+  /* The page's own boxes don't slide in as its content does. */
+  .sk :is(.home-lead, .home-area, .home-lead > *, .home-area > *) { animation: none; }
+}
+@keyframes sk-in { from { opacity: 0; } }
+
+/* A line of text: as tall as the line it stands in for, the block drawn a little less, centred in it (clipped, not
+   margins: they would collapse between lines). Without the lh unit (iOS 15): 1.2em, about a line. */
+.sk-line { display: block; height: 1.2em; height: 1lh; clip-path: inset(0.225em 0 round var(--radius-xs)); clip-path: inset(calc((1lh - 0.75em) / 2) 0 round var(--radius-xs)); max-width: 100%; }
+.sk-dot { flex: none; border-radius: 50%; }
+.sk-card { gap: 0.625rem; overflow: hidden; }
+.sk-mt { margin-top: 0.5rem; }
+.sk-pill { width: 9rem; border-radius: var(--radius-pill) !important; }
+.sk-btn { width: 9rem; }
+/* A heading with its buttons beside it. */
+.sk-split { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 2.75rem; }
+.sk-split > h1 { flex: 1; }
+.sk-bubble { width: 75%; border-radius: var(--radius-lg) !important; }
+.sk-hero .sk-chips { justify-content: center; margin-top: 0.25rem; }
+.sk-part .skeleton:not(.sk-line, .sk-dot) { border-radius: var(--radius-md); }
+.sk-rows { display: flex; flex-direction: column; gap: 0.75rem; }
+.sk-row { display: flex; align-items: center; gap: 0.75rem; min-height: 3.25rem; }
+.sk-row > div { flex: 1; min-width: 0; }
+.sk-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.sk-chips > * { height: 2.75rem; border-radius: var(--radius-pill) !important; }
+.sk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(9.5rem, 100%), 1fr)); gap: 0.75rem; }
+.sk-grid > * { aspect-ratio: 0.78; }
+.sk-hero { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.625rem; text-align: center; }
+.sk-hero > * { margin-inline: auto; }
+.sk-hero h1 { width: 100%; }
+.sk-hero .sk-line { margin-inline: auto; }
+.sk-hero-card { border-radius: var(--radius-lg) !important; }
+.sk-stat { border-radius: var(--radius-md); }
+.sk .home-area-head { min-height: 1.5rem; }

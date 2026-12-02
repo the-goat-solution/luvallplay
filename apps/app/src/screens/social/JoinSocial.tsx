@@ -9,15 +9,15 @@ import { Dialog } from "../../components/Dialog.tsx";
 import { useSession } from "../../hooks.tsx";
 import { RulesText } from "./CommunityRules.tsx";
 import { codeOf, useSocialActions, useSocialMe } from "./data.ts";
-import { SocialGate, SocialSkeleton, Suspended } from "./Gate.tsx";
+import { PageSkeleton } from "../../components/Skeleton.tsx";
+import { SocialGate, Suspended } from "./Gate.tsx";
 import { defaultDisplayName, errorKey, textLength, type SocialMe } from "./logic.ts";
 import { useSocialT } from "./words.ts";
 
 export default function JoinSocialScreen() {
-  const { t } = useSocialT();
   const state = useSocialMe().state;
   return (
-    <SocialGate need="access" skeleton={<SocialSkeleton title={t("join_title")} cards={1} />}>
+    <SocialGate need="access" skeleton={<PageSkeleton />}>
       {(me) => (state === "on" ? <Navigate to="/community" replace /> : state === "suspended" ? <Suspended me={me} /> : <Join me={me} />)}
     </SocialGate>
   );

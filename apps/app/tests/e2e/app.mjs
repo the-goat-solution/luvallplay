@@ -6216,6 +6216,8 @@ describe("APP · one club, the production switch", () => {
       assert.deepEqual(problems.filter((p) => !/Failed to load resource/i.test(p) && !/^Loading the (font|image) 'http:\/\/localhost:310[12]\/[^']+' violates the following Content Security Policy/.test(p)), []);
     } finally {
       for (const s of servers) s.stop();
+      // The Arena poll can still be on its way through the forwarding stub: let it go quietly.
+      await mia.context.unrouteAll({ behavior: "ignoreErrors" });
       await mia.context.close();
       await db.query(`DELETE FROM social_posts WHERE body = $1`, [words]);
       const gone = (await db.query(`SELECT id FROM market_listings WHERE title = $1`, [title])).rows.map((r) => r.id);
@@ -6302,6 +6304,8 @@ describe("APP · achievements", () => {
       await earned.waitFor({ state: "detached" });
       assert.deepEqual(problems, []);
     } finally {
+      // The Arena poll can still be on its way through a stub: let it go quietly.
+      await context.unrouteAll({ behavior: "ignoreErrors" });
       await context.close();
     }
   });
@@ -6374,6 +6378,8 @@ describe("APP · achievements", () => {
     } finally {
       await db.query(`DELETE FROM social_posts WHERE body = $1`, [caption]);
       if (registered) await db.query(`DELETE FROM player_photos WHERE id = $1`, [registered]);
+      // The Arena poll can still be on its way through a stub: let it go quietly.
+      await context.unrouteAll({ behavior: "ignoreErrors" });
       await context.close();
     }
   });
@@ -6417,6 +6423,8 @@ describe("APP · achievements", () => {
       assert.deepEqual(problems, []);
     } finally {
       await db.query(`UPDATE tenant_modules SET enabled = TRUE WHERE tenant_id = 1 AND module_id = 'social'`);
+      // The Arena poll can still be on its way through a stub: let it go quietly.
+      await context.unrouteAll({ behavior: "ignoreErrors" });
       await context.close();
     }
   });
@@ -6458,8 +6466,231 @@ describe("APP · achievements", () => {
           await writeFile(`${SHOTS}/achievement-card.jpg`, await (await import("node:fs/promises")).readFile(await download.path()));
         }
       } finally {
+        // The Arena poll can still be on its way through a stub: let it go quietly.
+        await context.unrouteAll({ behavior: "ignoreErrors" });
         await context.close();
       }
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Loading skeletons (docs/design/loading-states.md) and going back to Home
+// ---------------------------------------------------------------------------
+
+describe("APP · loading skeletons and going back to Home", () => {
+  const IPHONE = { width: 393, height: 852 };
+  /** Holds `url`'s answers (not its preflight) until the returned function is called. */
+  async function holdBack(context, url) {
+    let release;
+    const gate = new Promise((done) => (release = done));
+    await context.route(url, async (route) => {
+      if (route.request().method() !== "OPTIONS") await gate;
+      return route.fallback();
+    });
+    return release;
+  }
+  /** The tops of a Player screen's blocks (skeleton or page): its heading and the first column's first two (the third's place
+   *  depends on how many achievements the person has: no skeleton can know). */
+  const playerTops = (page) =>
+    page.evaluate(() => {
+      const main = document.querySelector(".shell-main");
+      const top = (el) => Math.round(el.getBoundingClientRect().top - main.getBoundingClientRect().top);
+      const screen = document.querySelector('[data-screen="nav_player"]');
+      return [screen.querySelector("h1"), ...[...screen.querySelectorAll(".me-grid > .stack:first-child > *")].slice(0, 2)].map(top);
+    });
+
+  test("APP81 · a slow page shows its own skeleton after a moment (the page's blocks where its will be, said once), then the page takes its place; with reduced motion the blocks are still", async () => {
+    for (const reducedMotion of ["no-preference", "reduce"]) {
+      const { context } = await signedIn(PEOPLE.member.email, { viewport: IPHONE, reducedMotion });
+      const page = await context.newPage();
+      const problems = watch(page);
+      try {
+        // Home first (the shell is up and has fetched the skeletons' chunk), the Player tab's code fetched as a finger
+        // or pointer comes to it, then the tab, its stats held back.
+        await page.goto(`${APP}/home`);
+        await page.waitForSelector(ME_READY);
+        await page.locator(".shell-nav").getByRole("link", { name: "Player" }).hover();
+        await page.waitForLoadState("networkidle");
+        const release = await holdBack(context, `${api}/clubs/three-wolves/me/stats`);
+        await page.locator(".shell-nav").getByRole("link", { name: "Player" }).click();
+        const skeleton = page.locator('[data-screen="nav_player"][data-state="loading"]');
+        await skeleton.waitFor({ state: "attached" });
+        // Its first moment: the room kept, nothing seen, nothing said (a quick answer would show nothing at all).
+        const blocks = skeleton.locator(".sk-part");
+        assert.equal(await blocks.getAttribute("data-wait"), "");
+        assert.equal(await skeleton.locator("[role=status]").textContent(), "");
+        await page.waitForFunction(() => !document.querySelector(".sk .sk-part[data-wait]"));
+        assert.equal(await blocks.getAttribute("aria-busy"), "true");
+        assert.equal(await skeleton.locator("[role=status]").textContent(), "Loading…", "one polite announcement");
+        assert.equal(await blocks.getAttribute("aria-hidden"), "true", "the blocks aren't read out");
+        assert.equal(await skeleton.locator("[role=status]").evaluate((el) => el.closest("[aria-hidden], [aria-busy]")), null, "the status is outside the hidden, busy blocks");
+        const moving = await page.evaluate(() => [...document.querySelectorAll(".sk .skeleton")].filter((b) => getComputedStyle(b, "::after").animationName !== "none").length);
+        if (reducedMotion === "reduce") assert.equal(moving, 0, "still blocks with reduced motion");
+        else assert.ok(moving > 0, "a light passes over the blocks");
+        const skeletonTops = await playerTops(page);
+        release();
+        await page.waitForSelector('[data-screen="nav_player"][data-state="ready"]');
+        const pageTops = await playerTops(page);
+        console.log(`APP81 (${reducedMotion}) Player block tops: skeleton ${skeletonTops.join(", ")} / page ${pageTops.join(", ")}`);
+        assert.equal(pageTops.length, skeletonTops.length);
+        pageTops.forEach((y, i) => assert.ok(Math.abs(y - skeletonTops[i]) <= 4, `block ${i}: skeleton at ${skeletonTops[i]}, page at ${y}`));
+        assert.deepEqual(problems, []);
+      } finally {
+        await context.close();
+      }
+    }
+  });
+
+  test("APP82 · a quick answer shows no skeleton at all: the page simply appears (the skeleton waits unseen, then goes)", async () => {
+    const { context } = await signedIn(PEOPLE.member.email, { viewport: IPHONE });
+    const page = await context.newPage();
+    try {
+      await page.goto(`${APP}/home`);
+      await page.waitForSelector(ME_READY);
+      // Every frame: was a skeleton (a page's, or a part's) ever visible?
+      await page.evaluate(() => {
+        window.__seen = 0;
+        const look = () => {
+          if (document.querySelector(".sk-part:not([data-wait])")) window.__seen++;
+          requestAnimationFrame(look);
+        };
+        requestAnimationFrame(look);
+      });
+      await context.route(`${api}/clubs/three-wolves/me/stats`, async (route) => {
+        if (route.request().method() !== "OPTIONS") await new Promise((done) => setTimeout(done, 120));
+        return route.fallback();
+      });
+      await page.locator(".shell-nav").getByRole("link", { name: "Player" }).click();
+      await page.waitForSelector('[data-screen="nav_player"][data-state="ready"]');
+      await page.waitForTimeout(300);
+      assert.equal(await page.evaluate(() => window.__seen), 0, "no frame with a skeleton");
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("APP83 · back to Home from a page of its own (Messages, the shop): where it was left, still, from the first frame (a slow phone)", async () => {
+    const { context } = await signedIn(PEOPLE.member.email, { viewport: IPHONE, hasTouch: true, isMobile: true });
+    const page = await context.newPage();
+    const cdp = await context.newCDPSession(page);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+    try {
+      await page.goto(`${APP}/home`);
+      await page.waitForSelector(ME_READY);
+      await page.waitForLoadState("networkidle");
+      await page.waitForTimeout(1200);
+      for (const [via, to] of [[".top-actions a[href='/inbox']", "/inbox"], [".quick-links a[href='/shop']", "/shop"]]) {
+        await page.evaluate(() => (document.querySelector(".shell-main").scrollTop = 600));
+        await page.waitForTimeout(300);
+        const left = await page.evaluate(() => ({ scroll: document.querySelector(".shell-main").scrollTop, blocks: [...document.querySelectorAll(".home-lead > *, .home-area > *")].map((b) => Math.round(b.getBoundingClientRect().top)) }));
+        // A tap where it is (a locator's click would scroll to it first).
+        await page.evaluate((sel) => document.querySelector(sel).click(), via);
+        await page.waitForURL(`**${to}`);
+        await page.waitForTimeout(600);
+        // Back with the top bar's Back; every frame for a second is recorded.
+        await page.evaluate(() => {
+          window.__frames = [];
+          const t0 = performance.now();
+          const rec = () => {
+            const main = document.querySelector(".shell-main");
+            if (location.pathname === "/home" && document.querySelector(".home-lead")) {
+              window.__frames.push({
+                scroll: main.scrollTop,
+                blocks: [...document.querySelectorAll(".home-lead > *, .home-area > *")].map((b) => Math.round(b.getBoundingClientRect().top)),
+                moving: [...document.querySelectorAll(".home-lead > *, .home-area, .home-area > *")].some((b) => b.getAnimations().some((a) => a.playState === "running")),
+              });
+            }
+            if (performance.now() - t0 < 1000) requestAnimationFrame(rec);
+          };
+          requestAnimationFrame(rec);
+          document.querySelector(".head-back").click();
+        });
+        await page.waitForTimeout(1500);
+        const frames = await page.evaluate(() => window.__frames);
+        assert.ok(frames.length > 5, `Home's frames after Back from ${to}: ${frames.length}`);
+        console.log(`APP83 via ${to}: left at ${left.scroll} px, back at ${frames[0].scroll} px; first frame's blocks ${frames[0].blocks.join(",")} (left ${left.blocks.join(",")})`);
+        for (const [i, f] of frames.entries()) {
+          assert.equal(f.scroll, left.scroll, `frame ${i}: scrolled to ${f.scroll}, left at ${left.scroll}`);
+          assert.deepEqual(f.blocks, left.blocks, `frame ${i}: Home's blocks where they were left`);
+          assert.equal(f.moving, false, `frame ${i}: nothing slides in on a return`);
+        }
+      }
+    } finally {
+      await context.close();
+    }
+  });
+});
+
+describe("APP · loading: a page without a skeleton, and a club switch", () => {
+  test("APP84 · the tracker's code on its way: Vision stays on screen until the tracker is there (never a blank page)", async () => {
+    const { context } = await signedIn(PEOPLE.member.email, { viewport: { width: 393, height: 852 } });
+    const page = await context.newPage();
+    try {
+      await page.goto(`${APP}/vision`);
+      await page.waitForSelector('[data-screen="nav_vision"][data-state="ready"]');
+      // The tracker's chunk held back 1.5 s (a pointer resting on the link would fetch it early: the tap is a plain click).
+      await context.route(/\/assets\/VisionTrack-[^/]*\.js$/, async (route) => {
+        await new Promise((done) => setTimeout(done, 1500));
+        return route.fallback();
+      });
+      await page.evaluate(() => {
+        window.__frames = [];
+        const t0 = performance.now();
+        const rec = () => {
+          const vision = document.querySelector('[data-screen="nav_vision"]');
+          const tracker = document.querySelector('[data-screen="vision_track"]');
+          window.__frames.push({ t: Math.round(performance.now() - t0), vision: !!vision?.checkVisibility(), tracker: !!tracker });
+          if (!tracker && performance.now() - t0 < 6000) requestAnimationFrame(rec);
+        };
+        requestAnimationFrame(rec);
+        document.querySelector('.shell-main a[href^="/vision/track"]').click();
+      });
+      await page.waitForSelector('[data-screen="vision_track"]', { state: "attached", timeout: 15000 });
+      const frames = await page.evaluate(() => window.__frames);
+      const blank = frames.filter((f) => !f.vision && !f.tracker);
+      console.log(`APP84: ${frames.length} frames until the tracker (${frames.at(-1).t} ms), ${blank.length} without Vision or the tracker`);
+      assert.ok(frames.at(-1).t >= 1000, "the chunk was held back");
+      assert.deepEqual(blank, [], "Vision stays up while the tracker's code comes");
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("APP85 · switching to a club whose screens aren't saved on this device: the page's skeleton in place, never the app's mark over the page", async () => {
+    const { context } = await signedIn(PEOPLE.member.email, { viewport: { width: 393, height: 852 } });
+    await withSecondClub(context);
+    const page = await context.newPage();
+    const problems = watch(page);
+    try {
+      await page.goto(`${APP}/player`);
+      await page.waitForSelector('[data-screen="nav_player"][data-state="ready"]');
+      let release;
+      const gate = new Promise((done) => (release = done));
+      await context.route(`${api}/clubs/harbour-smash/me/stats`, async (route) => {
+        if (route.request().method() !== "OPTIONS") await gate;
+        return route.fallback();
+      });
+      await page.evaluate(() => {
+        window.__marks = 0;
+        window.__skeleton = 0;
+        const look = () => {
+          if (document.querySelector(".shell-main .splash")) window.__marks++;
+          if (document.querySelector('.sk[data-screen="nav_player"] .sk-part:not([data-wait])')) window.__skeleton++;
+          requestAnimationFrame(look);
+        };
+        requestAnimationFrame(look);
+      });
+      await page.getByRole("button", { name: /Three Wolves Badminton Club, Switch club/ }).click();
+      await page.getByRole("button", { name: "Harbour Smash" }).click();
+      await page.waitForFunction(() => window.__skeleton > 0, null, { timeout: 5000 });
+      release();
+      await page.waitForSelector('[data-screen="nav_player"][data-state="ready"]');
+      assert.equal(await page.locator(".shell-head .club-name").textContent(), "Harbour Smash");
+      assert.equal(await page.evaluate(() => window.__marks), 0, "no frame with the app's mark in the page");
+      assert.deepEqual(problems, []);
+    } finally {
+      await context.close();
     }
   });
 });

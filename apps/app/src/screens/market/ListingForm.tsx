@@ -18,7 +18,8 @@ import { storage } from "../../app.ts";
 import { Icon } from "../../components/Icon.tsx";
 import { useSession } from "../../hooks.tsx";
 import { codeOf, useListingPhotoUpload, useMarketActions } from "./data.ts";
-import { MarketGate, MarketSkeleton } from "./Gate.tsx";
+import { PageSkeleton } from "../../components/Skeleton.tsx";
+import { MarketGate } from "./Gate.tsx";
 import { draftFromListing, draftIsEmpty, draftKey, editPatch, EMPTY_DRAFT, errorKey, movePhoto, readDraft, safePhoto, sportName, textLength, usablePhotoIds, type Draft, type FormPhoto, type Listing, type MarketMe } from "./logic.ts";
 import { useMarketT } from "./words.ts";
 
@@ -26,9 +27,8 @@ import { useMarketT } from "./words.ts";
 export const UPLOAD_LIMIT_MS = 90_000;
 
 export default function ListingFormScreen() {
-  const { t } = useMarketT();
   return (
-    <MarketGate need="joined" skeleton={<MarketSkeleton title={t("form_title")} kind="card" />}>
+    <MarketGate need="joined" skeleton={<PageSkeleton />}>
       {(me) => <ListingForm me={me} />}
     </MarketGate>
   );

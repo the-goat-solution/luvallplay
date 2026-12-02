@@ -7,16 +7,16 @@ import { Link, useParams } from "@tanstack/react-router";
 import { Icon } from "../../components/Icon.tsx";
 import { LoadError } from "../../components/LoadError.tsx";
 import { useListing } from "./data.ts";
-import { MarketGate, MarketSkeleton, Missing } from "./Gate.tsx";
+import { PageSkeleton } from "../../components/Skeleton.tsx";
+import { MarketGate, Missing } from "./Gate.tsx";
 import { ListingForm } from "./ListingForm.tsx";
 import type { MarketMe } from "./logic.ts";
 import { useMarketT } from "./words.ts";
 
 export default function EditListingScreen() {
-  const { t } = useMarketT();
   const { id = "" } = useParams({ strict: false }) as { id?: string };
   return (
-    <MarketGate need="joined" skeleton={<MarketSkeleton title={t("form_edit_title")} kind="card" />}>
+    <MarketGate need="joined" skeleton={<PageSkeleton />}>
       {(me) => <Edit key={id} id={id} me={me} />}
     </MarketGate>
   );
@@ -34,7 +34,7 @@ function Edit({ id, me }: { id: string; me: MarketMe }) {
         <LoadError onRetry={() => void listing.refetch()} />
       </section>
     ) : (
-      <MarketSkeleton title={t("form_edit_title")} kind="card" />
+      <PageSkeleton />
     );
   }
   const l = listing.data;

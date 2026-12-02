@@ -9,7 +9,7 @@ import { appleTouch } from "../src/lib/pull.ts";
 
 describe("back", () => {
   test("every screen outside the tabs has a way back, and it leads somewhere that has none further than Home", () => {
-    const screens = ["/community", "/community/join", "/community/rules", "/community/people/abc", "/community/posts/12", "/shop", "/inbox", "/inbox/new", "/inbox/7", "/profile", "/membership", "/family", "/welcome", "/vision/track", "/vision/label"];
+    const screens = ["/community", "/community/join", "/community/rules", "/community/people/abc", "/community/posts/12", "/shop", "/calendar", "/day/2026-12-04", "/inbox", "/inbox/new", "/inbox/7", "/profile", "/membership", "/family", "/welcome", "/vision/track", "/vision/label"];
     for (const p of screens) {
       const b = backTarget(p);
       assert.ok(b, p);
@@ -67,8 +67,8 @@ describe("scrolling", () => {
 
 describe("the pages the top buttons open", () => {
   test("Messages, My profile and Settings are pages of their own; tabs, Home and the rest are not", () => {
-    for (const p of ["/inbox", "/inbox/4", "/inbox/new", "/profile", "/settings", "/membership", "/family", "/shop"]) assert.equal(isFocusPath(p), true, p);
-    for (const p of ["/home", "/player", "/arena", "/community", "/community/rules", "/vision/track", "/profiles", "/inboxes", "/shopping"]) assert.equal(isFocusPath(p), false, p);
+    for (const p of ["/inbox", "/inbox/4", "/inbox/new", "/profile", "/settings", "/membership", "/family", "/shop", "/calendar", "/day/2026-12-04"]) assert.equal(isFocusPath(p), true, p);
+    for (const p of ["/home", "/player", "/arena", "/community", "/community/rules", "/vision/track", "/profiles", "/inboxes", "/shopping", "/day", "/day/1/2", "/calendars"]) assert.equal(isFocusPath(p), false, p);
   });
 });
 

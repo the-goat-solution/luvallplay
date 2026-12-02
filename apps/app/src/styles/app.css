@@ -811,36 +811,9 @@ a.button { display: inline-flex; align-items: center; justify-content: center; g
 .plan-name { font-weight: 700; display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; }
 .plan-price { font-family: var(--font-display); font-size: var(--title-md); font-weight: 700; color: var(--heading); }
 
-.month { color: var(--heading); font-family: var(--font-text); font-size: var(--text-xs); font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; margin-top: 0.25rem; }
-.days { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
-.day {
-  display: flex; align-items: center; gap: 0.75rem;
-  min-height: 4rem; padding: 0.5rem 0.625rem; border-radius: var(--radius-md); background: var(--surface-sunken);
-}
-.day-tile {
-  flex: none; width: 3.125rem; padding: 0.375rem 0; border-radius: var(--radius-sm);
-  display: flex; flex-direction: column; align-items: center;
-  background: var(--surface-raised); color: var(--heading);
-}
-.day-yours .day-tile { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
-.day-weekday { font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
-.day-number { font-family: var(--font-display); font-size: 1.375rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.day-text strong { font-size: var(--text-md); }
-.day-detail { font-size: var(--text-sm); color: var(--ink-muted); }
-.day-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.day-action { flex: none; max-width: 50%; text-align: right; }
-.day-action .button:not(.button-primary) { background: transparent; border-color: transparent; padding-inline: 0.75rem; }
-.day-action .button:not(.button-primary):hover { background: var(--surface-raised); }
-/* A narrow list (any phone, once the card's padding is taken off): the action goes under the text, in line with it,
-   rather than squeezing the text to a few words beside it. A container query on the list itself: a screen's width says
-   nothing about the width a card's rows get (a card's padding, the side bar's column, a half of a foldable). */
-.days { container-type: inline-size; container-name: days; }
-@container days (max-width: 26rem) {
-  .day { flex-wrap: wrap; row-gap: 0.375rem; padding-block: 0.625rem; }
-  .day-action { flex-basis: 100%; max-width: none; text-align: left; padding-left: 3.875rem; }
-  /* The quiet action ("Can't make it") is a button under the text here, not words beside it. */
-  .day-action .button:not(.button-primary) { background: var(--surface-raised); border-color: var(--line); padding-inline: 0.875rem; }
-}
+/* Home keeps the Club feed card's place while its code and posts arrive (screens/social/LazyFeedPreview.tsx). */
+.feed-skeleton { min-height: 20rem; }
+.feed-skeleton[data-rows="3"] { min-height: 25rem; }
 
 .threads { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.25rem; }
 .thread-link {
@@ -1232,7 +1205,6 @@ progress { width: 100%; height: 0.5rem; accent-color: var(--primary); }
 .hero .club-tag { color: var(--on-primary-strong); }
 .hero .club-badge { box-shadow: 0 0 0 2px color-mix(in oklab, var(--on-primary-strong) 30%, transparent); }
 .hero-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
-.day-text .club-tag { margin: 0.0625rem 0; }
 .thread-link .club-tag { margin-bottom: 0.125rem; }
 
 /* Home's filter: all clubs, or one. One row that scrolls sideways on a phone. */
@@ -1294,8 +1266,6 @@ progress { width: 100%; height: 0.5rem; accent-color: var(--primary); }
 .stat-feature .stat-icon .icon { color: var(--accent); }
 .back { gap: 0.125rem; margin-left: -0.375rem; text-decoration: none; }
 .back:hover { text-decoration: underline; text-underline-offset: 0.2em; }
-.day-text .icon-line .icon { color: var(--success); }
-.day-yours .day-text .icon-line .icon { color: var(--success); }
 
 /* ── The top bar's right side: the bell and the person's picture ─────── */
 .top-actions { display: flex; align-items: center; gap: 0.25rem; flex: none; margin-left: auto; }
@@ -1648,7 +1618,6 @@ a.strip-orders > .icon { color: var(--ink-muted); flex: none; }
   /* The tab you chose, and a count that has just arrived, pop. */
   .tab[aria-current="page"] svg { animation: pop 0.42s cubic-bezier(0.3, 1.6, 0.5, 1); }
   .badge { animation: pop 0.38s cubic-bezier(0.3, 1.6, 0.5, 1) backwards; }
-  .day-text .icon-line .icon { animation: pop 0.4s cubic-bezier(0.3, 1.6, 0.5, 1) backwards; }
   /* The shuttle waits on the card with no day: a slow bob. */
   .next-tile-empty .icon { animation: bob 2.6s ease-in-out infinite; }
   /* A court drifts in behind the status card. */
@@ -1656,8 +1625,8 @@ a.strip-orders > .icon { color: var(--ink-muted); flex: none; }
   /* Refreshing: the ring turns. */
   .shell[data-pull="refreshing"] .ptr-ring { animation: ptr-spin 0.85s linear infinite; }
   /* Cards, rows and choices answer a press. */
-  .card.website-link:active, .day:active { scale: 0.985; }
-  .day, .card.website-link { transition: scale 0.12s ease, background var(--ease), box-shadow var(--ease), translate var(--ease); }
+  .card.website-link:active, .cal-row-link:active, .feed-post:active { scale: 0.985; }
+  .cal-row-link, .feed-post, .card.website-link { transition: scale 0.12s ease, background var(--ease), box-shadow var(--ease), translate var(--ease); }
 }
 @keyframes block-in { from { translate: 0 0.875rem; } }
 @keyframes pop { from { scale: 0.5; } 60% { scale: 1.18; } }

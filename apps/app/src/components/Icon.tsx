@@ -61,6 +61,8 @@ const ICONS = {
   bolt: ["M13 3 5 13.5h6L10 21l8-10.5h-6Z"],
   // Three dots in a row (a menu of more actions).
   more: ["c 5.5 12 1", "c 12 12 1", "c 18.5 12 1"],
+  // The same, stacked (a row's menu: a play day's actions).
+  moreVertical: ["c 12 5.5 1", "c 12 12 1", "c 12 18.5 1"],
   // Kudos on a post (the club feed).
   heart: ["M12 20.5S4 15.6 4 9.6A4.4 4.4 0 0 1 12 7a4.4 4.4 0 0 1 8 2.6c0 6-8 10.9-8 10.9Z"],
   // A speech bubble with two lines of text (messages: the top bar's link to the inbox).

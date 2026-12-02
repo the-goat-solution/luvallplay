@@ -1,5 +1,5 @@
 /* Dark in light and dark mode alike: a photo is looked at on black. */
-/* The shop's full-screen photo viewer (screens/shop/PhotoViewer.tsx): loaded with it, not with the first screen. */
+/* The full-screen photo viewer of the shop and the club feed (components/PhotoViewer.tsx): loaded with it, not with the first screen. */
 /* Over the whole screen, notch and home bar included (the controls keep inside the safe areas, below), on plain black. */
 .dialog.photo-viewer {
   inset: 0; width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0;

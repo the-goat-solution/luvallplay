@@ -12,6 +12,7 @@ import {
   feedClubParam,
   isSerious,
   matchLine,
+  nameProblem,
   personInitials,
   postLine,
   safePhotoUrl,
@@ -103,6 +104,13 @@ describe("Social: a post in words", () => {
     assert.equal(defaultDisplayName("Mia", ""), "Mia");
     assert.equal(defaultDisplayName("", ""), "");
     assert.equal([...defaultDisplayName("A".repeat(60), "B")].length, 40);
+  });
+  test("a display name is checked as the server checks it (Join, and agreeing again with an old name)", () => {
+    assert.equal(nameProblem("Mia M.", 40), null);
+    assert.equal(nameProblem("   ", 40), "err_name_required");
+    assert.equal(nameProblem("🏸".repeat(40), 40), null, "40 characters, not 80 UTF-16 units");
+    assert.equal(nameProblem("🏸".repeat(41), 40), "err_name_too_long");
+    assert.equal(nameProblem("  Mia  ", 3), null, "the spaces round it don't count");
   });
 });
 

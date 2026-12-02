@@ -1,11 +1,13 @@
 // One post in the club feed or on a profile: who, where and when; a match's
 // score as the headline, a rank-up, or the person's words; kudos and
 // comments; and the "···" menu (Report and Block, or Delete for your own).
+// A photo opens full screen (PostPhoto.tsx).
 import { useId, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { OverflowMenu, type MenuItem } from "../../components/OverflowMenu.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { Comments } from "./Comments.tsx";
+import { PostPhoto } from "./PostPhoto.tsx";
 import { useSocialActions } from "./data.ts";
 import { ago, matchLine, personInitials, safePhotoUrl, scoreText, type Post } from "./logic.ts";
 import { useSocialT } from "./words.ts";
@@ -66,7 +68,7 @@ export function PostCard({ post, dialogs, showClub, now, openComments = false }:
           <span>{t("rank_up", { who: name, rank: rank(post.rankIndex ?? 0) })}</span>
         </p>
       )}
-      {photo && <img className="social-photo" src={photo} alt="" width={post.photoWidth ?? undefined} height={post.photoHeight ?? undefined} loading="lazy" decoding="async" />}
+      {photo && <PostPhoto key={photo} src={photo} width={post.photoWidth} height={post.photoHeight} author={name} />}
       {post.body && <p className="social-body">{post.body}</p>}
       {post.state === "held" && <p className="notice">{t("state_held")}</p>}
       {post.state === "hidden" && <p className="notice notice-error">{t("state_hidden")}</p>}

@@ -17,9 +17,6 @@
 .ach-progress progress { width: 100%; }
 .ach-actions { display: grid; gap: 0.5rem; }
 .ach-actions .button { width: 100%; }
-.ach-share-head { display: flex; align-items: center; gap: 0.25rem; margin-inline-start: -0.5rem; }
-.ach-share-head h2 { overflow-wrap: anywhere; }
-.ach-share-head h2:focus { outline: none; }
 @media (min-width: 600px) {
   .ach-sheet { padding: 1.5rem; }
 }

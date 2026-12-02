@@ -240,7 +240,7 @@ test("Play release: the newest internal build goes to production, staged; an unp
 test("a refusal shows Apple's own reasons, the associated ones too", async () => {
   const body = { errors: [{ detail: "This resource cannot be reviewed, please check associated errors to see why.", meta: { associatedErrors: { "/v1/appStoreVersions/VER1": [{ detail: "App Privacy answers are missing." }, { code: "STATE_ERROR.NO_PRICE" }] } } }] };
   const asc = ascClient(ENV, async () => new Response(JSON.stringify(body), { status: 409 }));
-  await assert.rejects(asc.post("/v1/reviewSubmissionItems", {}), /cannot be reviewed.* \| App Privacy answers are missing\. \| STATE_ERROR\.NO_PRICE/);
+  await assert.rejects(asc.post("/v1/reviewSubmissionItems", {}), /cannot be reviewed.* \| App Privacy answers are missing\. \[no code at \/v1\/appStoreVersions\/VER1\] \|  \[STATE_ERROR\.NO_PRICE at/);
 });
 
 test("price and availability: a new app is made free and available everywhere; one already set is left alone", async () => {
@@ -257,4 +257,11 @@ test("price and availability: a new app is made free and available everywhere; o
   const set = fakeAsc({ priced: true, available: true, versions: [{ id: "VER1", attributes: { versionString: "1.0.0", appStoreState: "PREPARE_FOR_SUBMISSION" } }] });
   await prepareSubmission({ asc: set.asc, bundleId: "com.luvallplay.app", version: "1.0.0", texts: TEXTS, ageFile: AGE, apply: true, submit: false });
   assert.ok(!set.writes().some((c) => /appPriceSchedules|appAvailabilities/.test(c.path)));
+});
+
+test("Play, one part at a time: a details-only edit touches no listing and no track", async () => {
+  const f = fakePlay();
+  await syncPlay({ client: f.client, listings: PLS, images: null, release: { fraction: 0.2 }, apply: true, only: "details" });
+  const seq = f.calls.filter((c) => c.method !== "GET").map((c) => `${c.method} ${c.path}`);
+  assert.deepEqual(seq, ["POST /edits", "PATCH /edits/E1/details", "POST /edits/E1:commit"]);
 });

@@ -111,7 +111,9 @@ export async function playClient(account, fetchFn = fetch) {
  * `release`: null, or { fraction } to put the newest internal build on production (fraction 1 = everyone).
  * Returns the lines of what changed (or would change).
  */
-export async function syncPlay({ client, listings, images, release, apply, log = () => {} }) {
+export async function syncPlay({ client, listings, images, release, apply, only, log = () => {} }) {
+  // `only`: one part ("details", "listing" or "release") in an edit of its own, so one refused part can't hold back the others.
+  const part = (name) => !only || only === name;
   const { call, upload } = client;
   const did = [];
   const act = (s) => {
@@ -124,13 +126,13 @@ export async function syncPlay({ client, listings, images, release, apply, log =
   try {
     const details = await call("Reading the app details", `${e}/details`).catch(() => ({}));
     const wantDetails = Object.fromEntries(Object.entries(CONTACT).filter(([k, v]) => details[k] !== v));
-    if (Object.keys(wantDetails).length) {
+    if (part("details") && Object.keys(wantDetails).length) {
       act(`set the contact details: ${Object.entries(wantDetails).map(([k, v]) => `${k} ${v}`).join(", ")}`);
       if (apply) await call("Setting the contact details", `${e}/details`, { method: "PATCH", body: JSON.stringify(wantDetails) });
       changed = true;
     }
     const have = (await call("Reading the listings", `${e}/listings`).catch(() => ({}))).listings ?? [];
-    for (const { lang, language, listing: l } of listings) {
+    for (const { lang, language, listing: l } of part("listing") ? listings : []) {
       log(`\n${lang} → ${language}`);
       const now = have.find((x) => x.language === language);
       const want = { title: l.title, shortDescription: l.shortDescription, fullDescription: l.fullDescription };
@@ -153,7 +155,7 @@ export async function syncPlay({ client, listings, images, release, apply, log =
         for (const f of files) await upload(`Uploading ${f.name} (${language} ${type})`, `${e}/listings/${language}/${type}`, f.data);
       }
     }
-    if (release) {
+    if (part("release") && release) {
       const tracks = (await call("Reading the tracks", `${e}/tracks`)).tracks ?? [];
       const codes = (tracks.find((t) => t.track === "internal")?.releases ?? []).flatMap((r) => (r.versionCodes ?? []).map(Number));
       const code = release.versionCode ? Number(release.versionCode) : Math.max(...codes);

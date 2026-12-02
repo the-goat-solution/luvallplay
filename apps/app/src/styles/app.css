@@ -153,8 +153,9 @@ fieldset.card > legend + * { clear: both; }
 .button-danger { color: var(--danger); border-color: color-mix(in oklab, var(--danger) 45%, var(--surface-raised)); }
 /* A risky action that isn't the card's main one is text, in the warning colour: it doesn't compete with the safe action beside it. */
 .button-quiet.button-danger { border-color: transparent; }
-/* A secondary action sits at its own width, not stretched across the card; a card's one primary action may fill it. */
-.stack > .button:not(.button-primary):not(.button-accent), .stack-tight > .button:not(.button-primary):not(.button-accent) { align-self: flex-start; }
+/* A secondary action sits at its own width, not stretched across the card; a card's one primary action may fill it.
+   Sign in with Apple never shrinks: Apple asks for it as wide as the other sign-in button. */
+.stack > .button:not(.button-primary):not(.button-accent):not(.button-apple), .stack-tight > .button:not(.button-primary):not(.button-accent):not(.button-apple) { align-self: flex-start; }
 /* Sign in with Apple (the iOS store app): Apple's own look (Human Interface
    Guidelines): black on light, white on dark, the title in the system font at
    about 43% of the button's height, the logo as tall as the title. Same

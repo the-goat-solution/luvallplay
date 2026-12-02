@@ -298,8 +298,15 @@ describe("APP · the Luvallplay frame and the club's look (decision AM)", () => 
     // The club's own word for Vision is on the tab; the frame's mark stays.
     assert.deepEqual(await tabLabels(page), ["Home", "Player", "Arena", "Leaderboard", "Wolf Vision"]);
     assert.match(await page.locator(".shell-foot").textContent(), /on Luvallplay/);
-    const fonts = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--font-display"));
-    assert.match(fonts, /Copperplate/);
+    // Whose font (owner, 2 Dec 2026): the club's face only on what belongs to the club (its name here); the frame stays Luvallplay's.
+    const fonts = await page.evaluate(() => ({
+      club: getComputedStyle(document.documentElement).getPropertyValue("--club-font-display"),
+      frame: getComputedStyle(document.documentElement).getPropertyValue("--font-display"),
+      name: getComputedStyle(document.querySelector(".club-name")).fontFamily,
+    }));
+    assert.match(fonts.club, /Copperplate/);
+    assert.match(fonts.name, /Copperplate/);
+    assert.match(fonts.frame, /Barlow Condensed/);
     // One club: no switcher. A plain member: no Club admin button.
     assert.equal(await page.getByRole("button", { name: "Switch club" }).count(), 0);
 

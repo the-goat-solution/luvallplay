@@ -1,7 +1,7 @@
 // The Luvallplay frame (decision AM): the page's look (the club's after
 // sign-in or on a club's invite link, Luvallplay's otherwise), the document
 // language, and the small "on Luvallplay" footer mark.
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, type ReactNode } from "react";
 import { useLang, useMode, useT, type ClubConfig } from "./hooks.tsx";
 import { applyTheme } from "./lib/theme.ts";
 import { applyClubFonts } from "./lib/club-fonts.ts";
@@ -13,10 +13,11 @@ export function useLook(club: ClubConfig | null, page?: string): void {
   const mode = useMode();
   const lang = useLang();
   const theme = club?.theme ?? null;
-  useEffect(() => {
+  // Before the page paints, so a screen never shows a frame in the look it is leaving (and moves as its fonts swap).
+  useLayoutEffect(() => {
     applyClubFonts(theme?.fonts ?? []);
   }, [theme]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const primary = applyTheme(document.documentElement, theme, mode);
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", primary ?? LUVALLPLAY_THEME_COLOR[mode]);
   }, [theme, mode]);

@@ -7,6 +7,7 @@
 import { lazy, Suspense } from "react";
 import { Navigate, useParams, useSearch } from "@tanstack/react-router";
 import { useClubConfigStates, useClubs } from "../../hooks.tsx";
+import { PageSkeleton } from "../../components/Skeleton.tsx";
 
 const Browse = lazy(() => import("./Browse.tsx"));
 const ListingForm = lazy(() => import("./ListingForm.tsx"));
@@ -30,7 +31,7 @@ export default function MarketPage() {
   if (!on && !failed) return clubs !== null && configs.every((c) => c !== null) ? <Navigate to="/home" replace /> : null;
   const Screen = id === "" ? Browse : id === "new" ? ListingForm : id === "mine" ? MyListings : id === "join" ? JoinMarket : id === "rules" ? MarketRules : edit ? EditListing : ListingDetail;
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<PageSkeleton />}>
       <Screen />
     </Suspense>
   );

@@ -8,6 +8,7 @@
 import { useId, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { LoadError } from "../../components/LoadError.tsx";
+import { Bones } from "../../components/Skeleton.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { useQueryClient } from "@tanstack/react-query";
 import { useWho } from "../../hooks.tsx";
@@ -65,7 +66,7 @@ function BlockedPeople({ social }: { social: boolean }) {
       </div>
       <div id={`${id}-list`} hidden={!open} className="stack">
         {!open ? null : !blocked.data ? (
-          blocked.isError ? <LoadError compact onRetry={() => void blocked.refetch()} /> : <div className="skeleton skeleton-short" aria-busy="true" />
+          blocked.isError ? <LoadError compact onRetry={() => void blocked.refetch()} /> : <Bones spec="B112" />
         ) : blocked.data.length === 0 ? (
           <>
             <p className="muted">{t(social ? "settings_blocked_none" : "settings_blocked_none_market")}</p>

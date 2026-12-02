@@ -64,23 +64,3 @@ export function Missing({ text }: { text: string }) {
     </section>
   );
 }
-
-/** The loading shape of a Marketplace page: its heading, then tiles the size of listings (or a form's card). */
-export function MarketSkeleton({ title, kind = "grid" }: { title: string; kind?: "grid" | "card" }) {
-  const { t } = useMarketT();
-  return (
-    <section className="screen stack market" data-screen="nav_market" data-state="loading" aria-busy="true">
-      <h1>{title}</h1>
-      <p className="visually-hidden" role="status">{t("loading")}</p>
-      {kind === "grid" ? (
-        <ul className="market-grid" aria-hidden="true">
-          {Array.from({ length: 6 }, (_, i) => (
-            <li key={i} className="market-tile-skeleton skeleton" />
-          ))}
-        </ul>
-      ) : (
-        <div className="card skeleton skeleton-tall" aria-hidden="true" />
-      )}
-    </section>
-  );
-}

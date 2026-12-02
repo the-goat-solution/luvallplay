@@ -5,8 +5,10 @@
 import { useState } from "react";
 import { useClubs, useCurrentClub, usePrefs, useT } from "../hooks.tsx";
 import { LoadError } from "../components/LoadError.tsx";
+import { Bones } from "../components/Skeleton.tsx";
+import { useSkeleton } from "../lib/skeleton-timing.ts";
 import { byMonth, monthLabel } from "../lib/format.ts";
-import { useCalendarRows } from "./me/calendar-data.ts";
+import { useCalendarRows } from "./me/calendar-rows.ts";
 import { usePlace } from "./me/parts.tsx";
 import { DayRows, DroppedNotices, useDayActions } from "./me/PlayCalendar.tsx";
 
@@ -23,15 +25,16 @@ export default function CalendarScreen() {
   const [openActions, sheet] = useDayActions(setNotice);
   const months = byMonth(cal.rows.map((r) => ({ ...r, date: r.day.date })));
   const state = cal.rows.length > 0 || cal.settled ? (cal.failed && cal.rows.length === 0 ? "error" : "ready") : "loading";
+  const phase = useSkeleton(state === "loading");
   return (
     <div className="screen" data-screen="calendar" data-state={state}>
       <h1 className="page-title">{t("cal_title")}</h1>
       <p className="muted small">{t(several ? "home_cal_sub" : "cal_sub")}</p>
       <DroppedNotices />
-      {state === "loading" ? (
-        <div className="card skeleton skeleton-tall" aria-busy="true" />
-      ) : state === "error" ? (
+      {state === "error" ? (
         <LoadError onRetry={cal.retry} />
+      ) : state === "loading" || phase === 1 ? (
+        <Bones page="calendar" />
       ) : months.length === 0 ? (
         <p className="card muted">{t("cal_none")}</p>
       ) : (

@@ -12,6 +12,7 @@ import { RankIcon } from "../../components/RankIcon.tsx";
 import { CardMore, useSafety } from "../safety/Safety.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { LazyShareRank } from "./LazyShareRank.tsx";
+import { Bones } from "../../components/Skeleton.tsx";
 
 export function PlayerCard({ id, onClose }: { id: number; onClose: () => void }) {
   const { config } = useCurrentClub();
@@ -48,7 +49,7 @@ export function PlayerCard({ id, onClose }: { id: number; onClose: () => void })
       ) : card.isError ? (
         <p>{(card.error as { status?: number }).status === 404 ? t("card_hidden") : t("err_generic")}</p>
       ) : !c ? (
-        <div className="skeleton skeleton-short" aria-busy="true" />
+        <Bones spec="B112" />
       ) : (
         <>
           <div className="card-face">

@@ -6,6 +6,7 @@ import { Link } from "@tanstack/react-router";
 import { Icon } from "../components/Icon.tsx";
 import { InfoTip } from "../components/InfoTip.tsx";
 import { LoadError } from "../components/LoadError.tsx";
+import { Bones } from "../components/Skeleton.tsx";
 import { useCurrentClub, useT } from "../hooks.tsx";
 import { ChildBookings } from "./family/Bookings.tsx";
 import { ChildCare } from "./family/Care.tsx";
@@ -179,7 +180,7 @@ export default function FamilyScreen() {
       {off ? (
         <p className="notice">{ft("family_off")}</p>
       ) : !family ? (
-        state.isError ? <LoadError onRetry={() => void state.refetch()} /> : <div className="skeleton skeleton-tall" aria-busy="true" />
+        state.isError ? <LoadError onRetry={() => void state.refetch()} /> : <Bones page="family" />
       ) : (
         <>
           <p className="muted">{ft("family_intro")}</p>

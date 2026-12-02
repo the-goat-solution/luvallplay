@@ -261,7 +261,13 @@ export function Shell() {
           onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
         }
       : {};
-  const { pathname } = useLocation();
+  const { pathname, state, href } = useLocation();
+  // Back (or forward) to a page already seen: the router puts it back where it was scrolled to, so it is where it was
+  // left, still. Home's and My profile's blocks slide in when you arrive, never when you return (styles/app.css
+  // data-return): sliding up at a restored scroll position was the jump going back to Home.
+  const at = state.__TSR_index;
+  const seen = useRef<[number, number, string]>([at, 0, href]);
+  if (seen.current[2] !== href) seen.current = [at, +(at < seen.current[0]), href];
   // On the side layout the head and the capsules float over the page: over the floodlit stage
   // (Arena, Leaderboard, Vision: components/Stage.tsx) at night they take its dark look.
   // By day the stage is light like the pages around it, so the capsules need no look of their own there.
@@ -516,7 +522,7 @@ export function Shell() {
   const screen = waiting ? <Splash /> : <Suspense fallback={<Splash />}>{gone ? null : <Fragment key={fresh}><Outlet /></Fragment>}</Suspense>;
 
   return (
-    <div ref={shellRef} className="shell" data-scroll-restoration-id="shell" data-tabs={noClub ? "none" : undefined} data-window-class={cls} data-nav={native ? "bar" : nav} data-native-nav={native ? "" : undefined} data-native-top={native ? (here && !back ? "overlap" : "clear") : undefined} data-page={pathname === "/home" ? "home" : undefined} data-page-focus={focusChrome ? "" : undefined} data-bar-title={barTitle ? "" : undefined} data-enter={enter ?? undefined} data-settling={settling ? "" : undefined} data-edge={side ? edge : undefined} data-focus={focused ? "on" : undefined}>
+    <div ref={shellRef} className="shell" data-scroll-restoration-id="shell" data-tabs={noClub ? "none" : undefined} data-window-class={cls} data-nav={native ? "bar" : nav} data-native-nav={native ? "" : undefined} data-native-top={native ? (here && !back ? "overlap" : "clear") : undefined} data-page={pathname === "/home" ? "home" : undefined} data-return={seen.current[1] ? "" : undefined} data-page-focus={focusChrome ? "" : undefined} data-bar-title={barTitle ? "" : undefined} data-enter={enter ?? undefined} data-settling={settling ? "" : undefined} data-edge={side ? edge : undefined} data-focus={focused ? "on" : undefined}>
       <a className="skip-link" href="#main">{t("skip_to_content")}</a>
       {TOUCH && (
         <Suspense fallback={null}>

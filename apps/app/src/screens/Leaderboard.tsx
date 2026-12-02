@@ -14,6 +14,8 @@ import { useBoard, type Board, type BoardQuery, type BoardRow } from "./leaderbo
 import { PlayerCard } from "./leaderboard/PlayerCard.tsx";
 import { RankIcon } from "../components/RankIcon.tsx";
 import { LoadError } from "../components/LoadError.tsx";
+import { Bones } from "../components/Skeleton.tsx";
+import { useSkeleton } from "../lib/skeleton-timing.ts";
 import { Meter, Stage } from "../components/Stage.tsx";
 import { Icon } from "../components/Icon.tsx";
 import { InfoTip } from "../components/InfoTip.tsx";
@@ -46,6 +48,7 @@ export default function LeaderboardScreen() {
   const [selected, setSelected] = useState<number | null>(null);
   const board = useBoard(q);
   const b = board.data;
+  const phase = useSkeleton(!b && !board.isError);
   const locale = localeOf(lang, config?.club.country ?? "");
 
   const breakdown = (r: BoardRow) => {
@@ -102,8 +105,8 @@ export default function LeaderboardScreen() {
         </nav>
       </header>
       {board.isError && !b && <LoadError onRetry={() => void board.refetch()} />}
-      {!b ? (
-        !board.isError && <div className="skeleton skeleton-tall" aria-busy="true" />
+      {!b || phase === 1 ? (
+        !board.isError && <Bones page="leaderboard" />
       ) : (
         <div className="stack" aria-busy={board.isFetching}>
           {!b.me.visible && b.me.hiddenRank && <p className="notice">{t("lb_hidden_self", { rank: b.me.hiddenRank })}</p>}

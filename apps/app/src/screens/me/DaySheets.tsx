@@ -11,6 +11,7 @@ import { calendarLink, googleEventLink, googleSubscribeLink, mapApps, openCalend
 import { platform } from "../../lib/native/platform.ts";
 import { Dialog } from "../../components/Dialog.tsx";
 import { Icon } from "../../components/Icon.tsx";
+import { Bones } from "../../components/Skeleton.tsx";
 import "../../styles/day.css";
 
 export function MapChoice({ place, onClose }: { place: string; onClose: () => void }) {
@@ -33,7 +34,7 @@ export function MapChoice({ place, onClose }: { place: string; onClose: () => vo
             <Icon name="external" size={16} />
           </button>
         ))}
-        {apps === null && <div className="skeleton skeleton-short" aria-busy="true" />}
+        {apps === null && <Bones spec="B112" />}
       </div>
       <div><button type="button" className="button button-quiet" onClick={onClose}>{t("close")}</button></div>
     </Dialog>

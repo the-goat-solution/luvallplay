@@ -26,11 +26,12 @@ import { ClubTag } from "../../components/ClubTag.tsx";
 import { AreaColumns, HomeArea } from "../../components/HomeArea.tsx";
 import { LoadError } from "../../components/LoadError.tsx";
 import { meKey, type Me, useQueue, withWaiting } from "./data.ts";
-import { JoinLine } from "./Membership.tsx";
+import { JoinLine } from "./JoinLine.tsx";
 import { MembershipAlert } from "./MembershipAlert.tsx";
 import { Greeting } from "../../components/Greeting.tsx";
 import { QuickLinks, type Shortcut } from "../../components/QuickLinks.tsx";
-import { HomeLoading } from "../Home.tsx";
+import { PageSkeleton } from "../../components/LazySkeleton.tsx";
+import { useSkeleton } from "../../lib/skeleton-timing.ts";
 import { NextUp } from "./NextUp.tsx";
 import { CalendarCard } from "./PlayCalendar.tsx";
 import { WelcomeNotice } from "./Welcome.tsx";
@@ -83,14 +84,16 @@ export function AllClubsHome({ clubs }: { clubs: Club[] }) {
   const chosen = homeClub && clubs.some((c) => c.slug === homeClub) ? homeClub : null;
   const shown = chosen ? all.filter((l) => l.club.slug === chosen) : all;
 
-  if (!settled || all.length === 0) {
+  const phase = useSkeleton(!settled);
+  if (settled && all.length === 0) {
     const retry = () => results.forEach((r) => r.isError && void r.refetch());
     return (
-      <section className="screen stack" data-screen="nav_home" data-state={settled ? "error" : "loading"}>
-        {settled ? <LoadError onRetry={retry} /> : <HomeLoading />}
+      <section className="screen stack" data-screen="nav_home" data-state="error">
+        <LoadError onRetry={retry} />
       </section>
     );
   }
+  if (!settled || phase === 1) return <PageSkeleton />;
 
   const next = nextAcross(shown.map((l) => ({ club: l, calendar: l.me.calendar })));
   const rows = calendarRows(shown, true, mode);
@@ -110,7 +113,7 @@ export function AllClubsHome({ clubs }: { clubs: Club[] }) {
   ];
 
   return (
-    <section className="screen stack" data-screen="nav_home" data-state="ready" data-home="clubs" data-split="">
+    <section className="screen stack" data-screen="nav_home" data-state="ready" data-home="clubs" data-split="" data-still={phase > 1 || undefined}>
       <div className="home-lead">
       <div className="home-top">
         <Greeting firstName={session.data?.player.firstName ?? all[0].me.player.firstName} />

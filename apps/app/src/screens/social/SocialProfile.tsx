@@ -12,16 +12,16 @@ import { codeOf, usePerson, usePersonPosts, useSocialActions } from "./data.ts";
 import { BlockedNotice, useSocialDialogs } from "./Dialogs.tsx";
 import { ProfileEdit } from "./ProfileEdit.tsx";
 import { PostList } from "./Feed.tsx";
-import { Missing, SocialGate, SocialSkeleton } from "./Gate.tsx";
+import { PageSkeleton } from "../../components/Skeleton.tsx";
+import { Missing, SocialGate } from "./Gate.tsx";
 import { errorKey, type SocialMe } from "./logic.ts";
 import { Avatar } from "./PostCard.tsx";
 import { useSocialT } from "./words.ts";
 
 export default function SocialProfileScreen() {
-  const { t } = useSocialT();
   const { id = "" } = useParams({ strict: false }) as { id?: string };
   return (
-    <SocialGate need="joined" skeleton={<SocialSkeleton title={t("title")} cards={2} />}>
+    <SocialGate need="joined" skeleton={<PageSkeleton />}>
       {(me) => <Profile key={id} id={id} me={me} />}
     </SocialGate>
   );
@@ -48,7 +48,7 @@ function Profile({ id, me }: { id: string; me: SocialMe }) {
         <LoadError onRetry={() => void person.refetch()} />
       </section>
     ) : (
-      <SocialSkeleton title={t("title")} cards={2} />
+      <PageSkeleton />
     );
   }
   const p = person.data;

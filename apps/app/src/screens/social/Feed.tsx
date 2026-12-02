@@ -10,7 +10,8 @@ import { LoadError } from "../../components/LoadError.tsx";
 import { Composer } from "./Composer.tsx";
 import { useFeed, useNow } from "./data.ts";
 import { useSocialDialogs } from "./Dialogs.tsx";
-import { SocialGate, SocialSkeleton } from "./Gate.tsx";
+import { Bones, PageSkeleton } from "../../components/Skeleton.tsx";
+import { SocialGate } from "./Gate.tsx";
 import type { FeedPages, SocialMe } from "./logic.ts";
 import { PostCard } from "./PostCard.tsx";
 import { useSocialT } from "./words.ts";
@@ -18,9 +19,8 @@ import { useSocialT } from "./words.ts";
 const PULL_PX = 72;
 
 export default function FeedScreen() {
-  const { t } = useSocialT();
   return (
-    <SocialGate need="joined" skeleton={<SocialSkeleton title={t("title")} />}>
+    <SocialGate need="joined" skeleton={<PageSkeleton />}>
       {(me) => <Feed me={me} />}
     </SocialGate>
   );
@@ -120,10 +120,7 @@ function Feed({ me }: { me: SocialMe }) {
         feed.isError ? (
           <LoadError onRetry={() => void feed.refetch()} />
         ) : (
-          <div className="stack" aria-busy="true">
-            <div className="card skeleton social-post-skeleton" />
-            <div className="card skeleton social-post-skeleton" />
-          </div>
+          <Bones spec="C201 C201" />
         )
       ) : (
         <PostList

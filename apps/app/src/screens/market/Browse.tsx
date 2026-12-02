@@ -8,16 +8,16 @@ import { useEffect, useId, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { LoadError } from "../../components/LoadError.tsx";
 import { useBrowse } from "./data.ts";
-import { MarketGate, MarketSkeleton } from "./Gate.tsx";
+import { PageSkeleton } from "../../components/Skeleton.tsx";
+import { MarketGate } from "./Gate.tsx";
 import { ListingCard } from "./ListingCard.tsx";
 import { marketSearch, searchHasWords, sportName, type MarketMe, type MarketSearch } from "./logic.ts";
 import { useMarketT } from "./words.ts";
 import type { MarketKey } from "@luvallplay/i18n/market";
 
 export default function BrowseScreen() {
-  const { t } = useMarketT();
   return (
-    <MarketGate need="access" skeleton={<MarketSkeleton title={t("title")} />}>
+    <MarketGate need="access" skeleton={<PageSkeleton />}>
       {(me) => <Browse me={me} />}
     </MarketGate>
   );

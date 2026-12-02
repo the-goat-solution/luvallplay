@@ -6463,3 +6463,149 @@ describe("APP · achievements", () => {
     }
   });
 });
+
+// ---------------------------------------------------------------------------
+// Loading skeletons (docs/design/loading-states.md) and going back to Home
+// ---------------------------------------------------------------------------
+
+describe("APP · loading skeletons and going back to Home", () => {
+  const IPHONE = { width: 393, height: 852 };
+  /** Holds `url`'s answers (not its preflight) until the returned function is called. */
+  async function holdBack(context, url) {
+    let release;
+    const gate = new Promise((done) => (release = done));
+    await context.route(url, async (route) => {
+      if (route.request().method() !== "OPTIONS") await gate;
+      return route.fallback();
+    });
+    return release;
+  }
+  /** The tops of a Player screen's blocks (skeleton or page): its heading and the first column's first two (the third's place
+   *  depends on how many achievements the person has: no skeleton can know). */
+  const playerTops = (page) =>
+    page.evaluate(() => {
+      const main = document.querySelector(".shell-main");
+      const top = (el) => Math.round(el.getBoundingClientRect().top - main.getBoundingClientRect().top);
+      const screen = document.querySelector('[data-screen="nav_player"]');
+      return [screen.querySelector("h1"), ...[...screen.querySelectorAll(".me-grid > .stack:first-child > *")].slice(0, 2)].map(top);
+    });
+
+  test("APP81 · a slow page shows its own skeleton after a moment (the page's blocks where its will be, said once), then the page takes its place; with reduced motion the blocks are still", async () => {
+    for (const reducedMotion of ["no-preference", "reduce"]) {
+      const { context } = await signedIn(PEOPLE.member.email, { viewport: IPHONE, reducedMotion });
+      const page = await context.newPage();
+      const problems = watch(page);
+      try {
+        // Home first (the shell is up and has fetched the skeletons' chunk), the Player tab's code fetched as a finger
+        // or pointer comes to it, then the tab, its stats held back.
+        await page.goto(`${APP}/home`);
+        await page.waitForSelector(ME_READY);
+        await page.locator(".shell-nav").getByRole("link", { name: "Player" }).hover();
+        await page.waitForLoadState("networkidle");
+        const release = await holdBack(context, `${api}/clubs/three-wolves/me/stats`);
+        await page.locator(".shell-nav").getByRole("link", { name: "Player" }).click();
+        const skeleton = page.locator('[data-screen="nav_player"][data-state="loading"]');
+        await skeleton.waitFor({ state: "attached" });
+        // Its first moment: the room kept, nothing seen, nothing said (a quick answer would show nothing at all).
+        assert.equal(await skeleton.getAttribute("data-wait"), "");
+        assert.equal(await skeleton.locator("[role=status]").textContent(), "");
+        await page.waitForFunction(() => !document.querySelector(".sk[data-wait]"));
+        assert.equal(await skeleton.getAttribute("aria-busy"), "true");
+        assert.equal(await skeleton.locator("[role=status]").textContent(), "Loading…", "one polite announcement");
+        assert.equal(await skeleton.locator(".sk-part").getAttribute("aria-hidden"), "true", "the blocks aren't read out");
+        const moving = await page.evaluate(() => [...document.querySelectorAll(".sk .skeleton")].filter((b) => getComputedStyle(b).animationName !== "none").length);
+        if (reducedMotion === "reduce") assert.equal(moving, 0, "still blocks with reduced motion");
+        else assert.ok(moving > 0, "a light passes over the blocks");
+        const skeletonTops = await playerTops(page);
+        release();
+        await page.waitForSelector('[data-screen="nav_player"][data-state="ready"]');
+        const pageTops = await playerTops(page);
+        console.log(`APP81 (${reducedMotion}) Player block tops: skeleton ${skeletonTops.join(", ")} / page ${pageTops.join(", ")}`);
+        assert.equal(pageTops.length, skeletonTops.length);
+        pageTops.forEach((y, i) => assert.ok(Math.abs(y - skeletonTops[i]) <= 4, `block ${i}: skeleton at ${skeletonTops[i]}, page at ${y}`));
+        assert.deepEqual(problems, []);
+      } finally {
+        await context.close();
+      }
+    }
+  });
+
+  test("APP82 · a quick answer shows no skeleton at all: the page simply appears (the skeleton waits unseen, then goes)", async () => {
+    const { context } = await signedIn(PEOPLE.member.email, { viewport: IPHONE });
+    const page = await context.newPage();
+    try {
+      await page.goto(`${APP}/home`);
+      await page.waitForSelector(ME_READY);
+      // Every frame: was a skeleton (a page's, or a part's) ever visible?
+      await page.evaluate(() => {
+        window.__seen = 0;
+        const look = () => {
+          if (document.querySelector(".sk:not([data-wait]), .sk-part:not([data-wait]):not(.sk .sk-part)")) window.__seen++;
+          requestAnimationFrame(look);
+        };
+        requestAnimationFrame(look);
+      });
+      await context.route(`${api}/clubs/three-wolves/me/stats`, async (route) => {
+        if (route.request().method() !== "OPTIONS") await new Promise((done) => setTimeout(done, 120));
+        return route.fallback();
+      });
+      await page.locator(".shell-nav").getByRole("link", { name: "Player" }).click();
+      await page.waitForSelector('[data-screen="nav_player"][data-state="ready"]');
+      await page.waitForTimeout(300);
+      assert.equal(await page.evaluate(() => window.__seen), 0, "no frame with a skeleton");
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("APP83 · back to Home from a page of its own (Messages, the shop): where it was left, still, from the first frame (a slow phone)", async () => {
+    const { context } = await signedIn(PEOPLE.member.email, { viewport: IPHONE, hasTouch: true, isMobile: true });
+    const page = await context.newPage();
+    const cdp = await context.newCDPSession(page);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+    try {
+      await page.goto(`${APP}/home`);
+      await page.waitForSelector(ME_READY);
+      await page.waitForLoadState("networkidle");
+      await page.waitForTimeout(1200);
+      for (const [via, to] of [[".top-actions a[href='/inbox']", "/inbox"], [".quick-links a[href='/shop']", "/shop"]]) {
+        await page.evaluate(() => (document.querySelector(".shell-main").scrollTop = 600));
+        await page.waitForTimeout(300);
+        const left = await page.evaluate(() => ({ scroll: document.querySelector(".shell-main").scrollTop, blocks: [...document.querySelectorAll(".home-lead > *, .home-area > *")].map((b) => Math.round(b.getBoundingClientRect().top)) }));
+        // A tap where it is (a locator's click would scroll to it first).
+        await page.evaluate((sel) => document.querySelector(sel).click(), via);
+        await page.waitForURL(`**${to}`);
+        await page.waitForTimeout(600);
+        // Back with the top bar's Back; every frame for a second is recorded.
+        await page.evaluate(() => {
+          window.__frames = [];
+          const t0 = performance.now();
+          const rec = () => {
+            const main = document.querySelector(".shell-main");
+            if (location.pathname === "/home" && document.querySelector(".home-lead")) {
+              window.__frames.push({
+                scroll: main.scrollTop,
+                blocks: [...document.querySelectorAll(".home-lead > *, .home-area > *")].map((b) => Math.round(b.getBoundingClientRect().top)),
+                moving: [...document.querySelectorAll(".home-lead > *, .home-area, .home-area > *")].some((b) => b.getAnimations().some((a) => a.playState === "running")),
+              });
+            }
+            if (performance.now() - t0 < 1000) requestAnimationFrame(rec);
+          };
+          requestAnimationFrame(rec);
+          document.querySelector(".head-back").click();
+        });
+        await page.waitForTimeout(1500);
+        const frames = await page.evaluate(() => window.__frames);
+        assert.ok(frames.length > 5, `Home's frames after Back from ${to}: ${frames.length}`);
+        console.log(`APP83 via ${to}: left at ${left.scroll} px, back at ${frames[0].scroll} px; first frame's blocks ${frames[0].blocks.join(",")} (left ${left.blocks.join(",")})`);
+        for (const [i, f] of frames.entries()) {
+          assert.equal(f.scroll, left.scroll, `frame ${i}: scrolled to ${f.scroll}, left at ${left.scroll}`);
+          assert.deepEqual(f.blocks, left.blocks, `frame ${i}: Home's blocks where they were left`);
+          assert.equal(f.moving, false, `frame ${i}: nothing slides in on a return`);
+        }
+      }
+    } finally {
+      await context.close();
+    }
+  });
+});

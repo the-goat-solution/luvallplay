@@ -82,22 +82,33 @@ function draw(p: Piece, i: number): ReactNode {
   return null;
 }
 
-/** True once SKELETON_DELAY has passed (at once with `now`: whoever shows it has waited already). */
+// Skeletons on screen now, and when the last one went: a skeleton that takes over from one the person can see (the
+// router's, while the page's code came, then the page's own while its data comes) shows at once, never blinking out.
+let seen = 0;
+let gone = 0;
+
+/** True once SKELETON_DELAY has passed (at once with `now`: whoever shows it has waited already, or one is up). */
 function useShown(now?: boolean): boolean {
-  const [on, setOn] = useState(!!now);
+  const [on, setOn] = useState(() => !!now || seen > 0 || Date.now() - gone < 100);
   useEffect(() => {
-    if (on) return;
-    const id = setTimeout(() => setOn(true), SKELETON_DELAY);
-    return () => clearTimeout(id);
+    if (!on) {
+      const id = setTimeout(() => setOn(true), SKELETON_DELAY);
+      return () => clearTimeout(id);
+    }
+    seen++;
+    return () => {
+      seen--;
+      gone = Date.now();
+    };
   }, [on]);
   return on;
 }
 
 /**
  * A whole page while it loads: `name`, or the page at the address. `now`: no delay (the router's pending
- * screen, which shows only after its own wait). `children` go first, real (a heading the page knows already).
+ * screen, which shows only after its own wait).
  */
-export function PageSkeleton({ name, now, bodyOnly, children }: { name?: PageName; now?: boolean; bodyOnly?: boolean; children?: ReactNode }) {
+export function PageSkeleton({ name, now }: { name?: PageName; now?: boolean }) {
   const t = useT();
   const pathname = useLocation({ select: (l) => l.pathname });
   const on = useShown(now);
@@ -106,9 +117,8 @@ export function PageSkeleton({ name, now, bodyOnly, children }: { name?: PageNam
   return (
     <div className={`screen sk ${p.cls}`} data-screen={p.screen} data-state="loading" data-open={p.open} aria-busy="true" data-wait={on ? undefined : ""}>
       <p className="visually-hidden" role="status">{on ? t("loading") : ""}</p>
-      {children}
       <div className="sk-part" aria-hidden="true">
-        {parseSpec(bodyOnly ? p.body : `${p.head} ${p.body}`).map(draw)}
+        {parseSpec(`${p.head} ${p.body}`).map(draw)}
       </div>
     </div>
   );

@@ -29,7 +29,8 @@ export default function PlayerScreen() {
   const s = stats.data;
   const ord = (n: number) => (n === 1 ? t("ord_1") : n === 2 ? t("ord_2") : n === 3 ? t("ord_3") : t("ord_n", { n }));
   const date = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString(locale, { timeZone: "UTC", weekday: "short", day: "numeric", month: "short", year: "numeric" });
-  const phase = useSkeleton(!s && !stats.isError);
+  // The rank card leads the page: wait for it too (it would arrive and push everything down).
+  const phase = useSkeleton((!s && !stats.isError) || (arenaOn && !arena.data && !arena.isError));
 
   if (!s && stats.isError) {
     return (
@@ -39,7 +40,7 @@ export default function PlayerScreen() {
       </div>
     );
   }
-  if (!s || phase === 1) return <PageSkeleton name="player" />;
+  if (!s || phase === 1) return <PageSkeleton name={arenaOn ? "player" : "playerPlain"} />;
 
   const games = s.rr.wins + s.rr.losses;
   const winRate = games > 0 ? `${Math.round((s.rr.wins / games) * 100)}%` : "—";

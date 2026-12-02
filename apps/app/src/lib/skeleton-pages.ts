@@ -26,6 +26,8 @@ const page = (path: RegExp, screen: string, cls: string, head: string, body: str
 export const PAGES = {
   home: page(/^\/(home)?$/, "nav_home", "stack", "", "{home-lead {greeting P.greeting-date T} B362.sk-hero-card {quick-links B88 B88 B88}} {home-area H.section-title.home-area-head C364 C439 C253}"),
   player: page(/^\/player$/, "nav_player", "player", "T", "[ C511 C286 C833 C209 S4 C214 | C121 C99 C135 C874 ]"),
+  // Without the Arena: no rank, kit bag or achievements at the top (the Player tab picks it; an address can't tell).
+  playerPlain: page(/^$/, "nav_player", "player", "T", "[ C209 S4 C214 | C121 C99 C135 C874 ]"),
   arena: page(/^\/arena$/, "nav_arena", "arena", "X231", "[ C386 | C278 ]"),
   leaderboard: page(/^\/leaderboard$/, "nav_leaderboard", "leaderboard", "X161", "{stack B44 B289.sk-mt {stack-tight P.small K5} C104 r4}"),
   vision: page(/^\/vision$/, "nav_vision", "vision", "X251", "C222 [ C235 | C214 ]"),

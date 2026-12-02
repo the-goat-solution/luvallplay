@@ -24,6 +24,7 @@ import type { ArenaState } from "./arena/data.ts";
 import { useVersus } from "./arena/versus-store.ts";
 import { cssToHex, hideNav, onNavEvents, pushNav, startNav } from "../lib/native/nav.ts";
 import { setAppBadge } from "../lib/native/badge.ts";
+import { loadSkeleton } from "../components/LazySkeleton.tsx";
 
 // iPhone Duo's native bars (lib/native/nav.ts): where the shell has them, the page draws neither its tab bar nor its
 // messages and picture; the system's own do that. Everywhere else the report says "not available".
@@ -280,9 +281,11 @@ export function Shell() {
   const router = useRouter();
   const queryClient = useQueryClient();
 
-  // Signed out (here, on another tab's 401, or the token was refused): back to sign-in.
+  // Signed out (here, on another tab's 401, or the token was refused): back to sign-in. Signed in: the pages'
+  // skeletons (a small chunk) are fetched once the shell is up, so a page that loads slowly has its own at once.
   useEffect(() => {
     if (!prefs.token) void navigate({ to: "/signin", replace: true });
+    else void loadSkeleton();
   }, [prefs.token, navigate]);
   // A name saved anywhere (here, in Settings or on the website) ends the reminder.
   const named = !!session.data?.player.firstName.trim();

@@ -93,15 +93,31 @@ export const socialPageQuery = z.object({
   beforeId: z.coerce.number<number>().int().positive().max(MAX_ROW_ID).optional(),
 });
 /**
- * The feed's page, optionally narrowed to posts in some clubs' spaces: `club`
- * is a club slug, or several separated by commas (Home's "Club feed" card).
- * It only narrows: a club where the person has no Social gives an empty
- * page, the same as a club with no posts.
+ * Who can see a post (Community): "club", the members of the post's club (as
+ * every post before), or "everyone" on Luvallplay with Community. Only words
+ * and photos can be shared with everyone; automatic posts stay in their club.
+ */
+export const socialPostVisibility = z.enum(["club", "everyone"]);
+/**
+ * The feed's page. `scope`: "all" (left out) is the person's clubs, the
+ * people they follow, their own, and posts shared with everyone from every
+ * club; "club" is only the posts in their own clubs' spaces ("My club").
+ * `club` narrows it to posts in some clubs' spaces: a club slug, or several
+ * separated by commas (Home's Community card, filtered to the club). It only
+ * narrows: a club where the person has no Social gives an empty page, the
+ * same as a club with no posts.
  */
 export const socialFeedQuery = socialPageQuery.extend({
   club: z.string().max(400).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*(?:,[a-z0-9]+(?:-[a-z0-9]+)*)*$/).optional(),
+  scope: z.enum(["all", "club"]).optional(),
 });
-const socialAuthor = z.object({ publicId: z.string(), displayName: z.string(), avatarUrl: z.string().nullable() });
+/**
+ * A post's or a comment's author. `profile: false` (posts only): their
+ * profile isn't open to this person (shared with everyone by someone whose
+ * profile is for their own clubs), so show the name without a link. Left
+ * out: it is open. Older servers never send it.
+ */
+const socialAuthor = z.object({ publicId: z.string(), displayName: z.string(), avatarUrl: z.string().nullable(), profile: z.literal(false).optional() });
 export const socialPost = z.object({
   id: z.number().int(),
   kind: z.enum(["match", "rank_up", "photo", "text"]),
@@ -109,6 +125,8 @@ export const socialPost = z.object({
   state: z.enum(["visible", "held", "hidden"]),
   author: socialAuthor,
   club: z.object({ slug: z.string(), name: z.string() }),
+  /** Who can see it. Older servers leave it out: read that as "club". */
+  visibility: socialPostVisibility.optional(),
   body: z.string().nullable(),
   /** A match post. Each person by display name, or null: someone this person can't see ("a pair from …"). */
   match: z.object({ partner: z.string().nullable(), opponents: z.array(z.string().nullable()), score: z.string().nullable(), won: z.boolean() }).optional(),
@@ -132,17 +150,27 @@ export const socialFeedResponse = z.object({
 
 /**
  * A post in one of the person's Social clubs: words, a photo registered with
- * social.photoAdd, or both. Refusals: 400 required, too_long, not_allowed;
+ * social.photoAdd, or both. `visibility` is who can see it: "club" (left
+ * out) or "everyone". Refusals: 400 required, too_long, not_allowed;
  * 403 not_member (not a club of theirs with Social, or the club banned
  * them); 404 photo_not_found; 409 not_joined; 429 rate_limited (10 a day).
- * A "held" post is seen only by its author until a moderator looks.
+ * A "held" post is seen only by its author until a moderator looks, whoever
+ * it is for.
  */
 export const socialPostRequest = z.object({
   clubId: z.number().int().positive().max(2147483647),
   body: z.string().max(5000).nullable().optional(),
   photoId: z.number().int().positive().max(2147483647).nullable().optional(),
+  visibility: socialPostVisibility.optional(),
 });
-export const socialCreatedPost = z.object({ id: z.number().int(), kind: z.enum(["text", "photo"]), state: z.enum(["visible", "held"]), createdAt: z.string() });
+export const socialCreatedPost = z.object({
+  id: z.number().int(),
+  kind: z.enum(["text", "photo"]),
+  state: z.enum(["visible", "held"]),
+  /** Older servers leave it out: read that as "club". */
+  visibility: socialPostVisibility.optional(),
+  createdAt: z.string(),
+});
 export const socialCreatedPostResponse = z.object({ post: socialCreatedPost });
 export const socialPostParams = z.object({ id: z.coerce.number<number>().int().positive().max(MAX_ROW_ID) });
 

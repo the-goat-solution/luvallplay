@@ -26,7 +26,7 @@ Luvallplay is run by {{company}} ("Luvallplay", "we", "us"). [[OWNER: the full r
 
 ## Luvallplay and your club
 
-Luvallplay is a tool that sports clubs use to run memberships, play days, bookings, a shop, a leaderboard and a club feed. When you join a club on Luvallplay, the club's admins can see your name, contact details, membership, bookings, payments and attendance, so they can run the club. Each club decides how it uses what it sees. If you have a question about how your club uses your information, ask your club as well as us.
+Luvallplay is a tool that sports clubs use to run memberships, play days, bookings, a shop, a leaderboard and Community. When you join a club on Luvallplay, the club's admins can see your name, contact details, membership, bookings, payments and attendance, so they can run the club. Each club decides how it uses what it sees. If you have a question about how your club uses your information, ask your club as well as us.
 
 [[OWNER: counsel to confirm how responsibility is split between Luvallplay and each club, and to say so here]].
 
@@ -51,11 +51,11 @@ Luvallplay is a tool that sports clubs use to run memberships, play days, bookin
 - Messages between you and your club in the inbox.
 - Photos you share to the club gallery.
 
-**The club feed (Social)**
+**Community**
 
-The club feed is for adults only and is switched on club by club. If you join it, we keep:
+Community is for adults only and is switched on club by club. Each post has a "Who can see" choice: "My club" (the default) or "Everyone on Luvallplay", and you choose for each post. If you join it, we keep:
 
-- Your Social display name, bio, and who may see your profile.
+- Your Community display name, bio, and who may see your profile.
 - That you confirmed you're 18 or older, and which version of the community rules you agreed to, with the time. We don't ask for your date of birth.
 - Your posts, photos, comments and kudos, who you follow and who you block.
 - Reports you make. The details you write in a report are stored encrypted, and only moderators can read them.
@@ -104,14 +104,14 @@ The website's forms (the waitlist, booking a walkthrough, inviting a club, "noti
 - Your card number on our own servers. It goes to Stripe only (see "Your club activity").
 - Health information in the iPhone and Android apps. Only Juniors, on a club's website, keeps a child's medical note (see "Club websites and club admin").
 - Your contacts, browsing history or advertising id.
-- Private messages between players. The club feed has none.
+- Private messages between players. Community has none.
 
 ## Why we use it
 
 We use your information only to:
 
 - Run your account and sign you in.
-- Run your club's memberships, bookings, play days, shop, leaderboard, Arena and club feed.
+- Run your club's memberships, bookings, play days, shop, leaderboard, Arena and Community.
 - Take payments and send receipts, reminders and the messages you asked for.
 - Keep the service safe: stop spam and abuse, and act on reports.
 - Fix problems and keep the service working.
@@ -122,7 +122,7 @@ We don't sell your information, we don't use it for advertising, and we don't us
 ## Who can see it
 
 - **Your club's admins** see what they need to run the club (see "Luvallplay and your club").
-- **Other players** see your name or display name, your profile picture, your rank and results on the leaderboard (unless you switch the leaderboard off), and in the club feed your posts, photos, comments and Social profile.
+- **Other players** see your name or display name, your profile picture, your rank and results on the leaderboard (unless you switch the leaderboard off), and in Community your posts, photos, comments and Community profile. By default only members of your club see a post; if you choose "Everyone on Luvallplay" for a post, players in other clubs who have joined Community can also see that post, its photo, comments and kudos, and your display name.
 - **Moderators** see reports and the content reported.
 - **Service providers** that run parts of Luvallplay for us, listed below.
 - **Authorities**, when the law requires it. If someone reports content that endangers a child, we may pass what we hold to the police or the relevant authority.
@@ -136,7 +136,7 @@ These companies process information to provide their service to Luvallplay. Some
 - **Stripe:** card payments for memberships, session fees and shop orders.
 - **Firebase Cloud Messaging** (Google): delivers push notifications.
 - **Google Identity Platform:** sends sign-in codes by text message, with Google reCAPTCHA to stop abuse.
-- **Google Cloud Vision:** when we switch this check on, checks gallery and club feed photos for unsafe images before they are shown. Profile pictures aren't checked.
+- **Google Cloud Vision:** when we switch this check on, checks gallery and Community photos for unsafe images before they are shown. Profile pictures aren't checked.
 - **Google Cloud Storage:** serves the file Vision downloads to run on your phone. It sees the download request, nothing else.
 - **Resend:** sends our emails.
 - **Sanity:** holds the website's pages. It holds no information about you.
@@ -154,7 +154,7 @@ Apart from Akahu, these providers are based outside New Zealand, and your inform
 ## How long we keep it
 
 - **Your account and profile:** until you delete your account.
-- **Club feed posts, comments, photos, follows and blocks:** until you delete them or your account.
+- **Community posts, comments, photos, follows and blocks:** until you delete them or your account.
 - **Sessions:** a sign-in lasts 90 days from the last time you used it, or until you sign out.
 - **Sign-in codes:** they work for 10 minutes. [[OWNER: confirm the clean-up period for old sign-in records once the daily clean-up runs]].
 - **Push addresses:** until you turn notifications off or delete your account.
@@ -173,7 +173,7 @@ Apart from Akahu, these providers are based outside New Zealand, and your inform
 
 **In the app:** go to **My profile**, then **Settings**, then **Your data**.
 
-- **Download my data** gives you a file of your account and club data: your profile, memberships, bookings, orders, attendance, messages, photos, challenges and club feed.
+- **Download my data** gives you a file of your account and club data: your profile, memberships, bookings, orders, attendance, messages, photos, challenges and Community.
 - **Delete my account** deletes it. You are signed out everywhere.
 
 **On the web:** sign in to your club's website, open your profile's **Settings** and use the **Privacy** section, which has the same two buttons. Or use our account deletion page at [luvallplay.com/delete-account](/delete-account), which works without the app.
@@ -187,7 +187,7 @@ This is exactly what deleting your account does today. It deletes or empties:
 - Your sign-in code records, app events and notification choices.
 - Your push addresses.
 - The link to Sign in with Apple, which is also revoked at Apple.
-- Everything you did in the club feed: your Social profile, posts, comments, kudos, follows, blocks (both ways), a club's switch-off of you, and your post photos with their files.
+- Everything you did in Community: your Community profile, posts, comments, kudos, follows, blocks (both ways), a club's switch-off of you, and your post photos with their files.
 - In every club on Luvallplay: your past absences, your casual-play name and level, the players you hid and who hid you, and any connected-app keys and webhooks.
 - Your active Arena pairs and your open challenges, which are ended or cancelled.
 - Your name and the details you wrote in reports you made. The report itself stays in the moderation queue.
@@ -222,7 +222,7 @@ If you're not happy with how we've handled your information, please tell us firs
 
 ## Safety and young people
 
-The Luvallplay apps are for people aged 18 and over. The club feed asks every member to confirm they are 18 or older. If you believe a child is using Luvallplay, or you have a concern about a child's safety, email safety@luvallplay.com. Our [child safety standards](/safety/child-safety) say how we act.
+The Luvallplay apps are for people aged 18 and over. Community asks every member to confirm they are 18 or older. If you believe a child is using Luvallplay, or you have a concern about a child's safety, email safety@luvallplay.com. Our [child safety standards](/safety/child-safety) say how we act.
 
 ## Keeping it safe
 

@@ -33,7 +33,7 @@ import { QuickLinks, type Shortcut } from "../../components/QuickLinks.tsx";
 import { PageSkeleton } from "../../components/LazySkeleton.tsx";
 import { useSkeleton } from "../../lib/skeleton-timing.ts";
 import { NextUp } from "./NextUp.tsx";
-import { CalendarCard } from "./PlayCalendar.tsx";
+import { LazyCalendarCard as CalendarCard } from "./LazyCalendarCard.tsx";
 import { WelcomeNotice } from "./Welcome.tsx";
 import { ShopStrip } from "../shop/ShopStrip.tsx";
 import { LazyFeedPreview } from "../social/LazyFeedPreview.tsx";

@@ -75,6 +75,36 @@ club's `FontFace`s are kept and re-added already loaded (one that failed is made
 paint (`useLayoutEffect`). A forward move, or a replace after a Back, is an arrival again. Every frame after Back has
 Home's blocks where they were left (APP83).
 
+### The move back (still, but not abrupt)
+
+With the slide off, Back had no motion at all: the page you left vanished and Home was simply there. Going into a page
+of its own and back out are now one move and its reverse (`lib/page-move.ts`, styles/app.css "Into a page of its own"):
+
+- Forward (into Messages, My profile, the shop, a day, the club feed…): the new page comes in 1.5 rem from the trailing
+  side, fading up, over the page you leave, which steps 0.75 rem back. Back: the page slides 1.5 rem off to the trailing
+  side, fading out, and Home comes forward from 0.75 rem behind. 0.26 s, `--ease-out`.
+- Where the browser has view transitions (Chromium and Android's WebView; Safari and iOS's web view from 18), the router's
+  load runs inside `document.startViewTransition`, so the page you leave is a picture taken before anything of the new
+  one is drawn, and only pictures move: Home is laid out once, at its restored scroll, before its first frame. The top
+  bar and the tab bar are pictures of their own (`view-transition-name`) and cross-fade where they stand. Every way back
+  goes through the router's load (the top bar's Back, the Duo's system Back, Android's back button, the browser's), so
+  all move alike; a back the browser has already animated (Safari's edge swipe, `hasUAVisualTransition`) doesn't move
+  twice. A page whose code or data takes over 300 ms skips the move (no frozen screen) and shows its skeleton. A tap
+  while it moves goes through to the page it moves to (`::view-transition { pointer-events: none }`).
+- Without view transitions (iOS 15 to 17, and a low-end Android phone: 2 GB or less, or 4 cores or fewer): the shell's
+  CSS move (`data-enter`): only the page that comes moves (`in`: from the trailing side; `out`: from just behind).
+  Horizontal only, so Home's blocks keep their place. It runs only for a move (`lastMove()`): not for a tab tapped from
+  a page of its own (on the rail and the sidebar), nor after the browser's own swipe back.
+- On a Duo the system's bars step aside or come back as you go; in a view transition the page you leave stays on screen
+  until they report their new room (at most 0.35 s, `holdMove`), so the new page is pictured once, at its final width.
+  The system's Back closes a sheet or dialog first, as Escape and Android's back button do.
+- `prefers-reduced-motion: reduce`: nothing moves (no view transition, no names for one, no CSS move).
+- After the top bar's Back, the focus goes to the page's content (`<main>`), as after any other link.
+
+APP83 records every frame forward and back with view transitions, without them, and with reduced motion: the move runs
+(nothing at all with reduced motion), and Home's scroll and its blocks' layout are the same on every frame; APP83b checks that a
+frame mid-move differs from where it ends; APP-DUO-BACK does it with the Duo's system Back.
+
 ## Adding a page
 
 1. Measure the loaded page on a 393 px wide phone: its blocks' heights in order (the top-level children of

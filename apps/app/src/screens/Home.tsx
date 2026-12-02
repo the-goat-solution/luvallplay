@@ -19,7 +19,7 @@ import { useMe } from "./me/data.ts";
 import { JoinLine } from "./me/JoinLine.tsx";
 import { MembershipAlert } from "./me/MembershipAlert.tsx";
 import { NextUp } from "./me/NextUp.tsx";
-import { CalendarCard } from "./me/PlayCalendar.tsx";
+import { LazyCalendarCard as CalendarCard } from "./me/LazyCalendarCard.tsx";
 import { calendarRows } from "./me/calendar-data.ts";
 import { AllClubsHome } from "./me/Home.tsx";
 import { WelcomeNotice } from "./me/Welcome.tsx";

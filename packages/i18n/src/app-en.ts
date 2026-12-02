@@ -185,11 +185,10 @@ export const en = {
   next_cal_event: "{club} play day",
   share_open: "Share",
   share_title: "Share your rank",
-  share_feed: "Post to the club feed",
-  share_more: "More options",
+  share_feed: "Post to Community",
   share_making: "Making the picture…",
   share_posting: "Posting…",
-  share_posted: "Posted to your club feed.",
+  share_posted: "Posted to Community.",
   share_held: "Sent. A moderator looks at the picture before it shows.",
   share_failed: "That didn't work. Try again.",
   share_post_body: "{rank} at {club}.",
@@ -588,7 +587,7 @@ export const en = {
   nav_back_to: "Back to {page}",
   nav_family: "Family",
   nav_profile: "My profile",
-  nav_community: "Club feed",
+  nav_community: "Community",
   nav_market: "Marketplace",
   greet_morning: "Good morning, {name}",
   greet_afternoon: "Good afternoon, {name}",
@@ -693,7 +692,7 @@ export const en = {
   sf_blocked_since: "Blocked {date}",
   sf_unblock_short: "Unblock",
   sf_someone: "A player",
-  sf_social_blocked: "Blocked in the club feed: unblock in Settings",
+  sf_social_blocked: "Blocked in Community: unblock in Settings",
 } as const;
 
 export type AppKey = keyof typeof en;

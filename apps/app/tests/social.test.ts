@@ -10,8 +10,13 @@ import {
   defaultDisplayName,
   errorKey,
   feedClubParam,
+  feedQuery,
+  isForEveryone,
+  parseScope,
+  postVisibilityField,
   isSerious,
   matchLine,
+  nameProblem,
   personInitials,
   postLine,
   safePhotoUrl,
@@ -104,6 +109,13 @@ describe("Social: a post in words", () => {
     assert.equal(defaultDisplayName("", ""), "");
     assert.equal([...defaultDisplayName("A".repeat(60), "B")].length, 40);
   });
+  test("a display name is checked as the server checks it (Join, and agreeing again with an old name)", () => {
+    assert.equal(nameProblem("Mia M.", 40), null);
+    assert.equal(nameProblem("   ", 40), "err_name_required");
+    assert.equal(nameProblem("🏸".repeat(40), 40), null, "40 characters, not 80 UTF-16 units");
+    assert.equal(nameProblem("🏸".repeat(41), 40), "err_name_too_long");
+    assert.equal(nameProblem("  Mia  ", 3), null, "the spaces round it don't count");
+  });
 });
 
 describe("Social: the feed's pages after an action", () => {
@@ -123,6 +135,37 @@ describe("Social: the feed's pages after an action", () => {
     assert.equal(feedClubParam(undefined), undefined);
     assert.equal(feedClubParam(["wolves", "foxes", "wolves"]), "foxes,wolves");
     assert.equal(feedClubParam([]), null);
+  });
+});
+
+describe("Community: All or My club, and who can see a post", () => {
+  test("the filter kept on the device: only 'club' is My club; anything else (nothing kept, an old value) is All", () => {
+    assert.equal(parseScope("club"), "club");
+    for (const v of [null, undefined, "", "all", "everyone", "CLUB"]) assert.equal(parseScope(v), "all", String(v));
+  });
+  test("what the feed is asked: All is the default and isn't sent; My club is; named clubs (the Home card) decide alone", () => {
+    assert.deepEqual(feedQuery("all", undefined), {});
+    assert.deepEqual(feedQuery("club", undefined), { scope: "club" });
+    assert.deepEqual(feedQuery("club", "three-wolves"), { club: "three-wolves" });
+    assert.deepEqual(feedQuery("all", "foxes,wolves"), { club: "foxes,wolves" });
+  });
+  test("a post is for the club unless the person chose everyone: the club is never sent, so an older server takes it too", () => {
+    assert.deepEqual(postVisibilityField("club"), {});
+    assert.deepEqual(postVisibilityField("everyone"), { visibility: "everyone" });
+  });
+  test("a post shared with everyone is marked; one from an older server (no visibility) is the club's", () => {
+    assert.equal(isForEveryone(post({ visibility: "everyone" })), true);
+    assert.equal(isForEveryone(post({ visibility: "club" })), false);
+    assert.equal(isForEveryone(post()), false);
+  });
+  test("the words: Community in both languages, and the composer's choice says who will see it", () => {
+    assert.equal(social.en.title, "Community");
+    assert.equal(social.vi.title, "Cộng đồng");
+    assert.equal(social.en.preview_title, "Community");
+    for (const lang of ["en", "vi"] as const) for (const [key, text] of Object.entries(social[lang])) assert.doesNotMatch(text, /club feed|bảng tin câu lạc bộ/i, `${lang}.${key}`);
+    assert.equal(t("compose_who_club_hint", { club: "Three Wolves" }), "Members of Three Wolves.");
+    assert.equal(t("compose_who_club_hint_followers", { club: "Three Wolves" }), "Members of Three Wolves, and your followers in other clubs.");
+    assert.deepEqual([t("scope_all"), t("scope_club"), t("scope_clubs")], ["All", "My club", "My clubs"]);
   });
 });
 

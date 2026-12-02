@@ -680,7 +680,7 @@
       ],
       "inStoreBuild": true,
       "required": "optional",
-      "purpose": "Taking part in the club feed (pilot club only in 1.0).",
+      "purpose": "Taking part in Community (pilot club only in 1.0).",
       "apple": [
         "NSPrivacyCollectedDataTypeName",
         "NSPrivacyCollectedDataTypeOtherUserContent",
@@ -702,7 +702,7 @@
     },
     {
       "id": "social.content",
-      "data": "Posts (automatic posts for a match or a rank-up too), comments, kudos and follows",
+      "data": "Posts (automatic posts for a match or a rank-up too) with who may see each one (the club, or everyone in Community), comments, kudos and follows",
       "stored": "social_posts, social_comments, social_kudos, social_follows",
       "storage": "plain",
       "sources": [
@@ -717,7 +717,7 @@
       ],
       "inStoreBuild": true,
       "required": "optional",
-      "purpose": "The club feed.",
+      "purpose": "Community.",
       "apple": [
         "NSPrivacyCollectedDataTypeOtherUserContent"
       ],
@@ -748,7 +748,7 @@
       ],
       "inStoreBuild": true,
       "required": "optional",
-      "purpose": "The club feed; checked automatically before it is shown.",
+      "purpose": "Community; checked automatically before it is shown.",
       "apple": [
         "NSPrivacyCollectedDataTypePhotosorVideos"
       ],
@@ -921,7 +921,7 @@
     {
       "id": "moderation.blocks-and-bans",
       "data": "Who the person blocked; a club switching a person off in its space",
-      "stored": "user_blocks; social_club_bans; player_blocks (hiding a player's notes, pair name and photo outside the club feed, per club)",
+      "stored": "user_blocks; social_club_bans; player_blocks (hiding a player's notes, pair name and photo outside Community, per club)",
       "storage": "plain",
       "sources": [
         "packages/db/schema.ts",
@@ -935,7 +935,7 @@
       ],
       "inStoreBuild": true,
       "required": "optional",
-      "purpose": "Safety in the club feed.",
+      "purpose": "Safety in Community.",
       "apple": [
         "NSPrivacyCollectedDataTypeOtherUserContent"
       ],

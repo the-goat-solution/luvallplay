@@ -1,10 +1,10 @@
-// What Home imports to place the Club feed card: FeedPreview, fetched only
+// What Home imports to place the Community card: FeedPreview, fetched only
 // for someone with a club that has Social on (its config lists the module),
 // so Home's own chunk carries none of Social's code or words and nobody
 // else ever downloads them (the first screen's budget, scripts/check-budget.mjs).
 // The card leads the club's area. While its code arrives its place is kept
 // (a plain block of its usual height) only when this device already knows
-// the person is in the club feed (Social's answer is in the cache): then the
+// the person is in Community (Social's answer is in the cache): then the
 // calendar under it doesn't jump. Otherwise nothing is held, so someone off
 // Social, or suspended from it, never sees a gap open and close.
 import { lazy, Suspense, type ComponentProps } from "react";

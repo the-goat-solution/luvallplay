@@ -1,23 +1,9 @@
 /* A play day's sheet and page (screens/me/DayActions.tsx, DaySheets.tsx, screens/Day.tsx). Loaded with them, not
    with the app's first screen. Layout only, on the app's tokens. */
 
-/* A sheet: on a phone it comes up from the bottom edge, as iOS's action sheets do (a thumb's reach, Cancel last);
-   with room, the app's centred dialog. */
+/* A sheet (its place and its move are every sheet's: styles/dialog.css .dialog.sheet): Cancel last, the rows a thumb's size. */
 .sheet-cancel { width: 100%; }
 .sheet .pick-row { min-height: 3.25rem; }
-@media (max-width: 37.4375rem) {
-  .dialog.sheet {
-    inset: auto 0 0 0; width: 100%; margin: 0;
-    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 1rem);
-    border-bottom: 0; border-radius: var(--radius-xl) var(--radius-xl) 0 0;
-    padding-bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
-  }
-  .shell[data-nav="side"] .dialog.sheet { width: auto; }
-}
-@media (max-width: 37.4375rem) and (prefers-reduced-motion: no-preference) {
-  .dialog.sheet[open] { animation: sheet-up 0.3s cubic-bezier(0.2, 0, 0, 1) both; }
-}
-@keyframes sheet-up { from { translate: 0 100%; } }
 
 /* The day's page: its date on a big tile, the club; then the facts, then the actions. */
 .day-head { display: flex; align-items: flex-start; gap: 0.875rem; min-width: 0; }

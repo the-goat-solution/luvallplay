@@ -44,7 +44,7 @@ export function AchievementSheet({ kind, earned, progress, player, locale, onClo
   const prog = progressOf(kind, earned, progress);
 
   return (
-    <Dialog label={sharing ? t("share_title") : name} onClose={onClose} className="ach-sheet">
+    <Dialog label={sharing ? t("share_title") : name} onClose={onClose} className="ach-sheet sheet">
       {sharing && earned && date ? (
         <Suspense fallback={<div className="share-rank-wait" aria-busy="true" />}>
           <AchievementShare kind={kind} name={name} how={a.how[lang]} player={player} date={date} onBack={() => setSharing(false)} onClose={onClose} />

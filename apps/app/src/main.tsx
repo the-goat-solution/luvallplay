@@ -22,7 +22,7 @@ import { guardStartup, listenForCrashes, startCrashReporting } from "./lib/crash
 import { isNative } from "./lib/native/platform.ts";
 import { loadLang, pickLang } from "./lib/messages.ts";
 import { resolveMode } from "./lib/theme.ts";
-import { router } from "./router.tsx";
+import { loadSignIn, router } from "./router.tsx";
 
 // Errors while the page starts up are kept for crash reports (off without VITE_SENTRY_DSN).
 listenForCrashes();
@@ -45,6 +45,8 @@ const queryClient = new QueryClient({
 // In the store app the token comes from the phone's secret store: wait for
 // it, so the first screen is the right one (Home, not sign-in). At once in a browser.
 await guardStartup(() => store.ready());
+// Signed out, sign-in is the first screen: its code (a chunk of its own, router.tsx) is fetched now, beside the rest.
+if (!store.get().token) void loadSignIn();
 
 // What was on screen last time opens at once, also offline (lib/offline.ts).
 restoreCache(queryClient, storage, store.get().token);

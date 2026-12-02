@@ -15,7 +15,7 @@ import { InfoTip } from "../../components/InfoTip.tsx";
 import { ProductPhotos } from "./ProductPhotos.tsx";
 
 // The full-screen photo viewer (pinch, double-tap, swipe) loads when a photo is opened.
-const PhotoViewer = lazy(() => import("./PhotoViewer.tsx").then((m) => ({ default: m.PhotoViewer })));
+const PhotoViewer = lazy(() => import("../../components/PhotoViewer.tsx").then((m) => ({ default: m.PhotoViewer })));
 
 const SIZE_ORDER = ["XS", "S", "M", "L", "XL", "2XL", "3XL"];
 

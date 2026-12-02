@@ -34,6 +34,7 @@ import type { Env } from "../juniors/switch-rule.ts";
 import { withPlayerLock } from "../player-lock.ts";
 import { socialAccess } from "./access.ts";
 import { bannedInClub, isRowId, loadVisiblePost, type Db, type LockDb, type VisiblePost } from "./posts.ts";
+import { profileVisibleSql, socialClubsParam } from "./visible.ts";
 
 /** Comments a person may write in 24 hours. */
 export const COMMENTS_PER_DAY = 100;
@@ -72,10 +73,15 @@ export function kudosCountedSql(viewerParam: string): string {
      AND (k.player_id = ${viewerParam} OR (${notBlockedSql(viewerParam, "k.player_id")} AND ${notSuspendedSql("k.player_id", "social")})))`;
 }
 
-/** A comment as it is sent to a person: its author by display name and public id only. */
+/**
+ * A comment as it is sent to a person: its author by display name and public
+ * id only. `profile: false`: the author's profile isn't open to this person
+ * (someone from another club on a post shared with everyone), so the app
+ * shows the name without a link, as the feed does for a post's author.
+ */
 export type Comment = {
   id: number;
-  author: { publicId: string; displayName: string; avatarUrl: string | null };
+  author: { publicId: string; displayName: string; avatarUrl: string | null; profile?: false };
   body: string;
   /** `held` and `hidden` only ever on the viewer's own. */
   state: "visible" | "held" | "hidden";
@@ -88,7 +94,7 @@ const COMMENT_COLUMNS = `c.id, c.body, c.state, c.created_at, c.author_id, csp.p
 function comment(r: Record<string, unknown>, viewerId: number): Comment {
   return {
     id: Number(r.id),
-    author: { publicId: String(r.public_id), displayName: String(r.display_name), avatarUrl: null },
+    author: { publicId: String(r.public_id), displayName: String(r.display_name), avatarUrl: null, ...(r.profile_open === false ? { profile: false as const } : {}) },
     body: String(r.body),
     state: r.state as Comment["state"],
     createdAt: new Date(r.created_at as string | Date).toISOString(),
@@ -101,13 +107,14 @@ export async function listComments(db: Db, viewerId: number, postId: unknown, { 
   const post = await loadVisiblePost(db, viewerId, postId, { env });
   if (!post) return err("not_found");
   const { rows } = await db.query(
-    `SELECT ${COMMENT_COLUMNS}
+    `SELECT ${COMMENT_COLUMNS},
+            (c.author_id = $1 OR EXISTS (SELECT 1 FROM social_profiles sp WHERE sp.player_id = c.author_id AND ${profileVisibleSql("$1", "$3")})) AS profile_open
      FROM social_comments c
      JOIN social_posts p ON p.id = c.post_id
      JOIN social_profiles csp ON csp.player_id = c.author_id
      WHERE c.post_id = $2 AND ${commentVisibleSql("$1")}
      ORDER BY c.created_at, c.id LIMIT ${COMMENTS_SHOWN}`,
-    [viewerId, post.id],
+    [viewerId, post.id, socialClubsParam(env)],
   );
   return ok(rows.map((r) => comment(r, viewerId)));
 }

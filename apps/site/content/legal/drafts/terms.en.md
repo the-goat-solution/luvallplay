@@ -48,9 +48,9 @@ Your club's admins can see the information they need to run the club. Our [priva
 
 Vision reads a match from your phone's camera or a video, on your phone. Its statistics are an estimate: please don't rely on them for anything important, such as a disputed score. Vision is free in the iPhone and Android apps until 31 March 2027.
 
-## The club feed and community rules
+## Community and community rules
 
-Some clubs have a club feed, where adult players share match results and short posts. Before joining it, every player confirms they are 18 or older and agrees to its community rules (version 2026-12). There is no tolerance for objectionable content or abusive behaviour there: no bullying, hate, sexual content, violence, anything that endangers a child, spam or scams. Anyone can report a post, comment or profile and block a person, and moderators act on reports within 24 hours, or 12 for serious ones. The rules are shown in the app, and our [child safety standards](/safety/child-safety) say how we deal with child safety.
+Some clubs have Community, where adult players share match results and short posts. Each post has a "Who can see" choice: "My club" (the default) shows it only to members of that club, and "Everyone on Luvallplay" also shows it, with its photo, comments and kudos and your display name, to players in other clubs who have joined Community. You choose for each post, and each post is moderated by its own club and by Luvallplay. Before joining it, every player confirms they are 18 or older and agrees to its community rules (version 2026-12). There is no tolerance for objectionable content or abusive behaviour there: no bullying, hate, sexual content, violence, anything that endangers a child, spam or scams. Anyone can report a post, comment or profile and block a person, and moderators act on reports within 24 hours, or 12 for serious ones. The rules are shown in the app, and our [child safety standards](/safety/child-safety) say how we deal with child safety.
 
 To report a safety concern without the app, email safety@luvallplay.com.
 

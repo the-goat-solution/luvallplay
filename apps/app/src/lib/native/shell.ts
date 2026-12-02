@@ -4,6 +4,10 @@ import { catchOutsideLinks, closeOutside } from "./open.ts";
 import { plugin } from "./platform.ts";
 import { pathFromLink } from "./public-url.ts";
 import { onPushTap } from "./push.ts";
+import { closeTopDialog } from "../top-dialog.ts";
+
+// Closes the sheet or dialog on top first (lib/top-dialog.ts).
+export { closeTopDialog };
 
 type Handle = { remove(): Promise<void> } | Promise<{ remove(): Promise<void> }>;
 type AppPlugin = {
@@ -11,16 +15,6 @@ type AppPlugin = {
   addListener(event: "backButton", listener: (data: { canGoBack: boolean }) => void): Handle;
   exitApp(): Promise<void>;
 };
-
-/** Closes the sheet or dialog on top, as Escape does. False when none is open. */
-export function closeTopDialog(doc: Pick<Document, "querySelectorAll"> = document): boolean {
-  const open = [...doc.querySelectorAll("dialog[open]")];
-  const top = open[open.length - 1];
-  if (!top) return false;
-  // The same event Escape sends: the dialog's own handler decides (some can't be dismissed).
-  top.dispatchEvent(new Event("cancel", { cancelable: true }));
-  return true;
-}
 
 export type ShellHost = {
   go(path: string): void;

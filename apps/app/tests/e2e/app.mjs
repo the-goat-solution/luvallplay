@@ -1654,6 +1654,11 @@ describe("APP · the Arena", () => {
       // Mia and Pete beat Cora and Adam; then Cora and Adam, split from Mia's game, lose to the owners: Mia isn't in the second.
       await play([mia.token, pete], [cora, adam]);
       await play([olivia, otto], [cora, adam]);
+      // Earlier journeys left games too: the counts are the board's own, and Mia's list is the shorter one.
+      const board = await (await fetch(`${api}/clubs/three-wolves/arena`, { headers: { Authorization: `Bearer ${mia.token}` } })).json();
+      const allCount = board.feed.filter((f) => f.kind === "result").length;
+      const mineCount = board.myFeed.filter((f) => f.kind === "result").length;
+      assert.ok(mineCount >= 1 && mineCount < allCount, `${mineCount} of ${allCount}`);
 
       await page.goto(`${APP}/arena`);
       await page.waitForSelector(ARENA_READY);
@@ -1661,11 +1666,11 @@ describe("APP · the Arena", () => {
       const filter = feed.getByRole("group", { name: "Show" });
       const results = feed.locator(".feed-row:not(.feed-rankup)");
       assert.equal(await filter.getByRole("button", { name: "All" }).getAttribute("aria-pressed"), "true");
-      assert.equal(await results.count(), 2);
+      assert.equal(await results.count(), allCount);
       // Mine: the one game Mia played, marked Won, none of the owners' game.
       await filter.getByRole("button", { name: "Mine" }).click();
       assert.equal(await filter.getByRole("button", { name: "Mine" }).getAttribute("aria-pressed"), "true");
-      assert.equal(await results.count(), 1);
+      assert.equal(await results.count(), mineCount);
       assert.match(await results.first().textContent(), /Mia.*beat.*21–12.*Won/);
       await feed.scrollIntoViewIfNeeded();
       await shots(page, "arena-mine");
@@ -1675,9 +1680,9 @@ describe("APP · the Arena", () => {
       await page.reload();
       await page.waitForSelector(ARENA_READY);
       assert.equal(await filter.getByRole("button", { name: "Mine" }).getAttribute("aria-pressed"), "true");
-      assert.equal(await results.count(), 1);
+      assert.equal(await results.count(), mineCount);
       await filter.getByRole("button", { name: "All" }).click();
-      assert.equal(await results.count(), 2);
+      assert.equal(await results.count(), allCount);
       await page.reload();
       await page.waitForSelector(ARENA_READY);
       assert.equal(await filter.getByRole("button", { name: "All" }).getAttribute("aria-pressed"), "true");
@@ -1687,7 +1692,7 @@ describe("APP · the Arena", () => {
       await hp.goto(`${APP}/arena`);
       await hp.waitForSelector(ARENA_READY);
       const hFeed = hp.locator(".feed-card");
-      assert.equal(await hFeed.locator(".feed-row:not(.feed-rankup)").count(), 2);
+      assert.equal(await hFeed.locator(".feed-row:not(.feed-rankup)").count(), allCount);
       await hFeed.getByRole("button", { name: "Mine" }).click();
       await hFeed.getByText("You haven't played an Arena match yet").waitFor();
       await hFeed.scrollIntoViewIfNeeded();

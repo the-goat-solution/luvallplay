@@ -682,6 +682,7 @@ const SESSION_ENDPOINTS = [
   ["POST", "/account/details"],
   ["POST", "/account/language"],
   ["POST", "/account/privacy"],
+  ["POST", "/account/phone"],
   ["POST", "/account/photo"],
   ["DELETE", "/account/photo"],
   ["GET", "/account/export"],

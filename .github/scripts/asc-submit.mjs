@@ -81,7 +81,8 @@ export async function prepareSubmission({ asc, bundleId, version, texts, ageFile
 
   // The version: copyright, released by hand after approval, the notes, the build.
   const versions = await asc.get(`/v1/apps/${app}/appStoreVersions?filter[versionString]=${encodeURIComponent(version)}&filter[platform]=IOS&limit=5`);
-  const ver = versions.data[0];
+  // On a dry run the app's own first version may not carry our number yet (the listing step renames it on apply).
+  const ver = versions.data[0] ?? (await asc.get(`/v1/apps/${app}/appStoreVersions?filter[platform]=IOS&limit=10`)).data.find((v) => EDITABLE.has(stateOf(v)));
   if (!ver) throw new Error(`Version ${version} isn't in App Store Connect yet: run the listing with apply first.`);
   if (!EDITABLE.has(stateOf(ver))) throw new Error(`Version ${version} is ${stateOf(ver)}: nothing can be changed or sent now.`);
   const verChange = {};

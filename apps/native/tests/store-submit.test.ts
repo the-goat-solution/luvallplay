@@ -116,6 +116,13 @@ test("prepare, dry run: only reads, and names each change", async () => {
   assert.match(did.join("\n"), /attach build 581/);
 });
 
+test("prepare, dry run before the first apply: the app's own 1.0 version stands in for ours", async () => {
+  const f = fakeAsc();
+  const did = await prepareSubmission({ asc: f.asc, bundleId: "com.luvallplay.app", version: "1.0.0", texts: TEXTS, ageFile: AGE, apply: false, submit: false });
+  assert.deepEqual(f.writes(), []);
+  assert.match(did.join("\n"), /attach build 581/);
+});
+
 test("prepare, apply: writes each, leaves the reviewer's contact and sign-in alone, and does not submit unless asked", async () => {
   const f = fakeAsc({ versions: [{ id: "VER1", attributes: { versionString: "1.0.0", appStoreState: "PREPARE_FOR_SUBMISSION" } }] });
   await prepareSubmission({ asc: f.asc, bundleId: "com.luvallplay.app", version: "1.0.0", texts: TEXTS, ageFile: AGE, apply: true, submit: false });

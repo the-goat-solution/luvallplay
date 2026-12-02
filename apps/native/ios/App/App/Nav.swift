@@ -86,6 +86,14 @@ public final class NavPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarControllerDel
         return duoDisplays.contains { abs(short - $0.0) <= duoTolerance && abs(long - $0.1) <= duoTolerance }
     }
 
+    /// The Duo's outer (cover) display, the first of the two (window-class.ts seatOf: `display: "outer"`), either way up.
+    static func isDuoOuterScreen(size: CGSize) -> Bool {
+        let short = min(size.width, size.height)
+        let long = max(size.width, size.height)
+        let outer = duoDisplays[0]
+        return abs(short - outer.0) <= duoTolerance && abs(long - outer.1) <= duoTolerance
+    }
+
     /// The shell's view controller, which holds the web view. It is kept by the plugin, since the window's root changes.
     private var webHost: UIViewController?
     private var host: UIViewController? {
@@ -412,6 +420,12 @@ public final class NavPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarControllerDel
         if let page = (viewController as? UINavigationController)?.viewControllers.first { attach(to: page) }
         guard let index = tabBarController.viewControllers?.firstIndex(of: viewController), index < tabIds.count else { return }
         notifyListeners("tabSelected", data: ["id": tabIds[index]])
+    }
+
+    /// Once the tab bar controller is the window's root, UIKit asks it (not the shell inside it) which ways the app may
+    /// turn, and it asks this delegate: the shell's answer stands (upright only on the Duo's outer display).
+    public func tabBarControllerSupportedInterfaceOrientations(_ tabBarController: UITabBarController) -> UIInterfaceOrientationMask {
+        host?.supportedInterfaceOrientations ?? .allButUpsideDown
     }
 
     @objc private func messagesPressed() {

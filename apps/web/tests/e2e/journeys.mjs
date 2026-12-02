@@ -2406,3 +2406,34 @@ describe("Old URLs and layouts", () => {
     await mia.context.close();
   });
 });
+
+describe("C · the members' move to the app (sunset plan)", () => {
+  test("C1 · from stage 2, /profile… opens the same screen in the app: signed in through the handover, signed out at the app's sign-in", async () => {
+    const APP = "http://localhost:5999";
+    const second = await startSecondServer(env.serverEnv, { PLAYER_APP_URL: APP, PLAYER_APP_STAGE: "2" });
+    const mia = await signedIn(PEOPLE.member.email);
+    const get = (path, cookie) => fetch(`${second.base}${path}`, { redirect: "manual", headers: cookie ? { Cookie: cookie } : {} });
+    const where = (r) => {
+      const u = new URL(r.headers.get("location"), second.base);
+      return u.origin === second.base ? u.pathname + u.search : u.href;
+    };
+    try {
+      const forwarded = await get("/profile/settings", `tw_player=${mia.token}`);
+      assert.equal(forwarded.status, 307);
+      assert.equal(where(forwarded), "/app-handover?to=%2Fsettings");
+      const handover = await get("/app-handover?to=%2Fsettings", `tw_player=${mia.token}`);
+      assert.equal(handover.status, 303);
+      assert.match(handover.headers.get("location"), new RegExp(`^${APP}/handover#t=[A-Za-z0-9_-]{43}&to=%2Fsettings$`));
+      const thread = await get(`/profile?thread=${env.seeded.threadId}`, `tw_player=${mia.token}`);
+      assert.equal(where(thread), `/app-handover?to=${encodeURIComponent(`/inbox/${env.seeded.threadId}`)}`);
+      const out = await get("/profile/arena?tab=leaderboard");
+      assert.equal(where(out), `${APP}/signin?next=%2Fleaderboard`);
+      // Untouched: the public site and the website's sign-in.
+      assert.equal((await get("/login")).status, 200);
+      assert.equal((await get("/")).status, 200);
+    } finally {
+      second.stop();
+      await mia.context.close();
+    }
+  });
+});

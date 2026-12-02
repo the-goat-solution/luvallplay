@@ -131,7 +131,7 @@ Every stage also needs a morning with **no play session** (the club plays Wednes
 
 "Recently active" = seen on the website's members' pages or in the app, or signed in anywhere, in the last 30 days; "uses the app" = seen in the app (browser, iPhone or Android) in the last 30 days (§8); at least 10 recently active members before the share counts.
 
-**Built stages.** The job never moves into a stage whose code isn't in the build, and never announces it: `STAGE_BUILT` in `lib/cutover-engine.ts` is `{1: true, 2: false, 3: true, 4: false}` until T2.1 (the `/profile` forward) and T4.1 (the closed routes) merge; each of those pull requests sets its stage to `true`. **T2.1 must merge before 2 Jan 2027** for the 5 January date.
+**Built stages.** The job never moves into a stage whose code isn't in the build, and never announces it (`STAGE_BUILT` in `lib/cutover-engine.ts`). T2.1 (the `/profile` forward) is built (2 Dec); stage 4 waits for T4.1 (the closed routes).
 
 Settings on the **web project** in Vercel (Production; a change needs a redeploy):
 
@@ -383,7 +383,7 @@ Sizes: **S** under half a day for one subagent, **M** a day, **L** two or more. 
 
 | ID | Size | Task | Files |
 |---|---|---|---|
-| T2.1 | S | **Needed by 2 Jan 2027.** Stage ≥ 2 (`await currentCutoverStage()`, lib/cutover-state.ts): `guardProfile` forwards every `/profile…` request to `handoverHref(appScreenFor(pathname, search))`, 307 for GET/HEAD, 303 otherwise, before the cookie check and the module check; sets `STAGE_BUILT[2] = true` (lib/cutover-engine.ts) | `apps/web/proxy.ts`, `tests/profile-forward.test.ts` (new; stage 0/1 unchanged, 2 forwards, query mapped) |
+| T2.1 | S | **Done 2 Dec** (`lib/cutover-routes.ts` `profileForward`, wired first in `proxy.ts`; signed out → the app's `/signin?next=` directly; note `next.config` redirects such as `/profile/membership` → `/profile` run before the proxy, so those land on the app's Home). Stage ≥ 2 (`await currentCutoverStage()`, lib/cutover-state.ts): `guardProfile` forwards every `/profile…` request to `handoverHref(appScreenFor(pathname, search))`, 307 for GET/HEAD, 303 otherwise, before the cookie check and the module check; sets `STAGE_BUILT[2] = true` (lib/cutover-engine.ts) | `apps/web/proxy.ts`, `tests/profile-forward.test.ts` (new; stage 0/1 unchanged, 2 forwards, query mapped) |
 | T2.2 | S | Freeze (decision AO): a test that fails when a file is added under `app/profile/**` or `components/profile/**` (list of today's files is the allow-list) | `apps/web/tests/profile-freeze.test.ts` (new) |
 | T2.3 | S | Words at stage ≥ 2: `/login` line for members; Admin "My profile" → "Open the app" with `/app-handover?to=/home` | `app/login/page.tsx`, `components/admin/shell/AdminShell.tsx:139`, `app/admin/(console)/forbidden/page.tsx:21` |
 | T3.1 | M | The emails phase-4 left on `/profile`: shop (`appPath: "/shop"`), auto-renew off (`appPath: "/membership"`), welcome ("Open my profile" → `playerLink("/signin", …)`), Vision share ("join" → `playerLink("/signin", …)`). Golden emails unchanged below stage 3 | `lib/shop-notify.ts:56,91,104`, `lib/membership-self-service.ts:335`, `lib/welcome-email-template.ts:23,82,261`, `lib/wolf-vision-email.ts:63,178`, `tests/player-links.test.ts` |

@@ -7,6 +7,9 @@ import { moduleBlocking } from "@/lib/club-modules";
 import { sql } from "@/lib/database";
 import { recordShadow } from "@/lib/shadow-log";
 import { firstRefusalOf, routeHost, routingMode } from "@/lib/tenant-routing";
+import { playerAppUrl } from "@/lib/app-cutover";
+import { currentCutoverStage } from "@/lib/cutover-state";
+import { isProfilePage, profileForward } from "@/lib/cutover-routes";
 
 // The proxy (Next.js 16's name for middleware) runs on the Node runtime: the
 // admin check reads the player's session and role from the database, and it
@@ -56,6 +59,26 @@ function notFound(api: boolean): NextResponse {
 <p lang="vi">Trang này hiện không có.</p>
 <p><a href="/">← Home</a></p></body></html>`;
   return new NextResponse(html, { status: 404, headers: { "Content-Type": "text/html; charset=utf-8" } });
+}
+
+// The members' move to the app (the sunset plan's T2.1; lib/cutover-routes.ts):
+// from stage 2 every /profile… page forwards to the same screen in the app,
+// before anything else looks at it. Null below stage 2.
+async function forwardProfile(request: NextRequest): Promise<NextResponse | null> {
+  const forward = profileForward(
+    {
+      pathname: request.nextUrl.pathname,
+      search: request.nextUrl.search,
+      method: request.method,
+      hasSessionCookie: Boolean(request.cookies.get("tw_player")?.value),
+      appUrl: playerAppUrl(),
+    },
+    await currentCutoverStage(),
+  );
+  if (!forward) return null;
+  const response = NextResponse.redirect(new URL(forward.location, request.url), forward.status);
+  response.headers.set("Cache-Control", "no-store");
+  return response;
 }
 
 // Player profile pages: only checks a session cookie is present, so signed-
@@ -185,6 +208,11 @@ export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
   const refused = await guardHost(request, path.startsWith("/api/"));
   if (refused) return refused;
+  // From stage 2 the old members' pages are the app's (before the module check: the app answers for its own modules).
+  if (isProfilePage(path)) {
+    const forwarded = await forwardProfile(request);
+    if (forwarded) return forwarded;
+  }
   // First: is this path's module on for the club? (Never throws; a database
   // problem counts every module as on.)
   if (await moduleBlocking(sql, path)) {

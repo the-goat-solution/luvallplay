@@ -246,12 +246,13 @@ describe("hold, the owner's hand, no address, unbuilt stages", () => {
   });
 
   test("a stage whose code isn't in this build is never reached, and its email never sent", () => {
-    assert.equal(STAGE_BUILT[2], false, "the /profile forward (T2.1) isn't built yet");
+    assert.equal(STAGE_BUILT[2], true, "the /profile forward (T2.1) is built");
+    const notYet = { ...ALL_BUILT, 2: false };
     const one = at(1, { "1": "2026-12-17" });
-    const d = decideCutover(inputs({ today: "2027-01-02", state: one, built: STAGE_BUILT, pending: { invite: 0, pages_move: 20 } }));
+    const d = decideCutover(inputs({ today: "2027-01-02", state: one, built: notYet, pending: { invite: 0, pages_move: 20 } }));
     assert.equal(d.announce, null);
     assert.deepEqual(d.send, []);
-    assert.equal(decideCutover(inputs({ today: "2027-01-05", state: { ...one, pagesMove: { date: "2027-01-05", announcedOn: "2027-01-02" } }, built: STAGE_BUILT })).advanceTo, null);
-    assert.match(decideCutover(inputs({ today: "2027-01-05", state: one, built: STAGE_BUILT })).waiting.join(" "), /isn't in this build/);
+    assert.equal(decideCutover(inputs({ today: "2027-01-05", state: { ...one, pagesMove: { date: "2027-01-05", announcedOn: "2027-01-02" } }, built: notYet })).advanceTo, null);
+    assert.match(decideCutover(inputs({ today: "2027-01-05", state: one, built: notYet })).waiting.join(" "), /isn't in this build/);
   });
 });

@@ -100,6 +100,7 @@ export const en = {
   needs_details_link: "Add my name",
   name_step_title: "What's your name?",
   name_step_lead: "So your club knows who you are. You can change it later in Settings.",
+  name_step_phone: "Mobile number (optional)",
   name_step_save: "Continue",
   club_disabled: "Your access to {club} is switched off. Talk to the club's organisers.",
   coming_title: "This screen is on its way",

@@ -97,6 +97,7 @@ export const vi: Messages<AppKey> = {
   needs_details_link: "Thêm tên",
   name_step_title: "Bạn tên là gì?",
   name_step_lead: "Để câu lạc bộ biết bạn là ai. Bạn có thể đổi sau trong Cài đặt.",
+  name_step_phone: "Số di động (không bắt buộc)",
   name_step_save: "Tiếp tục",
   club_disabled: "Quyền truy cập {club} của bạn đang tắt. Hãy liên hệ ban tổ chức câu lạc bộ.",
   coming_title: "Màn hình này sắp có",

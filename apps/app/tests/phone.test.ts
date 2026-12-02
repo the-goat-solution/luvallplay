@@ -37,8 +37,20 @@ test("the form is its own chunk, opened from Your details, and saves through acc
   assert.deepEqual(ROUTES["account.phone"], { method: "POST", path: "/account/phone", auth: "session" });
 });
 
+test("first sign-in (Welcome) asks for it too, optional, as the website's /login/details does, through the same rule and endpoint", () => {
+  const welcome = read("../src/screens/Welcome.tsx");
+  assert.match(welcome, /type="tel"/);
+  assert.match(welcome, /autoComplete="tel"/);
+  assert.doesNotMatch(welcome, /type="tel"[^>]*required/, "optional");
+  assert.match(welcome, /checkPhone\(phone, null\)/);
+  assert.match(welcome, /useSavePhone\(\)/);
+  assert.match(welcome, /role="alert"/);
+  // An empty field saves no number; only a filled one is sent.
+  assert.match(welcome, /phone\.trim\(\) \? checkPhone/);
+});
+
 test("its words, in English and Vietnamese", () => {
-  for (const key of ["acc_phone_add", "acc_phone_change", "acc_phone_hint", "acc_phone_invalid", "acc_phone_saved"] as const) {
+  for (const key of ["acc_phone_add", "acc_phone_change", "acc_phone_hint", "acc_phone_invalid", "acc_phone_saved", "name_step_phone"] as const) {
     assert.ok(app.en[key]?.trim(), `en ${key}`);
     assert.ok(app.vi[key]?.trim(), `vi ${key}`);
     assert.notEqual(app.en[key], app.vi[key], key);

@@ -68,6 +68,14 @@ jobs:
       # The parser, the limits and the request building, with no network.
       - name: Tests
         run: pnpm --filter native test
+      # Read only, both stores: what each holds today (also in the run's Summary).
+      - name: Where both stores stand (read only)
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: node .github/scripts/store-status.mjs
       # iPhone 6.9" and iPad 13" pictures, English and Vietnamese, from the demo club (no server is contacted).
       - name: Browser for the screenshots
         if: ${{ inputs.screenshots }}

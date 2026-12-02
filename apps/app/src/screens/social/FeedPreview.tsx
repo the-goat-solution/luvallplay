@@ -33,7 +33,7 @@ export function FeedPreview({ limit = 3, clubs }: { limit?: number; clubs?: read
   const titleId = useId();
   const me = useSocialMe();
   const joined = me.state === "on";
-  const scope = useFeedScope();
+  const [scope] = useFeedScope();
   // "All": the feed's own list, whatever clubs Home shows. "My club": the clubs on Home.
   const shown = scope === "club" ? clubs : undefined;
   const feed = useFeed({ clubs: shown, scope, enabled: joined });

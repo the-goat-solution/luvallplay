@@ -10,7 +10,7 @@ import { Link, useLocation } from "@tanstack/react-router";
 import { Icon } from "../../components/Icon.tsx";
 import { LoadError } from "../../components/LoadError.tsx";
 import { Composer } from "./Composer.tsx";
-import { setFeedScope, useFeed, useFeedScope, useNow } from "./data.ts";
+import { useFeed, useFeedScope, useNow } from "./data.ts";
 import { useSocialDialogs } from "./Dialogs.tsx";
 import { Bones, PageSkeleton } from "../../components/Skeleton.tsx";
 import { SocialGate } from "./Gate.tsx";
@@ -73,7 +73,7 @@ export function PostList({ data, me, more, dialogs, empty }: { data: FeedPages; 
 /** All, or My club (My clubs with several): which posts the feed and Home's card show, kept on this device. */
 export function ScopeFilter({ me }: { me: SocialMe }) {
   const { t } = useSocialT();
-  const scope = useFeedScope();
+  const [scope, setFeedScope] = useFeedScope();
   const options: [FeedScope, string][] = [["all", t("scope_all")], ["club", t(me.clubs.length > 1 ? "scope_clubs" : "scope_club")]];
   return (
     <div className="segmented social-scope" role="group" aria-label={t("scope_label")}>
@@ -88,7 +88,7 @@ export function ScopeFilter({ me }: { me: SocialMe }) {
 
 function Feed({ me }: { me: SocialMe }) {
   const { t } = useSocialT();
-  const scope = useFeedScope();
+  const [scope] = useFeedScope();
   const feed = useFeed({ scope });
   const { dialogs, element } = useSocialDialogs();
   const [pull, setPull] = useState(0);

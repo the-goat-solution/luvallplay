@@ -99,7 +99,7 @@ test("a failed production apply names its migration, and says what is left only 
 
 test("the copy is deleted whatever happened, and the apply input and default are as agreed", () => {
   assert.match(named("Rehearsal, 5.")[0].cond, /always\(\)/);
-  assert.match(text, /to:\n(?: {8}.*\n)*? {8}default: "0036"/);
+  assert.match(text, /to:\n(?: {8}.*\n)*? {8}default: "0038"/);
   assert.match(text, /apply:\n(?: {8}.*\n)*? {8}default: false/);
   assert.match(text, /^permissions:\n {2}contents: read$/m);
   assert.match(text, /group: production-database-migration/);

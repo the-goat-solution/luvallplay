@@ -3010,7 +3010,7 @@ AS $function$
     AND m.module_id = 'social' AND m.enabled
   ORDER BY 1
 $function$;
-CREATE OR REPLACE FUNCTION public.social_everyone_post_photo(p_post_id bigint, p_viewer_id integer)
+CREATE OR REPLACE FUNCTION public.social_everyone_post_photo(p_post_id bigint, p_viewer_id integer, p_report boolean DEFAULT false)
  RETURNS TABLE(display_url text, width integer, height integer)
  LANGUAGE sql
  STABLE SECURITY DEFINER
@@ -3018,13 +3018,19 @@ CREATE OR REPLACE FUNCTION public.social_everyone_post_photo(p_post_id bigint, p
 AS $function$
   SELECT ph.display_url, ph.width, ph.height
   FROM social_posts p
+  JOIN players a ON a.id = p.author_id AND a.deleted_at IS NULL
   JOIN player_photos ph ON ph.id = p.photo_id AND ph.player_id = p.author_id AND ph.tenant_id = p.club_id
    AND ph.purpose = 'social' AND ph.status = 'approved' AND ph.deleted_at IS NULL
   WHERE p.id = p_post_id AND p.visibility = 'everyone' AND p.state = 'visible'
+    AND EXISTS (SELECT 1 FROM social_clubs_of(p.author_id) AS pc(c) WHERE pc.c = p.club_id)
+    AND NOT EXISTS (SELECT 1 FROM player_suspensions s
+                    WHERE s.player_id = p.author_id AND s.action = 'suspend' AND s.scope IN ('social', 'all') AND (s.until IS NULL OR s.until > now())
+                      AND NOT EXISTS (SELECT 1 FROM player_suspensions u WHERE u.action = 'unsuspend' AND u.player_id = s.player_id AND u.id > s.id AND (u.scope = 'all' OR u.scope = s.scope)))
     AND EXISTS (SELECT 1 FROM social_clubs_of(p_viewer_id))
-    AND NOT EXISTS (SELECT 1 FROM user_blocks b
-                    WHERE (b.blocker_id = p_viewer_id AND b.blocked_id = p.author_id) OR (b.blocker_id = p.author_id AND b.blocked_id = p_viewer_id))
     AND NOT EXISTS (SELECT 1 FROM social_club_bans cb WHERE cb.club_id = p.club_id AND cb.player_id IN (p_viewer_id, p.author_id))
+    AND NOT EXISTS (SELECT 1 FROM user_blocks b
+                    WHERE ((b.blocker_id = p_viewer_id AND b.blocked_id = p.author_id) OR (b.blocker_id = p.author_id AND b.blocked_id = p_viewer_id))
+                      AND (NOT p_report OR b.created_at <= p.created_at))
 $function$;
 CREATE OR REPLACE FUNCTION public.social_photo_files_known(p_urls text[])
  RETURNS SETOF text

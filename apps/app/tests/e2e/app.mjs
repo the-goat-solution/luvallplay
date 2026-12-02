@@ -5417,6 +5417,7 @@ describe("APP · the club feed (Social)", () => {
       await card.getByRole("button", { name: /^Give kudos/ }).click();
       await page.waitForFunction((sel) => document.querySelector(sel)?.getAttribute("aria-pressed") === "true", `${await card.evaluate((el) => `#${el.id}`)} .social-kudos`);
       await card.getByRole("button", { name: "Comment", exact: true }).click();
+      await card.getByText("Comments on this post are seen by everyone on Luvallplay who has joined Community.").waitFor();
       await card.getByLabel("Add a comment").fill("Greetings from Three Wolves");
       await card.getByRole("button", { name: "Send" }).click();
       await card.locator(".social-comment", { hasText: "Greetings from Three Wolves" }).waitFor();

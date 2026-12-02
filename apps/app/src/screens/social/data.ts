@@ -9,7 +9,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { API_PREFIX } from "@luvallplay/api/routes";
 import { api, HOME_HOST, storage, store } from "../../app.ts";
-import { useClubConfigStates, useClubs, useWho } from "../../hooks.tsx";
+import { useClubConfigStates, useClubs, useSession, useWho } from "../../hooks.tsx";
 import { feedClubParam, feedQuery, parseScope, postVisibilityField, socialState, withComments, withKudos, withoutAuthor, withoutPost, type FeedPage, type FeedPages, type FeedScope, type Post, type PostVisibility, type ReportReason, type SocialState } from "./logic.ts";
 
 const statusOf = (err: unknown) => (err as { status?: number } | null)?.status ?? 0;
@@ -62,26 +62,30 @@ function useNoticeSuspension(error: unknown) {
 type Cursor = { before: string; beforeId: number } | null;
 const pageQuery = (cursor: Cursor) => (cursor ? { before: cursor.before, beforeId: cursor.beforeId } : {});
 
-// Community's filter (All or My club), kept on this device. Here, in Social's own chunk, rather than in the
-// app's store: Home's first screen carries none of it (the budget). Every screen showing it hears a change.
-const SCOPE_KEY = "communityScope";
+// Community's filter (All or My club), kept on this device for each account (someone else signing in on the same
+// phone starts at All). Here, in Social's own chunk, rather than in the app's store: Home's first screen carries none
+// of it (the budget). Every screen showing it hears a change.
+const scopeKey = (account: number) => `communityScope.${account}`;
 const scopeListeners = new Set<() => void>();
-const readScope = (): FeedScope => parseScope(storage.get(SCOPE_KEY));
-export function setFeedScope(scope: FeedScope): void {
-  if (scope === readScope()) return;
-  if (scope === "all") storage.remove(SCOPE_KEY);
-  else storage.set(SCOPE_KEY, scope);
+const readScope = (account: number | null): FeedScope => (account === null ? "all" : parseScope(storage.get(scopeKey(account))));
+/** Keeps the account's choice: "club" is stored, "all" (the default) is the absence of one. */
+export function setFeedScope(account: number | null, scope: FeedScope): void {
+  if (account === null || scope === readScope(account)) return;
+  if (scope === "all") storage.remove(scopeKey(account));
+  else storage.set(scopeKey(account), scope);
   for (const l of scopeListeners) l();
 }
-/** The person's choice of posts on this device: "all" (the default) or "club". */
-export function useFeedScope(): FeedScope {
-  return useSyncExternalStore(
+/** The signed-in account's choice of posts on this device: "all" (the default, and before the session is known) or "club". */
+export function useFeedScope(): [FeedScope, (scope: FeedScope) => void] {
+  const account = useSession().data?.player.id ?? null;
+  const scope = useSyncExternalStore(
     (l) => {
       scopeListeners.add(l);
       return () => void scopeListeners.delete(l);
     },
-    readScope,
+    () => readScope(account),
   );
+  return [scope, (next) => setFeedScope(account, next)];
 }
 
 /**

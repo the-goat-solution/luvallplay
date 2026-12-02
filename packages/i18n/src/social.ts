@@ -142,6 +142,7 @@ const en = {
   comment_label: "Add a comment",
   comment_send: "Send",
   comment_sending: "Sending…",
+  comments_everyone_hint: "Comments on this post are seen by everyone on Luvallplay who has joined Community.",
 
   // A profile.
   followers_one: "1 follower",
@@ -383,6 +384,7 @@ const vi: Messages<keyof typeof en> = {
   comment_label: "Viết bình luận",
   comment_send: "Gửi",
   comment_sending: "Đang gửi…",
+  comments_everyone_hint: "Bình luận ở bài này được mọi người trên Luvallplay đã tham gia Cộng đồng nhìn thấy.",
 
   followers_one: "1 người theo dõi",
   followers: "{n} người theo dõi",

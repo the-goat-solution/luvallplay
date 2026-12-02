@@ -300,7 +300,7 @@ registerReportTarget("post", async (db, reporterId, id) => {
       ? null
       : (
           await db.query(
-            `(SELECT display_url FROM player_photos WHERE id = $1) UNION ALL (SELECT display_url FROM social_everyone_post_photo($2, $3) WHERE $4) LIMIT 1`,
+            `(SELECT display_url FROM player_photos WHERE id = $1) UNION ALL (SELECT display_url FROM social_everyone_post_photo($2, $3, true) WHERE $4) LIMIT 1`,
             [post.photoId, post.id, reporterId, post.visibility === "everyone"],
           )
         ).rows[0];

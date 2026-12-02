@@ -10,6 +10,7 @@ import { randomBytes } from "node:crypto";
 import pg from "pg";
 import { COMMUNITY_RULES_VERSION, POST_STATES, SOCIAL_LIMITS, canSeePost, type PostState } from "@luvallplay/core/social";
 import { migrate } from "../scripts/db/migrate.mjs";
+import { block } from "../lib/moderation/blocks.ts";
 import { fileReport } from "../lib/moderation/reports.ts";
 import { moderationSeal } from "../lib/moderation/seal.ts";
 import { newPublicId } from "../lib/social/public-id.ts";
@@ -1154,9 +1155,31 @@ describe("posts, comments, kudos, the feed and automatic posts", { skip: !BASE_U
         const nobody = 2_000_000_000;
         assert.deepEqual(await fn(forAll, nobody), [], "someone with no club");
         assert.deepEqual(await fn(nobody, MIA), [], "an id nobody has");
+        // Its author: a live account, not suspended from Social, still in the post's club with Social on there.
+        await suspendRow(LINH);
+        assert.deepEqual(await fn(forAll, MIA), [], "the author is suspended");
+        await admin.query(`INSERT INTO player_suspensions (player_id, action, scope, reason_code) VALUES ($1, 'unsuspend', 'all', 'appeal_upheld')`, [LINH]);
+        assert.deepEqual(await fn(forAll, MIA), [open.url], "a lift brings it back");
+        await admin.query(`UPDATE players SET deleted_at = now() WHERE id = $1`, [LINH]);
+        assert.deepEqual(await fn(forAll, MIA), [], "the author's account is deleted");
+        await admin.query(`UPDATE players SET deleted_at = NULL WHERE id = $1`, [LINH]);
+        await admin.query(`UPDATE club_members SET status = 'disabled' WHERE tenant_id = $1 AND user_id = $2`, [club2, LINH]);
+        assert.deepEqual(await fn(forAll, MIA), [], "the author left the post's club");
+        await admin.query(`UPDATE club_members SET status = 'active' WHERE tenant_id = $1 AND user_id = $2`, [club2, LINH]);
+        await admin.query(`UPDATE tenant_modules SET enabled = false WHERE tenant_id = $1 AND module_id = 'social'`, [club2]);
+        assert.deepEqual(await fn(forAll, MIA), [], "Social is off in the post's club");
+        await admin.query(`UPDATE tenant_modules SET enabled = true WHERE tenant_id = $1 AND module_id = 'social'`, [club2]);
+        // For a report only: a block made after the post doesn't hide its photo; one made before it does.
+        const forReport = async (postId: number, viewer: number) => (await db.query(`SELECT display_url FROM social_everyone_post_photo($1, $2, true)`, [postId, viewer])).rows.map((r) => r.display_url);
+        await blockRow(MIA, LINH);
+        assert.deepEqual(await fn(forAll, MIA), [], "blocked: not for reading");
+        assert.deepEqual(await forReport(forAll, MIA), [open.url], "but for a report about a post made before the block");
+        await admin.query(`UPDATE user_blocks SET created_at = (SELECT created_at - interval '1 minute' FROM social_posts WHERE id = $1)`, [forAll]);
+        assert.deepEqual(await forReport(forAll, MIA), [], "a block older than the post hides it from a report too");
+        await admin.query(`TRUNCATE user_blocks`);
         // Only the app's role may run it.
         const grants = (await rows(
-          `SELECT has_function_privilege('luvallplay_app', 'social_everyone_post_photo(bigint, integer)', 'EXECUTE') AS app,
+          `SELECT has_function_privilege('luvallplay_app', 'social_everyone_post_photo(bigint, integer, boolean)', 'EXECUTE') AS app,
                   EXISTS (SELECT 1 FROM pg_proc p, aclexplode(p.proacl) a WHERE p.proname = 'social_everyone_post_photo' AND a.grantee = 0) AS anyone,
                   (SELECT prosecdef FROM pg_proc WHERE proname = 'social_everyone_post_photo') AS definer`,
         ))[0];
@@ -1186,6 +1209,63 @@ describe("posts, comments, kudos, the feed and automatic posts", { skip: !BASE_U
         // A post for the club can't be reported from another club: it isn't there for them.
         const clubOnly = await rawPost(LINH, club2, { body: "Members only" });
         assert.deepEqual(await fileReport(db, seal, { reporterId: MIA, targetType: "post", targetId: clubOnly, reason: "spam" }), NOT_FOUND);
+
+        // Block, then report: the post was there before the block, so it stays reportable, its photo kept as evidence
+        // (under enforce, club 2's photo row comes through the function's report rule).
+        await blockRow(QUINN, LINH);
+        const afterBlock = await fileReport(db, seal, { reporterId: QUINN, targetType: "post", targetId: post, reason: "child_safety" });
+        assert.ok(afterBlock.ok, JSON.stringify(afterBlock));
+        const kept = (await rows(`SELECT sealed FROM moderation_evidence WHERE report_id = $1`, [afterBlock.value.id]))[0];
+        assert.deepEqual(JSON.parse(seal.openEvidence(afterBlock.value.id, String(kept.sealed))).content, { body: "Look", photoUrl: pic.url });
+        // A post made after the block stays out of reach, report or not: reporting can't tell whether she has posted since.
+        const later = await rawPost(LINH, club2, { photoId: (await photo(LINH, "approved", club2)).id, body: "After", visibility: "everyone", at: new Date(Date.now() + 1000).toISOString() });
+        assert.deepEqual(await fileReport(db, seal, { reporterId: QUINN, targetType: "post", targetId: later, reason: "child_safety" }), NOT_FOUND);
+      });
+
+      test("Community: someone met through a post shared with everyone can be blocked, profile closed or not: its author, a commenter from a third club; nobody else", async () => {
+        await everyone();
+        // A third club, Tui's only.
+        const club3 = Number((await rows(
+          `INSERT INTO tenants (slug, name, status, country, region, timezone, currency, languages, sports, payment_mode, incorporated, stripe_status, bank_details, theme, terms)
+           SELECT 'third-club', 'Third Club', status, country, region, timezone, currency, languages, sports, payment_mode, incorporated, 'none', '{}'::jsonb, theme, terms FROM tenants WHERE slug = 'three-wolves'
+           ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name RETURNING id`,
+        ))[0].id);
+        const tui = Number((await rows(`INSERT INTO players (email, first_name, last_name) VALUES ('tui@third.test', 'Tui', 'Thirdova') ON CONFLICT (email) DO UPDATE SET deleted_at = NULL RETURNING id`))[0].id);
+        await admin.query(`INSERT INTO club_members (tenant_id, user_id, role, status) VALUES ($1, $2, 'member', 'active') ON CONFLICT (tenant_id, user_id) DO UPDATE SET status = 'active'`, [club3, tui]);
+        await admin.query(`INSERT INTO tenant_modules (tenant_id, module_id, enabled) VALUES ($1, 'social', true) ON CONFLICT (tenant_id, module_id) DO UPDATE SET enabled = true`, [club3]);
+        await join(tui, "Tui T");
+        try {
+          const shared = await rawPost(LINH, club2, { body: "Hello everyone", visibility: "everyone" });
+          await rawComment(shared, tui, "Kia ora from the third club");
+          // Both profiles are for their own clubs: closed to Mia and Pete (club 1).
+          assert.deepEqual(await profilePosts(db, MIA, pid(LINH)), NOT_FOUND);
+          assert.deepEqual(await profilePosts(db, PETE, pid(tui)), NOT_FOUND);
+          // The comment list says so, so the app names them without a link; in the post's club Linh's is open.
+          const seenByMia = await listComments(db, MIA, shared);
+          assert.ok(seenByMia.ok);
+          assert.deepEqual(seenByMia.value.map((c) => c.author), [{ publicId: pid(tui), displayName: "Tui T", avatarUrl: null, profile: false }]);
+          await rawComment(shared, LINH, "Thanks!");
+          const seenByNam = await listComments(db, NAM, shared);
+          assert.ok(seenByNam.ok);
+          assert.deepEqual(seenByNam.value.map((c) => [c.author.displayName, "profile" in c.author]), [["Tui T", true], ["Linh N", false]]);
+          // Blocking them through what was seen: the author, and the commenter.
+          assert.deepEqual(await block(db, MIA, pid(LINH)), { ok: true, value: null });
+          assert.deepEqual(await block(db, PETE, pid(tui)), { ok: true, value: null });
+          assert.deepEqual(await block(db, MIA, pid(LINH)), { ok: true, value: null }, "twice is the same");
+          assert.equal((await rows(`SELECT count(*)::int AS n FROM user_blocks WHERE (blocker_id, blocked_id) IN (($1, $2), ($3, $4))`, [MIA, LINH, PETE, tui]))[0].n, 2);
+          // Nobody else: someone only in another club with nothing shared with everyone, a held comment, a post for the club.
+          assert.deepEqual(await block(db, QUINN, pid(NAM)), NOT_FOUND);
+          await rawComment(shared, NAM, "waiting", "held");
+          assert.deepEqual(await block(db, QUINN, pid(NAM)), NOT_FOUND, "a held comment isn't there for him");
+          await rawPost(NAM, club2, { body: "for Hanoi" });
+          assert.deepEqual(await block(db, QUINN, pid(NAM)), NOT_FOUND, "a post for the club isn't either");
+          // A comment on a post shared with everyone, readable: then he can.
+          await rawComment(shared, NAM, "Welcome!");
+          assert.deepEqual(await block(db, QUINN, pid(NAM)), { ok: true, value: null });
+        } finally {
+          await admin.query(`DELETE FROM social_profiles WHERE player_id = $1`, [tui]);
+          await admin.query(`UPDATE tenant_modules SET enabled = false WHERE tenant_id = $1 AND module_id = 'social'`, [club3]);
+        }
       });
     });
   }

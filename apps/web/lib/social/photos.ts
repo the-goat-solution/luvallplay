@@ -299,7 +299,7 @@ export function postPhotoJoinSql(post: string, photo: string, viewerParam?: stri
   return `LEFT JOIN LATERAL (
        (SELECT ppj.id, ppj.display_url, ppj.width, ppj.height FROM player_photos ppj WHERE ${checked("ppj")})
        UNION ALL
-       (SELECT ${post}.photo_id, ppg.display_url, ppg.width, ppg.height FROM social_everyone_post_photo(${post}.id, ${viewerParam}::int) ppg
+       (SELECT ${post}.photo_id, ppg.display_url, ppg.width, ppg.height FROM social_everyone_post_photo(${post}.id, ${viewerParam}::int, false) ppg
         WHERE ${post}.visibility = 'everyone' AND ${post}.photo_id IS NOT NULL)
        LIMIT 1) ${photo} ON true`;
 }

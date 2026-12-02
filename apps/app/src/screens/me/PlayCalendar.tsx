@@ -28,7 +28,7 @@ import { todayAt } from "../../lib/home.ts";
 import { dayLabel, dayTile, money, monthLabel } from "../../lib/format.ts";
 import { useAbsence, useQueue, type PlayDay } from "./data.ts";
 import { usePlace } from "./parts.tsx";
-import { dayActions, dayStatus, firstDayOf, firstPlayDay, going, keyMove, longDay, shortRange, stripWeeks, upcoming, weekMonth, weekOf, type DayStatus } from "./calendar.ts";
+import { chosenDay, dayActions, dayStatus, firstDayOf, firstPlayDay, going, keyMove, longDay, monthName, narrowWeekday, shortRange, stripWeeks, upcoming, weekMonth, weekOf, type DayStatus } from "./calendar.ts";
 import type { CalendarRow } from "./calendar-data.ts";
 import "../../styles/calendar.css";
 
@@ -150,9 +150,14 @@ function WeekStrip({ rows, today, selected, onSelect, onActions }: { rows: Calen
     if (el) el.scrollLeft = shown * el.clientWidth;
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // A jump (a chevron, Today, a key) goes to its week at once in the header and the chevrons; the scroll that carries
+  // the strip there doesn't move them back and forth on its way (aria-live would read every month it passes). A
+  // second tap while it moves goes on from the target. A swipe, with no target, follows the strip.
+  const target = useRef<number | null>(null);
   const go = (i: number) => {
     const el = strip.current;
     const w = Math.max(0, Math.min(weeks.length - 1, i));
+    target.current = w;
     setShown(w);
     el?.scrollTo({ left: w * el.clientWidth, behavior: smooth() });
   };
@@ -160,7 +165,16 @@ function WeekStrip({ rows, today, selected, onSelect, onActions }: { rows: Calen
     const el = strip.current;
     if (!el?.clientWidth) return;
     const i = Math.round(el.scrollLeft / el.clientWidth);
+    if (target.current !== null) {
+      if (i === target.current && Math.abs(el.scrollLeft - i * el.clientWidth) < 2) target.current = null;
+      return;
+    }
     if (i !== shown && i >= 0 && i < weeks.length) setShown(i);
+  };
+  // Where scrollend exists: the scroll has stopped, wherever it stopped (a finger can take over mid-jump).
+  const onScrollEnd = () => {
+    target.current = null;
+    onScroll();
   };
   const pick = (day: string) => {
     onSelect(day);
@@ -178,7 +192,7 @@ function WeekStrip({ rows, today, selected, onSelect, onActions }: { rows: Calen
   const chosen = byDate.get(selected) ?? [];
   // The month's name, and its year only when it isn't this one ("December"; "January 2027"), as iOS Calendar's header.
   const month = weekMonth(week);
-  const monthName = month.slice(0, 4) === today.slice(0, 4) ? new Date(`${month}-01T00:00:00Z`).toLocaleDateString(locale, { timeZone: "UTC", month: "long" }) : monthLabel(month, locale);
+  const heading = month.slice(0, 4) === today.slice(0, 4) ? monthName(month, locale) : monthLabel(month, locale);
   // A week back or on, beside the strip (they also say it can be swiped). At an end the chevron stays where it is,
   // greyed and still focusable (aria-disabled), so a keyboard's focus isn't dropped when the last week comes in.
   const step = (by: -1 | 1) => {
@@ -198,15 +212,15 @@ function WeekStrip({ rows, today, selected, onSelect, onActions }: { rows: Calen
   return (
     <div className="cal-week-view">
       <div className="cal-month">
-        <p className="cal-month-name" aria-live="polite">{monthName}</p>
+        <p className="cal-month-name" aria-live="polite">{heading}</p>
         <button type="button" className="button button-quiet button-small cal-today" onClick={() => pick(today)}>{t("home_when_today")}</button>
       </div>
       <div className="cal-pager">
       {step(-1)}
       <div className="cal-weekdays" aria-hidden="true">
-        {weeks[0].map((d) => <span key={d}>{new Date(`${d}T00:00:00Z`).toLocaleDateString(locale, { timeZone: "UTC", weekday: "narrow" })}</span>)}
+        {weeks[0].map((d) => <span key={d}>{narrowWeekday(d, locale)}</span>)}
       </div>
-      <div className="cal-strip" ref={strip} onScroll={onScroll} role="group" aria-label={t("cal_title")}>
+      <div className="cal-strip" ref={strip} onScroll={onScroll} onScrollEnd={onScrollEnd} role="group" aria-label={t("cal_title")}>
         {weeks.map((w) => (
           <div className="cal-week" key={w[0]}>
             {w.map((day) => {
@@ -287,15 +301,21 @@ export function CalendarCard({ rows, sub }: { rows: CalendarRow[]; sub?: string 
   const { t, timezone } = usePlace();
   const titleId = useId();
   const { calView } = usePrefs();
-  const today = todayAt(timezone);
-  const [selected, setSelected] = useState(() => firstPlayDay(rows.map((r) => r.day.date), today));
+  // Each club's today in its own time zone; the strip starts from the earliest of them (with several clubs a day
+  // can still be ahead at one club and over at another).
+  const todayOf = (r: CalendarRow) => todayAt(r.timezone ?? timezone);
+  const today = rows.reduce((min, r) => (todayOf(r) < min ? todayOf(r) : min), todayAt(timezone));
+  const dates = rows.map((r) => r.day.date);
+  const [picked, setSelected] = useState(() => firstPlayDay(dates, today));
+  // Left open overnight: a day chosen yesterday gives way to the next play day from today.
+  const selected = chosenDay(picked, dates, today);
   const [notice, setNotice] = useState("");
   const [openActions, sheet] = useDayActions(setNotice);
   const onActions = (r: CalendarRow) => {
     setNotice("");
     openActions(r);
   };
-  const next = upcoming(rows, today, LIST_SIZE);
+  const next = upcoming(rows, todayOf, LIST_SIZE);
   return (
     <section className="card stack cal-card" aria-labelledby={titleId}>
       <div className="card-head">
@@ -317,7 +337,7 @@ export function CalendarCard({ rows, sub }: { rows: CalendarRow[]; sub?: string 
           <p className="muted small">{sub ?? t("cal_sub")}</p>
         </div>
       ) : calView === "week" ? (
-        <WeekStrip rows={rows} today={today} selected={selected} onSelect={setSelected} onActions={onActions} />
+        <WeekStrip key={today} rows={rows} today={today} selected={selected} onSelect={setSelected} onActions={onActions} />
       ) : next.length > 0 ? (
         <DayRows rows={next} onActions={onActions} />
       ) : (

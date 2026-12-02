@@ -9,8 +9,11 @@ import { mergeCalendars } from "../../lib/home.ts";
 import type { Mode } from "../../lib/theme.ts";
 import { meKey, useQueue, withWaiting, type Me, type PlayDay } from "./data.ts";
 
-/** One row of the calendar: a day, whose it is, and the club's colour for its dot when there are several clubs (else the page's own). */
-export type CalendarRow = { club: Club | null; day: PlayDay; casualPrice: number; colour?: string | null };
+/**
+ * One row of the calendar: a day, whose it is, the club's colour for its dot when there are several clubs (else
+ * the page's own), and the club's time zone (its "today": a club a day ahead has already played its day).
+ */
+export type CalendarRow = { club: Club | null; day: PlayDay; casualPrice: number; colour?: string | null; timezone?: string };
 
 type Loaded = { club: Club; config: ClubConfig | null; me: Me };
 
@@ -21,13 +24,19 @@ export function calendarRows(shown: readonly Loaded[], several: boolean, mode: M
     day: item,
     casualPrice: l.me.casualPrice,
     colour: several ? (l.config?.theme[mode].primary ?? null) : null,
+    timezone: l.config?.club.timezone,
   }));
 }
 
-/** The rows of every club (or of the one in `only`), and whether they're all in. */
+/**
+ * The rows of every club (or of the one in `only`), and whether they're in. Only the clubs asked about count: one
+ * club's failure doesn't make another club's day page an error. The list of clubs failing to load is a failure too
+ * (not a skeleton for ever).
+ */
 export function useCalendarRows(only: string | null = null) {
   const who = useWho();
-  const clubs = useClubs().data?.clubs ?? null;
+  const clubsQuery = useClubs();
+  const clubs = clubsQuery.data?.clubs ?? null;
   const configs = useClubConfigs(clubs);
   const mode = useMode();
   const { waiting } = useQueue();
@@ -40,13 +49,18 @@ export function useCalendarRows(only: string | null = null) {
     })),
   });
   const list = clubs ?? [];
-  const loaded: Loaded[] = list.flatMap((club, i) => (results[i]?.data ? [{ club, config: configs[i], me: withWaiting(results[i].data as Me, club.slug, waiting) }] : []));
-  const shown = only ? loaded.filter((l) => l.club.slug === only) : loaded;
+  const asked = (c: Club) => !only || c.slug === only;
+  const loaded: Loaded[] = list.flatMap((club, i) => (asked(club) && results[i]?.data ? [{ club, config: configs[i], me: withWaiting(results[i].data as Me, club.slug, waiting) }] : []));
+  const clubsFailed = clubs === null && clubsQuery.isError;
+  const mine = list.map((c, i) => [c, results[i]] as const).filter(([c]) => asked(c));
   return {
     clubs: list,
-    rows: calendarRows(shown, list.length > 1, mode),
-    settled: clubs !== null && results.every((r) => r.data || r.isError),
-    failed: results.some((r) => r.isError && !r.data),
-    retry: () => results.forEach((r) => r.isError && void r.refetch()),
+    rows: calendarRows(loaded, list.length > 1, mode),
+    settled: clubsFailed || (clubs !== null && mine.every(([, r]) => r?.data || r?.isError)),
+    failed: clubsFailed || mine.some(([, r]) => r?.isError && !r.data),
+    retry: () => {
+      if (clubsFailed) void clubsQuery.refetch();
+      results.forEach((r) => r.isError && void r.refetch());
+    },
   };
 }

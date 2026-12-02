@@ -39,7 +39,7 @@ export function useBooking(day: PlayDay, casualPrice: number, onDone: (text: str
       <CardPayment
         clientSecret={paying}
         label={t("mem_pay", { amount: price })}
-        returnPath={window.location.pathname}
+        returnPath={window.location.pathname + window.location.search}
         onDone={() => {
           setPaying(null);
           onDone(t("cal_booked_done", { date: dayLabel(day.date, locale) }));

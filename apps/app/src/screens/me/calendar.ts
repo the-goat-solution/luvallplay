@@ -99,17 +99,42 @@ export function keyMove(key: string, at: string, week: readonly string[]): strin
 
 /** "Wednesday 9 December" (with the year: "Wednesday 9 December 2026"), a club day formatted as UTC (no shift). */
 export function longDay(key: string, locale: string, withYear = false): string {
-  return new Date(`${key}T00:00:00Z`).toLocaleDateString(locale, { timeZone: "UTC", weekday: "long", day: "numeric", month: "long", ...(withYear ? { year: "numeric" } : {}) });
+  return dateFormat(locale, withYear ? "longYear" : "long").format(utcDay(key));
 }
+
+// One formatter per language and way of writing (a week's strip writes about fifty labels at a time; making a
+// formatter is the costly part). Club days are written as UTC (no shift); times in the club's own zone.
+const DATE_OPTIONS = {
+  long: { weekday: "long", day: "numeric", month: "long" },
+  longYear: { weekday: "long", day: "numeric", month: "long", year: "numeric" },
+  narrow: { weekday: "narrow" },
+  month: { month: "long" },
+} as const satisfies Record<string, Intl.DateTimeFormatOptions>;
+const formats = new Map<string, Intl.DateTimeFormat>();
+function cached(key: string, make: () => Intl.DateTimeFormat): Intl.DateTimeFormat {
+  let f = formats.get(key);
+  if (!f) formats.set(key, (f = make()));
+  return f;
+}
+const utcDay = (key: string) => new Date(`${key}T00:00:00Z`);
+export const dateFormat = (locale: string, kind: keyof typeof DATE_OPTIONS) => cached(`${locale}|${kind}`, () => new Intl.DateTimeFormat(locale, { timeZone: "UTC", ...DATE_OPTIONS[kind] }));
+
+/** "M" for a club day's weekday, as the strip heads its columns. */
+export const narrowWeekday = (key: string, locale: string): string => dateFormat(locale, "narrow").format(utcDay(key));
+/** "December" for a month ("2026-12"). */
+export const monthName = (month: string, locale: string): string => dateFormat(locale, "month").format(utcDay(`${month}-01`));
 
 /** "7:00 – 9:00 pm": a session's times written once where they share it (a row's room on a small phone), in the club's time zone; "" without a start. */
 export function shortRange(start: string | null, end: string | null, locale: string, timeZone: string): string {
   if (!start) return "";
-  const f = new Intl.DateTimeFormat(locale, { timeZone, hour: "numeric", minute: "2-digit" });
+  const f = cached(`${locale}|${timeZone}|time`, () => new Intl.DateTimeFormat(locale, { timeZone, hour: "numeric", minute: "2-digit" }));
   return end ? f.formatRange(new Date(start), new Date(end)) : f.format(new Date(start));
 }
 
-/** The next `n` play days from today, in order. */
-export function upcoming<R extends { day: { date: string } }>(rows: readonly R[], today: string, n: number): R[] {
-  return rows.filter((r) => r.day.date >= today).slice(0, n);
+/** The next `n` play days, each from its own club's today (clubs in different time zones), in order. */
+export function upcoming<R extends { day: { date: string } }>(rows: readonly R[], todayOf: (row: R) => string, n: number): R[] {
+  return rows.filter((r) => r.day.date >= todayOf(r)).slice(0, n);
 }
+
+/** The day the strip shows chosen: the one chosen, unless the night has made it the past (then the next play day from today). */
+export const chosenDay = (selected: string, dates: readonly string[], today: string): string => (selected >= today ? selected : firstPlayDay(dates, today));

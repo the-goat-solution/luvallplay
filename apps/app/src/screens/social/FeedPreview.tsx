@@ -34,8 +34,8 @@ export function FeedPreview({ limit = 3, clubs }: { limit?: number; clubs?: read
   const now = useNow();
 
   if (me.state === "off" || me.state === "suspended") return null;
-  // Its place kept while Social answers (as LazyFeedPreview keeps it while this code arrives): nothing under it moves.
-  if (me.state === "loading") return <div className="card skeleton feed-skeleton" data-rows={limit} aria-hidden="true" />;
+  // Not known yet whether they're in the club feed (off or suspended show nothing): no place held, nothing to collapse.
+  if (me.state === "loading") return null;
   if (me.state === "error") return <LoadError compact onRetry={me.retry} />;
   if (joined && feed.isError && !feed.data) return <LoadError compact onRetry={() => void feed.refetch()} />;
 

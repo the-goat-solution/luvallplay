@@ -113,7 +113,7 @@ const SHELL_MODULES = new RegExp(
 );
 
 /** Home's Play calendar's own modules (screens/me), shared by Home and the calendar's pages: one chunk. */
-const CALENDAR_MODULES = /apps[\\/]app[\\/]src[\\/]screens[\\/]me[\\/](PlayCalendar|calendar|calendar-data|DayLinks|parts)\.tsx?$/;
+const CALENDAR_MODULES = /apps[\\/]app[\\/]src[\\/]screens[\\/]me[\\/](PlayCalendar|calendar|calendar-data)\.tsx?$/;
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "VITE_");

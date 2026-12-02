@@ -707,7 +707,16 @@ describe("APP · Me (the home tab)", () => {
       const nextWeek = calendar.getByRole("button", { name: "Next week" });
       const page_ = (n) => page.waitForFunction((want) => { const el = document.querySelector(".cal-strip"); return Math.round(el.scrollLeft / el.clientWidth) === want; }, n);
       assert.equal(await prevWeek.getAttribute("aria-disabled"), "true");
-      for (const b of [await prevWeek.boundingBox(), await nextWeek.boundingBox()]) assert.ok(b.width >= 44 && b.height >= 44, JSON.stringify(b));
+      // Slim, so the days keep their width; the tap area reaches outward into the card's padding: 44pt, over no day.
+      for (const [chevron, out] of [[prevWeek, -1], [nextWeek, 1]]) {
+        const b = await chevron.boundingBox();
+        assert.ok(b.height >= 44 && b.width <= 28, JSON.stringify(b));
+        const edge = out < 0 ? b.x - 17 : b.x + b.width + 17;
+        const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest(".cal-step")?.getAttribute("aria-label") ?? null, [edge, b.y + b.height / 2]);
+        assert.equal(hit, await chevron.getAttribute("aria-label"), "44pt to touch, outward");
+      }
+      const dayBox = await calendar.locator(".cal-day").first().boundingBox();
+      assert.ok(dayBox.height >= 44, "a day is 44pt tall at least");
       await nextWeek.click();
       await page_(1);
       assert.equal(await prevWeek.getAttribute("aria-disabled"), null);

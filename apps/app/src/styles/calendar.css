@@ -26,12 +26,16 @@
 .cal-month-name { flex: 1 1 6rem; min-width: 0; font-family: var(--font-display); font-size: var(--title-sm); font-weight: 700; color: var(--heading); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* "tháng 12" → "Tháng 12": a month's name starts the line. */
 .cal-month-name::first-letter { text-transform: uppercase; }
-/* ‹ [weekday initials over the days] ›: the chevrons reach into the card's padding, so they are 44pt to touch and the
-   days keep their room on a 320pt phone; they sit level with the days' numbers. At an end one is greyed, still there. */
-.cal-pager { display: grid; grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem; row-gap: 0.25rem; margin-inline: -1rem; }
-.cal-step { grid-row: 2; color: var(--ink-muted); }
+/* ‹ [weekday initials over the days] ›: each chevron is a slim column (26px) standing mostly in the card's padding,
+   so the days get nearly the card's whole width; its tap area reaches on outward into the padding (44pt in all),
+   never over a day's. Level with the days' numbers; at an end one is greyed, still there. */
+.cal-pager { display: grid; grid-template-columns: 1.625rem minmax(0, 1fr) 1.625rem; row-gap: 0.25rem; margin-inline: -1rem; }
+.cal-step { grid-row: 2; position: relative; width: 1.625rem; height: 2.75rem; border-radius: var(--radius-sm); color: var(--ink-muted); }
+.cal-step::before { content: ""; position: absolute; inset: 0; }
 .cal-step-prev { grid-column: 1; }
+.cal-step-prev::before { left: -1.125rem; }
 .cal-step-next { grid-column: 3; }
+.cal-step-next::before { right: -1.125rem; }
 .cal-step[aria-disabled="true"] { opacity: 0.35; cursor: default; background: none; }
 .cal-weekdays, .cal-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .cal-weekdays { grid-column: 2; grid-row: 1; font-size: var(--text-xs); font-weight: 700; color: var(--ink-muted); text-align: center; }

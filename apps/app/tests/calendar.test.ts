@@ -2,7 +2,7 @@
 // strip's weeks and the keys that move through it.
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { addDays, dayActions, dayStatus, firstDayOf, firstPlayDay, going, keyMove, longDay, stripWeeks, upcoming, weekMonth, weekOf } from "../src/screens/me/calendar.ts";
+import { addDays, chosenDay, dayActions, dayStatus, firstDayOf, firstPlayDay, going, keyMove, longDay, monthName, narrowWeekday, stripWeeks, upcoming, weekMonth, weekOf } from "../src/screens/me/calendar.ts";
 
 const day = (over: Partial<Parameters<typeof dayStatus>[0]> = {}) => ({ date: "2026-12-09", spots: 6, closed: false, paused: false, bookable: true, included: false, absent: false, booked: false, ...over });
 
@@ -84,6 +84,24 @@ describe("the month strip", () => {
 describe("the list", () => {
   test("the next five play days from today", () => {
     const rows = ["2026-11-27", "2026-12-02", "2026-12-04", "2026-12-09", "2026-12-11", "2026-12-16", "2026-12-18"].map((date) => ({ day: { date } }));
-    assert.deepEqual(upcoming(rows, "2026-12-02", 5).map((r) => r.day.date), ["2026-12-02", "2026-12-04", "2026-12-09", "2026-12-11", "2026-12-16"]);
+    assert.deepEqual(upcoming(rows, () => "2026-12-02", 5).map((r) => r.day.date), ["2026-12-02", "2026-12-04", "2026-12-09", "2026-12-11", "2026-12-16"]);
+  });
+  test("each club's days from that club's own today (a club a day ahead has already played its day)", () => {
+    const rows = [{ club: "nz", day: { date: "2026-12-02" } }, { club: "us", day: { date: "2026-12-01" } }, { club: "nz", day: { date: "2026-12-04" } }];
+    const today = (r: { club: string }) => (r.club === "nz" ? "2026-12-03" : "2026-12-01");
+    assert.deepEqual(upcoming(rows, today, 5).map((r) => `${r.club}:${r.day.date}`), ["us:2026-12-01", "nz:2026-12-04"]);
+  });
+});
+
+describe("the chosen day", () => {
+  test("stays as chosen; after midnight a past choice moves to the next play day from today", () => {
+    assert.equal(chosenDay("2026-12-09", ["2026-12-04", "2026-12-09"], "2026-12-03"), "2026-12-09");
+    assert.equal(chosenDay("2026-12-02", ["2026-12-04", "2026-12-09"], "2026-12-03"), "2026-12-04");
+    assert.equal(chosenDay("2026-12-02", [], "2026-12-03"), "2026-12-03");
+  });
+  test("weekday initials and month names, one formatter per language", () => {
+    assert.equal(narrowWeekday("2026-12-07", "en-NZ"), "M");
+    assert.equal(monthName("2026-12", "en-NZ"), "December");
+    assert.equal(monthName("2026-12", "vi-VN"), "Tháng 12");
   });
 });

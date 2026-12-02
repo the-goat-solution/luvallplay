@@ -31,7 +31,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
 const pg = createRequire(path.join(WEB_DIR, "package.json"))("pg");
 
-const ALL_SIZES = { phone: { width: 390, height: 844 }, tablet: { width: 1024, height: 1366 }, iphone: { width: 393, height: 852 }, small: { width: 320, height: 640 } };
+const ALL_SIZES = { phone: { width: 390, height: 844 }, tablet: { width: 1024, height: 1366 }, iphone: { width: 393, height: 852 }, small: { width: 320, height: 640 }, phone375: { width: 375, height: 812 } };
 // Which sizes and languages (default: phone and tablet, English and Vietnamese):
 //   node tests/e2e/home-shots.mjs <folder> iphone,small   and   SHOTS_LANGS=en
 const SIZES = Object.fromEntries((process.argv[3] ?? "phone,tablet").split(",").map((k) => [k, ALL_SIZES[k]]));
@@ -247,6 +247,8 @@ try {
             const card = page.locator(".cal-card");
             await card.scrollIntoViewIfNeeded();
             await card.screenshot({ path: path.join(DIR, `${device}-${colorScheme}-${lang}-${clubs}-month.png`) });
+            const sizes = await card.evaluate((el) => ({ day: el.querySelector("button.cal-day")?.getBoundingClientRect().toJSON(), chevron: el.querySelector(".cal-step")?.getBoundingClientRect().width }));
+            console.log(`  ${device}: a day ${sizes.day?.width.toFixed(1)} × ${sizes.day?.height.toFixed(1)}px, a chevron ${sizes.chevron?.toFixed(1)}px wide`);
             await card.getByRole("button", { name: lang === "vi" ? "Danh sách" : "List" }).click();
             await card.screenshot({ path: path.join(DIR, `${device}-${colorScheme}-${lang}-${clubs}-list.png`) });
             await card.locator(".cal-more").first().click();

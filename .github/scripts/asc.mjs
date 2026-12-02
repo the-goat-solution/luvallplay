@@ -26,7 +26,9 @@ export function ascClient(env = process.env, fetchImpl = fetch) {
       const text = await r.text();
       let detail = text.slice(0, 300);
       try {
-        detail = JSON.parse(text).errors.map((e) => e.detail ?? e.title).join(" | ").slice(0, 600);
+        // "Check associated errors" is no help by itself: Apple lists the real reasons under meta.associatedErrors.
+        const all = JSON.parse(text).errors.flatMap((e) => [e.detail ?? e.title, ...Object.values(e.meta?.associatedErrors ?? {}).flat().map((x) => x.detail ?? x.title ?? x.code)]);
+        detail = [...new Set(all)].join(" | ").slice(0, 1500);
       } catch {}
       throw new Error(`${method} ${path.split("?")[0]}: HTTP ${r.status} ${detail}`);
     }

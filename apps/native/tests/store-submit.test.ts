@@ -232,3 +232,9 @@ test("Play release: the newest internal build goes to production, staged; an unp
   assert.match(didDraft.at(-1), /as a draft, to send for review in Play Console/);
   await assert.rejects(syncPlay({ client: fakePlay().client, listings: PLS, images: null, release: { fraction: 1, versionCode: "777" }, apply: true }), /777 isn't on the internal track/);
 });
+
+test("a refusal shows Apple's own reasons, the associated ones too", async () => {
+  const body = { errors: [{ detail: "This resource cannot be reviewed, please check associated errors to see why.", meta: { associatedErrors: { "/v1/appStoreVersions/VER1": [{ detail: "App Privacy answers are missing." }, { code: "STATE_ERROR.NO_PRICE" }] } } }] };
+  const asc = ascClient(ENV, async () => new Response(JSON.stringify(body), { status: 409 }));
+  await assert.rejects(asc.post("/v1/reviewSubmissionItems", {}), /cannot be reviewed.* \| App Privacy answers are missing\. \| STATE_ERROR\.NO_PRICE/);
+});

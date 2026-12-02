@@ -9,7 +9,7 @@
     "parentalControls": false,
     "ageAssurance": false,
     "socialMedia": true,
-    "socialMediaAgeRestricted": true,
+    "socialMediaAgeRestricted": false,
     "sharedLocation": false,
     "datingAndRelationships": false,
     "unrestrictedWebAccess": false,
@@ -33,7 +33,7 @@
   "why": {
     "messagingAndChat": "Members write to their club and the club replies (the inbox). There is no member-to-member chat.",
     "socialMedia": "Community: posts, comments, kudos, follows, profiles.",
-    "socialMediaAgeRestricted": "Joining Community asks for a declaration of being 18 or older.",
+    "socialMediaAgeRestricted": "App Store Connect only takes yes here together with age assurance (a real age check). Ours is a declaration, so the answer is no, and the adult tier is set by the override.",
     "ageAssurance": "The 18+ step is a declaration, not a check of a document.",
     "ageRatingOverrideV2": "Adults only: the app is for players aged 18 and over, whatever the answers alone would give."
   }

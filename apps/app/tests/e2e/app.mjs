@@ -6694,3 +6694,170 @@ describe("APP · loading: a page without a skeleton, and a club switch", () => {
     }
   });
 });
+
+// ---------------------------------------------------------------------------
+// Sheets and dialogs on iPhone Duo's outer display (styles/app.css .dialog, .dialog.sheet: --dialog-*). The store app
+// shows the system's tab bar and top buttons as capsules in a column on the trailing edge, and that column is the
+// page's right safe area; the web's side layout keeps its own capsules there (--side-column). Every sheet, dialog and
+// the photo viewer's controls keep out of it, as the page does; elsewhere (a phone, iPad) they are where they were.
+// ---------------------------------------------------------------------------
+
+describe("APP · sheets and dialogs clear of iPhone Duo's capsules", () => {
+  const SHOTS = process.env.E2E_SHOTS ? path.resolve(APP_DIR, "..", "..", ".scratch") : null;
+  const DUO_INSETS = { top: 0, right: 83, bottom: 21, left: 0 };
+  /**
+   * iPhone Duo's store app on the outer display: Capacitor with the shell's Nav and Status plugins, answering as the shell
+   * does there (lib/native/nav.ts, status.ts). The bars are the system's, so they aren't drawn here: their room is the
+   * safe area (set with CDP). `window.__nav(event)` sends a tap on them; a change of the bars reports a new room.
+   */
+  async function duoStoreApp(context, insets = DUO_INSETS) {
+    await context.addInitScript((insets) => {
+      const listeners = {};
+      let report = { available: true, insets: { top: insets.top, bottom: insets.bottom, leading: insets.left, trailing: insets.right }, barTop: 0 };
+      const on = (event, fn) => ((listeners[event] ??= []).push(fn), { remove: async () => void (listeners[event] = listeners[event].filter((f) => f !== fn)) });
+      window.__nav = (event, data) => (listeners[event] ?? []).forEach((fn) => fn(data));
+      let focus = null;
+      window.Capacitor = {
+        isNativePlatform: () => true,
+        getPlatform: () => "ios",
+        Plugins: {
+          Nav: {
+            get: async () => report,
+            set: async (state) => {
+              // The system's bars step aside (a page of its own) or come back a moment later, and report their new room.
+              if (focus !== null && focus !== state.focus) setTimeout(() => window.__nav("navChange", (report = { ...report, barTop: state.focus ? 44 : 0 })), 80);
+              focus = state.focus;
+              return report;
+            },
+            addListener: on,
+          },
+          Status: { get: async () => ({ width: innerWidth, height: innerHeight, frame: { x: innerWidth - insets.right, y: 0, width: insets.right, height: 165 } }), addListener: on },
+        },
+      };
+    }, insets);
+  }
+  const POSES = [
+    { name: "Duo outer, store app", viewport: { width: 458, height: 667 }, insets: DUO_INSETS, store: true, duo: true },
+    { name: "Duo outer, web side layout", viewport: { width: 466, height: 678 }, insets: null, duo: true },
+    { name: "Duo outer, web side layout with iOS's insets", viewport: { width: 458, height: 667 }, insets: DUO_INSETS, duo: true },
+    { name: "iPhone", viewport: { width: 393, height: 852 } },
+    { name: "small phone", viewport: { width: 320, height: 568 } },
+    { name: "iPad", viewport: { width: 820, height: 1180 } },
+  ];
+  async function open(pose) {
+    const { context } = await signedIn(PEOPLE.member.email, { viewport: pose.viewport, screen: pose.viewport, hasTouch: true, isMobile: true, deviceScaleFactor: SHOTS ? 2 : 1 });
+    if (pose.store) await duoStoreApp(context, pose.insets);
+    const page = await context.newPage();
+    if (pose.insets) await (await context.newCDPSession(page)).send("Emulation.setSafeAreaInsetsOverride", { insets: pose.insets });
+    return { context, page };
+  }
+  /** Where the page's own content stops on the right (the column the capsules have is beyond it). */
+  const pageEdge = (page) => page.evaluate(() => { const m = document.querySelector(".shell-main"); return m.getBoundingClientRect().right - parseFloat(getComputedStyle(m).paddingRight); });
+
+  test("APP-DUO-SHEETS · the achievement sheet and its sharing, Home's ⋮ sheet, a player's card and the photo viewer's controls: never under the capsules on the outer display; on a phone a sheet still spans the width from the bottom edge, on iPad a dialog is centred", async () => {
+    const shop = await seedShop(db);
+    await db.query(`UPDATE shop_products SET images = $2 WHERE id = $1`, [shop.product, JSON.stringify(["https://img.example/tee-1.png", "https://img.example/tee-2.png"])]);
+    const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==", "base64");
+    const problems = [];
+    try {
+      for (const pose of POSES) {
+        const { context, page } = await open(pose);
+        const errors = watch(page);
+        try {
+          await context.route("https://img.example/**", (route) => route.fulfill({ status: 200, contentType: "image/png", body: png }));
+          await context.route(`${api}/clubs/three-wolves/arena`, async (route) => {
+            if (route.request().method() !== "GET") return route.fallback();
+            const response = await route.fetch();
+            const json = await response.json();
+            if (json.me) json.me.achievements = { "first-blood": "2026-11-02" };
+            return route.fulfill({ response, json });
+          });
+          const { width: W, height: H } = pose.viewport;
+          const shot = async (name) => SHOTS && pose.duo && (await page.screenshot({ path: `${SHOTS}/duo-sheets-${pose.store ? "store" : pose.insets ? "side-insets" : "side"}-${name}.png` }));
+          /** A sheet or dialog: inside the window, and clear of the column (the Duo), else a phone's sheet across the bottom or iPad's centred dialog. */
+          const check = async (what, locator, kind) => {
+            // Where it comes to rest (a sheet slides up as it opens).
+            await locator.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished.catch(() => {}))));
+            const b = await locator.boundingBox();
+            const where = `${pose.name}: ${what}`;
+            if (!b) return problems.push(`${where}: not shown`);
+            const right = b.x + b.width;
+            if (b.x < -1 || right > W + 1 || b.y < -1 || b.y + b.height > H + 1) problems.push(`${where}: outside the window ${JSON.stringify(b)}`);
+            if (pose.duo) {
+              const edge = await pageEdge(page);
+              if (right > edge + 1) problems.push(`${where}: under the capsules' column (right ${Math.round(right)}, the page stops at ${Math.round(edge)})`);
+            } else if (kind === "sheet" && W < 600) {
+              if (b.x > 1 || right < W - 1 || b.y + b.height < H - 1) problems.push(`${where}: not a sheet across the bottom ${JSON.stringify(b)}`);
+            } else if (Math.abs(b.x + b.width / 2 - W / 2) > 2) problems.push(`${where}: not centred ${JSON.stringify(b)}`);
+          };
+
+          // Home's ⋮ on a play day: its actions, in a sheet.
+          await page.goto(`${APP}/home`);
+          await page.waitForSelector(ME_READY);
+          await page.getByRole("button", { name: /^Actions for / }).first().click();
+          const actions = page.getByRole("dialog", { name: /^Actions for / });
+          await check("Home's ⋮ sheet", actions, "sheet");
+          await shot("home-actions");
+          await page.keyboard.press("Escape");
+          await actions.waitFor({ state: "detached" });
+
+          // An achievement, then sharing it (the same sheet).
+          await page.goto(`${APP}/player`);
+          await page.waitForSelector('[data-screen="nav_player"][data-state="ready"]');
+          await page.getByRole("button", { name: /First Blood/ }).click();
+          const sheet = page.getByRole("dialog", { name: "First Blood" });
+          await sheet.getByText("Earned on 2 Nov 2026").waitFor();
+          await check("the achievement sheet", sheet, "sheet");
+          const share = await sheet.getByRole("button", { name: "Share" }).boundingBox();
+          if (pose.duo && share.x + share.width > (await pageEdge(page)) + 1) problems.push(`${pose.name}: the achievement's Share is under the capsules`);
+          await shot("achievement");
+          await sheet.getByRole("button", { name: "Share" }).click();
+          const sharing = page.getByRole("dialog", { name: "Share this achievement" });
+          await sharing.waitFor();
+          await check("sharing an achievement", sharing, "sheet");
+          await shot("achievement-share");
+          await page.keyboard.press("Escape");
+          await sharing.waitFor({ state: "detached" });
+
+          // A player's card on the Leaderboard: a dialog.
+          await page.goto(`${APP}/leaderboard`);
+          await page.waitForSelector('[data-screen="nav_leaderboard"][data-state="ready"]');
+          const row = page.locator(".board-row .board-button").first();
+          if (await row.count()) {
+            await row.click();
+            await check("a player's card", page.locator("dialog[open]"), "dialog");
+            await shot("player-card");
+            await page.keyboard.press("Escape");
+          }
+
+          // The shop's photo viewer: full screen by design, its controls clear of the column.
+          await page.goto(`${APP}/shop`);
+          await page.waitForSelector(SHOP_READY);
+          await page.locator("article.product", { hasText: "E2E Tee" }).getByRole("button", { name: "View photo 1 larger" }).click();
+          const viewer = page.locator("dialog.photo-viewer[open]");
+          await viewer.waitFor();
+          await page.waitForTimeout(400);
+          const vb = await viewer.boundingBox();
+          if (vb.width < W - 1 || vb.height < H - 1) problems.push(`${pose.name}: the photo viewer isn't full screen ${JSON.stringify(vb)}`);
+          const edge = pose.duo ? await pageEdge(page) : W;
+          for (const sel of [".viewer-close", ".viewer-zoom", ".viewer-prev", ".viewer-next"]) {
+            const c = await viewer.locator(sel).boundingBox();
+            if (!c || c.x < 0 || c.x + c.width > edge + 1 || c.y < 0 || c.y + c.height > H) problems.push(`${pose.name}: the viewer's ${sel} at ${JSON.stringify(c)} (the page stops at ${Math.round(edge)})`);
+          }
+          const count = await viewer.locator(".viewer-count").evaluate((el) => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().right; });
+          if (count > edge + 1) problems.push(`${pose.name}: the photo count is under the capsules`);
+          await shot("photo-viewer");
+          await page.keyboard.press("Escape");
+
+          problems.push(...errors.filter((e) => !/status of (404|503)|Failed to load resource/.test(e)).map((e) => `${pose.name}: ${e}`));
+        } finally {
+          await context.unrouteAll({ behavior: "ignoreErrors" });
+          await context.close();
+        }
+      }
+    } finally {
+      await shop.undo();
+    }
+    assert.deepEqual(problems, []);
+  });
+});

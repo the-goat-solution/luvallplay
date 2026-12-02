@@ -872,18 +872,35 @@ a.thread-link:hover { background: var(--surface-sunken); }
 .qr { width: 13.75rem; height: 13.75rem; border-radius: 0.75rem; background: var(--on-primary); }
 .scanner { width: 100%; max-width: 22rem; aspect-ratio: 1; object-fit: cover; border-radius: 0.75rem; background: var(--surface); }
 /* A modal stands in the safe area: clear of a notch, the home indicator, and on iPhone Duo's outer display the
-   status column and the page's capsules on the trailing edge (--side-column, below), which it used to slide under.
-   `inset` is the box it centres in (margin: auto); width and height are what's left of it. */
+   status column and the capsules on the trailing edge, which it used to slide under. Every dialog and sheet places
+   itself from these four sides (--dialog-*), never from the window's own edges: in the Duo store app the system's
+   capsules' column is the right safe area; on the side layout it is --side-column (on the leading edge in the leading
+   half of a shared screen). `inset` is the box it centres in (margin: auto); width and height are what's left of it. */
 .dialog {
-  inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
-  width: min(32rem, calc(100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px) - 2rem));
+  --dialog-top: env(safe-area-inset-top, 0px);
+  --dialog-right: env(safe-area-inset-right, 0px);
+  --dialog-bottom: env(safe-area-inset-bottom, 0px);
+  --dialog-left: env(safe-area-inset-left, 0px);
+  inset: var(--dialog-top) var(--dialog-right) var(--dialog-bottom) var(--dialog-left);
+  width: min(32rem, calc(100vw - var(--dialog-left) - var(--dialog-right) - 2rem));
   max-width: none;
-  max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 2rem); overflow: auto;
+  max-height: calc(100dvh - var(--dialog-top) - var(--dialog-bottom) - 2rem); overflow: auto;
   border: 1px solid var(--card-border); border-radius: var(--radius-xl); padding: 1.5rem; background: var(--surface-raised); color: var(--ink);
   box-shadow: var(--shadow-2);
 }
 .dialog h2 { font-size: var(--title-md); }
-.shell[data-nav="side"] .dialog { right: var(--side-column); width: min(32rem, calc(100vw - env(safe-area-inset-left, 0px) - var(--side-column) - 2rem)); }
+.shell[data-nav="side"] .dialog { --dialog-right: var(--side-column); }
+.shell[data-nav="side"][data-edge="start"] .dialog { --dialog-right: env(safe-area-inset-right, 0px); --dialog-left: var(--side-column); }
+/* A sheet: on a phone it comes up from the bottom edge, as iOS's action sheets do (a thumb's reach), across the room
+   between those sides only; with room, the centred dialog. Two classes, so a screen's own sizes never undo it. */
+@media (max-width: 37.4375rem) {
+  .dialog.sheet {
+    inset: auto var(--dialog-right) 0 var(--dialog-left); width: auto; margin: 0;
+    max-height: calc(100dvh - var(--dialog-top) - 1rem);
+    border-bottom: 0; border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+    padding-bottom: calc(1.25rem + var(--dialog-bottom));
+  }
+}
 
 /* A short list of choices in a dialog (Directions, Add to calendar). */
 .pick-list { display: grid; gap: 0.5rem; }
@@ -907,6 +924,7 @@ a.thread-link:hover { background: var(--surface-sunken); }
 .dialog::backdrop { background: color-mix(in srgb, var(--primary-strong) 55%, transparent); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
 @media (prefers-reduced-motion: no-preference) {
   .dialog[open] { animation: rise 0.28s cubic-bezier(0.2, 0, 0, 1) both; }
+  @media (max-width: 37.4375rem) { .dialog.sheet[open] { animation-name: sheet-up; } }
 }
 @keyframes rise { from { opacity: 0; translate: 0 1rem; scale: 0.98; } }
 .score-grid { display: grid; gap: 0.75rem; grid-template-columns: minmax(0, 1fr); }
@@ -1318,7 +1336,7 @@ progress { width: 100%; height: 0.5rem; accent-color: var(--primary); }
 /* ── Get the app (components/GetTheApp.tsx): Luvallplay's look, a sheet from the bottom on a phone ── */
 .get-app {
   padding: 0; overflow: hidden;
-  width: 100%; max-width: 30rem; max-height: calc(100dvh - 1rem);
+  width: auto; max-width: 30rem; max-height: calc(100dvh - 1rem);
   margin: auto auto 0; border-radius: var(--radius-xl) var(--radius-xl) 0 0;
   background: var(--surface-raised); color: var(--ink); font-family: var(--font-text);
 }

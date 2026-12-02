@@ -5,12 +5,12 @@
 //
 // Without access every social.* call answers 404 module_off: social.me's
 // answer is what decides whether anything of Social shows.
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { API_PREFIX } from "@luvallplay/api/routes";
-import { api, HOME_HOST, store } from "../../app.ts";
+import { api, HOME_HOST, storage, store } from "../../app.ts";
 import { useClubConfigStates, useClubs, useWho } from "../../hooks.tsx";
-import { feedClubParam, socialState, withComments, withKudos, withoutAuthor, withoutPost, type FeedPage, type FeedPages, type Post, type ReportReason, type SocialState } from "./logic.ts";
+import { feedClubParam, feedQuery, parseScope, postVisibilityField, socialState, withComments, withKudos, withoutAuthor, withoutPost, type FeedPage, type FeedPages, type FeedScope, type Post, type PostVisibility, type ReportReason, type SocialState } from "./logic.ts";
 
 const statusOf = (err: unknown) => (err as { status?: number } | null)?.status ?? 0;
 const noRetryOn = (codes: number[]) => (count: number, err: unknown) => !codes.includes(statusOf(err)) && count < 2;
@@ -62,13 +62,39 @@ function useNoticeSuspension(error: unknown) {
 type Cursor = { before: string; beforeId: number } | null;
 const pageQuery = (cursor: Cursor) => (cursor ? { before: cursor.before, beforeId: cursor.beforeId } : {});
 
-/** The feed, newest first, a page at a time. `clubs` narrows it to those clubs' spaces (the Home card). */
-export function useFeed(opts: { clubs?: readonly string[]; enabled?: boolean } = {}) {
+// Community's filter (All or My club), kept on this device. Here, in Social's own chunk, rather than in the
+// app's store: Home's first screen carries none of it (the budget). Every screen showing it hears a change.
+const SCOPE_KEY = "communityScope";
+const scopeListeners = new Set<() => void>();
+const readScope = (): FeedScope => parseScope(storage.get(SCOPE_KEY));
+export function setFeedScope(scope: FeedScope): void {
+  if (scope === readScope()) return;
+  if (scope === "all") storage.remove(SCOPE_KEY);
+  else storage.set(SCOPE_KEY, scope);
+  for (const l of scopeListeners) l();
+}
+/** The person's choice of posts on this device: "all" (the default) or "club". */
+export function useFeedScope(): FeedScope {
+  return useSyncExternalStore(
+    (l) => {
+      scopeListeners.add(l);
+      return () => void scopeListeners.delete(l);
+    },
+    readScope,
+  );
+}
+
+/**
+ * The feed, newest first, a page at a time. `scope` "club" keeps the person's own clubs' posts ("My club");
+ * `clubs` narrows it to those clubs' spaces (the Home card, filtered to the club).
+ */
+export function useFeed(opts: { clubs?: readonly string[]; scope?: FeedScope; enabled?: boolean } = {}) {
   const who = useWho();
   const club = feedClubParam(opts.clubs);
+  const scope = opts.scope ?? "all";
   const q = useInfiniteQuery({
-    queryKey: ["social", who, "feed", club ?? "all"],
-    queryFn: ({ signal, pageParam }) => api.social.feed({ ...pageQuery(pageParam), ...(club ? { club } : {}) }, { signal }),
+    queryKey: ["social", who, "feed", club ?? "all", scope],
+    queryFn: ({ signal, pageParam }) => api.social.feed({ ...pageQuery(pageParam), ...feedQuery(scope, club ?? undefined) }, { signal }),
     initialPageParam: null as Cursor,
     getNextPageParam: (last: FeedPage) => last.next,
     enabled: !!who && club !== null && opts.enabled !== false,
@@ -178,7 +204,8 @@ export function useSocialActions() {
       onSuccess: () => refreshAll(),
     }),
     post: useMutation({
-      mutationFn: (v: { clubId: number; body: string | null; photoId?: number }) => api.social.post(v),
+      // Shared to the club unless `visibility` says everyone (the Arena's and the achievements' shares say nothing: their club).
+      mutationFn: ({ visibility = "club", ...v }: { clubId: number; body: string | null; photoId?: number; visibility?: PostVisibility }) => api.social.post({ ...v, ...postVisibilityField(visibility) }),
       onSuccess: () => qc.invalidateQueries({ queryKey: ["social", who, "feed"] }),
     }),
     deletePost: useMutation({

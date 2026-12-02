@@ -1,18 +1,20 @@
-// The club feed (/community): posts from the person's Social clubs and the
-// people they follow, newest first. Empty, it says what is true (nothing
-// shared in the club yet; confirmed Arena games show up here) and offers
-// the one thing that helps: writing the first post. Pull down (or Refresh) for new posts;
-// older ones load as the end comes into view. Reached from Home's card.
+// Community (/community, once the club feed): posts from the person's Social
+// clubs, the people they follow, and posts shared with everyone from every
+// club, newest first. "All" or "My club" above the list (kept on this device,
+// and Home's card follows it). Empty, it says what is true (nothing shared
+// yet; confirmed Arena games show up here) and offers the one thing that
+// helps: writing the first post. Pull down (or Refresh) for new posts; older
+// ones load as the end comes into view. Reached from Home's card.
 import { useEffect, useRef, useState, type TouchEvent } from "react";
 import { Link, useLocation } from "@tanstack/react-router";
 import { Icon } from "../../components/Icon.tsx";
 import { LoadError } from "../../components/LoadError.tsx";
 import { Composer } from "./Composer.tsx";
-import { useFeed, useNow } from "./data.ts";
+import { setFeedScope, useFeed, useFeedScope, useNow } from "./data.ts";
 import { useSocialDialogs } from "./Dialogs.tsx";
 import { Bones, PageSkeleton } from "../../components/Skeleton.tsx";
 import { SocialGate } from "./Gate.tsx";
-import type { FeedPages, SocialMe } from "./logic.ts";
+import type { FeedPages, FeedScope, SocialMe } from "./logic.ts";
 import { PostCard } from "./PostCard.tsx";
 import { useSocialT } from "./words.ts";
 
@@ -68,9 +70,26 @@ export function PostList({ data, me, more, dialogs, empty }: { data: FeedPages; 
   );
 }
 
+/** All, or My club (My clubs with several): which posts the feed and Home's card show, kept on this device. */
+export function ScopeFilter({ me }: { me: SocialMe }) {
+  const { t } = useSocialT();
+  const scope = useFeedScope();
+  const options: [FeedScope, string][] = [["all", t("scope_all")], ["club", t(me.clubs.length > 1 ? "scope_clubs" : "scope_club")]];
+  return (
+    <div className="segmented social-scope" role="group" aria-label={t("scope_label")}>
+      {options.map(([value, label]) => (
+        <button key={value} type="button" aria-pressed={scope === value} onClick={() => setFeedScope(value)}>
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function Feed({ me }: { me: SocialMe }) {
   const { t } = useSocialT();
-  const feed = useFeed();
+  const scope = useFeedScope();
+  const feed = useFeed({ scope });
   const { dialogs, element } = useSocialDialogs();
   const [pull, setPull] = useState(0);
   const start = useRef<number | null>(null);
@@ -116,6 +135,7 @@ function Feed({ me }: { me: SocialMe }) {
       <p className="muted small social-pull" role="status">{refreshing ? t("refreshing") : pull >= PULL_PX ? t("pull_hint") : ""}</p>
       {element}
       <Composer me={me} inputRef={write} />
+      <ScopeFilter me={me} />
       {!feed.data ? (
         feed.isError ? (
           <LoadError onRetry={() => void feed.refetch()} />
@@ -132,7 +152,7 @@ function Feed({ me }: { me: SocialMe }) {
             <div className="card stack empty-state">
               <span className="empty-icon"><Icon name="rackets" size={28} /></span>
               <h2>{t("feed_empty")}</h2>
-              <p className="muted">{t("feed_empty_hint")}</p>
+              <p className="muted">{t(scope === "club" ? "feed_empty_club_hint" : "feed_empty_hint")}</p>
               <div>
                 <button type="button" className="button button-primary" onClick={() => write.current?.focus()}>{t("feed_empty_button")}</button>
               </div>

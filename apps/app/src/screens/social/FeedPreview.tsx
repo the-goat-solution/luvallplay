@@ -1,4 +1,4 @@
-// Home's "Club feed" card (docs/design/home-makeover.md §3.4, §4, §5), the
+// Home's Community card (docs/design/home-makeover.md §3.4, §4, §5), the
 // first block of the club's area, right under the status card: the newest
 // posts from the clubs shown, each as a short entry (who, when, what, a
 // photo's thumbnail, its kudos and comments) opening the post's own page,
@@ -8,13 +8,16 @@
 // - Social, not joined: one sentence and Join;
 // - joined, nothing yet: "No games shared in your club yet", and the entry;
 // - loading: the card's own shape; a failure: LoadError compact.
-// `clubs` (slugs) narrows it to those clubs' spaces; left out, every club.
+// It follows Community's filter on this device: "All" shows what the feed
+// shows (posts shared with everyone from other clubs too, each with its club's
+// name and a globe); "My club" narrows it to `clubs` (slugs: the clubs on
+// Home), or to the person's own clubs when left out.
 import { useId } from "react";
 import { Link } from "@tanstack/react-router";
 import { Icon } from "../../components/Icon.tsx";
 import { LoadError } from "../../components/LoadError.tsx";
-import { useFeed, useNow, useSocialMe } from "./data.ts";
-import { ago, matchLine, personInitials, safePhotoUrl, scoreText, type Post, type SocialT } from "./logic.ts";
+import { useFeed, useFeedScope, useNow, useSocialMe } from "./data.ts";
+import { ago, isForEveryone, matchLine, personInitials, safePhotoUrl, scoreText, type Post, type SocialT } from "./logic.ts";
 import { useSocialT } from "./words.ts";
 import "../../styles/social.css";
 
@@ -30,11 +33,14 @@ export function FeedPreview({ limit = 3, clubs }: { limit?: number; clubs?: read
   const titleId = useId();
   const me = useSocialMe();
   const joined = me.state === "on";
-  const feed = useFeed({ clubs, enabled: joined });
+  const scope = useFeedScope();
+  // "All": the feed's own list, whatever clubs Home shows. "My club": the clubs on Home.
+  const shown = scope === "club" ? clubs : undefined;
+  const feed = useFeed({ clubs: shown, scope, enabled: joined });
   const now = useNow();
 
   if (me.state === "off" || me.state === "suspended") return null;
-  // Not known yet whether they're in the club feed (off or suspended show nothing): no place held, nothing to collapse.
+  // Not known yet whether they're in Community (off or suspended show nothing): no place held, nothing to collapse.
   if (me.state === "loading") return null;
   if (me.state === "error") return <LoadError compact onRetry={me.retry} />;
   if (joined && feed.isError && !feed.data) return <LoadError compact onRetry={() => void feed.refetch()} />;
@@ -73,7 +79,7 @@ export function FeedPreview({ limit = 3, clubs }: { limit?: number; clubs?: read
     </Link>
   );
 
-  if (!feed.data && clubs?.length !== 0) {
+  if (!feed.data && shown?.length !== 0) {
     return (
       <section className="card stack feed-preview" aria-labelledby={titleId} aria-busy="true">
         {head}
@@ -88,6 +94,9 @@ export function FeedPreview({ limit = 3, clubs }: { limit?: number; clubs?: read
 
   const posts = (feed.data?.pages[0]?.posts ?? []).slice(0, limit);
   const several = (clubs?.length ?? me.data?.clubs.length ?? 0) > 1;
+  // A post from a club that isn't on Home (shared with everyone) is named by its club, as with several clubs.
+  const home = new Set(clubs ?? me.data?.clubs.map((c) => c.slug) ?? []);
+  const named = (p: Post) => several || !home.has(p.club.slug);
   return (
     <section className="card stack feed-preview" aria-labelledby={titleId} data-testid="feed-preview">
       {head}
@@ -113,12 +122,14 @@ export function FeedPreview({ limit = 3, clubs }: { limit?: number; clubs?: read
                       <span className="muted small feed-post-time">
                         <span aria-hidden="true"> · </span>
                         {ago(p.createdAt, now, t, locale)}
-                        {several && <span className="visually-hidden">, {p.club.name}</span>}
+                        {named(p) && <span className="visually-hidden">, {p.club.name}</span>}
+                        {isForEveryone(p) && <span className="visually-hidden">, {t("post_everyone")}</span>}
                       </span>
                     </span>
                     {text && <span className="feed-post-body">{text}</span>}
                     <span className="feed-post-counts muted small">
-                      {several && <span className="feed-post-club" aria-hidden="true">{p.club.name}</span>}
+                      {named(p) && <span className="feed-post-club" aria-hidden="true">{p.club.name}</span>}
+                      {isForEveryone(p) && <span className="icon-line" aria-hidden="true"><Icon name="globe" size={14} /></span>}
                       <span className="icon-line">
                         <Icon name="heart" size={14} />
                         <span aria-hidden="true">{p.kudos}</span>

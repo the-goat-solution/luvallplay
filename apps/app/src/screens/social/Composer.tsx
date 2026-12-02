@@ -1,5 +1,8 @@
 // Writing a post: words, a photo, or both. With Social in several clubs, the
-// person chooses which club's space it goes in. Its box is #write: Home's
+// person chooses which club's space it goes in. "Who can see": My club (the
+// default, every time) or Everyone on Luvallplay with Community; the post
+// stays in its club's space either way (its moderators, its reports).
+// Its box is #write: Home's
 // "Write the first post", the feed's empty state and My photos' "Post a photo"
 // bring the person here.
 //
@@ -12,13 +15,14 @@
 // points after spaces are tidied), so no maxLength on the box (it counts
 // UTF-16 units): past the limit the count says how many too many, and Post
 // waits.
-import { useEffect, useRef, useState, type FormEvent, type Ref } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type Ref } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
+import { Icon } from "../../components/Icon.tsx";
 import { useClubConfigs, useClubs, useSession, useT } from "../../hooks.tsx";
 import { sharePhotoTo, useGalleryOf } from "../me/photos-data.ts";
 import { codeOf, uploadPostPhoto, useSocialActions } from "./data.ts";
-import { errorKey, textLength, type SocialMe } from "./logic.ts";
+import { errorKey, textLength, type PostVisibility, type SocialMe } from "./logic.ts";
 import { useSocialT } from "./words.ts";
 
 export const COMPOSER_ID = "write";
@@ -34,6 +38,9 @@ export function Composer({ me, inputRef }: { me: SocialMe; inputRef?: Ref<HTMLTe
   const playerId = session.data?.player.id ?? null;
   const [body, setBody] = useState("");
   const [clubId, setClubId] = useState<number | null>(me.clubs[0]?.id ?? null);
+  // Who can see it: the club unless they choose otherwise, every time (never remembered).
+  const [visibility, setVisibility] = useState<PostVisibility>("club");
+  const whoId = useId();
   const [done, setDone] = useState<{ id: number; state: "visible" | "held"; gallery: boolean } | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -74,6 +81,11 @@ export function Composer({ me, inputRef }: { me: SocialMe; inputRef?: Ref<HTMLTe
 
   const busy = stage !== "idle";
   const text = body.trim();
+  const clubName = me.clubs.find((c) => c.id === clubId)?.name ?? "";
+  const whoHint =
+    visibility === "everyone"
+      ? t("compose_who_everyone_hint")
+      : t(me.profile?.visibility === "everyone" ? "compose_who_club_hint_followers" : "compose_who_club_hint", { club: clubName });
   const ready = (!!text || !!file) && clubId !== null && left >= 0 && !busy;
 
   const submit = async (e: FormEvent) => {
@@ -94,7 +106,7 @@ export function Composer({ me, inputRef }: { me: SocialMe; inputRef?: Ref<HTMLTe
         photoId = photo.id;
       }
       setStage("post");
-      const r = await post.mutateAsync({ clubId, body: text || null, ...(photoId ? { photoId } : {}) });
+      const r = await post.mutateAsync({ clubId, body: text || null, ...(photoId ? { photoId } : {}), visibility });
       // The Gallery too, when asked: its own upload and check, after the post is safely in.
       const shareToGallery = !!file && toGallery && canGallery && !!club && playerId !== null;
       if (shareToGallery) {
@@ -103,6 +115,7 @@ export function Composer({ me, inputRef }: { me: SocialMe; inputRef?: Ref<HTMLTe
       void queryClient.invalidateQueries({ queryKey: ["photos"] });
       setBody("");
       clear();
+      setVisibility("club");
       setDone({ id: r.post.id, state: r.post.state, gallery: shareToGallery });
     } catch (err) {
       setError(t(errorKey(codeOf(err))));
@@ -127,6 +140,18 @@ export function Composer({ me, inputRef }: { me: SocialMe; inputRef?: Ref<HTMLTe
           <button type="button" className="icon-button social-composer-photo-remove" aria-label={t("compose_photo_remove")} disabled={busy} onClick={clear}>×</button>
         </figure>
       )}
+      <fieldset className="social-who" disabled={busy} aria-describedby={whoId}>
+        <legend className="small">{t("compose_who")}</legend>
+        <div className="segmented social-who-options">
+          {(["club", "everyone"] as const).map((v) => (
+            <button key={v} type="button" aria-pressed={visibility === v} onClick={() => setVisibility(v)} data-testid={`compose-who-${v}`}>
+              <Icon name={v === "club" ? "home" : "globe"} size={16} />
+              <span>{t(v === "club" ? "compose_who_club" : "compose_who_everyone")}</span>
+            </button>
+          ))}
+        </div>
+        <p className="muted small" id={whoId}>{whoHint}</p>
+      </fieldset>
       {file && canGallery && (
         <div className="stack-tight">
           <label className="choice">

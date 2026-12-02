@@ -11,6 +11,8 @@ import { TeamUp } from "./arena/TeamUp.tsx";
 import { AfterGame, RankUp, ScoreEntry } from "./arena/Dialogs.tsx";
 import { Versus, VersusPill, useVersus } from "./arena/Versus.tsx";
 import { LoadError } from "../components/LoadError.tsx";
+import { PageSkeleton } from "../components/Skeleton.tsx";
+import { useSkeleton } from "../lib/skeleton-timing.ts";
 import { Stage } from "../components/Stage.tsx";
 import { useSafety } from "./safety/Safety.tsx";
 
@@ -23,6 +25,7 @@ export default function ArenaScreen() {
   const [scoring, setScoring] = useState<Challenge | null>(null);
   const timer = useRef(0);
   const state = arena.data;
+  const phase = useSkeleton(!state && !arena.isError);
   const versus = useVersus(state);
   // Report a note or a pair's name, block a player (Apple 1.2): every card's "···".
   const safety = useSafety();
@@ -63,17 +66,17 @@ export default function ArenaScreen() {
     if (!theirs) toast(true, t("vs_hint"));
   }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!state) {
+  if (!state || phase === 1) {
     return (
       <Stage>
-        <div className="screen arena" data-screen="nav_arena" data-state={arena.isError ? "error" : "loading"}>
-          <header className="stage-hero stage-hero-big"><h1>{t("title")}</h1></header>
-          {arena.isError ? (
+        {!state && arena.isError ? (
+          <div className="screen arena" data-screen="nav_arena" data-state="error">
+            <header className="stage-hero stage-hero-big"><h1>{t("title")}</h1></header>
             <LoadError onRetry={() => void arena.refetch()} />
-          ) : (
-            <div className="skeleton skeleton-tall" aria-busy="true" />
-          )}
-        </div>
+          </div>
+        ) : (
+          <PageSkeleton name="arena" />
+        )}
       </Stage>
     );
   }

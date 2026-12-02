@@ -19,6 +19,7 @@ import { SettingsSections } from "./Settings.tsx";
 import { usePlace } from "./me/parts.tsx";
 import { dayLabel } from "../lib/format.ts";
 import { LoadError } from "../components/LoadError.tsx";
+import { Bones } from "../components/Skeleton.tsx";
 import { FamilyEntry } from "./family/Entry.tsx";
 import { WebsiteEntry } from "./me/WebsiteEntry.tsx";
 import { LazyMarketEntry } from "./market/LazyEntry.tsx";
@@ -45,7 +46,7 @@ function usePill(clubs: Club[], results: MeQuery[], multi: boolean): { text: str
   return end ? { text: t("me_pill_ends", { date: dayLabel(end, locale) }), active: true } : { text: t("me_pill_active"), active: true };
 }
 
-function Head({ pill }: { pill: { text: string; active: boolean } | null }) {
+function Head({ pill, waiting }: { pill: { text: string; active: boolean } | null; waiting: boolean }) {
   const session = useSession();
   const p = session.data?.player;
   const name = p ? `${p.firstName} ${p.lastName}`.trim() || p.displayName : "";
@@ -59,7 +60,7 @@ function Head({ pill }: { pill: { text: string; active: boolean } | null }) {
       <div className="profile-who">
         <h1>{name || t("nav_profile")}</h1>
         {p && <p className="muted">{p.email}</p>}
-        {pill && <span className={`pill${pill.active ? " pill-active" : ""}`}>{pill.text}</span>}
+        {pill ? <span className={`pill${pill.active ? " pill-active" : ""}`}>{pill.text}</span> : waiting && <span className="pill skeleton sk-pill" aria-hidden="true">&nbsp;</span>}
       </div>
     </header>
   );
@@ -85,7 +86,8 @@ function Memberships({ clubs, multi, results }: { clubs: Club[]; multi: boolean;
   const id = useId();
   const cards = clubs.flatMap((club, i) => {
     const me = results[i].data as Me | undefined;
-    if (!me) return results[i].isError ? [{ club, node: <LoadError compact onRetry={() => void results[i].refetch()} /> }] : [];
+    // A club's Me on the way: its card's blocks, so the card doesn't arrive and push Settings down.
+    if (!me) return [{ club, node: results[i].isError ? <LoadError compact onRetry={() => void results[i].refetch()} /> : <Bones spec="C218" /> }];
     const node = me.membership ? <MembershipCard m={me.membership} /> : me.join ? <JoinCard join={me.join} /> : null;
     return node ? [{ club, node }] : [];
   });
@@ -124,7 +126,7 @@ export default function ProfileScreen() {
   }, []);
   return (
     <section className="screen stack profile" data-screen="nav_profile" data-split="">
-      <Head pill={pill} />
+      <Head pill={pill} waiting={results.some((r) => !r.data && !r.isError)} />
       <Memberships clubs={clubs} multi={multi} results={results} />
       {/* One row per club that has Juniors on; nothing otherwise (screens/family). */}
       {clubs.map((club) => (

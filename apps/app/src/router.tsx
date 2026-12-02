@@ -5,6 +5,7 @@ import { store } from "./app.ts";
 import { appNext, nextSearch } from "./lib/next-path.ts";
 import { boardSearch } from "./lib/board-search.ts";
 import { Crash } from "./components/Crash.tsx";
+import { PageSkeleton } from "./components/LazySkeleton.tsx";
 import { HandoverScreen } from "./screens/Handover.tsx";
 import { InviteScreen } from "./screens/Invite.tsx";
 import { Shell } from "./screens/Shell.tsx";
@@ -106,6 +107,11 @@ export const router = createRouter({
   defaultNotFoundComponent: () => <Navigate to="/" replace />,
   // A screen that fails says so (components/Crash.tsx), inside the shell when the shell itself is fine.
   defaultErrorComponent: Crash,
+  // A page whose code is still on the way: the page before stays up to 300 ms (a quick load shows nothing new), then
+  // the page's skeleton, for at least the router's 500 ms (docs/design/loading-states.md, lib/skeleton-timing.ts).
+  // Only the shell's pages have one: sign-in and the others outside the shell show nothing meanwhile.
+  defaultPendingComponent: () => <PageSkeleton now />,
+  defaultPendingMs: 300,
 });
 
 declare module "@tanstack/react-router" {

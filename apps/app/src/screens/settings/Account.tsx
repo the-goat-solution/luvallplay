@@ -7,6 +7,7 @@ import { useCurrentClub, useT } from "../../hooks.tsx";
 import { squarePhoto } from "../../lib/photo.ts";
 import { useDeleteAccount, useDownloadData, usePhoto, useProfile, useSaveDetails, useSavePrivacy, type Profile } from "./data.ts";
 import { LoadError } from "../../components/LoadError.tsx";
+import { Bones } from "../../components/Skeleton.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { InfoTip } from "../../components/InfoTip.tsx";
 
@@ -228,12 +229,8 @@ export function AccountCards({ part }: { part: "profile" | "privacy" }) {
     setPhoneOpen(false);
   };
   if (!profile.data) {
-    if (part === "privacy") return null;
-    return profile.isError ? (
-      <LoadError onRetry={() => void profile.refetch()} />
-    ) : (
-      <p className="muted" role="status">{t("loading")}</p>
-    );
+    if (profile.isError) return part === "privacy" ? null : <LoadError onRetry={() => void profile.refetch()} />;
+    return <Bones spec={part === "privacy" ? "C120 C172" : "C132 C511"} />;
   }
   const p = profile.data;
   return (

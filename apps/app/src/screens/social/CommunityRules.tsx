@@ -7,7 +7,8 @@
 // server gives one), and what happens when the rules change.
 import { Link } from "@tanstack/react-router";
 import { RULE_COUNT, RULES_DATE, RULES_VERSION, type SocialKey } from "@luvallplay/i18n/social";
-import { SocialGate, SocialSkeleton } from "./Gate.tsx";
+import { PageSkeleton } from "../../components/Skeleton.tsx";
+import { SocialGate } from "./Gate.tsx";
 import { useSocialT } from "./words.ts";
 
 export function RulesText({ headingLevel = 2, safetyContact }: { headingLevel?: 2 | 3; safetyContact?: string | null }) {
@@ -37,7 +38,7 @@ export function RulesText({ headingLevel = 2, safetyContact }: { headingLevel?: 
 export default function CommunityRulesScreen() {
   const { t } = useSocialT();
   return (
-    <SocialGate need="access" skeleton={<SocialSkeleton title={t("rules_title")} cards={1} />}>
+    <SocialGate need="access" skeleton={<PageSkeleton />}>
       {(me) => (
         <section className="screen stack social" data-screen="nav_community" data-state="ready">
           <div className="card stack">

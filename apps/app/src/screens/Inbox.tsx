@@ -17,6 +17,8 @@ import { latestThreads } from "../lib/home.ts";
 import { deviceCountry, localeOf } from "../lib/format.ts";
 import { useReply, useStartThread, useThread, useThreads, type Thread, type ThreadItem } from "./inbox/data.ts";
 import { LoadError } from "../components/LoadError.tsx";
+import { Bones } from "../components/Skeleton.tsx";
+import { useSkeleton } from "../lib/skeleton-timing.ts";
 import { Icon } from "../components/Icon.tsx";
 
 type T = ReturnType<typeof useT>;
@@ -80,7 +82,7 @@ function AllThreads({ clubs, open }: { clubs: Club[]; open: Open }) {
     return lists.some((l) => l.isError) && lists.every((l) => l.data || l.isError) ? (
       <LoadError onRetry={() => lists.forEach((l) => void l.refetch())} />
     ) : (
-      <p className="muted" role="status">{t("loading")}</p>
+      <Bones spec="r3" />
     );
   }
   const merged = latestThreads(clubs.map((c, i) => ({ club: i, threads: lists[i].data?.threads ?? [] })));
@@ -105,13 +107,14 @@ function ThreadList({ openId }: { openId: number | null }) {
   const t = useT(config);
   const locale = useLocale();
   const threads = useThreads();
-  if (!threads.data) {
-    return threads.isError ? (
+  const phase = useSkeleton(!threads.data && !threads.isError);
+  if (!threads.data || phase === 1) {
+    return threads.isError && !threads.data ? (
       <div className="stack">
         <LoadError onRetry={() => void threads.refetch()} />
       </div>
     ) : (
-      <p className="muted" role="status">{t("loading")}</p>
+      <Bones spec="r3" />
     );
   }
   if (threads.data.threads.length === 0) return <p className="muted">{t("msg_empty")}</p>;
@@ -162,7 +165,7 @@ function ThreadView({ id }: { id: number }) {
 
   if (!thread.data) {
     if ((thread.error as { status?: number } | null)?.status === 404) return <p role="alert">{t("msg_not_found")}</p>;
-    return thread.isError ? <LoadError compact onRetry={() => void thread.refetch()} /> : <p className="muted" role="status">{t("loading")}</p>;
+    return thread.isError ? <LoadError compact onRetry={() => void thread.refetch()} /> : <Bones spec="H P2 B156 B44" />;
   }
   const submit = (e: FormEvent) => {
     e.preventDefault();

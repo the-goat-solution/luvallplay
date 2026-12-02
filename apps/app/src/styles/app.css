@@ -240,7 +240,6 @@ html[data-theme="dark"] .button-apple { background: white; border-color: white; 
 @media (prefers-reduced-motion: no-preference) {
   .splash .mark { animation: breathe 1.6s ease-in-out infinite; }
 }
-@keyframes pulse { 50% { opacity: 0.45; } }
 @keyframes breathe { 50% { opacity: 0.55; scale: 0.92; } }
 
 /* ── Signed out: the Luvallplay frame, or a club's look on its invite ──
@@ -691,11 +690,11 @@ a.button { display: inline-flex; align-items: center; justify-content: center; g
   border-radius: var(--radius-pill); background: var(--danger); color: var(--surface-raised); border: 2px solid var(--surface);
   font-size: 0.6875rem; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: 0;
 }
-.skeleton { background: var(--surface-sunken); border-color: transparent; box-shadow: none; }
-.skeleton-short { min-height: 7rem; }
-.skeleton-tall { min-height: 16rem; }
+/* A placeholder while something loads (components/Skeleton.tsx): a shade of the ink on the card, a light passing over
+   it (one sweep across the whole window, as the blocks share it), still with reduced motion. */
+.skeleton { background: linear-gradient(100deg, transparent 40%, color-mix(in oklab, var(--surface-raised) 75%, transparent) 50%, transparent 60%) fixed 0 0 / 250% 100% color-mix(in oklab, var(--ink) 9%, var(--surface-raised)); border-color: transparent; box-shadow: none; }
 @media (prefers-reduced-motion: no-preference) {
-  .skeleton { animation: pulse 1.4s ease-in-out infinite; }
+  .skeleton { animation: shimmer 1.6s linear infinite; }
 }
 
 .field textarea {
@@ -1433,9 +1432,6 @@ a.strip-tile:hover .strip-photo { box-shadow: 0 0 0 2px var(--primary-soft); }
 .strip-tile .club-tag { max-width: 6.5rem; }
 a.strip-orders { color: var(--ink); text-decoration: none; padding-bottom: 0; }
 a.strip-orders > .icon { color: var(--ink-muted); flex: none; }
-/* Loading: the shapes to come. */
-.skeleton-hero { min-height: 12rem; }
-.skeleton-line { height: 1rem; width: min(14rem, 60%); border-radius: var(--radius-xs); }
 
 /* The app couldn't open (components/StartupError.tsx): the splash's mark, still, with what to do. */
 .startup-error { align-content: center; gap: 1rem; text-align: center; padding: 1.5rem; color: var(--ink); }
@@ -1614,8 +1610,9 @@ a.strip-orders > .icon { color: var(--ink-muted); flex: none; }
   .home-area { animation: block-in 0.5s 0.12s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
   .screen.profile > :nth-child(5) { animation-delay: 200ms; }
   .screen.profile > :nth-child(n+6) { animation-delay: 250ms; }
-  /* Back to them (Shell.tsx data-return): already there, where you left them. */
-  .shell[data-return] :is(.home-lead > *, .home-area, .home-area > *, .profile > *) { animation: none; }
+  /* Back to them (Shell.tsx data-return): already there, where you left them. Nor where a skeleton stood (data-still):
+     the content takes the skeleton's place. */
+  .shell[data-return] :is(.home-lead > *, .home-area, .home-area > *, .profile > *), [data-still] :is(.home-lead > *, .home-area, .home-area > *) { animation: none; }
   /* The tab you chose, and a count that has just arrived, pop. */
   .tab[aria-current="page"] svg { animation: pop 0.42s cubic-bezier(0.3, 1.6, 0.5, 1); }
   .badge { animation: pop 0.38s cubic-bezier(0.3, 1.6, 0.5, 1) backwards; }

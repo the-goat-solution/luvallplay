@@ -16,53 +16,21 @@ import { AreaColumns, HomeArea } from "../components/HomeArea.tsx";
 import { nextUp } from "../lib/format.ts";
 import { homeLimits, needsAttention } from "../lib/home.ts";
 import { useMe } from "./me/data.ts";
-import { AllClubsHome } from "./me/Home.tsx";
-import { JoinLine } from "./me/Membership.tsx";
+import { JoinLine } from "./me/JoinLine.tsx";
 import { MembershipAlert } from "./me/MembershipAlert.tsx";
 import { NextUp } from "./me/NextUp.tsx";
-import { usePlace } from "./me/parts.tsx";
 import { CalendarCard } from "./me/PlayCalendar.tsx";
 import { calendarRows } from "./me/calendar-data.ts";
+import { AllClubsHome } from "./me/Home.tsx";
 import { WelcomeNotice } from "./me/Welcome.tsx";
 import { ShopStrip } from "./shop/ShopStrip.tsx";
 import { LazyFeedPreview } from "./social/LazyFeedPreview.tsx";
 import { LazyMarketPreview } from "./market/LazyMarketPreview.tsx";
 import { LoadError } from "../components/LoadError.tsx";
+import { PageSkeleton } from "../components/LazySkeleton.tsx";
+import { useSkeleton } from "../lib/skeleton-timing.ts";
 import { Greeting } from "../components/Greeting.tsx";
 import { QuickLinks, type Shortcut } from "../components/QuickLinks.tsx";
-
-export function HomeLoading() {
-  const session = useSession();
-  return (
-    <div className="stack" aria-busy="true">
-      <Greeting firstName={session.data?.player.firstName ?? ""} />
-      <HomeSkeleton />
-    </div>
-  );
-}
-
-/** Home's shape while it loads: the status card, the club area's heading, three cards. */
-export function HomeSkeleton() {
-  const { t } = usePlace();
-  return (
-    <>
-      <p className="visually-hidden" role="status">{t("loading")}</p>
-      <div className="stack" aria-hidden="true">
-        <div className="card skeleton skeleton-hero" />
-        <div className="skeleton skeleton-line" />
-        <div className="me-grid">
-          <div className="stack">
-            <div className="card skeleton skeleton-short" />
-            <div className="card skeleton skeleton-short" />
-          </div>
-          <div className="stack">
-            <div className="card skeleton skeleton-short" />
-          </div>
-        </div>
-      </div>
-    </>
-  );
-}
 
 export default function HomeScreen() {
   const clubs = useClubs().data?.clubs ?? null;
@@ -102,18 +70,17 @@ function ClubHome() {
   const limits = homeLimits(compact ? "compact" : "expanded");
   const mode = useMode();
   const t = useT(config);
-  if (!me.data) {
+  // First load only (lib/skeleton-timing.ts): Home's skeleton after a moment, and kept long enough not to flash.
+  const phase = useSkeleton(!me.data);
+  if (me.isError && !me.data) {
     return (
-      <section className="screen stack" data-screen="nav_home" data-state={me.isError ? "error" : "loading"}>
-        {me.isError ? (
-          <>
-            <Greeting firstName={session.data?.player.firstName ?? ""} />
-            <LoadError onRetry={() => void me.refetch()} />
-          </>
-        ) : <HomeLoading />}
+      <section className="screen stack" data-screen="nav_home" data-state="error">
+        <Greeting firstName={session.data?.player.firstName ?? ""} />
+        <LoadError onRetry={() => void me.refetch()} />
       </section>
     );
   }
+  if (!me.data || phase === 1) return <PageSkeleton />;
   const data = me.data;
   const next = nextUp(data.calendar);
   const clubs = current ? [{ club: current, config }] : [];
@@ -124,7 +91,7 @@ function ClubHome() {
     ...(config?.modules.includes("shop") ? [{ to: "/shop", icon: "bag", label: t("shop_title") } as Shortcut] : []),
   ];
   return (
-    <section className="screen stack" data-screen="nav_home" data-state="ready" data-split="">
+    <section className="screen stack" data-screen="nav_home" data-state="ready" data-split="" data-still={phase > 1 || undefined}>
       <div className="home-lead">
         <Greeting firstName={session.data?.player.firstName ?? data.player.firstName} />
         {data.welcome && <WelcomeNotice firstName={data.player.firstName} />}

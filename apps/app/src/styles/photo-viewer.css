@@ -1,9 +1,11 @@
 /* Dark in light and dark mode alike: a photo is looked at on black. */
 /* The shop's full-screen photo viewer (screens/shop/PhotoViewer.tsx): loaded with it, not with the first screen. */
-.photo-viewer {
-  width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0;
-  border: 0; border-radius: 0; background: color-mix(in srgb, black 98%, transparent); color: white; overflow: hidden;
+/* Over the whole screen, notch and home bar included (the controls keep inside the safe areas, below), on plain black. */
+.dialog.photo-viewer {
+  inset: 0; width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0;
+  border: 0; border-radius: 0; background: black; color: white; overflow: hidden; animation: none;
 }
+.photo-viewer::backdrop { background: black; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .photo-viewer > .stack { height: 100%; gap: 0; }
 .viewer-strip { display: flex; height: 100%; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior: contain; }
 /* Pinch, double-tap and the pull down to close are the pane's own (PhotoViewer.tsx); a swipe sideways is the strip's. */
@@ -20,4 +22,5 @@
 .viewer-prev { left: max(0.5rem, env(safe-area-inset-left)); }
 .viewer-next { right: max(0.5rem, env(safe-area-inset-right)); }
 .viewer-count { position: absolute; bottom: max(1rem, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); margin: 0; font-size: var(--text-sm); }
-.shell[data-nav="side"] .photo-viewer { width: calc(100vw - var(--side-column)); }
+.shell[data-nav="side"] .dialog.photo-viewer { right: 0; width: 100vw; }
+.viewer-missing { margin: 0; padding: 1rem; text-align: center; color: color-mix(in srgb, white 70%, transparent); }

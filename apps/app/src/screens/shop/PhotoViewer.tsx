@@ -9,7 +9,7 @@ import { Dialog } from "../../components/Dialog.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import "../../styles/photo-viewer.css";
 
-type Key = "close" | "shop_prev_photo" | "shop_next_photo" | "shop_zoom_in" | "shop_zoom_out";
+type Key = "close" | "shop_photo_failed" | "shop_prev_photo" | "shop_next_photo" | "shop_zoom_in" | "shop_zoom_out";
 type View = { s: number; x: number; y: number };
 const FLAT: View = { s: 1, x: 0, y: 0 };
 const MAX = 5;
@@ -19,12 +19,13 @@ const CLOSE_PULL = 110;
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 
 /** One photo: pinch, double-tap, pan when zoomed, pull down to close when not. */
-function ZoomPane({ src, alt, active, kick, onClose, onZoomed }: { src: string; alt: string; active: boolean; kick: number; onClose: () => void; onZoomed: (zoomed: boolean) => void }) {
+function ZoomPane({ src, alt, missing, active, kick, onClose, onZoomed }: { src: string; alt: string; missing: string; active: boolean; kick: number; onClose: () => void; onZoomed: (zoomed: boolean) => void }) {
   const pane = useRef<HTMLDivElement>(null);
   const img = useRef<HTMLImageElement>(null);
   const [view, setView] = useState<View>(FLAT);
   const [pull, setPull] = useState(0);
   const [live, setLive] = useState(false);
+  const [failed, setFailed] = useState(false);
   const pts = useRef(new Map<number, { x: number; y: number }>());
   const pinch = useRef<{ d0: number; v0: View; m0: { x: number; y: number } } | null>(null);
   const one = useRef<{ sx: number; sy: number; v0: View; axis: "v" | "h" | null; moved: boolean } | null>(null);
@@ -43,6 +44,7 @@ function ZoomPane({ src, alt, active, kick, onClose, onZoomed }: { src: string; 
   };
   const put = (v: View) => {
     const next = fit(v);
+    shown.current = next; // at once, so a resize in the same moment re-fits this, not the view before it
     setView(next);
     onZoomed(next.s > 1);
   };
@@ -56,6 +58,14 @@ function ZoomPane({ src, alt, active, kick, onClose, onZoomed }: { src: string; 
     put(v.s > 1 ? FLAT : { s: DOUBLE_TAP, x: at.x * (1 - DOUBLE_TAP), y: at.y * (1 - DOUBLE_TAP) });
   };
 
+  // The window turned or resized: the zoomed photo is kept within its edges again (or back to fit).
+  useEffect(() => {
+    const p = pane.current;
+    if (!p || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => { if (shown.current.s > 1) put(shown.current); });
+    ro.observe(p);
+    return () => ro.disconnect();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // Another photo came into view: this one goes back to fit.
   useEffect(() => {
     if (!active && shown.current.s !== 1) put(FLAT);
@@ -148,16 +158,21 @@ function ZoomPane({ src, alt, active, kick, onClose, onZoomed }: { src: string; 
       onPointerUp={up}
       onPointerCancel={up}
     >
+      {failed ? (
+        <p className="viewer-missing" role="img" aria-label={`${alt}: ${missing}`}>{missing}</p>
+      ) : (
       <img
         ref={img}
         src={src}
         alt={alt}
         draggable={false}
+        onError={() => setFailed(true)}
         style={{
           transform: `translate3d(${view.x}px, ${view.y + pull}px, 0) scale(${view.s})`,
           opacity: pull ? Math.max(0.35, 1 - Math.abs(pull) / 320) : 1,
         }}
       />
+      )}
     </div>
   );
 }
@@ -171,6 +186,7 @@ export function PhotoViewer({ images, start, alt, onClose, t }: { images: string
   const go = (n: number) => {
     const next = (n + images.length) % images.length;
     setI(next);
+    setZoomed(false); // the photo we leave goes back to fit (its pane resets on losing focus), so the zoom button and keys start from fit
     strip.current?.scrollTo({ left: next * strip.current.clientWidth, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   };
   useEffect(() => {
@@ -200,7 +216,7 @@ export function PhotoViewer({ images, start, alt, onClose, t }: { images: string
         aria-roledescription={many ? "carousel" : undefined}
       >
         {images.map((src, n) => (
-          <ZoomPane key={src} src={src} alt={alt(n)} active={n === i} kick={kick} onClose={onClose} onZoomed={(z) => n === i && setZoomed(z)} />
+          <ZoomPane key={src} src={src} alt={alt(n)} missing={t("shop_photo_failed")} active={n === i} kick={kick} onClose={onClose} onZoomed={(z) => n === i && setZoomed(z)} />
         ))}
       </div>
       <button type="button" className="icon-button viewer-close" onClick={onClose} aria-label={t("close")}>✕</button>

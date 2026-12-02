@@ -70,7 +70,7 @@ function ProductCard({ p, cash }: { p: Product; cash: boolean }) {
 
   return (
     <article className="card stack product" aria-labelledby={`product-${p.id}`}>
-      {p.images.length > 0 && <ProductPhotos images={p.images.map(src)} alt={photoAlt} label={(i) => t("shop_view_photo", { n: i + 1 })} onOpen={setViewing} />}
+      {p.images.length > 0 && <ProductPhotos images={p.images.map(src)} alt={photoAlt} label={(i) => t("shop_view_photo", { n: i + 1 })} missing={t("shop_photo_failed")} onOpen={setViewing} />}
       <div className="card-head">
         <div className="card-title-line">
           <h3 id={`product-${p.id}`}>{name}</h3>

@@ -395,6 +395,7 @@ export const en = {
   shop_view_photo: "View photo {n} larger",
   shop_prev_photo: "Previous photo",
   shop_next_photo: "Next photo",
+  shop_photo_failed: "Photo unavailable",
   shop_zoom_in: "Zoom in",
   shop_zoom_out: "Zoom out",
   card_lbl: "Card details",

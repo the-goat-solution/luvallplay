@@ -4311,11 +4311,11 @@ describe("APP · the cutover's fixes", () => {
 
   test("APP79 · the shop's photos: the window takes each photo's own shape (never over 70% of the screen); a tap opens it full screen, where double-tap, the zoom button and + / - zoom, a pull down closes, and the viewer loads only then", async () => {
     const shop = await seedShop(db);
-    await db.query(`UPDATE shop_products SET images = $2 WHERE id = $1`, [shop.product, JSON.stringify(["https://img.example/wide.svg", "https://img.example/tall.svg"])]);
+    await db.query(`UPDATE shop_products SET images = $2 WHERE id = $1`, [shop.product, JSON.stringify(["https://img.example/wide.svg", "https://img.example/tall.svg", "https://img.example/missing.svg"])]);
     const { context } = await signedIn(PEOPLE.player.email);
     const svg = (w, h, fill) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect width="${w}" height="${h}" fill="${fill}"/></svg>`;
     await context.route("https://img.example/**", (route) =>
-      route.fulfill({ status: 200, contentType: "image/svg+xml", headers: { "access-control-allow-origin": "*" }, body: route.request().url().endsWith("wide.svg") ? svg(400, 200, "#2a7") : svg(200, 800, "#a72") }),
+      route.request().url().endsWith("missing.svg") ? route.fulfill({ status: 404, body: "" }) : route.fulfill({ status: 200, contentType: "image/svg+xml", headers: { "access-control-allow-origin": "*" }, body: route.request().url().endsWith("wide.svg") ? svg(400, 200, "#2a7") : svg(200, 800, "#a72") }),
     );
     const page = await context.newPage();
     const problems = watch(page);
@@ -4333,20 +4333,26 @@ describe("APP · the cutover's fixes", () => {
         return el && Math.abs(el.getBoundingClientRect().width / el.getBoundingClientRect().height - 2) < 0.05;
       });
       assert.equal(await tee.locator(".product-photo img").first().evaluate((i) => getComputedStyle(i).objectFit), "contain");
-      assert.equal(await tee.locator(".photo-count").textContent(), "1 / 2");
+      assert.equal(await tee.locator(".photo-count").textContent(), "1 / 3");
       await tee.scrollIntoViewIfNeeded();
       await shots(page, "shop-photo-wide");
       await shots(page, "shop-photo-wide-320", page, { width: 320, height: 640 });
       await shots(page, "shop-photo-wide-ipad", page, { width: 820, height: 1000 });
-      // The second is a tall one: the window follows once it is shown, and stops at 70% of the screen.
+      // The window keeps the first photo's shape for the whole carousel: a tall second photo sits inside it, so swiping never moves the page.
+      const first = await strip.boundingBox();
+      assert.ok(first.height <= PHONE.height * 0.7 + 1, `capped: ${first.height}`);
       await strip.evaluate((el) => el.scrollTo({ left: el.clientWidth }));
-      await page.waitForFunction(() => document.querySelector(".photo-count")?.textContent === "2 / 2");
-      await page.waitForFunction(() => document.querySelector(".product-photos").getBoundingClientRect().height > 300);
+      await page.waitForFunction(() => document.querySelector(".photo-count")?.textContent === "2 / 3");
       const tall = await strip.boundingBox();
+      assert.ok(Math.abs(tall.height - first.height) < 1, `same height: ${tall.height} vs ${first.height}`);
       await shots(page, "shop-photo-tall");
-      assert.ok(tall.height <= PHONE.height * 0.7 + 1, `capped: ${tall.height}`);
+      // A photo that won't load: a plain box with its name, not the broken-image icon.
+      await strip.evaluate((el) => el.scrollTo({ left: 2 * el.clientWidth }));
+      await page.waitForFunction(() => document.querySelector(".photo-count")?.textContent === "3 / 3");
+      await tee.locator(".photo-missing").waitFor();
+      assert.equal(await tee.locator(".photo-missing").getAttribute("aria-label"), "E2E Tee — Photo 3: Photo unavailable");
       await strip.evaluate((el) => el.scrollTo({ left: 0 }));
-      await page.waitForFunction(() => document.querySelector(".photo-count")?.textContent === "1 / 2");
+      await page.waitForFunction(() => document.querySelector(".photo-count")?.textContent === "1 / 3");
 
       // The viewer's code comes only when a photo is opened.
       assert.equal(requested.some((u) => /PhotoViewer/.test(u)), false, "not loaded with the shop");
@@ -4376,11 +4382,24 @@ describe("APP · the cutover's fixes", () => {
       await shots(page, "shop-viewer-zoomed");
       await viewer.getByRole("button", { name: "Zoom out" }).click();
       await shots(page, "shop-viewer");
-      // Arrow keys move between the two photos.
+      // Zoomed, then on to the next photo: back to fit, and the zoom button and keys start from fit again.
+      await viewer.getByRole("button", { name: "Zoom in" }).click();
+      await scaleIs(2.5);
       await page.keyboard.press("ArrowRight");
-      await page.waitForFunction(() => document.querySelector(".viewer-count")?.textContent?.includes("2 / 2"));
+      await page.waitForFunction(() => document.querySelector(".viewer-count")?.textContent?.includes("2 / 3"));
+      await viewer.getByRole("button", { name: "Zoom in" }).waitFor();
       await page.keyboard.press("ArrowLeft");
-      await page.waitForFunction(() => document.querySelector(".viewer-count")?.textContent?.includes("1 / 2"));
+      await page.waitForFunction(() => document.querySelector(".viewer-count")?.textContent?.includes("1 / 3"));
+      await scaleIs(1);
+      await viewer.getByRole("button", { name: "Zoom in" }).click();
+      await scaleIs(2.5);
+      await viewer.getByRole("button", { name: "Zoom out" }).click();
+      await scaleIs(1);
+      // Arrow keys move between the photos.
+      await page.keyboard.press("ArrowRight");
+      await page.waitForFunction(() => document.querySelector(".viewer-count")?.textContent?.includes("2 / 3"));
+      await page.keyboard.press("ArrowLeft");
+      await page.waitForFunction(() => document.querySelector(".viewer-count")?.textContent?.includes("1 / 3"));
       // A pull down closes it, and focus goes back to the photo that opened it.
       const box = await img.boundingBox();
       const x = box.x + box.width / 2;

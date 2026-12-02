@@ -388,6 +388,7 @@ export const vi: Messages<AppKey> = {
   shop_view_photo: "Xem ảnh {n} lớn hơn",
   shop_prev_photo: "Ảnh trước",
   shop_next_photo: "Ảnh sau",
+  shop_photo_failed: "Không tải được ảnh",
   shop_zoom_in: "Phóng to",
   shop_zoom_out: "Thu nhỏ",
   card_lbl: "Thông tin thẻ",

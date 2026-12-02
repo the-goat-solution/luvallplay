@@ -165,7 +165,7 @@ function ThreadView({ id }: { id: number }) {
 
   if (!thread.data) {
     if ((thread.error as { status?: number } | null)?.status === 404) return <p role="alert">{t("msg_not_found")}</p>;
-    return thread.isError ? <LoadError compact onRetry={() => void thread.refetch()} /> : <Bones spec="H P2 B156 B44" />;
+    return thread.isError ? <LoadError compact onRetry={() => void thread.refetch()} /> : <Bones spec="H B96.sk-bubble B98 B44.sk-btn" />;
   }
   const submit = (e: FormEvent) => {
     e.preventDefault();

@@ -8,7 +8,9 @@
 //   C200  a card 200 px tall (a label and two lines)  R3  a card of three rows (a picture and two lines); r3 the rows alone
 //   B120  a block 120 px tall                         O80 a circle 80 px across
 //   K3    a row of three pills (chips, buttons)       G6  six tiles in a grid (listings, products)
-//   S4    four stat tiles (.stats)                    X200 a centred title block 200 px tall (the stage's hero)
+//   S4    four stat tiles (.stats)                    X200 a centred title block 200 px tall (the stage's hero;
+//                                                     a tall one, 220 px and more, has its three counts too)
+//   .sk-btn on a block: a button's width; .sk-bubble: a message's
 //   {cls  … }  a box with those classes (.home-lead, .greeting: the page's own spacing)
 //   [ … | … ]  two columns (.me-grid: side by side on a wide screen, one under the other on a phone)
 
@@ -19,24 +21,28 @@ export type Piece = { k: string; n: number; cls: string; kids?: Piece[] };
  * itself while its data loads: the route's skeleton has it, the page's own doesn't) and its body; `open`, Messages'
  * data-open (which of its two cards a phone shows).
  */
-export type SkeletonPage = { path: RegExp; screen: string; cls: string; head: string; body: string; open?: string };
+export type SkeletonPage = { path: RegExp; screen: string; cls: string; head: string; body: string; open?: string; wide?: Partial<Pick<SkeletonPage, "head" | "body">> };
 
 const page = (path: RegExp, screen: string, cls: string, head: string, body: string, open?: string): SkeletonPage => ({ path, screen, cls, head, body, open });
+/** A page whose blocks are other sizes on a wider window (a tablet, a computer: from 600 px), measured at 1024 px. */
+const wide = (p: SkeletonPage, w: SkeletonPage["wide"]): SkeletonPage => ({ ...p, wide: w });
 
 export const PAGES = {
-  home: page(/^\/(home)?$/, "nav_home", "stack", "", "{home-lead {greeting P.greeting-date T} B362.sk-hero-card {quick-links B88 B88 B88}} {home-area H.section-title.home-area-head C364 C439 C253}"),
-  player: page(/^\/player$/, "nav_player", "player", "T", "[ C511 C286 C833 C209 S4 C214 | C121 C99 C135 C874 ]"),
+  home: wide(page(/^\/(home)?$/, "nav_home", "stack", "", "{home-lead {greeting P.greeting-date T} B362.sk-hero-card {quick-links B88 B88 B88}} {home-area H.section-title.home-area-head C364 C439 C253}"), {
+    body: "{home-lead {greeting P.greeting-date T} B295.sk-hero-card {quick-links B66 B66 B66}} {home-area H.section-title.home-area-head [ C491 | C455 C253 ]}",
+  }),
+  player: wide(page(/^\/player$/, "nav_player", "player", "T", "[ C511 C286 C833 C209 S4 C214 | C121 C99 C135 C874 ]"), { body: "[ C532 C294 C708 C222 S4 C198 | C128 C136 C143 C882 ]" }),
   // Without the Arena: no rank, kit bag or achievements at the top (the Player tab picks it; an address can't tell).
   playerPlain: page(/^$/, "nav_player", "player", "T", "[ C209 S4 C214 | C121 C99 C135 C874 ]"),
-  arena: page(/^\/arena$/, "nav_arena", "arena", "X231", "[ C386 | C278 ]"),
-  leaderboard: page(/^\/leaderboard$/, "nav_leaderboard", "leaderboard", "X161", "{stack B44 B289.sk-mt {stack-tight P.small K5} C104 r4}"),
-  vision: page(/^\/vision$/, "nav_vision", "vision", "X251", "C222 [ C235 | C214 ]"),
+  arena: wide(page(/^\/arena$/, "nav_arena", "arena", "X231", "[ C386 | C278 ]"), { head: "X201", body: "[ C394 | C294 ]" }),
+  leaderboard: wide(page(/^\/leaderboard$/, "nav_leaderboard", "leaderboard", "X161", "{stack B44 B289.sk-mt {stack-tight P.small K5} C104 r4}"), { head: "X180", body: "{stack B44 B289.sk-mt {stack-tight P.small K5} C112 r4}" }),
+  vision: wide(page(/^\/vision$/, "nav_vision", "vision", "X251", "C222 [ C235 | C214 ]"), { head: "X309", body: "C170 [ C222 | C222 ]" }),
   profile: page(/^\/(profile|settings)$/, "nav_profile", "stack profile", "{profile-head O80.avatar-large {profile-who T P B26.sk-pill}}", "{stack.profile-section H {panes C218 C135}} C68 C98 {stack.profile-section H {settings-cards C132 C511 C218}}"),
   membership: page(/^\/membership$/, "membership", "", "t", "C398"),
   family: page(/^\/family$/, "family", "stack", "t", "P2 C240 B44"),
-  inbox: page(/^\/inbox$/, "msg_title", "stack", "t", "{inbox {inbox-list.card.stack P.small B44 r3} {inbox-detail.card.stack P}}", "list"),
-  thread: page(/^\/inbox\//, "msg_title", "stack", "t", "{inbox {inbox-list.card.stack P.small B44 r3} {inbox-detail.card.stack H P2 B156 B44}}", "detail"),
-  shop: page(/^\/shop$/, "shop", "", "t P.small", "{stack C756 C535}"),
+  inbox: page(/^\/inbox$/, "msg_title", "stack", "t", "{inbox {inbox-list.card.stack P.small B44.sk-btn r3} {inbox-detail.card.stack P}}", "list"),
+  thread: page(/^\/inbox\//, "msg_title", "stack", "t", "{inbox {inbox-list.card.stack P.small B44.sk-btn r3} {inbox-detail.card.stack H B96.sk-bubble B98 B44.sk-btn}}", "detail"),
+  shop: wide(page(/^\/shop$/, "shop", "", "t P.small", "{stack C756 C535}"), { body: "{stack C979 C788}" }),
   calendar: page(/^\/calendar$/, "calendar", "", "t P2.small", "C787 C242"),
   day: page(/^\/day\//, "day", "", "t", "C325"),
   welcome: page(/^\/welcome$/, "welcome", "", "", "C452.narrow"),

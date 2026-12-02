@@ -7,9 +7,9 @@
 // Its own chunk, with its styles: pages import it; the shell and Home reach it through LazySkeleton.tsx.
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { useLocation } from "@tanstack/react-router";
-import { useT } from "../hooks.tsx";
+import { useT, useWindowClass } from "../hooks.tsx";
 import { SKELETON_DELAY } from "../lib/skeleton-timing.ts";
-import { PAGES, pageFor, parseSpec, type PageName, type Piece } from "../lib/skeleton-pages.ts";
+import { PAGES, pageFor, parseSpec, type PageName, type Piece, type SkeletonPage } from "../lib/skeleton-pages.ts";
 import "../styles/skeleton.css";
 
 // Text lines of a few lengths, so a block of text doesn't read as a table.
@@ -76,6 +76,7 @@ function draw(p: Piece, i: number): ReactNode {
           <Line w={30} />
           <h1><Line w={62} /></h1>
           <Line w={48} />
+          {n >= 220 && <div className="sk-chips">{[6, 5.5, 7.5].map((w) => block({ width: `${w}rem` }, "", w))}</div>}
         </div>
       );
   }
@@ -86,6 +87,12 @@ function draw(p: Piece, i: number): ReactNode {
 // router's, while the page's code came, then the page's own while its data comes) shows at once, never blinking out.
 let seen = 0;
 let gone = 0;
+
+/** A page's blocks for this window: its wider sizes from a tablet up. */
+function useSizes(p: SkeletonPage | null): SkeletonPage | null {
+  const compact = useWindowClass() === "compact";
+  return p && !compact && p.wide ? { ...p, ...p.wide } : p;
+}
 
 /** True once SKELETON_DELAY has passed (at once with `now`: whoever shows it has waited already, or one is up). */
 function useShown(now?: boolean): boolean {
@@ -112,7 +119,7 @@ export function PageSkeleton({ name, now }: { name?: PageName; now?: boolean }) 
   const t = useT();
   const pathname = useLocation({ select: (l) => l.pathname });
   const on = useShown(now);
-  const p = name ? PAGES[name] : pageFor(pathname);
+  const p = useSizes(name ? PAGES[name] : pageFor(pathname));
   if (!p) return null;
   return (
     <div className={`screen sk ${p.cls}`} data-screen={p.screen} data-state="loading" data-open={p.open} aria-busy="true" data-wait={on ? undefined : ""}>
@@ -127,9 +134,10 @@ export function PageSkeleton({ name, now }: { name?: PageName; now?: boolean }) 
 /** Part of a page while it loads: a spec, or a page's body by name. In place, no announcement (the page is there). */
 export function Bones({ spec, page }: { spec?: string; page?: PageName }) {
   const on = useShown();
+  const p = useSizes(page ? PAGES[page] : null);
   return (
     <div className="sk-part" aria-hidden="true" data-wait={on ? undefined : ""}>
-      {parseSpec(spec ?? (page ? PAGES[page].body : "")).map(draw)}
+      {parseSpec(spec ?? p?.body ?? "").map(draw)}
     </div>
   );
 }

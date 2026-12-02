@@ -20,6 +20,9 @@
 .sk-card { gap: 0.625rem; overflow: hidden; }
 .sk-mt { margin-top: 0.5rem; }
 .sk-pill { width: 9rem; border-radius: var(--radius-pill) !important; }
+.sk-btn { width: 9rem; }
+.sk-bubble { width: 75%; border-radius: var(--radius-lg) !important; }
+.sk-hero .sk-chips { justify-content: center; margin-top: 0.25rem; }
 .sk-part .skeleton:not(.sk-line, .sk-dot) { border-radius: var(--radius-md); }
 .sk-rows { display: flex; flex-direction: column; gap: 0.75rem; }
 .sk-row { display: flex; align-items: center; gap: 0.75rem; min-height: 3.25rem; }

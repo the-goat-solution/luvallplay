@@ -11,6 +11,7 @@ import { calendarLink, googleEventLink, googleSubscribeLink, mapApps, openCalend
 import { platform } from "../../lib/native/platform.ts";
 import { Dialog } from "../../components/Dialog.tsx";
 import { Icon } from "../../components/Icon.tsx";
+import "../../styles/day.css";
 
 export function MapChoice({ place, onClose }: { place: string; onClose: () => void }) {
   const { t } = usePlace();
@@ -21,7 +22,7 @@ export function MapChoice({ place, onClose }: { place: string; onClose: () => vo
     return () => void (live = false);
   }, []);
   return (
-    <Dialog label={t("next_map_title")} onClose={onClose} className="pick-sheet">
+    <Dialog label={t("next_map_title")} onClose={onClose} className="pick-sheet sheet">
       <h2>{t("next_map_title")}</h2>
       <p className="muted">{place}</p>
       <div className="pick-list">
@@ -46,7 +47,7 @@ export function CalendarChoice({ day, webUrl, onClose }: { day: PlayDay; webUrl:
   const go = (url: string) => { openCalendar(url); onClose(); };
   const event = { date: day.date, start: day.startTime, end: day.endTime, location: day.location };
   return (
-    <Dialog label={t("next_cal_title")} onClose={onClose} className="pick-sheet">
+    <Dialog label={t("next_cal_title")} onClose={onClose} className="pick-sheet sheet">
       <h2>{t("next_cal_title")}</h2>
       <div className="pick-list">
         <button type="button" className="button pick-row" onClick={() => go(calendarLink(webUrl, day.date))}>

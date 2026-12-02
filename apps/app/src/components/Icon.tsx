@@ -21,6 +21,10 @@ const ICONS = {
   chevronLeft: ["m15 6-6 6 6 6"],
   chevronRight: ["m9 6 6 6-6 6"],
   check: ["M5 12.5 9.5 17 19 7.5"],
+  // A photo to open full screen, and the zoom controls of the photo viewer (screens/shop/PhotoViewer.tsx).
+  expand: ["M14 4h6v6", "M10 20H4v-6", "M20 4l-6.5 6.5", "M4 20l6.5-6.5"],
+  zoomIn: ["c 11 11 6.5", "m20 20-4.5-4.5", "M11 8.5v5", "M8.5 11h5"],
+  zoomOut: ["c 11 11 6.5", "m20 20-4.5-4.5", "M8.5 11h5"],
   arrowRight: ["M5 12h14", "m13 6 6 6-6 6"],
   external: ["M14 4h6v6", "M20 4l-9 9", "M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"],
   crown: ["M3.5 8.5 8 12.5l4-7 4 7 4.5-4-2 9.5h-13Z", "M6 21h12"],
@@ -61,6 +65,8 @@ const ICONS = {
   bolt: ["M13 3 5 13.5h6L10 21l8-10.5h-6Z"],
   // Three dots in a row (a menu of more actions).
   more: ["c 5.5 12 1", "c 12 12 1", "c 18.5 12 1"],
+  // The same, stacked (a row's menu: a play day's actions).
+  moreVertical: ["c 12 5.5 1", "c 12 12 1", "c 12 18.5 1"],
   // Kudos on a post (the club feed).
   heart: ["M12 20.5S4 15.6 4 9.6A4.4 4.4 0 0 1 12 7a4.4 4.4 0 0 1 8 2.6c0 6-8 10.9-8 10.9Z"],
   // A speech bubble with two lines of text (messages: the top bar's link to the inbox).

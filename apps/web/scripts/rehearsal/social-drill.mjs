@@ -9,8 +9,9 @@
 //   NODE_PATH=$(npm root -g) E2E_PG_URL=postgres://postgres:postgres@localhost:5432 \
 //     node --import ./tests/register.mjs scripts/rehearsal/social-drill.mjs
 //
-// Needs a local Postgres on port 5432 (scripts/e2e/ws-proxy.mjs hard-codes it)
-// and Playwright (global; for the Admin screens). Exit 0 when every check holds.
+// Needs a local Postgres (E2E_PG_URL, port 5432 by default; scripts/e2e/env.mjs
+// points its WebSocket proxy, on E2E_WS_PORT or 5480, at that port) and
+// Playwright (global; for the Admin screens). Exit 0 when every check holds.
 //
 // What it does
 //   A. The switch (row 10.5). Two copies of the built app, both running the way

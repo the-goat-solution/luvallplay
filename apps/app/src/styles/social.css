@@ -83,8 +83,31 @@
 }
 .report-reason:hover { color: var(--heading); }
 .report-reason .icon { color: var(--ink-muted); flex: none; }
-/* Home's card: a post's line may take two lines before it is cut (a phone shows little of it on one). */
-.feed-preview .thread-preview { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+/* Home's card (FeedPreview.tsx): "Write a post" as a composer's resting shape, then the newest posts: who and when,
+   what (two lines at most), kudos and comments, and a photo's thumbnail at the trailing edge. */
+.feed-open .icon { margin-inline-end: -0.25rem; }
+.feed-avatar { width: 2.5rem; height: 2.5rem; font-size: var(--text-xs); }
+.feed-write {
+  display: flex; align-items: center; gap: 0.75rem; min-height: 3.25rem; padding: 0.375rem 0.875rem 0.375rem 0.375rem;
+  border-radius: var(--radius-pill); background: var(--surface-sunken); color: var(--ink-muted); text-decoration: none;
+}
+.feed-write:hover { color: var(--ink); }
+.feed-write-prompt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.feed-write > .icon { flex: none; color: var(--primary-ink); }
+.feed-posts { list-style: none; margin: -0.25rem 0 -0.5rem; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
+.feed-posts > li + li { border-top: 1px solid var(--line); }
+.feed-post { display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.75rem 0.25rem; border-radius: var(--radius-sm); color: var(--ink); text-decoration: none; }
+@media (hover: hover) { .feed-post:hover { background: var(--surface-sunken); } }
+.feed-post-text { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.125rem; }
+.feed-post-top { display: flex; flex-wrap: wrap; align-items: baseline; min-width: 0; }
+.feed-post-name { min-width: 0; color: var(--heading); }
+.feed-post-time { flex: none; white-space: pre; }
+.feed-post-body { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.4; }
+.feed-post-counts { display: flex; flex-wrap: wrap; gap: 0.25rem 0.875rem; margin-top: 0.25rem; }
+.feed-post-counts .icon-line { gap: 0.25rem; }
+.feed-post-club { flex-basis: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.feed-thumb { flex: none; width: 4rem; height: 4rem; object-fit: cover; border-radius: var(--radius-sm); background: var(--surface-sunken); }
+.feed-posts .feed-preview-skeleton { min-height: 4rem; margin-block: 0.375rem; }
 /* A count past the limit (the composer, a comment, the bio): said in words too, never by colour alone. */
 .social-over { color: var(--danger); }
 

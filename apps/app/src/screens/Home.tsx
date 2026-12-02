@@ -1,15 +1,16 @@
 // Home (the first tab): "What's next?" (docs/design/home-makeover.md). A
 // greeting; one status card (the next play day, and what needs doing: a
 // payment, a membership ending, the way in); then "Your club", under the
-// club's mark and name: the next few play days, the club feed (with Social)
-// and a strip of the club's shop (the full shop is /shop); the messages are
+// club's mark and name: the club feed first (with Social), the Play calendar
+// (a month strip or the next play days) and a strip of the club's shop (the
+// full shop is /shop); the messages are
 // the shortcut under the status card, and the icon in the top bar;
 // then "Across Luvallplay", for what isn't one club's, only when there is
 // something in it. Who the person is (picture, memberships, photos,
 // settings) is My profile, their picture in the top bar.
 //
 // One club: that club's Home. Several: every club together (me/Home.tsx).
-import { useClubs, useCurrentClub, useLang, useSession, useT, useWindowClass } from "../hooks.tsx";
+import { useClubs, useCurrentClub, useLang, useMode, useSession, useT, useWindowClass } from "../hooks.tsx";
 import { Icon } from "../components/Icon.tsx";
 import { AreaColumns, HomeArea } from "../components/HomeArea.tsx";
 import { nextUp } from "../lib/format.ts";
@@ -20,7 +21,8 @@ import { JoinLine } from "./me/Membership.tsx";
 import { MembershipAlert } from "./me/MembershipAlert.tsx";
 import { NextUp } from "./me/NextUp.tsx";
 import { usePlace } from "./me/parts.tsx";
-import { PlayCalendar } from "./me/PlayCalendar.tsx";
+import { CalendarCard } from "./me/PlayCalendar.tsx";
+import { calendarRows } from "./me/calendar-data.ts";
 import { WelcomeNotice } from "./me/Welcome.tsx";
 import { ShopStrip } from "./shop/ShopStrip.tsx";
 import { LazyFeedPreview } from "./social/LazyFeedPreview.tsx";
@@ -98,6 +100,7 @@ function ClubHome() {
   const { current, config } = useCurrentClub();
   const compact = useWindowClass() === "compact";
   const limits = homeLimits(compact ? "compact" : "expanded");
+  const mode = useMode();
   const t = useT(config);
   if (!me.data) {
     return (
@@ -114,11 +117,11 @@ function ClubHome() {
   const data = me.data;
   const next = nextUp(data.calendar);
   const clubs = current ? [{ club: current, config }] : [];
+  // The club feed has no shortcut: its card leads the club's area.
   const shortcuts: Shortcut[] = [
     { to: "/inbox", icon: "message", label: t("msg_title"), count: data.inbox.unread },
     { to: "/membership", icon: "card", label: t("mem_title") },
     ...(config?.modules.includes("shop") ? [{ to: "/shop", icon: "bag", label: t("shop_title") } as Shortcut] : []),
-    ...(config?.modules.includes("social") ? [{ to: "/community", icon: "comment", label: t("nav_community") } as Shortcut] : []),
   ];
   return (
     <section className="screen stack" data-screen="nav_home" data-state="ready" data-split="">
@@ -134,7 +137,7 @@ function ClubHome() {
       <HomeArea kind="club" clubs={clubs}>
         <AreaColumns
           compact={compact}
-          days={<PlayCalendar days={data.calendar} casualPrice={data.casualPrice} limit={limits.days} skip={next?.date} />}
+          days={<CalendarCard rows={current ? calendarRows([{ club: current, config, me: data }], false, mode) : []} />}
           feed={<LazyFeedPreview limit={limits.feed} clubs={current ? [current.slug] : undefined} />}
           shop={<ShopStrip clubs={clubs} />}
         />

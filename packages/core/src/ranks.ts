@@ -466,6 +466,31 @@ export function achievementsFrom(
   return out;
 }
 
+/** How far a still-locked achievement is: `have` of `need` (different pairs met, games with one partner, wins in a row). */
+export type AchievementProgress = { have: number; need: number };
+
+/**
+ * Progress towards the achievements that are counted up (not those earned by one game or by the club's days):
+ * what the app shows as "3 of 5" on a locked badge. `have` stops short of `need`: at `need` it is earned.
+ */
+export function achievementProgressFrom(games: HistoryGame[]): Partial<Record<AchievementKey, AchievementProgress>> {
+  const opponents = new Set<string>();
+  const partners = new Map<number, number>();
+  let run = 0;
+  for (const g of games) {
+    if (g.retired) continue;
+    opponents.add(g.opponentPairKey);
+    partners.set(g.partnerId, (partners.get(g.partnerId) ?? 0) + 1);
+    run = g.won ? run + 1 : 0;
+  }
+  const cap = (have: number, need: number): AchievementProgress => ({ have: Math.min(have, need - 1), need });
+  return {
+    "social-wolf": cap(opponents.size, 10),
+    "loyal-partner": cap(Math.max(0, ...partners.values()), 20),
+    "hot-streak": cap(run, 5),
+  };
+}
+
 /** Order-independent key for a set of two players. */
 export function pairKey(a: number, b: number): string {
   return a < b ? `${a}-${b}` : `${b}-${a}`;

@@ -137,6 +137,22 @@ async function signedIn(email, options = {}) {
   return { context, token };
 }
 
+/** With E2E_SHOTS: the page as it is now, 393×852, in light and in dark (name-light.png, name-dark.png). */
+async function shots(page, name, target = page, size = { width: 393, height: 852 }) {
+  const dir = process.env.E2E_SHOTS;
+  if (!dir) return;
+  mkdirSync(dir, { recursive: true });
+  const was = page.viewportSize();
+  await page.setViewportSize(size);
+  for (const scheme of ["light", "dark"]) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.waitForTimeout(250);
+    await target.screenshot({ path: `${dir}/${name}-${scheme}.png` });
+  }
+  await page.emulateMedia({ colorScheme: null });
+  if (was) await page.setViewportSize(was);
+}
+
 const look = (page) =>
   page.evaluate(() => ({
     primary: getComputedStyle(document.documentElement).getPropertyValue("--primary").trim().toLowerCase(),
@@ -149,10 +165,26 @@ const pick = (o, keys) => Object.fromEntries(keys.map((k) => [k, o[k]]));
 
 const tabLabels = (page) => page.locator(".shell-nav .tab span").allTextContents();
 
-/** Home's calendar shows the next few days; "Show all (n)" opens out the five weeks (docs/design/home-makeover.md). */
-async function showAllDays(page) {
-  const more = page.getByRole("region", { name: "Play calendar" }).getByRole("button", { name: /^Show all \(\d+\)$/ });
-  if ((await more.count()) && (await more.getAttribute("aria-expanded")) === "false") await more.click();
+/** Home's Play calendar in its List view (the next five play days); the choice is kept on this device. */
+async function listView(page) {
+  const list = page.getByRole("region", { name: "Play calendar" }).getByRole("group", { name: "Calendar view" }).getByRole("button", { name: "List", exact: true });
+  if ((await list.getAttribute("aria-pressed")) !== "true") await list.click();
+  await page.locator(".cal-card .cal-rows").waitFor();
+}
+
+/** The full calendar (Home's "Show all (n)"): every play day of the five weeks, by month, as rows. */
+const CALENDAR_READY = '[data-screen="calendar"][data-state="ready"]';
+async function allDays(page) {
+  await page.getByRole("region", { name: "Play calendar" }).getByRole("link", { name: /^Show all \(\d+\)/ }).click();
+  await page.waitForSelector(CALENDAR_READY);
+}
+
+/** A calendar row's ⋮: the day's actions, in a sheet. */
+async function dayActions(row) {
+  await row.getByRole("button", { name: /^Actions for / }).click();
+  const sheet = row.page().getByRole("dialog", { name: /^Actions for / });
+  await sheet.waitFor();
+  return sheet;
 }
 
 /** The Me screen with its data (not the loading skeleton). */
@@ -442,12 +474,21 @@ describe("APP · the Luvallplay frame and the club's look (decision AM)", () => 
     // The way in at the club she isn't a member of; memberships themselves are in My profile.
     assert.equal(await page.locator(".membership").count(), 0);
     assert.match(await page.locator(".join").textContent(), /Harbour Smash/);
-    // One calendar: both clubs' days, each row its club's, the Harbour days bookable there.
-    await showAllDays(page);
-    const days = page.locator(".days .day");
+    // One calendar: both clubs' days. In the week strip each club's dots are in its own colour.
+    const harbourDay = page.locator(`.cal-day[data-date="${HARBOUR_DAYS[0].date}"]`);
+    assert.equal(await harbourDay.locator(".cal-dot-open").evaluate((el) => el.style.getPropertyValue("--club")), "#7a1f3d", "Harbour's dot, in Harbour's colour");
+    assert.match(await harbourDay.getAttribute("aria-label"), /1 session, 6 spots left$/);
+    // The full calendar: each row its club's, the Harbour days bookable there, in its money.
+    await allDays(page);
+    const days = page.locator(".cal-row");
     const clubOfRow = await days.evaluateAll((rows) => rows.map((r) => r.querySelector(".club-tag-name")?.textContent));
     assert.ok(clubOfRow.includes("Harbour Smash") && clubOfRow.includes("Three Wolves Badminton Club"), JSON.stringify(clubOfRow));
-    assert.equal(await days.filter({ hasText: "Harbour Smash" }).first().getByRole("button", { name: /^Book · \$10/ }).count(), 1, "Harbour's price, in its money");
+    assert.match(await days.filter({ hasText: "Harbour Smash" }).first().locator(".cal-chip").textContent(), /^6 spots left · \$10/, "Harbour's price, in its money");
+    const sheet = await dayActions(days.filter({ hasText: "Harbour Smash" }).first());
+    assert.equal(await sheet.getByRole("button", { name: /^Book · \$10/ }).count(), 1);
+    await sheet.getByRole("button", { name: "Cancel" }).click();
+    await page.goBack();
+    await page.waitForSelector(ME_READY);
     // Messages from both: the messages icon counts both, and so does the shortcut under the status card (Home has no Messages card).
     assert.equal(await page.locator(".top-actions .badge").textContent(), "2", "the messages icon counts both clubs");
     assert.equal(await page.locator(".quick-links .badge").textContent(), "2", "and so does the shortcut");
@@ -460,12 +501,13 @@ describe("APP · the Luvallplay frame and the club's look (decision AM)", () => 
     assert.equal(await page.locator(".join").count(), 0, "narrowed to Three Wolves: no way in to Harbour");
     await filter.getByRole("button", { name: "Harbour Smash" }).click();
     assert.equal(await page.locator(".join").count(), 1);
-    assert.deepEqual([...new Set(await page.locator(".days .day .club-tag-name").allTextContents())], ["Harbour Smash"]);
+    await listView(page);
+    assert.deepEqual([...new Set(await page.locator(".cal-row .club-tag-name").allTextContents())], ["Harbour Smash"]);
     await page.reload();
     await page.waitForSelector(ME_READY);
     assert.equal(await filter.getByRole("button", { name: "Harbour Smash" }).getAttribute("aria-pressed"), "true");
     await filter.getByRole("button", { name: "All clubs" }).click();
-    assert.ok((await page.locator(".days .day").count()) > 2);
+    assert.ok((await page.locator(".cal-row").count()) > 2, "the List view, kept on this device");
 
     // My profile: one card per club, each tagged; the pill counts the memberships.
     await page.locator(".top-actions .head-avatar").click();
@@ -614,14 +656,11 @@ describe("APP · Me (the home tab)", () => {
     assert.match(await nextCard.textContent(), /Included/);
     assert.equal(await page.locator(".membership").count(), 0, "the membership is in My profile");
     assert.equal(await page.locator(".join").count(), 0, "no join card for a member");
-    // Calendar: the next few days (not the one Next up shows); Show all opens out every play day, by month, her Fridays marked as hers.
-    assert.ok((await page.locator(".day").count()) <= 3);
-    assert.equal(await page.locator(".month").count(), 0);
-    await page.getByRole("button", { name: `Show all (${data.calendar.length})` }).click();
-    assert.equal(await page.getByRole("button", { name: "Show less" }).getAttribute("aria-expanded"), "true");
-    assert.equal(await page.locator(".day").count(), data.calendar.length);
-    assert.equal(await page.locator(".day-yours").count(), data.calendar.filter((d) => d.included && !d.absent).length);
-    assert.ok((await page.locator(".month").count()) >= 1);
+    // The Play calendar opens on its week strip, at her next play day (APP16b goes through it).
+    const calendar = page.getByRole("region", { name: "Play calendar" });
+    assert.equal(await calendar.getByRole("button", { name: "Week", exact: true }).getAttribute("aria-pressed"), "true");
+    assert.equal(await calendar.locator('.cal-day[aria-pressed="true"]').getAttribute("data-date"), next.date);
+    assert.equal(await calendar.getByRole("link", { name: `Show all (${data.calendar.length})` }).getAttribute("href"), "/calendar");
     // The status card shows her standing as a member: days left, and the plan with when it ends.
     assert.equal(await nextCard.locator(".hero-stat-value").textContent(), String(data.membership.daysLeft));
     assert.ok((await nextCard.locator(".court-art").count()) === 1, "the court drawn behind it");
@@ -649,6 +688,121 @@ describe("APP · Me (the home tab)", () => {
     await context.close();
   });
 
+  test("APP16b · the Play calendar: a week strip (today filled, the day chosen ringed, a dot per session, arrows and the side chevrons move) or the next five as rows, kept on this device; a row opens the day's page, its ⋮ the day's actions; Show all lists every day", async () => {
+    const { context, token } = await signedIn(PEOPLE.member.email);
+    const page = await context.newPage();
+    const problems = watch(page);
+    const data = await meFor(token);
+    const next = data.calendar.find((d) => !d.paused && (d.booked || d.included));
+    const plus = (key, n) => new Date(Date.parse(`${key}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+    const absentRow = async () => (await db.query(`SELECT 1 FROM player_absences WHERE session_date = $1 AND email = $2`, [next.date, PEOPLE.member.email])).rowCount;
+    try {
+      await page.goto(`${APP}/home`);
+      await page.waitForSelector(ME_READY);
+      const calendar = page.getByRole("region", { name: "Play calendar" });
+      // Week: today is the filled one; her next play day is chosen, and its button says all of it.
+      assert.equal(await calendar.locator('.cal-day[aria-current="date"]').count(), 1);
+      const chosen = calendar.locator('.cal-day[aria-pressed="true"]');
+      assert.equal(await chosen.getAttribute("data-date"), next.date);
+      assert.match(await chosen.getAttribute("aria-label"), /, 1 session, Included$/);
+      assert.equal(await chosen.locator(".cal-dot:not(.cal-dot-open)").count(), 1, "a filled dot: she's going");
+      assert.equal(await calendar.locator(".cal-panel .cal-row-included").count(), 1, "the day's session under the strip");
+      // One stop for the whole strip; the arrows move the choice and the focus, and what's under it follows.
+      assert.equal(await calendar.locator('.cal-day[tabindex="0"]').count(), 1);
+      await chosen.focus();
+      await page.keyboard.press("ArrowDown");
+      assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("data-date")), plus(next.date, 7));
+      assert.equal(await calendar.locator('.cal-day[aria-pressed="true"]').getAttribute("data-date"), plus(next.date, 7));
+      await page.keyboard.press("ArrowRight");
+      assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("data-date")), plus(next.date, 8));
+      await calendar.getByText("No play on this day.").waitFor();
+      await calendar.getByRole("button", { name: "Today", exact: true }).click();
+      assert.equal(await calendar.locator('.cal-day[aria-pressed="true"]').getAttribute("aria-current"), "date");
+      // The chevrons each side of the strip: 44pt, a week on and back; at the first week "Previous week" is greyed, still focusable.
+      const prevWeek = calendar.getByRole("button", { name: "Previous week" });
+      const nextWeek = calendar.getByRole("button", { name: "Next week" });
+      const page_ = (n) => page.waitForFunction((want) => { const el = document.querySelector(".cal-strip"); return Math.round(el.scrollLeft / el.clientWidth) === want; }, n);
+      assert.equal(await prevWeek.getAttribute("aria-disabled"), "true");
+      // Slim, so the days keep their width; the tap area reaches outward into the card's padding: 44pt, over no day.
+      for (const [chevron, out] of [[prevWeek, -1], [nextWeek, 1]]) {
+        const b = await chevron.boundingBox();
+        assert.ok(b.height >= 44 && b.width <= 28, JSON.stringify(b));
+        const edge = out < 0 ? b.x - 17 : b.x + b.width + 17;
+        const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest(".cal-step")?.getAttribute("aria-label") ?? null, [edge, b.y + b.height / 2]);
+        assert.equal(hit, await chevron.getAttribute("aria-label"), "44pt to touch, outward");
+      }
+      const dayBox = await calendar.locator(".cal-day").first().boundingBox();
+      assert.ok(dayBox.height >= 44, "a day is 44pt tall at least");
+      await nextWeek.click();
+      await page_(1);
+      assert.equal(await prevWeek.getAttribute("aria-disabled"), null);
+      await prevWeek.click();
+      await page_(0);
+      assert.equal(await prevWeek.getAttribute("aria-disabled"), "true");
+      await prevWeek.focus();
+      assert.equal(await prevWeek.evaluate((el) => el === document.activeElement), true);
+
+      // List: the next five, kept on this device.
+      await listView(page);
+      const rows = calendar.locator(".cal-row");
+      assert.equal(await rows.count(), Math.min(5, data.calendar.length));
+      await page.reload();
+      await page.waitForSelector(ME_READY);
+      assert.equal(await calendar.getByRole("button", { name: "List", exact: true }).getAttribute("aria-pressed"), "true");
+      // Her day's ⋮: only what fits it (no Book on a day her membership covers).
+      const hers = rows.filter({ has: page.locator(".cal-chip-included") }).first();
+      let sheet = await dayActions(hers);
+      assert.deepEqual(await sheet.locator(".pick-row strong").allTextContents(), ["Can't make it", "Directions", "Add to calendar"]);
+      await sheet.getByRole("button", { name: "Can't make it" }).click();
+      await calendar.getByRole("status").filter({ hasText: "Thanks for letting us know" }).waitFor();
+      await page.waitForFunction(() => document.activeElement?.classList.contains("cal-more"), null, { timeout: 5000 });
+      const absent = calendar.locator(".cal-row-absent");
+      assert.equal(await absent.locator(".cal-chip").textContent(), "Can't make it");
+      for (let i = 0; i < 20 && (await absentRow()) === 0; i++) await page.waitForTimeout(150);
+      assert.equal(await absentRow(), 1, "saved on the server");
+      sheet = await dayActions(absent);
+      await sheet.getByRole("button", { name: /^I can come after all/ }).click();
+      await calendar.locator(".cal-row-absent").waitFor({ state: "detached" });
+      for (let i = 0; i < 20 && (await absentRow()) === 1; i++) await page.waitForTimeout(150);
+      assert.equal(await absentRow(), 0);
+      // Directions: the maps sheet, as from Next up.
+      sheet = await dayActions(hers);
+      await sheet.getByRole("button", { name: "Directions" }).click();
+      await page.getByRole("dialog", { name: "Open the place in a maps app" }).waitFor();
+      await page.keyboard.press("Escape");
+      await page.getByRole("dialog").waitFor({ state: "detached" });
+
+      // The row opens the day's own page: the club, when, where, where she stands, the spots, the price; its actions as buttons.
+      await hers.getByRole("link").click();
+      await page.waitForURL(`${APP}/day/${next.date}?club=three-wolves`);
+      await page.waitForSelector('[data-screen="day"][data-state="ready"]');
+      await page.waitForFunction(() => document.title.startsWith("Play day · "));
+      const card = page.locator(".day-card");
+      assert.match(await card.textContent(), /Three Wolves Badminton Club/);
+      assert.match(await card.textContent(), /Pioneer Stadium/);
+      assert.equal(await card.locator(".cal-chip").textContent(), "Included");
+      await card.getByRole("button", { name: "Can't make it" }).waitFor();
+      await card.getByRole("button", { name: "Directions" }).waitFor();
+      assert.equal(await card.getByRole("button", { name: /^Book/ }).count(), 0);
+      await page.getByRole("link", { name: "Back to Home" }).click();
+      await page.waitForSelector(ME_READY);
+
+      // Show all: every play day, by month, her days marked as hers.
+      await allDays(page);
+      assert.equal(await page.locator(".cal-row").count(), data.calendar.length);
+      assert.equal(await page.locator(".cal-row-included").count(), data.calendar.filter((d) => d.included && !d.absent).length);
+      assert.ok((await page.locator('[data-screen="calendar"] section.card').count()) >= 1);
+      // A day that isn't on her calendar says so.
+      await page.goto(`${APP}/day/2001-01-05`);
+      await page.waitForSelector('[data-screen="day"][data-state="missing"]');
+      await page.getByText("This play day isn't on your calendar.").waitFor();
+      assert.deepEqual(problems, []);
+    } finally {
+      await db.query(`DELETE FROM player_absences WHERE session_date = $1 AND email = $2`, [next.date, PEOPLE.member.email]);
+      await context.close();
+    }
+  });
+
   test("APP17 · Can't make it: the day flips at once, is saved, survives a reload, and undoes", async () => {
     const { context, token } = await signedIn(PEOPLE.member.email);
     const page = await context.newPage();
@@ -664,10 +818,11 @@ describe("APP · Me (the home tab)", () => {
       await nextCard.getByText("You said you can't come").waitFor();
       for (let i = 0; i < 20 && (await absentRow()) === 0; i++) await page.waitForTimeout(150);
       assert.equal(await absentRow(), 1, "saved on the server");
-      // The calendar row for that day agrees, and the day isn't marked as hers any more.
-      await showAllDays(page);
-      const row = page.locator(".day", { hasText: "You said you can't come" });
+      // The calendar agrees: the day's row (under the strip, the day chosen) says so, and its dot is hollow now.
+      const row = page.locator(".cal-card .cal-row-absent");
       assert.equal(await row.count(), 1);
+      assert.equal(await row.locator(".cal-chip").textContent(), "Can't make it");
+      assert.equal(await page.locator(`.cal-day[data-date="${next.date}"] .cal-dot-open`).count(), 1);
       await page.reload();
       await page.waitForSelector(ME_READY);
       await nextCard.getByRole("button", { name: "I can come after all" }).click();
@@ -699,8 +854,8 @@ describe("APP · Me (the home tab)", () => {
     await nextCard.getByRole("button", { name: "Can't make it" }).click();
     await nextCard.getByRole("button", { name: "I can come after all" }).waitFor();
     await nextCard.getByRole("status").filter({ hasText: "Saved on this device" }).waitFor();
-    await showAllDays(page);
-    assert.equal(await page.locator(".day", { hasText: "You said you can't come" }).count(), 1);
+    assert.equal(await calendar.locator(".cal-row-absent").count(), 1);
+    await calendar.locator(".cal-row-absent").getByText("Saved on this device").waitFor();
     assert.match(await page.evaluate(() => localStorage.getItem("lp.queue")), /"absent":true/);
     await page.reload();
     await page.waitForSelector(ME_READY);
@@ -720,8 +875,8 @@ describe("APP · Me (the home tab)", () => {
     await page.evaluate(() => window.dispatchEvent(new Event("online")));
     await calendar.getByRole("alert").filter({ hasText: "couldn't be saved" }).waitFor();
     await nextCard.getByRole("button", { name: "Can't make it" }).waitFor();
-    await showAllDays(page);
-    assert.equal(await page.locator(".day", { hasText: "You said you can't come" }).count(), 0);
+    assert.equal(await calendar.locator(".cal-row-absent").count(), 0);
+    assert.equal(await calendar.locator(".cal-row-included").count(), 1, "her day is hers again");
     assert.equal(await page.evaluate(() => localStorage.getItem("lp.queue")), null);
     await calendar.getByRole("alert").getByRole("button", { name: "Close" }).click();
     assert.equal(await calendar.getByRole("alert").count(), 0);
@@ -769,10 +924,6 @@ describe("APP · Me (the home tab)", () => {
       // The welcome is a notice under the greeting (no second hero), with no emoji.
       assert.match(await page.locator(".welcome h2").textContent(), /^Welcome, Pete!$/);
       assert.equal(await page.locator(".welcome.hero, .hero.welcome").count(), 0);
-      await showAllDays(page);
-      // A day with casual spots offers a booking, in the club's money.
-      const casual = (await (await fetch(`${api}/clubs/three-wolves/me`, { headers: { Authorization: `Bearer ${token}` } })).json()).calendar.filter((d) => !d.included && !d.booked && d.bookable && !d.paused && !d.closed && d.spots > 0);
-      assert.equal(await page.getByRole("button", { name: /^Book · \$10/ }).count(), casual.length, "Book on every day with casual spots, in the club's money");
       await page.locator(".welcome").getByRole("button", { name: "Done" }).click();
       await page.locator(".welcome").waitFor({ state: "detached" });
       for (let i = 0; i < 20; i++) {
@@ -782,6 +933,17 @@ describe("APP · Me (the home tab)", () => {
       await page.reload();
       await page.waitForSelector(ME_READY);
       assert.equal(await page.locator(".welcome").count(), 0, "still gone after a reload");
+      // Every day with casual spots says so, with the price in the club's money, and its ⋮ offers Book.
+      await allDays(page);
+      const casual = (await (await fetch(`${api}/clubs/three-wolves/me`, { headers: { Authorization: `Bearer ${token}` } })).json()).calendar.filter((d) => !d.included && !d.booked && d.bookable && !d.paused && !d.closed && d.spots > 0);
+      const open = page.locator(".cal-row-open");
+      assert.equal(await open.count(), casual.length, "every day with casual spots");
+      for (const chip of await open.locator(".cal-chip").allTextContents()) assert.match(chip, /^\d+ spots left · \$10(\.00)?$/);
+      if (casual.length) {
+        const sheet = await dayActions(open.first());
+        await sheet.getByRole("button", { name: /^Book · \$10/ }).waitFor();
+        await page.keyboard.press("Escape");
+      }
     } finally {
       await db.query(`UPDATE players SET welcome_card_dismissed_at = $2 WHERE id = $1`, [rows[0].id, rows[0].welcome_card_dismissed_at]);
       await context.close();
@@ -797,7 +959,7 @@ describe("APP · Me (the home tab)", () => {
         await page.goto(`${APP}/me`);
         await page.waitForSelector(ME_READY);
         assert.equal(await page.locator(".membership, .join").count(), 0, email);
-        assert.ok((await page.locator(".day").count()) >= 1);
+        assert.ok((await page.locator(".cal-card .cal-dot").count()) >= 1, "the calendar's play days");
         await context.close();
       }
     } finally {
@@ -1607,6 +1769,95 @@ describe("APP · the Arena", () => {
       await mia.context.close();
     }
   });
+
+  test("APP80 · the Arena's \"Just happened\": All or Mine (only the games you played in, with Won or Lost, and your own rank-ups), kept on the device; someone with no games gets a line and a way to the open challenges", async () => {
+    const mia = await signedIn(PEOPLE.member.email);
+    const pete = await sessionToken(PEOPLE.player.email);
+    const cora = await sessionToken(PEOPLE.coach.email);
+    const adam = await sessionToken(PEOPLE.admin.email);
+    const olivia = await sessionToken(PEOPLE.owner.email);
+    const otto = await sessionToken(PEOPLE.owner2.email);
+    const hana = await signedIn(PEOPLE.hidden.email);
+    const everyone = [mia.token, pete, cora, adam, olivia, otto];
+    const play = async ([a1, a2], [b1, b2], id0) => {
+      await pairUp(a1, a2);
+      await pairUp(b1, b2);
+      const id = (await act(a1, { action: "post", days: 3, note: "" })).state.mine.find((c) => c.status === "open").id;
+      await act(b1, { action: "accept", id });
+      await act(a1, { action: "checkin_now", id });
+      await db.query(`UPDATE arena_challenges SET checked_in_at = NOW() - INTERVAL '40 minutes' WHERE id = $1`, [id]);
+      await act(a1, { action: "score", id, posting: 21, accepting: 12 });
+      await act(b1, { action: "confirm", id });
+      for (const who of [a1, a2, b1, b2]) {
+        await act(who, { action: "after", id, keep: false, again: false }).catch(() => {});
+        await act(who, { action: "rank_seen" }).catch(() => {});
+      }
+      return id;
+    };
+    const page = await mia.context.newPage();
+    const problems = watch(page);
+    try {
+      // Mia and Pete beat Cora and Adam; then Cora and Adam, split from Mia's game, lose to the owners: Mia isn't in the second.
+      await play([mia.token, pete], [cora, adam]);
+      await play([olivia, otto], [cora, adam]);
+      // Earlier journeys left games too: the counts are the board's own, and Mia's list is the shorter one.
+      const board = await (await fetch(`${api}/clubs/three-wolves/arena`, { headers: { Authorization: `Bearer ${mia.token}` } })).json();
+      const allCount = board.feed.filter((f) => f.kind === "result").length;
+      const mineCount = board.myFeed.filter((f) => f.kind === "result").length;
+      assert.ok(mineCount >= 1 && mineCount < allCount, `${mineCount} of ${allCount}`);
+
+      await page.goto(`${APP}/arena`);
+      await page.waitForSelector(ARENA_READY);
+      const feed = page.locator(".feed-card");
+      const filter = feed.getByRole("group", { name: "Show" });
+      const results = feed.locator(".feed-row:not(.feed-rankup)");
+      assert.equal(await filter.getByRole("button", { name: "All" }).getAttribute("aria-pressed"), "true");
+      assert.equal(await results.count(), allCount);
+      // Mine: the one game Mia played, marked Won, none of the owners' game.
+      await filter.getByRole("button", { name: "Mine" }).click();
+      assert.equal(await filter.getByRole("button", { name: "Mine" }).getAttribute("aria-pressed"), "true");
+      assert.equal(await results.count(), mineCount);
+      assert.match(await results.first().textContent(), /Mia.*beat.*21–12.*Won/);
+      await feed.scrollIntoViewIfNeeded();
+      await shots(page, "arena-mine");
+      await shots(page, "arena-mine-320", page, { width: 320, height: 640 });
+      assert.doesNotMatch(await feed.textContent(), /Olivia/);
+      // Kept on this device.
+      await page.reload();
+      await page.waitForSelector(ARENA_READY);
+      assert.equal(await filter.getByRole("button", { name: "Mine" }).getAttribute("aria-pressed"), "true");
+      assert.equal(await results.count(), mineCount);
+      await filter.getByRole("button", { name: "All" }).click();
+      assert.equal(await results.count(), allCount);
+      await page.reload();
+      await page.waitForSelector(ARENA_READY);
+      assert.equal(await filter.getByRole("button", { name: "All" }).getAttribute("aria-pressed"), "true");
+
+      // Someone who hasn't played: a line, and a button to the open challenges.
+      const hp = await hana.context.newPage();
+      await hp.goto(`${APP}/arena`);
+      await hp.waitForSelector(ARENA_READY);
+      const hFeed = hp.locator(".feed-card");
+      assert.equal(await hFeed.locator(".feed-row:not(.feed-rankup)").count(), allCount);
+      await hFeed.getByRole("button", { name: "Mine" }).click();
+      await hFeed.getByText("You haven't played an Arena match yet").waitFor();
+      await hFeed.scrollIntoViewIfNeeded();
+      await shots(hp, "arena-mine-empty");
+      assert.equal(await hFeed.locator(".feed-row").count(), 0);
+      await hFeed.getByRole("button", { name: "See open challenges" }).click();
+      assert.equal(await hp.evaluate(() => document.activeElement?.id), "open-title");
+      // In Vietnamese.
+      await hp.evaluate(() => localStorage.setItem("lp.lang", "vi"));
+      await hp.reload();
+      await hp.waitForSelector(ARENA_READY);
+      await hp.locator(".feed-card").getByText("Bạn chưa chơi trận Đấu Trường nào").waitFor();
+      assert.deepEqual(problems.filter((p) => !/Failed to load resource/i.test(p)), []);
+    } finally {
+      for (const who of everyone) await act(who, { action: "pair_leave" }).catch(() => {});
+      await hana.context.close();
+      await mia.context.close();
+    }
+  });
 });
 
 describe("APP · the Leaderboard", () => {
@@ -1833,11 +2084,13 @@ describe("APP · Home's two areas (docs/design/home-makeover.md)", () => {
       await area.waitFor();
       assert.match(await area.locator(".home-area-head").textContent(), /^Three Wolves Badminton Club\b.*Your club$/, "the club's name over its area");
       assert.equal(await area.locator(".home-area-head .club-badge").count(), 1, "and its mark");
-      // Inside it, from what to act on soon to browsing (a phone: one column).
+      // Inside it (a phone: one column), the club feed first, right under the status card, then the play days and the shop.
       await area.getByRole("region", { name: "Club feed" }).waitFor();
       await area.getByRole("region", { name: "Club shop" }).getByRole("link", { name: /E2E Tee/ }).waitFor();
       const order = await area.locator("section.card h2").allTextContents();
-      assert.deepEqual(order.slice(0, 3), ["Play calendar", "Club feed", "Club shop"]);
+      assert.deepEqual(order.slice(0, 3), ["Club feed", "Play calendar", "Club shop"]);
+      // The club feed is a block, not a shortcut as well.
+      assert.equal(await page.locator(".quick-links").getByRole("link", { name: "Club feed" }).count(), 0);
       // The messages are not a card on Home: a shortcut under the status card, and the icon in the top bar.
       assert.equal(await area.getByRole("region", { name: "Messages" }).count(), 0);
       // Nothing of Luvallplay's own to show (no Marketplace yet): no area, no "coming soon".
@@ -1978,16 +2231,18 @@ describe("APP · membership and casual booking", () => {
     try {
       await page.goto(`${APP}/me`);
       await page.waitForSelector(ME_READY);
-      // A casual spot, if one is open on Pete's calendar.
-      const book = page.getByRole("button", { name: /^Book · / }).first();
-      if (await book.count()) {
-        await book.click();
-        const dialog = page.getByRole("dialog", { name: "Book a casual session" });
-        await dialog.locator(".fake-card-fields").waitFor();
-        await dialog.getByRole("button", { name: /^Pay / }).click();
-        await page.getByRole("status").filter({ hasText: "You're booked for" }).waitFor();
-        assert.match(booked.date, /^\d{4}-\d{2}-\d{2}$/);
-      }
+      // A casual spot on Pete's calendar (the List view's next five): its ⋮, Book, the card form, then the calendar says so.
+      await listView(page);
+      const open = page.locator(".cal-card .cal-row-open").first();
+      const date = await open.getByRole("link").getAttribute("href");
+      const sheet = await dayActions(open);
+      await sheet.getByRole("button", { name: /^Book · / }).click();
+      const dialog = page.getByRole("dialog", { name: "Book a casual session" });
+      await dialog.locator(".fake-card-fields").waitFor();
+      await dialog.getByRole("button", { name: /^Pay / }).click();
+      await page.getByRole("region", { name: "Play calendar" }).getByRole("status").filter({ hasText: "You're booked for" }).waitFor();
+      assert.equal(`/day/${booked.date}?club=three-wolves`, date, "the day of the row");
+      await page.getByRole("dialog").waitFor({ state: "detached" });
 
       await page.getByRole("region", { name: "Next up" }).getByRole("link", { name: "Join" }).click();
       await page.waitForURL(`${APP}/membership`);
@@ -3549,7 +3804,7 @@ describe("APP · accessibility and the page's rules", () => {
       // axe is injected by the test, which the page's own CSP would (rightly) refuse.
       const { context } = await signedIn(PEOPLE.admin.email, { colorScheme, bypassCSP: true });
       const anon = await browser.newContext({ viewport: PHONE, serviceWorkers: "block", colorScheme, bypassCSP: true });
-      for (const [ctx, route, ready] of [[anon, "/signin", "form"], [anon, "/c/three-wolves", "form"], [context, "/me", ME_READY], [context, "/inbox", ".inbox-list .button"], [context, "/inbox/new", "form textarea"], [context, "/settings", "text=Signed in as"], [context, "/welcome", "#welcome-title"], [context, "/vision", '[data-screen="nav_vision"][data-state="ready"]'], [context, "/vision/label", '[data-testid="label-file"]'], [context, "/membership", '[data-screen="membership"][data-state="ready"]'], [context, "/arena", '[data-screen="nav_arena"][data-state="ready"]'], [context, "/leaderboard", '[data-screen="nav_leaderboard"][data-state="ready"]']]) {
+      for (const [ctx, route, ready] of [[anon, "/signin", "form"], [anon, "/c/three-wolves", "form"], [context, "/me", ME_READY], [context, "/inbox", ".inbox-list .button"], [context, "/inbox/new", "form textarea"], [context, "/settings", "text=Signed in as"], [context, "/welcome", "#welcome-title"], [context, "/vision", '[data-screen="nav_vision"][data-state="ready"]'], [context, "/vision/label", '[data-testid="label-file"]'], [context, "/membership", '[data-screen="membership"][data-state="ready"]'], [context, "/calendar", '[data-screen="calendar"][data-state="ready"]'], [context, "/arena", '[data-screen="nav_arena"][data-state="ready"]'], [context, "/leaderboard", '[data-screen="nav_leaderboard"][data-state="ready"]']]) {
         const page = await ctx.newPage();
         await page.goto(`${APP}${route}`);
         await page.waitForSelector(ready);
@@ -3831,7 +4086,8 @@ describe("APP · iPhone Duo", () => {
       }
       // Nothing of the page under the capsules' column; no sideways scroll.
       const left = Math.min(actions.x, tabs.x);
-      const under = await page.evaluate((l) => [...document.querySelectorAll(".shell-main .card, .shell-main button, .shell-main a, .shell-main h1")].filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.right > l - 2; }).map((el) => el.textContent.trim().slice(0, 20)), left);
+      // (What a sideways strip scrolls out of sight, the Play calendar's next weeks, is clipped by the strip: not there.)
+      const under = await page.evaluate((l) => [...document.querySelectorAll(".shell-main .card, .shell-main button, .shell-main a, .shell-main h1")].filter((el) => { const r = el.getBoundingClientRect(); const strip = el.parentElement?.closest(".cal-strip, .strip"); const hidden = strip && r.left >= strip.getBoundingClientRect().right - 1; return !hidden && r.width > 0 && r.height > 0 && r.right > l - 2; }).map((el) => el.textContent.trim().slice(0, 20)), left);
       if (under.length) problems.push(`${where}: under the capsules: ${under.slice(0, 3).join(" | ")}`);
       if ((await sideways(page)) > 1) problems.push(`${where}: scrolls sideways`);
       // Over the floodlit stage the capsule wears the stage's own (the club's dark) colours.
@@ -4198,6 +4454,125 @@ describe("APP · the cutover's fixes", () => {
       await tee.getByRole("button", { name: "Size guide" }).click();
       await page.getByRole("dialog", { name: "Size guide" }).getByText("Size guide coming soon").waitFor();
       assert.deepEqual(problems, []);
+    } finally {
+      await context.close();
+      await shop.undo();
+    }
+  });
+
+  test("APP79 · the shop's photos: the window takes each photo's own shape (never over 70% of the screen); a tap opens it full screen, where double-tap, the zoom button and + / - zoom, a pull down closes, and the viewer loads only then", async () => {
+    const shop = await seedShop(db);
+    await db.query(`UPDATE shop_products SET images = $2 WHERE id = $1`, [shop.product, JSON.stringify(["https://img.example/wide.svg", "https://img.example/tall.svg", "https://img.example/missing.svg"])]);
+    const { context } = await signedIn(PEOPLE.player.email);
+    const svg = (w, h, fill) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect width="${w}" height="${h}" fill="${fill}"/></svg>`;
+    await context.route("https://img.example/**", (route) =>
+      route.request().url().endsWith("missing.svg") ? route.fulfill({ status: 404, body: "" }) : route.fulfill({ status: 200, contentType: "image/svg+xml", headers: { "access-control-allow-origin": "*" }, body: route.request().url().endsWith("wide.svg") ? svg(400, 200, "#2a7") : svg(200, 800, "#a72") }),
+    );
+    const page = await context.newPage();
+    const problems = watch(page);
+    const requested = [];
+    page.on("request", (r) => requested.push(r.url()));
+    try {
+      await page.goto(`${APP}/shop`);
+      await page.waitForSelector(SHOP_READY);
+      const tee = page.locator("article.product", { hasText: "E2E Tee" });
+      const strip = tee.locator(".product-photos");
+      await strip.waitFor();
+      // The first photo is twice as wide as it is tall: so is its window (not a square with the sides cut off).
+      await page.waitForFunction(() => {
+        const el = document.querySelector(".product-photos");
+        return el && Math.abs(el.getBoundingClientRect().width / el.getBoundingClientRect().height - 2) < 0.05;
+      });
+      assert.equal(await tee.locator(".product-photo img").first().evaluate((i) => getComputedStyle(i).objectFit), "contain");
+      assert.equal(await tee.locator(".photo-count").textContent(), "1 / 3");
+      await tee.scrollIntoViewIfNeeded();
+      await shots(page, "shop-photo-wide");
+      await shots(page, "shop-photo-wide-320", page, { width: 320, height: 640 });
+      await shots(page, "shop-photo-wide-ipad", page, { width: 820, height: 1000 });
+      // The window keeps the first photo's shape for the whole carousel: a tall second photo sits inside it, so swiping never moves the page.
+      const first = await strip.boundingBox();
+      assert.ok(first.height <= PHONE.height * 0.7 + 1, `capped: ${first.height}`);
+      await strip.evaluate((el) => el.scrollTo({ left: el.clientWidth }));
+      await page.waitForFunction(() => document.querySelector(".photo-count")?.textContent === "2 / 3");
+      const tall = await strip.boundingBox();
+      assert.ok(Math.abs(tall.height - first.height) < 1, `same height: ${tall.height} vs ${first.height}`);
+      await shots(page, "shop-photo-tall");
+      // A photo that won't load: a plain box with its name, not the broken-image icon.
+      await strip.evaluate((el) => el.scrollTo({ left: 2 * el.clientWidth }));
+      await page.waitForFunction(() => document.querySelector(".photo-count")?.textContent === "3 / 3");
+      await tee.locator(".photo-missing").waitFor();
+      assert.equal(await tee.locator(".photo-missing").getAttribute("aria-label"), "E2E Tee — Photo 3: Photo unavailable");
+      await strip.evaluate((el) => el.scrollTo({ left: 0 }));
+      await page.waitForFunction(() => document.querySelector(".photo-count")?.textContent === "1 / 3");
+
+      // The viewer's code comes only when a photo is opened.
+      assert.equal(requested.some((u) => /PhotoViewer/.test(u)), false, "not loaded with the shop");
+      const opener = tee.getByRole("button", { name: "View photo 1 larger" });
+      assert.ok(await opener.locator(".photo-expand").count(), "an expand mark on the photo");
+      await opener.click();
+      const viewer = page.locator("dialog.photo-viewer[open]");
+      await viewer.waitFor();
+      assert.equal(requested.some((u) => /PhotoViewer/.test(u)), true);
+      assert.equal(await viewer.getAttribute("aria-label"), "E2E Tee — Photo 1");
+      const scaleIs = (n) => page.waitForFunction((n) => document.querySelector(".viewer-slide img").style.transform.includes(`scale(${n})`), n);
+      const img = viewer.locator(".viewer-slide").first().locator("img");
+      await scaleIs(1);
+      // Double-tap zooms in about the tap, and again zooms out.
+      await img.dblclick();
+      await page.waitForFunction(() => document.querySelector(".viewer-slide img").style.transform.includes("scale(2.5)"));
+      assert.equal(await viewer.getByRole("button", { name: "Zoom out" }).count(), 1);
+      await img.dblclick();
+      await page.waitForFunction(() => document.querySelector(".viewer-slide img").style.transform.includes("scale(1)"));
+      // The zoom button and the keys do it without a gesture.
+      await viewer.getByRole("button", { name: "Zoom in" }).click();
+      await scaleIs(2.5);
+      await page.keyboard.press("-");
+      await scaleIs(1);
+      await page.keyboard.press("+");
+      await scaleIs(2.5);
+      await shots(page, "shop-viewer-zoomed");
+      await viewer.getByRole("button", { name: "Zoom out" }).click();
+      await shots(page, "shop-viewer");
+      // Zoomed, then on to the next photo: back to fit, and the zoom button and keys start from fit again.
+      await viewer.getByRole("button", { name: "Zoom in" }).click();
+      await scaleIs(2.5);
+      await page.keyboard.press("ArrowRight");
+      await page.waitForFunction(() => document.querySelector(".viewer-count")?.textContent?.includes("2 / 3"));
+      await viewer.getByRole("button", { name: "Zoom in" }).waitFor();
+      await page.keyboard.press("ArrowLeft");
+      await page.waitForFunction(() => document.querySelector(".viewer-count")?.textContent?.includes("1 / 3"));
+      await scaleIs(1);
+      await viewer.getByRole("button", { name: "Zoom in" }).click();
+      await scaleIs(2.5);
+      await viewer.getByRole("button", { name: "Zoom out" }).click();
+      await scaleIs(1);
+      // Arrow keys move between the photos.
+      await page.keyboard.press("ArrowRight");
+      await page.waitForFunction(() => document.querySelector(".viewer-count")?.textContent?.includes("2 / 3"));
+      await page.keyboard.press("ArrowLeft");
+      await page.waitForFunction(() => document.querySelector(".viewer-count")?.textContent?.includes("1 / 3"));
+      // A pull down closes it, and focus goes back to the photo that opened it.
+      const box = await img.boundingBox();
+      const x = box.x + box.width / 2;
+      await page.mouse.move(x, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(x, box.y + box.height / 2 + 60, { steps: 4 });
+      await page.mouse.move(x, box.y + box.height / 2 + 220, { steps: 6 });
+      await page.mouse.up();
+      await viewer.waitFor({ state: "detached" });
+      assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "View photo 1 larger");
+      // A short pull springs back; the ✕ closes.
+      await opener.click();
+      await viewer.waitFor();
+      const b2 = await viewer.locator(".viewer-slide").first().locator("img").boundingBox();
+      await page.mouse.move(b2.x + b2.width / 2, b2.y + b2.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(b2.x + b2.width / 2, b2.y + b2.height / 2 + 40, { steps: 4 });
+      await page.mouse.up();
+      assert.equal(await viewer.count(), 1);
+      await viewer.getByRole("button", { name: "Close" }).click();
+      await viewer.waitFor({ state: "detached" });
+      assert.deepEqual(problems.filter((p) => !/Failed to load resource/i.test(p)), []);
     } finally {
       await context.close();
       await shop.undo();
@@ -4722,6 +5097,11 @@ describe("APP · the club feed (Social)", () => {
       const card = page.getByTestId("feed-preview");
       const line = card.getByRole("link", { name: new RegExp(words) });
       assert.equal(await line.getAttribute("href"), `/community/posts/${post.id}`);
+      // Who wrote it, its kudos and comments, and a way to write one: the feed with its composer.
+      assert.match(await line.getAttribute("class"), /feed-post/);
+      assert.match(await line.textContent(), /Pete the Smash · just now/);
+      await line.getByText("0 kudos").waitFor({ state: "attached" });
+      assert.equal(await card.getByRole("link", { name: "Write a post…" }).getAttribute("href"), "/community#write");
       await line.click();
       await page.waitForURL(`${APP}/community/posts/${post.id}`);
       await page.waitForSelector(FEED_READY);
@@ -5845,6 +6225,241 @@ describe("APP · one club, the production switch", () => {
       // The club's rows as they were before this journey.
       for (const r of before) await db.query(`UPDATE tenant_modules SET enabled = $2 WHERE tenant_id = 1 AND module_id = $1`, [r.module_id, r.enabled]);
       if (!before.some((r) => r.module_id === "marketplace")) await db.query(`UPDATE tenant_modules SET enabled = FALSE WHERE tenant_id = 1 AND module_id = 'marketplace'`);
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Achievements: a badge opens to its story (what it is, how it's earned, the
+// day, how far on), and an earned one is shared as a 1080 × 1350 JPEG, to the
+// club feed or to other apps (a download where the browser can't share files).
+// ---------------------------------------------------------------------------
+
+describe("APP · achievements", () => {
+  const SHOTS = path.resolve(APP_DIR, "..", "..", ".scratch");
+  const call = async (method, p, token, body) => {
+    const r = await fetch(`${api}${p}`, { method, headers: { Authorization: `Bearer ${token}`, ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    return { status: r.status, json: await r.json().catch(() => ({})) };
+  };
+  /** The Player tab with these badges earned and this progress (the person has none of their own in the test club). */
+  const withBadges = async (context) => {
+    await context.route(`${api}/clubs/three-wolves/arena`, async (route) => {
+      if (route.request().method() !== "GET") return route.fallback();
+      const response = await route.fetch();
+      const json = await response.json();
+      if (json.me) {
+        json.me.achievements = { "first-blood": "2026-11-02" };
+        json.me.progress = { "hot-streak": { have: 3, need: 5 }, "social-wolf": { have: 4, need: 10 } };
+      }
+      return route.fulfill({ response, json });
+    });
+  };
+  /** The shared picture as the sheet shows it (the page's CSP keeps it from reading a blob's bytes: the download below does). */
+  const pictureOf = (page) => page.evaluate(() => {
+    const img = document.querySelector(".ach-share .share-rank-preview img");
+    return { blob: img.src.startsWith("blob:"), width: img.naturalWidth, height: img.naturalHeight };
+  });
+  /** A JPEG's size, read from its first start-of-frame marker; null when the bytes aren't a JPEG. */
+  const jpegSize = (bytes) => {
+    if (bytes[0] !== 0xff || bytes[1] !== 0xd8) return null;
+    for (let i = 2; i < bytes.length - 9; ) {
+      if (bytes[i] !== 0xff) return null;
+      const marker = bytes[i + 1];
+      if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) return { height: (bytes[i + 5] << 8) | bytes[i + 6], width: (bytes[i + 7] << 8) | bytes[i + 8] };
+      i += 2 + ((bytes[i + 2] << 8) | bytes[i + 3]);
+    }
+    return null;
+  };
+
+  test("ACH1 · a badge opens: locked says how far on, earned says the day; Escape closes it and focus returns to the badge", async () => {
+    const { context } = await signedIn(PEOPLE.member.email);
+    await withBadges(context);
+    const page = await context.newPage();
+    const problems = watch(page);
+    try {
+      await page.goto(`${APP}/player`);
+      await page.waitForSelector('[data-screen="nav_player"][data-state="ready"]');
+      const tile = page.getByRole("button", { name: /Hot Streak/ });
+      await tile.click();
+      const sheet = page.getByRole("dialog", { name: "Hot Streak" });
+      await sheet.waitFor();
+      await sheet.getByText("Not yet earned").waitFor();
+      await sheet.getByText("Five challenge wins in a row", { exact: false }).first().waitFor();
+      await sheet.getByText("3 of 5 wins in a row").waitFor();
+      assert.equal(await sheet.locator("progress").getAttribute("value"), "3");
+      assert.equal(await sheet.getByRole("button", { name: "Share" }).count(), 0, "nothing to share until it's earned");
+      await page.keyboard.press("Escape");
+      await sheet.waitFor({ state: "detached" });
+      assert.equal(await page.evaluate(() => document.activeElement?.textContent?.includes("Hot Streak")), true, "focus is back on the badge");
+
+      await page.getByRole("button", { name: /First Blood/ }).click();
+      const earned = page.getByRole("dialog", { name: "First Blood" });
+      await earned.getByText("Earned on 2 Nov 2026").waitFor();
+      await earned.getByText("Win your first challenge").waitFor();
+      assert.equal(await earned.locator("progress").count(), 0);
+      await earned.getByRole("button", { name: "Share" }).waitFor();
+      await earned.getByRole("button", { name: "Close" }).last().click();
+      await earned.waitFor({ state: "detached" });
+      assert.deepEqual(problems, []);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("ACH2 · Share on an earned badge, Social on and joined: the picture is a 1080 × 1350 JPEG; Post to the club feed sends it with the caption the person edited", async () => {
+    const { context, token } = await signedIn(PEOPLE.member.email);
+    await withBadges(context);
+    const now = (await call("GET", "/social/me", token)).json;
+    if (!now.profile || !now.rulesCurrent) assert.equal((await call("POST", "/social/me", token, { displayName: "Mia M", visibility: "club", adultConfirmed: true, rulesVersion: now.rulesVersion })).status, 200);
+    const clubId = (await call("GET", "/social/me", token)).json.clubs[0].id;
+    // The photo store is stood in for (as in the photos journey): the handshake and the store's upload API.
+    const cors = { ...CORS, "access-control-allow-methods": "GET, POST, DELETE, OPTIONS" };
+    const stored = [];
+    // No photo store is connected in this environment: its handshake and the store itself are stood in for, and Social says uploads are on.
+    await context.route(`${api}/social/me`, async (route) => {
+      if (route.request().method() !== "GET") return route.fallback();
+      const response = await route.fetch();
+      return route.fulfill({ response, json: { ...(await response.json()), photoUpload: "token" } });
+    });
+    // Registering is stood in for too (the image check needs the store): a photo row that is waiting for a moderator.
+    const miaId = (await db.query(`SELECT id FROM players WHERE email = $1`, [PEOPLE.member.email])).rows[0].id;
+    let registered = 0;
+    await context.route(`${api}/social/clubs/${clubId}/photos`, async (route) => {
+      const r = route.request();
+      if (r.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+      const { url, width, height, bytes } = r.postDataJSON();
+      registered = (await db.query(`INSERT INTO player_photos (tenant_id, player_id, purpose, status, original_url, display_url, thumb_url, width, height, bytes) VALUES (1, $1, 'social', 'needs_review', $2, $2, $2, $3, $4, $5) RETURNING id`, [miaId, url, width, height, bytes])).rows[0].id;
+      return route.fulfill({ status: 200, headers: { ...cors, "content-type": "application/json" }, body: JSON.stringify({ ok: true, id: registered, status: "needs_review" }) });
+    });
+    await context.route(`${api}/social/clubs/${clubId}/photos/upload`, async (route) => {
+      if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+      return route.fulfill({ status: 200, headers: { ...cors, "content-type": "application/json" }, body: JSON.stringify({ type: "blob.generate-client-token", clientToken: "vercel_blob_client_e2estore_dGVzdA" }) });
+    });
+    await context.route("https://vercel.com/api/blob/**", async (route) => {
+      const r = route.request();
+      const open = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "PUT, POST, OPTIONS", "access-control-expose-headers": "*" };
+      if (r.method() === "OPTIONS") return route.fulfill({ status: 204, headers: open });
+      const pathname = new URL(r.url()).searchParams.get("pathname");
+      stored.push(pathname);
+      const url = `https://e2estore.public.blob.vercel-storage.com/${pathname}`;
+      return route.fulfill({ status: 200, headers: { ...open, "content-type": "application/json" }, body: JSON.stringify({ url, downloadUrl: `${url}?download=1`, pathname, contentType: "image/webp", contentDisposition: "inline" }) });
+    });
+    const page = await context.newPage();
+    const problems = watch(page);
+    const caption = `Unlocked First Blood 🏸 (${Date.now().toString(36)})`;
+    try {
+      await page.goto(`${APP}/player`);
+      await page.waitForSelector('[data-screen="nav_player"][data-state="ready"]');
+      await page.getByRole("button", { name: /First Blood/ }).click();
+      const sheet = page.getByRole("dialog", { name: "First Blood" });
+      await sheet.getByRole("button", { name: "Share" }).click();
+      const share = page.getByRole("dialog", { name: "Share this achievement" });
+      await share.locator(".share-rank-preview img").waitFor();
+      const pic = await pictureOf(page);
+      assert.deepEqual(pic, { blob: true, width: 1080, height: 1350 });
+      await share.getByRole("img", { name: /^The card for First Blood, earned by .* on 2 Nov 2026\.$/ }).waitFor();
+      const box = share.getByLabel("Caption");
+      assert.equal(await box.inputValue(), "Unlocked First Blood 🏸", "the caption starts filled in");
+      await share.getByRole("button", { name: /^(Share image…|Download image)$/ }).waitFor();
+      await box.fill(caption);
+      await share.getByRole("button", { name: "Post to the club feed" }).click();
+      await share.getByRole("status").getByText(/^(Posted to your club feed\.|Sent\. A moderator looks at the picture before it shows\.)$/).waitFor({ timeout: 15000 });
+      const row = (await db.query(`SELECT kind, photo_id, state FROM social_posts WHERE body = $1`, [caption])).rows[0];
+      assert.equal(row?.kind, "photo");
+      assert.equal(Number(row.photo_id), registered, "the picture is the post's photo");
+      assert.equal(row.state, "held", "waiting for a moderator, and the sheet said so");
+      await share.getByRole("status").getByText("Sent. A moderator looks at the picture before it shows.").waitFor();
+      assert.ok(stored.some((p) => p.startsWith("social-photos/")), "uploaded into the person's social folder");
+      assert.deepEqual(problems.filter((p) => !/Failed to load resource/i.test(p)), []);
+    } finally {
+      await db.query(`DELETE FROM social_posts WHERE body = $1`, [caption]);
+      if (registered) await db.query(`DELETE FROM player_photos WHERE id = $1`, [registered]);
+      await context.close();
+    }
+  });
+
+  test("ACH3 · Social off for the club: no Post to the club feed; a browser that can't share files downloads the JPEG; in Vietnamese; at 320 wide nothing scrolls sideways", async () => {
+    const { context } = await signedIn(PEOPLE.member.email, { viewport: { width: 320, height: 640 } });
+    await withBadges(context);
+    await context.addInitScript(() => {
+      localStorage.setItem("lp.lang", "vi");
+      Object.defineProperty(navigator, "share", { value: undefined, configurable: true });
+      Object.defineProperty(navigator, "canShare", { value: undefined, configurable: true });
+    });
+    await db.query(`UPDATE tenant_modules SET enabled = FALSE WHERE tenant_id = 1 AND module_id = 'social'`);
+    try {
+      const page = await context.newPage();
+      const problems = watch(page);
+      await page.goto(`${APP}/player`);
+      await page.waitForSelector('[data-screen="nav_player"][data-state="ready"]');
+      await page.getByRole("button", { name: /Trận Đầu/ }).click();
+      const sheet = page.getByRole("dialog", { name: "Trận Đầu" });
+      await sheet.getByText(/^Đạt ngày .*2026$/).waitFor();
+      await sheet.getByText("Thắng thách đấu đầu tiên").first().waitFor();
+      assert.equal(await sideways(page), 0);
+      await sheet.getByRole("button", { name: "Chia sẻ" }).click();
+      const share = page.getByRole("dialog", { name: "Chia sẻ thành tích này" });
+      await share.locator(".share-rank-preview img").waitFor();
+      assert.equal(await share.getByRole("button", { name: "Đăng lên bảng tin câu lạc bộ" }).count(), 0, "Social is off: no feed to post to");
+      assert.equal(await share.getByLabel("Chú thích").count(), 0);
+      assert.deepEqual(await pictureOf(page), { blob: true, width: 1080, height: 1350 });
+      assert.equal(await sideways(page), 0);
+      const [download] = await Promise.all([page.waitForEvent("download"), share.getByRole("button", { name: "Tải ảnh xuống" }).click()]);
+      assert.match(download.suggestedFilename(), /^tran-dau-achievement\.jpg$/);
+      const { readFile } = await import("node:fs/promises");
+      const bytes = await readFile(await download.path());
+      assert.deepEqual(jpegSize(bytes), { width: 1080, height: 1350 }, "the download is a 1080 × 1350 JPEG");
+      // Back to the badge, then Escape closes.
+      await share.getByRole("button", { name: "Quay lại huy hiệu" }).click();
+      await sheet.getByRole("heading", { name: "Trận Đầu" }).waitFor();
+      await page.keyboard.press("Escape");
+      await sheet.waitFor({ state: "detached" });
+      assert.deepEqual(problems, []);
+    } finally {
+      await db.query(`UPDATE tenant_modules SET enabled = TRUE WHERE tenant_id = 1 AND module_id = 'social'`);
+      await context.close();
+    }
+  });
+
+  // Pictures for the pull request (E2E_SHOTS=1): the sheet locked, earned and sharing, light and dark, at 393 × 852; and the card itself.
+  test("ACH4 · screenshots of the sheet and the card", { skip: !process.env.E2E_SHOTS }, async () => {
+    const { mkdir, writeFile } = await import("node:fs/promises");
+    await mkdir(SHOTS, { recursive: true });
+    for (const colorScheme of ["light", "dark"]) {
+      const { context } = await signedIn(PEOPLE.member.email, { viewport: { width: 393, height: 852 }, colorScheme, deviceScaleFactor: 2 });
+      await withBadges(context);
+      await context.addInitScript(() => {
+        Object.defineProperty(navigator, "share", { value: undefined, configurable: true });
+        Object.defineProperty(navigator, "canShare", { value: undefined, configurable: true });
+      });
+      const page = await context.newPage();
+      try {
+        await page.goto(`${APP}/player`);
+        await page.waitForSelector('[data-screen="nav_player"][data-state="ready"]');
+        await page.getByRole("heading", { name: "Achievements" }).scrollIntoViewIfNeeded();
+        await page.screenshot({ path: `${SHOTS}/achievements-grid-${colorScheme}.png` });
+        await page.getByRole("button", { name: /Hot Streak/ }).click();
+        await page.getByRole("dialog", { name: "Hot Streak" }).getByText("3 of 5 wins in a row").waitFor();
+        await page.waitForTimeout(500);
+        await page.screenshot({ path: `${SHOTS}/achievement-sheet-locked-${colorScheme}.png` });
+        await page.keyboard.press("Escape");
+        await page.getByRole("button", { name: /First Blood/ }).click();
+        const sheet = page.getByRole("dialog", { name: "First Blood" });
+        await sheet.getByText("Earned on 2 Nov 2026").waitFor();
+        await page.waitForTimeout(500);
+        await page.screenshot({ path: `${SHOTS}/achievement-sheet-earned-${colorScheme}.png` });
+        await sheet.getByRole("button", { name: "Share" }).click();
+        const share = page.getByRole("dialog", { name: "Share this achievement" });
+        await share.locator(".share-rank-preview img").waitFor();
+        await page.waitForTimeout(500);
+        await page.screenshot({ path: `${SHOTS}/achievement-share-${colorScheme}.png` });
+        if (colorScheme === "light") {
+          const [download] = await Promise.all([page.waitForEvent("download"), share.getByRole("button", { name: "Download image" }).click()]);
+          await writeFile(`${SHOTS}/achievement-card.jpg`, await (await import("node:fs/promises")).readFile(await download.path()));
+        }
+      } finally {
+        await context.close();
+      }
     }
   });
 });

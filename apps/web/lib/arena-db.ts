@@ -1008,11 +1008,11 @@ export function historyFor(world: World, playerId: number): HistoryGame[] {
   return out;
 }
 
-export function achievementsOf(world: World, playerId: number, polishedAt: string | null): Partial<Record<AchievementKey, string>> {
+export function achievementsOf(world: World, playerId: number, polishedAt: string | null, history = historyFor(world, playerId)): Partial<Record<AchievementKey, string>> {
   const attended = [...(world.attendedDates.get(playerId) ?? [])].sort();
   const clubDays = [...new Set([...world.clubDays, ...attended])].sort();
   const iron = attended.length >= 10 && computeStreaks(attended, clubDays, [], world.today).best >= 10 ? attended[attended.length - 1] : null;
-  return achievementsFrom(historyFor(world, playerId), { ironWolf: iron, polished: polishedAt ? polishedAt.slice(0, 10) : null });
+  return achievementsFrom(history, { ironWolf: iron, polished: polishedAt ? polishedAt.slice(0, 10) : null });
 }
 
 export function pairRecord(world: World, pairId: number): { won: number; lost: number; streak: number } {

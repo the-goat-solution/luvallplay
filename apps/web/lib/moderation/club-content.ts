@@ -38,7 +38,7 @@
 //
 // Takes a small `Db`, like reports.ts, so tests and scripts share it.
 import { DISPLAY_NAME_SQL } from "@luvallplay/core/stats-periods";
-import { BOARD_FEED_RESULTS, BOARD_STATUSES_FOR_EVERYONE, BOARD_STATUSES_FOR_PLAYERS } from "../arena-board-rules.ts";
+import { BOARD_FEED_RESULTS, BOARD_MINE_RESULTS, BOARD_STATUSES_FOR_EVERYONE, BOARD_STATUSES_FOR_PLAYERS } from "../arena-board-rules.ts";
 import { registerReportTarget, type Db, type TargetLoader } from "./reports.ts";
 import { isMissingTable } from "./optional-table.ts";
 import { err, ok, type Result } from "./result.ts";
@@ -58,8 +58,8 @@ const list = (xs: readonly string[]) => xs.map((x) => `'${x}'`).join(", ");
  * leaderboard (as the player card is), or one the Arena board shows them, by
  * the board's own rules (lib/arena-board-rules.ts, as lib/arena-state.ts
  * builds it): in a pair that hasn't ended, in an open or live challenge, in
- * one of the viewer's own challenges under way, or in one of the feed's most
- * recent completed games. Not someone who only ever played long ago, or
+ * one of the viewer's own challenges under way, in one of the feed's most
+ * recent completed games, or in one of the viewer's own most recent ones. Not someone who only ever played long ago, or
  * whose pair ended: the board names them nowhere.
  */
 const SEEN = (p: string, club: string, viewer: string) =>
@@ -71,7 +71,12 @@ const SEEN = (p: string, club: string, viewer: string) =>
                   OR (sc.status IN (${list(BOARD_STATUSES_FOR_PLAYERS)}) AND ${viewer} IN (sc.p1, sc.p2, sc.a1, sc.a2))
                   OR sc.id IN (SELECT fc.id FROM arena_challenges fc
                                WHERE fc.tenant_id = ${club} AND fc.status = 'completed' AND fc.accepting_pair IS NOT NULL
-                               ORDER BY fc.completed_at DESC NULLS LAST, fc.id DESC LIMIT ${BOARD_FEED_RESULTS})))))`;
+                               ORDER BY fc.completed_at DESC NULLS LAST, fc.id DESC LIMIT ${BOARD_FEED_RESULTS})
+                  OR (sc.status = 'completed' AND ${viewer} IN (sc.p1, sc.p2, sc.a1, sc.a2)
+                      AND sc.id IN (SELECT mc.id FROM arena_challenges mc
+                                    WHERE mc.tenant_id = ${club} AND mc.status = 'completed' AND mc.accepting_pair IS NOT NULL
+                                      AND ${viewer} IN (mc.p1, mc.p2, mc.a1, mc.a2)
+                                    ORDER BY mc.completed_at DESC NULLS LAST, mc.id DESC LIMIT ${BOARD_MINE_RESULTS}))))))`;
 
 /** The loaders' common start: a number, a club, a reporter. */
 function loader(load: (db: Db, reporterId: number, id: number, clubId: number) => Promise<Awaited<ReturnType<TargetLoader>>>): TargetLoader {

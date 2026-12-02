@@ -1,6 +1,8 @@
 // The Arena board's cards: your pair (or a request), your challenges, games
 // live now, open challenges, and the crown, feed and hot streak.
 import { useState, type CSSProperties, type FormEvent } from "react";
+import { storage } from "../../app.ts";
+import { feedFor, readFeedView, saveFeedView, wonBy, type FeedView } from "./feed.ts";
 import { Link } from "@tanstack/react-router";
 import { useCurrentClub, useT } from "../../hooks.tsx";
 import { localeOf, openFor } from "../../lib/format.ts";
@@ -374,7 +376,7 @@ export function Open({ state, ...props }: { state: ArenaState } & Props) {
   const now = Date.parse(state.now);
   return (
     <section className="stack" aria-labelledby="open-title">
-      <h2 id="open-title" className="stage-title">{props.t("open_title")}</h2>
+      <h2 id="open-title" className="stage-title" tabIndex={-1}>{props.t("open_title")}</h2>
       {state.open.length ? (
         state.open.map((c, i) => <FightCard key={c.id} c={c} i={i} count={state.open.length} me={state.me} now={now} {...props} />)
       ) : (
@@ -390,6 +392,16 @@ export function Side({ state, t, rank, lang, onAsk }: { state: ArenaState; lang:
   const when = (iso: string) => new Date(iso).toLocaleString(localeOf(lang, ""), { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
   const [statsFor, setStatsFor] = useState<number | null>(null);
   const info = useT(useCurrentClub().config)("info_label");
+  // "All" or "Mine" in the feed, kept on this device; "Mine" needs you signed in.
+  const [view, setView] = useState<FeedView>(() => readFeedView(storage));
+  const mineOnly = view === "mine" && meId !== null;
+  const items = feedFor(state, mineOnly ? "mine" : "all", meId);
+  const pick = (v: FeedView) => { setView(v); saveFeedView(storage, v); };
+  const toOpen = () => {
+    const title = document.getElementById("open-title");
+    title?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    title?.focus({ preventScroll: true });
+  };
   return (
     <div className="stack">
       {statsFor !== null && <MatchStats id={statsFor} t={t} onClose={() => setStatsFor(null)} />}
@@ -421,9 +433,16 @@ export function Side({ state, t, rank, lang, onAsk }: { state: ArenaState; lang:
       </section>
       <section className="card stack feed-card" aria-labelledby="feed-title">
         <h2 id="feed-title">{t("feed")}</h2>
-        {state.feed.length ? (
+        {meId !== null && (
+          <div className="segmented" role="group" aria-label={t("feed_filter")}>
+            {(["all", "mine"] as const).map((v) => (
+              <button key={v} type="button" aria-pressed={mineOnly === (v === "mine")} onClick={() => pick(v)}>{t(v === "all" ? "feed_all" : "feed_mine")}</button>
+            ))}
+          </div>
+        )}
+        {items.length ? (
           <ul className="rows feed">
-            {state.feed.map((f, i) => (
+            {items.map((f, i) => (
               <li key={f.kind === "result" ? `r${f.id}` : `u${i}`} className={`row feed-row${f.kind === "rankup" ? " feed-rankup" : ""}`}>
                 {f.kind === "result" ? <Duo players={f.winners.players} size="sm" /> : <RankIcon index={f.rank} px={46} className="feed-rank-art" />}
                 <span className="row-text">
@@ -437,6 +456,7 @@ export function Side({ state, t, rank, lang, onAsk }: { state: ArenaState; lang:
                   )}
                   <span className="muted small">
                     {when(f.at)}
+                    {mineOnly && wonBy(f, meId) !== null && <span className={`tag ${wonBy(f, meId) ? "tag-bonus" : "tag-quiet"} feed-sticker`}>{t(wonBy(f, meId) ? "feed_won" : "feed_lost")}</span>}
                     {f.kind === "result" && f.stickers.map((s, k) => <Sticker key={s} tone={k % 2 ? "them" : "flood"} className="feed-sticker">{t(`st_${s}` as Parameters<ArenaT>[0])}</Sticker>)}
                   </span>
                   {f.kind === "result" && f.hasStats && (
@@ -450,6 +470,11 @@ export function Side({ state, t, rank, lang, onAsk }: { state: ArenaState; lang:
               </li>
             ))}
           </ul>
+        ) : mineOnly ? (
+          <div className="stack-tight" role="status">
+            <p className="muted">{t("feed_mine_empty")}</p>
+            <div><button type="button" className="button" onClick={toOpen}>{t("feed_mine_open")}</button></div>
+          </div>
         ) : (
           <p className="muted">{t("feed_empty")}</p>
         )}

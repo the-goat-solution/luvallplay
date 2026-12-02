@@ -317,21 +317,27 @@ describe("storage and the persistent choices", () => {
   test("choices survive a restart; junk in storage is ignored", () => {
     const storage = memoryStorage();
     const a = createStore(storage);
-    a.set({ token: "t1", club: "three-wolves", lang: "vi", theme: "dark", needsDetails: true, homeClub: "harbour-smash" });
-    assert.deepEqual(createStore(storage).get(), { token: "t1", club: "three-wolves", lang: "vi", theme: "dark", needsDetails: true, homeClub: "harbour-smash" });
+    a.set({ token: "t1", club: "three-wolves", lang: "vi", theme: "dark", needsDetails: true, homeClub: "harbour-smash", calView: "list" });
+    assert.deepEqual(createStore(storage).get(), { token: "t1", club: "three-wolves", lang: "vi", theme: "dark", needsDetails: true, homeClub: "harbour-smash", calView: "list" });
     storage.set("lang", "fr");
     storage.set("theme", "neon");
     storage.set("club", "../etc");
     storage.set("homeClub", "<x>");
-    assert.deepEqual(createStore(storage).get(), { token: "t1", club: null, lang: null, theme: "system", needsDetails: true, homeClub: null });
+    storage.set("calView", "week");
+    assert.deepEqual(createStore(storage).get(), { token: "t1", club: null, lang: null, theme: "system", needsDetails: true, homeClub: null, calView: "week" });
+    // The calendar's strip was first called the month view: a choice stored then is still the strip.
+    storage.set("calView", "month");
+    assert.equal(createStore(storage).get().calView, "week");
+    storage.set("calView", "list");
+    assert.equal(createStore(storage).get().calView, "list");
   });
 
   test("signing out removes the token and the person's club, and keeps language and appearance", () => {
     const storage = memoryStorage();
     const s = createStore(storage);
-    s.set({ token: "t1", club: "three-wolves", lang: "vi", theme: "dark", needsDetails: true, homeClub: "three-wolves" });
+    s.set({ token: "t1", club: "three-wolves", lang: "vi", theme: "dark", needsDetails: true, homeClub: "three-wolves", calView: "list" });
     s.signOut();
-    assert.deepEqual(s.get(), { token: null, club: null, lang: "vi", theme: "dark", needsDetails: false, homeClub: null });
+    assert.deepEqual(s.get(), { token: null, club: null, lang: "vi", theme: "dark", needsDetails: false, homeClub: null, calView: "list" });
     assert.equal(storage.get("token"), null);
     assert.equal(storage.get("club"), null);
   });

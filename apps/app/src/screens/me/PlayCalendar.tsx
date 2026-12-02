@@ -1,153 +1,288 @@
-// The next five weeks of play days, by month, as on the website: their
-// membership days (with "Can't make it"), booked spots, and the days with
-// casual spots. Booking a spot is a card payment (Stripe), in a dialog; the
-// webhook books it once paid.
+// Home's Play calendar: the club's play days in two views, the person's
+// choice kept on this device (store.calView):
+// - Week (the default): a strip of days that scrolls sideways a week at a
+//   time, as iOS Calendar's, with a chevron each side (a week back or on,
+//   and a sign it can be swiped): the month's name over it follows the
+//   scroll, today is a filled circle, the chosen day a ring, and each play
+//   day has a dot per session in its club's colour (filled: they're going;
+//   hollow: a play day they aren't in). The chosen day's sessions are listed
+//   under it.
+// - List: the next five play days.
+// A row is a short summary (the day, its time and place, where they stand,
+// and with several clubs whose it is) that opens the day's own page
+// (/day/<date>, screens/Day.tsx); its ⋮ opens the day's actions in a sheet
+// (DayActions.tsx: Book, Can't make it or its undo, Directions, Add to
+// calendar), fetched when first opened. "Show all" opens /calendar, every
+// play day by month (screens/Calendar.tsx).
 //
-// With several clubs (Home), one calendar holds every club's days, each
-// row labelled with its club and acting on that club.
-//
-// On Home it shows the next few days (`limit`), leaving out the one the
-// status card already shows (`skip`), with "Show all (n)" in its header to
-// open out the five weeks, by month, in place.
-import { useId, useState } from "react";
-import { ClubScopeProvider, type Club } from "../../hooks.tsx";
+// With several clubs one calendar holds every club's days, each row acting
+// on its own club (calendar-data.ts).
+import { lazy, Suspense, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
+import { ClubScopeProvider, usePrefs, type Club } from "../../hooks.tsx";
 import { ScopeTag } from "../../components/ClubTag.tsx";
-import type { PlayDay } from "./data.ts";
-import { useAbsence, useQueue } from "./data.ts";
-import { limitRows } from "../../lib/home.ts";
-import { storage } from "../../app.ts";
-import { forgetDropped } from "../../lib/offline.ts";
-import { byMonth, dayLabel, dayTile, money, monthLabel, timeRange } from "../../lib/format.ts";
-import { usePlace } from "./parts.tsx";
-import { CardPayment } from "../../components/CardPayment.tsx";
-import { Dialog } from "../../components/Dialog.tsx";
-import { useBook, useRefreshSoon } from "../membership/data.ts";
 import { Icon } from "../../components/Icon.tsx";
+import { store, storage } from "../../app.ts";
+import { forgetDropped } from "../../lib/offline.ts";
+import { todayAt } from "../../lib/home.ts";
+import { dayLabel, dayTile, money, monthLabel } from "../../lib/format.ts";
+import { useAbsence, useQueue, type PlayDay } from "./data.ts";
+import { usePlace } from "./parts.tsx";
+import { chosenDay, dayActions, dayStatus, firstDayOf, firstPlayDay, going, keyMove, longDay, monthName, narrowWeekday, shortRange, stripWeeks, upcoming, weekMonth, weekOf, type DayStatus } from "./calendar.ts";
+import type { CalendarRow } from "./calendar-data.ts";
+import "../../styles/calendar.css";
 
-function DayRow({ d, casualPrice, hideVenue }: { d: PlayDay; casualPrice: number; hideVenue?: boolean }) {
-  const { t, locale, timezone, currency } = usePlace();
+export type { CalendarRow };
+
+const DayActions = lazy(() => import("./DayActions.tsx"));
+
+type T = ReturnType<typeof usePlace>["t"];
+
+/** Where the person stands on a day, in a word or two (the chip's words without the price). */
+export function statusWord(t: T, s: DayStatus, d: PlayDay): string {
+  return s === "included" ? t("cal_included")
+    : s === "booked" ? t("cal_booked")
+    : s === "absent" ? t("cal_cant_make_it")
+    : s === "open" ? t("cal_spots", { n: d.spots })
+    : s === "full" ? t("cal_full")
+    : s === "closed" ? t("cal_closed")
+    : s === "paused" ? t("cal_paused")
+    : t("cal_not_open");
+}
+
+function Scoped({ club, children }: { club: Club | null; children: ReactNode }) {
+  return club ? <ClubScopeProvider club={club}>{children}</ClubScopeProvider> : <>{children}</>;
+}
+
+/**
+ * The day's actions sheet: `open(row)` from a row's ⋮, and the sheet itself to place after the list. `onDone` hears
+ * what was done ("Thanks for letting us know…"), for the calendar to say.
+ */
+export function useDayActions(onDone: (text: string) => void) {
+  const [row, setRow] = useState<CalendarRow | null>(null);
+  const sheet = row && (
+    <Suspense fallback={null}>
+      <Scoped club={row.club}>
+        <DayActions day={row.day} casualPrice={row.casualPrice} onClose={() => setRow(null)} onDone={onDone} />
+      </Scoped>
+    </Suspense>
+  );
+  return [setRow, sheet] as const;
+}
+
+function RowBody({ r, onActions }: { r: CalendarRow; onActions: (r: CalendarRow) => void }) {
+  const { t, locale, timezone, currency, webUrl } = usePlace();
   const absence = useAbsence();
-  const book = useBook();
-  const refreshSoon = useRefreshSoon();
-  const [saved, setSaved] = useState(false);
-  const [paying, setPaying] = useState<string | null>(null);
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const d = r.day;
+  const s = dayStatus(d);
   const tile = dayTile(d.date, locale);
-  const time = timeRange(d.startTime, d.endTime, locale, timezone);
-  const yours = d.included || d.booked;
-  const title = d.included ? (d.absent ? t("cal_absent") : t("cal_included")) : d.booked ? t("cal_booked") : time || dayLabel(d.date, locale);
-  const ticked = (d.included && !d.absent) || d.booked;
-  const detail = yours ? time : d.paused ? t("cal_paused") : d.closed ? t("cal_closed") : d.spots > 0 ? t("cal_spots", { n: d.spots }) : t("cal_full");
-  const canBook = !yours && d.bookable && !d.paused && !d.closed && d.spots > 0;
-  const price = money(casualPrice, currency);
-  const start = () => {
-    setMessage(null);
-    book.mutate(d.date, { onSuccess: (r) => setPaying(r.clientSecret), onError: () => setMessage({ ok: false, text: t("cal_booking_failed") }) });
-  };
+  const time = shortRange(d.startTime, d.endTime, locale, timezone);
+  const chip = s === "open" && currency ? `${statusWord(t, s, d)} · ${money(r.casualPrice, currency)}` : statusWord(t, s, d);
+  const actions = dayActions(d, { webUrl });
   return (
-    <li className={`day${d.included && !d.absent ? " day-yours" : ""}`}>
-      <div className="day-tile" aria-hidden="true">
-        <span className="day-weekday">{tile.weekday}</span>
-        <span className="day-number">{tile.day}</span>
-      </div>
-      <div className="day-text">
-        <span className="visually-hidden">{dayLabel(d.date, locale, true)}: </span>
-        <strong className={ticked ? "icon-line" : undefined}>{ticked && <Icon name="check" size={16} />}{title}</strong>
-        <ScopeTag quiet />
-        <span className="muted small day-detail">
-          {detail}
-          {d.location && !hideVenue ? ` · ${d.location}` : ""}
+    <li className={`cal-row cal-row-${s}`}>
+      <Link
+        to="/day/$date"
+        params={{ date: d.date }}
+        search={r.club ? { club: r.club.slug } : {}}
+        className="cal-row-link"
+        onClick={() => r.club && store.set({ club: r.club.slug })}
+      >
+        <span className="cal-tile" aria-hidden="true">
+          <span className="cal-tile-weekday">{tile.weekday}</span>
+          <span className="cal-tile-day">{tile.day}</span>
         </span>
-        {saved && d.absent && !absence.waits(d.date) && <span className="small" role="status">{t("cal_absence_saved")}</span>}
-        {absence.waits(d.date) && <span className="small muted" role="status">{t("cal_queued")}</span>}
-        {message && <span className={`small${message.ok ? "" : " notice-error"}`} role={message.ok ? "status" : "alert"}>{message.text}</span>}
-      </div>
-      <div className="day-action">
-        {d.included ? (
-          <button
-            type="button"
-            className={`button button-small ${d.absent ? "button-primary" : ""}`}
-            aria-pressed={d.absent}
-            onClick={() => {
-              setSaved(!d.absent);
-              absence.change({ date: d.date, absent: !d.absent });
-            }}
-          >
-            {d.absent ? t("cal_undo_absence") : t("cal_cant_make_it")}
-          </button>
-        ) : d.booked ? null : canBook ? (
-          <button type="button" className="button button-small button-primary" disabled={book.isPending} onClick={start}>
-            {t("cal_book", { price })}
-          </button>
-        ) : !d.bookable ? (
-          <span className="muted small">{t("cal_not_open")}</span>
-        ) : null}
-      </div>
-      {paying && (
-        <Dialog label={t("cal_book_title")} onClose={() => setPaying(null)}>
-          <h2>{t("cal_book_title")}</h2>
-          <p className="muted">{t("cal_book_for", { date: dayLabel(d.date, locale, true), price })}</p>
-          <CardPayment
-            clientSecret={paying}
-            label={t("mem_pay", { amount: price })}
-            returnPath="/home"
-            onDone={() => {
-              setPaying(null);
-              setMessage({ ok: true, text: t("cal_booked_done", { date: dayLabel(d.date, locale) }) });
-              refreshSoon();
-            }}
-          />
-          <div><button type="button" className="button button-quiet" onClick={() => setPaying(null)}>{t("cancel")}</button></div>
-        </Dialog>
+        <span className="cal-row-text">
+          <span className="visually-hidden">{longDay(d.date, locale)}, </span>
+          <strong className="cal-row-time">{time || dayLabel(d.date, locale)}</strong>
+          {d.location && <span className="cal-row-where"><span className="visually-hidden">, </span>{d.location}</span>}
+          <span className="cal-row-meta">
+            <span className="visually-hidden">, </span>
+            <span className={`cal-chip cal-chip-${s}`}>{(s === "included" || s === "booked") && <Icon name="check" size={14} />}{chip}</span>
+            <ScopeTag quiet />
+          </span>
+          {absence.waits(d.date) && <span className="small muted">{t("cal_queued")}</span>}
+        </span>
+      </Link>
+      {actions.length > 0 && (
+        <button type="button" className="icon-button cal-more" aria-label={t("cal_actions", { date: dayLabel(d.date, locale) })} aria-haspopup="dialog" onClick={() => onActions(r)}>
+          <Icon name="moreVertical" size={22} />
+        </button>
       )}
     </li>
   );
 }
 
-/** One row of the calendar: a day, and with several clubs, whose it is. */
-export type CalendarRow = { club: Club | null; day: PlayDay; casualPrice: number };
-
-export function PlayCalendar({ days, casualPrice, limit, skip }: { days: PlayDay[]; casualPrice: number; limit?: number; skip?: string | null }) {
-  return <CalendarCard rows={days.map((day) => ({ club: null, day, casualPrice }))} limit={limit} skip={skip ? (r) => r.day.date === skip : undefined} />;
-}
-
-function Row({ r, hideVenue }: { r: CalendarRow; hideVenue?: boolean }) {
-  return r.club ? (
-    <ClubScopeProvider club={r.club}>
-      <DayRow d={r.day} casualPrice={r.casualPrice} hideVenue={hideVenue} />
-    </ClubScopeProvider>
-  ) : (
-    <DayRow d={r.day} casualPrice={r.casualPrice} hideVenue={hideVenue} />
+/** One play day as a short row: it opens the day's page; its ⋮ opens the day's actions. */
+export function DayRow({ r, onActions }: { r: CalendarRow; onActions: (r: CalendarRow) => void }) {
+  return (
+    <Scoped club={r.club}>
+      <RowBody r={r} onActions={onActions} />
+    </Scoped>
   );
 }
 
-const rowKey = (r: CalendarRow) => `${r.club?.slug ?? ""}:${r.day.date}`;
+export const rowKey = (r: CalendarRow) => `${r.club?.slug ?? ""}:${r.day.date}`;
 
-export function CalendarCard({ rows, sub, limit, skip }: { rows: CalendarRow[]; sub?: string; limit?: number; skip?: (row: CalendarRow) => boolean }) {
+export function DayRows({ rows, onActions }: { rows: readonly CalendarRow[]; onActions: (r: CalendarRow) => void }) {
+  return <ul className="cal-rows">{rows.map((r) => <DayRow key={rowKey(r)} r={r} onActions={onActions} />)}</ul>;
+}
+
+const smooth = (): ScrollBehavior => (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
+
+function WeekStrip({ rows, today, selected, onSelect, onActions }: { rows: CalendarRow[]; today: string; selected: string; onSelect: (day: string) => void; onActions: (r: CalendarRow) => void }) {
   const { t, locale } = usePlace();
-  const listId = useId();
-  const [expanded, setExpanded] = useState(false);
-  const { shown, more } = limitRows(rows, { limit, expanded, skip });
-  const byMonths = limit === undefined || expanded;
-  const months = byMonth(shown.map((r) => ({ ...r, date: r.day.date })));
-  // A "Can't make it" (or its undo) the club's server refused: said, not silently put back.
-  const { dropped } = useQueue();
-  // One venue for every shown day: said once under the title, not on each row.
-  const places = new Set(shown.map((r) => r.day.location ?? ""));
-  const venue = shown.length > 0 && places.size === 1 ? [...places][0] : "";
+  const byDate = useMemo(() => {
+    const m = new Map<string, CalendarRow[]>();
+    for (const r of rows) m.set(r.day.date, [...(m.get(r.day.date) ?? []), r]);
+    return m;
+  }, [rows]);
+  const last = rows.reduce<string | null>((max, r) => (!max || r.day.date > max ? r.day.date : max), null);
+  const weeks = useMemo(() => stripWeeks(today, last, firstDayOf(locale)), [today, last, locale]);
+  const strip = useRef<HTMLDivElement>(null);
+  const [shown, setShown] = useState(() => Math.max(0, weekOf(weeks, selected)));
+  const week = weeks[Math.min(shown, weeks.length - 1)];
+  const end = weeks[weeks.length - 1][6];
+
+  // Open on the chosen day's week, before the first paint (no jump).
+  useLayoutEffect(() => {
+    const el = strip.current;
+    if (el) el.scrollLeft = shown * el.clientWidth;
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A jump (a chevron, Today, a key) goes to its week at once in the header and the chevrons; the scroll that carries
+  // the strip there doesn't move them back and forth on its way (aria-live would read every month it passes). A
+  // second tap while it moves goes on from the target. A swipe, with no target, follows the strip.
+  const target = useRef<number | null>(null);
+  const go = (i: number) => {
+    const el = strip.current;
+    const w = Math.max(0, Math.min(weeks.length - 1, i));
+    target.current = w;
+    setShown(w);
+    el?.scrollTo({ left: w * el.clientWidth, behavior: smooth() });
+  };
+  const onScroll = () => {
+    const el = strip.current;
+    if (!el?.clientWidth) return;
+    const i = Math.round(el.scrollLeft / el.clientWidth);
+    if (target.current !== null) {
+      if (i === target.current && Math.abs(el.scrollLeft - i * el.clientWidth) < 2) target.current = null;
+      return;
+    }
+    if (i !== shown && i >= 0 && i < weeks.length) setShown(i);
+  };
+  // Where scrollend exists: the scroll has stopped, wherever it stopped (a finger can take over mid-jump).
+  const onScrollEnd = () => {
+    target.current = null;
+    onScroll();
+  };
+  const pick = (day: string) => {
+    onSelect(day);
+    strip.current?.querySelector<HTMLButtonElement>(`[data-date="${day}"]`)?.focus({ preventScroll: true });
+    const w = weekOf(weeks, day);
+    if (w !== shown) go(w);
+  };
+  const onKey = (e: KeyboardEvent, day: string, w: readonly string[]) => {
+    const to = keyMove(e.key, day, w);
+    if (!to) return;
+    e.preventDefault();
+    if (to >= today && to <= end) pick(to);
+  };
+
+  const chosen = byDate.get(selected) ?? [];
+  // The month's name, and its year only when it isn't this one ("December"; "January 2027"), as iOS Calendar's header.
+  const month = weekMonth(week);
+  const heading = month.slice(0, 4) === today.slice(0, 4) ? monthName(month, locale) : monthLabel(month, locale);
+  // A week back or on, beside the strip (they also say it can be swiped). At an end the chevron stays where it is,
+  // greyed and still focusable (aria-disabled), so a keyboard's focus isn't dropped when the last week comes in.
+  const step = (by: -1 | 1) => {
+    const off = by < 0 ? shown === 0 : shown >= weeks.length - 1;
+    return (
+      <button
+        type="button"
+        className={`icon-button cal-step cal-step-${by < 0 ? "prev" : "next"}`}
+        aria-label={t(by < 0 ? "cal_prev_week" : "cal_next_week")}
+        aria-disabled={off || undefined}
+        onClick={() => !off && go(shown + by)}
+      >
+        <Icon name={by < 0 ? "chevronLeft" : "chevronRight"} size={20} />
+      </button>
+    );
+  };
   return (
-    <section className="card stack" aria-labelledby="cal-title">
-      <div className="card-head">
-        <div className="card-title-line">
-          <h2 id="cal-title">{t("cal_title")}</h2>
-          {venue && <span className="muted small">{venue}</span>}
-        </div>
-        {more && (
-          <button type="button" className="button button-quiet button-small" aria-expanded={expanded} aria-controls={listId} onClick={() => setExpanded(!expanded)}>
-            {expanded ? t("home_cal_show_less") : t("home_cal_show_all", { n: rows.length })}
-          </button>
-        )}
+    <div className="cal-week-view">
+      <div className="cal-month">
+        <p className="cal-month-name" aria-live="polite">{heading}</p>
+        <button type="button" className="button button-quiet button-small cal-today" onClick={() => pick(today)}>{t("home_when_today")}</button>
       </div>
+      <div className="cal-pager">
+      {step(-1)}
+      <div className="cal-weekdays" aria-hidden="true">
+        {weeks[0].map((d) => <span key={d}>{narrowWeekday(d, locale)}</span>)}
+      </div>
+      <div className="cal-strip" ref={strip} onScroll={onScroll} onScrollEnd={onScrollEnd} role="group" aria-label={t("cal_title")}>
+        {weeks.map((w) => (
+          <div className="cal-week" key={w[0]}>
+            {w.map((day) => {
+              const list = byDate.get(day) ?? [];
+              const n = Number(day.slice(8));
+              const dots = (
+                <span className="cal-dots">
+                  {list.slice(0, 3).map((r) => (
+                    <span key={rowKey(r)} className={going(r.day) ? "cal-dot" : "cal-dot cal-dot-open"} style={r.colour ? ({ "--club": r.colour } as CSSProperties) : undefined} />
+                  ))}
+                </span>
+              );
+              if (day < today) {
+                return <span key={day} className="cal-day cal-past" aria-hidden="true"><span className="cal-num">{n}</span>{dots}</span>;
+              }
+              const label = [
+                longDay(day, locale),
+                day === today ? t("home_when_today") : "",
+                list.length === 0 ? t("cal_no_sessions") : list.length === 1 ? t("cal_sessions_one") : t("cal_sessions", { n: list.length }),
+                ...new Set(list.map((r) => statusWord(t, dayStatus(r.day), r.day))),
+              ].filter(Boolean).join(", ");
+              return (
+                <button
+                  key={day}
+                  type="button"
+                  className="cal-day"
+                  data-date={day}
+                  aria-label={label}
+                  aria-pressed={day === selected}
+                  aria-current={day === today ? "date" : undefined}
+                  tabIndex={day === selected ? 0 : -1}
+                  onClick={() => pick(day)}
+                  onKeyDown={(e) => onKey(e, day, w)}
+                >
+                  <span className="cal-num">{n}</span>
+                  {dots}
+                </button>
+              );
+            })}
+          </div>
+        ))}
+      </div>
+      {step(1)}
+      </div>
+      <p className="cal-legend" aria-hidden="true">
+        <span><span className="cal-dot" />{t("cal_legend_going")}</span>
+        <span><span className="cal-dot cal-dot-open" />{t("cal_legend_open")}</span>
+      </p>
+      <div className="cal-panel">
+        <h3 className="cal-panel-title">{longDay(selected, locale)}</h3>
+        {chosen.length > 0 ? <DayRows rows={chosen} onActions={onActions} /> : <p className="muted small cal-panel-none">{t("cal_day_none")}</p>}
+      </div>
+    </div>
+  );
+}
+
+/** A "Can't make it" (or its undo) the club's server refused: said, not silently put back. */
+export function DroppedNotices() {
+  const { t, locale } = usePlace();
+  const { dropped } = useQueue();
+  return (
+    <>
       {dropped.map((d) => (
         <div key={`${d.club}:${d.date}`} className="notice notice-error stack-tight" role="alert" data-testid="absence-dropped">
           <p>{t("cal_dropped", { date: dayLabel(d.date, locale) })}</p>
@@ -156,24 +291,68 @@ export function CalendarCard({ rows, sub, limit, skip }: { rows: CalendarRow[]; 
           </div>
         </div>
       ))}
-      {rows.length === 0 && (
+    </>
+  );
+}
+
+const LIST_SIZE = 5;
+
+export function CalendarCard({ rows, sub }: { rows: CalendarRow[]; sub?: string }) {
+  const { t, timezone } = usePlace();
+  const titleId = useId();
+  const { calView } = usePrefs();
+  // Each club's today in its own time zone; the strip starts from the earliest of them (with several clubs a day
+  // can still be ahead at one club and over at another).
+  const todayOf = (r: CalendarRow) => todayAt(r.timezone ?? timezone);
+  const today = rows.reduce((min, r) => (todayOf(r) < min ? todayOf(r) : min), todayAt(timezone));
+  const dates = rows.map((r) => r.day.date);
+  const [picked, setSelected] = useState(() => firstPlayDay(dates, today));
+  // Left open overnight: a day chosen yesterday gives way to the next play day from today.
+  const selected = chosenDay(picked, dates, today);
+  const [notice, setNotice] = useState("");
+  const [openActions, sheet] = useDayActions(setNotice);
+  const onActions = (r: CalendarRow) => {
+    setNotice("");
+    openActions(r);
+  };
+  const next = upcoming(rows, todayOf, LIST_SIZE);
+  return (
+    <section className="card stack cal-card" aria-labelledby={titleId}>
+      <div className="card-head">
+        <h2 id={titleId}>{t("cal_title")}</h2>
+        {rows.length > 0 && (
+          <div className="segmented cal-views" role="group" aria-label={t("cal_view")}>
+            {(["week", "list"] as const).map((v) => (
+              <button key={v} type="button" aria-pressed={calView === v} onClick={() => store.set({ calView: v })}>
+                {t(v === "week" ? "cal_view_week" : "cal_view_list")}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      <DroppedNotices />
+      {rows.length === 0 ? (
         <div className="stack-tight">
           <p className="muted">{t("cal_none")}</p>
           <p className="muted small">{sub ?? t("cal_sub")}</p>
         </div>
+      ) : calView === "week" ? (
+        <WeekStrip key={today} rows={rows} today={today} selected={selected} onSelect={setSelected} onActions={onActions} />
+      ) : next.length > 0 ? (
+        <DayRows rows={next} onActions={onActions} />
+      ) : (
+        <p className="muted">{t("cal_none")}</p>
       )}
-      <div id={listId} className="stack-tight">
-        {byMonths ? (
-          months.map(([month, list]) => (
-            <div key={month} className="stack-tight">
-              <h3 className="month">{monthLabel(month, locale)}</h3>
-              <ul className="days">{list.map((r) => <Row key={rowKey(r)} r={r} hideVenue={!!venue} />)}</ul>
-            </div>
-          ))
-        ) : (
-          shown.length > 0 && <ul className="days">{shown.map((r) => <Row key={rowKey(r)} r={r} hideVenue={!!venue} />)}</ul>
-        )}
-      </div>
+      <p className="small cal-notice" role="status">{notice}</p>
+      {rows.length > 0 && (
+        <div className="cal-foot">
+          <Link to="/calendar" className="button button-quiet button-small">
+            {t("home_cal_show_all", { n: rows.length })}
+            <Icon name="chevronRight" size={18} />
+          </Link>
+        </div>
+      )}
+      {sheet}
     </section>
   );
 }

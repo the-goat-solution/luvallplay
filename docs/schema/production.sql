@@ -2337,12 +2337,15 @@ CREATE TABLE social_posts (
   photo_id integer,
   state text DEFAULT 'visible'::text NOT NULL,
   created_at timestamp with time zone DEFAULT now() NOT NULL,
+  visibility text DEFAULT 'club'::text NOT NULL,
   CONSTRAINT social_posts_auto_has_key_check CHECK (((kind <> ALL (ARRAY['match'::text, 'rank_up'::text])) OR (ref_key IS NOT NULL))),
   CONSTRAINT social_posts_body_check CHECK ((char_length(body) <= 500)),
+  CONSTRAINT social_posts_everyone_kind_check CHECK (((visibility = 'club'::text) OR (kind = ANY (ARRAY['text'::text, 'photo'::text])))),
   CONSTRAINT social_posts_kind_check CHECK ((kind = ANY (ARRAY['match'::text, 'rank_up'::text, 'photo'::text, 'text'::text]))),
   CONSTRAINT social_posts_ref_key_check CHECK (((char_length(ref_key) >= 1) AND (char_length(ref_key) <= 80))),
   CONSTRAINT social_posts_state_check CHECK ((state = ANY (ARRAY['visible'::text, 'held'::text, 'hidden'::text, 'removed'::text]))),
   CONSTRAINT social_posts_text_has_body_check CHECK (((kind <> 'text'::text) OR ((body IS NOT NULL) AND (char_length(body) >= 1)))),
+  CONSTRAINT social_posts_visibility_check CHECK ((visibility = ANY (ARRAY['club'::text, 'everyone'::text]))),
   CONSTRAINT social_posts_author_id_fkey FOREIGN KEY (author_id) REFERENCES players(id) ON DELETE RESTRICT,
   CONSTRAINT social_posts_club_id_fkey FOREIGN KEY (club_id) REFERENCES tenants(id) ON DELETE RESTRICT,
   CONSTRAINT social_posts_photo_id_fkey FOREIGN KEY (photo_id) REFERENCES player_photos(id) ON DELETE RESTRICT,
@@ -2352,6 +2355,7 @@ CREATE TABLE social_posts (
   CONSTRAINT social_posts_id_not_null NOT NULL id,
   CONSTRAINT social_posts_kind_not_null NOT NULL kind,
   CONSTRAINT social_posts_state_not_null NOT NULL state,
+  CONSTRAINT social_posts_visibility_not_null NOT NULL visibility,
   CONSTRAINT social_posts_pkey PRIMARY KEY (id),
   CONSTRAINT social_posts_author_kind_ref_key UNIQUE (author_id, kind, ref_key)
 );
@@ -3005,6 +3009,22 @@ AS $function$
   WHERE cm.user_id = p_player_id AND cm.status = 'active' AND t.status = 'active'
     AND m.module_id = 'social' AND m.enabled
   ORDER BY 1
+$function$;
+CREATE OR REPLACE FUNCTION public.social_everyone_post_photo(p_post_id bigint, p_viewer_id integer)
+ RETURNS TABLE(display_url text, width integer, height integer)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  SELECT ph.display_url, ph.width, ph.height
+  FROM social_posts p
+  JOIN player_photos ph ON ph.id = p.photo_id AND ph.player_id = p.author_id AND ph.tenant_id = p.club_id
+   AND ph.purpose = 'social' AND ph.status = 'approved' AND ph.deleted_at IS NULL
+  WHERE p.id = p_post_id AND p.visibility = 'everyone' AND p.state = 'visible'
+    AND EXISTS (SELECT 1 FROM social_clubs_of(p_viewer_id))
+    AND NOT EXISTS (SELECT 1 FROM user_blocks b
+                    WHERE (b.blocker_id = p_viewer_id AND b.blocked_id = p.author_id) OR (b.blocker_id = p.author_id AND b.blocked_id = p_viewer_id))
+    AND NOT EXISTS (SELECT 1 FROM social_club_bans cb WHERE cb.club_id = p.club_id AND cb.player_id IN (p_viewer_id, p.author_id))
 $function$;
 CREATE OR REPLACE FUNCTION public.social_photo_files_known(p_urls text[])
  RETURNS SETOF text

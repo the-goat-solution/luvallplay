@@ -1,0 +1,4 @@
+{
+  "change": "2026-12-social-post-visibility",
+  "description": "Community across clubs (lane S; migration 0038_social_post_visibility): one new column, social_posts.visibility (text, NOT NULL, DEFAULT 'club': a catalog-only change, no rewrite, every existing post reads 'club'), two checks added NOT VALID then validated (social_posts_visibility_check: 'club' or 'everyone'; social_posts_everyone_kind_check: only text and photo posts may be 'everyone'), and one function, social_everyone_post_photo(post_id, viewer_id) (SECURITY DEFINER, callable by the app's role only), which gives the photo of a post shared with everyone to a person in another club. Nothing existing is altered. Additive: no row, account, email, phone, session, role or membership may change. Rehearsal on a copy, so nothing is volatile."
+}

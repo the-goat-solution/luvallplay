@@ -1,0 +1,19 @@
+{
+  "change": "2026-12-social-post-visibility (production run)",
+  "description": "Community across clubs (migration 0038_social_post_visibility, production run): one new column, social_posts.visibility (text, NOT NULL, DEFAULT 'club': a catalog-only change, no rewrite, every existing post reads 'club'), two checks added NOT VALID then validated (social_posts_visibility_check, social_posts_everyone_kind_check), and one function, social_everyone_post_photo(post_id, viewer_id) (SECURITY DEFINER, callable by the app's role only). Nothing existing is altered. Additive: no row, account, email, phone, session, role or membership may change. Live traffic keeps writing while the migration runs, so the tables below are listed as volatile.",
+  "volatile": [
+    "player_sessions",
+    "players.claimed_at",
+    "player_settings",
+    "player_events",
+    "message_threads",
+    "messages",
+    "finance_sync_state",
+    "admin_audit_log",
+    "admin_handoffs",
+    "admin_invites",
+    "auth_codes",
+    "sms_sends",
+    "usage_counters"
+  ]
+}

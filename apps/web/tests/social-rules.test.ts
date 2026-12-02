@@ -359,20 +359,37 @@ test("visibility: someone banned in the post's club sees none of that club's pos
   assert.equal(see({ bannedInPostClub: true, authorVisibility: "club" }), false);
 });
 
+test("visibility: a post shared with everyone is seen from every club, while its author is still in its club", () => {
+  const stranger = { authorVisibility: "club" as const, follows: false, sharesPostClub: false };
+  assert.equal(see({ ...stranger }), false, "a post for the club, seen from outside it");
+  assert.equal(see({ ...stranger, postVisibility: "everyone" }), true);
+  assert.equal(see({ ...stranger, postVisibility: "everyone", postClubLive: true }), true);
+  assert.equal(see({ ...stranger, postVisibility: "everyone", postClubLive: false }), false, "its author left its club, or Social is off there");
+  assert.equal(see({ ...stranger, postVisibility: "club" }), false);
+  // Left out is "club": every post before Community.
+  assert.equal(see({ ...stranger, postVisibility: undefined }), false);
+  // Every other rule still holds, both ways.
+  for (const over of [{ blockedEitherWay: true }, { authorSuspended: true }, { bannedInPostClub: true }, { postState: "held" as const }, { postState: "hidden" as const }, { postState: "removed" as const }, { authorDeleted: true }])
+    assert.equal(see({ ...stranger, postVisibility: "everyone", ...over }), false, JSON.stringify(over));
+  // The post's club sees it as before, whatever its author's club status says.
+  assert.equal(see({ ...stranger, sharesPostClub: true, postVisibility: "everyone", postClubLive: false }), true);
+});
+
 test("visibility: every combination agrees with the rules written out", () => {
   const bools = [false, true];
   let seen = 0;
   for (const postState of POST_STATES) for (const authorVisibility of SOCIAL_VISIBILITIES) for (const own of bools)
     for (const authorSuspended of bools) for (const authorDeleted of bools) for (const blockedEitherWay of bools)
-      for (const follows of bools) for (const sharesPostClub of bools) for (const bannedInPostClub of bools) {
-        const input: CanSeePostInput = { viewerId: own ? 2 : 1, authorId: 2, authorSuspended, authorDeleted, authorVisibility, postState, blockedEitherWay, follows, sharesPostClub, bannedInPostClub };
-        const expected = authorDeleted || postState === "removed" ? false
-          : own ? true
-          : postState === "visible" && !blockedEitherWay && !authorSuspended && !bannedInPostClub
-            && (sharesPostClub || (authorVisibility === "everyone" && follows));
-        assert.equal(canSeePost(input), expected, JSON.stringify(input));
-        if (expected) seen++;
-      }
+      for (const follows of bools) for (const sharesPostClub of bools) for (const bannedInPostClub of bools)
+        for (const postVisibility of [undefined, ...SOCIAL_VISIBILITIES]) for (const postClubLive of [undefined, ...bools]) {
+          const input: CanSeePostInput = { viewerId: own ? 2 : 1, authorId: 2, authorSuspended, authorDeleted, authorVisibility, postState, blockedEitherWay, follows, sharesPostClub, bannedInPostClub, postVisibility, postClubLive };
+          const expected = authorDeleted || postState === "removed" ? false
+            : own ? true
+            : postState === "visible" && !blockedEitherWay && !authorSuspended && !bannedInPostClub
+              && (sharesPostClub || (postVisibility === "everyone" && postClubLive !== false) || (authorVisibility === "everyone" && follows));
+          assert.equal(canSeePost(input), expected, JSON.stringify(input));
+          if (expected) seen++;
+        }
   assert.ok(seen > 0);
 });
 

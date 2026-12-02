@@ -17,9 +17,24 @@
 // A post the viewer can't see answers exactly like one that doesn't exist
 // (Review Focus 6): loadVisiblePost gives null and says nothing more.
 //
+// Community (migration 0038): the author picks who can see each post.
+// `club` (the default, and every post before 0038) is the post's club, as
+// before; `everyone` also reaches people in every other club with Social,
+// through the same gate (blocks both ways, suspensions, the club's bans, the
+// author's own held and hidden posts), and only while the author is still in
+// the post's club with Social on there. The post stays in its club's space:
+// its reports go to that club's moderators, its photo is checked as any
+// other, and only words and photos can be shared with everyone (automatic
+// posts stay in their club; the database's check says so too). social_posts
+// is a platform table (no row-level security, 0023), so nothing here reads
+// another club's own rows; the one exception, a post's photo, goes through
+// social_everyone_post_photo (lib/social/photos.ts postPhotoJoinSql).
+//
 // Rules for writing:
 // - the club must be one of the author's clubs with Social on, and the author
 //   not banned there (`not_member` either way);
+// - `visibility` is "club" (left out) or "everyone"; anything else is
+//   `invalid`;
 // - the text is cleaned and screened: `reject` refuses it, `hold` saves the
 //   post `held`: only its author sees it, for good. Nothing lists held posts
 //   for a moderator and nobody else can see one to report it (the app's
@@ -33,7 +48,7 @@
 //   written behind the person's lock, deleted ones included.
 //
 // Takes a small `Db`, like lib/juniors/family.ts, so tests and scripts share it.
-import { SOCIAL_LIMITS, cleanText, screenText, type PostKind, type PostState } from "@luvallplay/core/social";
+import { SOCIAL_LIMITS, cleanText, screenText, type PostKind, type PostState, type SocialVisibility } from "@luvallplay/core/social";
 import { notBlockedSql } from "../moderation/blocks.ts";
 import { registerReportTarget } from "../moderation/reports.ts";
 import { err, ok, type Result } from "../moderation/result.ts";
@@ -72,6 +87,15 @@ const MATCH_STANDS = `(p.kind <> 'match' OR EXISTS (
            AND ac.id = split_part(p.ref_key, ':', 2)::int AND ac.tenant_id = p.club_id AND ac.status = 'completed'))`;
 
 /**
+ * A post shared with everyone is seen across clubs only while its author is
+ * still in the post's club with Social on there (its switch, and this
+ * deployment's pilot list): that club's moderators answer for it. Read
+ * through social_clubs_of, which sees every club (0023).
+ */
+const EVERYONE_POST_CLUB_LIVE = (pilotParam: string) =>
+  `EXISTS (SELECT 1 FROM social_clubs_of(p.author_id) AS pc(c) WHERE pc.c = p.club_id AND (${pilotParam}::int[] IS NULL OR pc.c = ANY(${pilotParam}::int[])))`;
+
+/**
  * The condition that the viewer may see post `p`. The query must have
  *   social_posts p
  *   JOIN players a ON a.id = p.author_id AND a.deleted_at IS NULL
@@ -96,6 +120,7 @@ export function postVisibleSql(viewerParam: string, viewerClubsParam: string, pi
        AND ${notSuspendedSql("p.author_id", "social")}
        AND NOT EXISTS (SELECT 1 FROM social_club_bans cb WHERE cb.club_id = p.club_id AND cb.player_id IN (${viewerParam}, p.author_id))
        AND (p.club_id = ANY(${viewerClubsParam}::int[])
+            OR (p.visibility = 'everyone' AND ${EVERYONE_POST_CLUB_LIVE(pilotParam)})
             OR (sp.visibility = 'everyone' AND EXISTS (SELECT 1 FROM social_follows f WHERE f.follower_id = ${viewerParam} AND f.followee_id = p.author_id))))))`;
 }
 
@@ -112,6 +137,8 @@ export type VisiblePost = {
   state: Exclude<PostState, "removed">;
   body: string | null;
   photoId: number | null;
+  /** Who the author shared it with (0038). */
+  visibility: SocialVisibility;
   createdAt: string;
   /** It is the viewer's own. */
   mine: boolean;
@@ -135,7 +162,7 @@ export async function loadVisiblePost(db: Db, viewerId: number, postId: unknown,
   const clubIds = access.ok ? access.clubIds : report && access.code === "suspended" ? await socialClubIdsDespiteSuspension(db, viewerId, env) : null;
   if (!clubIds || clubIds.length === 0) return null;
   const { rows } = await db.query(
-    `SELECT p.id, p.author_id, p.club_id, p.kind, p.state, p.body, p.photo_id, p.created_at
+    `SELECT p.id, p.author_id, p.club_id, p.kind, p.state, p.body, p.photo_id, p.visibility, p.created_at
      FROM social_posts p
      JOIN players a ON a.id = p.author_id AND a.deleted_at IS NULL
      JOIN social_profiles sp ON sp.player_id = p.author_id
@@ -152,6 +179,7 @@ export async function loadVisiblePost(db: Db, viewerId: number, postId: unknown,
     state: r.state as VisiblePost["state"],
     body: r.body === null ? null : String(r.body),
     photoId: r.photo_id === null ? null : Number(r.photo_id),
+    visibility: r.visibility === "everyone" ? "everyone" : "club",
     createdAt: new Date(r.created_at as string | Date).toISOString(),
     mine: Number(r.author_id) === viewerId,
   };
@@ -162,9 +190,10 @@ export async function bannedInClub(db: Db, playerId: number, clubId: number): Pr
   return (await db.query(`SELECT 1 FROM social_club_bans WHERE club_id = $1 AND player_id = $2`, [clubId, playerId])).rows.length > 0;
 }
 
-export type CreatedPost = { id: number; kind: "text" | "photo"; state: "visible" | "held"; createdAt: string };
+export type CreatedPost = { id: number; kind: "text" | "photo"; state: "visible" | "held"; visibility: SocialVisibility; createdAt: string };
 
-export type PostInput = { clubId: number; body?: unknown; photoId?: unknown };
+/** `visibility`: "club" (left out or null) or "everyone"; anything else is refused as `invalid`. */
+export type PostInput = { clubId: number; body?: unknown; photoId?: unknown; visibility?: unknown };
 
 /**
  * Writes a post in one of the author's clubs. See the top of the file for the
@@ -177,8 +206,11 @@ export async function createPost(
   authorId: number,
   input: PostInput,
   { env = process.env }: { env?: Env } = {},
-): Promise<Result<CreatedPost, "not_allowed" | "required" | "too_long" | "not_member" | "not_joined" | "photo_not_found" | "rate_limited">> {
+): Promise<Result<CreatedPost, "invalid" | "not_allowed" | "required" | "too_long" | "not_member" | "not_joined" | "photo_not_found" | "rate_limited">> {
   if (!isAccountId(authorId)) return err("not_member");
+  const asked = input?.visibility;
+  if (asked !== undefined && asked !== null && asked !== "club" && asked !== "everyone") return err("invalid");
+  const visibility: SocialVisibility = asked === "everyone" ? "everyone" : "club";
   const access = await socialAccess(db, authorId, env);
   if (!access.ok) return err("not_member");
   if (!access.profile) return err("not_joined");
@@ -209,10 +241,10 @@ export async function createPost(
       if (Number(today.rows[0]?.n ?? 0) >= POSTS_PER_DAY) return err("rate_limited");
       const kind = photoId === null ? "text" : "photo";
       const { rows } = await tx.query(
-        `INSERT INTO social_posts (author_id, club_id, kind, body, photo_id, state) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, created_at`,
-        [authorId, clubId, kind, body, photoId, held ? "held" : "visible"],
+        `INSERT INTO social_posts (author_id, club_id, kind, body, photo_id, state, visibility) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id, created_at`,
+        [authorId, clubId, kind, body, photoId, held ? "held" : "visible", visibility],
       );
-      return ok({ id: Number(rows[0].id), kind, state: held ? "held" : "visible", createdAt: new Date(rows[0].created_at as string | Date).toISOString() } as CreatedPost);
+      return ok({ id: Number(rows[0].id), kind, state: held ? "held" : "visible", visibility, createdAt: new Date(rows[0].created_at as string | Date).toISOString() } as CreatedPost);
     });
   } catch (e) {
     // Another post took the photo between the look and the insert.
@@ -261,6 +293,16 @@ registerReportTarget("post", async (db, reporterId, id) => {
   if (!found) return null;
   const post = await loadVisiblePost(db, reporterId, id, { report: { about: Number(found.author_id) } });
   if (!post) return null;
-  const photo = post.photoId === null ? null : (await db.query(`SELECT display_url FROM player_photos WHERE id = $1`, [post.photoId])).rows[0];
+  // A post shared with everyone from another club: its photo is that club's row (out of this connection's
+  // sight under TENANT_SCOPE=enforce), read through the one function that may (0038).
+  const photo =
+    post.photoId === null
+      ? null
+      : (
+          await db.query(
+            `(SELECT display_url FROM player_photos WHERE id = $1) UNION ALL (SELECT display_url FROM social_everyone_post_photo($2, $3) WHERE $4) LIMIT 1`,
+            [post.photoId, post.id, reporterId, post.visibility === "everyone"],
+          )
+        ).rows[0];
   return { targetId: post.id, authorId: post.authorId, clubId: post.clubId, content: { body: post.body, photoUrl: photo ? String(photo.display_url) : null } };
 });

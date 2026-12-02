@@ -198,9 +198,20 @@ export async function runCutover(deps: RunDeps): Promise<RunResult> {
     const send = deps.env.CUTOVER_EMAILS?.trim().toLowerCase() === "send";
 
     if (decision.advanceTo !== null) {
+      next.stage = decision.advanceTo;
+      next.reached[`${decision.advanceTo}`] = today;
+    }
+    if (decision.announce) next.pagesMove = { date: decision.announce.date, announcedOn: today };
+    // The decision is stored before anything is done about it (the lease is kept): a run that
+    // dies after this (a timeout mid-batch) never moves a stage again today, and never names
+    // members another day than the one they were told.
+    if (decision.advanceTo !== null || decision.announce) {
+      await saveCutoverState(db, clubSlug, next, state.lastRun, { keepLease: true });
+      forgetStoredCutoverStage();
+    }
+
+    if (decision.advanceTo !== null) {
       const to = decision.advanceTo;
-      next.stage = to;
-      next.reached[`${to}`] = today;
       await audit(db, clubSlug, "cutover.stage", `stage ${to}`, { from: state.stage, to, day: today, share: decision.share });
       log(`stage ${state.stage} → ${to} (${STAGE_NAMES[to]})`);
       await deps
@@ -214,7 +225,6 @@ export async function runCutover(deps: RunDeps): Promise<RunResult> {
     }
 
     if (decision.announce) {
-      next.pagesMove = { date: decision.announce.date, announcedOn: today };
       await audit(db, clubSlug, "cutover.pages_move_announced", decision.announce.date, { day: today, share: decision.share });
       log(`members told: My profile opens the app from ${decision.announce.date}`);
       await deps
@@ -239,8 +249,8 @@ export async function runCutover(deps: RunDeps): Promise<RunResult> {
           log(`dry run: would send "${kind}" to member #${r.id} (${r.lang})`);
           continue;
         }
-        if (!(await claimEmail(db, r.id, detail))) continue;
         try {
+          if (!(await claimEmail(db, r.id, detail))) continue;
           await deps.sendMember(r, kind, date);
           emails[kind].sent++;
         } catch (err) {

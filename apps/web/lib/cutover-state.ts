@@ -49,11 +49,15 @@ export async function takeCutoverLease(db: Db, clubSlug: string, now: Date): Pro
   return (res.rowCount ?? 0) > 0;
 }
 
-/** Writes the state and gives the lease back. */
-export async function saveCutoverState(db: Db, clubSlug: string, state: CutoverState, lastRun: unknown): Promise<void> {
+/**
+ * Writes the state and gives the lease back; with `keepLease` the run keeps
+ * it (the run writes its decision before acting on it, then again at the end).
+ */
+export async function saveCutoverState(db: Db, clubSlug: string, state: CutoverState, lastRun: unknown, opts: { keepLease?: boolean } = {}): Promise<void> {
   const value = { stage: state.stage, reached: state.reached, pagesMove: state.pagesMove, lastRun };
+  const set = opts.keepLease ? `$3::jsonb || jsonb_build_object('lease', value->'lease')` : `$3::jsonb`;
   await db.query(
-    `UPDATE club_settings SET value = $3::jsonb, updated_at = NOW() WHERE key = $1 AND tenant_id = ${club(2)};`,
+    `UPDATE club_settings SET value = ${set}, updated_at = NOW() WHERE key = $1 AND tenant_id = ${club(2)};`,
     [CUTOVER_SETTING, clubSlug, JSON.stringify(value)],
   );
 }

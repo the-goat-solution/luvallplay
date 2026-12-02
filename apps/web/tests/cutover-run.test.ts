@@ -53,8 +53,8 @@ describe("the cutover job, against Postgres", { skip: !BASE_URL && !REQUIRE_DB ?
     if (opts.emailOff) await c.query(`INSERT INTO notify_channels (player_id, email, inapp) VALUES ($1, false, true)`, [id]);
     return id;
   }
-  const seenIn = (id: number, detail: string, daysAgo = 1) =>
-    c.query(`INSERT INTO player_events (player_id, event, detail, created_at) VALUES ($1, 'surface_seen', $2, now() - $3 * interval '1 day')`, [id, detail, daysAgo]);
+  const seenIn = (id: number, detail: string, daysAgo = 1, from: Date = new Date()) =>
+    c.query(`INSERT INTO player_events (player_id, event, detail, created_at) VALUES ($1, 'surface_seen', $2, $4::timestamptz - $3 * interval '1 day')`, [id, detail, daysAgo, from.toISOString()]);
 
   type Sent = { to: string; kind: string; date: string | null };
   function deps(over: Partial<import("../lib/cutover-run.ts").RunDeps> = {}, sent: Sent[] = [], admin: string[] = []): import("../lib/cutover-run.ts").RunDeps {
@@ -258,6 +258,54 @@ describe("the cutover job, against Postgres", { skip: !BASE_URL && !REQUIRE_DB ?
     assert.ok(r.ran && r.advancedTo === null);
     assert.match(r.waiting.join(" "), /store links/);
     assert.equal((await state.readCutoverState(c, "three-wolves")).stage, 0);
+  });
+
+  // A run that dies after sending (a timeout): its last write never happens.
+  const dyingAtTheEnd = () => ({
+    query: (text: string, params?: unknown[]) =>
+      /UPDATE club_settings SET value = \$3::jsonb, updated_at/.test(text) ? Promise.reject(new Error("timed out")) : c.query(text, params as unknown[]),
+  });
+  const LATER_SAME_DAY = new Date(THU_17_DEC.getTime() + 11 * 60_000);
+
+  test("a run that dies after sending: the stage it moved is kept, and the next run moves nothing and emails nobody twice", async () => {
+    await c.query(`DELETE FROM club_members`);
+    for (let i = 0; i < 3; i++) await member();
+    const sent: Sent[] = [];
+    const admin: string[] = [];
+    await assert.rejects(run.runCutover(deps({ db: dyingAtTheEnd() }, sent, admin)), /timed out/);
+    assert.equal(sent.length, 3);
+    assert.equal((await state.readCutoverState(c, "three-wolves")).stage, 1, "the decision was stored before acting on it");
+    const again: Sent[] = [];
+    const r = await run.runCutover(deps({ now: LATER_SAME_DAY }, again, admin));
+    assert.ok(r.ran);
+    assert.equal(r.advancedTo, null);
+    assert.equal(again.length, 0);
+    assert.equal(admin.length, 1, "the admins were told once");
+    assert.equal((await c.query(`SELECT count(*)::int AS n FROM admin_audit_log WHERE action = 'cutover.stage'`)).rows[0].n, 1);
+  });
+
+  test("a run that dies after telling some members the day: the rest are told the same day, never a later one", async () => {
+    await c.query(`DELETE FROM club_members`);
+    // 10 of 13 recently active members use the app (77%); the 3 others are still to be told.
+    const SAT_2_JAN = new Date("2027-01-01T19:45:00Z");
+    for (let i = 0; i < 10; i++) await seenIn(await member(), "app_ios", 1, SAT_2_JAN);
+    const web = [await member(), await member(), await member()];
+    for (const id of web) {
+      await seenIn(id, "web_profile", 1, SAT_2_JAN);
+      await c.query(`INSERT INTO player_events (player_id, event, detail) VALUES ($1, 'cutover_email', 'three-wolves:invite')`, [id]);
+    }
+    await state.takeCutoverLease(c, "three-wolves", THU_17_DEC);
+    await state.saveCutoverState(c, "three-wolves", { stage: 1, reached: { "1": "2026-12-17" }, pagesMove: null }, null);
+    const sent: Sent[] = [];
+    await assert.rejects(run.runCutover(deps({ db: dyingAtTheEnd(), now: SAT_2_JAN, batch: 2 }, sent)), /timed out/);
+    assert.deepEqual(sent.map((s) => [s.kind, s.date]), [["pages_move", "2027-01-05"], ["pages_move", "2027-01-05"]]);
+    // Two days later the day it would pick is Thu 7 Jan; the member still to be told gets Tue 5 Jan, as the others did.
+    const MON_4_JAN = new Date("2027-01-03T19:45:00Z");
+    const rest: Sent[] = [];
+    const r = await run.runCutover(deps({ now: MON_4_JAN, batch: 2 }, rest));
+    assert.ok(r.ran);
+    assert.deepEqual(rest.map((s) => [s.kind, s.date]), [["pages_move", "2027-01-05"]]);
+    assert.deepEqual((await state.readCutoverState(c, "three-wolves")).pagesMove, { date: "2027-01-05", announcedOn: "2027-01-02" });
   });
 
   test("one run at a time: a second run while the first holds the lease does nothing", async () => {

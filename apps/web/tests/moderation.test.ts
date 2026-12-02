@@ -39,7 +39,9 @@ test("a public id is 12 letters and digits, random each time", () => {
 });
 
 test("the SQL fragments take a parameter and a column, and nothing else", () => {
-  assert.match(notBlockedSql("$1", "p.author_id"), /^NOT EXISTS \(SELECT 1 FROM user_blocks /);
+  assert.match(notBlockedSql("$1", "p.author_id"), /^\(NOT EXISTS \(SELECT 1 FROM user_blocks /);
+  // A block made from a player's card in a club (player_blocks) is part of the same gate, both ways.
+  assert.match(notBlockedSql("$1", "p.author_id"), /AND NOT EXISTS \(SELECT 1 FROM player_blocks cb WHERE \(cb\.blocker_id = \$1 AND cb\.blocked_id = p\.author_id\) OR \(cb\.blocker_id = p\.author_id AND cb\.blocked_id = \$1\)\)\)$/);
   assert.match(notSuspendedSql("p.author_id", "social"), /player_suspensions/);
   for (const [param, column] of [["1", "p.author_id"], ["$1; DROP TABLE players", "p.author_id"], ["$1", "p.author_id OR true"], ["$1", "author_id)--"], ["$1", ""], ["", "author_id"], ["$1", "a.b.c"]]) {
     assert.throws(() => notBlockedSql(param, column), /not a parameter|not a column/, `${param} / ${column}`);

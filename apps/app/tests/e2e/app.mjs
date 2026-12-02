@@ -6216,6 +6216,8 @@ describe("APP · one club, the production switch", () => {
       assert.deepEqual(problems.filter((p) => !/Failed to load resource/i.test(p) && !/^Loading the (font|image) 'http:\/\/localhost:310[12]\/[^']+' violates the following Content Security Policy/.test(p)), []);
     } finally {
       for (const s of servers) s.stop();
+      // The Arena poll can still be on its way through the forwarding stub: let it go quietly.
+      await mia.context.unrouteAll({ behavior: "ignoreErrors" });
       await mia.context.close();
       await db.query(`DELETE FROM social_posts WHERE body = $1`, [words]);
       const gone = (await db.query(`SELECT id FROM market_listings WHERE title = $1`, [title])).rows.map((r) => r.id);
@@ -6302,6 +6304,8 @@ describe("APP · achievements", () => {
       await earned.waitFor({ state: "detached" });
       assert.deepEqual(problems, []);
     } finally {
+      // The Arena poll can still be on its way through a stub: let it go quietly.
+      await context.unrouteAll({ behavior: "ignoreErrors" });
       await context.close();
     }
   });
@@ -6374,6 +6378,8 @@ describe("APP · achievements", () => {
     } finally {
       await db.query(`DELETE FROM social_posts WHERE body = $1`, [caption]);
       if (registered) await db.query(`DELETE FROM player_photos WHERE id = $1`, [registered]);
+      // The Arena poll can still be on its way through a stub: let it go quietly.
+      await context.unrouteAll({ behavior: "ignoreErrors" });
       await context.close();
     }
   });
@@ -6417,6 +6423,8 @@ describe("APP · achievements", () => {
       assert.deepEqual(problems, []);
     } finally {
       await db.query(`UPDATE tenant_modules SET enabled = TRUE WHERE tenant_id = 1 AND module_id = 'social'`);
+      // The Arena poll can still be on its way through a stub: let it go quietly.
+      await context.unrouteAll({ behavior: "ignoreErrors" });
       await context.close();
     }
   });
@@ -6458,6 +6466,8 @@ describe("APP · achievements", () => {
           await writeFile(`${SHOTS}/achievement-card.jpg`, await (await import("node:fs/promises")).readFile(await download.path()));
         }
       } finally {
+        // The Arena poll can still be on its way through a stub: let it go quietly.
+        await context.unrouteAll({ behavior: "ignoreErrors" });
         await context.close();
       }
     }

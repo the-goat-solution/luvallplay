@@ -2098,7 +2098,7 @@ describe("APP · Home's two areas (docs/design/home-makeover.md)", () => {
       assert.equal(await page.locator(".home-area-across").count(), 0);
 
       // /shop sells as before: a cash reservation, then cancelled.
-      await area.getByRole("region", { name: "Club shop" }).getByRole("link", { name: "See all" }).click();
+      await area.getByRole("region", { name: "Club shop" }).getByRole("link", { name: "Show all" }).click();
       await page.waitForURL(`${APP}/shop`);
       await page.waitForSelector(SHOP_READY);
       const tee = page.locator("article.product", { hasText: "E2E Tee" });
@@ -5969,6 +5969,13 @@ describe("APP · the Marketplace", () => {
       const card = across.getByTestId("market-preview");
       await card.getByRole("heading", { name: "From players" }).waitFor();
       assert.equal(await page.evaluate(() => [...document.querySelectorAll(".home-area")].map((a) => a.classList.contains("home-area-across")).join()), "false,true", "after the club area");
+      // A page that needs a member, opened before joining: Join, keeping the page asked for (it once kept /market/join itself).
+      await page.goto(`${APP}/market/mine`);
+      await page.getByRole("heading", { name: "Join the Marketplace" }).waitFor();
+      await page.waitForTimeout(300);
+      assert.equal(page.url(), `${APP}/market/join?next=%2Fmarket%2Fmine`);
+      await page.goto(`${APP}/home`);
+      await page.waitForSelector(ME_READY);
       await card.getByRole("link", { name: "Join the Marketplace" }).click();
       await page.waitForURL(`${APP}/market/join`);
       await page.getByRole("heading", { name: "Join the Marketplace" }).waitFor();
@@ -6112,7 +6119,7 @@ describe("APP · the Marketplace", () => {
       // Filters: a category with nothing in it says so, naming it, and offers one button; the address keeps them.
       await page.getByRole("group", { name: "Category" }).getByRole("button", { name: "Bags" }).click();
       await page.getByTestId("market-empty").getByRole("heading", { name: "Nothing listed in Bags near you yet" }).waitFor();
-      await page.getByTestId("market-empty").getByRole("link", { name: "List something" }).waitFor();
+      await page.getByTestId("market-empty").getByRole("link", { name: "Sell something" }).waitFor();
       assert.match(page.url(), /category=bags/);
       await page.getByRole("group", { name: "Category" }).getByRole("button", { name: "Racquets" }).click();
       await tile(racquet).waitFor();

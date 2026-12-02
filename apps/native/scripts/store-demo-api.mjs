@@ -221,6 +221,9 @@ export function demoApi({ now, lang, apiBase }) {
       challenge(33, "open", midPair, null, { offer: { giantKiller: true, newRival: false, crown: false }, h2h: { won: 1, lost: 2 } }),
     ],
     mine: [challenge(34, "open", myPair, null, { mySide: "posting", note: vi ? "Tối thứ Tư, ai nhận?" : "Wednesday night, who is in?" })],
+    myFeed: [
+      { kind: "result", id: 41, at: ago(2), winners: myPair, losers: newPair, scoreW: 21, scoreL: 15, retired: false, stickers: [], hasStats: true },
+    ],
     feed: [
       { kind: "result", id: 41, at: ago(2), winners: myPair, losers: newPair, scoreW: 21, scoreL: 15, retired: false, stickers: [], hasStats: true },
       { kind: "rankup", at: ago(6), player: hana, rank: 4 },

@@ -8,7 +8,7 @@ import { LADDER, rankName } from "@luvallplay/core/ranks";
 import { useCurrentClub, useLang } from "../../hooks.tsx";
 import { ARENA_COPY } from "./copy.ts";
 
-export type ArenaKey = keyof typeof arena.en;
+export type ArenaKey = keyof typeof arena.en | keyof typeof ARENA_COPY.en;
 export type ArenaT = (key: ArenaKey, vars?: Vars) => string;
 
 export function useArenaT() {
@@ -19,7 +19,7 @@ export function useArenaT() {
   const t: ArenaT = useCallback(
     (key, vars) => {
       setTerms(terms ?? { pointsName: "", visionName: "" });
-      const d = { ...(arena[lang] as Record<string, string>), ...ARENA_COPY[lang] };
+      const d = { ...(arena[lang] as Record<string, string>), ...(ARENA_COPY[lang] as Record<string, string>) };
       if (key === "eyebrow") return d.seg_challenges;
       if (key === "invite_text") return [d.team_title, clubName].filter(Boolean).join(" · ");
       return format(d[key] ?? (arena.en as Record<string, string>)[key] ?? key, vars, lang);

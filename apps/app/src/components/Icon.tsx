@@ -21,6 +21,10 @@ const ICONS = {
   chevronLeft: ["m15 6-6 6 6 6"],
   chevronRight: ["m9 6 6 6-6 6"],
   check: ["M5 12.5 9.5 17 19 7.5"],
+  // A photo to open full screen, and the zoom controls of the photo viewer (screens/shop/PhotoViewer.tsx).
+  expand: ["M14 4h6v6", "M10 20H4v-6", "M20 4l-6.5 6.5", "M4 20l6.5-6.5"],
+  zoomIn: ["c 11 11 6.5", "m20 20-4.5-4.5", "M11 8.5v5", "M8.5 11h5"],
+  zoomOut: ["c 11 11 6.5", "m20 20-4.5-4.5", "M8.5 11h5"],
   arrowRight: ["M5 12h14", "m13 6 6 6-6 6"],
   external: ["M14 4h6v6", "M20 4l-9 9", "M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"],
   crown: ["M3.5 8.5 8 12.5l4-7 4 7 4.5-4-2 9.5h-13Z", "M6 21h12"],

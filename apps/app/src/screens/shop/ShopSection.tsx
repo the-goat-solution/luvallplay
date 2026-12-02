@@ -2,7 +2,7 @@
 // card (Stripe, the item held 15 minutes meanwhile) or reserve and pay cash
 // at your next play day; your orders below. It is the /shop page (opened from
 // Home's ShopStrip, at the end of this file).
-import { useId, useMemo, useState } from "react";
+import { lazy, Suspense, useId, useMemo, useState } from "react";
 import { ScopeTag } from "../../components/ClubTag.tsx";
 import { useCurrentClub, useLang, useT } from "../../hooks.tsx";
 import { dayLabel, localeOf, money } from "../../lib/format.ts";
@@ -11,7 +11,10 @@ import { Dialog } from "../../components/Dialog.tsx";
 import { useShop, useShopActions, type Order, type Product } from "./data.ts";
 import { LoadError } from "../../components/LoadError.tsx";
 import { InfoTip } from "../../components/InfoTip.tsx";
-import { PhotoViewer } from "./PhotoViewer.tsx";
+import { ProductPhotos } from "./ProductPhotos.tsx";
+
+// The full-screen photo viewer (pinch, double-tap, swipe) loads when a photo is opened.
+const PhotoViewer = lazy(() => import("./PhotoViewer.tsx").then((m) => ({ default: m.PhotoViewer })));
 
 const SIZE_ORDER = ["XS", "S", "M", "L", "XL", "2XL", "3XL"];
 
@@ -67,15 +70,7 @@ function ProductCard({ p, cash }: { p: Product; cash: boolean }) {
 
   return (
     <article className="card stack product" aria-labelledby={`product-${p.id}`}>
-      {p.images.length > 0 && (
-        <div className="product-photos">
-          {p.images.map((u, i) => (
-            <button key={u} type="button" className="product-photo" onClick={() => setViewing(i)} aria-label={t("shop_view_photo", { n: i + 1 })}>
-              <img src={src(u)} alt={photoAlt(i)} loading={i === 0 ? "eager" : "lazy"} decoding="async" />
-            </button>
-          ))}
-        </div>
-      )}
+      {p.images.length > 0 && <ProductPhotos images={p.images.map(src)} alt={photoAlt} label={(i) => t("shop_view_photo", { n: i + 1 })} missing={t("shop_photo_failed")} onOpen={setViewing} />}
       <div className="card-head">
         <div className="card-title-line">
           <h3 id={`product-${p.id}`}>{name}</h3>
@@ -118,7 +113,11 @@ function ProductCard({ p, cash }: { p: Product; cash: boolean }) {
           </button>
         )}
       </div>
-      {viewing !== null && <PhotoViewer images={p.images.map(src)} start={viewing} alt={photoAlt} onClose={() => setViewing(null)} t={t} />}
+      {viewing !== null && (
+        <Suspense fallback={null}>
+          <PhotoViewer images={p.images.map(src)} start={viewing} alt={photoAlt} onClose={() => setViewing(null)} t={t} />
+        </Suspense>
+      )}
       {sizeGuide && (
         <Dialog label={t("shop_size_guide")} onClose={() => setSizeGuide(false)}>
           <h2>{t("shop_size_guide")}{p.hasFit ? ` · ${t(fit === "women" ? "shop_women" : "shop_men")}` : ""}</h2>

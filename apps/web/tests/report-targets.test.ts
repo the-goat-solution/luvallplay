@@ -574,6 +574,11 @@ describe("reports and blocks outside Social", { skip: !BASE_URL && !REQUIRE_DB ?
           await admin.query(`INSERT INTO player_blocks (tenant_id, blocker_id, blocked_id) VALUES (1, $1, 16), (1, $1, 17), (1, $1, 21)`, [MIA]);
           const names = new Map((await listClubBlocks(db, { clubId: 1, playerId: MIA })).map((b) => [b.playerId, b.name]));
           assert.deepEqual([names.get(16), names.get(17), names.get(21), names.get(SIONE)], [null, null, null, "Sione G."]);
+          // Mia's own game, older than the feed, is in her "Mine" list (the Arena's myFeed): its players are on her board by name.
+          assert.deepEqual(await block(14), NOT_FOUND, "before: hides from the leaderboard, nothing on the board");
+          const mineOld = await pair(MIA, 12);
+          await challenge("completed", mineOld, [MIA, 12], await pair(14, 15), [14, 15], 70);
+          assert.deepEqual(await block(14), { ok: true, value: null }, "after: an opponent in one of Mia's own recent games");
         } finally {
           await admin.query(`DELETE FROM arena_challenges WHERE id = ANY($1::int[])`, [added.challenges]);
           await admin.query(`DELETE FROM arena_pairs WHERE id = ANY($1::int[])`, [added.pairs]);

@@ -137,6 +137,22 @@ async function signedIn(email, options = {}) {
   return { context, token };
 }
 
+/** With E2E_SHOTS: the page as it is now, 393×852, in light and in dark (name-light.png, name-dark.png). */
+async function shots(page, name, target = page, size = { width: 393, height: 852 }) {
+  const dir = process.env.E2E_SHOTS;
+  if (!dir) return;
+  mkdirSync(dir, { recursive: true });
+  const was = page.viewportSize();
+  await page.setViewportSize(size);
+  for (const scheme of ["light", "dark"]) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.waitForTimeout(250);
+    await target.screenshot({ path: `${dir}/${name}-${scheme}.png` });
+  }
+  await page.emulateMedia({ colorScheme: null });
+  if (was) await page.setViewportSize(was);
+}
+
 const look = (page) =>
   page.evaluate(() => ({
     primary: getComputedStyle(document.documentElement).getPropertyValue("--primary").trim().toLowerCase(),
@@ -1750,6 +1766,95 @@ describe("APP · the Arena", () => {
       assert.deepEqual(problems.filter((p) => !/Failed to load resource/i.test(p)), []);
     } finally {
       for (const who of [mia.token, cora]) await act(who, { action: "pair_leave" }).catch(() => {});
+      await mia.context.close();
+    }
+  });
+
+  test("APP80 · the Arena's \"Just happened\": All or Mine (only the games you played in, with Won or Lost, and your own rank-ups), kept on the device; someone with no games gets a line and a way to the open challenges", async () => {
+    const mia = await signedIn(PEOPLE.member.email);
+    const pete = await sessionToken(PEOPLE.player.email);
+    const cora = await sessionToken(PEOPLE.coach.email);
+    const adam = await sessionToken(PEOPLE.admin.email);
+    const olivia = await sessionToken(PEOPLE.owner.email);
+    const otto = await sessionToken(PEOPLE.owner2.email);
+    const hana = await signedIn(PEOPLE.hidden.email);
+    const everyone = [mia.token, pete, cora, adam, olivia, otto];
+    const play = async ([a1, a2], [b1, b2], id0) => {
+      await pairUp(a1, a2);
+      await pairUp(b1, b2);
+      const id = (await act(a1, { action: "post", days: 3, note: "" })).state.mine.find((c) => c.status === "open").id;
+      await act(b1, { action: "accept", id });
+      await act(a1, { action: "checkin_now", id });
+      await db.query(`UPDATE arena_challenges SET checked_in_at = NOW() - INTERVAL '40 minutes' WHERE id = $1`, [id]);
+      await act(a1, { action: "score", id, posting: 21, accepting: 12 });
+      await act(b1, { action: "confirm", id });
+      for (const who of [a1, a2, b1, b2]) {
+        await act(who, { action: "after", id, keep: false, again: false }).catch(() => {});
+        await act(who, { action: "rank_seen" }).catch(() => {});
+      }
+      return id;
+    };
+    const page = await mia.context.newPage();
+    const problems = watch(page);
+    try {
+      // Mia and Pete beat Cora and Adam; then Cora and Adam, split from Mia's game, lose to the owners: Mia isn't in the second.
+      await play([mia.token, pete], [cora, adam]);
+      await play([olivia, otto], [cora, adam]);
+      // Earlier journeys left games too: the counts are the board's own, and Mia's list is the shorter one.
+      const board = await (await fetch(`${api}/clubs/three-wolves/arena`, { headers: { Authorization: `Bearer ${mia.token}` } })).json();
+      const allCount = board.feed.filter((f) => f.kind === "result").length;
+      const mineCount = board.myFeed.filter((f) => f.kind === "result").length;
+      assert.ok(mineCount >= 1 && mineCount < allCount, `${mineCount} of ${allCount}`);
+
+      await page.goto(`${APP}/arena`);
+      await page.waitForSelector(ARENA_READY);
+      const feed = page.locator(".feed-card");
+      const filter = feed.getByRole("group", { name: "Show" });
+      const results = feed.locator(".feed-row:not(.feed-rankup)");
+      assert.equal(await filter.getByRole("button", { name: "All" }).getAttribute("aria-pressed"), "true");
+      assert.equal(await results.count(), allCount);
+      // Mine: the one game Mia played, marked Won, none of the owners' game.
+      await filter.getByRole("button", { name: "Mine" }).click();
+      assert.equal(await filter.getByRole("button", { name: "Mine" }).getAttribute("aria-pressed"), "true");
+      assert.equal(await results.count(), mineCount);
+      assert.match(await results.first().textContent(), /Mia.*beat.*21–12.*Won/);
+      await feed.scrollIntoViewIfNeeded();
+      await shots(page, "arena-mine");
+      await shots(page, "arena-mine-320", page, { width: 320, height: 640 });
+      assert.doesNotMatch(await feed.textContent(), /Olivia/);
+      // Kept on this device.
+      await page.reload();
+      await page.waitForSelector(ARENA_READY);
+      assert.equal(await filter.getByRole("button", { name: "Mine" }).getAttribute("aria-pressed"), "true");
+      assert.equal(await results.count(), mineCount);
+      await filter.getByRole("button", { name: "All" }).click();
+      assert.equal(await results.count(), allCount);
+      await page.reload();
+      await page.waitForSelector(ARENA_READY);
+      assert.equal(await filter.getByRole("button", { name: "All" }).getAttribute("aria-pressed"), "true");
+
+      // Someone who hasn't played: a line, and a button to the open challenges.
+      const hp = await hana.context.newPage();
+      await hp.goto(`${APP}/arena`);
+      await hp.waitForSelector(ARENA_READY);
+      const hFeed = hp.locator(".feed-card");
+      assert.equal(await hFeed.locator(".feed-row:not(.feed-rankup)").count(), allCount);
+      await hFeed.getByRole("button", { name: "Mine" }).click();
+      await hFeed.getByText("You haven't played an Arena match yet").waitFor();
+      await hFeed.scrollIntoViewIfNeeded();
+      await shots(hp, "arena-mine-empty");
+      assert.equal(await hFeed.locator(".feed-row").count(), 0);
+      await hFeed.getByRole("button", { name: "See open challenges" }).click();
+      assert.equal(await hp.evaluate(() => document.activeElement?.id), "open-title");
+      // In Vietnamese.
+      await hp.evaluate(() => localStorage.setItem("lp.lang", "vi"));
+      await hp.reload();
+      await hp.waitForSelector(ARENA_READY);
+      await hp.locator(".feed-card").getByText("Bạn chưa chơi trận Đấu Trường nào").waitFor();
+      assert.deepEqual(problems.filter((p) => !/Failed to load resource/i.test(p)), []);
+    } finally {
+      for (const who of everyone) await act(who, { action: "pair_leave" }).catch(() => {});
+      await hana.context.close();
       await mia.context.close();
     }
   });
@@ -4349,6 +4454,125 @@ describe("APP · the cutover's fixes", () => {
       await tee.getByRole("button", { name: "Size guide" }).click();
       await page.getByRole("dialog", { name: "Size guide" }).getByText("Size guide coming soon").waitFor();
       assert.deepEqual(problems, []);
+    } finally {
+      await context.close();
+      await shop.undo();
+    }
+  });
+
+  test("APP79 · the shop's photos: the window takes each photo's own shape (never over 70% of the screen); a tap opens it full screen, where double-tap, the zoom button and + / - zoom, a pull down closes, and the viewer loads only then", async () => {
+    const shop = await seedShop(db);
+    await db.query(`UPDATE shop_products SET images = $2 WHERE id = $1`, [shop.product, JSON.stringify(["https://img.example/wide.svg", "https://img.example/tall.svg", "https://img.example/missing.svg"])]);
+    const { context } = await signedIn(PEOPLE.player.email);
+    const svg = (w, h, fill) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect width="${w}" height="${h}" fill="${fill}"/></svg>`;
+    await context.route("https://img.example/**", (route) =>
+      route.request().url().endsWith("missing.svg") ? route.fulfill({ status: 404, body: "" }) : route.fulfill({ status: 200, contentType: "image/svg+xml", headers: { "access-control-allow-origin": "*" }, body: route.request().url().endsWith("wide.svg") ? svg(400, 200, "#2a7") : svg(200, 800, "#a72") }),
+    );
+    const page = await context.newPage();
+    const problems = watch(page);
+    const requested = [];
+    page.on("request", (r) => requested.push(r.url()));
+    try {
+      await page.goto(`${APP}/shop`);
+      await page.waitForSelector(SHOP_READY);
+      const tee = page.locator("article.product", { hasText: "E2E Tee" });
+      const strip = tee.locator(".product-photos");
+      await strip.waitFor();
+      // The first photo is twice as wide as it is tall: so is its window (not a square with the sides cut off).
+      await page.waitForFunction(() => {
+        const el = document.querySelector(".product-photos");
+        return el && Math.abs(el.getBoundingClientRect().width / el.getBoundingClientRect().height - 2) < 0.05;
+      });
+      assert.equal(await tee.locator(".product-photo img").first().evaluate((i) => getComputedStyle(i).objectFit), "contain");
+      assert.equal(await tee.locator(".photo-count").textContent(), "1 / 3");
+      await tee.scrollIntoViewIfNeeded();
+      await shots(page, "shop-photo-wide");
+      await shots(page, "shop-photo-wide-320", page, { width: 320, height: 640 });
+      await shots(page, "shop-photo-wide-ipad", page, { width: 820, height: 1000 });
+      // The window keeps the first photo's shape for the whole carousel: a tall second photo sits inside it, so swiping never moves the page.
+      const first = await strip.boundingBox();
+      assert.ok(first.height <= PHONE.height * 0.7 + 1, `capped: ${first.height}`);
+      await strip.evaluate((el) => el.scrollTo({ left: el.clientWidth }));
+      await page.waitForFunction(() => document.querySelector(".photo-count")?.textContent === "2 / 3");
+      const tall = await strip.boundingBox();
+      assert.ok(Math.abs(tall.height - first.height) < 1, `same height: ${tall.height} vs ${first.height}`);
+      await shots(page, "shop-photo-tall");
+      // A photo that won't load: a plain box with its name, not the broken-image icon.
+      await strip.evaluate((el) => el.scrollTo({ left: 2 * el.clientWidth }));
+      await page.waitForFunction(() => document.querySelector(".photo-count")?.textContent === "3 / 3");
+      await tee.locator(".photo-missing").waitFor();
+      assert.equal(await tee.locator(".photo-missing").getAttribute("aria-label"), "E2E Tee — Photo 3: Photo unavailable");
+      await strip.evaluate((el) => el.scrollTo({ left: 0 }));
+      await page.waitForFunction(() => document.querySelector(".photo-count")?.textContent === "1 / 3");
+
+      // The viewer's code comes only when a photo is opened.
+      assert.equal(requested.some((u) => /PhotoViewer/.test(u)), false, "not loaded with the shop");
+      const opener = tee.getByRole("button", { name: "View photo 1 larger" });
+      assert.ok(await opener.locator(".photo-expand").count(), "an expand mark on the photo");
+      await opener.click();
+      const viewer = page.locator("dialog.photo-viewer[open]");
+      await viewer.waitFor();
+      assert.equal(requested.some((u) => /PhotoViewer/.test(u)), true);
+      assert.equal(await viewer.getAttribute("aria-label"), "E2E Tee — Photo 1");
+      const scaleIs = (n) => page.waitForFunction((n) => document.querySelector(".viewer-slide img").style.transform.includes(`scale(${n})`), n);
+      const img = viewer.locator(".viewer-slide").first().locator("img");
+      await scaleIs(1);
+      // Double-tap zooms in about the tap, and again zooms out.
+      await img.dblclick();
+      await page.waitForFunction(() => document.querySelector(".viewer-slide img").style.transform.includes("scale(2.5)"));
+      assert.equal(await viewer.getByRole("button", { name: "Zoom out" }).count(), 1);
+      await img.dblclick();
+      await page.waitForFunction(() => document.querySelector(".viewer-slide img").style.transform.includes("scale(1)"));
+      // The zoom button and the keys do it without a gesture.
+      await viewer.getByRole("button", { name: "Zoom in" }).click();
+      await scaleIs(2.5);
+      await page.keyboard.press("-");
+      await scaleIs(1);
+      await page.keyboard.press("+");
+      await scaleIs(2.5);
+      await shots(page, "shop-viewer-zoomed");
+      await viewer.getByRole("button", { name: "Zoom out" }).click();
+      await shots(page, "shop-viewer");
+      // Zoomed, then on to the next photo: back to fit, and the zoom button and keys start from fit again.
+      await viewer.getByRole("button", { name: "Zoom in" }).click();
+      await scaleIs(2.5);
+      await page.keyboard.press("ArrowRight");
+      await page.waitForFunction(() => document.querySelector(".viewer-count")?.textContent?.includes("2 / 3"));
+      await viewer.getByRole("button", { name: "Zoom in" }).waitFor();
+      await page.keyboard.press("ArrowLeft");
+      await page.waitForFunction(() => document.querySelector(".viewer-count")?.textContent?.includes("1 / 3"));
+      await scaleIs(1);
+      await viewer.getByRole("button", { name: "Zoom in" }).click();
+      await scaleIs(2.5);
+      await viewer.getByRole("button", { name: "Zoom out" }).click();
+      await scaleIs(1);
+      // Arrow keys move between the photos.
+      await page.keyboard.press("ArrowRight");
+      await page.waitForFunction(() => document.querySelector(".viewer-count")?.textContent?.includes("2 / 3"));
+      await page.keyboard.press("ArrowLeft");
+      await page.waitForFunction(() => document.querySelector(".viewer-count")?.textContent?.includes("1 / 3"));
+      // A pull down closes it, and focus goes back to the photo that opened it.
+      const box = await img.boundingBox();
+      const x = box.x + box.width / 2;
+      await page.mouse.move(x, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(x, box.y + box.height / 2 + 60, { steps: 4 });
+      await page.mouse.move(x, box.y + box.height / 2 + 220, { steps: 6 });
+      await page.mouse.up();
+      await viewer.waitFor({ state: "detached" });
+      assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "View photo 1 larger");
+      // A short pull springs back; the ✕ closes.
+      await opener.click();
+      await viewer.waitFor();
+      const b2 = await viewer.locator(".viewer-slide").first().locator("img").boundingBox();
+      await page.mouse.move(b2.x + b2.width / 2, b2.y + b2.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(b2.x + b2.width / 2, b2.y + b2.height / 2 + 40, { steps: 4 });
+      await page.mouse.up();
+      assert.equal(await viewer.count(), 1);
+      await viewer.getByRole("button", { name: "Close" }).click();
+      await viewer.waitFor({ state: "detached" });
+      assert.deepEqual(problems.filter((p) => !/Failed to load resource/i.test(p)), []);
     } finally {
       await context.close();
       await shop.undo();

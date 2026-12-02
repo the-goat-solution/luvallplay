@@ -1,5 +1,6 @@
 import { sql } from "./database";
-import { BOARD_FEED_RESULTS, BOARD_STATUSES_FOR_EVERYONE, BOARD_STATUSES_FOR_PLAYERS } from "./arena-board-rules";
+import { BOARD_STATUSES_FOR_EVERYONE, BOARD_STATUSES_FOR_PLAYERS } from "./arena-board-rules";
+import { buildFeeds } from "./arena-feeds";
 import { playerWord } from "./club-terms";
 import {
   ARENA_SANDBOX,
@@ -99,6 +100,8 @@ export type ArenaState = {
   open: ChallengeView[];
   mine: ChallengeView[];
   feed: FeedItem[];
+  /** Your own games and rank-ups, newest first (the Arena's "Mine" filter); empty when signed out. */
+  myFeed: FeedItem[];
 };
 
 export async function buildArenaState(viewer: { id: number } | null, opts: { maxAgeMs?: number } = {}): Promise<ArenaState> {
@@ -170,31 +173,8 @@ export async function buildArenaState(viewer: { id: number } | null, opts: { max
         .map(view)
     : [];
 
-  // Feed: recent results and rank-ups.
-  const completed = world.challenges
-    .filter((c) => c.status === "completed" && c.acceptingPlayers)
-    .sort((a, b) => (b.completedAt ?? "").localeCompare(a.completedAt ?? ""))
-    .slice(0, BOARD_FEED_RESULTS);
-  const feed: FeedItem[] = [];
-  for (const c of completed) {
-    const rs = world.results.filter((r) => r.challengeId === c.id);
-    const w = rs.find((r) => r.won);
-    if (!w) continue;
-    const winnersPosting = c.postingPlayers.includes(w.playerId);
-    const winners = winnersPosting ? pairView(c.postingPair, c.postingPlayers) : pairView(c.acceptingPair!, c.acceptingPlayers!);
-    const losers = winnersPosting ? pairView(c.acceptingPair!, c.acceptingPlayers!) : pairView(c.postingPair, c.postingPlayers);
-    const scoreW = winnersPosting ? c.scorePosting : c.scoreAccepting;
-    const scoreL = winnersPosting ? c.scoreAccepting : c.scorePosting;
-    const stickers: string[] = [];
-    if (scoreW === 30 && scoreL === 29) stickers.push("golden_point");
-    else if (scoreW !== null && scoreL !== null && scoreW >= 22 && scoreW - scoreL <= 2) stickers.push("nail_biter");
-    if (w.giantKiller) stickers.push("giant_killer");
-    const crownEvent = world.crownEvents.get(c.id);
-    if (crownEvent) stickers.push(`crown_${crownEvent}`);
-    feed.push({ kind: "result", id: c.id, at: c.completedAt!, winners, losers, scoreW, scoreL, retired: Boolean(c.retiredBy), stickers, hasStats: world.statsFor.has(c.id) });
-    for (const r of rs) if (r.rankAfter > r.rankBefore) feed.push({ kind: "rankup", at: c.completedAt!, player: chip(r.playerId), rank: r.rankAfter });
-  }
-  feed.sort((a, b) => b.at.localeCompare(a.at));
+  // Feed: recent results and rank-ups, and the viewer's own (lib/arena-feeds.ts).
+  const { feed, myFeed } = buildFeeds(world, viewer, pairView, chip);
 
   const weekAgo = Date.now() - 7 * 86_400_000;
   const counts = {
@@ -226,6 +206,7 @@ export async function buildArenaState(viewer: { id: number } | null, opts: { max
     open,
     mine,
     feed: feed.slice(0, 14),
+    myFeed,
   };
 }
 

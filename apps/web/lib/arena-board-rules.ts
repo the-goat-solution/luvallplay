@@ -9,3 +9,5 @@ export const BOARD_STATUSES_FOR_EVERYONE = ["open", "live"] as const;
 export const BOARD_STATUSES_FOR_PLAYERS = ["open", "accepted", "live", "awaiting", "disputed"] as const;
 /** The feed: the most recent completed games (with an accepting pair), newest first. */
 export const BOARD_FEED_RESULTS = 12;
+/** "Mine" in the feed: a player's own most recent completed games (their opponents are named to them, as in the club's feed). */
+export const BOARD_MINE_RESULTS = 12;

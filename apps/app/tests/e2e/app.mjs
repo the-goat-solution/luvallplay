@@ -6570,54 +6570,123 @@ describe("APP · loading skeletons and going back to Home", () => {
     }
   });
 
-  test("APP83 · back to Home from a page of its own (Messages, the shop): where it was left, still, from the first frame (a slow phone)", async () => {
-    const { context } = await signedIn(PEOPLE.member.email, { viewport: IPHONE, hasTouch: true, isMobile: true });
-    const page = await context.newPage();
-    const cdp = await context.newCDPSession(page);
-    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
-    try {
-      await page.goto(`${APP}/home`);
-      await page.waitForSelector(ME_READY);
-      await page.waitForLoadState("networkidle");
-      await page.waitForTimeout(1200);
-      for (const [via, to] of [[".top-actions a[href='/inbox']", "/inbox"], [".quick-links a[href='/shop']", "/shop"]]) {
-        await page.evaluate(() => (document.querySelector(".shell-main").scrollTop = 600));
-        await page.waitForTimeout(300);
-        const left = await page.evaluate(() => ({ scroll: document.querySelector(".shell-main").scrollTop, blocks: [...document.querySelectorAll(".home-lead > *, .home-area > *")].map((b) => Math.round(b.getBoundingClientRect().top)) }));
-        // A tap where it is (a locator's click would scroll to it first).
-        await page.evaluate((sel) => document.querySelector(sel).click(), via);
-        await page.waitForURL(`**${to}`);
-        await page.waitForTimeout(600);
-        // Back with the top bar's Back; every frame for a second is recorded.
-        await page.evaluate(() => {
-          window.__frames = [];
-          const t0 = performance.now();
-          const rec = () => {
-            const main = document.querySelector(".shell-main");
-            if (location.pathname === "/home" && document.querySelector(".home-lead")) {
-              window.__frames.push({
-                scroll: main.scrollTop,
-                blocks: [...document.querySelectorAll(".home-lead > *, .home-area > *")].map((b) => Math.round(b.getBoundingClientRect().top)),
-                moving: [...document.querySelectorAll(".home-lead > *, .home-area, .home-area > *")].some((b) => b.getAnimations().some((a) => a.playState === "running")),
-              });
-            }
-            if (performance.now() - t0 < 1000) requestAnimationFrame(rec);
-          };
-          requestAnimationFrame(rec);
-          document.querySelector(".head-back").click();
+  /**
+   * Records every frame for `ms` from a click on `selector` (where it is: a locator's click would scroll to it first): what of the page move is running (lib/page-move.ts: the view
+   * transition's pictures, or the shell's own CSS move on the screen), and, once Home is there, its scroll and where its
+   * blocks are laid out (the CSS move's own translate taken off: a picture may move, the layout may not).
+   */
+  async function recordFrames(page, selector, ms = 1000) {
+    await page.evaluate(([selector, ms]) => {
+      window.__frames = [];
+      const t0 = performance.now();
+      const rec = () => {
+        const main = document.querySelector(".shell-main");
+        const screen = document.querySelector(".shell-main > .screen");
+        const shift = screen ? parseFloat(getComputedStyle(screen).translate) || 0 : 0;
+        const anims = document.getAnimations().filter((a) => a.playState === "running");
+        const home = location.pathname === "/home" && document.querySelector(".home-lead");
+        window.__frames.push({
+          path: location.pathname,
+          // "::view-transition-new(root) move-up", "screen enter-back": the move, by its pictures' or the screen's animation.
+          move: anims.filter((a) => a.effect?.pseudoElement?.includes("(root)") || a.effect?.target === screen).map((a) => `${a.effect.pseudoElement ?? "screen"} ${a.animationName}`).sort(),
+          scroll: home ? main.scrollTop : null,
+          blocks: home ? [...document.querySelectorAll(".home-lead > *, .home-area > *")].map((b) => { const r = b.getBoundingClientRect(); return `${Math.round(r.left - shift)}:${Math.round(r.top)}`; }) : null,
+          sliding: home ? [...document.querySelectorAll(".home-lead > *, .home-area, .home-area > *")].some((b) => b.getAnimations().some((a) => a.playState === "running")) : false,
         });
-        await page.waitForTimeout(1500);
-        const frames = await page.evaluate(() => window.__frames);
-        assert.ok(frames.length > 5, `Home's frames after Back from ${to}: ${frames.length}`);
-        console.log(`APP83 via ${to}: left at ${left.scroll} px, back at ${frames[0].scroll} px; first frame's blocks ${frames[0].blocks.join(",")} (left ${left.blocks.join(",")})`);
-        for (const [i, f] of frames.entries()) {
-          assert.equal(f.scroll, left.scroll, `frame ${i}: scrolled to ${f.scroll}, left at ${left.scroll}`);
-          assert.deepEqual(f.blocks, left.blocks, `frame ${i}: Home's blocks where they were left`);
-          assert.equal(f.moving, false, `frame ${i}: nothing slides in on a return`);
+        if (performance.now() - t0 < ms) requestAnimationFrame(rec);
+      };
+      requestAnimationFrame(rec);
+      document.querySelector(selector).click();
+    }, [selector, ms]);
+    await page.waitForTimeout(ms + 500);
+    return page.evaluate(() => window.__frames);
+  }
+  // How each kind of browser moves: with view transitions (Chromium, Android's WebView, iOS 18+), without them (iOS 15 to 17:
+  // the shell's CSS move), and with reduced motion (the browser's plain cross-fade: nothing slides).
+  const MOVES = {
+    "view transition": { forward: ["::view-transition-new(root) enter-forward", "::view-transition-old(root) move-behind"], back: ["::view-transition-new(root) move-up", "::view-transition-old(root) move-off"] },
+    "no view transition": { forward: ["screen enter-forward"], back: ["screen enter-back"] },
+    "reduced motion": { forward: [], back: [] },
+  };
+
+  test("APP83 · back to Home from a page of its own (Messages, the shop): it moves as a pushed page does, in reverse, yet Home is where it was left, laid out once, from the first frame (a slow phone)", async () => {
+    for (const [kind, want] of Object.entries(MOVES)) {
+      const { context } = await signedIn(PEOPLE.member.email, { viewport: IPHONE, hasTouch: true, isMobile: true, reducedMotion: kind === "reduced motion" ? "reduce" : "no-preference" });
+      if (kind === "no view transition") await context.addInitScript(() => delete Document.prototype.startViewTransition);
+      const page = await context.newPage();
+      const problems = watch(page);
+      const cdp = await context.newCDPSession(page);
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+      try {
+        await page.goto(`${APP}/home`);
+        await page.waitForSelector(ME_READY);
+        await page.waitForLoadState("networkidle");
+        await page.waitForTimeout(1200);
+        for (const [via, to] of [[".top-actions a[href='/inbox']", "/inbox"], [".quick-links a[href='/shop']", "/shop"]]) {
+          const where = `${kind}, ${to}`;
+          await page.evaluate(() => (document.querySelector(".shell-main").scrollTop = 600));
+          await page.waitForTimeout(300);
+          const left = await page.evaluate(() => ({ scroll: document.querySelector(".shell-main").scrollTop, blocks: [...document.querySelectorAll(".home-lead > *, .home-area > *")].map((b) => { const r = b.getBoundingClientRect(); return `${Math.round(r.left)}:${Math.round(r.top)}`; }) }));
+          const forward = await recordFrames(page, via, 700);
+          await page.waitForURL(`**${to}`);
+          const forwardMoves = [...new Set(forward.flatMap((f) => f.move))].sort();
+          assert.deepEqual(forwardMoves.filter((m) => !m.includes("-ua-")), want.forward, `${where}: forward moves as ${want.forward.join(" + ") || "nothing"}`);
+          // Back with the top bar's Back; every frame for a second is recorded.
+          const frames = (await recordFrames(page, ".head-back")).filter((f) => f.scroll !== null);
+          assert.ok(frames.length > 5, `${where}: Home's frames after Back: ${frames.length}`);
+          console.log(`APP83 ${where}: left at ${left.scroll} px, back at ${frames[0].scroll} px; first frame's blocks ${frames[0].blocks.join(",")} (left ${left.blocks.join(",")}); moving ${frames.filter((f) => f.move.length).length} of ${frames.length} frames`);
+          const backMoves = [...new Set(frames.flatMap((f) => f.move))].sort();
+          assert.deepEqual(backMoves.filter((m) => !m.includes("-ua-")), want.back, `${where}: Back moves as ${want.back.join(" + ") || "nothing"} (the same move reversed)`);
+          if (kind === "reduced motion") assert.ok(backMoves.every((m) => / -ua-/.test(m)), `${where}: at most the browser's cross-fade (${backMoves.join(", ")})`);
+          else assert.ok(frames.filter((f) => f.move.length).length >= 3, `${where}: Back is seen moving (${frames.filter((f) => f.move.length).length} frames)`);
+          for (const [i, f] of frames.entries()) {
+            assert.equal(f.scroll, left.scroll, `${where}, frame ${i}: scrolled to ${f.scroll}, left at ${left.scroll}`);
+            assert.deepEqual(f.blocks, left.blocks, `${where}, frame ${i}: Home's blocks laid out where they were left`);
+            assert.equal(f.sliding, false, `${where}, frame ${i}: no block slides in on a return`);
+          }
         }
+        assert.deepEqual(problems, []);
+      } finally {
+        await context.close();
       }
-    } finally {
-      await context.close();
+    }
+  });
+
+  test("APP83b · Back mid-move: a frame differs from the last (it moves), and with E2E_SHOTS a filmstrip of it in .scratch", async () => {
+    const SHOTS = process.env.E2E_SHOTS ? path.resolve(APP_DIR, "..", "..", ".scratch") : null;
+    if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+    for (const kind of ["view transition", "no view transition"]) {
+      const { context } = await signedIn(PEOPLE.member.email, { viewport: IPHONE, hasTouch: true, isMobile: true, deviceScaleFactor: SHOTS ? 2 : 1 });
+      if (kind === "no view transition") await context.addInitScript(() => delete Document.prototype.startViewTransition);
+      const page = await context.newPage();
+      const cdp = await context.newCDPSession(page);
+      try {
+        await page.goto(`${APP}/home`);
+        await page.waitForSelector(ME_READY);
+        await page.waitForLoadState("networkidle");
+        await page.evaluate(() => (document.querySelector(".shell-main").scrollTop = 600));
+        // (The router notes a scroll from its scroll event, a frame later.)
+        await page.waitForTimeout(300);
+        await page.evaluate(() => document.querySelector(".top-actions a[href='/inbox']").click());
+        await page.waitForURL("**/inbox");
+        await page.waitForTimeout(800);
+        // A twelfth of the speed, so the frames can be taken while it moves.
+        await cdp.send("Animation.enable");
+        await cdp.send("Animation.setPlaybackRate", { playbackRate: 1 / 12 });
+        await page.evaluate(() => document.querySelector(".head-back").click());
+        const film = [];
+        for (let i = 0; i < 5; i++) {
+          await page.waitForTimeout(i === 0 ? 120 : 650);
+          film.push(await page.screenshot(SHOTS ? { path: `${SHOTS}/back-filmstrip-${kind === "view transition" ? "vt" : "css"}-${i}.png` } : {}));
+        }
+        await cdp.send("Animation.setPlaybackRate", { playbackRate: 1 });
+        await page.waitForTimeout(600);
+        const still = await page.screenshot();
+        assert.ok(!film[0].equals(still) && !film[1].equals(still), `${kind}: the first frames after Back differ from where it ends`);
+        assert.equal(await page.evaluate(() => document.querySelector(".shell-main").scrollTop), 600, `${kind}: where it was left`);
+      } finally {
+        await context.close();
+      }
     }
   });
 });
@@ -6859,5 +6928,57 @@ describe("APP · sheets and dialogs clear of iPhone Duo's capsules", () => {
       await shop.undo();
     }
     assert.deepEqual(problems, []);
+  });
+
+  test("APP-DUO-BACK · the store app on the outer display: the system's Back moves the page back as the top bar's does, the page you leave stays on screen while the system's bars come back (never a blank frame), and Home is where it was left", async () => {
+    const { context, page } = await open(POSES[0]);
+    const errors = watch(page);
+    try {
+      await page.goto(`${APP}/home`);
+      await page.waitForSelector(ME_READY);
+      await page.waitForLoadState("networkidle");
+      assert.equal(await page.locator(".shell[data-native-nav]").count(), 1, "the system's bars are the shell's");
+      await page.evaluate(() => (document.querySelector(".shell-main").scrollTop = 400));
+      await page.waitForTimeout(300);
+      const left = await page.evaluate(() => ({ scroll: document.querySelector(".shell-main").scrollTop, blocks: [...document.querySelectorAll(".home-lead > *, .home-area > *")].map((b) => Math.round(b.getBoundingClientRect().top)) }));
+      await page.evaluate(() => document.querySelector(".quick-links a[href='/shop']").click());
+      await page.waitForURL("**/shop");
+      await page.waitForSelector(SHOP_READY);
+      await page.waitForTimeout(600);
+      await page.evaluate(() => {
+        window.__frames = [];
+        const t0 = performance.now();
+        const rec = () => {
+          const screen = document.querySelector(".shell-main > .screen");
+          // Home drawn (the address changes a frame before the page does).
+          const home = location.pathname === "/home" && document.querySelector(".home-lead");
+          window.__frames.push({
+            path: location.pathname,
+            hidden: !!document.querySelector(".shell[data-settling]") || !screen || getComputedStyle(screen).opacity === "0",
+            move: document.getAnimations().filter((a) => a.playState === "running" && a.effect?.pseudoElement?.includes("(root)")).map((a) => a.animationName).filter((n) => !n.startsWith("-ua-")).sort(),
+            scroll: home ? document.querySelector(".shell-main").scrollTop : null,
+            blocks: home ? [...document.querySelectorAll(".home-lead > *, .home-area > *")].map((b) => Math.round(b.getBoundingClientRect().top)) : null,
+          });
+          if (performance.now() - t0 < 1200) requestAnimationFrame(rec);
+        };
+        requestAnimationFrame(rec);
+        window.__nav("backTapped");
+      });
+      await page.waitForTimeout(1700);
+      const frames = await page.evaluate(() => window.__frames);
+      const moved = frames.filter((f) => f.move.length);
+      assert.ok(moved.length >= 3, `the system's Back moves the page (${moved.length} frames)`);
+      assert.deepEqual([...new Set(moved.map((f) => f.move.join("+")))], ["move-off+move-up"], "the same move as the top bar's Back");
+      assert.deepEqual(frames.filter((f) => f.hidden).map((f) => f.path), [], "no frame without a page");
+      const home = frames.filter((f) => f.scroll !== null);
+      assert.ok(home.length > 5, `Home's frames: ${home.length}`);
+      for (const f of home) {
+        assert.equal(f.scroll, left.scroll, `Home scrolled to ${f.scroll}, left at ${left.scroll} (${home.map((x) => x.scroll).join(",")})`);
+        assert.deepEqual(f.blocks, left.blocks, "Home's blocks where they were left");
+      }
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
   });
 });

@@ -4,6 +4,7 @@ import { createRootRoute, createRoute, createRouter, lazyRouteComponent, Navigat
 import { store } from "./app.ts";
 import { appNext, nextSearch } from "./lib/next-path.ts";
 import { boardSearch } from "./lib/board-search.ts";
+import { startMoves } from "./lib/page-move.ts";
 import { Crash } from "./components/Crash.tsx";
 import { loadSkeleton, PageSkeleton } from "./components/LazySkeleton.tsx";
 import { HandoverScreen } from "./screens/Handover.tsx";
@@ -117,6 +118,8 @@ export const router = createRouter({
   defaultPendingComponent: () => <PageSkeleton now />,
   defaultPendingMs: 300,
 });
+// Into a page of its own and back out of it: the two pages move as a pair (lib/page-move.ts).
+startMoves(router);
 
 declare module "@tanstack/react-router" {
   interface Register {

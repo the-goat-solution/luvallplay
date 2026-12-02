@@ -24,6 +24,7 @@ import type { ArenaState } from "./arena/data.ts";
 import { useVersus } from "./arena/versus-store.ts";
 import { cssToHex, hideNav, onNavEvents, pushNav, startNav } from "../lib/native/nav.ts";
 import { setAppBadge } from "../lib/native/badge.ts";
+import { holdMove, moving } from "../lib/page-move.ts";
 
 // iPhone Duo's native bars (lib/native/nav.ts): where the shell has them, the page draws neither its tab bar nor its
 // messages and picture; the system's own do that. Everywhere else the report says "not available".
@@ -352,26 +353,32 @@ export function Shell() {
   const focusPage = isFocusPath(pathname);
   const focusChrome = focusPage && (native || nav === "bar" || nav === "side");
   // Into a page of its own and back out (styles/app.css data-enter): "in" as a page opens over the tabs (a short move
-  // forward), "out" as the tabs come back (a fade, nothing moves sideways). Set before the new screen paints.
+  // forward), "out" as the tabs come back (Home comes forward from just behind). Set before the new screen paints.
+  // Where a view transition carries the move (lib/page-move.ts) it is that, not this.
   // On a Duo the system's tab bar steps aside or comes back too, and its room is the page's safe area: the page would
   // first show at the old width and then narrow (or widen), its text re-wrapping, a moment later. So there the page
   // waits, unseen (data-settling), until the shell reports the new room, at most a third of a second, and then shows
-  // once, at its final size.
+  // once, at its final size. In a view transition the page you leave stays on screen while it waits (holdMove).
   const [enter, setEnter] = useState<"in" | "out" | null>(null);
   const [settling, setSettling] = useState(false);
   const wasFocus = useRef(focusPage);
   const settleFrom = useRef(navReport);
+  const roomed = useRef<() => void>(undefined);
   // The move that waits for the room to settle ("in" or "out"), or null.
   const pending = useRef<"in" | "out" | null>(null);
   useLayoutEffect(() => {
     if (wasFocus.current === focusPage) return;
     wasFocus.current = focusPage;
     const dir = focusPage ? "in" : "out";
+    settleFrom.current = navReport;
+    if (moving()) {
+      if (native) holdMove(new Promise<void>((done) => window.setTimeout((roomed.current = done), 350)));
+      return;
+    }
     if (!native) {
       setEnter(dir);
       return;
     }
-    settleFrom.current = navReport;
     pending.current = dir;
     setEnter(null);
     setSettling(true);
@@ -389,7 +396,9 @@ export function Shell() {
   }
   // The new room is reported: show the page now.
   useLayoutEffect(() => {
-    if (settling && navReport !== settleFrom.current) settle();
+    if (navReport === settleFrom.current) return;
+    roomed.current?.();
+    if (settling) settle();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [navReport, settling]);
   useEffect(() => {

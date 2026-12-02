@@ -1759,22 +1759,37 @@ a.strip-orders > .icon { color: var(--ink-muted); flex: none; }
   box-shadow: var(--shadow-2); font-size: var(--text-sm); font-weight: 400; line-height: 1.45; text-align: start; text-transform: none; letter-spacing: 0; white-space: normal;
 }
 
-/* ── Into a page of its own and back (Shell.tsx data-enter) ──
-   Opening Messages, My profile or a page under them: the page comes in a little from the trailing side and the top bar's
-   name fades up, as a pushed screen does. Back to the tabs: the page comes in from the leading side and the tab bar rises
-   back into place. Short (a quarter second), transform and opacity only, and nothing at all with reduced motion. */
+/* ── Into a page of its own and back (lib/page-move.ts, Shell.tsx data-enter) ──
+   Opening Messages, My profile or a page under them: the page comes in a little from the trailing side over the one you
+   leave, which steps back a little, and the top bar's name fades up, as a pushed screen does. Back is the same move
+   reversed: the page slides off to the trailing side and the one under it comes forward from just behind, where it was
+   left. A quarter second, pictures only: nothing is laid out again (tests/e2e APP83). With a view transition (data-move
+   on <html>) both pages move and the top bar and the tab bar cross-fade where they stand; without one (iOS 15 to 17)
+   only the page that comes moves. With reduced motion: the browser's plain cross-fade, or nothing. */
 /* On a Duo, the page waits unseen while the system's tab bar steps aside or comes back (Shell.tsx data-settling, a third
    of a second at most), so its width changes once, before it shows, never in front of the person. */
 .shell[data-settling] .shell-main > :is(.screen, .stage) { opacity: 0; }
+.shell:not([data-nav="side"]) .shell-head { view-transition-name: head; }
+.shell-nav { view-transition-name: tabs; }
+.shell[data-nav="side"] .top-actions { view-transition-name: actions; }
 @media (prefers-reduced-motion: no-preference) {
   .shell[data-enter="in"] .shell-main > :is(.screen, .stage) { animation: enter-forward 0.26s var(--ease-out) both; }
   .shell[data-enter="in"] .head-title { animation: enter-fade 0.22s var(--ease-out) both; }
-  /* Back to the tabs: the page fades in where it stands (Home has its own entrance; a sideways move on top of it read as
-     a jump), and the tab bar rises back. */
-  .shell[data-enter="out"] .shell-main > :is(.screen, .stage) { animation: enter-fade 0.22s var(--ease-out) both; }
+  /* Back to the tabs: the page comes forward from just behind (Home's own entrance is off on a return), the tab bar rises. */
+  .shell[data-enter="out"] .shell-main > :is(.screen, .stage) { animation: enter-back 0.26s var(--ease-out) both; }
   .shell[data-enter="out"][data-nav="bar"] .shell-nav { animation: enter-rise 0.28s var(--ease-out) both; }
   .shell[data-enter="out"] .top-actions { animation: enter-fade 0.22s var(--ease-out) both; }
+  ::view-transition-group(*) { animation-duration: 0.26s; }
+  :root[data-move]::view-transition-old(root), :root[data-move]::view-transition-new(root) { mix-blend-mode: normal; animation: 0.26s var(--ease-out) both; }
+  :root[data-move="forward"]::view-transition-old(root) { animation-name: move-behind; }
+  :root[data-move="forward"]::view-transition-new(root) { animation-name: enter-forward; }
+  :root[data-move="back"]::view-transition-old(root) { animation-name: move-off; z-index: 1; }
+  :root[data-move="back"]::view-transition-new(root) { animation-name: move-up; }
 }
 @keyframes enter-forward { from { opacity: 0; translate: 1.5rem 0; } }
+@keyframes enter-back { from { opacity: 0; translate: -0.75rem 0; } }
+@keyframes move-off { to { opacity: 0; translate: 1.5rem 0; } }
+@keyframes move-behind { to { translate: -0.75rem 0; } }
+@keyframes move-up { from { translate: -0.75rem 0; } }
 @keyframes enter-rise { from { translate: 0 100%; } }
 @keyframes enter-fade { from { opacity: 0; } }

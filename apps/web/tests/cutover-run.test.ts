@@ -15,7 +15,7 @@ import assert from "node:assert/strict";
 import pg from "pg";
 import { migrate } from "../scripts/db/migrate.mjs";
 import { surfaceForOrigin, dayIn } from "../lib/surface-seen.ts";
-import { renderCutoverEmail, cutoverReplyTo, cutoverFrom, cutoverDay } from "../lib/cutover-emails.ts";
+import { renderCutoverEmail, cutoverReplyTo, cutoverFrom, cutoverDay, resendSaysNotNow, CutoverEmailRateLimited } from "../lib/cutover-emails.ts";
 
 const BASE_URL = process.env.DATA_GUARD_TEST_URL;
 const REQUIRE_DB = process.env.DATA_GUARD_REQUIRE_DB === "1";
@@ -74,6 +74,7 @@ describe("the cutover job, against Postgres", { skip: !BASE_URL && !REQUIRE_DB ?
         admin.push(subject);
       },
       log: () => {},
+      pause: async () => {},
       ...over,
     };
   }
@@ -353,6 +354,44 @@ describe("the cutover job, against Postgres", { skip: !BASE_URL && !REQUIRE_DB ?
     assert.equal(tomorrow.length, 2);
   });
 
+  test("member emails are paced, and the email service's 'not now' (429) stops today's sends without failing the run", async () => {
+    await c.query(`DELETE FROM club_members`);
+    for (let i = 0; i < 4; i++) await member();
+    const gaps: number[] = [];
+    const sent: Sent[] = [];
+    let calls = 0;
+    const limited = async (to: { email: string }) => {
+      if (++calls === 3) throw Object.assign(new Error("Resend refused the email: Too many requests"), { rateLimited: true });
+      sent.push({ to: to.email, kind: "invite", date: null });
+    };
+    const r = await run.runCutover(deps({ sendMember: limited, pause: async (ms) => void gaps.push(ms) }));
+    assert.ok(r.ran);
+    assert.equal(r.failed, undefined, "not a failed run");
+    assert.equal(sent.length, 2);
+    assert.equal(calls, 3, "nothing tried after the 429");
+    assert.deepEqual(gaps, [run.SEND_GAP_MS, run.SEND_GAP_MS], "a gap before every email but the first");
+    assert.equal(run.SEND_GAP_MS, 250);
+    assert.equal((await c.query(`SELECT count(*)::int AS n FROM player_events WHERE event = 'cutover_email_failed'`)).rows[0].n, 0, "a 429 isn't a failed try");
+    const tomorrow: Sent[] = [];
+    await run.runCutover(deps({ now: new Date("2026-12-17T19:45:00Z") }, tomorrow));
+    assert.equal(tomorrow.length, 2, "the two left go the next morning");
+  });
+
+  test("the member's own data export lists where the account was used and the move's emails", async () => {
+    await c.query(`DELETE FROM club_members`);
+    const id = await member();
+    await seenIn(id, "app_android");
+    await c.query(`INSERT INTO player_events (player_id, event, detail) VALUES ($1, 'cutover_email', 'three-wolves:invite'), ($1, 'cutover_email_failed', 'three-wolves:pages_move'), ($1, 'app_handover_made', NULL)`, [id]);
+    const { getPlayerById } = await import("../lib/player-db.ts");
+    const { collectPlayerData } = await import("../lib/player-export.ts");
+    const data = (await collectPlayerData((await getPlayerById(id))!)) as { appMove: { record: string; detail: string }[] };
+    assert.deepEqual(data.appMove.map((r) => [r.record, r.detail]), [
+      ["used on", "app_android"],
+      ["email sent", "three-wolves:invite"],
+      ["email failed", "three-wolves:pages_move"],
+    ]);
+  });
+
   test("one run at a time: a second run while the first holds the lease does nothing", async () => {
     assert.equal(await state.takeCutoverLease(c, "three-wolves", THU_17_DEC), true);
     const r = await run.runCutover(deps());
@@ -416,6 +455,15 @@ describe("the two member emails", () => {
     assert.equal(cutoverReplyTo({}), "threewolvesbadminton@gmail.com");
     assert.equal(cutoverReplyTo({ CUTOVER_REPLY_TO: "committee@example.org" }), "committee@example.org");
     assert.equal(cutoverReplyTo({ CUTOVER_REPLY_TO: "not an address" }), null);
+  });
+
+  test("Resend's 'not now' (429, a day's or month's quota) is told apart from a refusal of the email", () => {
+    assert.equal(resendSaysNotNow({ statusCode: 429, name: "rate_limit_exceeded" }), true);
+    assert.equal(resendSaysNotNow({ statusCode: 429 }), true);
+    assert.equal(resendSaysNotNow({ name: "daily_quota_exceeded", statusCode: 429 }), true);
+    assert.equal(resendSaysNotNow({ name: "monthly_quota_exceeded", statusCode: null }), true);
+    assert.equal(resendSaysNotNow({ name: "validation_error", statusCode: 422 }), false);
+    assert.equal(new CutoverEmailRateLimited("x").rateLimited, true, "the run reads it by this flag");
   });
 
   test("the email service gets the idempotency key as its request option, and the cron passes the run's key on", async () => {

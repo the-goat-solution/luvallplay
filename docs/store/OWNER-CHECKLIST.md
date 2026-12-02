@@ -187,7 +187,7 @@ The Store listing workflow covers only the App Store version page, app informati
 
 ## Later (not blocking 1.0)
 
-- **Daily housekeeping:** set `HOUSEKEEPING_APPLY=1` only after a week of its counts look right. Ask Claude to read the logs first.
+- **Daily housekeeping:** set `HOUSEKEEPING_APPLY=1` only after a week of its counts look right. Ask Claude to read the logs first. Until it is set nothing is deleted, including the members' daily "where used" records, which the privacy notes say are kept 90 days (the Three Wolves move, sunset plan §3.1).
 - **Monthly restore drill:** runbook §13.5.
 - **Before 31 Jan 2027:** the zod security upgrade (ask Claude).
 - **January:** counsel reviews the legal texts and community rules.

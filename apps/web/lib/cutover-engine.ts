@@ -293,7 +293,8 @@ export function decideCutover(input: CutoverInputs): CutoverDecision {
   }
 
   // ── Member emails today ───────────────────────────────────────────────────
-  if (now === 1 && pending.invite > 0) decision.send.push("invite");
+  // Invitations wait out the holidays (24 Dec–4 Jan) with the stages; the "pages move" email doesn't (it names a day after them).
+  if (now === 1 && pending.invite > 0 && !inHolidayFreeze(today)) decision.send.push("invite");
   if (now === 1 && (state.pagesMove || decision.announce) && pending.pages_move > 0) decision.send.push("pages_move");
   if (decision.send.length && !env.sendEmails && !waiting.some((w) => w.includes("dry run"))) {
     waiting.push(`Member emails are a dry run: set CUTOVER_EMAILS=send to send them.`);

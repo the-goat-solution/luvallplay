@@ -398,7 +398,7 @@
     },
     {
       "id": "account.app-events",
-      "data": "App events: welcome card dismissed, sign-in handed over from the website, Sign in with Apple used or unlinked, install hints, and which of the club's two \"moving to the app\" emails a member was sent (the cutover)",
+      "data": "App events: welcome card dismissed, sign-in handed over from the website, Sign in with Apple used or unlinked, install hints, and which of the club's two \"moving to the app\" emails a member was sent, or failed to reach them (the cutover)",
       "stored": "player_events (player_id, event, detail)",
       "storage": "plain",
       "sources": [
@@ -407,7 +407,8 @@
         "apps/web/app/api/profile/event/route.ts",
         "apps/web/app/api/v1/app/auth/apple/route.ts",
         "apps/web/lib/account-data.ts",
-        "apps/web/lib/cutover-run.ts"
+        "apps/web/lib/cutover-run.ts",
+        "apps/web/lib/player-export.ts"
       ],
       "collectedIn": [
         "app",
@@ -440,7 +441,8 @@
         "apps/web/lib/app-api.ts",
         "apps/web/app/profile/layout.tsx",
         "apps/web/lib/housekeeping.ts",
-        "apps/web/lib/account-data.ts"
+        "apps/web/lib/account-data.ts",
+        "apps/web/lib/player-export.ts"
       ],
       "collectedIn": [
         "app",
@@ -459,7 +461,7 @@
       "processors": [
         "neon"
       ],
-      "retention": "90 days (the daily clean-up's \"surface_seen\" rule, once HOUSEKEEPING_APPLY=1).",
+      "retention": "90 days (the daily clean-up's \"surface_seen\" rule; it deletes once HOUSEKEEPING_APPLY=1, which the owner sets after a week of dry-run counts).",
       "onAccountDeletion": "deleted"
     },
     {

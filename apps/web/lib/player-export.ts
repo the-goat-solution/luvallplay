@@ -30,7 +30,7 @@ async function socialOrNull(playerId: number): Promise<SocialExport | null> {
 
 export async function collectPlayerData(player: Player): Promise<Record<string, unknown>> {
   const email = player.email;
-  const [memberships, bookings, jersey, messages, orders, attendance, roundRobin, photos] = await Promise.all([
+  const [memberships, bookings, jersey, messages, orders, attendance, roundRobin, photos, appMove] = await Promise.all([
     rowsOrEmpty(
       `SELECT plan, day, status, period_start::text, period_end::text, recurring, cancel_at_period_end, created_at
        FROM memberships WHERE lower(trim(email)) = $1 ORDER BY created_at, id;`,
@@ -70,6 +70,14 @@ export async function collectPlayerData(player: Player): Promise<Record<string, 
       `SELECT caption, status, created_at FROM player_photos WHERE player_id = $1 AND deleted_at IS NULL ORDER BY created_at, id;`,
       [player.id],
     ),
+    // The club's move to the app: where the account was used each day (kept 90 days), and the move's emails.
+    rowsOrEmpty(
+      `SELECT CASE event WHEN 'surface_seen' THEN 'used on' WHEN 'cutover_email' THEN 'email sent' ELSE 'email failed' END AS record,
+              detail, created_at AS at
+       FROM player_events WHERE player_id = $1 AND event IN ('surface_seen', 'cutover_email', 'cutover_email_failed')
+       ORDER BY created_at, id;`,
+      [player.id],
+    ),
   ]);
 
   return {
@@ -93,6 +101,7 @@ export async function collectPlayerData(player: Player): Promise<Record<string, 
     attendance,
     roundRobin,
     photos,
+    appMove,
     challenges: await arenaExport(player.id).catch(() => null),
     // Their own profile, posts, comments, follows, blocks and reports; nothing anyone else wrote.
     social: await socialOrNull(player.id),

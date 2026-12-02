@@ -68,7 +68,12 @@ export type RunDeps = CutoverDeps & {
   /** Tells the platform admins (never throws for the run's sake: failures are logged). */
   notifyAdmins: (subject: string, lines: string[]) => Promise<void>;
   log?: (line: string) => void;
+  /** Waits between two member emails (SEND_GAP_MS); tests pass one that doesn't. */
+  pause?: (ms: number) => Promise<void>;
 };
+
+/** The gap between two member emails: Resend allows a few requests a second. */
+export const SEND_GAP_MS = 250;
 
 // ── Members to email ─────────────────────────────────────────────────────────
 
@@ -274,12 +279,16 @@ export async function runCutover(deps: RunDeps): Promise<RunResult> {
     // The day's batch, less what an earlier run sent today.
     let budget = Math.max(0, deps.batch - (decision.send.length ? await cutoverEmailsSentToday(db, clubSlug, deps.timeZone, now) : 0));
     let failedAny = false;
+    let sentOne = false;
+    let stopForToday = false;
+    const pause = deps.pause ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
     for (const kind of decision.send) {
-      if (budget <= 0) break;
+      if (budget <= 0 || stopForToday) break;
       const list = await listCutoverRecipients(db, clubSlug, kind, budget, now);
       const date = kind === "pages_move" ? next.pagesMove?.date ?? null : null;
       const detail = cutoverEmailDetail(clubSlug, kind);
       for (const r of list) {
+        if (stopForToday) break;
         budget--;
         if (!send) {
           emails[kind].dryRun++;
@@ -288,9 +297,18 @@ export async function runCutover(deps: RunDeps): Promise<RunResult> {
         }
         try {
           if (!(await claimEmail(db, r.id, detail, now))) continue;
+          if (sentOne) await pause(SEND_GAP_MS);
+          sentOne = true;
           await deps.sendMember(r, kind, date, { idempotencyKey: cutoverIdempotencyKey(detail, r.id) });
           emails[kind].sent++;
         } catch (err) {
+          if ((err as { rateLimited?: unknown })?.rateLimited === true) {
+            // The email service says "not now": this one is given back untried, and the rest wait for tomorrow.
+            await db.query(`DELETE FROM player_events WHERE player_id = $1 AND event = '${CUTOVER_EMAIL_EVENT}' AND detail = $2;`, [r.id, detail]).catch(() => {});
+            stopForToday = true;
+            log(`the email service is rate-limiting: the rest of today's member emails wait for tomorrow`);
+            continue;
+          }
           failedAny = true;
           emails[kind].failed++;
           const tries = await failEmail(db, r.id, detail, now).catch(() => 0);

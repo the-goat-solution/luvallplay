@@ -286,11 +286,6 @@ export function appRoute<K extends EndpointId, A = undefined>(id: K, handler: Ha
       const session = endpoint.auth === "session" || sessionTokenFrom(request) ? await sessionFrom(request) : null;
       if (endpoint.auth === "session" && !session) return error(request, fail(401, "unauthorized"));
       if (session?.via === "cookie" && endpoint.method !== "GET" && !cookieWriteAllowed(request)) return error(request, fail(403, "bad_origin"));
-      // Where members use their account, once a day (lib/surface-seen.ts; the cutover's 60%). After the answer.
-      if (session) {
-        const surface = surfaceForOrigin(request.headers.get("origin"), allowedOrigins());
-        if (surface) recordSurfaceLater(session.player.id, surface, CLUB_TIME_ZONE);
-      }
 
       // Is the endpoint there for this person? Before anything they sent is
       // read, and before the request is counted.
@@ -315,6 +310,11 @@ export function appRoute<K extends EndpointId, A = undefined>(id: K, handler: Ha
       const within = shared ? await rateLimit(key, limit, windowMs, options.rateLimitStore, { failClosed: limits.failClosed === true }) : checkRateLimit(key, limit, windowMs);
       if (within === "unavailable") return error(request, fail(503, "rate_limit_unavailable"));
       if (within !== true) return error(request, fail(429, "rate_limited"));
+      // Where members use their account, once a day (lib/surface-seen.ts; the cutover's 60%): only a call that got past the access and rate-limit checks, recorded after the answer.
+      if (session) {
+        const surface = surfaceForOrigin(request.headers.get("origin"), allowedOrigins());
+        if (surface) recordSurfaceLater(session.player.id, surface, CLUB_TIME_ZONE);
+      }
 
       const bad = fail(400, options.badRequestCode ?? "bad_request");
       let params: unknown;

@@ -130,6 +130,17 @@ function words(kind: CutoverEmailKind, lang: "en" | "vi", v: Values): Words {
   };
 }
 
+/** Resend says "not now" (too many requests, or the day's or month's quota): stop for today, try again tomorrow. */
+export class CutoverEmailRateLimited extends Error {
+  readonly rateLimited = true;
+}
+const RATE_LIMITED = new Set(["rate_limit_exceeded", "daily_quota_exceeded", "monthly_quota_exceeded"]);
+
+/** Is this Resend error a "not now" (429, or a quota reached) rather than a refusal of this email? */
+export function resendSaysNotNow(error: { name?: string; statusCode?: number | null }): boolean {
+  return error.statusCode === 429 || RATE_LIMITED.has(error.name ?? "");
+}
+
 export type CutoverEmail = { from: string; replyTo: string | null; to: string; subject: string; html: string; text: string };
 
 /** The email as it would be sent (the dry run logs its subject; tests read all of it). */
@@ -183,6 +194,10 @@ export async function sendCutoverEmail(email: CutoverEmail, opts: { idempotencyK
       ...(email.replyTo ? { replyTo: email.replyTo } : {}),
     },
     opts.idempotencyKey ? { idempotencyKey: opts.idempotencyKey } : undefined,
-  )) as { error?: { message?: string } | null } | undefined;
-  if (res?.error) throw new Error(`Resend refused the email: ${res.error.message ?? "unknown error"}`);
+  )) as { error?: { message?: string; name?: string; statusCode?: number | null } | null } | undefined;
+  if (res?.error) {
+    const message = `Resend refused the email: ${res.error.message ?? "unknown error"}`;
+    if (resendSaysNotNow(res.error)) throw new CutoverEmailRateLimited(message);
+    throw new Error(message);
+  }
 }

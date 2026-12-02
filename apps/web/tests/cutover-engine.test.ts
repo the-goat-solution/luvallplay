@@ -107,6 +107,15 @@ describe("stage 1: only after both stores approved (D1)", () => {
     assert.equal(zero({ today: "2027-01-05", env: { ...ENV, startDate: "2026-12-28" } }).advanceTo, 1, "first morning after the freeze");
   });
 
+  test("invitations wait out the holidays (24 Dec–4 Jan) and go again from 5 Jan; the 'pages move' email doesn't wait", () => {
+    const one = at(1, { "1": "2026-12-22" });
+    assert.deepEqual(decideCutover(inputs({ today: "2026-12-23", state: one, pending: { invite: 5, pages_move: 5 } })).send, ["invite"]);
+    for (const today of ["2026-12-24", "2026-12-31", "2027-01-04"]) assert.deepEqual(decideCutover(inputs({ today, state: one, pending: { invite: 5, pages_move: 0 } })).send, [], today);
+    assert.deepEqual(decideCutover(inputs({ today: "2027-01-05", state: one, pending: { invite: 5, pages_move: 0 } })).send, ["invite"]);
+    const told = at(1, { "1": "2026-12-17" }, { date: "2027-01-05", announcedOn: "2027-01-02" });
+    assert.deepEqual(decideCutover(inputs({ today: "2027-01-03", state: told, pending: { invite: 5, pages_move: 5 } })).send, ["pages_move"]);
+  });
+
   test("the invitation is a dry run unless CUTOVER_EMAILS=send", () => {
     const d = zero({ env: { ...ENV, sendEmails: false }, pending: { invite: 5, pages_move: 5 } });
     assert.equal(d.advanceTo, 1);

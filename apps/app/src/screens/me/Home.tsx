@@ -9,8 +9,9 @@
 // - The status card: the next play day across clubs; a notice for each club
 //   whose membership needs something; a join line per club they aren't in
 //   yet (two, then "n more").
-// - "Your clubs" (or, narrowed to one, that club, in its colours): play days,
-//   the club feed and one shop strip across the clubs shown; the messages are
+// - "Your clubs" (or, narrowed to one, that club, in its colours): the club
+//   feed, the Play calendar (each club's dots in its own colour) and one shop
+//   strip across the clubs shown; the messages are
 //   a shortcut under the status card and the icon in the top bar.
 // Each club's Me is the same query as when that club is shown on its own, so
 // they share the cache (and the saved copy for offline).
@@ -18,8 +19,9 @@ import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQueries } from "@tanstack/react-query";
 import { apiForClub, store } from "../../app.ts";
-import { ClubScopeProvider, useClubConfigs, usePrefs, useSession, useT, useWindowClass, type Club, type ClubConfig, useWho } from "../../hooks.tsx";
-import { firstOf, homeLimits, mergeCalendars, needsAttention, nextAcross } from "../../lib/home.ts";
+import { ClubScopeProvider, useClubConfigs, useMode, usePrefs, useSession, useT, useWindowClass, type Club, type ClubConfig, useWho } from "../../hooks.tsx";
+import { firstOf, homeLimits, needsAttention, nextAcross } from "../../lib/home.ts";
+import { calendarRows } from "./calendar-data.ts";
 import { ClubTag } from "../../components/ClubTag.tsx";
 import { AreaColumns, HomeArea } from "../../components/HomeArea.tsx";
 import { LoadError } from "../../components/LoadError.tsx";
@@ -62,6 +64,7 @@ export function AllClubsHome({ clubs }: { clubs: Club[] }) {
   const t = useT(null);
   const compact = useWindowClass() === "compact";
   const limits = homeLimits(compact ? "compact" : "expanded");
+  const mode = useMode();
   const configs = useClubConfigs(clubs);
   const results = useQueries({
     queries: clubs.map((c) => ({
@@ -90,7 +93,7 @@ export function AllClubsHome({ clubs }: { clubs: Club[] }) {
   }
 
   const next = nextAcross(shown.map((l) => ({ club: l, calendar: l.me.calendar })));
-  const rows = mergeCalendars(shown.map((l) => ({ club: l, calendar: l.me.calendar }))).map(({ club: l, item }) => ({ club: l.club, day: item, casualPrice: l.me.casualPrice }));
+  const rows = calendarRows(shown, true, mode);
   const welcome = all.find((l) => l.me.welcome);
   const alerts = shown.filter((l) => needsAttention(l.me.membership)).sort((a, b) => Number(needsAttention(b.me.membership) === "past_due") - Number(needsAttention(a.me.membership) === "past_due"));
   const joins = firstOf(shown.filter((l) => !l.me.membership && l.me.join), 2);
@@ -104,7 +107,6 @@ export function AllClubsHome({ clubs }: { clubs: Club[] }) {
     { to: "/inbox", icon: "message", label: t("msg_title"), count: unread },
     ...(only ? [{ to: "/membership", icon: "card", label: t("mem_title"), onOpen: () => store.set({ club: only.club.slug }) } as Shortcut] : []),
     ...(shown.some((l) => l.config?.modules.includes("shop")) ? [{ to: "/shop", icon: "bag", label: t("shop_title") } as Shortcut] : []),
-    ...(shown.some((l) => l.config?.modules.includes("social")) ? [{ to: "/community", icon: "comment", label: t("nav_community") } as Shortcut] : []),
   ];
 
   return (
@@ -156,14 +158,7 @@ export function AllClubsHome({ clubs }: { clubs: Club[] }) {
       <HomeArea kind="club" clubs={area} look={look}>
         <AreaColumns
           compact={compact}
-          days={
-            <CalendarCard
-              rows={rows}
-              sub={t("home_cal_sub")}
-              limit={limits.days}
-              skip={next ? (r) => r.club?.slug === next.club.club.slug && r.day.date === next.item.date : undefined}
-            />
-          }
+          days={<CalendarCard rows={rows} sub={t("home_cal_sub")} />}
           feed={<LazyFeedPreview limit={limits.feed} clubs={shown.map((l) => l.club.slug)} />}
           shop={<ShopStrip clubs={area} />}
         />

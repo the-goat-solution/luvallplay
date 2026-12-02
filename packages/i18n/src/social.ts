@@ -33,6 +33,7 @@ const en = {
   preview_none: "No games shared in your club yet",
   preview_none_hint: "Confirmed Arena games show up here.",
   preview_write: "Write the first post",
+  preview_write_prompt: "Write a post…",
   preview_join_body: "Share your games with your club, and see theirs.",
   preview_join: "Join",
 
@@ -265,6 +266,7 @@ const vi: Messages<keyof typeof en> = {
   preview_none: "Câu lạc bộ của bạn chưa chia sẻ trận nào",
   preview_none_hint: "Các trận Arena đã xác nhận sẽ hiện ở đây.",
   preview_write: "Viết bài đầu tiên",
+  preview_write_prompt: "Viết bài…",
   preview_join_body: "Chia sẻ trận đấu với câu lạc bộ và xem của mọi người.",
   preview_join: "Tham gia",
 

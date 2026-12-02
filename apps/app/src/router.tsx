@@ -86,9 +86,13 @@ const marketPage = createRoute({ getParentRoute: () => shell, path: "/market/$id
 // The club shop, opened out from Home's strip: every product with its sizes and ways to pay, and your
 // orders (screens/Shop.tsx). Home's page; ?club=<slug> narrows it to one club when there are several.
 const shop = createRoute({ getParentRoute: () => shell, path: "/shop", validateSearch: clubSearch, component: lazyRouteComponent(() => import("./screens/Shop.tsx")) });
+// Home's Play calendar opened out (every play day, by month), and one play day on its own page, opened from a
+// calendar row: ?club=<slug> says whose with several clubs (screens/Calendar.tsx, screens/Day.tsx).
+const calendar = createRoute({ getParentRoute: () => shell, path: "/calendar", component: lazyRouteComponent(() => import("./screens/Calendar.tsx")) });
+const day = createRoute({ getParentRoute: () => shell, path: "/day/$date", validateSearch: clubSearch, component: lazyRouteComponent(() => import("./screens/Day.tsx")) });
 const settings = createRoute({ getParentRoute: () => shell, path: "/settings", beforeLoad: () => { throw redirect({ to: "/profile", hash: "settings", replace: true }); } });
 
-const routeTree = root.addChildren([index, signIn, invite, handover, shell.addChildren([home, me, profile, player, arena, leaderboard, vision, visionLabel, visionTrack, settings, welcome, membership, family, inbox, inboxNew, inboxThread, community, communityJoin, communityRules, communityPerson, communityPost, market, marketPage, shop])]);
+const routeTree = root.addChildren([index, signIn, invite, handover, shell.addChildren([home, me, profile, player, arena, leaderboard, vision, visionLabel, visionTrack, settings, welcome, membership, family, inbox, inboxNew, inboxThread, community, communityJoin, communityRules, communityPerson, communityPost, market, marketPage, shop, calendar, day])]);
 
 export const router = createRouter({
   routeTree,

@@ -40,6 +40,8 @@ export function titleKeyForPath(pathname: string): AppKey | null {
   if (pathname === "/membership") return "me_membership";
   if (pathname === "/shop") return "shop_title";
   if (pathname === "/family") return "nav_family";
+  if (pathname === "/calendar") return "cal_title";
+  if (/^\/day\/[^/]+$/.test(pathname)) return "day_title";
   return null;
 }
 
@@ -56,7 +58,7 @@ export function backTarget(pathname: string): BackTarget | null {
   const p = pathname.replace(/\/+$/, "") || "/";
   if (p === "/community") return { to: "/home", parent: "nav_home" };
   if (/^\/community\/(join|rules|people\/[^/]+|posts\/[^/]+)$/.test(p)) return { to: "/community", parent: "nav_community" };
-  if (p === "/shop") return { to: "/home", parent: "nav_home" };
+  if (p === "/shop" || p === "/calendar" || /^\/day\/[^/]+$/.test(p)) return { to: "/home", parent: "nav_home" };
   if (p === "/inbox") return { to: "/home", parent: "nav_home" };
   if (/^\/inbox\/[^/]+$/.test(p)) return { to: "/inbox", parent: "msg_title" };
   if (p === "/profile") return { to: "/home", parent: "nav_home" };
@@ -83,7 +85,8 @@ export function isGenericPath(pathname: string): boolean {
  */
 export function isFocusPath(pathname: string): boolean {
   // And the pages those open (Membership, Family) and the shop: a page reached from another, with Back and its name in the bar.
-  return /^\/(inbox|profile|settings)(\/|$)/.test(pathname) || /^\/(membership|family|shop)\/?$/.test(pathname);
+  // The calendar and a play day's page too, opened from Home's Play calendar.
+  return /^\/(inbox|profile|settings)(\/|$)/.test(pathname) || /^\/(membership|family|shop|calendar)\/?$/.test(pathname) || /^\/day\/[^/]+\/?$/.test(pathname);
 }
 
 // ── Several clubs (hooks.tsx explains the idea) ──────────────────────────
@@ -95,7 +98,7 @@ export function isFocusPath(pathname: string): boolean {
  * strip opened out, one section per club). Everything else belongs to one club.
  */
 export function isHomePath(pathname: string): boolean {
-  return pathname === "/" || pathname === "/home" || pathname === "/me" || pathname === "/welcome" || pathname === "/shop" || /^\/(inbox|settings|profile|community|market)(\/|$)/.test(pathname);
+  return pathname === "/" || pathname === "/home" || pathname === "/me" || pathname === "/welcome" || pathname === "/shop" || pathname === "/calendar" || /^\/(inbox|settings|profile|community|market)(\/|$)/.test(pathname);
 }
 
 /** The module a club space needs (Arena, Leaderboard: "arena"; Vision: "vision"), or null when every club has it. */

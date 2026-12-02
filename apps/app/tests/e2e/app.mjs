@@ -149,10 +149,26 @@ const pick = (o, keys) => Object.fromEntries(keys.map((k) => [k, o[k]]));
 
 const tabLabels = (page) => page.locator(".shell-nav .tab span").allTextContents();
 
-/** Home's calendar shows the next few days; "Show all (n)" opens out the five weeks (docs/design/home-makeover.md). */
-async function showAllDays(page) {
-  const more = page.getByRole("region", { name: "Play calendar" }).getByRole("button", { name: /^Show all \(\d+\)$/ });
-  if ((await more.count()) && (await more.getAttribute("aria-expanded")) === "false") await more.click();
+/** Home's Play calendar in its List view (the next five play days); the choice is kept on this device. */
+async function listView(page) {
+  const list = page.getByRole("region", { name: "Play calendar" }).getByRole("group", { name: "Calendar view" }).getByRole("button", { name: "List", exact: true });
+  if ((await list.getAttribute("aria-pressed")) !== "true") await list.click();
+  await page.locator(".cal-card .cal-rows").waitFor();
+}
+
+/** The full calendar (Home's "Show all (n)"): every play day of the five weeks, by month, as rows. */
+const CALENDAR_READY = '[data-screen="calendar"][data-state="ready"]';
+async function allDays(page) {
+  await page.getByRole("region", { name: "Play calendar" }).getByRole("link", { name: /^Show all \(\d+\)/ }).click();
+  await page.waitForSelector(CALENDAR_READY);
+}
+
+/** A calendar row's ⋮: the day's actions, in a sheet. */
+async function dayActions(row) {
+  await row.getByRole("button", { name: /^Actions for / }).click();
+  const sheet = row.page().getByRole("dialog", { name: /^Actions for / });
+  await sheet.waitFor();
+  return sheet;
 }
 
 /** The Me screen with its data (not the loading skeleton). */
@@ -442,12 +458,21 @@ describe("APP · the Luvallplay frame and the club's look (decision AM)", () => 
     // The way in at the club she isn't a member of; memberships themselves are in My profile.
     assert.equal(await page.locator(".membership").count(), 0);
     assert.match(await page.locator(".join").textContent(), /Harbour Smash/);
-    // One calendar: both clubs' days, each row its club's, the Harbour days bookable there.
-    await showAllDays(page);
-    const days = page.locator(".days .day");
+    // One calendar: both clubs' days. In the week strip each club's dots are in its own colour.
+    const harbourDay = page.locator(`.cal-day[data-date="${HARBOUR_DAYS[0].date}"]`);
+    assert.equal(await harbourDay.locator(".cal-dot-open").evaluate((el) => el.style.getPropertyValue("--club")), "#7a1f3d", "Harbour's dot, in Harbour's colour");
+    assert.match(await harbourDay.getAttribute("aria-label"), /1 session, 6 spots left$/);
+    // The full calendar: each row its club's, the Harbour days bookable there, in its money.
+    await allDays(page);
+    const days = page.locator(".cal-row");
     const clubOfRow = await days.evaluateAll((rows) => rows.map((r) => r.querySelector(".club-tag-name")?.textContent));
     assert.ok(clubOfRow.includes("Harbour Smash") && clubOfRow.includes("Three Wolves Badminton Club"), JSON.stringify(clubOfRow));
-    assert.equal(await days.filter({ hasText: "Harbour Smash" }).first().getByRole("button", { name: /^Book · \$10/ }).count(), 1, "Harbour's price, in its money");
+    assert.match(await days.filter({ hasText: "Harbour Smash" }).first().locator(".cal-chip").textContent(), /^6 spots left · \$10/, "Harbour's price, in its money");
+    const sheet = await dayActions(days.filter({ hasText: "Harbour Smash" }).first());
+    assert.equal(await sheet.getByRole("button", { name: /^Book · \$10/ }).count(), 1);
+    await sheet.getByRole("button", { name: "Cancel" }).click();
+    await page.goBack();
+    await page.waitForSelector(ME_READY);
     // Messages from both: the messages icon counts both, and so does the shortcut under the status card (Home has no Messages card).
     assert.equal(await page.locator(".top-actions .badge").textContent(), "2", "the messages icon counts both clubs");
     assert.equal(await page.locator(".quick-links .badge").textContent(), "2", "and so does the shortcut");
@@ -460,12 +485,13 @@ describe("APP · the Luvallplay frame and the club's look (decision AM)", () => 
     assert.equal(await page.locator(".join").count(), 0, "narrowed to Three Wolves: no way in to Harbour");
     await filter.getByRole("button", { name: "Harbour Smash" }).click();
     assert.equal(await page.locator(".join").count(), 1);
-    assert.deepEqual([...new Set(await page.locator(".days .day .club-tag-name").allTextContents())], ["Harbour Smash"]);
+    await listView(page);
+    assert.deepEqual([...new Set(await page.locator(".cal-row .club-tag-name").allTextContents())], ["Harbour Smash"]);
     await page.reload();
     await page.waitForSelector(ME_READY);
     assert.equal(await filter.getByRole("button", { name: "Harbour Smash" }).getAttribute("aria-pressed"), "true");
     await filter.getByRole("button", { name: "All clubs" }).click();
-    assert.ok((await page.locator(".days .day").count()) > 2);
+    assert.ok((await page.locator(".cal-row").count()) > 2, "the List view, kept on this device");
 
     // My profile: one card per club, each tagged; the pill counts the memberships.
     await page.locator(".top-actions .head-avatar").click();
@@ -614,14 +640,11 @@ describe("APP · Me (the home tab)", () => {
     assert.match(await nextCard.textContent(), /Included/);
     assert.equal(await page.locator(".membership").count(), 0, "the membership is in My profile");
     assert.equal(await page.locator(".join").count(), 0, "no join card for a member");
-    // Calendar: the next few days (not the one Next up shows); Show all opens out every play day, by month, her Fridays marked as hers.
-    assert.ok((await page.locator(".day").count()) <= 3);
-    assert.equal(await page.locator(".month").count(), 0);
-    await page.getByRole("button", { name: `Show all (${data.calendar.length})` }).click();
-    assert.equal(await page.getByRole("button", { name: "Show less" }).getAttribute("aria-expanded"), "true");
-    assert.equal(await page.locator(".day").count(), data.calendar.length);
-    assert.equal(await page.locator(".day-yours").count(), data.calendar.filter((d) => d.included && !d.absent).length);
-    assert.ok((await page.locator(".month").count()) >= 1);
+    // The Play calendar opens on its week strip, at her next play day (APP16b goes through it).
+    const calendar = page.getByRole("region", { name: "Play calendar" });
+    assert.equal(await calendar.getByRole("button", { name: "Week", exact: true }).getAttribute("aria-pressed"), "true");
+    assert.equal(await calendar.locator('.cal-day[aria-pressed="true"]').getAttribute("data-date"), next.date);
+    assert.equal(await calendar.getByRole("link", { name: `Show all (${data.calendar.length})` }).getAttribute("href"), "/calendar");
     // The status card shows her standing as a member: days left, and the plan with when it ends.
     assert.equal(await nextCard.locator(".hero-stat-value").textContent(), String(data.membership.daysLeft));
     assert.ok((await nextCard.locator(".court-art").count()) === 1, "the court drawn behind it");
@@ -649,6 +672,121 @@ describe("APP · Me (the home tab)", () => {
     await context.close();
   });
 
+  test("APP16b · the Play calendar: a week strip (today filled, the day chosen ringed, a dot per session, arrows and the side chevrons move) or the next five as rows, kept on this device; a row opens the day's page, its ⋮ the day's actions; Show all lists every day", async () => {
+    const { context, token } = await signedIn(PEOPLE.member.email);
+    const page = await context.newPage();
+    const problems = watch(page);
+    const data = await meFor(token);
+    const next = data.calendar.find((d) => !d.paused && (d.booked || d.included));
+    const plus = (key, n) => new Date(Date.parse(`${key}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+    const absentRow = async () => (await db.query(`SELECT 1 FROM player_absences WHERE session_date = $1 AND email = $2`, [next.date, PEOPLE.member.email])).rowCount;
+    try {
+      await page.goto(`${APP}/home`);
+      await page.waitForSelector(ME_READY);
+      const calendar = page.getByRole("region", { name: "Play calendar" });
+      // Week: today is the filled one; her next play day is chosen, and its button says all of it.
+      assert.equal(await calendar.locator('.cal-day[aria-current="date"]').count(), 1);
+      const chosen = calendar.locator('.cal-day[aria-pressed="true"]');
+      assert.equal(await chosen.getAttribute("data-date"), next.date);
+      assert.match(await chosen.getAttribute("aria-label"), /, 1 session, Included$/);
+      assert.equal(await chosen.locator(".cal-dot:not(.cal-dot-open)").count(), 1, "a filled dot: she's going");
+      assert.equal(await calendar.locator(".cal-panel .cal-row-included").count(), 1, "the day's session under the strip");
+      // One stop for the whole strip; the arrows move the choice and the focus, and what's under it follows.
+      assert.equal(await calendar.locator('.cal-day[tabindex="0"]').count(), 1);
+      await chosen.focus();
+      await page.keyboard.press("ArrowDown");
+      assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("data-date")), plus(next.date, 7));
+      assert.equal(await calendar.locator('.cal-day[aria-pressed="true"]').getAttribute("data-date"), plus(next.date, 7));
+      await page.keyboard.press("ArrowRight");
+      assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("data-date")), plus(next.date, 8));
+      await calendar.getByText("No play on this day.").waitFor();
+      await calendar.getByRole("button", { name: "Today", exact: true }).click();
+      assert.equal(await calendar.locator('.cal-day[aria-pressed="true"]').getAttribute("aria-current"), "date");
+      // The chevrons each side of the strip: 44pt, a week on and back; at the first week "Previous week" is greyed, still focusable.
+      const prevWeek = calendar.getByRole("button", { name: "Previous week" });
+      const nextWeek = calendar.getByRole("button", { name: "Next week" });
+      const page_ = (n) => page.waitForFunction((want) => { const el = document.querySelector(".cal-strip"); return Math.round(el.scrollLeft / el.clientWidth) === want; }, n);
+      assert.equal(await prevWeek.getAttribute("aria-disabled"), "true");
+      // Slim, so the days keep their width; the tap area reaches outward into the card's padding: 44pt, over no day.
+      for (const [chevron, out] of [[prevWeek, -1], [nextWeek, 1]]) {
+        const b = await chevron.boundingBox();
+        assert.ok(b.height >= 44 && b.width <= 28, JSON.stringify(b));
+        const edge = out < 0 ? b.x - 17 : b.x + b.width + 17;
+        const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest(".cal-step")?.getAttribute("aria-label") ?? null, [edge, b.y + b.height / 2]);
+        assert.equal(hit, await chevron.getAttribute("aria-label"), "44pt to touch, outward");
+      }
+      const dayBox = await calendar.locator(".cal-day").first().boundingBox();
+      assert.ok(dayBox.height >= 44, "a day is 44pt tall at least");
+      await nextWeek.click();
+      await page_(1);
+      assert.equal(await prevWeek.getAttribute("aria-disabled"), null);
+      await prevWeek.click();
+      await page_(0);
+      assert.equal(await prevWeek.getAttribute("aria-disabled"), "true");
+      await prevWeek.focus();
+      assert.equal(await prevWeek.evaluate((el) => el === document.activeElement), true);
+
+      // List: the next five, kept on this device.
+      await listView(page);
+      const rows = calendar.locator(".cal-row");
+      assert.equal(await rows.count(), Math.min(5, data.calendar.length));
+      await page.reload();
+      await page.waitForSelector(ME_READY);
+      assert.equal(await calendar.getByRole("button", { name: "List", exact: true }).getAttribute("aria-pressed"), "true");
+      // Her day's ⋮: only what fits it (no Book on a day her membership covers).
+      const hers = rows.filter({ has: page.locator(".cal-chip-included") }).first();
+      let sheet = await dayActions(hers);
+      assert.deepEqual(await sheet.locator(".pick-row strong").allTextContents(), ["Can't make it", "Directions", "Add to calendar"]);
+      await sheet.getByRole("button", { name: "Can't make it" }).click();
+      await calendar.getByRole("status").filter({ hasText: "Thanks for letting us know" }).waitFor();
+      await page.waitForFunction(() => document.activeElement?.classList.contains("cal-more"), null, { timeout: 5000 });
+      const absent = calendar.locator(".cal-row-absent");
+      assert.equal(await absent.locator(".cal-chip").textContent(), "Can't make it");
+      for (let i = 0; i < 20 && (await absentRow()) === 0; i++) await page.waitForTimeout(150);
+      assert.equal(await absentRow(), 1, "saved on the server");
+      sheet = await dayActions(absent);
+      await sheet.getByRole("button", { name: /^I can come after all/ }).click();
+      await calendar.locator(".cal-row-absent").waitFor({ state: "detached" });
+      for (let i = 0; i < 20 && (await absentRow()) === 1; i++) await page.waitForTimeout(150);
+      assert.equal(await absentRow(), 0);
+      // Directions: the maps sheet, as from Next up.
+      sheet = await dayActions(hers);
+      await sheet.getByRole("button", { name: "Directions" }).click();
+      await page.getByRole("dialog", { name: "Open the place in a maps app" }).waitFor();
+      await page.keyboard.press("Escape");
+      await page.getByRole("dialog").waitFor({ state: "detached" });
+
+      // The row opens the day's own page: the club, when, where, where she stands, the spots, the price; its actions as buttons.
+      await hers.getByRole("link").click();
+      await page.waitForURL(`${APP}/day/${next.date}?club=three-wolves`);
+      await page.waitForSelector('[data-screen="day"][data-state="ready"]');
+      await page.waitForFunction(() => document.title.startsWith("Play day · "));
+      const card = page.locator(".day-card");
+      assert.match(await card.textContent(), /Three Wolves Badminton Club/);
+      assert.match(await card.textContent(), /Pioneer Stadium/);
+      assert.equal(await card.locator(".cal-chip").textContent(), "Included");
+      await card.getByRole("button", { name: "Can't make it" }).waitFor();
+      await card.getByRole("button", { name: "Directions" }).waitFor();
+      assert.equal(await card.getByRole("button", { name: /^Book/ }).count(), 0);
+      await page.getByRole("link", { name: "Back to Home" }).click();
+      await page.waitForSelector(ME_READY);
+
+      // Show all: every play day, by month, her days marked as hers.
+      await allDays(page);
+      assert.equal(await page.locator(".cal-row").count(), data.calendar.length);
+      assert.equal(await page.locator(".cal-row-included").count(), data.calendar.filter((d) => d.included && !d.absent).length);
+      assert.ok((await page.locator('[data-screen="calendar"] section.card').count()) >= 1);
+      // A day that isn't on her calendar says so.
+      await page.goto(`${APP}/day/2001-01-05`);
+      await page.waitForSelector('[data-screen="day"][data-state="missing"]');
+      await page.getByText("This play day isn't on your calendar.").waitFor();
+      assert.deepEqual(problems, []);
+    } finally {
+      await db.query(`DELETE FROM player_absences WHERE session_date = $1 AND email = $2`, [next.date, PEOPLE.member.email]);
+      await context.close();
+    }
+  });
+
   test("APP17 · Can't make it: the day flips at once, is saved, survives a reload, and undoes", async () => {
     const { context, token } = await signedIn(PEOPLE.member.email);
     const page = await context.newPage();
@@ -664,10 +802,11 @@ describe("APP · Me (the home tab)", () => {
       await nextCard.getByText("You said you can't come").waitFor();
       for (let i = 0; i < 20 && (await absentRow()) === 0; i++) await page.waitForTimeout(150);
       assert.equal(await absentRow(), 1, "saved on the server");
-      // The calendar row for that day agrees, and the day isn't marked as hers any more.
-      await showAllDays(page);
-      const row = page.locator(".day", { hasText: "You said you can't come" });
+      // The calendar agrees: the day's row (under the strip, the day chosen) says so, and its dot is hollow now.
+      const row = page.locator(".cal-card .cal-row-absent");
       assert.equal(await row.count(), 1);
+      assert.equal(await row.locator(".cal-chip").textContent(), "Can't make it");
+      assert.equal(await page.locator(`.cal-day[data-date="${next.date}"] .cal-dot-open`).count(), 1);
       await page.reload();
       await page.waitForSelector(ME_READY);
       await nextCard.getByRole("button", { name: "I can come after all" }).click();
@@ -699,8 +838,8 @@ describe("APP · Me (the home tab)", () => {
     await nextCard.getByRole("button", { name: "Can't make it" }).click();
     await nextCard.getByRole("button", { name: "I can come after all" }).waitFor();
     await nextCard.getByRole("status").filter({ hasText: "Saved on this device" }).waitFor();
-    await showAllDays(page);
-    assert.equal(await page.locator(".day", { hasText: "You said you can't come" }).count(), 1);
+    assert.equal(await calendar.locator(".cal-row-absent").count(), 1);
+    await calendar.locator(".cal-row-absent").getByText("Saved on this device").waitFor();
     assert.match(await page.evaluate(() => localStorage.getItem("lp.queue")), /"absent":true/);
     await page.reload();
     await page.waitForSelector(ME_READY);
@@ -720,8 +859,8 @@ describe("APP · Me (the home tab)", () => {
     await page.evaluate(() => window.dispatchEvent(new Event("online")));
     await calendar.getByRole("alert").filter({ hasText: "couldn't be saved" }).waitFor();
     await nextCard.getByRole("button", { name: "Can't make it" }).waitFor();
-    await showAllDays(page);
-    assert.equal(await page.locator(".day", { hasText: "You said you can't come" }).count(), 0);
+    assert.equal(await calendar.locator(".cal-row-absent").count(), 0);
+    assert.equal(await calendar.locator(".cal-row-included").count(), 1, "her day is hers again");
     assert.equal(await page.evaluate(() => localStorage.getItem("lp.queue")), null);
     await calendar.getByRole("alert").getByRole("button", { name: "Close" }).click();
     assert.equal(await calendar.getByRole("alert").count(), 0);
@@ -769,10 +908,6 @@ describe("APP · Me (the home tab)", () => {
       // The welcome is a notice under the greeting (no second hero), with no emoji.
       assert.match(await page.locator(".welcome h2").textContent(), /^Welcome, Pete!$/);
       assert.equal(await page.locator(".welcome.hero, .hero.welcome").count(), 0);
-      await showAllDays(page);
-      // A day with casual spots offers a booking, in the club's money.
-      const casual = (await (await fetch(`${api}/clubs/three-wolves/me`, { headers: { Authorization: `Bearer ${token}` } })).json()).calendar.filter((d) => !d.included && !d.booked && d.bookable && !d.paused && !d.closed && d.spots > 0);
-      assert.equal(await page.getByRole("button", { name: /^Book · \$10/ }).count(), casual.length, "Book on every day with casual spots, in the club's money");
       await page.locator(".welcome").getByRole("button", { name: "Done" }).click();
       await page.locator(".welcome").waitFor({ state: "detached" });
       for (let i = 0; i < 20; i++) {
@@ -782,6 +917,17 @@ describe("APP · Me (the home tab)", () => {
       await page.reload();
       await page.waitForSelector(ME_READY);
       assert.equal(await page.locator(".welcome").count(), 0, "still gone after a reload");
+      // Every day with casual spots says so, with the price in the club's money, and its ⋮ offers Book.
+      await allDays(page);
+      const casual = (await (await fetch(`${api}/clubs/three-wolves/me`, { headers: { Authorization: `Bearer ${token}` } })).json()).calendar.filter((d) => !d.included && !d.booked && d.bookable && !d.paused && !d.closed && d.spots > 0);
+      const open = page.locator(".cal-row-open");
+      assert.equal(await open.count(), casual.length, "every day with casual spots");
+      for (const chip of await open.locator(".cal-chip").allTextContents()) assert.match(chip, /^\d+ spots left · \$10(\.00)?$/);
+      if (casual.length) {
+        const sheet = await dayActions(open.first());
+        await sheet.getByRole("button", { name: /^Book · \$10/ }).waitFor();
+        await page.keyboard.press("Escape");
+      }
     } finally {
       await db.query(`UPDATE players SET welcome_card_dismissed_at = $2 WHERE id = $1`, [rows[0].id, rows[0].welcome_card_dismissed_at]);
       await context.close();
@@ -797,7 +943,7 @@ describe("APP · Me (the home tab)", () => {
         await page.goto(`${APP}/me`);
         await page.waitForSelector(ME_READY);
         assert.equal(await page.locator(".membership, .join").count(), 0, email);
-        assert.ok((await page.locator(".day").count()) >= 1);
+        assert.ok((await page.locator(".cal-card .cal-dot").count()) >= 1, "the calendar's play days");
         await context.close();
       }
     } finally {
@@ -1833,11 +1979,13 @@ describe("APP · Home's two areas (docs/design/home-makeover.md)", () => {
       await area.waitFor();
       assert.match(await area.locator(".home-area-head").textContent(), /^Three Wolves Badminton Club\b.*Your club$/, "the club's name over its area");
       assert.equal(await area.locator(".home-area-head .club-badge").count(), 1, "and its mark");
-      // Inside it, from what to act on soon to browsing (a phone: one column).
+      // Inside it (a phone: one column), the club feed first, right under the status card, then the play days and the shop.
       await area.getByRole("region", { name: "Club feed" }).waitFor();
       await area.getByRole("region", { name: "Club shop" }).getByRole("link", { name: /E2E Tee/ }).waitFor();
       const order = await area.locator("section.card h2").allTextContents();
-      assert.deepEqual(order.slice(0, 3), ["Play calendar", "Club feed", "Club shop"]);
+      assert.deepEqual(order.slice(0, 3), ["Club feed", "Play calendar", "Club shop"]);
+      // The club feed is a block, not a shortcut as well.
+      assert.equal(await page.locator(".quick-links").getByRole("link", { name: "Club feed" }).count(), 0);
       // The messages are not a card on Home: a shortcut under the status card, and the icon in the top bar.
       assert.equal(await area.getByRole("region", { name: "Messages" }).count(), 0);
       // Nothing of Luvallplay's own to show (no Marketplace yet): no area, no "coming soon".
@@ -1978,16 +2126,18 @@ describe("APP · membership and casual booking", () => {
     try {
       await page.goto(`${APP}/me`);
       await page.waitForSelector(ME_READY);
-      // A casual spot, if one is open on Pete's calendar.
-      const book = page.getByRole("button", { name: /^Book · / }).first();
-      if (await book.count()) {
-        await book.click();
-        const dialog = page.getByRole("dialog", { name: "Book a casual session" });
-        await dialog.locator(".fake-card-fields").waitFor();
-        await dialog.getByRole("button", { name: /^Pay / }).click();
-        await page.getByRole("status").filter({ hasText: "You're booked for" }).waitFor();
-        assert.match(booked.date, /^\d{4}-\d{2}-\d{2}$/);
-      }
+      // A casual spot on Pete's calendar (the List view's next five): its ⋮, Book, the card form, then the calendar says so.
+      await listView(page);
+      const open = page.locator(".cal-card .cal-row-open").first();
+      const date = await open.getByRole("link").getAttribute("href");
+      const sheet = await dayActions(open);
+      await sheet.getByRole("button", { name: /^Book · / }).click();
+      const dialog = page.getByRole("dialog", { name: "Book a casual session" });
+      await dialog.locator(".fake-card-fields").waitFor();
+      await dialog.getByRole("button", { name: /^Pay / }).click();
+      await page.getByRole("region", { name: "Play calendar" }).getByRole("status").filter({ hasText: "You're booked for" }).waitFor();
+      assert.equal(`/day/${booked.date}?club=three-wolves`, date, "the day of the row");
+      await page.getByRole("dialog").waitFor({ state: "detached" });
 
       await page.getByRole("region", { name: "Next up" }).getByRole("link", { name: "Join" }).click();
       await page.waitForURL(`${APP}/membership`);
@@ -3549,7 +3699,7 @@ describe("APP · accessibility and the page's rules", () => {
       // axe is injected by the test, which the page's own CSP would (rightly) refuse.
       const { context } = await signedIn(PEOPLE.admin.email, { colorScheme, bypassCSP: true });
       const anon = await browser.newContext({ viewport: PHONE, serviceWorkers: "block", colorScheme, bypassCSP: true });
-      for (const [ctx, route, ready] of [[anon, "/signin", "form"], [anon, "/c/three-wolves", "form"], [context, "/me", ME_READY], [context, "/inbox", ".inbox-list .button"], [context, "/inbox/new", "form textarea"], [context, "/settings", "text=Signed in as"], [context, "/welcome", "#welcome-title"], [context, "/vision", '[data-screen="nav_vision"][data-state="ready"]'], [context, "/vision/label", '[data-testid="label-file"]'], [context, "/membership", '[data-screen="membership"][data-state="ready"]'], [context, "/arena", '[data-screen="nav_arena"][data-state="ready"]'], [context, "/leaderboard", '[data-screen="nav_leaderboard"][data-state="ready"]']]) {
+      for (const [ctx, route, ready] of [[anon, "/signin", "form"], [anon, "/c/three-wolves", "form"], [context, "/me", ME_READY], [context, "/inbox", ".inbox-list .button"], [context, "/inbox/new", "form textarea"], [context, "/settings", "text=Signed in as"], [context, "/welcome", "#welcome-title"], [context, "/vision", '[data-screen="nav_vision"][data-state="ready"]'], [context, "/vision/label", '[data-testid="label-file"]'], [context, "/membership", '[data-screen="membership"][data-state="ready"]'], [context, "/calendar", '[data-screen="calendar"][data-state="ready"]'], [context, "/arena", '[data-screen="nav_arena"][data-state="ready"]'], [context, "/leaderboard", '[data-screen="nav_leaderboard"][data-state="ready"]']]) {
         const page = await ctx.newPage();
         await page.goto(`${APP}${route}`);
         await page.waitForSelector(ready);
@@ -3831,7 +3981,8 @@ describe("APP · iPhone Duo", () => {
       }
       // Nothing of the page under the capsules' column; no sideways scroll.
       const left = Math.min(actions.x, tabs.x);
-      const under = await page.evaluate((l) => [...document.querySelectorAll(".shell-main .card, .shell-main button, .shell-main a, .shell-main h1")].filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.right > l - 2; }).map((el) => el.textContent.trim().slice(0, 20)), left);
+      // (What a sideways strip scrolls out of sight, the Play calendar's next weeks, is clipped by the strip: not there.)
+      const under = await page.evaluate((l) => [...document.querySelectorAll(".shell-main .card, .shell-main button, .shell-main a, .shell-main h1")].filter((el) => { const r = el.getBoundingClientRect(); const strip = el.parentElement?.closest(".cal-strip, .strip"); const hidden = strip && r.left >= strip.getBoundingClientRect().right - 1; return !hidden && r.width > 0 && r.height > 0 && r.right > l - 2; }).map((el) => el.textContent.trim().slice(0, 20)), left);
       if (under.length) problems.push(`${where}: under the capsules: ${under.slice(0, 3).join(" | ")}`);
       if ((await sideways(page)) > 1) problems.push(`${where}: scrolls sideways`);
       // Over the floodlit stage the capsule wears the stage's own (the club's dark) colours.
@@ -4722,6 +4873,11 @@ describe("APP · the club feed (Social)", () => {
       const card = page.getByTestId("feed-preview");
       const line = card.getByRole("link", { name: new RegExp(words) });
       assert.equal(await line.getAttribute("href"), `/community/posts/${post.id}`);
+      // Who wrote it, its kudos and comments, and a way to write one: the feed with its composer.
+      assert.match(await line.getAttribute("class"), /feed-post/);
+      assert.match(await line.textContent(), /Pete the Smash · just now/);
+      await line.getByText("0 kudos").waitFor({ state: "attached" });
+      assert.equal(await card.getByRole("link", { name: "Write a post…" }).getAttribute("href"), "/community#write");
       await line.click();
       await page.waitForURL(`${APP}/community/posts/${post.id}`);
       await page.waitForSelector(FEED_READY);

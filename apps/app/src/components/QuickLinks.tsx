@@ -1,12 +1,13 @@
 // Home's shortcuts, under the status card: round icons for the places that
 // aren't tabs (the messages, with what's unread; the membership; the club
-// shop; the club feed). It stands where Home's Messages card used to be, so
+// shop). The club feed has none: its card leads the club's area, a block
+// rather than a button as well. It stands where Home's Messages card used to be, so
 // the inbox is one tap from Home as before, and from the top bar always.
 import { Link } from "@tanstack/react-router";
 import { useT } from "../hooks.tsx";
 import { Icon, type IconName } from "./Icon.tsx";
 
-export type Shortcut = { to: "/inbox" | "/membership" | "/shop" | "/community"; icon: IconName; label: string; count?: number; onOpen?: () => void };
+export type Shortcut = { to: "/inbox" | "/membership" | "/shop"; icon: IconName; label: string; count?: number; onOpen?: () => void };
 
 export function QuickLinks({ items }: { items: Shortcut[] }) {
   const t = useT();

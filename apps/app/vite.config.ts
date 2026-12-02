@@ -112,6 +112,9 @@ const SHELL_MODULES = new RegExp(
   ].join("|"),
 );
 
+/** Home's Play calendar's own modules (screens/me), shared by Home and the calendar's pages: one chunk. */
+const CALENDAR_MODULES = /apps[\\/]app[\\/]src[\\/]screens[\\/]me[\\/](PlayCalendar|calendar|calendar-data)\.tsx?$/;
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "VITE_");
   return {
@@ -136,6 +139,9 @@ export default defineConfig(({ mode }) => {
               { name: "router", test: /node_modules[\\/]@tanstack[\\/](react-router|router-core|history)[\\/]/ },
               { name: "query", test: /node_modules[\\/]@tanstack[\\/](react-query|query-core)[\\/]/ },
               { name: "shell", includeDependenciesRecursively: false, test: SHELL_MODULES },
+              // Home's Play calendar and what its two pages (the full calendar, a play day) share with it: one chunk
+              // rather than four little shared ones (about 0.4 KB less on the first screen).
+              { name: "PlayCalendar", includeDependenciesRecursively: false, test: CALENDAR_MODULES },
             ],
           },
         },

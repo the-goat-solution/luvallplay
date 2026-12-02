@@ -9,7 +9,7 @@ import { recordShadow } from "@/lib/shadow-log";
 import { firstRefusalOf, routeHost, routingMode } from "@/lib/tenant-routing";
 import { playerAppUrl } from "@/lib/app-cutover";
 import { currentCutoverStage } from "@/lib/cutover-state";
-import { isProfilePage, profileForward } from "@/lib/cutover-routes";
+import { closedToChanges, isProfilePage, movedToAppBody, profileForward } from "@/lib/cutover-routes";
 
 // The proxy (Next.js 16's name for middleware) runs on the Node runtime: the
 // admin check reads the player's session and role from the database, and it
@@ -212,6 +212,10 @@ export async function proxy(request: NextRequest) {
   if (isProfilePage(path)) {
     const forwarded = await forwardProfile(request);
     if (forwarded) return forwarded;
+  }
+  // From stage 4 the old members' API routes refuse changes (T4.1). The stage is read only for such a request.
+  if (closedToChanges(path, request.method, 4) && closedToChanges(path, request.method, await currentCutoverStage())) {
+    return NextResponse.json(movedToAppBody(playerAppUrl()), { status: 410, headers: { "Cache-Control": "no-store" } });
   }
   // First: is this path's module on for the club? (Never throws; a database
   // problem counts every module as on.)

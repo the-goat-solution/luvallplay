@@ -50,11 +50,11 @@ export const REMOVAL_FROM: DateKey = "2027-01-18";
 /**
  * Whether each stage's own code is in this build. The job never moves into a
  * stage that would change nothing (and never tells members about it).
- * Stage 2 is the /profile forward (plan task T2.1, apps/web/proxy.ts with
- * lib/cutover-routes.ts); stage 4 needs the closed routes (T4.1): set true in
- * the change that adds them.
+ * Stage 2 is the /profile forward (plan task T2.1) and stage 4 the closed
+ * routes (T4.1), both in apps/web/proxy.ts with lib/cutover-routes.ts. A new
+ * stage starts false here and is set true in the change that builds it.
  */
-export const STAGE_BUILT: Record<NextStage, boolean> = { 1: true, 2: true, 3: true, 4: false };
+export const STAGE_BUILT: Record<NextStage, boolean> = { 1: true, 2: true, 3: true, 4: true };
 
 /** Stage 2's gate: the share of recently active members already in the app (and the same, as people read it). */
 export const APP_SHARE_NEEDED = 0.6;

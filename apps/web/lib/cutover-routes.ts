@@ -36,3 +36,28 @@ export function profileForward(
       : `${input.appUrl}/signin?next=${encodeURIComponent(screen)}`;
   return { location, status: isRead(input.method) ? 307 : 303 };
 }
+
+/** The old members' API: every route under these, except STILL_OPEN. */
+export const CLOSED_API_PREFIXES = ["/api/profile", "/api/arena", "/api/wolf-vision"] as const;
+/** Used by the public join and booking forms, and by the welcome email's one-click link: they stay open. */
+export const STILL_OPEN = ["/api/profile/me", "/api/profile/details", "/api/profile/leaderboard-optout"] as const;
+
+const under = (pathname: string, prefix: string) => pathname === prefix || pathname.startsWith(`${prefix}/`);
+
+/** True when this request is a change to an old members' API route at stage 4 or after. */
+export function closedToChanges(pathname: string, method: string, stage: CutoverStage): boolean {
+  if (stage < 4 || isRead(method) || method === "OPTIONS") return false;
+  if (STILL_OPEN.some((p) => under(pathname, p))) return false;
+  return CLOSED_API_PREFIXES.some((p) => under(pathname, p));
+}
+
+/** The 410's body: a stable code, a message in both languages, and where to go instead. */
+export function movedToAppBody(appUrl: string | null): { error: "moved_to_app"; message: string; message_vi: string; app: string | null } {
+  const where = appUrl ?? "the Luvallplay app";
+  return {
+    error: "moved_to_app",
+    message: `This has moved to the Luvallplay app. Open ${where} to carry on; nothing was changed here.`,
+    message_vi: `Phần này đã chuyển sang ứng dụng Luvallplay. Hãy mở ${appUrl ?? "ứng dụng Luvallplay"} để tiếp tục; không có gì được thay đổi ở đây.`,
+    app: appUrl,
+  };
+}

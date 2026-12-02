@@ -2436,4 +2436,21 @@ describe("C · the members' move to the app (sunset plan)", () => {
       await mia.context.close();
     }
   });
+
+  test("C2 · from stage 4, the old members' API refuses changes (410 moved_to_app); reads and the app API still answer", async () => {
+    const second = await startSecondServer(env.serverEnv, { PLAYER_APP_URL: "http://localhost:5999", PLAYER_APP_STAGE: "4" });
+    const mia = await signedIn(PEOPLE.member.email);
+    const call = (method, path) =>
+      fetch(`${second.base}${path}`, { method, redirect: "manual", headers: { Cookie: `tw_player=${mia.token}`, "Content-Type": "application/json", Origin: second.base }, body: method === "GET" ? undefined : "{}" });
+    try {
+      const refused = await call("POST", "/api/profile/privacy");
+      assert.equal(refused.status, 410);
+      assert.equal((await refused.json()).error, "moved_to_app");
+      assert.notEqual((await call("GET", "/api/profile/me")).status, 410);
+      assert.notEqual((await call("GET", "/api/v1/app/account/profile")).status, 410);
+    } finally {
+      second.stop();
+      await mia.context.close();
+    }
+  });
 });

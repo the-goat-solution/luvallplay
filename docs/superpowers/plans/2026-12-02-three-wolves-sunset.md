@@ -33,7 +33,7 @@ If the 60% isn't there on 5 January, step 2 simply waits (the old pages keep wor
 
 **What you do:** nothing day to day. On approval day Claude sets the store links and the start date, and switches the emails from "practice" to "send" (§9.3). Read the emails the job sends you, and say "hold" if anything looks wrong.
 
-**What still has to be built before the dates:** step 2's forward of "My profile" (task T2.1) and step 4's closing (T4.1). Until they are in, the job doesn't reach those steps and doesn't announce a date (§5, "built stages").
+**Built:** step 2's forward of "My profile" (T2.1) and step 4's closing (T4.1) are in (2 Dec), so every step can happen on its date.
 
 **What could go wrong:** the stores are slow before Christmas (then step 1 waits, nothing else breaks; step 2 still comes at least a week after step 1); members are slow to move (step 2 waits for the 60%); a member picks "Hide My Email" with Sign in with Apple and lands in an empty new account (the invitation tells them not to, and a task adds a hint in the app); a member with an old phone can't install the app (app.luvallplay.com works in the same browsers the website needs today).
 
@@ -131,7 +131,7 @@ Every stage also needs a morning with **no play session** (the club plays Wednes
 
 "Recently active" = seen on the website's members' pages or in the app, or signed in anywhere, in the last 30 days; "uses the app" = seen in the app (browser, iPhone or Android) in the last 30 days (§8); at least 10 recently active members before the share counts.
 
-**Built stages.** The job never moves into a stage whose code isn't in the build, and never announces it (`STAGE_BUILT` in `lib/cutover-engine.ts`). T2.1 (the `/profile` forward) is built (2 Dec); stage 4 waits for T4.1 (the closed routes).
+**Built stages.** The job never moves into a stage whose code isn't in the build, and never announces it (`STAGE_BUILT` in `lib/cutover-engine.ts`). T2.1 (the `/profile` forward) and T4.1 (the closed routes) are built (2 Dec): every stage is on.
 
 Settings on the **web project** in Vercel (Production; a change needs a redeploy):
 
@@ -389,7 +389,7 @@ Sizes: **S** under half a day for one subagent, **M** a day, **L** two or more. 
 | T3.1 | M | The emails phase-4 left on `/profile`: shop (`appPath: "/shop"`), auto-renew off (`appPath: "/membership"`), welcome ("Open my profile" → `playerLink("/signin", …)`), Vision share ("join" → `playerLink("/signin", …)`). Golden emails unchanged below stage 3 | `lib/shop-notify.ts:56,91,104`, `lib/membership-self-service.ts:335`, `lib/welcome-email-template.ts:23,82,261`, `lib/wolf-vision-email.ts:63,178`, `tests/player-links.test.ts` |
 | T3.2 | S | Stripe fallbacks for an unknown origin: app address from stage 3 | `lib/app-membership.ts:125`, `lib/app-vision.ts:85`, tests |
 | T3.3 | S | Website buttons into `/profile` (they work through T2.1; this saves the hop): leaderboard teaser, home "app features", footer "Cancel membership", booking "Create my account", join modal's `next` | `components/leaderboard/LeaderboardTeaser.tsx:51`, `components/AppFeatures.tsx:179`, `components/Footer.tsx:90`, `components/modals/BookingModal.tsx:304`, `components/modals/MembershipModal.tsx:307` |
-| T4.1 | S | **Needed by 8 Jan 2027.** Stage 4 (`await currentCutoverStage()`): `/api/profile/*` except `me`, `details`, `leaderboard-optout`, and `/api/arena*`, `/api/wolf-vision/*` answer 410 `moved_to_app` to anything but GET (check callers first: today only the old pages and the public modals use them); sets `STAGE_BUILT[4] = true` | `apps/web/proxy.ts`, test |
+| T4.1 | S | **Done 2 Dec** (`lib/cutover-routes.ts` `closedToChanges`, in `proxy.ts`; the closed list is spelled out in `tests/profile-closed.test.ts`: every route under `/api/profile` except `me`, `details`, `leaderboard-optout`, and every route under `/api/arena` and `/api/wolf-vision`; POST/PUT/PATCH/DELETE get 410 `{error: "moved_to_app", message, message_vi, app}`, GET/HEAD/OPTIONS still answer). Stage 4 (`await currentCutoverStage()`): `/api/profile/*` except `me`, `details`, `leaderboard-optout`, and `/api/arena*`, `/api/wolf-vision/*` answer 410 `moved_to_app` to anything but GET (check callers first: today only the old pages and the public modals use them); sets `STAGE_BUILT[4] = true` | `apps/web/proxy.ts`, test |
 | T4.2 | L | Delete the old pages: `app/profile/**`, `components/profile/**` except what `/login` imports (`LoginForm`, `LangToggle`, `AuthBrand`, `profile.module.css`, and their own imports), `components/arena/**`, `components/leaderboard/LeaderboardView.tsx`, `components/match-analyzer/**` if nothing public imports them, the API routes T4.1 closed, `lib/profile-badges.ts`, `lib/me-data.ts` (grep each) | many; one pull request |
 | T4.3 | M | After T4.2: module map (`packages/modules/src/routes.ts:25-28`, `registry.ts`), `app/manifest.ts` (members' install shortcuts go), `next.config.ts` tracker headers, `revalidatePath("/profile…")` calls, `lib/redirects.ts` (`/match-analyzer` → app) | as listed |
 | T4.4 | S | Make the forward unconditional (stage no longer read for it) and keep it forever | `apps/web/proxy.ts` |

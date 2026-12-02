@@ -20,6 +20,9 @@ import UserNotifications
 /// The `Nav` plugin (Nav.swift) gives iPhone Duo the system's own tab bar and top bar (apps/app/src/lib/native/nav.ts);
 /// anywhere else it reports "not available" and builds nothing. It is on every build, like `Status`.
 ///
+/// On iPhone Duo's outer display the app stays upright (`supportedInterfaceOrientations`, below): the page has no
+/// sideways layout for that display. The inner display, other iPhones and iPads turn as Info.plist allows. Every build.
+///
 /// The fold code needs the iOS 27.1 SDK. It compiles only when the build says
 /// so (`SWIFT_ACTIVE_COMPILATION_CONDITIONS=FOLD_API`, set by the iOS workflows
 /// when the Xcode in use has that SDK), so a build with an older Xcode is
@@ -40,6 +43,7 @@ class ShellViewController: CAPBridgeViewController {
         super.viewDidLayoutSubviews()
         publishStatus()
         nav.hostDidLayout()
+        updateOrientationLock()
     }
 
     override func viewSafeAreaInsetsDidChange() {
@@ -50,6 +54,7 @@ class ShellViewController: CAPBridgeViewController {
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         publishStatus()
+        updateOrientationLock()
         statusTimer?.invalidate()
         statusTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in self?.publishStatus() }
     }
@@ -77,6 +82,42 @@ class ShellViewController: CAPBridgeViewController {
             "screen": ["width": Double(screen.bounds.width), "height": Double(screen.bounds.height)],
             "window": ["x": Double(window.minX), "y": Double(window.minY), "width": Double(window.width), "height": Double(window.height)],
         ])
+    }
+
+    // MARK: iPhone Duo's outer display: upright only
+
+    /// Whether the app's window is on iPhone Duo's outer (cover) display: its screen is that display by size, either way
+    /// up, as Nav.swift decides "is this a Duo" (window-class.ts DUO_DISPLAYS). No fold API, so it is on every build.
+    private var onDuoOuterDisplay: Bool {
+        guard let screen = viewIfLoaded?.window?.windowScene?.screen else { return false }
+        return NavPlugin.isDuoOuterScreen(size: screen.bounds.size)
+    }
+
+    /// The page can't be laid out sideways on the outer display, so there the app stays upright. Everywhere else (the
+    /// Duo's inner display, other iPhones, iPads) it turns as Info.plist allows, as before. On a Duo the window's root is
+    /// Nav's tab bar controller, which asks its delegate (NavPlugin) and gets this same answer.
+    override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
+        onDuoOuterDisplay ? .portrait : super.supportedInterfaceOrientations
+    }
+
+    /// Whether the upright lock was last set for the outer display (false at first: nothing to undo elsewhere).
+    private var lockedUpright = false
+
+    /// The window moved between the Duo's displays (folded or opened): UIKit is told the allowed turns changed, and on
+    /// the outer display a sideways app is turned upright. Run on layout, which follows every change of screen or size.
+    private func updateOrientationLock() {
+        let outer = onDuoOuterDisplay
+        guard outer != lockedUpright else { return }
+        lockedUpright = outer
+        // iPhone Duo runs iOS 27, so the iOS 16 calls are always there on it.
+        guard #available(iOS 16.0, *), let scene = view.window?.windowScene else { return }
+        setNeedsUpdateOfSupportedInterfaceOrientations()
+        if let root = view.window?.rootViewController, root !== self {
+            root.setNeedsUpdateOfSupportedInterfaceOrientations()
+        }
+        if outer {
+            scene.requestGeometryUpdate(UIWindowScene.GeometryPreferences.iOS(interfaceOrientations: .portrait)) { _ in }
+        }
     }
 
     override func capacitorDidLoad() {

@@ -50,3 +50,44 @@ test("the iOS workflows pick Xcode with one script and pass FOLD_API only when i
   // App Store Connect takes only iOS 27 SDK builds from April 2027: an older Xcode stops the build.
   assert.match(read("../scripts/select-xcode.sh"), /\[ "\$MAJOR" -ge 27 \]/);
 });
+
+test("on iPhone Duo's outer display the app stays upright; the inner display, other iPhones and iPads turn as before", () => {
+  const nav = read("../ios/App/App/Nav.swift");
+  // The outer display is told by size, as "is this a Duo" is (the first of window-class.ts DUO_DISPLAYS), no fold API.
+  assert.match(nav, /static func isDuoOuterScreen\(size: CGSize\) -> Bool/);
+  assert.match(nav, /let outer = duoDisplays\[0\]/);
+  assert.match(read("../../app/src/lib/window-class.ts"), /DUO_DISPLAYS[^=]*=\s*\[\[466, 678\], \[669, 951\]\]/, "the outer display comes first");
+  assert.match(nav, /static let duoDisplays: \[\(CGFloat, CGFloat\)\] = \[\(466, 678\), \(669, 951\)\]/);
+  // The rule: portrait there, else Capacitor's own answer (Info.plist's list), so nothing else changes.
+  assert.match(swift, /override var supportedInterfaceOrientations: UIInterfaceOrientationMask \{\s*onDuoOuterDisplay \? \.portrait : super\.supportedInterfaceOrientations\s*\}/);
+  assert.match(swift, /NavPlugin\.isDuoOuterScreen\(size: screen\.bounds\.size\)/);
+  assert.match(swift, /viewIfLoaded\?\.window\?\.windowScene\?\.screen/, "the screen the app's window scene is on now");
+  // On a Duo the window's root is Nav's tab bar controller, which asks its delegate: it gives the shell's answer.
+  assert.match(nav, /func tabBarControllerSupportedInterfaceOrientations\(_ tabBarController: UITabBarController\) -> UIInterfaceOrientationMask \{\s*host\?\.supportedInterfaceOrientations/);
+  // Moving between the displays (layout follows every change of screen or size): UIKit is told, and a sideways app turns upright.
+  const lock = swift.match(/private func updateOrientationLock\(\) \{[\s\S]*?\n {4}\}\n/)?.[0] ?? "";
+  assert.match(lock, /guard outer != lockedUpright else \{ return \}/, "only when the display changes");
+  assert.match(lock, /setNeedsUpdateOfSupportedInterfaceOrientations\(\)/);
+  assert.match(lock, /root\.setNeedsUpdateOfSupportedInterfaceOrientations\(\)/, "the window's root too (the tab bar controller on a Duo)");
+  assert.match(lock, /if outer \{\s*scene\.requestGeometryUpdate\(UIWindowScene\.GeometryPreferences\.iOS\(interfaceOrientations: \.portrait\)\)/);
+  assert.match(lock, /#available\(iOS 16\.0, \*\)/);
+  assert.match(swift, /override func viewDidLayoutSubviews\(\) \{[^}]*updateOrientationLock\(\)/);
+  assert.match(swift, /override func viewDidAppear\(_ animated: Bool\) \{[^}]*updateOrientationLock\(\)/);
+  // Not under FOLD_API: it is on every build, like Nav.
+  const outside = swift.replace(/#if FOLD_API[\s\S]*?#endif/g, "");
+  assert.match(outside, /updateOrientationLock\(\)/);
+  assert.match(outside, /override var supportedInterfaceOrientations/);
+  // Info.plist keeps the superset: iPhone portrait and both landscapes, iPad all four.
+  const plist = read("../ios/App/App/Info.plist");
+  const list = (key: string) =>
+    [...(plist.match(new RegExp(`<key>${key}</key>\\s*<array>([\\s\\S]*?)</array>`))?.[1] ?? "").matchAll(/<string>(\w+)<\/string>/g)].map((m) => m[1]);
+  assert.deepEqual(list("UISupportedInterfaceOrientations"), ["UIInterfaceOrientationPortrait", "UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"]);
+  assert.deepEqual(list("UISupportedInterfaceOrientations~ipad"), [
+    "UIInterfaceOrientationPortrait",
+    "UIInterfaceOrientationPortraitUpsideDown",
+    "UIInterfaceOrientationLandscapeLeft",
+    "UIInterfaceOrientationLandscapeRight",
+  ]);
+  // The app delegate doesn't narrow it: the root view controller's answer is the rule.
+  assert.doesNotMatch(read("../ios/App/App/AppDelegate.swift"), /supportedInterfaceOrientationsFor/);
+});

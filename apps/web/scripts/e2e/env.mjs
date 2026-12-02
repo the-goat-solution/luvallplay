@@ -12,7 +12,9 @@ import pg from "pg";
 const PG = process.env.E2E_PG_URL ?? "postgres://postgres:postgres@localhost:5432";
 const DB = "tw_e2e";
 const PORT = Number(process.env.E2E_PORT ?? 3100);
-const WS_PORT = 5480;
+// Another port and another Postgres (E2E_WS_PORT, E2E_PG_URL) let two runs share a machine.
+const WS_PORT = Number(process.env.E2E_WS_PORT ?? 5480);
+const PG_PORT = new URL(PG).port || "5432";
 export const BASE = `http://localhost:${PORT}`;
 const DB_URL = `${PG.replace(/\/$/, "")}/${DB}`;
 
@@ -145,7 +147,7 @@ export async function startEnv({ log = console.log } = {}) {
   // environment (production's shape, docs/schema/production.sql).
   runNode(["scripts/db/migrate.mjs"]);
   runNode(["scripts/db/seed.mjs"]);
-  const proxy = spawn(process.execPath, ["scripts/e2e/ws-proxy.mjs", String(WS_PORT)], { stdio: "ignore" });
+  const proxy = spawn(process.execPath, ["scripts/e2e/ws-proxy.mjs", String(WS_PORT), PG_PORT], { stdio: "ignore" });
   const env = {
     ...process.env,
     POSTGRES_URL: DB_URL,

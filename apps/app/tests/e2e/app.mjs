@@ -6432,7 +6432,7 @@ describe("APP · achievements", () => {
   };
   /** The shared picture as the sheet shows it (the page's CSP keeps it from reading a blob's bytes: the download below does). */
   const pictureOf = (page) => page.evaluate(() => {
-    const img = document.querySelector(".ach-share .share-rank-preview img");
+    const img = document.querySelector(".share-picture .share-rank-preview img");
     return { blob: img.src.startsWith("blob:"), width: img.naturalWidth, height: img.naturalHeight };
   });
   /** A JPEG's size, read from its first start-of-frame marker; null when the bytes aren't a JPEG. */
@@ -6445,6 +6445,50 @@ describe("APP · achievements", () => {
       i += 2 + ((bytes[i + 2] << 8) | bytes[i + 3]);
     }
     return null;
+  };
+
+  /**
+   * Social joined (as "Mia M" if not yet), photo uploads on, and the photo store stood in for: its handshake, the store's
+   * upload API, and registering (a photo row that waits for a moderator, as the image check would leave it without the
+   * store). Returns what was stored and the registered photo's id (once a picture went up).
+   */
+  const withPhotoStore = async (context, token) => {
+    const now = (await call("GET", "/social/me", token)).json;
+    if (!now.profile || !now.rulesCurrent) assert.equal((await call("POST", "/social/me", token, { displayName: "Mia M", visibility: "club", adultConfirmed: true, rulesVersion: now.rulesVersion })).status, 200);
+    const clubId = (await call("GET", "/social/me", token)).json.clubs[0].id;
+    // The photo store is stood in for (as in the photos journey): the handshake and the store's upload API.
+    const cors = { ...CORS, "access-control-allow-methods": "GET, POST, DELETE, OPTIONS" };
+    const stored = [];
+    // No photo store is connected in this environment: its handshake and the store itself are stood in for, and Social says uploads are on.
+    await context.route(`${api}/social/me`, async (route) => {
+      if (route.request().method() !== "GET") return route.fallback();
+      const response = await route.fetch();
+      return route.fulfill({ response, json: { ...(await response.json()), photoUpload: "token" } });
+    });
+    // Registering is stood in for too (the image check needs the store): a photo row that is waiting for a moderator.
+    const miaId = (await db.query(`SELECT id FROM players WHERE email = $1`, [PEOPLE.member.email])).rows[0].id;
+    const posted = { registered: 0 };
+    await context.route(`${api}/social/clubs/${clubId}/photos`, async (route) => {
+      const r = route.request();
+      if (r.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+      const { url, width, height, bytes } = r.postDataJSON();
+      posted.registered = (await db.query(`INSERT INTO player_photos (tenant_id, player_id, purpose, status, original_url, display_url, thumb_url, width, height, bytes) VALUES (1, $1, 'social', 'needs_review', $2, $2, $2, $3, $4, $5) RETURNING id`, [miaId, url, width, height, bytes])).rows[0].id;
+      return route.fulfill({ status: 200, headers: { ...cors, "content-type": "application/json" }, body: JSON.stringify({ ok: true, id: posted.registered, status: "needs_review" }) });
+    });
+    await context.route(`${api}/social/clubs/${clubId}/photos/upload`, async (route) => {
+      if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+      return route.fulfill({ status: 200, headers: { ...cors, "content-type": "application/json" }, body: JSON.stringify({ type: "blob.generate-client-token", clientToken: "vercel_blob_client_e2estore_dGVzdA" }) });
+    });
+    await context.route("https://vercel.com/api/blob/**", async (route) => {
+      const r = route.request();
+      const open = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "PUT, POST, OPTIONS", "access-control-expose-headers": "*" };
+      if (r.method() === "OPTIONS") return route.fulfill({ status: 204, headers: open });
+      const pathname = new URL(r.url()).searchParams.get("pathname");
+      stored.push(pathname);
+      const url = `https://e2estore.public.blob.vercel-storage.com/${pathname}`;
+      return route.fulfill({ status: 200, headers: { ...open, "content-type": "application/json" }, body: JSON.stringify({ url, downloadUrl: `${url}?download=1`, pathname, contentType: "image/webp", contentDisposition: "inline" }) });
+    });
+    return { stored, posted };
   };
 
   test("ACH1 · a badge opens: locked says how far on, earned says the day; Escape closes it and focus returns to the badge", async () => {
@@ -6487,41 +6531,7 @@ describe("APP · achievements", () => {
   test("ACH2 · Share on an earned badge, Social on and joined: the picture is a 1080 × 1350 JPEG; Post to the club feed sends it with the caption the person edited", async () => {
     const { context, token } = await signedIn(PEOPLE.member.email);
     await withBadges(context);
-    const now = (await call("GET", "/social/me", token)).json;
-    if (!now.profile || !now.rulesCurrent) assert.equal((await call("POST", "/social/me", token, { displayName: "Mia M", visibility: "club", adultConfirmed: true, rulesVersion: now.rulesVersion })).status, 200);
-    const clubId = (await call("GET", "/social/me", token)).json.clubs[0].id;
-    // The photo store is stood in for (as in the photos journey): the handshake and the store's upload API.
-    const cors = { ...CORS, "access-control-allow-methods": "GET, POST, DELETE, OPTIONS" };
-    const stored = [];
-    // No photo store is connected in this environment: its handshake and the store itself are stood in for, and Social says uploads are on.
-    await context.route(`${api}/social/me`, async (route) => {
-      if (route.request().method() !== "GET") return route.fallback();
-      const response = await route.fetch();
-      return route.fulfill({ response, json: { ...(await response.json()), photoUpload: "token" } });
-    });
-    // Registering is stood in for too (the image check needs the store): a photo row that is waiting for a moderator.
-    const miaId = (await db.query(`SELECT id FROM players WHERE email = $1`, [PEOPLE.member.email])).rows[0].id;
-    let registered = 0;
-    await context.route(`${api}/social/clubs/${clubId}/photos`, async (route) => {
-      const r = route.request();
-      if (r.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
-      const { url, width, height, bytes } = r.postDataJSON();
-      registered = (await db.query(`INSERT INTO player_photos (tenant_id, player_id, purpose, status, original_url, display_url, thumb_url, width, height, bytes) VALUES (1, $1, 'social', 'needs_review', $2, $2, $2, $3, $4, $5) RETURNING id`, [miaId, url, width, height, bytes])).rows[0].id;
-      return route.fulfill({ status: 200, headers: { ...cors, "content-type": "application/json" }, body: JSON.stringify({ ok: true, id: registered, status: "needs_review" }) });
-    });
-    await context.route(`${api}/social/clubs/${clubId}/photos/upload`, async (route) => {
-      if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
-      return route.fulfill({ status: 200, headers: { ...cors, "content-type": "application/json" }, body: JSON.stringify({ type: "blob.generate-client-token", clientToken: "vercel_blob_client_e2estore_dGVzdA" }) });
-    });
-    await context.route("https://vercel.com/api/blob/**", async (route) => {
-      const r = route.request();
-      const open = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "PUT, POST, OPTIONS", "access-control-expose-headers": "*" };
-      if (r.method() === "OPTIONS") return route.fulfill({ status: 204, headers: open });
-      const pathname = new URL(r.url()).searchParams.get("pathname");
-      stored.push(pathname);
-      const url = `https://e2estore.public.blob.vercel-storage.com/${pathname}`;
-      return route.fulfill({ status: 200, headers: { ...open, "content-type": "application/json" }, body: JSON.stringify({ url, downloadUrl: `${url}?download=1`, pathname, contentType: "image/webp", contentDisposition: "inline" }) });
-    });
+    const { stored, posted } = await withPhotoStore(context, token);
     const page = await context.newPage();
     const problems = watch(page);
     const caption = `Unlocked First Blood 🏸 (${Date.now().toString(36)})`;
@@ -6544,14 +6554,14 @@ describe("APP · achievements", () => {
       await share.getByRole("status").getByText(/^(Posted to your club feed\.|Sent\. A moderator looks at the picture before it shows\.)$/).waitFor({ timeout: 15000 });
       const row = (await db.query(`SELECT kind, photo_id, state FROM social_posts WHERE body = $1`, [caption])).rows[0];
       assert.equal(row?.kind, "photo");
-      assert.equal(Number(row.photo_id), registered, "the picture is the post's photo");
+      assert.equal(Number(row.photo_id), posted.registered, "the picture is the post's photo");
       assert.equal(row.state, "held", "waiting for a moderator, and the sheet said so");
       await share.getByRole("status").getByText("Sent. A moderator looks at the picture before it shows.").waitFor();
       assert.ok(stored.some((p) => p.startsWith("social-photos/")), "uploaded into the person's social folder");
       assert.deepEqual(problems.filter((p) => !/Failed to load resource/i.test(p)), []);
     } finally {
       await db.query(`DELETE FROM social_posts WHERE body = $1`, [caption]);
-      if (registered) await db.query(`DELETE FROM player_photos WHERE id = $1`, [registered]);
+      if (posted.registered) await db.query(`DELETE FROM player_photos WHERE id = $1`, [posted.registered]);
       // The Arena poll can still be on its way through a stub: let it go quietly.
       await context.unrouteAll({ behavior: "ignoreErrors" });
       await context.close();
@@ -6597,6 +6607,45 @@ describe("APP · achievements", () => {
       assert.deepEqual(problems, []);
     } finally {
       await db.query(`UPDATE tenant_modules SET enabled = TRUE WHERE tenant_id = 1 AND module_id = 'social'`);
+      // The Arena poll can still be on its way through a stub: let it go quietly.
+      await context.unrouteAll({ behavior: "ignoreErrors" });
+      await context.close();
+    }
+  });
+
+  test("ACH5 · Share on the rank card: the achievement's sheet, the same options in the same order; the caption starts as the rank and the club, is the person's to change, and is what's posted", async () => {
+    const { context, token } = await signedIn(PEOPLE.member.email);
+    const { stored, posted } = await withPhotoStore(context, token);
+    const page = await context.newPage();
+    const problems = watch(page);
+    const caption = `New rank, same racket (${Date.now().toString(36)})`;
+    try {
+      await page.goto(`${APP}/player`);
+      await page.waitForSelector('[data-screen="nav_player"][data-state="ready"]');
+      await page.locator(".rank-card").getByRole("button", { name: "Share" }).click();
+      const share = page.getByRole("dialog", { name: "Share your rank" });
+      await share.locator(".share-rank-preview img").waitFor();
+      await share.getByRole("img", { name: /^Your rank card: / }).waitFor();
+      const box = share.getByLabel("Caption");
+      assert.match(await box.inputValue(), /^.+ at .+\.$/, "the caption starts as the rank and the club");
+      await share.getByText("Shown with the picture in your club's feed.").waitFor();
+      // Title, picture, caption, then Post, Share image (or Download), and Close: as an achievement's.
+      const order = await share.evaluate((d) => [...d.querySelectorAll("h2, figure, textarea, button")].map((e) => (e.tagName === "BUTTON" ? e.textContent.trim() : e.tagName.toLowerCase())));
+      assert.deepEqual(order.map((x) => x.replace(/^(Share image…|Download image)$/, "Share image")), ["h2", "figure", "textarea", "Post to the club feed", "Share image", "Close"]);
+      await box.fill(caption);
+      await shots(page, "rank-share-caption");
+      await share.getByRole("button", { name: "Post to the club feed" }).click();
+      await share.getByRole("status").getByText("Sent. A moderator looks at the picture before it shows.").waitFor({ timeout: 15000 });
+      const row = (await db.query(`SELECT kind, photo_id, state FROM social_posts WHERE body = $1`, [caption])).rows[0];
+      assert.equal(row?.kind, "photo", "posted with the caption the person wrote");
+      assert.equal(Number(row.photo_id), posted.registered, "the rank card is the post's photo");
+      assert.equal(row.state, "held", "waiting for a moderator, and the sheet said so");
+      assert.equal(await share.getByLabel("Caption").count(), 0, "posted: no caption to send again");
+      assert.ok(stored.some((p) => p.startsWith("social-photos/")));
+      assert.deepEqual(problems.filter((p) => !/Failed to load resource/i.test(p)), []);
+    } finally {
+      await db.query(`DELETE FROM social_posts WHERE body = $1`, [caption]);
+      if (posted.registered) await db.query(`DELETE FROM player_photos WHERE id = $1`, [posted.registered]);
       // The Arena poll can still be on its way through a stub: let it go quietly.
       await context.unrouteAll({ behavior: "ignoreErrors" });
       await context.close();

@@ -1,0 +1,13 @@
+/* The share sheets of the rank card and of an achievement (screens/social/SharePicture.tsx): loaded with them, not with
+   the first screen. The picture, the actions and their status are styles/app.css's .share-rank-*. */
+.share-head { display: flex; align-items: center; gap: 0.25rem; }
+.share-head .icon-button { margin-inline-start: -0.5rem; }
+.share-head h2 { overflow-wrap: anywhere; }
+.share-head h2:focus { outline: none; }
+/* While the caption is typed the sheet keeps above the on-screen keyboard (--keyboard-inset, lib/keyboard-inset.ts), and
+   scrolls within what is left, so "Post" can be reached without closing the keyboard first. Only these sheets: the
+   app's dialogs and sheets are otherwise unchanged (styles/app.css .dialog, styles/achievement.css .ach-sheet). */
+.dialog:has(.share-picture) {
+  bottom: calc(env(safe-area-inset-bottom, 0px) + var(--keyboard-inset, 0px));
+  max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 2rem - var(--keyboard-inset, 0px));
+}

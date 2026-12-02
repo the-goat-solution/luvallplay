@@ -1614,6 +1614,8 @@ a.strip-orders > .icon { color: var(--ink-muted); flex: none; }
   .home-area { animation: block-in 0.5s 0.12s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
   .screen.profile > :nth-child(5) { animation-delay: 200ms; }
   .screen.profile > :nth-child(n+6) { animation-delay: 250ms; }
+  /* Back to them (Shell.tsx data-return): already there, where you left them. */
+  .shell[data-return] :is(.home-lead > *, .home-area, .home-area > *, .profile > *) { animation: none; }
   /* The tab you chose, and a count that has just arrived, pop. */
   .tab[aria-current="page"] svg { animation: pop 0.42s cubic-bezier(0.3, 1.6, 0.5, 1); }
   .badge { animation: pop 0.38s cubic-bezier(0.3, 1.6, 0.5, 1) backwards; }

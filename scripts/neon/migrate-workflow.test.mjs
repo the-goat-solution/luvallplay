@@ -86,6 +86,17 @@ test("NEON_API_KEY is given only to the create and delete steps", () => {
   assert.doesNotMatch(text.match(/^    env:\n((?: {6}.*\n)+)/m)[1], /NEON_API_KEY/);
 });
 
+test("a failed production apply names its migration, and says what is left only as true for that kind of migration", () => {
+  const apply = named("Production, apply")[0].body;
+  assert.match(apply, /migrate\.mjs --production --to "\$TO" 2>&1 \| tee "\$WORK\/apply\.txt"/);
+  assert.match(apply, /grep -oE 'Migration \[0-9\]\{4\}_\[a-z0-9_\]\+ failed'/);
+  assert.match(apply, /migrate: no-transaction/);
+  assert.match(apply, /FAILED at \\`\$failed\\`\.\*\* It runs outside a transaction, so its statements before the failure stay and it was not recorded/);
+  assert.match(apply, /FAILED at \\`\$failed\\`\.\*\* It ran in its own transaction, so it changed nothing/);
+  // The old blanket claim is gone.
+  assert.doesNotMatch(apply, /each migration runs in its own transaction/);
+});
+
 test("the copy is deleted whatever happened, and the apply input and default are as agreed", () => {
   assert.match(named("Rehearsal, 5.")[0].cond, /always\(\)/);
   assert.match(text, /to:\n(?: {8}.*\n)*? {8}default: "0036"/);

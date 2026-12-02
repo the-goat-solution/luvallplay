@@ -5,7 +5,9 @@
 // the person's to change (prefilled, up to 500 characters, as a post's), "Post
 // to the club feed" (where the club has the feed, they have joined it and
 // photos can be uploaded: the picture goes up like any post's photo, with its
-// check, and the answer says honestly when a moderator looks first), "Share
+// check, and the answer says honestly when a moderator looks first; a refusal
+// says what the server said, as the composer does, and trying again posts the
+// picture already up without uploading it twice), "Share
 // image…" (the phone's share sheet with the JPEG; in a browser that can't
 // share files, a download), then Close.
 //
@@ -21,14 +23,16 @@ import { useKeyboardInset } from "../../lib/keyboard-inset.ts";
 import { canShareImage, shareImage } from "../../lib/native/files.ts";
 import { useArenaT } from "../arena/words.ts";
 import { useAchT } from "../player/useAchT.ts";
-import { uploadPostPhoto, useSocialActions, useSocialMe } from "./data.ts";
+import { codeOf, uploadPostPhoto, useSocialActions, useSocialMe } from "./data.ts";
+import { errorKey } from "./logic.ts";
+import { useSocialT } from "./words.ts";
 import "../../styles/social.css";
 import "../../styles/share.css";
 
 /** A post's words are at most this long (the composer's limit, Social's `limits.post`). */
 const CAPTION_MAX = 500;
 
-type Status = { kind: "idle" } | { kind: "busy" } | { kind: "done"; key: "share_posted" | "share_held" } | { kind: "error" };
+type Status = { kind: "idle" } | { kind: "busy" } | { kind: "done"; key: "share_posted" | "share_held" } | { kind: "error"; text: string };
 export type Picture = { blob: Blob; url: string };
 
 export function SharePicture({ title, picture, failed, alt, fileName, caption: prefill, onBack, backLabel, onClose }: {
@@ -64,6 +68,9 @@ export function SharePicture({ title, picture, failed, alt, fileName, caption: p
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const heading = useRef<HTMLHeadingElement>(null);
   const busy = status.kind === "busy";
+  const { t: words } = useSocialT();
+  // The picture once it is up: a retry (the caption changed after a refusal, the connection back) only posts again.
+  const uploaded = useRef<number | null>(null);
   useKeyboardInset();
   useEffect(() => heading.current?.focus(), []);
 
@@ -71,13 +78,20 @@ export function SharePicture({ title, picture, failed, alt, fileName, caption: p
     if (!picture || !space || !mode || playerId === null) return;
     setStatus({ kind: "busy" });
     try {
-      const photo = await uploadPostPhoto(space.id, playerId, new File([picture.blob], fileName, { type: "image/jpeg" }), mode);
-      if (photo.status === "rejected") throw new Error("rejected");
-      const r = await post.mutateAsync({ clubId: space.id, body: caption.trim() || null, photoId: photo.id });
+      if (uploaded.current === null) {
+        const photo = await uploadPostPhoto(space.id, playerId, new File([picture.blob], fileName, { type: "image/jpeg" }), mode);
+        if (photo.status === "rejected") return setStatus({ kind: "error", text: words("compose_photo_rejected") });
+        uploaded.current = photo.id;
+      }
+      const r = await post.mutateAsync({ clubId: space.id, body: caption.trim() || null, photoId: uploaded.current });
       void queryClient.invalidateQueries({ queryKey: ["photos"] });
       setStatus({ kind: "done", key: r.post.state === "held" ? "share_held" : "share_posted" });
-    } catch {
-      setStatus({ kind: "error" });
+    } catch (err) {
+      const code = codeOf(err);
+      // The photo went with another post, or is gone: the next try uploads it again.
+      if (code === "photo_not_found") uploaded.current = null;
+      // What the server said (a word not allowed, too many posts today, not in the club), as the composer says it.
+      setStatus({ kind: "error", text: words(errorKey(code)) });
     }
   };
   const more = async () => {
@@ -87,7 +101,7 @@ export function SharePicture({ title, picture, failed, alt, fileName, caption: p
       // Clear an earlier error only: a "Posted" stays, so the post button can't come back.
       setStatus((s) => (s.kind === "error" ? { kind: "idle" } : s));
     } catch {
-      setStatus({ kind: "error" });
+      setStatus({ kind: "error", text: app("share_failed") });
     }
   };
 
@@ -129,7 +143,7 @@ export function SharePicture({ title, picture, failed, alt, fileName, caption: p
         {status.kind === "done" ? (
           <span className="icon-line"><Icon name="check" size={16} />{app(status.key)}</span>
         ) : status.kind === "error" ? (
-          <span className="social-over">{app("share_failed")}</span>
+          <span className="social-over">{status.text}</span>
         ) : null}
       </p>
       <div><button type="button" className="button button-quiet" onClick={onClose}>{arena("card_close")}</button></div>

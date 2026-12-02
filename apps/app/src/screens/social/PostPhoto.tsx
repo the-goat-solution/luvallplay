@@ -18,7 +18,7 @@ export function PostPhoto({ src, width, height, author }: { src: string; width?:
   const [failed, setFailed] = useState(false);
   const shape = width && height && width > 0 && height > 0 ? ({ "--photo-ratio": width / height } as CSSProperties) : undefined;
   const alt = t("photo_by", { name: author });
-  if (failed) return <p className="photo-missing social-photo-missing" role="img" aria-label={`${alt}: ${app("shop_photo_failed")}`}>{app("shop_photo_failed")}</p>;
+  if (failed) return <p className="photo-missing social-photo-missing" data-shape={shape ? "" : undefined} style={shape} role="img" aria-label={`${alt}: ${app("shop_photo_failed")}`}>{app("shop_photo_failed")}</p>;
   return (
     <>
       <button type="button" className="social-photo-open" data-shape={shape ? "" : undefined} style={shape} onClick={() => setOpen(true)} aria-label={t("photo_open", { name: author })} aria-haspopup="dialog">

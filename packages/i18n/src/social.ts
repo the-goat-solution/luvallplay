@@ -165,6 +165,7 @@ const en = {
   join_consent: "By joining, you confirm you're 18 or older and agree to the community rules.",
   join_again_consent: "By continuing, you confirm you're 18 or older and agree to the community rules as they are now.",
   join_agree_button: "Agree and join",
+  err_rules_app_old: "The community rules have changed since this version of the app. Update the app to read the new rules and agree to them.",
 
   // Joining.
   join_title: "Join the club feed",
@@ -173,10 +174,7 @@ const en = {
   join_name: "Display name",
   join_name_hint: "Up to {n} characters.",
   join_who: "Who can see my posts",
-  join_adult: "I'm 18 or older",
-  join_agree: "I agree to the community rules",
   join_read_rules: "Read the community rules",
-  join_button: "Join",
   join_again_button: "Agree and continue",
   joining: "Joining…",
   suspended_title: "Your club feed is paused",
@@ -185,8 +183,7 @@ const en = {
   suspended_settings: "Blocked people and safety, in Settings",
 
   // Refusals.
-  err_adult_required: "Tick the box to confirm you're 18 or older.",
-  err_rules_required: "Tick the box to agree to the community rules.",
+  err_adult_required: "You need to be 18 or older to join.",
   err_name_required: "Choose a display name.",
   err_name_too_long: "That name is too long.",
   err_bio_too_long: "That's too long.",
@@ -399,6 +396,7 @@ const vi: Messages<keyof typeof en> = {
   join_consent: "Khi tham gia, bạn xác nhận mình từ 18 tuổi trở lên và đồng ý với quy tắc cộng đồng.",
   join_again_consent: "Khi tiếp tục, bạn xác nhận mình từ 18 tuổi trở lên và đồng ý với quy tắc cộng đồng hiện hành.",
   join_agree_button: "Đồng ý và tham gia",
+  err_rules_app_old: "Quy tắc cộng đồng đã thay đổi so với phiên bản ứng dụng này. Hãy cập nhật ứng dụng để đọc và đồng ý với quy tắc mới.",
 
   join_title: "Tham gia bảng tin câu lạc bộ",
   join_intro: "Chia sẻ trận đấu với câu lạc bộ và xem của mọi người. Chỉ dành cho người từ 18 tuổi.",
@@ -406,10 +404,7 @@ const vi: Messages<keyof typeof en> = {
   join_name: "Tên hiển thị",
   join_name_hint: "Tối đa {n} ký tự.",
   join_who: "Ai được xem bài của tôi",
-  join_adult: "Tôi từ 18 tuổi trở lên",
-  join_agree: "Tôi đồng ý với quy tắc cộng đồng",
   join_read_rules: "Đọc quy tắc cộng đồng",
-  join_button: "Tham gia",
   join_again_button: "Đồng ý và tiếp tục",
   joining: "Đang tham gia…",
   suspended_title: "Bảng tin của bạn đang tạm dừng",
@@ -417,8 +412,7 @@ const vi: Messages<keyof typeof en> = {
   suspended_body_plain: "Người kiểm duyệt đã tạm dừng quyền dùng bảng tin của bạn sau một báo cáo. Trong thời gian này, bạn không mở được các trang của bảng tin. Nếu bạn nghĩ đây là nhầm lẫn, hãy viết cho đội an toàn của Luvallplay.",
   suspended_settings: "Người đã chặn và an toàn, trong Cài đặt",
 
-  err_adult_required: "Hãy đánh dấu để xác nhận bạn từ 18 tuổi trở lên.",
-  err_rules_required: "Hãy đánh dấu để đồng ý với quy tắc cộng đồng.",
+  err_adult_required: "Bạn cần từ 18 tuổi trở lên để tham gia.",
   err_name_required: "Hãy chọn một tên hiển thị.",
   err_name_too_long: "Tên này dài quá.",
   err_bio_too_long: "Dài quá rồi.",

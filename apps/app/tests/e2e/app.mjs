@@ -4774,16 +4774,39 @@ describe("APP · the club feed (Social)", () => {
       assert.equal(await name.getAttribute("aria-invalid"), "true");
       assert.equal(await name.evaluate((el) => el === document.activeElement), true, "focus on the name");
       assert.equal((await db.query(`SELECT count(*)::int AS n FROM social_profiles WHERE player_id = $1`, [await idOf(PEOPLE.coach.email)])).rows[0].n, 0, "nobody joined yet");
+      assert.equal(await page.getByRole("alert").filter({ hasText: "Choose a display name." }).count(), 1, "said, not only shown");
+
+      // Done (Enter) in the name only checks it and puts the keyboard away: agreeing takes the labelled button.
+      await name.fill("Cora on court");
+      assert.equal(await name.getAttribute("enterkeyhint"), "done");
+      await name.press("Enter");
+      await page.waitForFunction(() => document.activeElement?.tagName !== "INPUT");
+      await page.waitForTimeout(300);
+      assert.equal(page.url(), `${APP}/community/join`, "Enter didn't join");
+      assert.equal((await db.query(`SELECT count(*)::int AS n FROM social_profiles WHERE player_id = $1`, [await idOf(PEOPLE.coach.email)])).rows[0].n, 0, "nobody joined");
+
+      // Newer rules on the server than this app shows: what's on the screen isn't what's in force, so the app says to update.
+      const joinUrl = `${api}/social/me`;
+      await page.route(joinUrl, (route) => {
+        const method = route.request().method();
+        if (method === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
+        if (method !== "POST") return route.fallback();
+        return route.fulfill({ status: 409, headers: { ...CORS, "content-type": "application/json" }, body: '{"error":"rules_outdated"}' });
+      });
+      await go.click();
+      await page.getByRole("alert").filter({ hasText: "The community rules have changed since this version of the app. Update the app to read the new rules and agree to them." }).waitFor();
+      await page.unrouteAll({ behavior: "ignoreErrors" });
 
       // The full rules over the screen: their version and date, the ten of them; "Agree and join" there joins, no second step.
-      await name.fill("Cora on court");
       await page.getByRole("button", { name: "Read the community rules" }).click();
       const rules = page.getByRole("dialog", { name: "Community rules" });
       await rules.getByText(/^Version 2026-12, in force from .*2026$/).waitFor();
       assert.equal(await rules.locator("ol > li").count(), 10);
       await rules.getByText("By joining, you confirm you're 18 or older and agree to the community rules.").waitFor();
+      const agreeThere = rules.getByRole("button", { name: "Agree and join" });
+      assert.equal(await agreeThere.evaluate((b) => document.getElementById(b.getAttribute("aria-describedby"))?.textContent), "By joining, you confirm you're 18 or older and agree to the community rules.", "the statement is the button's description");
       await shots(page, "join-rules");
-      await rules.getByRole("button", { name: "Agree and join" }).click();
+      await agreeThere.click();
       await page.waitForURL(`${APP}/community`);
       await page.waitForSelector(FEED_READY);
       await page.getByRole("heading", { name: "Club feed", level: 1 }).waitFor();
@@ -4794,8 +4817,43 @@ describe("APP · the club feed (Social)", () => {
       await page.waitForURL(`${APP}/community`);
       await page.goto(`${APP}/community/rules`);
       await page.getByRole("heading", { name: "Community rules", level: 1 }).waitFor();
-      assert.deepEqual(problems, []);
+
+      // Joined under older rules: the same screen to agree again, the name kept and not asked…
+      const coach = await idOf(PEOPLE.coach.email);
+      await db.query(`UPDATE social_profiles SET rules_version = '2026-01' WHERE player_id = $1`, [coach]);
+      await page.goto(`${APP}/home`);
+      await page.goto(`${APP}/community`);
+      await page.waitForURL(`${APP}/community/join`);
+      await page.getByText("The community rules have changed since you joined.", { exact: false }).waitFor();
+      assert.equal(await page.getByLabel("Display name").count(), 0, "the name is kept");
+      await page.getByText("By continuing, you confirm you're 18 or older and agree to the community rules as they are now.").waitFor();
+      await page.getByRole("button", { name: "Agree and continue" }).click();
+      await page.waitForURL(`${APP}/community`);
+      assert.equal((await db.query(`SELECT rules_version FROM social_profiles WHERE player_id = $1`, [coach])).rows[0].rules_version, RULES);
+      // …unless the stored name no longer passes today's check (words added to the list since): the server says so, and
+      // the name is there to be fixed, then saved.
+      await db.query(`UPDATE social_profiles SET rules_version = '2026-01', display_name = 'kys' WHERE player_id = $1`, [coach]);
+      await page.goto(`${APP}/home`);
+      await page.goto(`${APP}/community`);
+      await page.waitForURL(`${APP}/community/join`);
+      await page.getByRole("button", { name: "Agree and continue" }).click();
+      await page.getByRole("alert").filter({ hasText: "Some of those words aren't allowed here. Check the community rules." }).waitFor();
+      const again = page.getByLabel("Display name");
+      assert.equal(await again.inputValue(), "kys");
+      await page.waitForFunction(() => document.activeElement?.tagName === "INPUT");
+      await again.fill("Cora again");
+      await page.getByRole("button", { name: "Agree and continue" }).click();
+      await page.waitForURL(`${APP}/community`);
+      // The fixed name is saved just after the agreement (the feed may already be open by then).
+      let saved;
+      for (let i = 0; i < 40 && saved?.display_name !== "Cora again"; i++) {
+        saved = (await db.query(`SELECT display_name, rules_version FROM social_profiles WHERE player_id = $1`, [coach])).rows[0];
+        if (saved?.display_name !== "Cora again") await new Promise((r) => setTimeout(r, 250));
+      }
+      assert.deepEqual(saved, { display_name: "Cora again", rules_version: RULES });
+      assert.deepEqual(problems.filter((p) => !/Failed to load resource/i.test(p)), []);
     } finally {
+      await context.unrouteAll({ behavior: "ignoreErrors" });
       await context.close();
     }
   });
@@ -4803,16 +4861,18 @@ describe("APP · the club feed (Social)", () => {
   // iOS lays the keyboard over the page instead of shortening it (the shell is the window's height and only its content
   // scrolls), so a button at the end of the form used to stay under the keyboard: here the keyboard is stood in for as
   // iOS reports it (the visual viewport shortens while a field has the focus, the layout doesn't).
-  test("APP63K · joining with the keyboard up: after the name is changed, Agree and join is in view above the keyboard and joins in one tap, on an iPhone, at 320 wide and on iPhone Duo's outer display", async () => {
+  test("APP63K · joining with the keyboard up: after the name is changed, the name stays in view and Agree and join is just above the keyboard and joins in one tap, on an iPhone, at 320 wide (two heights) and on iPhone Duo's outer display", async () => {
     const POSES = [
       { name: "iphone", viewport: { width: 393, height: 852 }, keyboard: 336 },
       { name: "320", viewport: { width: 320, height: 568 }, keyboard: 260 },
+      { name: "320-tall", viewport: { width: 320, height: 693 }, keyboard: 260 },
       { name: "duo-outer", viewport: { width: 466, height: 678 }, keyboard: 300 },
     ];
-    const coach = await idOf(PEOPLE.coach.email);
+    // Otto, not Cora: four joins here and APP63's would pass the join limit (5 in 10 minutes for a person).
+    const otto = await idOf(PEOPLE.owner2.email);
     for (const pose of POSES) {
-      await db.query(`DELETE FROM social_profiles WHERE player_id = $1`, [coach]);
-      const { context } = await signedIn(PEOPLE.coach.email, { viewport: pose.viewport, hasTouch: true, isMobile: true });
+      await db.query(`DELETE FROM social_profiles WHERE player_id = $1`, [otto]);
+      const { context } = await signedIn(PEOPLE.owner2.email, { viewport: pose.viewport, hasTouch: true, isMobile: true });
       await context.addInitScript((keyboard) => {
         const events = new EventTarget();
         let up = false;
@@ -4845,7 +4905,7 @@ describe("APP · the club feed (Social)", () => {
         assert.ok(rest.y + rest.height <= floor && rest.y + rest.height >= floor - 40, `on the tab bar: ${rest.y + rest.height} for ${floor}`);
         const name = page.getByLabel("Display name");
         await name.tap();
-        await name.fill(`Cora ${pose.name}`);
+        await name.fill(`Otto ${pose.name}`);
         await page.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue("--keyboard-inset").trim() !== "" && getComputedStyle(document.documentElement).getPropertyValue("--keyboard-inset").trim() !== "0px");
         await page.waitForTimeout(100);
         // The button is whole and on top, above the keyboard's top edge, without scrolling.
@@ -4855,6 +4915,11 @@ describe("APP · the club feed (Social)", () => {
         assert.ok(box && box.y >= 0 && box.y + box.height <= visible && box.y + box.height >= visible - 40, `just above the keyboard (${JSON.stringify(box)}, keyboard from ${visible})`);
         const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest("button")?.textContent, [box.x + box.width / 2, box.y + box.height / 2]);
         assert.equal(hit, "Agree and join", "nothing over it");
+        // The name being typed stays in view, above the risen bar.
+        const field = await name.boundingBox();
+        const bar = await page.locator(".social-join-foot").boundingBox();
+        assert.ok(field.y >= 0 && field.y + field.height <= bar.y, `the name above the bar (${field.y + field.height} vs ${bar.y})`);
+        assert.equal(await name.evaluate((el) => el === document.activeElement), true, "still typing in it");
         // Everything above the bar can still be scrolled clear of it and of the keyboard: at the end of the scroll, the rules link too.
         const link = page.getByRole("button", { name: "Read the community rules" });
         await page.evaluate(() => document.querySelectorAll(".shell, .shell-main").forEach((el) => el.scrollTo({ top: el.scrollHeight })));
@@ -4878,7 +4943,7 @@ describe("APP · the club feed (Social)", () => {
         await page.touchscreen.tap(at.x + at.width / 2, at.y + at.height / 2);
         await page.waitForURL(`${APP}/community`);
         await page.waitForSelector(FEED_READY);
-        assert.equal((await db.query(`SELECT display_name FROM social_profiles WHERE player_id = $1`, [coach])).rows[0]?.display_name, `Cora ${pose.name}`, "joined in one step, with the name as changed");
+        assert.equal((await db.query(`SELECT display_name FROM social_profiles WHERE player_id = $1`, [otto])).rows[0]?.display_name, `Otto ${pose.name}`, "joined in one step, with the name as changed");
         assert.equal(await page.evaluate(() => document.documentElement.style.getPropertyValue("--keyboard-inset")), "", "the keyboard's room goes with the screen");
         assert.deepEqual(problems, []);
       } finally {
@@ -6634,6 +6699,18 @@ describe("APP · achievements", () => {
       assert.deepEqual(order.map((x) => x.replace(/^(Share image…|Download image)$/, "Share image")), ["h2", "figure", "textarea", "Post to the club feed", "Share image", "Close"]);
       await box.fill(caption);
       await shots(page, "rank-share-caption");
+      // A refusal says what the server said (as the composer does), and a try after it posts the picture already up.
+      const postsUrl = `${api}/social/posts`;
+      await page.route(postsUrl, (route) => {
+        const method = route.request().method();
+        if (method === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
+        return route.fulfill({ status: 400, headers: { ...CORS, "content-type": "application/json" }, body: '{"error":"not_allowed"}' });
+      });
+      await share.getByRole("button", { name: "Post to the club feed" }).click();
+      await share.getByRole("status").getByText("Some of those words aren't allowed here. Check the community rules.").waitFor({ timeout: 15000 });
+      const once = stored.length;
+      assert.ok(once > 0 && stored.every((p) => p.startsWith("social-photos/")), "the picture went up once, into the person's social folder");
+      await page.unroute(postsUrl);
       await share.getByRole("button", { name: "Post to the club feed" }).click();
       await share.getByRole("status").getByText("Sent. A moderator looks at the picture before it shows.").waitFor({ timeout: 15000 });
       const row = (await db.query(`SELECT kind, photo_id, state FROM social_posts WHERE body = $1`, [caption])).rows[0];
@@ -6641,7 +6718,7 @@ describe("APP · achievements", () => {
       assert.equal(Number(row.photo_id), posted.registered, "the rank card is the post's photo");
       assert.equal(row.state, "held", "waiting for a moderator, and the sheet said so");
       assert.equal(await share.getByLabel("Caption").count(), 0, "posted: no caption to send again");
-      assert.ok(stored.some((p) => p.startsWith("social-photos/")));
+      assert.equal(stored.length, once, "the retry posted the picture already up, without uploading it again");
       assert.deepEqual(problems.filter((p) => !/Failed to load resource/i.test(p)), []);
     } finally {
       await db.query(`DELETE FROM social_posts WHERE body = $1`, [caption]);

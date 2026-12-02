@@ -18,8 +18,9 @@
 // edge by it). Given the screen's own element, it also sets `--keyboard-lift`
 // there: how far the keyboard reaches above the bottom room the element's
 // scroller already keeps (its padding, which a sticky bar stands on), so a
-// sticky bar lifts by that and the element adds it below itself. Loaded with
-// those screens only.
+// sticky bar lifts by that and the element adds it below itself; and a field
+// being typed in that the risen bar (marked data-keyboard-bar) would cover is
+// scrolled back above it. Loaded with those screens only.
 import { useEffect, type RefObject } from "react";
 
 /** Less than this is the browser's own bars moving, or rounding: not a keyboard. */
@@ -38,6 +39,14 @@ export function keyboardInset(layoutHeight: number, view: { height: number; offs
 /** How far a sticky bar must rise for the keyboard: what the keyboard covers beyond the scroller's own bottom padding. */
 export function keyboardLift(inset: number, scrollerPaddingBottom: number): number {
   return Math.max(0, Math.round(inset - scrollerPaddingBottom));
+}
+
+/** Room kept between a field and the bar above the keyboard (px). */
+const FIELD_GAP = 8;
+
+/** How far to scroll so a field's bottom edge is FIELD_GAP above the bar's top; 0 when it already is. */
+export function overlapOf(fieldBottom: number, barTop: number): number {
+  return Math.max(0, Math.ceil(fieldBottom - barTop + FIELD_GAP));
 }
 
 /** The element's nearest ancestor that scrolls up and down (the shell's content, or the shell itself on the side layout). */
@@ -65,6 +74,13 @@ export function useKeyboardInset(target?: RefObject<HTMLElement | null>): void {
           const scroller = scrollerOf(el);
           const pad = scroller ? parseFloat(getComputedStyle(scroller).paddingBottom) || 0 : 0;
           el.style.setProperty("--keyboard-lift", `${keyboardLift(inset, pad)}px`);
+          // The bar has risen over the field being typed in: the content scrolls it back above the bar.
+          const bar = el.querySelector("[data-keyboard-bar]");
+          const field = document.activeElement;
+          if (inset > 0 && scroller && bar && field instanceof HTMLElement && el.contains(field) && !bar.contains(field)) {
+            const over = overlapOf(field.getBoundingClientRect().bottom, bar.getBoundingClientRect().top);
+            if (over > 0) scroller.scrollBy({ top: over });
+          }
         }
         // The keyboard has gone: iOS sometimes leaves the page itself scrolled by the amount it moved it to show the
         // field, which in this shell (the window's height, never scrolled) cuts off the top and leaves a gap below.
@@ -72,12 +88,15 @@ export function useKeyboardInset(target?: RefObject<HTMLElement | null>): void {
       });
     };
     update();
+    const form = target?.current;
     view.addEventListener("resize", update);
     view.addEventListener("scroll", update);
+    form?.addEventListener("focusin", update);
     return () => {
       cancelAnimationFrame(frame);
       view.removeEventListener("resize", update);
       view.removeEventListener("scroll", update);
+      form?.removeEventListener("focusin", update);
       root.style.removeProperty("--keyboard-inset");
       target?.current?.style.removeProperty("--keyboard-lift");
     };

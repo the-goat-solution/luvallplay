@@ -186,7 +186,6 @@ export const en = {
   share_open: "Share",
   share_title: "Share your rank",
   share_feed: "Post to the club feed",
-  share_more: "More options",
   share_making: "Making the picture…",
   share_posting: "Posting…",
   share_posted: "Posted to your club feed.",

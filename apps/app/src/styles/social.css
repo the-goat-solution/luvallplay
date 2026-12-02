@@ -35,16 +35,17 @@
 /* A post's photo (PostPhoto.tsx): its own shape, never cropped, at most --photo-cap tall (a tall photo is narrower instead,
    centred), its room kept before it loads (the post's width and height). A tap opens it full screen (zoom-in cursor, the
    expand mark of the shop's photos). Without a known shape: the whole width, as tall as the photo, within the cap. */
+.social-photo-open, .social-photo-missing { --photo-cap: min(70dvh, 32rem); }
 .social-photo-open {
-  --photo-cap: min(70dvh, 32rem);
   position: relative; display: block; width: 100%; margin: 0 auto; padding: 0; border: 0; border-radius: var(--radius-md);
   background: var(--surface-sunken); cursor: zoom-in; overflow: hidden;
 }
-.social-photo-open[data-shape] { width: min(100%, calc(var(--photo-cap) * var(--photo-ratio))); aspect-ratio: var(--photo-ratio); }
+.social-photo-open[data-shape], .social-photo-missing[data-shape] { width: min(100%, calc(var(--photo-cap) * var(--photo-ratio))); aspect-ratio: var(--photo-ratio); }
 .social-photo { display: block; width: 100%; height: auto; max-height: var(--photo-cap); object-fit: contain; }
 .social-photo-open[data-shape] .social-photo { height: 100%; object-fit: cover; }
-/* A photo that won't load: the shop's plain "Photo unavailable" box (.photo-missing), as a block of its own here. */
-.social-photo-missing { margin: 0; min-height: 6rem; border-radius: var(--radius-md); background: var(--surface-sunken); }
+/* A photo that won't load: the shop's plain "Photo unavailable" box (.photo-missing), in the room the photo had, so
+   nothing moves. */
+.social-photo-missing { margin: 0 auto; min-height: 6rem; border-radius: var(--radius-md); background: var(--surface-sunken); }
 
 .social-post-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .social-action {

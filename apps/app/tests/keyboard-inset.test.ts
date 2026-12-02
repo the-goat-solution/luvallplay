@@ -3,7 +3,7 @@
 // the keyboard stood in for, are in the app journeys (APP63K).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { keyboardInset, keyboardLift } from "../src/lib/keyboard-inset.ts";
+import { keyboardInset, keyboardLift, overlapOf } from "../src/lib/keyboard-inset.ts";
 
 test("iOS lays the keyboard over the page: the part of the window below what can be seen is the keyboard", () => {
   // iPhone 15 (393 × 852) with the keyboard up: 516 points can be seen.
@@ -29,4 +29,11 @@ test("a sticky bar already stands on its scroller's bottom padding (the tab bar'
   assert.equal(keyboardLift(0, 122), 0, "no keyboard: where it was");
   assert.equal(keyboardLift(100, 122), 0, "a keyboard lower than the padding: where it was");
   assert.equal(keyboardLift(300, 0), 300, "a scroller with no bottom padding (the Duo's side layout): the whole keyboard");
+});
+
+test("a field the risen bar would cover is scrolled until its bottom edge is 8 points above the bar", () => {
+  assert.equal(overlapOf(300, 250), 58);
+  assert.equal(overlapOf(242, 250), 0, "already 8 above: nothing");
+  assert.equal(overlapOf(100, 250), 0);
+  assert.equal(overlapOf(244.2, 250), 3, "rounded up, so it's never short");
 });

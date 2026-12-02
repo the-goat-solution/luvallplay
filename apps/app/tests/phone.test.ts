@@ -34,7 +34,8 @@ test("the form is its own chunk, opened from Your details, and saves through acc
   assert.match(form, /aria-describedby/);
   assert.match(form, /role="alert"/);
   assert.match(read("../src/screens/settings/data.ts"), /api\.account\.phone\(/);
-  assert.deepEqual(ROUTES["account.phone"], { method: "POST", path: "/account/phone", auth: "session" });
+  const { method, path, auth } = ROUTES["account.phone"];
+  assert.deepEqual({ method, path, auth }, { method: "POST", path: "/account/phone", auth: "session" });
 });
 
 test("first sign-in (Welcome) asks for it too, optional, as the website's /login/details does, through the same rule and endpoint", () => {

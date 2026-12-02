@@ -8,6 +8,7 @@ import { boardSearch } from "./lib/board-search.ts";
 import { startMoves } from "./lib/page-move.ts";
 import { Crash } from "./components/Crash.tsx";
 import { loadSkeleton, PageSkeleton } from "./components/LazySkeleton.tsx";
+import { loadCalendarCard } from "./screens/me/LazyCalendarCard.tsx";
 import { Splash } from "./Frame.tsx";
 import { Shell } from "./screens/Shell.tsx";
 
@@ -56,7 +57,7 @@ const shell = createRoute({
 
 // Home's Play calendar card is a chunk of its own (screens/me/LazyCalendarCard.tsx), fetched with Home's, so the card is
 // there with Home's first frame.
-const home = createRoute({ getParentRoute: () => shell, path: "/home", component: lazyRouteComponent(() => Promise.all([import("./screens/Home.tsx"), import("./screens/me/PlayCalendar.tsx")]).then(([m]) => m)) });
+const home = createRoute({ getParentRoute: () => shell, path: "/home", component: lazyRouteComponent(() => Promise.all([import("./screens/Home.tsx"), loadCalendarCard()]).then(([m]) => m)) });
 // Me was the first tab before Home; Settings now lives in My profile. Old links still land.
 const me = createRoute({ getParentRoute: () => shell, path: "/me", beforeLoad: () => { throw redirect({ to: "/home", replace: true }); } });
 const profile = createRoute({ getParentRoute: () => shell, path: "/profile", component: lazyRouteComponent(() => import("./screens/Profile.tsx")) });

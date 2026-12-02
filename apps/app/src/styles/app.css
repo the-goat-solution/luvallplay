@@ -814,8 +814,9 @@ a.button { display: inline-flex; align-items: center; justify-content: center; g
 /* Home keeps the Club feed card's place while its code and posts arrive (screens/social/LazyFeedPreview.tsx). */
 .feed-skeleton { min-height: 20rem; }
 .feed-skeleton[data-rows="3"] { min-height: 25rem; }
-/* The Play calendar card while its code comes (screens/me/LazyCalendarCard.tsx): its usual height. */
+/* The Play calendar card while its code comes (screens/me/LazyCalendarCard.tsx): its usual height, week or list. */
 .cal-skeleton { min-height: 27.5rem; }
+.cal-skeleton[data-view="list"] { min-height: 31.25rem; }
 .cal-skeleton[data-empty] { min-height: 10rem; }
 
 .threads { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.25rem; }

@@ -5354,7 +5354,8 @@ describe("APP · the club feed (Social)", () => {
       for (const p of [`/community/posts/${post.id}`, "/community/posts/2147483000", "/community/posts/abc"]) {
         await page.goto(`${APP}${p}`);
         await page.getByRole("heading", { name: "This post isn't available.", level: 1 }).waitFor();
-        await page.getByRole("link", { name: "Back to Community" }).waitFor();
+        // (The page's own link: the top bar's Back says the same.)
+        await page.locator("main").getByRole("link", { name: "Back to Community" }).waitFor();
       }
       problems.splice(0, problems.length, ...problems.filter((p) => !/status of 404/.test(p)));
 
@@ -7071,7 +7072,7 @@ describe("APP · loading skeletons and going back to Home", () => {
     return page.evaluate(() => window.__frames);
   }
   // How each kind of browser moves: with view transitions (Chromium, Android's WebView, iOS 18+), without them (iOS 15 to 17:
-  // the shell's CSS move), and with reduced motion (the browser's plain cross-fade: nothing slides).
+  // the shell's CSS move), and with reduced motion (nothing: no view transition at all).
   const MOVES = {
     "view transition": { forward: ["::view-transition-new(root) enter-forward", "::view-transition-old(root) move-behind"], back: ["::view-transition-new(root) move-up", "::view-transition-old(root) move-off"] },
     "no view transition": { forward: ["screen enter-forward"], back: ["screen enter-back"] },
@@ -7106,8 +7107,10 @@ describe("APP · loading skeletons and going back to Home", () => {
           console.log(`APP83 ${where}: left at ${left.scroll} px, back at ${frames[0].scroll} px; first frame's blocks ${frames[0].blocks.join(",")} (left ${left.blocks.join(",")}); moving ${frames.filter((f) => f.move.length).length} of ${frames.length} frames`);
           const backMoves = [...new Set(frames.flatMap((f) => f.move))].sort();
           assert.deepEqual(backMoves.filter((m) => !m.includes("-ua-")), want.back, `${where}: Back moves as ${want.back.join(" + ") || "nothing"} (the same move reversed)`);
-          if (kind === "reduced motion") assert.ok(backMoves.every((m) => / -ua-/.test(m)), `${where}: at most the browser's cross-fade (${backMoves.join(", ")})`);
+          if (kind === "reduced motion") assert.deepEqual(backMoves, [], `${where}: nothing moves, not even a view transition's cross-fade`);
           else assert.ok(frames.filter((f) => f.move.length).length >= 3, `${where}: Back is seen moving (${frames.filter((f) => f.move.length).length} frames)`);
+          // The top bar's Back is gone with the page it was on: the focus is on Home's content, as after any link.
+          assert.equal(await page.evaluate(() => document.activeElement?.id), "main", `${where}: the focus after Back`);
           for (const [i, f] of frames.entries()) {
             assert.equal(f.scroll, left.scroll, `${where}, frame ${i}: scrolled to ${f.scroll}, left at ${left.scroll}`);
             assert.deepEqual(f.blocks, left.blocks, `${where}, frame ${i}: Home's blocks laid out where they were left`);
@@ -7156,6 +7159,62 @@ describe("APP · loading skeletons and going back to Home", () => {
       } finally {
         await context.close();
       }
+    }
+  });
+
+  test("APP83c · a tab tapped from a page of its own (iPad's rail stays there) is no move back: nothing slides, with or without view transitions", async () => {
+    for (const kind of ["view transition", "no view transition"]) {
+      const { context } = await signedIn(PEOPLE.member.email, { viewport: { width: 820, height: 1180 } });
+      if (kind === "no view transition") await context.addInitScript(() => delete Document.prototype.startViewTransition);
+      const page = await context.newPage();
+      try {
+        await page.goto(`${APP}/profile`);
+        await page.waitForSelector(PROFILE_READY);
+        assert.equal(await page.locator(".shell").getAttribute("data-nav"), "rail");
+        await page.waitForTimeout(500);
+        const frames = await recordFrames(page, ".shell-nav a[href='/home']", 800);
+        assert.equal(frames.at(-1).path, "/home");
+        assert.deepEqual([...new Set(frames.flatMap((f) => f.move))], [], `${kind}: no page move for a tab`);
+      } finally {
+        await context.close();
+      }
+    }
+  });
+
+  test("APP83d · Home's Play calendar card (its own chunk, fetched with Home's) is there with Home's first frame; the place kept for it while its code comes is the card's height", async () => {
+    const { context } = await signedIn(PEOPLE.member.email, { viewport: IPHONE });
+    await context.addInitScript(() => {
+      window.__calSkeleton = 0;
+      const look = () => {
+        if (document.querySelector(".cal-skeleton")) window.__calSkeleton++;
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
+    const page = await context.newPage();
+    try {
+      await page.goto(`${APP}/home`);
+      await page.waitForSelector(ME_READY);
+      await page.locator(".cal-card").waitFor();
+      assert.equal(await page.evaluate(() => window.__calSkeleton), 0, "no frame without the card");
+      for (const view of ["Week", "List"]) {
+        const button = page.getByRole("region", { name: "Play calendar" }).getByRole("button", { name: view, exact: true });
+        if ((await button.getAttribute("aria-pressed")) !== "true") await button.click();
+        await page.waitForTimeout(300);
+        const [card, kept] = await page.evaluate((view) => {
+          const card = document.querySelector(".cal-card");
+          const kept = Object.assign(document.createElement("div"), { className: "card skeleton cal-skeleton" });
+          kept.dataset.view = view.toLowerCase();
+          card.after(kept);
+          const sizes = [card.getBoundingClientRect().height, kept.getBoundingClientRect().height];
+          kept.remove();
+          return sizes.map(Math.round);
+        }, view);
+        console.log(`APP83d ${view}: the card ${card} px, its place while it loads ${kept} px`);
+        assert.ok(Math.abs(card - kept) <= 24, `the ${view} card ${card} px, the place kept ${kept} px`);
+      }
+    } finally {
+      await context.close();
     }
   });
 });
@@ -7445,6 +7504,15 @@ describe("APP · sheets and dialogs clear of iPhone Duo's capsules", () => {
         assert.equal(f.scroll, left.scroll, `Home scrolled to ${f.scroll}, left at ${left.scroll} (${home.map((x) => x.scroll).join(",")})`);
         assert.deepEqual(f.blocks, left.blocks, "Home's blocks where they were left");
       }
+      // A sheet open: the system's Back closes it first (as Escape and Android's back button do), and stays on the page.
+      await allDays(page);
+      await page.getByRole("button", { name: /^Actions for / }).first().click();
+      const sheet = page.getByRole("dialog", { name: /^Actions for / });
+      await sheet.waitFor();
+      await page.evaluate(() => window.__nav("backTapped"));
+      await sheet.waitFor({ state: "detached" });
+      await page.waitForTimeout(400);
+      assert.equal(new URL(page.url()).pathname, "/calendar", "Back closed the sheet, nothing more");
       assert.deepEqual(errors, []);
     } finally {
       await context.close();

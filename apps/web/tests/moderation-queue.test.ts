@@ -83,6 +83,66 @@ describe("the moderators' emails", () => {
     });
   });
 
+  test("an alert that can't be sent is logged as an error, with the missing settings' names and nothing personal", async (t) => {
+    const logged = t.mock.method(console, "error", () => {});
+    const alert = { serious: [{ id: 77, reason: "hate" as const, dueAt: new Date(Date.now() + 12 * HOUR).toISOString() }], nearing: [], escalated: [] };
+    const said = () => logged.mock.calls.map((c) => c.arguments.map(String).join(" ")).join("\n");
+    for (const [missing, env] of [
+      ["PLATFORM_MODERATOR_EMAILS", { ...MAIL, PLATFORM_MODERATOR_EMAILS: undefined }],
+      ["PLATFORM_MODERATOR_EMAILS", { ...MAIL, PLATFORM_MODERATOR_EMAILS: "not-an-address" }],
+      ["RESEND_API_KEY", { ...MAIL, PLATFORM_MODERATOR_EMAILS: MODERATORS, RESEND_API_KEY: undefined }],
+      ["EMAIL_FROM", { ...MAIL, PLATFORM_MODERATOR_EMAILS: MODERATORS, EMAIL_FROM: undefined }],
+    ] as const) {
+      logged.mock.resetCalls();
+      await withEnv(env, async () => {
+        clearCapturedOutbox();
+        assert.equal(await sendModerationAlert(alert), false);
+        assert.deepEqual(capturedOutbox(), []);
+      });
+      assert.equal(logged.mock.callCount(), 1, missing);
+      assert.match(said(), /^\[moderation\] .*NOT sent/);
+      assert.ok(said().includes(missing), `${missing}: ${said()}`);
+      for (const leak of ["mods@platform.test", "#77", "hate", "re_test_captured", "noreply@platform.test"]) assert.ok(!said().includes(leak), `no ${leak} in the log`);
+    }
+    // Nothing to say isn't a failure: no log line.
+    logged.mock.resetCalls();
+    assert.equal(await sendModerationAlert({ serious: [], nearing: [], escalated: [] }, {}), false);
+    assert.equal(logged.mock.callCount(), 0);
+    // The same for the "photo files left behind" email.
+    const { sendFilesLeftAlert } = await import("../lib/moderation/alerts.ts");
+    assert.equal(await sendFilesLeftAlert({ area: "social", files: 2, reason: "no_store" }, { PLATFORM_MODERATOR_EMAILS: MODERATORS }), false);
+    assert.equal(logged.mock.callCount(), 1);
+    assert.ok(said().includes("RESEND_API_KEY, EMAIL_FROM"));
+  });
+
+  test("a report filed in a club with no queue of its own is emailed under its own heading", async () => {
+    await withEnv({ ...MAIL, PLATFORM_MODERATOR_EMAILS: MODERATORS }, async () => {
+      clearCapturedOutbox();
+      const due = new Date(Date.now() + 24 * HOUR).toISOString();
+      assert.equal(await sendModerationAlert({ serious: [], nearing: [], escalated: [], filed: [{ id: 51, reason: "spam", dueAt: due }] }), true);
+      const [mail] = capturedOutbox();
+      assert.match(mail.subject, /^New report to review: #51 spam$/);
+      assert.ok(mail.text.includes("no review queue of its own") && mail.text.includes("/admin/platform/moderation"));
+    });
+  });
+
+  test("the System check: red when Social or the Marketplace is on and a setting for these emails is missing", async () => {
+    const { moderationAlertCheck } = await import("../lib/moderation/alerts.ts");
+    const all = { PLATFORM_MODERATOR_EMAILS: MODERATORS, RESEND_API_KEY: "re_x", EMAIL_FROM: "noreply@platform.test" };
+    assert.equal(moderationAlertCheck(true, all).status, "ok");
+    assert.ok(!JSON.stringify(moderationAlertCheck(true, all)).includes("mods@platform.test"), "a count, never an address");
+    for (const name of Object.keys(all)) {
+      const row = moderationAlertCheck(true, { ...all, [name]: undefined });
+      assert.deepEqual([row.area, row.name, row.status], ["Moderation", "Moderators' emails", "fail"], name);
+      assert.ok(row.detail.includes(name) && row.fix?.includes(name), name);
+      assert.equal(moderationAlertCheck(false, { ...all, [name]: undefined }).status, "warn", "a warning while Social and the Marketplace are hidden: Arena and photo reports still need it");
+    }
+    assert.equal(moderationAlertCheck(true, { ...all, PLATFORM_MODERATOR_EMAILS: " , not-an-address" }).status, "fail");
+    // It is on the page's list, with the deployment's own switch.
+    const checks = fs.readFileSync(path.join(WEB, "lib/setup-check.ts"), "utf8");
+    assert.match(checks, /checks\.push\(moderationAlertCheck\(moderationAnywhere\(\)\)\)/);
+  });
+
   test("no moderation code calls the club's alert email (sendAdminAlertEmail), or reads its list", () => {
     const files: string[] = [];
     const walk = (dir: string) => {
@@ -134,15 +194,17 @@ test("an action that throws is answered `error` (never a 500), logged without it
   assert.ok(!said.includes("private words"), said);
 });
 
-test("the pages' server actions: an error is caught and audited; the platform's refuses while Moderation can't be on anywhere, as its page does", () => {
+test("the pages' server actions: an error is caught and audited; the platform's page and menu entry are never hidden by the pilot lists", () => {
   const code = (rel: string) => fs.readFileSync(path.join(WEB, rel), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
   const shared = code("app/admin/(console)/moderation/act.ts");
   assert.match(shared, /await tryAct\(/, "the form uses tryAct, which never throws");
   assert.doesNotMatch(shared, /await act\(/);
   assert.match(shared, /"error" \? "err_invalid"/, "an error is shown as the invalid-error message");
   const platform = code("app/admin/(console)/platform/moderation/page.tsx");
-  const action = platform.slice(platform.indexOf("async function run("), platform.indexOf("export default"));
-  assert.match(action, /"use server";\s*if \(!moderationAnywhere\(\)\) notFound\(\);/, "the action checks first, like the page");
+  // Reports about Arena notes, pair names, players' photos and Gallery photos reach the platform's queue from every
+  // club, with Social and the Marketplace hidden too: the page must not answer 404 then (it once did).
+  assert.doesNotMatch(platform, /moderationAnywhere|notFound/);
+  assert.doesNotMatch(code("app/admin/(console)/layout.tsx"), /moderationAnywhere/, "nor is it left out of the menu");
 });
 
 describe("review queues, moderators' actions and the deadlines job", { skip: !BASE_URL && !REQUIRE_DB ? "set DATA_GUARD_TEST_URL" : false }, () => {

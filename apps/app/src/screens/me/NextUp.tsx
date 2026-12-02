@@ -28,7 +28,7 @@ function Standing({ m }: { m: Membership }) {
   const when = kind === "past_due" ? t("mem_past_due_note") : kind === "starts" ? t("mem_starts_on", { date: dayLabel(m.periodStart, locale) }) : kind === "renews" ? t("mem_renews_on", { date: dayLabel(m.periodEnd, locale) }) : t("mem_ends_on", { date: dayLabel(m.periodEnd, locale) });
   return (
     <p className="hero-standing">
-      <span className="hero-stat-value">{m.daysLeft}</span> {t("home_days_left")} · {when}
+      <span className="hero-stat-value">{m.daysLeft}</span> {t(m.daysLeft === 1 ? "home_days_left_one" : "home_days_left")} · {when}
     </p>
   );
 }

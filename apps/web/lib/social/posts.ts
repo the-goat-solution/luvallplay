@@ -206,7 +206,7 @@ export async function createPost(
   authorId: number,
   input: PostInput,
   { env = process.env }: { env?: Env } = {},
-): Promise<Result<CreatedPost, "invalid" | "not_allowed" | "required" | "too_long" | "not_member" | "not_joined" | "photo_not_found" | "rate_limited">> {
+): Promise<Result<CreatedPost, "invalid" | "not_allowed" | "required" | "too_long" | "not_member" | "not_joined" | "rules_outdated" | "photo_not_found" | "rate_limited">> {
   if (!isAccountId(authorId)) return err("not_member");
   const asked = input?.visibility;
   if (asked !== undefined && asked !== null && asked !== "club" && asked !== "everyone") return err("invalid");
@@ -214,6 +214,10 @@ export async function createPost(
   const access = await socialAccess(db, authorId, env);
   if (!access.ok) return err("not_member");
   if (!access.profile) return err("not_joined");
+  // Someone who joined under older community rules agrees to the current ones before writing again. The app
+  // already asks (social.me's rulesCurrent); the server holds it too, as the Marketplace does, so an old build or a
+  // direct call can't skip it. The app shows "the rules have changed" for this code and reopens them.
+  if (!access.rulesCurrent) return err("rules_outdated");
   const clubId = input?.clubId;
   if (!isAccountId(clubId) || !access.clubIds.includes(clubId) || (await bannedInClub(db, authorId, clubId))) return err("not_member");
 

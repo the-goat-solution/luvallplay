@@ -1,4 +1,5 @@
 /* The permission questions iOS shows, in English. Keep in step with Info.plist (apps/native/tests/shell.test.ts checks). */
-"NSCameraUsageDescription" = "Luvallplay uses the camera for Vision, to read your match from the court, and to take your profile photo.";
+"NSCameraUsageDescription" = "Luvallplay uses the camera for Vision, to read your match from the court, to scan your partner's pair code, and to take a photo for your profile or your club.";
 "NSMicrophoneUsageDescription" = "Luvallplay listens for the sound of each hit while Vision tracks your match. Nothing is recorded or sent.";
+"NSPhotoLibraryAddUsageDescription" = "Luvallplay saves a picture to your photos only when you choose Save Image.";
 "NSPhotoLibraryUsageDescription" = "Choose a photo for your profile or your club's gallery.";

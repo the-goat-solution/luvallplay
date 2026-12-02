@@ -580,11 +580,16 @@ function sha256(value: string): string {
 /** A handoff token's exact shape: 32 random bytes, base64url (the same shape as an app handover's, lib/app-handover.ts). */
 const HANDOFF_TOKEN = /^[A-Za-z0-9_-]{43}$/;
 
-export async function createHandoff(db: Db, playerId: number): Promise<{ token: string; expiresInSeconds: number }> {
+/**
+ * `signedInAt`: when the person asking really signed in. It is kept on the row
+ * (as its created_at) so the session the link starts carries that time on:
+ * opening admin through a link is never a new sign-in for the step-up checks.
+ */
+export async function createHandoff(db: Db, playerId: number, signedInAt?: Date): Promise<{ token: string; expiresInSeconds: number }> {
   const token = crypto.randomBytes(32).toString("base64url");
   await db.query(
-    `INSERT INTO admin_handoffs (token_hash, player_id, expires_at) VALUES ($1, $2, NOW() + ($3 * INTERVAL '1 second'));`,
-    [sha256(token), playerId, HANDOFF_TTL_SECONDS],
+    `INSERT INTO admin_handoffs (token_hash, player_id, created_at, expires_at) VALUES ($1, $2, COALESCE($4::timestamptz, NOW()), NOW() + ($3 * INTERVAL '1 second'));`,
+    [sha256(token), playerId, HANDOFF_TTL_SECONDS, signedInAt ? signedInAt.toISOString() : null],
   );
   // Old links are useless after a minute; keep the table small.
   await db.query(`DELETE FROM admin_handoffs WHERE expires_at < NOW() - INTERVAL '1 day';`);
@@ -597,12 +602,17 @@ export async function createHandoff(db: Db, playerId: number): Promise<{ token: 
  * (lib/app-handover.ts, the same table under its own hash label) can't open admin.
  */
 export async function consumeHandoff(db: Db, token: string): Promise<number | null> {
+  return (await consumeHandoffSession(db, token))?.playerId ?? null;
+}
+
+/** As consumeHandoff, with the sign-in time the link was made with (createHandoff). */
+export async function consumeHandoffSession(db: Db, token: string): Promise<{ playerId: number; signedInAt: Date } | null> {
   if (!HANDOFF_TOKEN.test(token)) return null;
   const { rows } = await db.query(
     `UPDATE admin_handoffs SET used_at = NOW()
      WHERE token_hash = $1 AND used_at IS NULL AND expires_at > NOW()
-     RETURNING player_id;`,
+     RETURNING player_id, created_at;`,
     [sha256(token)],
   );
-  return rows[0] ? Number(rows[0].player_id) : null;
+  return rows[0] ? { playerId: Number(rows[0].player_id), signedInAt: new Date(rows[0].created_at as string | Date) } : null;
 }

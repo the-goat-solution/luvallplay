@@ -108,7 +108,7 @@ export function AllClubsHome({ clubs }: { clubs: Club[] }) {
   const only = shown.length === 1 ? shown[0] : null;
   const shortcuts: Shortcut[] = [
     { to: "/inbox", icon: "message", label: t("msg_title"), count: unread },
-    ...(only ? [{ to: "/membership", icon: "card", label: t("mem_title"), onOpen: () => store.set({ club: only.club.slug }) } as Shortcut] : []),
+    ...(only?.config?.modules.includes("memberships") ? [{ to: "/membership", icon: "card", label: t("mem_title"), onOpen: () => store.set({ club: only.club.slug }) } as Shortcut] : []),
     ...(shown.some((l) => l.config?.modules.includes("shop")) ? [{ to: "/shop", icon: "bag", label: t("shop_title") } as Shortcut] : []),
   ];
 

@@ -51,6 +51,22 @@ test("membership cycle lengths go into SQL as whole numbers only", () => {
   assert.throws(() => projectedPeriodEndSql("$1", { monthly: "28; DROP TABLE players" as unknown as number, quarterly: 84 }));
 });
 
+test("a time of day on a club date, in the club's zone: 8 AM is 8 AM in summer and in winter", async () => {
+  const { clubDayInstant } = await import("../lib/shop-db.ts");
+  const iso = (dateKey: string, tz: string) => clubDayInstant(dateKey, tz, 8).toISOString();
+  // New Zealand summer (+13): what "T08:00:00+13:00" gave.
+  assert.equal(iso("2026-12-04", "Pacific/Auckland"), "2026-12-03T19:00:00.000Z");
+  // Winter (+12): the hard-coded +13 charged at 7 AM, an hour early.
+  assert.equal(iso("2026-06-26", "Pacific/Auckland"), "2026-06-25T20:00:00.000Z");
+  assert.notEqual(iso("2026-06-26", "Pacific/Auckland"), new Date("2026-06-26T08:00:00+13:00").toISOString());
+  // Another club's 8 AM is its own.
+  assert.equal(iso("2026-06-26", "Asia/Ho_Chi_Minh"), "2026-06-26T01:00:00.000Z");
+  // The first charge of an auto-renewal uses it, not a typed offset.
+  const source = (await import("node:fs")).readFileSync(new URL("../lib/membership-self-service.ts", import.meta.url), "utf8");
+  assert.doesNotMatch(source, /T\d\d:\d\d(:\d\d)?[+-]\d\d:\d\d/, "no UTC offset typed into a date string");
+  assert.match(source, /clubDayInstant\(assignment\.periodStart, \(await clubClock\(\)\)\.timezone, 8\)/);
+});
+
 test("the last minute of a club day, in any time zone and across daylight saving", async () => {
   const { endOfClubDay } = await import("../lib/shop-db.ts");
   const iso = (dateKey: string, tz: string) => endOfClubDay(dateKey, tz).toISOString();

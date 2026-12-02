@@ -31,6 +31,12 @@ export type ModerationAlert = {
   nearing: AlertedReport[];
   /** Club reports past their deadline, now in the platform's queue. */
   escalated: AlertedReport[];
+  /**
+   * Reports (not serious) just filed straight into the platform's queue
+   * because the club they were made in has no review queue of its own
+   * (lib/app-club-moderation.ts): nobody else would be told about them.
+   */
+  filed?: AlertedReport[];
 };
 
 const ADDRESS = /^[^\s@,<>]+@[^\s@,<>]+\.[^\s@,<>]+$/;
@@ -44,24 +50,76 @@ const PATH = "/admin/platform/moderation";
 const when = (iso: string) => `${new Date(iso).toISOString().slice(0, 16).replace("T", " ")} UTC`;
 const line = (r: AlertedReport) => `Report #${r.id}: ${r.reason}, due ${when(r.dueAt)}`;
 
+/** The three settings an alert needs. Their names only: the system check (lib/setup-check.ts) and the log line below use them. */
+export const ALERT_SETTINGS = ["PLATFORM_MODERATOR_EMAILS", "RESEND_API_KEY", "EMAIL_FROM"] as const;
+
+/** Which of the alert's settings are missing here (PLATFORM_MODERATOR_EMAILS also when it holds no usable address). */
+export function missingAlertSettings(env: Env = process.env): string[] {
+  return ALERT_SETTINGS.filter((name) => (name === "PLATFORM_MODERATOR_EMAILS" ? moderatorRecipients(env).length === 0 : !env[name]?.trim()));
+}
+
+/**
+ * The System check's row for these emails (Admin → System check, lib/setup-check.ts).
+ * `moderationOn`: Social or the Marketplace may be on for a club here, so
+ * Moderation is (lib/moderation/menu.ts moderationAnywhere). Then a missing
+ * setting is red: a serious report would wait with nobody told. Otherwise it
+ * is a warning, because every club's members can still report an Arena note,
+ * a pair's name or a photo. Setting names only, never an address.
+ */
+export function moderationAlertCheck(moderationOn: boolean, env: Env = process.env): { area: string; name: string; status: "ok" | "warn" | "fail"; detail: string; fix?: string } {
+  const area = "Moderation";
+  const name = "Moderators' emails";
+  const missing = missingAlertSettings(env);
+  if (missing.length === 0) {
+    const n = moderatorRecipients(env).length;
+    return { area, name, status: "ok", detail: `Reports are emailed to ${n} moderator address${n === 1 ? "" : "es"} (PLATFORM_MODERATOR_EMAILS).` };
+  }
+  return {
+    area,
+    name,
+    status: moderationOn ? "fail" : "warn",
+    detail: `Not set: ${missing.join(", ")}. Nobody is emailed about a serious report, a report from a club with no review queue of its own, or one close to its deadline${moderationOn ? "; Social or the Marketplace is on here" : ""}.`,
+    fix: `Set ${missing.join(", ")} in the hosting environment's settings (PLATFORM_MODERATOR_EMAILS: Luvallplay's moderators' addresses, comma-separated), then redeploy.`,
+  };
+}
+
+/**
+ * Says in the server's log that an alert could not be sent, and why. A
+ * moderator who is never emailed can't know a report is waiting, so this
+ * must not pass silently. Setting names and a count only: never an address,
+ * a report's number or its content.
+ */
+function logNotSent(what: string, count: number, missing: string[]): void {
+  console.error(`[moderation] ${what} NOT sent (${count} item${count === 1 ? "" : "s"}): ${missing.join(", ")} ${missing.length === 1 ? "is" : "are"} not set.`);
+}
+
 /**
  * Emails the platform's moderators. True when an email was handed to the
  * sender; false when there was nothing to say, no moderator address, or no
- * sender configured. A sender's error is thrown (the caller decides whether
- * to try again).
+ * sender configured (the last two are logged as an error). A sender's error
+ * is thrown (the caller decides whether to try again).
  */
 export async function sendModerationAlert(alert: ModerationAlert, env: Env = process.env): Promise<boolean> {
   const to = moderatorRecipients(env);
-  const total = alert.serious.length + alert.nearing.length + alert.escalated.length;
-  if (total === 0 || to.length === 0 || !env.RESEND_API_KEY || !env.EMAIL_FROM) return false;
+  const filed = alert.filed ?? [];
+  const total = alert.serious.length + alert.nearing.length + alert.escalated.length + filed.length;
+  if (total === 0) return false;
+  const missing = missingAlertSettings(env);
+  if (missing.length > 0) {
+    logNotSent("the moderators' email about reports was", total, missing);
+    return false;
+  }
   const sections: [string, AlertedReport[]][] = [
     ["Serious reports filed (due within 12 hours)", alert.serious],
+    ["New reports from a club with no review queue of its own", filed],
     ["Close to their deadline", alert.nearing],
     ["Past their deadline: moved from a club's queue to the platform's", alert.escalated],
   ];
   const subject = alert.serious.length
     ? `Serious report to review: ${alert.serious.map((r) => `#${r.id} ${r.reason}`).join(", ")}`.slice(0, 160)
-    : `${total} report${total === 1 ? "" : "s"} close to or past the deadline`;
+    : filed.length && filed.length === total
+      ? `New report to review: ${filed.map((r) => `#${r.id} ${r.reason}`).join(", ")}`.slice(0, 160)
+      : `${total} report${total === 1 ? "" : "s"} close to or past the deadline`;
   const url = `${getSiteUrl()}${PATH}`;
   const shown = sections.filter(([, list]) => list.length > 0);
   const bodyHtml = `
@@ -70,7 +128,7 @@ export async function sendModerationAlert(alert: ModerationAlert, env: Env = pro
     ${ctaButton("Open the moderation queue", url)}
   `;
   const text = [...shown.flatMap(([title, list]) => [title, ...list.map(line), ""]), url].join("\n");
-  await getResend().emails.send({ from: withDisplayName(env.EMAIL_FROM), to, subject, html: renderEmailLayout({ title: "Reports to review", bodyHtml }), text });
+  await getResend().emails.send({ from: withDisplayName(env.EMAIL_FROM!), to, subject, html: renderEmailLayout({ title: "Reports to review", bodyHtml }), text });
   return true;
 }
 
@@ -99,7 +157,12 @@ const LEFT_BECAUSE: Record<FilesLeftAlert["reason"], string> = {
  */
 export async function sendFilesLeftAlert(alert: FilesLeftAlert, env: Env = process.env): Promise<boolean> {
   const to = moderatorRecipients(env);
-  if (!(alert.files > 0) || to.length === 0 || !env.RESEND_API_KEY || !env.EMAIL_FROM) return false;
+  if (!(alert.files > 0)) return false;
+  const missing = missingAlertSettings(env);
+  if (missing.length > 0) {
+    logNotSent("the moderators' email about photo files left after an account deletion was", alert.files, missing);
+    return false;
+  }
   const what = alert.area === "market" ? "Marketplace listing" : "Social post or listing";
   const lines = [
     `An account was deleted. ${alert.files} of its ${what} photo file${alert.files === 1 ? "" : "s"} couldn't be removed: ${LEFT_BECAUSE[alert.reason]}.`,
@@ -108,6 +171,6 @@ export async function sendFilesLeftAlert(alert: FilesLeftAlert, env: Env = proce
   ];
   const subject = `${alert.files} photo file${alert.files === 1 ? "" : "s"} left in a store after an account deletion`;
   const bodyHtml = `${heading("Photo files left behind")}${lines.map((l) => paragraph(escapeHtml(l))).join("")}`;
-  await getResend().emails.send({ from: withDisplayName(env.EMAIL_FROM), to, subject, html: renderEmailLayout({ title: "Photo files left behind", bodyHtml }), text: lines.join("\n\n") });
+  await getResend().emails.send({ from: withDisplayName(env.EMAIL_FROM!), to, subject, html: renderEmailLayout({ title: "Photo files left behind", bodyHtml }), text: lines.join("\n\n") });
   return true;
 }

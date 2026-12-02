@@ -3,7 +3,7 @@ title: "Your data and privacy"
 summary: "A plain-language summary of what this website collects, what it doesn't, and how to get your details removed."
 audience: everyone
 order: 14
-updated: 2026-11-24
+updated: 2026-12-02
 ---
 
 ## The short version
@@ -12,9 +12,9 @@ We collect as little as we can, we don't track you, and we don't sell anything a
 
 This article is a summary. The full notice is on the [privacy page](/privacy), and that's the one that counts.
 
-## This covers the website only
+## This article is about the website
 
-This article is about the Luvallplay website. Club apps and club websites have their own notices. Separate terms and a privacy policy for the Luvallplay apps will be published before clubs go live.
+This article is about the Luvallplay website. The [privacy policy](/privacy) covers the Luvallplay apps as well, and the [terms](/terms) cover both.
 
 If you're a member of a club, your club decides what it asks you for and why. Ask your club's organisers if you want to know what they hold about you.
 
@@ -68,7 +68,7 @@ Nothing else.
 ## How long we keep them
 
 - **You never confirmed your email:** deleted after 30 days.
-- **You confirmed:** kept until you ask us to remove them, or 24 months after we last contacted you, whichever comes first.
+- **You confirmed:** kept until you ask us to remove them.
 
 ## Getting your details removed
 
@@ -89,7 +89,7 @@ Ask a parent or guardian before you use the forms on this site. For how junior p
 
 ## Your club's data
 
-Our intent is simple: your club's data is your club's. When clubs can sign up, organisers are planned to be able to export their club's data and handle members' requests to delete theirs. The details will be in the terms we publish before clubs go live.
+Our intent is simple: your club's data is your club's. When clubs can sign up, organisers are planned to be able to export their club's data and handle members' requests to delete theirs. The [privacy policy](/privacy) says what a club sees and what we do for it.
 
 ## Not happy with how we handled something?
 

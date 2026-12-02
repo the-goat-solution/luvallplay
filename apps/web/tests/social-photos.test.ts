@@ -131,6 +131,59 @@ test("a Gallery photo is registered only from our own store; with no store conne
   }
 });
 
+test("the Gallery's image check covers the display copy, the thumbnail and the original: the worst verdict wins", async () => {
+  const { moderateEveryFile } = await import("../lib/photos-service.ts");
+  type Verdict = Awaited<ReturnType<typeof moderateEveryFile>>;
+  const fine: Verdict = { status: "approved", safesearch: { adult: "VERY_UNLIKELY" }, reason: "checked" };
+  const unsure: Verdict = { status: "needs_review", safesearch: { racy: "POSSIBLE" }, reason: "checked" };
+  const bad: Verdict = { status: "rejected", safesearch: { adult: "VERY_LIKELY" }, reason: "checked" };
+  const run = async (verdicts: Record<string, Verdict>, urls = ["d", "t", "o"]) => {
+    const asked: string[] = [];
+    const result = await moderateEveryFile(urls, async (url) => (asked.push(url), verdicts[url]));
+    return { result, asked };
+  };
+  assert.deepEqual(await run({ d: fine, t: fine, o: fine }), { result: fine, asked: ["d", "t", "o"] });
+  // A harmless display copy no longer carries a different thumbnail or original past the check.
+  assert.deepEqual((await run({ d: fine, t: bad, o: fine })).result, bad, "the thumbnail (the public grid) is checked");
+  assert.deepEqual((await run({ d: fine, t: fine, o: bad })).result, bad, "the original (the download) is checked");
+  assert.deepEqual((await run({ d: fine, t: unsure, o: fine })).result, unsure, "one unsure file holds the photo");
+  assert.deepEqual((await run({ d: unsure, t: fine, o: bad })).result, bad);
+  const failed: Verdict = { status: "needs_review", safesearch: null, reason: "error", detail: "image fetch 404" };
+  assert.deepEqual((await run({ d: fine, t: fine, o: failed })).result, failed, "a file that can't be checked is never taken as fine");
+  // With no check set up every file answers the same: asked once, held for an admin as before.
+  const off: Verdict = { status: "needs_review", safesearch: null, reason: "not_configured" };
+  assert.deepEqual(await run({ d: off, t: off, o: off }), { result: off, asked: ["d"] });
+  assert.deepEqual((await run({ d: fine }, ["d", "d", "d"])).asked, ["d"], "one file named three times is checked once");
+});
+
+test("a Gallery caption goes through the same word filter as Social: cleaned, and refused on a reject or a hold", async () => {
+  const { galleryCaption } = await import("../lib/photos-service.ts");
+  assert.equal(galleryCaption("  Smash   of the\nnight "), "Smash of the night");
+  assert.equal(galleryCaption(null), null);
+  assert.equal(galleryCaption(undefined), null);
+  assert.equal(galleryCaption("   "), null, "no caption is fine");
+  assert.equal(galleryCaption("what a f4ggot"), false, "a word the filter rejects, however it is typed");
+  assert.equal(galleryCaption("you slut"), false, "a word the filter would hold: a caption has no held state, so it is refused too");
+  assert.equal(galleryCaption("x".repeat(141)), false);
+});
+
+test("a refused upload is answered with a fixed code, never the store library's own words", async (t) => {
+  const { photoUploadAnswer } = await import("../lib/photos-service.ts");
+  const logged = t.mock.method(console, "error", () => {});
+  const request = new Request("https://club.test/api/profile/photos/upload", { method: "POST" });
+  const ask = (pathname: string, refuse: () => Promise<string | null> = async () => null) =>
+    photoUploadAnswer(request, 3, { type: "blob.generate-client-token", payload: { pathname, clientPayload: null, multipart: false } }, { folder: "photos", refuse });
+  assert.deepEqual(await ask("photos/4/a.jpg"), { status: 400, json: { error: "wrong_folder" } });
+  assert.deepEqual(await ask("photos/3/../4/a.jpg"), { status: 400, json: { error: "wrong_folder" } });
+  assert.deepEqual(await ask("photos/3/a.jpg", async () => "Daily photo limit reached"), { status: 400, json: { error: "daily_limit" } });
+  assert.equal(logged.mock.callCount(), 0, "our own refusals aren't errors");
+  // Anything the library itself throws (here: a call it doesn't know) is `failed`; its words go to the log only.
+  const odd = await photoUploadAnswer(request, 3, { type: "blob.not-a-real-event", payload: {} }, { folder: "photos", refuse: async () => null });
+  assert.deepEqual(odd, { status: 400, json: { error: "failed" } });
+  assert.equal(logged.mock.callCount(), 1);
+  assert.equal((await ask("photos/3/a.jpg")).status, 200, "an upload into the person's own folder still gets its token");
+});
+
 test("a Gallery photo on another Vercel Blob host is logged with the two hosts only, so a wrong store host shows at once", async (t) => {
   const { registerPhoto } = await import("../lib/photos-service.ts");
   const warn = t.mock.method(console, "warn", () => {});
@@ -668,7 +721,7 @@ describe("photos for posts and listings", { skip: !BASE_URL && !REQUIRE_DB ? "se
             console.error = log;
           }
           assert.equal(logged.length, 3);
-          assert.match(String(logged[0][0]), /^\[social\] /);
+          assert.match(String(logged[0][0]), /^\[photos\] /);
           for (let i = 0; i < SOCIAL_PHOTOS_PER_DAY; i++) await photo(MIA, "social");
           assert.deepEqual(await ask(MIA, "social", `social-photos/${MIA}/b.jpg`), { status: 429, json: { error: "rate_limited" } }, "the day's cap is the contract's 429");
           assert.equal((await ask(MIA, "market", `market-photos/${MIA}/b.jpg`)).status, 200, "the other purpose has its own count");

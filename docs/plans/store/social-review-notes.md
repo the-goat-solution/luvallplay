@@ -1,5 +1,7 @@
 # Social: notes for the store reviewers (lane S)
 
+> **Superseded for 1.0 (2 Dec 2026).** The notes that are sent to Apple are the "App Review notes" block of [`docs/store/app-store-en.md`](../../store/app-store-en.md): the reviewer signs in with the fixed review code to the real launch club (decision D2), not to a separate demo club; posts can carry photos; a post can be for the author's club or for everyone on Luvallplay; and the app calls the feature Community. Where this page says otherwise, that file wins. It is kept for the reasoning behind each answer.
+
 Text for **App Store Connect → App Review Information → Notes** and **Play Console → App content → App access** (and the "Notes" box of a release). The owner pastes it; nothing here is submitted by CI. It sits beside lane N's listing pack ([`docs/store/`](../../store/README.md)) and covers Social only.
 
 **Before pasting, check every line against the build being submitted.** First written 27 Nov 2026 ahead of the screens; brought up to date on 30 Nov 2026 with the screens as built (Social plan Tasks 8a–8c: the Club feed card on the new Home, the `/community` pages) and the review demo seed (Task 9). A line about something that isn't in the build must come out: a review note that describes a feature the reviewer can't find is a rejection under 2.1.

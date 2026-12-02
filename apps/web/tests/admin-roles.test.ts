@@ -19,6 +19,7 @@ import {
   adminPathAllowed,
   canManageAdmins,
   consumeHandoff,
+  consumeHandoffSession,
   createHandoff,
   getAccess,
   isLastOwner,
@@ -391,5 +392,17 @@ describe("admin roles on Postgres", { skip: DB_URL ? false : "set DATA_GUARD_TES
     assert.equal(await consumeHandoff(db, old.token), null, "expired");
     const { rows } = await client.query(`SELECT token_hash FROM admin_handoffs`);
     assert.ok(rows.every((r) => r.token_hash !== token && r.token_hash !== old.token), "only hashes stored");
+  });
+
+  test("HANDOFF · the link carries the asker's sign-in time, so opening admin is never a new sign-in", async () => {
+    const elevenHoursAgo = new Date(Date.now() - 11 * 60 * 60 * 1000);
+    const { token } = await createHandoff(db, 1, elevenHoursAgo);
+    const handed = await consumeHandoffSession(db, token);
+    assert.equal(handed?.playerId, 1);
+    assert.equal(handed?.signedInAt.getTime(), elevenHoursAgo.getTime());
+    assert.equal(await consumeHandoffSession(db, token), null, "single use");
+    // Without a time (an older caller) it is the moment the link was made, never later.
+    const plain = await consumeHandoffSession(db, (await createHandoff(db, 1)).token);
+    assert.ok(plain && plain.signedInAt.getTime() <= Date.now());
   });
 });

@@ -257,6 +257,14 @@ export async function createOrder(input: {
   }
 }
 
+/**
+ * Where an oversold order's untaken variants are remembered: a player_settings
+ * row (the club's small key/value table), value a JSON list of variant ids.
+ * A column on shop_order_items would be the plainer home for this; until a
+ * migration adds one, this keeps the stock count right with no schema change.
+ */
+const oversoldKey = (orderId: number) => `shop_oversold_order:${orderId}`;
+
 export async function attachPaymentIntent(orderId: number, paymentIntentId: string): Promise<void> {
   await sql`UPDATE shop_orders SET stripe_payment_intent_id = ${paymentIntentId} WHERE id = ${orderId};`;
 }
@@ -265,6 +273,11 @@ export async function attachPaymentIntent(orderId: number, paymentIntentId: stri
  * Card payment succeeded (webhook, or the browser's own confirmation).
  * Idempotent. If the 15-minute hold had already lapsed, the stock is taken
  * again if it's still there; if not, the order is flagged as oversold.
+ *
+ * An oversold order is paid but took NO unit, which its refund has to know
+ * (markRefunded puts a unit back for every other paid order). shop_orders has
+ * no column for it, so it is remembered next to the order, in the same
+ * transaction, as a player_settings row (see oversoldKey).
  */
 export async function markOrderPaidByCard(orderId: number): Promise<"paid" | "already" | "oversold" | "missing"> {
   const client = await db.connect();
@@ -281,7 +294,8 @@ export async function markOrderPaidByCard(orderId: number): Promise<"paid" | "al
       return "already";
     }
     const { rows: items } = await client.query(`SELECT variant_id, qty FROM shop_order_items WHERE order_id = $1;`, [orderId]);
-    let oversold = false;
+    // The variants this order paid for without getting a unit.
+    const untaken: number[] = [];
     for (const it of items) {
       if (status === "pending_payment") {
         await client.query(
@@ -293,12 +307,19 @@ export async function markOrderPaidByCard(orderId: number): Promise<"paid" | "al
           `UPDATE shop_variants SET stock = stock - $2, sold = sold + $2 WHERE id = $1 AND stock - reserved >= $2 RETURNING id;`,
           [it.variant_id, it.qty],
         );
-        if (took.rowCount === 0) oversold = true;
+        if (took.rowCount === 0) untaken.push(it.variant_id as number);
       }
     }
     await client.query(`UPDATE shop_orders SET status = 'paid', paid_at = NOW(), hold_expires_at = NULL WHERE id = $1;`, [orderId]);
+    if (untaken.length > 0) {
+      await client.query(
+        `INSERT INTO player_settings (key, value, updated_at) VALUES ($1, $2, NOW())
+         ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW();`,
+        [oversoldKey(orderId), JSON.stringify(untaken)],
+      );
+    }
     await client.query("COMMIT");
-    return oversold ? "oversold" : "paid";
+    return untaken.length > 0 ? "oversold" : "paid";
   } catch (err) {
     await client.query("ROLLBACK").catch(() => {});
     throw err;
@@ -371,16 +392,36 @@ export async function cancelOrder(orderId: number, playerId?: number): Promise<b
   }
 }
 
-/** A refunded card order: puts the unit back on the shelf. */
+/**
+ * A refunded card order: puts the unit back on the shelf. Except a unit the
+ * order never took: an oversold late payment (markOrderPaidByCard) is paid
+ * with nothing taken from the shelf, so putting one "back" would invent stock
+ * that isn't there, for someone else to buy.
+ */
 export async function markRefunded(orderId: number): Promise<void> {
   const order = await getOrder(orderId);
   if (!order || !["paid", "collected"].includes(order.status)) return;
+  const untaken = await untakenVariants(orderId);
   for (const it of order.items) {
-    if (order.status === "paid") {
+    if (order.status === "paid" && !untaken.includes(it.variantId)) {
       await sql`UPDATE shop_variants SET stock = stock + ${it.qty}, sold = GREATEST(0, sold - ${it.qty}) WHERE id = ${it.variantId};`;
     }
   }
   await sql`UPDATE shop_orders SET status = 'refunded' WHERE id = ${orderId};`;
+  // The note has done its job: a refunded order is never refunded again.
+  if (untaken.length > 0) await sql`DELETE FROM player_settings WHERE key = ${oversoldKey(orderId)};`;
+}
+
+/** The variants an oversold order paid for without getting a unit (none for any other order). */
+async function untakenVariants(orderId: number): Promise<number[]> {
+  const { rows } = await sql`SELECT value FROM player_settings WHERE key = ${oversoldKey(orderId)};`;
+  if (!rows[0]) return [];
+  try {
+    const ids: unknown = JSON.parse(String(rows[0].value));
+    return Array.isArray(ids) ? ids.map(Number).filter(Number.isInteger) : [];
+  } catch {
+    return [];
+  }
 }
 
 /**
@@ -421,10 +462,14 @@ export async function releaseExpiredHolds(): Promise<Order[]> {
   return releasedCash;
 }
 
-/** Cash reservations that lapse today and haven't had their heads-up yet. */
+/**
+ * Cash reservations that lapse within a day and haven't had their heads-up
+ * yet. Not one that has already lapsed: it would be told "ends soon" and, by
+ * the release in the same run, "ended".
+ */
 export async function cashOrdersExpiringSoon(): Promise<Order[]> {
   const orders = await loadOrders(
-    `WHERE status = 'reserved_cash' AND reminder_sent_at IS NULL AND hold_expires_at < NOW() + INTERVAL '24 hours'`,
+    `WHERE status = 'reserved_cash' AND reminder_sent_at IS NULL AND hold_expires_at < NOW() + INTERVAL '24 hours' AND hold_expires_at > NOW()`,
     [],
   );
   return orders;
@@ -464,10 +509,19 @@ export async function cashHoldUntil(email: string): Promise<{ until: Date; playD
  * that day (daylight saving included).
  */
 export function endOfClubDay(dateKey: string, timezone: string): Date {
-  // Start from 23:59 UTC on that date and correct by the zone's offset at
-  // that moment; a second pass settles days when the offset itself changes.
+  return clubDayInstant(dateKey, timezone, 23, 59);
+}
+
+/**
+ * A time of day on a club date, in the club's time zone, whatever its offset
+ * is that day (daylight saving included). Never write the offset into a date
+ * string ("T08:00:00+13:00"): New Zealand is +13 only in summer.
+ */
+export function clubDayInstant(dateKey: string, timezone: string, hour: number, minute = 0): Date {
+  // Start from that time in UTC on that date and correct by the zone's offset
+  // at that moment; a second pass settles days when the offset itself changes.
   const [y, m, d] = dateKey.split("-").map(Number);
-  const wall = Date.UTC(y, m - 1, d, 23, 59);
+  const wall = Date.UTC(y, m - 1, d, hour, minute);
   const offsetAt = (instant: number) => {
     const parts = new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(new Date(instant));
     const v: Record<string, number> = {};

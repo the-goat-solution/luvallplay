@@ -3,7 +3,7 @@
 // places, the last 26 weeks, round robin, your history, and the ladder.
 import { Link } from "@tanstack/react-router";
 import { useCurrentClub, useLang, useT } from "../hooks.tsx";
-import { localeOf } from "../lib/format.ts";
+import { localeOf, ordinalKey } from "../lib/format.ts";
 import { useArena } from "./arena/data.ts";
 import { Heatmap, RrChart } from "./player/Charts.tsx";
 import { usePlayerStats } from "./player/data.ts";
@@ -27,7 +27,8 @@ export default function PlayerScreen() {
   const arenaOn = !!config?.modules.includes("arena");
   const arena = useArena();
   const s = stats.data;
-  const ord = (n: number) => (n === 1 ? t("ord_1") : n === 2 ? t("ord_2") : n === 3 ? t("ord_3") : t("ord_n", { n }));
+  // 21st, 22nd, 23rd, but 11th to 13th (lib/format.ts).
+  const ord = (n: number) => t(ordinalKey(n), { n });
   const date = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString(locale, { timeZone: "UTC", weekday: "short", day: "numeric", month: "short", year: "numeric" });
   // The rank card leads the page: wait for it too (it would arrive and push everything down).
   const phase = useSkeleton((!s && !stats.isError) || (arenaOn && !arena.data && !arena.isError));

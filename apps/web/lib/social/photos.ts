@@ -119,10 +119,8 @@ const ONE_MORE_TOKEN = `INSERT INTO rate_limits AS r (key_hash, count, reset_at)
   ON CONFLICT (key_hash) DO UPDATE SET
     count = CASE WHEN r.reset_at <= now() THEN 1 ELSE r.count + 1 END,
     reset_at = CASE WHEN r.reset_at <= now() THEN EXCLUDED.reset_at ELSE r.reset_at END`;
-/** The refusal for the day's cap, as photoUploadAnswer passes it back. */
+/** What `refuse` answers at the day's cap; photoUploadAnswer turns any refusal of ours into its `daily_limit` code. */
 const AT_THE_CAP = "Daily photo limit reached";
-/** photoUploadAnswer's refusal of a path outside the person's own folder (lib/photos-service.ts). */
-const WRONG_FOLDER = "Wrong folder";
 
 /**
  * Answers the Blob client's upload call for a post's or a listing's photo:
@@ -159,12 +157,10 @@ export async function socialPhotoUploadAnswer(
       }),
   });
   if (answer.status !== 400) return answer;
-  // photoUploadAnswer answers a refusal with its words (the Gallery's pages show them). Here they become
-  // the contract's codes: the day's cap is 429 rate_limited, everything else 400 invalid. Words that aren't
-  // ours (the store's library's) go to the server's log only, never to the person.
-  const said = String(answer.json.error ?? "");
-  if (said === AT_THE_CAP) return { status: 429, json: { error: "rate_limited" } };
-  if (said !== WRONG_FOLDER) console.error(`[social] a photo upload was refused: ${said.slice(0, 200)}`);
+  // photoUploadAnswer answers a refusal with a fixed code (lib/photos-service.ts UploadRefusal). Here they become
+  // the contract's codes: the day's cap is 429 rate_limited, everything else 400 invalid. The store library's own
+  // words are logged there and never reach the person.
+  if (answer.json.error === "daily_limit") return { status: 429, json: { error: "rate_limited" } };
   return { status: 400, json: { error: "invalid" } };
 }
 

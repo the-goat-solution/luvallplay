@@ -9,7 +9,7 @@
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { appId } from "./asc.mjs";
+import { appRecord } from "./asc.mjs";
 import { len } from "./store-listing.mjs";
 
 // Display types of the screenshot sets. 1320×2868 (iPhone 6.9") goes into the
@@ -108,18 +108,37 @@ export async function syncStore({ asc, fetchImpl = fetch, bundleId, version, lis
     did.push(s);
     log(`  ${apply ? "DONE" : "WOULD"}: ${s}`);
   };
-  const app = await appId(asc, bundleId);
+  const record = await appRecord(asc, bundleId);
+  const app = record.id;
   log(`App ${bundleId} found.`);
 
-  // The editable version.
+  // A listing in the app's primary language goes to the primary locale itself
+  // (the app was made with English (Australia), en-AU, not en-US): creating a
+  // second English locale would leave the primary one empty and block review.
+  const primary = record.attributes?.primaryLocale;
+  const lang2 = (l) => String(l).split("-")[0];
+  listings = listings.map((l) => (primary && l.locale !== primary && lang2(l.locale) === lang2(primary) ? { ...l, locale: primary } : l));
+  if (primary) log(`Primary language: ${primary}.`);
+
+  // The editable version. A new app comes with a version of its own ("1.0"):
+  // App Store Connect allows one version before review, so that one is renamed
+  // to ours instead of a second being created (which it refuses).
   const versions = await asc.get(`/v1/apps/${app}/appStoreVersions?filter[versionString]=${q(version)}&filter[platform]=IOS&limit=5`);
   let ver = versions.data[0];
   if (ver && stateOf(ver) && !EDITABLE.has(stateOf(ver))) throw new Error(`Version ${version} is ${stateOf(ver)}; App Store Connect only lets a version be edited before review or after a rejection.`);
   if (ver) log(`Version ${version} exists (${stateOf(ver) ?? "state not shown"}).`);
   else {
-    act(`create App Store version ${version} (IOS)`);
-    if (apply) {
-      ver = (await asc.post("/v1/appStoreVersions", { data: { type: "appStoreVersions", attributes: { platform: "IOS", versionString: version }, relationships: { app: { data: { type: "apps", id: app } } } } })).data;
+    const others = await asc.get(`/v1/apps/${app}/appStoreVersions?filter[platform]=IOS&limit=10`);
+    const open = others.data.find((v) => EDITABLE.has(stateOf(v)));
+    if (open) {
+      act(`rename App Store version ${open.attributes?.versionString} to ${version}`);
+      if (apply) await asc.patch(`/v1/appStoreVersions/${open.id}`, { data: { type: "appStoreVersions", id: open.id, attributes: { versionString: version } } });
+      ver = open;
+    } else {
+      act(`create App Store version ${version} (IOS)`);
+      if (apply) {
+        ver = (await asc.post("/v1/appStoreVersions", { data: { type: "appStoreVersions", attributes: { platform: "IOS", versionString: version }, relationships: { app: { data: { type: "apps", id: app } } } } })).data;
+      }
     }
   }
 
@@ -158,6 +177,8 @@ export async function syncStore({ asc, fetchImpl = fetch, bundleId, version, lis
         return fn(rest);
       }
     };
+    // Adding a language to the app information makes App Store Connect add its version page too: look again before creating one.
+    if (!verLoc && apply && ver) verLoc = (await asc.get(`/v1/appStoreVersions/${ver.id}/appStoreVersionLocalizations?limit=50`)).data.find((x) => x.attributes.locale === locale);
     if (!verLoc) {
       act(`create the ${locale} version page`);
       if (apply) {
@@ -165,6 +186,9 @@ export async function syncStore({ asc, fetchImpl = fetch, bundleId, version, lis
           await write((attributes) => asc.post("/v1/appStoreVersionLocalizations", { data: { type: "appStoreVersionLocalizations", attributes: { locale, ...attributes }, relationships: { appStoreVersion: { data: { type: "appStoreVersions", id: ver.id } } } } }), change)
         ).data;
       }
+    } else if (apply && !verLocs.includes(verLoc)) {
+      act(`fill in the ${locale} version page`);
+      await write((attributes) => asc.patch(`/v1/appStoreVersionLocalizations/${verLoc.id}`, { data: { type: "appStoreVersionLocalizations", id: verLoc.id, attributes } }), want);
     } else if (Object.keys(change).length) {
       act(`update the ${locale} version page: ${Object.keys(change).join(", ")}`);
       if (apply) await write((attributes) => asc.patch(`/v1/appStoreVersionLocalizations/${verLoc.id}`, { data: { type: "appStoreVersionLocalizations", id: verLoc.id, attributes } }), change);

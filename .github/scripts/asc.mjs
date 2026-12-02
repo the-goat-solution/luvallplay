@@ -21,14 +21,27 @@ export function ascClient(env = process.env, fetchImpl = fetch) {
       headers: { Authorization: `Bearer ${token()}`, ...(data ? { "Content-Type": "application/json" } : {}) },
       body: data ? JSON.stringify(data) : undefined,
     });
-    if (!r.ok) throw new Error(`${method} ${path.split("?")[0]}: HTTP ${r.status} ${(await r.text()).slice(0, 300)}`);
+    if (!r.ok) {
+      // Apple's own words for what is wrong (its "detail" lines), not the raw body.
+      const text = await r.text();
+      let detail = text.slice(0, 300);
+      try {
+        detail = JSON.parse(text).errors.map((e) => e.detail ?? e.title).join(" | ").slice(0, 600);
+      } catch {}
+      throw new Error(`${method} ${path.split("?")[0]}: HTTP ${r.status} ${detail}`);
+    }
     return r.status === 204 ? null : r.json();
   };
   return { get: (p) => call("GET", p), post: (p, d) => call("POST", p, d), patch: (p, d) => call("PATCH", p, d), del: (p) => call("DELETE", p) };
 }
 
-export async function appId(asc, bundleId) {
-  const apps = await asc.get(`/v1/apps?filter[bundleId]=${encodeURIComponent(bundleId)}&fields[apps]=name,bundleId`);
+/** The app's record (id and attributes, the primary language among them). */
+export async function appRecord(asc, bundleId) {
+  const apps = await asc.get(`/v1/apps?filter[bundleId]=${encodeURIComponent(bundleId)}&fields[apps]=name,bundleId,primaryLocale,contentRightsDeclaration`);
   if (!apps.data[0]) throw new Error(`No app with bundle id ${bundleId}.`);
-  return apps.data[0].id;
+  return apps.data[0];
+}
+
+export async function appId(asc, bundleId) {
+  return (await appRecord(asc, bundleId)).id;
 }

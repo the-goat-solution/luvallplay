@@ -14,8 +14,10 @@ import type Stripe from "stripe";
 import { insertOneTimeDonation, setDonationStatusBySubscription } from "@/lib/repos/donations";
 import { setMembershipStatusBySubscription } from "@/lib/repos/memberships";
 import { getStripe } from "@/lib/stripe";
+import { invoiceSubscriptionId, invoiceSubscriptionMetadata } from "@/lib/stripe-invoice";
 import { markStripeEventHandled, stripeEventHandled } from "@/lib/stripe-events";
-import { activateMembershipByPaymentIntentId, activateMembershipBySubscriptionId, applyMembershipRenewal, listMemberMiniGameDates, listSessionsInRange, reserveBookingSlotOnce } from "@/lib/db";
+import { activateMembershipByPaymentIntentId, activateMembershipBySubscriptionId, applyMembershipRenewal, listMemberMiniGameDates, listSessionsInRange, overbookedDaysForLateMembership, reserveBookingSlotOnce, type MembershipRow } from "@/lib/db";
+import { sendAdminAlertEmail } from "@/lib/player-email";
 import { formatEventTimeRange, getClubToday } from "@/lib/dates";
 import {
   sendAdminBookingRaceAlertEmail,
@@ -42,6 +44,34 @@ export const runtime = "nodejs";
 async function paymentNotice(email: string, title: string, body: string): Promise<boolean> {
   await clubBrand().catch(() => undefined);
   return (await notifyPlayerByEmail(email, { kind: "payment", clubName: clubShortName(), title, body })).email;
+}
+
+/**
+ * A membership paid after its checkout hold had lapsed (the hold keeps the
+ * place while they pay). It is activated all the same, they paid. But the
+ * place may have gone to someone else meanwhile, so if any of their play days
+ * is now over capacity the admins are told, the way the shop tells them about
+ * a late payment for a size that sold out (lib/shop-notify.ts notifyOversold).
+ * Never throws: the payment is handled either way.
+ */
+async function alertIfLateMembershipOverbooked(activated: MembershipRow): Promise<void> {
+  try {
+    const days = await overbookedDaysForLateMembership(activated.id);
+    if (days.length === 0) return;
+    await clubBrand().catch(() => undefined);
+    await sendAdminAlertEmail({
+      subject: `Membership paid late: ${days.map((d) => formatEmailDate(d)).join(", ")} over capacity`,
+      heading: "A late membership payment found the play day full",
+      lines: [
+        `${activated.name || activated.email} (${activated.email}) paid for a ${activated.plan} ${activated.day} membership after their checkout hold had lapsed, and their place had gone to someone else. The membership is active: they paid.`,
+        `Over capacity now: ${days.map((d) => formatEmailDate(d)).join(", ")}.`,
+        "Please make room (add a court, or move or refund a casual booking), or contact them to change their start.",
+      ],
+      cta: { label: "Open members", path: "/admin/members" },
+    });
+  } catch (err) {
+    console.error("Failed to check or alert a late membership payment", activated.id, err);
+  }
 }
 
 const membershipNotice = (activated: { email: string; periodEnd: string | null }) =>
@@ -165,6 +195,7 @@ export async function POST(request: Request) {
     if (pi.metadata?.type === "membership" && process.env.POSTGRES_URL) {
       const activated = await activateMembershipByPaymentIntentId(pi.id);
       if (activated) {
+        await alertIfLateMembershipOverbooked(activated);
         await linkMemberAccount(activated.email, {
           firstName: activated.firstName,
           lastName: activated.lastName,
@@ -232,6 +263,10 @@ export async function POST(request: Request) {
       // A plan/day change scheduled from the profile (lib/membership-
       // self-service.ts) lands here as new subscription metadata.
       await syncPlanFromSubscriptionMetadata(sub.id, sub.metadata);
+      // A membership still waiting for its first payment is NOT activated
+      // here, even when this event says "active": the invoice handler below
+      // does that, with the account link and the confirmation
+      // (setMembershipStatusBySubscription, lib/repos/memberships.ts).
       await setMembershipStatusBySubscription(sub.id, membershipStatus, sub.cancel_at_period_end);
       await setDonationStatusBySubscription(sub.id, sub.status);
     }
@@ -246,13 +281,10 @@ export async function POST(request: Request) {
   }
 
   if (event.type === "invoice.payment_succeeded") {
-    const invoice = event.data.object as Stripe.Invoice & {
-      subscription?: string | { id: string } | null;
-    };
-    const subId =
-      typeof invoice.subscription === "string"
-        ? invoice.subscription
-        : invoice.subscription?.id;
+    const invoice = event.data.object as Stripe.Invoice;
+    // Read from either place Stripe puts it (lib/stripe-invoice.ts): the API
+    // version this is pinned to has it under `parent`, older ones on the invoice.
+    const subId = invoiceSubscriptionId(invoice);
     if (subId && process.env.POSTGRES_URL) {
       // Guarded activation (status was not already 'active') tells us
       // whether this is the initial signup invoice — a renewal invoice
@@ -260,6 +292,7 @@ export async function POST(request: Request) {
       // never re-triggers the welcome email below.
       const activated = await activateMembershipBySubscriptionId(subId);
       if (activated) {
+        await alertIfLateMembershipOverbooked(activated);
         await linkMemberAccount(activated.email, {
           firstName: activated.firstName,
           lastName: activated.lastName,
@@ -277,7 +310,7 @@ export async function POST(request: Request) {
         // first so the renewal adds the new cycle length.
         await syncPlanFromSubscriptionMetadata(
           subId,
-          invoice.parent?.subscription_details?.metadata as Record<string, string> | undefined,
+          invoiceSubscriptionMetadata(invoice),
         );
         await applyMembershipRenewal(subId, invoice.id);
       } else if (activated?.periodStart && activated.periodEnd && activated.periodEnd >= activated.periodStart) {
@@ -389,7 +422,10 @@ export async function POST(request: Request) {
   if (event.type === "checkout.session.completed") {
     const cs = event.data.object as Stripe.Checkout.Session;
     if (cs.metadata?.type === "wolf_vision" && cs.payment_status === "paid" && process.env.POSTGRES_URL) {
-      await markPassPaid(cs.id).catch((err) => console.error("[wolf-vision] mark paid failed", err));
+      // Not caught: if the pass can't be marked paid, this delivery fails
+      // before the event is recorded as handled below, so Stripe sends it
+      // again. Swallowing the error left a paid pass unusable for good.
+      await markPassPaid(cs.id);
     }
   }
 

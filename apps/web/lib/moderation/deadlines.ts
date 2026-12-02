@@ -1,5 +1,5 @@
 // The deadlines job (/api/cron/moderation-deadlines, every 30 minutes,
-// declared by the `moderation` module): Social plan, Task 7.
+// declared by the `moderation` module, answered for every club): Social plan, Task 7.
 //
 // Each run:
 // 1. Every open club report past its deadline (due_at) moves to the

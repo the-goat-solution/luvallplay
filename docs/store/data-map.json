@@ -1649,13 +1649,13 @@
         "resend",
         "cloudflare-turnstile"
       ],
-      "retention": "Unconfirmed sign-ups deleted after 30 days; rate-limit hashes after 1 day (apps/site/lib/forms.ts purge). Confirmed sign-ups: the notice says 24 months after last contact, but no code deletes them yet.",
+      "retention": "Unconfirmed sign-ups deleted after 30 days; rate-limit hashes after 1 day (apps/site/lib/forms.ts purge). Confirmed sign-ups are kept until the person asks for removal (the notice no longer promises 24 months, 2 Dec 2026).",
       "onAccountDeletion": "n/a (no account)"
     }
   ],
   "backups": {
     "database": "Neon Free plan: the database history allows a restore to any point in the last 6 hours, so deleted data can remain in that history for up to 6 hours.",
-    "planned": "Nightly encrypted backups kept for 30 days (store plan W11.4), not built yet. When it runs, deleted data can remain in a backup for up to 30 days.",
+    "planned": "Nightly encrypted backups kept for 30 days (.github/workflows/db-backup.yml), which run once the owner has set the backup secrets. Deleted data can then remain in a backup for up to 30 days; the privacy policy says so.",
     "sources": [
       "docs/superpowers/plans/2026-12-01-store-launch.md"
     ]
@@ -1671,7 +1671,7 @@
     },
     {
       "what": "Payment card details",
-      "why": "Typed into Stripe's own form; they never reach our servers."
+      "why": "Never on our servers: typed into Stripe's own form. The stores' Payment Info answer is about that form inside the app (row club.card-details), so both are true."
     },
     {
       "what": "Videos and audio",

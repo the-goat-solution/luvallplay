@@ -12,6 +12,8 @@ import { cryptoCheckRows } from "./crypto-health";
 import { getClubConfig } from "./club-config";
 import { clubCutoverDeps, emailsStoppedReason, inspectCutover } from "./cutover-run";
 import { defaultTenantSlug } from "./tenant-members";
+import { moderationAlertCheck } from "./moderation/alerts.ts";
+import { moderationAnywhere } from "./moderation/menu.ts";
 
 // Live checks behind Admin → Setup check: each piece the player accounts
 // rely on, tested for real (no secrets are shown), with what to do if it
@@ -261,6 +263,11 @@ export async function runSetupChecks(): Promise<Check[]> {
 
   // --- The members' move to the app (the sunset plan) ------------------------
   checks.push(await safe("App move", "Members' pages → app", cutoverCheck));
+
+  // --- Moderation -----------------------------------------------------------
+  // The moderators' emails (lib/moderation/alerts.ts) need three settings. Without them a report is filed and
+  // nobody is told: red where Social or the Marketplace is on, a warning elsewhere.
+  checks.push(moderationAlertCheck(moderationAnywhere()));
 
   // --- Encryption keys ------------------------------------------------------
   // One row per key list (lib/crypto-health.ts): its state and its key ids,

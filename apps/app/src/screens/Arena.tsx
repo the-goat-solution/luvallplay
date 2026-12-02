@@ -3,7 +3,7 @@
 // The board refreshes every 5 seconds while the tab is on screen. A game
 // you're in that was just accepted opens with the "versus" splash.
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useArena, useArenaAction, errorCode, type Challenge } from "./arena/data.ts";
 import { useArenaT } from "./arena/words.ts";
 import { Live, Mine, Open, PairPanel, Requests, Side } from "./arena/Board.tsx";
@@ -43,16 +43,19 @@ export default function ArenaScreen() {
   };
 
   // An invite link (/arena?join=<code>) pairs you with whoever made it.
-  const joined = useRef(false);
+  // The code already handled, not just "one was": a second link, opened after a first that failed, is tried too.
+  const joined = useRef<string | null>(null);
+  // A link opened while the Arena is already on screen changes the address, not the board: the effect follows both.
+  const searchStr = useLocation({ select: (l) => l.searchStr });
   useEffect(() => {
     const code = new URLSearchParams(window.location.search).get("join");
-    if (!code || joined.current || !state) return;
-    joined.current = true;
+    if (!code || joined.current === code || !state) return;
+    joined.current = code;
     void navigate({ to: "/arena", replace: true });
     if (!/^\d{12}$/.test(code)) return onError("bad_code");
     if (state.me?.pair && !window.confirm(t("replaces_pair"))) return;
     action.mutate({ action: "pair_join", code }, { onSuccess: () => toast(true, t("joined")), onError: (e) => onError(errorCode(e)) });
-  }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [state, searchStr]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // From a player's card (/arena?vs=<player id>): their open challenge, or a hint to post one they can accept.
   const vsRan = useRef(false);

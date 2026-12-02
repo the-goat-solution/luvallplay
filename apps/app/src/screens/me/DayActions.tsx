@@ -84,7 +84,7 @@ export default function DayActions({ day, casualPrice, onClose, onDone }: { day:
     book: (
       <Choice icon="card" disabled={booking.pending} onClick={booking.start}>
         <strong>{t("cal_book", { price: booking.price })}</strong>
-        <span className="muted small">{t("cal_spots", { n: day.spots })}</span>
+        <span className="muted small">{day.spots === 1 ? t("cal_spots_one") : t("cal_spots", { n: day.spots })}</span>
       </Choice>
     ),
     cant: <Choice icon="close" onClick={() => absent(true)}><strong>{t("cal_cant_make_it")}</strong></Choice>,

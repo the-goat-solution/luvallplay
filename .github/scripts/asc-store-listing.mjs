@@ -15,12 +15,16 @@
 // ASC_IPHONE_DISPLAY_TYPE, ASC_IPAD_DISPLAY_TYPE. The key is never printed.
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { readFileSync } from "node:fs";
 import { ascClient } from "./asc.mjs";
 import { findScreenshots, syncStore } from "./asc-store.mjs";
-import { loadListings } from "./store-listing.mjs";
+import { prepareSubmission } from "./asc-submit.mjs";
+import { blocks, loadListings } from "./store-listing.mjs";
+import { readServiceAccount } from "../../apps/native/scripts/play-upload.mjs";
+import { PLAY_LISTINGS, findPlayImages, parsePlayListing, playClient, syncPlay, validatePlayListing } from "../../apps/native/scripts/play-store.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const { APPLY, SCREENSHOTS = "true", SCREENSHOT_DIR, BUNDLE_ID = "com.luvallplay.app", VERSION = "1.0.0", ASC_IPHONE_DISPLAY_TYPE, ASC_IPAD_DISPLAY_TYPE } = process.env;
+const { APPLY, SCREENSHOTS = "true", SCREENSHOT_DIR, BUNDLE_ID = "com.luvallplay.app", VERSION = "1.0.0", ASC_IPHONE_DISPLAY_TYPE, ASC_IPAD_DISPLAY_TYPE, SUBMIT_IOS, IOS_BUILD, PLAY_RELEASE = "none", PLAY_VERSION_CODE } = process.env;
 const apply = APPLY === "true";
 const withShots = SCREENSHOTS !== "false";
 const haveKey = Boolean(process.env.ASC_KEY_P8 && process.env.ASC_KEY_ID && process.env.ASC_ISSUER_ID);
@@ -30,7 +34,8 @@ const fail = (title, lines) => {
   process.exit(1);
 };
 
-const loaded = loadListings(path.join(here, "..", "..", "docs", "store"));
+const DOCS = path.join(here, "..", "..", "docs", "store");
+const loaded = loadListings(DOCS);
 const bad = Object.entries(loaded).flatMap(([lang, { problems }]) => problems.map((p) => `${lang}: ${p}`));
 if (bad.length) fail("Store listing", bad);
 console.log(`Listing text: ${Object.keys(loaded).join(", ")} parsed, every length limit met.`);
@@ -54,18 +59,70 @@ if (withShots) {
   }
 }
 
+// Google Play's text, checked here too so a dry run without any key still validates it.
+const play = Object.entries(PLAY_LISTINGS).map(([lang, def]) => ({ lang, language: def.language, listing: parsePlayListing(readFileSync(path.join(DOCS, def.file), "utf8"), def.heads) }));
+const playBad = play.flatMap(({ lang, listing }) => validatePlayListing(listing).map((p) => `${lang}: ${p}`));
+if (playBad.length) fail("Play listing", playBad);
+let playImages = null;
+if (withShots && SCREENSHOT_DIR) {
+  playImages = {};
+  const problems = [];
+  for (const { lang } of play) {
+    const found = findPlayImages(SCREENSHOT_DIR, lang, path.join(here, "..", "..", "apps", "app", "icons", "android", "play-store-512.png"));
+    problems.push(...found.problems);
+    playImages[lang] = found;
+  }
+  if (problems.length) fail("Play pictures", problems);
+}
+console.log("Play listing text: en, vi parsed, every length limit met.");
+
+const submitIos = SUBMIT_IOS === "true";
+const playRelease = PLAY_RELEASE === "staged" ? { fraction: 0.2 } : PLAY_RELEASE === "full" ? { fraction: 1 } : null;
+if ((submitIos || playRelease) && !apply) fail("Submit", ["Sending for review needs apply."]);
+const failures = [];
+
 if (!haveKey) {
-  if (apply) fail("App Store Connect", ["ASC_KEY_P8, ASC_KEY_ID and ASC_ISSUER_ID must all be set to apply."]);
-  console.log("No App Store Connect key in the environment: nothing compared. Done (local check).");
-  process.exit(0);
+  if (apply) failures.push("App Store Connect: ASC_KEY_P8, ASC_KEY_ID and ASC_ISSUER_ID must all be set to apply.");
+  console.log("No App Store Connect key in the environment: nothing compared there.");
+} else {
+  console.log(apply ? `\nApplying to App Store Connect (${BUNDLE_ID}, version ${VERSION}).` : `\nDry run against App Store Connect (${BUNDLE_ID}, version ${VERSION}): nothing is written.`);
+  const asc = ascClient();
+  const listings = Object.entries(loaded).map(([lang, v]) => ({ lang, locale: v.locale, listing: v.listing }));
+  try {
+    const did = await syncStore({ asc, bundleId: BUNDLE_ID, version: VERSION, listings, shots, apply, log: (l) => console.log(l) });
+    console.log(`\n${apply ? "Done" : "Dry run"}: ${did.length} listing ${apply ? "changes made" : "changes would be made"}.`);
+    // The rest of the submission. On a dry run before the version exists there is nothing to compare it with yet.
+    const enBlocks = blocks(readFileSync(path.join(DOCS, "app-store-en.md"), "utf8"));
+    const block = (re) => [...enBlocks].find(([h]) => re.test(h))?.[1] ?? fail("Store listing", [`app-store-en.md has no block under ${re}`]);
+    console.log("\nThe submission (categories, age rating, review notes, build):");
+    const more = await prepareSubmission({
+      asc,
+      bundleId: BUNDLE_ID,
+      version: VERSION,
+      texts: { notes: block(/^App Review notes/), copyright: block(/^Copyright/) },
+      ageFile: JSON.parse(readFileSync(path.join(DOCS, "age-rating-apple.json"), "utf8")),
+      build: IOS_BUILD || undefined,
+      apply,
+      submit: submitIos,
+      log: (l) => console.log(l),
+    });
+    console.log(`${apply ? "Done" : "Dry run"}: ${more.length} submission ${apply ? "changes made" : "changes would be made"}.`);
+  } catch (e) {
+    failures.push(`App Store Connect: ${e.message}`);
+  }
 }
 
-console.log(apply ? `\nApplying to App Store Connect (${BUNDLE_ID}, version ${VERSION}).` : `\nDry run against App Store Connect (${BUNDLE_ID}, version ${VERSION}): nothing is written.`);
-const asc = ascClient();
-const listings = Object.entries(loaded).map(([lang, v]) => ({ lang, locale: v.locale, listing: v.listing }));
-try {
-  const did = await syncStore({ asc, bundleId: BUNDLE_ID, version: VERSION, listings, shots, apply, log: (l) => console.log(l) });
-  console.log(`\n${apply ? "Done" : "Dry run"}: ${did.length} ${apply ? "changes made" : "changes would be made"}.`);
-} catch (e) {
-  fail("App Store Connect", [e.message]);
+const account = readServiceAccount(process.env.PLAY_SERVICE_ACCOUNT_JSON);
+if (!account.ok) {
+  if (apply) failures.push(`Google Play: ${account.problem}`);
+  console.log(`\nGoogle Play: nothing compared (${account.problem})`);
+} else {
+  console.log(apply ? "\nApplying to Google Play." : "\nDry run against Google Play: nothing is written.");
+  try {
+    const did = await syncPlay({ client: await playClient(account.account), listings: play, images: playImages, release: playRelease && { ...playRelease, versionCode: PLAY_VERSION_CODE || undefined, name: VERSION }, apply, log: (l) => console.log(l) });
+    console.log(`\n${apply ? "Done" : "Dry run"}: ${did.length} Play ${apply ? "changes made" : "changes would be made"}.`);
+  } catch (e) {
+    failures.push(`Google Play: ${e.message}`);
+  }
 }
+if (failures.length) fail("Store listing", failures);

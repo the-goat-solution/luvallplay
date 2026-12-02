@@ -15,6 +15,7 @@ import { focus } from "../lib/focus.ts";
 import { applyTheme } from "../lib/theme.ts";
 import { sellsPasses, storeVisionAccess } from "../lib/native/platform.ts";
 import { money } from "../lib/format.ts";
+import { E2E_BUILD, TEST_BUILD } from "../lib/build.ts";
 import { usePlace } from "./me/parts.tsx";
 import { useVisionStatus } from "./vision/data.ts";
 
@@ -86,7 +87,9 @@ export default function VisionTrackScreen() {
   const terms = config?.terms ?? null;
   const params = new URLSearchParams(window.location.search);
   const challengeId = Number(params.get("challenge"));
-  const demo = params.get("demo") === "1";
+  // The demo sandbox (and `window.__wolfVision`) is for development and testing: a link can't switch it on in a
+  // production build, in a browser or in the store app.
+  const demo = (import.meta.env.DEV || TEST_BUILD || E2E_BUILD) && params.get("demo") === "1";
   const player = session.data?.player;
   const stageRef = useRef<HTMLDivElement>(null);
   // Full screen (a session): on a foldable opened like a book, the picture takes one half and the controls the other.

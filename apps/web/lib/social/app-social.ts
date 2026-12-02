@@ -174,7 +174,7 @@ export async function socialPersonPosts(player: Player, publicId: string, query:
 
 export async function socialCreatePost(player: Player, body: { clubId: number; body?: string | null; photoId?: number | null; visibility?: "club" | "everyone" }) {
   const r = await createPost(sql, player.id, body);
-  return r.ok ? { post: r.value } : refuse(r.code, { not_member: 403, not_joined: 409, photo_not_found: 404, rate_limited: 429 });
+  return r.ok ? { post: r.value } : refuse(r.code, { not_member: 403, not_joined: 409, rules_outdated: 409, photo_not_found: 404, rate_limited: 429 });
 }
 
 export async function socialGetPost(player: Player, postId: number) {
@@ -194,7 +194,7 @@ export async function socialComments(player: Player, postId: number) {
 
 export async function socialAddComment(player: Player, postId: number, body: string) {
   const r = await addComment(sql, player.id, postId, body);
-  return r.ok ? { comment: r.value } : refuse(r.code, { not_found: 404, not_joined: 409, rate_limited: 429 });
+  return r.ok ? { comment: r.value } : refuse(r.code, { not_found: 404, not_joined: 409, rules_outdated: 409, rate_limited: 429 });
 }
 
 export async function socialDeleteComment(player: Player, commentId: number) {

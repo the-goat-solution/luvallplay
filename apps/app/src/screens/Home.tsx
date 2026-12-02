@@ -12,6 +12,7 @@
 // One club: that club's Home. Several: every club together (me/Home.tsx).
 import { useClubs, useCurrentClub, useLang, useMode, useSession, useT, useWindowClass } from "../hooks.tsx";
 import { Icon } from "../components/Icon.tsx";
+import { isNative } from "../lib/native/platform.ts";
 import { AreaColumns, HomeArea } from "../components/HomeArea.tsx";
 import { nextUp } from "../lib/format.ts";
 import { homeLimits, needsAttention } from "../lib/home.ts";
@@ -51,11 +52,17 @@ function NoClub() {
         <span className="empty-icon"><Icon name="rackets" size={28} /></span>
         <h2 className="title">{t("noclub_title")}</h2>
         <p className="muted">{t("noclub_body")}</p>
+        {/* The store app: "Find a club" on the website isn't open yet, so no button leads there (a reviewer's fresh
+            account lands here). The text above says what to do (the club's invite link); Support is the way to ask. */}
         <div>
-          <a className="button button-primary" href={`https://luvallplay.com/${lang}/find-a-club`} target="_blank" rel="noopener noreferrer">
-            {t("noclub_find")}
-            <Icon name="external" size={18} />
-          </a>
+          {isNative() ? (
+            <a className="button" href={`https://luvallplay.com/${lang}/support`} target="_blank" rel="noopener noreferrer">{t("about_support")}</a>
+          ) : (
+            <a className="button button-primary" href={`https://luvallplay.com/${lang}/find-a-club`} target="_blank" rel="noopener noreferrer">
+              {t("noclub_find")}
+              <Icon name="external" size={18} />
+            </a>
+          )}
         </div>
       </div>
     </section>
@@ -87,7 +94,8 @@ function ClubHome() {
   // The club feed has no shortcut: its card leads the club's area.
   const shortcuts: Shortcut[] = [
     { to: "/inbox", icon: "message", label: t("msg_title"), count: data.inbox.unread },
-    { to: "/membership", icon: "card", label: t("mem_title") },
+    // Only with the club's memberships on: the screen has nothing to show otherwise.
+    ...(config?.modules.includes("memberships") ? [{ to: "/membership", icon: "card", label: t("mem_title") } as Shortcut] : []),
     ...(config?.modules.includes("shop") ? [{ to: "/shop", icon: "bag", label: t("shop_title") } as Shortcut] : []),
   ];
   return (

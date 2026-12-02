@@ -3914,6 +3914,8 @@ describe("APP · accessibility and the page's rules", () => {
     assert.equal(await page.locator(".skeleton").count(), 0, "no endless loading");
     await page.goto(`${APP}/player`);
     await page.waitForURL(`${APP}/home`);
+    // (A fresh load: Home's code, and its calendar card's, come again before it is drawn.)
+    await page.waitForSelector('[data-screen="nav_home"][data-state="empty"]');
     // The keyboard's first stop: Skip to content, which lands on the screen.
     await page.keyboard.press("Tab");
     assert.equal(await page.evaluate(() => document.activeElement?.textContent), "Skip to content");
@@ -6683,13 +6685,13 @@ describe("APP · achievements", () => {
   };
 
   /**
-   * Social joined (as "Mia M" if not yet), photo uploads on, and the photo store stood in for: its handshake, the store's
-   * upload API, and registering (a photo row that waits for a moderator, as the image check would leave it without the
-   * store). Returns what was stored and the registered photo's id (once a picture went up).
+   * Social joined (as `name` if not yet), photo uploads on, and the photo store stood in for: its handshake, the store's
+   * upload API, and registering (a photo row of `email`'s that waits for a moderator, as the image check would leave it
+   * without the store). Mia unless said. Returns what was stored and the registered photo's id (once a picture went up).
    */
-  const withPhotoStore = async (context, token) => {
+  const withPhotoStore = async (context, token, { name = "Mia M", email = PEOPLE.member.email } = {}) => {
     const now = (await call("GET", "/social/me", token)).json;
-    if (!now.profile || !now.rulesCurrent) assert.equal((await call("POST", "/social/me", token, { displayName: "Mia M", visibility: "club", adultConfirmed: true, rulesVersion: now.rulesVersion })).status, 200);
+    if (!now.profile || !now.rulesCurrent) assert.equal((await call("POST", "/social/me", token, { displayName: name, visibility: "club", adultConfirmed: true, rulesVersion: now.rulesVersion })).status, 200);
     const clubId = (await call("GET", "/social/me", token)).json.clubs[0].id;
     // The photo store is stood in for (as in the photos journey): the handshake and the store's upload API.
     const cors = { ...CORS, "access-control-allow-methods": "GET, POST, DELETE, OPTIONS" };
@@ -6701,13 +6703,13 @@ describe("APP · achievements", () => {
       return route.fulfill({ response, json: { ...(await response.json()), photoUpload: "token" } });
     });
     // Registering is stood in for too (the image check needs the store): a photo row that is waiting for a moderator.
-    const miaId = (await db.query(`SELECT id FROM players WHERE email = $1`, [PEOPLE.member.email])).rows[0].id;
+    const ownerId = (await db.query(`SELECT id FROM players WHERE email = $1`, [email])).rows[0].id;
     const posted = { registered: 0 };
     await context.route(`${api}/social/clubs/${clubId}/photos`, async (route) => {
       const r = route.request();
       if (r.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
       const { url, width, height, bytes } = r.postDataJSON();
-      posted.registered = (await db.query(`INSERT INTO player_photos (tenant_id, player_id, purpose, status, original_url, display_url, thumb_url, width, height, bytes) VALUES (1, $1, 'social', 'needs_review', $2, $2, $2, $3, $4, $5) RETURNING id`, [miaId, url, width, height, bytes])).rows[0].id;
+      posted.registered = (await db.query(`INSERT INTO player_photos (tenant_id, player_id, purpose, status, original_url, display_url, thumb_url, width, height, bytes) VALUES (1, $1, 'social', 'needs_review', $2, $2, $2, $3, $4, $5) RETURNING id`, [ownerId, url, width, height, bytes])).rows[0].id;
       return route.fulfill({ status: 200, headers: { ...cors, "content-type": "application/json" }, body: JSON.stringify({ ok: true, id: posted.registered, status: "needs_review" }) });
     });
     await context.route(`${api}/social/clubs/${clubId}/photos/upload`, async (route) => {
@@ -6849,8 +6851,12 @@ describe("APP · achievements", () => {
   });
 
   test("ACH5 · Share on the rank card: the achievement's sheet, the same options in the same order; the caption starts as the rank and the club, is the person's to change, and is what's posted", async () => {
-    const { context, token } = await signedIn(PEOPLE.member.email);
-    const { stored, posted } = await withPhotoStore(context, token);
+    // A person of its own: posting is limited per person (POST /social/posts: 10 in 10 minutes, packages/api
+    // endpoints/social.ts), and by this journey Mia has posted that often in Community's journeys, so in a full run her
+    // post here was refused as rate_limited ("That's the most for now").
+    await db.query(`INSERT INTO players (email, first_name, last_name, claimed_at, welcome_card_dismissed_at) VALUES ('ash.sharer@e2e.test', 'Ash', 'Sharer', NOW(), NOW()) ON CONFLICT (email) DO UPDATE SET deleted_at = NULL`);
+    const { context, token } = await signedIn("ash.sharer@e2e.test");
+    const { stored, posted } = await withPhotoStore(context, token, { name: "Ash S", email: "ash.sharer@e2e.test" });
     const page = await context.newPage();
     const problems = watch(page);
     const caption = `New rank, same racket (${Date.now().toString(36)})`;
@@ -6896,6 +6902,8 @@ describe("APP · achievements", () => {
       // The Arena poll can still be on its way through a stub: let it go quietly.
       await context.unrouteAll({ behavior: "ignoreErrors" });
       await context.close();
+      // Ash leaves the club again, so the journeys after this one see the club's people as they were.
+      await db.query(`DELETE FROM club_members WHERE user_id = (SELECT id FROM players WHERE email = 'ash.sharer@e2e.test')`);
     }
   });
 

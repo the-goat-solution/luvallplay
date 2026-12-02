@@ -458,7 +458,7 @@ describe("APP · the Luvallplay frame and the club's look (decision AM)", () => 
     // The way in at the club she isn't a member of; memberships themselves are in My profile.
     assert.equal(await page.locator(".membership").count(), 0);
     assert.match(await page.locator(".join").textContent(), /Harbour Smash/);
-    // One calendar: both clubs' days. In the month strip each club's dots are in its own colour.
+    // One calendar: both clubs' days. In the week strip each club's dots are in its own colour.
     const harbourDay = page.locator(`.cal-day[data-date="${HARBOUR_DAYS[0].date}"]`);
     assert.equal(await harbourDay.locator(".cal-dot-open").evaluate((el) => el.style.getPropertyValue("--club")), "#7a1f3d", "Harbour's dot, in Harbour's colour");
     assert.match(await harbourDay.getAttribute("aria-label"), /1 session, 6 spots left$/);
@@ -640,9 +640,9 @@ describe("APP · Me (the home tab)", () => {
     assert.match(await nextCard.textContent(), /Included/);
     assert.equal(await page.locator(".membership").count(), 0, "the membership is in My profile");
     assert.equal(await page.locator(".join").count(), 0, "no join card for a member");
-    // The Play calendar opens on its month strip, at her next play day (APP16b goes through it).
+    // The Play calendar opens on its week strip, at her next play day (APP16b goes through it).
     const calendar = page.getByRole("region", { name: "Play calendar" });
-    assert.equal(await calendar.getByRole("button", { name: "Month", exact: true }).getAttribute("aria-pressed"), "true");
+    assert.equal(await calendar.getByRole("button", { name: "Week", exact: true }).getAttribute("aria-pressed"), "true");
     assert.equal(await calendar.locator('.cal-day[aria-pressed="true"]').getAttribute("data-date"), next.date);
     assert.equal(await calendar.getByRole("link", { name: `Show all (${data.calendar.length})` }).getAttribute("href"), "/calendar");
     // The status card shows her standing as a member: days left, and the plan with when it ends.
@@ -672,7 +672,7 @@ describe("APP · Me (the home tab)", () => {
     await context.close();
   });
 
-  test("APP16b · the Play calendar: a month strip (today filled, the day chosen ringed, a dot per session, arrows move) or the next five as rows, kept on this device; a row opens the day's page, its ⋮ the day's actions; Show all lists every day", async () => {
+  test("APP16b · the Play calendar: a week strip (today filled, the day chosen ringed, a dot per session, arrows and the side chevrons move) or the next five as rows, kept on this device; a row opens the day's page, its ⋮ the day's actions; Show all lists every day", async () => {
     const { context, token } = await signedIn(PEOPLE.member.email);
     const page = await context.newPage();
     const problems = watch(page);
@@ -684,7 +684,7 @@ describe("APP · Me (the home tab)", () => {
       await page.goto(`${APP}/home`);
       await page.waitForSelector(ME_READY);
       const calendar = page.getByRole("region", { name: "Play calendar" });
-      // Month: today is the filled one; her next play day is chosen, and its button says all of it.
+      // Week: today is the filled one; her next play day is chosen, and its button says all of it.
       assert.equal(await calendar.locator('.cal-day[aria-current="date"]').count(), 1);
       const chosen = calendar.locator('.cal-day[aria-pressed="true"]');
       assert.equal(await chosen.getAttribute("data-date"), next.date);
@@ -702,6 +702,20 @@ describe("APP · Me (the home tab)", () => {
       await calendar.getByText("No play on this day.").waitFor();
       await calendar.getByRole("button", { name: "Today", exact: true }).click();
       assert.equal(await calendar.locator('.cal-day[aria-pressed="true"]').getAttribute("aria-current"), "date");
+      // The chevrons each side of the strip: 44pt, a week on and back; at the first week "Previous week" is greyed, still focusable.
+      const prevWeek = calendar.getByRole("button", { name: "Previous week" });
+      const nextWeek = calendar.getByRole("button", { name: "Next week" });
+      const page_ = (n) => page.waitForFunction((want) => { const el = document.querySelector(".cal-strip"); return Math.round(el.scrollLeft / el.clientWidth) === want; }, n);
+      assert.equal(await prevWeek.getAttribute("aria-disabled"), "true");
+      for (const b of [await prevWeek.boundingBox(), await nextWeek.boundingBox()]) assert.ok(b.width >= 44 && b.height >= 44, JSON.stringify(b));
+      await nextWeek.click();
+      await page_(1);
+      assert.equal(await prevWeek.getAttribute("aria-disabled"), null);
+      await prevWeek.click();
+      await page_(0);
+      assert.equal(await prevWeek.getAttribute("aria-disabled"), "true");
+      await prevWeek.focus();
+      assert.equal(await prevWeek.evaluate((el) => el === document.activeElement), true);
 
       // List: the next five, kept on this device.
       await listView(page);

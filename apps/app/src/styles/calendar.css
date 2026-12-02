@@ -19,26 +19,28 @@
 .cal-chip-full, .cal-chip-closed, .cal-chip-paused, .cal-chip-later { color: var(--ink-muted); }
 .cal-more { margin-inline-end: 0.25rem; color: var(--ink-muted); }
 @media (hover: hover) { a.cal-row-link:hover { background: color-mix(in oklab, var(--surface-sunken) 92%, var(--ink)); } }
-/* Month: the month's name, a row of weekday initials, then the strip, a week to a page (scroll-snap), as iOS Calendar's.
+/* Week: the month's name, then the strip of days, a week to a page (scroll-snap), as iOS Calendar's, a chevron each side.
    Today is the filled circle, the chosen day the ring; a dot per session in its club's colour (--club, else the page's). */
-.cal-month-view { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.625rem; }
+.cal-week-view { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.625rem; }
 .cal-month { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; min-width: 0; }
 .cal-month-name { flex: 1 1 6rem; min-width: 0; font-family: var(--font-display); font-size: var(--title-sm); font-weight: 700; color: var(--heading); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* "tháng 12" → "Tháng 12": a month's name starts the line. */
 .cal-month-name::first-letter { text-transform: uppercase; }
-/* A week back or on: for a mouse (a finger swipes), where there's room beside the month's name. */
-.cal-step { display: none; }
-@media (hover: hover) and (pointer: fine) { .cal-step { display: inline-flex; } }
-@container screen (max-width: 24rem) { .cal-step { display: none; } }
-.cal-step:disabled { opacity: 0.35; cursor: default; }
+/* ‹ [weekday initials over the days] ›: the chevrons reach into the card's padding, so they are 44pt to touch and the
+   days keep their room on a 320pt phone; they sit level with the days' numbers. At an end one is greyed, still there. */
+.cal-pager { display: grid; grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem; row-gap: 0.25rem; margin-inline: -1rem; }
+.cal-step { grid-row: 2; color: var(--ink-muted); }
+.cal-step-prev { grid-column: 1; }
+.cal-step-next { grid-column: 3; }
+.cal-step[aria-disabled="true"] { opacity: 0.35; cursor: default; background: none; }
 .cal-weekdays, .cal-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
-.cal-weekdays { margin-bottom: -0.5rem; font-size: var(--text-xs); font-weight: 700; color: var(--ink-muted); text-align: center; }
-.cal-strip { display: flex; overflow-x: auto; overflow-anchor: none; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
+.cal-weekdays { grid-column: 2; grid-row: 1; font-size: var(--text-xs); font-weight: 700; color: var(--ink-muted); text-align: center; }
+.cal-strip { grid-column: 2; grid-row: 2; display: flex; overflow-x: auto; overflow-anchor: none; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
 .cal-strip::-webkit-scrollbar { display: none; }
 .cal-week { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; }
 .cal-day { display: flex; flex-direction: column; align-items: center; gap: 0.25rem; min-height: 3.5rem; padding: 0.25rem 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--heading); font: inherit; cursor: pointer; }
 .cal-day:focus-visible { outline-offset: -3px; }
-.cal-num { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 50%; font-weight: 600; font-variant-numeric: tabular-nums; }
+.cal-num { display: grid; place-items: center; width: min(2.25rem, 100%); aspect-ratio: 1; border-radius: 50%; font-weight: 600; font-variant-numeric: tabular-nums; }
 .cal-past { color: var(--ink-muted); font-weight: 400; cursor: default; }
 .cal-day[aria-current="date"] .cal-num { background: var(--primary); color: var(--on-primary); font-weight: 700; }
 .cal-day[aria-pressed="true"] .cal-num { box-shadow: 0 0 0 2px var(--primary); }
@@ -57,7 +59,7 @@
 .cal-notice:empty { position: absolute; }
 .cal-foot { display: flex; justify-content: flex-end; margin: -0.5rem -0.5rem -0.5rem 0; }
 .cal-foot .icon { margin-inline-end: -0.25rem; }
-/* Month | List beside the card's title (under it only when even that doesn't fit). */
+/* Week | List beside the card's title (under it only when even that doesn't fit). */
 .cal-card > .card-head { align-items: center; }
 .cal-card > .card-head > h2 { flex-basis: 6rem; }
 .cal-views { flex: 0 1 auto; min-width: 0; width: auto; }

@@ -235,7 +235,7 @@ try {
           const file = path.join(DIR, `${device}-${colorScheme}-${lang}-${clubs}.png`);
           await page.screenshot({ path: file, fullPage: true });
           console.log(path.relative(ROOT, file));
-          // SHOTS_CALENDAR=1: the Play calendar's parts at the window's own size: the List view, a day's actions
+          // SHOTS_CALENDAR=1: the Play calendar's parts at the window's own size: its Week view (-month, the files' first name), the List view, a day's actions
           // sheet, the day's page and the full calendar.
           if (process.env.SHOTS_CALENDAR) {
             const shot = async (name, options = {}) => {

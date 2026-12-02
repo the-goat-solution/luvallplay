@@ -206,7 +206,7 @@ export const en = {
   cal_none: "No play days on the calendar yet.",
   cal_absence_saved: "Thanks for letting us know: your spot is free for someone else that day.",
   cal_view: "Calendar view",
-  cal_view_month: "Month",
+  cal_view_week: "Week",
   cal_view_list: "List",
   cal_prev_week: "Previous week",
   cal_next_week: "Next week",

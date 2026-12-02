@@ -1,10 +1,12 @@
 // Home's Play calendar: the club's play days in two views, the person's
 // choice kept on this device (store.calView):
-// - Month (the default): a strip of days that scrolls sideways a week at a
-//   time, as iOS Calendar's: the month's name over it follows the scroll,
-//   today is a filled circle, the chosen day a ring, and each play day has a
-//   dot per session in its club's colour (filled: they're going; hollow: a
-//   play day they aren't in). The chosen day's sessions are listed under it.
+// - Week (the default): a strip of days that scrolls sideways a week at a
+//   time, as iOS Calendar's, with a chevron each side (a week back or on,
+//   and a sign it can be swiped): the month's name over it follows the
+//   scroll, today is a filled circle, the chosen day a ring, and each play
+//   day has a dot per session in its club's colour (filled: they're going;
+//   hollow: a play day they aren't in). The chosen day's sessions are listed
+//   under it.
 // - List: the next five play days.
 // A row is a short summary (the day, its time and place, where they stand,
 // and with several clubs whose it is) that opens the day's own page
@@ -128,7 +130,7 @@ export function DayRows({ rows, onActions }: { rows: readonly CalendarRow[]; onA
 
 const smooth = (): ScrollBehavior => (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
 
-function MonthStrip({ rows, today, selected, onSelect, onActions }: { rows: CalendarRow[]; today: string; selected: string; onSelect: (day: string) => void; onActions: (r: CalendarRow) => void }) {
+function WeekStrip({ rows, today, selected, onSelect, onActions }: { rows: CalendarRow[]; today: string; selected: string; onSelect: (day: string) => void; onActions: (r: CalendarRow) => void }) {
   const { t, locale } = usePlace();
   const byDate = useMemo(() => {
     const m = new Map<string, CalendarRow[]>();
@@ -177,18 +179,30 @@ function MonthStrip({ rows, today, selected, onSelect, onActions }: { rows: Cale
   // The month's name, and its year only when it isn't this one ("December"; "January 2027"), as iOS Calendar's header.
   const month = weekMonth(week);
   const monthName = month.slice(0, 4) === today.slice(0, 4) ? new Date(`${month}-01T00:00:00Z`).toLocaleDateString(locale, { timeZone: "UTC", month: "long" }) : monthLabel(month, locale);
+  // A week back or on, beside the strip (they also say it can be swiped). At an end the chevron stays where it is,
+  // greyed and still focusable (aria-disabled), so a keyboard's focus isn't dropped when the last week comes in.
+  const step = (by: -1 | 1) => {
+    const off = by < 0 ? shown === 0 : shown >= weeks.length - 1;
+    return (
+      <button
+        type="button"
+        className={`icon-button cal-step cal-step-${by < 0 ? "prev" : "next"}`}
+        aria-label={t(by < 0 ? "cal_prev_week" : "cal_next_week")}
+        aria-disabled={off || undefined}
+        onClick={() => !off && go(shown + by)}
+      >
+        <Icon name={by < 0 ? "chevronLeft" : "chevronRight"} size={20} />
+      </button>
+    );
+  };
   return (
-    <div className="cal-month-view">
+    <div className="cal-week-view">
       <div className="cal-month">
         <p className="cal-month-name" aria-live="polite">{monthName}</p>
         <button type="button" className="button button-quiet button-small cal-today" onClick={() => pick(today)}>{t("home_when_today")}</button>
-        <button type="button" className="icon-button cal-step" aria-label={t("cal_prev_week")} disabled={shown === 0} onClick={() => go(shown - 1)}>
-          <Icon name="chevronLeft" size={20} />
-        </button>
-        <button type="button" className="icon-button cal-step" aria-label={t("cal_next_week")} disabled={shown >= weeks.length - 1} onClick={() => go(shown + 1)}>
-          <Icon name="chevronRight" size={20} />
-        </button>
       </div>
+      <div className="cal-pager">
+      {step(-1)}
       <div className="cal-weekdays" aria-hidden="true">
         {weeks[0].map((d) => <span key={d}>{new Date(`${d}T00:00:00Z`).toLocaleDateString(locale, { timeZone: "UTC", weekday: "narrow" })}</span>)}
       </div>
@@ -234,6 +248,8 @@ function MonthStrip({ rows, today, selected, onSelect, onActions }: { rows: Cale
             })}
           </div>
         ))}
+      </div>
+      {step(1)}
       </div>
       <p className="cal-legend" aria-hidden="true">
         <span><span className="cal-dot" />{t("cal_legend_going")}</span>
@@ -286,9 +302,9 @@ export function CalendarCard({ rows, sub }: { rows: CalendarRow[]; sub?: string 
         <h2 id={titleId}>{t("cal_title")}</h2>
         {rows.length > 0 && (
           <div className="segmented cal-views" role="group" aria-label={t("cal_view")}>
-            {(["month", "list"] as const).map((v) => (
+            {(["week", "list"] as const).map((v) => (
               <button key={v} type="button" aria-pressed={calView === v} onClick={() => store.set({ calView: v })}>
-                {t(v === "month" ? "cal_view_month" : "cal_view_list")}
+                {t(v === "week" ? "cal_view_week" : "cal_view_list")}
               </button>
             ))}
           </div>
@@ -300,8 +316,8 @@ export function CalendarCard({ rows, sub }: { rows: CalendarRow[]; sub?: string 
           <p className="muted">{t("cal_none")}</p>
           <p className="muted small">{sub ?? t("cal_sub")}</p>
         </div>
-      ) : calView === "month" ? (
-        <MonthStrip rows={rows} today={today} selected={selected} onSelect={setSelected} onActions={onActions} />
+      ) : calView === "week" ? (
+        <WeekStrip rows={rows} today={today} selected={selected} onSelect={setSelected} onActions={onActions} />
       ) : next.length > 0 ? (
         <DayRows rows={next} onActions={onActions} />
       ) : (

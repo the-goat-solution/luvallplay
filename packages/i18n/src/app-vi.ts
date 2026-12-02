@@ -201,7 +201,7 @@ export const vi: Messages<AppKey> = {
   cal_none: "Chưa có buổi chơi nào trên lịch.",
   cal_absence_saved: "Cảm ơn bạn đã báo: chỗ của bạn ngày đó đã dành cho người khác.",
   cal_view: "Kiểu xem lịch",
-  cal_view_month: "Tháng",
+  cal_view_week: "Tuần",
   cal_view_list: "Danh sách",
   cal_prev_week: "Tuần trước",
   cal_next_week: "Tuần sau",

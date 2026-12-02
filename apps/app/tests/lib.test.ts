@@ -324,7 +324,12 @@ describe("storage and the persistent choices", () => {
     storage.set("club", "../etc");
     storage.set("homeClub", "<x>");
     storage.set("calView", "week");
-    assert.deepEqual(createStore(storage).get(), { token: "t1", club: null, lang: null, theme: "system", needsDetails: true, homeClub: null, calView: "month" });
+    assert.deepEqual(createStore(storage).get(), { token: "t1", club: null, lang: null, theme: "system", needsDetails: true, homeClub: null, calView: "week" });
+    // The calendar's strip was first called the month view: a choice stored then is still the strip.
+    storage.set("calView", "month");
+    assert.equal(createStore(storage).get().calView, "week");
+    storage.set("calView", "list");
+    assert.equal(createStore(storage).get().calView, "list");
   });
 
   test("signing out removes the token and the person's club, and keeps language and appearance", () => {

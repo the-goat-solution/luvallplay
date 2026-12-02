@@ -122,7 +122,7 @@ function AboutCard({ t, lang }: { t: ReturnType<typeof useT>; lang: "en" | "vi" 
   return (
     <section className="card stack" aria-labelledby="settings-about-title" data-screen="settings_about">
       <h2 id="settings-about-title">{t("about_title")}</h2>
-      <ul className="stack-tight">
+      <ul className="about-links">
         <li><OutsideLink href={urls.privacy}>{t("about_privacy")}</OutsideLink></li>
         <li><OutsideLink href={urls.terms}>{t("about_terms")}</OutsideLink></li>
         {social && <li><Link to="/community/rules">{t("about_rules")}</Link></li>}

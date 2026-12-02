@@ -1,7 +1,7 @@
 // The app's shorter wording for the Arena, over the website's own dictionary (packages/i18n "arena"), which stays as it
 // is: the website's text is frozen by apps/web/tests/i18n.test.ts. A key here wins in the app (screens/arena/words.ts);
 // the club's terms ({pointsName} ...) are still filled in.
-export const ARENA_COPY: Record<"en" | "vi", Record<string, string>> = {
+export const ARENA_COPY = {
   en: {
   team_body: "Challenges are played in pairs.",
     code_hint: "Read it to your partner. Valid for 2 minutes.",
@@ -18,6 +18,13 @@ export const ARENA_COPY: Record<"en" | "vi", Record<string, string>> = {
     how_body: "1 WP per play day, 2 per round robin or challenge win, plus bonuses. Losses never cost points. Precious and Diamond ranks tarnish after 60 days idle.",
     card_post_hint: "Post a challenge with your partner so {name} can accept it.",
     vs_hint: "Post a challenge with your partner so they can accept it.",
+    feed_filter: "Show",
+    feed_all: "All",
+    feed_mine: "Mine",
+    feed_won: "Won",
+    feed_lost: "Lost",
+    feed_mine_empty: "You haven't played an Arena match yet. Your games and rank-ups will show up here.",
+    feed_mine_open: "See open challenges",
     ranks_sub: "Rank follows all-time {pointsName}. {alphaName} and {silverName} go to the top four over 90 days.",
   },
   vi: {
@@ -36,6 +43,13 @@ export const ARENA_COPY: Record<"en" | "vi", Record<string, string>> = {
     how_body: "1 WP mỗi buổi chơi, 2 WP mỗi trận thắng vòng tròn hoặc thách đấu, cộng thưởng. Thua không mất điểm. Hạng Vợt Quý và Kim Cương xỉn màu nếu nghỉ 60 ngày.",
     card_post_hint: "Đăng thách đấu cùng bạn đánh đôi để {name} nhận lời.",
     vs_hint: "Đăng thách đấu cùng bạn đánh đôi để họ nhận lời.",
+    feed_filter: "Hiển thị",
+    feed_all: "Tất cả",
+    feed_mine: "Của tôi",
+    feed_won: "Thắng",
+    feed_lost: "Thua",
+    feed_mine_empty: "Bạn chưa chơi trận Đấu Trường nào. Các trận và thăng hạng của bạn sẽ hiện ở đây.",
+    feed_mine_open: "Xem thách đấu đang mở",
     ranks_sub: "Hạng tính theo tổng {pointsName}. {alphaName} và {silverName} dành cho bốn người dẫn đầu trong 90 ngày.",
   },
-};
+} satisfies Record<"en" | "vi", Record<string, string>>;

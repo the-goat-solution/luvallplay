@@ -163,7 +163,8 @@ fieldset.card > legend + * { clear: both; }
    white are Apple's, not a club's colours, so no theme token stands in. */
 .button-apple {
   background: black; border-color: black; color: white;
-  font-family: -apple-system, system-ui, sans-serif; font-weight: 600; font-size: 1.25rem; letter-spacing: 0;
+  /* 19px on the 44px button (2.75rem): 43% of its height, as Apple asks. */
+  font-family: -apple-system, system-ui, sans-serif; font-weight: 600; font-size: 1.1875rem; letter-spacing: 0;
   /* One line always, as Apple's own button: where the title doesn't fit (a narrow phone, a long
      language, large text) AppleSignIn.tsx makes it smaller, never taller. */
   white-space: nowrap;

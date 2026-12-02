@@ -14,7 +14,7 @@ import { readFileSync } from "node:fs";
 const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
 
 test("step-up: a free month, a payment retry and the Stripe sync need a fresh code", () => {
-  for (const route of ["free-month", "retry-payment", "stripe-sync"]) {
+  for (const route of ["free-month", "close-play-day", "retry-payment", "stripe-sync"]) {
     assert.match(read(`../app/api/admin/${route}/route.ts`), /\}, \{ stepUp: true \}\);\s*$/, route);
   }
 });

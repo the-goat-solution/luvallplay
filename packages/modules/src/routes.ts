@@ -89,6 +89,7 @@ export const ROUTE_OWNERS: readonly (readonly [prefix: string, owner: RouteOwner
   ["/api/profile/membership", "memberships"],
   ["/api/admin/cancel-membership", "memberships"],
   ["/api/admin/free-month", "memberships"],
+  ["/api/admin/close-play-day", "memberships"],
   ["/api/admin/retry-payment", "card-payments"],
   ["/api/admin/stripe-sync", "card-payments"],
   ["/api/cron/membership-reminders", "memberships"],

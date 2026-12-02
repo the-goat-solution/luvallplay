@@ -24,6 +24,7 @@ export const LABELS: Record<string, string> = {
   "module.lock": "Locked or unlocked a module",
   "membership.cancel": "Cancelled a membership",
   "membership.free_month": "Gave a free month",
+  "membership.play_day_closure": "Closed a play day and gave members an extra day",
   "payment.retry": "Retried a member's payment",
   "stripe.sync": "Synced memberships with Stripe",
   "export.finance": "Downloaded the finance export",

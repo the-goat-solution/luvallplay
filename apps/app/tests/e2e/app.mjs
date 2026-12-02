@@ -5999,7 +5999,7 @@ describe("APP · the Marketplace", () => {
       assert.deepEqual([member.display_name, member.rules_version], ["Racquet Rae", RULES]);
 
       // Sell something: the rules line first, photos first.
-      await page.getByRole("link", { name: "Sell something" }).click();
+      await page.locator(".market-head").getByRole("link", { name: "Sell something" }).click();
       await page.waitForURL(`${APP}/market/new`);
       await page.getByTestId("form-rules").filter({ hasText: "No phone numbers, emails or links. Buyers ask questions here." }).waitFor();
       const picture = Buffer.from(

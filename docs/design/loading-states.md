@@ -38,30 +38,31 @@ fetched from the build environment; their guidance was read through search resul
 | | |
 |---|---|
 | **Delay: 300 ms** | A load quicker than this shows nothing: the content simply appears. Under ~300 ms a placeholder is a flash that reads as a glitch. The skeleton is mounted at once, invisible (`data-wait`: `visibility: hidden`), so its room is kept. |
-| **Minimum: 500 ms** | A skeleton that did show stays at least 500 ms, then the content replaces it (a load that ends at 320 ms shows content at 800 ms, never a 20 ms skeleton). A long load shows content the moment it arrives. |
+| **Minimum: 500 ms** | A skeleton that did show stays at least 500 ms from when it became visible, then the content replaces it (a load that ends at 320 ms shows content at 800 ms, never a 20 ms skeleton). A long load shows content the moment it arrives. |
+| **Chains** | Some pages hand from one skeleton to the next (the router's while the code comes, then the page's; the Marketplace's page, its gate, the listing; the club feed's gate, then the post). They share one clock (`clock` in `lib/skeleton-timing.ts`): one replacing an unseen one within 100 ms carries on its wait (300 ms in all, not 300 each); one replacing a visible one shows at once and carries on its minimum; content drawn right after a skeleton doesn't slide in (`data-still`). |
 | **First load only** | `loading` is "no data yet", never `isFetching`: a page with data (the device's saved copy, `lib/offline.ts`, or an earlier visit) shows it while it refreshes. Leaderboard keeps the previous board while another period loads (`placeholderData`). |
-| **Code** | The router waits 300 ms (`defaultPendingMs`) with the page you came from still up, then shows the new page's skeleton for at least 500 ms (the router's own `pendingMinMs`, whose default is our minimum). When the page's code arrives and its data is still loading, its own skeleton takes over with no gap (a skeleton that replaces a visible one shows at once). |
+| **Code** | The router waits 300 ms (`defaultPendingMs`) with the page you came from still up, then shows the new page's skeleton for at least 500 ms (the router's own `pendingMinMs`, whose default is our minimum). When the page's code arrives and its data is still loading, its own skeleton takes over with no gap. A page without a skeleton (the Vision tracker, a camera stage) keeps the page before up however long its code takes (`pendingMs: Infinity` on its route). The skeletons' own chunk is fetched as the app starts (`router.tsx`), and the router's and Home's reference to it (`LazySkeleton.tsx`) never suspends: until it is there, nothing (never the shell's mark over the page). |
 | **Failure** | An error ends the wait: the page says so (`LoadError`, "Try again"), never a skeleton for ever. |
 
 ## Motion
 
 - `.skeleton`: a shade of the ink on the card (`color-mix(in oklab, var(--ink) 9%, var(--surface-raised))`, light and
-  dark from the same tokens) with one light sweep (1.6 s, linear) shared by every block on the window
-  (`background-attachment: fixed`, as Facebook's shimmer crosses the whole page; iOS Safari ignores `fixed` and
-  sweeps each block on its own). A shimmer reads as "working"; a pulse reads as "waiting"; both are fine, the sweep is
-  the more common in feeds.
+  dark from the same tokens) with a light sweeping across it (1.6 s, linear): a gradient in `::after` moved by
+  `translate`, which the compositor runs without repainting the block. A shimmer reads as "working"; a pulse reads as
+  "waiting"; both are fine, the sweep is the more common in feeds.
+- The Arena's, the Leaderboard's and Vision's skeletons stand on their floodlit stage, as the pages do.
 - The skeleton fades in (0.2 s) when its delay is over.
 - Content that replaces a skeleton the person saw does not slide in (Home's arrival slide is off: `data-still`); a
   page you go back to is where you left it and doesn't slide either (`data-return`, see below).
-- `prefers-reduced-motion: reduce`: no sweep, no fade (app.css stops every animation): still blocks.
+- `prefers-reduced-motion: reduce`: no sweep (the light waits off the block), no fade: still blocks.
 
 ## Accessibility
 
-- The skeleton's root has the page's `data-screen`, `data-state="loading"` and `aria-busy="true"`.
-- One `role="status"` (polite) per page skeleton, empty until the delay is over, then "Loading…" / "Đang tải…"
-  (`loading` in the app's words): announced once, and not at all for a quick load. Parts (Bones) say nothing: the
-  page is there.
-- Every block is in an `aria-hidden` wrapper, not focusable, no text.
+- The skeleton's root has the page's `data-screen` and `data-state="loading"`; its blocks are in one wrapper that is
+  `aria-hidden`, `aria-busy` and (while waiting) `visibility: hidden`, not focusable, no text.
+- One `role="status"` (polite) per page skeleton, outside that wrapper, mounted empty from the start and filled once,
+  when the skeleton shows: "Loading…" / "Đang tải…" (`loading` in the app's words). Not at all for a quick load, and
+  not again when a skeleton takes over from one already said. Parts (Bones) say nothing: the page is there.
 
 ## Going back to Home (the jump)
 
@@ -70,8 +71,9 @@ scroll exactly, but Home's blocks replayed their arrival slide (each 14 px up, n
 calendar card's first frame 26 px low, settling over 0.45 s), and the first frame was drawn in the fallback font
 because the club's fonts had been thrown away on Messages (Luvallplay's look) and made again (2 px taller once they
 swapped in). Now: the shell marks a return (`data-return`, the history index went down) and the slide is off; the
-club's `FontFace`s are kept and re-added already loaded; the look is applied before paint (`useLayoutEffect`). Every
-frame after Back has Home's blocks where they were left (APP83).
+club's `FontFace`s are kept and re-added already loaded (one that failed is made afresh); the look is applied before
+paint (`useLayoutEffect`). A forward move, or a replace after a Back, is an arrival again. Every frame after Back has
+Home's blocks where they were left (APP83).
 
 ## Adding a page
 
@@ -79,7 +81,8 @@ frame after Back has Home's blocks where they were left (APP83).
    `.screen`, and of `.me-grid`'s columns).
 2. Add an entry to `PAGES` in `lib/skeleton-pages.ts`:
    `page(/^\/thing$/, "data-screen", "classes", head, body)`. `head` is what the page draws itself while its data
-   loads (a real heading, a hero); `body` is what waits on data. Words: `T` heading, `t` focus page's heading
+   loads (a real heading, a hero); `body` is what waits on data; `wide(…)` adds other sizes from 600 px (and under
+   360 px), `onStage(…)` puts it on the stage. Words: `T` heading, `t` focus page's heading
    (`h1.page-title`), `H` section heading, `P2` two lines, `C200` a 200 px card, `R3`/`r3` rows, `B120` a block,
    `O80` a circle, `K3` pills, `G6` tiles, `S4` stat tiles, `X200` a stage hero, `{cls … }` a box with the page's
    own classes (its spacing), `[ … | … ]` two columns. Use the page's own wrapper classes so the gaps are its gaps.
@@ -89,5 +92,6 @@ frame after Back has Home's blocks where they were left (APP83).
 4. Check it with the page held back (the e2e journeys hold the API with `context.route`): the blocks' tops match the
    loaded page's within a few pixels at 320 and 393, iPad and Duo; light and dark.
 
-Kept on the first screen: only the timing hook (`useSkeleton`, ~0.2 KB) and the lazy reference; the skeletons and
-their styles are their own chunk (`Skeleton-*.js`, ~2.3 KB gzipped, `.css` ~0.6 KB), fetched once the shell is up.
+Kept on the first screen: the timing (`lib/skeleton-timing.ts`) and the reference that waits for the chunk
+(`LazySkeleton.tsx`), about 0.6 KB; the skeletons and their styles are their own chunk (`Skeleton-*.js`, ~2.7 KB
+gzipped, with the stage's; `.css` ~0.6 KB), fetched as the app starts.

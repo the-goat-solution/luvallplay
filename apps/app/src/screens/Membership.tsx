@@ -16,7 +16,7 @@ export default function MembershipScreen() {
   const state = useMembership();
   const s = state.data;
   const phase = useSkeleton(!s && !state.isError);
-  if ((!s && !state.isError) || phase === 1) return <PageSkeleton name="membership" />;
+  if (!(!s && state.isError) && (!s || phase === 1)) return <PageSkeleton name="membership" />;
   const cardUpdated = new URLSearchParams(window.location.search).get("card") === "updated";
   return (
     <div className="screen" data-screen="membership" data-state={s ? "ready" : state.isError ? "error" : "loading"}>

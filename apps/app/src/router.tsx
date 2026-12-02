@@ -5,13 +5,16 @@ import { store } from "./app.ts";
 import { appNext, nextSearch } from "./lib/next-path.ts";
 import { boardSearch } from "./lib/board-search.ts";
 import { Crash } from "./components/Crash.tsx";
-import { PageSkeleton } from "./components/LazySkeleton.tsx";
+import { loadSkeleton, PageSkeleton } from "./components/LazySkeleton.tsx";
 import { HandoverScreen } from "./screens/Handover.tsx";
 import { InviteScreen } from "./screens/Invite.tsx";
 import { Shell } from "./screens/Shell.tsx";
 import { SignInScreen } from "./screens/SignIn.tsx";
 
 const root = createRootRoute({ component: Outlet });
+
+// The pages' skeletons (a small chunk of their own) are fetched now, as the app starts, so the first slow page has one.
+void loadSkeleton();
 
 const index = createRoute({
   getParentRoute: () => root,
@@ -67,7 +70,8 @@ const welcome = createRoute({ getParentRoute: () => shell, path: "/welcome", val
 const membership = createRoute({ getParentRoute: () => shell, path: "/membership", component: lazyRouteComponent(() => import("./screens/Membership.tsx")) });
 // Family (module juniors): a guardian's children in the club shown. Reached from My profile.
 const family = createRoute({ getParentRoute: () => shell, path: "/family", component: lazyRouteComponent(() => import("./screens/Family.tsx")) });
-const visionTrack = createRoute({ getParentRoute: () => shell, path: "/vision/track", component: lazyRouteComponent(() => import("./screens/VisionTrack.tsx")) });
+// The tracker has no skeleton (it is a camera stage): Vision stays up while its code comes, however long.
+const visionTrack = createRoute({ getParentRoute: () => shell, path: "/vision/track", pendingMs: Infinity, component: lazyRouteComponent(() => import("./screens/VisionTrack.tsx")) });
 const visionLabel = createRoute({ getParentRoute: () => shell, path: "/vision/label", component: lazyRouteComponent(() => import("./screens/VisionLabel.tsx")) });
 // The club feed (Social): pages of Home, outside the tab bar, reached from Home's card. Without
 // Social each page goes Home (screens/social/Gate.tsx), as an address the app doesn't have does.
@@ -109,7 +113,7 @@ export const router = createRouter({
   defaultErrorComponent: Crash,
   // A page whose code is still on the way: the page before stays up to 300 ms (a quick load shows nothing new), then
   // the page's skeleton, for at least the router's 500 ms (docs/design/loading-states.md, lib/skeleton-timing.ts).
-  // Only the shell's pages have one: sign-in and the others outside the shell show nothing meanwhile.
+  // A page without a skeleton (the tracker) keeps the page before up instead (pendingMs: Infinity on its route).
   defaultPendingComponent: () => <PageSkeleton now />,
   defaultPendingMs: 300,
 });

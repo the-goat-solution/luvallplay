@@ -4,11 +4,12 @@
 // - Bones: part of a page that is already there (a list inside its card, a section still loading).
 // Both stay invisible for SKELETON_DELAY (a quick load shows nothing), then fade in; a page says once,
 // politely, that it is loading ("Loading…"), and every block is hidden from screen readers.
-// Its own chunk, with its styles: pages import it; the shell and Home reach it through LazySkeleton.tsx.
+// Its own chunk, with its styles: pages import it; the router and Home reach it through LazySkeleton.tsx.
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { useLocation } from "@tanstack/react-router";
 import { useT, useWindowClass } from "../hooks.tsx";
-import { SKELETON_DELAY } from "../lib/skeleton-timing.ts";
+import { clock, HANDOVER, SKELETON_DELAY, skeletonStart } from "../lib/skeleton-timing.ts";
+import { Stage } from "./Stage.tsx";
 import { PAGES, pageFor, parseSpec, type PageName, type Piece, type SkeletonPage } from "../lib/skeleton-pages.ts";
 import "../styles/skeleton.css";
 
@@ -84,57 +85,70 @@ function draw(p: Piece, i: number): ReactNode {
   return null;
 }
 
-// Skeletons on screen now, and when the last one went: a skeleton that takes over from one the person can see (the
-// router's, while the page's code came, then the page's own while its data comes) shows at once, never blinking out.
-let seen = 0;
-let gone = 0;
-
-/** A page's blocks for this window: its wider sizes from a tablet up. */
+/** A page's blocks for this window: its wider sizes from a tablet up, its narrower ones on the smallest phones. */
 function useSizes(p: SkeletonPage | null): SkeletonPage | null {
   const compact = useWindowClass() === "compact";
-  return p && !compact && p.wide ? { ...p, ...p.wide } : p;
-}
-
-/** True once SKELETON_DELAY has passed (at once with `now`: whoever shows it has waited already, or one is up). */
-function useShown(now?: boolean): boolean {
-  const [on, setOn] = useState(() => !!now || seen > 0 || Date.now() - gone < 100);
-  useEffect(() => {
-    if (!on) {
-      const id = setTimeout(() => setOn(true), SKELETON_DELAY);
-      return () => clearTimeout(id);
-    }
-    seen++;
-    return () => {
-      seen--;
-      gone = Date.now();
-    };
-  }, [on]);
-  return on;
+  if (!p) return null;
+  if (!compact && p.wide) return { ...p, ...p.wide };
+  return compact && p.narrow && window.innerWidth < 360 ? { ...p, ...p.narrow } : p;
 }
 
 /**
- * A whole page while it loads: `name`, or the page at the address. `now`: no delay (the router's pending
- * screen, which shows only after its own wait).
+ * Whether a skeleton shows yet, and whether it says so. It waits SKELETON_DELAY unseen, counted from when the first of
+ * a chain of unseen ones started (one replaced within HANDOVER hands its start on: a chain doesn't wait 300 ms each);
+ * it shows at once with `now` (whoever shows it has waited already) or when it takes over from one the person can
+ * see. It says "Loading…" once it shows, unless it took over (the one before said it).
+ */
+function useShown(now?: boolean): { on: boolean; say: boolean } {
+  const [first] = useState(() => skeletonStart(Date.now(), now));
+  const [on, setOn] = useState(first.on);
+  const [say, setSay] = useState(false);
+  useEffect(() => {
+    if (on) {
+      if (!first.took) setSay(true);
+      // The first one seen starts the minimum; one that takes over carries it on.
+      if (!clock.shown++ && Date.now() - clock.shownGone >= HANDOVER) clock.shownFrom = Date.now();
+      return () => {
+        clock.shown--;
+        clock.shownGone = Date.now();
+      };
+    }
+    if (!clock.waiting++) clock.waitFrom = first.start;
+    const id = setTimeout(() => setOn(true), first.start + SKELETON_DELAY - Date.now());
+    return () => {
+      clearTimeout(id);
+      clock.waiting--;
+      clock.waitGone = Date.now();
+    };
+  }, [on, first]);
+  return { on, say };
+}
+
+/**
+ * A whole page while it loads: `name`, or the page at the address. `now`: no delay (the router's pending screen,
+ * which shows only after its own wait). The Arena's, the Leaderboard's and Vision's stand on their stage.
  */
 export function PageSkeleton({ name, now }: { name?: PageName; now?: boolean }) {
   const t = useT();
   const pathname = useLocation({ select: (l) => l.pathname });
-  const on = useShown(now);
+  const { on, say } = useShown(now);
   const p = useSizes(name ? PAGES[name] : pageFor(pathname));
   if (!p) return null;
-  return (
-    <div className={`screen sk ${p.cls}`} data-screen={p.screen} data-state="loading" data-open={p.open} aria-busy="true" data-wait={on ? undefined : ""}>
-      <p className="visually-hidden" role="status">{on ? t("loading") : ""}</p>
-      <div className="sk-part" aria-hidden="true">
+  // The status stands outside the hidden, busy blocks, there and empty from the start, filled once: so it is said.
+  const page = (
+    <div className={`screen sk ${p.cls}`} data-screen={p.screen} data-state="loading" data-open={p.open}>
+      <p className="visually-hidden" role="status">{say ? t("loading") : ""}</p>
+      <div className="sk-part" aria-hidden="true" aria-busy="true" data-wait={on ? undefined : ""}>
         {parseSpec(`${p.head} ${p.body}`).map(draw)}
       </div>
     </div>
   );
+  return p.stage ? <Stage>{page}</Stage> : page;
 }
 
 /** Part of a page while it loads: a spec, or a page's body by name. In place, no announcement (the page is there). */
 export function Bones({ spec, page }: { spec?: string; page?: PageName }) {
-  const on = useShown();
+  const { on } = useShown();
   const p = useSizes(page ? PAGES[page] : null);
   return (
     <div className="sk-part" aria-hidden="true" data-wait={on ? undefined : ""}>

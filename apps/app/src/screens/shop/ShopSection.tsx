@@ -187,7 +187,7 @@ export function ShopSection({ head = true }: { head?: boolean } = {}) {
   if (config?.modules.includes("shop") && !s && shop.isError) return <LoadError compact onRetry={() => void shop.refetch()} />;
   if (!config?.modules.includes("shop")) return null;
   // Its products' blocks while they load (one club's section on /shop; with several, each its own).
-  if (!s) return <Bones page="shop" />;
+  if (!s) return head ? <Bones spec="{stack {stack-tight B26.sk-pill H} C535}" /> : <Bones page="shop" />;
   // Nothing to sell yet: say so, rather than a title over a blank page.
   if (s.products.length === 0 && s.orders.length === 0) return <p className="muted" role="status">{t("shop_empty")}</p>;
   return (

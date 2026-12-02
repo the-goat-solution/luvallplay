@@ -85,8 +85,7 @@ export function AllClubsHome({ clubs }: { clubs: Club[] }) {
   const shown = chosen ? all.filter((l) => l.club.slug === chosen) : all;
 
   const phase = useSkeleton(!settled);
-  if (!settled || phase === 1) return <PageSkeleton />;
-  if (all.length === 0) {
+  if (settled && all.length === 0) {
     const retry = () => results.forEach((r) => r.isError && void r.refetch());
     return (
       <section className="screen stack" data-screen="nav_home" data-state="error">
@@ -94,6 +93,7 @@ export function AllClubsHome({ clubs }: { clubs: Club[] }) {
       </section>
     );
   }
+  if (!settled || phase === 1) return <PageSkeleton />;
 
   const next = nextAcross(shown.map((l) => ({ club: l, calendar: l.me.calendar })));
   const rows = calendarRows(shown, true, mode);

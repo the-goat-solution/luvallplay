@@ -691,10 +691,11 @@ a.button { display: inline-flex; align-items: center; justify-content: center; g
   font-size: 0.6875rem; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: 0;
 }
 /* A placeholder while something loads (components/Skeleton.tsx): a shade of the ink on the card, a light passing over
-   it (one sweep across the whole window, as the blocks share it), still with reduced motion. */
-.skeleton { background: linear-gradient(100deg, transparent 40%, color-mix(in oklab, var(--surface-raised) 75%, transparent) 50%, transparent 60%) fixed 0 0 / 250% 100% color-mix(in oklab, var(--ink) 9%, var(--surface-raised)); border-color: transparent; box-shadow: none; }
+   it (moved, not repainted: a transform the compositor runs), still with reduced motion (it waits off the block). */
+.skeleton { position: relative; overflow: hidden; background: color-mix(in oklab, var(--ink) 9%, var(--surface-raised)); border-color: transparent; box-shadow: none; }
+.skeleton::after { content: ""; position: absolute; inset: 0; translate: -100% 0; background: linear-gradient(100deg, transparent 20%, color-mix(in oklab, var(--surface-raised) 55%, transparent) 50%, transparent 80%); }
 @media (prefers-reduced-motion: no-preference) {
-  .skeleton { animation: shimmer 1.6s linear infinite; }
+  .skeleton::after { animation: shimmer 1.6s linear infinite; }
 }
 
 .field textarea {
@@ -1685,7 +1686,7 @@ a.strip-orders > .icon { color: var(--ink-muted); flex: none; }
   .court-art rect { animation: draw 1.2s cubic-bezier(0.4, 0, 0.2, 1) backwards; }
   @keyframes sheen { to { translate: 120% 0; } }
 @keyframes draw { from { stroke-dasharray: 1; stroke-dashoffset: 1; } to { stroke-dasharray: 1; stroke-dashoffset: 0; } }
-@keyframes shimmer { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+@keyframes shimmer { to { translate: 100% 0; } }
 
 /* ── The side bar on the other edge: the leading half of a Duo's inner display (Split View) ────────────────
    The window has the left half, the other app the right: the bar stands on the outer edge of the screen, away from the

@@ -21,22 +21,36 @@ export type Piece = { k: string; n: number; cls: string; kids?: Piece[] };
  * itself while its data loads: the route's skeleton has it, the page's own doesn't) and its body; `open`, Messages'
  * data-open (which of its two cards a phone shows).
  */
-export type SkeletonPage = { path: RegExp; screen: string; cls: string; head: string; body: string; open?: string; wide?: Partial<Pick<SkeletonPage, "head" | "body">> };
+export type SkeletonPage = {
+  path: RegExp;
+  screen: string;
+  cls: string;
+  head: string;
+  body: string;
+  open?: string;
+  /** On the floodlit stage (components/Stage.tsx), as the page itself is. */
+  stage?: boolean;
+  /** Other sizes from 600 px (measured at 1024), and under 360 px (measured at 320). */
+  wide?: Partial<Pick<SkeletonPage, "head" | "body">>;
+  narrow?: Partial<Pick<SkeletonPage, "head" | "body">>;
+};
 
 const page = (path: RegExp, screen: string, cls: string, head: string, body: string, open?: string): SkeletonPage => ({ path, screen, cls, head, body, open });
 /** A page whose blocks are other sizes on a wider window (a tablet, a computer: from 600 px), measured at 1024 px. */
-const wide = (p: SkeletonPage, w: SkeletonPage["wide"]): SkeletonPage => ({ ...p, wide: w });
+const wide = (p: SkeletonPage, w: SkeletonPage["wide"], narrow?: SkeletonPage["narrow"]): SkeletonPage => ({ ...p, wide: w, narrow });
+const onStage = (p: SkeletonPage): SkeletonPage => ({ ...p, stage: true });
 
 export const PAGES = {
   home: wide(page(/^\/(home)?$/, "nav_home", "stack", "", "{home-lead {greeting P.greeting-date T} B362.sk-hero-card {quick-links B88 B88 B88}} {home-area H.section-title.home-area-head C364 C439 C253}"), {
     body: "{home-lead {greeting P.greeting-date T} B295.sk-hero-card {quick-links B66 B66 B66}} {home-area H.section-title.home-area-head [ C491 | C455 C253 ]}",
-  }),
+    // Under 360 px its status card and the feed's card wrap onto more lines.
+  }, { body: "{home-lead {greeting P.greeting-date T} B414.sk-hero-card {quick-links B88 B88 B88}} {home-area H.section-title.home-area-head C389 C439 C253}" }),
   player: wide(page(/^\/player$/, "nav_player", "player", "T", "[ C511 C286 C833 C209 S4 C214 | C121 C99 C135 C874 ]"), { body: "[ C532 C294 C708 C222 S4 C198 | C128 C136 C143 C882 ]" }),
   // Without the Arena: no rank, kit bag or achievements at the top (the Player tab picks it; an address can't tell).
   playerPlain: page(/^$/, "nav_player", "player", "T", "[ C209 S4 C214 | C121 C99 C135 C874 ]"),
-  arena: wide(page(/^\/arena$/, "nav_arena", "arena", "X231", "[ C386 | C278 ]"), { head: "X201", body: "[ C394 | C294 ]" }),
-  leaderboard: wide(page(/^\/leaderboard$/, "nav_leaderboard", "leaderboard", "X161", "{stack B44 B289.sk-mt {stack-tight P.small K5} C104 r4}"), { head: "X180", body: "{stack B44 B289.sk-mt {stack-tight P.small K5} C112 r4}" }),
-  vision: wide(page(/^\/vision$/, "nav_vision", "vision", "X251", "C222 [ C235 | C214 ]"), { head: "X309", body: "C170 [ C222 | C222 ]" }),
+  arena: onStage(wide(page(/^\/arena$/, "nav_arena", "arena", "X231", "[ C386 | C278 ]"), { head: "X201", body: "[ C394 | C294 ]" })),
+  leaderboard: onStage(wide(page(/^\/leaderboard$/, "nav_leaderboard", "leaderboard", "X161", "{stack B44 B289.sk-mt {stack-tight P.small K5} C104 r4}"), { head: "X180", body: "{stack B44 B289.sk-mt {stack-tight P.small K5} C112 r4}" })),
+  vision: onStage(wide(page(/^\/vision$/, "nav_vision", "vision", "X251", "C222 [ C235 | C214 ]"), { head: "X309", body: "C170 [ C222 | C222 ]" })),
   profile: page(/^\/(profile|settings)$/, "nav_profile", "stack profile", "{profile-head O80.avatar-large {profile-who T P B26.sk-pill}}", "{stack.profile-section H {panes C218 C135}} C68 C98 {stack.profile-section H {settings-cards C132 C511 C218}}"),
   membership: page(/^\/membership$/, "membership", "", "t", "C398"),
   family: page(/^\/family$/, "family", "stack", "t", "P2 C240 B44"),

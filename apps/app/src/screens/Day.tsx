@@ -152,15 +152,15 @@ export default function DayScreen() {
   return (
     <div className="screen" data-screen="day" data-state={state}>
       <h1 className="page-title">{t("day_title")}</h1>
-      {row?.club && phase !== 1 ? (
+      {state === "error" ? (
+        <LoadError onRetry={cal.retry} />
+      ) : row?.club && phase !== 1 ? (
         <ClubScopeProvider club={row.club}>
           <DroppedNotices />
           <DayDetail row={row} />
         </ClubScopeProvider>
       ) : state === "loading" || phase === 1 ? (
         <Bones page="day" />
-      ) : state === "error" ? (
-        <LoadError onRetry={cal.retry} />
       ) : (
         <div className="card stack">
           <p>{t("day_missing")}</p>

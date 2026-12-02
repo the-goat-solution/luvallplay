@@ -31,10 +31,10 @@ export default function CalendarScreen() {
       <h1 className="page-title">{t("cal_title")}</h1>
       <p className="muted small">{t(several ? "home_cal_sub" : "cal_sub")}</p>
       <DroppedNotices />
-      {state === "loading" || phase === 1 ? (
-        <Bones page="calendar" />
-      ) : state === "error" ? (
+      {state === "error" ? (
         <LoadError onRetry={cal.retry} />
+      ) : state === "loading" || phase === 1 ? (
+        <Bones page="calendar" />
       ) : months.length === 0 ? (
         <p className="card muted">{t("cal_none")}</p>
       ) : (

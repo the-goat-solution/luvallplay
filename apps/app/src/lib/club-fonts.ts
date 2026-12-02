@@ -17,7 +17,7 @@ export function applyClubFonts(fonts: readonly ClubFont[]): void {
     const k = key(f);
     if (!/^https?:\/\//.test(f.src)) continue;
     let face = made.get(k);
-    if (!face) made.set(k, (face = new FontFace(f.family, `url(${JSON.stringify(f.src)})`, { weight: String(f.weight), style: f.style, display: "swap" })));
+    if (!face || face.status === "error") made.set(k, (face = new FontFace(f.family, `url(${JSON.stringify(f.src)})`, { weight: String(f.weight), style: f.style, display: "swap" })));
     document.fonts.add(face);
   }
 }

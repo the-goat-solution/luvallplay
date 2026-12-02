@@ -6507,13 +6507,15 @@ describe("APP · loading skeletons and going back to Home", () => {
         const skeleton = page.locator('[data-screen="nav_player"][data-state="loading"]');
         await skeleton.waitFor({ state: "attached" });
         // Its first moment: the room kept, nothing seen, nothing said (a quick answer would show nothing at all).
-        assert.equal(await skeleton.getAttribute("data-wait"), "");
+        const blocks = skeleton.locator(".sk-part");
+        assert.equal(await blocks.getAttribute("data-wait"), "");
         assert.equal(await skeleton.locator("[role=status]").textContent(), "");
-        await page.waitForFunction(() => !document.querySelector(".sk[data-wait]"));
-        assert.equal(await skeleton.getAttribute("aria-busy"), "true");
+        await page.waitForFunction(() => !document.querySelector(".sk .sk-part[data-wait]"));
+        assert.equal(await blocks.getAttribute("aria-busy"), "true");
         assert.equal(await skeleton.locator("[role=status]").textContent(), "Loading…", "one polite announcement");
-        assert.equal(await skeleton.locator(".sk-part").getAttribute("aria-hidden"), "true", "the blocks aren't read out");
-        const moving = await page.evaluate(() => [...document.querySelectorAll(".sk .skeleton")].filter((b) => getComputedStyle(b).animationName !== "none").length);
+        assert.equal(await blocks.getAttribute("aria-hidden"), "true", "the blocks aren't read out");
+        assert.equal(await skeleton.locator("[role=status]").evaluate((el) => el.closest("[aria-hidden], [aria-busy]")), null, "the status is outside the hidden, busy blocks");
+        const moving = await page.evaluate(() => [...document.querySelectorAll(".sk .skeleton")].filter((b) => getComputedStyle(b, "::after").animationName !== "none").length);
         if (reducedMotion === "reduce") assert.equal(moving, 0, "still blocks with reduced motion");
         else assert.ok(moving > 0, "a light passes over the blocks");
         const skeletonTops = await playerTops(page);
@@ -6540,7 +6542,7 @@ describe("APP · loading skeletons and going back to Home", () => {
       await page.evaluate(() => {
         window.__seen = 0;
         const look = () => {
-          if (document.querySelector(".sk:not([data-wait]), .sk-part:not([data-wait]):not(.sk .sk-part)")) window.__seen++;
+          if (document.querySelector(".sk-part:not([data-wait])")) window.__seen++;
           requestAnimationFrame(look);
         };
         requestAnimationFrame(look);
@@ -6604,6 +6606,79 @@ describe("APP · loading skeletons and going back to Home", () => {
           assert.equal(f.moving, false, `frame ${i}: nothing slides in on a return`);
         }
       }
+    } finally {
+      await context.close();
+    }
+  });
+});
+
+describe("APP · loading: a page without a skeleton, and a club switch", () => {
+  test("APP84 · the tracker's code on its way: Vision stays on screen until the tracker is there (never a blank page)", async () => {
+    const { context } = await signedIn(PEOPLE.member.email, { viewport: { width: 393, height: 852 } });
+    const page = await context.newPage();
+    try {
+      await page.goto(`${APP}/vision`);
+      await page.waitForSelector('[data-screen="nav_vision"][data-state="ready"]');
+      // The tracker's chunk held back 1.5 s (a pointer resting on the link would fetch it early: the tap is a plain click).
+      await context.route(/\/assets\/VisionTrack-[^/]*\.js$/, async (route) => {
+        await new Promise((done) => setTimeout(done, 1500));
+        return route.fallback();
+      });
+      await page.evaluate(() => {
+        window.__frames = [];
+        const t0 = performance.now();
+        const rec = () => {
+          const vision = document.querySelector('[data-screen="nav_vision"]');
+          const tracker = document.querySelector('[data-screen="vision_track"]');
+          window.__frames.push({ t: Math.round(performance.now() - t0), vision: !!vision?.checkVisibility(), tracker: !!tracker });
+          if (!tracker && performance.now() - t0 < 6000) requestAnimationFrame(rec);
+        };
+        requestAnimationFrame(rec);
+        document.querySelector('.shell-main a[href^="/vision/track"]').click();
+      });
+      await page.waitForSelector('[data-screen="vision_track"]', { state: "attached", timeout: 15000 });
+      const frames = await page.evaluate(() => window.__frames);
+      const blank = frames.filter((f) => !f.vision && !f.tracker);
+      console.log(`APP84: ${frames.length} frames until the tracker (${frames.at(-1).t} ms), ${blank.length} without Vision or the tracker`);
+      assert.ok(frames.at(-1).t >= 1000, "the chunk was held back");
+      assert.deepEqual(blank, [], "Vision stays up while the tracker's code comes");
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("APP85 · switching to a club whose screens aren't saved on this device: the page's skeleton in place, never the app's mark over the page", async () => {
+    const { context } = await signedIn(PEOPLE.member.email, { viewport: { width: 393, height: 852 } });
+    await withSecondClub(context);
+    const page = await context.newPage();
+    const problems = watch(page);
+    try {
+      await page.goto(`${APP}/player`);
+      await page.waitForSelector('[data-screen="nav_player"][data-state="ready"]');
+      let release;
+      const gate = new Promise((done) => (release = done));
+      await context.route(`${api}/clubs/harbour-smash/me/stats`, async (route) => {
+        if (route.request().method() !== "OPTIONS") await gate;
+        return route.fallback();
+      });
+      await page.evaluate(() => {
+        window.__marks = 0;
+        window.__skeleton = 0;
+        const look = () => {
+          if (document.querySelector(".shell-main .splash")) window.__marks++;
+          if (document.querySelector('.sk[data-screen="nav_player"] .sk-part:not([data-wait])')) window.__skeleton++;
+          requestAnimationFrame(look);
+        };
+        requestAnimationFrame(look);
+      });
+      await page.getByRole("button", { name: /Three Wolves Badminton Club, Switch club/ }).click();
+      await page.getByRole("button", { name: "Harbour Smash" }).click();
+      await page.waitForFunction(() => window.__skeleton > 0, null, { timeout: 5000 });
+      release();
+      await page.waitForSelector('[data-screen="nav_player"][data-state="ready"]');
+      assert.equal(await page.locator(".shell-head .club-name").textContent(), "Harbour Smash");
+      assert.equal(await page.evaluate(() => window.__marks), 0, "no frame with the app's mark in the page");
+      assert.deepEqual(problems, []);
     } finally {
       await context.close();
     }

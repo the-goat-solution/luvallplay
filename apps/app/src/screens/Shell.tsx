@@ -24,7 +24,6 @@ import type { ArenaState } from "./arena/data.ts";
 import { useVersus } from "./arena/versus-store.ts";
 import { cssToHex, hideNav, onNavEvents, pushNav, startNav } from "../lib/native/nav.ts";
 import { setAppBadge } from "../lib/native/badge.ts";
-import { loadSkeleton } from "../components/LazySkeleton.tsx";
 
 // iPhone Duo's native bars (lib/native/nav.ts): where the shell has them, the page draws neither its tab bar nor its
 // messages and picture; the system's own do that. Everywhere else the report says "not available".
@@ -262,13 +261,13 @@ export function Shell() {
           onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
         }
       : {};
-  const { pathname, state } = useLocation();
+  const { pathname, state, href } = useLocation();
   // Back (or forward) to a page already seen: the router puts it back where it was scrolled to, so it is where it was
   // left, still. Home's and My profile's blocks slide in when you arrive, never when you return (styles/app.css
   // data-return): sliding up at a restored scroll position was the jump going back to Home.
   const at = state.__TSR_index;
-  const seen = useRef([at, 0]);
-  if (seen.current[0] !== at) seen.current = [at, +(at < seen.current[0])];
+  const seen = useRef<[number, number, string]>([at, 0, href]);
+  if (seen.current[2] !== href) seen.current = [at, +(at < seen.current[0]), href];
   // On the side layout the head and the capsules float over the page: over the floodlit stage
   // (Arena, Leaderboard, Vision: components/Stage.tsx) at night they take its dark look.
   // By day the stage is light like the pages around it, so the capsules need no look of their own there.
@@ -281,11 +280,9 @@ export function Shell() {
   const router = useRouter();
   const queryClient = useQueryClient();
 
-  // Signed out (here, on another tab's 401, or the token was refused): back to sign-in. Signed in: the pages'
-  // skeletons (a small chunk) are fetched once the shell is up, so a page that loads slowly has its own at once.
+  // Signed out (here, on another tab's 401, or the token was refused): back to sign-in.
   useEffect(() => {
     if (!prefs.token) void navigate({ to: "/signin", replace: true });
-    else void loadSkeleton();
   }, [prefs.token, navigate]);
   // A name saved anywhere (here, in Settings or on the website) ends the reminder.
   const named = !!session.data?.player.firstName.trim();

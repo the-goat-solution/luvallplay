@@ -66,20 +66,17 @@ export default function ArenaScreen() {
     if (!theirs) toast(true, t("vs_hint"));
   }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!state || phase === 1) {
+  if (!state && arena.isError) {
     return (
       <Stage>
-        {!state && arena.isError ? (
-          <div className="screen arena" data-screen="nav_arena" data-state="error">
-            <header className="stage-hero stage-hero-big"><h1>{t("title")}</h1></header>
-            <LoadError onRetry={() => void arena.refetch()} />
-          </div>
-        ) : (
-          <PageSkeleton name="arena" />
-        )}
+        <div className="screen arena" data-screen="nav_arena" data-state="error">
+          <header className="stage-hero stage-hero-big"><h1>{t("title")}</h1></header>
+          <LoadError onRetry={() => void arena.refetch()} />
+        </div>
       </Stage>
     );
   }
+  if (!state || phase === 1) return <PageSkeleton name="arena" />;
 
   const me = state.me;
   const stat = (n: number, one: Parameters<typeof t>[0], many: Parameters<typeof t>[0]) => (

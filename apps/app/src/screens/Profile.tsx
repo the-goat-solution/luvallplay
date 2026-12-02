@@ -87,7 +87,10 @@ function Memberships({ clubs, multi, results }: { clubs: Club[]; multi: boolean;
   const cards = clubs.flatMap((club, i) => {
     const me = results[i].data as Me | undefined;
     // A club's Me on the way: its card's blocks, so the card doesn't arrive and push Settings down.
-    if (!me) return [{ club, node: results[i].isError ? <LoadError compact onRetry={() => void results[i].refetch()} /> : <Bones spec="C218" /> }];
+    if (!me) {
+      if (results[i].isError) return [{ club, node: <LoadError compact onRetry={() => void results[i].refetch()} /> }];
+      return configs[i]?.modules.includes("memberships") ? [{ club, node: <Bones spec="C218" /> }] : [];
+    }
     const node = me.membership ? <MembershipCard m={me.membership} /> : me.join ? <JoinCard join={me.join} /> : null;
     return node ? [{ club, node }] : [];
   });

@@ -63,7 +63,7 @@ CREATE TABLE club_covers (
   CONSTRAINT club_covers_status_check CHECK (status IN ('approved', 'needs_review', 'rejected', 'removed')),
   CONSTRAINT club_covers_reason_check CHECK (reason IN ('checked', 'not_configured', 'error')),
   CONSTRAINT club_covers_alt_check CHECK (char_length(alt) BETWEEN 3 AND 140),
-  CONSTRAINT club_covers_size_check CHECK (width BETWEEN 1 AND 20000 AND height BETWEEN 1 AND 20000 AND bytes BETWEEN 1 AND 10485760),
+  CONSTRAINT club_covers_size_check CHECK (((width >= 1) AND (width <= 20000)) AND ((height >= 1) AND (height <= 20000)) AND ((bytes >= 1) AND (bytes <= 10485760))),
   -- Only an approved cover has a file; nothing else ever has an address.
   CONSTRAINT club_covers_file_check CHECK ((status = 'approved') = (file_url IS NOT NULL) AND (file_url IS NULL OR file_url ~ '^https://')),
   CONSTRAINT club_covers_removed_check CHECK ((status = 'removed') = (removed_at IS NOT NULL))

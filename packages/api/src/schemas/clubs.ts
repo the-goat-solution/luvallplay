@@ -73,6 +73,8 @@ export const clubThemeSchema = z.object({
   /** Rank art and other club artwork: "luvallplay" (the default set) or the club's own set id. */
   artSet: z.string(),
   logoUrl: z.string().nullable(),
+  /** The club's cover (header) picture, set by a club admin in the admin portal. Absent when none. */
+  coverUrl: z.string().nullable().optional(),
   light: themeTokensSchema,
   dark: themeTokensSchema,
   /** Files for the club's own font families, on its website (absolute addresses). */

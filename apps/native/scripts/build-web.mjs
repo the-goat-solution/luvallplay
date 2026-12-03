@@ -78,6 +78,6 @@ console.log(push ? `Push notifications: on (${path.basename(pushFile)} found for
 const build = spawnSync("npx", ["vite", "build", "--outDir", out, "--emptyOutDir"], {
   cwd: appDir,
   stdio: "inherit",
-  env: { ...process.env, VITE_API_BASE: apiBase, VITE_API_HOSTS: apiHosts.join(","), VITE_TEST_BUILD: testBuild ? "1" : "", VITE_TEST_CRASH: testCrash ? "1" : "",VITE_PUSH: push ? "1" : "", VITE_SENTRY_DSN: sentryDsn },
+  env: { ...process.env, VITE_API_BASE: apiBase, VITE_API_HOSTS: apiHosts.join(","), VITE_TEST_BUILD: testBuild ? "1" : "", VITE_TEST_CRASH: testCrash ? "1" : "", VITE_NAV_V2: testBuild ? "1" : "", VITE_PUSH: push ? "1" : "", VITE_SENTRY_DSN: sentryDsn },
 });
 process.exit(build.status ?? 1);

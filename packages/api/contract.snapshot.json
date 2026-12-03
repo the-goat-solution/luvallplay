@@ -3069,6 +3069,11 @@
               "artSet": {
                 "t": "string"
               },
+              "coverUrl": {
+                "t": "string",
+                "nullable": true,
+                "optional": true
+              },
               "dark": {
                 "t": "object",
                 "fields": {

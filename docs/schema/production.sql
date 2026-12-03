@@ -1304,6 +1304,92 @@ CREATE TABLE market_questions (
 CREATE INDEX market_questions_asker_idx ON public.market_questions USING btree (asker_id, created_at);
 CREATE INDEX market_questions_listing_idx ON public.market_questions USING btree (listing_id, created_at, id);
 
+CREATE TABLE match_result_players (
+  tenant_id integer DEFAULT COALESCE(app_tenant_id(), 1) NOT NULL,
+  result_id integer NOT NULL,
+  player_id integer NOT NULL,
+  side text NOT NULL,
+  CONSTRAINT match_result_players_side_check CHECK ((side = ANY (ARRAY['a'::text, 'b'::text]))),
+  CONSTRAINT match_result_players_player_id_fkey FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT match_result_players_result_in_club_fkey FOREIGN KEY (tenant_id, result_id) REFERENCES match_results(tenant_id, id) ON DELETE RESTRICT,
+  CONSTRAINT match_result_players_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE RESTRICT,
+  CONSTRAINT match_result_players_player_id_not_null NOT NULL player_id,
+  CONSTRAINT match_result_players_result_id_not_null NOT NULL result_id,
+  CONSTRAINT match_result_players_side_not_null NOT NULL side,
+  CONSTRAINT match_result_players_tenant_id_not_null NOT NULL tenant_id,
+  CONSTRAINT match_result_players_pkey PRIMARY KEY (tenant_id, result_id, player_id)
+);
+CREATE INDEX match_result_players_player_id_idx ON public.match_result_players USING btree (player_id);
+
+CREATE TABLE match_results (
+  id integer DEFAULT nextval('match_results_id_seq'::regclass) NOT NULL,
+  tenant_id integer DEFAULT COALESCE(app_tenant_id(), 1) NOT NULL,
+  open_match_id integer NOT NULL,
+  sport text NOT NULL,
+  discipline text NOT NULL,
+  rules jsonb NOT NULL,
+  games jsonb NOT NULL,
+  games_a smallint NOT NULL,
+  games_b smallint NOT NULL,
+  winner text NOT NULL,
+  played_on date NOT NULL,
+  status text DEFAULT 'entered'::text NOT NULL,
+  confirmation_required boolean NOT NULL,
+  validated_by text,
+  validated_at timestamp with time zone,
+  entered_by integer NOT NULL,
+  entered_at timestamp with time zone DEFAULT now() NOT NULL,
+  confirmed_by integer,
+  confirmed_at timestamp with time zone,
+  disputed_by integer,
+  disputed_at timestamp with time zone,
+  dispute_note text,
+  resolved_by integer,
+  resolved_at timestamp with time zone,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  updated_at timestamp with time zone DEFAULT now() NOT NULL,
+  CONSTRAINT match_results_discipline_check CHECK ((discipline = ANY (ARRAY['singles'::text, 'doubles'::text]))),
+  CONSTRAINT match_results_games_check CHECK (((jsonb_typeof(games) = 'array'::text) AND ((jsonb_array_length(games) >= 1) AND (jsonb_array_length(games) <= 5)))),
+  CONSTRAINT match_results_games_won_check CHECK ((((games_a >= 0) AND (games_a <= 3)) AND ((games_b >= 0) AND (games_b <= 3)))),
+  CONSTRAINT match_results_note_check CHECK (((dispute_note IS NULL) OR ((char_length(dispute_note) >= 1) AND (char_length(dispute_note) <= 300)))),
+  CONSTRAINT match_results_rules_check CHECK ((jsonb_typeof(rules) = 'object'::text)),
+  CONSTRAINT match_results_status_check CHECK ((status = ANY (ARRAY['entered'::text, 'validated'::text, 'disputed'::text, 'void'::text]))),
+  CONSTRAINT match_results_validated_by_check CHECK (((validated_by IS NULL) OR (validated_by = ANY (ARRAY['rules'::text, 'confirmed'::text, 'admin'::text])))),
+  CONSTRAINT match_results_validated_check CHECK ((((status = 'validated'::text) = (validated_by IS NOT NULL)) OR (status = 'void'::text))),
+  CONSTRAINT match_results_winner_check CHECK ((winner = ANY (ARRAY['a'::text, 'b'::text]))),
+  CONSTRAINT match_results_confirmed_by_fkey FOREIGN KEY (confirmed_by) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT match_results_disputed_by_fkey FOREIGN KEY (disputed_by) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT match_results_entered_by_fkey FOREIGN KEY (entered_by) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT match_results_match_in_club_fkey FOREIGN KEY (tenant_id, open_match_id) REFERENCES open_matches(tenant_id, id) ON DELETE RESTRICT,
+  CONSTRAINT match_results_resolved_by_fkey FOREIGN KEY (resolved_by) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT match_results_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE RESTRICT,
+  CONSTRAINT match_results_confirmation_required_not_null NOT NULL confirmation_required,
+  CONSTRAINT match_results_created_at_not_null NOT NULL created_at,
+  CONSTRAINT match_results_discipline_not_null NOT NULL discipline,
+  CONSTRAINT match_results_entered_at_not_null NOT NULL entered_at,
+  CONSTRAINT match_results_entered_by_not_null NOT NULL entered_by,
+  CONSTRAINT match_results_games_a_not_null NOT NULL games_a,
+  CONSTRAINT match_results_games_b_not_null NOT NULL games_b,
+  CONSTRAINT match_results_games_not_null NOT NULL games,
+  CONSTRAINT match_results_id_not_null NOT NULL id,
+  CONSTRAINT match_results_open_match_id_not_null NOT NULL open_match_id,
+  CONSTRAINT match_results_played_on_not_null NOT NULL played_on,
+  CONSTRAINT match_results_rules_not_null NOT NULL rules,
+  CONSTRAINT match_results_sport_not_null NOT NULL sport,
+  CONSTRAINT match_results_status_not_null NOT NULL status,
+  CONSTRAINT match_results_tenant_id_not_null NOT NULL tenant_id,
+  CONSTRAINT match_results_updated_at_not_null NOT NULL updated_at,
+  CONSTRAINT match_results_winner_not_null NOT NULL winner,
+  CONSTRAINT match_results_pkey PRIMARY KEY (id),
+  CONSTRAINT match_results_tenant_id_id_key UNIQUE (tenant_id, id)
+);
+CREATE INDEX match_results_confirmed_by_idx ON public.match_results USING btree (confirmed_by);
+CREATE INDEX match_results_disputed_by_idx ON public.match_results USING btree (disputed_by);
+CREATE INDEX match_results_entered_by_idx ON public.match_results USING btree (entered_by);
+CREATE UNIQUE INDEX match_results_one_live_idx ON public.match_results USING btree (tenant_id, open_match_id) WHERE (status <> 'void'::text);
+CREATE INDEX match_results_resolved_by_idx ON public.match_results USING btree (resolved_by);
+CREATE INDEX match_results_tenant_status_idx ON public.match_results USING btree (tenant_id, status, entered_at);
+
 CREATE TABLE membership_reminders_sent (
   membership_id integer NOT NULL,
   session_date date NOT NULL,
@@ -2966,6 +3052,7 @@ CREATE SEQUENCE market_contact_reveals_id_seq AS bigint OWNED BY market_contact_
 CREATE SEQUENCE market_listings_id_seq AS bigint OWNED BY market_listings.id;
 CREATE SEQUENCE market_notices_id_seq AS bigint OWNED BY market_notices.id;
 CREATE SEQUENCE market_questions_id_seq AS bigint OWNED BY market_questions.id;
+CREATE SEQUENCE match_results_id_seq AS integer OWNED BY match_results.id;
 CREATE SEQUENCE memberships_id_seq AS integer OWNED BY memberships.id;
 CREATE SEQUENCE message_threads_id_seq AS integer OWNED BY message_threads.id;
 CREATE SEQUENCE messages_id_seq AS integer OWNED BY messages.id;
@@ -3359,6 +3446,8 @@ ALTER TABLE junior_medical_notes ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE junior_payment_records ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE junior_profiles ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE junior_safety_checks ENABLE AND FORCE ROW LEVEL SECURITY;
+ALTER TABLE match_result_players ENABLE AND FORCE ROW LEVEL SECURITY;
+ALTER TABLE match_results ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE membership_reminders_sent ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE memberships ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE message_threads ENABLE AND FORCE ROW LEVEL SECURITY;
@@ -3437,6 +3526,8 @@ POLICY tenant_isolation ON junior_medical_notes (PERMISSIVE) FOR ALL TO {public}
 POLICY tenant_isolation ON junior_payment_records (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON junior_profiles (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON junior_safety_checks (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
+POLICY tenant_isolation ON match_result_players (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
+POLICY tenant_isolation ON match_results (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON membership_reminders_sent (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON memberships (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON message_threads (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));

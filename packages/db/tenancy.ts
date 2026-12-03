@@ -53,6 +53,8 @@ export const CLUB_OWNED_TABLES = [
   "membership_reminders_sent",
   "memberships",
   "message_threads",
+  "match_result_players", // who played on each side of a recorded game result (0047)
+  "match_results", // a played game's result: entered, validated, disputed or void (0047)
   "messages",
   "mini_game_draws",
   "mini_game_scores",

@@ -32,7 +32,7 @@ We'd rather tell you plainly what isn't here yet:
 
 - **New clubs.** Luvallplay isn't open for new clubs yet. You can [join the waitlist](/help/start-your-club-waitlist) and we'll invite you when it is.
 - **Other sports.** Luvallplay is built for any club that runs regular sessions. Sports beyond badminton are coming soon.
-- **Store apps.** Apps for the App Store and Google Play are coming soon. Today members use Luvallplay in their browser, on their club's own site.
+- **Android app.** The iPhone app is on the App Store now. The Android app is coming soon to Google Play; until then Android users use Luvallplay in their browser.
 - **A wider club finder, social and marketplace.** All coming soon. The [club finder](/find-a-club) is a short, hand-picked list for now.
 - **Rankings for other sports.** Coming soon, kept separately for each sport.
 

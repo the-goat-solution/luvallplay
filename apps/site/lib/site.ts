@@ -1,4 +1,5 @@
 // Where the site lives, its routes, and where each call to action leads.
+import { appStoreUrl } from "./store.ts";
 import type { Availability, AvailabilityItem, Lang, SiteSettings } from "./types";
 
 type Env = Record<string, string | undefined>;
@@ -38,6 +39,7 @@ export const STATIC_PATHS = [
   "/find-a-club",
   "/pricing",
   "/about",
+  "/security",
   "/help",
   "/contact",
   "/waitlist",
@@ -122,9 +124,10 @@ export function ctaTarget(kind: CtaKind, lang: Lang, s: SiteSettings): CtaTarget
     case "startClub":
       return live && s.wizardUrl ? external(s.wizardUrl) : internal("/waitlist");
     case "getApp":
-      return internal("/get-the-app", !(live && (s.appStoreUrl || s.playStoreUrl)));
+      return internal("/get-the-app", !(appStoreUrl(s) || (live && s.playStoreUrl)));
     case "appStore":
-      return live && s.appStoreUrl ? external(s.appStoreUrl) : internal("/get-the-app", true);
+      // The App Store is live: its link works whatever the launch mode (that mode governs the club wizard).
+      return appStoreUrl(s) ? external(appStoreUrl(s) as string) : internal("/get-the-app", true);
     case "playStore":
       return live && s.playStoreUrl ? external(s.playStoreUrl) : internal("/get-the-app", true);
     case "walkthrough":

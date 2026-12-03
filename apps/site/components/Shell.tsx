@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Icon } from "./icons";
 import { ThemeSwitch } from "./ThemeSwitch";
 import { t } from "@/lib/messages";
+import { appStoreUrl } from "@/lib/store";
 import { appUrl, ctaTarget, href, notYetLive } from "@/lib/site";
 import type { Content, Lang } from "@/lib/types";
 
@@ -88,7 +89,7 @@ export function Shell({ lang, path, content, children, mainId = "main" }: Props)
           <div className="ftr-row">
             <a href={href(lang, "/")} aria-label={m.home}><Logo dark height={32} /></a>
             <nav aria-label={m.nav.footer}>
-              {([["/about", m.nav.about], ["/availability", m.availability.nav], ["/help", m.nav.help], ["/contact", m.nav.contact], ["/support", m.nav.support], ["/privacy", m.nav.privacy], ["/terms", m.nav.terms], ["/safety/child-safety", m.nav.childSafety]] as const).map(([p, label]) => (
+              {([["/about", m.nav.about], ["/security", m.nav.security], ["/availability", m.availability.nav], ["/help", m.nav.help], ["/contact", m.nav.contact], ["/support", m.nav.support], ["/privacy", m.nav.privacy], ["/terms", m.nav.terms], ["/safety/child-safety", m.nav.childSafety]] as const).map(([p, label]) => (
                 <a key={p} href={href(lang, p)}>{label}</a>
               ))}
               <a href={href(other, path)} hrefLang={other} lang={other}>{m.switchTo}</a>
@@ -96,7 +97,8 @@ export function Shell({ lang, path, content, children, mainId = "main" }: Props)
           </div>
           <div className="ftr-meta">
             <span>{m.footer.productOf} {content.settings.companyName}. {m.footer.rights}</span>
-            {notYetLive(content, "storeApps") ? <span>{m.footer.stores}</span> : null}
+            {appStoreUrl(content.settings) ? <a href={appStoreUrl(content.settings) as string} rel="noopener">{m.footer.onAppStore}</a> : null}
+            {notYetLive(content, "androidApp") ? <span>{m.footer.stores}</span> : null}
             <ThemeSwitch label={m.theme.label} names={[m.theme.auto, m.theme.light, m.theme.dark]} />
           </div>
         </div>

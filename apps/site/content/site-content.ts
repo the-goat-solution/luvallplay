@@ -13,7 +13,7 @@ export const settings: SiteSettings = {
   _id: "siteSettings",
   _type: "siteSettings",
   launchMode: "coming-soon",
-  searchIndexing: false,
+  searchIndexing: true,
   wizardUrl: "",
   appStoreUrl: "",
   playStoreUrl: "",
@@ -68,7 +68,7 @@ export const clubs: Club[] = [
 export const home: HomePage = {
   _id: "homePage",
   _type: "homePage",
-  seoTitle: l("Luvallplay: run your sports club in one app", "Luvallplay: quản lý câu lạc bộ thể thao trong một ứng dụng"),
+  seoTitle: l("Luvallplay: sports club app for sign-ups, memberships and rankings", "Luvallplay: ứng dụng câu lạc bộ thể thao, hội viên, xếp hạng"),
   seoDescription: l(
     "Sign-ups, waitlists, memberships and fees for clubs that play every week, in your club’s own colours. Free for founding clubs and for players.",
     "Đăng ký, danh sách chờ, hội viên và thu phí cho các câu lạc bộ chơi hằng tuần, mang màu sắc riêng của câu lạc bộ. Miễn phí cho câu lạc bộ sáng lập và người chơi.",
@@ -217,8 +217,8 @@ export const home: HomePage = {
       { _key: "s3", title: l("Bring new players in", "Đón thêm người chơi mới"), body: l("Your club can appear in the club finder, so new players can try a casual session.", "Câu lạc bộ có thể xuất hiện trong mục tìm câu lạc bộ, để người mới chơi thử một buổi.") },
     ],
     storeNote: l(
-      "The store apps are coming soon. Today Luvallplay runs in your phone’s browser.",
-      "Ứng dụng trên các kho sắp ra mắt. Hiện Luvallplay chạy ngay trên trình duyệt điện thoại.",
+      "The iPhone app is on the App Store. The Android app is coming soon; until then Luvallplay runs in your phone’s browser.",
+      "Ứng dụng iPhone đã có trên App Store. Ứng dụng Android sắp ra mắt; trong lúc chờ, Luvallplay chạy ngay trên trình duyệt điện thoại.",
     ),
   },
   rankings: {
@@ -269,7 +269,7 @@ export const home: HomePage = {
       eyebrow: l("For players", "Cho người chơi"),
       price: l("Free", "Miễn phí"),
       body: l("Find clubs, book sessions, track your games. Your club sets its own fees.", "Tìm câu lạc bộ, đặt buổi chơi, theo dõi các trận của bạn. Phí chơi do câu lạc bộ tự đặt."),
-      cta: l("Get the app", "Tải ứng dụng"),
+      cta: l("Get the Luvallplay app for iPhone", "Tải ứng dụng Luvallplay cho iPhone"),
     },
     clubs: {
       eyebrow: l("For clubs", "Cho câu lạc bộ"),
@@ -551,8 +551,8 @@ export const pages: Page[] = [
       [
         l("Where it’s going", "Hướng đi"),
         l(
-          "The same tools suit any club that plays regularly, whatever the sport. Badminton is live. Pickleball, tennis, futsal, netball, volleyball, squash and table tennis are coming soon, along with store apps, social features and a marketplace.",
-          "Những công cụ ấy hợp với mọi câu lạc bộ chơi đều đặn, bất kể môn nào. Cầu lông đã hoạt động. Pickleball, quần vợt, futsal, bóng lưới, bóng chuyền, bóng quần và bóng bàn sắp có, cùng với ứng dụng trên các kho, tính năng kết nối và chợ đồ thể thao.",
+          "The same tools suit any club that plays regularly, whatever the sport. Badminton is live. Pickleball, tennis, futsal, netball, volleyball, squash and table tennis are coming soon, along with the Android app, social features and a marketplace.",
+          "Những công cụ ấy hợp với mọi câu lạc bộ chơi đều đặn, bất kể môn nào. Cầu lông đã hoạt động. Pickleball, quần vợt, futsal, bóng lưới, bóng chuyền, bóng quần và bóng bàn sắp có, cùng với ứng dụng Android, tính năng kết nối và chợ đồ thể thao.",
         ),
       ],
       [
@@ -578,8 +578,8 @@ export const pages: Page[] = [
     "availability",
     l("What’s live", "Đã có gì"),
     l(
-      "What you can use on Luvallplay today, what is in early use at the first club, and what is still coming. The iPhone and Android apps are coming to the App Store and Google Play; until then Luvallplay runs in your phone’s browser.",
-      "Những gì bạn dùng được trên Luvallplay hôm nay, những gì đang dùng thử tại câu lạc bộ đầu tiên và những gì sắp có. Ứng dụng iPhone và Android sắp có trên App Store và Google Play; trong lúc chờ, Luvallplay chạy ngay trên trình duyệt điện thoại.",
+      "What you can use on Luvallplay today, what is in early use at the first club, and what is still coming. The iPhone app is on the App Store, and the Android app is coming to Google Play; until then Luvallplay runs in your phone’s browser.",
+      "Những gì bạn dùng được trên Luvallplay hôm nay, những gì đang dùng thử tại câu lạc bộ đầu tiên và những gì sắp có. Ứng dụng iPhone đã có trên App Store, ứng dụng Android sắp có trên Google Play; trong lúc chờ, Luvallplay chạy ngay trên trình duyệt điện thoại.",
     ),
     l(
       "What is available on Luvallplay today, what is in early use, and what is coming soon, kept current as features ship.",
@@ -641,13 +641,73 @@ export const pages: Page[] = [
     [],
   ),
   page(
-    "get-the-app",
-    l("Get the app", "Tải ứng dụng"),
+    "security",
+    l("Security and encryption at Luvallplay", "Bảo mật và mã hóa tại Luvallplay"),
     l(
-      "The App Store and Google Play apps are coming soon. Leave your email and we’ll tell you the day they’re out. Until then Luvallplay runs in your phone’s browser.",
-      "Ứng dụng trên App Store và Google Play sắp ra mắt. Để lại email, chúng tôi sẽ báo ngay ngày phát hành. Trong lúc chờ, Luvallplay chạy trên trình duyệt điện thoại của bạn.",
+      "Your club’s members, their phone numbers and their children’s details are protected by encryption, careful sign-in and short retention. Here is what we have built, in plain words.",
+      "Thành viên câu lạc bộ, số điện thoại và thông tin của trẻ em được bảo vệ bằng mã hóa, đăng nhập cẩn trọng và thời hạn lưu giữ ngắn. Đây là những gì chúng tôi đã xây dựng, nói bằng lời giản dị.",
     ),
-    l("Be told when the Luvallplay apps reach the App Store and Google Play.", "Nhận tin khi ứng dụng Luvallplay có trên App Store và Google Play."),
+    l(
+      "How Luvallplay protects data: encrypted connections, AES-256 encryption of sensitive details, hashed sign-in codes and sessions, Sign in with Apple, and no tracking cookies.",
+      "Cách Luvallplay bảo vệ dữ liệu: kết nối được mã hóa, mã hóa AES-256 cho thông tin nhạy cảm, mã đăng nhập và phiên được băm, Đăng nhập bằng Apple và không cookie theo dõi.",
+    ),
+    [
+      [
+        l("Encrypted in transit", "Mã hóa khi truyền"),
+        l(
+          "Every connection to the Luvallplay website, app and API uses HTTPS (TLS). The website tells browsers to use HTTPS only (HSTS), and it limits what a page may load (a Content Security Policy), so a page can’t quietly pull in code from elsewhere.",
+          "Mọi kết nối tới website, ứng dụng và API của Luvallplay đều dùng HTTPS (TLS). Website yêu cầu trình duyệt chỉ dùng HTTPS (HSTS) và giới hạn những gì một trang được tải (Content Security Policy), nên trang không thể âm thầm nạp mã từ nơi khác.",
+        ),
+        [
+          l("HTTPS only, with HSTS", "Chỉ dùng HTTPS, kèm HSTS"),
+          l("A Content Security Policy on every page", "Content Security Policy trên mọi trang"),
+          l("No third-party advertising or tracking scripts", "Không có mã quảng cáo hay theo dõi của bên thứ ba"),
+        ],
+      ],
+      [
+        l("Encrypted at rest, one key per purpose", "Mã hóa khi lưu, mỗi mục đích một khóa"),
+        l(
+          "The most sensitive details are sealed with AES-256-GCM before they reach the database. Each value gets its own fresh data key, which is wrapped by a separate key for that purpose, and the seal is tied to the club, person or device it belongs to. A leak of one key opens nothing else.",
+          "Những thông tin nhạy cảm nhất được niêm phong bằng AES-256-GCM trước khi vào cơ sở dữ liệu. Mỗi giá trị có một khóa dữ liệu mới riêng, được bọc bởi một khóa tách biệt cho từng mục đích, và lớp niêm phong gắn với câu lạc bộ, người hoặc thiết bị mà nó thuộc về. Lộ một khóa không mở được gì khác.",
+        ),
+        [
+          l("Phone numbers, with a keyed index so they can still be looked up safely", "Số điện thoại, kèm chỉ mục có khóa để vẫn tra cứu an toàn"),
+          l("A child’s medical note in Juniors", "Ghi chú y tế của trẻ trong Juniors"),
+          l("What a person writes in a report, and child-safety evidence", "Nội dung người dùng viết trong báo cáo và bằng chứng an toàn trẻ em"),
+          l("Notification addresses and Sign in with Apple tokens", "Địa chỉ nhận thông báo và mã Đăng nhập bằng Apple"),
+        ],
+      ],
+      [
+        l("Careful sign-in", "Đăng nhập cẩn trọng"),
+        l(
+          "There is no password to steal or reuse. You sign in with a six-digit code sent to your email, or with Sign in with Apple. Codes are stored only as a keyed hash, last 10 minutes and allow five tries. Your session token lives in a protected cookie and is stored only as a hash, so a copy of the database can’t be used to sign in as you.",
+          "Không có mật khẩu để bị đánh cắp hay dùng lại. Bạn đăng nhập bằng mã sáu chữ số gửi qua email hoặc bằng Đăng nhập bằng Apple. Mã chỉ được lưu dưới dạng băm có khóa, có hiệu lực 10 phút và cho thử năm lần. Mã phiên nằm trong cookie được bảo vệ và chỉ được lưu dưới dạng băm, nên bản sao cơ sở dữ liệu không dùng để đăng nhập thay bạn được.",
+        ),
+      ],
+      [
+        l("Safe by design for juniors and communities", "An toàn từ thiết kế cho trẻ em và cộng đồng"),
+        l(
+          "Social features are private to your club unless you choose otherwise. Reports go to moderators, and a child-safety report’s content is sealed. Requests are rate limited, and the apps send no personal details to our crash reports.",
+          "Tính năng cộng đồng chỉ riêng tư trong câu lạc bộ của bạn trừ khi bạn chọn khác. Báo cáo được chuyển tới người kiểm duyệt, và nội dung báo cáo an toàn trẻ em được niêm phong. Số yêu cầu được giới hạn, và ứng dụng không gửi thông tin cá nhân vào báo cáo lỗi.",
+        ),
+      ],
+      [
+        l("You stay in control", "Bạn luôn kiểm soát được"),
+        l(
+          "No ads, no tracking cookies and nothing sold. You can delete your account in the app or on this site, and your details go with it. Found a problem? Write to us and we will treat it as a priority.",
+          "Không quảng cáo, không cookie theo dõi, không bán dữ liệu. Bạn có thể xóa tài khoản trong ứng dụng hoặc trên trang này và thông tin của bạn sẽ bị xóa theo. Phát hiện vấn đề? Hãy viết cho chúng tôi, chúng tôi sẽ ưu tiên xử lý.",
+        ),
+      ],
+    ],
+  ),
+  page(
+    "get-the-app",
+    l("Get the Luvallplay app for iPhone", "Tải ứng dụng Luvallplay cho iPhone"),
+    l(
+      "Luvallplay is on the App Store for iPhone. Download it free, sign in with your email or Apple, and book your club’s next session. The Android app is coming soon: leave your email and we’ll tell you the day it’s out.",
+      "Luvallplay đã có trên App Store cho iPhone. Tải miễn phí, đăng nhập bằng email hoặc Apple và giữ chỗ buổi chơi tới của câu lạc bộ. Ứng dụng Android sắp ra mắt: để lại email, chúng tôi sẽ báo ngay ngày phát hành.",
+    ),
+    l("Download the Luvallplay iPhone app from the App Store. Android is coming soon: be told the day it reaches Google Play.", "Tải ứng dụng Luvallplay cho iPhone trên App Store. Android sắp ra mắt: nhận tin khi có trên Google Play."),
     [],
   ),
 ];

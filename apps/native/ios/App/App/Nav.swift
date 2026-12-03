@@ -58,6 +58,8 @@ public final class NavPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarControllerDel
         var backLabel: String?
         var messagesBadge = 0
         var messagesLabel = ""
+        var messagesSymbol: String?
+        var profileSymbol: String?
         var profileLabel = ""
         var profileInitials = ""
         var avatarURL: URL?
@@ -137,10 +139,12 @@ public final class NavPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarControllerDel
         if let messages = call.getObject("messages") {
             next.messagesBadge = NavPlugin.count(messages["badge"])
             next.messagesLabel = messages["label"] as? String ?? ""
+            next.messagesSymbol = messages["symbol"] as? String
         }
         if let profile = call.getObject("profile") {
             next.profileLabel = profile["label"] as? String ?? ""
             next.profileInitials = profile["initials"] as? String ?? ""
+            next.profileSymbol = profile["symbol"] as? String
             // Only an https picture is fetched.
             if let text = profile["avatarUrl"] as? String, let url = URL(string: text), url.scheme == "https" { next.avatarURL = url }
         }
@@ -323,7 +327,7 @@ public final class NavPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarControllerDel
         let onMessages = config.active == "messages"
         let onProfile = config.active == "profile"
 
-        let messages = UIBarButtonItem(image: UIImage(systemName: onMessages ? "message.fill" : "message"), style: .plain, target: self, action: #selector(messagesPressed))
+        let messages = UIBarButtonItem(image: config.messagesSymbol.flatMap { UIImage(systemName: onMessages ? "\($0).fill" : $0) ?? UIImage(systemName: $0) } ?? UIImage(systemName: onMessages ? "message.fill" : "message"), style: .plain, target: self, action: #selector(messagesPressed))
         messages.accessibilityLabel = config.messagesLabel
         messages.accessibilityValue = config.messagesBadge > 0 ? String(config.messagesBadge) : nil
         if #available(iOS 26.0, *) {
@@ -331,7 +335,7 @@ public final class NavPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarControllerDel
         }
 
         messages.isSelected = onMessages
-        let profile = UIBarButtonItem(image: profileImage(config, ring: onProfile), style: .plain, target: self, action: #selector(profilePressed))
+        let profile = UIBarButtonItem(image: config.profileSymbol.flatMap { UIImage(systemName: onProfile ? "\($0).fill" : $0) ?? UIImage(systemName: $0) } ?? profileImage(config, ring: onProfile), style: .plain, target: self, action: #selector(profilePressed))
         profile.isSelected = onProfile
         profile.accessibilityLabel = config.profileLabel
         profile.accessibilityTraits = onProfile ? .selected : []

@@ -228,6 +228,12 @@ export const vi: Messages<AppKey> = {
   welcome_dismiss: "Xong",
 
   msg_title: "Tin nhắn",
+  ann_title: "Thông báo chung",
+  ann_empty: "Chưa có thông báo nào.",
+  ann_mark_all: "Đánh dấu tất cả đã đọc",
+  ann_today: "Hôm nay",
+  ann_yesterday: "Hôm qua",
+  ann_earlier: "Xem thêm {n} thông báo cũ hơn",
   msg_sub: "Có câu hỏi cho CLB? Nhắn cho quản trị viên.",
   msg_new: "Tin nhắn mới",
   msg_empty: "Chưa có tin nhắn.",

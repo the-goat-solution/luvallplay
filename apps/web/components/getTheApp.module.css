@@ -1,0 +1,24 @@
+/* Home page: "Get the app" store links (components/GetTheApp.tsx) */
+.section {
+  background: var(--navy-dark);
+  color: #fff;
+  padding-top: 56px;
+  padding-bottom: 56px;
+}
+.inner { text-align: center; display: flex; flex-direction: column; align-items: center; }
+.inner :global(.section-sub) { margin-left: auto; margin-right: auto; }
+.row { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin-top: 28px; }
+.badge { display: inline-flex; line-height: 0; }
+.badge img { height: 48px; width: auto; }
+.fallback {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 22px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 10px;
+  color: #fff;
+  font-weight: 700;
+  text-decoration: none;
+}
+.fallback:hover { border-color: #fff; background: rgba(255, 255, 255, 0.1); }

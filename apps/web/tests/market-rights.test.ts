@@ -194,7 +194,7 @@ describe("deleting an account deletes its Marketplace data; the download include
     }
     assert.equal((await one(`SELECT has_table_privilege('luvallplay_app', 'market_contact_reveals', 'DELETE') AS ok`)).ok, false);
     assert.equal((await one(`SELECT has_table_privilege('luvallplay_app', 'market_contact_reveals', 'UPDATE') AS ok`)).ok, false);
-    // 0031: the listing photos of another club are deleted by a function that runs as its owner, callable by the app's role only.
+    // 0034: the listing photos of another club are deleted by a function that runs as its owner, callable by the app's role only.
     const fn = "market_forget_listing_photos(integer, bigint[])";
     assert.deepEqual(
       await one(`SELECT p.prosecdef AS definer, p.proconfig AS config, has_function_privilege('luvallplay_app', $1, 'EXECUTE') AS app, has_function_privilege('public', $1, 'EXECUTE') AS anyone FROM pg_proc p WHERE p.oid = $1::regprocedure`, [fn]),

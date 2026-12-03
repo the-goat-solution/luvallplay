@@ -3,7 +3,7 @@
 // away, and a replaced address is passed on after a restart.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { disablePush, enablePush, refreshPush, rememberedPushToken, takePushToken, type PushDeps } from "../src/lib/native/push-device.ts";
+import { disablePush, dropPushOnSignOut, enablePush, refreshPush, rememberedPushToken, takePushToken, type PushDeps } from "../src/lib/native/push-device.ts";
 import type { PushPlugin } from "../src/lib/native/push.ts";
 import { memoryStorage } from "../src/lib/storage.ts";
 
@@ -109,4 +109,55 @@ test("after a restart: a replaced address is registered and the old one removed;
   d.storage.set("push.token", "address-1");
   await refreshPush(d.deps);
   assert.deepEqual([d.sent, revoked.calls], [[], []]);
+});
+
+test("the address is kept with who registered it: after a restart as someone else, the same address is registered again for them", async () => {
+  const a = setup(phone("granted", "address-1").native);
+  a.deps.owner = "mia";
+  await enablePush(a.deps);
+  assert.equal(a.storage.get("push.owner"), "mia");
+  a.sent.length = 0;
+  await refreshPush(a.deps);
+  assert.deepEqual(a.sent, [], "the same person, the same address: nothing");
+
+  a.deps.owner = "noah";
+  await refreshPush(a.deps);
+  assert.deepEqual(a.sent, ["register android address-1"], "registered for the person signed in now, and not taken away again");
+  assert.equal(a.storage.get("push.owner"), "noah");
+
+  // An address kept by a build from before the owner was stored: registered once more, then left alone.
+  const old = setup(phone("granted", "address-1").native);
+  old.storage.set("push.token", "address-1");
+  old.deps.owner = "mia";
+  await refreshPush(old.deps);
+  await refreshPush(old.deps);
+  assert.deepEqual(old.sent, ["register android address-1"]);
+});
+
+test("every sign-out: the phone forgets the address and whose it was, and the server is told when it can be", async () => {
+  const a = setup(phone("granted").native);
+  a.deps.owner = "mia";
+  await enablePush(a.deps);
+  const told: string[] = [];
+  dropPushOnSignOut(a.storage, async (token) => void told.push(token));
+  assert.equal(rememberedPushToken(a.storage), null);
+  assert.equal(a.storage.get("push.owner"), null);
+  await new Promise((done) => setImmediate(done));
+  assert.deepEqual(told, ["address-1"]);
+
+  // The session is over (a 401, a deleted account): the refusal is swallowed, the phone has forgotten all the same.
+  const b = setup(phone("granted").native);
+  await enablePush(b.deps);
+  dropPushOnSignOut(b.storage, () => Promise.reject(new Error("401")));
+  dropPushOnSignOut(b.storage, null);
+  await new Promise((done) => setImmediate(done));
+  assert.equal(rememberedPushToken(b.storage), null);
+
+  // Settings handed the address over already: nothing is sent twice.
+  const c = setup(phone("granted").native);
+  await enablePush(c.deps);
+  takePushToken(c.storage);
+  dropPushOnSignOut(c.storage, async (token) => void told.push(`again ${token}`));
+  await new Promise((done) => setImmediate(done));
+  assert.deepEqual(told, ["address-1"]);
 });

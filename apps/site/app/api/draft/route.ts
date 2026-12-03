@@ -6,7 +6,8 @@ import { NextResponse, type NextRequest } from "next/server";
 export async function GET(req: NextRequest) {
   const p = req.nextUrl.searchParams;
   const path = p.get("path") || "/en";
-  const safe = path.startsWith("/") && !path.startsWith("//") ? path : "/en";
+  // Only a path on this site: "//host" and "/\\host" both leave it (a browser reads a backslash as a slash).
+  const safe = /^\/(?![/\\])/.test(path) && !/[\\\u0000-\u001f]/.test(path) ? path : "/en";
   const dm = await draftMode();
   if (p.get("off")) {
     dm.disable();

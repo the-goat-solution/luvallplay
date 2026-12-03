@@ -31,4 +31,4 @@ export const POST = auditedRoute("stripe.sync", async function POST(request: Req
     const message = e instanceof Error ? e.message : "Stripe sync failed";
     return NextResponse.json({ error: message }, { status: 502 });
   }
-});
+}, { stepUp: true });

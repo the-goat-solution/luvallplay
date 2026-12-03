@@ -28,15 +28,8 @@ export function InviteScreen() {
   if (slug && config.isPending) return <Splash />;
   const club = config.data ?? null;
   return (
-    <SignedOutPage club={club}>
-      {club ? (
-        <div className="stack">
-          <p className="lead">{t("invite_joining", { club: club.club.name })}</p>
-          <p className="muted">{t("invite_lead", { club: club.club.name })}</p>
-        </div>
-      ) : (
-        <Notice>{t("invite_not_found")}</Notice>
-      )}
+    <SignedOutPage club={club} lead={club ? t("invite_lead", { club: club.club.name }) : undefined}>
+      {!club && <Notice>{t("invite_not_found")}</Notice>}
       <SignInForm club={club?.club.slug} />
     </SignedOutPage>
   );

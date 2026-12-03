@@ -40,7 +40,7 @@ Files: `packages/i18n/src/app-en.ts` and `app-vi.ts` (part 1), `social.ts` (part
 | 15 | `home_listings_label` | Listings from players | Đồ người chơi rao bán | not used in code yet | |
 | 16 | `welcome_title_anon` | Welcome! | Chào mừng bạn! | Home: welcome card | |
 
-## 2. Club feed: the players' app (190 strings)
+## 2. Club feed: the players' app (186 strings)
 
 | # | Key | English | Vietnamese | Where it appears | OK / suggestion |
 |---|---|---|---|---|---|
@@ -171,18 +171,14 @@ Files: `packages/i18n/src/app-en.ts` and `app-vi.ts` (part 1), `social.ts` (part
 | 141 | `join_name` | Display name | Tên hiển thị | Club feed: edit profile; Join the club feed screen (/community/join) | |
 | 142 | `join_name_hint` | What other players see. Up to {n} characters. | Tên người chơi khác nhìn thấy. Tối đa {n} ký tự. | Club feed: edit profile; Join the club feed screen (/community/join) | |
 | 143 | `join_who` | Who can see my posts | Ai được xem bài của tôi | Club feed: edit profile; Join the club feed screen (/community/join) | |
-| 144 | `join_adult` | I'm 18 or older | Tôi từ 18 tuổi trở lên | Join the club feed screen (/community/join) | |
-| 145 | `join_agree` | I agree to the community rules | Tôi đồng ý với quy tắc cộng đồng | Join the club feed screen (/community/join) | |
 | 146 | `join_read_rules` | Read the community rules | Đọc quy tắc cộng đồng | Join the club feed screen (/community/join) | |
-| 147 | `join_button` | Join | Tham gia | Join the club feed screen (/community/join) | |
 | 148 | `join_again_button` | Agree and continue | Đồng ý và tiếp tục | Join the club feed screen (/community/join) | |
 | 149 | `joining` | Joining… | Đang tham gia… | Join the club feed screen (/community/join) | |
 | 150 | `suspended_title` | Your club feed is paused | Bảng tin của bạn đang tạm dừng | Club feed: gate (loading / suspended / missing) | |
 | 151 | `suspended_body` | A moderator paused your access to the club feed after a report. While it's paused, its pages are closed to you. If you think this is a mistake, email {email}. | Người kiểm duyệt đã tạm dừng quyền dùng bảng tin của bạn sau một báo cáo. Trong thời gian này, bạn không mở được các trang của bảng tin. Nếu bạn nghĩ đây là nhầm lẫn, hãy gửi email tới {email}. | Club feed: gate (loading / suspended / missing) | |
 | 152 | `suspended_body_plain` | A moderator paused your access to the club feed after a report. While it's paused, its pages are closed to you. If you think this is a mistake, write to Luvallplay's safety team. | Người kiểm duyệt đã tạm dừng quyền dùng bảng tin của bạn sau một báo cáo. Trong thời gian này, bạn không mở được các trang của bảng tin. Nếu bạn nghĩ đây là nhầm lẫn, hãy viết cho đội an toàn của Luvallplay. | Club feed: gate (loading / suspended / missing) | |
 | 153 | `suspended_settings` | Blocked people and safety, in Settings | Người đã chặn và an toàn, trong Cài đặt | Club feed: gate (loading / suspended / missing) | |
-| 154 | `err_adult_required` | Tick the box to confirm you're 18 or older. | Hãy đánh dấu để xác nhận bạn từ 18 tuổi trở lên. | Join the club feed screen (/community/join); Club feed: error messages (any Social screen) | |
-| 155 | `err_rules_required` | Tick the box to agree to the community rules. | Hãy đánh dấu để đồng ý với quy tắc cộng đồng. | Join the club feed screen (/community/join); Club feed: error messages (any Social screen) | |
+| 154 | `err_adult_required` | You need to be 18 or older to join. | Bạn cần từ 18 tuổi trở lên để tham gia. | Join the club feed screen (/community/join); Club feed: error messages (any Social screen). Reworded 2 Dec 2026 | |
 | 156 | `err_name_required` | Choose a display name. | Hãy chọn một tên hiển thị. | Club feed: edit profile; Join the club feed screen (/community/join); Club feed: error messages (any Social screen) | |
 | 157 | `err_name_too_long` | That name is too long. | Tên này dài quá. | Club feed: edit profile; Join the club feed screen (/community/join); Club feed: error messages (any Social screen) | |
 | 158 | `err_bio_too_long` | That's too long. | Dài quá rồi. | Club feed: edit profile; Club feed: error messages (any Social screen) | |
@@ -322,3 +318,18 @@ Files: `packages/i18n/src/app-en.ts` and `app-vi.ts` (part 1), `social.ts` (part
 | 282 | `att_moderationOpen_one` | {n} report to review | {n} báo cáo cần xem xét | Admin: Today page (needs attention) | |
 | 283 | `att_moderationOpen_many` | {n} reports to review | {n} báo cáo cần xem xét | Admin: Today page (needs attention) | |
 | 284 | `att_moderationOpen_action` | Review | Xem xét | Admin: Today page (needs attention), button | |
+
+## 5. Joining in one step, and photos full screen (added 2 Dec 2026, 8 strings)
+
+Joining the club feed became one screen with one button: the statement of what the person agrees to sits directly above **Agree and join** (it replaces the two boxes to tick; rows 144, 145, 147 and 155 were removed with them). Rows 287 to 289 are terms a player agrees to: they matter most here. File: `packages/i18n/src/social.ts`.
+
+| # | Key | English | Vietnamese | Where it appears | OK / suggestion |
+|---|---|---|---|---|---|
+| 285 | `join_name_seen` | Others see this name on your posts and comments. Up to {n} characters. | Mọi người thấy tên này trên bài viết và bình luận của bạn. Tối đa {n} ký tự. | Join the club feed screen (/community/join), under the name | |
+| 286 | `join_rules_short` | The community rules, in short | Tóm tắt quy tắc cộng đồng | Join the club feed screen (/community/join), heading of the rules' titles | |
+| 287 | `join_consent` | By joining, you confirm you're 18 or older and agree to the community rules. | Khi tham gia, bạn xác nhận mình từ 18 tuổi trở lên và đồng ý với quy tắc cộng đồng. | Join the club feed screen (/community/join), directly above the button; and at the end of the full rules | |
+| 288 | `join_again_consent` | By continuing, you confirm you're 18 or older and agree to the community rules as they are now. | Khi tiếp tục, bạn xác nhận mình từ 18 tuổi trở lên và đồng ý với quy tắc cộng đồng hiện hành. | Join screen when the rules changed, above "Agree and continue" | |
+| 289 | `join_agree_button` | Agree and join | Đồng ý và tham gia | Join the club feed screen (/community/join), the one button | |
+| 290 | `err_rules_app_old` | The community rules have changed since this version of the app. Update the app to read the new rules and agree to them. | Quy tắc cộng đồng đã thay đổi so với phiên bản ứng dụng này. Hãy cập nhật ứng dụng để đọc và đồng ý với quy tắc mới. | Join screen, when the app on the phone is older than the rules in force | |
+| 291 | `photo_by` | Photo by {name} | Ảnh của {name} | Club feed: a post's photo, full screen (the viewer's name for screen readers) | |
+| 292 | `photo_open` | Open {name}'s photo full screen | Mở ảnh của {name} toàn màn hình | Club feed: a post's photo (button name for screen readers) | |

@@ -1,7 +1,7 @@
 // Marketplace plan, Task 3: public questions (lib/marketplace/questions.ts),
 // committing to buy and the seller's answer (commitments.ts), the contact
 // button (contact.ts), the deal gate (visible.ts) and the in-app notices
-// (notices.ts, migration 0029_market_notices). Against a real Postgres,
+// (notices.ts, migration 0032_market_notices). Against a real Postgres,
 // with two clubs, once as the database owner (TENANT_SCOPE=off) and once as
 // the app's role for one club (TENANT_SCOPE=enforce). Made-up people only.
 import { test, describe, before, after, beforeEach } from "node:test";
@@ -21,6 +21,7 @@ import { browse, getListing } from "../lib/marketplace/browse.ts";
 import { answer, ask, listQuestions } from "../lib/marketplace/questions.ts";
 import { OPEN_COMMITMENTS_MAX, commit, confirmBuyer, declineBuyer, listCommitments, releaseBuyer, withdraw } from "../lib/marketplace/commitments.ts";
 import { contactFor } from "../lib/marketplace/contact.ts";
+import { BUILT_IN_CONTACT } from "../lib/marketplace/club-contact.ts";
 import { listNotices, markNoticeRead } from "../lib/marketplace/notices.ts";
 
 const BASE_URL = process.env.DATA_GUARD_TEST_URL;
@@ -129,11 +130,11 @@ describe("the Marketplace's questions, commitments and contact button", { skip: 
     await root.end();
   });
 
-  test("0029: market_notices is a platform table (no tenant_id, no row-level security) the app's role can use", async () => {
+  test("0032: market_notices is a platform table (no tenant_id, no row-level security) the app's role can use", async () => {
     const t = (await rows(`SELECT c.relrowsecurity AS rls, EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'tenant_id') AS tenant FROM pg_class c WHERE c.relname = 'market_notices'`))[0];
     assert.deepEqual(t, { rls: false, tenant: false });
     for (const p of ["SELECT", "INSERT", "DELETE"]) assert.equal((await rows(`SELECT has_table_privilege('luvallplay_app', 'market_notices', $1) AS ok`, [p]))[0].ok, true, p);
-    // 0030: a notice is read, never rewritten: UPDATE of read_at only.
+    // 0033: a notice is read, never rewritten: UPDATE of read_at only.
     assert.equal((await rows(`SELECT has_table_privilege('luvallplay_app', 'market_notices', 'UPDATE') AS ok`))[0].ok, false);
     const column = async (c: string) => (await rows(`SELECT has_column_privilege('luvallplay_app', 'market_notices', $1, 'UPDATE') AS ok`, [c]))[0].ok;
     assert.deepEqual([await column("read_at"), await column("kind"), await column("player_id"), await column("listing_id")], [true, false, false, false]);
@@ -591,14 +592,20 @@ describe("the Marketplace's questions, commitments and contact button", { skip: 
           assert.ok(!JSON.stringify(await contactFor(db, PETE, id, opt)).includes(await emailOf(OLIVIA)));
           // The seller's side of a club listing is Task 6's: not through the player path.
           assert.deepEqual(await contactFor(db, OLIVIA, id, opt), NOT_FOUND);
-          // No club address: nothing to give, nothing logged.
-          await admin.query(`UPDATE tenants SET terms = terms - 'contact_email' WHERE id = 1`);
+          // No stored address: the built-in club (Three Wolves) gives its built-in one, the address its emails use
+          // (lib/marketplace/club-contact.ts); an address that isn't one counts as none.
+          for (const terms of [`terms - 'contact_email'`, `terms || '{"contact_email": "not an address"}'::jsonb`]) {
+            await admin.query(`UPDATE tenants SET terms = ${terms} WHERE id = 1`);
+            assert.deepEqual(await contactFor(db, PETE, id, opt), { ok: true, value: { ...club.value, email: BUILT_IN_CONTACT.email } });
+          }
+          // Any other club with none: nothing to give, nothing logged.
+          await admin.query(`UPDATE tenants SET slug = 'wolves-elsewhere', terms = terms - 'contact_email' WHERE id = 1`);
           const before = (await reveals()).length;
           assert.deepEqual(await contactFor(db, PETE, id, opt), NOT_FOUND);
           assert.equal((await reveals()).length, before);
           assert.deepEqual(capturedOutbox(), []);
         } finally {
-          await admin.query(`UPDATE tenants SET terms = terms - 'contact_email' WHERE id = 1`);
+          await admin.query(`UPDATE tenants SET slug = 'three-wolves', terms = terms - 'contact_email' WHERE id = 1`);
         }
       });
 

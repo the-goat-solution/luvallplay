@@ -129,6 +129,52 @@
         }
       }
     },
+    "account.notifyChannels": {
+      "method": "GET",
+      "path": "/account/notify-channels",
+      "auth": "session",
+      "response": {
+        "t": "object",
+        "fields": {
+          "email": {
+            "t": "boolean"
+          },
+          "inapp": {
+            "t": "boolean"
+          }
+        }
+      }
+    },
+    "account.phone": {
+      "method": "POST",
+      "path": "/account/phone",
+      "auth": "session",
+      "body": {
+        "t": "object",
+        "fields": {
+          "phone": {
+            "t": "string",
+            "nullable": true
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "ok": {
+            "t": "literal",
+            "value": true
+          },
+          "phone": {
+            "t": "string",
+            "nullable": true
+          },
+          "phoneVerified": {
+            "t": "boolean"
+          }
+        }
+      }
+    },
     "account.photo": {
       "method": "POST",
       "path": "/account/photo",
@@ -396,6 +442,35 @@
           "url": {
             "t": "string",
             "nullable": true
+          }
+        }
+      }
+    },
+    "account.setNotifyChannels": {
+      "method": "POST",
+      "path": "/account/notify-channels",
+      "auth": "session",
+      "body": {
+        "t": "object",
+        "fields": {
+          "email": {
+            "t": "boolean",
+            "optional": true
+          },
+          "inapp": {
+            "t": "boolean",
+            "optional": true
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "email": {
+            "t": "boolean"
+          },
+          "inapp": {
+            "t": "boolean"
           }
         }
       }
@@ -923,6 +998,21 @@
                     },
                     "nullable": true
                   },
+                  "progress": {
+                    "t": "record",
+                    "of": {
+                      "t": "object",
+                      "fields": {
+                        "have": {
+                          "t": "number"
+                        },
+                        "need": {
+                          "t": "number"
+                        }
+                      }
+                    },
+                    "optional": true
+                  },
                   "rank": {
                     "t": "object",
                     "fields": {
@@ -1150,6 +1240,12 @@
                       "nullable": true
                     }
                   }
+                }
+              },
+              "myFeed": {
+                "t": "array",
+                "of": {
+                  "t": "unknown"
                 }
               },
               "now": {
@@ -1977,6 +2073,21 @@
                 },
                 "nullable": true
               },
+              "progress": {
+                "t": "record",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "have": {
+                      "t": "number"
+                    },
+                    "need": {
+                      "t": "number"
+                    }
+                  }
+                },
+                "optional": true
+              },
               "rank": {
                 "t": "object",
                 "fields": {
@@ -2204,6 +2315,12 @@
                   "nullable": true
                 }
               }
+            }
+          },
+          "myFeed": {
+            "t": "array",
+            "of": {
+              "t": "unknown"
             }
           },
           "now": {
@@ -4849,6 +4966,12 @@
                 "t": "string",
                 "nullable": true
               },
+              "blocked": {
+                "t": "boolean"
+              },
+              "blockedInSocial": {
+                "t": "boolean"
+              },
               "form": {
                 "t": "array",
                 "of": {
@@ -7021,6 +7144,10 @@
           "priceNzd": {
             "t": "number",
             "optional": true
+          },
+          "url": {
+            "t": "string",
+            "optional": true
           }
         }
       }
@@ -7770,6 +7897,17 @@
                 "id": {
                   "t": "number"
                 },
+                "postId": {
+                  "t": "number",
+                  "nullable": true
+                },
+                "source": {
+                  "t": "enum",
+                  "values": [
+                    "gallery",
+                    "post"
+                  ]
+                },
                 "status": {
                   "t": "enum",
                   "values": [
@@ -8016,6 +8154,927 @@
                 "t": "number"
               }
             }
+          }
+        }
+      }
+    },
+    "polls.close": {
+      "method": "POST",
+      "path": "/clubs/{club}/polls/{id}/close",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          },
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "body": {
+        "t": "object",
+        "fields": {}
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "canManage": {
+            "t": "boolean"
+          },
+          "poll": {
+            "t": "object",
+            "fields": {
+              "answered": {
+                "t": "boolean"
+              },
+              "closedAt": {
+                "t": "string",
+                "nullable": true
+              },
+              "closesAt": {
+                "t": "string",
+                "nullable": true
+              },
+              "createdAt": {
+                "t": "string"
+              },
+              "firstStartsAt": {
+                "t": "string"
+              },
+              "id": {
+                "t": "number"
+              },
+              "lastStartsAt": {
+                "t": "string"
+              },
+              "open": {
+                "t": "boolean"
+              },
+              "options": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "best": {
+                      "t": "boolean"
+                    },
+                    "capacity": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "endsAt": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "id": {
+                      "t": "number"
+                    },
+                    "maybe": {
+                      "t": "number"
+                    },
+                    "myAnswer": {
+                      "t": "enum",
+                      "values": [
+                        "yes",
+                        "maybe",
+                        "no"
+                      ],
+                      "nullable": true
+                    },
+                    "no": {
+                      "t": "number"
+                    },
+                    "position": {
+                      "t": "number"
+                    },
+                    "rank": {
+                      "t": "number"
+                    },
+                    "spotsLeft": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "startsAt": {
+                      "t": "string"
+                    },
+                    "voters": {
+                      "t": "object",
+                      "fields": {
+                        "maybe": {
+                          "t": "array",
+                          "of": {
+                            "t": "object",
+                            "fields": {
+                              "id": {
+                                "t": "number"
+                              },
+                              "name": {
+                                "t": "string"
+                              }
+                            }
+                          }
+                        },
+                        "no": {
+                          "t": "array",
+                          "of": {
+                            "t": "object",
+                            "fields": {
+                              "id": {
+                                "t": "number"
+                              },
+                              "name": {
+                                "t": "string"
+                              }
+                            }
+                          }
+                        },
+                        "yes": {
+                          "t": "array",
+                          "of": {
+                            "t": "object",
+                            "fields": {
+                              "id": {
+                                "t": "number"
+                              },
+                              "name": {
+                                "t": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "yes": {
+                      "t": "number"
+                    }
+                  }
+                }
+              },
+              "ranking": {
+                "t": "array",
+                "of": {
+                  "t": "number"
+                }
+              },
+              "responders": {
+                "t": "number"
+              },
+              "title": {
+                "t": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "polls.create": {
+      "method": "POST",
+      "path": "/clubs/{club}/polls",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          }
+        }
+      },
+      "body": {
+        "t": "object",
+        "fields": {
+          "closesAt": {
+            "t": "string",
+            "nullable": true,
+            "optional": true
+          },
+          "options": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "capacity": {
+                  "t": "number",
+                  "nullable": true,
+                  "optional": true
+                },
+                "endsAt": {
+                  "t": "string",
+                  "nullable": true,
+                  "optional": true
+                },
+                "startsAt": {
+                  "t": "string"
+                }
+              }
+            }
+          },
+          "title": {
+            "t": "string"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "canManage": {
+            "t": "boolean"
+          },
+          "poll": {
+            "t": "object",
+            "fields": {
+              "answered": {
+                "t": "boolean"
+              },
+              "closedAt": {
+                "t": "string",
+                "nullable": true
+              },
+              "closesAt": {
+                "t": "string",
+                "nullable": true
+              },
+              "createdAt": {
+                "t": "string"
+              },
+              "firstStartsAt": {
+                "t": "string"
+              },
+              "id": {
+                "t": "number"
+              },
+              "lastStartsAt": {
+                "t": "string"
+              },
+              "open": {
+                "t": "boolean"
+              },
+              "options": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "best": {
+                      "t": "boolean"
+                    },
+                    "capacity": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "endsAt": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "id": {
+                      "t": "number"
+                    },
+                    "maybe": {
+                      "t": "number"
+                    },
+                    "myAnswer": {
+                      "t": "enum",
+                      "values": [
+                        "yes",
+                        "maybe",
+                        "no"
+                      ],
+                      "nullable": true
+                    },
+                    "no": {
+                      "t": "number"
+                    },
+                    "position": {
+                      "t": "number"
+                    },
+                    "rank": {
+                      "t": "number"
+                    },
+                    "spotsLeft": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "startsAt": {
+                      "t": "string"
+                    },
+                    "voters": {
+                      "t": "object",
+                      "fields": {
+                        "maybe": {
+                          "t": "array",
+                          "of": {
+                            "t": "object",
+                            "fields": {
+                              "id": {
+                                "t": "number"
+                              },
+                              "name": {
+                                "t": "string"
+                              }
+                            }
+                          }
+                        },
+                        "no": {
+                          "t": "array",
+                          "of": {
+                            "t": "object",
+                            "fields": {
+                              "id": {
+                                "t": "number"
+                              },
+                              "name": {
+                                "t": "string"
+                              }
+                            }
+                          }
+                        },
+                        "yes": {
+                          "t": "array",
+                          "of": {
+                            "t": "object",
+                            "fields": {
+                              "id": {
+                                "t": "number"
+                              },
+                              "name": {
+                                "t": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "yes": {
+                      "t": "number"
+                    }
+                  }
+                }
+              },
+              "ranking": {
+                "t": "array",
+                "of": {
+                  "t": "number"
+                }
+              },
+              "responders": {
+                "t": "number"
+              },
+              "title": {
+                "t": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "polls.get": {
+      "method": "GET",
+      "path": "/clubs/{club}/polls/{id}",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          },
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "canManage": {
+            "t": "boolean"
+          },
+          "poll": {
+            "t": "object",
+            "fields": {
+              "answered": {
+                "t": "boolean"
+              },
+              "closedAt": {
+                "t": "string",
+                "nullable": true
+              },
+              "closesAt": {
+                "t": "string",
+                "nullable": true
+              },
+              "createdAt": {
+                "t": "string"
+              },
+              "firstStartsAt": {
+                "t": "string"
+              },
+              "id": {
+                "t": "number"
+              },
+              "lastStartsAt": {
+                "t": "string"
+              },
+              "open": {
+                "t": "boolean"
+              },
+              "options": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "best": {
+                      "t": "boolean"
+                    },
+                    "capacity": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "endsAt": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "id": {
+                      "t": "number"
+                    },
+                    "maybe": {
+                      "t": "number"
+                    },
+                    "myAnswer": {
+                      "t": "enum",
+                      "values": [
+                        "yes",
+                        "maybe",
+                        "no"
+                      ],
+                      "nullable": true
+                    },
+                    "no": {
+                      "t": "number"
+                    },
+                    "position": {
+                      "t": "number"
+                    },
+                    "rank": {
+                      "t": "number"
+                    },
+                    "spotsLeft": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "startsAt": {
+                      "t": "string"
+                    },
+                    "voters": {
+                      "t": "object",
+                      "fields": {
+                        "maybe": {
+                          "t": "array",
+                          "of": {
+                            "t": "object",
+                            "fields": {
+                              "id": {
+                                "t": "number"
+                              },
+                              "name": {
+                                "t": "string"
+                              }
+                            }
+                          }
+                        },
+                        "no": {
+                          "t": "array",
+                          "of": {
+                            "t": "object",
+                            "fields": {
+                              "id": {
+                                "t": "number"
+                              },
+                              "name": {
+                                "t": "string"
+                              }
+                            }
+                          }
+                        },
+                        "yes": {
+                          "t": "array",
+                          "of": {
+                            "t": "object",
+                            "fields": {
+                              "id": {
+                                "t": "number"
+                              },
+                              "name": {
+                                "t": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "yes": {
+                      "t": "number"
+                    }
+                  }
+                }
+              },
+              "ranking": {
+                "t": "array",
+                "of": {
+                  "t": "number"
+                }
+              },
+              "responders": {
+                "t": "number"
+              },
+              "title": {
+                "t": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "polls.list": {
+      "method": "GET",
+      "path": "/clubs/{club}/polls",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "canManage": {
+            "t": "boolean"
+          },
+          "polls": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "answered": {
+                  "t": "boolean"
+                },
+                "closedAt": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "closesAt": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "createdAt": {
+                  "t": "string"
+                },
+                "firstStartsAt": {
+                  "t": "string"
+                },
+                "id": {
+                  "t": "number"
+                },
+                "lastStartsAt": {
+                  "t": "string"
+                },
+                "open": {
+                  "t": "boolean"
+                },
+                "responders": {
+                  "t": "number"
+                },
+                "title": {
+                  "t": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "polls.vote": {
+      "method": "PUT",
+      "path": "/clubs/{club}/polls/{id}/vote",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          },
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "body": {
+        "t": "object",
+        "fields": {
+          "votes": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "answer": {
+                  "t": "enum",
+                  "values": [
+                    "yes",
+                    "maybe",
+                    "no"
+                  ]
+                },
+                "optionId": {
+                  "t": "number"
+                }
+              }
+            }
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "canManage": {
+            "t": "boolean"
+          },
+          "poll": {
+            "t": "object",
+            "fields": {
+              "answered": {
+                "t": "boolean"
+              },
+              "closedAt": {
+                "t": "string",
+                "nullable": true
+              },
+              "closesAt": {
+                "t": "string",
+                "nullable": true
+              },
+              "createdAt": {
+                "t": "string"
+              },
+              "firstStartsAt": {
+                "t": "string"
+              },
+              "id": {
+                "t": "number"
+              },
+              "lastStartsAt": {
+                "t": "string"
+              },
+              "open": {
+                "t": "boolean"
+              },
+              "options": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "best": {
+                      "t": "boolean"
+                    },
+                    "capacity": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "endsAt": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "id": {
+                      "t": "number"
+                    },
+                    "maybe": {
+                      "t": "number"
+                    },
+                    "myAnswer": {
+                      "t": "enum",
+                      "values": [
+                        "yes",
+                        "maybe",
+                        "no"
+                      ],
+                      "nullable": true
+                    },
+                    "no": {
+                      "t": "number"
+                    },
+                    "position": {
+                      "t": "number"
+                    },
+                    "rank": {
+                      "t": "number"
+                    },
+                    "spotsLeft": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "startsAt": {
+                      "t": "string"
+                    },
+                    "voters": {
+                      "t": "object",
+                      "fields": {
+                        "maybe": {
+                          "t": "array",
+                          "of": {
+                            "t": "object",
+                            "fields": {
+                              "id": {
+                                "t": "number"
+                              },
+                              "name": {
+                                "t": "string"
+                              }
+                            }
+                          }
+                        },
+                        "no": {
+                          "t": "array",
+                          "of": {
+                            "t": "object",
+                            "fields": {
+                              "id": {
+                                "t": "number"
+                              },
+                              "name": {
+                                "t": "string"
+                              }
+                            }
+                          }
+                        },
+                        "yes": {
+                          "t": "array",
+                          "of": {
+                            "t": "object",
+                            "fields": {
+                              "id": {
+                                "t": "number"
+                              },
+                              "name": {
+                                "t": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "yes": {
+                      "t": "number"
+                    }
+                  }
+                }
+              },
+              "ranking": {
+                "t": "array",
+                "of": {
+                  "t": "number"
+                }
+              },
+              "responders": {
+                "t": "number"
+              },
+              "title": {
+                "t": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "safety.block": {
+      "method": "PUT",
+      "path": "/clubs/{club}/blocks/{id}",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          },
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "ok": {
+            "t": "literal",
+            "value": true
+          }
+        }
+      }
+    },
+    "safety.blocks": {
+      "method": "GET",
+      "path": "/clubs/{club}/blocks",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "blocked": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "blockedAt": {
+                  "t": "string"
+                },
+                "name": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "playerId": {
+                  "t": "number"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "safety.report": {
+      "method": "POST",
+      "path": "/clubs/{club}/reports",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          }
+        }
+      },
+      "body": {
+        "t": "object",
+        "fields": {
+          "details": {
+            "t": "string",
+            "nullable": true,
+            "optional": true
+          },
+          "reason": {
+            "t": "string"
+          },
+          "targetId": {
+            "t": "number"
+          },
+          "targetType": {
+            "t": "enum",
+            "values": [
+              "arena_note",
+              "pair_name",
+              "avatar",
+              "gallery_photo"
+            ]
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "ok": {
+            "t": "literal",
+            "value": true
+          }
+        }
+      }
+    },
+    "safety.unblock": {
+      "method": "DELETE",
+      "path": "/clubs/{club}/blocks/{id}",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          },
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "ok": {
+            "t": "literal",
+            "value": true
           }
         }
       }
@@ -8441,6 +9500,11 @@
                   "displayName": {
                     "t": "string"
                   },
+                  "profile": {
+                    "t": "literal",
+                    "value": false,
+                    "optional": true
+                  },
                   "publicId": {
                     "t": "string"
                   }
@@ -8500,6 +9564,11 @@
                     },
                     "displayName": {
                       "t": "string"
+                    },
+                    "profile": {
+                      "t": "literal",
+                      "value": false,
+                      "optional": true
                     },
                     "publicId": {
                       "t": "string"
@@ -8594,6 +9663,14 @@
           "club": {
             "t": "string",
             "optional": true
+          },
+          "scope": {
+            "t": "enum",
+            "values": [
+              "all",
+              "club"
+            ],
+            "optional": true
           }
         }
       },
@@ -8626,6 +9703,11 @@
                     },
                     "displayName": {
                       "t": "string"
+                    },
+                    "profile": {
+                      "t": "literal",
+                      "value": false,
+                      "optional": true
                     },
                     "publicId": {
                       "t": "string"
@@ -8722,6 +9804,14 @@
                     "held",
                     "hidden"
                   ]
+                },
+                "visibility": {
+                  "t": "enum",
+                  "values": [
+                    "club",
+                    "everyone"
+                  ],
+                  "optional": true
                 }
               }
             }
@@ -8778,6 +9868,11 @@
                   },
                   "displayName": {
                     "t": "string"
+                  },
+                  "profile": {
+                    "t": "literal",
+                    "value": false,
+                    "optional": true
                   },
                   "publicId": {
                     "t": "string"
@@ -8874,6 +9969,14 @@
                   "held",
                   "hidden"
                 ]
+              },
+              "visibility": {
+                "t": "enum",
+                "values": [
+                  "club",
+                  "everyone"
+                ],
+                "optional": true
               }
             }
           }
@@ -9020,6 +10123,15 @@
               }
             }
           },
+          "photoUpload": {
+            "t": "enum",
+            "values": [
+              "token",
+              "presigned"
+            ],
+            "nullable": true,
+            "optional": true
+          },
           "profile": {
             "t": "object",
             "fields": {
@@ -9118,6 +10230,11 @@
                     "displayName": {
                       "t": "string"
                     },
+                    "profile": {
+                      "t": "literal",
+                      "value": false,
+                      "optional": true
+                    },
                     "publicId": {
                       "t": "string"
                     }
@@ -9213,6 +10330,14 @@
                     "held",
                     "hidden"
                   ]
+                },
+                "visibility": {
+                  "t": "enum",
+                  "values": [
+                    "club",
+                    "everyone"
+                  ],
+                  "optional": true
                 }
               }
             }
@@ -9312,6 +10437,14 @@
             "t": "number",
             "nullable": true,
             "optional": true
+          },
+          "visibility": {
+            "t": "enum",
+            "values": [
+              "club",
+              "everyone"
+            ],
+            "optional": true
           }
         }
       },
@@ -9340,6 +10473,14 @@
                   "visible",
                   "held"
                 ]
+              },
+              "visibility": {
+                "t": "enum",
+                "values": [
+                  "club",
+                  "everyone"
+                ],
+                "optional": true
               }
             }
           }

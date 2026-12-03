@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# The iOS workflows' Xcode: the newest on the runner, which must be 26 or later
-# (App Store Connect takes only the iOS 26 SDK or later), and whether it can
+# The iOS workflows' Xcode: the newest on the runner, which must be 27 or later
+# (from April 2027 App Store Connect takes only builds made with the iOS 27 SDK
+# or later; https://developer.apple.com/news/?id=k1mtkt1k), and whether it can
 # build for iPhone Duo.
 #
 # Apple (Preparing your app for iPhone Duo): "When you build with Xcode 26 and
@@ -26,7 +27,7 @@ X=$(ls -d /Applications/Xcode_*.app 2>/dev/null | sort -V | tail -1)
 sudo xcode-select -s "$X/Contents/Developer"
 xcodebuild -version
 MAJOR=$(xcodebuild -version | head -1 | sed 's/Xcode //' | cut -d. -f1)
-[ "$MAJOR" -ge 26 ] || { echo "::error title=Xcode::$X is older than Xcode 26; use a newer runner image"; exit 1; }
+[ "$MAJOR" -ge 27 ] || { echo "::error title=Xcode::$X is older than Xcode 27 (App Store Connect needs the iOS 27 SDK from April 2027); use the xcode-27 runner image or newer"; exit 1; }
 
 SDK=$(xcodebuild -showsdks | grep -o 'iphoneos[0-9][0-9.]*' | sort -V | tail -1)
 READY=$(fold_ready "$SDK")

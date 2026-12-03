@@ -7,6 +7,10 @@ import { moduleBlocking } from "@/lib/club-modules";
 import { sql } from "@/lib/database";
 import { recordShadow } from "@/lib/shadow-log";
 import { firstRefusalOf, routeHost, routingMode } from "@/lib/tenant-routing";
+import { playerAppUrl } from "@/lib/app-cutover";
+import { currentCutoverStage } from "@/lib/cutover-state";
+import { closedToChanges, isProfilePage, movedToAppBody, profileForward } from "@/lib/cutover-routes";
+import { PLAYER_COOKIE } from "@/lib/player-auth";
 
 // The proxy (Next.js 16's name for middleware) runs on the Node runtime: the
 // admin check reads the player's session and role from the database, and it
@@ -46,6 +50,7 @@ export const config = {
 
 // A module that is off isn't there: the same answer as a page that doesn't
 // exist. Its data is kept and comes back when the module is switched on.
+// (Admin pages get the admin's own 404 instead: see proxy() below.)
 function notFound(api: boolean): NextResponse {
   if (api) return NextResponse.json({ error: "not_found" }, { status: 404 });
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -57,11 +62,31 @@ function notFound(api: boolean): NextResponse {
   return new NextResponse(html, { status: 404, headers: { "Content-Type": "text/html; charset=utf-8" } });
 }
 
+// The members' move to the app (the sunset plan's T2.1; lib/cutover-routes.ts):
+// from stage 2 every /profile… page forwards to the same screen in the app,
+// before anything else looks at it. Null below stage 2.
+async function forwardProfile(request: NextRequest): Promise<NextResponse | null> {
+  const forward = profileForward(
+    {
+      pathname: request.nextUrl.pathname,
+      search: request.nextUrl.search,
+      method: request.method,
+      hasSessionCookie: Boolean(request.cookies.get(PLAYER_COOKIE)?.value),
+      appUrl: playerAppUrl(),
+    },
+    await currentCutoverStage(),
+  );
+  if (!forward) return null;
+  const response = NextResponse.redirect(new URL(forward.location, request.url), forward.status);
+  response.headers.set("Cache-Control", "no-store");
+  return response;
+}
+
 // Player profile pages: only checks a session cookie is present, so signed-
 // out visitors go straight to sign-in. The session itself is verified (and
 // refreshed) by the page against the database.
 function guardProfile(request: NextRequest): NextResponse {
-  if (request.cookies.get("tw_player")?.value) return NextResponse.next();
+  if (request.cookies.get(PLAYER_COOKIE)?.value) return NextResponse.next();
   const loginUrl = new URL("/login", request.url);
   loginUrl.searchParams.set("next", request.nextUrl.pathname + request.nextUrl.search);
   return NextResponse.redirect(loginUrl, request.method === "GET" ? 307 : 303);
@@ -84,15 +109,16 @@ function loginRedirect(request: NextRequest, stepUp: boolean): NextResponse {
   return redirectTo(request, url);
 }
 
-function forbidden(api: boolean): NextResponse {
+// A signed-in person without admin access: the 403 page is the admin's own
+// (app/admin/(console)/forbidden/page.tsx: the shell, the club's colours, the
+// person's language), served in place so the address stays. Only a page read
+// gets it; a posted form or a data call gets a bare 403.
+function forbidden(request: NextRequest, api: boolean): NextResponse {
   if (api) return NextResponse.json({ error: "forbidden" }, { status: 403 });
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>No admin access</title><style>body{font:16px/1.5 system-ui,sans-serif;max-width:420px;margin:15vh auto;padding:0 20px;color:#0e2c3f}a{color:#0e2c3f}</style></head>
-<body><h1 style="font-size:20px">No admin access</h1>
-<p>Your account doesn't have access to this part of admin. An owner can give you access from Admin → People → Admins.</p>
-<p lang="vi">Tài khoản của bạn không có quyền vào phần quản trị này. Chủ câu lạc bộ có thể cấp quyền trong Admin → People → Admins.</p>
-<p><a href="/profile">← My Three Wolves</a></p></body></html>`;
-  return new NextResponse(html, { status: 403, headers: { "Content-Type": "text/html; charset=utf-8" } });
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    return new NextResponse("Forbidden", { status: 403, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+  }
+  return NextResponse.rewrite(new URL("/admin/forbidden", request.url), { status: 403 });
 }
 
 /** Form fields of an admin POST for the audit log (small bodies only; uploads are skipped). */
@@ -137,7 +163,7 @@ async function guardAdmin(request: NextRequest): Promise<NextResponse> {
     if (verdict.reason === "step_up") {
       return api ? NextResponse.json({ error: "step_up" }, { status: 401 }) : loginRedirect(request, true);
     }
-    return forbidden(api);
+    return forbidden(request, api);
   }
 
   // Every admin action (anything but a read) is on record.
@@ -174,13 +200,35 @@ async function guardHost(request: NextRequest, api: boolean): Promise<NextRespon
   return new NextResponse(verdict.status === 503 ? "Service unavailable" : "Not found", { status: verdict.status, headers: { "Content-Type": "text/plain; charset=utf-8" } });
 }
 
+function isAdminPageRead(request: NextRequest): boolean {
+  const path = request.nextUrl.pathname;
+  return (path === "/admin" || path.startsWith("/admin/")) && (request.method === "GET" || request.method === "HEAD");
+}
+
 export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
   const refused = await guardHost(request, path.startsWith("/api/"));
   if (refused) return refused;
+  // From stage 2 the old members' pages are the app's (before the module check: the app answers for its own modules).
+  if (isProfilePage(path)) {
+    const forwarded = await forwardProfile(request);
+    if (forwarded) return forwarded;
+  }
+  // From stage 4 the old members' API routes refuse changes (T4.1). The stage is read only for such a request.
+  if (closedToChanges(path, request.method, 4) && closedToChanges(path, request.method, await currentCutoverStage())) {
+    return NextResponse.json(movedToAppBody(playerAppUrl()), { status: 410, headers: { "Cache-Control": "no-store" } });
+  }
   // First: is this path's module on for the club? (Never throws; a database
   // problem counts every module as on.)
-  if (await moduleBlocking(sql, path)) return notFound(path.startsWith("/api/"));
+  if (await moduleBlocking(sql, path)) {
+    // An admin page whose module is off: the admin's own 404, inside the frame, for a signed-in
+    // admin who could have opened the page (anyone else gets what the admin guard says).
+    if (isAdminPageRead(request)) {
+      const verdict = await guardAdmin(request);
+      return verdict.headers.get("x-middleware-next") ? NextResponse.rewrite(new URL("/admin/not-found", request.url), { status: 404 }) : verdict;
+    }
+    return notFound(path.startsWith("/api/"));
+  }
 
   if (path === "/profile" || path.startsWith("/profile/")) return guardProfile(request);
   if (path === "/admin" || path.startsWith("/admin/") || path.startsWith("/api/admin/")) return guardAdmin(request);

@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import { hmac } from "./player-auth";
 
 // After a text code is confirmed for a number that has no account yet, the
@@ -17,7 +18,8 @@ export function verifyPhoneProof(token: string | null | undefined): string | nul
   const [encoded, sig] = token.split(".");
   if (!encoded || !sig || !/^[0-9a-f]{64}$/.test(sig)) return null;
   const payload = Buffer.from(encoded, "base64url").toString("utf8");
-  if (hmac(`phone-proof:${payload}`) !== sig) return null;
+  // Compared in constant time, like every other signature here.
+  if (!timingSafeEqual(Buffer.from(hmac(`phone-proof:${payload}`), "hex"), Buffer.from(sig, "hex"))) return null;
   const dot = payload.lastIndexOf(".");
   const phone = payload.slice(0, dot);
   if (Date.now() > Number(payload.slice(dot + 1))) return null;

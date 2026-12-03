@@ -78,7 +78,7 @@ export function resolveClubTheme(stored: unknown, slug: string): ResolvedClubThe
   const artSet = typeof t.artSet === "string" && /^[a-z0-9-]{1,40}$/.test(t.artSet) ? t.artSet : null;
 
   if (!known && !imported && slug === "three-wolves") {
-    return { scheme: null, artSet: artSet ?? "three-wolves", logoUrl: logoUrl ?? "/uploads/Three%20wolves%20logo%20transparent.svg", light: threeWolvesTheme("light"), dark: threeWolvesTheme("dark"), fonts: THREE_WOLVES_FONTS };
+    return { scheme: null, artSet: artSet ?? "three-wolves", logoUrl: logoUrl ?? "/uploads/three-wolves-logo-transparent.svg", light: threeWolvesTheme("light"), dark: threeWolvesTheme("dark"), fonts: THREE_WOLVES_FONTS };
   }
   const base = known ?? DEFAULT_SCHEME;
   return {

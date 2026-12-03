@@ -69,9 +69,13 @@ test("our own store's host comes from the store's token or id; nothing connected
 test("a file is the player's own only in our own store, in the folder it was uploaded for", () => {
   assert.equal(GALLERY_FOLDER, "photos");
   assert.deepEqual(SOCIAL_PHOTO_FOLDERS, { social: "social-photos", market: "market-photos" });
-  // The Gallery's check, as it has always been: its own folder, any Vercel public store.
+  // The Gallery's check (store launch, task 3.3): its own folder, and pinned
+  // to our own store by default, like posts and listings. Another Vercel
+  // public store's file in a "photos/<id>/" folder is not the player's own.
   assert.equal(ownBlob(`${STORE}/photos/3/a.jpg`, 3), true);
-  assert.equal(ownBlob(`https://store.public.blob.vercel-storage.com/photos/3/a.jpg`, 3), true);
+  assert.equal(ownBlob(`https://store.public.blob.vercel-storage.com/photos/3/a.jpg`, 3), false);
+  assert.equal(ownBlob(`https://attacker-own-store.public.blob.vercel-storage.com/photos/3/a.jpg`, 3), false);
+  assert.equal(ownBlob(`https://x.${HOST}/photos/3/a.jpg`, 3), false);
   assert.equal(ownBlob(`${STORE}/social-photos/3/a.jpg`, 3), false);
   assert.equal(ownBlob(`${STORE}/photos/3/../../social-photos/3/a.jpg`, 3), false);
   // Pinned (posts and listings): our store's exact host, nothing else.
@@ -99,6 +103,132 @@ test("a file is the player's own only in our own store, in the folder it was upl
   // No store connected: a pinned check accepts nothing.
   assert.equal(ownBlob(`${STORE}/social-photos/3/a.jpg`, 3, "social-photos", { host: null }), false);
   assert.equal(ownBlob(`${STORE}/social-photos/3/a.jpg`, 3, "social-photos", { host: "" }), false);
+});
+
+test("a Gallery photo is registered only from our own store; with no store connected nothing is", async () => {
+  const { registerPhoto } = await import("../lib/photos-service.ts");
+  const who = { id: 3, email: "p3@e2e.test", firstName: "P", lastName: "Three" };
+  const body = (host: string) => ({
+    originalUrl: `https://${host}/photos/3/o.jpg`,
+    displayUrl: `https://${host}/photos/3/d.jpg`,
+    thumbUrl: `https://${host}/photos/3/t.jpg`,
+    width: 10,
+    height: 10,
+    bytes: 100,
+    caption: null,
+    consent: true as const,
+  });
+  // Refused before anything is counted or stored (no database is reached).
+  assert.deepEqual(await registerPhoto(who, body("attacker-own-store.public.blob.vercel-storage.com")), { status: 400, json: { error: "invalid" } });
+  // One of the three files elsewhere is enough to refuse.
+  assert.deepEqual(await registerPhoto(who, { ...body(HOST), thumbUrl: "https://attacker-own-store.public.blob.vercel-storage.com/photos/3/t.jpg" }), { status: 400, json: { error: "invalid" } });
+  const token = process.env.PHOTO_BLOB_READ_WRITE_TOKEN;
+  delete process.env.PHOTO_BLOB_READ_WRITE_TOKEN;
+  try {
+    assert.deepEqual(await registerPhoto(who, body(HOST)), { status: 400, json: { error: "invalid" } });
+  } finally {
+    process.env.PHOTO_BLOB_READ_WRITE_TOKEN = token;
+  }
+});
+
+test("the Gallery's image check covers the display copy, the thumbnail and the original: the worst verdict wins", async () => {
+  const { moderateEveryFile } = await import("../lib/photos-service.ts");
+  type Verdict = Awaited<ReturnType<typeof moderateEveryFile>>;
+  const fine: Verdict = { status: "approved", safesearch: { adult: "VERY_UNLIKELY" }, reason: "checked" };
+  const unsure: Verdict = { status: "needs_review", safesearch: { racy: "POSSIBLE" }, reason: "checked" };
+  const bad: Verdict = { status: "rejected", safesearch: { adult: "VERY_LIKELY" }, reason: "checked" };
+  const run = async (verdicts: Record<string, Verdict>, urls = ["d", "t", "o"]) => {
+    const asked: string[] = [];
+    const result = await moderateEveryFile(urls, async (url) => (asked.push(url), verdicts[url]));
+    return { result, asked };
+  };
+  assert.deepEqual(await run({ d: fine, t: fine, o: fine }), { result: fine, asked: ["d", "t", "o"] });
+  // A harmless display copy no longer carries a different thumbnail or original past the check.
+  assert.deepEqual((await run({ d: fine, t: bad, o: fine })).result, bad, "the thumbnail (the public grid) is checked");
+  assert.deepEqual((await run({ d: fine, t: fine, o: bad })).result, bad, "the original (the download) is checked");
+  assert.deepEqual((await run({ d: fine, t: unsure, o: fine })).result, unsure, "one unsure file holds the photo");
+  assert.deepEqual((await run({ d: unsure, t: fine, o: bad })).result, bad);
+  const failed: Verdict = { status: "needs_review", safesearch: null, reason: "error", detail: "image fetch 404" };
+  assert.deepEqual((await run({ d: fine, t: fine, o: failed })).result, failed, "a file that can't be checked is never taken as fine");
+  // With no check set up every file answers the same: asked once, held for an admin as before.
+  const off: Verdict = { status: "needs_review", safesearch: null, reason: "not_configured" };
+  assert.deepEqual(await run({ d: off, t: off, o: off }), { result: off, asked: ["d"] });
+  assert.deepEqual((await run({ d: fine }, ["d", "d", "d"])).asked, ["d"], "one file named three times is checked once");
+});
+
+test("a Gallery caption goes through the same word filter as Social: cleaned, and refused on a reject or a hold", async () => {
+  const { galleryCaption } = await import("../lib/photos-service.ts");
+  assert.equal(galleryCaption("  Smash   of the\nnight "), "Smash of the night");
+  assert.equal(galleryCaption(null), null);
+  assert.equal(galleryCaption(undefined), null);
+  assert.equal(galleryCaption("   "), null, "no caption is fine");
+  assert.equal(galleryCaption("what a f4ggot"), false, "a word the filter rejects, however it is typed");
+  assert.equal(galleryCaption("you slut"), false, "a word the filter would hold: a caption has no held state, so it is refused too");
+  assert.equal(galleryCaption("x".repeat(141)), false);
+});
+
+test("a refused upload is answered with a fixed code, never the store library's own words", async (t) => {
+  const { photoUploadAnswer } = await import("../lib/photos-service.ts");
+  const logged = t.mock.method(console, "error", () => {});
+  const request = new Request("https://club.test/api/profile/photos/upload", { method: "POST" });
+  const ask = (pathname: string, refuse: () => Promise<string | null> = async () => null) =>
+    photoUploadAnswer(request, 3, { type: "blob.generate-client-token", payload: { pathname, clientPayload: null, multipart: false } }, { folder: "photos", refuse });
+  assert.deepEqual(await ask("photos/4/a.jpg"), { status: 400, json: { error: "wrong_folder" } });
+  assert.deepEqual(await ask("photos/3/../4/a.jpg"), { status: 400, json: { error: "wrong_folder" } });
+  assert.deepEqual(await ask("photos/3/a.jpg", async () => "Daily photo limit reached"), { status: 400, json: { error: "daily_limit" } });
+  assert.equal(logged.mock.callCount(), 0, "our own refusals aren't errors");
+  // Anything the library itself throws (here: a call it doesn't know) is `failed`; its words go to the log only.
+  const odd = await photoUploadAnswer(request, 3, { type: "blob.not-a-real-event", payload: {} }, { folder: "photos", refuse: async () => null });
+  assert.deepEqual(odd, { status: 400, json: { error: "failed" } });
+  assert.equal(logged.mock.callCount(), 1);
+  assert.equal((await ask("photos/3/a.jpg")).status, 200, "an upload into the person's own folder still gets its token");
+});
+
+test("a Gallery photo on another Vercel Blob host is logged with the two hosts only, so a wrong store host shows at once", async (t) => {
+  const { registerPhoto } = await import("../lib/photos-service.ts");
+  const warn = t.mock.method(console, "warn", () => {});
+  const who = { id: 3, email: "p3@e2e.test", firstName: "Pia", lastName: "Three" };
+  const other = "realstore9.public.blob.vercel-storage.com";
+  const file = (host: string, name: string) => `https://${host}/photos/3/${name}-Xy12.jpg`;
+  const body = (host: string) => ({
+    originalUrl: file(host, "o"),
+    displayUrl: file(host, "d"),
+    thumbUrl: file(host, "t"),
+    width: 10,
+    height: 10,
+    bytes: 100,
+    caption: "Pia's smash",
+    consent: true as const,
+  });
+
+  // A Vercel Blob host that isn't the one we derived: refused as before, and one warning.
+  assert.deepEqual(await registerPhoto(who, body(other)), { status: 400, json: { error: "invalid" } });
+  assert.equal(warn.mock.callCount(), 1, "one warning per refused photo, not one per file");
+  const logged = warn.mock.calls[0].arguments.map(String).join(" ");
+  assert.ok(logged.includes(other), "names the file's host");
+  assert.ok(logged.includes(HOST), "names our store's host");
+  for (const leak of ["/photos/", "Xy12", ".jpg", TOKEN, "notarealsecret", who.email, who.firstName, "Three", "smash"]) {
+    assert.ok(!logged.includes(leak), `the warning holds no ${leak}`);
+  }
+
+  // A host that isn't Vercel Blob at all says nothing about our host: no warning.
+  assert.deepEqual(await registerPhoto(who, body("evil.test")), { status: 400, json: { error: "invalid" } });
+  // Our own host in the wrong folder: refused for the folder, not the host: no warning.
+  assert.deepEqual(await registerPhoto(who, { ...body(HOST), thumbUrl: `https://${HOST}/photos/4/t.jpg` }), { status: 400, json: { error: "invalid" } });
+  assert.equal(warn.mock.callCount(), 1);
+
+  // No store connected: the warning says so, still with no path or token.
+  const token = process.env.PHOTO_BLOB_READ_WRITE_TOKEN;
+  delete process.env.PHOTO_BLOB_READ_WRITE_TOKEN;
+  try {
+    assert.deepEqual(await registerPhoto(who, body(other)), { status: 400, json: { error: "invalid" } });
+  } finally {
+    process.env.PHOTO_BLOB_READ_WRITE_TOKEN = token;
+  }
+  assert.equal(warn.mock.callCount(), 2);
+  const unset = warn.mock.calls[1].arguments.map(String).join(" ");
+  assert.ok(unset.includes(other) && unset.includes("none"), unset);
+  assert.ok(!unset.includes("/photos/") && !unset.includes(TOKEN));
 });
 
 test("Admin → Photos: changing a photo's status needs a fresh sign-in code and writes an audit row with the id and status only", () => {
@@ -315,6 +445,40 @@ describe("photos for posts and listings", { skip: !BASE_URL && !REQUIRE_DB ? "se
         assert.equal((await usablePostPhoto(db, MIA, id))?.status, "approved");
         assert.ok(!(await photosDb.listGalleryPhotos()).some((p) => p.id === id), "approved, and still not in the Gallery");
         assert.equal((await photosDb.getPhotoById(id))?.purpose, "social");
+      });
+
+      test("approving a post's photo makes the post held for it visible; a post held for its words, a rejected or hidden photo, another club's and other posts stay as they were", async () => {
+        const held = async (authorId: number, clubId: number, status: string, body: string | null, state = "held") => {
+          const ph = await photo(authorId, "social", status, { clubId });
+          const id = Number((await rows(`INSERT INTO social_posts (author_id, club_id, kind, body, photo_id, state) VALUES ($1, $2, 'photo', $3, $4, $5) RETURNING id`, [authorId, clubId, body, ph, state]))[0].id);
+          return { ph, id };
+        };
+        const state = async (id: number) => (await rows(`SELECT state FROM social_posts WHERE id = $1`, [id]))[0].state;
+        const plain = await held(MIA, 1, "needs_review", "Net play");
+        const noWords = await held(MIA, 1, "needs_review", null);
+        const textHeld = await held(PETE, 1, "needs_review", "Pay me in bitcoin");
+        const rejected = await held(PETE, 1, "needs_review", "Net play");
+        const hiddenOne = await held(PETE, 1, "needs_review", "Net play");
+        const moderated = await held(MIA, 1, "needs_review", "Net play", "hidden");
+        const untouched = await held(MIA, 1, "needs_review", "Net play");
+        const abroad = await held(SIONE, club2, "needs_review", "Xin chào");
+
+        assert.deepEqual(await photosDb.adminSetPhotoStatus(plain.ph, "approved"), { purpose: "social" });
+        assert.deepEqual(await photosDb.adminSetPhotoStatus(noWords.ph, "approved"), { purpose: "social" });
+        assert.deepEqual(await photosDb.adminSetPhotoStatus(textHeld.ph, "approved"), { purpose: "social" });
+        await photosDb.adminSetPhotoStatus(rejected.ph, "rejected");
+        await photosDb.adminSetPhotoStatus(hiddenOne.ph, "hidden");
+        await photosDb.adminSetPhotoStatus(moderated.ph, "approved");
+        assert.equal(await photosDb.adminSetPhotoStatus(abroad.ph, "approved"), null, "another club's photo is not this club's to approve");
+
+        assert.deepEqual(
+          await Promise.all([plain, noWords, textHeld, rejected, hiddenOne, moderated, untouched, abroad].map((p) => state(p.id))),
+          ["visible", "visible", "held", "held", "held", "hidden", "held", "held"],
+        );
+        assert.equal((await rows(`SELECT status FROM player_photos WHERE id = $1`, [abroad.ph]))[0].status, "needs_review");
+        // Approving the same photo again changes nothing more.
+        await photosDb.adminSetPhotoStatus(plain.ph, "approved");
+        assert.equal(await state(plain.id), "visible");
       });
 
       test("Admin → Photos is the deployment's club's: another club's photo is neither listed, counted, changed nor featured", async () => {
@@ -557,7 +721,7 @@ describe("photos for posts and listings", { skip: !BASE_URL && !REQUIRE_DB ? "se
             console.error = log;
           }
           assert.equal(logged.length, 3);
-          assert.match(String(logged[0][0]), /^\[social\] /);
+          assert.match(String(logged[0][0]), /^\[photos\] /);
           for (let i = 0; i < SOCIAL_PHOTOS_PER_DAY; i++) await photo(MIA, "social");
           assert.deepEqual(await ask(MIA, "social", `social-photos/${MIA}/b.jpg`), { status: 429, json: { error: "rate_limited" } }, "the day's cap is the contract's 429");
           assert.equal((await ask(MIA, "market", `market-photos/${MIA}/b.jpg`)).status, 200, "the other purpose has its own count");

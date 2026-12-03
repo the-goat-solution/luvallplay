@@ -32,8 +32,10 @@ export const CRON_JOBS: readonly CronJob[] = [
   { id: "roster-attendance", path: "/api/cron/roster-attendance", schedule: "5 19 * * *", purpose: "Play days counted from past rosters" },
   { id: "shop-upkeep", path: "/api/cron/shop-upkeep", schedule: "10 19 * * *", purpose: "Shop reservation reminders and lapsed holds" },
   { id: "webhook-retries", path: "/api/cron/webhook-retries", schedule: "15 19 * * *", purpose: "Failed outgoing webhooks, retried" },
-  { id: "moderation-deadlines", path: "/api/cron/moderation-deadlines", schedule: "*/30 * * * *", purpose: "Reports close to or past their deadline (only where Moderation is on)" },
+  { id: "moderation-deadlines", path: "/api/cron/moderation-deadlines", schedule: "*/30 * * * *", purpose: "Reports close to or past their deadline (every club)" },
+  { id: "housekeeping", path: "/api/cron/housekeeping", schedule: "30 19 * * *", purpose: "Expired sessions, sign-in codes, counters and old records forgotten" },
   { id: "market-expire", path: "/api/cron/market-expire", schedule: "0 15 * * *", purpose: "Marketplace listings past their 30 days expire (only where the Marketplace is on)" },
+  { id: "app-cutover", path: "/api/cron/app-cutover", schedule: "45 19 * * *", purpose: "Members moved from the website's /profile pages to the app, a stage at a time, and their two emails (only with PLAYER_APP_URL set)" },
 ];
 
 /**

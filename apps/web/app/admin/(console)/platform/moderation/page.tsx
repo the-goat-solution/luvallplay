@@ -1,11 +1,9 @@
-import { notFound } from "next/navigation";
 import { PageHeader, Section } from "@/components/admin/kit";
 import adminStyles from "@/components/admin/admin.module.css";
 import { mt } from "@luvallplay/i18n/moderation";
 import { currentAdmin } from "@/lib/admin-access";
 import { adminLang } from "@/lib/admin-lang";
 import { sql } from "@/lib/database";
-import { moderationAnywhere } from "@/lib/moderation/menu";
 import { platformQueue } from "@/lib/moderation/queue";
 import { QueueTable } from "../../moderation/queue-view";
 import { moderate } from "../../moderation/act";
@@ -19,8 +17,10 @@ import { moderate } from "../../moderation/act";
 // it). Never a report about the moderator looking.
 //
 // Platform staff only (packages/auth adminPathAllowed keeps /admin/platform
-// to them). Not in the menu, and not served, while Moderation can't be on
-// for any club here (lib/moderation/menu.ts). Every action needs a fresh
+// to them). Always in their menu and always served: every club's members can
+// report an Arena note, a pair's name, a player's photo or a Gallery photo
+// (lib/app-club-moderation.ts), with or without Social, and those reports
+// land here when the club has no queue of its own. Every action needs a fresh
 // sign-in code (../../moderation/act.ts). The process for child-safety
 // reports: docs/plans/store/child-safety-process.md.
 
@@ -30,12 +30,10 @@ const PATH = "/admin/platform/moderation";
 
 async function run(formData: FormData) {
   "use server";
-  if (!moderationAnywhere()) notFound();
   await moderate(formData, { path: PATH, platform: true, tenantId: null, lang: await adminLang() });
 }
 
 export default async function PlatformModerationPage() {
-  if (!moderationAnywhere()) notFound();
   const lang = await adminLang();
   const ctx = await currentAdmin();
   const who = { viewerId: ctx?.player.id ?? 0, platform: ctx?.access.platformAdmin === true };

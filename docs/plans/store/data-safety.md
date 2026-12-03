@@ -74,7 +74,7 @@ The app's privacy policy isn't published yet (the website's notice covers the we
 
 ## The Marketplace
 
-Added 30 Nov 2026 (Marketplace plan Task 7b), from the built screens (Task 7a), the tables (`0028`–`0031`) and the delete path (`forgetMarket`, Task 5). Re-check against the build before submitting.
+Added 30 Nov 2026 (Marketplace plan Task 7b), from the built screens (Task 7a), the tables (`0031`–`0035`, numbered `0028`–`0032` before the merge) and the delete path (`forgetMarket`, Task 5). Re-check against the build before submitting.
 
 **The short answer.** The Marketplace adds **user content: listings, listing photos, public questions and answers**, and **requests to buy**. All of it is **linked to the account**, **not used for tracking**, used for **app functionality** only, and nothing is sold. **No payment goes through the app.** One thing is new in kind: **a person's email address is given to one other person**, the buyer or seller they agreed a sale with, and only after both have acted (the buyer sends a request after reading "If the seller accepts, they'll get your email address, and you'll get theirs", and the seller accepts). On a club's listing the buyer's email goes to the club's owners and admins, and the buyer gets the club's contact address.
 

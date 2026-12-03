@@ -9,8 +9,11 @@ import { appNext } from "../lib/next-path.ts";
 import { signInErrorKey as errorKey } from "../lib/signin-errors.ts";
 import type { AppKey } from "@luvallplay/i18n/app";
 import { LuvallplayMark, Notice, OnLuvallplay, useLook } from "../Frame.tsx";
+import { OutsideLink } from "../components/OutsideLink.tsx";
 import { Turnstile } from "../components/Turnstile.tsx";
+import { legalUrls } from "../lib/legal.ts";
 import { platform, plugin } from "../lib/native/platform.ts";
+import { hideNav } from "../lib/native/nav.ts";
 import type { ResponseOf } from "@luvallplay/api/contract";
 
 // Sign in with Apple: the store app on iPhone and iPad only (its shell has the
@@ -137,6 +140,7 @@ export function SignInForm({ club, next }: { club?: string; next?: string }) {
         <button className="button button-primary" type="submit" disabled={busy || !email.trim() || needsCheck}>
           {busy ? t("signin_sending") : t("signin_send")}
         </button>
+        <TermsLine />
       </form>
     );
   }
@@ -164,10 +168,29 @@ export function SignInForm({ club, next }: { club?: string; next?: string }) {
   );
 }
 
+/** "By continuing you agree to the Terms and the Privacy policy": the two are links to luvallplay.com in the person's language. */
+function TermsLine() {
+  const t = useT();
+  const urls = legalUrls(useLang());
+  const [before, rest = ""] = t("signin_terms", { terms: "\u0000", privacy: "\u0001" }).split("\u0000");
+  const [between, after = ""] = rest.split("\u0001");
+  return (
+    <p className="muted small">
+      {before}
+      <OutsideLink href={urls.terms}>{t("signin_terms_link")}</OutsideLink>
+      {between}
+      <OutsideLink href={urls.privacy}>{t("signin_privacy_link")}</OutsideLink>
+      {after}
+    </p>
+  );
+}
+
 /** A full-page frame for signed-out screens. With `club`, it wears that club's look and name. */
-export function SignedOutPage({ club, children }: { club: ClubConfig | null; children: React.ReactNode }) {
+export function SignedOutPage({ club, lead, children }: { club: ClubConfig | null; lead?: string; children: React.ReactNode }) {
   const t = useT(club);
   useLook(club, t("signin_title"));
+  // No system bars over a signed-out page (nav.ts HIDDEN_NAV): the ones the signed-in app raised go.
+  useEffect(() => void hideNav(), []);
   return (
     <div className="signed-out">
       <header className="signed-out-head">
@@ -175,6 +198,7 @@ export function SignedOutPage({ club, children }: { club: ClubConfig | null; chi
           <>
             {club.theme.logoUrl && <img className="club-logo" src={club.theme.logoUrl} alt="" width={72} height={72} />}
             <h1>{club.club.name}</h1>
+            {lead && <p className="tagline">{lead}</p>}
           </>
         ) : (
           <>

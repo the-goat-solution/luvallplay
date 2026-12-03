@@ -69,7 +69,9 @@ export const arenaMeSchema = z.object({
   incomingRequest: playerChipSchema.nullable(),
   outgoingRequest: playerChipSchema.nullable(),
   /** Achievement key → when it was earned. */
-  achievements: z.record(z.string()),
+  achievements: z.record(z.string(), z.string()),
+  /** Achievement key → how far on, for the counted-up ones (3 of 10 pairs). Older servers send none. */
+  progress: z.record(z.string(), z.object({ have: z.number().int(), need: z.number().int() })).optional(),
   after: z.array(afterGameSchema),
 });
 export const arenaStateSchema = z.object({
@@ -87,6 +89,8 @@ export const arenaStateSchema = z.object({
   open: z.array(challengeViewSchema),
   mine: z.array(challengeViewSchema),
   feed: z.array(feedItemSchema),
+  /** Your own games and rank-ups, newest first: the "Mine" filter of the feed. */
+  myFeed: z.array(feedItemSchema),
 });
 export const challengeId = z.number().int().positive().max(2147483647);
 /** One Arena action, as the website's POST /api/arena. */

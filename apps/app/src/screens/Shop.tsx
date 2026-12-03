@@ -9,6 +9,8 @@ import { Link, Navigate, useLocation, useSearch } from "@tanstack/react-router";
 import { ClubScopeProvider, useClubConfigs, useClubs, useCurrentClub, useT } from "../hooks.tsx";
 import { Icon } from "../components/Icon.tsx";
 import { ShopSection } from "./shop/ShopSection.tsx";
+import { Bones } from "../components/Skeleton.tsx";
+import { useSkeleton } from "../lib/skeleton-timing.ts";
 
 /** Brings the product asked for into view once its card exists (the shop arrives after the page). */
 function useScrollToHash(hash: string) {
@@ -36,17 +38,15 @@ export default function ShopScreen() {
   const t = useT(several ? null : config);
   useScrollToHash(hash);
   const known = clubs !== null && configs.every(Boolean);
+  const phase = useSkeleton(!known);
   const withShop = (clubs ?? []).filter((c, i) => configs[i]?.modules.includes("shop") && (!several || !search.club || c.slug === search.club));
   if (known && withShop.length === 0) return <Navigate to="/home" replace />;
   return (
     <div className="screen" data-screen="shop" data-state={known ? "ready" : "loading"}>
-      <Link to="/home" className="back"><Icon name="chevronLeft" size={20} />{t("nav_home")}</Link>
-      <div className="stack-tight">
-        <h1>{t("shop_title")}</h1>
-        <p className="muted small">{t("shop_sub")}</p>
-      </div>
-      {!known ? (
-        <div className="skeleton skeleton-tall" aria-busy="true" />
+      <h1 className="page-title">{t("shop_title")}</h1>
+      <p className="muted small">{t("shop_sub")}</p>
+      {!known || phase === 1 ? (
+        <Bones page="shop" />
       ) : several ? (
         withShop.map((c) => (
           <ClubScopeProvider key={c.slug} club={c}>

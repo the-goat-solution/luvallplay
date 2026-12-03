@@ -21,6 +21,7 @@ import { moderationSeal } from "../lib/moderation/seal.ts";
 import { act, clubQueue, platformQueue } from "../lib/moderation/queue.ts";
 import { joinMarket } from "../lib/marketplace/members.ts";
 import {
+  clubHasContact,
   createClubListing,
   createListing,
   markClubListingSold,
@@ -290,10 +291,18 @@ describe("a club's listings in Admin and listings in the review queue", { skip: 
       });
 
       test("a club's listing needs the club's contact address, and the cap of 20 is the club's", async () => {
-        await admin.query(`UPDATE tenants SET terms = terms - 'contact_email' WHERE id = 1`);
-        assert.deepEqual(await createClubListing(db, OLIVIA, 1, await item(OLIVIA), opt), { ok: false, code: "no_contact" });
-        await admin.query(`UPDATE tenants SET terms = terms || '{"contact_email": "not an address"}'::jsonb WHERE id = 1`);
-        assert.deepEqual(await createClubListing(db, OLIVIA, 1, await item(OLIVIA), opt), { ok: false, code: "no_contact" });
+        // A club other than the built-in one (which falls back to its built-in address: lib/marketplace/club-contact.ts).
+        await admin.query(`UPDATE tenants SET slug = 'wolves-elsewhere', terms = terms - 'contact_email' WHERE id = 1`);
+        try {
+          assert.equal(await clubHasContact(db, 1), false);
+          assert.deepEqual(await createClubListing(db, OLIVIA, 1, await item(OLIVIA), opt), { ok: false, code: "no_contact" });
+          await admin.query(`UPDATE tenants SET terms = terms || '{"contact_email": "not an address"}'::jsonb WHERE id = 1`);
+          assert.deepEqual(await createClubListing(db, OLIVIA, 1, await item(OLIVIA), opt), { ok: false, code: "no_contact" });
+        } finally {
+          await admin.query(`UPDATE tenants SET slug = 'three-wolves' WHERE id = 1`);
+        }
+        // The built-in club with no address of its own (or one that isn't an address): its built-in one counts.
+        assert.equal(await clubHasContact(db, 1), true);
         await admin.query(`UPDATE tenants SET terms = terms || '{"contact_email": "hello@wolves.test"}'::jsonb WHERE id = 1`);
         await suspend(db, { playerId: OLIVIA, scope: "all", until: null, reasonCode: "scam", actorId: null }, KEYS);
         assert.deepEqual(await createClubListing(db, OLIVIA, 1, await item(OLIVIA), opt), FORBIDDEN, "a suspended admin");

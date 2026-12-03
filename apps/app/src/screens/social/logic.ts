@@ -12,6 +12,31 @@ export type Comment = ResponseOf<"social.comments">["comments"][number];
 export type Person = ResponseOf<"social.profile">["profile"];
 /** The feed as an infinite query holds it. */
 export type FeedPages = { pages: FeedPage[]; pageParams: unknown[] };
+/** Community's filter: every post the person may see ("all"), or only their own clubs' ("club"). */
+export type FeedScope = "all" | "club";
+/** Who a post is for: its club's members ("club", the default) or everyone on Luvallplay with Community. */
+export type PostVisibility = "club" | "everyone";
+
+/** The filter as this device kept it: anything but "club" is "all" (the default). */
+export function parseScope(value: string | null | undefined): FeedScope {
+  return value === "club" ? "club" : "all";
+}
+
+/** What the feed asks for: "all" is the default and isn't sent; with clubs named (the Home card), the clubs decide. */
+export function feedQuery(scope: FeedScope, club: string | undefined): { club?: string; scope?: "club" } {
+  if (club) return { club };
+  return scope === "club" ? { scope } : {};
+}
+
+/** The post's visibility as sent to the server: "club" is the default, so it is left out (older servers know no other). */
+export function postVisibilityField(visibility: PostVisibility): { visibility?: "everyone" } {
+  return visibility === "everyone" ? { visibility } : {};
+}
+
+/** A post the author shared with everyone (older servers say nothing: their posts are the club's). */
+export function isForEveryone(post: Pick<Post, "visibility">): boolean {
+  return post.visibility === "everyone";
+}
 export type SocialT = (key: SocialKey, vars?: Record<string, string | number>) => string;
 
 /**
@@ -43,6 +68,12 @@ export function defaultDisplayName(first: string, last: string): string {
   const l = [...last.trim()][0];
   const name = f && l ? `${f} ${l.toLocaleUpperCase()}.` : f;
   return [...name].slice(0, 40).join("");
+}
+
+/** What is wrong with a display name as the server checks its length (characters, not UTF-16 units), or null. */
+export function nameProblem(name: string, limit: number): "err_name_required" | "err_name_too_long" | null {
+  const n = name.trim();
+  return !n ? "err_name_required" : textLength(n) > limit ? "err_name_too_long" : null;
 }
 
 /** A score as the club writes it: en dashes between the points ("21–17, 19–21"). */

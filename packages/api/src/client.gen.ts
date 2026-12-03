@@ -20,6 +20,10 @@ export type Api = {
     export: (options?: Options) => Promise<ResponseOf<"account.export">>;
     /** POST /account/language (signed in) */
     language: (body: BodyOf<"account.language">, options?: Options) => Promise<ResponseOf<"account.language">>;
+    /** GET /account/notify-channels (signed in) */
+    notifyChannels: (options?: Options) => Promise<ResponseOf<"account.notifyChannels">>;
+    /** POST /account/phone (signed in) */
+    phone: (body: BodyOf<"account.phone">, options?: Options) => Promise<ResponseOf<"account.phone">>;
     /** POST /account/photo (signed in) */
     photo: (body: BodyOf<"account.photo">, options?: Options) => Promise<ResponseOf<"account.photo">>;
     /** POST /account/privacy (signed in) */
@@ -36,6 +40,8 @@ export type Api = {
     pushRemoveDevice: (body: BodyOf<"account.pushRemoveDevice">, options?: Options) => Promise<ResponseOf<"account.pushRemoveDevice">>;
     /** DELETE /account/photo (signed in) */
     removePhoto: (options?: Options) => Promise<ResponseOf<"account.removePhoto">>;
+    /** POST /account/notify-channels (signed in) */
+    setNotifyChannels: (body: BodyOf<"account.setNotifyChannels">, options?: Options) => Promise<ResponseOf<"account.setNotifyChannels">>;
   };
   arena: {
     /** POST /clubs/{club}/arena (signed in) */
@@ -228,6 +234,28 @@ export type Api = {
   player: {
     /** GET /clubs/{club}/me/stats (signed in) */
     stats: (params: ParamsOf<"player.stats">, options?: Options) => Promise<ResponseOf<"player.stats">>;
+  };
+  polls: {
+    /** POST /clubs/{club}/polls/{id}/close (signed in) */
+    close: (params: ParamsOf<"polls.close">, body: BodyOf<"polls.close">, options?: Options) => Promise<ResponseOf<"polls.close">>;
+    /** POST /clubs/{club}/polls (signed in) */
+    create: (params: ParamsOf<"polls.create">, body: BodyOf<"polls.create">, options?: Options) => Promise<ResponseOf<"polls.create">>;
+    /** GET /clubs/{club}/polls/{id} (signed in) */
+    get: (params: ParamsOf<"polls.get">, options?: Options) => Promise<ResponseOf<"polls.get">>;
+    /** GET /clubs/{club}/polls (signed in) */
+    list: (params: ParamsOf<"polls.list">, options?: Options) => Promise<ResponseOf<"polls.list">>;
+    /** PUT /clubs/{club}/polls/{id}/vote (signed in) */
+    vote: (params: ParamsOf<"polls.vote">, body: BodyOf<"polls.vote">, options?: Options) => Promise<ResponseOf<"polls.vote">>;
+  };
+  safety: {
+    /** PUT /clubs/{club}/blocks/{id} (signed in) */
+    block: (params: ParamsOf<"safety.block">, options?: Options) => Promise<ResponseOf<"safety.block">>;
+    /** GET /clubs/{club}/blocks (signed in) */
+    blocks: (params: ParamsOf<"safety.blocks">, options?: Options) => Promise<ResponseOf<"safety.blocks">>;
+    /** POST /clubs/{club}/reports (signed in) */
+    report: (params: ParamsOf<"safety.report">, body: BodyOf<"safety.report">, options?: Options) => Promise<ResponseOf<"safety.report">>;
+    /** DELETE /clubs/{club}/blocks/{id} (signed in) */
+    unblock: (params: ParamsOf<"safety.unblock">, options?: Options) => Promise<ResponseOf<"safety.unblock">>;
   };
   shop: {
     /** POST /clubs/{club}/shop/orders/{id}/cancel (signed in) */

@@ -28,6 +28,7 @@ import {
   recordFeedback,
   resumeMembership,
   scheduleChangeAtRenewal,
+  payOverdueUrl,
   startOneTimeRenewal,
 } from "./membership-self-service";
 import { createCasualPayment, joinMembership as join } from "./payments/membership";
@@ -98,6 +99,9 @@ export async function membershipAction(player: Player, body: BodyOf<"membership.
         break;
       case "renew":
         result = await startOneTimeRenewal(player, m, body.plan);
+        break;
+      case "pay_overdue":
+        result = { url: await payOverdueUrl(player, m) };
         break;
       case "autorenew_confirm":
         result = await confirmAutoRenewFromOneTime(player, m, body.plan, body.setupIntentId);

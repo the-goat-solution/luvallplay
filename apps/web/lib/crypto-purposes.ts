@@ -68,6 +68,12 @@ export type Purpose = {
   /** The module the column belongs to, when it has one. */
   module?: string;
   /**
+   * The table comes with a migration that may not have run on this database
+   * yet. Without it, a run says so and finds nothing to do, instead of
+   * failing on a table that isn't there.
+   */
+  tableMayBeMissing?: boolean;
+  /**
    * Columns computed from the same plain text and kept in step with the
    * sealed one (a phone number's index). `read` names what else is read;
    * `ready` throws when they can't be computed here; `problem` says why a row
@@ -217,6 +223,22 @@ export const PURPOSES: readonly Purpose[] = [
     keyColumns: ["report_id"],
     key: byColumns(["report_id"]),
     binding: (row) => evidenceBinding(int(row.report_id)),
+  },
+  {
+    // The refresh token of a person's Sign in with Apple link: lib/apple-signin/seal.ts,
+    // bound to ["apple", playerId, Apple's id for them]. A person has one Apple
+    // link, so player_id names the row (with the provider and Apple's id, the
+    // columns the app itself writes it by). The table comes with migration
+    // player_identities (#273), which may not have run on every database yet.
+    purpose: "player_identities.refresh_token_sealed",
+    env: "APPLE_TOKEN_KEKS",
+    table: "player_identities",
+    column: "refresh_token_sealed",
+    keyColumns: ["player_id"],
+    key: (row) => ({ where: "player_id = $1 AND provider = 'apple' AND subject = $2", params: [int(row.player_id), String(row.subject)] }),
+    binding: (row) => ["apple", int(row.player_id), String(row.subject)],
+    bindingColumns: ["subject"],
+    tableMayBeMissing: true,
   },
 ];
 
@@ -422,6 +444,14 @@ export async function reseal(db: ResealDb, opts: ResealOptions): Promise<ResealR
   // the first key of the list the servers run with; a list in the wrong order
   // here would bring everything back to the old key.
   log(`current key: ${job.current ?? NO_KEY}`);
+
+  if (entry?.tableMayBeMissing) {
+    const { rows } = await db.query(`SELECT to_regclass($1) IS NOT NULL AS ok`, [`public.${entry.table}`]);
+    if (rows[0]?.ok !== true) {
+      log(`${purpose}: the table ${entry.table} doesn't exist in this database yet (its migration hasn't run), so there is nothing to count or re-seal.`);
+      return { purpose, current: job.current, byKey: {}, todo: 0, done: 0, skipped: 0, problems: 0 };
+    }
+  }
 
   const nameOf = (row: Row) => `${job.table} ${job.keyColumns.map((k) => `${k}=${int(row[k])}`).join(" ")}`;
   const canaries = apply ? job.canaries() : [];

@@ -1,0 +1,1775 @@
+{
+  "about": "Every personal data field the Luvallplay apps, server, admin and website collect, traced to the code that stores it. The source of truth for the iOS privacy manifest (apps/native/ios/App/App/PrivacyInfo.xcprivacy, checked by apps/native/tests/privacy-manifest.test.ts), the App Store and Play answers (docs/store/app-privacy-apple.md, docs/store/data-safety.md) and the privacy policy (apps/site/content/legal/privacy.*.md, checked by apps/site/tests/legal.test.ts). Change the code, then this file, then those.",
+  "checkedAt": "2026-12-01",
+  "checkedAgainst": "feb89f7 (the store-launch plan on top of main #294)",
+  "keys": {
+    "storage": "plain: readable text in the database. sealed: encrypted by the application (AES-256-GCM envelope, apps/web/lib/crypto-purposes.ts lists the columns). hashed: a one-way hash only. keyed-index: a keyed fingerprint that can match a value but not reveal it. on-device: stays on the phone. not-stored: passes through to a processor and is not kept by us.",
+    "collectedIn": "app: the players' app (apps/app) and the store shell (apps/native). web: the club website and profile pages (apps/web). admin: club and platform admin (apps/web/app/admin). site: luvallplay.com (apps/site).",
+    "inStoreBuild": "true when the 1.0 store build collects it (Social on for the pilot club; Juniors, Marketplace, Vision passes, Find a club and Connected apps hidden).",
+    "apple": "App Store privacy manifest data types this field falls under (empty: none, or not collected by the store build).",
+    "onAccountDeletion": "What the in-app and web account deletion does to it TODAY (apps/web/lib/app-account.ts deleteAccount, apps/web/app/api/profile/delete/route.ts, apps/web/lib/player-db.ts deletePlayerAccount, apps/web/lib/social/data-rights.ts forgetSocial, apps/web/lib/account-data.ts forgetAccountData, apps/web/lib/arena-db.ts endPlayerArena). deletePlayerAccount scrubs the players row; forgetSocial removes Social; forgetAccountData removes or unlinks the account's other rows, in every club. Any table not named in accountDeletion below keeps what it holds unless a row says otherwise.",
+    "playPurposes": "Play Data safety purposes for the row, where they go beyond App functionality.",
+    "ownPurposes": "On a processor: what it also uses the data for in its own right, under its own terms. The policy names these."
+  },
+  "processors": [
+    {
+      "id": "vercel",
+      "name": "Vercel",
+      "role": "Hosting of the apps' server, admin and website; request logs; the photo and file store (Vercel Blob); cookieless page-view counts on luvallplay.com (Vercel Web Analytics); scheduled jobs.",
+      "data": "Everything the apps send, in transit; IP address and browser in request logs; photos, profile pictures and receipts in Blob.",
+      "processedIn": "Outside New Zealand",
+      "sources": [
+        "packages/core/src/regional-services.ts",
+        "apps/web/lib/storage.ts",
+        "apps/site/app/[lang]/layout.tsx"
+      ]
+    },
+    {
+      "id": "neon",
+      "name": "Neon",
+      "role": "The database.",
+      "data": "Everything in the database.",
+      "processedIn": "Sydney, Australia",
+      "sources": [
+        "packages/core/src/regional-services.ts",
+        "apps/web/lib/database.ts"
+      ]
+    },
+    {
+      "id": "stripe",
+      "name": "Stripe",
+      "role": "Card payments for memberships, session fees, shop orders and donations. Card details are typed into Stripe's own form and never reach our servers.",
+      "data": "Name, email address, card and payment details, what was bought.",
+      "processedIn": "Outside New Zealand",
+      "sources": [
+        "packages/core/src/regional-services.ts",
+        "apps/web/lib/stripe.ts"
+      ],
+      "ownPurposes": "Independent controller for fraud prevention and financial compliance, under Stripe's privacy policy."
+    },
+    {
+      "id": "firebase",
+      "name": "Firebase Cloud Messaging",
+      "role": "Delivering push notifications to the store apps (Google).",
+      "data": "The device's push address; the club's name and a short line of the notification.",
+      "processedIn": "Outside New Zealand",
+      "sources": [
+        "packages/core/src/regional-services.ts",
+        "apps/web/lib/app-push.ts"
+      ]
+    },
+    {
+      "id": "google-identity",
+      "name": "Google Identity Platform",
+      "role": "Sending sign-in and phone-confirmation codes by text message, with Google reCAPTCHA (Google).",
+      "data": "Phone number; IP address and browser signals for reCAPTCHA.",
+      "processedIn": "Outside New Zealand",
+      "sources": [
+        "packages/core/src/regional-services.ts",
+        "apps/web/lib/sms.ts"
+      ],
+      "ownPurposes": "reCAPTCHA uses the signals it collects for Google's own abuse and bot detection."
+    },
+    {
+      "id": "google-vision",
+      "name": "Google Cloud Vision",
+      "role": "The automated image check (SafeSearch) on gallery and Social post photos, only when GOOGLE_VISION_ENABLED=1. Profile pictures are never checked (apps/web/lib/app-account.ts savePhoto).",
+      "data": "Gallery and post photos, when the check is on.",
+      "processedIn": "Outside New Zealand",
+      "sources": [
+        "packages/core/src/regional-services.ts",
+        "apps/web/lib/photo-moderation.ts"
+      ]
+    },
+    {
+      "id": "google-cloud-storage",
+      "name": "Google Cloud Storage",
+      "role": "Serving the public pose-model file that Vision downloads to run on the phone. No video or personal data is sent; Google sees the download request.",
+      "data": "IP address of the download request.",
+      "processedIn": "Outside New Zealand",
+      "sources": [
+        "packages/core/src/regional-services.ts"
+      ]
+    },
+    {
+      "id": "resend",
+      "name": "Resend",
+      "role": "Sending email: sign-in codes, receipts, reminders, inbox and moderation alerts, form confirmations.",
+      "data": "Email address, name, the email's content.",
+      "processedIn": "Outside New Zealand",
+      "sources": [
+        "packages/core/src/regional-services.ts",
+        "apps/web/lib/email.ts",
+        "apps/site/lib/email.ts"
+      ]
+    },
+    {
+      "id": "sanity",
+      "name": "Sanity",
+      "role": "Website content (pages, help articles). Holds no data about app users or visitors.",
+      "data": "None about users.",
+      "processedIn": "Outside New Zealand",
+      "sources": [
+        "packages/core/src/regional-services.ts",
+        "apps/web/lib/sanity.ts"
+      ]
+    },
+    {
+      "id": "cloudflare-turnstile",
+      "name": "Cloudflare Turnstile",
+      "role": "Telling people from bots on sign-in and website forms, when switched on.",
+      "data": "IP address and browser signals.",
+      "processedIn": "Outside New Zealand",
+      "sources": [
+        "packages/core/src/regional-services.ts",
+        "apps/site/lib/forms.ts"
+      ],
+      "ownPurposes": "Uses the signals it collects for its own bot detection."
+    },
+    {
+      "id": "apple",
+      "name": "Apple",
+      "role": "Sign in with Apple on iPhone: checking Apple's sign-in token, and revoking the link when the account is deleted.",
+      "data": "Apple's id for the person; the email (or Hide My Email relay address) and name Apple shares; a refresh token.",
+      "processedIn": "Outside New Zealand",
+      "sources": [
+        "packages/core/src/regional-services.ts",
+        "apps/web/lib/apple-signin/apple-api.ts"
+      ],
+      "ownPurposes": "Handles Sign in with Apple under Apple's own terms and privacy policy."
+    },
+    {
+      "id": "akahu",
+      "name": "Akahu",
+      "role": "A New Zealand bank feed, so a club can match bank transfers (membership and session payments) to its records.",
+      "data": "Names and references on bank transfers to the club's account.",
+      "processedIn": "New Zealand",
+      "sources": [
+        "packages/core/src/regional-services.ts",
+        "apps/web/lib/bank-akahu.ts"
+      ]
+    },
+    {
+      "id": "sentry",
+      "name": "Sentry",
+      "role": "Crash and error reports from the apps and server (added in the 1.0 release, store plan W4). Email, phone, tokens, the Authorization header, cookies and ids in page paths are removed before sending. Crash reports are not linked to the person: the app sends no user details, and identifiers added by the crash library are removed before storage. Required Sentry project settings (owner, in Sentry: Project Settings > Security & Privacy): turn on \"Prevent Storing of IP Addresses\" and add advanced data scrubbing rules that delete `user.id`, `user.ip_address`, `contexts.device.id`, `contexts.app.device_app_hash` and `contexts.device.name` on every event (who strips what: JavaScript errors, on every phone and the web, are cleaned by the app's own scrubber, which drops `user`, `contexts.device.id`, `contexts.app.device_app_hash` and the device's name before sending; native crashes, ANRs and watchdog reports are cleaned by the repository's patch of the Sentry plugin (iOS: `user` and `device_app_hash`; Android: `user`, `device_app_hash` and `contexts.device.id`); anything that still gets through is for these Sentry project rules, which are the backstop).",
+      "data": "Error details, device model and system version, app version; not linked to the account.",
+      "processedIn": "United States (the region chosen when the Sentry account is created; store plan W4 Task 4.0)",
+      "status": "planned",
+      "sources": [
+        "docs/superpowers/plans/2026-12-01-store-launch.md"
+      ]
+    }
+  ],
+  "notProcessors": [
+    {
+      "name": "Google Calendar",
+      "why": "Reads the club's public play-day calendar. No personal data is sent.",
+      "sources": [
+        "packages/core/src/regional-services.ts",
+        "apps/web/lib/google-calendar.ts"
+      ]
+    }
+  ],
+  "fields": [
+    {
+      "id": "account.email",
+      "data": "Email address",
+      "stored": "players.email; auth_codes.email (each sign-in code request); also the contact email on attendance, player_absences, casual_play_profiles and payment records",
+      "storage": "plain",
+      "sources": [
+        "packages/db/schema.ts",
+        "apps/web/lib/player-auth.ts",
+        "apps/web/lib/player-db.ts",
+        "apps/web/lib/account-data.ts"
+      ],
+      "collectedIn": [
+        "app",
+        "web",
+        "admin"
+      ],
+      "inStoreBuild": true,
+      "required": "required",
+      "purpose": "The account, sign-in codes by email, receipts, reminders and club messages.",
+      "apple": [
+        "NSPrivacyCollectedDataTypeEmailAddress"
+      ],
+      "play": [
+        "Personal info: Email address"
+      ],
+      "linked": true,
+      "processors": [
+        "vercel",
+        "neon",
+        "resend"
+      ],
+      "retention": "Until the account is deleted. Sign-in code rows (email, hashed code, hashed IP) are not cleaned up yet; a daily clean-up is planned (store plan W11.3).",
+      "onAccountDeletion": "players.email replaced by deleted-<id>@deleted.invalid; auth_codes for the address deleted (any letter case); in every club on Luvallplay, casual_play_profiles and past-dated player_absences deleted (the account's, and rows filed under the address that no other account is linked to). The address stays in future-dated player_absences until their day has passed (the kept membership's roster matches them by it), in attendance.email and in the payment records (club.membership, club.bookings, club.shop, web.forms)",
+      "playPurposes": [
+        "App functionality",
+        "Account management",
+        "Fraud prevention, security, and compliance"
+      ]
+    },
+    {
+      "id": "account.name",
+      "data": "First and last name; a display name",
+      "stored": "players.first_name, players.last_name, players.display_name",
+      "storage": "plain",
+      "sources": [
+        "packages/db/schema.ts",
+        "apps/web/lib/player-db.ts"
+      ],
+      "collectedIn": [
+        "app",
+        "web",
+        "admin"
+      ],
+      "inStoreBuild": true,
+      "required": "required",
+      "purpose": "Shown to the club's admins and, unless the person opts out, on the club leaderboard.",
+      "apple": [
+        "NSPrivacyCollectedDataTypeName"
+      ],
+      "play": [
+        "Personal info: Name"
+      ],
+      "linked": true,
+      "processors": [
+        "vercel",
+        "neon"
+      ],
+      "retention": "Until the account is deleted.",
+      "onAccountDeletion": "erased"
+    },
+    {
+      "id": "account.minigame-name",
+      "data": "Mini-game name: the name a club admin links to the account for round-robin games",
+      "stored": "players.minigame_name; rr_results.mg_name",
+      "storage": "plain",
+      "sources": [
+        "packages/db/schema.ts",
+        "apps/web/lib/stats-db.ts",
+        "apps/web/lib/mini-game-setup.ts",
+        "apps/web/lib/account-data.ts"
+      ],
+      "collectedIn": [
+        "admin"
+      ],
+      "inStoreBuild": false,
+      "required": "optional",
+      "purpose": "Matching round-robin results to the player.",
+      "apple": [],
+      "play": [],
+      "linked": true,
+      "processors": [
+        "neon"
+      ],
+      "retention": "No end date in the code. [[OWNER]] decides.",
+      "onAccountDeletion": "players.minigame_name cleared; rr_results keep the name (other players' results)"
+    },
+    {
+      "id": "account.phone",
+      "data": "Phone number, and when it was confirmed",
+      "stored": "players.phone and players.phone_e164 (plain), players.phone_sealed (sealed copy, CONTACT_KEKS), players.phone_index (keyed index), players.phone_verified_at",
+      "storage": "plain",
+      "sources": [
+        "packages/db/schema.ts",
+        "apps/web/lib/pii/contact.ts",
+        "apps/web/lib/crypto-purposes.ts",
+        "apps/web/lib/player-db.ts",
+        "apps/web/app/api/v1/app/account/phone/route.ts"
+      ],
+      "collectedIn": [
+        "app",
+        "web",
+        "admin"
+      ],
+      "inStoreBuild": true,
+      "required": "optional",
+      "purpose": "Sign-in by text message, and club contact.",
+      "apple": [
+        "NSPrivacyCollectedDataTypePhoneNumber"
+      ],
+      "play": [
+        "Personal info: Phone number"
+      ],
+      "linked": true,
+      "processors": [
+        "vercel",
+        "neon",
+        "google-identity"
+      ],
+      "retention": "Until the person removes it or deletes the account.",
+      "onAccountDeletion": "erased: plain, sealed and index columns all cleared",
+      "notes": "Stored both plain and sealed while the plain columns are phased out (the trigger players_phone_sealed_follows_plain keeps them in step).",
+      "playPurposes": [
+        "App functionality",
+        "Account management",
+        "Fraud prevention, security, and compliance"
+      ]
+    },
+    {
+      "id": "account.sms-sends",
+      "data": "A record that a text was sent: hashed phone number and hashed IP address",
+      "stored": "sms_sends.phone_hash, sms_sends.ip_hash",
+      "storage": "hashed",
+      "sources": [
+        "packages/db/schema.ts",
+        "apps/web/lib/sms.ts"
+      ],
+      "collectedIn": [
+        "app",
+        "web"
+      ],
+      "inStoreBuild": true,
+      "required": "optional",
+      "purpose": "Limits on how many texts one number or one address can ask for.",
+      "apple": [],
+      "play": [],
+      "linked": false,
+      "processors": [
+        "neon"
+      ],
+      "retention": "Not cleaned up yet; planned with the daily clean-up (store plan W11.3).",
+      "onAccountDeletion": "kept: hashes only, used for the texting limits"
+    },
+    {
+      "id": "account.ids",
+      "data": "Account id; the random public id of the social profile",
+      "stored": "players.id; social_profiles.public_id",
+      "storage": "plain",
+      "sources": [
+        "packages/db/schema.ts",
+        "apps/web/lib/social/public-id.ts"
+      ],
+      "collectedIn": [
+        "app",
+        "web"
+      ],
+      "inStoreBuild": true,
+      "required": "required",
+      "purpose": "Running the account; the public id is what other players see in Social.",
+      "apple": [
+        "NSPrivacyCollectedDataTypeUserID"
+      ],
+      "play": [
+        "Personal info: User IDs"
+      ],
+      "linked": true,
+      "processors": [
+        "vercel",
+        "neon"
+      ],
+      "retention": "Until the account is deleted.",
+      "onAccountDeletion": "the account id stays on a scrubbed row (deleted_at set); the public id is deleted with the social profile",
+      "playPurposes": [
+        "App functionality",
+        "Account management",
+        "Fraud prevention, security, and compliance"
+      ]
+    },
+    {
+      "id": "account.preferences",
+      "data": "Language, leaderboard visibility, notification kinds, welcome and install hints seen",
+      "stored": "players.lang, players.leaderboard_visible, club_members.leaderboard_visible, push_prefs, notify_channels, players.welcome_card_dismissed_at, players.install_hint_shown_at, players.installed_at",
+      "storage": "plain",
+      "sources": [
+        "packages/db/schema.ts",
+        "apps/web/lib/player-db.ts",
+        "apps/web/lib/push/devices.ts",
+        "apps/web/lib/account-data.ts"
+      ],
+      "collectedIn": [
+        "app",
+        "web"
+      ],
+      "inStoreBuild": true,
+      "required": "optional",
+      "purpose": "Remembering the person's choices.",
+      "apple": [],
+      "play": [],
+      "linked": true,
+      "processors": [
+        "neon"
+      ],
+      "retention": "Until changed or the account is deleted.",
+      "onAccountDeletion": "players.lang kept on the scrubbed row; leaderboard_visible set false; push_prefs and notify_channels rows deleted once the account row is scrubbed (the final pass: a missing notify_channels row means email on, so a deletion that failed earlier must not have removed it)"
+    },
+    {
+      "id": "account.app-events",
+      "data": "App events: welcome card dismissed, sign-in handed over from the website, Sign in with Apple used or unlinked, install hints, and which of the club's two \"moving to the app\" emails a member was sent, or failed to reach them (the cutover)",
+      "stored": "player_events (player_id, event, detail)",
+      "storage": "plain",
+      "sources": [
+        "packages/db/schema.ts",
+        "apps/web/lib/player-db.ts",
+        "apps/web/app/api/profile/event/route.ts",
+        "apps/web/app/api/v1/app/auth/apple/route.ts",
+        "apps/web/lib/account-data.ts",
+        "apps/web/lib/cutover-run.ts",
+        "apps/web/lib/player-export.ts"
+      ],
+      "collectedIn": [
+        "app",
+        "web"
+      ],
+      "inStoreBuild": true,
+      "required": "required",
+      "purpose": "Not showing a hint twice; support when a sign-in goes wrong.",
+      "apple": [
+        "NSPrivacyCollectedDataTypeProductInteraction"
+      ],
+      "play": [
+        "App activity: App interactions"
+      ],
+      "linked": true,
+      "processors": [
+        "neon"
+      ],
+      "retention": "No end date in the code today. [[OWNER]] decides a period (proposed with store plan W11.3).",
+      "onAccountDeletion": "deleted"
+    },
+    {
+      "id": "account.where-used",
+      "data": "Where a member used their account, once a day: the website's members' pages, or the app (in a browser, on iPhone, on Android). The account, the day and the place only: no page, address or device details",
+      "stored": "player_events (player_id, event 'surface_seen', detail = the place, created_at)",
+      "storage": "plain",
+      "sources": [
+        "packages/db/schema.ts",
+        "apps/web/lib/surface-seen.ts",
+        "apps/web/lib/app-api.ts",
+        "apps/web/app/profile/layout.tsx",
+        "apps/web/lib/housekeeping.ts",
+        "apps/web/lib/account-data.ts",
+        "apps/web/lib/player-export.ts"
+      ],
+      "collectedIn": [
+        "app",
+        "web"
+      ],
+      "inStoreBuild": true,
+      "required": "required",
+      "purpose": "Knowing how many members have moved from the website's members' pages to the app, so the pages move to the app only once most members use it (the sunset plan's 60% rule); the club's own count, no analytics company.",
+      "apple": [
+        "NSPrivacyCollectedDataTypeProductInteraction"
+      ],
+      "play": [
+        "App activity: App interactions"
+      ],
+      "linked": true,
+      "processors": [
+        "neon"
+      ],
+      "retention": "90 days (the daily clean-up's \"surface_seen\" rule; it deletes once HOUSEKEEPING_APPLY=1, which the owner sets after a week of dry-run counts).",
+      "onAccountDeletion": "deleted"
+    },
+    {
+      "id": "account.sessions",
+      "data": "Signed-in sessions: a hashed token, the browser or app's user agent, last seen",
+      "stored": "player_sessions (token_hash, user_agent, last_seen_at, expires_at)",
+      "storage": "hashed",
+      "sources": [
+        "packages/db/schema.ts",
+        "apps/web/lib/player-auth.ts"
+      ],
+      "collectedIn": [
+        "app",
+        "web"
+      ],
+      "inStoreBuild": true,
+      "required": "required",
+      "purpose": "Keeping the person signed in.",
+      "apple": [],
+      "play": [],
+      "linked": true,
+      "processors": [
+        "neon"
+      ],
+      "retention": "A session ends 90 days after it was last used (PLAYER_SESSION_DAYS), or at sign-out. Expired rows are removed by the planned daily clean-up (store plan W11.3).",
+      "onAccountDeletion": "deleted"
+    },
+    {
+      "id": "account.session-token-on-device",
+      "data": "The session token and a few app choices (theme, open count)",
+      "stored": "The phone's Keychain or Keystore (secure storage); local storage for choices",
+      "storage": "on-device",
+      "sources": [
+        "apps/app/src/lib/native/secure-storage.ts",
+        "apps/app/src/lib/storage.ts",
+        "apps/app/src/lib/app-opens.ts"
+      ],
+      "collectedIn": [
+        "app"
+      ],
+      "inStoreBuild": true,
+      "required": "required",
+      "purpose": "Staying signed in on this phone.",
+      "apple": [],
+      "play": [],
+      "linked": false,
+      "processors": [],
+      "retention": "On the phone until sign-out or the app is removed. Android backups are off (allowBackup=false).",
+      "onAccountDeletion": "removed from the phone at sign-out"
+    },
+    {
+      "id": "account.ip-signals",
+      "data": "IP address (hashed) for rate limits and spam checks",
+      "stored": "rate_limits.key_hash; auth_codes.ip_hash",
+      "storage": "hashed",
+      "sources": [
+        "packages/db/schema.ts",
+        "apps/web/lib/security.ts",
+        "apps/web/lib/player-auth.ts"
+      ],
+      "collectedIn": [
+        "app",
+        "web",
+        "site"
+      ],
+      "inStoreBuild": true,
+      "required": "required",
+      "purpose": "Security: limiting repeated sign-in attempts and form sends.",
+      "apple": [],
+      "play": [],
+      "linked": false,
+      "processors": [
+        "neon",
+        "vercel",
+        "cloudflare-turnstile"
+      ],
+      "retention": "rate_limits rows are swept about a day after their window ends. Hosting logs with the IP address are kept by Vercel for a short time: [[OWNER: confirm Vercel's log retention on the Pro plan]].",
+      "onAccountDeletion": "not linked to the account"
+    },
+    {
+      "id": "account.apple-signin",
+      "data": "Sign in with Apple: Apple's id for the person, the app it was used from, a refresh token; the email and name Apple shares",
+      "stored": "player_identities (subject, client_id, refresh_token_sealed under APPLE_TOKEN_KEKS, last_used_at); the email and name go to players",
+      "storage": "sealed",
+      "sources": [
+        "apps/web/lib/apple-signin/identities.ts",
+        "apps/web/lib/apple-signin/seal.ts",
+        "apps/web/lib/app-apple.ts"
+      ],
+      "collectedIn": [
+        "app"
+      ],
+      "inStoreBuild": true,
+      "required": "optional",
+      "purpose": "Signing in with Apple on iPhone, and revoking it when the account is deleted.",
+      "apple": [
+        "NSPrivacyCollectedDataTypeUserID"
+      ],
+      "play": [],
+      "linked": true,
+      "processors": [
+        "apple",
+        "neon"
+      ],
+      "retention": "Until the account is deleted.",
+      "onAccountDeletion": "the link is revoked at Apple and the row deleted"
+    },
+    {
+      "id": "account.push-device",
+      "data": "The phone's push address and platform",
+      "stored": "push_devices (sealed under PUSH_KEKS, token_hash, platform, last_seen_at)",
+      "storage": "sealed",
+      "sources": [
+        "packages/db/schema.ts",
+        "apps/web/lib/push/devices.ts",
+        "apps/web/lib/push/seal.ts",
+        "apps/web/lib/crypto-purposes.ts"
+      ],
+      "collectedIn": [
+        "app"
+      ],
+      "inStoreBuild": true,
+      "required": "optional",
+      "purpose": "Push notifications, only if the person turns them on.",
+      "apple": [
+        "NSPrivacyCollectedDataTypeDeviceID"
+      ],
+      "play": [
+        "Device or other IDs"
+      ],
+      "linked": true,
+      "processors": [
+        "firebase",
+        "neon"
+      ],
+      "retention": "Until notifications are turned off, the address stops working, or the account is deleted.",
+      "onAccountDeletion": "deleted"
+    },
+    {
+      "id": "profile.photo",
+      "data": "Profile picture",
+      "stored": "players.avatar_url; the file in the public photo store (avatars/<id>/)",
+      "storage": "plain",
+      "sources": [
+        "packages/db/schema.ts",
+        "apps/web/lib/app-account.ts",
+        "apps/web/lib/account-data.ts",
+        "apps/web/app/api/cron/housekeeping/route.ts"
+      ],
+      "collectedIn": [
+        "app",
+        "web"
+      ],
+      "inStoreBuild": true,
+      "required": "optional",
+      "purpose": "Shown next to the person's name in the club.",
+      "apple": [
+        "NSPrivacyCollectedDataTypePhotosorVideos"
+      ],
+      "play": [
+        "Photos and videos: Photos"
+      ],
+      "linked": true,
+      "processors": [
+        "vercel",
+        "neon"
+      ],
+      "retention": "Until replaced, removed or the account is deleted.",
+      "onAccountDeletion": "link cleared and file deleted, unless a child-safety report (that reason, sealed evidence or not) is about the account's picture or profile, sealed evidence names the account or holds the URL, or another account (after a merge) still points at the URL: then the file is kept. A file the store couldn't remove is recorded (a hidden player_photos row) and retried by the daily housekeeping job, with the same checks, only once HOUSEKEEPING_APPLY=1 (counted until then)"
+    },
+    {
+      "id": "photos.gallery",
+      "data": "Photos shared to the club gallery, with a caption and the consent tick",
+      "stored": "player_photos (purpose 'gallery': urls, caption, consent_at, status, safesearch result); files in the photo store",
+      "storage": "plain",
+      "sources": [
+        "packages/db/schema.ts",
+        "apps/web/lib/photos-db.ts",
+        "apps/web/lib/photos-service.ts",
+        "apps/web/lib/photo-moderation.ts",
+        "apps/web/lib/account-data.ts"
+      ],
+      "collectedIn": [
+        "app",
+        "web"
+      ],
+      "inStoreBuild": true,
+      "required": "optional",
+      "purpose": "The club gallery; checked automatically and by an admin before it is shown.",
+      "apple": [
+        "NSPrivacyCollectedDataTypePhotosorVideos"
+      ],
+      "play": [
+        "Photos and videos: Photos"
+      ],
+      "linked": true,
+      "processors": [
+        "vercel",
+        "neon",
+        "google-vision"
+      ],
+      "retention": "Until the person deletes the photo.",
+      "onAccountDeletion": "deleted in every club on Luvallplay, files included: the rows leave every read at once, the files are removed, then the rows (a failed file deletion is retried by the daily housekeeping job in every club). A photo a child-safety report is about (that reason, or sealed evidence) is kept, row and files, its caption replaced by the report it is kept for"
+    },
+    {
+      "id": "social.profile",
+      "data": "Social profile: display name, bio, who may see it, the 18+ confirmation and the community-rules version, with times",
+      "stored": "social_profiles",
+      "storage": "plain",
+      "sources": [
+        "packages/db/schema.ts",
+        "apps/web/lib/social/profiles.ts"
+      ],
+      "collectedIn": [
+        "app"
+      ],
+      "inStoreBuild": true,
+      "required": "optional",
+      "purpose": "Taking part in Community (pilot club only in 1.0).",
+      "apple": [
+        "NSPrivacyCollectedDataTypeName",
+        "NSPrivacyCollectedDataTypeOtherUserContent",
+        "NSPrivacyCollectedDataTypeOtherDataTypes"
+      ],
+      "play": [
+        "Personal info: Name",
+        "Personal info: Other info",
+        "App activity: Other user-generated content"
+      ],
+      "linked": true,
+      "processors": [
+        "vercel",
+        "neon"
+      ],
+      "retention": "Until the person leaves or deletes the account.",
+      "onAccountDeletion": "deleted",
+      "notes": "The 18+ confirmation (adult_confirmed_at, a time, not a birth date) is declared as Other info on Play and Other Data Types on Apple."
+    },
+    {
+      "id": "social.content",
+      "data": "Posts (automatic posts for a match or a rank-up too) with who may see each one (the club, or everyone in Community), comments, kudos and follows",
+      "stored": "social_posts, social_comments, social_kudos, social_follows",
+      "storage": "plain",
+      "sources": [
+        "packages/db/schema.ts",
+        "apps/web/lib/social/posts.ts",
+        "apps/web/lib/social/auto-posts.ts",
+        "apps/web/lib/social/comments.ts",
+        "apps/web/lib/social/follows.ts"
+      ],
+      "collectedIn": [
+        "app"
+      ],
+      "inStoreBuild": true,
+      "required": "optional",
+      "purpose": "Community.",
+      "apple": [
+        "NSPrivacyCollectedDataTypeOtherUserContent"
+      ],
+      "play": [
+        "App activity: Other user-generated content",
+        "App activity: App interactions"
+      ],
+      "linked": true,
+      "processors": [
+        "vercel",
+        "neon"
+      ],
+      "retention": "Until the person deletes it or the account.",
+      "onAccountDeletion": "deleted"
+    },
+    {
+      "id": "social.post-photo",
+      "data": "Photos attached to posts",
+      "stored": "player_photos (purpose 'social'); files in the photo store",
+      "storage": "plain",
+      "sources": [
+        "packages/db/schema.ts",
+        "apps/web/lib/social/photos.ts",
+        "apps/web/lib/photo-moderation.ts"
+      ],
+      "collectedIn": [
+        "app"
+      ],
+      "inStoreBuild": true,
+      "required": "optional",
+      "purpose": "Community; checked automatically before it is shown.",
+      "apple": [
+        "NSPrivacyCollectedDataTypePhotosorVideos"
+      ],
+      "play": [
+        "Photos and videos: Photos"
+      ],
+      "linked": true,
+      "processors": [
+        "vercel",
+        "neon",
+        "google-vision"
+      ],
+      "retention": "Until the post or the account is deleted, except a photo under a child-safety report (see moderation.evidence).",
+      "onAccountDeletion": "deleted, file included, unless a child-safety report keeps it"
+    },
+    {
+      "id": "market.membership",
+      "data": "Joining the Marketplace: a display name for it, a random public id, the \"I'm 18 or older\" confirmation and the Marketplace rules version, with times",
+      "stored": "market_members",
+      "storage": "plain",
+      "sources": [
+        "packages/db/schema.ts",
+        "apps/web/lib/marketplace/members.ts"
+      ],
+      "collectedIn": [
+        "app"
+      ],
+      "inStoreBuild": false,
+      "linked": true,
+      "required": "optional",
+      "purpose": "The Marketplace (adults only): how other members see a seller or a buyer, never by real name. Hidden in the 1.0 store build (marketplace-review-notes.md, Ruling: switched off in 1.0, on with 1.1), so not declared there; set inStoreBuild to true, and widen the store sheets' rows, on the day it is switched on.",
+      "apple": [
+        "NSPrivacyCollectedDataTypeName",
+        "NSPrivacyCollectedDataTypeUserID",
+        "NSPrivacyCollectedDataTypeOtherDataTypes"
+      ],
+      "play": [
+        "Personal info: Name",
+        "Personal info: User IDs",
+        "Personal info: Other info"
+      ],
+      "processors": [
+        "vercel",
+        "neon"
+      ],
+      "retention": "Until the account is deleted.",
+      "onAccountDeletion": "deleted"
+    },
+    {
+      "id": "market.listings",
+      "data": "Listings (title, description, price, category, condition, sport, a town typed by the seller, never an address or a device location), public questions and the seller's answers",
+      "stored": "market_listings, market_questions",
+      "storage": "plain",
+      "sources": [
+        "packages/db/schema.ts",
+        "apps/web/lib/marketplace/listings.ts",
+        "apps/web/lib/marketplace/questions.ts"
+      ],
+      "collectedIn": [
+        "app"
+      ],
+      "inStoreBuild": false,
+      "linked": true,
+      "required": "optional",
+      "purpose": "The Marketplace: members of the same club sell sport gear to each other; nothing is paid in the app. Hidden in the 1.0 store build (marketplace-review-notes.md, Ruling: switched off in 1.0, on with 1.1), so not declared there; set inStoreBuild to true, and widen the store sheets' rows, on the day it is switched on.",
+      "apple": [
+        "NSPrivacyCollectedDataTypeOtherUserContent"
+      ],
+      "play": [
+        "App activity: Other user-generated content"
+      ],
+      "processors": [
+        "vercel",
+        "neon"
+      ],
+      "retention": "Until the seller removes it, or the account is deleted; a listing expires after 30 days (renewable three times) and leaves browse.",
+      "onAccountDeletion": "deleted (their listings with every question on them, and the questions they asked); a club's own listing stays with the club"
+    },
+    {
+      "id": "market.listing-photo",
+      "data": "Photos of items listed for sale",
+      "stored": "player_photos (purpose 'market'); files in the photo store",
+      "storage": "plain",
+      "sources": [
+        "packages/db/schema.ts",
+        "apps/web/lib/social/photos.ts",
+        "apps/web/lib/marketplace/data-rights.ts"
+      ],
+      "collectedIn": [
+        "app"
+      ],
+      "inStoreBuild": false,
+      "linked": true,
+      "required": "optional",
+      "purpose": "Shown with the listing once approved (the image check, or an admin in Admin -> Photos). Hidden in the 1.0 store build (marketplace-review-notes.md, Ruling: switched off in 1.0, on with 1.1), so not declared there; set inStoreBuild to true, and widen the store sheets' rows, on the day it is switched on.",
+      "apple": [
+        "NSPrivacyCollectedDataTypePhotosorVideos"
+      ],
+      "play": [
+        "Photos and videos: Photos"
+      ],
+      "processors": [
+        "vercel",
+        "neon",
+        "google-vision"
+      ],
+      "retention": "Until the listing or the account is deleted, except a photo under a child-safety report (see moderation.evidence).",
+      "onAccountDeletion": "deleted, file included, unless a child-safety report keeps it"
+    },
+    {
+      "id": "market.commitments",
+      "data": "Requests to buy (\"I want to buy\"), the seller's answer, and when the buyer agreed that their email is given to the seller if accepted; in-app notices about them (a kind and a listing id, no words)",
+      "stored": "market_commitments, market_notices",
+      "storage": "plain",
+      "sources": [
+        "packages/db/schema.ts",
+        "apps/web/lib/marketplace/commitments.ts",
+        "apps/web/lib/marketplace/notices.ts"
+      ],
+      "collectedIn": [
+        "app"
+      ],
+      "inStoreBuild": false,
+      "linked": true,
+      "required": "optional",
+      "purpose": "Agreeing a sale between two members; no payment is made or recorded. Hidden in the 1.0 store build (marketplace-review-notes.md, Ruling: switched off in 1.0, on with 1.1), so not declared there; set inStoreBuild to true, and widen the store sheets' rows, on the day it is switched on.",
+      "apple": [
+        "NSPrivacyCollectedDataTypeOtherUserContent"
+      ],
+      "play": [
+        "App activity: App interactions"
+      ],
+      "processors": [
+        "vercel",
+        "neon"
+      ],
+      "retention": "Until the account is deleted.",
+      "onAccountDeletion": "deleted"
+    },
+    {
+      "id": "market.contact",
+      "data": "The account's email address, given to the one person they agreed a sale with when that person presses Contact (the buyer agrees first; the seller accepts), and a record of each such press (ids and a time, no email)",
+      "stored": "read from players.email at that moment (not copied); the record in market_contact_reveals",
+      "storage": "plain",
+      "sources": [
+        "packages/db/schema.ts",
+        "apps/web/lib/marketplace/contact.ts"
+      ],
+      "collectedIn": [
+        "app"
+      ],
+      "inStoreBuild": false,
+      "linked": true,
+      "required": "optional",
+      "purpose": "So buyer and seller can arrange payment and pick-up by email (there is no chat). A club's own listing gives the club's contact address, never an admin's own. The record traces misuse of someone's email. Hidden in the 1.0 store build (marketplace-review-notes.md, Ruling: switched off in 1.0, on with 1.1), so not declared there; set inStoreBuild to true, and widen the store sheets' rows, on the day it is switched on.",
+      "apple": [
+        "NSPrivacyCollectedDataTypeEmailAddress"
+      ],
+      "play": [
+        "Personal info: Email address"
+      ],
+      "processors": [
+        "vercel",
+        "neon"
+      ],
+      "retention": "The record has no end date in the code: [[OWNER]] and counsel decide, as for moderation records.",
+      "onAccountDeletion": "the email goes with the account (a copy the other person already has is theirs); the record is kept with ids only",
+      "notes": "Play: a transfer the user starts and expects (the request sentence is shown first), so read as not shared; marketplace-review-notes.md and plans/store/data-safety.md say why. If counsel reads it otherwise, declare Email address shared, purpose App functionality."
+    },
+    {
+      "id": "moderation.blocks-and-bans",
+      "data": "Who the person blocked; a club switching a person off in its space",
+      "stored": "user_blocks; social_club_bans; player_blocks (hiding a player's notes, pair name and photo outside Community, per club)",
+      "storage": "plain",
+      "sources": [
+        "packages/db/schema.ts",
+        "apps/web/lib/moderation/blocks.ts",
+        "apps/web/lib/moderation/queue.ts",
+        "apps/web/lib/account-data.ts"
+      ],
+      "collectedIn": [
+        "app",
+        "admin"
+      ],
+      "inStoreBuild": true,
+      "required": "optional",
+      "purpose": "Safety in Community.",
+      "apple": [
+        "NSPrivacyCollectedDataTypeOtherUserContent"
+      ],
+      "play": [
+        "App activity: App interactions"
+      ],
+      "linked": true,
+      "processors": [
+        "neon"
+      ],
+      "retention": "Until lifted or the account is deleted.",
+      "onAccountDeletion": "deleted, both ways (player_blocks in every club)"
+    },
+    {
+      "id": "moderation.reports",
+      "data": "Reports a person files: the reason and optional details",
+      "stored": "content_reports (reason; details only sealed, details_sealed under MODERATION_KEKS)",
+      "storage": "sealed",
+      "sources": [
+        "packages/db/schema.ts",
+        "apps/web/lib/moderation/reports.ts",
+        "apps/web/lib/moderation/seal.ts",
+        "apps/web/lib/crypto-purposes.ts"
+      ],
+      "collectedIn": [
+        "app"
+      ],
+      "inStoreBuild": true,
+      "required": "optional",
+      "purpose": "Moderation: club admins within 24 hours, Luvallplay's moderators within 12 hours for serious reports.",
+      "apple": [
+        "NSPrivacyCollectedDataTypeOtherUserContent"
+      ],
+      "play": [
+        "App activity: Other user-generated content"
+      ],
+      "linked": true,
+      "processors": [
+        "neon",
+        "resend"
+      ],
+      "retention": "No end date in the code. [[OWNER]] and counsel decide (counsel brief question 16).",
+      "onAccountDeletion": "the report stays with no reporter and no details"
+    },
+    {
+      "id": "moderation.records",
+      "data": "What moderators did (ids and a short reason, never content); suspensions with keyed fingerprints of the email and phone",
+      "stored": "moderation_actions; player_suspensions (email_index, phone_index)",
+      "storage": "keyed-index",
+      "sources": [
+        "packages/db/schema.ts",
+        "apps/web/lib/moderation/actions.ts",
+        "apps/web/lib/moderation/suspensions.ts"
+      ],
+      "collectedIn": [
+        "admin"
+      ],
+      "inStoreBuild": true,
+      "required": "required",
+      "purpose": "Safety: a suspension still applies if the person deletes the account and signs up again.",
+      "apple": [],
+      "play": [],
+      "linked": true,
+      "processors": [
+        "neon"
+      ],
+      "retention": "No end date in the code; the app cannot change or delete these rows. [[OWNER]] and counsel decide (counsel brief questions 10 and 16).",
+      "onAccountDeletion": "kept"
+    },
+    {
+      "id": "moderation.evidence",
+      "data": "For a child-safety report only: a sealed copy of the reported words and the author's account id; the photo of a reported post, Gallery photo or profile picture",
+      "stored": "moderation_evidence (sealed under MODERATION_KEKS); player_photos row and files marked retained-evidence (a post's or a Gallery photo); a reported profile picture's file (kept, its URL only inside the sealed evidence)",
+      "storage": "sealed",
+      "sources": [
+        "packages/db/schema.ts",
+        "apps/web/lib/moderation/reports.ts",
+        "apps/web/lib/social/data-rights.ts",
+        "apps/web/lib/account-data.ts",
+        "docs/plans/store/child-safety-process.md"
+      ],
+      "collectedIn": [
+        "app",
+        "admin"
+      ],
+      "inStoreBuild": true,
+      "required": "required",
+      "purpose": "Reporting child exploitation to the authorities.",
+      "apple": [],
+      "play": [],
+      "linked": true,
+      "processors": [
+        "neon",
+        "vercel"
+      ],
+      "retention": "No end date in the code; removed by hand by the child-safety lead. [[OWNER]] and counsel decide (child-safety-process decision 4).",
+      "onAccountDeletion": "kept, files included"
+    },
+    {
+      "id": "club.inbox",
+      "data": "Messages between the person and their club (the inbox)",
+      "stored": "message_threads, messages",
+      "storage": "plain",
+      "sources": [
+        "packages/db/schema.ts",
+        "apps/web/lib/messages-db.ts"
+      ],
+      "collectedIn": [
+        "app",
+        "web",
+        "admin"
+      ],
+      "inStoreBuild": true,
+      "required": "optional",
+      "purpose": "Asking the club for help and getting its answers.",
+      "apple": [
+        "NSPrivacyCollectedDataTypeCustomerSupport"
+      ],
+      "play": [
+        "Messages: Other in-app messages"
+      ],
+      "linked": true,
+      "processors": [
+        "neon",
+        "resend"
+      ],
+      "retention": "No end date in the code. [[OWNER]] decides a period.",
+      "onAccountDeletion": "kept against the scrubbed account id"
+    },
+    {
+      "id": "club.membership",
+      "data": "Memberships: plan, play day, dates and status, with the name, email and phone given",
+      "stored": "memberships (email, first_name, last_name, phone, Stripe subscription and payment ids)",
+      "storage": "plain",
+      "sources": [
+        "packages/db/schema.ts",
+        "apps/web/lib/db.ts",
+        "apps/web/lib/repos/memberships.ts",
+        "apps/web/lib/membership-start.ts"
+      ],
+      "collectedIn": [
+        "app",
+        "web",
+        "admin"
+      ],
+      "inStoreBuild": true,
+      "required": "optional",
+      "purpose": "Membership, play-day reminders and renewals.",
+      "apple": [
+        "NSPrivacyCollectedDataTypePurchaseHistory"
+      ],
+      "play": [
+        "Financial info: Purchase history"
+      ],
+      "linked": true,
+      "processors": [
+        "neon",
+        "stripe",
+        "resend"
+      ],
+      "retention": "Kept as payment records. [[OWNER: retention period for payment, booking and order records; nothing deletes them today]].",
+      "onAccountDeletion": "kept, name, email and phone included (payment records)"
+    },
+    {
+      "id": "club.bookings",
+      "data": "Session bookings and fill-ins: date and status, with the name, email and phone given",
+      "stored": "bookings (first_name, last_name, email, phone, payment_intent_id); session_fill_ins (same contact fields)",
+      "storage": "plain",
+      "sources": [
+        "packages/db/schema.ts",
+        "apps/web/lib/db.ts"
+      ],
+      "collectedIn": [
+        "app",
+        "web",
+        "admin"
+      ],
+      "inStoreBuild": true,
+      "required": "optional",
+      "purpose": "Booking a session, paying the session fee, reminders.",
+      "apple": [
+        "NSPrivacyCollectedDataTypePurchaseHistory",
+        "NSPrivacyCollectedDataTypeName",
+        "NSPrivacyCollectedDataTypeEmailAddress",
+        "NSPrivacyCollectedDataTypePhoneNumber"
+      ],
+      "play": [
+        "Financial info: Purchase history"
+      ],
+      "linked": true,
+      "processors": [
+        "neon",
+        "stripe",
+        "resend"
+      ],
+      "retention": "Kept as payment records. [[OWNER: retention period for payment, booking and order records; nothing deletes them today]].",
+      "onAccountDeletion": "kept, name, email and phone included (payment records)"
+    },
+    {
+      "id": "club.shop",
+      "data": "Shop orders: items, totals, payment method and status, with the name and email",
+      "stored": "shop_orders, shop_order_items",
+      "storage": "plain",
+      "sources": [
+        "packages/db/schema.ts",
+        "apps/web/lib/shop-db.ts"
+      ],
+      "collectedIn": [
+        "app",
+        "web",
+        "admin"
+      ],
+      "inStoreBuild": true,
+      "required": "optional",
+      "purpose": "Selling club goods (real goods, paid through Stripe or in cash).",
+      "apple": [
+        "NSPrivacyCollectedDataTypePurchaseHistory"
+      ],
+      "play": [
+        "Financial info: Purchase history"
+      ],
+      "linked": true,
+      "processors": [
+        "neon",
+        "stripe",
+        "resend"
+      ],
+      "retention": "Kept as payment records. [[OWNER: retention period for payment, booking and order records; nothing deletes them today]].",
+      "onAccountDeletion": "kept, name and email included"
+    },
+    {
+      "id": "club.payment-customer",
+      "data": "Stripe customer id",
+      "stored": "players.stripe_customer_id",
+      "storage": "plain",
+      "sources": [
+        "packages/db/schema.ts",
+        "apps/web/lib/stripe.ts"
+      ],
+      "collectedIn": [
+        "app",
+        "web"
+      ],
+      "inStoreBuild": true,
+      "required": "optional",
+      "purpose": "Linking the account to its payments at Stripe. Card details are never stored by us.",
+      "apple": [
+        "NSPrivacyCollectedDataTypePurchaseHistory"
+      ],
+      "play": [
+        "Financial info: Purchase history"
+      ],
+      "linked": true,
+      "processors": [
+        "stripe",
+        "neon"
+      ],
+      "retention": "Until the account is deleted.",
+      "onAccountDeletion": "players.stripe_customer_id kept on the scrubbed row: refunds are matched to the person's payments by it; the customer at Stripe is not deleted"
+    },
+    {
+      "id": "club.card-details",
+      "data": "Card details, typed into Stripe's payment form (Stripe Elements) inside the app, and the device and interaction signals Stripe collects to prevent fraud",
+      "stored": "At Stripe only. Our server gets a payment id and status, never the card number",
+      "storage": "not-stored",
+      "sources": [
+        "apps/app/src/lib/stripe.ts",
+        "packages/core/src/regional-services.ts"
+      ],
+      "collectedIn": [
+        "app",
+        "web"
+      ],
+      "inStoreBuild": true,
+      "required": "optional",
+      "purpose": "Taking card payments; fraud prevention by Stripe.",
+      "apple": [
+        "NSPrivacyCollectedDataTypePaymentInfo"
+      ],
+      "play": [
+        "Financial info: User payment info"
+      ],
+      "playPurposes": [
+        "App functionality",
+        "Fraud prevention, security, and compliance"
+      ],
+      "linked": true,
+      "processors": [
+        "stripe"
+      ],
+      "retention": "Kept by Stripe under its own terms and legal duties.",
+      "onAccountDeletion": "not deleted at Stripe",
+      "notes": "Both stores count data that third-party code inside the app collects. Stripe's guidance: https://github.com/stripe/stripe-ios/blob/master/PRIVACY.md (Payment Info, App Functionality; device and interaction data for fraud prevention); https://support.stripe.com/questions/stripe-mobile-sdk-privacy-details (could not be fetched from this session)."
+    },
+    {
+      "id": "club.attendance",
+      "data": "Play days attended, absences given, casual-play nickname and level",
+      "stored": "attendance (email), player_absences (email), casual_play_profiles (email, nickname, tier), rr_results (mini-game name), casual_play_sessions (state: a play day's board, by first names with a last initial when two share one, and ids derived from emails, not the addresses)",
+      "storage": "plain",
+      "sources": [
+        "packages/db/schema.ts",
+        "apps/web/lib/stats-db.ts",
+        "apps/web/lib/casual-play-db.ts",
+        "apps/web/lib/account-data.ts",
+        "apps/web/lib/housekeeping.ts"
+      ],
+      "collectedIn": [
+        "app",
+        "web",
+        "admin"
+      ],
+      "inStoreBuild": true,
+      "required": "required",
+      "purpose": "Headcounts, the attendance chart, round-robin results.",
+      "apple": [
+        "NSPrivacyCollectedDataTypeGameplayContent"
+      ],
+      "play": [
+        "App activity: App interactions"
+      ],
+      "linked": true,
+      "processors": [
+        "neon"
+      ],
+      "retention": "No end date in the code. [[OWNER]] decides a period.",
+      "onAccountDeletion": "kept: attendance with the email address, rr_results with the mini-game name, casual_play_sessions (a day's board) (the club's history and other players' results); player_absences: past ones deleted, future ones kept with the email until their day has passed (the kept membership's roster), then removed by the housekeeping job; casual_play_profiles deleted; in every club on Luvallplay"
+    },
+    {
+      "id": "club.arena",
+      "data": "Arena: pairs, challenges, scores, check-ins, disputes and their notes, after-game answers, ranks",
+      "stored": "arena_pairs, arena_pair_members, arena_challenges (note, dispute_note), arena_after_game, arena_player_ranks, arena_codes (hashed)",
+      "storage": "plain",
+      "sources": [
+        "packages/db/schema.ts",
+        "apps/web/lib/arena-db.ts"
+      ],
+      "collectedIn": [
+        "app",
+        "web"
+      ],
+      "inStoreBuild": true,
+      "required": "optional",
+      "purpose": "Challenges, the ladder and the leaderboard.",
+      "apple": [
+        "NSPrivacyCollectedDataTypeGameplayContent"
+      ],
+      "play": [
+        "App activity: App interactions"
+      ],
+      "linked": true,
+      "processors": [
+        "neon"
+      ],
+      "retention": "No end date in the code: results stay part of the club's ladder history. [[OWNER]] decides.",
+      "onAccountDeletion": "active pairs ended and open or accepted challenges cancelled; history kept against the scrubbed account id"
+    },
+    {
+      "id": "vision.match-stats",
+      "data": "Match statistics saved from the Vision tracker (rallies, hits, distance, speed per player)",
+      "stored": "arena_match_stats (stats, live)",
+      "storage": "plain",
+      "sources": [
+        "packages/db/schema.ts",
+        "apps/web/lib/match-stats-db.ts",
+        "apps/web/lib/app-vision.ts"
+      ],
+      "collectedIn": [
+        "app",
+        "web"
+      ],
+      "inStoreBuild": true,
+      "required": "optional",
+      "purpose": "Showing a match's statistics to its players.",
+      "apple": [
+        "NSPrivacyCollectedDataTypeGameplayContent"
+      ],
+      "play": [
+        "App activity: Other user-generated content"
+      ],
+      "linked": true,
+      "processors": [
+        "neon"
+      ],
+      "retention": "No end date in the code. [[OWNER]] decides.",
+      "onAccountDeletion": "kept with the match"
+    },
+    {
+      "id": "vision.camera",
+      "data": "Camera frames and chosen videos for Vision",
+      "stored": "Not stored: analysed on the phone; no frame or video is uploaded",
+      "storage": "on-device",
+      "sources": [
+        "packages/core/src/regional-services.ts",
+        "apps/native/ios/App/App/Info.plist"
+      ],
+      "collectedIn": [
+        "app"
+      ],
+      "inStoreBuild": true,
+      "required": "optional",
+      "purpose": "Reading a match from the court.",
+      "apple": [],
+      "play": [],
+      "linked": false,
+      "processors": [
+        "google-cloud-storage"
+      ],
+      "retention": "Not kept by us.",
+      "onAccountDeletion": "n/a"
+    },
+    {
+      "id": "vision.training",
+      "data": "Optional 'help train the AI': the tracker's learned numbers after a session; a labelling set (the video's file name, its length and the times of hits)",
+      "stored": "wv_updates (weights, meta, player_id); wv_labels (video_name, duration, hits, player_id)",
+      "storage": "plain",
+      "sources": [
+        "packages/db/schema.ts",
+        "apps/web/lib/wolf-vision-db.ts",
+        "apps/web/lib/app-vision.ts",
+        "apps/web/lib/account-data.ts"
+      ],
+      "collectedIn": [
+        "app",
+        "web"
+      ],
+      "inStoreBuild": true,
+      "required": "optional",
+      "purpose": "Improving the shot checker for everyone. Never video.",
+      "apple": [
+        "NSPrivacyCollectedDataTypeOtherUserContent"
+      ],
+      "play": [
+        "App activity: Other user-generated content"
+      ],
+      "linked": true,
+      "processors": [
+        "neon"
+      ],
+      "retention": "No end date in the code. [[OWNER]] decides.",
+      "onAccountDeletion": "kept, unlinked: player_id cleared in every club on Luvallplay, and a labelling set's video name cleared (a file name can hold a name). The shared model was trained from these numbers; with no account named they say nothing about the person"
+    },
+    {
+      "id": "vision.share-by-email",
+      "data": "Email addresses typed in to send a match's statistics to players who aren't registered (at most 3)",
+      "stored": "Not stored: sent once through the email provider",
+      "storage": "not-stored",
+      "sources": [
+        "apps/web/lib/wolf-vision-share.ts"
+      ],
+      "collectedIn": [
+        "app",
+        "web"
+      ],
+      "inStoreBuild": true,
+      "required": "optional",
+      "purpose": "Sending them their statistics.",
+      "apple": [],
+      "play": [],
+      "linked": false,
+      "processors": [
+        "resend"
+      ],
+      "retention": "Not kept by us.",
+      "onAccountDeletion": "n/a"
+    },
+    {
+      "id": "vision.passes",
+      "data": "Vision pass purchases",
+      "stored": "wv_passes",
+      "storage": "plain",
+      "sources": [
+        "packages/db/schema.ts",
+        "apps/web/lib/wolf-vision-db.ts"
+      ],
+      "collectedIn": [
+        "web"
+      ],
+      "inStoreBuild": false,
+      "required": "optional",
+      "purpose": "Paid Vision passes on the website. Hidden in the store apps (Vision is free there until 31 March 2027).",
+      "apple": [
+        "NSPrivacyCollectedDataTypePurchaseHistory"
+      ],
+      "play": [],
+      "linked": true,
+      "processors": [
+        "neon",
+        "stripe"
+      ],
+      "retention": "Kept as payment records.",
+      "onAccountDeletion": "kept"
+    },
+    {
+      "id": "diagnostics.crash",
+      "data": "Crash and error reports: the error, device model, system and app version",
+      "stored": "At Sentry, not in our database",
+      "storage": "not-stored",
+      "status": "built (store plan W4 Task 4.1); off until the DSN settings are added (VITE_SENTRY_DSN for the app project, SENTRY_DSN_APP for the store builds)",
+      "sources": [
+        "packages/core/src/crash-config.ts",
+        "apps/app/src/lib/crash/sentry.ts",
+        "apps/web/instrumentation.ts"
+      ],
+      "collectedIn": [
+        "app",
+        "web"
+      ],
+      "inStoreBuild": true,
+      "required": "required",
+      "purpose": "Finding and fixing crashes. Not shared, not used for advertising.",
+      "apple": [
+        "NSPrivacyCollectedDataTypeCrashData",
+        "NSPrivacyCollectedDataTypeOtherDiagnosticData",
+        "NSPrivacyCollectedDataTypePerformanceData"
+      ],
+      "play": [
+        "App info and performance: Crash logs",
+        "App info and performance: Diagnostics"
+      ],
+      "linked": false,
+      "processors": [
+        "sentry"
+      ],
+      "retention": "[[OWNER: confirm Sentry's retention on the plan chosen]].",
+      "onAccountDeletion": "not linked to the account",
+      "notes": "Checked against the manifest in sentry-cocoa 9.28.0 (the SDK inside @sentry/capacitor 4.6.0): it declares Crash Data, Performance Data and Other Diagnostic Data, all not linked, App Functionality, so ours does too. We send no performance data: no tracing, profiling, replay, session pings or app-hang tracking, and the app never sets a user. Crash reports are not linked to the person: the app sends no user details, and identifiers added by the crash library are removed before storage. The JavaScript reports are scrubbed in packages/core/src/crash-config.ts; the native crash, ANR and watchdog reports are produced by the native SDKs, which add a per-install user id and device_app_hash. patches/@sentry__capacitor@4.6.0.patch deletes both in the plugin's native beforeSend (Swift, Java) and forwards enableAutoSessionTracking:false; the Sentry project must also delete them (settings below), because the claim should not rest on one layer. Required Sentry project settings (owner, in Sentry: Project Settings > Security & Privacy): turn on \"Prevent Storing of IP Addresses\" and add advanced data scrubbing rules that delete `user.id`, `user.ip_address`, `contexts.device.id`, `contexts.app.device_app_hash` and `contexts.device.name` on every event (who strips what: JavaScript errors, on every phone and the web, are cleaned by the app's own scrubber, which drops `user`, `contexts.device.id`, `contexts.app.device_app_hash` and the device's name before sending; native crashes, ANRs and watchdog reports are cleaned by the repository's patch of the Sentry plugin (iOS: `user` and `device_app_hash`; Android: `user`, `device_app_hash` and `contexts.device.id`); anything that still gets through is for these Sentry project rules, which are the backstop). OWNER CHECK on a real device before submitting: a test crash arrives with no user and no IP."
+    },
+    {
+      "id": "web.forms",
+      "data": "Club website forms: waitlists, day requests, jersey registration (name, email, phone, size, hashed IP, device id), donations",
+      "stored": "waitlist, day_requests, jersey_registrations, donations",
+      "storage": "plain",
+      "sources": [
+        "packages/db/schema.ts",
+        "apps/web/lib/repos/waitlist.ts",
+        "apps/web/lib/day-requests.ts",
+        "apps/web/lib/jersey-db.ts",
+        "apps/web/lib/repos/donations.ts"
+      ],
+      "collectedIn": [
+        "web"
+      ],
+      "inStoreBuild": false,
+      "required": "optional",
+      "purpose": "The club's website: waitlists, jersey orders, donations.",
+      "apple": [],
+      "play": [],
+      "linked": true,
+      "processors": [
+        "neon",
+        "stripe",
+        "resend"
+      ],
+      "retention": "No end date in the code. [[OWNER]] decides.",
+      "onAccountDeletion": "kept"
+    },
+    {
+      "id": "web.cancellation-feedback",
+      "data": "Why a member cancelled a membership (reason and comment)",
+      "stored": "cancellation_feedback",
+      "storage": "plain",
+      "sources": [
+        "packages/db/schema.ts",
+        "apps/web/lib/membership-self-service.ts"
+      ],
+      "collectedIn": [
+        "web"
+      ],
+      "inStoreBuild": false,
+      "required": "optional",
+      "purpose": "Improving the club.",
+      "apple": [],
+      "play": [],
+      "linked": true,
+      "processors": [
+        "neon"
+      ],
+      "retention": "No end date in the code. [[OWNER]] decides.",
+      "onAccountDeletion": "kept"
+    },
+    {
+      "id": "web.connected-apps",
+      "data": "Access keys and webhooks a person makes for their own tools",
+      "stored": "api_tokens (hashed), webhook_endpoints, webhook_deliveries",
+      "storage": "hashed",
+      "sources": [
+        "packages/db/schema.ts",
+        "apps/web/lib/webhooks.ts",
+        "apps/web/lib/account-data.ts"
+      ],
+      "collectedIn": [
+        "web"
+      ],
+      "inStoreBuild": false,
+      "required": "optional",
+      "purpose": "Connected apps (hidden in the store build).",
+      "apple": [],
+      "play": [],
+      "linked": true,
+      "processors": [
+        "neon"
+      ],
+      "retention": "Until revoked.",
+      "onAccountDeletion": "deleted in every club: api_tokens and webhook_endpoints, with their webhook_deliveries"
+    },
+    {
+      "id": "admin.staff",
+      "data": "Club staff: invites by email, roles, the admin audit log",
+      "stored": "admin_invites, club_roles, club_members, admin_audit_log",
+      "storage": "plain",
+      "sources": [
+        "packages/db/schema.ts",
+        "apps/web/lib/admin-roles.ts",
+        "apps/web/lib/admin-audit.ts"
+      ],
+      "collectedIn": [
+        "admin"
+      ],
+      "inStoreBuild": false,
+      "required": "required",
+      "purpose": "Running a club and keeping a record of admin actions.",
+      "apple": [],
+      "play": [],
+      "linked": true,
+      "processors": [
+        "neon",
+        "resend"
+      ],
+      "retention": "No end date in the code. [[OWNER]] decides.",
+      "onAccountDeletion": "kept"
+    },
+    {
+      "id": "admin.finance",
+      "data": "Club finance: ledger entries naming the payer, bank transactions with names and references, receipt images",
+      "stored": "finance_entries (person, receipt_url), bank_transactions (description, reference), files in the private store",
+      "storage": "plain",
+      "sources": [
+        "packages/db/schema.ts",
+        "apps/web/lib/finance-db.ts",
+        "apps/web/lib/bank-db.ts",
+        "apps/web/lib/bank-akahu.ts",
+        "apps/web/lib/finance-receipts.ts"
+      ],
+      "collectedIn": [
+        "admin"
+      ],
+      "inStoreBuild": false,
+      "required": "required",
+      "purpose": "The club's accounts.",
+      "apple": [],
+      "play": [],
+      "linked": false,
+      "processors": [
+        "neon",
+        "vercel",
+        "akahu",
+        "stripe"
+      ],
+      "retention": "Kept as financial records. [[OWNER: retention period for payment, booking and order records; nothing deletes them today]].",
+      "onAccountDeletion": "kept"
+    },
+    {
+      "id": "juniors.health",
+      "data": "Juniors: a child's medical note, emergency contacts, date of birth, guardians",
+      "stored": "junior_medical_notes (sealed under JUNIORS_KEKS), junior_emergency_contacts, junior_profiles, guardianships",
+      "storage": "sealed",
+      "sources": [
+        "packages/db/schema.ts",
+        "apps/web/lib/juniors/care.ts",
+        "apps/web/lib/juniors/data-rights.ts"
+      ],
+      "collectedIn": [
+        "web"
+      ],
+      "inStoreBuild": false,
+      "required": "optional",
+      "purpose": "Juniors. Hidden in the 1.0 store build (owner decision D1), so not declared there.",
+      "apple": [
+        "NSPrivacyCollectedDataTypeHealth"
+      ],
+      "play": [],
+      "linked": true,
+      "processors": [
+        "neon"
+      ],
+      "retention": "Juniors has its own deletion requests (junior_deletion_requests).",
+      "onAccountDeletion": "handled by Juniors' own data rights",
+      "notes": "Not in the store apps. On a club website with Juniors on, the medical note is sealed (JUNIORS_KEKS)."
+    },
+    {
+      "id": "site.forms",
+      "data": "luvallplay.com forms: email, name, club, sport, city, role, message, the consent wording and time, language",
+      "stored": "site_submissions; site_rate_limits (salted hash of the IP address)",
+      "storage": "plain",
+      "sources": [
+        "apps/site/lib/forms.ts",
+        "apps/site/scripts/schema.sql"
+      ],
+      "collectedIn": [
+        "site"
+      ],
+      "inStoreBuild": false,
+      "required": "optional",
+      "purpose": "Replying, sending the updates asked for, inviting clubs.",
+      "apple": [],
+      "play": [],
+      "linked": false,
+      "processors": [
+        "vercel",
+        "neon",
+        "resend",
+        "cloudflare-turnstile"
+      ],
+      "retention": "Unconfirmed sign-ups deleted after 30 days; rate-limit hashes after 1 day (apps/site/lib/forms.ts purge). Confirmed sign-ups are kept until the person asks for removal (the notice no longer promises 24 months, 2 Dec 2026).",
+      "onAccountDeletion": "n/a (no account)"
+    }
+  ],
+  "backups": {
+    "database": "Neon Free plan: the database history allows a restore to any point in the last 6 hours, so deleted data can remain in that history for up to 6 hours.",
+    "planned": "Nightly encrypted backups kept for 30 days (.github/workflows/db-backup.yml), which run once the owner has set the backup secrets. Deleted data can then remain in a backup for up to 30 days; the privacy policy says so.",
+    "sources": [
+      "docs/superpowers/plans/2026-12-01-store-launch.md"
+    ]
+  },
+  "notCollected": [
+    {
+      "what": "Location (approximate or precise)",
+      "why": "The app has no location permission and the code reads no location."
+    },
+    {
+      "what": "Health and fitness",
+      "why": "Only Juniors' medical note, and Juniors is hidden in the store build."
+    },
+    {
+      "what": "Payment card details",
+      "why": "Never on our servers: typed into Stripe's own form. The stores' Payment Info answer is about that form inside the app (row club.card-details), so both are true."
+    },
+    {
+      "what": "Videos and audio",
+      "why": "Vision analyses the camera on the phone and uploads no frames, video or sound."
+    },
+    {
+      "what": "Contacts, calendar, browsing or search history, advertising id",
+      "why": "Not read by the app."
+    },
+    {
+      "what": "Date of birth of adult players",
+      "why": "The 18+ step records a yes and a time, not a date."
+    },
+    {
+      "what": "Private messages between players",
+      "why": "Social has none; the inbox is between a person and their club."
+    }
+  ],
+  "accountDeletion": {
+    "sources": [
+      "apps/web/lib/app-account.ts",
+      "apps/web/app/api/profile/delete/route.ts",
+      "apps/web/lib/player-db.ts",
+      "apps/web/lib/marketplace/data-rights.ts",
+      "apps/web/lib/social/data-rights.ts",
+      "apps/web/lib/account-data.ts",
+      "apps/web/lib/arena-db.ts",
+      "apps/web/lib/app-push.ts",
+      "apps/web/lib/app-apple.ts",
+      "apps/web/app/api/cron/housekeeping/route.ts",
+      "apps/web/lib/housekeeping.ts"
+    ],
+    "note": "Exactly what deletion does today (store launch U15 widened it). Change the code, then this list, the policy draft and both store sheets.",
+    "deletes": [
+      "players: email replaced by a placeholder; first_name, last_name, display_name, minigame_name, phone, phone_e164, phone_sealed, phone_index, phone_verified_at cleared; leaderboard_visible false; deleted_at set",
+      "players.avatar_url, and the avatar file unless a child-safety report or another account refers to it; a file the store couldn't remove is recorded and retried by the housekeeping job once HOUSEKEEPING_APPLY=1",
+      "player_sessions (signed out everywhere)",
+      "auth_codes for the account's email, in any letter case",
+      "push_devices; push_prefs and notify_channels (in the final pass, once the account row is scrubbed)",
+      "player_events",
+      "player_identities (Sign in with Apple), revoked at Apple",
+      "Marketplace (forgetMarket, first, so a listing's photo can go): market_members, their listings with every question on them, the questions they asked, their requests to buy, their notices, and their listing photos with their files (except evidence)",
+      "Social: social_profiles, social_posts, social_comments and social_kudos (theirs and on their posts), social_follows and user_blocks both ways, social_club_bans of them, post and listing photos with their files (except evidence)",
+      "content_reports they filed: reporter_id and details_sealed emptied; created_by and handled_by emptied where they were the admin",
+      "In every club on Luvallplay (one transaction each, as that club's under TENANT_SCOPE=enforce; every club is gone through even when one fails): casual_play_profiles and past-dated player_absences (the account's, and rows under its email that no other account is linked to), player_blocks both ways, api_tokens, webhook_endpoints with their webhook_deliveries",
+      "In every club: Gallery photos (player_photos purpose gallery) with their files, except those a child-safety report is about. The rows leave every read in the club's transaction; the files are removed after it, then the rows; a file the store couldn't remove is retried by the daily housekeeping job",
+      "In every club, unlinked: wv_updates and wv_labels (player_id cleared, wv_labels.video_name cleared, the numbers kept)",
+      "Arena: active pairs ended, open and accepted challenges cancelled"
+    ],
+    "keeps": [
+      {
+        "what": "players row: id, lang, stripe_customer_id, created_at",
+        "why": "The id keeps other records consistent; stripe_customer_id matches a refund to the person's payments"
+      },
+      {
+        "what": "Payment records: memberships, bookings, session_fill_ins, shop_orders, donations, jersey_registrations, wv_passes, with name, email and phone",
+        "why": "Payment records"
+      },
+      {
+        "what": "The customer and payments at Stripe",
+        "why": "Stripe's own records under its legal duties; not deleted at Stripe today"
+      },
+      {
+        "what": "attendance (with the email), rr_results (by mini-game name), casual_play_sessions (a day's board, by first names), Arena history, arena_match_stats, message_threads and messages",
+        "why": "The club's history and other players' results"
+      },
+      {
+        "what": "future-dated player_absences, with the email, linked to the deleted account",
+        "why": "The membership stays (a payment record) and the roster matches absences to it by email: without them the person would be back on a play day they said they'd miss, taking a spot. The housekeeping rule deleted_account_absences removes each once its day has passed"
+      },
+      {
+        "what": "wv_updates and wv_labels, with no account named",
+        "why": "Wolf Vision's training numbers: the shared model was averaged from them; unlinked they are not personal"
+      },
+      {
+        "what": "sms_sends (hashed phone and IP)",
+        "why": "Texting limits; nothing readable"
+      },
+      {
+        "what": "cancellation_feedback; club_roles, club_members, admin_audit_log for staff",
+        "why": "The club's records"
+      },
+      {
+        "what": "player_suspensions with keyed email and phone indexes, moderation_actions",
+        "why": "Safety decisions survive deletion"
+      },
+      {
+        "what": "moderation_evidence, the photo (row and files) of a reported post or Gallery photo, and the file of a reported profile picture; the person's profile picture file when a child-safety report is about something they posted (sealed evidence names them as author); also a profile picture file another account still points at (after a merge)",
+        "why": "Child-safety evidence for the authorities: the profile picture is the identifier they would want, and nothing else keeps it; a picture that is another account's after a merge"
+      },
+      {
+        "what": "market_contact_reveals (which listing, who pressed Contact, whose email or which club's; ids and a time); a club's own listing they created (it moves to one of the club's owners)",
+        "why": "To trace misuse of someone's email address; the club's listing is the club's"
+      },
+      {
+        "what": "Database history (Neon Free: 6 hours)",
+        "why": "Recovery"
+      }
+    ]
+  }
+}

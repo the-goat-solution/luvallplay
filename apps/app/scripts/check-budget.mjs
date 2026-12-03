@@ -10,12 +10,25 @@
 //
 // Other screens are separate chunks and are reported, not counted.
 //
-//   pnpm --filter app build && pnpm --filter app budget [dist-dir]
+//   BUILD_ID=budget pnpm --filter app build && pnpm --filter app budget [dist-dir]
+//
+// Build with BUILD_ID=budget (CI does): the build's id is in the entry script,
+// and a different id each time moves its gzipped size by a few bytes, enough to
+// flip a result that sits on the limit (build-id.ts).
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import path from "node:path";
 
-const BUDGET_KB = { js: 150, css: 16, fonts: 150 };
+// js: 152 (was 150) for Home's richer status card and shortcuts, the Duo sideways layout and the pull gestures'
+// loader (about 1.6 KB gzipped; the gesture code itself is a separate chunk, loaded on a touch screen only).
+// js: 154 (was 152) and css: 17 (was 16) for the top bar's Back on every inner screen, the club's sport mark and the
+// Duo's native bars bridge (about 1.6 KB of script and 0.5 KB of styles gzipped).
+// js: 155 (was 154) and css: 17.5 (was 17) on main for the focus pages' title bar and their move in and out, the app icon's
+// badge, info notes that keep to the screen and the dark-mode contrast fixes.
+// js: 159 (owner decisions 1 Dec 2026: 156 for the store additions, then main's own growth on top: 158 after +2, 159 after #301's +1) for what the stores require on the first screen: the Terms
+// and Privacy line on sign-in and the legal links (about 1 KB), plus the crash-reporting starter (about 0.4 KB; Sentry
+// itself loads later, never on the first screen). Every new screen must still fit.
+const BUDGET_KB = { js: 159, css: 17.5, fonts: 150 };
 const dist = path.resolve(import.meta.dirname, "..", process.argv[2] ?? "dist");
 const html = readFileSync(path.join(dist, "index.html"), "utf8");
 const kb = (file) => gzipSync(readFileSync(path.join(dist, file)), { level: 9 }).length / 1024;

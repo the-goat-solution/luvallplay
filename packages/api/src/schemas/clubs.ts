@@ -94,7 +94,7 @@ export const clubConfigResponse = z.object({
   modules: z.array(z.string()),
   theme: clubThemeSchema,
   /** The club's own words, with a language's own wording where it differs. */
-  terms: termsSchema.extend({ localized: z.record(termsSchema.partial()) }),
+  terms: termsSchema.extend({ localized: z.record(z.string(), termsSchema.partial()) }),
   settings: z.object({
     playDays: z.object({
       bookingWindowDays: z.number().int(),

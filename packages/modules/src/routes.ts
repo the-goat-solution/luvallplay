@@ -67,6 +67,9 @@ export const ROUTE_OWNERS: readonly (readonly [prefix: string, owner: RouteOwner
   ["/api/cron/headcount-alerts", "core"],
   ["/api/cron/send-roster", "core"],
   ["/api/cron/roster-attendance", "core"],
+  ["/api/cron/housekeeping", "core"],
+  // The sunset plan's automatic stages (apps/web/lib/cutover-run.ts): the deployment's own club only.
+  ["/api/cron/app-cutover", "core"],
   // One endpoint for every kind of payment; each handler checks its own module.
   ["/api/stripe-webhook", "core"],
   // ── API: platform ───────────────────────────────────────────────────────
@@ -86,6 +89,7 @@ export const ROUTE_OWNERS: readonly (readonly [prefix: string, owner: RouteOwner
   ["/api/profile/membership", "memberships"],
   ["/api/admin/cancel-membership", "memberships"],
   ["/api/admin/free-month", "memberships"],
+  ["/api/admin/close-play-day", "memberships"],
   ["/api/admin/retry-payment", "card-payments"],
   ["/api/admin/stripe-sync", "card-payments"],
   ["/api/cron/membership-reminders", "memberships"],
@@ -104,7 +108,9 @@ export const ROUTE_OWNERS: readonly (readonly [prefix: string, owner: RouteOwner
   ["/api/v1", "integrations"],
   ["/api/mcp", "integrations"],
   ["/api/cron/webhook-retries", "integrations"],
-  ["/api/cron/moderation-deadlines", "moderation"],
+  // The platform's, not the Moderation module's: reports are filed in every club (Arena notes, pair names, player
+  // and Gallery photos), also where that module is off, and their deadlines and emails must still run.
+  ["/api/cron/moderation-deadlines", "platform"],
   // A club's review queue. The platform's (/admin/platform/moderation) is the platform console's.
   ["/admin/moderation", "moderation"],
   // The Marketplace's daily expiry, and the club's own listings (Task 6).

@@ -674,10 +674,15 @@ const SESSION_ENDPOINTS = [
   ["POST", "/clubs/{club}/messages"],
   ["GET", "/clubs/{club}/messages/{id}"],
   ["POST", "/clubs/{club}/messages/{id}"],
+  ["GET", "/clubs/{club}/blocks"],
+  ["PUT", "/clubs/{club}/blocks/{id}"],
+  ["DELETE", "/clubs/{club}/blocks/{id}"],
+  ["POST", "/clubs/{club}/reports"],
   ["GET", "/account/profile"],
   ["POST", "/account/details"],
   ["POST", "/account/language"],
   ["POST", "/account/privacy"],
+  ["POST", "/account/phone"],
   ["POST", "/account/photo"],
   ["DELETE", "/account/photo"],
   ["GET", "/account/export"],
@@ -685,6 +690,8 @@ const SESSION_ENDPOINTS = [
   ["POST", "/account/push/device"],
   ["POST", "/account/push/device/remove"],
   ["POST", "/account/push/kinds"],
+  ["GET", "/account/notify-channels"],
+  ["POST", "/account/notify-channels"],
   ["POST", "/account/admin-handoff"],
   ["POST", "/account/delete"],
   ["GET", "/account/integrations"],
@@ -707,6 +714,11 @@ const SESSION_ENDPOINTS = [
   ["POST", "/clubs/{club}/membership/portal"],
   ["POST", "/clubs/{club}/membership/join"],
   ["POST", "/clubs/{club}/me/book"],
+  ["GET", "/clubs/{club}/polls"],
+  ["POST", "/clubs/{club}/polls"],
+  ["GET", "/clubs/{club}/polls/{id}"],
+  ["PUT", "/clubs/{club}/polls/{id}/vote"],
+  ["POST", "/clubs/{club}/polls/{id}/close"],
   ["GET", "/clubs/{club}/vision"],
   ["GET", "/clubs/{club}/vision/challenges/{id}"],
   ["GET", "/clubs/{club}/vision/players"],
@@ -1064,7 +1076,8 @@ describe("API · the players' app API", () => {
     assert.ok(fridays.length && fridays.every((d) => d.included), "Fridays are in her membership");
     assert.ok(me.json.calendar.filter((d) => new Date(`${d.date}T12:00:00Z`).getUTCDay() === 3).every((d) => !d.included));
     assert.ok(me.json.inbox.unread >= 1);
-    assert.equal(me.json.inbox.latest[0].subject, "Welcome to Fridays");
+    // The club's welcome note is there; a notice the membership itself sent into the inbox (Notifications) may sit above it.
+    assert.ok(me.json.inbox.latest.some((t) => t.subject === "Welcome to Fridays"), JSON.stringify(me.json.inbox.latest));
     assert.ok(me.json.inbox.latest.length <= 3);
     assert.equal(me.json.welcome, false);
 
@@ -1074,7 +1087,8 @@ describe("API · the players' app API", () => {
     assert.deepEqual([his.join.monthly, his.join.quarterly], [3300, 8500]);
     assert.ok(his.join.days.includes("friday"));
     assert.equal(his.welcome, true);
-    assert.equal(his.inbox.unread, 0);
+    // No welcome note from the club (an earlier journey's payment may have left a notice of its own).
+    assert.ok(his.inbox.latest.every((t) => t.subject !== "Welcome to Fridays"), JSON.stringify(his.inbox.latest));
     assert.ok(his.calendar.every((d) => !d.included));
 
     // A club with Memberships off: no card, no way to join; the play days stay.
@@ -1557,7 +1571,7 @@ describe("API · the players' app API", () => {
       if (someone) {
         const card = await appApi("GET", `/clubs/${CLUB}/players/${someone.playerId}`, { token: mia.token });
         assert.equal(card.status, 200);
-        assert.deepEqual(Object.keys(card.json.card).sort(), ["avatarUrl", "form", "id", "initials", "isMe", "name", "openChallengeId", "partner", "rankIndex", "seat", "tarnishing", "wp90", "wpTotal"]);
+        assert.deepEqual(Object.keys(card.json.card).sort(), ["avatarUrl", "blocked", "blockedInSocial", "form", "id", "initials", "isMe", "name", "openChallengeId", "partner", "rankIndex", "seat", "tarnishing", "wp90", "wpTotal"]);
       }
       assert.equal((await appApi("GET", `/clubs/${CLUB}/players/${hanaId}`, { token: mia.token })).status, 404);
       const own = await appApi("GET", `/clubs/${CLUB}/players/${hanaId}`, { token: hana.token });
@@ -2637,7 +2651,7 @@ describe("S · modules", () => {
         for (const dep of [...neededBy(id), id]) await set(dep, false);
         for (const [prefix, status, body] of await routes(id)) {
           assert.equal(status, 404, `${id} off: ${prefix} is still served`);
-          assert.ok(prefix.startsWith("/api/") ? body === '{"error":"not_found"}' : body.includes("This page isn't available."), `${id} off: ${prefix} isn't stopped by the switch (${body.slice(0, 80)})`);
+          assert.ok(prefix.startsWith("/api/") ? body === '{"error":"not_found"}' : body.includes("This page isn't available.") || (prefix.startsWith("/admin") && body.includes("Page not found")), `${id} off: ${prefix} isn't stopped by the switch (${body.slice(0, 80)})`);
         }
         for (const [eid, status, code] of await endpoints(id)) assert.deepEqual([status, code], [404, "module_off"], `${id} off: ${eid}`);
         const menuOff = await adminMenu();
@@ -2757,5 +2771,53 @@ describe("Old URLs and layouts", () => {
     await shot(mp, "inbox");
     await owner.context.close();
     await mia.context.close();
+  });
+});
+
+describe("C · the members' move to the app (sunset plan)", () => {
+  test("C1 · from stage 2, /profile… opens the same screen in the app: signed in through the handover, signed out at the app's sign-in", async () => {
+    const APP = "http://localhost:5999";
+    const second = await startSecondServer(env.serverEnv, { PLAYER_APP_URL: APP, PLAYER_APP_STAGE: "2" });
+    const mia = await signedIn(PEOPLE.member.email);
+    const get = (path, cookie) => fetch(`${second.base}${path}`, { redirect: "manual", headers: cookie ? { Cookie: cookie } : {} });
+    const where = (r) => {
+      const u = new URL(r.headers.get("location"), second.base);
+      return u.origin === second.base ? u.pathname + u.search : u.href;
+    };
+    try {
+      const forwarded = await get("/profile/settings", `tw_player=${mia.token}`);
+      assert.equal(forwarded.status, 307);
+      assert.equal(where(forwarded), "/app-handover?to=%2Fsettings");
+      const handover = await get("/app-handover?to=%2Fsettings", `tw_player=${mia.token}`);
+      assert.equal(handover.status, 303);
+      assert.match(handover.headers.get("location"), new RegExp(`^${APP}/handover#t=[A-Za-z0-9_-]{43}&to=%2Fsettings$`));
+      const thread = await get(`/profile?thread=${env.seeded.threadId}`, `tw_player=${mia.token}`);
+      assert.equal(where(thread), `/app-handover?to=${encodeURIComponent(`/inbox/${env.seeded.threadId}`)}`);
+      const out = await get("/profile/arena?tab=leaderboard");
+      assert.equal(where(out), `${APP}/signin?next=%2Fleaderboard`);
+      // Untouched: the public site and the website's sign-in.
+      assert.equal((await get("/login")).status, 200);
+      assert.equal((await get("/")).status, 200);
+    } finally {
+      second.stop();
+      await mia.context.close();
+    }
+  });
+
+  test("C2 · from stage 4, the old members' API refuses changes (410 moved_to_app); reads and the app API still answer", async () => {
+    const second = await startSecondServer(env.serverEnv, { PLAYER_APP_URL: "http://localhost:5999", PLAYER_APP_STAGE: "4" });
+    const mia = await signedIn(PEOPLE.member.email);
+    const call = (method, path) =>
+      fetch(`${second.base}${path}`, { method, redirect: "manual", headers: { Cookie: `tw_player=${mia.token}`, "Content-Type": "application/json", Origin: second.base }, body: method === "GET" ? undefined : "{}" });
+    try {
+      const refused = await call("POST", "/api/profile/privacy");
+      assert.equal(refused.status, 410);
+      assert.equal((await refused.json()).error, "moved_to_app");
+      assert.notEqual((await call("GET", "/api/profile/me")).status, 410);
+      assert.notEqual((await call("GET", "/api/v1/app/account/profile")).status, 410);
+    } finally {
+      second.stop();
+      await mia.context.close();
+    }
   });
 });

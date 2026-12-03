@@ -3,15 +3,20 @@
 // places, the last 26 weeks, round robin, your history, and the ladder.
 import { Link } from "@tanstack/react-router";
 import { useCurrentClub, useLang, useT } from "../hooks.tsx";
-import { localeOf } from "../lib/format.ts";
+import { localeOf, ordinalKey } from "../lib/format.ts";
 import { useArena } from "./arena/data.ts";
 import { Heatmap, RrChart } from "./player/Charts.tsx";
 import { usePlayerStats } from "./player/data.ts";
 import { RankCard, RankLadder } from "./player/RankCard.tsx";
 import { LoadError } from "../components/LoadError.tsx";
+import { PageSkeleton } from "../components/Skeleton.tsx";
+import { useSkeleton } from "../lib/skeleton-timing.ts";
 import { Icon } from "../components/Icon.tsx";
+import { InfoTip } from "../components/InfoTip.tsx";
 
 const PERIODS = [["month", "pl_this_month"], ["quarter", "pl_this_quarter"], ["year", "pl_this_year"], ["lifetime", "pl_lifetime"]] as const;
+// The same periods as a table's column heads, one short word each so the table fits a phone.
+const COLUMNS = { month: "pl_col_month", quarter: "pl_col_quarter", year: "pl_col_year", lifetime: "pl_lifetime" } as const;
 
 export default function PlayerScreen() {
   const { config } = useCurrentClub();
@@ -22,21 +27,21 @@ export default function PlayerScreen() {
   const arenaOn = !!config?.modules.includes("arena");
   const arena = useArena();
   const s = stats.data;
-  const ord = (n: number) => (n === 1 ? t("ord_1") : n === 2 ? t("ord_2") : n === 3 ? t("ord_3") : t("ord_n", { n }));
+  // 21st, 22nd, 23rd, but 11th to 13th (lib/format.ts).
+  const ord = (n: number) => t(ordinalKey(n), { n });
   const date = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString(locale, { timeZone: "UTC", weekday: "short", day: "numeric", month: "short", year: "numeric" });
+  // The rank card leads the page: wait for it too (it would arrive and push everything down).
+  const phase = useSkeleton((!s && !stats.isError) || (arenaOn && !arena.data && !arena.isError));
 
-  if (!s) {
+  if (!s && stats.isError) {
     return (
-      <div className="screen" data-screen="nav_player" data-state={stats.isError ? "error" : "loading"}>
+      <div className="screen" data-screen="nav_player" data-state="error">
         <h1>{t("pl_title")}</h1>
-        {stats.isError ? (
-          <LoadError onRetry={() => void stats.refetch()} />
-        ) : (
-          <div className="skeleton skeleton-tall" aria-busy="true" />
-        )}
+        <LoadError onRetry={() => void stats.refetch()} />
       </div>
     );
   }
+  if (!s || phase === 1) return <PageSkeleton name={arenaOn ? "player" : "playerPlain"} />;
 
   const games = s.rr.wins + s.rr.losses;
   const winRate = games > 0 ? `${Math.round((s.rr.wins / games) * 100)}%` : "—";
@@ -49,11 +54,16 @@ export default function PlayerScreen() {
       <div className="me-grid">
         <div className="stack">
           {arenaOn && arena.data?.me && <RankCard me={arena.data.me} locale={locale} />}
+          <section className="stack" aria-labelledby="days-title">
+            <h2 id="days-title">{t("pl_play_days")}</h2>
+            <dl className="stats stats-4">
+              {PERIODS.map(([k, label]) => (
+                <div key={k} className="stat"><dt>{t(label)}</dt><dd className="stat-value">{s.attended[k]}</dd></div>
+              ))}
+            </dl>
+          </section>
           <dl className="stats stats-4">
-            {PERIODS.map(([k, label]) => (
-              <div key={k} className="stat"><dt>{t("pl_play_days")} · {t(label)}</dt><dd className="stat-value">{s.attended[k]}</dd></div>
-            ))}
-            <div className="stat stat-feature"><dt>{t("pl_streak")} · {t("pl_best_streak", { n: s.streak.best })}</dt><dd className="stat-value stat-icon"><Icon name="flame" size={26} />{s.streak.current}</dd></div>
+            <div className="stat stat-feature"><dt>{t("pl_streak")}</dt><dd className="stat-value stat-icon"><Icon name="flame" size={26} />{s.streak.current}<span className="stat-note">{t("pl_best_streak", { n: s.streak.best })}</span></dd></div>
             <div className="stat"><dt>{t("pl_rr_points")}</dt><dd className="stat-value">{s.rr.points}</dd></div>
             <div className="stat"><dt>{t("pl_win_rate")}</dt><dd className="stat-value">{winRate}</dd></div>
             <div className="stat"><dt>{t("pl_best_finish")}</dt><dd className="stat-value">{s.rr.bestPlacing ? ord(s.rr.bestPlacing) : "—"}</dd></div>
@@ -67,7 +77,7 @@ export default function PlayerScreen() {
             <div className="table-wrap">
               <table className="places">
                 <thead>
-                  <tr><td />{PERIODS.map(([k, label]) => <th key={k} scope="col">{t(label)}</th>)}</tr>
+                  <tr><td />{PERIODS.map(([k, label]) => <th key={k} scope="col"><abbr title={t(label)}>{t(COLUMNS[k])}</abbr></th>)}</tr>
                 </thead>
                 <tbody>
                   {(["attendance", "rr"] as const).map((m) => (
@@ -91,7 +101,7 @@ export default function PlayerScreen() {
           </section>
           <section className="card stack" aria-labelledby="rr-title">
             <div className="card-head">
-              <h2 id="rr-title">{t("pl_rr_title")}</h2>
+              <h2 id="rr-title">{t("pl_rr_title")}<InfoTip label={t("info_label")}>{t("pl_rr_info")}</InfoTip></h2>
               <span className="muted small">{s.rr.days} {t("pl_rr_days").toLowerCase()}</span>
             </div>
             {s.rrHistory.length === 0 ? <p className="muted">{t("pl_rr_empty")}</p> : <RrChart history={s.rrHistory} label={t("pl_rr_title")} />}

@@ -130,6 +130,60 @@ describe("a play day's places: claim and release", { skip: !BASE_URL && !REQUIRE
     assert.equal(await booked(date), capacity);
   });
 
+  // ---- A member who is paying right now holds their place against casual bookings ----
+
+  // Fridays: a membership day, so a Friday member counts against the day.
+  // Five weeks apart, so one test membership (four weeks) never covers the next one's day.
+  const FRIDAYS = ["2032-01-02", "2032-02-06", "2032-03-12", "2032-04-16"];
+  const member = (email: string, start: string, status: string, age = "0 minutes") =>
+    c.query(
+      `INSERT INTO memberships (email, plan, day, first_name, last_name, period_start, period_end, recurring, status, created_at)
+       VALUES ($1, 'monthly', 'friday', 'Mia', 'Member', $2::date, $2::date + 27, FALSE, $3, NOW() - $4::interval) RETURNING id`,
+      [email, start, status, age],
+    );
+  const fillByClaims = async (date: string) => {
+    await lib.ensureSession(date);
+    let n = 0;
+    while (n < 200 && (await claim(date))) n++;
+    return n;
+  };
+
+  test("a membership being paid for (inside its hold) keeps its place from a casual booking; a lapsed hold doesn't", async () => {
+    const capacity = await fillByClaims(FRIDAYS[0]);
+    assert.ok(capacity > 2 && capacity < 200, `a Friday holds ${capacity}`);
+
+    await member("paying-now@spot.test", FRIDAYS[1], "pending");
+    assert.equal(await fillByClaims(FRIDAYS[1]), capacity - 1, "the place being paid for isn't sold to a casual player");
+
+    await member("gave-up@spot.test", FRIDAYS[2], "pending", "3 hours");
+    assert.equal(await fillByClaims(FRIDAYS[2]), capacity, "an abandoned checkout holds nothing");
+
+    await member("paid@spot.test", FRIDAYS[3], "active");
+    assert.equal(await fillByClaims(FRIDAYS[3]), capacity - 1, "an active member counts, as before");
+  });
+
+  test("a membership paid after its hold lapsed: the play days that are now over capacity are named", async () => {
+    const [first, second] = ["2031-08-01", "2031-08-08"]; // Fridays
+    const capacity = await fillByClaims(first);
+    await lib.ensureSession(second);
+    const late = (await member("late-payer@spot.test", first, "active", "3 hours")).rows[0].id as number;
+    assert.deepEqual(await lib.overbookedDaysForLateMembership(late), [first], "the full day, not the one with room");
+    assert.ok(capacity > 0);
+
+    // Paid inside the hold: the place was kept for them all along, so nothing to report.
+    const [third] = ["2031-08-29"];
+    await lib.ensureSession(third);
+    const onTime = (await member("on-time@spot.test", third, "active")).rows[0].id as number;
+    await fillByClaims(third);
+    assert.deepEqual(await lib.overbookedDaysForLateMembership(onTime), []);
+
+    // A day with room for everyone is never reported, however late the payment.
+    const roomy = (await member("late-roomy@spot.test", "2031-10-03", "active", "3 hours")).rows[0].id as number;
+    await lib.ensureSession("2031-10-03");
+    assert.deepEqual(await lib.overbookedDaysForLateMembership(roomy), []);
+    assert.deepEqual(await lib.overbookedDaysForLateMembership(987_654), []);
+  });
+
   test("a release gives one place back and never goes below zero", async () => {
     const date = freshDay();
     await lib.ensureSession(date);

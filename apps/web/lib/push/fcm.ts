@@ -17,7 +17,7 @@ import { sideEffectAllowed } from "../side-effects";
 
 // The shapes lib/messages/channels/push.ts asks of a sender, written out here
 // so nothing outside lib/messages imports from it (its own rule).
-export type PushNotification = { tokens: readonly string[]; title: string; body: string; path?: string };
+export type PushNotification = { tokens: readonly string[]; title: string; body: string; path?: string; badge?: number };
 export type PushSendResult = { ok: true; providerId?: string } | { ok: false; reason: string };
 export type PushSender = (notification: PushNotification) => Promise<PushSendResult>;
 
@@ -55,14 +55,22 @@ export function fcmConfigured(env: Env = process.env): boolean {
 }
 
 /** The message Firebase is given for one address. Only strings in `data`; the path only when it is a path inside the app. */
-export function fcmMessage(notification: Pick<PushNotification, "title" | "body" | "path">, token: string): Record<string, unknown> {
+export function fcmMessage(notification: Pick<PushNotification, "title" | "body" | "path" | "badge">, token: string): Record<string, unknown> {
   const path = notification.path && notification.path.startsWith("/") && !notification.path.startsWith("//") ? notification.path : null;
   return {
     token,
     notification: { title: notification.title, body: notification.body },
     ...(path ? { data: { path } } : {}),
     android: { priority: "high" },
+    // iOS: deliver at once, with the default sound (the alert comes from `notification`), and the app icon's red
+    // count: what the person has unread, when the sender knows it (lib/notify-player.ts).
+    apns: { headers: { "apns-priority": "10" }, payload: { aps: { sound: "default", ...(badgeOf(notification.badge) !== null ? { badge: badgeOf(notification.badge) } : {}) } } },
   };
+}
+
+/** A badge iOS can show: a whole number from 0 (0 clears it), or nothing. */
+function badgeOf(n: number | undefined): number | null {
+  return typeof n === "number" && Number.isFinite(n) && n >= 0 ? Math.min(Math.floor(n), 9999) : null;
 }
 
 function outcomeOf(result: { status: number; errorCode?: string }): FcmOutcome {

@@ -8,19 +8,20 @@ import { Link } from "@tanstack/react-router";
 import { Dialog } from "../../components/Dialog.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { LoadError } from "../../components/LoadError.tsx";
+import { Bones } from "../../components/Skeleton.tsx";
 import { dayLabel } from "../../lib/format.ts";
 import { MARKET_LIMITS } from "@luvallplay/core/marketplace";
 import { codeOf, useMarketActions, useMine, useNotices } from "./data.ts";
-import { MarketGate, MarketSkeleton } from "./Gate.tsx";
+import { PageSkeleton } from "../../components/Skeleton.tsx";
+import { MarketGate } from "./Gate.tsx";
 import { safePhoto } from "./ListingCard.tsx";
 import { errorKey, localDay, noticeText, priceText, statusClass, type MineListing, type Notice } from "./logic.ts";
 import { useMarketT, type MarketT } from "./words.ts";
 import type { MarketKey } from "@luvallplay/i18n/market";
 
 export default function MyListingsScreen() {
-  const { t } = useMarketT();
   return (
-    <MarketGate need="joined" skeleton={<MarketSkeleton title={t("mine_title")} kind="card" />}>
+    <MarketGate need="joined" skeleton={<PageSkeleton />}>
       {() => <Mine />}
     </MarketGate>
   );
@@ -53,7 +54,7 @@ function Mine() {
       {mine.isError && !mine.data ? (
         <LoadError onRetry={() => void mine.refetch()} />
       ) : !mine.data ? (
-        <div className="card skeleton skeleton-tall" aria-busy="true" />
+        <Bones spec="C260 C260" />
       ) : mine.data.length === 0 ? (
         <div className="card stack empty-state">
           <h2 className="title">{t("mine_empty")}</h2>

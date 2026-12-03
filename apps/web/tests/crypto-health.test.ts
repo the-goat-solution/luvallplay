@@ -19,8 +19,8 @@ import { register } from "../instrumentation.ts";
 
 type Env = Record<string, string | undefined>;
 
-/** The six lists of the plan's Global Constraints. */
-const LISTS = ["INTEGRATIONS_KEKS", "PUSH_KEKS", "JUNIORS_KEKS", "CONTACT_KEKS", "CONTACT_INDEX_KEYS", "MODERATION_KEKS"];
+/** The plan's key lists, and Sign in with Apple's. */
+const LISTS = ["INTEGRATIONS_KEKS", "PUSH_KEKS", "JUNIORS_KEKS", "CONTACT_KEKS", "CONTACT_INDEX_KEYS", "MODERATION_KEKS", "APPLE_TOKEN_KEKS"];
 
 const bytes: Record<string, Buffer> = {};
 /** A fresh key's base64 text; its bytes are kept to prove no message holds them. */
@@ -38,6 +38,7 @@ const full = (): Env => ({
   CONTACT_KEKS: `c1:${key()}`,
   CONTACT_INDEX_KEYS: `i1:${key()}`,
   MODERATION_KEKS: `m1:${key()}`,
+  APPLE_TOKEN_KEKS: `a1:${key()}`,
 });
 
 /** Nothing of any key made here, in any form it could be printed in: base64, base64url, hex, or a digest of it. */
@@ -323,9 +324,9 @@ describe("the System check rows", () => {
     assert.equal(fine.status, "ok");
   });
 
-  test("with nothing set: six red rows and no throw", () => {
+  test("with nothing set: seven red rows and no throw", () => {
     const rows = cryptoCheckRows({});
-    assert.equal(rows.filter((r) => r.status === "fail").length, 6);
+    assert.equal(rows.filter((r) => r.status === "fail").length, 7);
     assert.equal(rows.find((r) => r.name === "Start-up check")!.status, "ok");
   });
 });

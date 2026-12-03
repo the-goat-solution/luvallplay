@@ -1,0 +1,40 @@
+{
+  "_about": "Answers to App Store Connect's age rating questions, sent by the Store listing workflow (prepare). The reasons are in docs/plans/store/age-rating.md. Only questions App Store Connect really has are sent; one it has that is missing here stops the run.",
+  "answers": {
+    "advertising": false,
+    "gambling": false,
+    "healthOrWellnessTopics": false,
+    "lootBox": false,
+    "messagingAndChat": true,
+    "parentalControls": false,
+    "ageAssurance": false,
+    "socialMedia": true,
+    "socialMediaAgeRestricted": false,
+    "sharedLocation": false,
+    "datingAndRelationships": false,
+    "unrestrictedWebAccess": false,
+    "userGeneratedContent": true,
+    "alcoholTobaccoOrDrugUseOrReferences": "NONE",
+    "contests": "NONE",
+    "gamblingSimulated": "NONE",
+    "gunsOrOtherWeapons": "NONE",
+    "medicalOrTreatmentInformation": "NONE",
+    "profanityOrCrudeHumor": "NONE",
+    "sexualContentGraphicAndNudity": "NONE",
+    "sexualContentOrNudity": "NONE",
+    "horrorOrFearThemes": "NONE",
+    "matureOrSuggestiveThemes": "NONE",
+    "violenceCartoonOrFantasy": "NONE",
+    "violenceRealisticProlongedGraphicOrSadistic": "NONE",
+    "violenceRealistic": "NONE",
+    "ageRatingOverrideV2": "EIGHTEEN_PLUS"
+  },
+  "notAnswered": ["kidsAgeBand", "ageRatingOverride", "koreaAgeRatingOverride", "gracRatingClassificationNumber", "developerAgeRatingInfoUrl"],
+  "why": {
+    "messagingAndChat": "Members write to their club and the club replies (the inbox). There is no member-to-member chat.",
+    "socialMedia": "Community: posts, comments, kudos, follows, profiles.",
+    "socialMediaAgeRestricted": "App Store Connect only takes yes here together with age assurance (a real age check). Ours is a declaration, so the answer is no, and the adult tier is set by the override.",
+    "ageAssurance": "The 18+ step is a declaration, not a check of a document.",
+    "ageRatingOverrideV2": "Adults only: the app is for players aged 18 and over, whatever the answers alone would give."
+  }
+}

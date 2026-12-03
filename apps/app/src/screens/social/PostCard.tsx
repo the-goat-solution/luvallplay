@@ -1,13 +1,15 @@
-// One post in the club feed or on a profile: who, where and when; a match's
+// One post in Community or on a profile: who, where and when (a globe when it is shared with everyone); a match's
 // score as the headline, a rank-up, or the person's words; kudos and
 // comments; and the "···" menu (Report and Block, or Delete for your own).
+// A photo opens full screen (PostPhoto.tsx).
 import { useId, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { OverflowMenu, type MenuItem } from "../../components/OverflowMenu.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { Comments } from "./Comments.tsx";
+import { PostPhoto } from "./PostPhoto.tsx";
 import { useSocialActions } from "./data.ts";
-import { ago, matchLine, personInitials, safePhotoUrl, scoreText, type Post } from "./logic.ts";
+import { ago, isForEveryone, matchLine, personInitials, safePhotoUrl, scoreText, type Post } from "./logic.ts";
 import { useSocialT } from "./words.ts";
 import type { SocialDialogs } from "./Dialogs.tsx";
 
@@ -41,14 +43,27 @@ export function PostCard({ post, dialogs, showClub, now, openComments = false }:
       <header className="social-post-head">
         <Avatar name={name} />
         <span className="row-text">
-          <Link to="/community/people/$id" params={{ id: post.author.publicId }} className="social-name" id={titleId}>
-            {name}
-          </Link>
-          <span className="muted small">
+          {post.author.profile === false ? (
+            // Their profile is for their own clubs: the name, without a way to a page that isn't there for this person.
+            <span className="social-name" id={titleId}>{name}</span>
+          ) : (
+            <Link to="/community/people/$id" params={{ id: post.author.publicId }} className="social-name" id={titleId}>
+              {name}
+            </Link>
+          )}
+          <span className="muted small social-meta">
             {showClub && <>{post.club.name} · </>}
             <Link to="/community/posts/$id" params={{ id: String(post.id) }} className="social-time">
               <time dateTime={post.createdAt}>{ago(post.createdAt, now, t, locale)}</time>
             </Link>
+            {isForEveryone(post) && (
+              <>
+                <span aria-hidden="true"> · </span>
+                <span className="social-everyone" title={t("post_everyone")}>
+                  <Icon name="globe" size={14} label={t("post_everyone")} />
+                </span>
+              </>
+            )}
           </span>
         </span>
         <OverflowMenu label={t("more")} items={menu} />
@@ -66,7 +81,7 @@ export function PostCard({ post, dialogs, showClub, now, openComments = false }:
           <span>{t("rank_up", { who: name, rank: rank(post.rankIndex ?? 0) })}</span>
         </p>
       )}
-      {photo && <img className="social-photo" src={photo} alt="" width={post.photoWidth ?? undefined} height={post.photoHeight ?? undefined} loading="lazy" decoding="async" />}
+      {photo && <PostPhoto key={photo} src={photo} width={post.photoWidth} height={post.photoHeight} author={name} />}
       {post.body && <p className="social-body">{post.body}</p>}
       {post.state === "held" && <p className="notice">{t("state_held")}</p>}
       {post.state === "hidden" && <p className="notice notice-error">{t("state_hidden")}</p>}

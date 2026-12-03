@@ -1,7 +1,7 @@
 // Player: your play stats (the website's Player tab).
 import { z } from "zod";
 
-const byPeriod = <T extends z.ZodTypeAny>(v: T) => z.object({ month: v, quarter: v, year: v, lifetime: v });
+const byPeriod = <T extends z.ZodType>(v: T) => z.object({ month: v, quarter: v, year: v, lifetime: v });
 export const playerStatsResponse = z.object({
   attended: byPeriod(z.number().int()),
   /** Your place on the play-days and round-robin boards per period (null: not ranked, or hidden). */

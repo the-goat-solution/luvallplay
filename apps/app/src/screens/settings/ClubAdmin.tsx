@@ -31,6 +31,9 @@ export function ClubAdmin({ clubName, email, apiBase }: { clubName: string; emai
     try {
       const { url } = await (apiBase ? apiForClub(apiBase) : api).account.adminHandoff({});
       openOutside(url);
+      // The admin opens over the app (the store app) or the page comes back from the browser's history: the button is
+      // ready again, not stuck on "Opening…". Also after the step-up code, which ends here too.
+      setStep("idle");
     } catch (err) {
       const code = err instanceof ApiError ? err.code : undefined;
       if (code === "step_up") return setStep("confirm");

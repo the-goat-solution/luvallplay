@@ -425,7 +425,7 @@ export function MiniGame() {
           </div>
         </div>
         <div className="mg-hero-content">
-          <img src="/uploads/Three wolves logo transparent.svg" alt="Three Wolves" className="mg-hero-logo" />
+          <img src="/uploads/three-wolves-logo-transparent.svg" alt="Three Wolves" className="mg-hero-logo" />
           <div className="hero-eyebrow">{c.eyebrow}</div>
           <h1 className="mg-hero-title">{c.title}</h1>
           <p className="mg-hero-sub">{c.sub}</p>

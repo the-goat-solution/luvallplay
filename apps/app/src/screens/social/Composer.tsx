@@ -1,65 +1,192 @@
-// Writing a post: words only for now (photos need the photo store's
-// handshake for social-photos/, which this screen doesn't do yet: see the
-// Task 8c build note). With Social in several clubs, the person chooses
-// which club's space it goes in. Its box is #write: Home's "Write the first
-// post" and the feed's empty state bring the person here.
+// Writing a post: words, a photo, or both. With Social in several clubs, the
+// person chooses which club's space it goes in. "Who can see": My club (the
+// default, every time) or Everyone on Luvallplay with Community; the post
+// stays in its club's space either way (its moderators, its reports).
+// Its box is #write: Home's
+// "Write the first post", the feed's empty state and My photos' "Post a photo"
+// bring the person here.
+//
+// A photo is prepared on the device and uploaded straight to the photo store
+// (data.ts uploadPostPhoto), checked, and only then posted. Where the club has
+// a Gallery, the same photo can go there too (screens/me/photos-data.ts), with
+// the Gallery's own consent. Every photo shows up in My photos.
 //
 // Lengths are counted as the server counts them (logic.ts textLength: code
 // points after spaces are tidied), so no maxLength on the box (it counts
 // UTF-16 units): past the limit the count says how many too many, and Post
 // waits.
-import { useState, type FormEvent, type Ref } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type Ref } from "react";
 import { Link } from "@tanstack/react-router";
-import { codeOf, useSocialActions } from "./data.ts";
-import { errorKey, textLength, type SocialMe } from "./logic.ts";
+import { useQueryClient } from "@tanstack/react-query";
+import { Icon } from "../../components/Icon.tsx";
+import { useClubConfigs, useClubs, useSession, useT } from "../../hooks.tsx";
+import { sharePhotoTo, useGalleryOf } from "../me/photos-data.ts";
+import { codeOf, uploadPostPhoto, useSocialActions } from "./data.ts";
+import { errorKey, textLength, type PostVisibility, type SocialMe } from "./logic.ts";
 import { useSocialT } from "./words.ts";
 
 export const COMPOSER_ID = "write";
 
+type Stage = "idle" | "photo" | "post";
+
 export function Composer({ me, inputRef }: { me: SocialMe; inputRef?: Ref<HTMLTextAreaElement> }) {
   const { t } = useSocialT();
+  const app = useT();
   const { post } = useSocialActions();
+  const queryClient = useQueryClient();
+  const session = useSession();
+  const playerId = session.data?.player.id ?? null;
   const [body, setBody] = useState("");
   const [clubId, setClubId] = useState<number | null>(me.clubs[0]?.id ?? null);
-  const [done, setDone] = useState<{ id: number; state: "visible" | "held" } | null>(null);
+  // Who can see it: the club unless they choose otherwise, every time (never remembered).
+  const [visibility, setVisibility] = useState<PostVisibility>("club");
+  const whoId = useId();
+  const [done, setDone] = useState<{ id: number; state: "visible" | "held"; gallery: boolean } | null>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [toGallery, setToGallery] = useState(false);
+  const [stage, setStage] = useState<Stage>("idle");
+  const [error, setError] = useState<string | null>(null);
+  const picker = useRef<HTMLInputElement>(null);
   const max = me.limits.post;
   const left = max - textLength(body);
+  const photoMode = me.photoUpload ?? null;
 
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    const text = body.trim();
-    if (!text || clubId === null || left < 0) return;
+  // The chosen club as the app knows it (its API host and modules), for its Gallery.
+  const clubs = useClubs().data?.clubs ?? null;
+  const configs = useClubConfigs(clubs);
+  const slug = me.clubs.find((c) => c.id === clubId)?.slug ?? null;
+  const index = clubs?.findIndex((c) => c.slug === slug) ?? -1;
+  const club = index >= 0 && clubs ? clubs[index] : null;
+  const galleryOn = !!club && !!configs[index]?.modules.includes("gallery");
+  const gallery = useGalleryOf(club ? { slug: club.slug, apiBase: club.apiBase } : null, galleryOn && !!file);
+  const canGallery = galleryOn && !!gallery.data?.uploadMode;
+
+  useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview]);
+
+  const choose = (picked: FileList | null) => {
+    const f = picked?.[0];
+    if (!f || !f.type.startsWith("image/")) return;
+    setFile(f);
+    setPreview(URL.createObjectURL(f));
     setDone(null);
-    post.mutate({ clubId, body: text }, { onSuccess: (r) => { setBody(""); setDone({ id: r.post.id, state: r.post.state }); } });
+    setError(null);
+  };
+  const clear = () => {
+    setFile(null);
+    setPreview(null);
+    setToGallery(false);
+    if (picker.current) picker.current.value = "";
+  };
+
+  const busy = stage !== "idle";
+  const text = body.trim();
+  const clubName = me.clubs.find((c) => c.id === clubId)?.name ?? "";
+  const whoHint =
+    visibility === "everyone"
+      ? t("compose_who_everyone_hint")
+      : t(me.profile?.visibility === "everyone" ? "compose_who_club_hint_followers" : "compose_who_club_hint", { club: clubName });
+  const ready = (!!text || !!file) && clubId !== null && left >= 0 && !busy;
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!ready || clubId === null) return;
+    setDone(null);
+    setError(null);
+    let photoId: number | undefined;
+    try {
+      if (file) {
+        if (!photoMode || playerId === null) return;
+        setStage("photo");
+        const photo = await uploadPostPhoto(clubId, playerId, file, photoMode);
+        if (photo.status === "rejected") {
+          setError(t("compose_photo_rejected"));
+          return;
+        }
+        photoId = photo.id;
+      }
+      setStage("post");
+      const r = await post.mutateAsync({ clubId, body: text || null, ...(photoId ? { photoId } : {}), visibility });
+      // The Gallery too, when asked: its own upload and check, after the post is safely in.
+      const shareToGallery = !!file && toGallery && canGallery && !!club && playerId !== null;
+      if (shareToGallery) {
+        await sharePhotoTo({ slug: club.slug, apiBase: club.apiBase }, file, { playerId, index: 0, caption: text.slice(0, 140), presigned: gallery.data?.uploadMode === "presigned" }).catch(() => undefined);
+      }
+      void queryClient.invalidateQueries({ queryKey: ["photos"] });
+      setBody("");
+      clear();
+      setVisibility("club");
+      setDone({ id: r.post.id, state: r.post.state, gallery: shareToGallery });
+    } catch (err) {
+      setError(t(errorKey(codeOf(err))));
+    } finally {
+      setStage("idle");
+    }
   };
 
   if (me.clubs.length === 0) return null;
   return (
-    <form className="card stack social-composer" onSubmit={submit}>
+    <form className="card stack social-composer" onSubmit={(e) => void submit(e)}>
       <label className="field">
         <span>{t("compose_label")}</span>
-        <textarea id={COMPOSER_ID} ref={inputRef} value={body} onChange={(e) => { setBody(e.target.value); setDone(null); }} placeholder={t("compose_placeholder")} rows={3} required aria-invalid={left < 0 || undefined} aria-describedby={`${COMPOSER_ID}-left`} />
+        <textarea id={COMPOSER_ID} ref={inputRef} value={body} onChange={(e) => { setBody(e.target.value); setDone(null); }} placeholder={t("compose_placeholder")} rows={3} aria-invalid={left < 0 || undefined} aria-describedby={`${COMPOSER_ID}-left`} />
         <span className={`field-hint small ${left < 0 ? "social-over" : "muted"}`} id={`${COMPOSER_ID}-left`} aria-live="polite">
           {left < 0 ? t("compose_over", { n: -left }) : left <= 50 ? t("compose_left", { n: left }) : ""}
         </span>
       </label>
+      {preview && (
+        <figure className="social-composer-photo">
+          <img src={preview} alt={t("compose_photo_alt")} />
+          <button type="button" className="icon-button social-composer-photo-remove" aria-label={t("compose_photo_remove")} disabled={busy} onClick={clear}>×</button>
+        </figure>
+      )}
+      <fieldset className="social-who" disabled={busy} aria-describedby={whoId}>
+        <legend className="small">{t("compose_who")}</legend>
+        <div className="segmented social-who-options">
+          {(["club", "everyone"] as const).map((v) => (
+            <button key={v} type="button" aria-pressed={visibility === v} onClick={() => setVisibility(v)} data-testid={`compose-who-${v}`}>
+              <Icon name={v === "club" ? "home" : "globe"} size={16} />
+              <span>{t(v === "club" ? "compose_who_club" : "compose_who_everyone")}</span>
+            </button>
+          ))}
+        </div>
+        <p className="muted small" id={whoId}>{whoHint}</p>
+      </fieldset>
+      {file && canGallery && (
+        <div className="stack-tight">
+          <label className="choice">
+            <input type="checkbox" checked={toGallery} disabled={busy} onChange={(e) => setToGallery(e.target.checked)} />
+            <span>{t("compose_gallery")}</span>
+          </label>
+          {toGallery && <p className="muted small">{app("ph_consent")}</p>}
+        </div>
+      )}
       <div className="actions social-composer-row">
+        {photoMode && (
+          <>
+            <input ref={picker} type="file" accept="image/*" hidden onChange={(e) => choose(e.target.files)} data-testid="compose-photo" />
+            <button type="button" className="button button-quiet" disabled={busy} onClick={() => picker.current?.click()}>
+              {file ? t("compose_photo_change") : t("compose_photo_add")}
+            </button>
+          </>
+        )}
         {me.clubs.length > 1 && (
           <label className="field social-composer-club">
             <span>{t("compose_club")}</span>
-            <select value={clubId ?? ""} onChange={(e) => setClubId(Number(e.target.value))}>
+            <select value={clubId ?? ""} disabled={busy} onChange={(e) => { setClubId(Number(e.target.value)); setToGallery(false); }}>
               {me.clubs.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </label>
         )}
-        <button type="submit" className="button button-primary" disabled={post.isPending || !body.trim() || left < 0}>
-          {post.isPending ? t("compose_posting") : t("compose_post")}
+        <button type="submit" className="button button-primary" disabled={!ready} aria-busy={busy || undefined}>
+          {stage === "photo" ? t("compose_photo_sending") : stage === "post" ? t("compose_posting") : t("compose_post")}
         </button>
       </div>
-      {post.isError && <p className="notice notice-error" role="alert">{t(errorKey(codeOf(post.error)))}</p>}
+      {error && <p className="notice notice-error" role="alert">{error}</p>}
       {done && (
         <p className={done.state === "held" ? "notice" : "muted small"} role="status">
-          {t(done.state === "held" ? "compose_held" : "compose_done")}{" "}
+          {t(done.state === "held" ? "compose_held" : "compose_done")}
+          {done.gallery ? ` ${t("compose_gallery_done")}` : ""}{" "}
           <Link to="/community/posts/$id" params={{ id: String(done.id) }}>{t("compose_see")}</Link>
         </p>
       )}

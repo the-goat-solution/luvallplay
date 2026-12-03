@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { app } from "@luvallplay/i18n/app";
-import { byMonth, dayLabel, deviceCountry, openFor, dayTile, localeOf, money, monthLabel, nextUp, timeRange } from "../src/lib/format.ts";
+import { byMonth, dayLabel, deviceCountry, openFor, dayTile, localeOf, money, monthLabel, nextUp, ordinalKey, timeRange } from "../src/lib/format.ts";
 
 test("locale: Vietnamese as in Vietnam; English as in the club's country", () => {
   assert.equal(localeOf("vi", "NZ"), "vi-VN");
@@ -82,4 +82,19 @@ test("a challenge's time left: whole days, never more than were chosen, whatever
   assert.deepEqual(openFor(5.4 * H), { unit: "hours", n: 5 });
   assert.deepEqual(openFor(H - 1), { unit: "today" });
   assert.deepEqual(openFor(-5), { unit: "today" });
+});
+
+test("placings: 1st 2nd 3rd, 4th, 11th to 13th, then 21st 22nd 23rd; Vietnamese says them all one way", () => {
+  const say = (lang: "en" | "vi", n: number) => (app[lang] as Record<string, string>)[ordinalKey(n)].replace("{n}", String(n));
+  assert.deepEqual([1, 2, 3, 4, 10, 11, 12, 13, 20, 21, 22, 23, 24, 101, 111, 112, 113, 121].map((n) => say("en", n)), ["1st", "2nd", "3rd", "4th", "10th", "11th", "12th", "13th", "20th", "21st", "22nd", "23rd", "24th", "101st", "111th", "112th", "113th", "121st"]);
+  assert.deepEqual([1, 4, 11, 21, 22, 23].map((n) => say("vi", n)), ["Nhất", "Hạng 4", "Hạng 11", "Hạng 21", "Hạng 22", "Hạng 23"]);
+});
+
+test("one of something has its own words in English; Vietnamese has no plural, so its words stay the same", () => {
+  const en = app.en as Record<string, string>;
+  const vi = app.vi as Record<string, string>;
+  for (const [one, many] of [["cal_spots_one", "cal_spots"], ["leave_miss_days_one", "leave_miss_days"], ["label_saved_one", "label_saved"], ["home_pill_clubs_one", "home_pill_clubs"], ["home_days_left_one", "home_days_left"]]) {
+    assert.doesNotMatch(en[one], /\b(spots|days|hits|clubs)\b/, one);
+    assert.equal(vi[one], vi[many].replace("{n}", "1"), one);
+  }
 });

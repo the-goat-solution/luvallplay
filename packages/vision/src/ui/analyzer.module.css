@@ -66,6 +66,8 @@
   border: 1px solid rgba(255, 255, 255, 0.25);
   color: var(--cream);
   border-radius: 999px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 3px 10px;
   font-size: 0.75rem;
   cursor: pointer;
@@ -373,7 +375,7 @@
   padding: 9px 14px;
   border-radius: 9px;
   cursor: pointer;
-  min-height: 40px;
+  min-height: 44px;
 }
 .seg button[aria-pressed="true"] {
   background: var(--flood);
@@ -412,6 +414,23 @@
   width: 1px;
   height: 1px;
   opacity: 0;
+  pointer-events: none;
+}
+/* The microphone's note: along the top of the stage, so it never sits under the banner. */
+.micNote {
+  position: absolute;
+  left: 50%;
+  top: 12px;
+  transform: translateX(-50%);
+  background: rgba(8, 19, 31, 0.9);
+  border: 1px solid rgba(255, 213, 74, 0.4);
+  color: var(--cream);
+  padding: 8px 14px;
+  border-radius: 12px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  max-width: 92%;
+  text-align: center;
   pointer-events: none;
 }
 .banner {
@@ -1166,4 +1185,21 @@
   :global(.tracker-fold) .top {
     padding-right: calc(100vw - env(viewport-segment-right 0 0, 50vw) + 16px);
   }
+}
+
+/* The camera would not open: one plain screen with the way forward. */
+.blocked {
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+}
+.blocked h2 {
+  margin-bottom: 6px;
+}
+.blocked p {
+  margin: 0;
+  color: var(--cream);
+}
+.blockedIcon {
+  color: var(--flood);
 }

@@ -1,5 +1,5 @@
 // The Marketplace's in-app notices (Marketplace plan, Task 3; table
-// market_notices, migration 0029).
+// market_notices, migration 0032).
 //
 // A notice is a kind and a listing id, for one person:
 // - `wants_to_buy`  to the seller: someone tapped "I want to buy";

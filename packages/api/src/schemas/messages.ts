@@ -4,7 +4,7 @@ import { clubParams } from "./clubs.ts";
 import { threadSummarySchema } from "./me.ts";
 
 export const threadParams = clubParams.extend({
-  id: z.coerce.number().int().positive().max(2_147_483_647),
+  id: z.coerce.number<number>().int().positive().max(2_147_483_647),
 });
 
 export const threadListItemSchema = threadSummarySchema.extend({

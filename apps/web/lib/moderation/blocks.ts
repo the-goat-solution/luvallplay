@@ -11,7 +11,9 @@
 // display names. A block can only be put on someone the blocker can reach:
 // - by a Social id: someone whose profile they can see, or who has
 //   interacted with them (follows them, or commented on or gave kudos to one
-//   of their posts);
+//   of their posts), or whom they met through a post shared with everyone
+//   (Community, 0038) that they can see: its author, or someone whose
+//   comment on it they can read, whatever their profile's setting;
 // - by a Marketplace id: someone who shares a club with the Marketplace on
 //   with them (the club's row, through market_clubs_of, AND this deployment's
 //   switch), or who has interacted with them (a commitment or a question on
@@ -20,7 +22,7 @@
 // can't be used to find out whether a hidden profile or member exists.
 //
 // The list never links the two identities: a block records which public id
-// it was made with (user_blocks.blocked_via, 0032), and the list shows the
+// it was made with (user_blocks.blocked_via, 0035), and the list shows the
 // person by that identity only. A person without Social never gets a Social
 // id or name back, and a block made from the Marketplace is listed by the
 // market id and name, even when the blocker can also reach that person's
@@ -63,15 +65,40 @@ export type BlockedPerson = { publicId: string; displayName: string; blockedAt: 
 export type BlockedVia = "social" | "market";
 
 /**
+ * No block made in a club (player_blocks: a player's card or an Arena card,
+ * lib/moderation/club-content.ts) stands between the accounts in `a` and
+ * `b`, either way round. `a` and `b` are SQL the caller has already checked
+ * (a parameter or a column), and `alias` a table alias not used around it.
+ *
+ * A person who blocks someone from their card means "I don't want to see
+ * this person or hear from them": it must also hold in the feed, or their
+ * posts and comments stay in front of the blocker and they can still comment
+ * on the blocker's posts. Both tables name people by account id
+ * (players.id), so the two are compared as they are. Inside Social and the
+ * Marketplace it works both ways, as a block made there does.
+ *
+ * player_blocks is a club's table. Under row-level security the connection
+ * sees its own club's rows only, so a block applies where it was made; a
+ * connection that sees every club's rows (TENANT_SCOPE=off) applies them
+ * all, which only ever hides more. The table (migration 0029) is older than
+ * everything these gates already read (posts' visibility is 0038).
+ */
+export function noClubBlockSql(a: string, b: string, alias: string): string {
+  return `NOT EXISTS (SELECT 1 FROM player_blocks ${alias} WHERE (${alias}.blocker_id = ${a} AND ${alias}.blocked_id = ${b}) OR (${alias}.blocker_id = ${b} AND ${alias}.blocked_id = ${a}))`;
+}
+
+/**
  * A feed query's condition that the row's author and the viewer haven't
- * blocked each other. `viewerParam` is a query parameter ("$1") and
- * `authorColumn` a column ("p.author_id"); anything else throws, so text
- * from a request can never reach the SQL through here.
+ * blocked each other: in Social or the Marketplace (user_blocks) or from a
+ * card in a club (player_blocks, noClubBlockSql). `viewerParam` is a query
+ * parameter ("$1") and `authorColumn` a column ("p.author_id"); anything
+ * else throws, so text from a request can never reach the SQL through here.
  */
 export function notBlockedSql(viewerParam: string, authorColumn: string): string {
   if (!/^\$[1-9][0-9]*$/.test(viewerParam)) throw new Error(`notBlockedSql: "${viewerParam}" is not a parameter like $1.`);
   if (!/^[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)?$/.test(authorColumn)) throw new Error(`notBlockedSql: "${authorColumn}" is not a column.`);
-  return `NOT EXISTS (SELECT 1 FROM user_blocks ub WHERE (ub.blocker_id = ${viewerParam} AND ub.blocked_id = ${authorColumn}) OR (ub.blocker_id = ${authorColumn} AND ub.blocked_id = ${viewerParam}))`;
+  return `(NOT EXISTS (SELECT 1 FROM user_blocks ub WHERE (ub.blocker_id = ${viewerParam} AND ub.blocked_id = ${authorColumn}) OR (ub.blocker_id = ${authorColumn} AND ub.blocked_id = ${viewerParam}))
+     AND ${noClubBlockSql(viewerParam, authorColumn, "cb")})`;
 }
 
 /** Whether either of the two has blocked the other. The same answer whichever way round they are given. */
@@ -126,17 +153,28 @@ function marketReachSql(blockerParam: string, clubsParam: string): string {
  */
 async function blockable(db: Db, blockerId: number, publicId: string, env: Env): Promise<{ id: number; via: BlockedVia } | null> {
   const already = (column: string) => `EXISTS (SELECT 1 FROM user_blocks b WHERE b.blocker_id = $1 AND b.blocked_id = ${column})`;
+  // Loaded here, not at the top: lib/social/posts.ts and comments.ts import this file.
+  const [{ postVisibleSql }, { commentVisibleSql }, { socialClubIdsDespiteSuspension }] = await Promise.all([import("../social/posts.ts"), import("../social/comments.ts"), import("../social/access.ts")]);
+  // Community (0038): someone met through a post shared with everyone, theirs or one they commented on, that the
+  // blocker can see by the same gate as every read (postVisibleSql, commentVisibleSql), even when their profile is
+  // for their own clubs only. The blocker's clubs as Social reads them, a suspension aside (blocking stays open).
+  const metThroughEveryonePost = `EXISTS (SELECT 1 FROM social_posts p
+         JOIN players a ON a.id = p.author_id AND a.deleted_at IS NULL
+         JOIN social_profiles sp ON sp.player_id = p.author_id
+         WHERE p.visibility = 'everyone'
+           AND (p.author_id = tgt.id OR EXISTS (SELECT 1 FROM social_comments c WHERE c.post_id = p.id AND c.author_id = tgt.id AND ${commentVisibleSql("$1")}))
+           AND ${postVisibleSql("$1", "$5", "$3")})`;
   const { rows } = await db.query(
     `SELECT t.player_id, t.via
-     FROM (SELECT sp.player_id, 'social' AS via FROM social_profiles sp
-           WHERE sp.public_id = $2 AND (${already("sp.player_id")} OR ${socialInteractedSql("$1", "sp.player_id")} OR ${profileVisibleSql("$1", "$3")})
+     FROM (SELECT sp.player_id, 'social' AS via FROM social_profiles sp CROSS JOIN LATERAL (SELECT sp.player_id AS id) tgt
+           WHERE sp.public_id = $2 AND (${already("sp.player_id")} OR ${socialInteractedSql("$1", "sp.player_id")} OR ${profileVisibleSql("$1", "$3")} OR ${metThroughEveryonePost})
            UNION ALL
            SELECT mm.player_id, 'market' AS via FROM market_members mm
            WHERE mm.public_id = $2 AND (${already("mm.player_id")} OR ${marketReachSql("$1", "$4")})) t
      JOIN players p ON p.id = t.player_id AND p.deleted_at IS NULL
      WHERE t.player_id <> $1
      LIMIT 1`,
-    [blockerId, publicId, socialClubsParam(env), marketClubsParam(env)],
+    [blockerId, publicId, socialClubsParam(env), marketClubsParam(env), await socialClubIdsDespiteSuspension(db, blockerId, env)],
   );
   return rows[0] ? { id: Number(rows[0].player_id), via: rows[0].via === "market" ? "market" : "social" } : null;
 }

@@ -5,11 +5,12 @@
 //
 // Without access every social.* call answers 404 module_off: social.me's
 // answer is what decides whether anything of Social shows.
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { api } from "../../app.ts";
-import { useClubConfigStates, useClubs, useWho } from "../../hooks.tsx";
-import { feedClubParam, socialState, withComments, withKudos, withoutAuthor, withoutPost, type FeedPage, type FeedPages, type Post, type ReportReason, type SocialState } from "./logic.ts";
+import { API_PREFIX } from "@luvallplay/api/routes";
+import { api, HOME_HOST, storage, store } from "../../app.ts";
+import { useClubConfigStates, useClubs, useSession, useWho } from "../../hooks.tsx";
+import { feedClubParam, feedQuery, parseScope, postVisibilityField, socialState, withComments, withKudos, withoutAuthor, withoutPost, type FeedPage, type FeedPages, type FeedScope, type Post, type PostVisibility, type ReportReason, type SocialState } from "./logic.ts";
 
 const statusOf = (err: unknown) => (err as { status?: number } | null)?.status ?? 0;
 const noRetryOn = (codes: number[]) => (count: number, err: unknown) => !codes.includes(statusOf(err)) && count < 2;
@@ -61,13 +62,43 @@ function useNoticeSuspension(error: unknown) {
 type Cursor = { before: string; beforeId: number } | null;
 const pageQuery = (cursor: Cursor) => (cursor ? { before: cursor.before, beforeId: cursor.beforeId } : {});
 
-/** The feed, newest first, a page at a time. `clubs` narrows it to those clubs' spaces (the Home card). */
-export function useFeed(opts: { clubs?: readonly string[]; enabled?: boolean } = {}) {
+// Community's filter (All or My club), kept on this device for each account (someone else signing in on the same
+// phone starts at All). Here, in Social's own chunk, rather than in the app's store: Home's first screen carries none
+// of it (the budget). Every screen showing it hears a change.
+const scopeKey = (account: number) => `communityScope.${account}`;
+const scopeListeners = new Set<() => void>();
+const readScope = (account: number | null): FeedScope => (account === null ? "all" : parseScope(storage.get(scopeKey(account))));
+/** Keeps the account's choice: "club" is stored, "all" (the default) is the absence of one. */
+export function setFeedScope(account: number | null, scope: FeedScope): void {
+  if (account === null || scope === readScope(account)) return;
+  if (scope === "all") storage.remove(scopeKey(account));
+  else storage.set(scopeKey(account), scope);
+  for (const l of scopeListeners) l();
+}
+/** The signed-in account's choice of posts on this device: "all" (the default, and before the session is known) or "club". */
+export function useFeedScope(): [FeedScope, (scope: FeedScope) => void] {
+  const account = useSession().data?.player.id ?? null;
+  const scope = useSyncExternalStore(
+    (l) => {
+      scopeListeners.add(l);
+      return () => void scopeListeners.delete(l);
+    },
+    () => readScope(account),
+  );
+  return [scope, (next) => setFeedScope(account, next)];
+}
+
+/**
+ * The feed, newest first, a page at a time. `scope` "club" keeps the person's own clubs' posts ("My club");
+ * `clubs` narrows it to those clubs' spaces (the Home card, filtered to the club).
+ */
+export function useFeed(opts: { clubs?: readonly string[]; scope?: FeedScope; enabled?: boolean } = {}) {
   const who = useWho();
   const club = feedClubParam(opts.clubs);
+  const scope = opts.scope ?? "all";
   const q = useInfiniteQuery({
-    queryKey: ["social", who, "feed", club ?? "all"],
-    queryFn: ({ signal, pageParam }) => api.social.feed({ ...pageQuery(pageParam), ...(club ? { club } : {}) }, { signal }),
+    queryKey: ["social", who, "feed", club ?? "all", scope],
+    queryFn: ({ signal, pageParam }) => api.social.feed({ ...pageQuery(pageParam), ...feedQuery(scope, club ?? undefined) }, { signal }),
     initialPageParam: null as Cursor,
     getNextPageParam: (last: FeedPage) => last.next,
     enabled: !!who && club !== null && opts.enabled !== false,
@@ -177,7 +208,8 @@ export function useSocialActions() {
       onSuccess: () => refreshAll(),
     }),
     post: useMutation({
-      mutationFn: (v: { clubId: number; body: string | null; photoId?: number }) => api.social.post(v),
+      // Shared to the club unless `visibility` says everyone (the Arena's and the achievements' shares say nothing: their club).
+      mutationFn: ({ visibility = "club", ...v }: { clubId: number; body: string | null; photoId?: number; visibility?: PostVisibility }) => api.social.post({ ...v, ...postVisibilityField(visibility) }),
       onSuccess: () => qc.invalidateQueries({ queryKey: ["social", who, "feed"] }),
     }),
     deletePost: useMutation({
@@ -250,4 +282,23 @@ export function useNow(): number {
     return () => window.clearInterval(id);
   }, []);
   return now;
+}
+
+/**
+ * A post's photo: prepared on the device (the display-size copy, the one file a post keeps), uploaded straight to the
+ * photo store's social-photos folder through the handshake, then registered, which runs the image check. Resolves to
+ * the photo's id and what the check said ("rejected" can't go in a post; "needs_review" holds the post for a moderator).
+ */
+export async function uploadPostPhoto(clubId: number, playerId: number, file: File, mode: "token" | "presigned"): Promise<{ id: number; status: "approved" | "needs_review" | "rejected" }> {
+  const [blob, { preparePhoto }] = await Promise.all([import("@vercel/blob/client"), import("../../lib/image-prep.ts")]);
+  const prepared = await preparePhoto(file);
+  const token = store.get().token;
+  const upload = mode === "presigned" ? blob.uploadPresigned : blob.upload;
+  const ext = prepared.display.type === "image/webp" ? "webp" : "jpg";
+  const sent = await upload(`social-photos/${playerId}/${Date.now()}.${ext}`, prepared.display, {
+    access: "public",
+    handleUploadUrl: `${HOME_HOST || window.location.origin}${API_PREFIX}/social/clubs/${clubId}/photos/upload`,
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+  });
+  return api.social.photoAdd({ clubId }, { url: sent.url, width: prepared.width, height: prepared.height, bytes: prepared.display.size });
 }

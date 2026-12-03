@@ -12,6 +12,11 @@
 //   --demo-email <email>        the demo account's address (default
 //                               app.reviewer@review.example). It must not belong to
 //                               an account already: the seed never takes one over
+//   --with-marketplace          also seeds the Marketplace (below) and prints its
+//                               switch. OFF by default: the Marketplace is hidden
+//                               in the store build, and a review demo must not
+//                               put it live. Only for a deployment where the
+//                               owner has decided to show it
 //   --remove                    dry run of taking away everything the seed made
 //   --remove --apply            takes it away, with whatever the reviewers left in
 //                               it (their posts, comments, kudos, blocks, reports)
@@ -45,8 +50,9 @@
 //   - Social: a match post for each side of each game (as
 //     lib/social/auto-posts.ts writes them), a rank-up, three text posts,
 //     comments and kudos;
-//   - the Marketplace (its module row on for this club; marker "market", added
-//     to a club seeded before it on the next --apply): five made-up members
+//   - ONLY WITH --with-marketplace: the Marketplace (its module row on for
+//     this club; marker "market", added to a club seeded without it on the
+//     next --apply --with-marketplace): five made-up members
 //     joined, a listing each ("Yonex Astrox 88D, 4U, restrung in October",
 //     "Court shoes, size 42, worn twice", a bag, shuttles, overgrips), the
 //     club's own listing with the Club badge, and a public question with the
@@ -58,7 +64,7 @@
 //   - the demo account (--demo-email): a member of this club with an active
 //     quarterly membership, never signed in, and NOT in Social, so the
 //     reviewer goes through Join (18+ and the community rules) as anyone does,
-//     and the same for the Marketplace (18+ and the Marketplace rules).
+//     and the same for the Marketplace when it is seeded (18+ and its rules).
 //     If a reviewer deleted it (Settings → Delete account), the next --apply
 //     makes a new one with the same address; --remove takes away both.
 //
@@ -69,9 +75,10 @@
 // must be one the owner can read, and the owner gives App Review the code
 // another way (see the review notes). This script sends nothing either way.
 //
-// The deployment also needs SOCIAL_PILOT_TENANTS and MARKET_PILOT_TENANTS
-// (lib/juniors/switch-rule.ts): the script prints the values, the demo club's
-// id added to the lists it is given.
+// The deployment also needs SOCIAL_PILOT_TENANTS (lib/juniors/switch-rule.ts):
+// the script prints the value, the demo club's id added to the list it is
+// given. MARKET_PILOT_TENANTS is printed only with --with-marketplace:
+// setting it opens the Marketplace on that deployment.
 import { MODULES } from "@luvallplay/modules";
 import { isValidGameScore } from "@luvallplay/core/ranks";
 import { COMMUNITY_RULES_VERSION } from "@luvallplay/core/social";
@@ -225,6 +232,9 @@ async function writeClub(c, plan) {
   for (const m of MODULES) {
     const row = moduleRow(T, m, anchorTs);
     if (m.id === "social" || m.id === "moderation") Object.assign(row, { enabled: true, enabled_at: anchorTs });
+    // The Marketplace's row starts off (the shared moduleRow would switch it on): it is hidden in the store build,
+    // and only --with-marketplace turns it on for this club (writeDemoMarket).
+    if (m.id === "marketplace") Object.assign(row, { enabled: false, enabled_at: null });
     await insert(c, "tenant_modules", row);
   }
   await insert(c, "club_plans", { tenant_id: T, plan_id: "nz-badminton-free", status: "active", starts_at: anchorTs, note: "Store review demo club (scripts/db/seed-review-demo.mjs)", created_at: anchorTs });
@@ -388,11 +398,12 @@ async function remove(c, apply) {
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function parseArgs(argv) {
-  const o = { apply: false, remove: false, productionOk: false, demoEmail: null };
+  const o = { apply: false, remove: false, productionOk: false, demoEmail: null, withMarketplace: false };
   for (let n = 0; n < argv.length; n++) {
     const a = argv[n];
     if (a === "--apply") o.apply = true;
     else if (a === "--remove") o.remove = true;
+    else if (a === "--with-marketplace") o.withMarketplace = true;
     else if (a === "--production-ok-step-11-live") o.productionOk = true;
     else if (a === "--demo-email") {
       const v = argv[++n]?.trim().toLowerCase();
@@ -423,13 +434,15 @@ async function seed(c, o) {
   const liveDemo = demoNow && !demoNow.deleted_at ? demoNow.id : null;
 
   if (T) console.log(`The review demo club is already seeded (club ${T}, counted from ${marker.anchor}): its content is left as it is.`);
-  else if (!o.apply) printCounts(`DRY RUN: would make ${CLUB_NAME} (counted from ${marker.anchor}):`, { ...planCounts(plan), ...marketPlanCounts(market) });
+  else if (!o.apply) printCounts(`DRY RUN: would make ${CLUB_NAME} (counted from ${marker.anchor}):`, { ...planCounts(plan), ...(o.withMarketplace ? marketPlanCounts(market) : {}) });
   else {
     T = await writeClub(c, plan);
     console.log(`Made ${CLUB_NAME}: club ${T}.`);
   }
-  // The Marketplace part, once (a club seeded before it gets it now).
-  if (T && !marker.market) {
+  // The Marketplace part, once, and only when asked for (--with-marketplace): the Marketplace is hidden in the store
+  // build, so the default seed must not switch it on or list anything. A club seeded without it gets it on the first
+  // run with the flag.
+  if (o.withMarketplace && T && !marker.market) {
     if (!o.apply) printCounts(`DRY RUN: would add the demo club's Marketplace (dated from ${market.anchor}):`, marketPlanCounts(market));
     else {
       await writeDemoMarket(c, T, market);
@@ -455,12 +468,15 @@ async function seed(c, o) {
   const pilot = pilotClubs(process.env.SOCIAL_PILOT_TENANTS);
   if (T) pilot.add(T);
   const ids = [...pilot].sort((a, b) => a - b).join(",");
-  const marketPilot = pilotClubs(process.env.MARKET_PILOT_TENANTS);
-  if (T) marketPilot.add(T);
-  const marketIds = [...marketPilot].sort((a, b) => a - b).join(",");
   console.log(`\nThe deployment the review build talks to also needs (then redeploy):\n  SOCIAL_PILOT_TENANTS=${T ? ids : `${ids ? `${ids},` : ""}<the demo club's id>`}`);
-  console.log(`  MARKET_PILOT_TENANTS=${T ? marketIds : `${marketIds ? `${marketIds},` : ""}<the demo club's id>`}`);
-  console.log(`The reviewer signs in with ${marker.demoEmail} and the emailed code (docs/plans/store/social-review-notes.md, marketplace-review-notes.md).`);
+  // Never printed by default: setting it would open the hidden Marketplace on the deployment the store reviews.
+  if (o.withMarketplace) {
+    const marketPilot = pilotClubs(process.env.MARKET_PILOT_TENANTS);
+    if (T) marketPilot.add(T);
+    const marketIds = [...marketPilot].sort((a, b) => a - b).join(",");
+    console.log(`  MARKET_PILOT_TENANTS=${T ? marketIds : `${marketIds ? `${marketIds},` : ""}<the demo club's id>`}`);
+  }
+  console.log(`The reviewer signs in with ${marker.demoEmail} and the emailed code (docs/plans/store/social-review-notes.md${o.withMarketplace ? ", marketplace-review-notes.md" : ""}).`);
   console.log("Nothing was sent: no email, text or notification, and nothing queued.");
 }
 

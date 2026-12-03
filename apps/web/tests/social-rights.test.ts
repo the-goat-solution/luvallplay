@@ -439,7 +439,8 @@ describe("deleting an account deletes its Social data; the download includes it"
         const market = await zedInTheMarket(zed);
         assert.deepEqual(await account.deleteAccount(asPlayer(s.zed)), { ok: true });
         assert.deepEqual(await traces(zed, [...ZED_WORDS, ...market.words, s.zed.email, s.pic.url, s.listing.url, ...market.urls]), [...KEPT, ...REVEALS].sort());
-        assert.deepEqual([...store.objects.keys()].sort(), [s.gallery.path, market.miasPhoto.path].sort());
+        // The Gallery photo goes with the account too since U15 (lib/account-data.ts; tests/account-deletion.test.ts); Mia's listing photo is hers.
+        assert.deepEqual([...store.objects.keys()], [market.miasPhoto.path]);
         const gone = await accountRow(zed);
         assert.deepEqual([gone.email, gone.first_name, gone.last_name, gone.deleted_at !== null, gone.sessions], [`deleted-${zed}@deleted.invalid`, "", "", true, 0]);
         assert.equal(await auth.sessionForToken(s.zed.token), null);
@@ -477,7 +478,8 @@ describe("deleting an account deletes its Social data; the download includes it"
         setPublicStorage(store);
         assert.deepEqual(await account.deleteAccount(asPlayer(s.zed)), { ok: true });
         assert.equal((await one(`SELECT count(*)::int AS n FROM social_posts WHERE author_id = $1`, [s.zed.id])).n, 0);
-        assert.deepEqual([...store.objects.keys()], [s.gallery.path]);
+        // The Gallery's too (U15).
+        assert.deepEqual([...store.objects.keys()], []);
       });
 
       test("a statement failing half way rolls everything back, files included", async () => {
@@ -637,7 +639,7 @@ describe("deleting an account deletes its Social data; the download includes it"
         assert.deepEqual(await traces(bo.id, ["boword", "Bo B"]), []);
       });
 
-      test("files uploaded and never registered go with the account, in their post and listing folders; other people's and the Gallery's stay", async () => {
+      test("files uploaded and never registered go with the account, in their post and listing folders; other people's and strays in the Gallery's folder stay", async () => {
         const uma = await person("Uma", "Uploader");
         await join(uma.id, "Uma U");
         const posted = await photo(uma.id);
@@ -647,7 +649,9 @@ describe("deleting an account deletes its Social data; the download includes it"
         const others = [`social-photos/${MIA}/mia.jpg`, `photos/${uma.id}/not-a-post.jpg`];
         for (const path of [...strays, ...others]) store.objects.set(path, { body: Buffer.from("x"), contentType: "image/jpeg" });
         assert.deepEqual(await account.deleteAccount(asPlayer(uma)), { ok: true });
-        assert.deepEqual([...store.objects.keys()].sort(), [gallery.path, ...others].sort());
+        // The registered Gallery photo goes with the account (U15, lib/account-data.ts); a stray in the Gallery's folder isn't Social's.
+        assert.ok(!store.objects.has(gallery.path));
+        assert.deepEqual([...store.objects.keys()].sort(), [...others].sort());
         // The second pass, and any later one, finds nothing more.
         assert.deepEqual(await forgetSocial(db, uma.id, { carry: false }), { posts: 0, comments: 0, photos: 0, unreachablePhotoIds: [], retainedForEvidence: [], unregisteredFiles: 0, filesLeft: 0 });
         // Counted when it removes them.
@@ -843,7 +847,8 @@ describe("deleting an account deletes its Social data; the download includes it"
         assert.deepEqual({ ...out.profile, adultConfirmedAt: null, joinedAt: null, updatedAt: null }, {
           publicId: pid(zed), displayName: "Zed the Lobber", bio: "zedbio left-handed", visibility: "club", rulesVersion: COMMUNITY_RULES_VERSION, adultConfirmedAt: null, joinedAt: null, updatedAt: null,
         });
-        // Every post of theirs, held and removed ones too, with its state.
+        // Every post of theirs, held and removed ones too, with its state and who it was for.
+        assert.ok(out.posts.every((p) => p.visibility === "club"), "every post is for the club unless shared with everyone");
         assert.deepEqual(out.posts.map((p) => [p.id, p.kind, p.state, p.body, p.photoUrl]), [
           [s.words, "text", "visible", "zedword alpha post", null],
           [s.withPhoto, "photo", "visible", "zedword photo post", s.pic.url],

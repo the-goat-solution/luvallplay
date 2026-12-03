@@ -35,6 +35,25 @@ To change the key later, put the new one first and keep the old one after a comm
 
 Without this setting the server has no sender: the push channel reports "unavailable" and other channels (email) carry on as before.
 
+## 3. iPhone and iPad: the Apple side (Firebase)
+
+Android needs nothing more than steps 1 and 2. For iPhones, Firebase hands notifications to Apple, so it needs two more things from you:
+
+1. **The iOS app in Firebase.** Firebase console → the **Luvallplay** project → ⚙️ **Project settings → General → Your apps → Add app → iOS**, using the iOS app's bundle ID (the same one as in the Apple Developer account). Download the **`GoogleService-Info.plist`** file it offers, then open it in a text editor and paste its **whole contents** into a GitHub secret named `GOOGLE_SERVICE_INFO_PLIST` (repository → **Settings → Secrets and variables → Actions → New repository secret**). The iOS build uses it; it is never committed to the repository.
+2. **An APNs key, so Firebase may send through Apple.** Apple Developer account → **Certificates, Identifiers & Profiles → Keys → +**, tick **Apple Push Notifications service (APNs)**, create it and download the **`.p8`** file (Apple only lets you download it once; keep it in your password manager, with its Key ID and your Team ID). Then Firebase console → **Project settings → Cloud Messaging → Apple app configuration → APNs authentication key → Upload**, and give it the `.p8` file, the Key ID and the Team ID.
+
+Without these, Android phones still get notifications and iPhones simply get none.
+
+## What each person can choose
+
+Push is only one of three ways a person can be told. In **Settings → How you're notified** each person chooses, for their whole account:
+
+- **Email** (on by default; as before),
+- **Messages in the app** (on by default): reminders and notices appear in a "Notifications" conversation in their Inbox,
+- **Push on this phone** (off until they turn it on, then per kind as above).
+
+Nothing is sent from a preview or test deployment: push only goes out from production.
+
 ## What is still switched off after this
 
 - Club announcements only go out on the new channels when `MESSAGE_CHANNELS` is `on`, which is a separate decision of yours.

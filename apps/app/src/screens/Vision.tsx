@@ -5,11 +5,14 @@
 import { Link } from "@tanstack/react-router";
 import { useCurrentClub, useT } from "../hooks.tsx";
 import { money } from "../lib/format.ts";
-import { sellsPasses } from "../lib/native/platform.ts";
+import { sellsPasses, storeVisionAccess, VISION_TRIAL_END } from "../lib/native/platform.ts";
 import { usePlace } from "./me/parts.tsx";
 import { useVisionChallenge, useVisionStatus, type VisionChallenge } from "./vision/data.ts";
 import { LoadError } from "../components/LoadError.tsx";
+import { Bones } from "../components/Skeleton.tsx";
+import { useSkeleton } from "../lib/skeleton-timing.ts";
 import { Icon } from "../components/Icon.tsx";
+import { InfoTip } from "../components/InfoTip.tsx";
 import { Duo, Stage, Sticker } from "../components/Stage.tsx";
 import { MatchReport } from "../components/MatchReport.tsx";
 import { useArenaT } from "./arena/words.ts";
@@ -57,13 +60,18 @@ export default function VisionScreen() {
   const status = useVisionStatus();
   const challenge = useVisionChallenge(challengeId);
   const s = status.data;
-  const ends = s ? Date.parse(s.trialEnds) : 0;
-  const lastFree = s ? new Date(ends - 1).toLocaleDateString(locale, { timeZone: timezone, day: "numeric", month: "long", year: "numeric" }) : "";
-  const paidFrom = s ? new Date(ends).toLocaleDateString(locale, { timeZone: timezone, day: "numeric", month: "long", year: "numeric" }) : "";
-  const daysLeft = s ? Math.max(0, Math.ceil((ends - Date.now()) / DAY)) : 0;
+  const phase = useSkeleton(!s && !status.isError);
+  const sells = sellsPasses();
+  // In the store app Vision is free until the store's own date, not the web trial's; after it, an app update is asked for.
+  const storeAccess = storeVisionAccess();
+  const trialOn = sells ? !!s?.trial : storeAccess === "open";
+  const updating = storeAccess === "update";
+  const ends = sells ? (s ? Date.parse(s.trialEnds) : 0) : VISION_TRIAL_END;
+  const lastFree = s || !sells ? new Date(ends - 1).toLocaleDateString(locale, { timeZone: timezone, day: "numeric", month: "long", year: "numeric" }) : "";
+  const paidFrom = s || !sells ? new Date(ends).toLocaleDateString(locale, { timeZone: timezone, day: "numeric", month: "long", year: "numeric" }) : "";
+  const daysLeft = s || !sells ? Math.max(0, Math.ceil((ends - Date.now()) / DAY)) : 0;
   const live = s ? money(s.prices.live, currency) : "";
   const upload = s ? money(s.prices.upload, currency) : "";
-  const sells = sellsPasses();
   const search = (challengeId ? { challenge: challengeId } : {}) as never;
 
   const mode = (title: string, sub: string, price: string, icon: "phone" | "image") => (
@@ -71,12 +79,11 @@ export default function VisionScreen() {
       <div className="mode-head">
         <span className="mode-icon"><Icon name={icon} size={28} /></span>
         <h3>{title}</h3>
-        {s?.trial && <Sticker>{t("vision_free_now")}</Sticker>}
       </div>
       <p className="muted small">{sub}</p>
       {sells && <p className="small mode-price">{s?.trial ? t("vision_then", { price }) : price}</p>}
       <div>
-        <Link to="/vision/track" search={search} className="button button-accent">{title}</Link>
+        {updating ? <button type="button" className="button button-accent" disabled>{title}</button> : <Link to="/vision/track" search={search} className="button button-accent">{title}</Link>}
       </div>
     </div>
   );
@@ -85,9 +92,10 @@ export default function VisionScreen() {
     <Stage>
     <div className="screen vision" data-screen="nav_vision" data-state={s ? "ready" : status.isError ? "error" : "loading"}>
       <header className="stage-hero vision-hero">
-        <TrackerArt />
         <h1>{t("nav_vision")}</h1>
         <p className="lead">{t("vision_sub")}</p>
+        {/* The picture under the title, so the page opens on its name and what it does, not on a drawing. */}
+        <TrackerArt />
       </header>
       {challengeId && (
         <section className="card stack" aria-labelledby="vision-challenge">
@@ -105,15 +113,16 @@ export default function VisionScreen() {
               )}
             </>
           ) : (
-            <div className="skeleton skeleton-short" aria-busy="true" />
+            <Bones spec="B112" />
           )}
         </section>
       )}
-      {!s ? (
-        status.isError ? <LoadError onRetry={() => void status.refetch()} /> : <div className="skeleton skeleton-tall" aria-busy="true" />
+      {!s || phase === 1 ? (
+        !s && status.isError ? <LoadError onRetry={() => void status.refetch()} /> : <Bones page="vision" />
       ) : (
         <>
-          {s.trial && (
+          {updating && <p className="notice" role="status" data-testid="vision-updating">{t("vision_updating")}</p>}
+          {trialOn && (
             <section className="card stack trial" aria-labelledby="vision-trial">
               <Sticker className="trial-ribbon">{t("vision_free_now")}</Sticker>
               <h2 id="vision-trial">{t("vision_trial_title", { date: lastFree })}</h2>
@@ -130,8 +139,7 @@ export default function VisionScreen() {
       <section className="card stack" aria-labelledby="vision-about">
         <span className="tag tag-bonus"><Icon name="sparkles" size={14} />{t("vision_ai_badge")}</span>
         <h2 id="vision-about" className="visually-hidden">{t("vision_ai_badge")}</h2>
-        <p>{t("vision_intro")}</p>
-        <p className="muted small">{t("vision_ai_layers")}</p>
+        <p>{t("vision_intro")} <InfoTip label={t("info_label")}>{t("vision_ai_layers")}</InfoTip></p>
         <p className="muted small">{t("vision_privacy")}</p>
       </section>
       <section className="card stack" aria-labelledby="vision-train">

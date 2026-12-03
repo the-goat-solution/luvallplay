@@ -100,7 +100,7 @@ test("Vietnamese text is kept as typed and searched without accents", () => {
 });
 
 test("searchText fits the column for any script: Hangul folds back to syllables, and anything longer is cut, never split", () => {
-  assert.equal(SEARCH_TEXT_MAX, 4200, "market_listings_search_text_check (0028)");
+  assert.equal(SEARCH_TEXT_MAX, 4200, "market_listings_search_text_check (0031)");
   const codePoints = (s: string) => Array.from(s).length;
   // 2,000 Hangul syllables: NFD alone would make them about 6,000 jamo.
   const hangul = "배드민턴라켓".repeat(400).slice(0, 2000);

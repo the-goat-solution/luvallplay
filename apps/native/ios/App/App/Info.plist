@@ -4,6 +4,11 @@
 <dict>
   <key>CAPACITOR_DEBUG</key>
 	<string>$(CAPACITOR_DEBUG)</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>vi</string>
+	</array>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
@@ -25,7 +30,11 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSCameraUsageDescription</key>
-	<string>Luvallplay uses the camera for Vision, to read your match from the court, and to take your profile photo.</string>
+	<string>Luvallplay uses the camera for Vision, to read your match from the court, to scan your partner's pair code, and to take a photo for your profile or your club.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Luvallplay listens for the sound of each hit while Vision tracks your match. Nothing is recorded or sent.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Luvallplay saves a picture to your photos only when you choose Save Image.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Choose a photo for your profile or your club's gallery.</string>
 	<key>UIBackgroundModes</key>
@@ -59,7 +68,7 @@
 	<string>Main</string>
 	<key>UIRequiredDeviceCapabilities</key>
 	<array>
-		<string>armv7</string>
+		<string>arm64</string>
 	</array>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
@@ -76,5 +85,9 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>comgooglemaps</string>
+	</array>
 </dict>
 </plist>

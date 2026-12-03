@@ -51,6 +51,8 @@ export const MODULE_LINES: Readonly<Record<string, ModuleLines>> = {
   moderation: { lines: ["social", "marketplace"] },
   social: { lines: ["social"] },
   marketplace: { lines: ["marketplace"] },
+  // Hidden until a club is piloted (POLLS_PILOT_TENANTS), so its line stays "soon".
+  polls: { lines: ["polls"] },
 };
 
 /**
@@ -58,6 +60,6 @@ export const MODULE_LINES: Readonly<Record<string, ModuleLines>> = {
  * club finder, set-up, sports, languages). They are checked by hand.
  */
 export const NOT_A_MODULE: readonly string[] = [
-  "finder", "playersApp", "storeApps",
+  "finder", "playersApp", "storeApps", "androidApp",
   "newClubs", "setupWizard", "badminton", "otherSports", "languages",
 ];

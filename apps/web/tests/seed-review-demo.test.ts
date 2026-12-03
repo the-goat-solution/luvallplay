@@ -118,7 +118,12 @@ describe("review demo seed on a migrated database", { skip: !BASE_URL && !REQUIR
     assert.equal(r.status, 0, r.out);
     assert.match(r.out, /DRY RUN/);
     assert.match(r.out, /social_posts\s+\d+/);
-    assert.match(r.out, /market_listings\s+\d+/);
+    // The Marketplace is hidden in the store build: the default plan has none of it and never names its switch.
+    assert.doesNotMatch(r.out, /market_listings|MARKET_PILOT_TENANTS|Marketplace/);
+    const withMarket = run(["--with-marketplace"], env());
+    assert.equal(withMarket.status, 0, withMarket.out);
+    assert.match(withMarket.out, /market_listings\s+\d+/);
+    assert.match(withMarket.out, /MARKET_PILOT_TENANTS=/);
     assert.match(r.out, new RegExp(DEMO.replace(".", "\\.")));
     assert.deepEqual(changed(pristine, await digest()), []);
   });
@@ -181,6 +186,14 @@ describe("review demo seed on a migrated database", { skip: !BASE_URL && !REQUIR
 
     // Nothing queued, sent or signed in.
     assert.deepEqual(await outbox(), outboxBefore);
+
+    // No Marketplace without --with-marketplace: its module row stays off, nothing is listed, and the output never
+    // tells the owner to set MARKET_PILOT_TENANTS (that would put the hidden Marketplace live in the review build).
+    assert.deepEqual(await rows(`SELECT enabled FROM tenant_modules WHERE tenant_id = $1 AND module_id = 'marketplace'`, [clubId]), [{ enabled: false }]);
+    assert.equal(await count(`SELECT count(*) FROM market_listings`), 0);
+    assert.equal(await count(`SELECT count(*) FROM market_members`), 0);
+    assert.doesNotMatch(r.out, /MARKET_PILOT_TENANTS|Marketplace/);
+    assert.match(r.out, new RegExp(`SOCIAL_PILOT_TENANTS=${clubId}\\b`));
   });
 
   test("in production, Social opens for the demo club only through SOCIAL_PILOT_TENANTS, and the reviewer then sees the seeded feed", async () => {
@@ -203,8 +216,8 @@ describe("review demo seed on a migrated database", { skip: !BASE_URL && !REQUIR
     }
   });
 
-  test("the Marketplace: believable listings by the made-up members, a club listing with the Club badge, a public question and answer, and the switch printed", async () => {
-    const r = run([], env({ MARKET_PILOT_TENANTS: "" }));
+  test("--with-marketplace adds the Marketplace: believable listings by the made-up members, a club listing with the Club badge, a public question and answer, and the switch printed", async () => {
+    const r = run(["--apply", "--with-marketplace"], env({ MARKET_PILOT_TENANTS: "" }));
     assert.equal(r.status, 0, r.out);
     assert.match(r.out, new RegExp(`MARKET_PILOT_TENANTS=${clubId}\\b`));
     assert.deepEqual(await rows(`SELECT enabled FROM tenant_modules WHERE tenant_id = $1 AND module_id = 'marketplace'`, [clubId]), [{ enabled: true }]);
@@ -246,7 +259,10 @@ describe("review demo seed on a migrated database", { skip: !BASE_URL && !REQUIR
     const r = run(["--apply"], env());
     assert.equal(r.status, 0, r.out);
     assert.match(r.out, /already seeded/);
+    assert.doesNotMatch(r.out, /MARKET_PILOT_TENANTS/, "without the flag the Marketplace's switch is never printed");
     assert.deepEqual(changed(d, await digest()), []);
+    assert.equal(run(["--apply", "--with-marketplace"], env()).status, 0);
+    assert.deepEqual(changed(d, await digest()), [], "nor does a second run with the flag");
   });
 
   test("--remove is a dry run by default; --remove --apply takes away exactly what the seed made, the reviewer's own posts and blocks too", async () => {

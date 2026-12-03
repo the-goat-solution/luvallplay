@@ -6,6 +6,7 @@ import { Finder } from "./Finder";
 import { AdminFigure, FeatureArt } from "./ClubArt";
 import { finderProps, Pricing, Vision } from "./Home";
 import { Shell } from "./Shell";
+import { StoreButtons } from "./StoreButtons";
 import { SiteForm } from "./SiteForm";
 import type { Kind } from "@/lib/forms-shared";
 import { jsonLd } from "@/lib/meta";
@@ -198,6 +199,7 @@ export function FormPage({ lang, content, pageKey, kind }: P & { pageKey: string
       <div className="form-grid">
         <div style={{ display: "flex", flexDirection: "column", gap: 32 }}>
           <Head page={page} lang={lang} />
+          {kind === "app" ? <StoreButtons lang={lang} settings={content.settings} /> : null}
           {booking ? <p>{m.form.schedulingNote} <a className="btn btn-secondary btn-sm" href={booking} rel="noopener">{m.form.scheduling}</a></p> : null}
           <SiteForm kind={kind} lang={lang} content={content} />
         </div>

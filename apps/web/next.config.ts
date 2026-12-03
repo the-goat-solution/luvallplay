@@ -1,5 +1,7 @@
 import path from "node:path";
 import type { NextConfig } from "next";
+import { withSentryConfig } from "@sentry/nextjs/config";
+import { ingestOrigin } from "../../packages/core/src/crash-config";
 import { guardProductionKeys } from "./lib/crypto-health";
 import { applyDatabaseSwitch, guardPreviewDatabase } from "./lib/db-switch";
 import { REDIRECTS } from "./lib/redirects";
@@ -21,6 +23,10 @@ guardProductionKeys();
 // Wolf Vision (/profile/wolf-vision) plays a video picked from the device
 // (a blob: URL) and downloads its person-detection model from Google's
 // MediaPipe model storage; the WebAssembly runtime is served from /mediapipe.
+// Crash reports (store plan Task 4.1): Sentry's ingest host from the DSN, and nothing else.
+const sentryOrigin = ingestOrigin(process.env.NEXT_PUBLIC_SENTRY_DSN);
+const crashRelease = (process.env.VERCEL_GIT_COMMIT_SHA ?? "").slice(0, 12);
+
 const csp = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://js.stripe.com https://challenges.cloudflare.com https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/",
@@ -29,7 +35,7 @@ const csp = [
   "font-src 'self'",
   "frame-src https://js.stripe.com https://hooks.stripe.com https://challenges.cloudflare.com https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/",
   "media-src 'self' blob:",
-  "connect-src 'self' https://storage.googleapis.com https://api.stripe.com https://*.sanity.io https://challenges.cloudflare.com https://vercel.com/api/blob https://*.blob.vercel-storage.com https://www.google.com/recaptcha/",
+  "connect-src 'self' https://storage.googleapis.com https://api.stripe.com https://*.sanity.io https://challenges.cloudflare.com https://vercel.com/api/blob https://*.blob.vercel-storage.com https://www.google.com/recaptcha/" + (sentryOrigin ? ` ${sentryOrigin}` : ""),
   "worker-src 'self'",
   "manifest-src 'self'",
 ].join("; ");
@@ -41,6 +47,8 @@ const REPO_ROOT = path.join(__dirname, "../..");
 const nextConfig: NextConfig = {
   transpilePackages: ["@luvallplay/api", "@luvallplay/auth", "@luvallplay/core", "@luvallplay/crypto", "@luvallplay/db", "@luvallplay/i18n", "@luvallplay/modules", "@luvallplay/site-templates", "@luvallplay/ui", "@luvallplay/vision"],
   outputFileTracingRoot: REPO_ROOT,
+  // The browser's crash reports carry the same release as the server's (lib/crash.ts).
+  env: { NEXT_PUBLIC_CRASH_RELEASE: crashRelease },
   turbopack: { root: REPO_ROOT },
   // End-to-end test builds only (E2E_BUILD=1): one shared copy of the
   // database driver, so lib/local-neon.ts can point it at a local Postgres.
@@ -94,4 +102,21 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+// Sentry's build step. Source maps go up only when SENTRY_AUTH_TOKEN is set (Vercel's
+// Sentry integration sets it with SENTRY_ORG and SENTRY_PROJECT); without it, or if
+// the upload fails, the build carries on. No build-time telemetry to Sentry, and no
+// automatic wrapping of routes, middleware or pages: errors are reported by
+// instrumentation.ts (onRequestError) and app/global-error.tsx only.
+export default withSentryConfig(nextConfig, {
+  org: process.env.SENTRY_ORG,
+  project: process.env.SENTRY_PROJECT,
+  authToken: process.env.SENTRY_AUTH_TOKEN,
+  release: crashRelease ? { name: crashRelease } : undefined,
+  sourcemaps: { disable: !process.env.SENTRY_AUTH_TOKEN },
+  telemetry: false,
+  silent: true,
+  errorHandler: (error: Error) => console.warn(`Sentry build step: ${error.message}`),
+  webpack: { autoInstrumentServerFunctions: false, autoInstrumentMiddleware: false, autoInstrumentAppDirectory: false, automaticVercelMonitors: false },
+  // Tracing and replay are out of 1.0 (they would add Performance Data and more to the store forms): their code is left out of the bundles too.
+  bundleSizeOptimizations: { excludeTracing: true, excludeReplayShadowDom: true, excludeReplayIframe: true, excludeReplayWorker: true, excludeDebugStatements: true },
+});

@@ -5,6 +5,8 @@ import { useState, useSyncExternalStore } from "react";
 import { useLanguage } from "@/context/LanguageContext";
 import { useClub } from "@/context/ClubContext";
 import { moduleOn } from "@/lib/club-public";
+import { headerAppLink } from "@/lib/app-offer";
+import { storeLinks } from "@/lib/store-links";
 import { Trans } from "@/components/Trans";
 import type { Lang } from "@/lib/i18n";
 
@@ -25,6 +27,8 @@ export function Navigation() {
   const signedIn = useSyncExternalStore(noopSubscribe, readSignedInCookie, serverFalse);
   const accountLabel = signedIn ? (lang === "vi" ? "Hồ sơ của tôi" : "My profile") : lang === "vi" ? "Đăng ký / Đăng nhập" : "Sign up / Sign in";
   const accountHref = signedIn ? "/profile" : "/login";
+  // The members' move to the app (the sunset plan's T1.2): "Get the app" from stage 1, "Open the app" from stage 2.
+  const appLink = headerAppLink(club.app.stage, storeLinks().any);
 
   const setLanguage = (l: Lang) => {
     setLang(l);
@@ -48,7 +52,7 @@ export function Navigation() {
           <div className="nav-inner">
             <a href="#hero" className="nav-logo">
               <img
-                src="/uploads/Three wolves logo transparent.svg"
+                src="/uploads/three-wolves-logo-transparent.svg"
                 alt="Three Wolves"
                 style={{ display: "none" }}
               />
@@ -84,6 +88,13 @@ export function Navigation() {
               {moduleOn(club, "arena") && (
                 <li>
                   <a href="/#leaderboard">{lang === "vi" ? "Bảng xếp hạng" : "Leaderboard"}</a>
+                </li>
+              )}
+              {appLink && (
+                <li>
+                  <a href={appLink.href}>
+                    <Trans k={appLink.label} />
+                  </a>
                 </li>
               )}
             </ul>
@@ -163,6 +174,11 @@ export function Navigation() {
           <a href="/#leaderboard" onClick={closeMobile}>
           {lang === "vi" ? "Bảng xếp hạng" : "Leaderboard"}
         </a>
+        )}
+        {appLink && (
+          <a href={appLink.href} onClick={closeMobile}>
+            <Trans k={appLink.label} />
+          </a>
         )}
         <a href={accountHref} className="mobile-menu-join" onClick={closeMobile}>
           {accountLabel}

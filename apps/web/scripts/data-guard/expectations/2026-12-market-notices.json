@@ -1,4 +1,4 @@
 {
   "change": "2026-12-market-notices",
-  "description": "Marketplace plan Task 3 (lane S; migration 0029_market_notices): one new, empty, platform-wide table, market_notices (a person's in-app Marketplace notices: a kind and a listing id, no words, names or email), with its two indexes and the app role's grants. Nothing existing is altered. Additive: no row, account, email, phone, session, role or membership may change. Rehearsal on a copy, so nothing is volatile."
+  "description": "Marketplace plan Task 3 (lane S; migration 0032_market_notices): one new, empty, platform-wide table, market_notices (a person's in-app Marketplace notices: a kind and a listing id, no words, names or email), with its two indexes and the app role's grants. Nothing existing is altered. Additive: no row, account, email, phone, session, role or membership may change. Rehearsal on a copy, so nothing is volatile."
 }

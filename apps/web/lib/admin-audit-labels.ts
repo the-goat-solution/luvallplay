@@ -3,7 +3,7 @@ import { NAV_GROUPS } from "@/components/admin/nav-registry";
 
 // Readable wording for the audit log's "What" column. Unknown codes fall
 // back to the raw code, so nothing is ever hidden.
-const LABELS: Record<string, string> = {
+export const LABELS: Record<string, string> = {
   "admin.granted": "Gave admin access",
   "admin.role_changed": "Changed an admin's role",
   "admin.removed": "Removed admin access",
@@ -15,11 +15,16 @@ const LABELS: Record<string, string> = {
   "admin.handoff_used": "Opened admin from the app",
   "platform.granted": "Added platform staff",
   "platform.removed": "Removed platform staff",
+  "platform.club_created": "Created a club",
+  "platform.club_import": "Imported a club's players",
+  "platform.club_owner_link": "Emailed a new club's owner their sign-in link",
+  "platform.club_removed": "Removed a club draft",
   // Per-action rows with an outcome (lib/admin-audit.ts).
   "module.switch": "Switched a module",
   "module.lock": "Locked or unlocked a module",
   "membership.cancel": "Cancelled a membership",
   "membership.free_month": "Gave a free month",
+  "membership.play_day_closure": "Closed a play day and gave members an extra day",
   "payment.retry": "Retried a member's payment",
   "stripe.sync": "Synced memberships with Stripe",
   "export.finance": "Downloaded the finance export",
@@ -27,6 +32,24 @@ const LABELS: Record<string, string> = {
   "export.jersey": "Downloaded the jersey export",
   "finance.receipt_view": "Opened a receipt",
   "shop.refund": "Refunded a shop order",
+  "settings.pricing_plan_saved": "Saved a pricing plan",
+  "settings.club_saved": "Saved the session settings",
+  "players.email_changed": "Changed a member's email",
+  "players.merged": "Merged two accounts",
+  "players.sms_switch": "Switched text messages on or off",
+  "players.welcome_sent": "Sent the welcome emails",
+  "players.imported": "Imported members",
+  "finance.entry_deleted": "Deleted a finance entry",
+  "finance.sync": "Synced finance with Stripe",
+  "bank.opening_saved": "Saved the bank opening balance",
+  "bank.csv_imported": "Imported a bank statement",
+  "bank.rule_updated": "Changed a bank rule",
+  "shop.stock_saved": "Saved shop stock",
+  "shop.product_saved": "Saved a shop product or price",
+  "juniors.switch_on": "Switched Juniors on",
+  "juniors.switch_off": "Switched Juniors off",
+  "juniors.form.publish": "Published a Juniors form",
+  "juniors.form.retire": "Retired a Juniors form",
 };
 
 const OUTCOME: Record<string, string> = { refused: "not done", failed: "failed" };

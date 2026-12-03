@@ -47,8 +47,15 @@ test("the message: the club's name, a short line, and only a path inside the app
     notification: { title: "Three Wolves", body: "Friday is on" },
     data: { path: "/inbox/12?club=three-wolves" },
     android: { priority: "high" },
+    apns: { headers: { "apns-priority": "10" }, payload: { aps: { sound: "default" } } },
   });
   for (const path of [undefined, "", "https://evil.example", "//evil.example", "inbox"]) assert.equal("data" in fcmMessage(note([], path), "tok"), false, String(path));
+  // The app icon's count goes in aps.badge only when it is a count; none is sent otherwise.
+  const aps = (m: Record<string, unknown>) => ((m.apns as { payload: { aps: Record<string, unknown> } }).payload.aps);
+  assert.equal(aps(fcmMessage({ ...note([], "/inbox"), badge: 3 }, "tok")).badge, 3);
+  assert.equal(aps(fcmMessage({ ...note([], "/inbox"), badge: 0 }, "tok")).badge, 0);
+  assert.equal("badge" in aps(fcmMessage(note([], "/inbox"), "tok")), false);
+  assert.equal("badge" in aps(fcmMessage({ ...note([], "/inbox"), badge: Number.NaN }, "tok")), false);
 });
 
 test("one notification goes to each device; it is sent when at least one took it", async () => {

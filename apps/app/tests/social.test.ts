@@ -3,15 +3,20 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { format } from "@luvallplay/i18n/format";
 import { social, RULE_COUNT, RULES_VERSION, type SocialKey } from "@luvallplay/i18n/social";
-import { COMMUNITY_RULES_VERSION, REPORT_REASONS, cleanText, severityOf } from "@luvallplay/core/social";
+import { COMMUNITY_RULES_VERSION, REPORT_DUE_HOURS, REPORT_REASONS, cleanText, severityOf } from "@luvallplay/core/social";
 import { isHomePath, titleKeyForPath } from "../src/lib/nav.ts";
 import {
   ago,
   defaultDisplayName,
   errorKey,
   feedClubParam,
+  feedQuery,
+  isForEveryone,
+  parseScope,
+  postVisibilityField,
   isSerious,
   matchLine,
+  nameProblem,
   personInitials,
   postLine,
   safePhotoUrl,
@@ -104,6 +109,13 @@ describe("Social: a post in words", () => {
     assert.equal(defaultDisplayName("", ""), "");
     assert.equal([...defaultDisplayName("A".repeat(60), "B")].length, 40);
   });
+  test("a display name is checked as the server checks it (Join, and agreeing again with an old name)", () => {
+    assert.equal(nameProblem("Mia M.", 40), null);
+    assert.equal(nameProblem("   ", 40), "err_name_required");
+    assert.equal(nameProblem("🏸".repeat(40), 40), null, "40 characters, not 80 UTF-16 units");
+    assert.equal(nameProblem("🏸".repeat(41), 40), "err_name_too_long");
+    assert.equal(nameProblem("  Mia  ", 3), null, "the spaces round it don't count");
+  });
 });
 
 describe("Social: the feed's pages after an action", () => {
@@ -126,6 +138,37 @@ describe("Social: the feed's pages after an action", () => {
   });
 });
 
+describe("Community: All or My club, and who can see a post", () => {
+  test("the filter kept on the device: only 'club' is My club; anything else (nothing kept, an old value) is All", () => {
+    assert.equal(parseScope("club"), "club");
+    for (const v of [null, undefined, "", "all", "everyone", "CLUB"]) assert.equal(parseScope(v), "all", String(v));
+  });
+  test("what the feed is asked: All is the default and isn't sent; My club is; named clubs (the Home card) decide alone", () => {
+    assert.deepEqual(feedQuery("all", undefined), {});
+    assert.deepEqual(feedQuery("club", undefined), { scope: "club" });
+    assert.deepEqual(feedQuery("club", "three-wolves"), { club: "three-wolves" });
+    assert.deepEqual(feedQuery("all", "foxes,wolves"), { club: "foxes,wolves" });
+  });
+  test("a post is for the club unless the person chose everyone: the club is never sent, so an older server takes it too", () => {
+    assert.deepEqual(postVisibilityField("club"), {});
+    assert.deepEqual(postVisibilityField("everyone"), { visibility: "everyone" });
+  });
+  test("a post shared with everyone is marked; one from an older server (no visibility) is the club's", () => {
+    assert.equal(isForEveryone(post({ visibility: "everyone" })), true);
+    assert.equal(isForEveryone(post({ visibility: "club" })), false);
+    assert.equal(isForEveryone(post()), false);
+  });
+  test("the words: Community in both languages, and the composer's choice says who will see it", () => {
+    assert.equal(social.en.title, "Community");
+    assert.equal(social.vi.title, "Cộng đồng");
+    assert.equal(social.en.preview_title, "Community");
+    for (const lang of ["en", "vi"] as const) for (const [key, text] of Object.entries(social[lang])) assert.doesNotMatch(text, /club feed|bảng tin câu lạc bộ/i, `${lang}.${key}`);
+    assert.equal(t("compose_who_club_hint", { club: "Three Wolves" }), "Members of Three Wolves.");
+    assert.equal(t("compose_who_club_hint_followers", { club: "Three Wolves" }), "Members of Three Wolves, and your followers in other clubs.");
+    assert.deepEqual([t("scope_all"), t("scope_club"), t("scope_clubs")], ["All", "My club", "My clubs"]);
+  });
+});
+
 describe("Social: reports and refusals", () => {
   test("the reasons a post can be reported for are the server's, less the Marketplace's own", () => {
     assert.deepEqual([...SOCIAL_REPORT_REASONS].sort(), REPORT_REASONS.filter((r) => r !== "prohibited_item").sort());
@@ -145,6 +188,28 @@ describe("Social: reports and refusals", () => {
     }
     for (const lang of ["en", "vi"] as const) for (const [k, v] of Object.entries(social[lang])) assert.doesNotMatch(v, /\p{Extended_Pictographic}/u, `${lang}.${k}`);
     assert.deepEqual(Object.keys(social.vi).sort(), Object.keys(social.en).sort());
+  });
+  test("held text is never said to wait for a moderator: nothing shows it to one, and nothing releases it", () => {
+    for (const lang of ["en", "vi"] as const) {
+      const held = Object.entries(social[lang]).filter(([k]) => /held/.test(k));
+      assert.ok(held.length >= 2, `${lang}: the held lines`);
+      for (const [k, v] of held) {
+        assert.doesNotMatch(v, /moderator|kiểm duyệt|until|cho đến khi/i, `${lang}.${k} promises a moderator's check`);
+        assert.match(v, lang === "en" ? /only you/i : /chỉ bạn/i, `${lang}.${k} says only the author sees it`);
+      }
+    }
+  });
+  test("the rules say adults only, give the response times the server's deadlines use, and where to ask again", () => {
+    const hours = { en: (n: number) => `within ${n} hours`, vi: (n: number) => `trong vòng ${n} giờ` };
+    for (const lang of ["en", "vi"] as const) {
+      const w = social[lang];
+      assert.match(w.rule_3, /18/, `${lang}: rule 3 says 18`);
+      for (const n of [REPORT_DUE_HOURS.serious, REPORT_DUE_HOURS.normal]) assert.ok(w.rules_times.includes(hours[lang](n)), `${lang}: rules_times says ${hours[lang](n)}`);
+      // The appeal names the safety contact when the server gives one, and the safety team when it doesn't.
+      assert.ok(w.rules_appeal.includes("{email}"), `${lang}: rules_appeal has {email}`);
+      assert.ok(!w.rules_appeal_plain.includes("{"), `${lang}: rules_appeal_plain has no placeholder`);
+      assert.equal(format(w.rules_appeal, { email: "safety@example.test" }).includes("safety@example.test"), true);
+    }
   });
 });
 

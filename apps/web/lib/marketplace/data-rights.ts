@@ -30,7 +30,7 @@
 //     question is gone, with the seller's answer to it.
 // What stays, on purpose:
 //   market_contact_reveals, the log of every email the contact button gave.
-//   It is append only (the app's role can't update or delete a row, 0028) and
+//   It is append only (the app's role can't update or delete a row, 0031) and
 //   holds ids and a time only: the listing id, who was given the email, and
 //   whose it was (or the club's id). No email, no name, no words. It is how
 //   a misuse of someone's email is traced afterwards, so it outlives the
@@ -59,7 +59,7 @@
 // the COMMIT. A deadlock with another request on the same rows is tried
 // again, up to three times; a row held past the 10 second lock_timeout
 // (55P03) fails it. The listing photos' ROWS go inside it
-// (market_forget_listing_photos, 0031, in every club); their FILES only
+// (market_forget_listing_photos, 0034, in every club); their FILES only
 // after the COMMIT, so a COMMIT that fails, or a statement that keeps losing
 // a deadlock, leaves every listing with its pictures. Then:
 //   - the store removes the files: done.
@@ -83,7 +83,7 @@
 // one club's (app_tenant_id()). A club listing of ANOTHER club can't be
 // handed over (its owners can't be read in order, and its photos can't be
 // moved): while that club still has an owner or admin (market_club_admins,
-// 0030) it is left as it is, naming the account, and its id is returned and
+// 0033) it is left as it is, naming the account, and its id is returned and
 // logged (without the person); with nobody left there, it goes like their
 // own. Lane T's cross-club read or a platform-side job would close the
 // handover; not built (Social's Task 6 release check (1)).
@@ -229,7 +229,7 @@ async function forgetOnce(db: RightsDb, playerId: number): Promise<{ forgotten: 
       if (next !== null && next !== l.status) await client.query(`UPDATE market_listings SET status = $2, updated_at = now() WHERE id = $1`, [Number(l.id), next]);
     }
 
-    // The photos of the listings that go, rows in every club (0031); their files after the COMMIT.
+    // The photos of the listings that go, rows in every club (0034); their files after the COMMIT.
     const files =
       own.length === 0
         ? []

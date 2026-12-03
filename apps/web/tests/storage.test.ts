@@ -34,6 +34,23 @@ test("Vercel Blob: not configured without credentials, and it never deletes a UR
   assert.deepEqual(await none.list!("social-photos/1/"), [], "no store connected: nothing to list, no network call");
 });
 
+test("Vercel Blob owns() looks at the host, not at text anywhere in the URL", () => {
+  const s = vercelBlobStorage(() => ({ token: "vercel_blob_rw_test" }));
+  for (const url of [
+    "https://evil.example/a.blob.vercel-storage.com/x",
+    "https://evil.example/?u=.blob.vercel-storage.com/",
+    "https://a.blob.vercel-storage.com.evil.example/x",
+    "https://evil.example#.blob.vercel-storage.com/x",
+    "https://user@evil.example/.blob.vercel-storage.com/x",
+    "https://blob.vercel-storage.com/x",
+    "https://abc.blob.vercel-storage.com@evil.example/x",
+    "not a url .blob.vercel-storage.com/",
+    "",
+  ]) assert.equal(s.owns(url), false, url);
+  assert.equal(s.owns("https://abc123.public.blob.vercel-storage.com/a.jpg"), true);
+  assert.equal(s.owns("https://ABC123.Public.Blob.Vercel-Storage.com/a.jpg"), true);
+});
+
 test("memory storage lists a file a test put in by hand as stored long ago", async () => {
   const s = memoryStorage("https://files.test");
   s.objects.set("social-photos/3/old.jpg", { body: Buffer.from("x"), contentType: "image/jpeg" });

@@ -4,14 +4,15 @@
 // is offered to agree again.
 import { Link } from "@tanstack/react-router";
 import { Icon } from "../../components/Icon.tsx";
-import { MarketGate, MarketSkeleton } from "./Gate.tsx";
+import { PageSkeleton } from "../../components/Skeleton.tsx";
+import { MarketGate } from "./Gate.tsx";
 import { RulesText } from "./JoinMarket.tsx";
 import { useMarketT } from "./words.ts";
 
 export default function MarketRulesScreen() {
   const { t } = useMarketT();
   return (
-    <MarketGate need="access" skeleton={<MarketSkeleton title={t("rules_title")} kind="card" />}>
+    <MarketGate need="access" skeleton={<PageSkeleton />}>
       {(me) => (
         <section className="screen stack market" data-screen="nav_market" data-state="ready" data-testid="market-rules">
           <Link to="/market" search={{}} className="back">

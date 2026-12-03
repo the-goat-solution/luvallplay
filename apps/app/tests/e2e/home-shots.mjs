@@ -31,7 +31,11 @@ const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
 const pg = createRequire(path.join(WEB_DIR, "package.json"))("pg");
 
-const SIZES = { phone: { width: 390, height: 844 }, tablet: { width: 1024, height: 1366 } };
+const ALL_SIZES = { phone: { width: 390, height: 844 }, tablet: { width: 1024, height: 1366 }, iphone: { width: 393, height: 852 }, small: { width: 320, height: 640 }, phone375: { width: 375, height: 812 } };
+// Which sizes and languages (default: phone and tablet, English and Vietnamese):
+//   node tests/e2e/home-shots.mjs <folder> iphone,small   and   SHOTS_LANGS=en
+const SIZES = Object.fromEntries((process.argv[3] ?? "phone,tablet").split(",").map((k) => [k, ALL_SIZES[k]]));
+const LANGS = (process.env.SHOTS_LANGS ?? "en,vi").split(",");
 const ME_READY = '[data-screen="nav_home"][data-state="ready"]';
 
 // Product photos: flat drawings (no real club's artwork), as data: URLs the page's CSP allows.
@@ -186,10 +190,23 @@ try {
     await serve(`${api}/clubs/harbour-smash/me/photos`, { photos: [], uploadMode: null, perDay: 20 });
   }
 
-  for (const clubs of ["one", "several"]) {
+  // A post with a photo (the store is stood in for: a drawing served from an https address, as the store's are).
+  async function withFeedPhoto(context) {
+    await context.route("https://photos.e2e.test/**", (route) => route.fulfill({ status: 200, headers: { "content-type": "image/svg+xml" }, body: Buffer.from(TEE("#184467").split(",")[1], "base64") }));
+    await context.route(new RegExp(`^${api}/social/feed`), async (route) => {
+      if (route.request().method() !== "GET") return route.fallback();
+      const response = await route.fetch();
+      const body = await response.json();
+      if (body.posts?.[1]) Object.assign(body.posts[1], { kind: "photo", photoUrl: "https://photos.e2e.test/nets.svg", photoWidth: 200, photoHeight: 200, kudos: 4, comments: 2 });
+      if (body.posts?.[0]) Object.assign(body.posts[0], { kudos: 7, comments: 1 });
+      return route.fulfill({ response, json: body });
+    });
+  }
+
+  for (const clubs of (process.env.SHOTS_CLUBS ?? "one,several").split(",")) {
     for (const [device, viewport] of Object.entries(SIZES)) {
       for (const colorScheme of ["light", "dark"]) {
-        for (const lang of ["en", "vi"]) {
+        for (const lang of LANGS) {
           const context = await browser.newContext({ viewport, colorScheme, deviceScaleFactor: 1, serviceWorkers: "block", locale: lang === "vi" ? "vi-VN" : "en-NZ", timezoneId: "Pacific/Auckland" });
           await context.addInitScript(([t, l]) => {
             if (!sessionStorage.getItem("e2e-seeded")) {
@@ -199,7 +216,10 @@ try {
             }
           }, [tokens.member.token, lang]);
           if (clubs === "several") await secondClub(context);
+          await withFeedPhoto(context);
           const page = await context.newPage();
+          page.on("pageerror", (e) => console.error(String(e)));
+          page.on("console", (m) => m.type() === "error" && console.error(m.text()));
           await page.goto(`${APP}/home`);
           await page.waitForSelector(ME_READY);
           await page.waitForLoadState("networkidle");
@@ -215,6 +235,36 @@ try {
           const file = path.join(DIR, `${device}-${colorScheme}-${lang}-${clubs}.png`);
           await page.screenshot({ path: file, fullPage: true });
           console.log(path.relative(ROOT, file));
+          // SHOTS_CALENDAR=1: the Play calendar's parts at the window's own size: its Week view (-month, the files' first name), the List view, a day's actions
+          // sheet, the day's page and the full calendar.
+          if (process.env.SHOTS_CALENDAR) {
+            const shot = async (name, options = {}) => {
+              const f = path.join(DIR, `${device}-${colorScheme}-${lang}-${clubs}-${name}.png`);
+              await page.screenshot({ path: f, ...options });
+              console.log(path.relative(ROOT, f));
+            };
+            await page.setViewportSize(viewport);
+            const card = page.locator(".cal-card");
+            await card.scrollIntoViewIfNeeded();
+            await card.screenshot({ path: path.join(DIR, `${device}-${colorScheme}-${lang}-${clubs}-month.png`) });
+            const sizes = await card.evaluate((el) => ({ day: el.querySelector("button.cal-day")?.getBoundingClientRect().toJSON(), chevron: el.querySelector(".cal-step")?.getBoundingClientRect().width }));
+            console.log(`  ${device}: a day ${sizes.day?.width.toFixed(1)} × ${sizes.day?.height.toFixed(1)}px, a chevron ${sizes.chevron?.toFixed(1)}px wide`);
+            await card.getByRole("button", { name: lang === "vi" ? "Danh sách" : "List" }).click();
+            await card.screenshot({ path: path.join(DIR, `${device}-${colorScheme}-${lang}-${clubs}-list.png`) });
+            await card.locator(".cal-more").first().click();
+            await page.locator("dialog[open]").waitFor();
+            await page.waitForTimeout(400);
+            await shot("sheet");
+            await page.keyboard.press("Escape");
+            await card.locator(".cal-row-link").first().click();
+            await page.waitForSelector('[data-screen="day"][data-state="ready"]');
+            await page.waitForTimeout(300);
+            await shot("day");
+            await page.goto(`${APP}/calendar`);
+            await page.waitForSelector('[data-screen="calendar"][data-state="ready"]');
+            await page.waitForTimeout(300);
+            await shot("calendar", { fullPage: true });
+          }
           await context.close();
         }
       }

@@ -119,6 +119,7 @@ export function MeHeader({
 export function ClubAdminButton({ className }: { className?: string }) {
   const { tr } = useProfileT();
   return (
+    // eslint-disable-next-line @next/next/no-html-link-for-pages -- full navigation into the admin frame (separate layout); the store app uses the handoff
     <a href="/admin" className={className ?? m.adminBtn}>
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6l8-4z" />

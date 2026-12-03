@@ -1,4 +1,4 @@
-// Marketplace plan, Task 2: the tables (migration 0028_marketplace), joining
+// Marketplace plan, Task 2: the tables (migration 0031_marketplace), joining
 // and access (lib/marketplace/members.ts), listings (listings.ts), browsing
 // and one listing (browse.ts). Against a real Postgres, with two clubs, once
 // as the database owner (TENANT_SCOPE=off) and once as the app's role for one
@@ -144,14 +144,14 @@ describe("the Marketplace's tables, listings and browsing", { skip: !BASE_URL &&
     await root.end();
   });
 
-  test("0028: six platform tables (no tenant_id, no row-level security), the search index, and an append-only reveal log", async () => {
+  test("0031: six platform tables (no tenant_id, no row-level security), the search index, and an append-only reveal log", async () => {
     const tables = await rows(
       `SELECT c.relname AS t, c.relrowsecurity AS rls, EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped) AS tenant
        FROM pg_class c JOIN pg_namespace ns ON ns.oid = c.relnamespace WHERE ns.nspname = 'public' AND c.relkind = 'r' AND c.relname LIKE 'market\\_%' ORDER BY 1`,
     );
     assert.deepEqual(
       tables,
-      // market_notices is 0029's (Task 3).
+      // market_notices is 0032's (Task 3).
       ["market_commitments", "market_contact_reveals", "market_listing_photos", "market_listings", "market_members", "market_notices", "market_questions"].map((t) => ({ t, rls: false, tenant: false })),
     );
     const index = (await rows(`SELECT indexdef FROM pg_indexes WHERE indexname = 'market_listings_search_text_trgm_idx'`))[0];
@@ -164,7 +164,7 @@ describe("the Marketplace's tables, listings and browsing", { skip: !BASE_URL &&
     for (const t of ["market_members", "market_listings", "market_listing_photos", "market_questions", "market_commitments"]) {
       assert.deepEqual([await can("SELECT", t), await can("INSERT", t), await can("UPDATE", t), await can("DELETE", t)], [true, true, true, true], t);
     }
-    // The cross-club functions (market_photo_states as 0030 replaced it, market_club_admins 0030's): run as their owner, callable by the app's role only.
+    // The cross-club functions (market_photo_states as 0033 replaced it, market_club_admins 0033's): run as their owner, callable by the app's role only.
     for (const fn of ["market_clubs_of(integer)", "market_photo_states(bigint[], integer)", "market_club_admins(integer)"]) {
       const r = (await rows(`SELECT p.prosecdef AS definer, p.proconfig AS config, has_function_privilege('luvallplay_app', $1, 'EXECUTE') AS app, has_function_privilege('public', $1, 'EXECUTE') AS anyone FROM pg_proc p WHERE p.oid = $1::regprocedure`, [fn]))[0];
       assert.deepEqual(r, { definer: true, config: ["search_path=public, pg_temp"], app: true, anyone: false }, fn);
@@ -176,7 +176,7 @@ describe("the Marketplace's tables, listings and browsing", { skip: !BASE_URL &&
     await assert.rejects(admin.query(`INSERT INTO market_listings (seller_player_id, club_id, sport, category, condition, title, search_text, price_minor, currency, expires_at, renewals) VALUES (3, 1, 'badminton', 'racquets', 'good', 'Shoes', 'shoes', 1, 'NZD', now(), 4)`), /market_listings_renewals_check/);
   });
 
-  test("0030: the old market_photo_states is gone, the new one answers listing, position, file and state only; DELETE stays for Task 5's forgetMarket", async () => {
+  test("0033: the old market_photo_states is gone, the new one answers listing, position, file and state only; DELETE stays for Task 5's forgetMarket", async () => {
     assert.deepEqual(await rows(`SELECT to_regprocedure('market_photo_states(bigint[])') AS old`), [{ old: null }]);
     const out = await rows(
       `SELECT unnest(p.proargnames) AS name, unnest(p.proargmodes) AS mode FROM pg_proc p WHERE p.oid = 'market_photo_states(bigint[], integer)'::regprocedure`,

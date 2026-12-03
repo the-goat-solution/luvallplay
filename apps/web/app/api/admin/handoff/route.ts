@@ -21,7 +21,7 @@ export async function POST(request: Request) {
   if (!hasAdminAccess(access)) return NextResponse.json({ error: "forbidden" }, { status: 403 });
   if (!isStepUpFresh(session.signedInAt)) return NextResponse.json({ error: "step_up" }, { status: 401 });
 
-  const { token, expiresInSeconds } = await createHandoff(db, session.player.id);
+  const { token, expiresInSeconds } = await createHandoff(db, session.player.id, session.signedInAt);
   const ctx = { kind: "player" as const, player: { id: session.player.id, email: session.player.email, firstName: session.player.firstName, lastName: session.player.lastName }, access, signedInAt: session.signedInAt, stepUpFresh: true };
   await audit(ctx, { action: "admin.handoff_created", target: `player:${session.player.id}` });
   const url = new URL(`/admin/handoff?token=${encodeURIComponent(token)}`, request.url);

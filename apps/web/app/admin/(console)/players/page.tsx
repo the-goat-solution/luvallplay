@@ -1,3 +1,5 @@
+import { requireFreshAdminActor } from "@/lib/admin-step-up";
+import { requireAdminActor } from "@/lib/admin-access";
 import Form from "next/form";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -35,6 +37,7 @@ function back(param: "toast" | "toastError", message: string, tab: "tools" | "ch
 
 async function importMembers() {
   "use server";
+  await requireFreshAdminActor("/admin/players", "players.imported");
   const { t } = await adminText();
   const { created, existing } = await runMemberImport();
   revalidatePath("/admin/players");
@@ -43,6 +46,7 @@ async function importMembers() {
 
 async function sendWelcome() {
   "use server";
+  await requireFreshAdminActor("/admin/players", "players.welcome_sent");
   const { t } = await adminText();
   const { sent, failed } = await sendWelcomeBatch();
   revalidatePath("/admin/players");
@@ -52,6 +56,7 @@ async function sendWelcome() {
 
 async function previewWelcome() {
   "use server";
+  await requireAdminActor("/admin/players");
   const { t } = await adminText();
   const to = adminAlertRecipients()[0];
   await sendWelcomePreview(to);
@@ -60,6 +65,7 @@ async function previewWelcome() {
 
 async function toggleSms(on: boolean) {
   "use server";
+  await requireFreshAdminActor("/admin/players", "players.sms_switch");
   const { t } = await adminText();
   await setSmsSwitch(on);
   revalidatePath("/admin/players");
@@ -68,6 +74,7 @@ async function toggleSms(on: boolean) {
 
 async function changeEmail(playerId: number, formData: FormData) {
   "use server";
+  await requireFreshAdminActor("/admin/players", "players.email_changed", `player:${playerId}`);
   const { t } = await adminText();
   const newEmail = String(formData.get("email") ?? "").trim();
   if (!/^\S+@\S+\.\S+$/.test(newEmail)) back("toastError", t("ppl_err_email"), "");
@@ -99,6 +106,7 @@ async function changeEmail(playerId: number, formData: FormData) {
 
 async function backfillStats() {
   "use server";
+  await requireAdminActor("/admin/players");
   const { t } = await adminText();
   const r = await recalculateAllPoints();
   revalidatePath("/admin/players");
@@ -114,6 +122,7 @@ async function previewMerge(formData: FormData) {
 
 async function applyMerge(keep: string, merge: string) {
   "use server";
+  await requireFreshAdminActor("/admin/players", "players.merged");
   const { t } = await adminText();
   let result: MergeResult;
   try {
@@ -141,6 +150,7 @@ async function applyMerge(keep: string, merge: string) {
 
 async function saveMinigameName(formData: FormData) {
   "use server";
+  await requireAdminActor("/admin/players");
   const { t } = await adminText();
   const name = String(formData.get("name") ?? "");
   const playerId = Number(formData.get("playerId"));
@@ -155,6 +165,7 @@ async function saveMinigameName(formData: FormData) {
 
 async function confirmCheckIn(date: string, email: string, ok: boolean) {
   "use server";
+  await requireAdminActor("/admin/players");
   const { t } = await adminText();
   if (ok) await confirmAttendance(date, email);
   else await removeAttendance(date, email);

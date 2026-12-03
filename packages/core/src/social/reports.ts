@@ -7,12 +7,25 @@ export type ReportReason = (typeof REPORT_REASONS)[number];
 export type ReportSeverity = "normal" | "serious";
 
 /**
+ * A club's own content, reported from the club's screens outside Social
+ * (store launch U7, Apple 1.2): an Arena challenge's note, an Arena pair's
+ * name, a player's photo, a Gallery photo. Each is in one club.
+ */
+export const CLUB_TARGET_TYPES = ["arena_note", "pair_name", "avatar", "gallery_photo"] as const;
+export type ClubTargetType = (typeof CLUB_TARGET_TYPES)[number];
+
+/**
  * What a report can be about. `listing`, `question` and `answer` are the
  * Marketplace's; an `answer` is named by its question's id, and its author
- * is the seller who wrote it (migration 0030).
+ * is the seller who wrote it (migration 0033). The last four are
+ * CLUB_TARGET_TYPES.
  */
-export const TARGET_TYPES = ["profile", "post", "comment", "listing", "question", "answer"] as const;
+export const TARGET_TYPES = ["profile", "post", "comment", "listing", "question", "answer", ...CLUB_TARGET_TYPES] as const;
 export type TargetType = (typeof TARGET_TYPES)[number];
+
+export function isClubTargetType(value: unknown): value is ClubTargetType {
+  return typeof value === "string" && (CLUB_TARGET_TYPES as readonly string[]).includes(value);
+}
 
 /** Serious reports go to the platform queue and are due sooner. */
 const SERIOUS: readonly ReportReason[] = ["child_safety", "sexual", "self_harm", "violence", "hate"];

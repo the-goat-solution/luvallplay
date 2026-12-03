@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { AdminLink } from "@/components/admin/AdminLink";
 import { CountBadge } from "@/components/admin/kit";
@@ -36,6 +36,9 @@ export function AdminShell({
   const pathname = usePathname() ?? "/admin";
   const current = activeHref(pathname, groups);
   const [open, setOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(false);
   const currentLabel = groups.flatMap((g) => g.items).find((i) => i.href === current)?.label;
   const currentTitle = currentLabel ? navLabel(lang, currentLabel) : at(lang, "shell_club_admin");
   const attention = (Object.values(badges) as number[]).reduce((a, b) => a + (b > 0 ? b : 0), 0);
@@ -46,6 +49,12 @@ export function AdminShell({
     setPrevPathname(pathname);
     setOpen(false);
   }
+  // The phone menu is a dialog of sorts: focus goes into it when it opens and back to its button when it closes.
+  useEffect(() => {
+    if (open) closeButtonRef.current?.focus();
+    else if (wasOpen.current) menuButtonRef.current?.focus();
+    wasOpen.current = open;
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
@@ -54,9 +63,13 @@ export function AdminShell({
   }, [open]);
 
   return (
-    <div className={s.shell} style={theme?.vars as CSSProperties | undefined}>
+    <div className={s.shell} style={theme?.vars as CSSProperties | undefined} lang={lang}>
+      <a href="#admin-main" className={s.skipLink}>
+        {at(lang, "shell_skip")}
+      </a>
       <header className={s.topbar}>
         <button
+          ref={menuButtonRef}
           type="button"
           className={s.menuButton}
           aria-label={at(lang, "shell_open_menu")}
@@ -84,12 +97,12 @@ export function AdminShell({
               <span className={s.brandSub}>{at(lang, "shell_club_admin")}</span>
             </span>
           </AdminLink>
-          <button type="button" className={s.closeButton} aria-label={at(lang, "shell_close_menu")} onClick={() => setOpen(false)}>
+          <button ref={closeButtonRef} type="button" className={s.closeButton} aria-label={at(lang, "shell_close_menu")} onClick={() => setOpen(false)}>
             ✕
           </button>
         </div>
 
-        <nav className={s.nav}>
+        <nav className={s.nav} aria-label={at(lang, "shell_main_menu")}>
           {groups.map((g) => (
             <div key={g.label || "home"} className={s.group}>
               {g.label && <div className={s.groupLabel}>{navLabel(lang, g.label, true)}</div>}
@@ -105,7 +118,7 @@ export function AdminShell({
                         className={`${s.item} ${isActive ? s.itemActive : ""}`}
                       >
                         <span className={s.itemLabel}>{navLabel(lang, item.label)}</span>
-                        {item.badge && <CountBadge n={badges[item.badge] ?? 0} />}
+                        {item.badge && <CountBadge n={badges[item.badge] ?? 0} label={(n) => at(lang, "shell_new_count", { n })} />}
                       </AdminLink>
                     </li>
                   );
@@ -118,6 +131,7 @@ export function AdminShell({
         <div className={s.footer}>
           <a href="/casual-play" target="_blank" rel="noopener" className={s.footerLink}>
             {at(lang, "shell_court_board")}
+            <span className={s.srOnly}> {at(lang, "shell_new_tab")}</span>
           </a>
           {who !== null ? (
             // Signed in as yourself: admin is part of your account, so the way
@@ -138,7 +152,7 @@ export function AdminShell({
       <Suspense fallback={null}>
         <FlashToast pathname={pathname} lang={lang} />
       </Suspense>
-      <main className={s.main}>
+      <main className={s.main} id="admin-main" tabIndex={-1}>
         <AdminLangProvider lang={lang}>{children}</AdminLangProvider>
       </main>
     </div>

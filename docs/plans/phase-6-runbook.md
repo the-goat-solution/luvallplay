@@ -120,6 +120,8 @@ Already set in Vercel: `EMAIL_FROM` = `Luvallplay <hello@luvallplay.com>`, `TEAM
 | `SANITY_PROJECT_ID`, `SANITY_API_READ_TOKEN` | step 3 | Content |
 | `SANITY_WEBHOOK_SECRET`, `SANITY_PREVIEW_SECRET` | yes | Publish webhook; draft preview |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | optional | Cloudflare Turnstile. Add both and the forms show the check; without them the hidden-field trap and rate limit protect the forms |
+| `NEXT_PUBLIC_APP_TURNSTILE_SITE_KEY` | yes, for the delete-account page | The site key of the **API's** Turnstile widget (the one apps/web verifies with its `TURNSTILE_SECRET_KEY`), not the key the site's own forms use. That widget must list `luvallplay.com` and `www.luvallplay.com` as allowed hostnames. Without it a production build shows "delete in the app, or email hello@luvallplay.com" instead of the form, because the API would answer 403 captcha |
+| `NEXT_PUBLIC_APP_API_BASE` | optional | The API host the delete-account page calls (also added to the site's CSP `connect-src`). Default `https://www.threewolvesbadminton.org`; set it only for a preview or another API host. Read at build time |
 
 ## 7. Go-live checklist
 

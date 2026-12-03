@@ -25,12 +25,12 @@ export const CODE_ATTEMPTS_PER_HOUR = 20;
 export const CODE_ATTEMPTS_PER_DAY = 50;
 
 // Keys the HMAC of sign-in codes and phone proofs (session tokens are random
-// and stored as plain SHA-256, so they don't depend on it). Required in
-// production; the ADMIN_PASSWORD fallback went with the break-glass login.
+// and stored as plain SHA-256, so they don't depend on it). Required
+// everywhere but local development (isLocalDev, below); the ADMIN_PASSWORD fallback went with the break-glass login.
 function secret(): string {
   const s = process.env.PLAYER_SESSION_SECRET;
   if (s) return s;
-  if (process.env.NODE_ENV !== "production") return "dev-only-player-session-secret";
+  if (isLocalDev()) return "dev-only-player-session-secret";
   throw new Error("PLAYER_SESSION_SECRET is not configured");
 }
 
@@ -47,10 +47,22 @@ function safeEqualHex(a: string, b: string): boolean {
   return crypto.timingSafeEqual(Buffer.from(a, "hex"), Buffer.from(b, "hex"));
 }
 
+/**
+ * Local development only: `next dev` (NODE_ENV=development), or `vercel dev`
+ * (which also sets VERCEL_ENV=development), on http://localhost. Any other
+ * setting, an unset or unknown NODE_ENV included, and any Vercel deployment
+ * whatever its NODE_ENV, is not.
+ */
+function isLocalDev(): boolean {
+  const vercel = process.env.VERCEL_ENV;
+  return process.env.NODE_ENV === "development" && (vercel === undefined || vercel === "" || vercel === "development");
+}
+
 export function playerCookieOptions(maxAgeSeconds = PLAYER_SESSION_DAYS * 24 * 60 * 60) {
   return {
     httpOnly: true as const,
-    secure: process.env.NODE_ENV === "production",
+    // Secure everywhere but local development (store launch, task 3.6).
+    secure: !isLocalDev(),
     sameSite: "lax" as const,
     path: "/",
     maxAge: maxAgeSeconds,

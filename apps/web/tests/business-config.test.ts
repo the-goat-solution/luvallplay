@@ -5,7 +5,7 @@
 // sanity-2026-11-23.json, read 23 Nov 2026), both as data (every field of
 // every plan, Stripe price ids included) and as the site renders them in
 // English and Vietnamese. Before the migration runs (expand), the readers
-// report "not in the database" so the site keeps using Sanity.
+// report "not in the database" so the site shows its built-in prices.
 
 import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -29,7 +29,7 @@ const strip = (o: unknown): Loc | undefined => {
   return out.en || out.vi ? out : undefined;
 };
 
-/** The snapshot as lib/sanity-queries.ts fetchPricingPlans() hands it to the app. */
+/** The snapshot as the former Sanity query handed it to the app. */
 function sanityPlans() {
   return SNAPSHOT.plans.map((r: Record<string, unknown>) => ({
     planId: r.planId,
@@ -161,7 +161,7 @@ describe("business config: Sanity → database", { skip: !BASE_URL && !REQUIRE_D
     assert.equal(await bc.getMaxCasualSpots(12), 20);
   });
 
-  test("before migration 0002 has run, the readers say 'not in the database' (the site keeps using Sanity)", async () => {
+  test("before migration 0002 has run, the readers say 'not in the database' (the site shows its built-in prices)", async () => {
     const { closeDatabase } = await import("../lib/database.ts");
     await closeDatabase();
     process.env.POSTGRES_URL = urlFor(BEFORE);

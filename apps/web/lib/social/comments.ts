@@ -26,7 +26,7 @@
 //
 // Takes a small `Db`, like lib/juniors/family.ts, so tests and scripts share it.
 import { SOCIAL_LIMITS, cleanText, screenText } from "@luvallplay/core/social";
-import { notBlockedSql } from "../moderation/blocks.ts";
+import { noClubBlockSql, notBlockedSql } from "../moderation/blocks.ts";
 import { registerReportTarget } from "../moderation/reports.ts";
 import { err, ok, type Result } from "../moderation/result.ts";
 import { notSuspendedSql } from "../moderation/suspensions.ts";
@@ -34,6 +34,7 @@ import type { Env } from "../juniors/switch-rule.ts";
 import { withPlayerLock } from "../player-lock.ts";
 import { socialAccess } from "./access.ts";
 import { bannedInClub, isRowId, loadVisiblePost, type Db, type LockDb, type VisiblePost } from "./posts.ts";
+import { profileVisibleSql, socialClubsParam } from "./visible.ts";
 
 /** Comments a person may write in 24 hours. */
 export const COMMENTS_PER_DAY = 100;
@@ -53,7 +54,10 @@ export function commentVisibleSql(viewerParam: string, { report = false }: { rep
   // the viewer's own, nor (when the viewer wrote the post) the one between the post's author and the commenter.
   // Only for a comment written BEFORE that block: one written after it stays hidden, so reporting can't tell
   // a blocked person whether the other has written since.
-  const postAuthorsBlock = `NOT EXISTS (SELECT 1 FROM user_blocks pb WHERE (pb.blocker_id = p.author_id AND pb.blocked_id = c.author_id) OR (pb.blocker_id = c.author_id AND pb.blocked_id = p.author_id))`;
+  // A block between the post's author and the commenter hides the comment from everyone: one made in Social, or
+  // from a card in the club (player_blocks), so a blocked player's words don't stay under the blocker's posts.
+  const postAuthorsBlock = `(NOT EXISTS (SELECT 1 FROM user_blocks pb WHERE (pb.blocker_id = p.author_id AND pb.blocked_id = c.author_id) OR (pb.blocker_id = c.author_id AND pb.blocked_id = p.author_id))
+       AND ${noClubBlockSql("p.author_id", "c.author_id", "pcb")})`;
   const noBlockBeforeComment = `NOT EXISTS (SELECT 1 FROM user_blocks rb WHERE ((rb.blocker_id = ${viewerParam} AND rb.blocked_id = c.author_id) OR (rb.blocker_id = c.author_id AND rb.blocked_id = ${viewerParam})) AND rb.created_at <= c.created_at)`;
   return `(c.state <> 'removed'
      AND EXISTS (SELECT 1 FROM social_profiles csp JOIN players cp ON cp.id = csp.player_id AND cp.deleted_at IS NULL WHERE csp.player_id = c.author_id)
@@ -72,10 +76,15 @@ export function kudosCountedSql(viewerParam: string): string {
      AND (k.player_id = ${viewerParam} OR (${notBlockedSql(viewerParam, "k.player_id")} AND ${notSuspendedSql("k.player_id", "social")})))`;
 }
 
-/** A comment as it is sent to a person: its author by display name and public id only. */
+/**
+ * A comment as it is sent to a person: its author by display name and public
+ * id only. `profile: false`: the author's profile isn't open to this person
+ * (someone from another club on a post shared with everyone), so the app
+ * shows the name without a link, as the feed does for a post's author.
+ */
 export type Comment = {
   id: number;
-  author: { publicId: string; displayName: string; avatarUrl: string | null };
+  author: { publicId: string; displayName: string; avatarUrl: string | null; profile?: false };
   body: string;
   /** `held` and `hidden` only ever on the viewer's own. */
   state: "visible" | "held" | "hidden";
@@ -88,7 +97,7 @@ const COMMENT_COLUMNS = `c.id, c.body, c.state, c.created_at, c.author_id, csp.p
 function comment(r: Record<string, unknown>, viewerId: number): Comment {
   return {
     id: Number(r.id),
-    author: { publicId: String(r.public_id), displayName: String(r.display_name), avatarUrl: null },
+    author: { publicId: String(r.public_id), displayName: String(r.display_name), avatarUrl: null, ...(r.profile_open === false ? { profile: false as const } : {}) },
     body: String(r.body),
     state: r.state as Comment["state"],
     createdAt: new Date(r.created_at as string | Date).toISOString(),
@@ -101,13 +110,14 @@ export async function listComments(db: Db, viewerId: number, postId: unknown, { 
   const post = await loadVisiblePost(db, viewerId, postId, { env });
   if (!post) return err("not_found");
   const { rows } = await db.query(
-    `SELECT ${COMMENT_COLUMNS}
+    `SELECT ${COMMENT_COLUMNS},
+            (c.author_id = $1 OR EXISTS (SELECT 1 FROM social_profiles sp WHERE sp.player_id = c.author_id AND ${profileVisibleSql("$1", "$3")})) AS profile_open
      FROM social_comments c
      JOIN social_posts p ON p.id = c.post_id
      JOIN social_profiles csp ON csp.player_id = c.author_id
      WHERE c.post_id = $2 AND ${commentVisibleSql("$1")}
      ORDER BY c.created_at, c.id LIMIT ${COMMENTS_SHOWN}`,
-    [viewerId, post.id],
+    [viewerId, post.id, socialClubsParam(env)],
   );
   return ok(rows.map((r) => comment(r, viewerId)));
 }
@@ -131,10 +141,12 @@ export async function addComment(
   postId: unknown,
   body: unknown,
   { env = process.env }: { env?: Env } = {},
-): Promise<Result<Comment, "not_found" | "not_joined" | "required" | "too_long" | "not_allowed" | "rate_limited">> {
+): Promise<Result<Comment, "not_found" | "not_joined" | "rules_outdated" | "required" | "too_long" | "not_allowed" | "rate_limited">> {
   const access = await socialAccess(db, authorId, env);
   if (!access.ok) return err("not_found");
   if (!access.profile) return err("not_joined");
+  // As createPost: the current community rules are agreed to before writing (lib/social/posts.ts).
+  if (!access.rulesCurrent) return err("rules_outdated");
   const cleaned = cleanText(body, SOCIAL_LIMITS.comment);
   if (!cleaned.ok) return err(cleaned.code);
   const screened = screenText(cleaned.text);

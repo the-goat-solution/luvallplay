@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { LoadingIcon } from "@/components/LoadingIcon";
 import { useDelayedLoading } from "@/hooks/useDelayedLoading";
+import { useAdminText } from "@/components/admin/AdminLang";
 
 type Failure = {
   message: string;
@@ -23,6 +24,7 @@ export function MemberRetryButton({
   memberName: string;
 }) {
   const router = useRouter();
+  const { t } = useAdminText();
   const [busy, setBusy] = useState(false);
   const showBusy = useDelayedLoading(busy);
   const [failure, setFailure] = useState<Failure | null>(null);
@@ -30,11 +32,7 @@ export function MemberRetryButton({
   const [copied, setCopied] = useState(false);
 
   const onClick = async () => {
-    if (
-      !window.confirm(
-        `Retry ${memberName}'s outstanding payment now? This charges the card they have on file.`,
-      )
-    ) {
+    if (!window.confirm(t("retry_confirm", { name: memberName }))) {
       return;
     }
     setBusy(true);
@@ -50,13 +48,15 @@ export function MemberRetryButton({
       // The session can lapse while this page sits open. Send them to the
       // login page rather than showing an "Unauthorized" they can't act on.
       if (res.status === 401) {
-        window.location.assign(new URL(`/login?stepup=1&next=${encodeURIComponent(window.location.pathname)}`, window.location.origin));
+        // "step_up": retrying a payment needs a code entered in the last five minutes (H8).
+        const kind = ((await res.json().catch(() => null)) as { scope?: string } | null)?.scope === "action" ? "action" : "1";
+        window.location.assign(new URL(`/login?stepup=${kind}&next=${encodeURIComponent(window.location.pathname)}`, window.location.origin));
         return;
       }
       const data = await res.json();
       if (!res.ok) {
         setFailure({
-          message: data.error ?? "The retry failed",
+          message: data.error ?? t("retry_failed"),
           invoiceUrl: data.invoiceUrl ?? null,
         });
         setBusy(false);
@@ -70,7 +70,7 @@ export function MemberRetryButton({
       router.refresh();
     } catch {
       setFailure({
-        message: "Could not reach the server — check your connection.",
+        message: t("retry_offline"),
         invoiceUrl: null,
       });
       setBusy(false);
@@ -100,16 +100,16 @@ export function MemberRetryButton({
         {showBusy ? (
           <>
             <LoadingIcon size="sm" />
-            Retrying…
+            {t("retry_busy")}
           </>
         ) : (
-          "Retry payment"
+          t("retry_btn")
         )}
       </button>
 
       {succeeded ? (
         <div style={{ marginTop: 6, color: "#1a7a3c", fontSize: 11 }}>
-          Payment taken. Status updates once Stripe confirms.
+          {t("retry_done")}
         </div>
       ) : null}
 
@@ -132,7 +132,7 @@ export function MemberRetryButton({
                   cursor: "pointer",
                 }}
               >
-                {copied ? "Link copied" : "Copy invoice link"}
+                {copied ? t("retry_copied") : t("retry_copy")}
               </button>
               <a
                 href={failure.invoiceUrl}
@@ -144,7 +144,7 @@ export function MemberRetryButton({
                   color: "#184467",
                 }}
               >
-                Open
+                {t("retry_open")}
               </a>
             </div>
           ) : null}

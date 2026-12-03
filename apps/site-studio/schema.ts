@@ -108,6 +108,13 @@ const siteSettings = defineType({
     defineField({ name: "playStoreUrl", title: "Google Play link", type: "url" }),
     defineField({ name: "bookingUrl", title: "Scheduling link for “Book a walkthrough”", description: "Empty: the walkthrough request form is used.", type: "url" }),
     defineField({ name: "contactEmail", title: "Public contact email", description: "Shown on the contact, privacy and terms pages.", type: "string", validation: (rule) => rule.email() }),
+    defineField({
+      name: "safetyEmail",
+      title: "Child-safety contact email",
+      description: "Shown on the child safety standards page. The SAFETY_CONTACT_EMAIL setting, when set, is used instead; empty: the public contact email.",
+      type: "string",
+      validation: (rule) => rule.email(),
+    }),
     defineField({ name: "companyName", title: "Company name (as on Privacy and Terms)", type: "string", validation: both }),
     defineField({ name: "companyAddress", title: "Company postal address", type: "string" }),
   ],
@@ -321,7 +328,7 @@ const legalPage = defineType({
   name: "legalPage",
   title: "Legal page",
   type: "document",
-  description: "Website notices only. Use {{company}}, {{address}} and {{contactEmail}} where the company details go (set in Site settings), and {{safetyEmail}} for the child-safety contact (the SAFETY_CONTACT_EMAIL setting, else the contact email).",
+  description: "Website notices only. Use {{company}}, {{address}} and {{contactEmail}} where the company details go (set in Site settings), and {{safetyEmail}} for the child-safety contact (the SAFETY_CONTACT_EMAIL setting, else the child-safety contact email in Site settings, else the contact email).",
   fields: [
     defineField({ name: "slug", title: "Page", type: "string", options: { list: ["privacy", "terms", "child-safety"] }, readOnly: true, validation: both }),
     s("title", "Title"),

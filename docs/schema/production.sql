@@ -1677,6 +1677,28 @@ CREATE TABLE player_settings (
   CONSTRAINT player_settings_pkey PRIMARY KEY (key)
 );
 
+CREATE TABLE player_sport_profiles (
+  player_id integer NOT NULL,
+  sport text NOT NULL,
+  level text,
+  side text,
+  style text,
+  discipline text,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  updated_at timestamp with time zone DEFAULT now() NOT NULL,
+  CONSTRAINT player_sport_profiles_discipline_check CHECK (((discipline IS NULL) OR (discipline = ANY (ARRAY['singles'::text, 'doubles'::text, 'mixed'::text])))),
+  CONSTRAINT player_sport_profiles_level_check CHECK (((level IS NULL) OR (level = ANY (ARRAY['beginner'::text, 'improver'::text, 'intermediate'::text, 'advanced'::text, 'competitive'::text])))),
+  CONSTRAINT player_sport_profiles_side_check CHECK (((side IS NULL) OR (side = ANY (ARRAY['left'::text, 'right'::text, 'either'::text])))),
+  CONSTRAINT player_sport_profiles_sport_check CHECK ((sport ~ '^[a-z][a-z-]{1,39}$'::text)),
+  CONSTRAINT player_sport_profiles_style_check CHECK (((style IS NULL) OR (style = ANY (ARRAY['attacking'::text, 'defensive'::text, 'all_round'::text, 'net_player'::text])))),
+  CONSTRAINT player_sport_profiles_player_id_fkey FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT player_sport_profiles_created_at_not_null NOT NULL created_at,
+  CONSTRAINT player_sport_profiles_player_id_not_null NOT NULL player_id,
+  CONSTRAINT player_sport_profiles_sport_not_null NOT NULL sport,
+  CONSTRAINT player_sport_profiles_updated_at_not_null NOT NULL updated_at,
+  CONSTRAINT player_sport_profiles_pkey PRIMARY KEY (player_id, sport)
+);
+
 CREATE TABLE player_suspensions (
   id bigint NOT NULL,
   player_id integer,

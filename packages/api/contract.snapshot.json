@@ -201,6 +201,77 @@
         }
       }
     },
+    "account.playing": {
+      "method": "GET",
+      "path": "/account/playing",
+      "auth": "session",
+      "response": {
+        "t": "object",
+        "fields": {
+          "profiles": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "discipline": {
+                  "t": "enum",
+                  "values": [
+                    "singles",
+                    "doubles",
+                    "mixed"
+                  ],
+                  "nullable": true
+                },
+                "level": {
+                  "t": "enum",
+                  "values": [
+                    "beginner",
+                    "improver",
+                    "intermediate",
+                    "advanced",
+                    "competitive"
+                  ],
+                  "nullable": true
+                },
+                "side": {
+                  "t": "enum",
+                  "values": [
+                    "left",
+                    "right",
+                    "either"
+                  ],
+                  "nullable": true
+                },
+                "sport": {
+                  "t": "enum",
+                  "values": [
+                    "badminton",
+                    "pickleball",
+                    "table-tennis",
+                    "squash",
+                    "volleyball",
+                    "tennis",
+                    "futsal",
+                    "football",
+                    "basketball"
+                  ]
+                },
+                "style": {
+                  "t": "enum",
+                  "values": [
+                    "attacking",
+                    "defensive",
+                    "all_round",
+                    "net_player"
+                  ],
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "account.privacy": {
       "method": "POST",
       "path": "/account/privacy",
@@ -452,6 +523,139 @@
           "url": {
             "t": "string",
             "nullable": true
+          }
+        }
+      }
+    },
+    "account.savePlaying": {
+      "method": "PUT",
+      "path": "/account/playing",
+      "auth": "session",
+      "body": {
+        "t": "object",
+        "fields": {
+          "discipline": {
+            "t": "enum",
+            "values": [
+              "singles",
+              "doubles",
+              "mixed"
+            ],
+            "nullable": true,
+            "optional": true
+          },
+          "level": {
+            "t": "enum",
+            "values": [
+              "beginner",
+              "improver",
+              "intermediate",
+              "advanced",
+              "competitive"
+            ],
+            "nullable": true,
+            "optional": true
+          },
+          "side": {
+            "t": "enum",
+            "values": [
+              "left",
+              "right",
+              "either"
+            ],
+            "nullable": true,
+            "optional": true
+          },
+          "sport": {
+            "t": "enum",
+            "values": [
+              "badminton",
+              "pickleball",
+              "table-tennis",
+              "squash",
+              "volleyball",
+              "tennis",
+              "futsal",
+              "football",
+              "basketball"
+            ]
+          },
+          "style": {
+            "t": "enum",
+            "values": [
+              "attacking",
+              "defensive",
+              "all_round",
+              "net_player"
+            ],
+            "nullable": true,
+            "optional": true
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "profiles": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "discipline": {
+                  "t": "enum",
+                  "values": [
+                    "singles",
+                    "doubles",
+                    "mixed"
+                  ],
+                  "nullable": true
+                },
+                "level": {
+                  "t": "enum",
+                  "values": [
+                    "beginner",
+                    "improver",
+                    "intermediate",
+                    "advanced",
+                    "competitive"
+                  ],
+                  "nullable": true
+                },
+                "side": {
+                  "t": "enum",
+                  "values": [
+                    "left",
+                    "right",
+                    "either"
+                  ],
+                  "nullable": true
+                },
+                "sport": {
+                  "t": "enum",
+                  "values": [
+                    "badminton",
+                    "pickleball",
+                    "table-tennis",
+                    "squash",
+                    "volleyball",
+                    "tennis",
+                    "futsal",
+                    "football",
+                    "basketball"
+                  ]
+                },
+                "style": {
+                  "t": "enum",
+                  "values": [
+                    "attacking",
+                    "defensive",
+                    "all_round",
+                    "net_player"
+                  ],
+                  "nullable": true
+                }
+              }
+            }
           }
         }
       }

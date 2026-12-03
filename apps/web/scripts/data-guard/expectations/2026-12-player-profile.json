@@ -1,0 +1,4 @@
+{
+  "change": "2026-12-player-profile",
+  "description": "Player profile onboarding (build sheet item 1.1; migration 0045_player_sport_profiles): one new, empty platform table (player_sport_profiles: a person's level, preferred side, style and discipline, per sport, every answer optional, no tenant_id, no row-level security, like social_profiles). No existing table, column or row changes. Additive: no row, account, email, phone, session, role or membership may change. Rehearsal on a copy, so nothing is volatile."
+}

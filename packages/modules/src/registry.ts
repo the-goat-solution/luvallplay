@@ -207,6 +207,29 @@ export const polls = defineModule({
   liveActivity: "open polls",
 });
 
+/**
+ * Skill ratings (3-week build sheet, item 2.1): Glicko-2 per sport and
+ * discipline, moved only by verified games (a recorded result the other side
+ * confirmed or an admin validated, an Arena challenge both sides confirmed),
+ * stored with the ledger and weekly history it can be rebuilt from. HIDDEN
+ * platform-wide while it is piloted: a club's row saying "on" counts only for
+ * a club in RATINGS_PILOT_TENANTS (lib/juniors/switch-rule.ts). While it is
+ * off for a club, that club's games aren't read into the ledger and its
+ * `ratings.*` endpoints answer 404. It owns the nightly job that freezes the
+ * week and catches anything the on-validation refresh missed.
+ */
+export const ratings = defineModule({
+  id: "ratings",
+  scope: "club",
+  group: "engage",
+  payments: "none",
+  plan: "free",
+  availability: "hidden",
+  name: { en: "Skill ratings", vi: "Điểm trình độ" },
+  crons: [{ id: "ratings", schedule: "20 19 * * *", path: "/api/cron/ratings" }],
+  liveActivity: "rated games this week",
+});
+
 // ── Money (all optional; a free-play club leaves the group off, §6.2.1) ──────
 
 export const memberships = defineModule({
@@ -481,6 +504,7 @@ export const MODULES = [
   roundRobin,
   dayRequests,
   polls,
+  ratings,
   memberships,
   paymentsToCheck,
   bankMatching,

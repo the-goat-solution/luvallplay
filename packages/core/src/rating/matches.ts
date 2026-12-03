@@ -154,6 +154,8 @@ export type MatchResultFacts = {
   clubId: number;
   /** entered | validated | disputed | void (packages/core/src/match-results.ts). */
   status: string;
+  /** How it became validated: rules (the entering side's word alone), confirmed (the other side said so) or admin. */
+  validatedBy: string | null;
   sideA: number[];
   sideB: number[];
   /** The day it was played (the club's local date, YYYY-MM-DD). */
@@ -163,9 +165,12 @@ export type MatchResultFacts = {
 
 /**
  * A recorded game result as a verified match, or the reason it doesn't count.
- * Only a `validated` result counts: its scores passed the sport's rules and,
- * where the club asks for it, the other side confirmed (or an admin settled a
- * dispute). Waiting, disputed and void results are left out, so a draft or an
+ * Only a `validated` result counts, and only once a second party vouched for
+ * it: the other side confirmed it, or a club admin validated it (item 2.1).
+ * A result validated by the rules alone (a club that doesn't ask for the
+ * other side's word) holds only the entering side's word, as an Arena score
+ * confirmed by the timer does, so it waits until the other side taps Confirm.
+ * Waiting, disputed and void results are left out, so a draft or an
  * unconfirmed entry never moves a rating.
  */
 export function verifyMatchResult(r: MatchResultFacts, sport: string): Verdict {
@@ -173,6 +178,7 @@ export function verifyMatchResult(r: MatchResultFacts, sport: string): Verdict {
   if (r.status === "disputed") return { excluded: "disputed" };
   if (r.status === "entered") return { excluded: "not_confirmed_by_opponent" };
   if (r.status !== "validated") return { excluded: "not_completed" };
+  if (r.validatedBy !== "confirmed" && r.validatedBy !== "admin") return { excluded: "not_confirmed_by_opponent" };
   const sides = cleanSides(r.sideA, r.sideB);
   if (!sides) return { excluded: "bad_players" };
   if (r.winner !== "a" && r.winner !== "b") return { excluded: "no_score" };

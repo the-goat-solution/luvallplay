@@ -210,7 +210,7 @@ export function checkListing(
 
 /**
  * The longest `search_text` the database takes (market_listings_search_text_check,
- * 0028), in code points as Postgres's char_length counts. Folding can make a
+ * 0031), in code points as Postgres's char_length counts. Folding can make a
  * text longer than it was typed (a letter with no composed form, "İ" lowered
  * to two), so the folded text is cut here, on a whole code point: a search
  * then misses only the very end of an unusually long listing, and saving it

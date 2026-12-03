@@ -12,6 +12,18 @@ import { createStore } from "../src/lib/store.ts";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+test("a change not written yet is written when the page is left, so a reload opens on it", async () => {
+  const storage = memoryStorage();
+  const client = new QueryClient();
+  const page = new EventTarget();
+  const stop = saveCache(client, storage, () => "token-a", 60_000, undefined, page);
+  client.setQueryData(["me", "club", ownerOf("token-a")], { welcome: false });
+  assert.equal(storage.get("cache"), null, "not yet: the write waits");
+  page.dispatchEvent(new Event("pagehide"));
+  assert.ok((storage.get("cache") ?? "").includes('"welcome":false'), "written at once on leaving");
+  stop();
+});
+
 test("the saved screens: the named queries only, back for the same person, not for another or after a week", async () => {
   const storage = memoryStorage();
   const a = new QueryClient();
@@ -255,28 +267,24 @@ test("signing out deletes every listing draft kept on the phone (Marketplace), a
   assert.deepEqual([...disk.keys()].sort(), ["lp.theme", "other.market.draft.1"]);
 });
 
-test("leaving the page writes a save still waiting at once (APP17's flake: a reload within the wait opened the copy from before Can't make it)", () => {
+test("going to the background writes a save still waiting at once (APP17's flake: a reload within the wait opened the copy from before Can't make it)", () => {
   const storage = memoryStorage();
   const client = new QueryClient();
-  const listeners = new Map<string, () => void>();
-  const g = globalThis as unknown as { window?: unknown; document?: unknown };
-  const had = { window: g.window, document: g.document };
-  g.window = { addEventListener: (type: string, f: () => void) => listeners.set(type, f), removeEventListener: (type: string) => listeners.delete(type) };
-  g.document = { visibilityState: "visible", addEventListener: (type: string, f: () => void) => listeners.set(`doc:${type}`, f), removeEventListener: (type: string) => listeners.delete(`doc:${type}`) };
+  const page = new EventTarget();
+  const g = globalThis as unknown as { document?: unknown };
+  const had = g.document;
+  g.document = { visibilityState: "visible" };
   try {
-    const stop = saveCache(client, storage, () => "token-a", 60_000);
+    const stop = saveCache(client, storage, () => "token-a", 60_000, undefined, page);
     client.setQueryData(["me", "three-wolves", ownerOf("token-a")], { absent: true });
     assert.equal(storage.get("cache"), null, "waiting");
-    listeners.get("pagehide")?.();
-    assert.match(storage.get("cache") ?? "", /"absent":true/, "written as the page goes");
-    client.setQueryData(["me", "three-wolves", ownerOf("token-a")], { absent: false });
+    page.dispatchEvent(new Event("visibilitychange"));
+    assert.equal(storage.get("cache"), null, "still visible: nothing yet");
     (g.document as { visibilityState: string }).visibilityState = "hidden";
-    listeners.get("doc:visibilitychange")?.();
-    assert.match(storage.get("cache") ?? "", /"absent":false/, "and as the app goes to the background");
+    page.dispatchEvent(new Event("visibilitychange"));
+    assert.match(storage.get("cache") ?? "", /"absent":true/, "written as the app goes to the background");
     stop();
-    assert.equal(listeners.size, 0, "stopping removes the listeners");
   } finally {
-    g.window = had.window;
-    g.document = had.document;
+    g.document = had;
   }
 });

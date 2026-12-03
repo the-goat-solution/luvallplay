@@ -29,6 +29,7 @@ import { MODULES } from "@luvallplay/modules";
 import { CLUB_OWNED_TABLES, EMAIL_LINKED_TABLES } from "@luvallplay/db/tenancy";
 import { clubMemberDrift, defaultTenantSlug, reconcileClubMembers } from "../../lib/tenant-members.ts";
 import { probeTenantIsolation } from "../../lib/tenant-scope.ts";
+import { pilotModuleOn } from "../../lib/juniors/switch-rule.ts";
 
 const url = process.env.POSTGRES_URL;
 if (!url) {
@@ -56,8 +57,13 @@ async function checkClub(club, hasRls) {
   console.log(`Modules: ${modules.length} rows, ${modules.filter((m) => m.enabled).length} on (registry has ${MODULES.length}).`);
   if (missing.length) problems.push(tag(`modules without a row: ${missing.join(", ")}`));
   if (unknown.length) problems.push(tag(`module rows not in the registry: ${unknown.join(", ")}`));
-  // A hidden module can't be switched on, so a row saying it is on should be impossible.
-  const hiddenOn = modules.filter((m) => m.enabled && MODULES.find((x) => x.id === m.module_id)?.availability === "hidden").map((m) => m.module_id);
+  // A hidden module can't be switched on from Admin, so a row saying it is on should be impossible,
+  // except for Social and its Moderation (and the Marketplace) in a club the deployment's pilot list names
+  // (SOCIAL_PILOT_TENANTS / MARKET_PILOT_TENANTS; Availability polls: POLLS_PILOT_TENANTS): the owner switches those on by hand (the Social switch-on
+  // rehearsal, docs/rehearsals/2026-12-social-switch-on.md). Listed without a row, or a row without the list, is still a problem.
+  const pilotOpen = (id) =>
+    id === "social" ? pilotModuleOn("social", club.id) : id === "marketplace" ? pilotModuleOn("marketplace", club.id) : id === "moderation" ? pilotModuleOn("social", club.id) || pilotModuleOn("marketplace", club.id) : id === "polls" ? pilotModuleOn("polls", club.id) : false;
+  const hiddenOn = modules.filter((m) => m.enabled && MODULES.find((x) => x.id === m.module_id)?.availability === "hidden" && !pilotOpen(m.module_id)).map((m) => m.module_id);
   if (hiddenOn.length) problems.push(tag(`hidden modules switched on: ${hiddenOn.join(", ")}`));
 
   const counts = (

@@ -33,11 +33,41 @@ export function initialsOf(name: string): string {
   return ((parts[0]?.[0] ?? "?") + (parts.length > 1 ? (parts[parts.length - 1][0] ?? "") : "")).toUpperCase();
 }
 
+const inkCache = new Map<string, "dark" | "light">();
+
+/**
+ * Whether dark or light letters read on this background. The colour can be any CSS colour (the host's
+ * theme resolves to rgb(), or color-mix() in a newer browser), so a canvas turns it into pixels first.
+ */
+export function inkOn(color: string): "dark" | "light" {
+  const known = inkCache.get(color);
+  if (known) return known;
+  let ink: "dark" | "light" = "dark";
+  try {
+    const px = document.createElement("canvas");
+    px.width = px.height = 1;
+    const g = px.getContext("2d", { willReadFrequently: true });
+    if (g) {
+      g.fillStyle = color;
+      g.fillRect(0, 0, 1, 1);
+      const [r, gr, b] = g.getImageData(0, 0, 1, 1).data;
+      const lin = (v: number) => (v / 255) ** 2.2;
+      const lum = 0.2126 * lin(r) + 0.7152 * lin(gr) + 0.0722 * lin(b);
+      // Dark letters beat light ones on a background of about 0.18 luminance and over.
+      ink = lum > 0.18 ? "dark" : "light";
+    }
+  } catch {
+    /* no canvas: keep the dark letters */
+  }
+  inkCache.set(color, ink);
+  return ink;
+}
+
 export function WolfAvatar({ wolf, color, size = 28 }: { wolf: Pick<Wolf, "name" | "avatarUrl">; color: string; size?: number }) {
   return wolf.avatarUrl ? (
     <img src={wolf.avatarUrl} alt="" className={s.wolfAvatar} style={{ width: size, height: size, borderColor: color }} />
   ) : (
-    <span className={s.wolfAvatar} style={{ width: size, height: size, borderColor: color, background: color, fontSize: size * 0.4 }} aria-hidden="true">
+    <span className={s.wolfAvatar} style={{ width: size, height: size, borderColor: color, background: color, color: inkOn(color) === "dark" ? "var(--night)" : "var(--cream)", fontSize: size * 0.4 }} aria-hidden="true">
       {initialsOf(wolf.name)}
     </span>
   );

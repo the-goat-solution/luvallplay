@@ -523,6 +523,12 @@ describe("the Marketplace's endpoints over HTTP", { skip: !BASE_URL && !REQUIRE_
     const run = (auth?: string) => GET(new Request("http://localhost/api/cron/market-expire", auth ? { headers: { authorization: auth } } : undefined));
     assert.equal((await run()).status, 401);
     assert.equal((await run("Bearer wrong")).status, 401);
+    // With the Marketplace off on this deployment (no list, no availability word), the job answers before any query.
+    delete process.env.MARKET_AVAILABILITY;
+    const off = await run("Bearer market-cron-secret");
+    assert.deepEqual([off.status, await off.json()], [200, { ok: true, off: true }]);
+    assert.equal((await rows(`SELECT status FROM market_listings WHERE id = $1`, [old.id]))[0].status, "active", "nothing expired while off");
+    process.env.MARKET_AVAILABILITY = "available";
     const first = await run("Bearer market-cron-secret");
     assert.deepEqual([first.status, await first.json()], [200, { ok: true, expired: 1 }]);
     assert.deepEqual(

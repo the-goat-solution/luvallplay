@@ -3,6 +3,7 @@
 import { db } from "./admin-access";
 import { countDevices, getPrefs, registerDevice, removeAllDevices, removeDevice, removeGoneAddresses, setPrefs } from "./push/devices";
 import { pushSealAvailable } from "./push/seal";
+import { getNotifyChannels, setNotifyChannels } from "./notify-prefs";
 
 export async function pushOverview(playerId: number) {
   const [devices, kinds] = await Promise.all([countDevices(db, playerId), getPrefs(db, playerId)]);
@@ -11,6 +12,8 @@ export async function pushOverview(playerId: number) {
 
 export const addPushDevice = (playerId: number, input: { token: string; platform: string }) => registerDevice(db, playerId, input);
 export const dropPushDevice = (playerId: number, token: string) => removeDevice(db, playerId, token);
+export const notifyChannelsOf = (playerId: number) => getNotifyChannels(db, playerId);
+export const setNotifyChannelsOf = (playerId: number, changes: Record<string, unknown>) => setNotifyChannels(db, playerId, changes);
 export const setPushKinds = (playerId: number, kinds: Record<string, unknown>) => setPrefs(db, playerId, kinds);
 
 /**

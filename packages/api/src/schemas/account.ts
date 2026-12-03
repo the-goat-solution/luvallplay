@@ -1,5 +1,5 @@
 // The account: details, language, photo, privacy, data.
-// The same for every club. The phone number isn't changed here (changing it
+// The same for every club. The phone number has its own request (changing it
 // drops its confirmation, which signing in by text relies on).
 import { z } from "zod";
 import { langSchema } from "./common.ts";
@@ -30,6 +30,15 @@ export const detailsRequest = z.object({
 
 export const languageRequest = z.object({ lang: langSchema });
 
+/**
+ * The person's mobile number, as the website's details form saves it: any
+ * number that can be a real mobile (NZ numbers may be typed locally, "021 123
+ * 4567"); empty or null removes it. A new number isn't confirmed (400
+ * invalid_number: not a mobile number).
+ */
+export const phoneRequest = z.object({ phone: z.string().trim().max(30).nullable() });
+export const phoneResponse = z.object({ ok: z.literal(true), phone: z.string().nullable(), phoneVerified: z.boolean() });
+
 export const privacyRequest = z.object({ leaderboardVisible: z.boolean() });
 
 /** A square picture the app has already cut and shrunk (512 px), as a data URL. At most 2 MB of image. */
@@ -39,7 +48,7 @@ export const photoRequest = z.object({
 export const photoResponse = z.object({ ok: z.literal(true), url: z.string().nullable() });
 
 /** Everything the club holds under this account (NZ Privacy Act 2020), as the website's "Download my data". */
-export const exportResponse = z.record(z.unknown());
+export const exportResponse = z.record(z.string(), z.unknown());
 
 /** "Club admin": a single-use link (about a minute) that opens the club's admin already signed in. */
 export const adminHandoffResponse = z.object({
@@ -76,3 +85,7 @@ export const pushRemoveDeviceRequest = z.object({ token: pushAddress });
 /** Only the kinds named change. */
 export const pushKindsRequest = pushKinds.partial().strict().refine((v) => Object.keys(v).length > 0);
 export const pushKindsResponse = z.object({ ok: z.literal(true), kinds: pushKinds });
+
+// How a person is notified (account-wide). Email and in-app messages start on.
+export const notifyChannels = z.object({ email: z.boolean(), inapp: z.boolean() });
+export const notifyChannelsRequest = notifyChannels.partial().strict().refine((v) => Object.keys(v).length > 0);

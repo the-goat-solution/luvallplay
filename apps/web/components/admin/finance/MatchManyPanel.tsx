@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { SubmitButton } from "@/components/admin/SubmitButton";
+import { useAdminText } from "@/components/admin/AdminLang";
+import { admin, type AdminKey } from "@luvallplay/i18n/admin";
 import { FINANCE_CATEGORIES, formatCents, formatDateKey, methodLabel } from "@/lib/finance";
 import styles from "./financials.module.css";
 
@@ -34,6 +36,7 @@ export function MatchManyPanel({
   preselected: number[];
   action: (formData: FormData) => Promise<void>;
 }) {
+  const { t } = useAdminText();
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<Set<number>>(() => new Set(preselected));
   const [query, setQuery] = useState("");
@@ -56,7 +59,7 @@ export function MatchManyPanel({
   if (!open) {
     return (
       <button type="button" className={styles.actionLink} onClick={() => setOpen(true)}>
-        Match several…
+        {t("matchmany_open")}
       </button>
     );
   }
@@ -69,16 +72,15 @@ export function MatchManyPanel({
       ))}
 
       <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center" }}>
-        <strong>Match this bank line to several entries</strong>
+        <strong>{t("matchmany_title")}</strong>
         <button type="button" className={styles.actionLink} onClick={() => setOpen(false)}>
-          Close
+          {t("common_close")}
         </button>
       </div>
 
       {candidates.length > 0 && !candidates.some((c) => Math.sign(c.signedCents) === Math.sign(bankAmountCents)) ? (
         <p style={{ margin: "8px 0 0", color: "#b54708" }}>
-          Nothing {bankAmountCents < 0 ? "spent" : "received"} in the ledger near this date. If this payment isn&apos;t
-          recorded yet, close this and use “Record as new {bankAmountCents < 0 ? "expense" : "income"}”.
+          {t(bankAmountCents < 0 ? "matchmany_none_spent" : "matchmany_none_received")}
         </p>
       ) : null}
 
@@ -87,7 +89,7 @@ export function MatchManyPanel({
           type="search"
           className={styles.input}
           style={{ width: "100%", marginTop: 8, boxSizing: "border-box" }}
-          placeholder="Filter entries…"
+          placeholder={t("matchmany_filter")}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
@@ -96,7 +98,7 @@ export function MatchManyPanel({
       <div className={styles.matchList}>
         {visible.length === 0 ? (
           <div style={{ padding: 10, color: "#6b7280" }}>
-            No unmatched ledger entries to match — use “Record as new” instead.
+            {t("matchmany_empty")}
           </div>
         ) : (
           visible.map((c) => (
@@ -114,7 +116,7 @@ export function MatchManyPanel({
               <span className={styles.num}>{formatDateKey(c.date)}</span>
               <span>
                 {c.name}
-                {c.method ? <span className={styles.method}>{methodLabel(c.method)}</span> : null}
+                {c.method ? <span className={styles.method}>{`fin_method_${c.method}` in admin.en ? t(`fin_method_${c.method}` as AdminKey) : methodLabel(c.method)}</span> : null}
               </span>
               <span className={`${styles.num} ${c.signedCents < 0 ? styles.amountOut : styles.amountIn}`}>
                 {formatCents(c.signedCents, { signed: true })}
@@ -125,12 +127,12 @@ export function MatchManyPanel({
       </div>
 
       <div className={styles.matchTotals}>
-        <span>Bank line {formatCents(bankAmountCents, { signed: true })}</span>
+        <span>{t("matchmany_bank_line", { amount: formatCents(bankAmountCents, { signed: true }) })}</span>
         <span>
-          Selected {formatCents(total, { signed: true })} ({picked.size})
+          {t("matchmany_selected", { amount: formatCents(total, { signed: true }), n: picked.size })}
         </span>
         <span className={balanced ? styles.balanced : styles.unbalanced}>
-          {balanced ? "✓ Balances" : `Difference ${formatCents(difference, { signed: true })}`}
+          {balanced ? t("matchmany_balances") : t("matchmany_difference", { amount: formatCents(difference, { signed: true }) })}
         </span>
       </div>
 
@@ -144,7 +146,7 @@ export function MatchManyPanel({
               checked={bookDifference}
               onChange={(e) => setBookDifference(e.target.checked)}
             />
-            Record the {formatCents(Math.abs(difference))} difference as money {diffKind}:
+            {t(diffKind === "spent" ? "matchmany_book_spent" : "matchmany_book_received", { amount: formatCents(Math.abs(difference)) })}
           </label>
           <select
             name="adjustCategory"
@@ -155,7 +157,7 @@ export function MatchManyPanel({
           >
             {diffCategories.map((c) => (
               <option key={c.value} value={c.value}>
-                {c.label}
+                {t(`fin_cat_${c.value}` as AdminKey)}
               </option>
             ))}
           </select>
@@ -170,8 +172,8 @@ export function MatchManyPanel({
       ) : null}
 
       <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 10 }}>
-        <SubmitButton loadingText="Matching…" className={styles.buttonPrimary} disabled={!canSubmit}>
-          Match {picked.size} entr{picked.size === 1 ? "y" : "ies"}
+        <SubmitButton loadingText={t("matchmany_matching")} className={styles.buttonPrimary} disabled={!canSubmit}>
+          {t(picked.size === 1 ? "matchmany_submit_one" : "matchmany_submit_many", { n: picked.size })}
         </SubmitButton>
       </div>
     </form>

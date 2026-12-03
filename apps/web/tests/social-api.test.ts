@@ -205,7 +205,7 @@ describe("Social's endpoints over HTTP", { skip: !BASE_URL && !REQUIRE_DB ? "set
     assert.equal(before.status, 200);
     assert.deepEqual(
       { ...before.json, limits: undefined },
-      { access: "on", profile: null, rulesVersion: COMMUNITY_RULES_VERSION, rulesCurrent: false, clubs: [{ id: 1, slug: "three-wolves", name: (await rows(`SELECT name FROM tenants WHERE id = 1`))[0].name }], limits: undefined },
+      { access: "on", profile: null, rulesVersion: COMMUNITY_RULES_VERSION, rulesCurrent: false, clubs: [{ id: 1, slug: "three-wolves", name: (await rows(`SELECT name FROM tenants WHERE id = 1`))[0].name }], limits: undefined, photoUpload: null },
     );
     const body = { displayName: "Smash Queen", visibility: "club", adultConfirmed: true, rulesVersion: COMMUNITY_RULES_VERSION };
     assert.equal(said(await call("social.join", MIA, { body: { ...body, adultConfirmed: false } })), '400 {"error":"adult_required"}');
@@ -336,6 +336,51 @@ describe("Social's endpoints over HTTP", { skip: !BASE_URL && !REQUIRE_DB ? "set
     const q = await call("social.feed", QUINN, { query: "club=hanoi-smash" });
     assert.deepEqual((q.json.posts as Record<string, unknown>[]).map((p) => p.id), [inClub2]);
     assert.equal(said(await call("social.feed", PETE, { query: "club=Not_A_Slug" })), '400 {"error":"bad_request"}');
+  });
+
+  test("Community: social.post takes who can see it (club unless said), social.feed?scope= filters to my clubs", async () => {
+    process.env.SOCIAL_AVAILABILITY = "available";
+    await setSocial(true);
+    await admin.query(`TRUNCATE social_follows, user_blocks, social_kudos, social_comments, social_posts, social_profiles`);
+    const club2 = Number((await rows(`SELECT id FROM tenants WHERE slug = 'hanoi-smash'`))[0].id);
+    await admin.query(`UPDATE club_members SET status = 'active' WHERE tenant_id = $1 AND user_id = $2`, [club2, QUINN]);
+    await admin.query(`DELETE FROM club_members WHERE tenant_id = 1 AND user_id = $1`, [QUINN]);
+    try {
+      await join(MIA, "Smash Queen");
+      await join(PETE, "Pete the Smash");
+      await join(QUINN, "Quinn Q");
+      const made = (who: number, body: Record<string, unknown>) => call("social.post", who, { body });
+      const plain = await made(MIA, { clubId: 1, body: "For Three Wolves" });
+      assert.equal(plain.status, 201);
+      assert.equal((plain.json.post as Record<string, unknown>).visibility, "club", "left out: for the club");
+      const shared = await made(QUINN, { clubId: club2, body: "Hello from Hanoi", visibility: "everyone" });
+      assert.equal(shared.status, 201, said(shared));
+      assert.equal((shared.json.post as Record<string, unknown>).visibility, "everyone");
+      const hanoiOnly = await made(QUINN, { clubId: club2, body: "Hanoi only", visibility: "club" });
+      assert.equal(said(await made(QUINN, { clubId: club2, body: "x", visibility: "public" })), '400 {"error":"bad_request"}');
+      const id = (r: { json: Record<string, unknown> }) => (r.json.post as Record<string, unknown>).id;
+      const feedOf = async (who: number, query?: string) => {
+        const r = await call("social.feed", who, query ? { query } : {});
+        assert.equal(r.status, 200, `${query}: ${said(r)}`);
+        return r.json.posts as Record<string, unknown>[];
+      };
+      // Pete, in Three Wolves only: everything (the default and "all") has Quinn's post for everyone, never the one for Hanoi.
+      assert.deepEqual((await feedOf(PETE)).map((p) => p.id), [id(shared), id(plain)]);
+      assert.deepEqual((await feedOf(PETE, "scope=all")).map((p) => p.id), [id(shared), id(plain)]);
+      assert.deepEqual((await feedOf(PETE, "scope=club")).map((p) => p.id), [id(plain)]);
+      assert.equal(said(await call("social.feed", PETE, { query: "scope=everyone" })), '400 {"error":"bad_request"}');
+      const seen = (await feedOf(PETE))[0];
+      assert.deepEqual([seen.visibility, seen.author], ["everyone", { publicId: (seen.author as Record<string, unknown>).publicId, displayName: "Quinn Q", avatarUrl: null, profile: false }]);
+      assert.equal(said(await call("social.getPost", PETE, { params: { id: String(id(hanoiOnly)) } })), '404 {"error":"not_found"}');
+      // He can react and comment on it from his club.
+      assert.equal((await call("social.kudos", PETE, { params: { id: String(id(shared)) } })).status, 200);
+      assert.equal((await call("social.comment", PETE, { params: { id: String(id(shared)) }, body: { body: "Well played" } })).status, 201);
+      // Quinn sees the comment on his post.
+      const onHis = (await feedOf(QUINN)).find((p) => p.id === id(shared))!;
+      assert.deepEqual([onHis.kudos, onHis.comments, onHis.visibility], [1, 1, "everyone"]);
+    } finally {
+      await admin.query(`INSERT INTO club_members (tenant_id, user_id, role, status) VALUES (1, $1, 'member', 'active') ON CONFLICT (tenant_id, user_id) DO UPDATE SET status = 'active'`, [QUINN]);
+    }
   });
 
   test("whatever the person can't see answers exactly as an id nobody has", async () => {

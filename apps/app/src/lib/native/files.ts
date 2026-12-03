@@ -4,7 +4,7 @@
 // sheet: save to Files or Drive, send by email, and so on.
 import { plugin } from "./platform.ts";
 
-type FilesystemPlugin = { writeFile(options: { path: string; data: string; directory: "CACHE"; encoding: "utf8" }): Promise<{ uri: string }> };
+type FilesystemPlugin = { writeFile(options: { path: string; data: string; directory: "CACHE"; encoding?: "utf8" }): Promise<{ uri: string }> };
 type SharePlugin = { share(options: { title?: string; files: string[] }): Promise<unknown> };
 export type FilePlugins = { filesystem: FilesystemPlugin; share: SharePlugin };
 
@@ -46,5 +46,57 @@ export async function saveFile(name: string, text: string, mime: string, native:
     await native.share.share({ title: file, files: [uri] });
   } catch (err) {
     if (!isShareCancel(err)) throw err;
+  }
+}
+
+function base64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).replace(/^data:[^,]*,/, ""));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
+
+type WebShare = { canShare?: (data: { files: File[] }) => boolean; share?: (data: { files: File[]; title?: string }) => Promise<void> };
+
+/**
+ * Offers a picture through the phone's share sheet (Instagram, Messages, Save Image…): in the store app the file is
+ * written to the app's cache first; in a browser the Web Share API when it can share files, else a download.
+ */
+export async function shareImage(name: string, blob: Blob, native: FilePlugins | undefined = plugins(), web: WebShare = globalThis.navigator as WebShare): Promise<void> {
+  const file = safeFileName(name);
+  try {
+    if (native) {
+      const { uri } = await native.filesystem.writeFile({ path: file, data: await base64(blob), directory: "CACHE" });
+      await native.share.share({ title: file, files: [uri] });
+      return;
+    }
+    const asFile = new File([blob], file, { type: blob.type });
+    if (web?.share && web.canShare?.({ files: [asFile] })) {
+      await web.share({ files: [asFile], title: file });
+      return;
+    }
+  } catch (err) {
+    if (isShareCancel(err) || (err as { name?: string })?.name === "AbortError") return;
+    throw err;
+  }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = file;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+/** Whether "Share image…" reaches a share sheet here (the store app, or a browser that can share files); if not, it is a download. */
+export function canShareImage(native: FilePlugins | undefined = plugins(), web: WebShare = globalThis.navigator as WebShare): boolean {
+  if (native) return true;
+  try {
+    return !!web?.share && !!web.canShare?.({ files: [new File([""], "x.jpg", { type: "image/jpeg" })] });
+  } catch {
+    return false;
   }
 }

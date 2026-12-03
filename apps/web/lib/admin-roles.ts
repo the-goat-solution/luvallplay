@@ -37,6 +37,8 @@ import {
 } from "@luvallplay/auth";
 import { defaultTenantSlug, mirrorClubMember } from "./tenant-members.ts";
 import { isReviewAccountEmail } from "./review-signin.ts";
+import { AUDIT_PAGE_SIZE, type AuditFilter } from "./admin-audit-filter.ts";
+import { CLUB_TIME_ZONE } from "./constants.ts";
 
 // Roles, invites and the audit log belong to a club (audit C6). Every
 // statement here names the club itself, whatever TENANT_SCOPE says: an
@@ -427,7 +429,11 @@ export async function listAudit(db: Db, limit = 100): Promise<AuditRow[]> {
      ORDER BY l.at DESC, l.id DESC LIMIT $1;`,
     [Math.min(Math.max(limit, 1), 500), defaultTenantSlug()],
   );
-  return rows.map((r) => ({
+  return rows.map(auditRowOf);
+}
+
+function auditRowOf(r: Record<string, unknown>): AuditRow {
+  return {
     id: Number(r.id),
     at: new Date(r.at as string).toISOString(),
     actorPlayerId: r.actor_player_id === null ? null : Number(r.actor_player_id),
@@ -436,7 +442,59 @@ export async function listAudit(db: Db, limit = 100): Promise<AuditRow[]> {
     target: (r.target as string | null) ?? null,
     meta: (r.meta as Record<string, unknown>) ?? {},
     actorName: (r.actor_name as string | null) ?? null,
-  }));
+  };
+}
+
+export type AuditPage = { rows: AuditRow[]; total: number; page: number; pages: number; pageSize: number };
+
+/**
+ * One page of this club's audit log, newest first, narrowed by who did it
+ * (name, email, or "script"/"system"), what, whether it went through, and a
+ * date range in the club's time zone. A page past the end falls back to the
+ * last one. Same club scope as listAudit: nothing from another club.
+ */
+export async function queryAudit(db: Db, filter: AuditFilter = {}, page = 1, pageSize = AUDIT_PAGE_SIZE): Promise<AuditPage> {
+  const params: unknown[] = [defaultTenantSlug()];
+  const where: string[] = [`l.tenant_id = ${club(1)}`];
+  const arg = (v: unknown) => {
+    params.push(v);
+    return `$${params.length}`;
+  };
+  if (filter.actor) {
+    // strpos, not LIKE: a typed % or _ is just a character.
+    const text = arg(filter.actor.toLowerCase());
+    where.push(`(strpos(lower(coalesce(p.first_name, '') || ' ' || coalesce(p.last_name, '')), ${text}) > 0 OR strpos(lower(coalesce(p.email, '')), ${text}) > 0 OR l.actor_kind = ${text})`);
+  }
+  if (filter.action) where.push(`l.action = ${arg(filter.action)}`);
+  if (filter.outcome === "ok") where.push(`coalesce(l.meta->>'outcome', '') NOT IN ('refused', 'failed')`);
+  else if (filter.outcome) where.push(`l.meta->>'outcome' = ${arg(filter.outcome)}`);
+  if (filter.from) where.push(`l.at >= (${arg(filter.from)}::date)::timestamp AT TIME ZONE ${arg(CLUB_TIME_ZONE)}`);
+  if (filter.to) where.push(`l.at < ((${arg(filter.to)}::date + 1)::timestamp AT TIME ZONE ${arg(CLUB_TIME_ZONE)})`);
+  const whereSql = where.join(" AND ");
+  const from = `FROM admin_audit_log l LEFT JOIN players p ON p.id = l.actor_player_id`;
+
+  const size = Number.isFinite(pageSize) ? Math.min(Math.max(Math.floor(pageSize), 1), 200) : AUDIT_PAGE_SIZE;
+  const count = await db.query(`SELECT count(*)::int AS n ${from} WHERE ${whereSql};`, params);
+  const total = Number(count.rows[0]?.n ?? 0);
+  const pages = Math.max(Math.ceil(total / size), 1);
+  const current = Math.min(Math.max(Math.floor(page) || 1, 1), pages);
+  const { rows } = await db.query(
+    `SELECT l.id, l.at, l.actor_player_id, l.actor_kind, l.action, l.target, l.meta,
+            nullif(trim(coalesce(p.first_name, '') || ' ' || coalesce(p.last_name, '')), '') AS actor_name
+     ${from} WHERE ${whereSql}
+     ORDER BY l.at DESC, l.id DESC LIMIT ${size} OFFSET ${(current - 1) * size};`,
+    params,
+  );
+  return { rows: rows.map(auditRowOf), total, page: current, pages, pageSize: size };
+}
+
+/** The actions this club's log has, most used first (the filter's list). */
+export async function auditActions(db: Db, limit = 200): Promise<string[]> {
+  const { rows } = await db.query(
+    `SELECT action FROM admin_audit_log WHERE tenant_id = ${club(1)} GROUP BY action ORDER BY count(*) DESC, action LIMIT ${Math.min(Math.max(limit, 1), 500)};`,
+    [defaultTenantSlug()],
+  );
+  return rows.map((r) => String(r.action));
 }
 
 /**
@@ -522,11 +580,16 @@ function sha256(value: string): string {
 /** A handoff token's exact shape: 32 random bytes, base64url (the same shape as an app handover's, lib/app-handover.ts). */
 const HANDOFF_TOKEN = /^[A-Za-z0-9_-]{43}$/;
 
-export async function createHandoff(db: Db, playerId: number): Promise<{ token: string; expiresInSeconds: number }> {
+/**
+ * `signedInAt`: when the person asking really signed in. It is kept on the row
+ * (as its created_at) so the session the link starts carries that time on:
+ * opening admin through a link is never a new sign-in for the step-up checks.
+ */
+export async function createHandoff(db: Db, playerId: number, signedInAt?: Date): Promise<{ token: string; expiresInSeconds: number }> {
   const token = crypto.randomBytes(32).toString("base64url");
   await db.query(
-    `INSERT INTO admin_handoffs (token_hash, player_id, expires_at) VALUES ($1, $2, NOW() + ($3 * INTERVAL '1 second'));`,
-    [sha256(token), playerId, HANDOFF_TTL_SECONDS],
+    `INSERT INTO admin_handoffs (token_hash, player_id, created_at, expires_at) VALUES ($1, $2, COALESCE($4::timestamptz, NOW()), NOW() + ($3 * INTERVAL '1 second'));`,
+    [sha256(token), playerId, HANDOFF_TTL_SECONDS, signedInAt ? signedInAt.toISOString() : null],
   );
   // Old links are useless after a minute; keep the table small.
   await db.query(`DELETE FROM admin_handoffs WHERE expires_at < NOW() - INTERVAL '1 day';`);
@@ -539,12 +602,17 @@ export async function createHandoff(db: Db, playerId: number): Promise<{ token: 
  * (lib/app-handover.ts, the same table under its own hash label) can't open admin.
  */
 export async function consumeHandoff(db: Db, token: string): Promise<number | null> {
+  return (await consumeHandoffSession(db, token))?.playerId ?? null;
+}
+
+/** As consumeHandoff, with the sign-in time the link was made with (createHandoff). */
+export async function consumeHandoffSession(db: Db, token: string): Promise<{ playerId: number; signedInAt: Date } | null> {
   if (!HANDOFF_TOKEN.test(token)) return null;
   const { rows } = await db.query(
     `UPDATE admin_handoffs SET used_at = NOW()
      WHERE token_hash = $1 AND used_at IS NULL AND expires_at > NOW()
-     RETURNING player_id;`,
+     RETURNING player_id, created_at;`,
     [sha256(token)],
   );
-  return rows[0] ? Number(rows[0].player_id) : null;
+  return rows[0] ? { playerId: Number(rows[0].player_id), signedInAt: new Date(rows[0].created_at as string | Date) } : null;
 }

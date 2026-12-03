@@ -7,6 +7,8 @@ import { sql } from "@/lib/database";
 import { publicClub } from "@/lib/club-public";
 import { applyClubTerms } from "@/lib/club-terms";
 import { applyClubBrand } from "@/lib/club-brand";
+import { playerAppUrl } from "@/lib/app-cutover";
+import { currentCutoverStage } from "@/lib/cutover-state";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -28,7 +30,8 @@ export default async function RootLayout({
 }>) {
   // The club's public settings, for client components (useClub()). Never
   // throws: the built-in values answer when the database can't.
-  const club = publicClub(await clubConfig(), await enabledModules(sql));
+  // The members' move to the app (the sunset plan): the stage in force, for the header's link and the members' banner.
+  const club = publicClub(await clubConfig(), await enabledModules(sql), { stage: await currentCutoverStage(), url: playerAppUrl() });
   applyClubTerms(club.terms);
   applyClubBrand(club.brand);
   return (

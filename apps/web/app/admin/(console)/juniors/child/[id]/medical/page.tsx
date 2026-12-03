@@ -7,6 +7,8 @@ import { clubClock } from "@/lib/club";
 import { getClubToday } from "@/lib/dates";
 import { juniorsVault, readMedicalNotesForClub } from "@/lib/juniors/care";
 import { juniorsClubId } from "@/lib/juniors/module";
+import { adminText } from "@/lib/admin-lang";
+
 
 // Admin → Juniors → a child's medical note (Phase 3b steps 4 and 6).
 //
@@ -21,6 +23,7 @@ export const dynamic = "force-dynamic";
 export default async function ChildMedicalNotePage({ params }: { params: Promise<{ id: string }> }) {
   const tenantId = await juniorsClubId(db);
   if (tenantId === null) notFound();
+  const { t } = await adminText();
   const ctx = await currentAdmin();
   const childId = Number((await params).id);
   if (ctx?.kind !== "player" || !Number.isInteger(childId) || childId <= 0) notFound();
@@ -37,17 +40,17 @@ export default async function ChildMedicalNotePage({ params }: { params: Promise
 
   return (
     <div className={adminStyles.page}>
-      <PageHeader title={`Medical note: ${String(child.name)}`} subtitle="Written by the child's guardian. Use it only to keep the child safe. This view was recorded in the audit log." />
-      <Section title="Note" id="note">
+      <PageHeader title={t("jr_med_title", { name: String(child.name) })} subtitle={t("jr_med_sub")} />
+      <Section title={t("jr_med_note")} id="note">
         {!result.ok ? (
-          <Notice tone="error">Medical notes can&apos;t be opened on this deployment right now.</Notice>
+          <Notice tone="error">{t("jr_med_unavailable")}</Notice>
         ) : result.value.notes ? (
           <p style={{ whiteSpace: "pre-wrap" }} data-medical-note>{result.value.notes}</p>
         ) : (
-          <p>No medical note is recorded for this child.</p>
+          <p>{t("jr_med_none")}</p>
         )}
         <p>
-          <Link href="/admin/juniors">Back to the roster</Link>
+          <Link href="/admin/juniors">{t("jr_back_roster")}</Link>
         </p>
       </Section>
     </div>

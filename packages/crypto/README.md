@@ -21,6 +21,7 @@ One list per purpose, each in its own environment variable. A leak of one purpos
 | `CONTACT_KEKS` | `players.phone_sealed` |
 | `CONTACT_INDEX_KEYS` | `players.phone_index` (an index key, not a sealing key) |
 | `MODERATION_KEKS` | `content_reports.details_sealed` (what a reporter wrote), `moderation_evidence.sealed` (the content of a child-safety report) |
+| `APPLE_TOKEN_KEKS` | `player_identities.refresh_token_sealed` (a Sign in with Apple refresh token; the table comes with migration #273, and until it has run a re-seal finds nothing to do) |
 
 **The format is strict:**
 
@@ -42,7 +43,7 @@ node -e 'console.log(require("node:crypto").randomBytes(32).toString("base64"))'
 **Check production values against the parser before deploying them.** A list the parser refuses stops everything that purpose seals or opens. With the variables set in a shell exactly as they will be in production, from `apps/web`:
 
 ```sh
-node --input-type=module -e 'import { parseKeks } from "@luvallplay/crypto"; for (const name of process.argv.slice(1)) console.log(name, parseKeks(process.env[name], name).map((k) => k.id));' INTEGRATIONS_KEKS PUSH_KEKS JUNIORS_KEKS CONTACT_KEKS CONTACT_INDEX_KEYS MODERATION_KEKS
+node --input-type=module -e 'import { parseKeks } from "@luvallplay/crypto"; for (const name of process.argv.slice(1)) console.log(name, parseKeks(process.env[name], name).map((k) => k.id));' INTEGRATIONS_KEKS PUSH_KEKS JUNIORS_KEKS CONTACT_KEKS CONTACT_INDEX_KEYS MODERATION_KEKS APPLE_TOKEN_KEKS
 ```
 
 It prints the key ids in order (the first is the one new sealings will use) and nothing of the keys, or says which list is malformed.
@@ -88,7 +89,7 @@ If the script can't reach the database it says so in one line and exits 2, havin
 
 `scripts/pii/backfill-phone.mjs --apply` makes the same check for `CONTACT_KEKS` and `CONTACT_INDEX_KEYS`. Its very first run has nothing sealed to check against, so it goes ahead and says that no existing row could confirm the keys: then verify one sign-in by phone once the servers have the keys, before relying on what it sealed.
 
-### A sealing key (`PUSH_KEKS`, `JUNIORS_KEKS`, `CONTACT_KEKS`, `MODERATION_KEKS`)
+### A sealing key (`PUSH_KEKS`, `JUNIORS_KEKS`, `CONTACT_KEKS`, `MODERATION_KEKS`, `APPLE_TOKEN_KEKS`)
 
 Say the list is `k1:…` and the new key is `k2`.
 

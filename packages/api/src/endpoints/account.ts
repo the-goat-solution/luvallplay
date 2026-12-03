@@ -13,6 +13,12 @@ export const accountEndpoints = defineEndpoints("account", {
     body: S.detailsRequest, response: S.okResponse,
     rateLimit: { limit: 30, windowMs: MIN },
   },
+  // 400 invalid_number: not a mobile number. Changing the number drops its confirmation.
+  "account.phone": {
+    method: "POST", path: "/account/phone", auth: "session", scope: "account",
+    body: S.phoneRequest, response: S.phoneResponse,
+    rateLimit: { limit: 10, windowMs: MIN },
+  },
   "account.language": {
     method: "POST", path: "/account/language", auth: "session", scope: "account",
     body: S.languageRequest, response: S.okResponse,
@@ -78,6 +84,17 @@ export const accountEndpoints = defineEndpoints("account", {
   "account.pushKinds": {
     method: "POST", path: "/account/push/kinds", auth: "session", scope: "account",
     body: S.pushKindsRequest, response: S.pushKindsResponse,
+    rateLimit: { limit: 30, windowMs: MIN },
+  },
+  // How the person is notified: by email, in the app's Inbox. (Push has its own endpoints above.)
+  "account.notifyChannels": {
+    method: "GET", path: "/account/notify-channels", auth: "session", scope: "account",
+    response: S.notifyChannels,
+    rateLimit: { limit: 60, windowMs: MIN },
+  },
+  "account.setNotifyChannels": {
+    method: "POST", path: "/account/notify-channels", auth: "session", scope: "account",
+    body: S.notifyChannelsRequest, response: S.notifyChannels,
     rateLimit: { limit: 30, windowMs: MIN },
   },
 });

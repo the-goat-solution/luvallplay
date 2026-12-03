@@ -146,6 +146,7 @@ test("robots, sitemap, 404, language redirect, Open Graph images", async () => {
   const sitemap = await (await fetch(`${BASE}/sitemap.xml`)).text();
   for (const l of LANGS) assert.match(sitemap, new RegExp(`/${l}/help/what-is-luvallplay</loc>`));
   for (const l of LANGS) assert.match(sitemap, new RegExp(`/${l}/safety/child-safety</loc>`));
+  for (const l of LANGS) for (const p of ["support", "delete-account"]) assert.match(sitemap, new RegExp(`/${l}/${p}</loc>`));
   for (const l of LANGS) {
     const res = await fetch(`${BASE}/${l}/no-such-page`);
     assert.equal(res.status, 404);
@@ -167,6 +168,29 @@ test("robots, sitemap, 404, language redirect, Open Graph images", async () => {
   assert.equal(new URL(deep.headers.get("location"), BASE).pathname, "/vi/pricing");
 });
 
+test("the header has What’s live and Log in / Sign up, in both languages, on desktop and in the mobile menu", async () => {
+  for (const [lang, live, login] of [["en", "What’s live", "Log in / Sign up"], ["vi", "Đã có gì", "Đăng nhập / Đăng ký"]]) {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const page = await ctx.newPage();
+    await page.goto(`${BASE}/${lang}`);
+    const nav = page.locator(".nav-desktop .nav");
+    assert.equal(await nav.getByRole("link", { name: live }).getAttribute("href"), `/${lang}/availability`);
+    assert.equal(await nav.getByRole("link", { name: /inside|bên trong/i }).count(), 0, "What’s inside is gone");
+    const btn = page.locator(".hdr-cta .btn-login");
+    assert.equal(await btn.textContent(), login);
+    assert.equal(await btn.getAttribute("href"), "https://app.luvallplay.com");
+    assert.equal(await btn.getAttribute("target"), null, "opens in the same tab");
+    assert.ok((await btn.boundingBox()).height >= 44, "44px target");
+    await page.setViewportSize({ width: 393, height: 852 });
+    assert.equal(await btn.isVisible(), false, "the bar keeps only the menu on a phone");
+    await page.locator(".menu summary").click();
+    const inMenu = page.locator(".menu-panel").getByRole("link", { name: login });
+    assert.equal(await inMenu.getAttribute("href"), "https://app.luvallplay.com");
+    assert.ok((await inMenu.boundingBox()).height >= 44);
+    await ctx.close();
+  }
+});
+
 test("the language switch is remembered, and `lang` is the only cookie", async () => {
   const ctx = await browser.newContext({ locale: "en-NZ" });
   const page = await ctx.newPage();
@@ -183,7 +207,7 @@ test("the language switch is remembered, and `lang` is the only cookie", async (
 });
 
 test("axe: no violations, both languages, light and dark, phone and desktop", { timeout: 240000 }, async () => {
-  const paths = ["", "/vision", "/for-clubs", "/find-a-club", "/pricing", "/about", "/help", "/help/what-is-luvallplay", "/contact", "/waitlist", "/privacy", "/safety/child-safety", "/no-such-page"];
+  const paths = ["", "/vision", "/for-clubs", "/find-a-club", "/pricing", "/about", "/help", "/help/what-is-luvallplay", "/contact", "/waitlist", "/privacy", "/safety/child-safety", "/support", "/delete-account", "/no-such-page"];
   const problems = [];
   for (const scheme of ["light", "dark"]) {
     for (const lang of LANGS) {
@@ -208,7 +232,7 @@ test("layout: no sideways scroll at any width, in either language (and screensho
       for (const scheme of SHOTS ? ["light", "dark"] : ["light"]) {
         const ctx = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: "reduce", colorScheme: scheme });
         const page = await ctx.newPage();
-        for (const p of ["", "/for-clubs", "/help", "/waitlist", "/privacy"]) {
+        for (const p of ["", "/for-clubs", "/help", "/waitlist", "/privacy", "/support", "/delete-account"]) {
           await page.goto(`${BASE}/${lang}${p}`);
           const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
           if (over > 1) problems.push(`/${lang}${p} at ${width}px overflows by ${over}px`);
@@ -279,6 +303,65 @@ test("club finder: sport chips, accent-aware search, the empty state, keyboard",
   assert.equal(await page.locator(".club").count(), 1, "search ignores accents and case");
   await page.getByRole("searchbox").fill("Hà Nội");
   await page.getByText("Chưa có câu lạc bộ nào ở đó").waitFor();
+  await ctx.close();
+});
+
+// The delete-account page, both languages, against a stand-in for the players' app API
+// (the page calls it from the browser; the real endpoints are covered by apps/web's API
+// journeys). With a real backend, run it with the page built for that API base.
+for (const lang of LANGS) {
+  test(`delete account (${lang}): email, code, typed confirmation in the person's language, one delete with the proved person's token`, async () => {
+    const API = "https://www.threewolvesbadminton.org/api/v1/app";
+    const calls = [];
+    const word = lang === "vi" ? "xoá" : "delete";
+    const ctx = await browser.newContext();
+    const page = await ctx.newPage();
+    await page.route(`${API}/**`, async (route) => {
+      const req = route.request();
+      const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type", "content-type": "application/json" };
+      if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+      const path = new URL(req.url()).pathname.replace("/api/v1/app", "");
+      calls.push({ path, auth: req.headers().authorization, body: req.postDataJSON() });
+      const body = path === "/auth/email/verify" ? { ok: true, token: "tok-ann", needsDetails: false, phoneTaken: false } : { ok: true };
+      return route.fulfill({ status: 200, headers, body: JSON.stringify(body) });
+    });
+    // Cloudflare's script, stood in for: the check answers at once with a token. (Build with NEXT_PUBLIC_APP_TURNSTILE_SITE_KEY set.)
+    await page.route("https://challenges.cloudflare.com/**", (route) =>
+      route.fulfill({ contentType: "text/javascript", body: "window.turnstile={render(el,o){setTimeout(()=>o.callback('cf-ok'),50);return 'w1'},reset(){},getResponse(){return ''}};" }),
+    );
+    await page.goto(`${BASE}/${lang}/delete-account`);
+    assert.equal(await page.locator("button[type=submit]").isDisabled(), true, "no code can be asked for before the check has a token");
+    await page.getByRole("textbox").first().fill("ann@example.test");
+    await page.locator("button[type=submit]").click();
+    await page.locator("input[name=code]").fill("123456");
+    await page.locator("button[type=submit]").click();
+    const confirm = page.locator("input[name=confirm]");
+    await confirm.fill("nope");
+    assert.equal(await page.locator("button[type=submit]").isDisabled(), true, "not the word: nothing to press");
+    await confirm.fill(lang === "vi" ? "DELETE" : "xoá");
+    assert.equal(await page.locator("button[type=submit]").isDisabled(), true, "the other language's word is not accepted");
+    await confirm.fill(word);
+    await page.locator("button[type=submit]").click();
+    await page.locator("[role=status]").waitFor();
+    assert.deepEqual(calls.map((c) => c.path), ["/auth/email/start", "/auth/email/verify", "/account/delete"]);
+    assert.equal(calls[0].body.turnstileToken, "cf-ok");
+    assert.equal(calls[2].auth, "Bearer tok-ann");
+    assert.deepEqual(calls[2].body, { confirm: "DELETE" });
+    assert.equal(calls[0].auth, undefined);
+    const stored = await page.evaluate(() => JSON.stringify([localStorage, sessionStorage, document.cookie]));
+    assert.ok(!stored.includes("tok-ann"), "the token is kept in memory only");
+    await ctx.close();
+  });
+}
+
+test("delete account: a blocked check script says so and leaves the button disabled", async () => {
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  await page.route("https://challenges.cloudflare.com/**", (route) => route.abort());
+  await page.goto(`${BASE}/en/delete-account`);
+  await page.getByRole("textbox").first().fill("ann@example.test");
+  await page.locator(".form-error").waitFor();
+  assert.equal(await page.locator("button[type=submit]").isDisabled(), true);
   await ctx.close();
 });
 

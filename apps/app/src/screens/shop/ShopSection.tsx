@@ -2,7 +2,7 @@
 // card (Stripe, the item held 15 minutes meanwhile) or reserve and pay cash
 // at your next play day; your orders below. It is the /shop page (opened from
 // Home's ShopStrip, at the end of this file).
-import { useId, useMemo, useState } from "react";
+import { lazy, Suspense, useId, useMemo, useState } from "react";
 import { ScopeTag } from "../../components/ClubTag.tsx";
 import { useCurrentClub, useLang, useT } from "../../hooks.tsx";
 import { dayLabel, localeOf, money } from "../../lib/format.ts";
@@ -10,7 +10,12 @@ import { CardPayment } from "../../components/CardPayment.tsx";
 import { Dialog } from "../../components/Dialog.tsx";
 import { useShop, useShopActions, type Order, type Product } from "./data.ts";
 import { LoadError } from "../../components/LoadError.tsx";
-import { PhotoViewer } from "./PhotoViewer.tsx";
+import { Bones } from "../../components/Skeleton.tsx";
+import { InfoTip } from "../../components/InfoTip.tsx";
+import { ProductPhotos } from "./ProductPhotos.tsx";
+
+// The full-screen photo viewer (pinch, double-tap, swipe) loads when a photo is opened.
+const PhotoViewer = lazy(() => import("../../components/PhotoViewer.tsx").then((m) => ({ default: m.PhotoViewer })));
 
 const SIZE_ORDER = ["XS", "S", "M", "L", "XL", "2XL", "3XL"];
 
@@ -26,6 +31,7 @@ function ProductCard({ p, cash }: { p: Product; cash: boolean }) {
   const [variantId, setVariantId] = useState<number | null>(!p.hasFit && !p.hasSizes ? (p.variants[0]?.id ?? null) : null);
   const [checkout, setCheckout] = useState<{ id: number; clientSecret: string } | null>(null);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [paying, setPaying] = useState(false);
   // A photo full screen (its index), and the size guide for the fit chosen.
   const [viewing, setViewing] = useState<number | null>(null);
   const [sizeGuide, setSizeGuide] = useState(false);
@@ -58,26 +64,21 @@ function ProductCard({ p, cash }: { p: Product; cash: boolean }) {
     );
   };
   const abandon = () => {
+    if (paying) return;
     if (checkout) cancel.mutate(checkout.id);
     setCheckout(null);
   };
 
   return (
     <article className="card stack product" aria-labelledby={`product-${p.id}`}>
-      {p.images.length > 0 && (
-        <div className="product-photos">
-          {p.images.map((u, i) => (
-            <button key={u} type="button" className="product-photo" onClick={() => setViewing(i)} aria-label={t("shop_view_photo", { n: i + 1 })}>
-              <img src={src(u)} alt={photoAlt(i)} loading={i === 0 ? "eager" : "lazy"} decoding="async" />
-            </button>
-          ))}
-        </div>
-      )}
+      {p.images.length > 0 && <ProductPhotos images={p.images.map(src)} alt={photoAlt} label={(i) => t("shop_view_photo", { n: i + 1 })} missing={t("shop_photo_failed")} onOpen={setViewing} />}
       <div className="card-head">
-        <h3 id={`product-${p.id}`}>{name}</h3>
+        <div className="card-title-line">
+          <h3 id={`product-${p.id}`}>{name}</h3>
+          {desc && <InfoTip label={t("info_label")}>{desc}</InfoTip>}
+        </div>
         <strong className="product-price">{price}</strong>
       </div>
-      {desc && <p className="muted small">{desc}</p>}
       {p.hasFit && (
         <div className="segmented" role="group" aria-label={t("shop_size")}>
           {fits.map((f) => (
@@ -113,7 +114,11 @@ function ProductCard({ p, cash }: { p: Product; cash: boolean }) {
           </button>
         )}
       </div>
-      {viewing !== null && <PhotoViewer images={p.images.map(src)} start={viewing} alt={photoAlt} onClose={() => setViewing(null)} t={t} />}
+      {viewing !== null && (
+        <Suspense fallback={null}>
+          <PhotoViewer images={p.images.map(src)} start={viewing} alt={photoAlt} onClose={() => setViewing(null)} t={t} />
+        </Suspense>
+      )}
       {sizeGuide && (
         <Dialog label={t("shop_size_guide")} onClose={() => setSizeGuide(false)}>
           <h2>{t("shop_size_guide")}{p.hasFit ? ` · ${t(fit === "women" ? "shop_women" : "shop_men")}` : ""}</h2>
@@ -130,6 +135,7 @@ function ProductCard({ p, cash }: { p: Product; cash: boolean }) {
             clientSecret={checkout.clientSecret}
             label={t("shop_pay_card", { price })}
             returnPath="/home"
+            onBusy={setPaying}
             onDone={() => {
               const id = checkout.id;
               setCheckout(null);
@@ -140,7 +146,7 @@ function ProductCard({ p, cash }: { p: Product; cash: boolean }) {
               });
             }}
           />
-          <div><button type="button" className="button button-quiet" onClick={abandon}>{t("cancel")}</button></div>
+          <div><button type="button" className="button button-quiet" disabled={paying} onClick={abandon}>{t("cancel")}</button></div>
         </Dialog>
       )}
     </article>
@@ -179,14 +185,20 @@ export function ShopSection({ head = true }: { head?: boolean } = {}) {
   const shop = useShop();
   const s = shop.data;
   if (config?.modules.includes("shop") && !s && shop.isError) return <LoadError compact onRetry={() => void shop.refetch()} />;
-  if (!config?.modules.includes("shop") || !s || (s.products.length === 0 && s.orders.length === 0)) return null;
+  if (!config?.modules.includes("shop")) return null;
+  // Its products' blocks while they load (one club's section on /shop; with several, each its own).
+  if (!s) return head ? <Bones spec="{stack {stack-tight B26.sk-pill H} C535}" /> : <Bones page="shop" />;
+  // Nothing to sell yet: say so, rather than a title over a blank page.
+  if (s.products.length === 0 && s.orders.length === 0) return <p className="muted" role="status">{t("shop_empty")}</p>;
   return (
     <section className="stack" aria-labelledby={head ? titleId : undefined}>
       {head && (
         <div className="stack-tight">
           <ScopeTag />
-          <h2 id={titleId}>{t("shop_title")}</h2>
-          <p className="muted small">{t("shop_sub")}</p>
+          <div className="card-title-line">
+            <h2 id={titleId}>{t("shop_title")}</h2>
+            <InfoTip label={t("info_label")}>{t("shop_sub")}</InfoTip>
+          </div>
         </div>
       )}
       {s.products.map((p) => <ProductCard key={p.id} p={p} cash={s.cash} />)}

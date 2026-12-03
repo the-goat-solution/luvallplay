@@ -15,17 +15,17 @@ import { LoadError } from "../../components/LoadError.tsx";
 import { OverflowMenu, type MenuItem } from "../../components/OverflowMenu.tsx";
 import { codeOf, useListing, useMarketActions, useQuestions } from "./data.ts";
 import { useMarketDialogs } from "./Dialogs.tsx";
-import { MarketGate, MarketSkeleton, Missing } from "./Gate.tsx";
+import { PageSkeleton } from "../../components/Skeleton.tsx";
+import { MarketGate, Missing } from "./Gate.tsx";
 import { safePhoto } from "./ListingCard.tsx";
 import { buyerAction, errorKey, priceText, sportName, statusClass, textLength, type Listing, type MarketMe, type Question } from "./logic.ts";
 import { useMarketT, type MarketT } from "./words.ts";
 import type { MarketKey } from "@luvallplay/i18n/market";
 
 export default function ListingDetailScreen() {
-  const { t } = useMarketT();
   const { id = "" } = useParams({ strict: false }) as { id?: string };
   return (
-    <MarketGate need="access" skeleton={<MarketSkeleton title={t("title")} kind="card" />}>
+    <MarketGate need="access" skeleton={<PageSkeleton />}>
       {(me) => <OneListing key={id} id={id} me={me} />}
     </MarketGate>
   );
@@ -47,7 +47,7 @@ function OneListing({ id, me }: { id: string; me: MarketMe }) {
         <LoadError onRetry={() => void listing.refetch()} />
       </section>
     ) : (
-      <MarketSkeleton title={t("title")} kind="card" />
+      <PageSkeleton />
     );
   }
   const l = listing.data;

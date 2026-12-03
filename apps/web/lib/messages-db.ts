@@ -6,6 +6,9 @@ import { sql } from "./database";
 export const MESSAGE_MAX = 4000;
 export const SUBJECT_MAX = 120;
 
+/** The one thread per person (and club) that reminders and notices are added to; named in the person's language. */
+export const NOTIFICATIONS_SUBJECT = { en: "Notifications", vi: "Thông báo" } as const;
+
 export type ThreadSummary = {
   id: number;
   subject: string;
@@ -140,6 +143,8 @@ export type AdminThreadSummary = ThreadSummary & {
 };
 
 export async function listThreadsForAdmin(filter: "open" | "closed" | "all" = "open"): Promise<AdminThreadSummary[]> {
+  // The player's "Notifications" thread (appendNotification) is the app talking
+  // to them, not a conversation: it only shows here once they have replied in it.
   const { rows } = await sql.query(
     `SELECT t.id, t.subject, t.status, t.last_message_at, t.unread_for_admin AS unread,
        (SELECT body FROM messages m WHERE m.thread_id = t.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) AS preview,
@@ -147,8 +152,9 @@ export async function listThreadsForAdmin(filter: "open" | "closed" | "all" = "o
        p.id AS player_id, p.email, trim(p.first_name || ' ' || p.last_name) AS player_name
      FROM message_threads t JOIN players p ON p.id = t.player_id
      WHERE ($1 = 'all' OR t.status = $1)
+       AND NOT (t.started_by = 'admin' AND t.subject = ANY($2::text[]) AND NOT t.unread_for_admin)
      ORDER BY t.unread_for_admin DESC, t.last_message_at DESC, t.id DESC LIMIT 200;`,
-    [filter],
+    [filter, Object.values(NOTIFICATIONS_SUBJECT)],
   );
   return rows.map((r) => ({
     ...mapSummary(r as ThreadRow),
@@ -200,4 +206,23 @@ export async function addAdminMessage(threadId: number, body: string): Promise<v
 
 export async function setThreadStatus(threadId: number, status: "open" | "closed"): Promise<void> {
   await sql`UPDATE message_threads SET status = ${status}, unread_for_admin = FALSE WHERE id = ${threadId};`;
+}
+
+/**
+ * Adds a notice to the person's "Notifications" thread (started by the club,
+ * unread for them), creating the thread the first time. One thread per person
+ * in the club in view. A reply from the person is an ordinary reply to the
+ * admins. Returns false when the person has no live account.
+ */
+export async function appendNotification(playerId: number, body: string): Promise<boolean> {
+  const { rows: who } = await sql`SELECT lang FROM players WHERE id = ${playerId} AND deleted_at IS NULL;`;
+  if (!who[0]) return false;
+  const subject = who[0].lang === "vi" ? NOTIFICATIONS_SUBJECT.vi : NOTIFICATIONS_SUBJECT.en;
+  const { rows } = await sql.query(
+    `SELECT id FROM message_threads WHERE player_id = $1 AND started_by = 'admin' AND subject = ANY($2::text[]) ORDER BY id LIMIT 1`,
+    [playerId, Object.values(NOTIFICATIONS_SUBJECT)],
+  );
+  if (rows[0]) await addAdminMessage(rows[0].id as number, body);
+  else await createThread({ playerId, subject, body, startedBy: "admin" });
+  return true;
 }

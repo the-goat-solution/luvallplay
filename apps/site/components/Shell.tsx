@@ -3,7 +3,8 @@ import type { ReactNode } from "react";
 import { Icon } from "./icons";
 import { ThemeSwitch } from "./ThemeSwitch";
 import { t } from "@/lib/messages";
-import { ctaTarget, href, notYetLive } from "@/lib/site";
+import { appStoreUrl } from "@/lib/store";
+import { appUrl, ctaTarget, href, notYetLive } from "@/lib/site";
 import type { Content, Lang } from "@/lib/types";
 
 type Props = { lang: Lang; path: string; content: Content; children: ReactNode; mainId?: string };
@@ -24,9 +25,10 @@ export function Shell({ lang, path, content, children, mainId = "main" }: Props)
   const other: Lang = lang === "en" ? "vi" : "en";
   const { ticker } = content.home;
   const startClub = ctaTarget("startClub", lang, content.settings);
+  const login = appUrl();
   const links: [string, string, boolean?][] = [
     ["/for-clubs", m.nav.forClubs],
-    ["/#features", m.nav.inside],
+    ["/availability", m.availability.nav],
     ["/pricing", m.nav.pricing],
     ["/vision", m.nav.vision, true],
     ["/find-a-club", m.nav.findClub],
@@ -59,11 +61,13 @@ export function Shell({ lang, path, content, children, mainId = "main" }: Props)
             <a href={href(lang, "/")} aria-label={m.home}><Logo /></a>
             <div className="nav-desktop">{nav("d")}</div>
             <div className="hdr-cta">
+              <a className="btn btn-secondary btn-sm btn-login" href={login}>{m.nav.logIn}</a>
               <a className="btn btn-primary btn-getapp" href={startClub.href}>{m.nav.startClub}</a>
               <details className="menu">
                 <summary><Icon name="menu" size={20} />{m.nav.menu}</summary>
                 <div className="menu-panel">
                   {nav("m")}
+                  <a className="btn btn-secondary" style={{ width: "100%", marginTop: 8 }} href={login}>{m.nav.logIn}</a>
                   <a className="btn btn-primary" style={{ width: "100%", marginTop: 8 }} href={startClub.href}>{m.nav.startClub}</a>
                 </div>
               </details>
@@ -85,7 +89,7 @@ export function Shell({ lang, path, content, children, mainId = "main" }: Props)
           <div className="ftr-row">
             <a href={href(lang, "/")} aria-label={m.home}><Logo dark height={32} /></a>
             <nav aria-label={m.nav.footer}>
-              {([["/about", m.nav.about], ["/availability", m.availability.nav], ["/help", m.nav.help], ["/contact", m.nav.contact], ["/privacy", m.nav.privacy], ["/terms", m.nav.terms], ["/safety/child-safety", m.nav.childSafety]] as const).map(([p, label]) => (
+              {([["/about", m.nav.about], ["/security", m.nav.security], ["/availability", m.availability.nav], ["/help", m.nav.help], ["/contact", m.nav.contact], ["/support", m.nav.support], ["/privacy", m.nav.privacy], ["/terms", m.nav.terms], ["/safety/child-safety", m.nav.childSafety]] as const).map(([p, label]) => (
                 <a key={p} href={href(lang, p)}>{label}</a>
               ))}
               <a href={href(other, path)} hrefLang={other} lang={other}>{m.switchTo}</a>
@@ -93,7 +97,8 @@ export function Shell({ lang, path, content, children, mainId = "main" }: Props)
           </div>
           <div className="ftr-meta">
             <span>{m.footer.productOf} {content.settings.companyName}. {m.footer.rights}</span>
-            {notYetLive(content, "storeApps") ? <span>{m.footer.stores}</span> : null}
+            {appStoreUrl(content.settings) ? <a href={appStoreUrl(content.settings) as string} rel="noopener">{m.footer.onAppStore}</a> : null}
+            {notYetLive(content, "androidApp") ? <span>{m.footer.stores}</span> : null}
             <ThemeSwitch label={m.theme.label} names={[m.theme.auto, m.theme.light, m.theme.dark]} />
           </div>
         </div>

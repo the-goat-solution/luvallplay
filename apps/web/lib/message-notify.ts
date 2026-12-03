@@ -1,5 +1,6 @@
 import { sendAdminAlertEmail, sendPlayerNoticeEmail } from "./player-email";
 import { clubShortName } from "./club-brand";
+import { notifyPlayerByEmail } from "./notify-player";
 
 // Email nudges for new messages. Best effort: a failed email never loses the
 // message itself, which is already saved.
@@ -32,6 +33,15 @@ export async function notifyPlayerOfReply(input: {
 }): Promise<void> {
   const vi = input.lang === "vi";
   try {
+    // The reply is already in their Inbox: push (if they asked), and email unless they turned it off.
+    const notice = await notifyPlayerByEmail(input.to, {
+      kind: "message",
+      clubName: clubShortName(),
+      title: vi ? "Bạn có tin nhắn mới" : "You have a new message",
+      body: input.body,
+      path: `/inbox/${input.threadId}`,
+    });
+    if (!notice.email) return;
     await sendPlayerNoticeEmail({
       to: input.to,
       subject: vi ? `${clubShortName()} đã trả lời: ${input.subject}` : `${clubShortName()} replied: ${input.subject}`,

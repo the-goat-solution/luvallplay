@@ -14,8 +14,11 @@ import { useBoard, type Board, type BoardQuery, type BoardRow } from "./leaderbo
 import { PlayerCard } from "./leaderboard/PlayerCard.tsx";
 import { RankIcon } from "../components/RankIcon.tsx";
 import { LoadError } from "../components/LoadError.tsx";
+import { Bones } from "../components/Skeleton.tsx";
+import { useSkeleton } from "../lib/skeleton-timing.ts";
 import { Meter, Stage } from "../components/Stage.tsx";
 import { Icon } from "../components/Icon.tsx";
+import { InfoTip } from "../components/InfoTip.tsx";
 
 type Source = NonNullable<BoardQuery["source"]>;
 type Period = NonNullable<BoardQuery["period"]>;
@@ -45,6 +48,7 @@ export default function LeaderboardScreen() {
   const [selected, setSelected] = useState<number | null>(null);
   const board = useBoard(q);
   const b = board.data;
+  const phase = useSkeleton(!b && !board.isError);
   const locale = localeOf(lang, config?.club.country ?? "");
 
   const breakdown = (r: BoardRow) => {
@@ -55,7 +59,7 @@ export default function LeaderboardScreen() {
     if (r.challenges) parts.push(r.challenges === 1 ? t("lb_ch_part1") : t("lb_ch_part", { n: r.challenges }));
     return parts.join(" · ");
   };
-  const row = (r: BoardRow, mine: boolean, i = 0) => (
+  const row = (r: BoardRow, mine: boolean, i = 0, pinned = false) => (
     <li key={`p${r.playerId}`} className={`board-row${mine ? " board-mine" : ""}${i < 12 ? " enter" : ""}`} style={{ "--i": i } as CSSProperties}>
       <button type="button" className="board-button" aria-haspopup="dialog" onClick={() => setSelected(r.playerId)}>
         <span className={`board-rank${r.rank <= 3 ? ` board-top${r.rank}` : ""}`}>{r.rank}</span>
@@ -74,7 +78,7 @@ export default function LeaderboardScreen() {
               </span>
             )}
           </span>
-          <span className="muted small">{[ITEMS[tierOf(r.index)][lang], breakdown(r)].filter(Boolean).join(" · ")}</span>
+          <span className="muted small">{[tiersInOrder && !pinned ? "" : ITEMS[tierOf(r.index)][lang], breakdown(r)].filter(Boolean).join(" · ")}</span>
         </span>
         <span className="board-value">{t("lb_wp_val", { n: r.value })}</span>
       </button>
@@ -94,7 +98,6 @@ export default function LeaderboardScreen() {
       <header className="stage-hero">
         {config && <p className="stage-kicker">{config.club.name}</p>}
         <h1>{t("lb_title")}</h1>
-        <p className="lead">{t("lb_sub")}</p>
         <nav className="segmented" aria-label={t("lb_period")}>
           {PERIODS.map(([p, label]) => (
             <button key={p} type="button" aria-pressed={q.period === p} onClick={() => setQ({ source: q.source, period: p })}>{t(label)}</button>
@@ -102,8 +105,8 @@ export default function LeaderboardScreen() {
         </nav>
       </header>
       {board.isError && !b && <LoadError onRetry={() => void board.refetch()} />}
-      {!b ? (
-        !board.isError && <div className="skeleton skeleton-tall" aria-busy="true" />
+      {!b || phase === 1 ? (
+        !board.isError && <Bones page="leaderboard" />
       ) : (
         <div className="stack" aria-busy={board.isFetching}>
           {!b.me.visible && b.me.hiddenRank && <p className="notice">{t("lb_hidden_self", { rank: b.me.hiddenRank })}</p>}
@@ -130,7 +133,7 @@ export default function LeaderboardScreen() {
             </div>
           )}
           <div className="stack-tight">
-            <span className="muted small">{t("lb_points_from")}</span>
+            <span className="muted small">{t("lb_points_from")} <InfoTip label={t("info_label")}>{t("lb_how")}</InfoTip></span>
             <nav className="chips" aria-label={t("lb_points_from")}>
               {SOURCES.map(([s, label]) => (
                 <button key={s} type="button" className="chip-button" aria-pressed={b.source === s} onClick={() => setQ({ ...q, source: s, key: b.isCurrent ? undefined : b.range.key })}>{t(label)}</button>
@@ -151,7 +154,10 @@ export default function LeaderboardScreen() {
             </div>
           )}
           {b.rows.length === 0 ? (
-            <p className="muted">{t("lb_empty")}</p>
+            <div className="card stack empty-state">
+              <span className="empty-icon"><Icon name="trophy" size={28} /></span>
+              <p className="muted">{t("lb_empty")}</p>
+            </div>
           ) : (
             <>
               <ol className="board" key={`${b.source}-${b.range.key}`}>
@@ -171,10 +177,9 @@ export default function LeaderboardScreen() {
                   return out;
                 })}
               </ol>
-              {pinMe && me && <ol className="board board-pinned">{row(me, true)}</ol>}
+              {pinMe && me && <ol className="board board-pinned">{row(me, true, 0, true)}</ol>}
             </>
           )}
-          <p className="muted small">{t("lb_how")}</p>
         </div>
       )}
       {selected !== null && <PlayerCard id={selected} onClose={() => setSelected(null)} />}

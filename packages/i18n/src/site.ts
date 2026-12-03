@@ -273,6 +273,13 @@ const en = {
   lb_teaser_empty: "The board fills up after the first play day of the month.",
   lb_teaser_hidden: "Done: you're hidden from the leaderboard. You can change this any time in the app's Settings.",
   lb_teaser_wp: "{n} WP",
+  // "Get the app" (store links; the section shows only once the store URLs are set).
+  getapp_label: "Get the app",
+  getapp_title: "The club in your pocket",
+  getapp_sub: "Book play days, follow the leaderboard and message the club from the Luvallplay app.",
+  getapp_appstore: "Download on the App Store",
+  getapp_play: "Get it on Google Play",
+  nav_open_app: "Open the app",
 } as const;
 
 export type SiteKey = keyof typeof en;
@@ -547,6 +554,13 @@ const vi: Messages<SiteKey> = {
   lb_teaser_empty: "Bảng xếp hạng sẽ có sau ngày chơi đầu tiên của tháng.",
   lb_teaser_hidden: "Xong: bạn đã được ẩn khỏi bảng xếp hạng. Bạn có thể đổi lại bất cứ lúc nào trong phần Cài đặt của ứng dụng.",
   lb_teaser_wp: "{n} WP",
+  // Tải ứng dụng (liên kết cửa hàng; chỉ hiện khi đã đặt địa chỉ cửa hàng). Bản nháp, cần người bản ngữ duyệt.
+  getapp_label: "Tải ứng dụng",
+  getapp_title: "Câu lạc bộ trong túi bạn",
+  getapp_sub: "Đặt buổi chơi, xem bảng xếp hạng và nhắn tin cho câu lạc bộ ngay trong ứng dụng Luvallplay.",
+  getapp_appstore: "Tải trên App Store",
+  getapp_play: "Tải trên Google Play",
+  nav_open_app: "Mở ứng dụng",
 };
 
 export const site = { en, vi };

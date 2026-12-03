@@ -1,13 +1,17 @@
 // Stripe.js, loaded only when a payment step opens (it isn't in the app's
 // own code, and nothing of Stripe's runs before). The page's
 // Content-Security-Policy allows exactly Stripe's published hosts.
-type StripeResult = { error?: { message?: string }; paymentIntent?: { id: string; status: string }; setupIntent?: { id: string; status: string } };
-export type StripeElement = { mount(el: HTMLElement): void; destroy(): void; on(event: "ready" | "change", cb: (e?: { complete?: boolean }) => void): void };
+import type { Confirmed } from "./payment.ts";
+type StripeResult = Confirmed;
+export type StripeElement = { mount(el: HTMLElement): void; destroy(): void; on(event: "ready" | "change" | "loaderror", cb: (e?: { complete?: boolean }) => void): void };
 export type StripeElements = { create(type: "payment", options?: Record<string, unknown>): StripeElement; submit(): Promise<{ error?: { message?: string } }> };
 export type Stripe = {
   elements(options: { clientSecret: string; appearance?: Record<string, unknown> }): StripeElements;
   confirmPayment(options: { elements: StripeElements; confirmParams: { return_url: string }; redirect: "if_required" }): Promise<StripeResult>;
   confirmSetup(options: { elements: StripeElements; confirmParams: { return_url: string }; redirect: "if_required" }): Promise<StripeResult>;
+  /** To look again after a failure that does not say whether it went through. */
+  retrievePaymentIntent(clientSecret: string): Promise<StripeResult>;
+  retrieveSetupIntent(clientSecret: string): Promise<StripeResult>;
 };
 declare global {
   interface Window {

@@ -8,16 +8,16 @@ import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { LoadError } from "../../components/LoadError.tsx";
 import { useNow, useOnePost } from "./data.ts";
 import { BlockedNotice, useSocialDialogs } from "./Dialogs.tsx";
-import { Missing, SocialGate, SocialSkeleton } from "./Gate.tsx";
+import { PageSkeleton } from "../../components/Skeleton.tsx";
+import { Missing, SocialGate } from "./Gate.tsx";
 import type { SocialMe } from "./logic.ts";
 import { PostCard } from "./PostCard.tsx";
 import { useSocialT } from "./words.ts";
 
 export default function PostPageScreen() {
-  const { t } = useSocialT();
   const { id = "" } = useParams({ strict: false }) as { id?: string };
   return (
-    <SocialGate need="joined" skeleton={<SocialSkeleton title={t("post_title")} cards={1} />}>
+    <SocialGate need="joined" skeleton={<PageSkeleton />}>
       {(me) => <OnePost key={id} id={id} me={me} />}
     </SocialGate>
   );
@@ -47,13 +47,12 @@ function OnePost({ id, me }: { id: string; me: SocialMe }) {
         <LoadError onRetry={() => void post.refetch()} />
       </section>
     ) : (
-      <SocialSkeleton title={t("post_title")} cards={1} />
+      <PageSkeleton />
     );
   }
   const mine = new Set(me.clubs.map((c) => c.slug));
   return (
     <section className="screen stack social" data-screen="nav_community" data-state="ready">
-      <Link to="/community" className="back">{t("back_to_feed")}</Link>
       <h1 className="visually-hidden" tabIndex={-1}>{t("post_title")}</h1>
       {element}
       <PostCard post={post.data} dialogs={dialogs} now={now} showClub={me.clubs.length > 1 || !mine.has(post.data.club.slug)} openComments />

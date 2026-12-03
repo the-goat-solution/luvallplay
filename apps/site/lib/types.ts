@@ -44,6 +44,8 @@ export type SiteSettings = {
   /** A scheduling link for "Book a walkthrough". Empty: the request form. */
   bookingUrl?: string;
   contactEmail?: string;
+  /** The child-safety contact on the standards page. SAFETY_CONTACT_EMAIL, when set, wins. */
+  safetyEmail?: string;
   companyName: string;
   companyAddress?: string;
 };

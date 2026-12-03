@@ -36,6 +36,11 @@ export function apiOn(host: string): Api {
 
 export const api = apiOn(HOME_HOST);
 
+/** The home API as a session that has just ended on this device (sign-out's last, best-effort calls); it never signs anyone out. */
+export function apiAs(token: string): Api {
+  return createApi(createTransport({ baseUrl: HOME_HOST, getToken: () => token }));
+}
+
 /** The API of a club, from the `apiBase` the server gave for it (its region's host), when the app trusts that host. */
 export function apiForClub(apiBase: string | undefined): Api {
   return apiOn(clubHost(apiBase));

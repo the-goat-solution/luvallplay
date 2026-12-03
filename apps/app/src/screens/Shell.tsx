@@ -1,30 +1,43 @@
 // The signed-in app: the club's look, its name and logo, the navigation for
 // the window's size, the club switcher, and the screen for the current tab.
-import { lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Link, Outlet, useLocation, useNavigate } from "@tanstack/react-router";
+import { Fragment, lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Link, Outlet, useCanGoBack, useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import { apiForClub, storage, store } from "../app.ts";
 import { arenaActionCount, badgeText } from "../lib/arena-badge.ts";
 import { platformOf, storeLinks, storeToOffer } from "../lib/get-app.ts";
 import { countOpen } from "../lib/app-opens.ts";
 import { LuvallplayMark, Notice, OnLuvallplay, Splash, useLook } from "../Frame.tsx";
-import { ClubScopeProvider, useClubConfigs, useClubs, useCurrentClub, useLang, useNavKind, usePrefs, useSession, useT, useWho, useWindowClass, type Club, type ClubConfig } from "../hooks.tsx";
-import { isHomePath, moduleForPath, spaceClub, tabForPath, titleKeyForPath, visibleTabs, visibleTabsAcross, type TabId } from "../lib/nav.ts";
+import { StartupError } from "../components/StartupError.tsx";
+import { STARTUP_LIMIT_MS, startupView, type StartupView } from "../lib/startup.ts";
+import { ClubScopeProvider, useClubConfigs, useClubs, useCurrentClub, useLang, useMode, useNavEdge, useNavKind, usePrefs, useSession, useT, useWho, useWindowClass, type Club, type ClubConfig } from "../hooks.tsx";
+import { backTarget, isFocusPath, isGenericPath, isHomePath, moduleForPath, spaceClub, tabForPath, TABS, titleKeyForPath, visibleTabs, visibleTabsAcross, type BackTarget, type TabId } from "../lib/nav.ts";
 import { translator } from "../lib/messages.ts";
 import { applyTheme } from "../lib/theme.ts";
-import { ClubBadge } from "../components/ClubTag.tsx";
+import { ClubBadge, ClubLogo } from "../components/ClubTag.tsx";
 import { Icon, type IconName } from "../components/Icon.tsx";
 import { useUnread } from "./me/data.ts";
 import { focus } from "../lib/focus.ts";
 import { online } from "../lib/offline.ts";
-import { skipToken, useQuery } from "@tanstack/react-query";
+import { sendQueued } from "../lib/queue.ts";
+import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ArenaState } from "./arena/data.ts";
 import { useVersus } from "./arena/versus-store.ts";
+import { cssToHex, hideNav, onNavEvents, pushNav, startNav } from "../lib/native/nav.ts";
+import { setAppBadge } from "../lib/native/badge.ts";
+import { holdMove, lastMove, moving } from "../lib/page-move.ts";
+import { closeTopDialog } from "../lib/top-dialog.ts";
+
+// iPhone Duo's native bars (lib/native/nav.ts): where the shell has them, the page draws neither its tab bar nor its
+// messages and picture; the system's own do that. Everywhere else the report says "not available".
+const navStore = startNav();
+// The SF Symbol for each tab on those bars.
+const TAB_SYMBOL: Record<TabId, string> = { home: "house", player: "trophy", arena: "sportscourt", leaderboard: "chart.bar", vision: "eye" };
 
 // Each tab's picture (components/Icon.tsx): Home a house, Player a trophy,
 // Arena crossed rackets, Leaderboard a podium, Vision an eye in a camera frame.
 const TAB_ICON: Record<TabId, IconName> = { home: "home", player: "trophy", arena: "rackets", leaderboard: "podium", vision: "vision" };
 
-/** The top bar's right side: the inbox bell (unread across clubs) and the person's picture, which opens My profile. */
+/** The top bar's right side: the messages (with the unread count across clubs) and the person's picture, which opens My profile. */
 function TopActions({ clubs, t }: { clubs: Club[] | null; t: ReturnType<typeof useT> }) {
   const session = useSession();
   const unread = useUnread(clubs);
@@ -35,11 +48,11 @@ function TopActions({ clubs, t }: { clubs: Club[] | null; t: ReturnType<typeof u
       <Link
         to="/inbox"
         className="head-icon"
-        aria-label={unread > 0 ? `${t("me_inbox")}, ${t("me_inbox_unread", { n: unread })}` : t("me_inbox")}
+        aria-label={unread > 0 ? `${t("msg_title")}, ${t("me_inbox_unread", { n: unread })}` : t("msg_title")}
         activeProps={{ "aria-current": "page" }}
       >
-        <Icon name="bell" />
-        {unread > 0 && <span className="badge" aria-hidden="true">{unread > 9 ? "9+" : unread}</span>}
+        <Icon name="message" />
+        {unread > 0 && <span className="badge" aria-hidden="true">{badgeText(unread)}</span>}
       </Link>
       {/* Named by hidden text, not aria-label: the initials shown aren't words, and a label that doesn't contain what's shown confuses voice control. */}
       <Link to="/profile" className="head-avatar" activeProps={{ "aria-current": "page" }}>
@@ -47,6 +60,36 @@ function TopActions({ clubs, t }: { clubs: Club[] | null; t: ReturnType<typeof u
         <span className="visually-hidden">{t("nav_profile")}</span>
       </Link>
     </div>
+  );
+}
+
+/**
+ * The top bar's Back, on every screen that isn't a tab or Home (lib/nav.ts backTarget): back to the screen the person
+ * came from, as the system's own bars do, and when there is none (a link from a notification or an email opened it)
+ * to the screen it belongs under. Always a real link, so it works with the keyboard, a long press and a screen reader.
+ */
+// The top bar's Back was activated: the screen it leads to takes the focus, though Back itself is gone by then.
+let backTapped = false;
+
+function BackButton({ target, t, compact = false }: { target: BackTarget; t: ReturnType<typeof useT>; compact?: boolean }) {
+  const router = useRouter();
+  const canGoBack = useCanGoBack();
+  return (
+    <Link
+      to={target.to as "/home"}
+      className="head-back"
+      aria-label={t("nav_back_to", { page: t(target.parent) })}
+      onClick={(e) => {
+        backTapped = true;
+        if (!canGoBack || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        router.history.back();
+      }}
+    >
+      <Icon name="chevronLeft" size={26} />
+      {/* With the page's name beside it, the chevron alone (its accessible name still says where it leads). */}
+      {!compact && <span className="head-back-label" aria-hidden="true">{t(target.parent)}</span>}
+    </Link>
   );
 }
 
@@ -76,7 +119,7 @@ function SpacePicker({ clubs, current, configOf, module }: { clubs: Club[]; curr
   const config = configOf(current);
   const head = (
     <>
-      {config?.theme.logoUrl ? <img className="club-logo" src={config.theme.logoUrl} alt="" width={40} height={40} /> : <ClubBadge club={current} config={config} size="head" />}
+      {config?.theme.logoUrl ? <ClubLogo config={config} /> : <ClubBadge club={current} config={config} size="head" />}
       <span className="club-name">{current.name}</span>
     </>
   );
@@ -156,6 +199,9 @@ const STAGE_PATHS = /^\/(arena|leaderboard|vision)(\/|$)/;
 const HOLD_MS = 450;
 
 const GetTheApp = lazy(() => import("../components/GetTheApp.tsx"));
+// Pull to refresh: only a touch screen has it, and only one loads its code (components/PullToRefresh.tsx).
+const PullToRefresh = lazy(() => import("../components/PullToRefresh.tsx"));
+const TOUCH = typeof window !== "undefined" && "ontouchstart" in window;
 
 /** On a phone's browser, every fifth open, once the store app is live: offer it (lib/get-app.ts). */
 function useAppOffer() {
@@ -187,13 +233,24 @@ export function Shell() {
   const focused = useSyncExternalStore(focus.subscribe, focus.get);
   const connected = useSyncExternalStore(online.subscribe, online.get);
   const session = useSession();
-  const { clubs, current, config: currentConfig, loading } = useCurrentClub();
+  const { clubs, current, config: currentConfig, loading, errors: startupErrors } = useCurrentClub();
   const configs = useClubConfigs(clubs);
   const clubsQuery = useClubs();
   const lang = useLang();
   const cls = useWindowClass();
+  const navReport = useSyncExternalStore(navStore.subscribe, navStore.get);
+  const native = navReport.available;
+  // The native bars are a bottom tab bar: never the web's side bar beside them.
   const nav = useNavKind();
-  const side = nav === "side";
+  const side = nav === "side" && !native;
+  const unreadAll = useUnread(useClubs().data?.clubs ?? null);
+  // The app icon's count follows the Inbox's (lib/native/status.ts): reading a message takes it down.
+  useEffect(() => {
+    // Signed out: none.
+    setAppBadge(prefs.token ? unreadAll : 0);
+  }, [unreadAll, prefs.token]);
+  // On the leading half of a Duo's inner display the side bar stands on the leading edge, the outer one of the screen (Split View).
+  const edge = useNavEdge();
   // The side bar shows icons only: holding one shows its name, as Apple's own apps do on iPhone Duo (lifting opens it).
   const [peek, setPeek] = useState<TabId | null>(null);
   const holdTimer = useRef<number | undefined>(undefined);
@@ -210,13 +267,24 @@ export function Shell() {
           onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
         }
       : {};
-  const { pathname } = useLocation();
+  const { pathname, state, href } = useLocation();
+  // Back (or forward) to a page already seen: the router puts it back where it was scrolled to, so it is where it was
+  // left, still. Home's and My profile's blocks slide in when you arrive, never when you return (styles/app.css
+  // data-return): sliding up at a restored scroll position was the jump going back to Home.
+  const at = state.__TSR_index;
+  const seen = useRef<[number, number, string]>([at, 0, href]);
+  if (seen.current[2] !== href) seen.current = [at, +(at < seen.current[0]), href];
   // On the side layout the head and the capsules float over the page: over the floodlit stage
-  // (Arena, Leaderboard, Vision: components/Stage.tsx, always dark) they take its dark look.
-  const overStage = side && STAGE_PATHS.test(pathname);
+  // (Arena, Leaderboard, Vision: components/Stage.tsx) at night they take its dark look.
+  // By day the stage is light like the pages around it, so the capsules need no look of their own there.
+  const dark = useMode() === "dark";
+  const overStage = side && dark && STAGE_PATHS.test(pathname);
+  const shellRef = useRef<HTMLDivElement>(null);
   const headRef = useRef<HTMLElement>(null);
   const navRef = useRef<HTMLElement>(null);
   const navigate = useNavigate();
+  const router = useRouter();
+  const queryClient = useQueryClient();
 
   // Signed out (here, on another tab's 401, or the token was refused): back to sign-in.
   useEffect(() => {
@@ -234,11 +302,14 @@ export function Shell() {
   const list = clubs ?? [];
   const multi = list.length > 1;
   const home = isHomePath(pathname);
+  // With one club the person's own screens (profile, settings, messages, the club feed) still wear Luvallplay's look,
+  // as they do with several; the club's own (Home, its tabs, the shop, membership) wear the club's.
+  const generic = !multi && isGenericPath(pathname);
   const configOf = (c: Club): ClubConfig | null => configs[list.indexOf(c)] ?? null;
   const modulesOf = (c: Club) => configOf(c)?.modules ?? null;
   const space = multi && !home ? spaceClub(list, modulesOf, prefs.club, moduleForPath(pathname)) : null;
   const scopeClub = multi ? space : current;
-  const config = multi ? (space ? configOf(space) : null) : currentConfig;
+  const config = multi ? (space ? configOf(space) : null) : generic ? null : currentConfig;
   // On the side layout the head and the tab capsule float over the page. Over the floodlit
   // stage (Arena, Leaderboard, Vision: always dark) they wear the club's dark look, as the
   // stage itself does (components/Stage.tsx); elsewhere the page's own. After every render:
@@ -261,14 +332,15 @@ export function Shell() {
   // screen reader starts at its content, not at the tab that was tapped).
   const titleKey = titleKeyForPath(pathname);
   useLook(config, titleKey ? t(titleKey) : undefined);
-  const mainRef = useRef<HTMLElement>(null);
   const lastPath = useRef(pathname);
   useEffect(() => {
     if (lastPath.current === pathname) return;
     lastPath.current = pathname;
-    // Only when something was activated to get here (a tab, a link): a
+    // Only when something was activated to get here (a tab, a link, the top bar's Back, which is gone by now): a
     // redirect while the app opens leaves the keyboard's start where it is.
-    if (document.activeElement && document.activeElement !== document.body) mainRef.current?.focus({ preventScroll: true });
+    const tapped = backTapped;
+    backTapped = false;
+    if (tapped || (document.activeElement && document.activeElement !== document.body)) mainRef.current?.focus({ preventScroll: true });
   }, [pathname]);
 
   // In no club yet: Home explains, and there are no club tabs to show.
@@ -276,11 +348,75 @@ export function Shell() {
   const tabs = noClub ? [] : multi ? visibleTabsAcross(list.map(modulesOf)) : visibleTabs(currentConfig ? currentConfig.modules : null);
   // Each tab in its club's words ("Wolf Vision" is a club's name for Vision).
   const tabLabel = (tab: (typeof tabs)[number]) => {
-    if (!multi) return t(tab.label);
+    if (!multi) return translator(lang, currentConfig?.terms ?? null)(tab.label);
     const target = spaceClub(list, modulesOf, prefs.club, tab.module);
     return translator(lang, (target && configOf(target)?.terms) || null)(tab.label);
   };
   const here = tabForPath(pathname);
+  const back = backTarget(pathname);
+  // Messages, My profile and the pages under them open as a page of their own, with Back and the page's name in the
+  // top bar (its own heading steps aside). On a phone the buttons and the tab bar step aside too; on a wider window,
+  // where the rail or the sidebar has room, they stay, so the page doesn't jump sideways.
+  const focusPage = isFocusPath(pathname);
+  const focusChrome = focusPage && (native || nav === "bar" || nav === "side");
+  // Into a page of its own and back out (styles/app.css data-enter): "in" as a page opens over the tabs (a short move
+  // forward), "out" as the tabs come back (Home comes forward from just behind). Set before the new screen paints.
+  // Where a view transition carries the move (lib/page-move.ts) it is that, not this.
+  // On a Duo the system's tab bar steps aside or comes back too, and its room is the page's safe area: the page would
+  // first show at the old width and then narrow (or widen), its text re-wrapping, a moment later. So there the page
+  // waits, unseen (data-settling), until the shell reports the new room, at most a third of a second, and then shows
+  // once, at its final size. In a view transition the page you leave stays on screen while it waits (holdMove).
+  const [enter, setEnter] = useState<"in" | "out" | null>(null);
+  const [settling, setSettling] = useState(false);
+  const wasFocus = useRef(focusPage);
+  const settleFrom = useRef(navReport);
+  const roomed = useRef<() => void>(undefined);
+  // The move that waits for the room to settle ("in" or "out"), or null.
+  const pending = useRef<"in" | "out" | null>(null);
+  useLayoutEffect(() => {
+    if (wasFocus.current === focusPage) return;
+    wasFocus.current = focusPage;
+    // Only for a move into a page or back out of it (lib/page-move.ts): not a tab tapped from a page of its own (the rail
+    // and the sidebar stay there), nor a back the browser has already animated (Safari's swipe from the edge).
+    const dir = lastMove() === (focusPage ? "forward" : "back") ? (focusPage ? "in" : "out") : null;
+    settleFrom.current = navReport;
+    if (moving()) {
+      if (native) holdMove(new Promise<void>((done) => window.setTimeout((roomed.current = done), 350)));
+      return;
+    }
+    if (!native) {
+      setEnter(dir);
+      return;
+    }
+    // (On a Duo the page still waits for the bars' new room, moving or not.)
+    pending.current = dir;
+    setEnter(null);
+    setSettling(true);
+    const timer = window.setTimeout(settle, 350);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusPage]);
+  // Settled: in one update the page stops waiting and its move (a fade in at the final size) starts, so it is never seen
+  // for a frame before the move.
+  function settle() {
+    const dir = pending.current;
+    pending.current = null;
+    setSettling(false);
+    if (dir) setEnter(dir);
+  }
+  // The new room is reported: show the page now.
+  useLayoutEffect(() => {
+    if (navReport === settleFrom.current) return;
+    roomed.current?.();
+    if (settling) settle();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [navReport, settling]);
+  useEffect(() => {
+    if (!enter) return;
+    const timer = window.setTimeout(() => setEnter(null), 420);
+    return () => window.clearTimeout(timer);
+  }, [enter]);
+  const barTitle = focusPage && back && titleKey ? t(titleKey) : null;
   // A screen of a module the club (or, with several, every club) has off doesn't exist.
   const known = multi ? configs.length > 0 && configs.every((c) => c !== null) : !!currentConfig;
   const gone = (noClub && !home) || (known && !!here && !tabs.some((x) => x.id === here.id));
@@ -292,20 +428,136 @@ export function Shell() {
     if (gone) void navigate({ to: "/home", replace: true });
   }, [gone, navigate]);
 
+  // What the first screen needs and doesn't have yet: the list of clubs, and with one club its look.
+  // By whether it's there, not by "pending": a failed request with no data flips back to "pending"
+  // with every refetch (each screen that mounts asks again), which kept the splash up for ever.
+  const startupWaiting = !!prefs.token && (!clubsQuery.data || (!multi && !!current && !currentConfig));
+  const [retried, setRetried] = useState({ attempt: 0, errors: 0 });
+  const startup = useStartupView(startupWaiting, startupErrors > retried.errors, retried.attempt);
+  const retryStartup = () => {
+    setRetried((r) => ({ attempt: r.attempt + 1, errors: startupErrors }));
+    void clubsQuery.refetch();
+    void queryClient.invalidateQueries({ queryKey: ["config"] });
+  };
+
+  // Pull down from the top to refresh (components/PullToRefresh.tsx): everything on screen is asked for again,
+  // what waits on this device is sent, and the screen is drawn anew, which clears any control left in a state
+  // only a fresh load would (unless it holds unsent words or a chosen file: lib/pull.ts holdsInput). Pulling past the bottom only stretches the page, as every iPhone list does.
+  const [fresh, setFresh] = useState(0);
+  const mainRef = useRef<HTMLElement>(null);
+  // The elements are there once the shell is (not while the splash is up), so these wait for that.
+  const ready = !!prefs.token && !startupWaiting && startup !== "error";
+  const pull = {
+    shell: shellRef,
+    // On the side layout the head scrolls with the page, so the shell itself is what scrolls.
+    scroller: side ? shellRef : mainRef,
+    head: headRef,
+    side,
+    // Not while a screen has the touch to itself: the camera and the labelling tool.
+    enabled: ready && !pathname.startsWith("/vision/track") && !pathname.startsWith("/vision/label") && !focused,
+    refresh: () =>
+      Promise.allSettled([
+        sendQueued(queryClient),
+        // Not a query that is only there to read another's answer (skipToken), nor one switched off.
+        queryClient.refetchQueries({ type: "active", predicate: (q) => q.options.queryFn !== skipToken && !q.isDisabled() }),
+      ]),
+    // After the refresh the screen is drawn anew, unless it holds what the person hasn't sent (a post's draft, a
+    // reply, a chosen photo): the data is fresh either way, and their words stay (components/PullToRefresh.tsx).
+    page: mainRef,
+    redraw: () => setFresh((n) => n + 1),
+  };
+
+  // On a Duo: hand the tabs, the messages count and the picture to the native bars, and follow their taps.
+  const avatar = session.data?.player;
+  const navInitials = avatar ? `${avatar.firstName.trim()[0] ?? ""}${avatar.lastName.trim()[0] ?? ""}`.toUpperCase() || (avatar.displayName.trim()[0] ?? "").toUpperCase() : "";
+  const tabKey = tabs.map((x) => `${x.id}:${tabLabel(x)}`).join("|");
+  useEffect(() => {
+    // Signed out: the system's bars go with the signed-in screens, so sign-in looks as it does on first launch.
+    if (native && !prefs.token) void hideNav();
+    if (!native || !ready) return;
+    void pushNav({
+      tabs: tabs.map((x) => ({ id: x.id, label: tabLabel(x), symbol: TAB_SYMBOL[x.id], badge: x.id === "arena" ? arenaCount : 0 })),
+      selected: here?.id ?? null,
+      title: titleKey ? t(titleKey) : (config?.club.name ?? t("brand")),
+      back: back ? { label: t(back.parent) } : null,
+      focus: focusPage,
+      active: /^\/inbox(\/|$)/.test(pathname) ? "messages" : /^\/(profile|settings)(\/|$)/.test(pathname) ? "profile" : null,
+      // The page's own colours (read after the look is applied), so the bars and what shows beside them match it.
+      tint: cssToHex(getComputedStyle(document.documentElement).getPropertyValue("--primary")),
+      background: cssToHex(getComputedStyle(document.body).backgroundColor),
+      messages: { badge: unreadAll, label: t("msg_title") },
+      profile: { label: t("nav_profile"), initials: navInitials, avatarUrl: avatar?.avatarUrl ?? null },
+      visible: !focused && !pathname.startsWith("/vision/track"),
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [native, ready, tabKey, here?.id, arenaCount, unreadAll, navInitials, avatar?.avatarUrl, focused, pathname, lang, titleKey, back?.parent, config?.club.name, dark, config?.theme, focusPage, prefs.token]);
+  // How tall the system's top bar is, for the page's first heading to share its row (styles/app.css data-native-top).
+  useLayoutEffect(() => {
+    const el = shellRef.current;
+    if (!el || !native) return;
+    el.style.setProperty("--native-bar-h", `${navReport.barTop}px`);
+    return () => void el.style.removeProperty("--native-bar-h");
+  }, [native, navReport.barTop, ready]);
+  useEffect(() => {
+    if (!native) return;
+    return onNavEvents({
+      onTab: (id) => {
+        const tab = TABS.find((x) => x.id === id);
+        if (tab) void navigate({ to: tab.path });
+      },
+      onMessages: () => void navigate({ to: "/inbox" }),
+      onProfile: () => void navigate({ to: "/profile" }),
+      // Back, as the page's own button does it: the screen the person came from, else the one this belongs under.
+      onBack: () => {
+        // A sheet or dialog open: it closes first, as Escape and Android's back button do.
+        if (closeTopDialog() || !back) return;
+        if (router.history.canGoBack()) router.history.back();
+        else void navigate({ to: back.to as "/home" });
+      },
+    });
+  }, [native, navigate, back, router]);
+
+  // The side layout stacks the messages and the picture above the tabs: how tall the tabs are, as they change.
+  useLayoutEffect(() => {
+    const root = shellRef.current;
+    const nav = navRef.current;
+    if (!ready || !side || !root || !nav) return;
+    const measure = () => root.style.setProperty("--side-nav-h", `${nav.offsetHeight}px`);
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(nav);
+    return () => {
+      watch.disconnect();
+      root.style.removeProperty("--side-nav-h");
+    };
+  }, [side, ready]);
+
   if (!prefs.token) return <Splash />;
   // Wait for the list of clubs (it's saved on the device, so this is normally at once):
   // one club or several decides what Home is, and nothing should flip after it shows.
-  if (clubsQuery.isPending || (!multi && !currentConfig && loading)) return <Splash />;
+  // Never for ever (lib/startup.ts): failed, or too long, and it says so, with Try again and Sign out.
+  if (startup === "error") return <StartupError onRetry={retryStartup} />;
+  if (startupWaiting) return <Splash />;
 
   // A club's space whose club isn't known yet (its config is loading): the mark, not another club's screen.
   const waiting = multi && !home && !space && !known;
-  const screen = waiting ? <Splash /> : <Suspense fallback={<Splash />}>{gone ? null : <Outlet />}</Suspense>;
+  const screen = waiting ? <Splash /> : <Suspense fallback={<Splash />}>{gone ? null : <Fragment key={fresh}><Outlet /></Fragment>}</Suspense>;
 
   return (
-    <div className="shell" data-scroll-restoration-id="shell" data-tabs={noClub ? "none" : undefined} data-window-class={cls} data-nav={nav} data-focus={focused ? "on" : undefined}>
+    <div ref={shellRef} className="shell" data-scroll-restoration-id="shell" data-tabs={noClub ? "none" : undefined} data-window-class={cls} data-nav={native ? "bar" : nav} data-native-nav={native ? "" : undefined} data-native-top={native ? (here && !back ? "overlap" : "clear") : undefined} data-page={pathname === "/home" ? "home" : undefined} data-return={seen.current[1] ? "" : undefined} data-page-focus={focusChrome ? "" : undefined} data-bar-title={barTitle ? "" : undefined} data-enter={enter ?? undefined} data-settling={settling ? "" : undefined} data-edge={side ? edge : undefined} data-focus={focused ? "on" : undefined}>
       <a className="skip-link" href="#main">{t("skip_to_content")}</a>
-      <header ref={headRef} className="shell-head" data-space={multi ? (home ? "home" : "club") : undefined}>
-        {multi && home ? (
+      {TOUCH && (
+        <Suspense fallback={null}>
+          <PullToRefresh {...pull} label={t("refreshing")} />
+        </Suspense>
+      )}
+      <header ref={headRef} className="shell-head" data-space={multi ? (home ? "home" : "club") : undefined} data-back={back ? "" : undefined}>
+        {back && <BackButton target={back} t={t} compact={!!barTitle} />}
+        {barTitle ? (
+          <p className="head-title" aria-hidden="true">{barTitle}</p>
+        ) : back ? (
+          <span className="head-fill" />
+        ) : multi && home ? (
           <p className="space-title">
             <LuvallplayMark size={30} brand />
             <span className="club-name">{t("brand")}</span>
@@ -314,13 +566,13 @@ export function Shell() {
           <SpacePicker clubs={list} current={space} configOf={configOf} module={moduleForPath(pathname)} />
         ) : (
           <>
-            {config?.theme.logoUrl ? <img className="club-logo" src={config.theme.logoUrl} alt="" width={40} height={40} /> : !config && <LuvallplayMark size={30} brand />}
+            {config?.theme.logoUrl ? <ClubLogo config={config} /> : !config && <LuvallplayMark size={30} brand />}
             <p className="club-name">{config?.club.name ?? t("brand")}</p>
           </>
         )}
-        <TopActions clubs={clubs} t={t} />
+        {!native && !focusChrome && <TopActions clubs={clubs} t={t} />}
       </header>
-      {!noClub && (
+      {!noClub && !native && !focusChrome && (
         <nav ref={navRef} className="shell-nav" aria-label={t("nav_label")}>
           <ul>
             {tabs.map((tab) => (
@@ -366,3 +618,22 @@ export function Shell() {
     </div>
   );
 }
+
+/** The splash, or "couldn't open" once it failed or waited too long (lib/startup.ts). */
+function useStartupView(waiting: boolean, failed: boolean, attempt: number): StartupView {
+  const [since, setSince] = useState<number | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!waiting) {
+      setSince(null);
+      return;
+    }
+    const start = Date.now();
+    setSince(start);
+    setNow(start);
+    const timer = window.setTimeout(() => setNow(Date.now()), STARTUP_LIMIT_MS);
+    return () => window.clearTimeout(timer);
+  }, [waiting, attempt]);
+  return startupView({ waiting, failed, waitedMs: since === null ? 0 : now - since });
+}
+

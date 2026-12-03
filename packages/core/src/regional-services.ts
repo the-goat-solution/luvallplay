@@ -25,6 +25,8 @@ import type { Region } from "./host-routing.ts";
 export type ServiceSwitch = {
   /** The setting that keeps the service off. */
   env: string;
+  /** More settings that must be in the same position (the same service, set in another place). */
+  also?: readonly string[];
   /** Off when the setting is one of these ("" means not set). */
   is?: readonly string[];
   /** Off when the setting is none of these. */
@@ -115,6 +117,17 @@ export const REGIONAL_SERVICES: readonly RegionalService[] = [
     regions: { syd: sydney, han: undecided("A Vietnamese SMS provider or Zalo notifications for sign-in codes (§6.9), or a written decision.") },
   },
   {
+    id: "anthropic",
+    name: "Anthropic Claude API",
+    purpose: "Suggesting which column of a new club's member spreadsheet is which (platform console, lane O)",
+    processedIn: "Outside Vietnam",
+    // Only the header row and five rows with every name, email and phone number masked (packages/core/src/onboarding/sheet.ts).
+    personalData: ["spreadsheet column headings and masked sample cells (dates, plan words)"],
+    packages: ["@anthropic-ai/sdk"],
+    hosts: ["api.anthropic.com"],
+    regions: { syd: sydney, han: { status: "switched-off", by: { env: "ANTHROPIC_API_KEY", is: [""] }, instead: "The column-name matcher (no outside service) until a decision that the masked sample may leave Vietnam" } },
+  },
+  {
     id: "google-vision",
     name: "Google Cloud Vision SafeSearch",
     purpose: "Checking uploaded photos before they are shown",
@@ -143,6 +156,20 @@ export const REGIONAL_SERVICES: readonly RegionalService[] = [
     packages: [],
     hosts: ["appleid.apple.com"],
     regions: { syd: sydney, han: { status: "switched-off", by: { env: "APPLE_SIGNIN_CLIENT_IDS", is: [""] }, instead: "A written decision that Apple's sign-in may be used there; until then the email code signs in, as on every other device." } },
+  },
+  {
+    id: "sentry",
+    name: "Sentry (crash reports)",
+    purpose: "Crash and error reports from the server, the website and the apps (store plan Task 4.1)",
+    processedIn: "Outside Vietnam (the region chosen when the Sentry account was created)",
+    // The app sends no user details and scrubs what it sends (packages/core/src/crash-config.ts); the
+    // crash library's own identifiers are removed by the scrubber (JavaScript errors), by the plugin patch (native crashes) and, as a backstop, by the Sentry project's rules.
+    // What remains is the error, a stack, device model and system and app version, a page path with ids
+    // replaced, and an IP address on arrival unless the project is set to discard it.
+    personalData: ["the technical details of a crash (error text, device model, system and app version, a page path without ids)", "the sender's IP address on arrival, unless the Sentry project discards it"],
+    packages: ["@sentry/nextjs", "@sentry/react", "@sentry/capacitor"],
+    hosts: [],
+    regions: { syd: sydney, han: { status: "switched-off", by: { env: "NEXT_PUBLIC_SENTRY_DSN", also: ["VITE_SENTRY_DSN", "SENTRY_DSN_APP"], is: [""] }, instead: "No crash reports from a Hanoi deployment (web, app or store builds) until the owner decides where they may go; errors stay in the platform's own logs." } },
   },
   {
     id: "google-calendar",
@@ -238,13 +265,16 @@ export const LINK_ONLY_HOSTS: readonly string[] = [
   "api.luvallplay.com",
   "apps.apple.com", // store links
   "play.google.com",
+  "maps.apple.com", // "Directions" on the next play day: a link the phone opens in Maps
   "files.test", // the in-memory test storage
 ];
 
 export function serviceSwitchedOff(by: ServiceSwitch, env: Record<string, string | undefined>): boolean {
-  const value = (env[by.env] ?? "").trim().toLowerCase();
-  if (by.is && !by.is.includes(value)) return false;
-  if (by.isNot && by.isNot.includes(value)) return false;
+  for (const name of [by.env, ...(by.also ?? [])]) {
+    const value = (env[name] ?? "").trim().toLowerCase();
+    if (by.is && !by.is.includes(value)) return false;
+    if (by.isNot && by.isNot.includes(value)) return false;
+  }
   return true;
 }
 
@@ -263,7 +293,7 @@ export function checkRegion(region: Region, usedServiceIds: readonly string[], e
       if (r.status === "approved") return { service: s.id, status: r.status, ok: true, detail: r.decision ? `decision: ${r.decision}` : "" };
       if (r.status === "switched-off") {
         const off = serviceSwitchedOff(r.by, env);
-        return { service: s.id, status: r.status, ok: off, detail: off ? `off by ${r.by.env}` : `${r.by.env} must be ${r.by.is ? `one of [${r.by.is.map((v) => v || "not set").join(", ")}]` : `none of [${r.by.isNot!.join(", ")}]`} in this region` };
+        return { service: s.id, status: r.status, ok: off, detail: off ? `off by ${[r.by.env, ...(r.by.also ?? [])].join(", ")}` : `${[r.by.env, ...(r.by.also ?? [])].join(" and ")} must be ${r.by.is ? `one of [${r.by.is.map((v) => v || "not set").join(", ")}]` : `none of [${r.by.isNot!.join(", ")}]`} in this region` };
       }
       return { service: s.id, status: r.status, ok: false, detail: `${r.why} Needs: ${r.needs}` };
     });

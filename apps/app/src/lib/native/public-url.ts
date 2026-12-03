@@ -30,3 +30,8 @@ export function pathFromLink(link: string, publicUrl: string = PUBLIC_APP_URL): 
   const path = `${url.pathname}${url.search}${url.hash}`;
   return path.startsWith("/") && !path.startsWith("//") ? path : null;
 }
+
+/** A full link to a screen of the app ("/membership?paid=1") that works outside this page: Stripe's return_url, for one. In the store app it is the public address, since the page's own origin there (capacitor://localhost) means nothing to Stripe. */
+export function publicAppUrl(path: string, native: boolean = isNative(), origin?: string): string {
+  return `${publicOrigin(native, origin)}${path}`;
+}

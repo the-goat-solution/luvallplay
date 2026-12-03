@@ -1,4 +1,4 @@
-/* The club feed (screens/social) and the menus and sheets it opens
+/* Community, once the club feed (screens/social), and the menus and sheets it opens
    (components/OverflowMenu.tsx, ReportSheet.tsx). Layout only, on the
    app's tokens: no new colours. Luvallplay's coral (--brand-heart, the
    rally-coral of build plan §7.1) marks one social moment only: kudos given.
@@ -13,7 +13,7 @@
 .social-avatar {
   display: inline-grid; place-items: center; flex: none;
   width: 2.75rem; height: 2.75rem; border-radius: 50%;
-  background: var(--primary-soft); color: var(--primary);
+  background: var(--primary-soft); color: var(--primary-ink);
   font-weight: 700; font-size: var(--text-sm); letter-spacing: 0.02em;
 }
 .social-avatar-lg { width: 4rem; height: 4rem; font-size: var(--text-lg); }
@@ -32,7 +32,20 @@
 .social-rank .icon { color: var(--accent); }
 .social-body, .social-comment-body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 
-.social-photo { display: block; width: 100%; height: auto; max-height: 32rem; object-fit: cover; border-radius: var(--radius-md); background: var(--surface-sunken); }
+/* A post's photo (PostPhoto.tsx): its own shape, never cropped, at most --photo-cap tall (a tall photo is narrower instead,
+   centred), its room kept before it loads (the post's width and height). A tap opens it full screen (zoom-in cursor, the
+   expand mark of the shop's photos). Without a known shape: the whole width, as tall as the photo, within the cap. */
+.social-photo-open, .social-photo-missing { --photo-cap: min(70dvh, 32rem); }
+.social-photo-open {
+  position: relative; display: block; width: 100%; margin: 0 auto; padding: 0; border: 0; border-radius: var(--radius-md);
+  background: var(--surface-sunken); cursor: zoom-in; overflow: hidden;
+}
+.social-photo-open[data-shape], .social-photo-missing[data-shape] { width: min(100%, calc(var(--photo-cap) * var(--photo-ratio))); aspect-ratio: var(--photo-ratio); }
+.social-photo { display: block; width: 100%; height: auto; max-height: var(--photo-cap); object-fit: contain; }
+.social-photo-open[data-shape] .social-photo { height: 100%; object-fit: cover; }
+/* A photo that won't load: the shop's plain "Photo unavailable" box (.photo-missing), in the room the photo had, so
+   nothing moves. */
+.social-photo-missing { margin: 0 auto; min-height: 6rem; border-radius: var(--radius-md); background: var(--surface-sunken); }
 
 .social-post-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .social-action {
@@ -53,6 +66,17 @@
 .social-composer-row { justify-content: space-between; align-items: flex-end; }
 .social-composer-club { flex: 1 1 10rem; }
 
+/* Who can see a post (the composer), and the feed's All / My club: compact, on the app's segmented control. */
+.social-who { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 0.375rem; }
+.social-who legend { padding: 0; margin-bottom: 0.375rem; font-weight: 700; color: var(--heading); }
+.social-who p { margin: 0; }
+.social-who-options, .social-scope { max-width: 22rem; }
+.social-who-options button { display: inline-flex; align-items: center; justify-content: center; gap: 0.375rem; }
+.social-who-options .icon { flex: none; }
+/* A post shared with everyone: a small globe after its time. */
+.social-everyone { display: inline-flex; align-items: center; vertical-align: -0.125em; }
+span.social-name:hover { text-decoration: none; }
+
 .social-post-skeleton { min-height: 9rem; }
 .feed-preview-skeleton { min-height: 2.75rem; border-radius: var(--radius-sm); list-style: none; }
 
@@ -61,6 +85,27 @@
 .social-rule-title { margin: 0; font-size: var(--text-md); letter-spacing: normal; text-transform: none; }
 .social-rules-open { align-self: flex-start; padding-inline: 0; }
 .social-rules-dialog { max-height: 85vh; overflow-y: auto; }
+
+/* Joining (JoinSocial.tsx): one screen, one button. The rules in short as a plain list. The button's bar sticks to the
+   bottom of what can be seen, which is above the tab bar (the scroller's own bottom padding, which a sticky bar stands
+   on), or above the on-screen keyboard while typing: --keyboard-lift (lib/keyboard-inset.ts) is how far the keyboard
+   reaches above that padding. The form keeps that much room below it too, so everything above the bar can still be
+   scrolled clear of the bar and the keyboard. */
+.social-join { --join-gap: 0.5rem; padding-bottom: var(--keyboard-lift, 0px); }
+.social-rules-short { margin: 0; padding-left: 1.25rem; display: grid; gap: 0.25rem; }
+.social-rules-short li::marker { color: var(--ink-muted); }
+.social-join-foot {
+  position: sticky; bottom: calc(var(--join-gap) + var(--keyboard-lift, 0px)); z-index: 5; display: grid; gap: 0.5rem;
+  padding: 0.75rem 1rem; border: 1px solid var(--card-border); border-radius: var(--radius-lg);
+  background: var(--surface-raised); box-shadow: var(--shadow-2);
+}
+/* Below the bar, down to the tab bar (or the window's edge): the page's own background, so what scrolls under the bar
+   doesn't show again beneath it. */
+.social-join-foot::after { content: ""; position: absolute; inset: calc(100% + 1px) -0.5rem auto; height: 2.5rem; background: var(--surface); pointer-events: none; }
+/* The Duo's side layout scrolls the shell itself, which keeps no bottom room: the bar stays clear of the home indicator. */
+.shell[data-nav="side"] .social-join { --join-gap: max(0.5rem, env(safe-area-inset-bottom, 0px)); }
+.social-join-foot p { margin: 0; }
+.social-join-foot .button { width: 100%; }
 
 /* The "···" menu. */
 .overflow-menu { position: relative; flex: none; }
@@ -83,7 +128,38 @@
 }
 .report-reason:hover { color: var(--heading); }
 .report-reason .icon { color: var(--ink-muted); flex: none; }
-/* Home's card: a post's line may take two lines before it is cut (a phone shows little of it on one). */
-.feed-preview .thread-preview { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+/* Home's card (FeedPreview.tsx): "Write a post" as a composer's resting shape, then the newest posts: who and when,
+   what (two lines at most), kudos and comments, and a photo's thumbnail at the trailing edge. */
+.feed-open .icon { margin-inline-end: -0.25rem; }
+.feed-avatar { width: 2.5rem; height: 2.5rem; font-size: var(--text-xs); }
+.feed-write {
+  display: flex; align-items: center; gap: 0.75rem; min-height: 3.25rem; padding: 0.375rem 0.875rem 0.375rem 0.375rem;
+  border-radius: var(--radius-pill); background: var(--surface-sunken); color: var(--ink-muted); text-decoration: none;
+}
+.feed-write:hover { color: var(--ink); }
+.feed-write-prompt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.feed-write > .icon { flex: none; color: var(--primary-ink); }
+.feed-posts { list-style: none; margin: -0.25rem 0 -0.5rem; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
+.feed-posts > li + li { border-top: 1px solid var(--line); }
+.feed-post { display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.75rem 0.25rem; border-radius: var(--radius-sm); color: var(--ink); text-decoration: none; }
+@media (hover: hover) { .feed-post:hover { background: var(--surface-sunken); } }
+.feed-post-text { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.125rem; }
+.feed-post-top { display: flex; flex-wrap: wrap; align-items: baseline; min-width: 0; }
+.feed-post-name { min-width: 0; color: var(--heading); }
+.feed-post-time { flex: none; white-space: pre; }
+.feed-post-body { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.4; }
+.feed-post-counts { display: flex; flex-wrap: wrap; gap: 0.25rem 0.875rem; margin-top: 0.25rem; }
+.feed-post-counts .icon-line { gap: 0.25rem; }
+.feed-post-club { flex-basis: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.feed-thumb { flex: none; width: 4rem; height: 4rem; object-fit: cover; border-radius: var(--radius-sm); background: var(--surface-sunken); }
+.feed-posts .feed-preview-skeleton { min-height: 4rem; margin-block: 0.375rem; }
 /* A count past the limit (the composer, a comment, the bio): said in words too, never by colour alone. */
 .social-over { color: var(--danger); }
+
+/* The composer's photo (screens/social/Composer.tsx): a preview at its own shape, with a round × to take it off. */
+.social-composer-photo { position: relative; margin: 0; justify-self: start; max-width: min(100%, 22rem); }
+.social-composer-photo img { display: block; max-width: 100%; max-height: 18rem; border-radius: var(--radius-md); object-fit: cover; }
+.social-composer-photo-remove {
+  position: absolute; top: 0.375rem; right: 0.375rem;
+  background: color-mix(in srgb, var(--surface-raised) 88%, transparent); box-shadow: var(--shadow-1, 0 1px 4px rgb(0 0 0 / 0.2));
+}

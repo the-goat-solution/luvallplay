@@ -19,6 +19,9 @@
       "sharp",
       "@parcel/watcher",
       "unrs-resolver"
-    ]
+    ],
+    "patchedDependencies": {
+      "@sentry/capacitor@4.6.0": "patches/@sentry__capacitor@4.6.0.patch"
+    }
   }
 }

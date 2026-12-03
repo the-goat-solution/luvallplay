@@ -8,8 +8,11 @@ import { getPlayerSetting, setPlayerSetting } from "./player-db";
 import { runStatsBackfill, syncRosterAttendance } from "./stats-db";
 import { after } from "next/server";
 import { hmac } from "./player-auth";
+import { clubShortName } from "./club-brand";
+import { notifyPlayer } from "./notify-player";
 import { clubDateKeyForInstant, getClubToday } from "./dates";
 import { postConfirmedMatch, postRankUp } from "./social/auto-posts";
+import { cleanText, screenText } from "@luvallplay/core/social";
 import { DISPLAY_NAME_SQL, computeStreaks, initialsOf, periodRange, rankRows, type PeriodRange } from "./stats-periods";
 import {
   ACCEPTED_LAPSE_DAYS,
@@ -101,6 +104,13 @@ function socialLater(work: () => Promise<void>): void {
     // outside a request
     void work();
   }
+}
+
+/** Tells these players (Inbox and push, by their own choices; Arena has no email) after the answer is sent. Never throws. */
+function tellLater(playerIds: readonly number[], kind: "challenge" | "result", title: string, body: string): void {
+  socialLater(async () => {
+    for (const id of playerIds) await notifyPlayer(id, { kind, clubName: clubShortName(), title, body, path: "/arena" });
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -743,13 +753,33 @@ export async function leavePair(playerId: number): Promise<void> {
 }
 
 const BLOCKED_WORDS = ["fuck", "shit", "cunt", "bitch", "dick", "nigg", "đụ", "địt", "lồn", "cặc"];
+
+/**
+ * What a person typed for everyone in the club to read (a pair's name, a
+ * challenge's note), as it is stored: cleaned and cut to `max` characters,
+ * or null when nothing is left. It goes through the same word filter as
+ * Social's posts and names (screenText, @luvallplay/core/social): every
+ * club has the Arena, also the ones without Social. The Arena has no "held
+ * for a moderator" state, so text the filter would reject or hold is
+ * refused with `code` and the person writes something else.
+ */
+export function arenaText(raw: string, max: number, code: "bad_name" | "bad_note"): string | null {
+  const cleaned = cleanText(raw, Number.MAX_SAFE_INTEGER);
+  if (!cleaned.ok) return null;
+  const text = [...cleaned.text].slice(0, max).join("").trim();
+  if (!text) return null;
+  if (screenText(text) !== "ok") throw new ArenaError(code);
+  return text;
+}
+
 export async function renamePair(playerId: number, raw: string): Promise<void> {
   const world = await loadWorld();
   const pair = world.activePairOf.get(playerId);
   if (!pair) throw new ArenaError("no_pair");
-  const name = raw.replace(/\s+/g, " ").trim().slice(0, 24);
+  const name = arenaText(raw, 24, "bad_name");
+  // The Arena's own short list as well: it also catches these inside a longer word, which the filter (whole words) doesn't.
   if (name && BLOCKED_WORDS.some((w) => name.toLowerCase().includes(w))) throw new ArenaError("bad_name");
-  await sql.query(`UPDATE ${T.pairs} SET name = $2 WHERE id = $1;`, [pair.id, name || null]);
+  await sql.query(`UPDATE ${T.pairs} SET name = $2 WHERE id = $1;`, [pair.id, name]);
 }
 
 // ---------------------------------------------------------------------------
@@ -760,6 +790,11 @@ function participantSide(c: ChallengeRow, playerId: number): "posting" | "accept
   if (c.postingPlayers.includes(playerId)) return "posting";
   if (c.acceptingPlayers?.includes(playerId)) return "accepting";
   return null;
+}
+
+/** The players on the other side from this one. */
+function otherSide(c: ChallengeRow, playerId: number): number[] {
+  return participantSide(c, playerId) === "posting" ? (c.acceptingPlayers ?? []) : c.postingPlayers;
 }
 
 async function getChallenge(id: number): Promise<ChallengeRow> {
@@ -775,7 +810,7 @@ export async function postChallenge(playerId: number, days: number, rawNote: str
   if (busyChallengeFor(world, pair.id)) throw new ArenaError("pair_busy");
   if (world.challenges.some((c) => c.status === "open" && c.postingPair === pair.id)) throw new ArenaError("already_up");
   const until = nzEndOfDay(addDaysKey(world.today, Math.max(0, Math.min(7, Math.round(days)))));
-  const note = rawNote.replace(/\s+/g, " ").trim().slice(0, 120) || null;
+  const note = arenaText(rawNote, 120, "bad_note");
   try {
     await sql.query(
       `INSERT INTO ${T.challenges} (posting_pair, p1, p2, note, available_until, posted_by) VALUES ($1, $2, $3, $4, $5, $6);`,
@@ -833,6 +868,7 @@ export async function acceptChallenge(playerId: number, id: number): Promise<voi
   if (!rowCount) throw new ArenaError("not_open");
   // A pair that takes a challenge on is no longer up for one of its own.
   await sql.query(`UPDATE ${T.challenges} SET status = 'cancelled' WHERE posting_pair = $1 AND status = 'open';`, [pair.id]);
+  tellLater(c.postingPlayers.filter((p) => p !== playerId), "challenge", "Your challenge was accepted", "Another pair took it on. Open the Arena to set up the game.");
 }
 
 export async function callOffChallenge(playerId: number, id: number): Promise<void> {
@@ -855,6 +891,7 @@ export async function enterScore(
          entered_by = $3, entered_at = NOW() WHERE id = $1 AND status = 'live';`,
       [id, input.retiredBy, playerId],
     );
+    tellLater(otherSide(c, playerId), "result", "Confirm the game result", "A game was retired. Open the Arena to confirm or dispute it.");
     return;
   }
   if (!isValidGameScore(input.posting, input.accepting)) throw new ArenaError("bad_score");
@@ -863,6 +900,7 @@ export async function enterScore(
        entered_by = $4, entered_at = NOW() WHERE id = $1 AND status = 'live';`,
     [id, input.posting, input.accepting, playerId],
   );
+  tellLater(otherSide(c, playerId), "result", "Confirm the game score", `${input.posting}-${input.accepting} was entered. Open the Arena to confirm or dispute it.`);
 }
 
 export async function confirmScore(playerId: number, id: number): Promise<void> {
@@ -991,11 +1029,11 @@ export function historyFor(world: World, playerId: number): HistoryGame[] {
   return out;
 }
 
-export function achievementsOf(world: World, playerId: number, polishedAt: string | null): Partial<Record<AchievementKey, string>> {
+export function achievementsOf(world: World, playerId: number, polishedAt: string | null, history = historyFor(world, playerId)): Partial<Record<AchievementKey, string>> {
   const attended = [...(world.attendedDates.get(playerId) ?? [])].sort();
   const clubDays = [...new Set([...world.clubDays, ...attended])].sort();
   const iron = attended.length >= 10 && computeStreaks(attended, clubDays, [], world.today).best >= 10 ? attended[attended.length - 1] : null;
-  return achievementsFrom(historyFor(world, playerId), { ironWolf: iron, polished: polishedAt ? polishedAt.slice(0, 10) : null });
+  return achievementsFrom(history, { ironWolf: iron, polished: polishedAt ? polishedAt.slice(0, 10) : null });
 }
 
 export function pairRecord(world: World, pairId: number): { won: number; lost: number; streak: number } {

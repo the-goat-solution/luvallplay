@@ -325,6 +325,18 @@ async function mergeAccounts(
     count(label, (await q(`UPDATE ${table} SET player_id = $1 WHERE player_id = $2;`, [k, d])).rowCount);
   }
 
+  // Sign in with Apple: the duplicate's Apple ID signs in to the kept account,
+  // unless that already has one (one Apple ID per account); a link that can't
+  // move goes, and that Apple ID starts again by its email next time.
+  if (await has("player_identities")) {
+    count("Sign in with Apple links", (await q(
+      `UPDATE player_identities i SET player_id = $1 WHERE i.player_id = $2
+         AND NOT EXISTS (SELECT 1 FROM player_identities o WHERE o.player_id = $1 AND o.provider = i.provider);`,
+      [k, d],
+    )).rowCount);
+    await q(`DELETE FROM player_identities WHERE player_id = $1;`, [d]);
+  }
+
   // ── Round robin results (keyed by the mini game name) ───────────────
   const keepName = keep.minigame_name;
   const dupeName = dupe.minigame_name;

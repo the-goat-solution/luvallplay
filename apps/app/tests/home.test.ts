@@ -2,7 +2,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { isHomePath, moduleForPath, spaceClub, titleKeyForPath, visibleTabsAcross } from "../src/lib/nav.ts";
-import { areaShown, firstOf, homeLimits, initials, latestThreads, limitRows, mergeCalendars, nextAcross, openOrders, partOfDay, stripTiles } from "../src/lib/home.ts";
+import { areaShown, daysUntil, firstOf, homeLimits, initials, latestThreads, mergeCalendars, nextAcross, openOrders, partOfDay, stripTiles, todayAt, whenNear } from "../src/lib/home.ts";
 
 // Start times are instants (UTC here); "19:00" is short for that time on the day.
 const day = (date: string, extra: Partial<{ startTime: string | null; paused: boolean; booked: boolean; included: boolean }> = {}) => {
@@ -90,21 +90,17 @@ describe("Home's shape (docs/design/home-makeover.md)", () => {
     assert.equal(moduleForPath("/shop"), null);
   });
 
-  test("rows: 3 play days and 2 messages and posts on a phone, 5 and 3 once there's room", () => {
-    assert.deepEqual(homeLimits("compact"), { days: 3, messages: 2, feed: 2 });
-    for (const c of ["medium", "expanded", "large"] as const) assert.deepEqual(homeLimits(c), { days: 5, messages: 3, feed: 3 });
+  test("the Club feed card: 2 posts on a phone, 3 once there's room", () => {
+    assert.deepEqual(homeLimits("compact"), { feed: 2 });
+    for (const c of ["medium", "expanded", "large"] as const) assert.deepEqual(homeLimits(c), { feed: 3 });
   });
 
-  test("the calendar: N rows without the status card's day; Show all gives every row; nothing to expand when it all fits", () => {
-    const rows = ["d1", "d2", "d3", "d4", "d5"];
-    const skip = (r: string) => r === "d1";
-    assert.deepEqual(limitRows(rows, { limit: 3, skip }), { shown: ["d2", "d3", "d4"], more: true });
-    assert.deepEqual(limitRows(rows, { limit: 3, skip, expanded: true }), { shown: rows, more: true }, "expanded: every row, the status card's too");
-    assert.deepEqual(limitRows(["d1", "d2"], { limit: 3 }), { shown: ["d1", "d2"], more: false });
-    assert.deepEqual(limitRows(["d1", "d2"], { limit: 3, skip }), { shown: ["d2"], more: true }, "the skipped day is behind Show all");
-    assert.deepEqual(limitRows(["d1"], { limit: 3, skip }), { shown: ["d1"], more: false }, "only the status card's day: shown rather than an empty card");
-    assert.deepEqual(limitRows([], { limit: 3 }), { shown: [], more: false });
-    assert.deepEqual(limitRows(rows, {}), { shown: rows, more: false }, "no limit (Membership's own calendar): everything");
+  test("the Play calendar's pages: the full calendar is one of Home's (all clubs), a play day is its club's; both go back Home", () => {
+    assert.equal(isHomePath("/calendar"), true);
+    assert.equal(isHomePath("/day/2026-12-04"), false);
+    assert.equal(titleKeyForPath("/calendar"), "cal_title");
+    assert.equal(titleKeyForPath("/day/2026-12-04"), "day_title");
+    assert.equal(moduleForPath("/day/2026-12-04"), null);
   });
 
   test("join lines: at most two, then how many more", () => {
@@ -128,5 +124,29 @@ describe("Home's shape (docs/design/home-makeover.md)", () => {
     assert.equal(areaShown([]), false);
     assert.equal(areaShown([null, false, undefined]), false);
     assert.equal(areaShown([null, "From players"]), true);
+  });
+});
+
+describe("how near the next play day is", () => {
+  test("today at the club is the club's date, not the device's", () => {
+    const noon = new Date("2026-12-03T23:30:00Z");
+    assert.equal(todayAt("Pacific/Auckland", noon), "2026-12-04", "already Friday in Christchurch");
+    assert.equal(todayAt("America/Los_Angeles", noon), "2026-12-03");
+    assert.equal(todayAt("Not/AZone", noon), "2026-12-03", "an unknown zone reads as UTC");
+    assert.equal(todayAt("", noon), "2026-12-03");
+  });
+  test("whole days between club dates, over a month and a year end", () => {
+    assert.equal(daysUntil("2026-12-04", "2026-12-04"), 0);
+    assert.equal(daysUntil("2026-12-04", "2026-12-01"), 3);
+    assert.equal(daysUntil("2027-01-02", "2026-12-30"), 3);
+    assert.equal(daysUntil("2026-12-01", "2026-12-04"), -3);
+  });
+  test("a chip for today, tomorrow and the days up to a week; nothing further off or past", () => {
+    assert.deepEqual(whenNear(0), { kind: "today" });
+    assert.deepEqual(whenNear(1), { kind: "tomorrow" });
+    assert.deepEqual(whenNear(2), { kind: "days", n: 2 });
+    assert.deepEqual(whenNear(6), { kind: "days", n: 6 });
+    assert.equal(whenNear(7), null);
+    assert.equal(whenNear(-1), null);
   });
 });

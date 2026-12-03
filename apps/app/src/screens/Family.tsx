@@ -4,7 +4,9 @@
 import { useId, useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { Icon } from "../components/Icon.tsx";
+import { InfoTip } from "../components/InfoTip.tsx";
 import { LoadError } from "../components/LoadError.tsx";
+import { Bones } from "../components/Skeleton.tsx";
 import { useCurrentClub, useT } from "../hooks.tsx";
 import { ChildBookings } from "./family/Bookings.tsx";
 import { ChildCare } from "./family/Care.tsx";
@@ -39,6 +41,7 @@ function ConsentChoices({ value, onChange, ft, idPrefix }: { value: Consent; onC
 
 function AddChild({ family, clubName, ft, onDone }: { family: Family; clubName: string; ft: FamilyT; onDone: (name: string) => void }) {
   const add = useAddChild();
+  const info = useT()("info_label");
   const id = useId();
   const [name, setName] = useState("");
   const [birthYear, setBirthYear] = useState("");
@@ -75,8 +78,7 @@ function AddChild({ family, clubName, ft, onDone }: { family: Family; clubName: 
         </select>
       </label>
       <fieldset className="stack">
-        <legend className="label-title">{ft("family_optional_title")}</legend>
-        <p className="muted small">{ft("family_optional_hint")}</p>
+        <legend className="label-title">{ft("family_optional_title")}<InfoTip label={info}>{ft("family_optional_hint")}</InfoTip></legend>
         <ConsentChoices value={consent} onChange={(item, on) => setConsent((c) => ({ ...c, [item]: on }))} ft={ft} idPrefix={`${id}-c`} />
       </fieldset>
       <label className="choice">
@@ -92,6 +94,7 @@ function AddChild({ family, clubName, ft, onDone }: { family: Family; clubName: 
 function ChildCard({ child, family, bookings, ft }: { child: Child; family: Family; bookings: FamilyBookings | undefined; ft: FamilyT }) {
   const id = useId();
   const update = useUpdateChild(child.id);
+  const info = useT()("info_label");
   const consent = useSetConsent(child.id);
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(child.name);
@@ -149,8 +152,7 @@ function ChildCard({ child, family, bookings, ft }: { child: Child; family: Fami
       <ChildCare childId={child.id} ft={ft} />
       <ChildRights childId={child.id} childName={child.name} requestedAt={child.deletionRequestedAt ?? null} ft={ft} />
       <fieldset className="stack">
-        <legend className="label-title">{ft("family_optional_title")}</legend>
-        <p className="muted small">{ft("family_optional_hint")}</p>
+        <legend className="label-title">{ft("family_optional_title")}<InfoTip label={info}>{ft("family_optional_hint")}</InfoTip></legend>
         <ConsentChoices value={shown} onChange={change} ft={ft} idPrefix={`${id}-c`} />
         {consent.isError && <p className="notice notice-error" role="alert">{ft(errorKey(codeOf(consent.error)))}</p>}
       </fieldset>
@@ -174,12 +176,11 @@ export default function FamilyScreen() {
   const full = !!family && family.children.length >= family.limits.maxChildren;
   return (
     <div className="screen stack" data-screen="family" data-state={off ? "off" : family ? "ready" : state.isError ? "error" : "loading"}>
-      <Link to="/profile" className="back"><Icon name="chevronLeft" size={20} />{t("nav_profile")}</Link>
-      <h1>{ft("family_title")}</h1>
+      <h1 className="page-title">{ft("family_title")}</h1>
       {off ? (
         <p className="notice">{ft("family_off")}</p>
       ) : !family ? (
-        state.isError ? <LoadError onRetry={() => void state.refetch()} /> : <div className="skeleton skeleton-tall" aria-busy="true" />
+        state.isError ? <LoadError onRetry={() => void state.refetch()} /> : <Bones page="family" />
       ) : (
         <>
           <p className="muted">{ft("family_intro")}</p>

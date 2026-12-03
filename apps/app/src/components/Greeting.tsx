@@ -11,7 +11,7 @@ export function Greeting({ firstName, country }: { firstName: string; country?: 
   const now = new Date();
   const part = partOfDay(now.getHours());
   const name = firstName.trim();
-  const today = now.toLocaleDateString(localeOf(lang, country ?? deviceCountry()), { weekday: "long", day: "numeric", month: "long" });
+  const today = now.toLocaleDateString(localeOf(lang, country ?? deviceCountry()), { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   return (
     <header className="greeting">
       <p className="greeting-date">{today}</p>

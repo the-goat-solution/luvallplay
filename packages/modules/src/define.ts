@@ -25,7 +25,7 @@ export type Payments = "none" | "optional" | "required";
 export type Availability = "available" | "beta" | "hidden";
 
 /** Admin menu groups, in menu order. "" is the ungrouped top of the menu (Home / Today). */
-export const ADMIN_NAV_GROUPS = ["", "Play", "People", "Money", "Club"] as const;
+export const ADMIN_NAV_GROUPS = ["", "Play", "People", "Money", "Club", "Platform"] as const;
 export type AdminNavGroup = (typeof ADMIN_NAV_GROUPS)[number];
 
 /** One page in the admin menu, declared by the module that owns it. */

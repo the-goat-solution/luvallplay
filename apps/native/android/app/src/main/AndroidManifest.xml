@@ -6,9 +6,14 @@
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
+        android:localeConfig="@xml/locales_config"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/AppTheme">
+
+        <!-- Crash reports only (store forms): no session (usage) pings from the Sentry Android SDK.
+             A backstop: the JavaScript options say the same (packages/core crash-config). -->
+        <meta-data android:name="io.sentry.auto-session-tracking.enable" android:value="false" />
 
         <activity
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
@@ -53,8 +58,13 @@
     <!-- Vision's live-camera mode (getUserMedia in the WebView). Capacitor's
          WebChromeClient asks for this at runtime, but only if it is declared. -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Vision listens for the sound of each hit (same getUserMedia route). If it is
+         denied, Vision carries on with video only. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 
     <!-- Camera is optional: phones and tablets without one can still install. -->
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
 </manifest>

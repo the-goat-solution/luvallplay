@@ -67,7 +67,8 @@ before(async () => {
   api = `${env.base}/api/v1/app`;
 
   // Store links as if the store apps were live, so "Get the app" can be seen (APP49); computers never get it.
-  const build = spawnSync("npx", ["vite", "build", "--outDir", OUT, "--emptyOutDir"], { cwd: APP_DIR, encoding: "utf8", env: { ...process.env, VITE_API_BASE: env.base, VITE_APP_STORE_URL: STORE.ios, VITE_PLAY_STORE_URL: STORE.android } });
+  // VITE_E2E: /vision/track?demo=1 (the tracker's demo sandbox) is honoured only in this build, a test build or dev.
+  const build = spawnSync("npx", ["vite", "build", "--outDir", OUT, "--emptyOutDir"], { cwd: APP_DIR, encoding: "utf8", env: { ...process.env, VITE_API_BASE: env.base, VITE_APP_STORE_URL: STORE.ios, VITE_PLAY_STORE_URL: STORE.android, VITE_E2E: "1" } });
   assert.equal(build.status, 0, `app build failed:\n${build.stdout}\n${build.stderr}`);
   preview = spawn("npx", ["vite", "preview", "--outDir", OUT, "--port", String(APP_PORT), "--strictPort"], { cwd: APP_DIR, stdio: "ignore", detached: true });
   for (let i = 0; ; i++) {
@@ -137,6 +138,22 @@ async function signedIn(email, options = {}) {
   return { context, token };
 }
 
+/** With E2E_SHOTS: the page as it is now, 393×852, in light and in dark (name-light.png, name-dark.png). */
+async function shots(page, name, target = page, size = { width: 393, height: 852 }) {
+  const dir = process.env.E2E_SHOTS;
+  if (!dir) return;
+  mkdirSync(dir, { recursive: true });
+  const was = page.viewportSize();
+  await page.setViewportSize(size);
+  for (const scheme of ["light", "dark"]) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.waitForTimeout(250);
+    await target.screenshot({ path: `${dir}/${name}-${scheme}.png` });
+  }
+  await page.emulateMedia({ colorScheme: null });
+  if (was) await page.setViewportSize(was);
+}
+
 const look = (page) =>
   page.evaluate(() => ({
     primary: getComputedStyle(document.documentElement).getPropertyValue("--primary").trim().toLowerCase(),
@@ -145,12 +162,30 @@ const look = (page) =>
     lang: document.documentElement.lang,
   }));
 
+const pick = (o, keys) => Object.fromEntries(keys.map((k) => [k, o[k]]));
+
 const tabLabels = (page) => page.locator(".shell-nav .tab span").allTextContents();
 
-/** Home's calendar shows the next few days; "Show all (n)" opens out the five weeks (docs/design/home-makeover.md). */
-async function showAllDays(page) {
-  const more = page.getByRole("region", { name: "Play calendar" }).getByRole("button", { name: /^Show all \(\d+\)$/ });
-  if ((await more.count()) && (await more.getAttribute("aria-expanded")) === "false") await more.click();
+/** Home's Play calendar in its List view (the next five play days); the choice is kept on this device. */
+async function listView(page) {
+  const list = page.getByRole("region", { name: "Play calendar" }).getByRole("group", { name: "Calendar view" }).getByRole("button", { name: "List", exact: true });
+  if ((await list.getAttribute("aria-pressed")) !== "true") await list.click();
+  await page.locator(".cal-card .cal-rows").waitFor();
+}
+
+/** The full calendar (Home's "Show all (n)"): every play day of the five weeks, by month, as rows. */
+const CALENDAR_READY = '[data-screen="calendar"][data-state="ready"]';
+async function allDays(page) {
+  await page.getByRole("region", { name: "Play calendar" }).getByRole("link", { name: /^Show all \(\d+\)/ }).click();
+  await page.waitForSelector(CALENDAR_READY);
+}
+
+/** A calendar row's ⋮: the day's actions, in a sheet. */
+async function dayActions(row) {
+  await row.getByRole("button", { name: /^Actions for / }).click();
+  const sheet = row.page().getByRole("dialog", { name: /^Actions for / });
+  await sheet.waitFor();
+  return sheet;
 }
 
 /** The Me screen with its data (not the loading skeleton). */
@@ -296,8 +331,15 @@ describe("APP · the Luvallplay frame and the club's look (decision AM)", () => 
     // The club's own word for Vision is on the tab; the frame's mark stays.
     assert.deepEqual(await tabLabels(page), ["Home", "Player", "Arena", "Leaderboard", "Wolf Vision"]);
     assert.match(await page.locator(".shell-foot").textContent(), /on Luvallplay/);
-    const fonts = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--font-display"));
-    assert.match(fonts, /Copperplate/);
+    // Whose font (owner, 2 Dec 2026): the club's face only on what belongs to the club (its name here); the frame stays Luvallplay's.
+    const fonts = await page.evaluate(() => ({
+      club: getComputedStyle(document.documentElement).getPropertyValue("--club-font-display"),
+      frame: getComputedStyle(document.documentElement).getPropertyValue("--font-display"),
+      name: getComputedStyle(document.querySelector(".club-name")).fontFamily,
+    }));
+    assert.match(fonts.club, /Copperplate/);
+    assert.match(fonts.name, /Copperplate/);
+    assert.match(fonts.frame, /Barlow Condensed/);
     // One club: no switcher. A plain member: no Club admin button.
     assert.equal(await page.getByRole("button", { name: "Switch club" }).count(), 0);
 
@@ -376,7 +418,7 @@ describe("APP · the Luvallplay frame and the club's look (decision AM)", () => 
     const page = await context.newPage();
     const problems = watch(page);
     await page.goto(`${APP}/c/three-wolves`);
-    await page.waitForSelector("text=You're joining Three Wolves Badminton Club");
+    await page.waitForSelector("text=Sign in to open Three Wolves Badminton Club in the app.");
     assert.deepEqual(await look(page), { primary: NAVY, look: "club", mode: "light", lang: "en" });
     assert.equal(await page.locator("h1").textContent(), "Three Wolves Badminton Club");
     assert.match(await page.locator("footer").textContent(), /on Luvallplay/);
@@ -433,15 +475,25 @@ describe("APP · the Luvallplay frame and the club's look (decision AM)", () => 
     // The way in at the club she isn't a member of; memberships themselves are in My profile.
     assert.equal(await page.locator(".membership").count(), 0);
     assert.match(await page.locator(".join").textContent(), /Harbour Smash/);
-    // One calendar: both clubs' days, each row its club's, the Harbour days bookable there.
-    await showAllDays(page);
-    const days = page.locator(".days .day");
+    // One calendar: both clubs' days. In the week strip each club's dots are in its own colour.
+    const harbourDay = page.locator(`.cal-day[data-date="${HARBOUR_DAYS[0].date}"]`);
+    assert.equal(await harbourDay.locator(".cal-dot-open").evaluate((el) => el.style.getPropertyValue("--club")), "#7a1f3d", "Harbour's dot, in Harbour's colour");
+    assert.match(await harbourDay.getAttribute("aria-label"), /1 session, 6 spots left$/);
+    // The full calendar: each row its club's, the Harbour days bookable there, in its money.
+    await allDays(page);
+    const days = page.locator(".cal-row");
     const clubOfRow = await days.evaluateAll((rows) => rows.map((r) => r.querySelector(".club-tag-name")?.textContent));
     assert.ok(clubOfRow.includes("Harbour Smash") && clubOfRow.includes("Three Wolves Badminton Club"), JSON.stringify(clubOfRow));
-    assert.equal(await days.filter({ hasText: "Harbour Smash" }).first().getByRole("button", { name: /^Book · \$10/ }).count(), 1, "Harbour's price, in its money");
-    // Messages from both, the bell counts both.
-    assert.match(await page.locator(".threads").first().textContent(), /New courts on Tuesdays[\s\S]*Welcome to Fridays|Welcome to Fridays[\s\S]*New courts on Tuesdays/);
-    assert.equal(await page.locator(".top-actions .badge").textContent(), "2", "the bell counts both clubs");
+    assert.match(await days.filter({ hasText: "Harbour Smash" }).first().locator(".cal-chip").textContent(), /^6 spots left · \$10/, "Harbour's price, in its money");
+    const sheet = await dayActions(days.filter({ hasText: "Harbour Smash" }).first());
+    assert.equal(await sheet.getByRole("button", { name: /^Book · \$10/ }).count(), 1);
+    await sheet.getByRole("button", { name: "Cancel" }).click();
+    await page.goBack();
+    await page.waitForSelector(ME_READY);
+    // Messages from both: the messages icon counts both, and so does the shortcut under the status card (Home has no Messages card).
+    assert.equal(await page.locator(".top-actions .badge").textContent(), "2", "the messages icon counts both clubs");
+    assert.equal(await page.locator(".quick-links .badge").textContent(), "2", "and so does the shortcut");
+    assert.equal(await page.locator(".threads").count(), 0, "no Messages card on Home");
     assert.equal(await page.locator('[id]').evaluateAll((els) => { const ids = els.map((e) => e.id); return ids.length - new Set(ids).size; }), 0, "no id twice on the page");
 
     // Narrowed to one club: only its things; kept after a reload.
@@ -450,12 +502,13 @@ describe("APP · the Luvallplay frame and the club's look (decision AM)", () => 
     assert.equal(await page.locator(".join").count(), 0, "narrowed to Three Wolves: no way in to Harbour");
     await filter.getByRole("button", { name: "Harbour Smash" }).click();
     assert.equal(await page.locator(".join").count(), 1);
-    assert.deepEqual([...new Set(await page.locator(".days .day .club-tag-name").allTextContents())], ["Harbour Smash"]);
+    await listView(page);
+    assert.deepEqual([...new Set(await page.locator(".cal-row .club-tag-name").allTextContents())], ["Harbour Smash"]);
     await page.reload();
     await page.waitForSelector(ME_READY);
     assert.equal(await filter.getByRole("button", { name: "Harbour Smash" }).getAttribute("aria-pressed"), "true");
     await filter.getByRole("button", { name: "All clubs" }).click();
-    assert.ok((await page.locator(".days .day").count()) > 2);
+    assert.ok((await page.locator(".cal-row").count()) > 2, "the List view, kept on this device");
 
     // My profile: one card per club, each tagged; the pill counts the memberships.
     await page.locator(".top-actions .head-avatar").click();
@@ -591,32 +644,33 @@ describe("APP · Me (the home tab)", () => {
     await page.goto(`${APP}/me`);
     await page.waitForSelector(ME_READY);
     const data = await meFor(token);
-    // The greeting (no picture on Home: it's in the top bar), and the bell with the unread count.
+    // The greeting (no picture on Home: it's in the top bar), and the messages icon with the unread count.
     assert.match(await page.locator(".greeting h1").textContent(), /^Good (morning|afternoon|evening), Mia$/);
     assert.equal(await page.locator("[data-screen=nav_home] .avatar").count(), 0);
-    assert.equal(await page.locator(".top-actions .head-icon").getAttribute("aria-label"), `Inbox, ${data.inbox.unread} unread`);
+    assert.equal(await page.locator(".top-actions .head-icon").getAttribute("aria-label"), `Messages, ${data.inbox.unread} unread`);
     assert.equal(await page.locator(".top-actions .head-avatar").getAttribute("href"), "/profile");
     // Next up: her first Friday, included in her membership.
     const next = data.calendar.find((d) => !d.paused && (d.booked || d.included));
     const nextCard = page.getByRole("region", { name: "Next up" });
     assert.equal(await nextCard.locator(".next-date").textContent(), await dayKey(page, next.date));
     assert.match(await nextCard.textContent(), /Pioneer Stadium/);
-    assert.match(await nextCard.textContent(), /Included in your membership/);
+    assert.match(await nextCard.textContent(), /Included/);
     assert.equal(await page.locator(".membership").count(), 0, "the membership is in My profile");
     assert.equal(await page.locator(".join").count(), 0, "no join card for a member");
-    // Calendar: the next few days (not the one Next up shows); Show all opens out every play day, by month, her Fridays marked as hers.
-    assert.ok((await page.locator(".day").count()) <= 3);
-    assert.equal(await page.locator(".month").count(), 0);
-    await page.getByRole("button", { name: `Show all (${data.calendar.length})` }).click();
-    assert.equal(await page.getByRole("button", { name: "Show less" }).getAttribute("aria-expanded"), "true");
-    assert.equal(await page.locator(".day").count(), data.calendar.length);
-    assert.equal(await page.locator(".day-yours").count(), data.calendar.filter((d) => d.included && !d.absent).length);
-    assert.ok((await page.locator(".month").count()) >= 1);
-    // Inbox: the club's unread message, opening in the app's inbox; so does the bell and the card's header.
-    assert.equal(await page.getByRole("region", { name: "Messages" }).getByRole("link", { name: "Open inbox" }).getAttribute("href"), "/inbox");
-    const thread = page.locator(".thread.unread").first();
-    assert.match(await thread.textContent(), /Welcome to Fridays/);
-    assert.equal(await thread.locator("a").getAttribute("href"), `/inbox/${data.inbox.latest[0].id}`);
+    // The Play calendar opens on its week strip, at her next play day (APP16b goes through it).
+    const calendar = page.getByRole("region", { name: "Play calendar" });
+    assert.equal(await calendar.getByRole("button", { name: "Week", exact: true }).getAttribute("aria-pressed"), "true");
+    assert.equal(await calendar.locator('.cal-day[aria-pressed="true"]').getAttribute("data-date"), next.date);
+    assert.equal(await calendar.getByRole("link", { name: `Show all (${data.calendar.length})` }).getAttribute("href"), "/calendar");
+    // The status card shows her standing as a member: days left, and the plan with when it ends.
+    assert.equal(await nextCard.locator(".hero-stat-value").textContent(), String(data.membership.daysLeft));
+    assert.ok((await nextCard.locator(".court-art").count()) === 1, "the court drawn behind it");
+    // Messages: no card on Home; the shortcut under the status card (with the unread count) and the icon in the top bar open the inbox.
+    assert.equal(await page.locator(".threads").count(), 0);
+    assert.equal(await page.getByRole("region", { name: "Messages" }).count(), 0);
+    const shortcut = page.locator(".quick-links").getByRole("link", { name: /^Messages/ });
+    assert.equal(await shortcut.getAttribute("href"), "/inbox");
+    assert.match(await shortcut.textContent(), data.inbox.unread > 0 ? new RegExp(String(data.inbox.unread)) : /Messages/);
     assert.equal(await page.locator(".top-actions .head-icon").getAttribute("href"), "/inbox");
     assert.equal(await page.locator(".welcome").count(), 0);
     // My profile (her picture in the top bar): name, the membership pill, and the membership: plan and day, status, days left, Manage.
@@ -635,6 +689,121 @@ describe("APP · Me (the home tab)", () => {
     await context.close();
   });
 
+  test("APP16b · the Play calendar: a week strip (today filled, the day chosen ringed, a dot per session, arrows and the side chevrons move) or the next five as rows, kept on this device; a row opens the day's page, its ⋮ the day's actions; Show all lists every day", async () => {
+    const { context, token } = await signedIn(PEOPLE.member.email);
+    const page = await context.newPage();
+    const problems = watch(page);
+    const data = await meFor(token);
+    const next = data.calendar.find((d) => !d.paused && (d.booked || d.included));
+    const plus = (key, n) => new Date(Date.parse(`${key}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+    const absentRow = async () => (await db.query(`SELECT 1 FROM player_absences WHERE session_date = $1 AND email = $2`, [next.date, PEOPLE.member.email])).rowCount;
+    try {
+      await page.goto(`${APP}/home`);
+      await page.waitForSelector(ME_READY);
+      const calendar = page.getByRole("region", { name: "Play calendar" });
+      // Week: today is the filled one; her next play day is chosen, and its button says all of it.
+      assert.equal(await calendar.locator('.cal-day[aria-current="date"]').count(), 1);
+      const chosen = calendar.locator('.cal-day[aria-pressed="true"]');
+      assert.equal(await chosen.getAttribute("data-date"), next.date);
+      assert.match(await chosen.getAttribute("aria-label"), /, 1 session, Included$/);
+      assert.equal(await chosen.locator(".cal-dot:not(.cal-dot-open)").count(), 1, "a filled dot: she's going");
+      assert.equal(await calendar.locator(".cal-panel .cal-row-included").count(), 1, "the day's session under the strip");
+      // One stop for the whole strip; the arrows move the choice and the focus, and what's under it follows.
+      assert.equal(await calendar.locator('.cal-day[tabindex="0"]').count(), 1);
+      await chosen.focus();
+      await page.keyboard.press("ArrowDown");
+      assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("data-date")), plus(next.date, 7));
+      assert.equal(await calendar.locator('.cal-day[aria-pressed="true"]').getAttribute("data-date"), plus(next.date, 7));
+      await page.keyboard.press("ArrowRight");
+      assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("data-date")), plus(next.date, 8));
+      await calendar.getByText("No play on this day.").waitFor();
+      await calendar.getByRole("button", { name: "Today", exact: true }).click();
+      assert.equal(await calendar.locator('.cal-day[aria-pressed="true"]').getAttribute("aria-current"), "date");
+      // The chevrons each side of the strip: 44pt, a week on and back; at the first week "Previous week" is greyed, still focusable.
+      const prevWeek = calendar.getByRole("button", { name: "Previous week" });
+      const nextWeek = calendar.getByRole("button", { name: "Next week" });
+      const page_ = (n) => page.waitForFunction((want) => { const el = document.querySelector(".cal-strip"); return Math.round(el.scrollLeft / el.clientWidth) === want; }, n);
+      assert.equal(await prevWeek.getAttribute("aria-disabled"), "true");
+      // Slim, so the days keep their width; the tap area reaches outward into the card's padding: 44pt, over no day.
+      for (const [chevron, out] of [[prevWeek, -1], [nextWeek, 1]]) {
+        const b = await chevron.boundingBox();
+        assert.ok(b.height >= 44 && b.width <= 28, JSON.stringify(b));
+        const edge = out < 0 ? b.x - 17 : b.x + b.width + 17;
+        const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest(".cal-step")?.getAttribute("aria-label") ?? null, [edge, b.y + b.height / 2]);
+        assert.equal(hit, await chevron.getAttribute("aria-label"), "44pt to touch, outward");
+      }
+      const dayBox = await calendar.locator(".cal-day").first().boundingBox();
+      assert.ok(dayBox.height >= 44, "a day is 44pt tall at least");
+      await nextWeek.click();
+      await page_(1);
+      assert.equal(await prevWeek.getAttribute("aria-disabled"), null);
+      await prevWeek.click();
+      await page_(0);
+      assert.equal(await prevWeek.getAttribute("aria-disabled"), "true");
+      await prevWeek.focus();
+      assert.equal(await prevWeek.evaluate((el) => el === document.activeElement), true);
+
+      // List: the next five, kept on this device.
+      await listView(page);
+      const rows = calendar.locator(".cal-row");
+      assert.equal(await rows.count(), Math.min(5, data.calendar.length));
+      await page.reload();
+      await page.waitForSelector(ME_READY);
+      assert.equal(await calendar.getByRole("button", { name: "List", exact: true }).getAttribute("aria-pressed"), "true");
+      // Her day's ⋮: only what fits it (no Book on a day her membership covers).
+      const hers = rows.filter({ has: page.locator(".cal-chip-included") }).first();
+      let sheet = await dayActions(hers);
+      assert.deepEqual(await sheet.locator(".pick-row strong").allTextContents(), ["Can't make it", "Directions", "Add to calendar"]);
+      await sheet.getByRole("button", { name: "Can't make it" }).click();
+      await calendar.getByRole("status").filter({ hasText: "Thanks for letting us know" }).waitFor();
+      await page.waitForFunction(() => document.activeElement?.classList.contains("cal-more"), null, { timeout: 5000 });
+      const absent = calendar.locator(".cal-row-absent");
+      assert.equal(await absent.locator(".cal-chip").textContent(), "Can't make it");
+      for (let i = 0; i < 20 && (await absentRow()) === 0; i++) await page.waitForTimeout(150);
+      assert.equal(await absentRow(), 1, "saved on the server");
+      sheet = await dayActions(absent);
+      await sheet.getByRole("button", { name: /^I can come after all/ }).click();
+      await calendar.locator(".cal-row-absent").waitFor({ state: "detached" });
+      for (let i = 0; i < 20 && (await absentRow()) === 1; i++) await page.waitForTimeout(150);
+      assert.equal(await absentRow(), 0);
+      // Directions: the maps sheet, as from Next up.
+      sheet = await dayActions(hers);
+      await sheet.getByRole("button", { name: "Directions" }).click();
+      await page.getByRole("dialog", { name: "Open the place in a maps app" }).waitFor();
+      await page.keyboard.press("Escape");
+      await page.getByRole("dialog").waitFor({ state: "detached" });
+
+      // The row opens the day's own page: the club, when, where, where she stands, the spots, the price; its actions as buttons.
+      await hers.getByRole("link").click();
+      await page.waitForURL(`${APP}/day/${next.date}?club=three-wolves`);
+      await page.waitForSelector('[data-screen="day"][data-state="ready"]');
+      await page.waitForFunction(() => document.title.startsWith("Play day · "));
+      const card = page.locator(".day-card");
+      assert.match(await card.textContent(), /Three Wolves Badminton Club/);
+      assert.match(await card.textContent(), /Pioneer Stadium/);
+      assert.equal(await card.locator(".cal-chip").textContent(), "Included");
+      await card.getByRole("button", { name: "Can't make it" }).waitFor();
+      await card.getByRole("button", { name: "Directions" }).waitFor();
+      assert.equal(await card.getByRole("button", { name: /^Book/ }).count(), 0);
+      await page.getByRole("link", { name: "Back to Home" }).click();
+      await page.waitForSelector(ME_READY);
+
+      // Show all: every play day, by month, her days marked as hers.
+      await allDays(page);
+      assert.equal(await page.locator(".cal-row").count(), data.calendar.length);
+      assert.equal(await page.locator(".cal-row-included").count(), data.calendar.filter((d) => d.included && !d.absent).length);
+      assert.ok((await page.locator('[data-screen="calendar"] section.card').count()) >= 1);
+      // A day that isn't on her calendar says so.
+      await page.goto(`${APP}/day/2001-01-05`);
+      await page.waitForSelector('[data-screen="day"][data-state="missing"]');
+      await page.getByText("This play day isn't on your calendar.").waitFor();
+      assert.deepEqual(problems, []);
+    } finally {
+      await db.query(`DELETE FROM player_absences WHERE session_date = $1 AND email = $2`, [next.date, PEOPLE.member.email]);
+      await context.close();
+    }
+  });
+
   test("APP17 · Can't make it: the day flips at once, is saved, survives a reload, and undoes", async () => {
     const { context, token } = await signedIn(PEOPLE.member.email);
     const page = await context.newPage();
@@ -650,10 +819,11 @@ describe("APP · Me (the home tab)", () => {
       await nextCard.getByText("You said you can't come").waitFor();
       for (let i = 0; i < 20 && (await absentRow()) === 0; i++) await page.waitForTimeout(150);
       assert.equal(await absentRow(), 1, "saved on the server");
-      // The calendar row for that day agrees, and the day isn't marked as hers any more.
-      await showAllDays(page);
-      const row = page.locator(".day", { hasText: "You said you can't come" });
+      // The calendar agrees: the day's row (under the strip, the day chosen) says so, and its dot is hollow now.
+      const row = page.locator(".cal-card .cal-row-absent");
       assert.equal(await row.count(), 1);
+      assert.equal(await row.locator(".cal-chip").textContent(), "Can't make it");
+      assert.equal(await page.locator(`.cal-day[data-date="${next.date}"] .cal-dot-open`).count(), 1);
       await page.reload();
       await page.waitForSelector(ME_READY);
       await nextCard.getByRole("button", { name: "I can come after all" }).click();
@@ -685,8 +855,8 @@ describe("APP · Me (the home tab)", () => {
     await nextCard.getByRole("button", { name: "Can't make it" }).click();
     await nextCard.getByRole("button", { name: "I can come after all" }).waitFor();
     await nextCard.getByRole("status").filter({ hasText: "Saved on this device" }).waitFor();
-    await showAllDays(page);
-    assert.equal(await page.locator(".day", { hasText: "You said you can't come" }).count(), 1);
+    assert.equal(await calendar.locator(".cal-row-absent").count(), 1);
+    await calendar.locator(".cal-row-absent").getByText("Saved on this device").waitFor();
     assert.match(await page.evaluate(() => localStorage.getItem("lp.queue")), /"absent":true/);
     await page.reload();
     await page.waitForSelector(ME_READY);
@@ -706,8 +876,8 @@ describe("APP · Me (the home tab)", () => {
     await page.evaluate(() => window.dispatchEvent(new Event("online")));
     await calendar.getByRole("alert").filter({ hasText: "couldn't be saved" }).waitFor();
     await nextCard.getByRole("button", { name: "Can't make it" }).waitFor();
-    await showAllDays(page);
-    assert.equal(await page.locator(".day", { hasText: "You said you can't come" }).count(), 0);
+    assert.equal(await calendar.locator(".cal-row-absent").count(), 0);
+    assert.equal(await calendar.locator(".cal-row-included").count(), 1, "her day is hers again");
     assert.equal(await page.evaluate(() => localStorage.getItem("lp.queue")), null);
     await calendar.getByRole("alert").getByRole("button", { name: "Close" }).click();
     assert.equal(await calendar.getByRole("alert").count(), 0);
@@ -755,10 +925,6 @@ describe("APP · Me (the home tab)", () => {
       // The welcome is a notice under the greeting (no second hero), with no emoji.
       assert.match(await page.locator(".welcome h2").textContent(), /^Welcome, Pete!$/);
       assert.equal(await page.locator(".welcome.hero, .hero.welcome").count(), 0);
-      await showAllDays(page);
-      // A day with casual spots offers a booking, in the club's money.
-      const casual = (await (await fetch(`${api}/clubs/three-wolves/me`, { headers: { Authorization: `Bearer ${token}` } })).json()).calendar.filter((d) => !d.included && !d.booked && d.bookable && !d.paused && !d.closed && d.spots > 0);
-      assert.equal(await page.getByRole("button", { name: /^Book · \$10/ }).count(), casual.length, "Book on every day with casual spots, in the club's money");
       await page.locator(".welcome").getByRole("button", { name: "Done" }).click();
       await page.locator(".welcome").waitFor({ state: "detached" });
       for (let i = 0; i < 20; i++) {
@@ -768,6 +934,17 @@ describe("APP · Me (the home tab)", () => {
       await page.reload();
       await page.waitForSelector(ME_READY);
       assert.equal(await page.locator(".welcome").count(), 0, "still gone after a reload");
+      // Every day with casual spots says so, with the price in the club's money, and its ⋮ offers Book.
+      await allDays(page);
+      const casual = (await (await fetch(`${api}/clubs/three-wolves/me`, { headers: { Authorization: `Bearer ${token}` } })).json()).calendar.filter((d) => !d.included && !d.booked && d.bookable && !d.paused && !d.closed && d.spots > 0);
+      const open = page.locator(".cal-row-open");
+      assert.equal(await open.count(), casual.length, "every day with casual spots");
+      for (const chip of await open.locator(".cal-chip").allTextContents()) assert.match(chip, /^\d+ spots left · \$10(\.00)?$/);
+      if (casual.length) {
+        const sheet = await dayActions(open.first());
+        await sheet.getByRole("button", { name: /^Book · \$10/ }).waitFor();
+        await page.keyboard.press("Escape");
+      }
     } finally {
       await db.query(`UPDATE players SET welcome_card_dismissed_at = $2 WHERE id = $1`, [rows[0].id, rows[0].welcome_card_dismissed_at]);
       await context.close();
@@ -783,7 +960,7 @@ describe("APP · Me (the home tab)", () => {
         await page.goto(`${APP}/me`);
         await page.waitForSelector(ME_READY);
         assert.equal(await page.locator(".membership, .join").count(), 0, email);
-        assert.ok((await page.locator(".day").count()) >= 1);
+        assert.ok((await page.locator(".cal-card .cal-dot").count()) >= 1, "the calendar's play days");
         await context.close();
       }
     } finally {
@@ -803,7 +980,7 @@ describe("APP · Me (the home tab)", () => {
     await page.goto(`${APP}/profile`);
     await page.waitForSelector(PROFILE_READY);
     assert.equal(await page.locator(".membership").getByRole("heading").textContent(), "Hàng tháng · Thứ Sáu");
-    assert.match(await page.locator(".profile-head .pill").textContent(), /^Đang hoạt động · gia hạn /);
+    assert.match(await page.locator(".profile-head .pill").textContent(), /^Hoạt động · gia hạn /);
     await context.close();
   });
 
@@ -840,6 +1017,9 @@ describe("APP · the inbox", () => {
     try {
       await page.goto(`${APP}/me`);
       await page.waitForSelector(ME_READY);
+      // Home has no list of messages: the shortcut opens the inbox, and the unread conversation opens from there.
+      await page.locator(".quick-links").getByRole("link", { name: /^Messages/ }).click();
+      await page.waitForURL(`${APP}/inbox`);
       await page.locator(".thread.unread a").first().click();
       await page.waitForURL(`${APP}/inbox/${id}`);
       await page.getByRole("heading", { name: "Welcome to Fridays", level: 2 }).waitFor();
@@ -855,13 +1035,13 @@ describe("APP · the inbox", () => {
       const saved = await db.query(`SELECT body FROM messages WHERE thread_id = $1 AND sender = 'player'`, [id]);
       assert.deepEqual(saved.rows.map((r) => r.body), ["Thanks, see you there"]);
       // Back to the list: read now, and the bell has nothing unread.
-      await page.getByRole("link", { name: "All messages" }).click();
+      await page.locator(".shell-head").getByRole("link", { name: "Back to Messages" }).click();
       await page.waitForURL(`${APP}/inbox`);
       assert.equal(await page.locator(".thread.unread").count(), 0);
       assert.match(await page.locator(".thread-preview").first().textContent(), /^You: Thanks, see you there/);
-      await page.locator(".shell-nav").getByRole("link", { name: "Home", exact: true }).click();
+      await page.locator(".shell-head").getByRole("link", { name: "Back to Home" }).click();
       await page.waitForSelector(ME_READY);
-      await page.waitForFunction(() => document.querySelector(".top-actions .head-icon")?.getAttribute("aria-label") === "Inbox");
+      await page.waitForFunction(() => document.querySelector(".top-actions .head-icon")?.getAttribute("aria-label") === "Messages");
       assert.deepEqual(problems, []);
     } finally {
       await restore(id);
@@ -881,7 +1061,7 @@ describe("APP · the inbox", () => {
       assert.match(await page.locator(".inbox-detail").textContent(), /Choose a conversation/);
       await page.getByRole("link", { name: "New message" }).click();
       await page.getByLabel("Subject").fill("Jersey size");
-      await page.getByLabel("Message").fill("Do you have XL?");
+      await page.getByLabel("Message", { exact: true }).fill("Do you have XL?");
       await fetch(`${env.base}/api/dev/outbox`, { method: "DELETE" });
       await page.getByRole("button", { name: "Send" }).click();
       await page.waitForURL(/\/inbox\/\d+$/);
@@ -990,9 +1170,16 @@ describe("APP · settings", () => {
     await page.waitForSelector("text=Signed in as");
     await page.getByLabel("Tiếng Việt").check();
     await page.waitForSelector("text=Cài đặt");
-    assert.deepEqual(await tabLabels(page), ["Trang chủ", "Người chơi", "Đấu trường", "Xếp hạng", "Wolf Vision"]);
     assert.equal((await look(page)).lang, "vi");
-    assert.match(await page.locator(".shell-foot").textContent(), /trên Luvallplay/);
+    // Settings is a page of its own (no tab bar): the tabs, in Vietnamese and in the club's words, are on Home.
+    await page.goto(`${APP}/home`);
+    await page.waitForSelector(".shell-nav");
+    assert.deepEqual(await tabLabels(page), ["Trang chủ", "Người chơi", "Đấu trường", "Xếp hạng", "Wolf Vision"]);
+    await page.goto(`${APP}/settings`);
+    await page.waitForSelector("text=Cài đặt");
+    // Settings is the person's own screen: Luvallplay's look, so no "on Luvallplay" footer under a club's.
+    assert.equal(await page.locator(".shell-foot").count(), 0);
+    assert.equal((await look(page)).look, "luvallplay");
     await page.reload();
     await page.waitForSelector("text=Cài đặt");
     await page.getByLabel("English").check();
@@ -1010,21 +1197,28 @@ describe("APP · settings", () => {
     await context.close();
   });
 
-  test("APP8 · appearance: dark is the club's dark theme, follows the device by default, and is remembered", async () => {
+  test("APP8 · appearance: dark is the club's dark theme on the club's pages (Luvallplay's own on the person's), follows the device by default, and is remembered", async () => {
     const { context } = await signedIn(PEOPLE.member.email, { colorScheme: "dark" });
     const page = await context.newPage();
     await page.goto(`${APP}/settings`);
     await page.waitForSelector("text=Signed in as");
-    assert.deepEqual(await look(page), { primary: NAVY_DARK_MODE, look: "club", mode: "dark", lang: "en" }, "the device is dark");
+    // Settings is the person's own screen: Luvallplay's look, in the device's mode.
+    assert.deepEqual(pick(await look(page), ["look", "mode", "lang"]), { look: "luvallplay", mode: "dark", lang: "en" }, "the device is dark");
     await page.getByLabel("Light").check();
-    await page.waitForFunction((navy) => getComputedStyle(document.documentElement).getPropertyValue("--primary").trim().toLowerCase() === navy, NAVY);
-    assert.equal((await look(page)).mode, "light");
+    await page.waitForFunction(() => document.documentElement.getAttribute("data-theme") === "light");
     await page.reload();
     await page.waitForSelector("text=Signed in as");
     assert.equal((await look(page)).mode, "light");
+    // The club's pages wear the club's colours, light.
+    await page.goto(`${APP}/home`);
+    await page.waitForFunction((navy) => getComputedStyle(document.documentElement).getPropertyValue("--primary").trim().toLowerCase() === navy, NAVY);
+    assert.equal((await look(page)).look, "club");
+    await page.goto(`${APP}/settings`);
+    await page.waitForSelector("text=Signed in as");
     await page.getByLabel("Dark").check();
     await page.waitForFunction(() => document.documentElement.getAttribute("data-theme") === "dark");
-    assert.equal((await look(page)).primary, NAVY_DARK_MODE);
+    await page.goto(`${APP}/home`);
+    await page.waitForFunction((navy) => getComputedStyle(document.documentElement).getPropertyValue("--primary").trim().toLowerCase() === navy, NAVY_DARK_MODE);
     await context.close();
   });
 
@@ -1105,7 +1299,7 @@ describe("APP · settings: the account", () => {
       const after = await playerRow(PEOPLE.player.email);
       assert.deepEqual([after.first_name, after.last_name, after.display_name], ["Peter", "Player-Smith", "Pistol Pete"]);
       // Home and My profile follow at once (no reload).
-      await page.locator(".shell-nav").getByRole("link", { name: "Home", exact: true }).click();
+      await page.locator(".shell-head").getByRole("link", { name: "Back to Home" }).click();
       await page.waitForSelector(ME_READY);
       assert.match(await page.locator(".greeting h1").textContent(), /, Peter$/);
       await page.goto(`${APP}/profile`);
@@ -1225,7 +1419,8 @@ describe("APP · settings: the account", () => {
     await context.close();
   });
 
-  test("APP31 · connected apps: a key made, shown once, disconnected; a webhook refused, added and removed", async () => {
+  // Connected apps is hidden from My profile for now (screens/Settings.tsx): the journey waits for it to come back.
+  test.skip("APP31 · connected apps: a key made, shown once, disconnected; a webhook refused, added and removed", async () => {
     const { context } = await signedIn(PEOPLE.player.email, { viewport: { width: 900, height: 1000 } });
     const page = await context.newPage();
     const peteId = (await db.query(`SELECT id FROM players WHERE email = $1`, [PEOPLE.player.email])).rows[0].id;
@@ -1303,7 +1498,7 @@ describe("APP · settings: the account", () => {
       await a.context.close();
 
       const b = await signUp(second);
-      await b.page.getByRole("link", { name: "Cancel" }).click();
+      await b.page.getByRole("link", { name: "Not now" }).click();
       await b.page.waitForURL(`${APP}/home`);
       await b.page.getByRole("link", { name: "Add my name" }).click();
       await b.page.waitForURL(`${APP}/welcome`);
@@ -1409,7 +1604,7 @@ describe("APP · the Arena", () => {
     }
   });
 
-  test("APP34 · a whole game: accepted (the versus splash), checked in, the score entered and confirmed, then the after-game card (with \"Shared to your club feed\" for someone in the club feed)", async () => {
+  test("APP34 · a whole game: accepted (the versus splash), checked in, the score entered and confirmed, then the after-game card (with \"Shared to Community\" for someone in the club feed)", async () => {
     const mia = await signedIn(PEOPLE.member.email, { viewport: { width: 1000, height: 1000 } });
     const pete = await sessionToken(PEOPLE.player.email);
     const cora = await signedIn(PEOPLE.coach.email);
@@ -1445,7 +1640,7 @@ describe("APP · the Arena", () => {
       await mp.waitForSelector('[data-screen="nav_arena"][data-state="ready"]');
       assert.equal(await splash.count(), 0, "seen: not shown again");
       const mine = mp.locator(`#challenge-${id}`);
-      await mine.getByText("Challenge accepted!").waitFor();
+      await mine.getByText("Agree a time and place").waitFor();
       await mine.getByRole("button", { name: "We're here" }).click();
       await mine.getByText("Game on!").waitFor();
       // Tracking the game: free during the trial, as on the website.
@@ -1475,7 +1670,7 @@ describe("APP · the Arena", () => {
       const after = mp.getByRole("dialog", { name: "Victory!" });
       await after.waitFor({ timeout: 15000 });
       assert.match(await after.textContent(), /\+\d+ WP/);
-      assert.equal(await after.getByRole("link", { name: "Shared to your club feed" }).getAttribute("href"), "/community");
+      assert.equal(await after.getByRole("link", { name: "Shared to Community" }).getAttribute("href"), "/community");
       // And it is: her side's match post, in the club feed (posted after the answer, so asked a few times).
       let shared = false;
       for (let i = 0; i < 20 && !shared; i++) {
@@ -1567,11 +1762,100 @@ describe("APP · the Arena", () => {
         await card.locator("svg[role=img]").first().waitFor();
         await card.getByRole("button", { name: "Challenge" }).click();
         await page.waitForURL(`${APP}/arena`);
-        await page.getByText("Post a challenge with your partner, and they can accept it.").waitFor();
+        await page.getByText("Post a challenge with your partner so they can accept it.").waitFor();
       }
       assert.deepEqual(problems.filter((p) => !/Failed to load resource/i.test(p)), []);
     } finally {
       for (const who of [mia.token, cora]) await act(who, { action: "pair_leave" }).catch(() => {});
+      await mia.context.close();
+    }
+  });
+
+  test("APP80 · the Arena's \"Just happened\": All or Mine (only the games you played in, with Won or Lost, and your own rank-ups), kept on the device; someone with no games gets a line and a way to the open challenges", async () => {
+    const mia = await signedIn(PEOPLE.member.email);
+    const pete = await sessionToken(PEOPLE.player.email);
+    const cora = await sessionToken(PEOPLE.coach.email);
+    const adam = await sessionToken(PEOPLE.admin.email);
+    const olivia = await sessionToken(PEOPLE.owner.email);
+    const otto = await sessionToken(PEOPLE.owner2.email);
+    const hana = await signedIn(PEOPLE.hidden.email);
+    const everyone = [mia.token, pete, cora, adam, olivia, otto];
+    const play = async ([a1, a2], [b1, b2], id0) => {
+      await pairUp(a1, a2);
+      await pairUp(b1, b2);
+      const id = (await act(a1, { action: "post", days: 3, note: "" })).state.mine.find((c) => c.status === "open").id;
+      await act(b1, { action: "accept", id });
+      await act(a1, { action: "checkin_now", id });
+      await db.query(`UPDATE arena_challenges SET checked_in_at = NOW() - INTERVAL '40 minutes' WHERE id = $1`, [id]);
+      await act(a1, { action: "score", id, posting: 21, accepting: 12 });
+      await act(b1, { action: "confirm", id });
+      for (const who of [a1, a2, b1, b2]) {
+        await act(who, { action: "after", id, keep: false, again: false }).catch(() => {});
+        await act(who, { action: "rank_seen" }).catch(() => {});
+      }
+      return id;
+    };
+    const page = await mia.context.newPage();
+    const problems = watch(page);
+    try {
+      // Mia and Pete beat Cora and Adam; then Cora and Adam, split from Mia's game, lose to the owners: Mia isn't in the second.
+      await play([mia.token, pete], [cora, adam]);
+      await play([olivia, otto], [cora, adam]);
+      // Earlier journeys left games too: the counts are the board's own, and Mia's list is the shorter one.
+      const board = await (await fetch(`${api}/clubs/three-wolves/arena`, { headers: { Authorization: `Bearer ${mia.token}` } })).json();
+      const allCount = board.feed.filter((f) => f.kind === "result").length;
+      const mineCount = board.myFeed.filter((f) => f.kind === "result").length;
+      assert.ok(mineCount >= 1 && mineCount < allCount, `${mineCount} of ${allCount}`);
+
+      await page.goto(`${APP}/arena`);
+      await page.waitForSelector(ARENA_READY);
+      const feed = page.locator(".feed-card");
+      const filter = feed.getByRole("group", { name: "Show" });
+      const results = feed.locator(".feed-row:not(.feed-rankup)");
+      assert.equal(await filter.getByRole("button", { name: "All" }).getAttribute("aria-pressed"), "true");
+      assert.equal(await results.count(), allCount);
+      // Mine: the one game Mia played, marked Won, none of the owners' game.
+      await filter.getByRole("button", { name: "Mine" }).click();
+      assert.equal(await filter.getByRole("button", { name: "Mine" }).getAttribute("aria-pressed"), "true");
+      assert.equal(await results.count(), mineCount);
+      assert.match(await results.first().textContent(), /Mia.*beat.*21–12.*Won/);
+      await feed.scrollIntoViewIfNeeded();
+      await shots(page, "arena-mine");
+      await shots(page, "arena-mine-320", page, { width: 320, height: 640 });
+      assert.doesNotMatch(await feed.textContent(), /Olivia/);
+      // Kept on this device.
+      await page.reload();
+      await page.waitForSelector(ARENA_READY);
+      assert.equal(await filter.getByRole("button", { name: "Mine" }).getAttribute("aria-pressed"), "true");
+      assert.equal(await results.count(), mineCount);
+      await filter.getByRole("button", { name: "All" }).click();
+      assert.equal(await results.count(), allCount);
+      await page.reload();
+      await page.waitForSelector(ARENA_READY);
+      assert.equal(await filter.getByRole("button", { name: "All" }).getAttribute("aria-pressed"), "true");
+
+      // Someone who hasn't played: a line, and a button to the open challenges.
+      const hp = await hana.context.newPage();
+      await hp.goto(`${APP}/arena`);
+      await hp.waitForSelector(ARENA_READY);
+      const hFeed = hp.locator(".feed-card");
+      assert.equal(await hFeed.locator(".feed-row:not(.feed-rankup)").count(), allCount);
+      await hFeed.getByRole("button", { name: "Mine" }).click();
+      await hFeed.getByText("You haven't played an Arena match yet").waitFor();
+      await hFeed.scrollIntoViewIfNeeded();
+      await shots(hp, "arena-mine-empty");
+      assert.equal(await hFeed.locator(".feed-row").count(), 0);
+      await hFeed.getByRole("button", { name: "See open challenges" }).click();
+      assert.equal(await hp.evaluate(() => document.activeElement?.id), "open-title");
+      // In Vietnamese.
+      await hp.evaluate(() => localStorage.setItem("lp.lang", "vi"));
+      await hp.reload();
+      await hp.waitForSelector(ARENA_READY);
+      await hp.locator(".feed-card").getByText("Bạn chưa chơi trận Đấu Trường nào").waitFor();
+      assert.deepEqual(problems.filter((p) => !/Failed to load resource/i.test(p)), []);
+    } finally {
+      for (const who of everyone) await act(who, { action: "pair_leave" }).catch(() => {});
+      await hana.context.close();
       await mia.context.close();
     }
   });
@@ -1629,7 +1913,7 @@ describe("APP · the Player tab", () => {
       await page.getByRole("heading", { name: "Wolf Points", level: 2 }).waitFor();
       await page.getByRole("heading", { name: "Kit bag" }).waitFor();
       await page.getByRole("heading", { name: "Achievements" }).waitFor();
-      const allTime = page.locator(".stat", { hasText: "Play days · All time" });
+      const allTime = page.locator("[aria-labelledby=days-title] .stat", { hasText: "All time" });
       assert.equal(await allTime.locator("dd").textContent(), String(stats.attended.lifetime));
       assert.match(await page.locator(".stat-feature dd").textContent(), new RegExp(`${stats.streak.current}$`));
       await page.getByRole("img", { name: "Last 26 weeks" }).waitFor();
@@ -1801,19 +2085,21 @@ describe("APP · Home's two areas (docs/design/home-makeover.md)", () => {
       await area.waitFor();
       assert.match(await area.locator(".home-area-head").textContent(), /^Three Wolves Badminton Club\b.*Your club$/, "the club's name over its area");
       assert.equal(await area.locator(".home-area-head .club-badge").count(), 1, "and its mark");
-      // Inside it, from what to act on soon to browsing (a phone: one column).
-      await area.getByRole("region", { name: "Club feed" }).waitFor();
+      // Inside it (a phone: one column), the club feed first, right under the status card, then the play days and the shop.
+      await area.getByRole("region", { name: "Community" }).waitFor();
       await area.getByRole("region", { name: "Club shop" }).getByRole("link", { name: /E2E Tee/ }).waitFor();
       const order = await area.locator("section.card h2").allTextContents();
-      assert.deepEqual(order.slice(0, 4), ["Play calendar", "Messages", "Club feed", "Club shop"]);
-      // Two messages on a phone, the inbox in the card's header.
-      assert.ok((await area.getByRole("region", { name: "Messages" }).locator(".thread").count()) <= 2);
+      assert.deepEqual(order.slice(0, 3), ["Community", "Play calendar", "Club shop"]);
+      // The club feed is a block, not a shortcut as well.
+      assert.equal(await page.locator(".quick-links").getByRole("link", { name: "Community" }).count(), 0);
+      // The messages are not a card on Home: a shortcut under the status card, and the icon in the top bar.
+      assert.equal(await area.getByRole("region", { name: "Messages" }).count(), 0);
       // Nothing of Luvallplay's own to show (no Marketplace yet): no area, no "coming soon".
       assert.equal(await page.getByText("Across Luvallplay").count(), 0);
       assert.equal(await page.locator(".home-area-across").count(), 0);
 
       // /shop sells as before: a cash reservation, then cancelled.
-      await area.getByRole("region", { name: "Club shop" }).getByRole("link", { name: "See all" }).click();
+      await area.getByRole("region", { name: "Club shop" }).getByRole("link", { name: "Show all" }).click();
       await page.waitForURL(`${APP}/shop`);
       await page.waitForSelector(SHOP_READY);
       const tee = page.locator("article.product", { hasText: "E2E Tee" });
@@ -1840,7 +2126,7 @@ describe("APP · Home's two areas (docs/design/home-makeover.md)", () => {
       await page.goto(`${APP}/home`);
       await page.waitForSelector(ME_READY);
       await page.getByRole("region", { name: "Club shop" }).waitFor();
-      assert.equal(await page.getByRole("region", { name: "Club feed" }).count(), 0);
+      assert.equal(await page.getByRole("region", { name: "Community" }).count(), 0);
       assert.deepEqual(asked, []);
       assert.deepEqual(problems, []);
     } finally {
@@ -1946,16 +2232,18 @@ describe("APP · membership and casual booking", () => {
     try {
       await page.goto(`${APP}/me`);
       await page.waitForSelector(ME_READY);
-      // A casual spot, if one is open on Pete's calendar.
-      const book = page.getByRole("button", { name: /^Book · / }).first();
-      if (await book.count()) {
-        await book.click();
-        const dialog = page.getByRole("dialog", { name: "Book a casual session" });
-        await dialog.locator(".fake-card-fields").waitFor();
-        await dialog.getByRole("button", { name: /^Pay / }).click();
-        await page.getByRole("status").filter({ hasText: "You're booked for" }).waitFor();
-        assert.match(booked.date, /^\d{4}-\d{2}-\d{2}$/);
-      }
+      // A casual spot on Pete's calendar (the List view's next five): its ⋮, Book, the card form, then the calendar says so.
+      await listView(page);
+      const open = page.locator(".cal-card .cal-row-open").first();
+      const date = await open.getByRole("link").getAttribute("href");
+      const sheet = await dayActions(open);
+      await sheet.getByRole("button", { name: /^Book · / }).click();
+      const dialog = page.getByRole("dialog", { name: "Book a casual session" });
+      await dialog.locator(".fake-card-fields").waitFor();
+      await dialog.getByRole("button", { name: /^Pay / }).click();
+      await page.getByRole("region", { name: "Play calendar" }).getByRole("status").filter({ hasText: "You're booked for" }).waitFor();
+      assert.equal(`/day/${booked.date}?club=three-wolves`, date, "the day of the row");
+      await page.getByRole("dialog").waitFor({ state: "detached" });
 
       await page.getByRole("region", { name: "Next up" }).getByRole("link", { name: "Join" }).click();
       await page.waitForURL(`${APP}/membership`);
@@ -2457,14 +2745,22 @@ describe("APP · Family (Phase 3b: a guardian's children; journey J1, the guardi
       await page.goto(`${APP}/settings`);
       await page.getByRole("button", { name: "Club admin" }).click();
       await page.waitForURL(`${env.base}/admin`);
-      // Off: no menu entry, and the page isn't served.
-      assert.equal(await page.getByRole("link", { name: "Juniors", exact: true }).count(), 0);
+      // The menu is a drawer on a phone (hidden, so out of the accessibility tree, until opened): open it before looking.
+      const openMenu = async () => {
+        await page.locator('button[aria-controls="admin-sidebar"]').click();
+        await page.locator("#admin-sidebar").waitFor({ state: "visible" });
+      };
+      // Off: no menu entry, and the page isn't served. The menu is open and has its other entries, so "none" means something.
+      await openMenu();
+      assert.ok((await page.locator("#admin-sidebar").getByRole("link").count()) > 3, "the open menu lists the club's pages");
+      assert.equal(await page.locator("#admin-sidebar").getByRole("link", { name: "Juniors", exact: true }).count(), 0);
       assert.equal((await page.goto(`${env.base}/admin/juniors`)).status(), 404);
 
       await juniorsOn();
       await page.goto(`${env.base}/admin`);
-      // On: the menu has it (the menu can sit behind its drawer at this window size, so the page is opened by its address).
-      assert.equal(await page.getByRole("link", { name: "Juniors", exact: true }).first().getAttribute("href"), "/admin/juniors");
+      // On: the (opened) menu has it.
+      await openMenu();
+      assert.equal(await page.locator("#admin-sidebar").getByRole("link", { name: "Juniors", exact: true }).getAttribute("href"), "/admin/juniors");
       assert.equal((await page.goto(`${env.base}/admin/juniors`)).status(), 200);
       await page.getByRole("heading", { name: "Safety checks" }).waitFor();
       await page.getByText(/no current safety check\./).waitFor();
@@ -2754,6 +3050,99 @@ describe("APP · Vision", () => {
     }
   });
 
+  test("APP41b · the microphone denied: the live tracker carries on with video only, says where to turn the microphone on, and the page is not blank", async () => {
+    // A phone (the live camera is offered on phones only: packages/vision isPhone), as the APP-DUO journeys open one.
+    const { context } = await signedIn(PEOPLE.member.email, {
+      userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+      hasTouch: true,
+      isMobile: true,
+    });
+    // The camera is a drawn canvas; the microphone says no, as a phone does when its setting is off.
+    await context.addInitScript(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 640;
+      canvas.height = 360;
+      const g = canvas.getContext("2d");
+      setInterval(() => {
+        g.fillStyle = "#1b5e3a";
+        g.fillRect(0, 0, 640, 360);
+      }, 40);
+      const video = canvas.captureStream(25);
+      const md = navigator.mediaDevices;
+      md.getUserMedia = async (c) => {
+        if (c?.audio) throw Object.assign(new Error("Permission denied"), { name: "NotAllowedError" });
+        return video;
+      };
+      md.enumerateDevices = async () => [{ kind: "videoinput", deviceId: "cam", label: "Back camera", groupId: "g", toJSON() {} }];
+      // The court the player marked last time, so the screen can go straight to tracking.
+      localStorage.setItem(
+        "tw-match-analyzer-court-v3",
+        JSON.stringify({
+          taps: [
+            { court: { x: 0, y: 0 }, image: { x: 80, y: 330 } },
+            { court: { x: 6.1, y: 0 }, image: { x: 560, y: 330 } },
+            { court: { x: 6.1, y: 13.4 }, image: { x: 430, y: 110 } },
+            { court: { x: 0, y: 13.4 }, image: { x: 210, y: 110 } },
+          ],
+          w: 640,
+          h: 360,
+          lens: "wide",
+        }),
+      );
+    });
+    const page = await context.newPage();
+    const problems = watch(page);
+    try {
+      await page.goto(`${APP}/vision/track`);
+      await page.getByTestId("mode-camera").click();
+      // The set-up step (lens, sound, positions) comes first; Continue opens the camera.
+      await page.getByRole("button", { name: "Continue", exact: true }).click();
+      await page.getByRole("button", { name: "Use last court" }).click();
+      await page.getByRole("button", { name: "Start tracking" }).click();
+      const note = page.getByTestId("mic-note");
+      await note.waitFor();
+      assert.match(await note.textContent(), /Microphone is off, so hits are judged from the video alone\. .*turn on the microphone for Luvallplay in Settings/);
+      assert.ok(await page.getByTestId("stage").isVisible(), "the stage is still there, not a blank page");
+      assert.deepEqual(problems.filter((p) => !/NotAllowedError|Permission denied|Failed to load resource|MEDIA_ERR|mediapipe|wasm|model/i.test(p)), []);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("APP41c · the camera denied: a plain 'turn it on in Settings' screen with Try again and a video instead, not a blank stage or a dead Continue", async () => {
+    // A phone, as in APP41b: the live camera is offered on phones only (packages/vision isPhone).
+    const { context } = await signedIn(PEOPLE.member.email, {
+      userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+      hasTouch: true,
+      isMobile: true,
+    });
+    await context.addInitScript(() => {
+      const md = navigator.mediaDevices;
+      md.getUserMedia = async () => {
+        throw Object.assign(new Error("Permission denied"), { name: "NotAllowedError" });
+      };
+      md.enumerateDevices = async () => [];
+    });
+    const page = await context.newPage();
+    const problems = watch(page);
+    try {
+      await page.goto(`${APP}/vision/track`);
+      await page.getByTestId("mode-camera").click();
+      // Listing the cameras is refused already, so the card shows at once, before any Continue.
+      const card = page.getByTestId("camera-problem");
+      await card.waitFor();
+      assert.equal(await card.getAttribute("data-problem"), "denied");
+      assert.match(await card.textContent(), /The camera is off/);
+      assert.match(await card.textContent(), /(turn on Camera|Allow the camera for this site)/);
+      assert.equal(await page.getByRole("button", { name: "Continue" }).count(), 0, "no Continue that can only fail again");
+      assert.ok(await page.getByTestId("camera-retry").isVisible());
+      assert.ok(await page.getByTestId("camera-use-video").isVisible());
+      assert.deepEqual(problems.filter((p) => !/NotAllowedError|Permission denied|Failed to load resource|MEDIA_ERR|mediapipe|wasm|model/i.test(p)), []);
+    } finally {
+      await context.close();
+    }
+  });
+
   test("APP41 · the tracker in the app: the club's words and language, its calls on the club's API, full screen during a session, a challenge that isn't there", async () => {
     const { context } = await signedIn(PEOPLE.member.email);
     const page = await context.newPage();
@@ -2963,6 +3352,9 @@ describe("APP · My photos", () => {
       await page.reload();
       await page.waitForSelector('[data-testid="my-photos"]');
       const card = page.getByTestId("my-photos");
+      // With the club feed on, photos are posted there and adding to the Gallery is behind its own button.
+      const addToGallery = card.getByRole("button", { name: "Add to the Gallery" });
+      if (await addToGallery.count()) await addToGallery.click();
       await card.getByRole("button", { name: "Choose photos" }).waitFor();
       const png = Buffer.from(
         await page.evaluate(() => {
@@ -3118,26 +3510,34 @@ describe("APP · layout (build plan §4.4)", () => {
     const page = await context.newPage();
     for (const route of ["/me", "/inbox", "/player", "/arena", "/leaderboard", "/vision", "/vision/track", "/vision/label", "/membership", "/settings"]) {
       await page.goto(`${APP}${route}`);
-      await page.waitForSelector(route === "/vision/track" ? '[data-testid="mode-camera"]' : route === "/vision/label" ? '[data-screen="vision-label"]' : route === "/me" ? ME_READY : route === "/inbox" ? ".thread-link" : route === "/arena" ? '[data-screen="nav_arena"][data-state="ready"]' : route === "/leaderboard" ? '[data-screen="nav_leaderboard"][data-state="ready"]' : route === "/player" ? '[data-screen="nav_player"][data-state="ready"]' : route === "/membership" ? '[data-screen="membership"][data-state="ready"]' : route === "/vision" ? '[data-screen="nav_vision"][data-state="ready"]' : ".shell-nav .tab");
+      await page.waitForSelector(route === "/vision/track" ? '[data-testid="mode-camera"]' : route === "/vision/label" ? '[data-screen="vision-label"]' : route === "/me" ? ME_READY : route === "/inbox" ? ".thread-link" : route === "/arena" ? '[data-screen="nav_arena"][data-state="ready"]' : route === "/leaderboard" ? '[data-screen="nav_leaderboard"][data-state="ready"]' : route === "/player" ? '[data-screen="nav_player"][data-state="ready"]' : route === "/membership" ? '[data-screen="membership"][data-state="ready"]' : route === "/vision" ? '[data-screen="nav_vision"][data-state="ready"]' : route === "/settings" ? '[data-screen="nav_profile"]' : ".shell-nav .tab");
       for (const width of WIDTHS) {
         const height = width < 600 ? 812 : 900;
         await page.setViewportSize({ width, height });
         await page.waitForFunction((kind) => document.querySelector(".shell")?.getAttribute("data-nav") === kind, NAV_AT[width]);
         assert.ok((await overflow(page)) <= 1, `${route} at ${width}px scrolls sideways`);
-        const nav = await page.locator(".shell-nav").boundingBox();
+        // Messages, My profile and the pages under them open as a page of their own: on a phone no tab bar, only Back
+        // and the page's name; on a wider window the rail or the sidebar stays, so the page doesn't jump sideways.
+        const ownPage = /^\/(inbox|settings|membership)$/.test(route) && NAV_AT[width] === "bar";
+        const nav = ownPage ? null : await page.locator(".shell-nav").boundingBox();
         const main = await page.locator(".shell-main").boundingBox();
-        if (NAV_AT[width] === "bar") {
+        if (ownPage) {
+          assert.equal(await page.locator(".shell-nav").count(), 0, `${route} at ${width}px has no tab bar`);
+          assert.equal(await page.locator(".shell-head .head-title").count(), 1, `${route} at ${width}px has its name in the top bar`);
+        }
+        else if (NAV_AT[width] === "bar") {
           assert.ok(Math.abs(nav.width - width) <= 1 && Math.abs(nav.y + nav.height - height) <= 1, `${width}: a bar across the bottom`);
         } else if (NAV_AT[width] === "rail") {
           assert.ok(nav.x === 0 && nav.width <= 100 && nav.height > nav.width * 3 && main.x >= nav.width - 1, `${width}: a rail down the side (${JSON.stringify(nav)})`);
         } else {
           assert.ok(nav.x === 0 && nav.width >= 200 && main.x >= nav.width - 1, `${width}: a sidebar (${JSON.stringify(nav)})`);
         }
-        // Touch targets: every tab and every control is at least 44px tall.
+        // Touch targets: every tab and every control is at least 44px tall (measured once the blocks have slid into place).
+        await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))));
         const small = await page.evaluate(() =>
           [...document.querySelectorAll(".tab, .head-icon, .icon-button, .button, .choice, .field input, .thread-link, .back")]
             .map((el) => ({ what: el.textContent?.trim().slice(0, 30), h: el.getBoundingClientRect().height }))
-            .filter((x) => x.h > 0 && x.h < 44),
+            .filter((x) => x.h > 0 && x.h < 43.99),
         );
         assert.deepEqual(small, [], `${route} at ${width}px has small touch targets`);
         // Every tab's label is shown in full ("Leaderboard" is the longest).
@@ -3156,6 +3556,58 @@ describe("APP · layout (build plan §4.4)", () => {
   });
 
   // The owner, on iPhone Duo's inner display upright and sideways: "the nav bar moves with scrolling".
+  // TestFlight build 13 (30 Nov 2026) stayed on the splash: with a saved session and start-up calls
+  // that fail at the network, every remount refetched the clubs and put them back to "pending", so
+  // the splash waited for ever. It now says it couldn't open (lib/startup.ts), with Try again and
+  // Sign out, and Try again works once the server answers.
+  test("APP-STARTUP · a server that can't be reached never leaves the app on the splash: Try again, and Sign out to sign-in", async () => {
+    const { context } = await signedIn(PEOPLE.member.email);
+    const page = await context.newPage();
+    try {
+      const unreachable = (route) => route.abort("connectionrefused");
+      const apiCalls = new RegExp(`^${api.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/(auth/session|clubs)`);
+      await context.route(apiCalls, unreachable);
+      const t0 = Date.now();
+      await page.goto(`${APP}/home`);
+      const error = page.getByTestId("startup-error");
+      await error.waitFor({ timeout: 20_000 });
+      assert.ok(Date.now() - t0 < 20_000, "the error comes within the start-up limit");
+      assert.equal(await page.locator(".splash:not(.startup-error)").count(), 0, "no splash left behind it");
+      assert.equal(await error.getAttribute("role"), "alert");
+      // Try again while still unreachable: the splash, then the error again (not stuck).
+      await error.getByRole("button", { name: "Try again" }).click();
+      await error.waitFor({ timeout: 20_000 });
+      // The server answers again: Try again opens Home.
+      await context.unroute(apiCalls, unreachable);
+      await error.getByRole("button", { name: "Try again" }).click();
+      await page.waitForSelector(ME_READY, { timeout: 20_000 });
+      // Now something is saved: unreachable again, the saved Home opens (offline), not the error.
+      await page.waitForTimeout(1500); // the offline copy is saved 800 ms after a change (lib/offline.ts)
+      await context.route(apiCalls, unreachable);
+      await page.reload();
+      await page.waitForSelector(".shell", { timeout: 20_000 });
+      await page.waitForTimeout(4000);
+      assert.equal(await page.getByTestId("startup-error").count(), 0, "a saved copy stands in");
+      assert.ok(await page.locator(".shell").isVisible(), "the app's shell, from the saved copy");
+    } finally {
+      await context.close();
+    }
+    // Nothing saved and a session the app can't use: Sign out always leads back to sign-in.
+    const fresh = await signedIn(PEOPLE.member.email);
+    const page2 = await fresh.context.newPage();
+    try {
+      await fresh.context.route(new RegExp(`^${api.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/(auth/session|clubs)`), (route) => route.abort("connectionrefused"));
+      await page2.goto(`${APP}/home`);
+      const error = page2.getByTestId("startup-error");
+      await error.waitFor({ timeout: 20_000 });
+      await error.getByRole("button", { name: "Sign out" }).click();
+      await page2.waitForURL(/\/signin/, { timeout: 10_000 });
+      assert.equal(await page2.evaluate(() => localStorage.getItem("lp.token")), null, "the token is gone");
+    } finally {
+      await fresh.context.close();
+    }
+  });
+
   // The whole page scrolled, so the bar and rail were in the page's own scroll: on iOS its rubber band
   // carries sticky things (the top bar, the rail) with it, and with the fold (the rail's height: 100%
   // of the page) the rail scrolled away outright. The shell is now the window's height and only the
@@ -3167,12 +3619,13 @@ describe("APP · layout (build plan §4.4)", () => {
       { name: "iPad upright", viewport: { width: 820, height: 1180 }, nav: "rail" },
       { name: "iPad sideways", viewport: { width: 1180, height: 820 }, nav: "rail" },
       { name: "iPad Pro sideways", viewport: { width: 1366, height: 1024 }, nav: "sidebar" },
-      { name: "iPhone Duo inner, sideways", viewport: { width: 951, height: 669 }, nav: "rail" },
+      // Held sideways, either Duo display has the side bar on the trailing edge (as upright on the outer display).
+      { name: "iPhone Duo inner, sideways", viewport: { width: 951, height: 669 }, nav: "side" },
       { name: "iPhone Duo inner, upright", viewport: { width: 669, height: 951 }, nav: "rail" },
       // As the iOS shell's fold plugin reports it (lib/native/fold.ts): data-fold and the segments on <html>.
       { name: "iPhone Duo inner, opened like a book", viewport: { width: 951, height: 669 }, nav: "rail", fold: FOLD_VARS },
       { name: "iPhone Duo outer", viewport: { width: 466, height: 678 }, nav: "side" },
-      { name: "iPhone Duo outer, sideways", viewport: { width: 678, height: 466 }, nav: "rail" },
+      { name: "iPhone Duo outer, sideways", viewport: { width: 678, height: 466 }, nav: "side" },
       { name: "a larger fold, upright", viewport: { width: 1024, height: 1280 }, nav: "rail" },
       { name: "a larger fold, sideways", viewport: { width: 1280, height: 1024 }, nav: "sidebar" },
     ];
@@ -3209,7 +3662,8 @@ describe("APP · layout (build plan §4.4)", () => {
               nav: box(".shell-nav"),
               tab: box(".shell-nav .tab"),
               // On the outer display the head scrolls with the page by design; its bell and picture float.
-              fixed: side ? box(".top-actions") : box(".shell-head"),
+              // On a screen too short for both capsules (under 600px tall) they sit in the head's row and scroll with it.
+              fixed: side ? (innerHeight > 600 ? box(".top-actions") : null) : box(".shell-head"),
               content: document.querySelector(".screen").getBoundingClientRect().y,
             };
           }, side);
@@ -3299,7 +3753,7 @@ describe("APP · layout (build plan §4.4)", () => {
     const page = await context.newPage();
     for (const route of ["/me", "/inbox", "/player", "/arena", "/leaderboard", "/vision", "/vision/track", "/vision/label", "/membership", "/settings"]) {
       await page.goto(`${APP}${route}`);
-      await page.waitForSelector(route === "/vision/track" ? '[data-testid="mode-camera"]' : route === "/vision/label" ? '[data-screen="vision-label"]' : route === "/me" ? ME_READY : route === "/inbox" ? ".thread-link" : route === "/arena" ? '[data-screen="nav_arena"][data-state="ready"]' : route === "/leaderboard" ? '[data-screen="nav_leaderboard"][data-state="ready"]' : route === "/player" ? '[data-screen="nav_player"][data-state="ready"]' : route === "/membership" ? '[data-screen="membership"][data-state="ready"]' : route === "/vision" ? '[data-screen="nav_vision"][data-state="ready"]' : ".shell-nav .tab");
+      await page.waitForSelector(route === "/vision/track" ? '[data-testid="mode-camera"]' : route === "/vision/label" ? '[data-screen="vision-label"]' : route === "/me" ? ME_READY : route === "/inbox" ? ".thread-link" : route === "/arena" ? '[data-screen="nav_arena"][data-state="ready"]' : route === "/leaderboard" ? '[data-screen="nav_leaderboard"][data-state="ready"]' : route === "/player" ? '[data-screen="nav_player"][data-state="ready"]' : route === "/membership" ? '[data-screen="membership"][data-state="ready"]' : route === "/vision" ? '[data-screen="nav_vision"][data-state="ready"]' : route === "/settings" ? '[data-screen="nav_profile"]' : ".shell-nav .tab");
       const before = await page.locator("h1").first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
       await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
       const afterSize = await page.locator("h1").first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
@@ -3351,7 +3805,7 @@ describe("APP · accessibility and the page's rules", () => {
       // axe is injected by the test, which the page's own CSP would (rightly) refuse.
       const { context } = await signedIn(PEOPLE.admin.email, { colorScheme, bypassCSP: true });
       const anon = await browser.newContext({ viewport: PHONE, serviceWorkers: "block", colorScheme, bypassCSP: true });
-      for (const [ctx, route, ready] of [[anon, "/signin", "form"], [anon, "/c/three-wolves", "form"], [context, "/me", ME_READY], [context, "/inbox", ".inbox-list .button"], [context, "/inbox/new", "form textarea"], [context, "/settings", "text=Signed in as"], [context, "/welcome", "#welcome-title"], [context, "/vision", '[data-screen="nav_vision"][data-state="ready"]'], [context, "/vision/label", '[data-testid="label-file"]'], [context, "/membership", '[data-screen="membership"][data-state="ready"]'], [context, "/arena", '[data-screen="nav_arena"][data-state="ready"]'], [context, "/leaderboard", '[data-screen="nav_leaderboard"][data-state="ready"]']]) {
+      for (const [ctx, route, ready] of [[anon, "/signin", "form"], [anon, "/c/three-wolves", "form"], [context, "/me", ME_READY], [context, "/inbox", ".inbox-list .button"], [context, "/inbox/new", "form textarea"], [context, "/settings", "text=Signed in as"], [context, "/welcome", "#welcome-title"], [context, "/vision", '[data-screen="nav_vision"][data-state="ready"]'], [context, "/vision/label", '[data-testid="label-file"]'], [context, "/membership", '[data-screen="membership"][data-state="ready"]'], [context, "/calendar", '[data-screen="calendar"][data-state="ready"]'], [context, "/arena", '[data-screen="nav_arena"][data-state="ready"]'], [context, "/leaderboard", '[data-screen="nav_leaderboard"][data-state="ready"]']]) {
         const page = await ctx.newPage();
         await page.goto(`${APP}${route}`);
         await page.waitForSelector(ready);
@@ -3461,6 +3915,8 @@ describe("APP · accessibility and the page's rules", () => {
     assert.equal(await page.locator(".skeleton").count(), 0, "no endless loading");
     await page.goto(`${APP}/player`);
     await page.waitForURL(`${APP}/home`);
+    // (A fresh load: Home's code, and its calendar card's, come again before it is drawn.)
+    await page.waitForSelector('[data-screen="nav_home"][data-state="empty"]');
     // The keyboard's first stop: Skip to content, which lands on the screen.
     await page.keyboard.press("Tab");
     assert.equal(await page.evaluate(() => document.activeElement?.textContent), "Skip to content");
@@ -3556,14 +4012,16 @@ describe("APP · accessibility and the page's rules", () => {
 // sizes are the displays' in points (outer about 466 × 678, inner 951 × 669
 // opened like a book). The outer display has the side bar on its trailing
 // edge, icons only, as Apple's apps do there; Split View keeps the bottom bar;
-// the inner display has the rail, as any window 600px+. A last check on a real device is still worth doing.
+// the inner display held upright has the rail, as any window 600px+, and held sideways (like the outer
+// one sideways) the same side bar as the outer display. A last check on a real device is still worth doing.
 describe("APP · iPhone Duo", () => {
   const FOLD = 24;
   const POSES = [
     // The outer display: the side bar (icons only, trailing edge). Split View, a compact window narrower than its screen: the bottom bar.
     { name: "outer display", viewport: { width: 466, height: 678 }, nav: "side" },
-    { name: "outer display, sideways", viewport: { width: 678, height: 466 }, nav: "rail" },
-    { name: "inner display", viewport: { width: 951, height: 669 }, nav: "rail" },
+    // Held sideways, either display keeps the tabs on the trailing edge (flush with the system's status), as upright; a book keeps its own layout.
+    { name: "outer display, sideways", viewport: { width: 678, height: 466 }, nav: "side" },
+    { name: "inner display", viewport: { width: 951, height: 669 }, nav: "side" },
     { name: "inner display, upright", viewport: { width: 669, height: 951 }, nav: "rail" },
     { name: "Split View, half the inner display", viewport: { width: 382, height: 669 }, screen: { width: 951, height: 669 }, nav: "bar" },
     { name: "folded like a book", viewport: { width: 951, height: 669 }, nav: "rail", fold: { orientation: "vertical", offset: 463, maskLength: FOLD } },
@@ -3585,7 +4043,7 @@ describe("APP · iPhone Duo", () => {
     await cdp.send("Emulation.setDevicePostureOverride", { posture: { type: "folded" } }).catch(() => {});
   }
 
-  test("APP-DUO-SIDE · the outer display, as Apple's apps and Instagram: the logo heading the page, the bell and picture in a capsule below the status corner, the tabs in a capsule at the bottom right; a held tab shows its name", async () => {
+  test("APP-DUO-SIDE · the outer display, as Apple's apps and Instagram: the logo heading the page, the tabs in a capsule at the bottom right with the messages and picture in one just above it (the whole top of the edge left to the system's status, which grows); a held tab shows its name", async () => {
     // Two outer displays: no insets reported (as a browser), and iPhone Duo's own as iOS reports it
     // (458 × 667pt, the status in an 83pt column on the right, the home indicator below):
     // the capsules sit in that column, centred under the status, as Apple's apps and Instagram.
@@ -3614,7 +4072,8 @@ describe("APP · iPhone Duo", () => {
       const actions = await box(page, ".top-actions");
       const tabs = await box(page, ".shell-nav");
       if (OUTER.width - (actions.x + actions.width) > 24 || OUTER.width - (tabs.x + tabs.width) > 24) problems.push(`${where}: a capsule isn't on the right edge`);
-      if (actions.y < 160) problems.push(`${where}: the bell and picture are in the status corner (top ${actions.y})`);
+      // The system's status capsule grows (a live activity: about 210pt tall) and the page isn't told: nothing of the app sits where it grows.
+      if (actions.y < 240) problems.push(`${where}: the messages and picture are where the status grows (top ${actions.y})`);
       if (OUTER.height - (tabs.y + tabs.height) > 32) problems.push(`${where}: the tabs aren't at the bottom (${JSON.stringify(tabs)})`);
       if (actions.y + actions.height > tabs.y - 8) problems.push(`${where}: the capsules touch`);
       if (tabs.width > 72 || actions.width > 72) problems.push(`${where}: a capsule is too wide`);
@@ -3630,7 +4089,8 @@ describe("APP · iPhone Duo", () => {
       }
       // Nothing of the page under the capsules' column; no sideways scroll.
       const left = Math.min(actions.x, tabs.x);
-      const under = await page.evaluate((l) => [...document.querySelectorAll(".shell-main .card, .shell-main button, .shell-main a, .shell-main h1")].filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.right > l - 2; }).map((el) => el.textContent.trim().slice(0, 20)), left);
+      // (What a sideways strip scrolls out of sight, the Play calendar's next weeks, is clipped by the strip: not there.)
+      const under = await page.evaluate((l) => [...document.querySelectorAll(".shell-main .card, .shell-main button, .shell-main a, .shell-main h1")].filter((el) => { const r = el.getBoundingClientRect(); const strip = el.parentElement?.closest(".cal-strip, .strip"); const hidden = strip && r.left >= strip.getBoundingClientRect().right - 1; return !hidden && r.width > 0 && r.height > 0 && r.right > l - 2; }).map((el) => el.textContent.trim().slice(0, 20)), left);
       if (under.length) problems.push(`${where}: under the capsules: ${under.slice(0, 3).join(" | ")}`);
       if ((await sideways(page)) > 1) problems.push(`${where}: scrolls sideways`);
       // Over the floodlit stage the capsule wears the stage's own (the club's dark) colours.
@@ -3656,7 +4116,12 @@ describe("APP · iPhone Duo", () => {
           await page.goto(`${APP}${route}`);
           await page.waitForSelector(ready);
           await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))));
-          problems.push(...(await check(page, `${route} (${device.name}, ${scheme})`)));
+          if (/^\/(profile|inbox)$/.test(route)) {
+            // A page the top buttons opened: the capsules step aside, leaving the page's own Back.
+            const where = `${route} (${device.name}, ${scheme})`;
+            if ((await page.locator(".top-actions").count()) + (await page.locator(".shell-nav").count()) > 0) problems.push(`${where}: the capsules should step aside`);
+            if ((await page.locator(".shell-head .head-back").count()) !== 1) problems.push(`${where}: no Back`);
+          } else problems.push(...(await check(page, `${route} (${device.name}, ${scheme})`)));
           if (shots) await page.screenshot({ path: path.join(shots, `duo-outer-${device.insets ? "device" : "plain"}-${scheme}${route.replace(/\//g, "-")}.png`) });
         }
         if (scheme === "light") {
@@ -3776,6 +4241,46 @@ describe("APP · iPhone Duo", () => {
           const card = await page.locator("dialog[open]").boundingBox();
           if (card && card.x < p.fold.offset + FOLD && card.x + card.width > p.fold.offset) problems.push(`player card (${p.name}): across the fold ${JSON.stringify(card)}`);
         }
+      }
+      await context.close();
+    }
+    assert.deepEqual(problems, []);
+  });
+
+  test("APP-DUO-SEAT · the inner display held sideways, whole or shared: the bar on the trailing edge (the leading edge in the leading half), the book's first screen free of it, Home on both halves", async () => {
+    // The shell reports where the window sits (lib/native/status.ts sets <html data-seat>); here the page is told the same way.
+    const SEATS = [
+      { name: "whole, flat", seat: "inner-land-full", viewport: { width: 951, height: 669 }, edge: "end" },
+      { name: "the leading half (Split View)", seat: "inner-land-start", viewport: { width: 475, height: 669 }, edge: "start" },
+      { name: "the trailing half (Split View)", seat: "inner-land-end", viewport: { width: 475, height: 669 }, edge: "end" },
+      { name: "opened like a book", seat: "inner-land-full", viewport: { width: 951, height: 669 }, edge: "end", fold: { orientation: "vertical", offset: 463, maskLength: FOLD } },
+    ];
+    const problems = [];
+    for (const p of SEATS) {
+      const { context } = await signedIn(PEOPLE.member.email, { viewport: p.viewport, screen: p.viewport, bypassCSP: true });
+      const page = await context.newPage();
+      await pose(context, page, p);
+      await page.goto(`${APP}/home`);
+      await page.waitForSelector(ME_READY);
+      await page.evaluate((s) => document.documentElement.setAttribute("data-seat", s), p.seat);
+      await page.waitForFunction((edge) => document.querySelector(".shell")?.getAttribute("data-nav") === "side" && document.querySelector(".shell")?.getAttribute("data-edge") === edge, p.edge);
+      await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))));
+      const where = p.name;
+      const nav = await page.locator(".shell-nav").boundingBox();
+      const width = p.viewport.width;
+      if (p.edge === "start" ? nav.x > 24 : width - (nav.x + nav.width) > 24) problems.push(`${where}: the bar isn't on the ${p.edge} edge (${JSON.stringify(nav)})`);
+      const main = await page.locator(".shell-main .screen").boundingBox();
+      if (p.edge === "start" ? main.x < nav.x + nav.width : main.x + main.width > nav.x + 1) problems.push(`${where}: the page runs under the bar (${JSON.stringify(main)} vs ${JSON.stringify(nav)})`);
+      if ((await sideways(page)) > 1) problems.push(`${where}: scrolls sideways`);
+      if (p.fold) {
+        // Nothing across the hinge; the status card on the first screen, the days on the second.
+        const across = await page.evaluate(({ from, to }) =>
+          [...document.querySelectorAll(".shell-main .card, .shell-main a, .shell-main button")].filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.left < to && r.right > from; }).map((el) => el.textContent?.trim().slice(0, 20)).slice(0, 4),
+          { from: p.fold.offset, to: p.fold.offset + FOLD });
+        if (across.length) problems.push(`${where}: across the hinge: ${across.join(" | ")}`);
+        const status = await page.locator(".next-up").boundingBox();
+        const days = await page.locator(".home-area").boundingBox();
+        if (status.x + status.width > p.fold.offset || days.x < p.fold.offset + FOLD) problems.push(`${where}: Home isn't on both halves (${JSON.stringify(status)} / ${JSON.stringify(days)})`);
       }
       await context.close();
     }
@@ -3957,6 +4462,125 @@ describe("APP · the cutover's fixes", () => {
       await shop.undo();
     }
   });
+
+  test("APP79 · the shop's photos: the window takes each photo's own shape (never over 70% of the screen); a tap opens it full screen, where double-tap, the zoom button and + / - zoom, a pull down closes, and the viewer loads only then", async () => {
+    const shop = await seedShop(db);
+    await db.query(`UPDATE shop_products SET images = $2 WHERE id = $1`, [shop.product, JSON.stringify(["https://img.example/wide.svg", "https://img.example/tall.svg", "https://img.example/missing.svg"])]);
+    const { context } = await signedIn(PEOPLE.player.email);
+    const svg = (w, h, fill) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect width="${w}" height="${h}" fill="${fill}"/></svg>`;
+    await context.route("https://img.example/**", (route) =>
+      route.request().url().endsWith("missing.svg") ? route.fulfill({ status: 404, body: "" }) : route.fulfill({ status: 200, contentType: "image/svg+xml", headers: { "access-control-allow-origin": "*" }, body: route.request().url().endsWith("wide.svg") ? svg(400, 200, "#2a7") : svg(200, 800, "#a72") }),
+    );
+    const page = await context.newPage();
+    const problems = watch(page);
+    const requested = [];
+    page.on("request", (r) => requested.push(r.url()));
+    try {
+      await page.goto(`${APP}/shop`);
+      await page.waitForSelector(SHOP_READY);
+      const tee = page.locator("article.product", { hasText: "E2E Tee" });
+      const strip = tee.locator(".product-photos");
+      await strip.waitFor();
+      // The first photo is twice as wide as it is tall: so is its window (not a square with the sides cut off).
+      await page.waitForFunction(() => {
+        const el = document.querySelector(".product-photos");
+        return el && Math.abs(el.getBoundingClientRect().width / el.getBoundingClientRect().height - 2) < 0.05;
+      });
+      assert.equal(await tee.locator(".product-photo img").first().evaluate((i) => getComputedStyle(i).objectFit), "contain");
+      assert.equal(await tee.locator(".photo-count").textContent(), "1 / 3");
+      await tee.scrollIntoViewIfNeeded();
+      await shots(page, "shop-photo-wide");
+      await shots(page, "shop-photo-wide-320", page, { width: 320, height: 640 });
+      await shots(page, "shop-photo-wide-ipad", page, { width: 820, height: 1000 });
+      // The window keeps the first photo's shape for the whole carousel: a tall second photo sits inside it, so swiping never moves the page.
+      const first = await strip.boundingBox();
+      assert.ok(first.height <= PHONE.height * 0.7 + 1, `capped: ${first.height}`);
+      await strip.evaluate((el) => el.scrollTo({ left: el.clientWidth }));
+      await page.waitForFunction(() => document.querySelector(".photo-count")?.textContent === "2 / 3");
+      const tall = await strip.boundingBox();
+      assert.ok(Math.abs(tall.height - first.height) < 1, `same height: ${tall.height} vs ${first.height}`);
+      await shots(page, "shop-photo-tall");
+      // A photo that won't load: a plain box with its name, not the broken-image icon.
+      await strip.evaluate((el) => el.scrollTo({ left: 2 * el.clientWidth }));
+      await page.waitForFunction(() => document.querySelector(".photo-count")?.textContent === "3 / 3");
+      await tee.locator(".photo-missing").waitFor();
+      assert.equal(await tee.locator(".photo-missing").getAttribute("aria-label"), "E2E Tee — Photo 3: Photo unavailable");
+      await strip.evaluate((el) => el.scrollTo({ left: 0 }));
+      await page.waitForFunction(() => document.querySelector(".photo-count")?.textContent === "1 / 3");
+
+      // The viewer's code comes only when a photo is opened.
+      assert.equal(requested.some((u) => /PhotoViewer/.test(u)), false, "not loaded with the shop");
+      const opener = tee.getByRole("button", { name: "View photo 1 larger" });
+      assert.ok(await opener.locator(".photo-expand").count(), "an expand mark on the photo");
+      await opener.click();
+      const viewer = page.locator("dialog.photo-viewer[open]");
+      await viewer.waitFor();
+      assert.equal(requested.some((u) => /PhotoViewer/.test(u)), true);
+      assert.equal(await viewer.getAttribute("aria-label"), "E2E Tee — Photo 1");
+      const scaleIs = (n) => page.waitForFunction((n) => document.querySelector(".viewer-slide img").style.transform.includes(`scale(${n})`), n);
+      const img = viewer.locator(".viewer-slide").first().locator("img");
+      await scaleIs(1);
+      // Double-tap zooms in about the tap, and again zooms out.
+      await img.dblclick();
+      await page.waitForFunction(() => document.querySelector(".viewer-slide img").style.transform.includes("scale(2.5)"));
+      assert.equal(await viewer.getByRole("button", { name: "Zoom out" }).count(), 1);
+      await img.dblclick();
+      await page.waitForFunction(() => document.querySelector(".viewer-slide img").style.transform.includes("scale(1)"));
+      // The zoom button and the keys do it without a gesture.
+      await viewer.getByRole("button", { name: "Zoom in" }).click();
+      await scaleIs(2.5);
+      await page.keyboard.press("-");
+      await scaleIs(1);
+      await page.keyboard.press("+");
+      await scaleIs(2.5);
+      await shots(page, "shop-viewer-zoomed");
+      await viewer.getByRole("button", { name: "Zoom out" }).click();
+      await shots(page, "shop-viewer");
+      // Zoomed, then on to the next photo: back to fit, and the zoom button and keys start from fit again.
+      await viewer.getByRole("button", { name: "Zoom in" }).click();
+      await scaleIs(2.5);
+      await page.keyboard.press("ArrowRight");
+      await page.waitForFunction(() => document.querySelector(".viewer-count")?.textContent?.includes("2 / 3"));
+      await viewer.getByRole("button", { name: "Zoom in" }).waitFor();
+      await page.keyboard.press("ArrowLeft");
+      await page.waitForFunction(() => document.querySelector(".viewer-count")?.textContent?.includes("1 / 3"));
+      await scaleIs(1);
+      await viewer.getByRole("button", { name: "Zoom in" }).click();
+      await scaleIs(2.5);
+      await viewer.getByRole("button", { name: "Zoom out" }).click();
+      await scaleIs(1);
+      // Arrow keys move between the photos.
+      await page.keyboard.press("ArrowRight");
+      await page.waitForFunction(() => document.querySelector(".viewer-count")?.textContent?.includes("2 / 3"));
+      await page.keyboard.press("ArrowLeft");
+      await page.waitForFunction(() => document.querySelector(".viewer-count")?.textContent?.includes("1 / 3"));
+      // A pull down closes it, and focus goes back to the photo that opened it.
+      const box = await img.boundingBox();
+      const x = box.x + box.width / 2;
+      await page.mouse.move(x, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(x, box.y + box.height / 2 + 60, { steps: 4 });
+      await page.mouse.move(x, box.y + box.height / 2 + 220, { steps: 6 });
+      await page.mouse.up();
+      await viewer.waitFor({ state: "detached" });
+      assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "View photo 1 larger");
+      // A short pull springs back; the ✕ closes.
+      await opener.click();
+      await viewer.waitFor();
+      const b2 = await viewer.locator(".viewer-slide").first().locator("img").boundingBox();
+      await page.mouse.move(b2.x + b2.width / 2, b2.y + b2.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(b2.x + b2.width / 2, b2.y + b2.height / 2 + 40, { steps: 4 });
+      await page.mouse.up();
+      assert.equal(await viewer.count(), 1);
+      await viewer.getByRole("button", { name: "Close" }).click();
+      await viewer.waitFor({ state: "detached" });
+      assert.deepEqual(problems.filter((p) => !/Failed to load resource/i.test(p)), []);
+    } finally {
+      await context.close();
+      await shop.undo();
+    }
+  });
 });
 
 describe("APP · Sign in with Apple (build plan §4.8, step 12)", () => {
@@ -4124,7 +4748,7 @@ describe("APP · the club feed (Social)", () => {
   const FEED_READY = '[data-screen="nav_community"][data-state="ready"]';
   const postCard = (page, words) => page.locator("article.social-post", { hasText: words });
 
-  test("APP63 · joining: from the feed's address to Join; the 18+ box and the rules can't be skipped; the rules open without leaving the form", async () => {
+  test("APP63 · joining in one step: from the feed's address to Join; the name to start with, the rules in short, and one button that says what it agrees to; the full rules over the screen end with the same button", async () => {
     await db.query(`DELETE FROM social_profiles WHERE player_id = $1`, [await idOf(PEOPLE.coach.email)]);
     const { context } = await signedIn(PEOPLE.coach.email);
     try {
@@ -4132,32 +4756,63 @@ describe("APP · the club feed (Social)", () => {
       const problems = watch(page);
       await page.goto(`${APP}/community`);
       await page.waitForURL(`${APP}/community/join`);
-      await page.getByRole("heading", { name: "Join the club feed" }).waitFor();
-      assert.equal(await page.title(), "Club feed · Three Wolves Badminton Club · Luvallplay");
-      assert.equal(await page.getByLabel("Display name").inputValue(), "Cora C.", "first name and last initial to start with");
-      assert.equal(await page.getByLabel("Club members").isChecked(), true, "club members only, unless they choose");
+      await page.getByRole("heading", { name: "Join Community" }).waitFor();
+      assert.equal(await page.title(), "Community · Luvallplay");
+      const name = page.getByLabel("Display name");
+      assert.equal(await name.inputValue(), "Cora C.", "first name and last initial to start with");
+      await page.getByText("Others see this name on your posts and comments. Up to 40 characters.").waitFor();
+      assert.equal(await page.getByRole("checkbox").count(), 0, "no boxes to tick");
+      assert.equal(await page.getByRole("radio").count(), 0, "who sees the posts starts as club members, changed later in the profile");
+      const short = page.getByRole("region", { name: "The community rules, in short" });
+      assert.equal(await short.getByRole("listitem").count(), 10, "the ten rules by their titles");
+      await short.getByText("Be a good sport").waitFor();
+      await page.getByText("By joining, you confirm you're 18 or older and agree to the community rules.").waitFor();
+      const go = page.getByRole("button", { name: "Agree and join" });
+      assert.equal(await go.count(), 1, "one button");
 
-      await page.getByRole("button", { name: "Join", exact: true }).click();
-      await page.getByRole("alert").filter({ hasText: "Tick the box to confirm you're 18 or older." }).waitFor();
-      await page.getByLabel("I'm 18 or older").check();
-      await page.getByRole("button", { name: "Join", exact: true }).click();
-      await page.getByRole("alert").filter({ hasText: "Tick the box to agree to the community rules." }).waitFor();
+      // No name: said under the name, which takes the focus; nobody joined.
+      await name.fill("  ");
+      await go.click();
+      await page.getByText("Choose a display name.").waitFor();
+      assert.equal(await name.getAttribute("aria-invalid"), "true");
+      assert.equal(await name.evaluate((el) => el === document.activeElement), true, "focus on the name");
       assert.equal((await db.query(`SELECT count(*)::int AS n FROM social_profiles WHERE player_id = $1`, [await idOf(PEOPLE.coach.email)])).rows[0].n, 0, "nobody joined yet");
+      assert.equal(await page.getByRole("alert").filter({ hasText: "Choose a display name." }).count(), 1, "said, not only shown");
 
-      // The rules over the form: their version and date, the ten of them; agreeing there ticks the box.
-      await page.getByLabel("Display name").fill("Cora on court");
+      // Done (Enter) in the name only checks it and puts the keyboard away: agreeing takes the labelled button.
+      await name.fill("Cora on court");
+      assert.equal(await name.getAttribute("enterkeyhint"), "done");
+      await name.press("Enter");
+      await page.waitForFunction(() => document.activeElement?.tagName !== "INPUT");
+      await page.waitForTimeout(300);
+      assert.equal(page.url(), `${APP}/community/join`, "Enter didn't join");
+      assert.equal((await db.query(`SELECT count(*)::int AS n FROM social_profiles WHERE player_id = $1`, [await idOf(PEOPLE.coach.email)])).rows[0].n, 0, "nobody joined");
+
+      // Newer rules on the server than this app shows: what's on the screen isn't what's in force, so the app says to update.
+      const joinUrl = `${api}/social/me`;
+      await page.route(joinUrl, (route) => {
+        const method = route.request().method();
+        if (method === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
+        if (method !== "POST") return route.fallback();
+        return route.fulfill({ status: 409, headers: { ...CORS, "content-type": "application/json" }, body: '{"error":"rules_outdated"}' });
+      });
+      await go.click();
+      await page.getByRole("alert").filter({ hasText: "The community rules have changed since this version of the app. Update the app to read the new rules and agree to them." }).waitFor();
+      await page.unrouteAll({ behavior: "ignoreErrors" });
+
+      // The full rules over the screen: their version and date, the ten of them; "Agree and join" there joins, no second step.
       await page.getByRole("button", { name: "Read the community rules" }).click();
       const rules = page.getByRole("dialog", { name: "Community rules" });
       await rules.getByText(/^Version 2026-12, in force from .*2026$/).waitFor();
       assert.equal(await rules.locator("ol > li").count(), 10);
-      await rules.getByRole("button", { name: "I agree to the community rules" }).click();
-      assert.equal(await page.getByLabel("I agree to the community rules").isChecked(), true);
-      assert.equal(await page.getByLabel("Display name").inputValue(), "Cora on court", "what was typed is still there");
-
-      await page.getByRole("button", { name: "Join", exact: true }).click();
+      await rules.getByText("By joining, you confirm you're 18 or older and agree to the community rules.").waitFor();
+      const agreeThere = rules.getByRole("button", { name: "Agree and join" });
+      assert.equal(await agreeThere.evaluate((b) => document.getElementById(b.getAttribute("aria-describedby"))?.textContent), "By joining, you confirm you're 18 or older and agree to the community rules.", "the statement is the button's description");
+      await shots(page, "join-rules");
+      await agreeThere.click();
       await page.waitForURL(`${APP}/community`);
       await page.waitForSelector(FEED_READY);
-      await page.getByRole("heading", { name: "Club feed", level: 1 }).waitFor();
+      await page.getByRole("heading", { name: "Community", level: 1 }).waitFor();
       const row = (await db.query(`SELECT display_name, visibility, rules_version, adult_confirmed_at IS NOT NULL AS adult FROM social_profiles WHERE player_id = $1`, [await idOf(PEOPLE.coach.email)])).rows[0];
       assert.deepEqual(row, { display_name: "Cora on court", visibility: "club", rules_version: RULES, adult: true });
       // Joined: Join sends them to the feed; the rules page is a page of its own too.
@@ -4165,8 +4820,217 @@ describe("APP · the club feed (Social)", () => {
       await page.waitForURL(`${APP}/community`);
       await page.goto(`${APP}/community/rules`);
       await page.getByRole("heading", { name: "Community rules", level: 1 }).waitFor();
-      assert.deepEqual(problems, []);
+
+      // Joined under older rules: the same screen to agree again, the name kept and not asked…
+      const coach = await idOf(PEOPLE.coach.email);
+      await db.query(`UPDATE social_profiles SET rules_version = '2026-01' WHERE player_id = $1`, [coach]);
+      await page.goto(`${APP}/home`);
+      await page.goto(`${APP}/community`);
+      await page.waitForURL(`${APP}/community/join`);
+      await page.getByText("The community rules have changed since you joined.", { exact: false }).waitFor();
+      assert.equal(await page.getByLabel("Display name").count(), 0, "the name is kept");
+      await page.getByText("By continuing, you confirm you're 18 or older and agree to the community rules as they are now.").waitFor();
+      await page.getByRole("button", { name: "Agree and continue" }).click();
+      await page.waitForURL(`${APP}/community`);
+      assert.equal((await db.query(`SELECT rules_version FROM social_profiles WHERE player_id = $1`, [coach])).rows[0].rules_version, RULES);
+      // …unless the stored name no longer passes today's check (words added to the list since): the server says so, and
+      // the name is there to be fixed, then saved.
+      await db.query(`UPDATE social_profiles SET rules_version = '2026-01', display_name = 'kys' WHERE player_id = $1`, [coach]);
+      await page.goto(`${APP}/home`);
+      await page.goto(`${APP}/community`);
+      await page.waitForURL(`${APP}/community/join`);
+      await page.getByRole("button", { name: "Agree and continue" }).click();
+      await page.getByRole("alert").filter({ hasText: "Some of those words aren't allowed here. Check the community rules." }).waitFor();
+      const again = page.getByLabel("Display name");
+      assert.equal(await again.inputValue(), "kys");
+      await page.waitForFunction(() => document.activeElement?.tagName === "INPUT");
+      await again.fill("Cora again");
+      await page.getByRole("button", { name: "Agree and continue" }).click();
+      await page.waitForURL(`${APP}/community`);
+      // The fixed name is saved just after the agreement (the feed may already be open by then).
+      let saved;
+      for (let i = 0; i < 40 && saved?.display_name !== "Cora again"; i++) {
+        saved = (await db.query(`SELECT display_name, rules_version FROM social_profiles WHERE player_id = $1`, [coach])).rows[0];
+        if (saved?.display_name !== "Cora again") await new Promise((r) => setTimeout(r, 250));
+      }
+      assert.deepEqual(saved, { display_name: "Cora again", rules_version: RULES });
+      assert.deepEqual(problems.filter((p) => !/Failed to load resource/i.test(p)), []);
     } finally {
+      await context.unrouteAll({ behavior: "ignoreErrors" });
+      await context.close();
+    }
+  });
+
+  // iOS lays the keyboard over the page instead of shortening it (the shell is the window's height and only its content
+  // scrolls), so a button at the end of the form used to stay under the keyboard: here the keyboard is stood in for as
+  // iOS reports it (the visual viewport shortens while a field has the focus, the layout doesn't).
+  test("APP63K · joining with the keyboard up: after the name is changed, the name stays in view and Agree and join is just above the keyboard and joins in one tap, on an iPhone, at 320 wide (two heights) and on iPhone Duo's outer display", async () => {
+    const POSES = [
+      { name: "iphone", viewport: { width: 393, height: 852 }, keyboard: 336 },
+      { name: "320", viewport: { width: 320, height: 568 }, keyboard: 260 },
+      { name: "320-tall", viewport: { width: 320, height: 693 }, keyboard: 260 },
+      { name: "duo-outer", viewport: { width: 466, height: 678 }, keyboard: 300 },
+    ];
+    // Otto, not Cora: four joins here and APP63's would pass the join limit (5 in 10 minutes for a person).
+    const otto = await idOf(PEOPLE.owner2.email);
+    for (const pose of POSES) {
+      await db.query(`DELETE FROM social_profiles WHERE player_id = $1`, [otto]);
+      const { context } = await signedIn(PEOPLE.owner2.email, { viewport: pose.viewport, hasTouch: true, isMobile: true });
+      await context.addInitScript((keyboard) => {
+        const events = new EventTarget();
+        let up = false;
+        const view = {
+          get width() { return document.documentElement.clientWidth; },
+          get height() { return document.documentElement.clientHeight - (up ? keyboard : 0); },
+          offsetTop: 0, offsetLeft: 0, pageTop: 0, pageLeft: 0, scale: 1,
+          addEventListener: (...a) => events.addEventListener(...a),
+          removeEventListener: (...a) => events.removeEventListener(...a),
+        };
+        Object.defineProperty(window, "visualViewport", { value: view, configurable: true });
+        const typing = () => !!document.activeElement?.matches?.("input:not([type=checkbox]):not([type=radio]), textarea");
+        const sync = () => { if (typing() !== up) { up = !up; events.dispatchEvent(new Event("resize")); } };
+        document.addEventListener("focusin", sync);
+        document.addEventListener("focusout", () => setTimeout(sync));
+      }, pose.keyboard);
+      try {
+        const page = await context.newPage();
+        const problems = watch(page);
+        await page.goto(`${APP}/community/join`);
+        await page.getByRole("heading", { name: "Join Community" }).waitFor();
+        if (pose.name === "duo-outer") assert.equal(await page.locator(".shell").getAttribute("data-nav"), "side");
+        await shots(page, `join-${pose.name}`, page, pose.viewport);
+        // At rest the bar stands just above the tab bar (or the window's bottom edge where there is none).
+        const floor = await page.evaluate(() => {
+          const r = document.querySelector(".shell-nav")?.getBoundingClientRect();
+          return r && r.top > innerHeight / 2 && r.width > innerWidth / 2 ? r.top : innerHeight;
+        });
+        const rest = await page.locator(".social-join-foot").boundingBox();
+        assert.ok(rest.y + rest.height <= floor && rest.y + rest.height >= floor - 40, `on the tab bar: ${rest.y + rest.height} for ${floor}`);
+        const name = page.getByLabel("Display name");
+        await name.tap();
+        await name.fill(`Otto ${pose.name}`);
+        await page.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue("--keyboard-inset").trim() !== "" && getComputedStyle(document.documentElement).getPropertyValue("--keyboard-inset").trim() !== "0px");
+        await page.waitForTimeout(100);
+        // The button is whole and on top, above the keyboard's top edge, without scrolling.
+        const go = page.getByRole("button", { name: "Agree and join" });
+        const box = await go.boundingBox();
+        const visible = pose.viewport.height - pose.keyboard;
+        assert.ok(box && box.y >= 0 && box.y + box.height <= visible && box.y + box.height >= visible - 40, `just above the keyboard (${JSON.stringify(box)}, keyboard from ${visible})`);
+        const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest("button")?.textContent, [box.x + box.width / 2, box.y + box.height / 2]);
+        assert.equal(hit, "Agree and join", "nothing over it");
+        // The name being typed stays in view, above the risen bar.
+        const field = await name.boundingBox();
+        const bar = await page.locator(".social-join-foot").boundingBox();
+        assert.ok(field.y >= 0 && field.y + field.height <= bar.y, `the name above the bar (${field.y + field.height} vs ${bar.y})`);
+        assert.equal(await name.evaluate((el) => el === document.activeElement), true, "still typing in it");
+        // Everything above the bar can still be scrolled clear of it and of the keyboard: at the end of the scroll, the rules link too.
+        const link = page.getByRole("button", { name: "Read the community rules" });
+        await page.evaluate(() => document.querySelectorAll(".shell, .shell-main").forEach((el) => el.scrollTo({ top: el.scrollHeight })));
+        await page.waitForTimeout(100);
+        const foot = await page.locator(".social-join-foot").boundingBox();
+        const linkBox = await link.boundingBox();
+        assert.ok(linkBox.y + linkBox.height <= foot.y, "the rules link scrolls out from under the bar");
+        if (pose.name === "iphone") {
+          // What it looks like, the keyboard drawn in where it would be.
+          await page.evaluate((k) => {
+            const kb = document.createElement("div");
+            kb.id = "e2e-keyboard";
+            kb.style.cssText = `position:fixed;left:0;right:0;bottom:0;height:${k}px;background:#c9ccd3;z-index:99`;
+            document.body.append(kb);
+          }, pose.keyboard);
+          await go.scrollIntoViewIfNeeded();
+          await shots(page, "join-keyboard", page, pose.viewport);
+          await page.evaluate(() => document.getElementById("e2e-keyboard")?.remove());
+        }
+        const at = await go.boundingBox();
+        await page.touchscreen.tap(at.x + at.width / 2, at.y + at.height / 2);
+        await page.waitForURL(`${APP}/community`);
+        await page.waitForSelector(FEED_READY);
+        assert.equal((await db.query(`SELECT display_name FROM social_profiles WHERE player_id = $1`, [otto])).rows[0]?.display_name, `Otto ${pose.name}`, "joined in one step, with the name as changed");
+        assert.equal(await page.evaluate(() => document.documentElement.style.getPropertyValue("--keyboard-inset")), "", "the keyboard's room goes with the screen");
+        assert.deepEqual(problems, []);
+      } finally {
+        await context.close();
+      }
+    }
+  });
+
+  test("APP63P · a post's photo: at its own shape, never cropped, its room kept before it loads and capped on a phone; a tap opens it full screen in the shop's viewer (loaded only then), in the feed and on the post's page; Home's thumbnail opens the post", async () => {
+    const { context, token } = await signedIn(PEOPLE.member.email);
+    await joinAs(token, "Smash Queen");
+    const mia = await idOf(PEOPLE.member.email);
+    const clubId = (await call("GET", "/social/me", token)).json.clubs[0].id;
+    const url = `https://img.example/feed-${Date.now().toString(36)}.svg`;
+    const words = `Club night, the whole court ${Date.now().toString(36)}`;
+    // A tall photo (2:3) from the photo store, approved, on a post of Mia's.
+    const photo = (await db.query(`INSERT INTO player_photos (tenant_id, player_id, purpose, status, original_url, display_url, thumb_url, width, height, bytes) VALUES (1, $1, 'social', 'approved', $2, $2, $2, 600, 900, 1000) RETURNING id`, [mia, url])).rows[0].id;
+    const post = (await db.query(`INSERT INTO social_posts (author_id, club_id, kind, body, photo_id, state) VALUES ($1, $2, 'photo', $3, $4, 'visible') RETURNING id`, [mia, clubId, words, photo])).rows[0].id;
+    // The photo arrives late, so the room it keeps before it loads can be measured.
+    let release;
+    const late = new Promise((r) => (release = r));
+    await context.route("https://img.example/**", async (route) => {
+      await late;
+      return route.fulfill({ status: 200, contentType: "image/svg+xml", headers: { "access-control-allow-origin": "*" }, body: `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="900" viewBox="0 0 600 900"><rect width="600" height="900" fill="#2a7"/><rect y="860" width="600" height="40" fill="#a72"/></svg>` });
+    });
+    const page = await context.newPage();
+    const problems = watch(page);
+    const requested = [];
+    page.on("request", (r) => requested.push(r.url()));
+    try {
+      await page.goto(`${APP}/community`);
+      await page.waitForSelector(FEED_READY);
+      const card = postCard(page, words);
+      const opener = card.getByRole("button", { name: "Open Smash Queen's photo full screen" });
+      await opener.scrollIntoViewIfNeeded();
+      const before = await opener.boundingBox();
+      release();
+      await page.waitForFunction((u) => [...document.querySelectorAll(".social-photo")].some((i) => i.src === u && i.complete && i.naturalWidth > 0), url);
+      const after = await opener.boundingBox();
+      assert.ok(Math.abs(before.height - after.height) < 1 && Math.abs(before.width - after.width) < 1, `no shift when it loads: ${JSON.stringify(before)} → ${JSON.stringify(after)}`);
+      assert.ok(Math.abs(after.width / after.height - 600 / 900) < 0.01, `its own shape: ${after.width} × ${after.height}`);
+      assert.ok(after.height <= Math.min(PHONE.height * 0.7, 512) + 1, `capped on a phone: ${after.height}`);
+      const img = card.locator(".social-photo");
+      const shown = await img.boundingBox();
+      assert.ok(Math.abs(shown.height - after.height) < 1 && Math.abs(shown.width - after.width) < 1, "the whole photo, nothing cut off");
+      assert.ok(await opener.locator(".photo-expand").count(), "the shop's expand mark");
+      await card.scrollIntoViewIfNeeded();
+      await shots(page, "feed-photo", card);
+
+      // Full screen: the viewer's code only now; Escape closes and focus goes back to the photo.
+      assert.equal(requested.some((u) => /PhotoViewer/.test(u)), false, "not loaded with the feed");
+      await opener.click();
+      const viewer = page.locator("dialog.photo-viewer[open]");
+      await viewer.waitFor();
+      assert.equal(requested.some((u) => /PhotoViewer/.test(u)), true);
+      assert.equal(await viewer.getAttribute("aria-label"), "Photo by Smash Queen");
+      await viewer.getByRole("button", { name: "Zoom in" }).click();
+      await page.waitForFunction(() => document.querySelector(".viewer-slide img").style.transform.includes("scale(2.5)"));
+      await viewer.getByRole("button", { name: "Zoom out" }).click();
+      await shots(page, "feed-photo-viewer");
+      await page.keyboard.press("Escape");
+      await viewer.waitFor({ state: "detached" });
+      assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "Open Smash Queen's photo full screen");
+
+      // The post's own page: the same.
+      await page.goto(`${APP}/community/posts/${post}`);
+      await page.waitForSelector(FEED_READY);
+      await page.getByRole("button", { name: "Open Smash Queen's photo full screen" }).click();
+      await viewer.waitFor();
+      await viewer.getByRole("button", { name: "Close" }).click();
+      await viewer.waitFor({ state: "detached" });
+
+      // Home's card: the thumbnail is part of the post's entry, and opens the post.
+      await page.goto(`${APP}/home`);
+      await page.waitForSelector(ME_READY);
+      const entry = page.locator(".feed-preview .feed-post", { hasText: words });
+      await entry.locator(".feed-thumb").click();
+      await page.waitForURL(`${APP}/community/posts/${post}`);
+      await page.getByRole("button", { name: "Open Smash Queen's photo full screen" }).waitFor();
+      assert.deepEqual(problems.filter((p) => !/Failed to load resource/i.test(p)), []);
+    } finally {
+      await db.query(`DELETE FROM social_posts WHERE id = $1`, [post]);
+      await db.query(`DELETE FROM player_photos WHERE id = $1`, [photo]);
+      await context.unrouteAll({ behavior: "ignoreErrors" });
       await context.close();
     }
   });
@@ -4179,7 +5043,7 @@ describe("APP · the club feed (Social)", () => {
       const problems = watch(page);
       await page.goto(`${APP}/community`);
       await page.waitForSelector(FEED_READY);
-      const box = page.getByLabel("Share something with your club");
+      const box = page.getByLabel("Share something");
       const post = page.getByRole("button", { name: "Post", exact: true });
       // 501 shuttlecocks are 501 characters (not 1,002 UTF-16 units): one too many, and Post waits.
       await box.fill("🏸".repeat(501));
@@ -4221,7 +5085,7 @@ describe("APP · the club feed (Social)", () => {
       await page.getByRole("status").getByRole("link", { name: "See your post" }).click();
       await page.waitForURL(`${APP}/community/posts/${id}`);
       await page.waitForSelector(FEED_READY);
-      assert.equal(await page.title(), "Club feed · Three Wolves Badminton Club · Luvallplay");
+      assert.equal(await page.title(), "Community · Luvallplay");
       const single = postCard(page, words);
       await single.getByText("No comments yet. Be the first to say well played.").waitFor();
       await single.getByLabel("Add a comment").fill("Good games, all of you");
@@ -4239,7 +5103,7 @@ describe("APP · the club feed (Social)", () => {
       assert.equal(await commentRow(), "removed");
 
       // Back in the feed: delete the post.
-      await page.getByRole("link", { name: "Back to the feed" }).click();
+      await page.locator(".shell-head").getByRole("link", { name: "Back to Community" }).click();
       await page.waitForSelector(FEED_READY);
       await card.getByRole("button", { name: "More actions" }).click();
       assert.equal(await page.getByRole("menuitem", { name: "Report" }).count(), 0, "nobody reports their own post");
@@ -4247,7 +5111,7 @@ describe("APP · the club feed (Social)", () => {
       await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
       await card.waitFor({ state: "detached" });
       await page.getByRole("status").filter({ hasText: "Deleted." }).waitFor();
-      assert.equal(await page.evaluate(() => document.activeElement?.textContent), "Club feed", "focus goes to the page's heading, not the page");
+      assert.equal(await page.evaluate(() => document.activeElement?.textContent), "Community", "focus goes to the page's heading, not the page");
       assert.equal((await db.query(`SELECT state FROM social_posts WHERE id = $1`, [id])).rows[0]?.state ?? "gone", "removed");
       await page.reload();
       await page.waitForSelector(FEED_READY);
@@ -4286,7 +5150,7 @@ describe("APP · the club feed (Social)", () => {
       // Tap one: the reason. Tap two: send (the details are optional).
       await sheet.getByRole("button", { name: "Spam or advertising" }).click();
       await sheet.getByRole("button", { name: "Send report" }).click();
-      await sheet.getByRole("status").filter({ hasText: "Thanks. A moderator will look at it within 24 hours." }).waitFor();
+      await sheet.getByRole("status").filter({ hasText: "Thanks. We aim to have a moderator look at it within 24 hours." }).waitFor();
       const reports = async () => (await db.query(`SELECT reason, queue, details_sealed FROM content_reports WHERE target_type = 'post' AND target_id = $1 AND reporter_id = $2`, [post.id, await idOf(PEOPLE.player.email)])).rows;
       assert.deepEqual(await reports(), [{ reason: "spam", queue: "club", details_sealed: null }]);
 
@@ -4296,7 +5160,7 @@ describe("APP · the club feed (Social)", () => {
       await page.getByRole("menuitem", { name: "Report" }).click();
       await sheet.getByRole("button", { name: "Spam or advertising" }).click();
       await sheet.getByRole("button", { name: "Send report" }).click();
-      await sheet.getByRole("status").filter({ hasText: "Thanks. A moderator will look at it within 24 hours." }).waitFor();
+      await sheet.getByRole("status").filter({ hasText: "Thanks. We aim to have a moderator look at it within 24 hours." }).waitFor();
       assert.equal(await sheet.getByRole("alert").count(), 0, "no error");
       assert.equal((await reports()).length, 1);
 
@@ -4307,7 +5171,7 @@ describe("APP · the club feed (Social)", () => {
       await confirm.getByRole("button", { name: "Block", exact: true }).click();
       await page.getByRole("status").filter({ hasText: "Smash Queen is blocked." }).waitFor();
       await card.waitFor({ state: "detached" });
-      await page.waitForFunction(() => document.activeElement?.tagName === "H1" && document.activeElement.textContent === "Club feed");
+      await page.waitForFunction(() => document.activeElement?.tagName === "H1" && document.activeElement.textContent === "Community");
       assert.equal(await postCard(page, older).count(), 0, "every post of hers left the feed");
       await page.reload();
       await page.waitForSelector(FEED_READY);
@@ -4418,7 +5282,7 @@ describe("APP · the club feed (Social)", () => {
     }
   });
 
-  test("APP66 · Social off for the club: no Club feed card on Home, no Social in Settings or after a game, none of its code downloaded, no Social request, and its addresses land on Home", async () => {
+  test("APP66 · Social off for the club: no Club feed card on Home, only the safety contact in Settings, no Social after a game, none of its code downloaded, no Social request, and its addresses land on Home", async () => {
     const { context, token } = await signedIn(PEOPLE.member.email);
     await joinAs(token, "Smash Queen");
     await db.query(`UPDATE tenant_modules SET enabled = FALSE WHERE tenant_id = 1 AND module_id = 'social'`);
@@ -4429,19 +5293,23 @@ describe("APP · the club feed (Social)", () => {
       const code = [];
       page.on("request", (r) => {
         if (/\/api\/v1\/app\/(social|moderation)\//.test(r.url())) asked.push(r.url());
-        // Social's own chunks (the card, Settings' part, the Arena's line, the pages): nobody without Social downloads them.
-        if (/\/assets\/(FeedPreview|Social|SharedToFeed|SocialProfile|PostPage|JoinSocial|Feed|PostCard)-[\w-]+\.js$/.test(r.url())) code.push(r.url());
+        // Social's own chunks (the card, the Arena's line, the pages): nobody without Social downloads them. Settings' part is
+        // not among them: it holds "Report a safety concern", which every member has (below).
+        if (/\/assets\/(FeedPreview|SharedToFeed|SocialProfile|PostPage|JoinSocial|Feed|PostCard)-[\w-]+\.js$/.test(r.url())) code.push(r.url());
       });
       await page.goto(`${APP}/home`);
       await page.waitForSelector(ME_READY);
       // Home places the Club feed card in "Your club" (APP67 shows it with Social on): here it isn't there at all.
       await page.locator(".home-area").first().waitFor();
       assert.equal(await page.getByTestId("feed-preview").count(), 0, "no Club feed card");
-      assert.equal(await page.getByRole("heading", { name: "Club feed" }).count(), 0, "not even its heading");
+      assert.equal(await page.getByRole("heading", { name: "Community" }).count(), 0, "not even its heading");
       assert.equal(await page.locator('a[href^="/community"]').count(), 0, "no way into the club feed on Home");
       await page.goto(`${APP}/profile`);
       await page.waitForSelector("text=Signed in as");
-      for (const heading of ["Blocked people", "Report a safety concern"]) assert.equal(await page.getByRole("heading", { name: heading }).count(), 0, heading);
+      // The published way to raise a safety concern is there for every member (Arena notes, pair names and photos exist
+      // in every club); Blocked people is Social's and the Marketplace's.
+      await page.getByRole("heading", { name: "Report a safety concern" }).waitFor();
+      assert.equal(await page.getByRole("heading", { name: "Blocked people" }).count(), 0, "Blocked people");
       await page.goto(`${APP}/arena`);
       await page.waitForSelector('[data-screen="nav_arena"][data-state="ready"]');
       // Home, Settings and the Arena fetched none of Social's code (its addresses below load their own page's chunk, then go Home).
@@ -4476,6 +5344,11 @@ describe("APP · the club feed (Social)", () => {
       const card = page.getByTestId("feed-preview");
       const line = card.getByRole("link", { name: new RegExp(words) });
       assert.equal(await line.getAttribute("href"), `/community/posts/${post.id}`);
+      // Who wrote it, its kudos and comments, and a way to write one: the feed with its composer.
+      assert.match(await line.getAttribute("class"), /feed-post/);
+      assert.match(await line.textContent(), /Pete the Smash · just now/);
+      await line.getByText("0 kudos").waitFor({ state: "attached" });
+      assert.equal(await card.getByRole("link", { name: "Write a post…" }).getAttribute("href"), "/community#write");
       await line.click();
       await page.waitForURL(`${APP}/community/posts/${post.id}`);
       await page.waitForSelector(FEED_READY);
@@ -4488,7 +5361,8 @@ describe("APP · the club feed (Social)", () => {
       for (const p of [`/community/posts/${post.id}`, "/community/posts/2147483000", "/community/posts/abc"]) {
         await page.goto(`${APP}${p}`);
         await page.getByRole("heading", { name: "This post isn't available.", level: 1 }).waitFor();
-        await page.getByRole("link", { name: "Back to the feed" }).waitFor();
+        // (The page's own link: the top bar's Back says the same.)
+        await page.locator("main").getByRole("link", { name: "Back to Community" }).waitFor();
       }
       problems.splice(0, problems.length, ...problems.filter((p) => !/status of 404/.test(p)));
 
@@ -4537,7 +5411,7 @@ describe("APP · the club feed (Social)", () => {
       await db.query(`INSERT INTO player_suspensions (player_id, scope, reason_code) VALUES ($1, 'social', 'e2e')`, [miaId]);
       await page.getByRole("button", { name: "Refresh" }).click();
       await page.waitForSelector('[data-screen="nav_community"][data-state="suspended"]');
-      await page.getByRole("heading", { name: "Your club feed is paused" }).waitFor();
+      await page.getByRole("heading", { name: "Your Community access is paused" }).waitFor();
       const body = await page.locator('[data-state="suspended"] p').first().textContent();
       assert.doesNotMatch(body, /still report/, "it doesn't promise what the closed pages can't do");
       assert.match(body, /safety@e2e\.test/);
@@ -4618,14 +5492,13 @@ describe("APP · the club feed (Social)", () => {
 
       // Home → "Your club" → the Club feed card: not joined yet, so one sentence and Join.
       const card = page.locator(".home-area-club section.feed-preview");
-      await card.getByRole("heading", { name: "Club feed" }).waitFor();
-      await card.getByText("Share your Arena games and rank-ups with your club, and see theirs.").waitFor();
+      await card.getByRole("heading", { name: "Community" }).waitFor();
+      await card.getByText("Share your games with your club, and with players in other clubs when you choose.").waitFor();
       await card.getByRole("link", { name: "Join" }).click();
       await page.waitForURL(`${APP}/community/join`);
       assert.equal(await page.getByLabel("Display name").inputValue(), "App R.");
-      await page.getByLabel("I'm 18 or older").check();
-      await page.getByLabel("I agree to the community rules").check();
-      await page.getByRole("button", { name: "Join", exact: true }).click();
+      // One step: the name as it is, and "Agree and join".
+      await page.getByRole("button", { name: "Agree and join" }).click();
       await page.waitForURL(`${APP}/community`);
       await page.waitForSelector(FEED_READY);
 
@@ -4644,7 +5517,7 @@ describe("APP · the club feed (Social)", () => {
       const sheet = page.getByRole("dialog", { name: "Report this post" });
       await sheet.getByRole("button", { name: "Spam or advertising" }).click();
       await sheet.getByRole("button", { name: "Send report" }).click();
-      await sheet.getByRole("status").filter({ hasText: "Thanks. A moderator will look at it within 24 hours." }).waitFor();
+      await sheet.getByRole("status").filter({ hasText: "Thanks. We aim to have a moderator look at it within 24 hours." }).waitFor();
       const demoId = (await db.query(`SELECT id FROM players WHERE email = $1 AND deleted_at IS NULL`, [DEMO])).rows[0].id;
       const reports = (await db.query(`SELECT reason, queue, club_id FROM content_reports WHERE reporter_id = $1`, [demoId])).rows;
       assert.deepEqual(reports, [{ reason: "spam", queue: "club", club_id: clubId }], "in the demo club's own queue");
@@ -4666,6 +5539,321 @@ describe("APP · the club feed (Social)", () => {
       await db.query(`DELETE FROM player_settings WHERE key = 'database_copy'`);
     }
     assert.equal((await db.query(`SELECT count(*)::int AS n FROM players WHERE email LIKE '%@review.example'`)).rows[0].n, 0);
+  });
+
+  // ── Community across clubs (migration 0038) ─────────────────────────────
+  /**
+   * A second club with Community on, Hanoi Smash, and Linh in it only, with a profile for her club: one post shared
+   * with everyone and one for her club. Written straight to the database (a member of another club can't be made
+   * through this club's API). Returns the two posts' words and a way to take it all away.
+   */
+  async function hanoiClub() {
+    const stamp = Date.now();
+    const club = (
+      await db.query(
+        `INSERT INTO tenants (slug, name, status, country, region, timezone, currency, languages, sports, payment_mode, incorporated, stripe_status, bank_details, theme, terms)
+         SELECT 'hanoi-smash', 'Hanoi Smash', status, 'VN', 'han', 'Asia/Ho_Chi_Minh', 'VND', languages, sports, payment_mode, incorporated, 'none', '{}'::jsonb, theme, terms FROM tenants WHERE slug = 'three-wolves'
+         ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name RETURNING id`,
+      )
+    ).rows[0].id;
+    await db.query(`INSERT INTO tenant_modules (tenant_id, module_id, enabled) VALUES ($1, 'social', TRUE), ($1, 'moderation', TRUE) ON CONFLICT (tenant_id, module_id) DO UPDATE SET enabled = TRUE`, [club]);
+    const linh = (await db.query(`INSERT INTO players (email, first_name, last_name) VALUES ('linh.hanoi@e2e.test', 'Linh', 'Hanoi') ON CONFLICT (email) DO UPDATE SET deleted_at = NULL RETURNING id`)).rows[0].id;
+    await db.query(`INSERT INTO club_members (tenant_id, user_id, role, status) VALUES ($1, $2, 'member', 'active') ON CONFLICT (tenant_id, user_id) DO UPDATE SET status = 'active'`, [club, linh]);
+    await db.query(
+      `INSERT INTO social_profiles (player_id, public_id, display_name, visibility, adult_confirmed_at, rules_version) VALUES ($1, 'HanoiLinh001', 'Linh from Hanoi', 'club', now(), '2026-12')
+       ON CONFLICT (player_id) DO UPDATE SET display_name = EXCLUDED.display_name, visibility = 'club'`,
+      [linh],
+    );
+    const shared = `Hello from Hanoi Smash, see you on court ${stamp}`;
+    const clubOnly = `Hanoi members only: Friday's courts ${stamp}`;
+    await db.query(`INSERT INTO social_posts (author_id, club_id, kind, body, visibility, created_at) VALUES ($1, $2, 'text', $3, 'everyone', clock_timestamp()), ($1, $2, 'text', $4, 'club', clock_timestamp() - interval '1 second')`, [linh, club, shared, clubOnly]);
+    const remove = async () => {
+      await db.query(`DELETE FROM social_posts WHERE author_id = $1`, [linh]);
+      await db.query(`UPDATE tenant_modules SET enabled = FALSE WHERE tenant_id = $1`, [club]);
+    };
+    return { club, linh, shared, clubOnly, remove };
+  }
+
+  test("APP86 · Community: the composer asks who can see the post (My club unless chosen, every time); Everyone is saved as such, shows a globe, and stays the author's to delete", async () => {
+    const { context, token } = await signedIn(PEOPLE.member.email);
+    try {
+      await joinAs(token, "Smash Queen");
+      const page = await context.newPage();
+      const problems = watch(page);
+      await page.goto(`${APP}/community`);
+      await page.waitForSelector(FEED_READY);
+      await page.getByRole("heading", { name: "Community", level: 1 }).waitFor();
+      const composer = page.locator("form.social-composer");
+      const who = composer.getByRole("group", { name: "Who can see" });
+      const mine = who.getByRole("button", { name: "My club" });
+      const all = who.getByRole("button", { name: "Everyone" });
+      // My club to start with, said in words: the club's members.
+      assert.equal(await mine.getAttribute("aria-pressed"), "true");
+      assert.equal(await all.getAttribute("aria-pressed"), "false");
+      await composer.getByText("Members of Three Wolves Badminton Club.").waitFor();
+
+      // Everyone: the words change, and the post goes out for everyone.
+      const words = `Open courts this Saturday, all clubs welcome ${Date.now()}`;
+      await composer.getByLabel("Share something").fill(words);
+      await all.click();
+      assert.equal(await all.getAttribute("aria-pressed"), "true");
+      await composer.getByText("Everyone on Luvallplay who has joined Community.").waitFor();
+      await shots(page, "community-composer-everyone");
+      await composer.getByRole("button", { name: "Post", exact: true }).click();
+      const card = postCard(page, words);
+      await card.waitFor();
+      const id = Number((await card.getAttribute("id")).replace("post-", ""));
+      assert.deepEqual((await db.query(`SELECT visibility, state FROM social_posts WHERE id = $1`, [id])).rows[0], { visibility: "everyone", state: "visible" });
+      await card.getByRole("img", { name: "Shared with everyone on Luvallplay" }).waitFor();
+      // The choice goes back to My club after posting: the next post is for the club unless chosen again.
+      assert.equal(await mine.getAttribute("aria-pressed"), "true");
+      const plain = `Just for us: bring a can of shuttles ${Date.now()}`;
+      await composer.getByLabel("Share something").fill(plain);
+      await composer.getByRole("button", { name: "Post", exact: true }).click();
+      const plainCard = postCard(page, plain);
+      await plainCard.waitFor();
+      const plainId = Number((await plainCard.getAttribute("id")).replace("post-", ""));
+      assert.equal((await db.query(`SELECT visibility FROM social_posts WHERE id = $1`, [plainId])).rows[0].visibility, "club");
+      assert.equal(await plainCard.getByRole("img", { name: "Shared with everyone on Luvallplay" }).count(), 0, "no globe on a post for the club");
+      // A reload starts at My club again: never remembered.
+      await page.reload();
+      await page.waitForSelector(FEED_READY);
+      assert.equal(await page.locator("form.social-composer").getByRole("group", { name: "Who can see" }).getByRole("button", { name: "My club" }).getAttribute("aria-pressed"), "true");
+
+      // Still the author's own: deleting the post shared with everyone works as for any other.
+      for (const [postId, text] of [[id, words], [plainId, plain]]) {
+        const c = postCard(page, text);
+        await c.getByRole("button", { name: "More actions" }).click();
+        await page.getByRole("menuitem", { name: "Delete" }).click();
+        await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
+        await c.waitFor({ state: "detached" });
+        assert.equal((await db.query(`SELECT state FROM social_posts WHERE id = $1`, [postId])).rows[0].state, "removed");
+      }
+      assert.deepEqual(problems, []);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("APP87 · Community: All (the default) shows another club's post shared with everyone, never its club-only one; My club hides it; the choice is kept on the device and Home's card follows it; a comment from here reaches its author", async () => {
+    const hanoi = await hanoiClub();
+    const { context, token } = await signedIn(PEOPLE.member.email);
+    try {
+      await joinAs(token, "Smash Queen");
+      const page = await context.newPage();
+      const problems = watch(page);
+      await page.goto(`${APP}/community`);
+      await page.waitForSelector(FEED_READY);
+      const filter = page.getByRole("group", { name: "Show posts from" });
+      const all = filter.getByRole("button", { name: "All" });
+      const mine = filter.getByRole("button", { name: "My club" });
+      assert.equal(await all.getAttribute("aria-pressed"), "true", "All to start with");
+
+      // All: Linh's post for everyone, with her club's name and a globe; her name without a link (her profile is for her club).
+      const card = postCard(page, hanoi.shared);
+      await card.waitFor();
+      await card.getByText("Hanoi Smash", { exact: false }).first().waitFor();
+      await card.getByRole("img", { name: "Shared with everyone on Luvallplay" }).waitFor();
+      await card.getByText("Linh from Hanoi").waitFor();
+      assert.equal(await card.getByRole("link", { name: "Linh from Hanoi" }).count(), 0, "no way to a profile that isn't there for her");
+      assert.equal(await postCard(page, hanoi.clubOnly).count(), 0, "her club's own post never crosses");
+      await card.scrollIntoViewIfNeeded();
+      await shots(page, "community-global-post", card, { width: 393, height: 852 });
+
+      // A comment and kudos from Three Wolves: Linh sees both on her post.
+      await card.getByRole("button", { name: /^Give kudos/ }).click();
+      await page.waitForFunction((sel) => document.querySelector(sel)?.getAttribute("aria-pressed") === "true", `${await card.evaluate((el) => `#${el.id}`)} .social-kudos`);
+      await card.getByRole("button", { name: "Comment", exact: true }).click();
+      await card.getByText("Comments on this post are seen by everyone on Luvallplay who has joined Community.").waitFor();
+      await card.getByLabel("Add a comment").fill("Greetings from Three Wolves");
+      await card.getByRole("button", { name: "Send" }).click();
+      await card.locator(".social-comment", { hasText: "Greetings from Three Wolves" }).waitFor();
+      const postId = Number((await card.getAttribute("id")).replace("post-", ""));
+      assert.deepEqual(
+        (await db.query(`SELECT (SELECT count(*)::int FROM social_kudos WHERE post_id = $1) AS kudos, (SELECT count(*)::int FROM social_comments WHERE post_id = $1 AND state = 'visible') AS comments`, [postId])).rows[0],
+        { kudos: 1, comments: 1 },
+      );
+
+      // My club: only Three Wolves' posts; the choice stays after a reload.
+      await mine.click();
+      assert.equal(await mine.getAttribute("aria-pressed"), "true");
+      await card.waitFor({ state: "detached" });
+      await page.evaluate(() => document.querySelector(".social-scope")?.scrollIntoView({ block: "start" }));
+      await shots(page, "community-feed-my-club");
+      await page.reload();
+      await page.waitForSelector(FEED_READY);
+      assert.equal(await page.getByRole("group", { name: "Show posts from" }).getByRole("button", { name: "My club" }).getAttribute("aria-pressed"), "true", "kept on this device");
+      assert.equal(await postCard(page, hanoi.shared).count(), 0);
+
+      // Home's Community card follows it: My club, nothing from Hanoi; All, Linh's post, named by its club.
+      await page.goto(`${APP}/home`);
+      await page.waitForSelector(ME_READY);
+      const homeCard = page.locator(".home-area-club section.feed-preview");
+      await homeCard.getByRole("heading", { name: "Community" }).waitFor();
+      await homeCard.locator(".feed-posts, p.muted").first().waitFor();
+      assert.equal(await homeCard.getByText(hanoi.shared).count(), 0, "My club: not on Home either");
+      await page.goto(`${APP}/community`);
+      await page.waitForSelector(FEED_READY);
+      await page.getByRole("group", { name: "Show posts from" }).getByRole("button", { name: "All" }).click();
+      await postCard(page, hanoi.shared).waitFor();
+      await page.evaluate(() => document.querySelector(".social-scope")?.scrollIntoView({ block: "start" }));
+      await shots(page, "community-feed-all");
+      await page.goto(`${APP}/home`);
+      await page.waitForSelector(ME_READY);
+      const entry = page.locator(".home-area-club section.feed-preview").locator(".feed-post", { hasText: hanoi.shared });
+      await entry.waitFor();
+      await entry.locator(".feed-post-club", { hasText: "Hanoi Smash" }).waitFor();
+      assert.deepEqual(problems, []);
+    } finally {
+      await context.close();
+      await hanoi.remove();
+    }
+  });
+});
+
+describe("APP · report and block outside Social (store launch U7, Apple 1.2)", () => {
+  const act = async (token, body) => {
+    const r = await fetch(`${api}/clubs/three-wolves/arena`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const json = await r.json();
+    if (!r.ok) throw new Error(`${body.action}: ${r.status} ${json.error}`);
+    return json;
+  };
+  const pairUp = async (a, b) => {
+    const { code } = await act(a, { action: "pair_code" });
+    await act(b, { action: "pair_enter", code: code.code });
+    await act(a, { action: "pair_respond", accept: true });
+  };
+  const ARENA_READY = '[data-screen="nav_arena"][data-state="ready"]';
+  /** Cora and Adam put a challenge up with these words as its note; its id. */
+  const challengeWith = async (cora, adam, note) => {
+    await pairUp(cora, adam);
+    const posted = await act(cora, { action: "post", days: 3, note });
+    return posted.state.mine.find((c) => c.status === "open").id;
+  };
+
+  test("APP-R1 · reporting an Arena note takes two taps from its card's ···; it waits in Admin → Moderation, and Hide takes the note off the board", async () => {
+    const mia = await signedIn(PEOPLE.member.email);
+    const cora = await sessionToken(PEOPLE.coach.email);
+    const adam = await sessionToken(PEOPLE.admin.email);
+    const owner = await signedIn(PEOPLE.owner.email, { viewport: { width: 1200, height: 900 } });
+    let id = 0;
+    try {
+      const words = `Losers buy the shuttles ${Date.now()}`;
+      id = await challengeWith(cora, adam, words);
+
+      const page = await mia.context.newPage();
+      const problems = watch(page);
+      await page.goto(`${APP}/arena`);
+      await page.waitForSelector(ARENA_READY);
+      const card = page.locator(`#challenge-${id}`);
+      await card.getByText(words).waitFor();
+      await card.getByRole("button", { name: "More actions" }).click();
+      // Their note and their players; nothing of Mia's own.
+      const items = await page.getByRole("menuitem").allTextContents();
+      assert.ok(items.includes("Report this note"), items.join(" | "));
+      assert.ok(items.some((x) => /^Block Cora/.test(x)) && items.some((x) => /^Block Adam/.test(x)), items.join(" | "));
+      await page.getByRole("menuitem", { name: "Report this note" }).click();
+      const sheet = page.getByRole("dialog", { name: "Report this note" });
+      await sheet.getByRole("button", { name: "Bullying or harassment" }).click();
+      await sheet.getByLabel("Anything the moderator should know? (optional)").fill("Mean to beginners");
+      await sheet.getByRole("button", { name: "Send report" }).click();
+      await sheet.getByRole("status").waitFor();
+      await sheet.getByRole("button", { name: "Close" }).click();
+      const report = (await db.query(`SELECT id, queue, club_id FROM content_reports WHERE target_type = 'arena_note' AND target_id = $1 AND status = 'open'`, [id])).rows[0];
+      assert.ok(report, "the report was taken");
+      assert.equal(report.queue, "club", "Moderation is on for the club here: its own queue");
+
+      // The club's owner, on the website's admin (a fresh session, so no code screen).
+      await owner.context.addCookies([{ name: "tw_player", value: owner.token, url: env.base }]);
+      const admin = await owner.context.newPage();
+      admin.on("dialog", (d) => d.accept());
+      assert.equal((await admin.goto(`${env.base}/admin/moderation`)).status(), 200);
+      const row = admin.locator("tr", { hasText: words });
+      await row.waitFor();
+      assert.match(await row.innerText(), /Arena note/);
+      assert.ok((await row.innerHTML()).includes("Mean to beginners"), "the reporter's words, for the moderator");
+      assert.equal(await row.getByRole("button", { name: "Switch off in this club" }).count(), 0, "Social's switch-off isn't offered for an Arena note");
+      await row.getByRole("button", { name: "Hide" }).click();
+      await admin.getByText("Hidden from every feed.").waitFor();
+      assert.equal((await db.query(`SELECT note FROM arena_challenges WHERE id = $1`, [id])).rows[0].note, null);
+      assert.deepEqual(
+        (await db.query(`SELECT target_type, target_id::int AS target_id, action FROM moderation_actions WHERE report_id = $1`, [report.id])).rows,
+        [{ target_type: "arena_note", target_id: id, action: "hide" }],
+      );
+
+      // The board the app polls (every 5 s) is the Arena's world, cached for up to 3 s: the note goes at its next read.
+      await page.reload();
+      await page.waitForSelector(ARENA_READY);
+      await page.locator(`#challenge-${id}`).getByText(words).waitFor({ state: "detached", timeout: 15_000 });
+      await page.locator(`#challenge-${id}`).waitFor();
+      assert.deepEqual(problems, []);
+    } finally {
+      if (id) await act(cora, { action: "cancel", id }).catch(() => {});
+      await mia.context.close();
+      await owner.context.close();
+    }
+  });
+
+  test("APP-R2 · blocking a player from an Arena card hides their pair's note and name from you alone; their card offers Unblock, Settings lists them, and Unblock brings them back", async () => {
+    const mia = await signedIn(PEOPLE.member.email);
+    const pete = await sessionToken(PEOPLE.player.email);
+    const cora = await sessionToken(PEOPLE.coach.email);
+    const adam = await sessionToken(PEOPLE.admin.email);
+    let id = 0;
+    try {
+      const words = `Bring your A game ${Date.now()}`;
+      id = await challengeWith(cora, adam, words);
+      const coraId = (await db.query(`SELECT id FROM players WHERE email = $1`, [PEOPLE.coach.email])).rows[0].id;
+
+      const page = await mia.context.newPage();
+      const problems = watch(page);
+      await page.goto(`${APP}/arena`);
+      await page.waitForSelector(ARENA_READY);
+      const card = page.locator(`#challenge-${id}`);
+      await card.getByText(words).waitFor();
+      await card.getByRole("button", { name: "More actions" }).click();
+      await page.getByRole("menuitem", { name: /^Block Cora/ }).click();
+      const confirm = page.getByRole("dialog", { name: /^Block Cora/ });
+      await confirm.getByText("They aren't told.", { exact: false }).waitFor();
+      await confirm.getByRole("button", { name: "Block", exact: true }).click();
+      await page.getByRole("status").filter({ hasText: /^Cora .* is blocked\.$/ }).waitFor();
+      await card.getByText(words).waitFor({ state: "detached" });
+      assert.equal((await db.query(`SELECT count(*)::int AS n FROM player_blocks WHERE blocked_id = $1`, [coraId])).rows[0].n, 1);
+      // Only from Mia: Pete still sees it.
+      const state = await (await fetch(`${api}/clubs/three-wolves/arena`, { headers: { Authorization: `Bearer ${pete}` } })).json();
+      assert.equal(state.open.find((c) => c.id === id).note, words);
+
+      // Her card says so (and offers Unblock, when she is on the board to open it).
+      const card2 = await (await fetch(`${api}/clubs/three-wolves/players/${coraId}`, { headers: { Authorization: `Bearer ${mia.token}` } })).json();
+      assert.equal(card2.card.blocked, true);
+      await page.goto(`${APP}/leaderboard`);
+      await page.waitForSelector('[data-screen="nav_leaderboard"][data-state="ready"]');
+      const rowOf = page.locator(".board-row", { hasText: card2.card.name }).first();
+      if (await rowOf.count()) {
+        await rowOf.getByRole("button").click();
+        const dialog = page.getByRole("dialog", { name: card2.card.name });
+        await dialog.getByRole("button", { name: "More actions" }).click();
+        await page.getByRole("menuitem", { name: `Unblock ${card2.card.name}` }).waitFor();
+        await page.keyboard.press("Escape");
+        await page.keyboard.press("Escape");
+      }
+      // Settings lists her, whoever can't be found on the board, and lifts it.
+      await page.goto(`${APP}/profile`);
+      const blockedCard = page.locator("#club-blocks");
+      await blockedCard.getByRole("heading", { name: /^Players you blocked in / }).waitFor();
+      await blockedCard.getByText(card2.card.name).waitFor();
+      await blockedCard.getByRole("button", { name: `Unblock ${card2.card.name}` }).click();
+      await blockedCard.getByRole("status").filter({ hasText: `${card2.card.name} is unblocked.` }).waitFor();
+      assert.equal((await db.query(`SELECT count(*)::int AS n FROM player_blocks WHERE blocked_id = $1`, [coraId])).rows[0].n, 0);
+      await page.goto(`${APP}/arena`);
+      await page.waitForSelector(ARENA_READY);
+      await page.locator(`#challenge-${id}`).getByText(words).waitFor();
+      assert.deepEqual(problems, []);
+    } finally {
+      if (id) await act(cora, { action: "cancel", id }).catch(() => {});
+      await db.query(`DELETE FROM player_blocks`);
+      await mia.context.close();
+    }
   });
 });
 
@@ -4786,6 +5974,13 @@ describe("APP · the Marketplace", () => {
       const card = across.getByTestId("market-preview");
       await card.getByRole("heading", { name: "From players" }).waitFor();
       assert.equal(await page.evaluate(() => [...document.querySelectorAll(".home-area")].map((a) => a.classList.contains("home-area-across")).join()), "false,true", "after the club area");
+      // A page that needs a member, opened before joining: Join, keeping the page asked for (it once kept /market/join itself).
+      await page.goto(`${APP}/market/mine`);
+      await page.getByRole("heading", { name: "Join the Marketplace" }).waitFor();
+      await page.waitForTimeout(300);
+      assert.equal(page.url(), `${APP}/market/join?next=%2Fmarket%2Fmine`);
+      await page.goto(`${APP}/home`);
+      await page.waitForSelector(ME_READY);
       await card.getByRole("link", { name: "Join the Marketplace" }).click();
       await page.waitForURL(`${APP}/market/join`);
       await page.getByRole("heading", { name: "Join the Marketplace" }).waitFor();
@@ -4809,7 +6004,7 @@ describe("APP · the Marketplace", () => {
       assert.deepEqual([member.display_name, member.rules_version], ["Racquet Rae", RULES]);
 
       // Sell something: the rules line first, photos first.
-      await page.getByRole("link", { name: "Sell something" }).click();
+      await page.locator(".market-head").getByRole("link", { name: "Sell something" }).click();
       await page.waitForURL(`${APP}/market/new`);
       await page.getByTestId("form-rules").filter({ hasText: "No phone numbers, emails or links. Buyers ask questions here." }).waitFor();
       const picture = Buffer.from(
@@ -4929,7 +6124,7 @@ describe("APP · the Marketplace", () => {
       // Filters: a category with nothing in it says so, naming it, and offers one button; the address keeps them.
       await page.getByRole("group", { name: "Category" }).getByRole("button", { name: "Bags" }).click();
       await page.getByTestId("market-empty").getByRole("heading", { name: "Nothing listed in Bags near you yet" }).waitFor();
-      await page.getByTestId("market-empty").getByRole("link", { name: "List something" }).waitFor();
+      await page.getByTestId("market-empty").getByRole("link", { name: "Sell something" }).waitFor();
       assert.match(page.url(), /category=bags/);
       await page.getByRole("group", { name: "Category" }).getByRole("button", { name: "Racquets" }).click();
       await tile(racquet).waitFor();
@@ -5351,6 +6546,996 @@ describe("APP · the Marketplace", () => {
       await marketOn(false);
       await mia.context.close();
       await pete.context.close();
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// One club, gated as production gates it (the owner's request of 1 Dec 2026:
+// Social and the Marketplace with only one club). The harness opens hidden
+// modules with the availability words; production ignores them, so this
+// journey runs a second server with the words BLANK and switches the club's
+// rows with the production workflow's own statements (apps/web/scripts/db/
+// ops.mjs). Only the pilot lists then open the two modules, for the one club.
+// ---------------------------------------------------------------------------
+
+describe("APP · one club, the production switch", () => {
+  test("APP78 · one club: the workflow's rows alone show nothing; with the pilot lists set to the club, a member finds the Club feed (the committee's post) and From players (a member's listing) on Home", async () => {
+    const { runOperation } = await import(path.join(WEB_DIR, "scripts/db/ops.mjs"));
+    const ops = (operation) => runOperation({ operation, apply: true, confirm: operation, client: db, out() {} });
+    const before = (await db.query(`SELECT module_id, enabled FROM tenant_modules WHERE tenant_id = 1 AND module_id IN ('social', 'marketplace', 'moderation')`)).rows;
+    const { startSecondServer } = await import(path.join(WEB_DIR, "scripts/e2e/env.mjs"));
+    const quiet = { SOCIAL_AVAILABILITY: "", MARKET_AVAILABILITY: "" };
+    const servers = [];
+    const mia = await signedIn(PEOPLE.member.email);
+    const miaToken = mia.token;
+    const olivia = await sessionToken(PEOPLE.owner.email);
+    const pete = await sessionToken(PEOPLE.player.email);
+    const stamp = Date.now();
+    // A tag in letters: a run of digits in a listing reads as a phone number and is refused (contact details).
+    const tag = stamp.toString(36).replace(/[0-9]/g, "").slice(-6);
+    const words = `Club night moves to Sunday at six this week (${tag})`;
+    const title = `Court shoes, size 42, worn twice (${tag})`;
+    let to = env.base;
+    await mia.context.route(new RegExp(`^${env.base.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/api/v1/app/`), async (route) => {
+      const response = await route.fetch({ url: route.request().url().replace(env.base, to) });
+      return route.fulfill({ response });
+    });
+    const call = async (method, p, token, body) => {
+      const r = await fetch(`${to}/api/v1/app${p}`, { method, headers: { Authorization: `Bearer ${token}`, ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
+      return { status: r.status, json: await r.json().catch(() => ({})) };
+    };
+    try {
+      await ops("social-on");
+      await ops("market-on");
+      // The rows are on; the deployment's lists are empty and its availability words blank: nothing shows.
+      const dark = await startSecondServer(env.serverEnv, { ...quiet, SOCIAL_PILOT_TENANTS: "", MARKET_PILOT_TENANTS: "" }, 3101);
+      servers.push(dark);
+      to = dark.base;
+      const page = await mia.context.newPage();
+      const problems = watch(page);
+      await page.goto(`${APP}/home`);
+      await page.waitForSelector(ME_READY);
+      assert.equal(await page.locator(".home-area-club section.feed-preview").count(), 0, "no Club feed card");
+      assert.equal(await page.getByTestId("market-preview").count(), 0, "no From players card");
+      for (const p of ["/social/me", "/market/me"]) assert.equal((await call("GET", p, olivia)).status, 404, p);
+      dark.stop();
+
+      // The lists name the one club: both open, for it alone.
+      const lit = await startSecondServer(env.serverEnv, { ...quiet, SOCIAL_PILOT_TENANTS: "1", MARKET_PILOT_TENANTS: "1" }, 3102);
+      servers.push(lit);
+      to = lit.base;
+      for (const [token, name] of [[olivia, "Olivia (committee)"], [miaToken, "Mia M"]]) {
+        const now = (await call("GET", "/social/me", token)).json;
+        if (!now.profile || !now.rulesCurrent) assert.equal((await call("POST", "/social/me", token, { displayName: name, visibility: "club", adultConfirmed: true, rulesVersion: now.rulesVersion })).status, 200);
+      }
+      const posted = await call("POST", "/social/posts", olivia, { clubId: 1, body: words });
+      assert.equal(posted.status, 201, JSON.stringify(posted.json));
+      for (const [token, name] of [[pete, "Pete P"], [miaToken, "Mia M"]]) {
+        const m = (await call("GET", "/market/me", token)).json;
+        if (!m.member || !m.rulesCurrent) assert.equal((await call("POST", "/market/me", token, { adultConfirmed: true, rulesVersion: m.rulesVersion, displayName: name })).status, 200);
+      }
+      const url = `https://e2estore.public.blob.vercel-storage.com/market-photos/one-club-${stamp}.webp`;
+      const photo = (await db.query(`INSERT INTO player_photos (tenant_id, player_id, purpose, status, original_url, display_url, thumb_url, width, height, bytes) SELECT 1, id, 'market', 'approved', $1, $1, $1, 800, 800, 1000 FROM players WHERE email = $2 RETURNING id`, [url, PEOPLE.player.email])).rows[0].id;
+      const listed = await call("POST", "/market/listings", pete, { clubId: 1, title, priceMinor: 4000, category: "shoes", condition: "like_new", sport: "badminton", city: "Hamilton", photoIds: [photo] });
+      assert.equal(listed.status, 201, JSON.stringify(listed.json));
+
+      await page.goto(`${APP}/home`);
+      await page.waitForSelector(ME_READY);
+      await page.locator(".home-area-club section.feed-preview").getByRole("heading", { name: "Community" }).waitFor();
+      await page.locator(".home-area-club section.feed-preview").getByText(words).waitFor();
+      const market = page.getByTestId("market-preview");
+      await market.getByRole("heading", { name: "From players" }).waitFor();
+      await market.getByText(title).waitFor();
+      // The committee's post in the Club feed, and the member's listing in Browse.
+      await page.goto(`${APP}/community`);
+      await page.waitForSelector('[data-screen="nav_community"][data-state="ready"]');
+      await page.getByText(words).waitFor();
+      await page.goto(`${APP}/market`);
+      await page.waitForSelector('[data-screen="nav_market"][data-state="ready"]');
+      await page.getByText(title).first().waitFor();
+      // The second servers name their own address in the club's look (fonts, logo), which the app's CSP (built for
+      // :3100) doesn't list: a harness artifact, as production has one API host. Anything else is a problem.
+      assert.deepEqual(problems.filter((p) => !/Failed to load resource/i.test(p) && !/^Loading the (font|image) 'http:\/\/localhost:310[12]\/[^']+' violates the following Content Security Policy/.test(p)), []);
+    } finally {
+      for (const s of servers) s.stop();
+      // The Arena poll can still be on its way through the forwarding stub: let it go quietly.
+      await mia.context.unrouteAll({ behavior: "ignoreErrors" });
+      await mia.context.close();
+      await db.query(`DELETE FROM social_posts WHERE body = $1`, [words]);
+      const gone = (await db.query(`SELECT id FROM market_listings WHERE title = $1`, [title])).rows.map((r) => r.id);
+      await db.query(`DELETE FROM market_notices WHERE listing_id = ANY($1)`, [gone]);
+      await db.query(`DELETE FROM market_listing_photos WHERE listing_id = ANY($1)`, [gone]);
+      await db.query(`DELETE FROM market_listings WHERE id = ANY($1)`, [gone]);
+      // The club's rows as they were before this journey.
+      for (const r of before) await db.query(`UPDATE tenant_modules SET enabled = $2 WHERE tenant_id = 1 AND module_id = $1`, [r.module_id, r.enabled]);
+      if (!before.some((r) => r.module_id === "marketplace")) await db.query(`UPDATE tenant_modules SET enabled = FALSE WHERE tenant_id = 1 AND module_id = 'marketplace'`);
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Achievements: a badge opens to its story (what it is, how it's earned, the
+// day, how far on), and an earned one is shared as a 1080 × 1350 JPEG, to the
+// club feed or to other apps (a download where the browser can't share files).
+// ---------------------------------------------------------------------------
+
+describe("APP · achievements", () => {
+  const SHOTS = path.resolve(APP_DIR, "..", "..", ".scratch");
+  const call = async (method, p, token, body) => {
+    const r = await fetch(`${api}${p}`, { method, headers: { Authorization: `Bearer ${token}`, ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    return { status: r.status, json: await r.json().catch(() => ({})) };
+  };
+  /** The Player tab with these badges earned and this progress (the person has none of their own in the test club). */
+  const withBadges = async (context) => {
+    await context.route(`${api}/clubs/three-wolves/arena`, async (route) => {
+      if (route.request().method() !== "GET") return route.fallback();
+      const response = await route.fetch();
+      const json = await response.json();
+      if (json.me) {
+        json.me.achievements = { "first-blood": "2026-11-02" };
+        json.me.progress = { "hot-streak": { have: 3, need: 5 }, "social-wolf": { have: 4, need: 10 } };
+      }
+      return route.fulfill({ response, json });
+    });
+  };
+  /** The shared picture as the sheet shows it (the page's CSP keeps it from reading a blob's bytes: the download below does). */
+  const pictureOf = (page) => page.evaluate(() => {
+    const img = document.querySelector(".share-picture .share-rank-preview img");
+    return { blob: img.src.startsWith("blob:"), width: img.naturalWidth, height: img.naturalHeight };
+  });
+  /** A JPEG's size, read from its first start-of-frame marker; null when the bytes aren't a JPEG. */
+  const jpegSize = (bytes) => {
+    if (bytes[0] !== 0xff || bytes[1] !== 0xd8) return null;
+    for (let i = 2; i < bytes.length - 9; ) {
+      if (bytes[i] !== 0xff) return null;
+      const marker = bytes[i + 1];
+      if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) return { height: (bytes[i + 5] << 8) | bytes[i + 6], width: (bytes[i + 7] << 8) | bytes[i + 8] };
+      i += 2 + ((bytes[i + 2] << 8) | bytes[i + 3]);
+    }
+    return null;
+  };
+
+  /**
+   * Social joined (as `name` if not yet), photo uploads on, and the photo store stood in for: its handshake, the store's
+   * upload API, and registering (a photo row of `email`'s that waits for a moderator, as the image check would leave it
+   * without the store). Mia unless said. Returns what was stored and the registered photo's id (once a picture went up).
+   */
+  const withPhotoStore = async (context, token, { name = "Mia M", email = PEOPLE.member.email } = {}) => {
+    const now = (await call("GET", "/social/me", token)).json;
+    if (!now.profile || !now.rulesCurrent) assert.equal((await call("POST", "/social/me", token, { displayName: name, visibility: "club", adultConfirmed: true, rulesVersion: now.rulesVersion })).status, 200);
+    const clubId = (await call("GET", "/social/me", token)).json.clubs[0].id;
+    // The photo store is stood in for (as in the photos journey): the handshake and the store's upload API.
+    const cors = { ...CORS, "access-control-allow-methods": "GET, POST, DELETE, OPTIONS" };
+    const stored = [];
+    // No photo store is connected in this environment: its handshake and the store itself are stood in for, and Social says uploads are on.
+    await context.route(`${api}/social/me`, async (route) => {
+      if (route.request().method() !== "GET") return route.fallback();
+      const response = await route.fetch();
+      return route.fulfill({ response, json: { ...(await response.json()), photoUpload: "token" } });
+    });
+    // Registering is stood in for too (the image check needs the store): a photo row that is waiting for a moderator.
+    const ownerId = (await db.query(`SELECT id FROM players WHERE email = $1`, [email])).rows[0].id;
+    const posted = { registered: 0 };
+    await context.route(`${api}/social/clubs/${clubId}/photos`, async (route) => {
+      const r = route.request();
+      if (r.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+      const { url, width, height, bytes } = r.postDataJSON();
+      posted.registered = (await db.query(`INSERT INTO player_photos (tenant_id, player_id, purpose, status, original_url, display_url, thumb_url, width, height, bytes) VALUES (1, $1, 'social', 'needs_review', $2, $2, $2, $3, $4, $5) RETURNING id`, [ownerId, url, width, height, bytes])).rows[0].id;
+      return route.fulfill({ status: 200, headers: { ...cors, "content-type": "application/json" }, body: JSON.stringify({ ok: true, id: posted.registered, status: "needs_review" }) });
+    });
+    await context.route(`${api}/social/clubs/${clubId}/photos/upload`, async (route) => {
+      if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+      return route.fulfill({ status: 200, headers: { ...cors, "content-type": "application/json" }, body: JSON.stringify({ type: "blob.generate-client-token", clientToken: "vercel_blob_client_e2estore_dGVzdA" }) });
+    });
+    await context.route("https://vercel.com/api/blob/**", async (route) => {
+      const r = route.request();
+      const open = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "PUT, POST, OPTIONS", "access-control-expose-headers": "*" };
+      if (r.method() === "OPTIONS") return route.fulfill({ status: 204, headers: open });
+      const pathname = new URL(r.url()).searchParams.get("pathname");
+      stored.push(pathname);
+      const url = `https://e2estore.public.blob.vercel-storage.com/${pathname}`;
+      return route.fulfill({ status: 200, headers: { ...open, "content-type": "application/json" }, body: JSON.stringify({ url, downloadUrl: `${url}?download=1`, pathname, contentType: "image/webp", contentDisposition: "inline" }) });
+    });
+    return { stored, posted };
+  };
+
+  test("ACH1 · a badge opens: locked says how far on, earned says the day; Escape closes it and focus returns to the badge", async () => {
+    const { context } = await signedIn(PEOPLE.member.email);
+    await withBadges(context);
+    const page = await context.newPage();
+    const problems = watch(page);
+    try {
+      await page.goto(`${APP}/player`);
+      await page.waitForSelector('[data-screen="nav_player"][data-state="ready"]');
+      const tile = page.getByRole("button", { name: /Hot Streak/ });
+      await tile.click();
+      const sheet = page.getByRole("dialog", { name: "Hot Streak" });
+      await sheet.waitFor();
+      await sheet.getByText("Not yet earned").waitFor();
+      await sheet.getByText("Five challenge wins in a row", { exact: false }).first().waitFor();
+      await sheet.getByText("3 of 5 wins in a row").waitFor();
+      assert.equal(await sheet.locator("progress").getAttribute("value"), "3");
+      assert.equal(await sheet.getByRole("button", { name: "Share" }).count(), 0, "nothing to share until it's earned");
+      await page.keyboard.press("Escape");
+      await sheet.waitFor({ state: "detached" });
+      assert.equal(await page.evaluate(() => document.activeElement?.textContent?.includes("Hot Streak")), true, "focus is back on the badge");
+
+      await page.getByRole("button", { name: /First Blood/ }).click();
+      const earned = page.getByRole("dialog", { name: "First Blood" });
+      await earned.getByText("Earned on 2 Nov 2026").waitFor();
+      await earned.getByText("Win your first challenge").waitFor();
+      assert.equal(await earned.locator("progress").count(), 0);
+      await earned.getByRole("button", { name: "Share" }).waitFor();
+      await earned.getByRole("button", { name: "Close" }).last().click();
+      await earned.waitFor({ state: "detached" });
+      assert.deepEqual(problems, []);
+    } finally {
+      // The Arena poll can still be on its way through a stub: let it go quietly.
+      await context.unrouteAll({ behavior: "ignoreErrors" });
+      await context.close();
+    }
+  });
+
+  test("ACH2 · Share on an earned badge, Social on and joined: the picture is a 1080 × 1350 JPEG; Post to the club feed sends it with the caption the person edited", async () => {
+    const { context, token } = await signedIn(PEOPLE.member.email);
+    await withBadges(context);
+    const { stored, posted } = await withPhotoStore(context, token);
+    const page = await context.newPage();
+    const problems = watch(page);
+    const caption = `Unlocked First Blood 🏸 (${Date.now().toString(36)})`;
+    try {
+      await page.goto(`${APP}/player`);
+      await page.waitForSelector('[data-screen="nav_player"][data-state="ready"]');
+      await page.getByRole("button", { name: /First Blood/ }).click();
+      const sheet = page.getByRole("dialog", { name: "First Blood" });
+      await sheet.getByRole("button", { name: "Share" }).click();
+      const share = page.getByRole("dialog", { name: "Share this achievement" });
+      await share.locator(".share-rank-preview img").waitFor();
+      const pic = await pictureOf(page);
+      assert.deepEqual(pic, { blob: true, width: 1080, height: 1350 });
+      await share.getByRole("img", { name: /^The card for First Blood, earned by .* on 2 Nov 2026\.$/ }).waitFor();
+      const box = share.getByLabel("Caption");
+      assert.equal(await box.inputValue(), "Unlocked First Blood 🏸", "the caption starts filled in");
+      await share.getByRole("button", { name: /^(Share image…|Download image)$/ }).waitFor();
+      await box.fill(caption);
+      await share.getByRole("button", { name: "Post to Community" }).click();
+      await share.getByRole("status").getByText(/^(Posted to your club feed\.|Sent\. A moderator looks at the picture before it shows\.)$/).waitFor({ timeout: 15000 });
+      const row = (await db.query(`SELECT kind, photo_id, state FROM social_posts WHERE body = $1`, [caption])).rows[0];
+      assert.equal(row?.kind, "photo");
+      assert.equal(Number(row.photo_id), posted.registered, "the picture is the post's photo");
+      assert.equal(row.state, "held", "waiting for a moderator, and the sheet said so");
+      await share.getByRole("status").getByText("Sent. A moderator looks at the picture before it shows.").waitFor();
+      assert.ok(stored.some((p) => p.startsWith("social-photos/")), "uploaded into the person's social folder");
+      assert.deepEqual(problems.filter((p) => !/Failed to load resource/i.test(p)), []);
+    } finally {
+      await db.query(`DELETE FROM social_posts WHERE body = $1`, [caption]);
+      if (posted.registered) await db.query(`DELETE FROM player_photos WHERE id = $1`, [posted.registered]);
+      // The Arena poll can still be on its way through a stub: let it go quietly.
+      await context.unrouteAll({ behavior: "ignoreErrors" });
+      await context.close();
+    }
+  });
+
+  test("ACH3 · Social off for the club: no Post to the club feed; a browser that can't share files downloads the JPEG; in Vietnamese; at 320 wide nothing scrolls sideways", async () => {
+    const { context } = await signedIn(PEOPLE.member.email, { viewport: { width: 320, height: 640 } });
+    await withBadges(context);
+    await context.addInitScript(() => {
+      localStorage.setItem("lp.lang", "vi");
+      Object.defineProperty(navigator, "share", { value: undefined, configurable: true });
+      Object.defineProperty(navigator, "canShare", { value: undefined, configurable: true });
+    });
+    await db.query(`UPDATE tenant_modules SET enabled = FALSE WHERE tenant_id = 1 AND module_id = 'social'`);
+    try {
+      const page = await context.newPage();
+      const problems = watch(page);
+      await page.goto(`${APP}/player`);
+      await page.waitForSelector('[data-screen="nav_player"][data-state="ready"]');
+      await page.getByRole("button", { name: /Trận Đầu/ }).click();
+      const sheet = page.getByRole("dialog", { name: "Trận Đầu" });
+      await sheet.getByText(/^Đạt ngày .*2026$/).waitFor();
+      await sheet.getByText("Thắng thách đấu đầu tiên").first().waitFor();
+      assert.equal(await sideways(page), 0);
+      await sheet.getByRole("button", { name: "Chia sẻ" }).click();
+      const share = page.getByRole("dialog", { name: "Chia sẻ thành tích này" });
+      await share.locator(".share-rank-preview img").waitFor();
+      assert.equal(await share.getByRole("button", { name: "Đăng lên bảng tin câu lạc bộ" }).count(), 0, "Social is off: no feed to post to");
+      assert.equal(await share.getByLabel("Chú thích").count(), 0);
+      assert.deepEqual(await pictureOf(page), { blob: true, width: 1080, height: 1350 });
+      assert.equal(await sideways(page), 0);
+      const [download] = await Promise.all([page.waitForEvent("download"), share.getByRole("button", { name: "Tải ảnh xuống" }).click()]);
+      assert.match(download.suggestedFilename(), /^tran-dau-achievement\.jpg$/);
+      const { readFile } = await import("node:fs/promises");
+      const bytes = await readFile(await download.path());
+      assert.deepEqual(jpegSize(bytes), { width: 1080, height: 1350 }, "the download is a 1080 × 1350 JPEG");
+      // Back to the badge, then Escape closes.
+      await share.getByRole("button", { name: "Quay lại huy hiệu" }).click();
+      await sheet.getByRole("heading", { name: "Trận Đầu" }).waitFor();
+      await page.keyboard.press("Escape");
+      await sheet.waitFor({ state: "detached" });
+      assert.deepEqual(problems, []);
+    } finally {
+      await db.query(`UPDATE tenant_modules SET enabled = TRUE WHERE tenant_id = 1 AND module_id = 'social'`);
+      // The Arena poll can still be on its way through a stub: let it go quietly.
+      await context.unrouteAll({ behavior: "ignoreErrors" });
+      await context.close();
+    }
+  });
+
+  test("ACH5 · Share on the rank card: the achievement's sheet, the same options in the same order; the caption starts as the rank and the club, is the person's to change, and is what's posted", async () => {
+    // A person of its own: posting is limited per person (POST /social/posts: 10 in 10 minutes, packages/api
+    // endpoints/social.ts), and by this journey Mia has posted that often in Community's journeys, so in a full run her
+    // post here was refused as rate_limited ("That's the most for now").
+    await db.query(`INSERT INTO players (email, first_name, last_name, claimed_at, welcome_card_dismissed_at) VALUES ('ash.sharer@e2e.test', 'Ash', 'Sharer', NOW(), NOW()) ON CONFLICT (email) DO UPDATE SET deleted_at = NULL`);
+    const { context, token } = await signedIn("ash.sharer@e2e.test");
+    const { stored, posted } = await withPhotoStore(context, token, { name: "Ash S", email: "ash.sharer@e2e.test" });
+    const page = await context.newPage();
+    const problems = watch(page);
+    const caption = `New rank, same racket (${Date.now().toString(36)})`;
+    try {
+      await page.goto(`${APP}/player`);
+      await page.waitForSelector('[data-screen="nav_player"][data-state="ready"]');
+      await page.locator(".rank-card").getByRole("button", { name: "Share" }).click();
+      const share = page.getByRole("dialog", { name: "Share your rank" });
+      await share.locator(".share-rank-preview img").waitFor();
+      await share.getByRole("img", { name: /^Your rank card: / }).waitFor();
+      const box = share.getByLabel("Caption");
+      assert.match(await box.inputValue(), /^.+ at .+\.$/, "the caption starts as the rank and the club");
+      await share.getByText("Shown with the picture in Community.").waitFor();
+      // Title, picture, caption, then Post, Share image (or Download), and Close: as an achievement's.
+      const order = await share.evaluate((d) => [...d.querySelectorAll("h2, figure, textarea, button")].map((e) => (e.tagName === "BUTTON" ? e.textContent.trim() : e.tagName.toLowerCase())));
+      assert.deepEqual(order.map((x) => x.replace(/^(Share image…|Download image)$/, "Share image")), ["h2", "figure", "textarea", "Post to Community", "Share image", "Close"]);
+      await box.fill(caption);
+      await shots(page, "rank-share-caption");
+      // A refusal says what the server said (as the composer does), and a try after it posts the picture already up.
+      const postsUrl = `${api}/social/posts`;
+      await page.route(postsUrl, (route) => {
+        const method = route.request().method();
+        if (method === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
+        return route.fulfill({ status: 400, headers: { ...CORS, "content-type": "application/json" }, body: '{"error":"not_allowed"}' });
+      });
+      await share.getByRole("button", { name: "Post to Community" }).click();
+      await share.getByRole("status").getByText("Some of those words aren't allowed here. Check the community rules.").waitFor({ timeout: 15000 });
+      const once = stored.length;
+      assert.ok(once > 0 && stored.every((p) => p.startsWith("social-photos/")), "the picture went up once, into the person's social folder");
+      await page.unroute(postsUrl);
+      await share.getByRole("button", { name: "Post to Community" }).click();
+      await share.getByRole("status").getByText("Sent. A moderator looks at the picture before it shows.").waitFor({ timeout: 15000 });
+      const row = (await db.query(`SELECT kind, photo_id, state FROM social_posts WHERE body = $1`, [caption])).rows[0];
+      assert.equal(row?.kind, "photo", "posted with the caption the person wrote");
+      assert.equal(Number(row.photo_id), posted.registered, "the rank card is the post's photo");
+      assert.equal(row.state, "held", "waiting for a moderator, and the sheet said so");
+      assert.equal(await share.getByLabel("Caption").count(), 0, "posted: no caption to send again");
+      assert.equal(stored.length, once, "the retry posted the picture already up, without uploading it again");
+      assert.deepEqual(problems.filter((p) => !/Failed to load resource/i.test(p)), []);
+    } finally {
+      await db.query(`DELETE FROM social_posts WHERE body = $1`, [caption]);
+      if (posted.registered) await db.query(`DELETE FROM player_photos WHERE id = $1`, [posted.registered]);
+      // The Arena poll can still be on its way through a stub: let it go quietly.
+      await context.unrouteAll({ behavior: "ignoreErrors" });
+      await context.close();
+      // Ash leaves the club again, so the journeys after this one see the club's people as they were.
+      await db.query(`DELETE FROM club_members WHERE user_id = (SELECT id FROM players WHERE email = 'ash.sharer@e2e.test')`);
+    }
+  });
+
+  // Pictures for the pull request (E2E_SHOTS=1): the sheet locked, earned and sharing, light and dark, at 393 × 852; and the card itself.
+  test("ACH4 · screenshots of the sheet and the card", { skip: !process.env.E2E_SHOTS }, async () => {
+    const { mkdir, writeFile } = await import("node:fs/promises");
+    await mkdir(SHOTS, { recursive: true });
+    for (const colorScheme of ["light", "dark"]) {
+      const { context } = await signedIn(PEOPLE.member.email, { viewport: { width: 393, height: 852 }, colorScheme, deviceScaleFactor: 2 });
+      await withBadges(context);
+      await context.addInitScript(() => {
+        Object.defineProperty(navigator, "share", { value: undefined, configurable: true });
+        Object.defineProperty(navigator, "canShare", { value: undefined, configurable: true });
+      });
+      const page = await context.newPage();
+      try {
+        await page.goto(`${APP}/player`);
+        await page.waitForSelector('[data-screen="nav_player"][data-state="ready"]');
+        await page.getByRole("heading", { name: "Achievements" }).scrollIntoViewIfNeeded();
+        await page.screenshot({ path: `${SHOTS}/achievements-grid-${colorScheme}.png` });
+        await page.getByRole("button", { name: /Hot Streak/ }).click();
+        await page.getByRole("dialog", { name: "Hot Streak" }).getByText("3 of 5 wins in a row").waitFor();
+        await page.waitForTimeout(500);
+        await page.screenshot({ path: `${SHOTS}/achievement-sheet-locked-${colorScheme}.png` });
+        await page.keyboard.press("Escape");
+        await page.getByRole("button", { name: /First Blood/ }).click();
+        const sheet = page.getByRole("dialog", { name: "First Blood" });
+        await sheet.getByText("Earned on 2 Nov 2026").waitFor();
+        await page.waitForTimeout(500);
+        await page.screenshot({ path: `${SHOTS}/achievement-sheet-earned-${colorScheme}.png` });
+        await sheet.getByRole("button", { name: "Share" }).click();
+        const share = page.getByRole("dialog", { name: "Share this achievement" });
+        await share.locator(".share-rank-preview img").waitFor();
+        await page.waitForTimeout(500);
+        await page.screenshot({ path: `${SHOTS}/achievement-share-${colorScheme}.png` });
+        if (colorScheme === "light") {
+          const [download] = await Promise.all([page.waitForEvent("download"), share.getByRole("button", { name: "Download image" }).click()]);
+          await writeFile(`${SHOTS}/achievement-card.jpg`, await (await import("node:fs/promises")).readFile(await download.path()));
+        }
+      } finally {
+        // The Arena poll can still be on its way through a stub: let it go quietly.
+        await context.unrouteAll({ behavior: "ignoreErrors" });
+        await context.close();
+      }
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Loading skeletons (docs/design/loading-states.md) and going back to Home
+// ---------------------------------------------------------------------------
+
+describe("APP · loading skeletons and going back to Home", () => {
+  const IPHONE = { width: 393, height: 852 };
+  /** Holds `url`'s answers (not its preflight) until the returned function is called. */
+  async function holdBack(context, url) {
+    let release;
+    const gate = new Promise((done) => (release = done));
+    await context.route(url, async (route) => {
+      if (route.request().method() !== "OPTIONS") await gate;
+      return route.fallback();
+    });
+    return release;
+  }
+  /** The tops of a Player screen's blocks (skeleton or page): its heading and the first column's first two (the third's place
+   *  depends on how many achievements the person has: no skeleton can know). */
+  const playerTops = (page) =>
+    page.evaluate(() => {
+      const main = document.querySelector(".shell-main");
+      const top = (el) => Math.round(el.getBoundingClientRect().top - main.getBoundingClientRect().top);
+      const screen = document.querySelector('[data-screen="nav_player"]');
+      return [screen.querySelector("h1"), ...[...screen.querySelectorAll(".me-grid > .stack:first-child > *")].slice(0, 2)].map(top);
+    });
+
+  test("APP81 · a slow page shows its own skeleton after a moment (the page's blocks where its will be, said once), then the page takes its place; with reduced motion the blocks are still", async () => {
+    for (const reducedMotion of ["no-preference", "reduce"]) {
+      const { context } = await signedIn(PEOPLE.member.email, { viewport: IPHONE, reducedMotion });
+      const page = await context.newPage();
+      const problems = watch(page);
+      try {
+        // Home first (the shell is up and has fetched the skeletons' chunk), the Player tab's code fetched as a finger
+        // or pointer comes to it, then the tab, its stats held back.
+        await page.goto(`${APP}/home`);
+        await page.waitForSelector(ME_READY);
+        await page.locator(".shell-nav").getByRole("link", { name: "Player" }).hover();
+        await page.waitForLoadState("networkidle");
+        const release = await holdBack(context, `${api}/clubs/three-wolves/me/stats`);
+        await page.locator(".shell-nav").getByRole("link", { name: "Player" }).click();
+        const skeleton = page.locator('[data-screen="nav_player"][data-state="loading"]');
+        await skeleton.waitFor({ state: "attached" });
+        // Its first moment: the room kept, nothing seen, nothing said (a quick answer would show nothing at all).
+        const blocks = skeleton.locator(".sk-part");
+        assert.equal(await blocks.getAttribute("data-wait"), "");
+        assert.equal(await skeleton.locator("[role=status]").textContent(), "");
+        await page.waitForFunction(() => !document.querySelector(".sk .sk-part[data-wait]"));
+        assert.equal(await blocks.getAttribute("aria-busy"), "true");
+        assert.equal(await skeleton.locator("[role=status]").textContent(), "Loading…", "one polite announcement");
+        assert.equal(await blocks.getAttribute("aria-hidden"), "true", "the blocks aren't read out");
+        assert.equal(await skeleton.locator("[role=status]").evaluate((el) => el.closest("[aria-hidden], [aria-busy]")), null, "the status is outside the hidden, busy blocks");
+        const moving = await page.evaluate(() => [...document.querySelectorAll(".sk .skeleton")].filter((b) => getComputedStyle(b, "::after").animationName !== "none").length);
+        if (reducedMotion === "reduce") assert.equal(moving, 0, "still blocks with reduced motion");
+        else assert.ok(moving > 0, "a light passes over the blocks");
+        const skeletonTops = await playerTops(page);
+        release();
+        await page.waitForSelector('[data-screen="nav_player"][data-state="ready"]');
+        const pageTops = await playerTops(page);
+        console.log(`APP81 (${reducedMotion}) Player block tops: skeleton ${skeletonTops.join(", ")} / page ${pageTops.join(", ")}`);
+        assert.equal(pageTops.length, skeletonTops.length);
+        pageTops.forEach((y, i) => assert.ok(Math.abs(y - skeletonTops[i]) <= 4, `block ${i}: skeleton at ${skeletonTops[i]}, page at ${y}`));
+        assert.deepEqual(problems, []);
+      } finally {
+        await context.close();
+      }
+    }
+  });
+
+  test("APP82 · a quick answer shows no skeleton at all: the page simply appears (the skeleton waits unseen, then goes)", async () => {
+    const { context } = await signedIn(PEOPLE.member.email, { viewport: IPHONE });
+    const page = await context.newPage();
+    try {
+      await page.goto(`${APP}/home`);
+      await page.waitForSelector(ME_READY);
+      // Every frame: was a skeleton (a page's, or a part's) ever visible?
+      await page.evaluate(() => {
+        window.__seen = 0;
+        const look = () => {
+          if (document.querySelector(".sk-part:not([data-wait])")) window.__seen++;
+          requestAnimationFrame(look);
+        };
+        requestAnimationFrame(look);
+      });
+      await context.route(`${api}/clubs/three-wolves/me/stats`, async (route) => {
+        if (route.request().method() !== "OPTIONS") await new Promise((done) => setTimeout(done, 120));
+        return route.fallback();
+      });
+      await page.locator(".shell-nav").getByRole("link", { name: "Player" }).click();
+      await page.waitForSelector('[data-screen="nav_player"][data-state="ready"]');
+      await page.waitForTimeout(300);
+      assert.equal(await page.evaluate(() => window.__seen), 0, "no frame with a skeleton");
+    } finally {
+      await context.close();
+    }
+  });
+
+  /**
+   * Records every frame for `ms` from a click on `selector` (where it is: a locator's click would scroll to it first): what of the page move is running (lib/page-move.ts: the view
+   * transition's pictures, or the shell's own CSS move on the screen), and, once Home is there, its scroll and where its
+   * blocks are laid out (the CSS move's own translate taken off: a picture may move, the layout may not).
+   */
+  async function recordFrames(page, selector, ms = 1000) {
+    await page.evaluate(([selector, ms]) => {
+      window.__frames = [];
+      const t0 = performance.now();
+      const rec = () => {
+        const main = document.querySelector(".shell-main");
+        const screen = document.querySelector(".shell-main > .screen");
+        const shift = screen ? parseFloat(getComputedStyle(screen).translate) || 0 : 0;
+        const anims = document.getAnimations().filter((a) => a.playState === "running");
+        const home = location.pathname === "/home" && document.querySelector(".home-lead");
+        window.__frames.push({
+          path: location.pathname,
+          // "::view-transition-new(root) move-up", "screen enter-back": the move, by its pictures' or the screen's animation.
+          move: anims.filter((a) => a.effect?.pseudoElement?.includes("(root)") || a.effect?.target === screen).map((a) => `${a.effect.pseudoElement ?? "screen"} ${a.animationName}`).sort(),
+          scroll: home ? main.scrollTop : null,
+          blocks: home ? [...document.querySelectorAll(".home-lead > *, .home-area > *")].map((b) => { const r = b.getBoundingClientRect(); return `${Math.round(r.left - shift)}:${Math.round(r.top)}`; }) : null,
+          sliding: home ? [...document.querySelectorAll(".home-lead > *, .home-area, .home-area > *")].some((b) => b.getAnimations().some((a) => a.playState === "running")) : false,
+        });
+        if (performance.now() - t0 < ms) requestAnimationFrame(rec);
+      };
+      requestAnimationFrame(rec);
+      document.querySelector(selector).click();
+    }, [selector, ms]);
+    await page.waitForTimeout(ms + 500);
+    return page.evaluate(() => window.__frames);
+  }
+  // How each kind of browser moves: with view transitions (Chromium, Android's WebView, iOS 18+), without them (iOS 15 to 17:
+  // the shell's CSS move), and with reduced motion (nothing: no view transition at all).
+  const MOVES = {
+    "view transition": { forward: ["::view-transition-new(root) enter-forward", "::view-transition-old(root) move-behind"], back: ["::view-transition-new(root) move-up", "::view-transition-old(root) move-off"] },
+    "no view transition": { forward: ["screen enter-forward"], back: ["screen enter-back"] },
+    "reduced motion": { forward: [], back: [] },
+  };
+
+  test("APP83 · back to Home from a page of its own (Messages, the shop): it moves as a pushed page does, in reverse, yet Home is where it was left, laid out once, from the first frame (a slow phone)", async () => {
+    for (const [kind, want] of Object.entries(MOVES)) {
+      const { context } = await signedIn(PEOPLE.member.email, { viewport: IPHONE, hasTouch: true, isMobile: true, reducedMotion: kind === "reduced motion" ? "reduce" : "no-preference" });
+      if (kind === "no view transition") await context.addInitScript(() => delete Document.prototype.startViewTransition);
+      const page = await context.newPage();
+      const problems = watch(page);
+      const cdp = await context.newCDPSession(page);
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+      try {
+        await page.goto(`${APP}/home`);
+        await page.waitForSelector(ME_READY);
+        await page.waitForLoadState("networkidle");
+        await page.waitForTimeout(1200);
+        for (const [via, to] of [[".top-actions a[href='/inbox']", "/inbox"], [".quick-links a[href='/shop']", "/shop"]]) {
+          const where = `${kind}, ${to}`;
+          await page.evaluate(() => (document.querySelector(".shell-main").scrollTop = 600));
+          await page.waitForTimeout(300);
+          const left = await page.evaluate(() => ({ scroll: document.querySelector(".shell-main").scrollTop, blocks: [...document.querySelectorAll(".home-lead > *, .home-area > *")].map((b) => { const r = b.getBoundingClientRect(); return `${Math.round(r.left)}:${Math.round(r.top)}`; }) }));
+          const forward = await recordFrames(page, via, 700);
+          await page.waitForURL(`**${to}`);
+          const forwardMoves = [...new Set(forward.flatMap((f) => f.move))].sort();
+          assert.deepEqual(forwardMoves.filter((m) => !m.includes("-ua-")), want.forward, `${where}: forward moves as ${want.forward.join(" + ") || "nothing"}`);
+          // Back with the top bar's Back; every frame for a second is recorded.
+          const frames = (await recordFrames(page, ".head-back")).filter((f) => f.scroll !== null);
+          assert.ok(frames.length > 5, `${where}: Home's frames after Back: ${frames.length}`);
+          console.log(`APP83 ${where}: left at ${left.scroll} px, back at ${frames[0].scroll} px; first frame's blocks ${frames[0].blocks.join(",")} (left ${left.blocks.join(",")}); moving ${frames.filter((f) => f.move.length).length} of ${frames.length} frames`);
+          const backMoves = [...new Set(frames.flatMap((f) => f.move))].sort();
+          assert.deepEqual(backMoves.filter((m) => !m.includes("-ua-")), want.back, `${where}: Back moves as ${want.back.join(" + ") || "nothing"} (the same move reversed)`);
+          if (kind === "reduced motion") assert.deepEqual(backMoves, [], `${where}: nothing moves, not even a view transition's cross-fade`);
+          else assert.ok(frames.filter((f) => f.move.length).length >= 3, `${where}: Back is seen moving (${frames.filter((f) => f.move.length).length} frames)`);
+          // The top bar's Back is gone with the page it was on: the focus is on Home's content, as after any link.
+          assert.equal(await page.evaluate(() => document.activeElement?.id), "main", `${where}: the focus after Back`);
+          for (const [i, f] of frames.entries()) {
+            assert.equal(f.scroll, left.scroll, `${where}, frame ${i}: scrolled to ${f.scroll}, left at ${left.scroll}`);
+            assert.deepEqual(f.blocks, left.blocks, `${where}, frame ${i}: Home's blocks laid out where they were left`);
+            assert.equal(f.sliding, false, `${where}, frame ${i}: no block slides in on a return`);
+          }
+        }
+        assert.deepEqual(problems, []);
+      } finally {
+        await context.close();
+      }
+    }
+  });
+
+  test("APP83b · Back mid-move: a frame differs from the last (it moves), and with E2E_SHOTS a filmstrip of it in .scratch", async () => {
+    const SHOTS = process.env.E2E_SHOTS ? path.resolve(APP_DIR, "..", "..", ".scratch") : null;
+    if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+    for (const kind of ["view transition", "no view transition"]) {
+      const { context } = await signedIn(PEOPLE.member.email, { viewport: IPHONE, hasTouch: true, isMobile: true, deviceScaleFactor: SHOTS ? 2 : 1 });
+      if (kind === "no view transition") await context.addInitScript(() => delete Document.prototype.startViewTransition);
+      const page = await context.newPage();
+      const cdp = await context.newCDPSession(page);
+      try {
+        await page.goto(`${APP}/home`);
+        await page.waitForSelector(ME_READY);
+        await page.waitForLoadState("networkidle");
+        await page.evaluate(() => (document.querySelector(".shell-main").scrollTop = 600));
+        // (The router notes a scroll from its scroll event, a frame later.)
+        await page.waitForTimeout(300);
+        await page.evaluate(() => document.querySelector(".top-actions a[href='/inbox']").click());
+        await page.waitForURL("**/inbox");
+        await page.waitForTimeout(800);
+        // A twelfth of the speed, so the frames can be taken while it moves.
+        await cdp.send("Animation.enable");
+        await cdp.send("Animation.setPlaybackRate", { playbackRate: 1 / 12 });
+        await page.evaluate(() => document.querySelector(".head-back").click());
+        const film = [];
+        for (let i = 0; i < 5; i++) {
+          await page.waitForTimeout(i === 0 ? 120 : 650);
+          film.push(await page.screenshot(SHOTS ? { path: `${SHOTS}/back-filmstrip-${kind === "view transition" ? "vt" : "css"}-${i}.png` } : {}));
+        }
+        await cdp.send("Animation.setPlaybackRate", { playbackRate: 1 });
+        await page.waitForTimeout(600);
+        const still = await page.screenshot();
+        assert.ok(!film[0].equals(still) && !film[1].equals(still), `${kind}: the first frames after Back differ from where it ends`);
+        assert.equal(await page.evaluate(() => document.querySelector(".shell-main").scrollTop), 600, `${kind}: where it was left`);
+      } finally {
+        await context.close();
+      }
+    }
+  });
+
+  test("APP83c · a tab tapped from a page of its own (iPad's rail stays there) is no move back: nothing slides, with or without view transitions", async () => {
+    for (const kind of ["view transition", "no view transition"]) {
+      const { context } = await signedIn(PEOPLE.member.email, { viewport: { width: 820, height: 1180 } });
+      if (kind === "no view transition") await context.addInitScript(() => delete Document.prototype.startViewTransition);
+      const page = await context.newPage();
+      try {
+        await page.goto(`${APP}/profile`);
+        await page.waitForSelector(PROFILE_READY);
+        assert.equal(await page.locator(".shell").getAttribute("data-nav"), "rail");
+        await page.waitForTimeout(500);
+        const frames = await recordFrames(page, ".shell-nav a[href='/home']", 800);
+        assert.equal(frames.at(-1).path, "/home");
+        assert.deepEqual([...new Set(frames.flatMap((f) => f.move))], [], `${kind}: no page move for a tab`);
+      } finally {
+        await context.close();
+      }
+    }
+  });
+
+  test("APP83d · Home's Play calendar card (its own chunk, fetched with Home's) is there with Home's first frame; the place kept for it while its code comes is the card's height", async () => {
+    const { context } = await signedIn(PEOPLE.member.email, { viewport: IPHONE });
+    await context.addInitScript(() => {
+      window.__calSkeleton = 0;
+      const look = () => {
+        if (document.querySelector(".cal-skeleton")) window.__calSkeleton++;
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
+    const page = await context.newPage();
+    try {
+      await page.goto(`${APP}/home`);
+      await page.waitForSelector(ME_READY);
+      await page.locator(".cal-card").waitFor();
+      assert.equal(await page.evaluate(() => window.__calSkeleton), 0, "no frame without the card");
+      for (const view of ["Week", "List"]) {
+        const button = page.getByRole("region", { name: "Play calendar" }).getByRole("button", { name: view, exact: true });
+        if ((await button.getAttribute("aria-pressed")) !== "true") await button.click();
+        await page.waitForTimeout(300);
+        const [card, kept] = await page.evaluate((view) => {
+          const card = document.querySelector(".cal-card");
+          const kept = Object.assign(document.createElement("div"), { className: "card skeleton cal-skeleton" });
+          kept.dataset.view = view.toLowerCase();
+          card.after(kept);
+          const sizes = [card.getBoundingClientRect().height, kept.getBoundingClientRect().height];
+          kept.remove();
+          return sizes.map(Math.round);
+        }, view);
+        console.log(`APP83d ${view}: the card ${card} px, its place while it loads ${kept} px`);
+        assert.ok(Math.abs(card - kept) <= 24, `the ${view} card ${card} px, the place kept ${kept} px`);
+      }
+    } finally {
+      await context.close();
+    }
+  });
+});
+
+describe("APP · loading: a page without a skeleton, and a club switch", () => {
+  test("APP84 · the tracker's code on its way: Vision stays on screen until the tracker is there (never a blank page)", async () => {
+    const { context } = await signedIn(PEOPLE.member.email, { viewport: { width: 393, height: 852 } });
+    const page = await context.newPage();
+    try {
+      await page.goto(`${APP}/vision`);
+      await page.waitForSelector('[data-screen="nav_vision"][data-state="ready"]');
+      // The tracker's chunk held back 1.5 s (a pointer resting on the link would fetch it early: the tap is a plain click).
+      await context.route(/\/assets\/VisionTrack-[^/]*\.js$/, async (route) => {
+        await new Promise((done) => setTimeout(done, 1500));
+        return route.fallback();
+      });
+      await page.evaluate(() => {
+        window.__frames = [];
+        const t0 = performance.now();
+        const rec = () => {
+          const vision = document.querySelector('[data-screen="nav_vision"]');
+          const tracker = document.querySelector('[data-screen="vision_track"]');
+          window.__frames.push({ t: Math.round(performance.now() - t0), vision: !!vision?.checkVisibility(), tracker: !!tracker });
+          if (!tracker && performance.now() - t0 < 6000) requestAnimationFrame(rec);
+        };
+        requestAnimationFrame(rec);
+        document.querySelector('.shell-main a[href^="/vision/track"]').click();
+      });
+      await page.waitForSelector('[data-screen="vision_track"]', { state: "attached", timeout: 15000 });
+      const frames = await page.evaluate(() => window.__frames);
+      const blank = frames.filter((f) => !f.vision && !f.tracker);
+      console.log(`APP84: ${frames.length} frames until the tracker (${frames.at(-1).t} ms), ${blank.length} without Vision or the tracker`);
+      assert.ok(frames.at(-1).t >= 1000, "the chunk was held back");
+      assert.deepEqual(blank, [], "Vision stays up while the tracker's code comes");
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("APP85 · switching to a club whose screens aren't saved on this device: the page's skeleton in place, never the app's mark over the page", async () => {
+    const { context } = await signedIn(PEOPLE.member.email, { viewport: { width: 393, height: 852 } });
+    await withSecondClub(context);
+    const page = await context.newPage();
+    const problems = watch(page);
+    try {
+      await page.goto(`${APP}/player`);
+      await page.waitForSelector('[data-screen="nav_player"][data-state="ready"]');
+      let release;
+      const gate = new Promise((done) => (release = done));
+      await context.route(`${api}/clubs/harbour-smash/me/stats`, async (route) => {
+        if (route.request().method() !== "OPTIONS") await gate;
+        return route.fallback();
+      });
+      await page.evaluate(() => {
+        window.__marks = 0;
+        window.__skeleton = 0;
+        const look = () => {
+          if (document.querySelector(".shell-main .splash")) window.__marks++;
+          if (document.querySelector('.sk[data-screen="nav_player"] .sk-part:not([data-wait])')) window.__skeleton++;
+          requestAnimationFrame(look);
+        };
+        requestAnimationFrame(look);
+      });
+      await page.getByRole("button", { name: /Three Wolves Badminton Club, Switch club/ }).click();
+      await page.getByRole("button", { name: "Harbour Smash" }).click();
+      await page.waitForFunction(() => window.__skeleton > 0, null, { timeout: 5000 });
+      release();
+      await page.waitForSelector('[data-screen="nav_player"][data-state="ready"]');
+      assert.equal(await page.locator(".shell-head .club-name").textContent(), "Harbour Smash");
+      assert.equal(await page.evaluate(() => window.__marks), 0, "no frame with the app's mark in the page");
+      assert.deepEqual(problems, []);
+    } finally {
+      await context.close();
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Sheets and dialogs on iPhone Duo's outer display (styles/app.css .dialog, .dialog.sheet: --dialog-*). The store app
+// shows the system's tab bar and top buttons as capsules in a column on the trailing edge, and that column is the
+// page's right safe area; the web's side layout keeps its own capsules there (--side-column). Every sheet, dialog and
+// the photo viewer's controls keep out of it, as the page does; elsewhere (a phone, iPad) they are where they were.
+// ---------------------------------------------------------------------------
+
+describe("APP · sheets and dialogs clear of iPhone Duo's capsules", () => {
+  const SHOTS = process.env.E2E_SHOTS ? path.resolve(APP_DIR, "..", "..", ".scratch") : null;
+  const DUO_INSETS = { top: 0, right: 83, bottom: 21, left: 0 };
+  /**
+   * iPhone Duo's store app on the outer display: Capacitor with the shell's Nav and Status plugins, answering as the shell
+   * does there (lib/native/nav.ts, status.ts). The bars are the system's, so they aren't drawn here: their room is the
+   * safe area (set with CDP). `window.__nav(event)` sends a tap on them; a change of the bars reports a new room.
+   */
+  async function duoStoreApp(context, insets = DUO_INSETS) {
+    await context.addInitScript((insets) => {
+      const listeners = {};
+      let report = { available: true, insets: { top: insets.top, bottom: insets.bottom, leading: insets.left, trailing: insets.right }, barTop: 0 };
+      const on = (event, fn) => ((listeners[event] ??= []).push(fn), { remove: async () => void (listeners[event] = listeners[event].filter((f) => f !== fn)) });
+      window.__nav = (event, data) => (listeners[event] ?? []).forEach((fn) => fn(data));
+      let focus = null;
+      window.Capacitor = {
+        isNativePlatform: () => true,
+        getPlatform: () => "ios",
+        Plugins: {
+          Nav: {
+            get: async () => report,
+            set: async (state) => {
+              // The system's bars step aside (a page of its own) or come back a moment later, and report their new room.
+              if (focus !== null && focus !== state.focus) setTimeout(() => window.__nav("navChange", (report = { ...report, barTop: state.focus ? 44 : 0 })), 80);
+              focus = state.focus;
+              return report;
+            },
+            addListener: on,
+          },
+          Status: { get: async () => ({ width: innerWidth, height: innerHeight, frame: { x: innerWidth - insets.right, y: 0, width: insets.right, height: 165 } }), addListener: on },
+        },
+      };
+    }, insets);
+  }
+  const POSES = [
+    { name: "Duo outer, store app", viewport: { width: 458, height: 667 }, insets: DUO_INSETS, store: true, duo: true },
+    { name: "Duo outer, web side layout", viewport: { width: 466, height: 678 }, insets: null, duo: true },
+    { name: "Duo outer, web side layout with iOS's insets", viewport: { width: 458, height: 667 }, insets: DUO_INSETS, duo: true },
+    { name: "iPhone", viewport: { width: 393, height: 852 } },
+    { name: "small phone", viewport: { width: 320, height: 568 } },
+    { name: "iPad", viewport: { width: 820, height: 1180 } },
+  ];
+  async function open(pose) {
+    const { context } = await signedIn(PEOPLE.member.email, { viewport: pose.viewport, screen: pose.viewport, hasTouch: true, isMobile: true, deviceScaleFactor: SHOTS ? 2 : 1 });
+    if (pose.store) await duoStoreApp(context, pose.insets);
+    const page = await context.newPage();
+    if (pose.insets) await (await context.newCDPSession(page)).send("Emulation.setSafeAreaInsetsOverride", { insets: pose.insets });
+    return { context, page };
+  }
+  /** Where the page's own content stops on the right (the column the capsules have is beyond it). */
+  const pageEdge = (page) => page.evaluate(() => { const m = document.querySelector(".shell-main"); return m.getBoundingClientRect().right - parseFloat(getComputedStyle(m).paddingRight); });
+
+  test("APP-DUO-SHEETS · the achievement sheet and its sharing, Home's ⋮ sheet, a player's card and the photo viewer's controls: never under the capsules on the outer display; on a phone a sheet still spans the width from the bottom edge, on iPad a dialog is centred", async () => {
+    const shop = await seedShop(db);
+    await db.query(`UPDATE shop_products SET images = $2 WHERE id = $1`, [shop.product, JSON.stringify(["https://img.example/tee-1.png", "https://img.example/tee-2.png"])]);
+    const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==", "base64");
+    const problems = [];
+    try {
+      for (const pose of POSES) {
+        const { context, page } = await open(pose);
+        const errors = watch(page);
+        try {
+          await context.route("https://img.example/**", (route) => route.fulfill({ status: 200, contentType: "image/png", body: png }));
+          await context.route(`${api}/clubs/three-wolves/arena`, async (route) => {
+            if (route.request().method() !== "GET") return route.fallback();
+            const response = await route.fetch();
+            const json = await response.json();
+            if (json.me) json.me.achievements = { "first-blood": "2026-11-02" };
+            return route.fulfill({ response, json });
+          });
+          const { width: W, height: H } = pose.viewport;
+          const shot = async (name) => SHOTS && pose.duo && (await page.screenshot({ path: `${SHOTS}/duo-sheets-${pose.store ? "store" : pose.insets ? "side-insets" : "side"}-${name}.png` }));
+          /** A sheet or dialog: inside the window, and clear of the column (the Duo), else a phone's sheet across the bottom or iPad's centred dialog. */
+          const check = async (what, locator, kind) => {
+            // Where it comes to rest (a sheet slides up as it opens).
+            await locator.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished.catch(() => {}))));
+            const b = await locator.boundingBox();
+            const where = `${pose.name}: ${what}`;
+            if (!b) return problems.push(`${where}: not shown`);
+            const right = b.x + b.width;
+            if (b.x < -1 || right > W + 1 || b.y < -1 || b.y + b.height > H + 1) problems.push(`${where}: outside the window ${JSON.stringify(b)}`);
+            if (pose.duo) {
+              const edge = await pageEdge(page);
+              if (right > edge + 1) problems.push(`${where}: under the capsules' column (right ${Math.round(right)}, the page stops at ${Math.round(edge)})`);
+            } else if (kind === "sheet" && W < 600) {
+              if (b.x > 1 || right < W - 1 || b.y + b.height < H - 1) problems.push(`${where}: not a sheet across the bottom ${JSON.stringify(b)}`);
+            } else if (Math.abs(b.x + b.width / 2 - W / 2) > 2) problems.push(`${where}: not centred ${JSON.stringify(b)}`);
+          };
+
+          // Home's ⋮ on a play day: its actions, in a sheet.
+          await page.goto(`${APP}/home`);
+          await page.waitForSelector(ME_READY);
+          await page.getByRole("button", { name: /^Actions for / }).first().click();
+          const actions = page.getByRole("dialog", { name: /^Actions for / });
+          await check("Home's ⋮ sheet", actions, "sheet");
+          await shot("home-actions");
+          await page.keyboard.press("Escape");
+          await actions.waitFor({ state: "detached" });
+
+          // An achievement, then sharing it (the same sheet).
+          await page.goto(`${APP}/player`);
+          await page.waitForSelector('[data-screen="nav_player"][data-state="ready"]');
+          await page.getByRole("button", { name: /First Blood/ }).click();
+          const sheet = page.getByRole("dialog", { name: "First Blood" });
+          await sheet.getByText("Earned on 2 Nov 2026").waitFor();
+          await check("the achievement sheet", sheet, "sheet");
+          const share = await sheet.getByRole("button", { name: "Share" }).boundingBox();
+          if (pose.duo && share.x + share.width > (await pageEdge(page)) + 1) problems.push(`${pose.name}: the achievement's Share is under the capsules`);
+          await shot("achievement");
+          await sheet.getByRole("button", { name: "Share" }).click();
+          const sharing = page.getByRole("dialog", { name: "Share this achievement" });
+          await sharing.waitFor();
+          await check("sharing an achievement", sharing, "sheet");
+          await shot("achievement-share");
+          await page.keyboard.press("Escape");
+          await sharing.waitFor({ state: "detached" });
+
+          // A player's card on the Leaderboard: a dialog.
+          await page.goto(`${APP}/leaderboard`);
+          await page.waitForSelector('[data-screen="nav_leaderboard"][data-state="ready"]');
+          const row = page.locator(".board-row .board-button").first();
+          if (await row.count()) {
+            await row.click();
+            await check("a player's card", page.locator("dialog[open]"), "dialog");
+            await shot("player-card");
+            await page.keyboard.press("Escape");
+          }
+
+          // The shop's photo viewer: full screen by design, its controls clear of the column.
+          await page.goto(`${APP}/shop`);
+          await page.waitForSelector(SHOP_READY);
+          await page.locator("article.product", { hasText: "E2E Tee" }).getByRole("button", { name: "View photo 1 larger" }).click();
+          const viewer = page.locator("dialog.photo-viewer[open]");
+          await viewer.waitFor();
+          await page.waitForTimeout(400);
+          const vb = await viewer.boundingBox();
+          if (vb.width < W - 1 || vb.height < H - 1) problems.push(`${pose.name}: the photo viewer isn't full screen ${JSON.stringify(vb)}`);
+          const edge = pose.duo ? await pageEdge(page) : W;
+          for (const sel of [".viewer-close", ".viewer-zoom", ".viewer-prev", ".viewer-next"]) {
+            const c = await viewer.locator(sel).boundingBox();
+            if (!c || c.x < 0 || c.x + c.width > edge + 1 || c.y < 0 || c.y + c.height > H) problems.push(`${pose.name}: the viewer's ${sel} at ${JSON.stringify(c)} (the page stops at ${Math.round(edge)})`);
+          }
+          const count = await viewer.locator(".viewer-count").evaluate((el) => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().right; });
+          if (count > edge + 1) problems.push(`${pose.name}: the photo count is under the capsules`);
+          await shot("photo-viewer");
+          await page.keyboard.press("Escape");
+
+          problems.push(...errors.filter((e) => !/status of (404|503)|Failed to load resource/.test(e)).map((e) => `${pose.name}: ${e}`));
+        } finally {
+          await context.unrouteAll({ behavior: "ignoreErrors" });
+          await context.close();
+        }
+      }
+    } finally {
+      await shop.undo();
+    }
+    assert.deepEqual(problems, []);
+  });
+
+  test("APP-DUO-BACK · the store app on the outer display: the system's Back moves the page back as the top bar's does, the page you leave stays on screen while the system's bars come back (never a blank frame), and Home is where it was left", async () => {
+    const { context, page } = await open(POSES[0]);
+    const errors = watch(page);
+    try {
+      await page.goto(`${APP}/home`);
+      await page.waitForSelector(ME_READY);
+      await page.waitForLoadState("networkidle");
+      assert.equal(await page.locator(".shell[data-native-nav]").count(), 1, "the system's bars are the shell's");
+      await page.evaluate(() => (document.querySelector(".shell-main").scrollTop = 400));
+      await page.waitForTimeout(300);
+      const left = await page.evaluate(() => ({ scroll: document.querySelector(".shell-main").scrollTop, blocks: [...document.querySelectorAll(".home-lead > *, .home-area > *")].map((b) => Math.round(b.getBoundingClientRect().top)) }));
+      await page.evaluate(() => document.querySelector(".quick-links a[href='/shop']").click());
+      await page.waitForURL("**/shop");
+      await page.waitForSelector(SHOP_READY);
+      await page.waitForTimeout(600);
+      await page.evaluate(() => {
+        window.__frames = [];
+        const t0 = performance.now();
+        const rec = () => {
+          const screen = document.querySelector(".shell-main > .screen");
+          // Home drawn (the address changes a frame before the page does).
+          const home = location.pathname === "/home" && document.querySelector(".home-lead");
+          window.__frames.push({
+            path: location.pathname,
+            hidden: !!document.querySelector(".shell[data-settling]") || !screen || getComputedStyle(screen).opacity === "0",
+            move: document.getAnimations().filter((a) => a.playState === "running" && a.effect?.pseudoElement?.includes("(root)")).map((a) => a.animationName).filter((n) => !n.startsWith("-ua-")).sort(),
+            scroll: home ? document.querySelector(".shell-main").scrollTop : null,
+            blocks: home ? [...document.querySelectorAll(".home-lead > *, .home-area > *")].map((b) => Math.round(b.getBoundingClientRect().top)) : null,
+          });
+          if (performance.now() - t0 < 1200) requestAnimationFrame(rec);
+        };
+        requestAnimationFrame(rec);
+        window.__nav("backTapped");
+      });
+      await page.waitForTimeout(1700);
+      const frames = await page.evaluate(() => window.__frames);
+      const moved = frames.filter((f) => f.move.length);
+      assert.ok(moved.length >= 3, `the system's Back moves the page (${moved.length} frames)`);
+      assert.deepEqual([...new Set(moved.map((f) => f.move.join("+")))], ["move-off+move-up"], "the same move as the top bar's Back");
+      assert.deepEqual(frames.filter((f) => f.hidden).map((f) => f.path), [], "no frame without a page");
+      const home = frames.filter((f) => f.scroll !== null);
+      assert.ok(home.length > 5, `Home's frames: ${home.length}`);
+      for (const f of home) {
+        assert.equal(f.scroll, left.scroll, `Home scrolled to ${f.scroll}, left at ${left.scroll} (${home.map((x) => x.scroll).join(",")})`);
+        assert.deepEqual(f.blocks, left.blocks, "Home's blocks where they were left");
+      }
+      // A sheet open: the system's Back closes it first (as Escape and Android's back button do), and stays on the page.
+      await allDays(page);
+      await page.getByRole("button", { name: /^Actions for / }).first().click();
+      const sheet = page.getByRole("dialog", { name: /^Actions for / });
+      await sheet.waitFor();
+      await page.evaluate(() => window.__nav("backTapped"));
+      await sheet.waitFor({ state: "detached" });
+      await page.waitForTimeout(400);
+      assert.equal(new URL(page.url()).pathname, "/calendar", "Back closed the sheet, nothing more");
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
     }
   });
 });

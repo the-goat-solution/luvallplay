@@ -1,6 +1,6 @@
 {
   "change": "2026-12-market-security-review (production run)",
-  "description": "Marketplace plan, the security review of the whole branch (lane S; migration 0032_market_security_review): user_blocks gains blocked_via ('social' or 'market', default 'social', with a check; blocks of someone with a Marketplace identity and no Social profile become 'market', none in production today), so the list of blocked people shows the identity the block was made with; market_listings gains terms_changed_at (nullable), so a restored listing's earlier reporters count again once its terms change. Additive: two columns; no account, email, phone, session, role or membership may change. Live traffic keeps writing while the migration runs, so the tables below are listed as volatile.",
+  "description": "Marketplace plan, the security review of the whole branch (lane S; migration 0035_market_security_review): user_blocks gains blocked_via ('social' or 'market', default 'social', with a check; blocks of someone with a Marketplace identity and no Social profile become 'market', none in production today), so the list of blocked people shows the identity the block was made with; market_listings gains terms_changed_at (nullable), so a restored listing's earlier reporters count again once its terms change. Additive: two columns; no account, email, phone, session, role or membership may change. Live traffic keeps writing while the migration runs, so the tables below are listed as volatile.",
   "volatile": [
     "player_sessions",
     "players.claimed_at",

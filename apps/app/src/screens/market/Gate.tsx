@@ -2,7 +2,7 @@
 // of the Marketplace shows and the address goes Home, as an address the app
 // doesn't have does (router.tsx); not joined yet (or joined under older
 // rules) goes to Join where the page needs a member; suspended says so.
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, Navigate, useLocation } from "@tanstack/react-router";
 import { LoadError } from "../../components/LoadError.tsx";
 import { useT } from "../../hooks.tsx";
@@ -13,7 +13,10 @@ import "../../styles/market.css";
 
 export function MarketGate({ need, skeleton, children }: { need: "access" | "joined"; skeleton: ReactNode; children: (me: MarketMe) => ReactNode }) {
   const me = useMarketMe();
-  const path = useLocation({ select: (l) => l.pathname });
+  // The page asked for, as it was when this page opened: while the move to Join is under way the address is already
+  // /market/join, and a Navigate drawn again with that as `next` sent the person to Browse after joining, not back here.
+  const current = useLocation({ select: (l) => l.pathname });
+  const [path] = useState(current);
   switch (me.state) {
     case "off":
       return <Navigate to="/home" replace />;
@@ -61,26 +64,6 @@ export function Missing({ text }: { text: string }) {
         <h1 className="title" tabIndex={-1}>{text}</h1>
         <Link to="/market" className="button button-primary">{t("back_to_market")}</Link>
       </div>
-    </section>
-  );
-}
-
-/** The loading shape of a Marketplace page: its heading, then tiles the size of listings (or a form's card). */
-export function MarketSkeleton({ title, kind = "grid" }: { title: string; kind?: "grid" | "card" }) {
-  const { t } = useMarketT();
-  return (
-    <section className="screen stack market" data-screen="nav_market" data-state="loading" aria-busy="true">
-      <h1>{title}</h1>
-      <p className="visually-hidden" role="status">{t("loading")}</p>
-      {kind === "grid" ? (
-        <ul className="market-grid" aria-hidden="true">
-          {Array.from({ length: 6 }, (_, i) => (
-            <li key={i} className="market-tile-skeleton skeleton" />
-          ))}
-        </ul>
-      ) : (
-        <div className="card skeleton skeleton-tall" aria-hidden="true" />
-      )}
     </section>
   );
 }

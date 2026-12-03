@@ -4,9 +4,13 @@ import { revalidatePath } from "next/cache";
 import { DataTable, Notice, PageHeader, Section, kit } from "@/components/admin/kit";
 import { SubmitButton } from "@/components/admin/SubmitButton";
 import adminStyles from "@/components/admin/admin.module.css";
-import { audit, currentAdmin, db, requireAdminActor } from "@/lib/admin-access";
+import { audit, currentAdmin, db } from "@/lib/admin-access";
+import { requireFreshAdminActor } from "@/lib/admin-step-up";
 import { FORM_BODY_MAX, FORM_KINDS, FORM_TITLE_MAX, listCurrentForms, mayManageForms, publishForm, retireForm, type ClubForm } from "@/lib/juniors/forms";
 import { juniorsClubId } from "@/lib/juniors/module";
+import { adminText } from "@/lib/admin-lang";
+import type { AdminKey } from "@luvallplay/i18n/admin";
+
 
 // Admin → Juniors → Forms and waivers (build plan §6.8; Phase 3b step 4).
 //
@@ -20,17 +24,17 @@ import { juniorsClubId } from "@/lib/juniors/module";
 export const dynamic = "force-dynamic";
 
 const PATH = "/admin/juniors/forms";
-const KIND_LABEL: Record<(typeof FORM_KINDS)[number], string> = { waiver: "Waiver", consent: "Consent form" };
-const REFUSED: Record<string, string> = {
-  forbidden: "Only an owner or admin of the club can publish or retire a form.",
-  slug_invalid: "The short name can only have lower-case letters, digits and hyphens, like junior-waiver.",
-  kind_invalid: "Choose what kind of form this is.",
-  title_required: "Give the form a title.",
-  title_too_long: "That title is too long.",
-  body_required: "Write the form's words.",
-  body_too_long: "The form is too long.",
-  unchanged: "Those are the words already published. Nothing was changed.",
-  not_found: "There is no form with that short name.",
+const KIND_LABEL: Record<(typeof FORM_KINDS)[number], AdminKey> = { waiver: "jr_kind_waiver", consent: "jr_kind_consent" };
+const REFUSED: Record<string, AdminKey> = {
+  forbidden: "jr_form_err_forbidden",
+  slug_invalid: "jr_form_err_slug",
+  kind_invalid: "jr_form_err_kind",
+  title_required: "jr_form_err_title",
+  title_too_long: "jr_form_err_title_long",
+  body_required: "jr_form_err_body",
+  body_too_long: "jr_form_err_body_long",
+  unchanged: "jr_form_err_unchanged",
+  not_found: "jr_form_err_not_found",
 };
 
 function back(kind: "toast" | "toastError", message: string): never {
@@ -42,31 +46,33 @@ async function publish(formData: FormData) {
   "use server";
   const tenantId = await juniorsClubId(db);
   if (tenantId === null) notFound();
-  const { ctx } = await requireAdminActor(PATH);
+  const { ctx } = await requireFreshAdminActor(PATH, "juniors.form.publish");
+  const { t } = await adminText();
   const slug = String(formData.get("slug") ?? "").trim();
   const result = await publishForm(db, tenantId, { playerId: ctx.player.id, access: ctx.access }, { slug, kind: String(formData.get("kind") ?? ""), title: String(formData.get("title") ?? ""), body: String(formData.get("body") ?? "") });
   if (!result.ok) {
     await audit(ctx, { action: "juniors.form.publish.refused", target: slug.slice(0, 60), meta: { reason: result.code } });
-    back("toastError", REFUSED[result.code] ?? "Nothing was changed.");
+    back("toastError", t(REFUSED[result.code] ?? "jr_nothing_changed"));
   }
   // Which form, which kind: the words themselves are in the form's own row, not the log.
   await audit(ctx, { action: "juniors.form.publish", target: result.value.slug, meta: { id: result.value.id, kind: result.value.kind } });
-  back("toast", result.value.version === 1 ? "Form published." : `Version ${result.value.version} published. Guardians will be asked to sign again.`);
+  back("toast", result.value.version === 1 ? t("jr_form_published") : t("jr_form_version", { n: result.value.version }));
 }
 
 async function retire(formData: FormData) {
   "use server";
   const tenantId = await juniorsClubId(db);
   if (tenantId === null) notFound();
-  const { ctx } = await requireAdminActor(PATH);
+  const { ctx } = await requireFreshAdminActor(PATH, "juniors.form.retire");
+  const { t } = await adminText();
   const slug = String(formData.get("slug") ?? "");
   const result = await retireForm(db, tenantId, { access: ctx.access }, slug);
   if (!result.ok) {
     await audit(ctx, { action: "juniors.form.retire.refused", target: slug.slice(0, 60), meta: { reason: result.code } });
-    back("toastError", REFUSED[result.code] ?? "Nothing was changed.");
+    back("toastError", t(REFUSED[result.code] ?? "jr_nothing_changed"));
   }
   if (result.value.retired) await audit(ctx, { action: "juniors.form.retire", target: slug });
-  back("toast", result.value.retired ? "Form retired. Its signatures are kept." : "No change.");
+  back("toast", result.value.retired ? t("jr_form_retired") : t("mod_no_change"));
 }
 
 type Row = ClubForm & { signatures: number };
@@ -74,6 +80,7 @@ type Row = ClubForm & { signatures: number };
 export default async function JuniorsFormsPage() {
   const tenantId = await juniorsClubId(db);
   if (tenantId === null) notFound();
+  const { t } = await adminText();
   const ctx = await currentAdmin();
   const canManage = ctx?.kind === "player" && mayManageForms(ctx.access);
   const forms = await listCurrentForms(db, tenantId);
@@ -86,31 +93,31 @@ export default async function JuniorsFormsPage() {
 
   return (
     <div className={adminStyles.page}>
-      <PageHeader title="Forms and waivers" subtitle="What a guardian reads and signs for each child. New wording is a new version, and every guardian is asked again." />
+      <PageHeader title={t("jr_forms_title")} subtitle={t("jr_forms_sub")} />
       <p>
-        <Link href="/admin/juniors">Back to Juniors</Link>
+        <Link href="/admin/juniors">{t("jr_back_juniors")}</Link>
       </p>
 
-      <Section title="Forms the club asks for" id="current">
+      <Section title={t("jr_forms_current")} id="current">
         <DataTable<Row>
-          caption="Forms the club asks for"
+          caption={t("jr_forms_current")}
           rows={rows}
           rowKey={(r) => r.id}
-          empty="The club isn't asking guardians to sign anything yet."
+          empty={t("jr_forms_empty")}
           columns={[
-            { key: "title", label: "Form", render: (r) => `${r.title} (${r.slug})` },
-            { key: "kind", label: "Kind", render: (r) => KIND_LABEL[r.kind] },
-            { key: "version", label: "Version", render: (r) => r.version },
-            { key: "signatures", label: "Signed", render: (r) => (r.signatures === 1 ? "1 signature" : `${r.signatures} signatures`) },
+            { key: "title", label: t("jr_col_form"), render: (r) => `${r.title} (${r.slug})` },
+            { key: "kind", label: t("jr_col_kind"), render: (r) => t(KIND_LABEL[r.kind]) },
+            { key: "version", label: t("jr_col_version"), render: (r) => r.version },
+            { key: "signatures", label: t("jr_col_signed"), render: (r) => t(r.signatures === 1 ? "jr_signature_one" : "jr_signature_many", { n: r.signatures }) },
             {
               key: "action",
-              label: "Action",
+              label: t("jr_col_action"),
               render: (r) =>
                 canManage ? (
                   <form action={retire}>
                     <input type="hidden" name="slug" value={r.slug} />
-                    <SubmitButton loadingText="Saving…" className={kit.btn} confirmMessage={`Stop asking guardians to sign "${r.title}"? The signatures already given are kept.`}>
-                      Retire
+                    <SubmitButton loadingText={t("common_saving")} className={kit.btn} confirmMessage={t("jr_confirm_retire", { title: r.title })}>
+                      {t("jr_retire")}
                     </SubmitButton>
                   </form>
                 ) : null,
@@ -120,38 +127,38 @@ export default async function JuniorsFormsPage() {
       </Section>
 
       {canManage ? (
-        <Section title="Publish a form, or new wording for one" id="publish">
+        <Section title={t("jr_publish_title")} id="publish">
           <form action={publish} style={{ display: "grid", gap: 12, maxWidth: 640 }}>
             <label>
-              Short name (lower-case letters, digits and hyphens). Use the same one to publish new wording for an existing form.
+              {t("jr_f_slug")}
               <input name="slug" required maxLength={60} pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="junior-waiver" autoComplete="off" />
             </label>
             <label>
-              Kind
+              {t("jr_col_kind")}
               <select name="kind" required defaultValue="waiver">
                 {FORM_KINDS.map((k) => (
-                  <option key={k} value={k}>{KIND_LABEL[k]}</option>
+                  <option key={k} value={k}>{t(KIND_LABEL[k])}</option>
                 ))}
               </select>
             </label>
             <label>
-              Title
+              {t("jr_f_title")}
               <input name="title" required maxLength={FORM_TITLE_MAX} autoComplete="off" />
             </label>
             <label>
-              The form&apos;s words
+              {t("jr_f_words")}
               <textarea name="body" required rows={10} maxLength={FORM_BODY_MAX} />
             </label>
             <p>
-              <small>This is not legal advice. Have the club&apos;s own waiver and consent wording checked before asking guardians to sign it.</small>
+              <small>{t("jr_not_legal_forms")}</small>
             </p>
             <div>
-              <SubmitButton loadingText="Publishing…" className={kit.btn}>Publish</SubmitButton>
+              <SubmitButton loadingText={t("jr_publishing")} className={kit.btn}>{t("jr_publish")}</SubmitButton>
             </div>
           </form>
         </Section>
       ) : (
-        <Notice>Only an owner or admin of the club can publish or retire a form.</Notice>
+        <Notice>{t("jr_form_err_forbidden")}</Notice>
       )}
     </div>
   );

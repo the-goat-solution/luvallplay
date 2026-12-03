@@ -92,3 +92,51 @@ export function openFor(leftMs: number): { unit: "today" } | { unit: "hours" | "
   if (leftMs < 24 * HOUR_MS) return { unit: "hours", n: Math.round(leftMs / HOUR_MS) };
   return { unit: "days", n: Math.floor(leftMs / (24 * HOUR_MS)) };
 }
+
+/**
+ * The words for a placing: 1st, 2nd and 3rd have their own; after that English follows the last digit (21st, 22nd,
+ * 23rd), except 11th to 13th (and 111th...). Vietnamese says every one of these the same way ("Hạng 21").
+ */
+export function ordinalKey(n: number): "ord_1" | "ord_2" | "ord_3" | "ord_n" | "ord_n_st" | "ord_n_nd" | "ord_n_rd" {
+  if (n === 1) return "ord_1";
+  if (n === 2) return "ord_2";
+  if (n === 3) return "ord_3";
+  const teen = n % 100 >= 11 && n % 100 <= 13;
+  const last = n % 10;
+  return teen ? "ord_n" : last === 1 ? "ord_n_st" : last === 2 ? "ord_n_nd" : last === 3 ? "ord_n_rd" : "ord_n";
+}
+
+/** "Fri 12 Dec" for an instant, as the day it is in the club's time zone. */
+export function instantDay(iso: string, locale: string, timeZone: string, withYear = false): string {
+  return new Date(iso).toLocaleDateString(locale, { timeZone, weekday: "short", day: "numeric", month: "short", ...(withYear ? { year: "numeric" } : {}) });
+}
+
+/** "Fri 12 Dec, 7:00 pm" for an instant, in the club's time zone. */
+export function instantDayTime(iso: string, locale: string, timeZone: string): string {
+  return new Date(iso).toLocaleString(locale, { timeZone, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+}
+
+/** How far a time zone is ahead of UTC at an instant, in milliseconds. */
+function zoneOffset(ms: number, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }).formatToParts(new Date(ms));
+  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value);
+  return Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"), get("second")) - Math.floor(ms / 1000) * 1000;
+}
+
+/**
+ * The instant a club means by a date and a clock time in its own time zone
+ * ("2026-12-12" and "19:00" in Pacific/Auckland), as ISO; null when either
+ * isn't filled in. A form's date and time fields give these, whatever the
+ * device's own time zone is.
+ */
+export function zonedInstant(date: string, time: string, timeZone: string): string | null {
+  const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  const t = /^(\d{2}):(\d{2})$/.exec(time);
+  if (!d || !t) return null;
+  const wall = Date.UTC(Number(d[1]), Number(d[2]) - 1, Number(d[3]), Number(t[1]), Number(t[2]));
+  if (!Number.isFinite(wall)) return null;
+  // Twice: the offset at the first guess can differ from the one at the answer (a daylight-saving change between).
+  let ms = wall - zoneOffset(wall, timeZone);
+  ms = wall - zoneOffset(ms, timeZone);
+  return new Date(ms).toISOString();
+}

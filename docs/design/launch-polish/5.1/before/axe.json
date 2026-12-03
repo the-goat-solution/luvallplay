@@ -1,0 +1,338 @@
+[
+ {
+  "name": "signin-email-iphone-light-en",
+  "violations": []
+ },
+ {
+  "name": "signin-code-iphone-light-en",
+  "violations": []
+ },
+ {
+  "name": "signin-error-iphone-light-en",
+  "violations": []
+ },
+ {
+  "name": "invite-iphone-light-en",
+  "violations": []
+ },
+ {
+  "name": "invite-missing-iphone-light-en",
+  "violations": []
+ },
+ {
+  "name": "welcome-iphone-light-en",
+  "violations": []
+ },
+ {
+  "name": "handover-iphone-light-en",
+  "violations": []
+ },
+ {
+  "name": "signin-email-iphone-light-vi",
+  "violations": []
+ },
+ {
+  "name": "signin-code-iphone-light-vi",
+  "violations": []
+ },
+ {
+  "name": "signin-error-iphone-light-vi",
+  "violations": []
+ },
+ {
+  "name": "invite-iphone-light-vi",
+  "violations": []
+ },
+ {
+  "name": "invite-missing-iphone-light-vi",
+  "violations": []
+ },
+ {
+  "name": "welcome-iphone-light-vi",
+  "violations": []
+ },
+ {
+  "name": "handover-iphone-light-vi",
+  "violations": []
+ },
+ {
+  "name": "signin-email-iphone-dark-en",
+  "violations": []
+ },
+ {
+  "name": "signin-code-iphone-dark-en",
+  "violations": []
+ },
+ {
+  "name": "signin-error-iphone-dark-en",
+  "violations": []
+ },
+ {
+  "name": "invite-iphone-dark-en",
+  "violations": []
+ },
+ {
+  "name": "invite-missing-iphone-dark-en",
+  "violations": []
+ },
+ {
+  "name": "welcome-iphone-dark-en",
+  "violations": []
+ },
+ {
+  "name": "handover-iphone-dark-en",
+  "violations": []
+ },
+ {
+  "name": "signin-email-iphone-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "signin-code-iphone-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "signin-error-iphone-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "invite-iphone-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "invite-missing-iphone-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "welcome-iphone-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "handover-iphone-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "signin-email-ipad-light-en",
+  "violations": []
+ },
+ {
+  "name": "signin-code-ipad-light-en",
+  "violations": []
+ },
+ {
+  "name": "signin-error-ipad-light-en",
+  "violations": []
+ },
+ {
+  "name": "invite-ipad-light-en",
+  "violations": []
+ },
+ {
+  "name": "invite-missing-ipad-light-en",
+  "violations": []
+ },
+ {
+  "name": "welcome-ipad-light-en",
+  "violations": []
+ },
+ {
+  "name": "handover-ipad-light-en",
+  "violations": []
+ },
+ {
+  "name": "signin-email-ipad-light-vi",
+  "violations": []
+ },
+ {
+  "name": "signin-code-ipad-light-vi",
+  "violations": []
+ },
+ {
+  "name": "signin-error-ipad-light-vi",
+  "violations": []
+ },
+ {
+  "name": "invite-ipad-light-vi",
+  "violations": []
+ },
+ {
+  "name": "invite-missing-ipad-light-vi",
+  "violations": []
+ },
+ {
+  "name": "welcome-ipad-light-vi",
+  "violations": []
+ },
+ {
+  "name": "handover-ipad-light-vi",
+  "violations": []
+ },
+ {
+  "name": "signin-email-ipad-dark-en",
+  "violations": []
+ },
+ {
+  "name": "signin-code-ipad-dark-en",
+  "violations": []
+ },
+ {
+  "name": "signin-error-ipad-dark-en",
+  "violations": []
+ },
+ {
+  "name": "invite-ipad-dark-en",
+  "violations": []
+ },
+ {
+  "name": "invite-missing-ipad-dark-en",
+  "violations": []
+ },
+ {
+  "name": "welcome-ipad-dark-en",
+  "violations": []
+ },
+ {
+  "name": "handover-ipad-dark-en",
+  "violations": []
+ },
+ {
+  "name": "signin-email-ipad-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "signin-code-ipad-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "signin-error-ipad-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "invite-ipad-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "invite-missing-ipad-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "welcome-ipad-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "handover-ipad-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "signin-email-android-light-en",
+  "violations": []
+ },
+ {
+  "name": "signin-code-android-light-en",
+  "violations": []
+ },
+ {
+  "name": "signin-error-android-light-en",
+  "violations": []
+ },
+ {
+  "name": "invite-android-light-en",
+  "violations": []
+ },
+ {
+  "name": "invite-missing-android-light-en",
+  "violations": []
+ },
+ {
+  "name": "welcome-android-light-en",
+  "violations": []
+ },
+ {
+  "name": "handover-android-light-en",
+  "violations": []
+ },
+ {
+  "name": "signin-email-android-light-vi",
+  "violations": []
+ },
+ {
+  "name": "signin-code-android-light-vi",
+  "violations": []
+ },
+ {
+  "name": "signin-error-android-light-vi",
+  "violations": []
+ },
+ {
+  "name": "invite-android-light-vi",
+  "violations": []
+ },
+ {
+  "name": "invite-missing-android-light-vi",
+  "violations": []
+ },
+ {
+  "name": "welcome-android-light-vi",
+  "violations": []
+ },
+ {
+  "name": "handover-android-light-vi",
+  "violations": []
+ },
+ {
+  "name": "signin-email-android-dark-en",
+  "violations": []
+ },
+ {
+  "name": "signin-code-android-dark-en",
+  "violations": []
+ },
+ {
+  "name": "signin-error-android-dark-en",
+  "violations": []
+ },
+ {
+  "name": "invite-android-dark-en",
+  "violations": []
+ },
+ {
+  "name": "invite-missing-android-dark-en",
+  "violations": []
+ },
+ {
+  "name": "welcome-android-dark-en",
+  "violations": []
+ },
+ {
+  "name": "handover-android-dark-en",
+  "violations": []
+ },
+ {
+  "name": "signin-email-android-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "signin-code-android-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "signin-error-android-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "invite-android-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "invite-missing-android-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "welcome-android-dark-vi",
+  "violations": []
+ },
+ {
+  "name": "handover-android-dark-vi",
+  "violations": []
+ }
+]

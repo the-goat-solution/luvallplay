@@ -65,17 +65,3 @@ export function Missing({ text }: { text: string }) {
     </section>
   );
 }
-
-/** The loading shape of a Social page: its heading, then cards the size of posts. */
-export function SocialSkeleton({ title, cards = 3 }: { title: string; cards?: number }) {
-  const { t } = useSocialT();
-  return (
-    <section className="screen stack social" data-screen="nav_community" data-state="loading" aria-busy="true">
-      <h1>{title}</h1>
-      <p className="visually-hidden" role="status">{t("loading")}</p>
-      {Array.from({ length: cards }, (_, i) => (
-        <div key={i} className="card skeleton social-post-skeleton" />
-      ))}
-    </section>
-  );
-}

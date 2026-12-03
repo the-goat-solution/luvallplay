@@ -56,7 +56,11 @@ export const CLUB_OWNED_TABLES = [
   "mini_game_draws",
   "mini_game_scores",
   "player_absences",
+  "player_blocks", // one player hides another's notes, pair name and photo, in one club (0029)
   "player_photos",
+  "poll_options", // an availability poll's times (0040)
+  "poll_votes", // a member's answer for one time (0040)
+  "polls", // an availability poll (0040)
   "pricing_plans",
   "rr_results",
   "session_alert_state",
@@ -87,6 +91,7 @@ export const CLUB_OWNED_TABLES = [
 export const PLATFORM_TABLES = [
   "admin_handoffs", // single-use sign-in handoff for an account
   "auth_codes", // sign-in codes
+  "club_onboardings", // a new club being set up from the platform console (club_id once created, not tenant_id)
   "content_reports", // a report about a profile, post or comment (club_id, not tenant_id; the reporter's words sealed)
   "market_commitments", // a buyer's "I want to buy" on a listing
   "market_contact_reveals", // each time the contact button gave someone an email (insert only)
@@ -98,8 +103,10 @@ export const PLATFORM_TABLES = [
   "moderation_actions", // what a moderator did, by id (insert only)
   "moderation_evidence", // a sealed copy of the content of a child-safety report (insert only)
   "plans", // what Luvallplay offers, per country and sport
+  "notify_channels", // how a person is notified: email and in-app messages (account-wide)
   "platform_admins",
   "player_events", // account events (sign-in, install)
+  "player_identities", // which Apple ID belongs to which account (the refresh token sealed)
   "player_sessions",
   "push_devices", // a person's phones that asked for notifications (the address sealed)
   "push_prefs", // which kinds of notification a person asked for

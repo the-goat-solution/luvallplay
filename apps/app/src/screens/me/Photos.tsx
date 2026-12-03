@@ -1,11 +1,20 @@
-// My photos on Me, as the website's: take one or choose up to 20, a
-// caption and the consent line, then each is prepared on the device (GPS
-// removed, a display copy and a thumbnail made), uploaded straight to the
-// club's photo store, and checked. Your photos below with where they are
-// (in the Gallery, under review, can't be shared, hidden), and delete.
+// My photos on My profile: the library of every photo the person uploaded in
+// the club, newest first: the photos of their posts (each opens its post, and
+// goes with it) and the ones they added to the Gallery (with where they are:
+// in the Gallery, under review, can't be shared, hidden; and delete).
+//
+// Photos are posted in the club feed (screens/social/Composer.tsx, which can
+// add one to the Gallery too): "Post a photo" goes there. Adding straight to
+// the Gallery stays, behind its own button, for a club without the feed or a
+// batch of photos: take one or choose up to 20, a caption and the consent
+// line, then each is prepared on the device (GPS removed, a display copy and
+// a thumbnail made), uploaded straight to the club's photo store, and checked.
 import { useId, useRef, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { useCurrentClub } from "../../hooks.tsx";
 import { ScopeTag } from "../../components/ClubTag.tsx";
 import { Icon } from "../../components/Icon.tsx";
+import { InfoTip } from "../../components/InfoTip.tsx";
 import type { AppKey } from "@luvallplay/i18n/app";
 import type { T } from "../../lib/messages.ts";
 import { LoadError } from "../../components/LoadError.tsx";
@@ -35,10 +44,13 @@ export function PhotosCard({ t, playerId, onlyWhenOn = false }: { t: T; playerId
   const [caption, setCaption] = useState("");
   const [jobs, setJobs] = useState<Job[]>([]);
   const [busy, setBusy] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [filter, setFilter] = useState<"all" | "posts" | "gallery">("all");
+  const { config } = useCurrentClub();
   const data = list.data;
   if (!data) return list.isError ? <LoadError compact onRetry={() => void list.refetch()} /> : null;
   const enabled = data.uploadMode !== null;
-  if (onlyWhenOn && !enabled) return null;
+  if (onlyWhenOn && !enabled && data.photos.length === 0) return null;
 
   const pick = (picked: FileList | null) => {
     if (!picked) return;
@@ -67,15 +79,28 @@ export function PhotosCard({ t, playerId, onlyWhenOn = false }: { t: T; playerId
   const jobLabel = (s: JobState) =>
     s === "preparing" ? t("ph_preparing") : s === "checking" ? t("ph_checking") : s === "approved" ? t("ph_done_shared") : s === "needs_review" || s === "pending" ? t("ph_done_review") : s === "rejected" || s === "hidden" ? t("ph_done_blocked") : t("ph_failed");
 
+  const feedOn = !!config?.modules.includes("social");
+  const posts = data.photos.filter((ph) => ph.source === "post").length;
+  const both = posts > 0 && posts < data.photos.length;
+  const shown = data.photos.filter((ph) => filter === "all" || ph.source === (filter === "posts" ? "post" : "gallery"));
+  // Without the club feed, adding to the Gallery is the way in, so it stays open.
+  const uploader = enabled && (adding || !feedOn);
+
   return (
     <section className="card stack" aria-labelledby={titleId} data-testid="my-photos">
       <ScopeTag />
-      <h2 id={titleId}>{t("ph_title")}</h2>
-      <p className="muted small">{t("ph_sub")}</p>
+      <h2 id={titleId}>{t("ph_title")}<InfoTip label={t("info_label")}>{t("ph_sub")}</InfoTip></h2>
+      {/* The same photo store takes posts' photos and the Gallery's: without one, neither. */}
+      {enabled && feedOn && (
+        <div className="actions">
+          <Link to="/community" hash="write" className="button button-primary">{t("ph_post_photo")}</Link>
+          <button type="button" className="button" aria-expanded={adding} onClick={() => setAdding((a) => !a)}>{t("ph_add_gallery")}</button>
+        </div>
+      )}
       {!enabled ? (
         <p className="muted">{t("ph_not_configured")}</p>
-      ) : (
-        <>
+      ) : uploader ? (
+        <div className="stack-tight photo-uploader">
           <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={(e) => pick(e.target.files)} data-testid="photo-camera" />
           <input ref={library} type="file" accept="image/*" multiple hidden onChange={(e) => pick(e.target.files)} data-testid="photo-library" />
           <div className="actions">
@@ -110,14 +135,37 @@ export function PhotosCard({ t, playerId, onlyWhenOn = false }: { t: T; playerId
               ))}
             </ul>
           )}
-        </>
+        </div>
+      ) : null}
+      {both && (
+        <div className="segmented" role="group" aria-label={t("ph_title")}>
+          {(["all", "posts", "gallery"] as const).map((f) => (
+            <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)}>
+              {t(f === "all" ? "ph_filter_all" : f === "posts" ? "ph_filter_posts" : "ph_filter_gallery")}
+            </button>
+          ))}
+        </div>
       )}
       {data.photos.length === 0 ? (
         <p className="muted">{t("ph_empty")}</p>
       ) : (
         <ul className="photo-grid">
-          {data.photos.map((ph) => {
+          {shown.map((ph) => {
             const [key, tone] = STATUS[ph.status];
+            if (ph.source === "post" && ph.postId !== null) {
+              // A post's photo: it opens the post (deleting the post takes the photo with it).
+              const note = ph.status === "approved" ? t("ph_from_post") : t(key);
+              return (
+                <li key={ph.id} className="photo-tile">
+                  <Link to="/community/posts/$id" params={{ id: String(ph.postId) }} className="photo-link" aria-label={`${t("ph_open_post")}${ph.caption ? `: ${ph.caption}` : ""}`}>
+                    {ph.status === "rejected" ? <div className="photo-blocked small">{t("ph_blocked_note")}</div> : <img src={ph.thumbUrl} alt="" loading="lazy" decoding="async" />}
+                  </Link>
+                  <div className="photo-foot">
+                    <span className={`small photo-${ph.status === "approved" ? "wait" : tone} icon-line`}><Icon name="comment" size={14} />{note}</span>
+                  </div>
+                </li>
+              );
+            }
             return (
               <li key={ph.id} className="photo-tile">
                 {ph.status === "rejected" ? <div className="photo-blocked small">{t("ph_blocked_note")}</div> : <img src={ph.thumbUrl} alt={ph.caption ?? ""} loading="lazy" decoding="async" />}

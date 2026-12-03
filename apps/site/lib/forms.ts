@@ -183,7 +183,7 @@ async function notifyTeam(id: string, update: boolean): Promise<void> {
     Object.keys(r.extra ?? {}).length ? `More: ${JSON.stringify(r.extra)}` : null,
     `Language: ${r.locale}`,
   ].filter(Boolean);
-  const sent = await sendMail({ to, subject: `[Luvallplay site] ${r.kind}: ${r.club || r.name || r.email}`, text: lines.join("\n"), replyTo: r.email });
+  const sent = await sendMail({ to, subject: `[Luvallplay site] ${r.kind}: ${(r.club || r.name || r.email).replace(/\s+/g, " ")}`, text: lines.join("\n"), replyTo: r.email });
   if (sent !== "failed") await db().query("UPDATE site_submissions SET team_notified_at = now() WHERE id = $1", [id]);
 }
 

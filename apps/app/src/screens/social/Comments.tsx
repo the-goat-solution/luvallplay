@@ -1,11 +1,13 @@
 // A post's comments, oldest first, and the box to add one. Each comment has
-// the same "···" menu as a post.
+// the same "···" menu as a post. On a post shared with everyone the box says
+// that its comments are seen by everyone too; a commenter whose profile isn't
+// open to the reader is named without a link.
 import { useId, useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { LoadError } from "../../components/LoadError.tsx";
 import { OverflowMenu } from "../../components/OverflowMenu.tsx";
 import { codeOf, useComments, useSocialActions, useSocialMe } from "./data.ts";
-import { ago, errorKey, textLength, type Post } from "./logic.ts";
+import { ago, errorKey, isForEveryone, textLength, type Post } from "./logic.ts";
 import { useSocialT } from "./words.ts";
 import type { SocialDialogs } from "./Dialogs.tsx";
 
@@ -16,6 +18,7 @@ export function Comments({ post, dialogs, now }: { post: Post; dialogs: SocialDi
   const max = useSocialMe().data?.limits.comment ?? 300;
   const [draft, setDraft] = useState("");
   const hintId = useId();
+  const everyoneId = useId();
   // Counted as the server counts (code points after spaces are tidied), not by the box's UTF-16 maxLength.
   const left = max - textLength(draft);
 
@@ -38,7 +41,11 @@ export function Comments({ post, dialogs, now }: { post: Post; dialogs: SocialDi
             <li key={c.id} className="row social-comment">
               <span className="row-text">
                 <span className="small">
-                  <Link to="/community/people/$id" params={{ id: c.author.publicId }} className="social-name">{c.author.displayName}</Link>
+                  {c.author.profile === false ? (
+                    <span className="social-name">{c.author.displayName}</span>
+                  ) : (
+                    <Link to="/community/people/$id" params={{ id: c.author.publicId }} className="social-name">{c.author.displayName}</Link>
+                  )}
                   <span className="muted"> · <time dateTime={c.createdAt}>{ago(c.createdAt, now, t, locale)}</time></span>
                 </span>
                 <span className="social-comment-body">{c.body}</span>
@@ -63,10 +70,11 @@ export function Comments({ post, dialogs, now }: { post: Post; dialogs: SocialDi
         <form className="social-comment-form" onSubmit={submit}>
           <label className="field">
             <span className="visually-hidden">{t("comment_label")}</span>
-            <textarea value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={t("comment_label")} rows={2} required aria-invalid={left < 0 || undefined} aria-describedby={hintId} />
+            <textarea value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={t("comment_label")} rows={2} required aria-invalid={left < 0 || undefined} aria-describedby={isForEveryone(post) ? `${hintId} ${everyoneId}` : hintId} />
             <span className={`field-hint small ${left < 0 ? "social-over" : "muted"}`} id={hintId} aria-live="polite">
               {left < 0 ? t("compose_over", { n: -left }) : left <= 30 ? t("compose_left", { n: left }) : ""}
             </span>
+            {isForEveryone(post) && <span className="field-hint small muted" id={everyoneId}>{t("comments_everyone_hint")}</span>}
           </label>
           {actions.comment.isError && <p className="notice notice-error" role="alert">{t(errorKey(codeOf(actions.comment.error)))}</p>}
           <div>

@@ -16,10 +16,10 @@ export type Endpoint = {
   scope: "account" | "club";
   /** The module that owns it: with that module off for the club, the endpoint answers 404. */
   module?: string;
-  params?: z.ZodTypeAny;
-  query?: z.ZodTypeAny;
-  body?: z.ZodTypeAny;
-  response: z.ZodTypeAny;
+  params?: z.ZodType;
+  query?: z.ZodType;
+  body?: z.ZodType;
+  response: z.ZodType;
   /**
    * Requests per window per caller (the signed-in person, else the address).
    * Server-side only: none of this is part of what apps are built against.

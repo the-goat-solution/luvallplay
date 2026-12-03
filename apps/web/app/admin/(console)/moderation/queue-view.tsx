@@ -1,3 +1,4 @@
+import { isClubTargetType } from "@luvallplay/core/social";
 import type { Lang } from "@luvallplay/i18n";
 import { mt, type ModerationKey } from "@luvallplay/i18n/moderation";
 import { Badge, ConfirmButton, DataTable, kit } from "@/components/admin/kit";
@@ -133,10 +134,14 @@ export function QueueTable({
 function Actions({ item, lang, platform, handled, action }: { item: QueueItem; lang: Lang; platform: boolean; handled: boolean; action: (formData: FormData) => Promise<void> }) {
   const t = (key: ModerationKey, vars?: Record<string, string | number>) => mt(lang, key, vars);
   const name = item.target.author?.displayName ?? t("someone");
-  const content = item.target.type !== "profile";
+  // A club's own content (an Arena note, a pair's name, a photo): Hide takes it down; nothing to restore or remove after, and no Social switch-off.
+  const clubContent = isClubTargetType(item.target.type);
+  const content = item.target.type !== "profile" && !clubContent;
   // A listing hidden by three reports is confirmed with Hide (or brought back with Restore); an answer has no state to restore.
-  const hideable = content && (item.target.state === "visible" || item.target.state === "held" || (item.target.type === "listing" && item.target.state === "hidden"));
-  const hidden = item.target.state === "hidden" && item.target.type !== "answer";
+  const hideable =
+    (content && (item.target.state === "visible" || item.target.state === "held" || (item.target.type === "listing" && item.target.state === "hidden"))) ||
+    (clubContent && item.target.state === "visible");
+  const hidden = content && item.target.state === "hidden" && item.target.type !== "answer";
   const removable = platform && content && item.target.state !== null && item.target.state !== "removed";
   const button = (op: string, key: ModerationKey) => (
     <button type="submit" name="op" value={op} className={kit.btnSecondary}>
@@ -156,7 +161,7 @@ function Actions({ item, lang, platform, handled, action }: { item: QueueItem; l
           {t("act_remove")}
         </ConfirmButton>
       )}
-      {!handled && !platform && item.authorKnown && (
+      {!handled && !platform && item.authorKnown && !clubContent && (
         <ConfirmButton name="op" value="club_ban" confirm={t("act_club_ban_confirm", { name })}>
           {t("act_club_ban")}
         </ConfirmButton>

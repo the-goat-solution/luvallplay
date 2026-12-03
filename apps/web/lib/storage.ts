@@ -71,7 +71,14 @@ export function vercelPublicAuth(): VercelAuth | null {
 }
 
 export function vercelBlobStorage(auth: () => VercelAuth | null = vercelPublicAuth): ObjectStorage {
-  const owns = (url: string) => /\.blob\.vercel-storage\.com\//.test(url);
+  const owns = (url: string) => {
+    try {
+      const u = new URL(url);
+      return u.protocol === "https:" && u.hostname.endsWith(".blob.vercel-storage.com");
+    } catch {
+      return false;
+    }
+  };
   return {
     name: "vercel-blob",
     configured: () => auth() !== null,

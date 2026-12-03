@@ -18,6 +18,7 @@
 import { SOCIAL_LIMITS, COMMUNITY_RULES_VERSION, dueBy, isReportReason, severityOf } from "@luvallplay/core/social";
 import { type AccessAsk, AppApiError, type AppSession, fail } from "../app-api";
 import { sql } from "../database";
+import { publicBlobUploadMode } from "../public-blob";
 import type { Player } from "../player-db";
 import { block, listBlocked, unblock } from "../moderation/blocks.ts";
 import { sendModerationAlert } from "../moderation/alerts.ts";
@@ -25,7 +26,7 @@ import { fileReport } from "../moderation/reports.ts";
 import { moderationSeal } from "../moderation/seal.ts";
 import { socialAccess, type SocialAccess } from "./access.ts";
 import { addComment, deleteComment, listComments, setKudos } from "./comments.ts";
-import { feed, onePost, profilePosts, type FeedCursor } from "./feed.ts";
+import { feed, onePost, profilePosts, type FeedCursor, type FeedScope } from "./feed.ts";
 import { follow, unfollow } from "./follows.ts";
 import { registerSocialPhoto, socialPhotoUploadAnswer } from "./photos.ts";
 import { createPost, deletePost } from "./posts.ts";
@@ -93,6 +94,7 @@ export async function socialMe(access: SocialAccess) {
     rulesCurrent: on?.rulesCurrent ?? false,
     clubs,
     limits: { displayName: SOCIAL_LIMITS.displayName, bio: SOCIAL_LIMITS.bio, post: SOCIAL_LIMITS.post, comment: SOCIAL_LIMITS.comment, reportDetails: SOCIAL_LIMITS.reportDetails },
+    photoUpload: publicBlobUploadMode(),
     ...safetyContactOf(process.env),
   };
 }
@@ -151,12 +153,14 @@ async function clubIdsOf(slugs: string): Promise<number[]> {
   return rows.map((r) => Number(r.id));
 }
 
-export async function socialFeed(player: Player, query: { before?: string; beforeId?: number; club?: string } | undefined) {
+export async function socialFeed(player: Player, query: { before?: string; beforeId?: number; club?: string; scope?: FeedScope } | undefined) {
   const cursor = cursorOf(query);
   if (cursor instanceof AppApiError) return cursor;
   // Narrowed to some clubs' spaces: the library keeps only those where the person has Social.
   const clubs = query?.club === undefined ? undefined : await clubIdsOf(query.club);
-  return feed(sql, player.id, cursor, undefined, clubs === undefined ? {} : { clubs });
+  // "all" (left out) or "club": the contract has already refused anything else.
+  const scope: FeedScope = query?.scope === "club" ? "club" : "all";
+  return feed(sql, player.id, cursor, undefined, clubs === undefined ? { scope } : { clubs, scope });
 }
 
 export async function socialPersonPosts(player: Player, publicId: string, query: { before?: string; beforeId?: number } | undefined) {
@@ -168,9 +172,9 @@ export async function socialPersonPosts(player: Player, publicId: string, query:
 
 // ── Posts, comments, kudos ──────────────────────────────────────────────────
 
-export async function socialCreatePost(player: Player, body: { clubId: number; body?: string | null; photoId?: number | null }) {
+export async function socialCreatePost(player: Player, body: { clubId: number; body?: string | null; photoId?: number | null; visibility?: "club" | "everyone" }) {
   const r = await createPost(sql, player.id, body);
-  return r.ok ? { post: r.value } : refuse(r.code, { not_member: 403, not_joined: 409, photo_not_found: 404, rate_limited: 429 });
+  return r.ok ? { post: r.value } : refuse(r.code, { not_member: 403, not_joined: 409, rules_outdated: 409, photo_not_found: 404, rate_limited: 429 });
 }
 
 export async function socialGetPost(player: Player, postId: number) {
@@ -190,7 +194,7 @@ export async function socialComments(player: Player, postId: number) {
 
 export async function socialAddComment(player: Player, postId: number, body: string) {
   const r = await addComment(sql, player.id, postId, body);
-  return r.ok ? { comment: r.value } : refuse(r.code, { not_found: 404, not_joined: 409, rate_limited: 429 });
+  return r.ok ? { comment: r.value } : refuse(r.code, { not_found: 404, not_joined: 409, rules_outdated: 409, rate_limited: 429 });
 }
 
 export async function socialDeleteComment(player: Player, commentId: number) {

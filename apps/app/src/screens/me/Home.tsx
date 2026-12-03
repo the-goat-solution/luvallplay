@@ -9,27 +9,31 @@
 // - The status card: the next play day across clubs; a notice for each club
 //   whose membership needs something; a join line per club they aren't in
 //   yet (two, then "n more").
-// - "Your clubs" (or, narrowed to one, that club, in its colours): play days,
-//   messages, the club feed and one shop strip across the clubs shown.
+// - "Your clubs" (or, narrowed to one, that club, in its colours): the club
+//   feed, the Play calendar (each club's dots in its own colour) and one shop
+//   strip across the clubs shown; the messages are
+//   a shortcut under the status card and the icon in the top bar.
 // Each club's Me is the same query as when that club is shown on its own, so
 // they share the cache (and the saved copy for offline).
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQueries } from "@tanstack/react-query";
 import { apiForClub, store } from "../../app.ts";
-import { ClubScopeProvider, useClubConfigs, usePrefs, useSession, useT, useWindowClass, type Club, type ClubConfig, useWho } from "../../hooks.tsx";
-import { firstOf, homeLimits, latestThreads, mergeCalendars, needsAttention, nextAcross } from "../../lib/home.ts";
+import { ClubScopeProvider, useClubConfigs, useMode, usePrefs, useSession, useT, useWindowClass, type Club, type ClubConfig, useWho } from "../../hooks.tsx";
+import { firstOf, homeLimits, needsAttention, nextAcross } from "../../lib/home.ts";
+import { calendarRows } from "./calendar-data.ts";
 import { ClubTag } from "../../components/ClubTag.tsx";
 import { AreaColumns, HomeArea } from "../../components/HomeArea.tsx";
 import { LoadError } from "../../components/LoadError.tsx";
 import { meKey, type Me, useQueue, withWaiting } from "./data.ts";
-import { JoinLine } from "./Membership.tsx";
+import { JoinLine } from "./JoinLine.tsx";
 import { MembershipAlert } from "./MembershipAlert.tsx";
 import { Greeting } from "../../components/Greeting.tsx";
-import { HomeLoading } from "../Home.tsx";
+import { QuickLinks, type Shortcut } from "../../components/QuickLinks.tsx";
+import { PageSkeleton } from "../../components/LazySkeleton.tsx";
+import { useSkeleton } from "../../lib/skeleton-timing.ts";
 import { NextUp } from "./NextUp.tsx";
-import { CalendarCard } from "./PlayCalendar.tsx";
-import { MessagesCard } from "./Inbox.tsx";
+import { LazyCalendarCard as CalendarCard } from "./LazyCalendarCard.tsx";
 import { WelcomeNotice } from "./Welcome.tsx";
 import { ShopStrip } from "../shop/ShopStrip.tsx";
 import { LazyFeedPreview } from "../social/LazyFeedPreview.tsx";
@@ -61,6 +65,7 @@ export function AllClubsHome({ clubs }: { clubs: Club[] }) {
   const t = useT(null);
   const compact = useWindowClass() === "compact";
   const limits = homeLimits(compact ? "compact" : "expanded");
+  const mode = useMode();
   const configs = useClubConfigs(clubs);
   const results = useQueries({
     queries: clubs.map((c) => ({
@@ -79,28 +84,39 @@ export function AllClubsHome({ clubs }: { clubs: Club[] }) {
   const chosen = homeClub && clubs.some((c) => c.slug === homeClub) ? homeClub : null;
   const shown = chosen ? all.filter((l) => l.club.slug === chosen) : all;
 
-  if (!settled || all.length === 0) {
+  const phase = useSkeleton(!settled);
+  if (settled && all.length === 0) {
     const retry = () => results.forEach((r) => r.isError && void r.refetch());
     return (
-      <section className="screen stack" data-screen="nav_home" data-state={settled ? "error" : "loading"}>
-        {settled ? <LoadError onRetry={retry} /> : <HomeLoading />}
+      <section className="screen stack" data-screen="nav_home" data-state="error">
+        <LoadError onRetry={retry} />
       </section>
     );
   }
+  if (!settled || phase === 1) return <PageSkeleton />;
 
   const next = nextAcross(shown.map((l) => ({ club: l, calendar: l.me.calendar })));
-  const rows = mergeCalendars(shown.map((l) => ({ club: l, calendar: l.me.calendar }))).map(({ club: l, item }) => ({ club: l.club, day: item, casualPrice: l.me.casualPrice }));
+  const rows = calendarRows(shown, true, mode);
   const welcome = all.find((l) => l.me.welcome);
   const alerts = shown.filter((l) => needsAttention(l.me.membership)).sort((a, b) => Number(needsAttention(b.me.membership) === "past_due") - Number(needsAttention(a.me.membership) === "past_due"));
   const joins = firstOf(shown.filter((l) => !l.me.membership && l.me.join), 2);
   const firstMore = shown.filter((l) => !l.me.membership && l.me.join)[2];
-  const threads = latestThreads(shown.map((l) => ({ club: l, threads: l.me.inbox.latest })), limits.messages);
   const unread = shown.reduce((n, l) => n + l.me.inbox.unread, 0);
   const area = shown.map((l) => ({ club: l.club, config: l.config }));
   const look = chosen ? (shown[0]?.config ?? null) : null;
+  // One club shown: its membership is on the status card too (days left, when it ends).
+  const only = shown.length === 1 ? shown[0] : null;
+  const shortcuts: Shortcut[] = [
+    { to: "/inbox", icon: "message", label: t("msg_title"), count: unread },
+    ...(only?.config?.modules.includes("memberships") ? [{ to: "/membership", icon: "card", label: t("mem_title"), onOpen: () => store.set({ club: only.club.slug }) } as Shortcut] : []),
+    ...(shown.some((l) => l.config?.modules.includes("shop")) ? [{ to: "/shop", icon: "bag", label: t("shop_title") } as Shortcut] : []),
+    // A poll is one club's: with one club shown, that club's polls.
+    ...(only?.config?.modules.includes("polls") ? [{ to: "/polls", icon: "calendar", label: t("polls_short"), onOpen: () => store.set({ club: only.club.slug }) } as Shortcut] : []),
+  ];
 
   return (
-    <section className="screen stack" data-screen="nav_home" data-state="ready" data-home="clubs">
+    <section className="screen stack" data-screen="nav_home" data-state="ready" data-home="clubs" data-split="" data-still={phase > 1 || undefined}>
+      <div className="home-lead">
       <div className="home-top">
         <Greeting firstName={session.data?.player.firstName ?? all[0].me.player.firstName} />
         <Filter clubs={clubs} configs={configs} chosen={chosen} t={t} />
@@ -122,7 +138,7 @@ export function AllClubsHome({ clubs }: { clubs: Club[] }) {
         </ClubScopeProvider>
       ))}
       <Scoped club={next?.club.club ?? null}>
-        <NextUp day={next?.item ?? null}>
+        <NextUp day={next?.item ?? null} membership={only?.me.membership ?? null} stats={only?.me.stats ?? null}>
           {alerts.map((l) => (
             <ClubScopeProvider key={`alert:${l.club.slug}`} club={l.club}>
               <MembershipAlert m={l.me.membership} inline />
@@ -142,18 +158,12 @@ export function AllClubsHome({ clubs }: { clubs: Club[] }) {
           )}
         </NextUp>
       </Scoped>
+      <QuickLinks items={shortcuts} />
+      </div>
       <HomeArea kind="club" clubs={area} look={look}>
         <AreaColumns
           compact={compact}
-          days={
-            <CalendarCard
-              rows={rows}
-              sub={t("home_cal_sub")}
-              limit={limits.days}
-              skip={next ? (r) => r.club?.slug === next.club.club.slug && r.day.date === next.item.date : undefined}
-            />
-          }
-          messages={<MessagesCard rows={threads.map(({ club: l, item }) => ({ thread: item, club: { club: l.club, config: l.config } }))} unread={unread} none={t("home_inbox_none")} />}
+          days={<CalendarCard rows={rows} sub={t("home_cal_sub")} />}
           feed={<LazyFeedPreview limit={limits.feed} clubs={shown.map((l) => l.club.slug)} />}
           shop={<ShopStrip clubs={area} />}
         />

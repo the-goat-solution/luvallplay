@@ -40,7 +40,7 @@ export const visionChallengeResponse = z.object({
   /** Stats already saved for this game, if any. */
   stats: savedStats.nullable(),
 });
-export const visionChallengeParams = clubParams.extend({ id: z.coerce.number().int().positive().max(2147483647) });
+export const visionChallengeParams = clubParams.extend({ id: z.coerce.number<number>().int().positive().max(2147483647) });
 export const visionPlayersResponse = z.object({
   players: z.array(z.object({ id: z.number().int(), name: z.string(), avatarUrl: z.string().nullable(), me: z.boolean() })),
 });

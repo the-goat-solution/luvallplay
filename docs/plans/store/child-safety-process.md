@@ -8,8 +8,8 @@ The process behind the public standards page (`/safety/child-safety` on luvallpl
 
 | Role | Who | Notes |
 |---|---|---|
-| **Child-safety lead** (the named moderator) | `____________________` (**owner decision, gate Z: not filled in**) | A platform moderator: their sign-in email is in `PLATFORM_MODERATOR_EMAILS`. Reads the `SAFETY_CONTACT_EMAIL` mailbox |
-| **Backup** | `____________________` (**owner decision**) | Covers leave and nights, so 12 hours is always met |
+| **Child-safety lead** (the named moderator) | **Kim Pham** (owner decision, 1 Dec 2026) | A platform moderator: their sign-in email is in `PLATFORM_MODERATOR_EMAILS`. They read the safety mailbox, **safety@luvallplay.com** (`SAFETY_CONTACT_EMAIL`) |
+| **Backup** | **The owner** (owner decision, 1 Dec 2026) | Covers the lead's leave and nights where they can. Nobody guarantees weekend or public-holiday cover (owner, 1 Dec 2026), so the 12 hours is a goal, not a guarantee. Reads safety@luvallplay.com too. Their sign-in email must be in `PLATFORM_MODERATOR_EMAILS` as well (store plan Task 10.1: check it holds both) |
 | **Owner** | The company's owner | Told of every child-safety report the same day. Decides anything this page doesn't cover |
 | **Club owners, admins and coaches** | **Nobody.** | A child-safety report never goes to a club and is never visible in a club's queue. The club is not told who was reported or who reported |
 
@@ -19,7 +19,9 @@ Only a platform moderator handles these reports. The code holds that line: a ser
 
 - **Due within 12 hours** of the report (`REPORT_DUE_HOURS.serious`). The deadlines job emails the platform moderators at 75% of the time (9 hours). "Handled" means steps 1 to 4 below are done, not that the matter is closed.
 - A second report about the same thing with the reason `child_safety` raises the open report to child safety; nothing is lost behind an earlier "spam".
-- The response times are published (the standards page, the store notes). They are the owner's promise at gate Z: don't publish them before the two names above are filled in.
+- The response times are published: on the standards page (`/safety/child-safety`), in the in-app community rules, in the website terms and in the store notes. They are **a goal, not a guarantee** (owner, 1 Dec 2026): "We aim to act on serious reports, including anything about a child's safety, within 12 hours, and on other reports within 24 hours. At weekends and on public holidays it can take longer." **12 hours** for serious reports (child safety, sexual content, violence, self-harm, hate), **24 hours** for every other report. The numbers still set the code's deadlines and alerts.
+- A club's report that is still open at 75% of its time (**18 of its 24 hours**) is listed on Luvallplay's page too, at the same moment the deadlines job emails the platform moderators about it. It stays in the club's queue as well; whichever side acts first closes it. Past its deadline it moves to Luvallplay's queue.
+- Emails to safety@luvallplay.com have no clock in the app: the deadlines job only sees reports filed in the app. The standards page says who reads the mailbox but promises no time for an email. A child-safety concern that arrives by email is handled with these steps, as soon as it is read.
 
 ## What the system has already done
 
@@ -32,7 +34,7 @@ When the report was filed, in the same statement:
 
 ## Steps
 
-**1. Suspend first, then look.** Before opening anything, suspend the reported account across all clubs: Admin → Club → **Moderation (all clubs)** (`/admin/platform/moderation`), the report's row, choose **30 days**, **Suspend from every club**. It can be made permanent later (suspend again with **For good**: a longer suspension is added, never shortened) or lifted (**Lift the suspension**, on the report's row under "Handled in the last 14 days"). The button needs a sign-in code from the last five minutes. The suspension closes Social and the Marketplace (scope `all`) and works even when the person has deleted their account: it uses the account id the sealed copy kept. This stops further contact while you work. The person is not told why. If the report is plainly mistaken (see step 5), lift the suspension the same day.
+**1. Suspend first, then look.** Before opening anything, suspend the reported account across all clubs: Admin → Club → **Moderation (all clubs)** (`/admin/platform/moderation`), the report's row, choose **30 days**, **Suspend from every club**. It can be made permanent later (suspend again with **For good**: a longer suspension is added, never shortened) or lifted (**Lift the suspension**, on the report's row under "Handled in the last 30 days"). The button needs a sign-in code from the last five minutes. The suspension closes Social and the Marketplace (scope `all`) and works even when the person has deleted their account: it uses the account id the sealed copy kept. This stops further contact while you work. The person is not told why. If the report is plainly mistaken (see step 5), lift the suspension the same day.
 
 **2. Hide the content.** Use **Hide**, not Remove, until step 4 is done: hiding takes it out of every feed at once and keeps the row and any photo file where the authority may need them. (Confirmed in Task 7: **Remove** changes the post's state only and never deletes the stored photo file either, so a removed post's file is still there for the authority. The author deleting the post themselves does delete the file: decision 8.)
 
@@ -89,17 +91,29 @@ Deleting an account deletes the person's posts, comments and photos. It does **n
 
 ## What is built (30 Nov 2026, Social plan Task 7)
 
-- **The platform review page** (`/admin/platform/moderation`, platform staff only): serious reports, reports about a club's owners and admins, and every overdue report from every club; hide, restore, remove, dismiss, suspend (7 days, 30 days, for good) and lift. The content folded, the sealed copy opened on request.
+- **The platform review page** (`/admin/platform/moderation`, platform staff only): serious reports, reports about a club's owners and admins, and every club's report still open from 18 of its 24 hours (overdue ones included); hide, restore, remove, dismiss, suspend (7 days, 30 days, for good) and lift. The content folded, the sealed copy opened on request.
 - **The emails** go to `PLATFORM_MODERATOR_EMAILS` only (never a club's alert list), with the report's number, reason, deadline and a link, never words: one when a serious report is filed, and the deadlines job's (every 30 minutes) at 75% of a deadline and when an overdue club report is moved to the platform. **`PLATFORM_MODERATOR_EMAILS` must be set before Social is on for any club**: with it empty nothing is sent and there is no fallback.
-- **Not built:** reporting to the authority is done by hand (step 4); the players' app screens (reporting from the app) are Task 8. Until a lead is named (decision 1) and Task 8 is in a build, Social must not be on for any real club.
+- **The players' app screens** (Social plan Task 8: the feed, Report and Block on every post, comment and profile, the community rules, the safety contact) are built and merged (#284), and go into the 1.0 store build.
+- **Not built:** reporting to the authority is done by hand (step 4).
+
+## Settings Social needs before it is on for any club
+
+Every one must be green on the System check page, in production and on any review deployment:
+
+| Setting | Why |
+|---|---|
+| `PLATFORM_MODERATOR_EMAILS` | Holds the lead's and the backup's sign-in emails. Empty: no alert is sent and there is no fallback |
+| `SAFETY_CONTACT_EMAIL` | safety@luvallplay.com, shown in the app, the rules and the standards page |
+| `MODERATION_KEKS` | Without it no sealed evidence copy can be kept |
+| `CONTACT_INDEX_KEYS` | The keyed email and phone fingerprints that keep a suspension in force when the person deletes the account and signs up again with the same email address or phone number. Without it a suspension holds for that one account only. **The key that made existing rows, `index-1`, is never dropped from the list**: rows can't be re-indexed, so dropping it frees everyone suspended under it |
 
 ## Open decisions
 
 | # | Decision | Whose |
 |---|---|---|
-| 1 | The child-safety lead and the backup, by name | Owner (gate Z) |
-| 2 | The published response times (12 and 24 hours are the plan's) | Owner (gate Z) |
-| 3 | `SAFETY_CONTACT_EMAIL`: the address, and who reads it at weekends | Owner |
+| 1 | The child-safety lead and the backup, by name. **Decided 1 Dec 2026:** the lead is Kim Pham; the backup is the owner | Owner (gate Z) |
+| 2 | The published response times. **Decided 1 Dec 2026:** the plan's, 12 hours for serious reports and 24 hours for the rest, published **as a goal** ("we aim to"), with "at weekends and on public holidays it can take longer". Published on `/safety/child-safety`, in the community rules, in the website terms and in the store notes | Owner (gate Z) |
+| 3 | `SAFETY_CONTACT_EMAIL`: the address, and who reads it at weekends. **Decided 1 Dec 2026:** safety@luvallplay.com, set in Vercel; the lead reads it and the backup covers leave and nights. **No guaranteed weekend or public-holiday cover**: the published times were softened to a goal to match | Owner |
 | 4 | New Zealand: the duties to report and to keep, and the retention periods | Counsel |
 | 5 | Vietnam: the reporting channel and the platform's duties | Counsel |
 | 6 | NCMEC CyberTipline: whether to register and report | Counsel |

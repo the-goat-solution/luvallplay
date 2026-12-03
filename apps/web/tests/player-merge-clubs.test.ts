@@ -88,6 +88,21 @@ describe("account merge, with two clubs", { skip: !BASE_URL && !REQUIRE_DB ? "se
     assert.deepEqual(r.after, { here: 1, dupeThere: 1, retired: 0 }, "the other club's play day stays under the old email");
   });
 
+  test("Sign in with Apple: the duplicate's Apple ID moves to the kept account; when that has one already, the duplicate's goes", async () => {
+    const links = async () => (await c.query(`SELECT player_id, subject FROM player_identities ORDER BY subject`)).rows;
+    for (const keepHasOne of [false, true]) {
+      await c.query("BEGIN");
+      try {
+        await c.query(`INSERT INTO player_identities (player_id, provider, subject, client_id) VALUES (2, 'apple', 'apple.dupe', 'com.luvallplay.app')`);
+        if (keepHasOne) await c.query(`INSERT INTO player_identities (player_id, provider, subject, client_id) VALUES (1, 'apple', 'apple.keep', 'com.luvallplay.app')`);
+        await runMerge(q, "keep@x.test", "dupe@x.test");
+        assert.deepEqual(await links(), keepHasOne ? [{ player_id: 1, subject: "apple.keep" }] : [{ player_id: 1, subject: "apple.dupe" }]);
+      } finally {
+        await c.query("ROLLBACK");
+      }
+    }
+  });
+
   test("an account that is also in another club: refused, nothing changed", async () => {
     const before = await n(`SELECT count(*)::int AS n FROM players WHERE id = 3 AND deleted_at IS NULL AND phone IS NOT NULL`);
     const r = await tryMerge("keep@x.test", "both@x.test");

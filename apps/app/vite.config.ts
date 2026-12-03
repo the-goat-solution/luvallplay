@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { defineConfig, loadEnv, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
+import { buildId } from "./build-id.ts";
+import { ingestOrigin } from "../../packages/core/src/crash-config.ts";
 
 // The API hosts the built app may talk to (CSP connect-src). Images may come
 // from any https host (a club's logo on its own site, profile photos in
@@ -41,6 +43,9 @@ function csp(env: Record<string, string>): Plugin {
     apply: "build",
     transformIndexHtml(html) {
       const hosts = apiHosts(env).join(" ");
+      // Crash reports go to the DSN's ingest host and nowhere else; no DSN, no reach.
+      const sentry = ingestOrigin(env.VITE_SENTRY_DSN);
+      const crash = sentry ? ` ${sentry}` : "";
       const turnstile = env.VITE_TURNSTILE_SITE_KEY ? ` ${TURNSTILE}` : "";
       const policy = [
         "default-src 'self'",
@@ -56,7 +61,7 @@ function csp(env: Record<string, string>): Plugin {
         // Videos chosen on the device (the tracker and the labelling tool play them from a blob: address).
         "media-src 'self' blob:",
         // The tracker's detection models (Google's MediaPipe model storage).
-        `connect-src 'self' ${hosts} ${STRIPE.connect} ${MODELS} ${PHOTO_STORE}`,
+        `connect-src 'self' ${hosts} ${STRIPE.connect} ${MODELS} ${PHOTO_STORE}${crash}`,
         "worker-src 'self' blob:",
         `frame-src ${STRIPE.frame}${turnstile}`,
         "base-uri 'self'",
@@ -99,20 +104,27 @@ function serviceWorker(): Plugin {
 const SHELL_MODULES = new RegExp(
   [
     String.raw`apps[\\/]app[\\/]src[\\/](app|hooks|Frame)\.tsx?$`,
-    String.raw`apps[\\/]app[\\/]src[\\/]lib[\\/](next-path|board-search|signin-errors|install|focus|format|native[\\/](platform|secure-storage)|api-host|storage|store|build|offline|messages|modules|window-class|theme|club-fonts|home)\.tsx?$`,
-    String.raw`apps[\\/]app[\\/]src[\\/](components[\\/](ClubTag|Icon)|screens[\\/]arena[\\/]versus-store)\.tsx?$`,
+    String.raw`apps[\\/]app[\\/]src[\\/]lib[\\/](next-path|board-search|signin-errors|install|focus|format|native[\\/](platform|secure-storage)|api-host|storage|store|build|offline|messages|modules|window-class|theme|club-fonts|home|skeleton-timing)\.tsx?$`,
+    String.raw`apps[\\/]app[\\/]src[\\/](components[\\/](ClubTag|Icon|LazySkeleton)|screens[\\/]arena[\\/]versus-store)\.tsx?$`,
     String.raw`packages[\\/]api[\\/]src[\\/](routes\.gen|path|client|client\.gen)\.ts$`,
     String.raw`packages[\\/]i18n[\\/]src[\\/](app-en|format)\.ts$`,
     String.raw`packages[\\/]core[\\/]src[\\/](safe-next|money)\.ts$`,
   ].join("|"),
 );
 
+/**
+ * Home's Play calendar card's own modules (screens/me), shared by Home's card and the calendar's pages: one chunk, which
+ * Home loads beside its own (router.tsx, LazyCalendarCard.tsx). Not the rows' data (calendar-data.ts), which Home's own
+ * code needs: with it, Home would import the whole card again.
+ */
+const CALENDAR_MODULES = /apps[\\/]app[\\/]src[\\/]screens[\\/]me[\\/](PlayCalendar|calendar)\.tsx?$/;
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "VITE_");
   return {
     plugins: [react(), csp(env), serviceWorker()],
     // This build's id (lib/build.ts): what the app saved under another build isn't read back.
-    define: { __APP_BUILD__: JSON.stringify((process.env.VERCEL_GIT_COMMIT_SHA ?? "").slice(0, 12) || `t${Date.now().toString(36)}`) },
+    define: { __APP_BUILD__: JSON.stringify(buildId(process.env)) },
     build: {
       target: "es2022",
       sourcemap: false,
@@ -131,6 +143,9 @@ export default defineConfig(({ mode }) => {
               { name: "router", test: /node_modules[\\/]@tanstack[\\/](react-router|router-core|history)[\\/]/ },
               { name: "query", test: /node_modules[\\/]@tanstack[\\/](react-query|query-core)[\\/]/ },
               { name: "shell", includeDependenciesRecursively: false, test: SHELL_MODULES },
+              // Home's Play calendar and what its two pages (the full calendar, a play day) share with it: one chunk
+              // rather than four little shared ones (about 0.4 KB less on the first screen).
+              { name: "PlayCalendar", includeDependenciesRecursively: false, test: CALENDAR_MODULES },
             ],
           },
         },

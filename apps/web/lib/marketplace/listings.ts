@@ -59,6 +59,7 @@ import { notSuspendedSql } from "../moderation/suspensions.ts";
 import { withPlayerLock, type LockPool } from "../player-lock.ts";
 import { marketAccess, type Db } from "./members.ts";
 import { isListingId, sellerView, type ListingDetail } from "./browse.ts";
+import { clubContactOf } from "./club-contact.ts";
 
 export type { Db };
 /** A `Db` that can also hand out a connection, for the cap's lock and the edits' transaction (the app's `sql` is one). */
@@ -208,14 +209,13 @@ export async function clubHasMarket(db: Db, clubId: number, env: Env): Promise<b
   return rows.length > 0;
 }
 
-/** A club's contact address as parseClubConfig (@luvallplay/core/club-config) accepts one (as contact.ts reads it). */
-const CLUB_EMAIL = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
-
-/** Whether the club has a contact address a club listing can give its buyers (what createClubListing requires; the Admin page asks the same). */
+/**
+ * Whether the club has a contact address a club listing can give its buyers (what createClubListing requires; the
+ * Admin page asks the same): its own, or the built-in club's built-in one (lib/marketplace/club-contact.ts).
+ */
 export async function clubHasContact(db: Db, clubId: number): Promise<boolean> {
   if (!isId(clubId)) return false;
-  const contact = (await db.query(`SELECT terms->>'contact_email' AS email FROM tenants WHERE id = $1`, [clubId])).rows[0]?.email;
-  return typeof contact === "string" && CLUB_EMAIL.test(contact);
+  return clubContactOf((await db.query(`SELECT slug, terms FROM tenants WHERE id = $1`, [clubId])).rows[0]) !== null;
 }
 
 /**

@@ -553,7 +553,7 @@ export function CasualPlay() {
         <div className="mg-hero-overlay" />
         <div className="container cp-topbar">
           <div className="cp-brand">
-            <img src="/uploads/Three wolves logo transparent.svg" alt="Three Wolves" className="cp-logo" />
+            <img src="/uploads/three-wolves-logo-transparent.svg" alt="Three Wolves" className="cp-logo" />
             <div>
               <div className="cp-eyebrow">{c.eyebrow}</div>
               <h1 className="cp-title">{c.title}</h1>

@@ -1,0 +1,94 @@
+/* The app's dialogs and sheets (components/Dialog.tsx, GetTheApp.tsx): loaded with them, not with the first screen.
+
+   This file can arrive before or after a screen's own (photo-viewer.css, achievement.css, share.css, stage.css…), so
+   its order never decides: the base is :where(.dialog), which weighs nothing, so any rule of a screen's own wins over
+   it; what must win over a screen's own sizes has two classes (.dialog.sheet). Against styles/app.css (always first)
+   it wins a tie, as the rules here did when they were there. */
+
+/* A modal stands in the safe area: clear of a notch, the home indicator, and on iPhone Duo's outer display the
+   status column and the capsules on the trailing edge, which it used to slide under. Every dialog and sheet places
+   itself from these four sides (--dialog-*), never from the window's own edges: in the Duo store app the system's
+   capsules' column is the right safe area; on the side layout it is --side-column (on the leading edge in the leading
+   half of a shared screen). `inset` is the box it centres in (margin: auto); width and height are what's left of it. */
+:where(.dialog) {
+  --dialog-top: env(safe-area-inset-top, 0px);
+  --dialog-right: env(safe-area-inset-right, 0px);
+  --dialog-bottom: env(safe-area-inset-bottom, 0px);
+  --dialog-left: env(safe-area-inset-left, 0px);
+  inset: var(--dialog-top) var(--dialog-right) var(--dialog-bottom) var(--dialog-left);
+  width: min(32rem, calc(100vw - var(--dialog-left) - var(--dialog-right) - 2rem));
+  max-width: none;
+  max-height: calc(100dvh - var(--dialog-top) - var(--dialog-bottom) - 2rem); overflow: auto;
+  border: 1px solid var(--card-border); border-radius: var(--radius-xl); padding: 1.5rem; background: var(--surface-raised); color: var(--ink);
+  box-shadow: var(--shadow-2);
+}
+.dialog h2 { font-size: var(--title-md); }
+/* A dialog opened from inside a card (the shop's size guide, its card payment) keeps a dialog's title, not the card's small label. */
+.dialog > .stack > h2:not(.title) { font-family: var(--font-display); font-size: var(--title-md); letter-spacing: 0.02em; text-transform: none; line-height: 1.15; }
+.dialog .icon-title > .icon { color: color-mix(in oklab, var(--accent) 45%, var(--heading)); }
+.shell[data-nav="side"] .dialog { --dialog-right: var(--side-column); }
+.shell[data-nav="side"][data-edge="start"] .dialog { --dialog-right: env(safe-area-inset-right, 0px); --dialog-left: var(--side-column); }
+/* A sheet: on a phone it comes up from the bottom edge, as iOS's action sheets do (a thumb's reach), across the room
+   between those sides only; with room, the centred dialog. Two classes, so a screen's own sizes never undo it. */
+@media (max-width: 37.4375rem) {
+  .dialog.sheet {
+    inset: auto var(--dialog-right) 0 var(--dialog-left); width: auto; margin: 0;
+    max-height: calc(100dvh - var(--dialog-top) - 1rem);
+    border-bottom: 0; border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+    padding-bottom: calc(1.25rem + var(--dialog-bottom));
+  }
+}
+:where(.dialog)::backdrop { background: color-mix(in srgb, var(--primary-strong) 55%, transparent); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+@media (prefers-reduced-motion: no-preference) {
+  :where(.dialog)[open] { animation: rise 0.28s cubic-bezier(0.2, 0, 0, 1) both; }
+  @media (max-width: 37.4375rem) { :where(.dialog).sheet[open] { animation-name: sheet-up; } }
+}
+@keyframes rise { from { opacity: 0; translate: 0 1rem; scale: 0.98; } }
+@keyframes sheet-up { from { translate: 0 100%; } }
+
+/* A short list of choices in a dialog (Directions, Add to calendar). */
+.pick-list { display: grid; gap: 0.5rem; }
+.pick-row { flex-wrap: nowrap; justify-content: flex-start; width: 100%; text-align: start; border-width: 1px; border-color: var(--line); font-weight: 600; }
+.pick-row > .icon:first-child { color: var(--accent); flex: none; }
+.pick-row > .icon:last-child:not(:first-child) { margin-inline-start: auto; color: var(--ink-muted); flex: none; }
+.pick-text { flex: 1 1 auto; display: grid; gap: 0.125rem; min-width: 0; }
+.pick-text .small { font-weight: 400; }
+
+/* Sharing one's rank or a badge: the picture as it will be shared, then the ways to share it. */
+.share-rank-preview { margin: 0; display: grid; place-items: center; }
+.share-rank-preview img { display: block; width: 100%; max-width: 22rem; height: auto; aspect-ratio: 1080 / 1350; border-radius: var(--radius-lg); box-shadow: var(--shadow-2); }
+.share-rank-wait { width: 100%; max-width: 22rem; aspect-ratio: 1080 / 1350; display: grid; place-items: center; border-radius: var(--radius-lg); background: var(--surface-sunken); }
+.share-rank-actions { display: grid; gap: 0.5rem; }
+.share-rank-actions .button { width: 100%; }
+
+/* ── Get the app (components/GetTheApp.tsx): Luvallplay's look, a sheet from the bottom on a phone (.dialog.sheet) ── */
+.dialog.get-app {
+  padding: 0; overflow: hidden; max-width: 30rem; margin-inline: auto;
+  background: var(--surface-raised); color: var(--ink); font-family: var(--font-text);
+}
+.get-app-hero {
+  position: relative; display: grid; place-items: center; min-height: 8.5rem;
+  padding: 1.75rem 1rem 1.25rem;
+  background:
+    radial-gradient(90% 120% at 20% 0%, color-mix(in oklab, var(--primary) 85%, white 15%) 0%, transparent 70%),
+    radial-gradient(70% 90% at 100% 100%, color-mix(in oklab, var(--accent) 25%, transparent) 0%, transparent 70%),
+    var(--primary-strong);
+}
+.get-app-icon { width: 5.25rem; height: 5.25rem; border-radius: 22.5%; box-shadow: 0 10px 30px rgb(0 0 0 / 0.35), 0 0 0 1px rgb(255 255 255 / 0.12); }
+.get-app-close {
+  position: absolute; top: 0.625rem; right: 0.625rem;
+  display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border: 0; border-radius: 50%;
+  background: color-mix(in oklab, var(--on-primary-strong) 16%, transparent); color: var(--on-primary-strong); cursor: pointer;
+}
+.get-app-close:hover { background: color-mix(in oklab, var(--on-primary-strong) 26%, transparent); }
+.get-app-body { padding: 1.5rem 1.5rem max(1.25rem, env(safe-area-inset-bottom)); text-align: center; }
+.get-app-body h2 { font-family: var(--font-display); font-size: var(--title-md); color: var(--heading); }
+.get-app-points { list-style: none; margin: 0 auto; padding: 0; display: grid; gap: 0.625rem; text-align: left; width: fit-content; max-width: 100%; }
+.get-app-points li { display: flex; align-items: center; gap: 0.75rem; font-weight: 600; }
+.get-app-point-icon { flex: none; display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: var(--primary-soft); color: var(--primary-ink); }
+.get-app-cta { width: 100%; min-height: 3.25rem; }
+.get-app::backdrop { background: rgb(0 0 0 / 0.5); }
+@media (prefers-reduced-motion: no-preference) {
+  .get-app[open] { animation: sheet-up 0.38s cubic-bezier(0.2, 0, 0, 1) both; }
+  @media (min-width: 600px) { .get-app[open] { animation: rise 0.28s cubic-bezier(0.2, 0, 0, 1) both; } }
+}

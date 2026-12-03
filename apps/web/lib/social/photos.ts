@@ -119,10 +119,8 @@ const ONE_MORE_TOKEN = `INSERT INTO rate_limits AS r (key_hash, count, reset_at)
   ON CONFLICT (key_hash) DO UPDATE SET
     count = CASE WHEN r.reset_at <= now() THEN 1 ELSE r.count + 1 END,
     reset_at = CASE WHEN r.reset_at <= now() THEN EXCLUDED.reset_at ELSE r.reset_at END`;
-/** The refusal for the day's cap, as photoUploadAnswer passes it back. */
+/** What `refuse` answers at the day's cap; photoUploadAnswer turns any refusal of ours into its `daily_limit` code. */
 const AT_THE_CAP = "Daily photo limit reached";
-/** photoUploadAnswer's refusal of a path outside the person's own folder (lib/photos-service.ts). */
-const WRONG_FOLDER = "Wrong folder";
 
 /**
  * Answers the Blob client's upload call for a post's or a listing's photo:
@@ -159,12 +157,10 @@ export async function socialPhotoUploadAnswer(
       }),
   });
   if (answer.status !== 400) return answer;
-  // photoUploadAnswer answers a refusal with its words (the Gallery's pages show them). Here they become
-  // the contract's codes: the day's cap is 429 rate_limited, everything else 400 invalid. Words that aren't
-  // ours (the store's library's) go to the server's log only, never to the person.
-  const said = String(answer.json.error ?? "");
-  if (said === AT_THE_CAP) return { status: 429, json: { error: "rate_limited" } };
-  if (said !== WRONG_FOLDER) console.error(`[social] a photo upload was refused: ${said.slice(0, 200)}`);
+  // photoUploadAnswer answers a refusal with a fixed code (lib/photos-service.ts UploadRefusal). Here they become
+  // the contract's codes: the day's cap is 429 rate_limited, everything else 400 invalid. The store library's own
+  // words are logged there and never reach the person.
+  if (answer.json.error === "daily_limit") return { status: 429, json: { error: "rate_limited" } };
   return { status: 400, json: { error: "invalid" } };
 }
 
@@ -280,11 +276,28 @@ const ALIAS = /^[a-z_][a-z0-9_]*$/;
  * aliases from the code; anything else throws. Use it as
  *   FROM social_posts p ${postPhotoJoinSql("p", "ph")}
  * and read ph.display_url (the checked file), ph.width and ph.height.
+ *
+ * `viewerParam` ("$1", the account reading): a post shared with everyone
+ * (0038) from a club whose rows this connection can't read (another club's,
+ * under TENANT_SCOPE=enforce) gets its photo through
+ * social_everyone_post_photo, under the same conditions and the function's
+ * own floor (the post is `everyone` and `visible`, no block either way, no
+ * ban). Asked only when the club's own row isn't readable, and never for a
+ * `club` post: those cross no club.
  */
-export function postPhotoJoinSql(post: string, photo: string): string {
+export function postPhotoJoinSql(post: string, photo: string, viewerParam?: string): string {
   for (const alias of [post, photo]) if (!ALIAS.test(alias)) throw new Error(`postPhotoJoinSql: "${alias}" is not a table alias.`);
   if (post === photo) throw new Error("postPhotoJoinSql: the two aliases must differ.");
-  return `LEFT JOIN player_photos ${photo} ON ${photo}.id = ${post}.photo_id AND ${photo}.player_id = ${post}.author_id AND ${photo}.tenant_id = ${post}.club_id AND ${photo}.purpose = 'social' AND ${photo}.status = 'approved' AND ${photo}.deleted_at IS NULL`;
+  if (viewerParam !== undefined && !/^\$[1-9][0-9]*$/.test(viewerParam)) throw new Error(`postPhotoJoinSql: "${viewerParam}" is not a parameter like $1.`);
+  const checked = (t: string) => `${t}.id = ${post}.photo_id AND ${t}.player_id = ${post}.author_id AND ${t}.tenant_id = ${post}.club_id AND ${t}.purpose = 'social' AND ${t}.status = 'approved' AND ${t}.deleted_at IS NULL`;
+  if (viewerParam === undefined) return `LEFT JOIN player_photos ${photo} ON ${checked(photo)}`;
+  // The club's own row first; the function only when that isn't readable here. Both give id, display_url, width, height.
+  return `LEFT JOIN LATERAL (
+       (SELECT ppj.id, ppj.display_url, ppj.width, ppj.height FROM player_photos ppj WHERE ${checked("ppj")})
+       UNION ALL
+       (SELECT ${post}.photo_id, ppg.display_url, ppg.width, ppg.height FROM social_everyone_post_photo(${post}.id, ${viewerParam}::int, false) ppg
+        WHERE ${post}.visibility = 'everyone' AND ${post}.photo_id IS NOT NULL)
+       LIMIT 1) ${photo} ON true`;
 }
 
 /**

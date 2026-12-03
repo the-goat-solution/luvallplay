@@ -8,8 +8,9 @@
 // its club's tag), a conversation is one club's (?club=<slug>), and a new
 // message starts by choosing the club.
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Link, useLocation, useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { useQueries } from "@tanstack/react-query";
+import { Link, useLocation, useNavigate, useParams, useRouter, useSearch } from "@tanstack/react-router";
+import { pathFromPush } from "../lib/native/push.ts";
+import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { apiForClub } from "../app.ts";
 import { ClubScopeProvider, useClubConfigs, useClubs, useCurrentClub, useLang, useT, type Club, type ClubConfig, useWho } from "../hooks.tsx";
 import { ClubTag, ScopeTag } from "../components/ClubTag.tsx";
@@ -287,6 +288,7 @@ function NoticeFeed({ id }: { id: number }) {
   const t = useT(config);
   const locale = useLocale();
   const thread = useThread(id);
+  const router = useRouter();
   const [shown, setShown] = useState(FIRST);
   if (!thread.data) return thread.isError ? <LoadError compact onRetry={() => void thread.refetch()} /> : <Bones spec="r3" />;
   const all = [...thread.data.messages].reverse();
@@ -297,7 +299,11 @@ function NoticeFeed({ id }: { id: number }) {
       <ul className="rows notice-feed">
         {items.map((m) => {
           const head = dayHead(m.createdAt, locale, t);
-          const [title, ...rest] = m.body.split("\n");
+          const lines = m.body.split("\n");
+          // A last line that is a path inside the app is where the notice leads (apps/web/lib/notify-player.ts inAppText).
+          const path = lines.length > 1 ? pathFromPush({ path: lines[lines.length - 1] }) : null;
+          if (path) lines.pop();
+          const [title, ...rest] = lines;
           const body = rest.join(" ").trim();
           const heading = head !== last;
           last = head;
@@ -305,10 +311,20 @@ function NoticeFeed({ id }: { id: number }) {
             <li key={m.id} className="notice-day-item">
               {heading && <p className="day-head muted small">{head}</p>}
               <div className="row">
-                <span className="row-text">
-                  <strong>{title}</strong>
-                  {body && <span className="muted small">{body}</span>}
-                </span>
+                {path ? (
+                  <button type="button" className="row-link" onClick={() => router.history.push(path)}>
+                    <span className="row-text">
+                      <strong>{title}</strong>
+                      {body && <span className="muted small">{body}</span>}
+                    </span>
+                    <Icon name="chevronRight" size={18} />
+                  </button>
+                ) : (
+                  <span className="row-text">
+                    <strong>{title}</strong>
+                    {body && <span className="muted small">{body}</span>}
+                  </span>
+                )}
                 <time className="muted small" dateTime={m.createdAt}>{new Date(m.createdAt).toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" })}</time>
               </div>
             </li>
@@ -347,6 +363,8 @@ function Notices({ clubs, ids }: { clubs: Club[]; ids: (number | null)[] }) {
 /** Each club's conversations, as the lists load: the notices' conversation and whether either kind has something unread. */
 function useKinds(clubs: Club[]) {
   const who = useWho();
+  const queryClient = useQueryClient();
+  const [marking, setMarking] = useState(false);
   const lists = useQueries({
     queries: clubs.map((c) => ({
       queryKey: ["messages", c.slug, who],
@@ -355,11 +373,23 @@ function useKinds(clubs: Club[]) {
       staleTime: 15_000,
     })),
   });
+  // There is no "mark read" call: reading a conversation marks it read, so this reads each unread one.
+  const markAll = async () => {
+    setMarking(true);
+    try {
+      await Promise.allSettled(
+        clubs.flatMap((c, i) => (lists[i].data?.threads ?? []).filter((th) => th.unread).map((th) => apiForClub(c.apiBase).messages.thread({ club: c.slug, id: th.id }))),
+      );
+    } finally {
+      await Promise.all(clubs.flatMap((c) => [queryClient.invalidateQueries({ queryKey: ["messages", c.slug, who], exact: true }), queryClient.invalidateQueries({ queryKey: ["me", c.slug, who] })]));
+      setMarking(false);
+    }
+  };
   const loaded = lists.length > 0 && lists.every((l) => l.data || l.isError);
   const noticeIds = lists.map((l) => l.data?.threads.find(isNotice)?.id ?? null);
   const unreadNotices = lists.some((l) => l.data?.threads.some((th) => isNotice(th) && th.unread));
   const unreadTalk = lists.some((l) => l.data?.threads.some((th) => !isNotice(th) && th.unread));
-  return { loaded, noticeIds, unreadNotices, unreadTalk };
+  return { loaded, noticeIds, unreadNotices, unreadTalk, markAll, marking };
 }
 
 /** The two halves of the announcements page: the app's notices, and the messages with the club's admins. */
@@ -467,7 +497,15 @@ function InboxV2() {
   return (
     <section className="screen stack" data-screen="ann_title" data-open={detail ? "detail" : "list"}>
       <h1 className="page-title">{t("ann_title")}</h1>
-      <Tabs tab={tab ?? "notices"} set={choose} t={t} unread={{ notices: kinds.unreadNotices, messages: kinds.unreadTalk }} />
+      <div className="ann-bar">
+        <Tabs tab={tab ?? "notices"} set={choose} t={t} unread={{ notices: kinds.unreadNotices, messages: kinds.unreadTalk }} />
+        {(kinds.unreadNotices || kinds.unreadTalk) && (
+          <button type="button" className="button button-quiet button-small" disabled={kinds.marking} onClick={() => void kinds.markAll()}>
+            <Icon name="check" size={18} />
+            {t("ann_mark_all")}
+          </button>
+        )}
+      </div>
       {tab === null ? (
         <Bones spec="r3" />
       ) : tab === "notices" ? (

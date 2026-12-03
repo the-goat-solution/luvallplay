@@ -67,10 +67,13 @@ export type NotifyDeps = {
 };
 
 /** What the Inbox shows: the line, then the detail. */
-export function inAppText(input: Pick<NotifyInput, "title" | "body">): string {
+export function inAppText(input: Pick<NotifyInput, "title" | "body"> & { path?: string }): string {
   const title = input.title.trim();
   const body = input.body.trim();
-  return body && body !== title ? `${title}\n${body}` : title || body;
+  const text = body && body !== title ? `${title}\n${body}` : title || body;
+  // The place the notice is about, as a last line of its own (a path inside the app, no spaces): the app turns it into a tap.
+  const path = input.path?.trim();
+  return path && /^\/[^\s\\/][^\s\\]*$/.test(path) ? `${text}\n${path}` : text;
 }
 
 /** What the phone is given for a notice (see NotifyInput.type). */

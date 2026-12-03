@@ -58,7 +58,7 @@ function setup(o: Setup = {}) {
 test("by default: Inbox message, push to the device, and the email is wanted", async () => {
   const { notifier, inapp, pushes } = setup();
   assert.deepEqual(await notifier.notifyPlayer(3, INPUT), { email: true, inapp: true, push: 1 });
-  assert.deepEqual(inapp, [{ playerId: 3, text: "You're playing tomorrow\nFriday 7pm" }]);
+  assert.deepEqual(inapp, [{ playerId: 3, text: "You're playing tomorrow\nFriday 7pm\n/arena" }]);
   assert.deepEqual(pushes, [{ tokens: [TOKEN], title: "Three Wolves", body: "You're playing tomorrow", path: "/arena", badge: 2 }]);
 });
 
@@ -109,6 +109,10 @@ test("the Inbox text is the line, then the detail; a push line stays short", asy
   assert.equal(inAppText({ title: "A", body: "" }), "A");
   assert.equal(inAppText({ title: "A", body: "A" }), "A");
   assert.equal(inAppText({ title: " A ", body: " B " }), "A\nB");
+  assert.equal(inAppText({ title: "A", body: "B", path: "/community/posts/4" }), "A\nB\n/community/posts/4");
+  assert.equal(inAppText({ title: "A", body: "", path: "/inbox/3" }), "A\n/inbox/3");
+  assert.equal(inAppText({ title: "A", body: "B", path: "//evil.example" }), "A\nB");
+  assert.equal(inAppText({ title: "A", body: "B", path: "https://x.example" }), "A\nB");
   const { notifier, pushes } = setup();
   await notifier.notifyPlayer(3, { ...INPUT, title: "x".repeat(300) });
   assert.equal(pushes[0].body.length, 118);

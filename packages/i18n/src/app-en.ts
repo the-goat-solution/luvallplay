@@ -236,6 +236,7 @@ export const en = {
   msg_title: "Messages",
   ann_title: "Announcements",
   ann_empty: "No notifications yet.",
+  ann_mark_all: "Mark all as read",
   ann_today: "Today",
   ann_yesterday: "Yesterday",
   ann_earlier: "Show {n} earlier",

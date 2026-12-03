@@ -28,7 +28,8 @@
     "./social": "./src/social/index.ts",
     "./crash-config": "./src/crash-config.ts",
     "./onboarding": "./src/onboarding/index.ts",
-    "./marketplace": "./src/marketplace/index.ts"
+    "./marketplace": "./src/marketplace/index.ts",
+    "./polls": "./src/polls/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"

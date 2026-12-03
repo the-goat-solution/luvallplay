@@ -1,0 +1,63 @@
+// The players' app's availability polls (/api/v1/app/clubs/{club}/polls,
+// module `polls`): who is asking, then lib/polls/store.ts. The club is the
+// one in the path, which the wrapper has checked is this deployment's and
+// has the module on (lib/app-api.ts). Admin rights are the club's own
+// (club_roles through getAccess, packages/auth's isClubAdmin), checked here
+// on the server for every write; the app's buttons only follow them.
+import { isClubAdmin } from "@luvallplay/auth";
+import type { BodyOf } from "@luvallplay/api/contract";
+import { getAccess } from "./admin-roles";
+import { fail } from "./app-api";
+import { clubIdOf } from "./app-club-moderation";
+import type { ClubConfig } from "./club-config";
+import { sql } from "./database";
+import type { Player } from "./player-db";
+import { closePoll, createPoll, getPoll, isMember, listPolls, vote, type Viewer } from "./polls/store.ts";
+
+/** Codes that aren't a 400 (a bad poll or bad answers). */
+const STATUS: Record<string, number> = { forbidden: 403, not_member: 403, not_found: 404, poll_closed: 409, option_started: 409 };
+const refuse = (code: string) => fail(STATUS[code] ?? 400, code);
+
+/** The club's id and who is asking; a person who is neither an active member nor an admin of the club is refused. */
+async function who(player: Player, club: ClubConfig): Promise<{ clubId: number; viewer: Viewer } | ReturnType<typeof fail>> {
+  const clubId = await clubIdOf(club);
+  if (clubId === null) return fail(404, "not_found");
+  const [access, member] = await Promise.all([getAccess(sql, player.id, player.email), isMember(sql, clubId, player.id)]);
+  const admin = isClubAdmin(access);
+  if (!member && !admin) return fail(403, "not_member");
+  return { clubId, viewer: { playerId: player.id, admin } };
+}
+
+export async function pollsList(player: Player, club: ClubConfig) {
+  const w = await who(player, club);
+  if (!("clubId" in w)) return w;
+  return { polls: await listPolls(sql, w.clubId, w.viewer), canManage: w.viewer.admin };
+}
+
+export async function pollsGet(player: Player, club: ClubConfig, id: number) {
+  const w = await who(player, club);
+  if (!("clubId" in w)) return w;
+  const poll = await getPoll(sql, w.clubId, id, w.viewer);
+  return poll ? { poll, canManage: w.viewer.admin } : fail(404, "not_found");
+}
+
+export async function pollsCreate(player: Player, club: ClubConfig, body: BodyOf<"polls.create">) {
+  const w = await who(player, club);
+  if (!("clubId" in w)) return w;
+  const r = await createPoll(sql, w.clubId, w.viewer, body);
+  return r.ok ? { poll: r.value, canManage: true } : refuse(r.code);
+}
+
+export async function pollsVote(player: Player, club: ClubConfig, id: number, body: BodyOf<"polls.vote">) {
+  const w = await who(player, club);
+  if (!("clubId" in w)) return w;
+  const r = await vote(sql, w.clubId, id, w.viewer, body.votes);
+  return r.ok ? { poll: r.value, canManage: w.viewer.admin } : refuse(r.code);
+}
+
+export async function pollsClose(player: Player, club: ClubConfig, id: number) {
+  const w = await who(player, club);
+  if (!("clubId" in w)) return w;
+  const r = await closePoll(sql, w.clubId, id, w.viewer);
+  return r.ok ? { poll: r.value, canManage: true } : refuse(r.code);
+}

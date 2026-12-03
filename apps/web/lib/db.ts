@@ -1644,6 +1644,49 @@ export async function recordFreeDays(
 }
 
 // ---------------------------------------------------------------------------
+// Closing a play day (the venue is shut). The session keeps its row (casual
+// bookings and junior records point at it) but loses its calendar link, which
+// every "is this a play day" query already requires; the calendar sync only
+// re-adds a date whose event still exists.
+
+/** The play-day session on `date`, or null when it isn't one (any more). */
+export async function getPlayDaySession(date: string): Promise<{ date: string } | null> {
+  const { rows } = await sql`
+    SELECT date::text AS date FROM sessions WHERE date = ${date} AND google_event_id IS NOT NULL;
+  `;
+  return (rows[0] as { date: string } | undefined) ?? null;
+}
+
+/** Active memberships on `day` whose access covers `date`: the people who lose a play day. */
+export async function listMembershipsAffectedByClosure(date: string, day: string): Promise<MembershipRow[]> {
+  const { rows } = await sql.query(
+    `SELECT ${MEMBERSHIP_COLUMNS} FROM memberships
+     WHERE status = 'active' AND day = $2 AND ${membershipCoversDateSql("$1::date")}
+     ORDER BY id;`,
+    [date, day],
+  );
+  return rows.map((r) => mapMembershipRow(r as Parameters<typeof mapMembershipRow>[0]));
+}
+
+/** Casual bookings (not cancelled) on `date`, which someone must refund by hand. */
+export async function countLiveBookingsOnDate(date: string): Promise<number> {
+  const { rows } = await sql`
+    SELECT count(*)::int AS n FROM bookings WHERE session_date = ${date} AND status <> 'cancelled';
+  `;
+  return Number((rows[0] as { n: number }).n);
+}
+
+/** Turns the play day off. Returns whether a play day was closed. */
+export async function closePlayDaySession(date: string): Promise<boolean> {
+  const { rows } = await sql`
+    UPDATE sessions SET google_event_id = NULL, registration_locked = TRUE
+    WHERE date = ${date} AND google_event_id IS NOT NULL
+    RETURNING 1;
+  `;
+  return rows.length > 0;
+}
+
+// ---------------------------------------------------------------------------
 // Membership status upkeep (see lib/membership-status.ts). Run daily by the
 // reminders cron and on every load of the admin Members page.
 

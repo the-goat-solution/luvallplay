@@ -93,7 +93,7 @@ test("every Today attention item a module declares has an English and a Vietname
 
 test("every audit code the admin can log has a Vietnamese description", async () => {
   const { auditLabelIn, auditDetailsIn, auditOutcomeNoteIn, roleName } = await import("../lib/admin-audit-text.ts");
-  const codes = ["admin.granted", "admin.role_changed", "admin.removed", "admin.invited", "admin.invite_accepted", "admin.invite_revoked", "admin.break_glass_login", "admin.handoff_created", "admin.handoff_used", "platform.granted", "platform.removed", "module.switch", "module.lock", "membership.cancel", "membership.free_month", "payment.retry", "stripe.sync", "export.finance", "export.shop", "export.jersey", "finance.receipt_view", "shop.refund"];
+  const codes = ["admin.granted", "admin.role_changed", "admin.removed", "admin.invited", "admin.invite_accepted", "admin.invite_revoked", "admin.break_glass_login", "admin.handoff_created", "admin.handoff_used", "platform.granted", "platform.removed", "module.switch", "module.lock", "membership.cancel", "membership.free_month", "membership.play_day_closure", "payment.retry", "stripe.sync", "export.finance", "export.shop", "export.jersey", "finance.receipt_view", "shop.refund"];
   for (const code of codes) assert.notEqual(auditLabelIn("vi", code), auditLabelIn("en", code), `${code} has no Vietnamese description`);
   assert.equal(auditLabelIn("vi", "POST /admin/shop"), "Đã thay đổi ở Cửa hàng");
   assert.equal(auditLabelIn("en", "POST /admin/shop"), "Made a change on Shop");

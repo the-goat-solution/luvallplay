@@ -33,7 +33,8 @@
     "./notices": "./src/notices.ts",
     "./club-join": "./src/club-join.ts",
     "./player-profile": "./src/player-profile.ts",
-    "./open-matches": "./src/open-matches.ts"
+    "./open-matches": "./src/open-matches.ts",
+    "./club-cover": "./src/club-cover.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"

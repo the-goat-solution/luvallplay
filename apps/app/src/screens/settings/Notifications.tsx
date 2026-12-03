@@ -25,6 +25,7 @@ const KINDS: readonly [Kind, Parameters<T>[0]][] = [
   ["reminder", "push_kind_reminder"],
   ["roster", "push_kind_roster"],
   ["payment", "push_kind_payment"],
+  ["social", "push_kind_social"],
 ];
 
 // `owner`: the address is kept with whose sign-in registered it (lib/native/push-device.ts).
@@ -72,7 +73,7 @@ export function NotificationsCard({ t }: { t: T }) {
       const result = await enablePush(deps());
       // Just turned on with nothing chosen yet: every kind starts on, and each can be switched off below.
       if (result === "on" && push.data && !Object.values(push.data.kinds).some(Boolean)) {
-        await setKinds.mutateAsync({ challenge: true, result: true, message: true, reminder: true, roster: true, payment: true });
+        await setKinds.mutateAsync({ challenge: true, result: true, message: true, reminder: true, roster: true, payment: true, social: true });
       }
       return result;
     },

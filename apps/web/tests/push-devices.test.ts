@@ -168,16 +168,29 @@ describe("push devices and choices", { skip: !BASE_URL && !REQUIRE_DB ? "set DAT
 
   test("it is opt-in: nothing is sent for a kind the person didn't turn on", async () => {
     await registerDevice(c, MIA, { token: PHONE, platform: "android" }, ENV);
-    assert.deepEqual(await getPrefs(c, MIA), { challenge: false, result: false, message: false, reminder: false, roster: false, payment: false });
-    for (const category of PUSH_CATEGORIES) assert.deepEqual(await addressesFor(c, MIA, category, ENV), [], category);
+    // Everything is off until chosen, except Community's kind (below).
+    assert.deepEqual(await getPrefs(c, MIA), { challenge: false, result: false, message: false, reminder: false, roster: false, payment: false, social: true });
+    for (const category of PUSH_CATEGORIES.filter((k) => k !== "social")) assert.deepEqual(await addressesFor(c, MIA, category, ENV), [], category);
     const set = await setPrefs(c, MIA, { reminder: true, payment: true });
-    assert.deepEqual(set, { ok: true, prefs: { challenge: false, result: false, message: false, reminder: true, roster: false, payment: true } });
+    assert.deepEqual(set, { ok: true, prefs: { challenge: false, result: false, message: false, reminder: true, roster: false, payment: true, social: true } });
     assert.deepEqual(await addressesFor(c, MIA, "reminder", ENV), [PHONE]);
     assert.deepEqual(await addressesFor(c, MIA, "challenge", ENV), []);
     await setPrefs(c, MIA, { reminder: false });
     assert.deepEqual(await addressesFor(c, MIA, "reminder", ENV), []);
     assert.deepEqual((await getPrefs(c, MIA)).payment, true, "kinds not named stay as they are");
     for (const bad of [{}, { marketing: true }, { reminder: "yes" }, { reminder: true, nope: false }]) assert.deepEqual(await setPrefs(c, MIA, bad), { ok: false, code: "invalid" }, JSON.stringify(bad));
+  });
+
+  test("Community's kind is on once a phone is registered, until the person switches it off; with no phone, never", async () => {
+    assert.deepEqual(await addressesFor(c, MIA, "social", ENV), [], "no phone: nothing to send to");
+    await registerDevice(c, MIA, { token: PHONE, platform: "ios" }, ENV);
+    assert.deepEqual(await addressesFor(c, MIA, "social", ENV), [PHONE], "never chosen: on");
+    assert.equal((await getPrefs(c, MIA)).social, true);
+    assert.deepEqual(await setPrefs(c, MIA, { social: false }), { ok: true, prefs: { challenge: false, result: false, message: false, reminder: false, roster: false, payment: false, social: false } });
+    assert.deepEqual(await addressesFor(c, MIA, "social", ENV), [], "switched off: off");
+    assert.deepEqual(await addressesFor(c, PETE, "social", ENV), [], "someone else's phone is never used");
+    await setPrefs(c, MIA, { social: true });
+    assert.deepEqual(await addressesFor(c, MIA, "social", ENV), [PHONE]);
   });
 
   test("the sender gets nothing without the key, for a deleted account, or for a row sealed with a key that is gone", async () => {

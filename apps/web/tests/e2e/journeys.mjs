@@ -1286,7 +1286,8 @@ describe("API · the players' app API", () => {
     const call = (who, method, path, body) => appApi(method, path, { token: who.token, body });
     const devices = async (email) => (await db.query(`SELECT d.* FROM push_devices d JOIN players p ON p.id = d.player_id WHERE p.email = $1 ORDER BY d.id`, [email])).rows;
     try {
-      const off = { challenge: false, result: false, message: false, reminder: false, roster: false, payment: false };
+      // Everything starts off except Community (social), which is on until switched off.
+      const off = { challenge: false, result: false, message: false, reminder: false, roster: false, payment: false, social: true };
       assert.deepEqual((await call(pete, "GET", "/account/push")).json, { available: true, devices: 0, kinds: off });
 
       // Registering: sealed in the database, never sent back; twice is once.

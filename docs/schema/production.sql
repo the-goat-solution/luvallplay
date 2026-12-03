@@ -1855,7 +1855,7 @@ CREATE TABLE push_prefs (
   category text NOT NULL,
   enabled boolean NOT NULL,
   updated_at timestamp with time zone DEFAULT now() NOT NULL,
-  CONSTRAINT push_prefs_category_check CHECK ((category = ANY (ARRAY['challenge'::text, 'result'::text, 'message'::text, 'reminder'::text, 'roster'::text, 'payment'::text]))),
+  CONSTRAINT push_prefs_category_check CHECK ((category = ANY (ARRAY['challenge'::text, 'result'::text, 'message'::text, 'reminder'::text, 'roster'::text, 'payment'::text, 'social'::text]))),
   CONSTRAINT push_prefs_player_id_fkey FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE RESTRICT,
   CONSTRAINT push_prefs_category_not_null NOT NULL category,
   CONSTRAINT push_prefs_enabled_not_null NOT NULL enabled,

@@ -372,6 +372,21 @@ describe("opting in, profiles, follows and access", { skip: !BASE_URL && !REQUIR
         assert.deepEqual(await getProfile(db, MIA, "Gone00000000", { env: ON }), NOT_FOUND);
       });
 
+      test("a new follow tells the person once; following again, or yourself, tells nobody", async () => {
+        await join(MIA, "Smash Queen");
+        await join(PETE, "Pete the Smash");
+        const events: unknown[] = [];
+        const onEvent = (e: unknown) => void events.push(e);
+        assert.deepEqual(await follow(db, MIA, pid(PETE), { env: ON, onEvent }), { ok: true, value: null });
+        assert.deepEqual(events, [{ type: "follow", followeeId: PETE, actorId: MIA, actorName: "Smash Queen", actorPublicId: pid(MIA) }]);
+        assert.deepEqual(await follow(db, MIA, pid(PETE), { env: ON, onEvent }), { ok: true, value: null });
+        assert.deepEqual(await follow(db, MIA, pid(MIA), { env: ON, onEvent }), { ok: false, code: "self" });
+        assert.equal(events.length, 1, "a repeat and a self-follow say nothing");
+        // A callback that throws never fails the follow.
+        await unfollow(db, MIA, pid(PETE));
+        assert.deepEqual(await follow(db, MIA, pid(PETE), { env: ON, onEvent: () => { throw new Error("boom"); } }), { ok: true, value: null });
+      });
+
       test("Review Focus 2: the club switches Social off, or the person leaves their last social club: `module_off`, out of sight, and every row stays", async () => {
         await join(MIA, "Smash Queen");
         await join(PETE, "Pete the Smash");

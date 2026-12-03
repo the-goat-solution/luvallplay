@@ -69,11 +69,11 @@ that person. The checklist:
 | Kudos newly given on your post | the post's author ("Linh and 2 others…") | social / kudos | no |
 | Someone follows you | the person followed | social / follow | yes |
 | You are tagged in a visible post or comment | the tagged person | social / mention | yes |
+| A visible reply to your comment | the comment's author, and the post's author if a different person | social / reply | yes |
 
 The `social` kind is **on** for anyone with a phone registered until they switch
 it off (every other kind is opt-in). Not yet built, and needing a notice when
-they are: replies to a comment, a reported post decision for the reporter, and a
-club announcement.
+they are: a reported post decision for the reporter, and a club announcement.
 
 ### Tags (`mention`, build sheet items C4 and C5)
 
@@ -99,6 +99,33 @@ for each person tagged with `@{publicId}` in a post or comment.
 - **At most 50 a day** for one writer (a cap that stops one account from flooding people).
 - Tags are for people who share a Social club and are visible to the writer
   (`profileVisibleSql`); juniors can never be tagged; at most 10 a post or comment.
+
+### Replies, edits and deletes (`reply`, build sheet item C6)
+
+Sent by `apps/web/lib/social/replies.ts` (`tellAboutReply`), after the answer, for a
+comment written with a `parentId`. One level of replies: a reply to a reply hangs under the
+top-level comment, and says whom it answers (`reply_to_id`).
+
+- **Who.** The author of the comment answered, and the post's author if that is a different person.
+  Each is told once; the person who wrote the reply is never told. A reply carries `type: "reply"`
+  instead of the plain `comment` notice, so the post's author is not told twice.
+- **Once.** `social_comments.reply_notified_at` is claimed by one `UPDATE ... WHERE reply_notified_at IS NULL`,
+  only while the reply and its post are visible. A retry, an edit or two requests at once tell nobody twice.
+- **Never a blocked, suspended or club-banned person**, and never someone who can no longer see the post or the comment.
+  Checked when the notice is sent. A failure to notify never fails the reply.
+- **Held or hidden replies tell nobody.** When they are shown (the photo or moderation hooks in
+  `mentions-after.ts`, which now also calls `tellAboutReply`) the people are told then, once.
+- **A reply that tags someone** sends the mention to that person only: a person tagged in the reply is
+  skipped by the reply notice, so nobody gets two.
+- **The opt-out and the link.** `reply` is the `social` kind (the Community switch turns its push off, the
+  inbox item stays). It links to the post (`/community/posts/<id>`). The group is `reply:comment:<id>`:
+  never batched with another person's notice.
+- **Editing** (author only, no time window; the words go through the same screen and hold as new ones):
+  an edit never tells anyone who was already told. A person tagged for the first time by an edit is told once
+  (a `mention`); a tag taken out of the words stops being a tag; if the same person is put back they are not
+  told again (`social_tags.dropped_by_edit` remembers it). An edit is never a notice by itself, and an edit
+  of held content releases nothing.
+- **Deleting** your own comment or post notifies nobody. Replies to a deleted comment stay, under "This comment was removed."
 
 ## Polls and lineups (module `polls`)
 

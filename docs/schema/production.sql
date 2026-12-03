@@ -463,6 +463,44 @@ CREATE TABLE casual_play_sessions (
   CONSTRAINT casual_play_sessions_pkey PRIMARY KEY (tenant_id, date)
 );
 
+CREATE TABLE club_covers (
+  id integer DEFAULT nextval('club_covers_id_seq'::regclass) NOT NULL,
+  tenant_id integer DEFAULT COALESCE(app_tenant_id(), 1) NOT NULL,
+  uploaded_by integer NOT NULL,
+  status text NOT NULL,
+  file_url text,
+  alt text NOT NULL,
+  width integer NOT NULL,
+  height integer NOT NULL,
+  bytes integer NOT NULL,
+  safesearch jsonb,
+  reason text NOT NULL,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  removed_at timestamp with time zone,
+  CONSTRAINT club_covers_alt_check CHECK (((char_length(alt) >= 3) AND (char_length(alt) <= 140))),
+  CONSTRAINT club_covers_file_check CHECK ((((status = 'approved'::text) = (file_url IS NOT NULL)) AND ((file_url IS NULL) OR (file_url ~ '^https://'::text)))),
+  CONSTRAINT club_covers_reason_check CHECK ((reason = ANY (ARRAY['checked'::text, 'not_configured'::text, 'error'::text]))),
+  CONSTRAINT club_covers_removed_check CHECK (((status = 'removed'::text) = (removed_at IS NOT NULL))),
+  CONSTRAINT club_covers_size_check CHECK ((((width >= 1) AND (width <= 20000)) AND ((height >= 1) AND (height <= 20000)) AND ((bytes >= 1) AND (bytes <= 10485760)))),
+  CONSTRAINT club_covers_status_check CHECK ((status = ANY (ARRAY['approved'::text, 'needs_review'::text, 'rejected'::text, 'removed'::text]))),
+  CONSTRAINT club_covers_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE RESTRICT,
+  CONSTRAINT club_covers_uploaded_by_fkey FOREIGN KEY (uploaded_by) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT club_covers_alt_not_null NOT NULL alt,
+  CONSTRAINT club_covers_bytes_not_null NOT NULL bytes,
+  CONSTRAINT club_covers_created_at_not_null NOT NULL created_at,
+  CONSTRAINT club_covers_height_not_null NOT NULL height,
+  CONSTRAINT club_covers_id_not_null NOT NULL id,
+  CONSTRAINT club_covers_reason_not_null NOT NULL reason,
+  CONSTRAINT club_covers_status_not_null NOT NULL status,
+  CONSTRAINT club_covers_tenant_id_not_null NOT NULL tenant_id,
+  CONSTRAINT club_covers_uploaded_by_not_null NOT NULL uploaded_by,
+  CONSTRAINT club_covers_width_not_null NOT NULL width,
+  CONSTRAINT club_covers_pkey PRIMARY KEY (id)
+);
+CREATE UNIQUE INDEX club_covers_one_current ON public.club_covers USING btree (tenant_id) WHERE (status = 'approved'::text);
+CREATE INDEX club_covers_tenant_created_idx ON public.club_covers USING btree (tenant_id, created_at DESC);
+CREATE INDEX club_covers_uploaded_by_idx ON public.club_covers USING btree (uploaded_by);
+
 CREATE TABLE club_forms (
   id integer DEFAULT nextval('club_forms_id_seq'::regclass) NOT NULL,
   tenant_id integer NOT NULL,
@@ -2946,6 +2984,7 @@ CREATE SEQUENCE bank_rules_id_seq AS integer OWNED BY bank_rules.id;
 CREATE SEQUENCE bank_transactions_id_seq AS integer OWNED BY bank_transactions.id;
 CREATE SEQUENCE bookings_id_seq AS integer OWNED BY bookings.id;
 CREATE SEQUENCE cancellation_feedback_id_seq AS integer OWNED BY cancellation_feedback.id;
+CREATE SEQUENCE club_covers_id_seq AS integer OWNED BY club_covers.id;
 CREATE SEQUENCE club_forms_id_seq AS integer OWNED BY club_forms.id;
 CREATE SEQUENCE club_join_requests_id_seq AS integer OWNED BY club_join_requests.id;
 CREATE SEQUENCE club_onboardings_id_seq AS integer OWNED BY club_onboardings.id;
@@ -3336,6 +3375,7 @@ ALTER TABLE bookings ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE cancellation_feedback ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE casual_play_profiles ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE casual_play_sessions ENABLE AND FORCE ROW LEVEL SECURITY;
+ALTER TABLE club_covers ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE club_forms ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE club_join_requests ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE club_members ENABLE AND FORCE ROW LEVEL SECURITY;
@@ -3414,6 +3454,7 @@ POLICY tenant_isolation ON bookings (PERMISSIVE) FOR ALL TO {public} USING ((ten
 POLICY tenant_isolation ON cancellation_feedback (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON casual_play_profiles (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON casual_play_sessions (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
+POLICY tenant_isolation ON club_covers (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON club_forms (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON club_join_requests (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON club_members (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));

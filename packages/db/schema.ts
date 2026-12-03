@@ -2574,6 +2574,38 @@ export const open_matches = pgTable("open_matches", {
 	check("open_matches_discipline_check", sql`(discipline IS NULL) OR (discipline = ANY (ARRAY['singles'::text, 'doubles'::text, 'mixed'::text]))`),
 ]);
 
+// A club's cover picture, the record of every one an owner or admin tried to set (build sheet C3; migration 0049).
+// Only an approved cover has a file; the club's current one is the single approved row. Marked removed, never deleted.
+export const club_covers = pgTable("club_covers", {
+	id: serial().primaryKey().notNull(),
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	uploaded_by: integer().notNull(),
+	status: text().notNull(),
+	// The stored picture's address: only an approved cover has one.
+	file_url: text(),
+	alt: text().notNull(),
+	width: integer().notNull(),
+	height: integer().notNull(),
+	bytes: integer().notNull(),
+	safesearch: jsonb(),
+	reason: text().notNull(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	// When it stopped being the cover (replaced or removed); NULL while it is.
+	removed_at: timestamp({ withTimezone: true, mode: 'string' }),
+}, (table) => [
+	uniqueIndex("club_covers_one_current").using("btree", table.tenant_id.asc().nullsLast()).where(sql`(status = 'approved'::text)`),
+	index("club_covers_uploaded_by_idx").using("btree", table.uploaded_by.asc().nullsLast()),
+	index("club_covers_tenant_created_idx").using("btree", table.tenant_id.asc().nullsLast(), table.created_at.desc().nullsFirst()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "club_covers_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.uploaded_by], foreignColumns: [players.id], name: "club_covers_uploaded_by_fkey" }).onDelete("restrict"),
+	check("club_covers_status_check", sql`status = ANY (ARRAY['approved'::text, 'needs_review'::text, 'rejected'::text, 'removed'::text])`),
+	check("club_covers_reason_check", sql`reason = ANY (ARRAY['checked'::text, 'not_configured'::text, 'error'::text])`),
+	check("club_covers_alt_check", sql`(char_length(alt) >= 3) AND (char_length(alt) <= 140)`),
+	check("club_covers_size_check", sql`((width >= 1) AND (width <= 20000)) AND ((height >= 1) AND (height <= 20000)) AND ((bytes >= 1) AND (bytes <= 10485760))`),
+	check("club_covers_file_check", sql`((status = 'approved'::text) = (file_url IS NOT NULL)) AND ((file_url IS NULL) OR (file_url ~ '^https://'::text))`),
+	check("club_covers_removed_check", sql`(status = 'removed'::text) = (removed_at IS NOT NULL)`),
+]);
+
 // Who is in an open match, the poster included; leaving deletes the row.
 export const open_match_players = pgTable("open_match_players", {
 	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),

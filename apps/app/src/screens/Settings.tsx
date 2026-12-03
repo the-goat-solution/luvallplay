@@ -23,7 +23,7 @@ import { useSaveLanguage } from "./settings/data.ts";
 import type { ThemeChoice } from "../lib/theme.ts";
 
 /** Settings, as sections of My profile (screens/Profile.tsx). */
-export function SettingsSections() {
+export function SettingsSections({ photo = true }: { photo?: boolean } = {}) {
   const { config, current } = useCurrentClub();
   // Settings are the person's own: with several clubs, in Luvallplay's words.
   const clubs = useClubs().data?.clubs ?? [];
@@ -54,7 +54,7 @@ export function SettingsSections() {
       <h2 className="section-title" id="settings-title">{t("profile_settings")}</h2>
       <div className="settings-cards">
         {/* Who you are, then how the app looks and tells you things, then privacy, then the rest. */}
-        <AccountCards part="profile" />
+        <AccountCards part={photo ? "profile" : "details"} />
         {/* Connected apps (screens/settings/ConnectedApps.tsx) is kept but not shown for now. */}
         {/* A card with its label above, and the choices as one radio group named by it (a fieldset's legend sits on the card's border). */}
         <section className="card stack" aria-labelledby="settings-look-title">
@@ -93,6 +93,14 @@ export function SettingsSections() {
         {multi
           ? clubs.filter((c) => c.canOpenAdmin).map((c) => <ClubAdmin key={c.slug} clubName={c.name} email={session.data?.player.email} apiBase={c.apiBase} />)
           : current?.canOpenAdmin && <ClubAdmin clubName={current.name} email={session.data?.player.email} />}
+        {/* Who can join each club the person runs, its invite link and the requests waiting (either navigation). */}
+        {(multi ? clubs : current ? [current] : [])
+          .filter((c) => c.canOpenAdmin)
+          .map((c) => (
+            <Suspense key={`join-${c.slug}`} fallback={null}>
+              <JoinAdmin slug={c.slug} clubName={c.name} apiBase={c.apiBase} />
+            </Suspense>
+          ))}
         <AboutCard t={t} lang={lang} />
         <div className="card stack">
           <h2>{t("settings_account")}</h2>
@@ -111,6 +119,9 @@ export function SettingsSections() {
     </section>
   );
 }
+
+// Joining a club, for its owners and admins (build sheet item 1.2): its own chunk, fetched only for them.
+const JoinAdmin = lazy(() => import("./club/JoinAdmin.tsx"));
 
 // Only in a test-crash build (VITE_TEST_CRASH=1, never a store build): the replaced env check leaves the item and its code out of every other build.
 const TestCrash = import.meta.env.VITE_TEST_CRASH === "1" ? lazy(() => import("./settings/TestCrash.tsx")) : null;

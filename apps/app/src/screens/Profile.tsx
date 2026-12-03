@@ -1,11 +1,13 @@
 // My profile: who the person is, everything that is theirs, in one place.
 // Opened from their picture in the top bar (as most apps do).
 // - The header: picture, name, email.
+// - How you play (level, preferred side, style, discipline), with Edit; private to the person.
 // - Memberships: each club's (or the way in), with Manage.
 // - My photos, for the clubs that share them.
 // - My listings, with the Marketplace.
 // - Settings (screens/Settings.tsx): picture and details, privacy, language,
-//   appearance, connected apps, install, Club admin, signing out.
+//   appearance, connected apps, install, Club admin, signing out. With the new
+//   navigation only the picture stays here; Settings is the gear's own page.
 // With several clubs it is Luvallplay's, like Home, each card tagged with
 // its club; with one, the club's.
 import { useEffect, useId, type ReactNode } from "react";
@@ -16,6 +18,8 @@ import { meKey, type Me } from "./me/data.ts";
 import { JoinCard, MembershipCard } from "./me/Membership.tsx";
 import { PhotosCard } from "./me/Photos.tsx";
 import { SettingsSections } from "./Settings.tsx";
+import { AccountCards } from "./settings/Account.tsx";
+import { navV2Enabled } from "../lib/nav-flag.ts";
 import { usePlace } from "./me/parts.tsx";
 import { dayLabel } from "../lib/format.ts";
 import { LoadError } from "../components/LoadError.tsx";
@@ -23,6 +27,9 @@ import { Bones } from "../components/Skeleton.tsx";
 import { FamilyEntry } from "./family/Entry.tsx";
 import { WebsiteEntry } from "./me/WebsiteEntry.tsx";
 import { LazyMarketEntry } from "./market/LazyEntry.tsx";
+import { LazyPlayingCard } from "./playing/LazyCard.tsx";
+
+const V2 = navV2Enabled();
 
 type MeQuery = { data?: Me; isError: boolean; refetch: () => unknown };
 
@@ -131,6 +138,10 @@ export default function ProfileScreen({ stats }: { stats?: ReactNode } = {}) {
   return (
     <section className="screen stack profile" data-screen="nav_profile" data-split="">
       <Head pill={pill} waiting={results.some((r) => !r.data && !r.isError)} />
+      {/* The new navigation: the picture is changed here, the rest of Settings is a page of its own (the gear, screens/SettingsPage.tsx). */}
+      {V2 && <AccountCards part="photo" />}
+      {/* How they play: level, side, style, discipline (build sheet item 1.1; screens/playing). Theirs alone. */}
+      <LazyPlayingCard />
       {stats}
       <Memberships clubs={clubs} multi={multi} results={results} />
       {/* One row per club that has Juniors on; nothing otherwise (screens/family). */}
@@ -147,7 +158,7 @@ export default function ProfileScreen({ stats }: { stats?: ReactNode } = {}) {
           <WebsiteEntry />
         </ClubScopeProvider>
       ))}
-      <SettingsSections />
+      {!V2 && <SettingsSections />}
     </section>
   );
 }

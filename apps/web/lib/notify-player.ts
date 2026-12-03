@@ -9,9 +9,10 @@
 // channel never stops another. Where the person has no account (a guest's
 // booking) only email applies, as before. Outside production push is never
 // sent (lib/side-effects.ts); the Inbox message is only a database row.
+import type { NoticeType } from "@luvallplay/core/notices";
 import { getNotifyChannels, DEFAULT_CHANNELS, type NotifyChannels } from "./notify-prefs";
 import { addressesFor, type Db, type PushCategory } from "./push/devices";
-import { fcmPushSender, type PushSender } from "./push/fcm";
+import { fcmPushSender, type PushNotification, type PushSender } from "./push/fcm";
 import { sideEffectAllowed } from "./side-effects";
 
 export type NotifyKind = PushCategory;
@@ -24,6 +25,26 @@ export type NotifyInput = {
   body: string;
   /** A path inside the app that a tapped notification opens ("/inbox/12"). */
   path?: string;
+  /**
+   * What happened (packages/core/src/notices.ts). With it the phone's banner is
+   * rich: `title` is its headline (not the club's name), the club's name is the
+   * subtitle, `preview` (else `body`) is the text, and the app's own banner
+   * gets the icon and colour. Without it the notice is the plain one: the
+   * club's name over one line.
+   */
+  type?: NoticeType;
+  /** The person behind it, by the name others see (a display name, never an email). */
+  actor?: string;
+  /** The words to show under the headline (a comment's start). Short: it is read on a lock screen. */
+  preview?: string;
+  /** Notices with the same group replace each other on the phone ("post:12"). */
+  group?: string;
+  /** A picture for the banner: an https address anyone may open. */
+  image?: string;
+  /** Add it to the Inbox's Notifications conversation too. Default true; false for chatty notices (kudos). */
+  inapp?: boolean;
+  /** Send the push too. Default true; false keeps a notice in the Inbox only (it needs no answer). */
+  push?: boolean;
   /** The caller has already sent the email itself. Informational: nothing here depends on it. */
   emailDone?: boolean;
 };
@@ -48,10 +69,28 @@ export type NotifyDeps = {
 };
 
 /** What the Inbox shows: the line, then the detail. */
-export function inAppText(input: Pick<NotifyInput, "title" | "body">): string {
+export function inAppText(input: Pick<NotifyInput, "title" | "body"> & { path?: string }): string {
   const title = input.title.trim();
   const body = input.body.trim();
-  return body && body !== title ? `${title}\n${body}` : title || body;
+  const text = body && body !== title ? `${title}\n${body}` : title || body;
+  // The place the notice is about, as a last line of its own (a path inside the app, no spaces): the app turns it into a tap.
+  const path = input.path?.trim();
+  return path && /^\/[^\s\\/][^\s\\]*$/.test(path) ? `${text}\n${path}` : text;
+}
+
+/** What the phone is given for a notice (see NotifyInput.type). */
+export function pushContent(input: NotifyInput): { title: string; body: string } & Partial<Pick<PushNotification, "subtitle" | "kind" | "type" | "actor" | "group" | "image">> {
+  if (!input.type) return { title: input.clubName, body: lockScreenLine(input.title) };
+  return {
+    title: lockScreenLine(input.title),
+    body: lockScreenLine(input.preview?.trim() || input.body),
+    subtitle: input.clubName,
+    kind: input.kind,
+    type: input.type,
+    ...(input.actor ? { actor: input.actor } : {}),
+    ...(input.group ? { group: input.group } : {}),
+    ...(input.image ? { image: input.image } : {}),
+  };
 }
 
 /** A push preview is short: it can be read by anyone holding the phone. */
@@ -93,20 +132,20 @@ export function createNotifier(deps: NotifyDeps) {
       const channels = await channelsOf(playerId);
       result.email = channels.email;
       // A reply from the club is already a conversation in the Inbox: only push and email add to it.
-      if (channels.inapp && input.kind !== "message") {
+      if (channels.inapp && input.kind !== "message" && input.inapp !== false) {
         try {
           result.inapp = await deps.appendInApp(playerId, inAppText(input));
         } catch (err) {
           console.error("[notify] inbox message failed:", err instanceof Error ? err.message : "unknown error");
         }
       }
-      if (deps.pushAllowed()) {
+      if (input.push !== false && deps.pushAllowed()) {
         try {
           const send = deps.pushSender();
           const tokens = send ? await addressesFor(deps.db, playerId, input.kind, deps.env) : [];
           if (send && tokens.length) {
             const badge = await unreadFor(playerId);
-            const sent = await send({ tokens, title: input.clubName, body: lockScreenLine(input.title), path: input.path, ...(badge !== null ? { badge: Math.max(badge, 1) } : {}) });
+            const sent = await send({ tokens, ...pushContent(input), path: input.path, ...(badge !== null ? { badge: Math.max(badge, 1) } : {}) });
             if (sent.ok) result.push = tokens.length;
           }
         } catch (err) {

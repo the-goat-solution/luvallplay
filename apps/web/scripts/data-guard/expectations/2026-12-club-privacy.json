@@ -1,0 +1,4 @@
+{
+  "change": "2026-12-club-privacy",
+  "description": "Groups with three privacy levels (build sheet item 1.2; migration 0044_club_privacy): two new columns on tenants, privacy (DEFAULT 'public', today's behaviour for every club, with a CHECK of public, request or private) and invite_code (NULL, unique, a CHECK on its shape), and one new, empty club table (club_join_requests) with row-level security (tenant_isolation) and the club's default tenant_id. Every existing club reads 'public' and has no invite code. Additive: no row, account, email, phone, session, role or membership may change. Rehearsal on a copy, so nothing is volatile."
+}

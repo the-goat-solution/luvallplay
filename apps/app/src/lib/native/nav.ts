@@ -44,8 +44,9 @@ export type NavState = {
   background: string;
   /** Back's label (the screen it leads to), or null when this screen has none. */
   back: { label: string } | null;
-  messages: { badge: number; label: string };
-  profile: { label: string; initials: string; avatarUrl?: string | null };
+  /** `symbol`: a system symbol to draw in place of the default (the message bubble; the person's picture). */
+  messages: { badge: number; label: string; symbol?: string };
+  profile: { label: string; initials: string; avatarUrl?: string | null; symbol?: string };
   /** False hides both bars (a full-screen page) and frees their room. */
   visible: boolean;
 };

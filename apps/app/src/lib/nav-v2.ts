@@ -109,8 +109,9 @@ export function backTargetV2(pathname: string, multi: boolean): BackTarget | nul
   }
   if (p === "/clubs/find") return { to: "/clubs", parent: "nav_clubs" };
   if (/^\/community\/(join|rules|people\/[^/]+|posts\/[^/]+)$/.test(p)) return { to: "/community", parent: "nav_community" };
+  if (p === "/settings") return { to: "/me", parent: "nav_me" };
   if (p === "/inbox" || p === "/welcome") return { to: "/home", parent: "nav_home" };
-  if (/^\/inbox\/[^/]+$/.test(p)) return { to: "/inbox", parent: "msg_title" };
+  if (/^\/inbox\/[^/]+$/.test(p)) return { to: "/inbox", parent: "ann_title" };
   return null;
 }
 
@@ -118,7 +119,7 @@ export function backTargetV2(pathname: string, multi: boolean): BackTarget | nul
 export function isFocusPathV2(pathname: string): boolean {
   const rest = clubRest(pathname);
   if (rest !== null) return /^(day\/[^/]+|polls(\/[^/]+)?|family)$/.test(rest);
-  return /^\/inbox(\/|$)/.test(pathname);
+  return /^\/(inbox|settings)(\/|$)/.test(pathname);
 }
 
 /** The name of the screen at a path, for the page's title and a page of its own's top bar. */
@@ -138,7 +139,8 @@ export function titleKeyForPathV2(pathname: string): AppKey | null {
   if (/^\/(arena|leaderboard)$/.test(p)) return "nav_compete";
   const tab = tabV2ForPath(p);
   if (tab && p === tab.path) return tab.label;
-  if (/^\/inbox(\/|$)/.test(p)) return "msg_title";
+  if (/^\/inbox(\/|$)/.test(p)) return "ann_title";
+  if (p === "/settings") return "nav_settings";
   if (/^\/community(\/|$)/.test(p)) return "nav_community";
   if (/^\/market(\/|$)/.test(p)) return "nav_market";
   return null;

@@ -17,6 +17,10 @@ import {
   MARKET_TABLES_MISSING,
   MARKET_TABLES_SQL,
   OPERATIONS,
+  POLLS_OFF_SQL,
+  POLLS_ON_SQL,
+  POLLS_ROWS_SQL,
+  switchRowsOk,
   SOCIAL_OFF_SQL,
   SOCIAL_ON_SQL,
   SOCIAL_ROWS_SQL,
@@ -72,7 +76,7 @@ const writes = (log) => log.filter((s) => /^(INSERT|UPDATE|CREATE|GRANT|ALTER|DR
 
 test("gate: check always reads; others dry-run unless apply AND the exact confirm", () => {
   assert.equal(gate({ operation: "check", apply: true, confirm: "nope" }), "read");
-  for (const op of ["social-on", "social-off", "market-on", "market-off", "backup-role", "backup-password-reset"]) {
+  for (const op of ["social-on", "social-off", "market-on", "market-off", "polls-on", "polls-off", "backup-role", "backup-password-reset"]) {
     assert.equal(gate({ operation: op }), "dry-run");
     assert.equal(gate({ operation: op, apply: false, confirm: op }), "dry-run");
     assert.equal(gate({ operation: op, apply: true, confirm: op }), "apply");
@@ -81,7 +85,7 @@ test("gate: check always reads; others dry-run unless apply AND the exact confir
     }
   }
   assert.throws(() => gate({ operation: "drop-everything", apply: true, confirm: "drop-everything" }), GateError);
-  assert.deepEqual(OPERATIONS, ["check", "social-on", "social-off", "market-on", "market-off", "backup-role", "backup-password-reset"]);
+  assert.deepEqual(OPERATIONS, ["check", "social-on", "social-off", "market-on", "market-off", "polls-on", "polls-off", "backup-role", "backup-password-reset"]);
 });
 
 test("a refused apply runs no statement at all", async () => {
@@ -304,7 +308,7 @@ test("social-off with no rows at all is a success that says so, after the role a
   assert.ok(iRole > 0 && iTenant > iRole && iRows > iTenant);
 });
 
-for (const operation of ["social-on", "social-off", "market-on", "market-off"]) {
+for (const operation of ["social-on", "social-off", "market-on", "market-off", "polls-on", "polls-off"]) {
   test(`${operation}: apply refuses (rolled back, no write) when the role cannot bypass RLS, or the club is missing`, async () => {
     for (const [answers, re] of [
       [[[/\(rolsuper OR rolbypassrls\) AS ok/, [{ ok: false }]]], /neither a superuser nor BYPASSRLS/],
@@ -739,4 +743,28 @@ test("on Neon the password goes in plain form (Neon refuses verifiers), elsewher
   assert.equal(created[0], `CREATE ROLE backup_ro LOGIN BYPASSRLS PASSWORD '${PW}'`);
   assert.match(backupPasswordResetStatements(PW, Buffer.alloc(16, 3))[0], /PASSWORD 'SCRAM-SHA-256\$4096:/);
   for (const st of [...backupPasswordResetStatementsForPrint(), ...backupRoleStatementsForPrint()]) assert.ok(!st.includes(PW));
+});
+
+test("polls-on and polls-off touch the club's polls row only: no moderation, no other module", () => {
+  for (const sql of [POLLS_ON_SQL, POLLS_OFF_SQL, POLLS_ROWS_SQL]) {
+    assert.match(sql, /three-wolves/);
+    assert.match(sql, /polls/);
+    assert.doesNotMatch(sql, /moderation|social|marketplace/);
+  }
+  assert.match(POLLS_ON_SQL, /^INSERT INTO tenant_modules/);
+  assert.match(POLLS_OFF_SQL, /^UPDATE tenant_modules SET enabled = FALSE/);
+  assert.equal(switchRowsOk("polls-on", [{ module_id: "polls", enabled: true }], false), true);
+  assert.equal(switchRowsOk("polls-on", [], false), false);
+  assert.equal(switchRowsOk("polls-off", [{ module_id: "polls", enabled: false }], false), true);
+  assert.equal(switchRowsOk("polls-off", [{ module_id: "polls", enabled: true }], false), false);
+});
+
+test("polls-off with no rows at all is a success that says so, and names POLLS_PILOT_TENANTS", async () => {
+  const client = mockClient();
+  const o = collect();
+  await runOperation({ operation: "polls-off", apply: true, confirm: "polls-off", client, out: o.out });
+  assert.match(o.text(), /^0 rows: nothing was on$/m);
+  assert.equal(client.log.at(-1), "COMMIT");
+  assert.deepEqual(writes(client.log), []);
+  assert.match(o.text(), /The Vercel POLLS_PILOT_TENANTS setting is separate/);
 });

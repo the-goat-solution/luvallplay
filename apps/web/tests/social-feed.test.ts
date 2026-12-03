@@ -15,6 +15,7 @@ import { fileReport } from "../lib/moderation/reports.ts";
 import { moderationSeal } from "../lib/moderation/seal.ts";
 import { newPublicId } from "../lib/social/public-id.ts";
 import { POSTS_PER_DAY, createPost, deletePost, loadVisiblePost, postVisibleSql } from "../lib/social/posts.ts";
+import { socialNotice, type SocialEvent } from "../lib/social/notify.ts";
 import { COMMENTS_PER_DAY, addComment, commentVisibleSql, deleteComment, kudosCountedSql, listComments, setKudos } from "../lib/social/comments.ts";
 import { feed, onePost, profilePosts, type FeedCursor, type FeedPost } from "../lib/social/feed.ts";
 import { AUTO_POSTS_PER_DAY, postConfirmedMatch, postRankUp } from "../lib/social/auto-posts.ts";
@@ -666,6 +667,47 @@ describe("posts, comments, kudos, the feed and automatic posts", { skip: !BASE_U
         } finally {
           await admin.query(`TRUNCATE player_blocks`);
         }
+      });
+
+      test("notices: a visible comment and newly given kudos tell the post's author (once); a held comment, a repeat, your own post and a block tell nobody", async () => {
+        await everyone();
+        const post = await rawPost(PETE, 1);
+        const events: SocialEvent[] = [];
+        const onEvent = (e: SocialEvent) => void events.push(e);
+        const made = await addComment(db, MIA, post, "Well played", { onEvent });
+        assert.ok(made.ok);
+        assert.deepEqual(events, [{ type: "comment", commentId: made.value.id, postId: post, postAuthorId: PETE, actorId: MIA, actorName: "Smash Queen" }]);
+        // The same event, asked as the post's author, makes the banner; asked about a comment they can't see, nothing.
+        const notice = await socialNotice(db, events[0], { clubName: () => "Three Wolves" });
+        assert.equal(notice?.to, PETE);
+        assert.equal(notice?.input.title, "Smash Queen commented on your post");
+        assert.equal(notice?.input.body, "Well played");
+        // A held comment waits for a moderator: nobody is told.
+        events.length = 0;
+        assert.equal((await addComment(db, TAMA, post, "send money first", { onEvent })).ok, true);
+        assert.deepEqual(events, []);
+        // Kudos: told when newly given, not when repeated, nor when taken back.
+        assert.equal((await setKudos(db, MIA, post, true, { onEvent })).ok, true);
+        assert.equal((await setKudos(db, MIA, post, true, { onEvent })).ok, true);
+        assert.equal((await setKudos(db, MIA, post, false, { onEvent })).ok, true);
+        assert.deepEqual(events.map((e) => e.type), ["kudos"]);
+        const kudos = await socialNotice(db, { type: "kudos", postId: post, postAuthorId: PETE, actorId: MIA, actorName: "Smash Queen" }, { clubName: () => "Three Wolves" });
+        assert.equal(kudos, null, "the kudos were taken back: nothing to tell");
+        // Your own post tells nobody.
+        events.length = 0;
+        const mine = await rawPost(MIA, 1);
+        await addComment(db, MIA, mine, "Thanks all", { onEvent });
+        await setKudos(db, MIA, mine, true, { onEvent });
+        assert.deepEqual(events.map((e) => e.type), ["comment", "kudos"], "the library reports it; telling skips it");
+        assert.equal(await socialNotice(db, events[0], {}), null);
+        assert.equal(await socialNotice(db, events[1], {}), null);
+        // A block, either way, hides the comment from the author: no notice.
+        const again = await addComment(db, QUINN, post, "Nice one", { onEvent });
+        assert.ok(again.ok);
+        const quinnEvent = events.at(-1)!;
+        assert.equal(quinnEvent.type, "comment");
+        await admin.query(`INSERT INTO user_blocks (blocker_id, blocked_id) VALUES ($1, $2)`, [PETE, QUINN]);
+        assert.equal(await socialNotice(db, quinnEvent, {}), null, "the post's author blocked the commenter");
       });
 
       test("counts and lists leave out a suspended, deleted or club-banned commenter; kudos twice counts once", async () => {

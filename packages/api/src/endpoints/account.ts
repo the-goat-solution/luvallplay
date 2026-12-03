@@ -29,6 +29,18 @@ export const accountEndpoints = defineEndpoints("account", {
     body: S.privacyRequest, response: S.okResponse,
     rateLimit: { limit: 30, windowMs: MIN },
   },
+  // How the person plays (build sheet item 1.1), per sport; private to them. PUT saves one sport's answers (a missing
+  // one is cleared) and answers with the whole list. 400 bad_request: an unknown word or sport.
+  "account.playing": {
+    method: "GET", path: "/account/playing", auth: "session", scope: "account",
+    response: S.playingResponse,
+    rateLimit: { limit: 60, windowMs: MIN },
+  },
+  "account.savePlaying": {
+    method: "PUT", path: "/account/playing", auth: "session", scope: "account",
+    body: S.playingProfileRequest, response: S.playingResponse,
+    rateLimit: { limit: 30, windowMs: MIN },
+  },
   "account.photo": {
     method: "POST", path: "/account/photo", auth: "session", scope: "account",
     body: S.photoRequest, response: S.photoResponse,

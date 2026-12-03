@@ -14,6 +14,9 @@ import { LazyShareRank } from "../leaderboard/LazyShareRank.tsx";
 
 const AchievementSheet = lazy(() => import("./AchievementSheet.tsx").then((m) => ({ default: m.AchievementSheet })));
 
+/** How many tiers the ladder shows below and above the person's own. */
+const LADDER_REACH = 3;
+
 type Me = NonNullable<ArenaState["me"]>;
 
 export function RankCard({ me, locale }: { me: Me; locale: string }) {
@@ -114,11 +117,14 @@ export function RankLadder({ me }: { me: Me | null }) {
   const app = useT(useCurrentClub().config);
   const tiers = LADDER.filter((r, i) => i === 0 || LADDER[i - 1].item !== r.item);
   const mine = me ? LADDER[me.rank.shown].item : null;
+  // Only the three tiers below and the three above the person's own (the first few for someone with none).
+  const at = tiers.findIndex((r) => r.item === mine);
+  const shown = at < 0 ? tiers.slice(0, 2 * LADDER_REACH + 1) : tiers.slice(Math.max(0, at - LADDER_REACH), at + LADDER_REACH + 1);
   return (
     <section className="card stack" aria-labelledby="ladder-title">
       <h2 id="ladder-title">{t("ranks_title")}<InfoTip label={app("info_label")}>{t("ranks_sub")}</InfoTip></h2>
       <ol className="rows ladder">
-        {[...tiers].reverse().map((r) => (
+        {[...shown].reverse().map((r) => (
           <li key={r.index} className={`row${r.item === mine ? " ladder-here" : ""}`} aria-current={r.item === mine ? "true" : undefined}>
             <RankIcon index={r.index} px={34} />
             <span className="row-text">

@@ -274,6 +274,34 @@
       "when": 1796260800000,
       "tag": "0040_polls",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796268000000,
+      "tag": "0041_push_social_kind",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1796272800000,
+      "tag": "0042_poll_lineups",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1796280000000,
+      "tag": "0044_club_privacy",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1796282000000,
+      "tag": "0045_player_sport_profiles",
+      "breakpoints": true
     }
   ]
 }

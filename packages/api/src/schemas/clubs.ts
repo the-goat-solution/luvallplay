@@ -18,6 +18,31 @@ export const clubSummarySchema = z.object({
 });
 export const clubsResponse = z.object({ clubs: z.array(clubSummarySchema) });
 
+// The club directory (the app's Clubs tab, "find a club"): the clubs that
+// chose to be listed publicly. Nothing here names a person or a member list.
+export const DIRECTORY_MAX_LIMIT = 30;
+export const directoryQuery = z.object({
+  /** Words in the club's name or city (any case, accents or not). */
+  q: z.string().max(80).optional(),
+  limit: z.coerce.number<number>().int().min(1).max(DIRECTORY_MAX_LIMIT).optional(),
+  /** The previous answer's `nextCursor`, as it was. */
+  cursor: z.string().max(200).optional(),
+});
+export const directoryClubSchema = z.object({
+  slug: z.string(),
+  name: z.string(),
+  /** An https address, or null when the club has no public logo. */
+  logoUrl: z.string().nullable(),
+  sports: z.array(z.string()),
+  city: z.string().nullable(),
+  /** Rounded down to a multiple of 5; null for a club with fewer than 5 members (or when it can't be counted). */
+  memberCount: z.number().int().nullable(),
+});
+export const directoryResponse = z.object({
+  clubs: z.array(directoryClubSchema),
+  nextCursor: z.string().nullable(),
+});
+
 /** The semantic tokens of packages/ui, by name. Values are CSS colours or font stacks. */
 export const themeTokensSchema = z.object({
   primary: z.string(),

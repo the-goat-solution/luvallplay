@@ -15,7 +15,7 @@ export const PERIODS: readonly Period[] = ["lifetime", "year", "quarter", "month
 /** The board with nothing applied: every source, all time. */
 export const NO_FILTERS: Draft = { source: "all", period: "lifetime" };
 
-/** The filters that differ from "everything": each one counts once, however it is changed. */
+/** The filters that are not the unfiltered default: each one counts once, however it is changed. */
 export function activeFilters(q: Pick<Query, "source" | "period">): FilterId[] {
   const out: FilterId[] = [];
   if (q.period !== NO_FILTERS.period) out.push("period");

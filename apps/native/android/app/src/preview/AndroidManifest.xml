@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Added to the preview app's manifest only (app/build.gradle): the new navigation's club search sorts clubs from the
-     nearest, using the phone's position on the phone. Approximate is enough; the precise permission is declared for
-     Android 11 and older alone, where the web view asks for both together. -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30" />
-</manifest>

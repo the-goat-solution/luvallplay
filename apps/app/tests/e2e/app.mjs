@@ -636,6 +636,9 @@ describe("APP · Me (the home tab)", () => {
   const meFor = async (token) => (await fetch(`${api}/clubs/three-wolves/me`, { headers: { authorization: `Bearer ${token}` } })).json();
   // Formatted by the page's own browser, so the expected text uses the same date wording.
   const dayKey = (page, d) => page.evaluate((key) => new Date(`${key}T00:00:00Z`).toLocaleDateString("en-NZ", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }), d);
+  // The Play calendar opens on the club's next play day, hers or not (src/screens/me/calendar.ts firstPlayDay). The
+  // seed's Wednesday comes before her Friday except on a Wednesday or Thursday, so a journey about her day chooses it.
+  const chooseDay = (page, date) => page.locator(`.cal-day[data-date="${date}"]`).click();
 
   test("APP16 · a member's Me: header, next up, membership card, calendar and inbox, from the same data as the website", async () => {
     const { context, token } = await signedIn(PEOPLE.member.email);
@@ -657,10 +660,10 @@ describe("APP · Me (the home tab)", () => {
     assert.match(await nextCard.textContent(), /Included/);
     assert.equal(await page.locator(".membership").count(), 0, "the membership is in My profile");
     assert.equal(await page.locator(".join").count(), 0, "no join card for a member");
-    // The Play calendar opens on its week strip, at her next play day (APP16b goes through it).
+    // The Play calendar opens on its week strip, at the club's next play day (APP16b goes through it).
     const calendar = page.getByRole("region", { name: "Play calendar" });
     assert.equal(await calendar.getByRole("button", { name: "Week", exact: true }).getAttribute("aria-pressed"), "true");
-    assert.equal(await calendar.locator('.cal-day[aria-pressed="true"]').getAttribute("data-date"), next.date);
+    assert.equal(await calendar.locator('.cal-day[aria-pressed="true"]').getAttribute("data-date"), data.calendar[0].date);
     assert.equal(await calendar.getByRole("link", { name: `Show all (${data.calendar.length})` }).getAttribute("href"), "/calendar");
     // The status card shows her standing as a member: days left, and the plan with when it ends.
     assert.equal(await nextCard.locator(".hero-stat-value").textContent(), String(data.membership.daysLeft));
@@ -701,9 +704,11 @@ describe("APP · Me (the home tab)", () => {
       await page.goto(`${APP}/home`);
       await page.waitForSelector(ME_READY);
       const calendar = page.getByRole("region", { name: "Play calendar" });
-      // Week: today is the filled one; her next play day is chosen, and its button says all of it.
+      // Week: today is the filled one; the club's next play day is chosen. Hers, chosen: its button says all of it.
       assert.equal(await calendar.locator('.cal-day[aria-current="date"]').count(), 1);
       const chosen = calendar.locator('.cal-day[aria-pressed="true"]');
+      assert.equal(await chosen.getAttribute("data-date"), data.calendar[0].date);
+      await chooseDay(page, next.date);
       assert.equal(await chosen.getAttribute("data-date"), next.date);
       assert.match(await chosen.getAttribute("aria-label"), /, 1 session, Included$/);
       assert.equal(await chosen.locator(".cal-dot:not(.cal-dot-open)").count(), 1, "a filled dot: she's going");
@@ -820,6 +825,7 @@ describe("APP · Me (the home tab)", () => {
       for (let i = 0; i < 20 && (await absentRow()) === 0; i++) await page.waitForTimeout(150);
       assert.equal(await absentRow(), 1, "saved on the server");
       // The calendar agrees: the day's row (under the strip, the day chosen) says so, and its dot is hollow now.
+      await chooseDay(page, next.date);
       const row = page.locator(".cal-card .cal-row-absent");
       assert.equal(await row.count(), 1);
       assert.equal(await row.locator(".cal-chip").textContent(), "Can't make it");
@@ -837,7 +843,8 @@ describe("APP · Me (the home tab)", () => {
   });
 
   test("APP17 · Can't make it the server can't take waits and shows; one the club refuses is put back and said", async () => {
-    const { context } = await signedIn(PEOPLE.member.email);
+    const { context, token } = await signedIn(PEOPLE.member.email);
+    const next = (await meFor(token)).calendar.find((d) => !d.paused && (d.booked || d.included));
     let answer = { status: 500, body: '{"error":"failed"}' };
     let calls = 0;
     await context.route(`${api}/clubs/three-wolves/me/absence`, (route) => {
@@ -852,6 +859,7 @@ describe("APP · Me (the home tab)", () => {
     const calendar = page.getByRole("region", { name: "Play calendar" });
 
     // The server is down: the choice stays on screen (also over a fresh Me) and waits on this device.
+    await chooseDay(page, next.date);
     await nextCard.getByRole("button", { name: "Can't make it" }).click();
     await nextCard.getByRole("button", { name: "I can come after all" }).waitFor();
     await nextCard.getByRole("status").filter({ hasText: "Saved on this device" }).waitFor();
@@ -861,6 +869,7 @@ describe("APP · Me (the home tab)", () => {
     await page.reload();
     await page.waitForSelector(ME_READY);
     await nextCard.getByRole("button", { name: "I can come after all" }).waitFor();
+    await chooseDay(page, next.date);
 
     // A Wi-Fi sign-in page answering "200" in the API's place: still waiting, nothing dropped.
     answer = { status: 200, type: "text/html", body: "<html>Sign in to Wi-Fi</html>" };
@@ -4289,10 +4298,22 @@ describe("APP · iPhone Duo", () => {
       if (p.edge === "start" ? main.x < nav.x + nav.width : main.x + main.width > nav.x + 1) problems.push(`${where}: the page runs under the bar (${JSON.stringify(main)} vs ${JSON.stringify(nav)})`);
       if ((await sideways(page)) > 1) problems.push(`${where}: scrolls sideways`);
       if (p.fold) {
-        // Nothing across the hinge; the status card on the first screen, the days on the second.
-        const across = await page.evaluate(({ from, to }) =>
-          [...document.querySelectorAll(".shell-main .card, .shell-main a, .shell-main button")].filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.left < to && r.right > from; }).map((el) => el.textContent?.trim().slice(0, 20)).slice(0, 4),
-          { from: p.fold.offset, to: p.fold.offset + FOLD });
+        // Nothing across the hinge; the status card on the first screen, the days on the second. Only what shows
+        // counts: a week scrolled out of the Play calendar's strip is clipped away, but still has a place on the page.
+        const across = await page.evaluate(({ from, to }) => {
+          const crosses = (el) => {
+            const r = el.getBoundingClientRect();
+            let { left, right } = r;
+            for (let box = el.parentElement; box; box = box.parentElement) {
+              if (getComputedStyle(box).overflowX === "visible") continue;
+              const b = box.getBoundingClientRect();
+              left = Math.max(left, b.left);
+              right = Math.min(right, b.right);
+            }
+            return r.width > 0 && r.height > 0 && right > left && left < to && right > from;
+          };
+          return [...document.querySelectorAll(".shell-main .card, .shell-main a, .shell-main button")].filter(crosses).map((el) => el.textContent?.trim().slice(0, 20)).slice(0, 4);
+        }, { from: p.fold.offset, to: p.fold.offset + FOLD });
         if (across.length) problems.push(`${where}: across the hinge: ${across.join(" | ")}`);
         const status = await page.locator(".next-up").boundingBox();
         const days = await page.locator(".home-area").boundingBox();

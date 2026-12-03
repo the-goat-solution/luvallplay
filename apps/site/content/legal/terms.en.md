@@ -1,7 +1,7 @@
 ---
 title: "Terms of use"
 summary: "The plain-language terms for using the Luvallplay apps and website."
-updated: 2026-12-02
+updated: 2026-12-03
 ---
 
 ## The short version
@@ -73,7 +73,7 @@ We may remove content, limit what an account can do, or suspend or close an acco
 
 ## Ending your account
 
-You can delete your account at any time: in the app under **My profile**, **Settings**, **Your data**, or on our [account deletion page](/delete-account). What is deleted and what is kept is in our [privacy policy](/privacy).
+You can delete your account at any time: in the iPhone and Android apps under **Settings** (the gear at the top), **Your data**, in the web app under **My profile**, **Settings**, **Your data**, or on our [account deletion page](/delete-account). What is deleted and what is kept is in our [privacy policy](/privacy).
 
 ## Early access and "coming soon"
 

@@ -1,6 +1,6 @@
 {
   "about": "Every personal data field the Luvallplay apps, server, admin and website collect, traced to the code that stores it. The source of truth for the iOS privacy manifest (apps/native/ios/App/App/PrivacyInfo.xcprivacy, checked by apps/native/tests/privacy-manifest.test.ts), the App Store and Play answers (docs/store/app-privacy-apple.md, docs/store/data-safety.md) and the privacy policy (apps/site/content/legal/privacy.*.md, checked by apps/site/tests/legal.test.ts). Change the code, then this file, then those.",
-  "checkedAt": "2026-12-01",
+  "checkedAt": "2026-12-03",
   "checkedAgainst": "feb89f7 (the store-launch plan on top of main #294)",
   "keys": {
     "storage": "plain: readable text in the database. sealed: encrypted by the application (AES-256-GCM envelope, apps/web/lib/crypto-purposes.ts lists the columns). hashed: a one-way hash only. keyed-index: a keyed fingerprint that can match a value but not reveal it. on-device: stays on the phone. not-stored: passes through to a processor and is not kept by us.",
@@ -137,6 +137,18 @@
         "apps/web/lib/apple-signin/apple-api.ts"
       ],
       "ownPurposes": "Handles Sign in with Apple under Apple's own terms and privacy policy."
+    },
+    {
+      "id": "openfreemap",
+      "name": "OpenFreeMap",
+      "role": "The street map in the club search: the phone downloads it from OpenFreeMap only when the map is opened. The map frames the clubs, never the person; no account data or position is sent.",
+      "data": "IP address and which part of the map is shown.",
+      "processedIn": "Outside New Zealand (run from Hungary; may be delivered through Cloudflare)",
+      "sources": [
+        "apps/app/src/screens/club/ClubMap.tsx",
+        "apps/app/vite.config.ts"
+      ],
+      "ownPurposes": "Handles map downloads under OpenFreeMap's own terms and privacy policy."
     },
     {
       "id": "akahu",
@@ -1293,6 +1305,122 @@
       "onAccountDeletion": "active pairs ended and open or accepted challenges cancelled; history kept against the scrubbed account id"
     },
     {
+      "id": "account.playing",
+      "data": "Playing profile: level, side, style, singles or doubles, per sport",
+      "stored": "player_sport_profiles",
+      "storage": "plain",
+      "sources": [
+        "packages/db/schema.ts",
+        "apps/web/lib/player-profile/store.ts"
+      ],
+      "collectedIn": [
+        "app",
+        "web"
+      ],
+      "inStoreBuild": true,
+      "required": "optional",
+      "purpose": "Remembering how the person says they play; only they see it.",
+      "apple": [
+        "NSPrivacyCollectedDataTypeOtherDataTypes"
+      ],
+      "play": [
+        "Personal info: Other info"
+      ],
+      "linked": true,
+      "processors": [
+        "neon"
+      ],
+      "retention": "Until changed or the account is deleted.",
+      "onAccountDeletion": "deleted"
+    },
+    {
+      "id": "club.polls",
+      "data": "Answers to a club's availability polls, and the court or waiting-list place a lineup gives",
+      "stored": "poll_votes, poll_lineup_entries",
+      "storage": "plain",
+      "sources": [
+        "apps/web/lib/polls/store.ts",
+        "apps/web/lib/polls/lineup-store.ts"
+      ],
+      "collectedIn": [
+        "app",
+        "web"
+      ],
+      "inStoreBuild": true,
+      "required": "optional",
+      "purpose": "Finding a time and sharing the courts.",
+      "apple": [
+        "NSPrivacyCollectedDataTypeGameplayContent"
+      ],
+      "play": [
+        "App activity: App interactions"
+      ],
+      "linked": true,
+      "processors": [
+        "neon"
+      ],
+      "retention": "No end date in the code: part of the club's records. [[OWNER]] decides.",
+      "onAccountDeletion": "deleted; polls and lineups they made for a club stay, naming nobody"
+    },
+    {
+      "id": "club.open-matches",
+      "data": "Games posted for the club's players to join (time, places, and any place, level and note written), and games joined",
+      "stored": "open_matches, open_match_players",
+      "storage": "plain",
+      "sources": [
+        "apps/web/lib/open-matches/store.ts"
+      ],
+      "collectedIn": [
+        "app",
+        "web"
+      ],
+      "inStoreBuild": true,
+      "required": "optional",
+      "purpose": "Filling a game.",
+      "apple": [
+        "NSPrivacyCollectedDataTypeOtherUserContent",
+        "NSPrivacyCollectedDataTypeGameplayContent"
+      ],
+      "play": [
+        "App activity: Other user-generated content",
+        "App activity: App interactions"
+      ],
+      "linked": true,
+      "processors": [
+        "neon"
+      ],
+      "retention": "No end date in the code: part of the club's records. [[OWNER]] decides.",
+      "onAccountDeletion": "places in other people's games removed and the slot given back; their own games lose the place and note, and ones still to come are cancelled"
+    },
+    {
+      "id": "club.join-requests",
+      "data": "Requests to join a club, with the optional note to its admins",
+      "stored": "club_join_requests",
+      "storage": "plain",
+      "sources": [
+        "apps/web/lib/club-join/store.ts"
+      ],
+      "collectedIn": [
+        "app",
+        "web"
+      ],
+      "inStoreBuild": true,
+      "required": "optional",
+      "purpose": "Letting a club approve or decline a new member.",
+      "apple": [
+        "NSPrivacyCollectedDataTypeOtherUserContent"
+      ],
+      "play": [
+        "App activity: Other user-generated content"
+      ],
+      "linked": true,
+      "processors": [
+        "neon"
+      ],
+      "retention": "No end date in the code: part of the club's records. [[OWNER]] decides.",
+      "onAccountDeletion": "deleted"
+    },
+    {
       "id": "vision.match-stats",
       "data": "Match statistics saved from the Vision tracker (rallies, hits, distance, speed per player)",
       "stored": "arena_match_stats (stats, live)",
@@ -1663,7 +1791,7 @@
   "notCollected": [
     {
       "what": "Location (approximate or precise)",
-      "why": "The store build has no location permission and reads no location. The preview app's new club search can ask for it; the position is used on the phone to sort clubs and is never sent."
+      "why": "Read on the device only: after the \"Use my location\" button in the club search, the position sorts clubs by distance on the phone. It is never sent or stored (apps/app/src/screens/club/where.ts); only the choice is remembered on the device. The map shows the clubs, not the person."
     },
     {
       "what": "Health and fitness",
@@ -1712,6 +1840,8 @@
       "auth_codes for the account's email, in any letter case",
       "push_devices; push_prefs and notify_channels (in the final pass, once the account row is scrubbed)",
       "player_events",
+      "player_sport_profiles (the playing profile)",
+      "In every club: poll_votes, poll_lineup_entries, club_join_requests, and places in other people's open games (the slot is given back); the open games they posted lose place and note, and ones still to come are cancelled",
       "player_identities (Sign in with Apple), revoked at Apple",
       "Marketplace (forgetMarket, first, so a listing's photo can go): market_members, their listings with every question on them, the questions they asked, their requests to buy, their notices, and their listing photos with their files (except evidence)",
       "Social: social_profiles, social_posts, social_comments and social_kudos (theirs and on their posts), social_follows and user_blocks both ways, social_club_bans of them, post and listing photos with their files (except evidence)",
@@ -1751,7 +1881,7 @@
         "why": "Texting limits; nothing readable"
       },
       {
-        "what": "cancellation_feedback; club_roles, club_members, admin_audit_log for staff",
+        "what": "cancellation_feedback; club_roles, club_members, admin_audit_log for staff; polls and lineups they made for a club; the bare record of a game they posted (time and places)",
         "why": "The club's records"
       },
       {

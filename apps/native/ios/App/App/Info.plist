@@ -31,6 +31,8 @@
 	<false/>
 	<key>NSCameraUsageDescription</key>
 	<string>Luvallplay uses the camera for Vision, to read your match from the court, to scan your partner's pair code, and to take a photo for your profile or your club.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Luvallplay uses your location to sort clubs from nearest to farthest. It stays on your phone.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Luvallplay listens for the sound of each hit while Vision tracks your match. Nothing is recorded or sent.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>

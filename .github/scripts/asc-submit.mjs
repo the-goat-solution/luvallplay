@@ -66,7 +66,7 @@ export async function prepareSubmission({ asc, bundleId, version, texts, ageFile
   }
 
   // Price and availability: free, everywhere. Apple takes no version for review until a price is set.
-  const prices = await asc.get(`/v1/apps/${app}/appPriceSchedule/manualPrices?limit=5`).catch(() => null);
+  const prices = await asc.get(`/v1/appPriceSchedules/${app}/manualPrices?limit=5`).catch(() => null);
   if (!prices?.data?.length) {
     act("set the price: free (base territory USA)");
     if (apply) {
@@ -111,7 +111,13 @@ export async function prepareSubmission({ asc, bundleId, version, texts, ageFile
   const versions = await asc.get(`/v1/apps/${app}/appStoreVersions?filter[versionString]=${encodeURIComponent(version)}&filter[platform]=IOS&limit=5`);
   // On a dry run the app's own first version may not carry our number yet (the listing step renames it on apply).
   const ver = versions.data[0] ?? (await asc.get(`/v1/apps/${app}/appStoreVersions?filter[platform]=IOS&limit=10`)).data.find((v) => EDITABLE.has(stateOf(v)));
-  if (!ver) throw new Error(`Version ${version} isn't in App Store Connect yet: run the listing with apply first.`);
+  if (!ver) {
+    const missing = `Version ${version} isn't in App Store Connect yet`;
+    if (apply) throw new Error(`${missing}: run the listing with apply first.`);
+    // A new version while the last one is on sale: the listing step creates it, so there is nothing to compare yet.
+    log(`  ${missing}: its copyright, notes and build are compared once it exists.`);
+    return did;
+  }
   if (!EDITABLE.has(stateOf(ver))) throw new Error(`Version ${version} is ${stateOf(ver)}: nothing can be changed or sent now.`);
   const verChange = {};
   if (ver.attributes.copyright !== texts.copyright) verChange.copyright = texts.copyright;

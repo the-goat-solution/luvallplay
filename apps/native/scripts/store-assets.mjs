@@ -40,12 +40,13 @@ export const FEATURE_GRAPHIC = { w: 1024, h: 500 };
  * docs/store/screenshot-captions.{lang}.json. `ready` is what the screen marks
  * when it has finished loading (data-screen and data-state on its section).
  */
+// The new navigation's addresses (the store build has it): a club's own pages are under /c/<club>, the demo club's.
 export const SCREENS = [
   { id: "home", path: "/home", ready: '[data-screen="nav_home"][data-state="ready"]' },
   { id: "arena", path: "/arena", ready: '[data-screen="nav_arena"][data-state="ready"]' },
   { id: "leaderboard", path: "/leaderboard", ready: '[data-screen="nav_leaderboard"][data-state="ready"]' },
-  { id: "vision", path: "/vision", ready: '[data-screen="nav_vision"][data-state="ready"]' },
-  { id: "membership", path: "/membership", ready: '[data-screen="membership"][data-state="ready"]' },
+  { id: "vision", path: "/c/three-wolves/vision", ready: '[data-screen="nav_vision"][data-state="ready"]' },
+  { id: "membership", path: "/c/three-wolves/about", ready: '[data-screen="membership"][data-state="ready"]' },
   { id: "feed", path: "/community", ready: '[data-screen="nav_community"][data-state="ready"]' },
 ];
 

@@ -10,8 +10,8 @@
 // it: joining is the POST, one tap on the game's page.
 //
 // Posting: 400 with the rule's code (starts_invalid, starts_in_past,
-// starts_too_far, slots_invalid, place_too_long, note_too_long, level_invalid,
-// discipline_invalid); 403 suspended for someone suspended from Community; 409
+// starts_too_far, slots_invalid, place_too_long, note_too_long, not_allowed
+// (the word filter), level_invalid, discipline_invalid); 403 suspended for someone suspended from Community; 409
 // too_many at three open games each. Joining: 409 already_in, full (someone
 // took the last slot first; nothing changed), started, cancelled; 403
 // suspended. Leaving: 409 not_in, poster (the poster cancels instead),

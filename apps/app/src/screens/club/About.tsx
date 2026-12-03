@@ -2,10 +2,11 @@
 // the club plays, and its website. For the club's owners and admins, who can join and the requests waiting
 // (JoinAdmin.tsx, its own chunk).
 import { lazy, Suspense } from "react";
-import { useCurrentClub, useT } from "../../hooks.tsx";
+import { useCurrentClub, useLang, useT } from "../../hooks.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import MembershipScreen from "../Membership.tsx";
 import { WebsiteEntry } from "../me/WebsiteEntry.tsx";
+import { clubCountryName } from "./club-page.ts";
 import { useClubPageT } from "./words.ts";
 
 const JoinAdmin = lazy(() => import("./JoinAdmin.tsx"));
@@ -14,8 +15,9 @@ export default function ClubAbout() {
   const { config, current } = useCurrentClub();
   const t = useT(config);
   const w = useClubPageT();
+  const lang = useLang();
   if (!config) return null;
-  const where = [config.club.region, config.club.country].filter(Boolean).join(", ");
+  const where = clubCountryName(config.club.country, lang);
   return (
     <>
       {config.modules.includes("memberships") ? <MembershipScreen /> : <p className="card muted">{w("club_no_membership")}</p>}

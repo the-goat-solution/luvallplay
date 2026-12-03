@@ -135,7 +135,7 @@ export function PairPanel({ me, state, t, rank, onError, lang }: { me: MeView; s
           <h2 className="title" id="pair-title">{pair.name || t("you_and", { name: partner.name })}</h2>
           <p className="muted small icon-line">
             {t("pair_record", { w: pair.record.won, l: pair.record.lost })}
-            {pair.record.streak >= 2 && <> · <Icon name="flame" size={14} className="streak-flame" /> {t("in_a_row", { n: pair.record.streak })}</>}
+            {pair.record.streak >= 2 && <> · {t("in_a_row", { n: pair.record.streak })}</>}
           </p>
         </div>
       </div>

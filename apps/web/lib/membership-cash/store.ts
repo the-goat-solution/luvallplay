@@ -19,11 +19,13 @@
 //
 // Takes a small `Db`, like lib/club-join/store.ts, so tests and scripts share it.
 import { DISPLAY_NAME_SQL } from "@luvallplay/core/stats-periods";
+import { parseMembershipDay } from "../club-brand";
+import type { MembershipDay } from "../constants";
 
 export type Db = { query: (text: string, params?: unknown[]) => Promise<{ rows: Record<string, unknown>[]; rowCount?: number | null }> };
 
 export type Plan = "monthly" | "quarterly";
-export type Day = "friday" | "wednesday";
+export type Day = MembershipDay;
 
 export type CashRequest = {
   id: number;
@@ -46,7 +48,7 @@ function rowOf(r: Record<string, unknown>): CashRequestRow {
     id: Number(r.id),
     kind: r.kind === "renew" ? "renew" : "join",
     plan: r.plan === "quarterly" ? "quarterly" : "monthly",
-    day: r.day === "wednesday" ? "wednesday" : "friday",
+    day: parseMembershipDay(r.day),
     amountCents: Number(r.amount_cents),
     createdAt: new Date(r.created_at as string).toISOString(),
     playerId: Number(r.player_id),

@@ -216,11 +216,11 @@ function cashErrorText(t: T, code: string, name: string): string {
 
 function CashRequests({ requests, t }: { requests: AdminDetail[]; t: T }) {
   return (
-    <section id="cash" aria-labelledby="cash-title" style={{ marginBottom: 18 }}>
-      <h2 id="cash-title" style={{ fontSize: 17, margin: "0 0 4px" }}>
+    <section id="cash" aria-labelledby="cash-title" className={kit.section}>
+      <h2 id="cash-title" className={kit.sectionTitle}>
         {t("mem_cash_title")} <Badge tone="warn">{requests.length}</Badge>
       </h2>
-      <p className={kit.muted} style={{ fontSize: 13, marginTop: 0 }}>{t("mem_cash_intro")}</p>
+      <p className={kit.muted}>{t("mem_cash_intro")}</p>
       <div className={kit.tableWrap}>
         <table className={kit.table}>
           <caption className={kit.srOnly}>{t("mem_cash_caption")}</caption>

@@ -26,16 +26,17 @@ import { notifyPlayer, type NotifyInput } from "../notify-player";
 import { notBlockedSql } from "../moderation/blocks.ts";
 import { notSuspendedSql } from "../moderation/suspensions.ts";
 import type { Db } from "./store.ts";
+import { weekdayPlural } from "../club-brand";
+import type { MembershipDay } from "../constants";
 
 export type CashEvent =
   | { type: "asked"; requestId: number; clubId: number; clubName: string; actorId: number; money: (cents: number) => string }
   | { type: "decided"; requestId: number; clubId: number; clubName: string; actorId: number; confirmed: boolean; periodStart?: string | null }
-  | { type: "changed"; clubId: number; clubName: string; actorId: number; change: "cancel" | "change" | "resume"; plan: "monthly" | "quarterly"; day: "friday" | "wednesday"; from: string | null };
+  | { type: "changed"; clubId: number; clubName: string; actorId: number; change: "cancel" | "change" | "resume"; plan: "monthly" | "quarterly"; day: MembershipDay; from: string | null };
 
 export type Notice = { to: number; input: NotifyInput };
 
 const PLAN: Record<string, string> = { monthly: "Monthly", quarterly: "Quarterly" };
-const DAYS: Record<string, string> = { friday: "Fridays", wednesday: "Wednesdays" };
 
 /** A club date ("2026-12-11") as "Fri 11 Dec". */
 function dateWords(key: string | null | undefined): string {
@@ -78,7 +79,7 @@ export async function cashNotices(db: Db, event: CashEvent): Promise<Notice[]> {
     const r = rows[0];
     if (!r) return [];
     const name = String(r.name ?? "");
-    const what = `${PLAN[String(r.plan)]} · ${DAYS[String(r.day)]}`;
+    const what = `${PLAN[String(r.plan)]} · ${weekdayPlural(String(r.day))}`;
     const admins = await adminsFor(db, event.clubId, event.actorId, event.actorId);
     return admins.map((to) => ({
       to,
@@ -105,7 +106,7 @@ export async function cashNotices(db: Db, event: CashEvent): Promise<Notice[]> {
     );
     const r = rows[0];
     if (!r) return [];
-    const what = `${PLAN[String(r.plan)]} · ${DAYS[String(r.day)]}`;
+    const what = `${PLAN[String(r.plan)]} · ${weekdayPlural(String(r.day))}`;
     const from = dateWords(event.periodStart);
     return [
       {
@@ -136,7 +137,7 @@ export async function cashNotices(db: Db, event: CashEvent): Promise<Notice[]> {
   // A member changed or cancelled their own membership.
   const name = await nameOf(db, event.actorId);
   if (name === null) return [];
-  const what = `${PLAN[event.plan]} · ${DAYS[event.day]}`;
+  const what = `${PLAN[event.plan]} · ${weekdayPlural(event.day)}`;
   const when = dateWords(event.from);
   const title =
     event.change === "cancel" ? `${name} cancelled their membership` : event.change === "resume" ? `${name} kept their membership` : `${name} changed their membership`;

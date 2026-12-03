@@ -41,6 +41,7 @@ import { getAccess } from "./admin-roles";
 import { clubIdOf } from "./app-club-moderation";
 import { sql } from "./database";
 import { clubMoney } from "./money";
+import { weekdayName } from "./club-brand";
 import { sendAdminAlertEmail } from "./player-email";
 import { adminViewOf, ask as askCash, listPending, pendingFor, publicOf, withdraw as withdrawCash } from "./membership-cash/store.ts";
 import { decideCash, type DecideDeps } from "./membership-cash/confirm.ts";
@@ -127,7 +128,7 @@ export async function askToPayCash(player: Player, club: ClubConfig, body: BodyO
   tellLater({ type: "asked", requestId: r.value.id, clubId, clubName: club.name, actorId: player.id, money: clubMoney });
   // The club's admin email, as a member cancelling already does (lib/membership-self-service.ts).
   const plan = input.plan === "quarterly" ? "Quarterly" : "Monthly";
-  const day = input.day === "wednesday" ? "Wednesday" : "Friday";
+  const day = weekdayName(input.day);
   void sendAdminAlertEmail({
     subject: `Cash membership to confirm: ${player.firstName} ${player.lastName}`,
     heading: input.kind === "renew" ? "A member will renew in cash" : "A new member will pay in cash",

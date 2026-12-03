@@ -39,9 +39,12 @@ export function ascClient(env = process.env, fetchImpl = fetch) {
 
 /** The app's record (id and attributes, the primary language among them). */
 export async function appRecord(asc, bundleId) {
-  const apps = await asc.get(`/v1/apps?filter[bundleId]=${encodeURIComponent(bundleId)}&fields[apps]=name,bundleId,primaryLocale,contentRightsDeclaration`);
-  if (!apps.data[0]) throw new Error(`No app with bundle id ${bundleId}.`);
-  return apps.data[0];
+  // Apple's filter also returns ids that start with this one (com.luvallplay.app brings com.luvallplay.app.preview,
+  // sometimes first), so the record is picked by its exact id: never act on the first one listed.
+  const apps = await asc.get(`/v1/apps?filter[bundleId]=${encodeURIComponent(bundleId)}&fields[apps]=name,bundleId,primaryLocale,contentRightsDeclaration&limit=200`);
+  const app = apps.data.find((a) => a.attributes?.bundleId === bundleId);
+  if (!app) throw new Error(`No app with bundle id ${bundleId}.`);
+  return app;
 }
 
 export async function appId(asc, bundleId) {

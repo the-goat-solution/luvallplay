@@ -24,7 +24,7 @@ import { readServiceAccount } from "../../apps/native/scripts/play-upload.mjs";
 import { PLAY_LISTINGS, findPlayImages, parsePlayListing, playClient, syncPlay, validatePlayListing } from "../../apps/native/scripts/play-store.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const { APPLY, SCREENSHOTS = "true", SCREENSHOT_DIR, BUNDLE_ID = "com.luvallplay.app", VERSION = "1.0.0", ASC_IPHONE_DISPLAY_TYPE, ASC_IPAD_DISPLAY_TYPE, SUBMIT_IOS, IOS_BUILD, PLAY_RELEASE = "none", PLAY_VERSION_CODE } = process.env;
+const { APPLY, SCREENSHOTS = "true", SCREENSHOT_DIR, BUNDLE_ID = "com.luvallplay.app", VERSION = "1.0.0", ASC_IPHONE_DISPLAY_TYPE, ASC_IPAD_DISPLAY_TYPE, SUBMIT_IOS, IOS_BUILD, IOS_RELEASE_TYPE, PLAY_RELEASE = "none", PLAY_VERSION_CODE } = process.env;
 const apply = APPLY === "true";
 const withShots = SCREENSHOTS !== "false";
 const haveKey = Boolean(process.env.ASC_KEY_P8 && process.env.ASC_KEY_ID && process.env.ASC_ISSUER_ID);
@@ -104,6 +104,7 @@ if (!haveKey) {
       build: IOS_BUILD || undefined,
       apply,
       submit: submitIos,
+      releaseType: IOS_RELEASE_TYPE || undefined,
       log: (l) => console.log(l),
     });
     console.log(`${apply ? "Done" : "Dry run"}: ${more.length} submission ${apply ? "changes made" : "changes would be made"}.`);

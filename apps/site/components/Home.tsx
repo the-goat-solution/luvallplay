@@ -406,9 +406,9 @@ export function Trust({ lang }: { lang: Lang }) {
         <h2 id="trust-h" className="h-sec">{m.title}</h2>
         <p className="lead-sm">{m.lead}</p>
       </div>
-      <div className="benefits">
+      <div className="trust-grid">
         {m.items.map(([title, body]) => (
-          <div key={title} className="card benefit">
+          <div key={title} className="card trust-item">
             <Icon name="check" size={24} />
             <h3 className="h-small">{title}</h3>
             <p>{body}</p>

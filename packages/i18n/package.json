@@ -16,6 +16,7 @@
     "./moderation": "./src/moderation.ts",
     "./market": "./src/market.ts",
     "./social": "./src/social.ts",
+    "./club-page": "./src/club-page.ts",
     "./juniors-entry": "./src/juniors-entry.ts",
     "./signin-apple": "./src/signin-apple.ts",
     "./app-en": "./src/app-en.ts",

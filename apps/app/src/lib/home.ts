@@ -113,3 +113,9 @@ export function stripTiles(products: readonly ProductLike[], lang: string): Stri
 export function areaShown(blocks: readonly unknown[]): boolean {
   return blocks.some((b) => b !== null && b !== undefined && b !== false);
 }
+
+/** A shortcut's place in the new navigation: inside the club's page (its About, Shop, Polls), or none (Messages: the bell). */
+export function shortcutV2(to: string, club: string | null): string | null {
+  const sub = ({ "/membership": "about", "/shop": "shop", "/polls": "polls" } as Record<string, string>)[to];
+  return sub && club ? `/c/${club}/${sub}` : null;
+}

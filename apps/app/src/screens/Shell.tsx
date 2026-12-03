@@ -16,7 +16,7 @@ import { navV2 } from "../lib/nav-v2-load.ts";
 import type { TabV2Id } from "../lib/nav-v2.ts";
 import { translator } from "../lib/messages.ts";
 import { applyTheme } from "../lib/theme.ts";
-import { ClubBadge, ClubLogo } from "../components/ClubTag.tsx";
+import { ClubBadge, ClubLogo, ClubTag } from "../components/ClubTag.tsx";
 import { Icon, type IconName } from "../components/Icon.tsx";
 import { useUnread } from "./me/data.ts";
 import { focus } from "../lib/focus.ts";
@@ -81,9 +81,14 @@ function TopActionsV2({ clubs, t }: { clubs: Club[] | null; t: ReturnType<typeof
  */
 function CompeteBar({ clubs, current, configOf, t, pathname }: { clubs: Club[]; current: Club; configOf: (c: Club) => ClubConfig | null; t: ReturnType<typeof useT>; pathname: string }) {
   const remember = (view: "arena" | "leaderboard") => () => storage.set("competeView", view);
+  const several = clubs.filter((c) => configOf(c)?.modules.includes("arena")).length > 1;
   return (
     <div className="compete-bar">
-      <SpacePicker clubs={clubs} current={current} configOf={configOf} module="arena" onPick={(slug) => navV2?.setClubChoice("compete", slug)} label={t("compete_choose_club")} />
+      {several ? (
+        <SpacePicker clubs={clubs} current={current} configOf={configOf} module="arena" onPick={(slug) => navV2?.setClubChoice("compete", slug)} label={t("compete_choose_club")} />
+      ) : (
+        clubs.length > 1 && <ClubTag club={current} config={configOf(current)} />
+      )}
       <nav className="segmented" aria-label={t("compete_view")}>
         <Link to="/arena" onClick={remember("arena")} aria-current={pathname.startsWith("/arena") ? "page" : undefined}>{t("compete_challenges")}</Link>
         <Link to="/leaderboard" onClick={remember("leaderboard")} aria-current={pathname.startsWith("/leaderboard") ? "page" : undefined}>{t("nav_leaderboard")}</Link>

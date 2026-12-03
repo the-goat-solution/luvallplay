@@ -1722,5 +1722,6 @@ a.strip-orders > .icon { color: var(--ink-muted); flex: none; }
 @keyframes enter-fade { from { opacity: 0; } }
 
 /* Compete's head (the new navigation, lib/nav-flag.ts): which club, then Challenges or Leaderboard. */
-.compete-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin-bottom: 1rem; }
-.compete-bar .segmented { flex: 1 1 16rem; }
+.compete-bar { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; margin-bottom: 1rem; }
+.compete-bar .space-picker { flex: none; max-width: 100%; color: var(--heading); }
+.compete-bar .space-button { border: 1px solid var(--line); background: var(--surface-raised); }

@@ -13,7 +13,7 @@ import { store } from "../../app.ts";
 import { ClubScopeProvider, useBareInvite, useClubConfig, useClubs, useLang, useMode, useT, type Club, type ClubConfig } from "../../hooks.tsx";
 import { applyTheme } from "../../lib/theme.ts";
 import { applyClubFonts } from "../../lib/club-fonts.ts";
-import { clubPath, clubSections, sectionOfPath, type ClubSectionId } from "../../lib/nav-v2.ts";
+import { clubOfPath, clubPath, clubSections, sectionOfPath, type ClubSectionId } from "../../lib/nav-v2.ts";
 import { clubSportIcon } from "../../lib/sport.ts";
 import { ClubBadge } from "../../components/ClubTag.tsx";
 import { CourtArt } from "../../components/CourtArt.tsx";
@@ -52,7 +52,7 @@ function ClubHeader({ club, config, section }: { club: Club; config: ClubConfig;
         <ul>
           {clubSections(config.modules).map((s) => (
             <li key={s.id}>
-              <Link to={clubPath(club.slug, s.sub) as "/home"} className="club-section" aria-current={s.id === section ? "page" : undefined}>
+              <Link to={clubPath(club.slug, s.sub) as "/home"} className="club-section" activeOptions={{ exact: true }} activeProps={{}} aria-current={s.id === section ? "page" : undefined}>
                 {t(s.label)}
               </Link>
             </li>
@@ -87,6 +87,8 @@ export default function ClubSpace() {
 
   // Someone not in the club, or signed out: the invite, on a page of its own (Index.tsx).
   if (bare) return <Outlet />;
+  // On the way out (the address has moved on, this page not yet): nothing, and above all no redirect back here.
+  if (clubOfPath(pathname) !== slug) return null;
   // A page of a club they aren't in: its invite (to Home when they're signed in, as an invite does).
   if (clubs && !club) return <Navigate to="/c/$club" params={{ club: slug }} replace />;
   const section = sectionOfPath(pathname);

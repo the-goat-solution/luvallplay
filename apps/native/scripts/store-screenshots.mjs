@@ -75,7 +75,7 @@ function buildApp() {
   if (opts["keep-build"] && existsSync(path.join(BUILD, "index.html"))) return;
   console.log("Building the app…");
   // The API is on the page's own origin (VITE_API_BASE empty), which page.route answers.
-  const r = spawnSync("npx", ["vite", "build", "--outDir", BUILD, "--emptyOutDir"], { cwd: APP_DIR, encoding: "utf8", env: { ...process.env, VITE_API_BASE: "" } });
+  const r = spawnSync("npx", ["vite", "build", "--outDir", BUILD, "--emptyOutDir"], { cwd: APP_DIR, encoding: "utf8", env: { ...process.env, VITE_API_BASE: "", VITE_NAV_V2: "1" } });
   if (r.status !== 0) throw new Error(`the app's build failed:\n${r.stdout}\n${r.stderr}`);
 }
 

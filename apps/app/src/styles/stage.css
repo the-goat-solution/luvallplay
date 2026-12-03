@@ -182,7 +182,6 @@ body:has([data-stage][data-theme="light"]) { background: var(--stage-deep); }
 .pair-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.875rem; min-width: 0; }
 .pair-head-text { display: grid; gap: 0.125rem; min-width: 0; }
 .pair-head .title { font-size: var(--title-md); }
-.streak-flame { color: var(--flood); }
 .stage .arena-me { border-top: 0; box-shadow: inset 0 0.25rem 0 var(--flood), 0 1.25rem 2.5rem -1.5rem var(--stage-shadow); }
 /* The slab: a tilted floodlit button with a hard edge under it that presses in. */
 .slab {

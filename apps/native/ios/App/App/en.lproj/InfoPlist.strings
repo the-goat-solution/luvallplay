@@ -3,3 +3,4 @@
 "NSMicrophoneUsageDescription" = "Luvallplay listens for the sound of each hit while Vision tracks your match. Nothing is recorded or sent.";
 "NSPhotoLibraryAddUsageDescription" = "Luvallplay saves a picture to your photos only when you choose Save Image.";
 "NSPhotoLibraryUsageDescription" = "Choose a photo for your profile or your club's gallery.";
+"NSLocationWhenInUseUsageDescription" = "Luvallplay uses your location to sort clubs from nearest to farthest. It stays on your phone.";

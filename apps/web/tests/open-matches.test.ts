@@ -6,6 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { NOTICE_TYPES } from "@luvallplay/core/notices";
 import { OPEN_MATCH_LIMITS, checkNewOpenMatch, freeSlots, openMatchState } from "@luvallplay/core/open-matches";
+import { DEFAULT_WORD_LISTS } from "@luvallplay/core/social";
 import { openMatchNotices, tellAboutOpenMatches, PUBLISH_FAN_OUT, type OpenMatchEvent } from "../lib/open-matches/notify.ts";
 import type { Db } from "../lib/polls/store.ts";
 
@@ -36,6 +37,19 @@ test("a new game: a future time, 2 to 8 players, optional words trimmed; the fir
   assert.equal(code({ startsAt: day(10), slots: 4, note: "x".repeat(201) }), "note_too_long");
   assert.equal(code({ startsAt: day(10), slots: 4, level: "pro" }), "level_invalid");
   assert.equal(code({ startsAt: day(10), slots: 4, discipline: "triples" }), "discipline_invalid");
+});
+
+test("a place or note the word filter doesn't pass is refused: every member of the club reads them", () => {
+  const code = (words: { place?: string; note?: string }) => {
+    const r = checkNewOpenMatch({ startsAt: day(10), slots: 4, ...words }, NOW);
+    return r.ok ? "ok" : r.code;
+  };
+  // The filter's own entries, so none is written out here. A held word is refused too: nobody reviews a game.
+  for (const word of [DEFAULT_WORD_LISTS.reject[0], DEFAULT_WORD_LISTS.hold[0]]) {
+    assert.equal(code({ note: `friendly ${word} game` }), "not_allowed");
+    assert.equal(code({ place: `${word} court` }), "not_allowed");
+  }
+  assert.equal(code({ place: "Court 3", note: "Bring a spare racket" }), "ok");
 });
 
 test("a game is cancelled, begun, full or open; free slots never go below zero", () => {

@@ -153,9 +153,6 @@ jobs:
       - name: The built app is the kind of build that was asked for
         run: pnpm --filter native release:check --built-web ${TEST_CRASH:+--test-crash-build}
       - run: pnpm --filter native sync:ios
-      # iOS's "why we want your location" text, in the preview app only (scripts/preview-location.mjs; nothing for the store app).
-      - name: The location text (preview app only)
-        run: node apps/native/scripts/preview-location.mjs
       # The Swift packages (Capacitor's frameworks, from GitHub releases), kept between runs and fetched with retries
       # (scripts/resolve-packages.sh): a download that fails for a moment no longer ends the run. After sync, which
       # writes CapApp-SPM/Package.swift; `restore-keys` reuses the last run's files when a plugin changes.

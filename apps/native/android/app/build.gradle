@@ -14,20 +14,12 @@ android {
         // Play needs every upload to have a higher versionCode than the last.
         // CI passes run number * 10 + attempt (ANDROID_VERSION_CODE) and the version from package.json (ANDROID_VERSION_NAME); a local build is 1.
         versionCode Integer.parseInt(System.getenv("ANDROID_VERSION_CODE") ?: "1")
-        versionName System.getenv("ANDROID_VERSION_NAME") ?: "1.0.0"
+        versionName System.getenv("ANDROID_VERSION_NAME") ?: "2.0.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
-        }
-    }
-    // The preview app may ask where the phone is (the new navigation's club search): its extra manifest declares it.
-    // The store app declares no such permission, as its privacy notice says.
-    if (System.getenv("NATIVE_VARIANT") == "preview") {
-        sourceSets {
-            debug.manifest.srcFile("src/preview/AndroidManifest.xml")
-            release.manifest.srcFile("src/preview/AndroidManifest.xml")
         }
     }
     // The upload key signs the bundle that goes to Google Play (Play App Signing

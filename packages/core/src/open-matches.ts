@@ -11,6 +11,7 @@
 // its own. The limits are the database's checks (migration 0046).
 import { PROFILE_DISCIPLINES, PROFILE_LEVELS, type ProfileDiscipline, type ProfileLevel } from "./player-profile.ts";
 import { cleanText } from "./social/rules.ts";
+import { screenText } from "./social/screen.ts";
 
 export const OPEN_MATCH_LIMITS = {
   /** Players the game takes in all, the poster included. */
@@ -52,6 +53,7 @@ export type NewOpenMatchError =
   | "slots_invalid"
   | "place_too_long"
   | "note_too_long"
+  | "not_allowed"
   | "level_invalid"
   | "discipline_invalid";
 
@@ -73,6 +75,9 @@ export function checkNewOpenMatch(input: NewOpenMatchInput, now: Date): Result<N
   if (!place.ok) return fail(place.code);
   const note = optional(input.note, OPEN_MATCH_LIMITS.note, "note_too_long");
   if (!note.ok) return fail(note.code);
+  // Every member of the club reads these, so they pass the word filter (as an Arena note does). A held word is
+  // refused too: nobody reviews a game before it is shown.
+  if ([place.text, note.text].some((text) => text !== null && screenText(text) !== "ok")) return fail("not_allowed");
 
   let level: ProfileLevel | null = null;
   if (input.level !== undefined && input.level !== null) {

@@ -20,7 +20,7 @@ import {
 import { shortcutV2 } from "../src/lib/home.ts";
 import { MOVED_PATHS, oldRouteFor, redirectV2, type ClubPicker } from "../src/lib/nav-v2-moves.ts";
 import { spaceClub } from "../src/lib/nav.ts";
-import { clubSportName, coverOf } from "../src/screens/club/club-page.ts";
+import { clubSportName, coverOf, clubCountryName } from "../src/screens/club/club-page.ts";
 
 describe("the flag", () => {
   test("off by default; the build turns it on with VITE_NAV_V2=1", () => {
@@ -248,4 +248,11 @@ describe("the club page", () => {
     assert.equal(clubSportName(["curling", "Table Tennis"], "vi"), "Bóng bàn");
     assert.equal(clubSportName([], "en"), null);
   });
+});
+
+test("where a club plays is its country's name; the server's region code is never shown", () => {
+  assert.equal(clubCountryName("NZ", "en"), "New Zealand");
+  assert.equal(clubCountryName("VN", "vi"), "Việt Nam");
+  assert.equal(clubCountryName("", "en"), null);
+  assert.equal(clubCountryName("not a code", "en"), null);
 });

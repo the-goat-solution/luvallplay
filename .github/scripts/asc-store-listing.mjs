@@ -11,7 +11,7 @@
 //
 // Environment: APPLY (true to write; anything else is a dry run), SCREENSHOTS
 // (false to leave the pictures alone; default true), SCREENSHOT_DIR (the
-// store:screenshots output folder), BUNDLE_ID, VERSION (default 1.0.0),
+// store:screenshots output folder), BUNDLE_ID, VERSION (default 2.0.0),
 // ASC_IPHONE_DISPLAY_TYPE, ASC_IPAD_DISPLAY_TYPE. The key is never printed.
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -24,7 +24,7 @@ import { readServiceAccount } from "../../apps/native/scripts/play-upload.mjs";
 import { PLAY_LISTINGS, findPlayImages, parsePlayListing, playClient, syncPlay, validatePlayListing } from "../../apps/native/scripts/play-store.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const { APPLY, SCREENSHOTS = "true", SCREENSHOT_DIR, BUNDLE_ID = "com.luvallplay.app", VERSION = "1.0.0", ASC_IPHONE_DISPLAY_TYPE, ASC_IPAD_DISPLAY_TYPE, SUBMIT_IOS, IOS_BUILD, IOS_RELEASE_TYPE, PLAY_RELEASE = "none", PLAY_VERSION_CODE } = process.env;
+const { APPLY, SCREENSHOTS = "true", SCREENSHOT_DIR, BUNDLE_ID = "com.luvallplay.app", VERSION = "2.0.0", ASC_IPHONE_DISPLAY_TYPE, ASC_IPAD_DISPLAY_TYPE, SUBMIT_IOS, IOS_BUILD, IOS_RELEASE_TYPE, PLAY_RELEASE = "none", PLAY_VERSION_CODE } = process.env;
 const apply = APPLY === "true";
 const withShots = SCREENSHOTS !== "false";
 const haveKey = Boolean(process.env.ASC_KEY_P8 && process.env.ASC_KEY_ID && process.env.ASC_ISSUER_ID);

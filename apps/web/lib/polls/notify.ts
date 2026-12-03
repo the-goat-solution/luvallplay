@@ -24,7 +24,7 @@
 // Best effort: it never throws, and a failure here never fails the action.
 import { DISPLAY_NAME_SQL } from "@luvallplay/core/stats-periods";
 import { notifyPlayer, type NotifyInput } from "../notify-player";
-import { clubShortName } from "../club-brand";
+import { clubLocale, clubShortName } from "../club-brand";
 import { CLUB_TIME_ZONE } from "../constants";
 import { notBlockedSql } from "../moderation/blocks.ts";
 import { notSuspendedSql } from "../moderation/suspensions.ts";
@@ -47,7 +47,7 @@ export type PollNotifyDeps = {
 export function whenLine(iso: string): string {
   // Built from parts, so the wording doesn't move with the runtime's locale data.
   const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-US", { timeZone: CLUB_TIME_ZONE, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true })
+    new Intl.DateTimeFormat(clubLocale(), { timeZone: CLUB_TIME_ZONE, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true })
       .formatToParts(new Date(iso))
       .map((p) => [p.type, p.value]),
   );

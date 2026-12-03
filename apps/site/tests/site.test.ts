@@ -23,7 +23,7 @@ test("language: saved choice, then .vn, then the browser, then English", () => {
 });
 
 test("launch mode flips the calls to action", () => {
-  const soon = { ...settings };
+  const soon = { ...settings, appStoreUrl: "" };
   assert.equal(ctaTarget("startClub", "en", soon).href, "/en/waitlist");
   assert.deepEqual(ctaTarget("appStore", "vi", soon), { href: "/vi/get-the-app", external: false, soon: true });
   const live = { ...settings, launchMode: "live" as const, wizardUrl: "https://app.luvallplay.com/start", appStoreUrl: "https://apps.apple.com/app/x" };
@@ -178,4 +178,10 @@ test("the Smart App Banner id comes from the link or NEXT_PUBLIC_APPLE_APP_ID", 
   assert.equal(appStoreId({ appStoreUrl: "https://apps.apple.com/nz/app/luvallplay/id1234567890" }, {}), "1234567890");
   assert.equal(appStoreId({ appStoreUrl: "" }, { NEXT_PUBLIC_APPLE_APP_ID: "987654321" }), "987654321");
   assert.equal(appStoreId({ appStoreUrl: "" }, {}), null);
+});
+
+test("the seeded App Store link is Luvallplay's listing, so the badge and Smart App Banner are on", () => {
+  assert.equal(settings.appStoreUrl, "https://apps.apple.com/nz/app/luvallplay/id6840187077");
+  assert.equal(appStoreId(settings, {}), "6840187077");
+  assert.equal(ctaTarget("appStore", "en", settings).external, true);
 });

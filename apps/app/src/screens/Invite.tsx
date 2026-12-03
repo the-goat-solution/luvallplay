@@ -66,8 +66,8 @@ function SignedInInvite({ slug, invite, club }: { slug: string | null; invite: s
       )}
       <SignedOutPage club={club}>
         {/* In a card, so its words aren't over the banner. */}
-        <div className={navV2Enabled() ? "card" : undefined}>
-          <Suspense fallback={<div className={navV2Enabled() ? "skeleton" : "card skeleton"} aria-busy="true" style={{ minHeight: "7rem" }} />}>
+        <div className="card">
+          <Suspense fallback={<div className="skeleton" aria-busy="true" style={{ minHeight: "7rem" }} />}>
             <JoinPanel slug={slug} clubName={club?.club.name ?? slug} invite={invite} state={state.data} onJoined={enter} />
           </Suspense>
         </div>

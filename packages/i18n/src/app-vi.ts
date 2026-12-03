@@ -606,7 +606,7 @@ export const vi: Messages<AppKey> = {
   club_vision: "Vision",
   clubs_find: "Tìm câu lạc bộ",
   compete_view: "Hiển thị",
-  compete_challenges: "Thách đấu",
+  compete_challenges: "Đấu trường",
   compete_choose_club: "Chọn câu lạc bộ",
   greet_morning: "Chào buổi sáng, {name}",
   greet_afternoon: "Chào buổi chiều, {name}",

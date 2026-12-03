@@ -47,7 +47,11 @@ export function useClubLook(source: LookSource) {
   );
 }
 
-/** Wraps something of one club's that has no element of its own to dress; it takes no part in the layout. */
+/**
+ * Wraps something of one club's that has no element of its own to dress; it takes no part in the layout. With the old
+ * navigation there is no wrapper at all, so those screens stay as they were.
+ */
 export function ClubSurface({ config, children }: { config: LookSource; children: ReactNode }) {
-  return createElement("div", { ref: useClubLook(config), className: "club-surface" }, children);
+  const ref = useClubLook(config);
+  return navV2Enabled() ? createElement("div", { ref, className: "club-surface" }, children) : children;
 }

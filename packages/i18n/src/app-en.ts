@@ -613,7 +613,7 @@ export const en = {
   club_vision: "Vision",
   clubs_find: "Find a club",
   compete_view: "Show",
-  compete_challenges: "Challenges",
+  compete_challenges: "Arena",
   compete_choose_club: "Choose a club",
   greet_morning: "Good morning, {name}",
   greet_afternoon: "Good afternoon, {name}",

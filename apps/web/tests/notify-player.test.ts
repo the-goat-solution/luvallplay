@@ -146,3 +146,10 @@ test("inapp: false keeps a chatty notice out of the Inbox but still pushes", asy
   assert.equal(inapp.length, 0);
   assert.equal(pushes.length, 1);
 });
+
+test("push: false keeps a notice that needs no answer in the Inbox only", async () => {
+  const { notifier, inapp, pushes } = setup();
+  assert.deepEqual(await notifier.notifyPlayer(3, { ...INPUT, push: false }), { email: true, inapp: true, push: 0 });
+  assert.equal(inapp.length, 1);
+  assert.equal(pushes.length, 0);
+});

@@ -19,7 +19,8 @@
 // - Every change is one statement that only lands on the version it was
 //   computed from (poll_lineups.version), so two changes at once never
 //   overwrite each other: the loser reads again and tries again.
-// - No notification is sent here (item 1.7 reads promoted_at and published_at).
+// - No notification is sent here: lib/polls/notify.ts (item 1.7) is called by the
+//   caller after a change that landed (publishLineupOnce, withdraw's `promoted`).
 import { DISPLAY_NAME_SQL } from "@luvallplay/core/stats-periods";
 import {
   buildLineup,
@@ -279,17 +280,26 @@ export async function buildPollLineup(db: Db, clubId: number, pollId: number, vi
   return err("conflict");
 }
 
-/** An admin publishes the draft: members see it from now on. Publishing it again changes nothing. */
-export async function publishLineup(db: Db, clubId: number, pollId: number, viewer: Viewer, now = new Date()): Promise<Result<LineupView, "forbidden" | "not_found" | "no_lineup">> {
+/**
+ * An admin publishes the draft: members see it from now on. Publishing it again changes nothing.
+ * `publishedNow` is true only for the call that published it (the one that may tell people, lib/polls/notify.ts).
+ */
+export async function publishLineupOnce(db: Db, clubId: number, pollId: number, viewer: Viewer, now = new Date()): Promise<Result<{ lineup: LineupView; publishedNow: boolean }, "forbidden" | "not_found" | "no_lineup">> {
   if (!viewer.admin) return err("forbidden");
   if (!(await readPoll(db, clubId, pollId))) return err("not_found");
-  await db.query(
+  const done = await db.query(
     `UPDATE poll_lineups SET published_at = now(), published_by = $3, version = version + 1, updated_at = now()
-     WHERE tenant_id = $1 AND poll_id = $2 AND published_at IS NULL`,
+     WHERE tenant_id = $1 AND poll_id = $2 AND published_at IS NULL RETURNING id`,
     [clubId, pollId, viewer.playerId],
   );
   const s = await readLineup(db, clubId, pollId);
-  return s ? ok(view(s, viewer, now)) : err("no_lineup");
+  return s ? ok({ lineup: view(s, viewer, now), publishedNow: done.rows.length > 0 }) : err("no_lineup");
+}
+
+/** An admin publishes the draft: members see it from now on. Publishing it again changes nothing. */
+export async function publishLineup(db: Db, clubId: number, pollId: number, viewer: Viewer, now = new Date()): Promise<Result<LineupView, "forbidden" | "not_found" | "no_lineup">> {
+  const r = await publishLineupOnce(db, clubId, pollId, viewer, now);
+  return r.ok ? ok(r.value.lineup) : r;
 }
 
 type ChangeError = "forbidden" | "not_found" | "no_lineup" | "not_published" | "started" | "conflict";

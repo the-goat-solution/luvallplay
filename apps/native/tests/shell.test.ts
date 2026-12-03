@@ -27,12 +27,16 @@ test("the app is bundled (not a remote website), https only, and release builds 
   assert.equal(config.android?.webContentsDebuggingEnabled, false);
 });
 
-test("Android: the newest target Play requires, internet, camera and microphone permissions only (neither camera nor microphone hardware required), no backups of app data, no orientation lock", () => {
+test("Android: the newest target Play requires, internet, camera, microphone and location permissions only (none of that hardware required), no backups of app data, no orientation lock", () => {
   const vars = read("../android/variables.gradle");
   assert.match(vars, /targetSdkVersion = 36/);
   assert.match(vars, /compileSdkVersion = 36/);
   const manifest = read("../android/app/src/main/AndroidManifest.xml");
-  assert.deepEqual([...manifest.matchAll(/<uses-permission android:name="([^"]+)"/g)].map((m) => m[1]), ["android.permission.INTERNET", "android.permission.CAMERA", "android.permission.RECORD_AUDIO", "android.permission.MODIFY_AUDIO_SETTINGS"]);
+  assert.deepEqual([...manifest.matchAll(/<uses-permission android:name="([^"]+)"/g)].map((m) => m[1]), ["android.permission.INTERNET", "android.permission.CAMERA", "android.permission.RECORD_AUDIO", "android.permission.MODIFY_AUDIO_SETTINGS", "android.permission.ACCESS_COARSE_LOCATION", "android.permission.ACCESS_FINE_LOCATION"]);
+  // The club search sorts by distance: approximate is enough, so precise is asked for only below Android 12 (where Capacitor needs both).
+  assert.match(manifest, /<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30" \/>/);
+  assert.doesNotMatch(manifest, /ACCESS_BACKGROUND_LOCATION/);
+  for (const f of ["location", "location.gps", "location.network"]) assert.ok(manifest.includes(`<uses-feature android:name="android.hardware.${f}" android:required="false" />`), `a device without ${f} must still be able to install`);
   assert.match(manifest, /<uses-feature android:name="android.hardware.microphone" android:required="false"\s*\/>/, "a phone without a microphone must still be able to install");
   assert.match(manifest, /<uses-feature android:name="android.hardware.camera" android:required="false" \/>/, "a phone without a camera must still be able to install");
   assert.deepEqual([...manifest.matchAll(/<uses-feature android:name="([^"]+)" android:required="true"/g)], []);
@@ -90,7 +94,7 @@ test("release signing: the upload key comes from the environment only, and the r
 const plistKey = (plist: string, key: string) => plist.match(new RegExp(`<key>${key}</key>\\s*<string>([^<]*)</string>`))?.[1];
 const parseStrings = (file: string) => Object.fromEntries([...read(file).matchAll(/^"([^"]+)"\s*=\s*"([^"]*)";/gm)].map((m) => [m[1], m[2]]));
 // NSPhotoLibraryAddUsageDescription: the share sheet's "Save Image" ends the app without it (shareImage in apps/app).
-const USAGE_KEYS = ["NSCameraUsageDescription", "NSPhotoLibraryUsageDescription", "NSPhotoLibraryAddUsageDescription", "NSMicrophoneUsageDescription"];
+const USAGE_KEYS = ["NSCameraUsageDescription", "NSPhotoLibraryUsageDescription", "NSPhotoLibraryAddUsageDescription", "NSMicrophoneUsageDescription", "NSLocationWhenInUseUsageDescription"];
 
 test("iOS: the microphone is explained, and the app is 64-bit only", () => {
   const plist = read("../ios/App/App/Info.plist");
@@ -99,6 +103,16 @@ test("iOS: the microphone is explained, and the app is 64-bit only", () => {
   assert.match(mic, /Nothing is recorded or sent/);
   assert.doesNotMatch(plist, /armv7/);
   assert.match(plist, /<key>UIRequiredDeviceCapabilities<\/key>\s*<array>\s*<string>arm64<\/string>/);
+});
+
+test("iOS: location is asked for only while the app is in use, and the text says it stays on the phone", () => {
+  const plist = read("../ios/App/App/Info.plist");
+  assert.match(plistKey(plist, "NSLocationWhenInUseUsageDescription") ?? "", /sort clubs.*stays on your phone/);
+  assert.doesNotMatch(plist, /NSLocationAlways|<string>location<\/string>/);
+});
+
+test("the store build has the new navigation", () => {
+  assert.match(read("../scripts/build-web.mjs"), /VITE_NAV_V2: "1",/);
 });
 
 test("iOS: English and Vietnamese permission texts have the same keys, and English matches Info.plist", () => {

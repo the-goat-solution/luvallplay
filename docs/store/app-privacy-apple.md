@@ -43,7 +43,7 @@ Every type: **Purpose: App Functionality** only (Apple's App Functionality inclu
 |---|---|
 | Health and Fitness | Not in the store apps. Only Juniors stores health data (a child's medical note, encrypted, on club websites that turn it on), and Juniors is hidden in 1.0. Declare **Health** in the release that shows Juniors |
 | Financial Info → Credit Info, Other Financial Info | Not collected |
-| Location (precise, coarse) | No location permission; nothing reads location |
+| Location (precise, coarse) | Read on the device only, after "Use my location" in the club search, to sort clubs by distance. It never leaves the phone, so Apple does not count it as collected (`apps/app/src/screens/club/where.ts`). If a later release sends or stores a position, declare it, and change the privacy manifest and policy first |
 | Sensitive Info | Not collected |
 | Contacts, Emails or Text Messages | No address book; no player-to-player private messages (the club inbox is declared as Customer Support) |
 | Audio Data, Videos | Vision analyses the camera on the phone and uploads no frame, video or sound |

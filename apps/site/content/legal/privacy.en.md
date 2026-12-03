@@ -1,7 +1,7 @@
 ---
 title: "Privacy policy"
 summary: "What the Luvallplay apps and website collect, why, who helps us run them, how long we keep it, and how to download or delete your data."
-updated: 2026-12-02
+updated: 2026-12-03
 ---
 
 ## The short version
@@ -9,6 +9,7 @@ updated: 2026-12-02
 - This policy covers the Luvallplay apps (on iPhone, Android and the web) and the website luvallplay.com.
 - We collect what you give us (your name, email, phone if you add it, photos and posts you share), what your club records about your play, and a little technical information to keep things working and safe.
 - We use it to run your account and your club's activities. We don't sell it, we don't show ads, and we don't track you across other apps or websites.
+- If you let the app use your location to put the closest clubs first, your location stays on your phone. We never receive it.
 - Companies that host and run parts of the service for us see some of it. They are listed below.
 - You can download your data or delete your account at any time, in the app or on the web. Some records stay after you delete your account, and we say which and why.
 - Questions: email hello@luvallplay.com.
@@ -37,6 +38,7 @@ For the information a club collects to run itself (its members, bookings, paymen
 - If you use Sign in with Apple on iPhone: Apple's id for you, and the name and email (or Apple's "Hide My Email" address) Apple shares with us.
 - Your language, whether you appear on the club leaderboard, and which notifications you want.
 - A profile picture, if you add one.
+- How you play, if you fill it in: for each sport, your level, side, style and whether you play singles or doubles. Only you see it.
 - A mini-game name, if your club links one to your account for its round-robin games.
 
 **Your club activity**
@@ -45,6 +47,9 @@ For the information a club collects to run itself (its members, bookings, paymen
 - Your card details, when you pay by card. You type them into Stripe's payment form, which runs inside the app. Stripe receives them, together with information about your device and how the form is used, which it uses to prevent fraud. We never see or store your card number.
 - Play days you attended, absences you told the club about, and your casual-play name and level.
 - Arena challenges, scores and ranks, and match statistics you save from Vision.
+- Your answers to a club's polls about when you can play, and the court or waiting-list place a club's lineup gives you.
+- Games you post for your club's players to join (the time, and any place, level and note you write) and games you join.
+- Requests to join a club, with the note you write to its admins.
 - Messages between you and your club in the inbox.
 - Photos you share to the club gallery.
 
@@ -69,6 +74,8 @@ Vision reads a match from your phone's camera or from a video you choose. It doe
 
 - If you turn on notifications, your phone's push address. We store it encrypted.
 - On your phone, the app keeps your sign-in in the phone's secure storage, and a few choices such as the theme. They stay on your phone.
+- Your location, only if you tap "Use my location" while looking for a club. Your phone asks you first. The app uses your position on your phone to put the closest clubs first. It is never sent to us or to anyone else, and it isn't saved. The app remembers that you turned this on, so it reads your location again the next time you look for a club. Tap the button again to turn it off, or change the permission in your phone's settings.
+- The club search has a street map. The map is downloaded from OpenFreeMap only when you open it, and it frames the clubs, not you (see "Service providers").
 
 **Technical and safety information**
 
@@ -97,7 +104,7 @@ The website's forms (the waitlist, booking a walkthrough, inviting a club, "noti
 
 ## What we don't collect
 
-- Your location. The app doesn't ask for it.
+- Your location. If you let the app use it, it stays on your phone (see "Your phone").
 - Your card number on our own servers. It goes to Stripe only (see "Your club activity").
 - Health information in the iPhone and Android apps. Only Juniors, on a club's website, keeps a child's medical note (see "Club websites and club admin").
 - Your contacts, browsing history or advertising id.
@@ -120,6 +127,7 @@ We don't sell your information, we don't use it for advertising, and we don't us
 
 - **Your club's admins** see what they need to run the club (see "Luvallplay and your club").
 - **Other players** see your name or display name, your profile picture, your rank and results on the leaderboard (unless you switch the leaderboard off), and in Community your posts, photos, comments and Community profile. By default only members of your club see a post; if you choose "Everyone on Luvallplay" for a post, players in other clubs who have joined Community can also see that post, its photo, comments and kudos, and your display name.
+- **Polls, lineups and games:** your club's admins see your name with your answers, places and games. Other members see your name there only if you're shown on the leaderboard or, for a game, if they're in it with you. A request to join a club is seen by that club's admins.
 - **Moderators** see reports and the content reported.
 - **Service providers** that run parts of Luvallplay for us, listed below.
 - **Authorities**, when the law requires it. If someone reports content that endangers a child, we may pass what we hold to the police or the relevant authority.
@@ -141,12 +149,13 @@ These companies process information to provide their service to Luvallplay. Some
 - **Apple:** Sign in with Apple, if you use it.
 - **Akahu:** a New Zealand bank feed that lets a club match bank transfers to its records. It sees the names and references on transfers to the club's account.
 - **Sentry:** crash and error reports.
+- **OpenFreeMap** (Hyperknot Software Kft., Hungary): serves the street map in the club search. When you open the map, your phone downloads it directly from OpenFreeMap, which sees your IP address and which part of the map is shown. It gets nothing about your account or your location. It says its ordinary logs don't record IP addresses, and that error logs, which can, are deleted after 7 days. It may deliver the map through Cloudflare.
 
-The exceptions: **Stripe** is also responsible in its own right for what it needs to prevent fraud and meet financial laws, under its own privacy policy. **Cloudflare Turnstile** and **Google reCAPTCHA** use the signals they collect to improve their own bot detection. **Apple** handles Sign in with Apple under its own terms and privacy policy.
+The exceptions: **Stripe** is also responsible in its own right for what it needs to prevent fraud and meet financial laws, under its own privacy policy. **Cloudflare Turnstile** and **Google reCAPTCHA** use the signals they collect to improve their own bot detection. **Apple** handles Sign in with Apple under its own terms and privacy policy. **OpenFreeMap** handles map downloads under its own terms and privacy policy.
 
 ## Information sent overseas
 
-Apart from Akahu, these providers are based outside New Zealand, and your information may be processed in Australia, the United States and other countries. Before we send it, we make sure the provider protects it in a way that, overall, gives comparable safeguards to New Zealand's Privacy Act 2020 (information privacy principle 12). We rely on each provider's contract terms and security commitments for that.
+Apart from Akahu, these providers are based outside New Zealand, and your information may be processed in Australia, the United States and other countries. Before we send it, we make sure the provider protects it in a way that, overall, gives comparable safeguards to New Zealand's Privacy Act 2020 (information privacy principle 12). We rely on each provider's contract terms and security commitments for that. OpenFreeMap is different: we send it nothing; your phone asks it for the map, only when you open the map, under OpenFreeMap's own terms.
 
 ## How long we keep it
 
@@ -156,7 +165,7 @@ Apart from Akahu, these providers are based outside New Zealand, and your inform
 - **Sign-in codes:** they work for 10 minutes. A used or expired code can never be used again, and we clear out old sign-in records from time to time.
 - **Push addresses:** until you turn notifications off or delete your account.
 - **Payment records** (memberships, bookings, shop orders, with the name, email and phone given at the time): at least 7 years, because tax and accounting law requires it. They stay after you delete your account.
-- **Club records** (attendance, Arena results, match statistics, inbox messages, gallery photos): kept while your club uses Luvallplay. Nothing deletes them on a timer. Ask us or your club if you want something removed sooner.
+- **Club records** (attendance, Arena results, match statistics, inbox messages, gallery photos, polls, lineups and games): kept while your club uses Luvallplay. Nothing deletes them on a timer. Ask us or your club if you want something removed sooner.
 - **Moderation records and suspensions:** kept so that safety decisions still hold, including after an account is deleted. We keep them for as long as we run Community, so that opening a new account can't undo a decision.
 - **Evidence for a child-safety report:** kept until the authorities have what they need, or for as long as the law requires, and then deleted.
 - **Club website and admin records** (waitlists, play-day requests, jersey registrations, donations, cancellation reasons, Vision passes, club staff and finance records, Juniors): kept while your club uses Luvallplay. Nothing deletes them on a timer. Ask us or your club to remove yours.
@@ -168,9 +177,9 @@ Apart from Akahu, these providers are based outside New Zealand, and your inform
 
 ## Downloading or deleting your data
 
-**In the app:** go to **My profile**, then **Settings**, then **Your data**.
+**In the iPhone and Android apps:** open **Settings** (the gear at the top), then **Your data**. **In the web app:** go to **My profile**, then **Settings**, then **Your data**.
 
-- **Download my data** gives you a file of your account and club data: your profile, memberships, bookings, orders, attendance, messages, photos, challenges and Community.
+- **Download my data** gives you a file of your account and club data: your profile, how you play, memberships, bookings, orders, attendance, messages, photos, challenges, poll answers, lineup places, games, requests to join a club and Community.
 - **Delete my account** deletes it. You are signed out everywhere.
 
 **On the web:** sign in to your club's website, open your profile's **Settings** and use the **Privacy** section, which has the same two buttons. Or use our account deletion page at [luvallplay.com/delete-account](/delete-account), which works without the app.
@@ -180,12 +189,14 @@ This is exactly what deleting your account does today. It deletes or empties:
 - On your account record: your email (replaced by a placeholder), first and last name, display name, mini-game name, phone number (both stored copies) and its confirmation. You're taken off the leaderboard.
 - Your profile picture, file included.
 - Your gallery photos, files included.
+- How you play (your playing profile).
 - Your sessions, so you're signed out everywhere.
 - Your sign-in code records, app events and notification choices.
 - Your push addresses.
 - The link to Sign in with Apple, which is also revoked at Apple.
 - Everything you did in Community: your Community profile, posts, comments, kudos, follows, blocks (both ways), a club's switch-off of you, and your post photos with their files.
 - In every club on Luvallplay: your past absences, your casual-play name and level, the players you hid and who hid you, and any connected-app keys and webhooks.
+- In every club on Luvallplay: your poll answers, your places in lineups, your requests to join a club and your places in other people's games. Games you posted lose the place and note you wrote, and ones still to come are cancelled.
 - Your active Arena pairs and your open challenges, which are ended or cancelled.
 - Your name and the details you wrote in reports you made. The report itself stays in the moderation queue.
 
@@ -198,7 +209,8 @@ These stay, each for the reason given:
 - **Absences you gave for play days still to come**, with your email address, until each day has passed. Your membership is a payment record and stays, and the club's roster uses these to keep the spot you said you wouldn't use free for someone else. Each one is deleted once its day has passed.
 - **Your Vision "help train the AI" numbers and labelling sets**, with nothing left that says they were yours. They are numbers the shared shuttle checker was trained from.
 - **Hashed records of texts sent**, which limit how many codes a number can ask for. They hold no readable phone number.
-- **Other club records**: reasons you gave for cancelling a membership and, if you were club staff, your roles and the admin log. They are the club's records.
+- **Other club records**: reasons you gave for cancelling a membership and, if you were club staff, your roles, the admin log, and the polls and lineups you made. They are the club's records.
+- **The record that a game you posted existed** (its time and number of places), with nothing left that names you. Other players were part of it.
 - **Moderation records.** If you were suspended, a scrambled fingerprint of your email and phone is kept so a new account with them stays suspended. It can't be turned back into your email or phone.
 - **Evidence kept for a child-safety report**, including a reported photo or profile picture and its file, and, if a child-safety report is about something you posted, your profile picture's file. We may need it for the authorities.
 - **The database history**, for up to 6 hours (see "How long we keep it").

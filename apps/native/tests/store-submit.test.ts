@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { generateKeyPairSync } from "node:crypto";
 import { readFileSync } from "node:fs";
 // @ts-expect-error plain JS module
-import { ascClient } from "../../../.github/scripts/asc.mjs";
+import { appId, appRecord, ascClient } from "../../../.github/scripts/asc.mjs";
 // @ts-expect-error plain JS module
 import { syncStore } from "../../../.github/scripts/asc-store.mjs";
 // @ts-expect-error plain JS module
@@ -47,13 +47,13 @@ function fakeAsc(world: any = {}) {
     const path = url.replace("https://api.appstoreconnect.apple.com", "");
     calls.push({ method, path, body: init.body ? JSON.parse(init.body) : undefined });
     const is = (m: string, re: RegExp) => method === m && re.test(path);
-    if (is("GET", /^\/v1\/apps\?/)) return json({ data: [{ id: "APP1", attributes: { primaryLocale: w.primaryLocale, contentRightsDeclaration: null } }] });
+    if (is("GET", /^\/v1\/apps\?/)) return json({ data: [{ id: "APP1", attributes: { bundleId: "com.luvallplay.app", primaryLocale: w.primaryLocale, contentRightsDeclaration: null } }] });
     if (is("GET", /^\/v1\/apps\/APP1\/appStoreVersions\?filter\[versionString\]=([^&]+)/)) {
       const want = decodeURIComponent(/versionString\]=([^&]+)/.exec(path)![1]);
       return json({ data: w.versions.filter((v: any) => v.attributes.versionString === want) });
     }
     if (is("GET", /^\/v1\/apps\/APP1\/appStoreVersions\?/)) return json({ data: w.versions });
-    if (is("GET", /appPriceSchedule\/manualPrices/)) return json({ data: w.priced ? [{ id: "PR1" }] : [] });
+    if (is("GET", /^\/v1\/appPriceSchedules\/[^/?]+\/manualPrices/)) return json({ data: w.priced ? [{ id: "PR1" }] : [] });
     if (is("GET", /appPricePoints/)) return json({ data: [{ id: "PP99", attributes: { customerPrice: "0.99" } }, { id: "PP0", attributes: { customerPrice: "0.0" } }] });
     if (is("GET", /appAvailabilityV2/)) return w.available ? json({ data: { id: "AV1" } }) : json({ errors: [] }, 404);
     if (is("GET", /^\/v1\/territories/)) return json({ data: [{ id: "USA" }, { id: "NZL" }, { id: "VNM" }] });
@@ -127,6 +127,16 @@ test("prepare, dry run before the first apply: the app's own 1.0 version stands 
   assert.match(did.join("\n"), /attach build 581/);
 });
 
+test("prepare, dry run of a new version while the last one is on sale: says what it can't compare yet, and doesn't fail", async () => {
+  const f = fakeAsc({ versions: [{ id: "VER1", attributes: { versionString: "1.0.0", appStoreState: "READY_FOR_DISTRIBUTION" } }] });
+  const said: string[] = [];
+  const did = await prepareSubmission({ asc: f.asc, bundleId: "com.luvallplay.app", version: "2.0.0", texts: TEXTS, ageFile: AGE, apply: false, submit: false, log: (l: string) => said.push(l) });
+  assert.deepEqual(f.writes(), []);
+  assert.match(did.join("\n"), /content rights/, "what belongs to the app is still compared");
+  assert.match(said.join("\n"), /Version 2\.0\.0 isn't in App Store Connect yet/);
+  await assert.rejects(prepareSubmission({ asc: f.asc, bundleId: "com.luvallplay.app", version: "2.0.0", texts: TEXTS, ageFile: AGE, apply: true, submit: false }), /isn't in App Store Connect yet: run the listing with apply first/);
+});
+
 test("prepare, apply: writes each, leaves the reviewer's contact and sign-in alone, and does not submit unless asked", async () => {
   const f = fakeAsc({ versions: [{ id: "VER1", attributes: { versionString: "1.0.0", appStoreState: "PREPARE_FOR_SUBMISSION" } }] });
   await prepareSubmission({ asc: f.asc, bundleId: "com.luvallplay.app", version: "1.0.0", texts: TEXTS, ageFile: AGE, apply: true, submit: false });
@@ -136,6 +146,13 @@ test("prepare, apply: writes each, leaves the reviewer's contact and sign-in alo
   assert.deepEqual(w.find((c) => /appInfos\/INFO1$/.test(c.path))?.body.data.relationships.primaryCategory, { data: { type: "appCategories", id: "SPORTS" } });
   assert.equal(w.find((c) => /ageRatingDeclarations\/AGE1/.test(c.path))?.body.data.attributes.userGeneratedContent, true);
   assert.ok(!w.some((c) => /reviewSubmission/.test(c.path)));
+});
+
+test("release after approval, when asked for: the version goes out by itself once Apple approves it; MANUAL otherwise", async () => {
+  const f = fakeAsc({ versions: [{ id: "VER1", attributes: { versionString: "1.0.0", appStoreState: "PREPARE_FOR_SUBMISSION", releaseType: "MANUAL" } }] });
+  await prepareSubmission({ asc: f.asc, bundleId: "com.luvallplay.app", version: "1.0.0", texts: TEXTS, ageFile: AGE, apply: true, submit: false, releaseType: "AFTER_APPROVAL" });
+  assert.equal(f.writes().find((c) => /appStoreVersions\/VER1$/.test(c.path))?.body.data.attributes.releaseType, "AFTER_APPROVAL");
+  await assert.rejects(prepareSubmission({ asc: f.asc, bundleId: "com.luvallplay.app", version: "1.0.0", texts: TEXTS, ageFile: AGE, apply: false, submit: false, releaseType: "SOMEDAY" }), /MANUAL or AFTER_APPROVAL/);
 });
 
 test("submit: creates the submission, adds the version, and sends it; refused without apply", async () => {
@@ -280,4 +297,13 @@ test("Play release: when Play refuses a staged rollout only at the commit (a dra
   const did = await syncPlay({ client: { call, upload: async () => ({}) }, listings: PLS, images: null, release: { fraction: 0.2 }, apply: true, only: "release" });
   assert.deepEqual(calls.filter((c) => !c.startsWith("GET")), ["POST /edits", "PUT /edits/E1/tracks/production inProgress", "POST /edits/E1:commit", "POST /edits", "PUT /edits/E2/tracks/production draft", "POST /edits/E2:commit"]);
   assert.match(did.at(-1), /as a draft, to send for review in Play Console/);
+});
+
+test("the app is the one with exactly this bundle id: Apple's filter also returns com.luvallplay.app.preview", async () => {
+  const preview = { id: "PREVIEW", attributes: { bundleId: "com.luvallplay.app.preview", name: "Luvallplay Preview" } };
+  const store = { id: "STORE", attributes: { bundleId: "com.luvallplay.app", name: "Luvallplay" } };
+  const asc = { get: async () => ({ data: [preview, store] }) };
+  assert.equal((await appRecord(asc, "com.luvallplay.app")).id, "STORE");
+  assert.equal(await appId(asc, "com.luvallplay.app.preview"), "PREVIEW");
+  await assert.rejects(appRecord({ get: async () => ({ data: [preview] }) }, "com.luvallplay.app"), /No app with bundle id com\.luvallplay\.app\./);
 });

@@ -13,6 +13,15 @@ export function coverOf(config: { theme: object; club: object } | null): string 
   return typeof url === "string" && /^https:\/\/[^\s"'()]+$/.test(url) ? url : null;
 }
 
+/**
+ * Where the club plays, as far as its config says: the country's name. (`club.region` is the server region that holds
+ * its data, never a place.) Null for a missing or unreadable code.
+ */
+export function clubCountryName(country: string, lang: "en" | "vi"): string | null {
+  if (!/^[A-Z]{2}$/.test(country)) return null;
+  return new Intl.DisplayNames([lang], { type: "region" }).of(country) ?? null;
+}
+
 /** The club's sport in words (its first sport the app knows a name for), or null: shown only for a known club. */
 export function clubSportName(sports: readonly string[], lang: "en" | "vi"): string | null {
   for (const s of sports) {

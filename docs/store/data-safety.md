@@ -10,7 +10,7 @@ For Play Console → App content → Data safety. Answers describe the **1.0 sto
 |---|---|
 | Does the app collect or share any of the required user data types? | **Yes** |
 | Is all of the user data collected by the app encrypted in transit? | **Yes** (HTTPS only) |
-| Do you provide a way for users to request that their data be deleted? | **Yes**: in the app (**My profile → Settings → Your data → Delete my account**) **and** on a public web page. **OWNER CHECK:** the web page (store plan Task 2.2) must be live; paste its URL in "Delete account URL". |
+| Do you provide a way for users to request that their data be deleted? | **Yes**: in the app (**Settings (the gear at the top) → Your data → Delete my account**) **and** on a public web page. **OWNER CHECK:** the web page (store plan Task 2.2) must be live; paste its URL in "Delete account URL". |
 | Does the app follow the Families policy? | **No** (18+ only; Mature 17+ rating, `docs/plans/store/age-rating.md`). Revisit when Juniors is switched on. |
 | Independent security review | No |
 
@@ -36,7 +36,7 @@ For Play Console → App content → Data safety. Answers describe the **1.0 sto
 | **Device or other IDs** | Yes | No | Optional | App functionality | The push address, only if the person turns notifications on (`account.push-device`) |
 | **App info and performance → Crash logs** | Yes | No | Required | App functionality | Sentry crash reports, scrubbed of email, phone, tokens and cookies (`diagnostics.crash`). Sentry is in the build (store plan Task 4.1) once the DSN settings are added: `SENTRY_DSN_APP`, a repository variable, **OWNER CHECK:** set before the release build |
 | **App info and performance → Diagnostics** | Yes | No | Required | App functionality | The same Sentry reports: device model, system and app version. Crash reports are not linked to the person: the app sends no user details, and identifiers added by the crash library are removed before storage. No tracing or replay. Apple: Crash Data, Other Diagnostic Data and Performance Data (Sentry's own manifest declares it), not linked |
-| **Location** (approximate or precise) | **No** | | | | No location permission |
+| **Location** (approximate or precise) | **No** | | | | The app asks for approximate location after "Use my location" in the club search and uses it on the phone only. Data that never leaves the device is not "collected" in Play's sense (`apps/app/src/screens/club/where.ts`) |
 | **Health and fitness** | **No** | | | | Not in the store apps. Juniors keeps a child's medical note (encrypted) on club websites that turn it on; it is hidden in 1.0 |
 | **Contacts, calendar, web history, files and docs** | **No** | | | | |
 

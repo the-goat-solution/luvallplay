@@ -36,6 +36,8 @@ export const openMatchSchema = z.object({
   createdAt: z.string(),
   /** The poster's name, as the person asking may see it. */
   poster: z.string().nullable(),
+  /** The poster's account, for blocking them; null on the asker's own game. Absent from a server that predates it. */
+  posterId: z.number().int().nullable().optional(),
   /** The poster first, then in the order they joined. */
   people: z.array(openMatchPersonSchema),
   /** The person asking posted it. */

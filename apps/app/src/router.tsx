@@ -166,9 +166,11 @@ const settings = createRoute({
 });
 
 // ── The new navigation's own routes (build sheet N0) ──
-// The Clubs tab: with one club straight onto its page, with several the list, and find-a-club (screens/club).
+// The Clubs tab (your clubs, searched in place) and find-a-club (screens/club).
 const clubs = createRoute({ getParentRoute: () => shell, path: "/clubs", beforeLoad: onlyV2, component: lazyRouteComponent(() => import("./screens/club/Clubs.tsx")) });
 const clubsFind = createRoute({ getParentRoute: () => shell, path: "/clubs/find", beforeLoad: onlyV2, component: lazyRouteComponent(() => import("./screens/club/FindClubs.tsx")) });
+// A club's group page: its posts and polls (the new navigation only).
+const communityClub = createRoute({ getParentRoute: () => shell, path: "/community/clubs/$club", beforeLoad: onlyV2, component: lazyRouteComponent(() => import("./screens/social/ClubGroup.tsx")) });
 // The Compete tab: the Arena's challenges (/arena) or the Leaderboard (/leaderboard), the one last open.
 const compete = createRoute({
   getParentRoute: () => shell,
@@ -204,7 +206,7 @@ const routeTree = root.addChildren([
   signIn,
   handover,
   shell.addChildren([
-    home, me, profile, player, arena, leaderboard, vision, visionLabel, visionTrack, settings, welcome, membership, family, inbox, inboxNew, inboxThread, community, communityJoin, communityRules, communityPerson, communityPost, market, marketPage, shop, calendar, day, polls, pollNew, poll, matches, match,
+    home, me, profile, player, arena, leaderboard, vision, visionLabel, visionTrack, settings, welcome, membership, family, inbox, inboxNew, inboxThread, community, communityJoin, communityRules, communityClub, communityPerson, communityPost, market, marketPage, shop, calendar, day, polls, pollNew, poll, matches, match,
     clubs, clubsFind, compete,
     clubSpace.addChildren([clubIndex, clubPlay, clubDay, clubPolls, clubPollNew, clubPoll, clubMatches, clubMatch, clubShop, clubAbout, clubVision, clubVisionTrack, clubVisionLabel, clubFamily]),
   ]),

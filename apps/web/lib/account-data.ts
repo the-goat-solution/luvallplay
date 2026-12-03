@@ -23,8 +23,14 @@
 //                    no account is linked to; never a row linked to another
 //                    account), player_blocks both ways, api_tokens,
 //                    webhook_endpoints (their deliveries go with them, ON
-//                    DELETE CASCADE), and the person's Gallery photos, files
-//                    first (below)
+//                    DELETE CASCADE), their poll_votes, poll_lineup_entries and
+//                    club_join_requests, their places in other people's
+//                    open games (the slot is given back), and the person's
+//                    Gallery photos, files first (below)
+// What is emptied: the open games they posted lose the place and note they
+// wrote, and one still to come is cancelled (a game is never deleted:
+// migration 0046). Polls and lineups they made for a club stay, as the
+// club's records; the account row they point at no longer names anyone.
 // What is unlinked (player_id NULL, the rest kept):
 //   every club       wv_updates and wv_labels: Wolf Vision's training numbers
 //                    (model weights, sample counts, hand-marked hit times).
@@ -236,6 +242,46 @@ async function forgetClubRows(tx: TxClient, clubId: number, playerId: number, em
   add("api_tokens", await changed(tx, `DELETE FROM api_tokens WHERE tenant_id = $2 AND player_id = $1`, p));
   // Their deliveries go with them (ON DELETE CASCADE): the payloads named the person.
   add("webhook_endpoints", await changed(tx, `DELETE FROM webhook_endpoints WHERE tenant_id = $2 AND player_id = $1`, p));
+  add("club_join_requests", await changed(tx, `DELETE FROM club_join_requests WHERE tenant_id = $2 AND player_id = $1`, p));
+  add("poll_votes", await changed(tx, `DELETE FROM poll_votes WHERE tenant_id = $2 AND player_id = $1`, p));
+  // The lineups they had a place in count as changed (an admin editing one starts from the new list).
+  add(
+    "poll_lineup_entries",
+    await changed(
+      tx,
+      `WITH gone AS (DELETE FROM poll_lineup_entries WHERE tenant_id = $2 AND player_id = $1 RETURNING lineup_id),
+            touched AS (UPDATE poll_lineups SET version = version + 1, updated_at = now() WHERE tenant_id = $2 AND id IN (SELECT lineup_id FROM gone))
+       SELECT lineup_id FROM gone`,
+      p,
+    ),
+  );
+  // Their place in other people's open games, giving the slot back. Their own games keep their row (never deleted):
+  // the words they wrote go, and one still to come is cancelled.
+  add(
+    "open_match_players",
+    await changed(
+      tx,
+      `WITH gone AS (
+         DELETE FROM open_match_players j USING open_matches m
+          WHERE j.tenant_id = $2 AND j.player_id = $1 AND m.tenant_id = j.tenant_id AND m.id = j.match_id AND m.created_by <> $1
+          RETURNING j.match_id
+       ), freed AS (
+         UPDATE open_matches SET filled = filled - 1, updated_at = now() WHERE tenant_id = $2 AND id IN (SELECT match_id FROM gone)
+       )
+       SELECT match_id FROM gone`,
+      p,
+    ),
+  );
+  add(
+    "open_matches",
+    await changed(
+      tx,
+      `UPDATE open_matches SET place = NULL, note = NULL, updated_at = now(),
+              cancelled_at = CASE WHEN starts_at > now() THEN COALESCE(cancelled_at, now()) ELSE cancelled_at END
+        WHERE tenant_id = $2 AND created_by = $1 AND (place IS NOT NULL OR note IS NOT NULL OR (cancelled_at IS NULL AND starts_at > now()))`,
+      p,
+    ),
+  );
   add("wv_updates", await changed(tx, `UPDATE wv_updates SET player_id = NULL WHERE tenant_id = $2 AND player_id = $1`, p));
   add("wv_labels", await changed(tx, `UPDATE wv_labels SET player_id = NULL, video_name = '' WHERE tenant_id = $2 AND player_id = $1`, p));
 

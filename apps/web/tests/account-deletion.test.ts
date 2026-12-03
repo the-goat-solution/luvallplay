@@ -172,6 +172,9 @@ describe("deleting an account removes what it should, in every club", { skip: !B
     return id;
   }
 
+  /** One club's open games in zedEverywhere: Zed's upcoming and played ones, and Olive's that Zed joined. */
+  type Games = { posted: number; played: number; joined: number };
+
   /**
    * Zed, a member of both clubs, with a row in every table U15 is about, in
    * both clubs where the table is a club's; Olive, another member of both
@@ -203,6 +206,31 @@ describe("deleting an account removes what it should, in every club", { skip: !B
         await admin.query(`INSERT INTO webhook_deliveries (tenant_id, endpoint_id, event, payload) VALUES ($1, $2, 'booking.created', $3)`, [club, hook.id, JSON.stringify({ email: p.email })]);
       }
     }
+    // Polls, lineups, join requests and open games, in both clubs: Zed's and Olive's rows in each.
+    const games: Games[] = [];
+    for (const club of [1, club2]) {
+      const poll = await one(`INSERT INTO polls (tenant_id, title, created_by) VALUES ($1, 'Which time?', $2) RETURNING id`, [club, olive.id]);
+      const option = await one(`INSERT INTO poll_options (tenant_id, poll_id, position, starts_at) VALUES ($1, $2, 1, now() + interval '2 days') RETURNING id`, [club, poll.id]);
+      await admin.query(`INSERT INTO poll_votes (tenant_id, poll_id, option_id, player_id, answer) VALUES ($1, $2, $3, $4, 'yes'), ($1, $2, $3, $5, 'maybe')`, [club, poll.id, option.id, zed.id, olive.id]);
+      const lineup = await one(`INSERT INTO poll_lineups (tenant_id, poll_id, option_id, courts, per_court, created_by) VALUES ($1, $2, $3, 1, 4, $4) RETURNING id`, [club, poll.id, option.id, olive.id]);
+      await admin.query(
+        `INSERT INTO poll_lineup_entries (tenant_id, lineup_id, player_id, status, court, source, joined_at) VALUES ($1, $2, $3, 'playing', 1, 'yes', now()), ($1, $2, $4, 'playing', 1, 'yes', now())`,
+        [club, lineup.id, zed.id, olive.id],
+      );
+      await admin.query(
+        `INSERT INTO club_join_requests (tenant_id, player_id, status, message, decided_by, decided_at) VALUES ($1, $2, 'declined', 'Zed asks', $3, now()), ($1, $2, 'pending', 'Zed again', NULL, NULL), ($1, $3, 'pending', 'Olive asks', NULL, NULL)`,
+        [club, zed.id, olive.id],
+      );
+      const game = async (by: number, when: string, joiner: number | null) => {
+        const g = await one(
+          `INSERT INTO open_matches (tenant_id, created_by, starts_at, slots, filled, place, note) VALUES ($1, $2, now() + $3::interval, 4, $4, 'Hall 1', 'Bring shuttles') RETURNING id`,
+          [club, by, when, joiner ? 2 : 1],
+        );
+        for (const p of joiner ? [by, joiner] : [by]) await admin.query(`INSERT INTO open_match_players (tenant_id, match_id, player_id) VALUES ($1, $2, $3)`, [club, g.id, p]);
+        return Number(g.id);
+      };
+      games.push({ posted: await game(zed.id, "3 days", olive.id), played: await game(zed.id, "-3 days", null), joined: await game(olive.id, "4 days", zed.id) });
+    }
     // Filed under Zed's address in other letters, linked to no account: Zed's.
     await admin.query(`INSERT INTO casual_play_profiles (tenant_id, email, tier, user_id) VALUES ($1, $2, 2, NULL)`, [club2, ` ${zed.email.toUpperCase()}`]);
     // Filed under Zed's address but linked to Olive's account (an address she had, or an admin's link): hers, never touched.
@@ -230,7 +258,7 @@ describe("deleting an account removes what it should, in every club", { skip: !B
     await admin.query(`INSERT INTO bookings (tenant_id, session_date, first_name, last_name, email, status) VALUES ($1, current_date - 3, 'Zoltan', 'Twoclubs', $2, 'confirmed')`, [club2, zed.email]);
     await admin.query(`INSERT INTO shop_orders (tenant_id, player_id, email, name, status, payment_method, total_cents) VALUES (1, $1, $2, 'Zoltan Twoclubs', 'paid', 'card', 2500)`, [zed.id, zed.email]);
     await admin.query(`INSERT INTO sms_sends (purpose, phone_hash, ip_hash) VALUES ('signin', md5('+64215550999'), md5('127.0.0.9'))`);
-    return { zed, olive, avatarPath, zedPhotos, olivePhotos, kept, keptReport, borrowed };
+    return { zed, olive, avatarPath, zedPhotos, olivePhotos, kept, keptReport, borrowed, games };
   }
   type World = Awaited<ReturnType<typeof zedEverywhere>>;
 
@@ -247,6 +275,7 @@ describe("deleting an account removes what it should, in every club", { skip: !B
     for (const t of ["casual_play_profiles", "player_absences"]) await q(t, `SELECT * FROM ${t} WHERE lower(trim(email)) = $1 OR user_id = $2`, [w.olive.email, o]);
     await q("player_blocks", `SELECT * FROM player_blocks WHERE blocker_id <> $1 AND blocked_id <> $1`, [w.zed.id]);
     await q("webhook_deliveries", `SELECT d.* FROM webhook_deliveries d JOIN webhook_endpoints e ON e.id = d.endpoint_id WHERE e.player_id = $1`, [o]);
+    for (const t of ["poll_votes", "poll_lineup_entries", "club_join_requests", "open_match_players"]) await q(t, `SELECT * FROM ${t} WHERE player_id = $1`, [o]);
     await q("players", `SELECT * FROM players WHERE id <> $1`, [w.zed.id]);
     out.files = [...store.objects.keys()].filter((p) => !p.includes(`/${w.zed.id}/`)).sort();
     return out;
@@ -281,10 +310,26 @@ describe("deleting an account removes what it should, in every club", { skip: !B
       webhook_endpoints: await count(`SELECT 1 FROM webhook_endpoints WHERE player_id = $1`, [z]),
       webhook_deliveries: await count(`SELECT 1 FROM webhook_deliveries WHERE payload::text LIKE '%' || $1 || '%'`, [e]),
       player_photos: await count(`SELECT 1 FROM player_photos WHERE player_id = $1`, [z]),
+      poll_votes: await count(`SELECT 1 FROM poll_votes WHERE player_id = $1`, [z]),
+      poll_lineup_entries: await count(`SELECT 1 FROM poll_lineup_entries WHERE player_id = $1`, [z]),
+      club_join_requests: await count(`SELECT 1 FROM club_join_requests WHERE player_id = $1`, [z]),
+      // Games they joined (their own games' rows go with the game record).
+      open_games_joined: await count(`SELECT 1 FROM open_match_players p JOIN open_matches m ON m.id = p.match_id WHERE p.player_id = $1 AND m.created_by <> $1`, [z]),
+      // Their own games: no words of theirs left, and none still on.
+      open_game_words: await count(`SELECT 1 FROM open_matches WHERE created_by = $1 AND (place IS NOT NULL OR note IS NOT NULL)`, [z]),
+      open_games_still_on: await count(`SELECT 1 FROM open_matches WHERE created_by = $1 AND starts_at > now() AND cancelled_at IS NULL`, [z]),
     };
   }
   // After a deletion: the future absences stay (one in each club, linked to the deleted account until the day passes), the evidence photo stays.
-  const DONE = { auth_codes: 0, push_prefs: 0, notify_channels: 0, player_events: 0, casual_play_profiles: 0, past_absences: 0, future_absences: 2, wv_updates: 0, wv_labels: 0, player_blocks: 0, api_tokens: 0, webhook_endpoints: 0, webhook_deliveries: 0, player_photos: 1 };
+  const DONE = { auth_codes: 0, push_prefs: 0, notify_channels: 0, player_events: 0, casual_play_profiles: 0, past_absences: 0, future_absences: 2, wv_updates: 0, wv_labels: 0, player_blocks: 0, api_tokens: 0, webhook_endpoints: 0, webhook_deliveries: 0, player_photos: 1, poll_votes: 0, poll_lineup_entries: 0, club_join_requests: 0, open_games_joined: 0, open_game_words: 0, open_games_still_on: 0 };
+  /** The other side of the open games: Olive's game gets its slot back, a played game isn't marked cancelled. */
+  async function checkGames(w: World) {
+    for (const g of w.games) {
+      assert.deepEqual(await one(`SELECT filled, place, cancelled_at IS NULL AS on FROM open_matches WHERE id = $1`, [g.joined]), { filled: 1, place: "Hall 1", on: true });
+      assert.deepEqual(await one(`SELECT cancelled_at IS NULL AS on FROM open_matches WHERE id = $1`, [g.posted]), { on: false });
+      assert.deepEqual(await one(`SELECT cancelled_at IS NULL AS on FROM open_matches WHERE id = $1`, [g.played]), { on: true });
+    }
+  }
   /** Runs `fn` with console.error and console.warn caught; answers the lines. */
   async function quietly(fn: () => Promise<unknown>): Promise<string[]> {
     const lines: string[] = [];
@@ -406,6 +451,7 @@ describe("deleting an account removes what it should, in every club", { skip: !B
         ]);
 
         assert.deepEqual(await zedRows(w), DONE);
+        await checkGames(w);
         // The future absences: still under the address the kept membership is matched by, linked to the deleted account.
         assert.equal(await count(`SELECT 1 FROM player_absences WHERE user_id = $1 AND email = $2 AND session_date = current_date + 7`, [w.zed.id, w.zed.email]), 2);
         // The training numbers stay, unlinked from the person; the labelling set loses its video's name.
@@ -427,6 +473,26 @@ describe("deleting an account removes what it should, in every club", { skip: !B
         assert.equal(await count(`SELECT 1 FROM casual_play_profiles WHERE user_id = $1 AND tenant_id = 1`, [w.olive.id]), 2);
         assert.equal(await count(`SELECT 1 FROM player_absences WHERE user_id = $1 AND session_date = current_date - 14`, [w.olive.id]), 1);
         assert.equal(await auth.sessionForToken(w.zed.token), null);
+      });
+
+      test("\"Download my data\" holds their poll answers, lineup places, join requests and open games, and nothing anyone else wrote", async () => {
+        const w = await zedEverywhere();
+        const { collectPlayerData } = await import("../lib/player-export.ts");
+        const { getPlayerById } = await import("../lib/player-db.ts");
+        const data = (await collectPlayerData((await getPlayerById(w.zed.id))!)) as {
+          pollAnswers: { answer: string }[];
+          lineupPlaces: { status: string }[];
+          clubRequests: { message: string }[];
+          openGames: { posted: { note: string }[]; joined: Record<string, unknown>[] };
+        };
+        // Under enforce the connection reaches this club's rows only, as for the rest of the download.
+        const clubs = mode === "enforce" ? 1 : 2;
+        assert.deepEqual(data.pollAnswers.map((r) => r.answer), Array(clubs).fill("yes"));
+        assert.deepEqual(data.lineupPlaces.map((r) => r.status), Array(clubs).fill("playing"));
+        assert.equal(data.clubRequests.length, clubs * 2);
+        assert.equal(data.openGames.posted.length, clubs * 2);
+        assert.equal(data.openGames.joined.length, clubs);
+        assert.doesNotMatch(JSON.stringify([data.pollAnswers, data.lineupPlaces, data.clubRequests, data.openGames.joined]), /Olive|Bring shuttles/);
       });
 
       test("the website's delete path does the same", async () => {

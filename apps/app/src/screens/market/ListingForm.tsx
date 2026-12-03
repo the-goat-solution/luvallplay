@@ -11,7 +11,7 @@
 // again with the same file. An edit sends only what changed (market.update);
 // the server makes new terms when it should, as the form says.
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useRouter } from "@tanstack/react-router";
 import { parsePrice } from "@luvallplay/core/marketplace";
 import type { MarketKey } from "@luvallplay/i18n/market";
 import { storage } from "../../app.ts";
@@ -22,6 +22,7 @@ import { PageSkeleton } from "../../components/Skeleton.tsx";
 import { MarketGate } from "./Gate.tsx";
 import { draftFromListing, draftIsEmpty, draftKey, editPatch, EMPTY_DRAFT, errorKey, movePhoto, readDraft, safePhoto, sportName, textLength, usablePhotoIds, type Draft, type FormPhoto, type Listing, type MarketMe } from "./logic.ts";
 import { useMarketT } from "./words.ts";
+import { backIfCameFrom } from "../../lib/back.ts";
 
 /** How long one photo may take to prepare, upload and be checked before it is stopped (and can be tried again). */
 export const UPLOAD_LIMIT_MS = 90_000;
@@ -47,6 +48,7 @@ export function ListingForm({ me, editing }: { me: MarketMe; editing?: Listing }
   const id = useId();
   const playerId = useSession().data?.player.id ?? null;
   const navigate = useNavigate();
+  const router = useRouter();
   const { create, update } = useMarketActions();
   const uploadPhoto = useListingPhotoUpload();
   // A new listing's draft, kept by account; an edit starts from the listing and keeps nothing on the phone.
@@ -146,7 +148,8 @@ export function ListingForm({ me, editing }: { me: MarketMe; editing?: Listing }
       const code = codeOf(err) ?? "";
       setProblem({ code, text: t(errorKey(code)) });
     };
-    const opened = (listingId: number) => void navigate({ to: "/market/$id", params: { id: String(listingId) }, replace: true });
+    // Editing was opened from the listing: Save goes back to it, as Cancel does.
+    const opened = (listingId: number) => void (backIfCameFrom(router, `/market/${listingId}`) || navigate({ to: "/market/$id", params: { id: String(listingId) }, replace: true }));
     if (editing) {
       const patch = editPatch(editing, fields);
       if (Object.keys(patch).length === 0) return opened(editing.id);
@@ -316,7 +319,7 @@ export function ListingForm({ me, editing }: { me: MarketMe; editing?: Listing }
           {editing ? (
             <>
               <button type="submit" className="button button-primary" disabled={busy}>{busy ? t("form_saving") : t("act_save")}</button>
-              <button type="button" className="button button-quiet" disabled={busy} onClick={() => void navigate({ to: "/market/$id", params: { id: String(editing.id) } })}>{t("cancel")}</button>
+              <button type="button" className="button button-quiet" disabled={busy} onClick={() => void (backIfCameFrom(router, `/market/${editing.id}`) || navigate({ to: "/market/$id", params: { id: String(editing.id) }, replace: true }))}>{t("cancel")}</button>
             </>
           ) : (
             <>

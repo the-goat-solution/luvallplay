@@ -30,6 +30,10 @@ const MODELS = "https://storage.googleapis.com";
 // API, and the store's own host (its name carries the store's id).
 const PHOTO_STORE = "https://vercel.com/api/blob/ https://*.public.blob.vercel-storage.com";
 
+// The map on the club search (MapLibre): its style, tiles and letters, fetched only when the map is opened.
+// VITE_MAP_OFF=1 builds without it (lib/map-flag.ts; a region that may not use the provider).
+const MAP_TILES = "https://tiles.openfreemap.org";
+
 function apiHosts(env: Record<string, string>): string[] {
   const listed = (env.VITE_API_HOSTS ?? "").split(/[\s,]+/).filter(Boolean);
   const all = [env.VITE_API_BASE, ...listed, ...DEFAULT_API_HOSTS].filter((h): h is string => !!h && /^https?:\/\/[^\s/'";]+$/.test(h));
@@ -47,6 +51,7 @@ function csp(env: Record<string, string>): Plugin {
       const sentry = ingestOrigin(env.VITE_SENTRY_DSN);
       const crash = sentry ? ` ${sentry}` : "";
       const turnstile = env.VITE_TURNSTILE_SITE_KEY ? ` ${TURNSTILE}` : "";
+      const map = env.VITE_MAP_OFF === "1" ? "" : ` ${MAP_TILES}`;
       const policy = [
         "default-src 'self'",
         // Stripe's card form (Payment Element), loaded only on a payment step;
@@ -60,8 +65,8 @@ function csp(env: Record<string, string>): Plugin {
         `font-src 'self' https: ${hosts}`,
         // Videos chosen on the device (the tracker and the labelling tool play them from a blob: address).
         "media-src 'self' blob:",
-        // The tracker's detection models (Google's MediaPipe model storage).
-        `connect-src 'self' ${hosts} ${STRIPE.connect} ${MODELS} ${PHOTO_STORE}${crash}`,
+        // The tracker's detection models (Google's MediaPipe model storage); the club search's map.
+        `connect-src 'self' ${hosts} ${STRIPE.connect} ${MODELS} ${PHOTO_STORE}${map}${crash}`,
         "worker-src 'self' blob:",
         `frame-src ${STRIPE.frame}${turnstile}`,
         "base-uri 'self'",
@@ -82,7 +87,8 @@ function serviceWorker(): Plugin {
     name: "luvallplay-sw",
     apply: "build",
     generateBundle(_options, bundle) {
-      const files = Object.keys(bundle).filter((f) => /\.(js|css)$/.test(f)).map((f) => `/${f}`);
+      // Not the map (ClubMap, with MapLibre): large, and nothing to show without its pictures from the network.
+      const files = Object.keys(bundle).filter((f) => /\.(js|css)$/.test(f) && !/\/ClubMap-/.test(f)).map((f) => `/${f}`);
       const assets = ["/", "/icon.svg", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/icon-maskable-192.png", "/icon-maskable-512.png", "/icon-monochrome-512.png", "/apple-touch-icon.png", "/favicon.ico", ...files.sort()];
       const version = createHash("sha256").update(assets.join("\n")).digest("hex").slice(0, 12);
       const source = readFileSync(new URL("./sw/sw.js", import.meta.url), "utf8");

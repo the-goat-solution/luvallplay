@@ -19,6 +19,7 @@ import { existsSync } from "node:fs";
 import { createHash } from "node:crypto";
 import pg from "pg";
 import { ENDPOINTS, type Endpoint } from "@luvallplay/api/contract";
+import { DEFAULT_WORD_LISTS } from "@luvallplay/core/social";
 import { migrate } from "../scripts/db/migrate.mjs";
 
 const BASE_URL = process.env.DATA_GUARD_TEST_URL;
@@ -324,6 +325,32 @@ describe("open matches over HTTP", { skip: !BASE_URL && !REQUIRE_DB ? "set DATA_
     assert.equal(said(await call("openMatches.leave", MIA, { id: made })), '409 {"error":"cancelled"}');
     assert.ok(!(await call("openMatches.list", MIA)).json.matches.some((m: { id: number }) => m.id === made));
     assert.equal((await call("openMatches.get", MIA, { id: made })).json.match.state, "cancelled");
+  });
+
+  test("what the poster writes passes the word filter, and their game's page can block them, without ever naming a hidden member", async () => {
+    await resetLimits();
+    // A member off the leaderboard with nothing in the Arena: nobody sees them, until they post a game.
+    const HIDDEN = 98;
+    await admin.query(`INSERT INTO players (id, email, first_name, last_name, lang, leaderboard_visible) VALUES ($1, 'hana@example.com', 'Hana', 'Hidden', 'en', FALSE)`, [HIDDEN]);
+    await admin.query(`INSERT INTO club_members (tenant_id, user_id, role, status) VALUES (1, $1, 'member', 'active')`, [HIDDEN]);
+    tokens.set(HIDDEN, `open-matches-${process.pid}-${HIDDEN}`);
+    await admin.query(`INSERT INTO player_sessions (player_id, token_hash, expires_at) VALUES ($1, $2, now() + interval '1 day')`, [HIDDEN, sha(tokens.get(HIDDEN)!)]);
+    const block = (who: number, id: number) => call("safety.block", who, { id });
+    assert.equal(said(await block(MIA, HIDDEN)), '404 {"error":"not_found"}', "nothing to block them from yet");
+
+    assert.equal(said(await post(HIDDEN, { startsAt: day(20), note: `a ${DEFAULT_WORD_LISTS.reject[0]} game` })), '400 {"error":"not_allowed"}');
+    const made = await post(HIDDEN, { startsAt: day(20), note: "Bring a spare racket" });
+    assert.equal(made.status, 201, JSON.stringify(made.json));
+    assert.equal(made.json.match.posterId, null, "none on your own game");
+    const id = made.json.match.id as number;
+    const asMia = (await call("openMatches.get", MIA, { id })).json.match;
+    assert.deepEqual({ posterId: asMia.posterId, poster: asMia.poster }, { posterId: HIDDEN, poster: null });
+
+    assert.equal(said(await block(MIA, HIDDEN)), '200 {"ok":true}');
+    assert.equal(said(await call("openMatches.get", MIA, { id })), '404 {"error":"not_found"}', "the game is gone for the one who blocked");
+    const mine = (await call("safety.blocks", MIA)).json.blocked.find((b: { playerId: number }) => b.playerId === HIDDEN);
+    assert.equal(mine.name, null, "the list of blocks doesn't name someone off the leaderboard");
+    assert.equal((await call("openMatches.get", PETE, { id })).status, 200, "everyone else still sees it");
   });
 
   test("every counter ends equal to the people in its game", assertCounters);

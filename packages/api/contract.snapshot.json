@@ -3283,6 +3283,11 @@
               "artSet": {
                 "t": "string"
               },
+              "coverAlt": {
+                "t": "string",
+                "nullable": true,
+                "optional": true
+              },
               "coverUrl": {
                 "t": "string",
                 "nullable": true,
@@ -3520,6 +3525,11 @@
                   "fields": {
                     "artSet": {
                       "t": "string"
+                    },
+                    "coverAlt": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
                     },
                     "coverUrl": {
                       "t": "string",
@@ -4111,6 +4121,11 @@
                   "fields": {
                     "artSet": {
                       "t": "string"
+                    },
+                    "coverAlt": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
                     },
                     "coverUrl": {
                       "t": "string",

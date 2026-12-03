@@ -22,6 +22,8 @@ export const LABELS: Record<string, string> = {
   // Per-action rows with an outcome (lib/admin-audit.ts).
   "module.switch": "Switched a module",
   "module.lock": "Locked or unlocked a module",
+  "club.cover_set": "Set the club's cover picture",
+  "club.cover_removed": "Removed the club's cover picture",
   "membership.cancel": "Cancelled a membership",
   "membership.free_month": "Gave a free month",
   "membership.play_day_closure": "Closed a play day and gave members an extra day",

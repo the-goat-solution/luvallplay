@@ -45,13 +45,15 @@ export function redirectV2(pathname: string, search: Search, hash: string, pick:
   if (day) return into(null, `day/${day[1]}`, true, explicit);
   const polls = /^\/polls(\/[^/]+)?$/.exec(p);
   if (polls) return into("polls", `polls${polls[1] ?? ""}`);
+  const matches = /^\/open-matches(\/[^/]+)?$/.exec(p);
+  if (matches) return into("polls", `open-matches${matches[1] ?? ""}`);
   const vision = /^\/vision(\/(track|label))?$/.exec(p);
   if (vision) return into("vision", `vision${vision[1] ?? ""}`);
   return null;
 }
 
 /** The addresses of today's navigation that redirectV2 moves (each is a route in router.tsx: tests check both agree). */
-export const MOVED_PATHS = ["/profile", "/settings", "/player", "/membership", "/family", "/shop", "/calendar", "/day/$date", "/polls", "/polls/new", "/polls/$id", "/vision", "/vision/track", "/vision/label"] as const;
+export const MOVED_PATHS = ["/profile", "/settings", "/player", "/membership", "/family", "/shop", "/calendar", "/day/$date", "/polls", "/polls/new", "/polls/$id", "/open-matches", "/open-matches/$id", "/vision", "/vision/track", "/vision/label"] as const;
 
 /**
  * The other way: a new address opened while the new navigation is off (a link shared from a device that has it): the
@@ -62,14 +64,18 @@ export function oldRouteFor(pathname: string, search: Search = {}): { href: stri
   if (p === "/me") return { href: "/home", club: null };
   if (p === "/clubs" || p === "/clubs/find") return { href: "/home", club: null };
   if (p === "/compete") return { href: "/arena", club: null };
+  // A club's page in Community: today's navigation shows its posts in Community itself.
+  if (/^\/community\/clubs\/[^/]+$/.test(p)) return { href: "/community", club: null };
   const club = clubOfPath(p);
   const rest = clubRest(p);
   if (!club || rest === null || rest === "") return null;
   const q = query(search);
-  const map: Record<string, string> = { play: "/calendar", shop: `/shop?club=${club}`, about: "/membership", vision: `/vision${q}`, family: "/family", polls: "/polls", "polls/new": "/polls/new", "vision/track": `/vision/track${q}`, "vision/label": "/vision/label" };
+  const map: Record<string, string> = { play: "/calendar", shop: `/shop?club=${club}`, about: "/membership", vision: `/vision${q}`, family: "/family", polls: "/polls", "polls/new": "/polls/new", "open-matches": "/open-matches", "vision/track": `/vision/track${q}`, "vision/label": "/vision/label" };
   if (map[rest]) return { href: map[rest], club };
   const day = /^day\/([^/]+)$/.exec(rest);
   if (day) return { href: `/day/${day[1]}?club=${club}`, club };
+  const match = /^open-matches\/([^/]+)$/.exec(rest);
+  if (match) return { href: `/open-matches/${match[1]}`, club };
   const poll = /^polls\/([^/]+)$/.exec(rest);
   if (poll) return { href: `/polls/${poll[1]}`, club };
   return { href: "/home", club };

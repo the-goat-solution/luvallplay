@@ -221,6 +221,17 @@ export const REGIONAL_SERVICES: readonly RegionalService[] = [
     hosts: ["storage.googleapis.com"],
     regions: { syd: sydney, han: undecided("Host the model file in the region; the video itself never leaves the device.") },
   },
+  {
+    id: "openfreemap",
+    name: "OpenFreeMap (map pictures)",
+    purpose: "The map on the club search, drawn with MapLibre on the player's device",
+    processedIn: "Outside Vietnam",
+    // The map is fitted to the clubs found, never to the player: their position isn't sent.
+    personalData: ["IP address", "the part of the map looked at"],
+    packages: ["maplibre-gl"],
+    hosts: ["tiles.openfreemap.org"],
+    regions: { syd: sydney, han: { status: "switched-off", by: { env: "VITE_MAP_OFF", is: ["1"] }, instead: "The club search as a list, with no map view" } },
+  },
 ];
 
 /**

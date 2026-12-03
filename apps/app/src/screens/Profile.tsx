@@ -10,6 +10,7 @@
 //   navigation only the picture stays here; Settings is the gear's own page.
 // With several clubs it is Luvallplay's, like Home, each card tagged with
 // its club; with one, the club's.
+import { ClubSurface } from "../components/club-look.ts";
 import { useEffect, useId, type ReactNode } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { apiForClub } from "../app.ts";
@@ -111,7 +112,7 @@ function Memberships({ clubs, multi, results }: { clubs: Club[]; multi: boolean;
       <div className="panes">
         {cards.map(({ club, node }) => (
           <ClubScopeProvider key={club.slug} club={club}>
-            {node}
+            <ClubSurface config={configs[clubs.indexOf(club)] ?? club}>{node}</ClubSurface>
           </ClubScopeProvider>
         ))}
         {session.data &&

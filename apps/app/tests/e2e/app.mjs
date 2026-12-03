@@ -3972,7 +3972,7 @@ describe("APP · accessibility and the page's rules", () => {
     await failed.context.close();
   });
 
-  test("APP14 · the built page carries a strict Content-Security-Policy that names only the API host, Stripe's, the tracker's models and the photo store", async () => {
+  test("APP14 · the built page carries a strict Content-Security-Policy that names only the API host, Stripe's, the tracker's models, the photo store and the club map's tiles", async () => {
     const html = await (await fetch(`${APP}/signin`)).text();
     const csp = html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)?.[1] ?? "";
     assert.match(csp, /default-src 'self'/);
@@ -3983,7 +3983,7 @@ describe("APP · accessibility and the page's rules", () => {
     assert.match(csp, /style-src 'self'(;|$)/);
     // Videos chosen on the device only (the tracker and the labelling tool).
     assert.match(csp, /media-src 'self' blob:(;|$)/);
-    assert.match(csp, new RegExp(`connect-src 'self' ${env.base.replace(/[.:/]/g, "\\$&")} https://api\\.luvallplay\\.com https://api\\.stripe\\.com https://storage\\.googleapis\\.com https://vercel\\.com/api/blob/ https://\\*\\.public\\.blob\\.vercel-storage\\.com(;|$)`));
+    assert.match(csp, new RegExp(`connect-src 'self' ${env.base.replace(/[.:/]/g, "\\$&")} https://api\\.luvallplay\\.com https://api\\.stripe\\.com https://storage\\.googleapis\\.com https://vercel\\.com/api/blob/ https://\\*\\.public\\.blob\\.vercel-storage\\.com https://tiles\\.openfreemap\\.org(;|$)`));
     assert.match(csp, /worker-src 'self' blob:(;|$)/);
     // Fonts: the app's own, and a club's from its website (the API host).
     assert.match(csp, new RegExp(`font-src 'self' https: ${env.base.replace(/[.:/]/g, "\\$&")} https://api\\.luvallplay\\.com(;|$)`));

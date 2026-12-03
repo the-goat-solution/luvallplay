@@ -235,6 +235,20 @@ export type Api = {
     /** DELETE /moderation/blocks/{id} (signed in) */
     unblock: (params: ParamsOf<"moderation.unblock">, options?: Options) => Promise<ResponseOf<"moderation.unblock">>;
   };
+  openMatches: {
+    /** POST /clubs/{club}/open-matches/{id}/cancel (signed in) */
+    cancel: (params: ParamsOf<"openMatches.cancel">, body: BodyOf<"openMatches.cancel">, options?: Options) => Promise<ResponseOf<"openMatches.cancel">>;
+    /** POST /clubs/{club}/open-matches (signed in) */
+    create: (params: ParamsOf<"openMatches.create">, body: BodyOf<"openMatches.create">, options?: Options) => Promise<ResponseOf<"openMatches.create">>;
+    /** GET /clubs/{club}/open-matches/{id} (signed in) */
+    get: (params: ParamsOf<"openMatches.get">, options?: Options) => Promise<ResponseOf<"openMatches.get">>;
+    /** POST /clubs/{club}/open-matches/{id}/join (signed in) */
+    join: (params: ParamsOf<"openMatches.join">, body: BodyOf<"openMatches.join">, options?: Options) => Promise<ResponseOf<"openMatches.join">>;
+    /** POST /clubs/{club}/open-matches/{id}/leave (signed in) */
+    leave: (params: ParamsOf<"openMatches.leave">, body: BodyOf<"openMatches.leave">, options?: Options) => Promise<ResponseOf<"openMatches.leave">>;
+    /** GET /clubs/{club}/open-matches (signed in) */
+    list: (params: ParamsOf<"openMatches.list">, options?: Options) => Promise<ResponseOf<"openMatches.list">>;
+  };
   photos: {
     /** POST /clubs/{club}/me/photos (signed in) */
     add: (params: ParamsOf<"photos.add">, body: BodyOf<"photos.add">, options?: Options) => Promise<ResponseOf<"photos.add">>;

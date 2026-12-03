@@ -3,13 +3,16 @@
 // signed in who isn't (build sheet item 1.2) sees what the club offers: join (a public club, or any club through its
 // invite link), ask to join (a request club), their open request, or that the club is invite only (screens/club/JoinPanel.tsx).
 import { lazy, Suspense, useEffect } from "react";
-import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
+import { useCanGoBack, useNavigate, useParams, useRouter, useSearch } from "@tanstack/react-router";
 import { store } from "../app.ts";
 import { Notice, Splash } from "../Frame.tsx";
-import { useClubConfig, usePrefs, type ClubConfig } from "../hooks.tsx";
+import { useClubConfig, usePrefs, useT, type ClubConfig } from "../hooks.tsx";
+import { Icon } from "../components/Icon.tsx";
+import { navV2Enabled } from "../lib/nav-flag.ts";
 import { SignInForm, SignedOutPage } from "./SignIn.tsx";
 import { useJoinState, useJoinT } from "./club/join-data.ts";
 import { inviteCodeFrom, inviteStep } from "./club/join-logic.ts";
+import "../styles/club.css";
 
 const JoinPanel = lazy(() => import("./club/JoinPanel.tsx"));
 
@@ -38,6 +41,10 @@ export function InviteScreen() {
 function SignedInInvite({ slug, invite, club }: { slug: string | null; invite: string | undefined; club: ClubConfig | null }) {
   const navigate = useNavigate();
   const state = useJoinState(slug, invite);
+  // Reached from a search or a post (the new navigation), this page has no bars: its own way back to where they were.
+  const router = useRouter();
+  const back = useCanGoBack() && navV2Enabled();
+  const words = useT(club);
   const step = inviteStep({ signedIn: true, slug, action: state.data?.action ?? null, failed: state.isError && !state.data });
   const enter = () => {
     if (slug) store.set({ club: slug });
@@ -50,10 +57,21 @@ function SignedInInvite({ slug, invite, club }: { slug: string | null; invite: s
 
   if (step === "enter" || step === "loading" || !state.data || !slug) return <Splash />;
   return (
-    <SignedOutPage club={club}>
-      <Suspense fallback={<div className="card skeleton" aria-busy="true" style={{ minHeight: "7rem" }} />}>
-        <JoinPanel slug={slug} clubName={club?.club.name ?? slug} invite={invite} state={state.data} onJoined={enter} />
-      </Suspense>
-    </SignedOutPage>
+    <>
+      {back && (
+        <button type="button" className="button button-small signed-out-back" onClick={() => router.history.back()}>
+          <Icon name="chevronLeft" size={18} />
+          {words("nav_back")}
+        </button>
+      )}
+      <SignedOutPage club={club}>
+        {/* In a card, so its words aren't over the banner. */}
+        <div className="card">
+          <Suspense fallback={<div className="skeleton" aria-busy="true" style={{ minHeight: "7rem" }} />}>
+            <JoinPanel slug={slug} clubName={club?.club.name ?? slug} invite={invite} state={state.data} onJoined={enter} />
+          </Suspense>
+        </div>
+      </SignedOutPage>
+    </>
   );
 }

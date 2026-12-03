@@ -3485,9 +3485,19 @@
                   "t": "string",
                   "nullable": true
                 },
+                "latitude": {
+                  "t": "number",
+                  "nullable": true,
+                  "optional": true
+                },
                 "logoUrl": {
                   "t": "string",
                   "nullable": true
+                },
+                "longitude": {
+                  "t": "number",
+                  "nullable": true,
+                  "optional": true
                 },
                 "memberCount": {
                   "t": "number",
@@ -3504,6 +3514,179 @@
                   "of": {
                     "t": "string"
                   }
+                },
+                "theme": {
+                  "t": "object",
+                  "fields": {
+                    "artSet": {
+                      "t": "string"
+                    },
+                    "coverUrl": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
+                    },
+                    "dark": {
+                      "t": "object",
+                      "fields": {
+                        "accent": {
+                          "t": "string"
+                        },
+                        "control-border": {
+                          "t": "string"
+                        },
+                        "danger": {
+                          "t": "string"
+                        },
+                        "focus": {
+                          "t": "string"
+                        },
+                        "font-display": {
+                          "t": "string"
+                        },
+                        "font-text": {
+                          "t": "string"
+                        },
+                        "ink": {
+                          "t": "string"
+                        },
+                        "ink-muted": {
+                          "t": "string"
+                        },
+                        "line": {
+                          "t": "string"
+                        },
+                        "on-accent": {
+                          "t": "string"
+                        },
+                        "on-primary": {
+                          "t": "string"
+                        },
+                        "on-primary-strong": {
+                          "t": "string",
+                          "optional": true
+                        },
+                        "primary": {
+                          "t": "string"
+                        },
+                        "primary-strong": {
+                          "t": "string",
+                          "optional": true
+                        },
+                        "success": {
+                          "t": "string",
+                          "optional": true
+                        },
+                        "surface": {
+                          "t": "string"
+                        },
+                        "surface-raised": {
+                          "t": "string"
+                        },
+                        "surface-sunken": {
+                          "t": "string",
+                          "optional": true
+                        }
+                      }
+                    },
+                    "fonts": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "family": {
+                            "t": "string"
+                          },
+                          "src": {
+                            "t": "string"
+                          },
+                          "style": {
+                            "t": "enum",
+                            "values": [
+                              "normal",
+                              "italic"
+                            ]
+                          },
+                          "weight": {
+                            "t": "number"
+                          }
+                        }
+                      },
+                      "optional": true
+                    },
+                    "light": {
+                      "t": "object",
+                      "fields": {
+                        "accent": {
+                          "t": "string"
+                        },
+                        "control-border": {
+                          "t": "string"
+                        },
+                        "danger": {
+                          "t": "string"
+                        },
+                        "focus": {
+                          "t": "string"
+                        },
+                        "font-display": {
+                          "t": "string"
+                        },
+                        "font-text": {
+                          "t": "string"
+                        },
+                        "ink": {
+                          "t": "string"
+                        },
+                        "ink-muted": {
+                          "t": "string"
+                        },
+                        "line": {
+                          "t": "string"
+                        },
+                        "on-accent": {
+                          "t": "string"
+                        },
+                        "on-primary": {
+                          "t": "string"
+                        },
+                        "on-primary-strong": {
+                          "t": "string",
+                          "optional": true
+                        },
+                        "primary": {
+                          "t": "string"
+                        },
+                        "primary-strong": {
+                          "t": "string",
+                          "optional": true
+                        },
+                        "success": {
+                          "t": "string",
+                          "optional": true
+                        },
+                        "surface": {
+                          "t": "string"
+                        },
+                        "surface-raised": {
+                          "t": "string"
+                        },
+                        "surface-sunken": {
+                          "t": "string",
+                          "optional": true
+                        }
+                      }
+                    },
+                    "logoUrl": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "scheme": {
+                      "t": "string",
+                      "nullable": true
+                    }
+                  },
+                  "optional": true
                 }
               }
             }
@@ -3922,6 +4105,179 @@
                     "active",
                     "disabled"
                   ]
+                },
+                "theme": {
+                  "t": "object",
+                  "fields": {
+                    "artSet": {
+                      "t": "string"
+                    },
+                    "coverUrl": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
+                    },
+                    "dark": {
+                      "t": "object",
+                      "fields": {
+                        "accent": {
+                          "t": "string"
+                        },
+                        "control-border": {
+                          "t": "string"
+                        },
+                        "danger": {
+                          "t": "string"
+                        },
+                        "focus": {
+                          "t": "string"
+                        },
+                        "font-display": {
+                          "t": "string"
+                        },
+                        "font-text": {
+                          "t": "string"
+                        },
+                        "ink": {
+                          "t": "string"
+                        },
+                        "ink-muted": {
+                          "t": "string"
+                        },
+                        "line": {
+                          "t": "string"
+                        },
+                        "on-accent": {
+                          "t": "string"
+                        },
+                        "on-primary": {
+                          "t": "string"
+                        },
+                        "on-primary-strong": {
+                          "t": "string",
+                          "optional": true
+                        },
+                        "primary": {
+                          "t": "string"
+                        },
+                        "primary-strong": {
+                          "t": "string",
+                          "optional": true
+                        },
+                        "success": {
+                          "t": "string",
+                          "optional": true
+                        },
+                        "surface": {
+                          "t": "string"
+                        },
+                        "surface-raised": {
+                          "t": "string"
+                        },
+                        "surface-sunken": {
+                          "t": "string",
+                          "optional": true
+                        }
+                      }
+                    },
+                    "fonts": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "family": {
+                            "t": "string"
+                          },
+                          "src": {
+                            "t": "string"
+                          },
+                          "style": {
+                            "t": "enum",
+                            "values": [
+                              "normal",
+                              "italic"
+                            ]
+                          },
+                          "weight": {
+                            "t": "number"
+                          }
+                        }
+                      },
+                      "optional": true
+                    },
+                    "light": {
+                      "t": "object",
+                      "fields": {
+                        "accent": {
+                          "t": "string"
+                        },
+                        "control-border": {
+                          "t": "string"
+                        },
+                        "danger": {
+                          "t": "string"
+                        },
+                        "focus": {
+                          "t": "string"
+                        },
+                        "font-display": {
+                          "t": "string"
+                        },
+                        "font-text": {
+                          "t": "string"
+                        },
+                        "ink": {
+                          "t": "string"
+                        },
+                        "ink-muted": {
+                          "t": "string"
+                        },
+                        "line": {
+                          "t": "string"
+                        },
+                        "on-accent": {
+                          "t": "string"
+                        },
+                        "on-primary": {
+                          "t": "string"
+                        },
+                        "on-primary-strong": {
+                          "t": "string",
+                          "optional": true
+                        },
+                        "primary": {
+                          "t": "string"
+                        },
+                        "primary-strong": {
+                          "t": "string",
+                          "optional": true
+                        },
+                        "success": {
+                          "t": "string",
+                          "optional": true
+                        },
+                        "surface": {
+                          "t": "string"
+                        },
+                        "surface-raised": {
+                          "t": "string"
+                        },
+                        "surface-sunken": {
+                          "t": "string",
+                          "optional": true
+                        }
+                      }
+                    },
+                    "logoUrl": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "scheme": {
+                      "t": "string",
+                      "nullable": true
+                    }
+                  },
+                  "optional": true
                 }
               }
             }
@@ -8409,6 +8765,766 @@
           "ok": {
             "t": "literal",
             "value": true
+          }
+        }
+      }
+    },
+    "openMatches.cancel": {
+      "method": "POST",
+      "path": "/clubs/{club}/open-matches/{id}/cancel",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          },
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "body": {
+        "t": "object",
+        "fields": {}
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "match": {
+            "t": "object",
+            "fields": {
+              "canCancel": {
+                "t": "boolean"
+              },
+              "canJoin": {
+                "t": "boolean"
+              },
+              "canLeave": {
+                "t": "boolean"
+              },
+              "createdAt": {
+                "t": "string"
+              },
+              "discipline": {
+                "t": "enum",
+                "values": [
+                  "singles",
+                  "doubles",
+                  "mixed"
+                ],
+                "nullable": true
+              },
+              "filled": {
+                "t": "number"
+              },
+              "freeSlots": {
+                "t": "number"
+              },
+              "id": {
+                "t": "number"
+              },
+              "joined": {
+                "t": "boolean"
+              },
+              "level": {
+                "t": "enum",
+                "values": [
+                  "beginner",
+                  "improver",
+                  "intermediate",
+                  "advanced",
+                  "competitive"
+                ],
+                "nullable": true
+              },
+              "mine": {
+                "t": "boolean"
+              },
+              "note": {
+                "t": "string",
+                "nullable": true
+              },
+              "people": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "poster": {
+                      "t": "boolean"
+                    },
+                    "you": {
+                      "t": "boolean"
+                    }
+                  }
+                }
+              },
+              "place": {
+                "t": "string",
+                "nullable": true
+              },
+              "poster": {
+                "t": "string",
+                "nullable": true
+              },
+              "slots": {
+                "t": "number"
+              },
+              "startsAt": {
+                "t": "string"
+              },
+              "state": {
+                "t": "enum",
+                "values": [
+                  "open",
+                  "full",
+                  "started",
+                  "cancelled"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "openMatches.create": {
+      "method": "POST",
+      "path": "/clubs/{club}/open-matches",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          }
+        }
+      },
+      "body": {
+        "t": "object",
+        "fields": {
+          "discipline": {
+            "t": "enum",
+            "values": [
+              "singles",
+              "doubles",
+              "mixed"
+            ],
+            "nullable": true,
+            "optional": true
+          },
+          "level": {
+            "t": "enum",
+            "values": [
+              "beginner",
+              "improver",
+              "intermediate",
+              "advanced",
+              "competitive"
+            ],
+            "nullable": true,
+            "optional": true
+          },
+          "note": {
+            "t": "string",
+            "nullable": true,
+            "optional": true
+          },
+          "place": {
+            "t": "string",
+            "nullable": true,
+            "optional": true
+          },
+          "slots": {
+            "t": "number"
+          },
+          "startsAt": {
+            "t": "string"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "match": {
+            "t": "object",
+            "fields": {
+              "canCancel": {
+                "t": "boolean"
+              },
+              "canJoin": {
+                "t": "boolean"
+              },
+              "canLeave": {
+                "t": "boolean"
+              },
+              "createdAt": {
+                "t": "string"
+              },
+              "discipline": {
+                "t": "enum",
+                "values": [
+                  "singles",
+                  "doubles",
+                  "mixed"
+                ],
+                "nullable": true
+              },
+              "filled": {
+                "t": "number"
+              },
+              "freeSlots": {
+                "t": "number"
+              },
+              "id": {
+                "t": "number"
+              },
+              "joined": {
+                "t": "boolean"
+              },
+              "level": {
+                "t": "enum",
+                "values": [
+                  "beginner",
+                  "improver",
+                  "intermediate",
+                  "advanced",
+                  "competitive"
+                ],
+                "nullable": true
+              },
+              "mine": {
+                "t": "boolean"
+              },
+              "note": {
+                "t": "string",
+                "nullable": true
+              },
+              "people": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "poster": {
+                      "t": "boolean"
+                    },
+                    "you": {
+                      "t": "boolean"
+                    }
+                  }
+                }
+              },
+              "place": {
+                "t": "string",
+                "nullable": true
+              },
+              "poster": {
+                "t": "string",
+                "nullable": true
+              },
+              "slots": {
+                "t": "number"
+              },
+              "startsAt": {
+                "t": "string"
+              },
+              "state": {
+                "t": "enum",
+                "values": [
+                  "open",
+                  "full",
+                  "started",
+                  "cancelled"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "openMatches.get": {
+      "method": "GET",
+      "path": "/clubs/{club}/open-matches/{id}",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          },
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "match": {
+            "t": "object",
+            "fields": {
+              "canCancel": {
+                "t": "boolean"
+              },
+              "canJoin": {
+                "t": "boolean"
+              },
+              "canLeave": {
+                "t": "boolean"
+              },
+              "createdAt": {
+                "t": "string"
+              },
+              "discipline": {
+                "t": "enum",
+                "values": [
+                  "singles",
+                  "doubles",
+                  "mixed"
+                ],
+                "nullable": true
+              },
+              "filled": {
+                "t": "number"
+              },
+              "freeSlots": {
+                "t": "number"
+              },
+              "id": {
+                "t": "number"
+              },
+              "joined": {
+                "t": "boolean"
+              },
+              "level": {
+                "t": "enum",
+                "values": [
+                  "beginner",
+                  "improver",
+                  "intermediate",
+                  "advanced",
+                  "competitive"
+                ],
+                "nullable": true
+              },
+              "mine": {
+                "t": "boolean"
+              },
+              "note": {
+                "t": "string",
+                "nullable": true
+              },
+              "people": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "poster": {
+                      "t": "boolean"
+                    },
+                    "you": {
+                      "t": "boolean"
+                    }
+                  }
+                }
+              },
+              "place": {
+                "t": "string",
+                "nullable": true
+              },
+              "poster": {
+                "t": "string",
+                "nullable": true
+              },
+              "slots": {
+                "t": "number"
+              },
+              "startsAt": {
+                "t": "string"
+              },
+              "state": {
+                "t": "enum",
+                "values": [
+                  "open",
+                  "full",
+                  "started",
+                  "cancelled"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "openMatches.join": {
+      "method": "POST",
+      "path": "/clubs/{club}/open-matches/{id}/join",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          },
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "body": {
+        "t": "object",
+        "fields": {}
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "match": {
+            "t": "object",
+            "fields": {
+              "canCancel": {
+                "t": "boolean"
+              },
+              "canJoin": {
+                "t": "boolean"
+              },
+              "canLeave": {
+                "t": "boolean"
+              },
+              "createdAt": {
+                "t": "string"
+              },
+              "discipline": {
+                "t": "enum",
+                "values": [
+                  "singles",
+                  "doubles",
+                  "mixed"
+                ],
+                "nullable": true
+              },
+              "filled": {
+                "t": "number"
+              },
+              "freeSlots": {
+                "t": "number"
+              },
+              "id": {
+                "t": "number"
+              },
+              "joined": {
+                "t": "boolean"
+              },
+              "level": {
+                "t": "enum",
+                "values": [
+                  "beginner",
+                  "improver",
+                  "intermediate",
+                  "advanced",
+                  "competitive"
+                ],
+                "nullable": true
+              },
+              "mine": {
+                "t": "boolean"
+              },
+              "note": {
+                "t": "string",
+                "nullable": true
+              },
+              "people": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "poster": {
+                      "t": "boolean"
+                    },
+                    "you": {
+                      "t": "boolean"
+                    }
+                  }
+                }
+              },
+              "place": {
+                "t": "string",
+                "nullable": true
+              },
+              "poster": {
+                "t": "string",
+                "nullable": true
+              },
+              "slots": {
+                "t": "number"
+              },
+              "startsAt": {
+                "t": "string"
+              },
+              "state": {
+                "t": "enum",
+                "values": [
+                  "open",
+                  "full",
+                  "started",
+                  "cancelled"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "openMatches.leave": {
+      "method": "POST",
+      "path": "/clubs/{club}/open-matches/{id}/leave",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          },
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "body": {
+        "t": "object",
+        "fields": {}
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "match": {
+            "t": "object",
+            "fields": {
+              "canCancel": {
+                "t": "boolean"
+              },
+              "canJoin": {
+                "t": "boolean"
+              },
+              "canLeave": {
+                "t": "boolean"
+              },
+              "createdAt": {
+                "t": "string"
+              },
+              "discipline": {
+                "t": "enum",
+                "values": [
+                  "singles",
+                  "doubles",
+                  "mixed"
+                ],
+                "nullable": true
+              },
+              "filled": {
+                "t": "number"
+              },
+              "freeSlots": {
+                "t": "number"
+              },
+              "id": {
+                "t": "number"
+              },
+              "joined": {
+                "t": "boolean"
+              },
+              "level": {
+                "t": "enum",
+                "values": [
+                  "beginner",
+                  "improver",
+                  "intermediate",
+                  "advanced",
+                  "competitive"
+                ],
+                "nullable": true
+              },
+              "mine": {
+                "t": "boolean"
+              },
+              "note": {
+                "t": "string",
+                "nullable": true
+              },
+              "people": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "poster": {
+                      "t": "boolean"
+                    },
+                    "you": {
+                      "t": "boolean"
+                    }
+                  }
+                }
+              },
+              "place": {
+                "t": "string",
+                "nullable": true
+              },
+              "poster": {
+                "t": "string",
+                "nullable": true
+              },
+              "slots": {
+                "t": "number"
+              },
+              "startsAt": {
+                "t": "string"
+              },
+              "state": {
+                "t": "enum",
+                "values": [
+                  "open",
+                  "full",
+                  "started",
+                  "cancelled"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "openMatches.list": {
+      "method": "GET",
+      "path": "/clubs/{club}/open-matches",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "matches": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "canCancel": {
+                  "t": "boolean"
+                },
+                "canJoin": {
+                  "t": "boolean"
+                },
+                "canLeave": {
+                  "t": "boolean"
+                },
+                "createdAt": {
+                  "t": "string"
+                },
+                "discipline": {
+                  "t": "enum",
+                  "values": [
+                    "singles",
+                    "doubles",
+                    "mixed"
+                  ],
+                  "nullable": true
+                },
+                "filled": {
+                  "t": "number"
+                },
+                "freeSlots": {
+                  "t": "number"
+                },
+                "id": {
+                  "t": "number"
+                },
+                "joined": {
+                  "t": "boolean"
+                },
+                "level": {
+                  "t": "enum",
+                  "values": [
+                    "beginner",
+                    "improver",
+                    "intermediate",
+                    "advanced",
+                    "competitive"
+                  ],
+                  "nullable": true
+                },
+                "mine": {
+                  "t": "boolean"
+                },
+                "note": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "people": {
+                  "t": "array",
+                  "of": {
+                    "t": "object",
+                    "fields": {
+                      "name": {
+                        "t": "string",
+                        "nullable": true
+                      },
+                      "poster": {
+                        "t": "boolean"
+                      },
+                      "you": {
+                        "t": "boolean"
+                      }
+                    }
+                  }
+                },
+                "place": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "poster": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "slots": {
+                  "t": "number"
+                },
+                "startsAt": {
+                  "t": "string"
+                },
+                "state": {
+                  "t": "enum",
+                  "values": [
+                    "open",
+                    "full",
+                    "started",
+                    "cancelled"
+                  ]
+                }
+              }
+            }
           }
         }
       }

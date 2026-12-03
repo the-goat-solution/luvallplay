@@ -10,10 +10,12 @@ import Capacitor
 /// this plugin does not draw bars: on a Duo it makes the window's root a real tab bar controller whose pages are
 /// navigation controllers, and hosts the page's web view inside the selected one.
 ///
-/// - Tabs: each of the page's tabs is a tab of the controller (title and SF Symbol, with its count).
+/// - Tabs: each of the page's tabs is a tab of the controller (title and icon, with its count). An icon is the page's
+///   own, bundled in Assets.xcassets (scripts/nav-icons.mjs), with an SF Symbol to fall back on. A tab can ask for the
+///   person's picture instead (`avatar`: Me), drawn round once `profile.avatarUrl` has loaded.
 /// - Top bar (the selected tab's navigation bar): the screen's title; on the leading side a Back button when the
-///   page has a screen to go back to; on the trailing side the person's picture (or initials) and the messages
-///   button with its unread count.
+///   page has a screen to go back to; on the trailing side the person's picture (or initials), the messages
+///   button with its unread count, and a search button when the page asks for one.
 /// - Room: the web view fills each page's view, under the bars, so the bars' room reaches the page as the web
 ///   view's own safe area (`env(safe-area-inset-*)`), whichever way the system lays them out. The page keeps no
 ///   bars of its own while this is on (Shell.tsx).
@@ -25,10 +27,10 @@ import Capacitor
 ///
 /// Methods:
 /// - `get()` resolves `{ available, insets: { top, bottom, leading, trailing } }` (the web view's safe area).
-/// - `set({ tabs: [{ id, label, symbol, badge? }], selected, title, back: { label } | null,
-///          messages: { badge, label }, profile: { label, initials, avatarUrl? }, visible })`
+/// - `set({ tabs: [{ id, label, symbol, icon?, avatar?, badge? }], selected, title, back: { label } | null, search?: { label, symbol, icon? },
+///          messages: { badge, label, symbol?, icon? }, profile: { label, initials, avatarUrl?, symbol?, icon? }, visible })`
 ///   updates the bars and resolves the same report.
-/// Events: `tabSelected { id }`, `backTapped`, `messagesTapped`, `profileTapped`, `navChange { available, insets }`.
+/// Events: `tabSelected { id }`, `backTapped`, `searchTapped`, `messagesTapped`, `profileTapped`, `navChange { available, insets }`.
 @objc(NavPlugin)
 public final class NavPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarControllerDelegate {
     public let identifier = "NavPlugin"
@@ -44,6 +46,9 @@ public final class NavPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarControllerDel
         let id: String
         let label: String
         let symbol: String
+        let icon: String?
+        /// The person's picture takes the icon's place (once it has loaded).
+        let avatar: Bool
     }
 
     private struct Config {
@@ -56,6 +61,11 @@ public final class NavPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarControllerDel
         var tint: UIColor?
         var background: UIColor?
         var backLabel: String?
+        var searchLabel: String?
+        var searchSymbol: String?
+        var searchIcon: String?
+        var messagesIcon: String?
+        var profileIcon: String?
         var messagesBadge = 0
         var messagesLabel = ""
         var messagesSymbol: String?
@@ -126,7 +136,7 @@ public final class NavPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarControllerDel
         var next = Config()
         for entry in call.getArray("tabs", JSObject.self) ?? [] {
             guard let id = entry["id"] as? String, !id.isEmpty else { continue }
-            next.tabs.append(Tab(id: id, label: entry["label"] as? String ?? id, symbol: entry["symbol"] as? String ?? "circle"))
+            next.tabs.append(Tab(id: id, label: entry["label"] as? String ?? id, symbol: entry["symbol"] as? String ?? "circle", icon: entry["icon"] as? String, avatar: entry["avatar"] as? Bool ?? false))
             next.badges.append(NavPlugin.count(entry["badge"]))
         }
         next.selected = call.getString("selected")
@@ -136,7 +146,13 @@ public final class NavPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarControllerDel
         next.tint = NavPlugin.color(call.getString("tint"))
         next.background = NavPlugin.color(call.getString("background"))
         if let back = call.getObject("back") { next.backLabel = back["label"] as? String ?? "" }
+        if let search = call.getObject("search") {
+            next.searchLabel = search["label"] as? String ?? ""
+            next.searchSymbol = search["symbol"] as? String
+            next.searchIcon = search["icon"] as? String
+        }
         if let messages = call.getObject("messages") {
+            next.messagesIcon = messages["icon"] as? String
             next.messagesBadge = NavPlugin.count(messages["badge"])
             next.messagesLabel = messages["label"] as? String ?? ""
             next.messagesSymbol = messages["symbol"] as? String
@@ -145,6 +161,7 @@ public final class NavPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarControllerDel
             next.profileLabel = profile["label"] as? String ?? ""
             next.profileInitials = profile["initials"] as? String ?? ""
             next.profileSymbol = profile["symbol"] as? String
+            next.profileIcon = profile["icon"] as? String
             // Only an https picture is fetched.
             if let text = profile["avatarUrl"] as? String, let url = URL(string: text), url.scheme == "https" { next.avatarURL = url }
         }
@@ -170,6 +187,14 @@ public final class NavPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarControllerDel
         hex.removeFirst()
         guard hex.count == 6, let value = UInt32(hex, radix: 16) else { return nil }
         return UIColor(red: CGFloat((value >> 16) & 0xff) / 255, green: CGFloat((value >> 8) & 0xff) / 255, blue: CGFloat(value & 0xff) / 255, alpha: 1)
+    }
+
+    /// The page's own icon where the app bundles it (a template image, tinted by the bar), else the system symbol
+    /// (filled for the screen being shown, where there is such a symbol).
+    private static func image(icon: String?, symbol: String?, filled: Bool = false) -> UIImage? {
+        if let name = icon, let bundled = UIImage(named: name) { return bundled }
+        guard let name = symbol else { return nil }
+        return (filled ? UIImage(systemName: "\(name).fill") : nil) ?? UIImage(systemName: name)
     }
 
     // MARK: Called by the shell's view controller (main thread)
@@ -241,7 +266,7 @@ public final class NavPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarControllerDel
         guard let config = config, available, let window = host?.view.window ?? UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.windows.first }).first else { return }
         guard let tabs = installContainer(in: window) else { return }
 
-        // Tabs: rebuilt only when their labels or symbols changed (a rebuild would flicker the bar).
+        // Tabs: rebuilt only when their labels or icons changed (a rebuild would flicker the bar).
         if config.tabs != shownTabs {
             // The web view is taken out first: the old pages go away.
             detach()
@@ -249,7 +274,7 @@ public final class NavPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarControllerDel
             tabIds = config.tabs.map { $0.id }
             navigators = config.tabs.enumerated().map { index, tab in
                 let nav = UINavigationController(rootViewController: Page())
-                nav.tabBarItem = UITabBarItem(title: tab.label, image: UIImage(systemName: tab.symbol), tag: index)
+                nav.tabBarItem = UITabBarItem(title: tab.label, image: NavPlugin.image(icon: tab.icon, symbol: tab.symbol), tag: index)
                 nav.tabBarItem.accessibilityLabel = tab.label
                 return nav
             }
@@ -275,6 +300,8 @@ public final class NavPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarControllerDel
             host?.view.backgroundColor = ground
         }
         if let tint = config.tint {
+            // The view's too: where the tabs stand in a column of their own (the Duo), the bar's tint isn't taken up.
+            tabs.view.tintColor = tint
             tabs.tabBar.tintColor = tint
             for nav in navigators { nav.navigationBar.tintColor = tint }
         }
@@ -315,10 +342,44 @@ public final class NavPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarControllerDel
             avatarImage = nil
             if let url = config.avatarURL { loadAvatar(url) }
         }
+        showTabPictures(config)
         publishIfChanged()
     }
 
-    /// The trailing buttons (the picture, then the messages, outermost first), the title, and Back on the leading side.
+    /// A tab that asked for the person's picture has it, with a ring in the page's main colour when it is the one
+    /// shown; its icon until the picture has loaded.
+    private func showTabPictures(_ config: Config) {
+        for (index, nav) in navigators.enumerated() where index < shownTabs.count && shownTabs[index].avatar {
+            if let photo = avatarImage {
+                nav.tabBarItem.image = NavPlugin.tabPicture(photo, ring: nil)
+                nav.tabBarItem.selectedImage = NavPlugin.tabPicture(photo, ring: config.tint ?? .tintColor)
+            } else {
+                nav.tabBarItem.image = NavPlugin.image(icon: shownTabs[index].icon, symbol: shownTabs[index].symbol)
+                nav.tabBarItem.selectedImage = nil
+            }
+        }
+    }
+
+    /// The picture as a tab's icon: round, filling its circle, in its own colours (never tinted).
+    private static func tabPicture(_ photo: UIImage, ring: UIColor?) -> UIImage {
+        let size = CGSize(width: 26, height: 26)
+        let image = UIGraphicsImageRenderer(size: size).image { _ in
+            let rect = CGRect(origin: .zero, size: size)
+            UIBezierPath(ovalIn: rect).addClip()
+            let scale = max(size.width / max(photo.size.width, 1), size.height / max(photo.size.height, 1))
+            let drawn = CGSize(width: photo.size.width * scale, height: photo.size.height * scale)
+            photo.draw(in: CGRect(x: (size.width - drawn.width) / 2, y: (size.height - drawn.height) / 2, width: drawn.width, height: drawn.height))
+            if let ring = ring {
+                ring.setStroke()
+                let path = UIBezierPath(ovalIn: rect.insetBy(dx: 1.25, dy: 1.25))
+                path.lineWidth = 2.5
+                path.stroke()
+            }
+        }
+        return image.withRenderingMode(.alwaysOriginal)
+    }
+
+    /// The trailing buttons (the picture or Settings, the messages, then search, outermost first), the title, and Back on the leading side.
     private func fill(_ item: UINavigationItem, _ config: Config) {
         // A tab's own screen has no title in the bar: the page's own heading is the title. A page the top buttons open
         // (Messages, My profile and the pages under it) has Back and its name in the bar, and its heading steps aside.
@@ -327,7 +388,7 @@ public final class NavPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarControllerDel
         let onMessages = config.active == "messages"
         let onProfile = config.active == "profile"
 
-        let messages = UIBarButtonItem(image: config.messagesSymbol.flatMap { UIImage(systemName: onMessages ? "\($0).fill" : $0) ?? UIImage(systemName: $0) } ?? UIImage(systemName: onMessages ? "message.fill" : "message"), style: .plain, target: self, action: #selector(messagesPressed))
+        let messages = UIBarButtonItem(image: NavPlugin.image(icon: config.messagesIcon, symbol: config.messagesSymbol, filled: onMessages) ?? UIImage(systemName: onMessages ? "message.fill" : "message"), style: .plain, target: self, action: #selector(messagesPressed))
         messages.accessibilityLabel = config.messagesLabel
         messages.accessibilityValue = config.messagesBadge > 0 ? String(config.messagesBadge) : nil
         if #available(iOS 26.0, *) {
@@ -335,13 +396,21 @@ public final class NavPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarControllerDel
         }
 
         messages.isSelected = onMessages
-        let profile = UIBarButtonItem(image: config.profileSymbol.flatMap { UIImage(systemName: onProfile ? "\($0).fill" : $0) ?? UIImage(systemName: $0) } ?? profileImage(config, ring: onProfile), style: .plain, target: self, action: #selector(profilePressed))
+        let profile = UIBarButtonItem(image: NavPlugin.image(icon: config.profileIcon, symbol: config.profileSymbol, filled: onProfile) ?? profileImage(config, ring: onProfile), style: .plain, target: self, action: #selector(profilePressed))
         profile.isSelected = onProfile
         profile.accessibilityLabel = config.profileLabel
         profile.accessibilityTraits = onProfile ? .selected : []
         messages.accessibilityTraits = onMessages ? .selected : []
+        var buttons = [profile, messages]
+        if let label = config.searchLabel {
+            let search = UIBarButtonItem(image: NavPlugin.image(icon: config.searchIcon, symbol: config.searchSymbol), style: .plain, target: self, action: #selector(searchPressed))
+            search.accessibilityLabel = label
+            search.isSelected = config.active == "search"
+            search.accessibilityTraits = config.active == "search" ? .selected : []
+            buttons.append(search)
+        }
         // A page the buttons open has only Back: the buttons that led here step aside.
-        item.rightBarButtonItems = config.focus ? [] : [profile, messages]
+        item.rightBarButtonItems = config.focus ? [] : buttons
 
         if let label = config.backLabel {
             let back: UIBarButtonItem
@@ -430,6 +499,10 @@ public final class NavPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarControllerDel
     /// turn, and it asks this delegate: the shell's answer stands (upright only on the Duo's outer display).
     public func tabBarControllerSupportedInterfaceOrientations(_ tabBarController: UITabBarController) -> UIInterfaceOrientationMask {
         host?.supportedInterfaceOrientations ?? .allButUpsideDown
+    }
+
+    @objc private func searchPressed() {
+        notifyListeners("searchTapped", data: nil)
     }
 
     @objc private func messagesPressed() {

@@ -1,10 +1,14 @@
 // A club page's Play (the new navigation): the club's play days (the calendar screen, narrowed to this club: a row
 // opens the day, with sign-up and paying), and its availability polls where the club has them.
+import { lazy, Suspense } from "react";
 import { Link } from "@tanstack/react-router";
 import { useCurrentClub, useT } from "../../hooks.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import CalendarScreen from "../Calendar.tsx";
 import { useClubPageT } from "./words.ts";
+
+// Open matches (item 1.6): a chunk of its own, fetched only where the club has the polls module.
+const OpenMatchesCard = lazy(() => import("../open-matches/ClubCard.tsx"));
 
 export default function ClubPlay() {
   const { current, config } = useCurrentClub();
@@ -25,6 +29,11 @@ export default function ClubPlay() {
           </div>
           <p className="muted">{w("club_polls_lead")}</p>
         </section>
+      )}
+      {config?.modules.includes("polls") && (
+        <Suspense fallback={null}>
+          <OpenMatchesCard />
+        </Suspense>
       )}
     </>
   );

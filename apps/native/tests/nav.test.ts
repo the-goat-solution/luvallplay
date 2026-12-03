@@ -16,12 +16,12 @@ test("the plugin is named Nav, as the page asks for it, with the methods and eve
     assert.match(nav, new RegExp(`CAPPluginMethod\\(name: "${method}"`), method);
     assert.match(nav, new RegExp(`@objc func ${method}\\(_ call: CAPPluginCall\\)`), method);
   }
-  for (const event of ["tabSelected", "backTapped", "messagesTapped", "profileTapped", "navChange"]) {
+  for (const event of ["tabSelected", "backTapped", "searchTapped", "messagesTapped", "profileTapped", "navChange"]) {
     assert.match(nav, new RegExp(`notifyListeners\\("${event}"`), `Swift sends ${event}`);
     assert.match(page, new RegExp(`"${event}"`), `the page listens to ${event}`);
   }
   // What `set` reads and what the reports hold.
-  for (const key of ["tabs", "selected", "title", "focus", "active", "tint", "background", "barTop", "back", "messages", "profile", "visible", "label", "symbol", "badge", "initials", "avatarUrl", "available", "insets", "top", "bottom", "leading", "trailing"]) {
+  for (const key of ["tabs", "selected", "title", "focus", "active", "tint", "background", "barTop", "back", "search", "icon", "messages", "profile", "visible", "label", "symbol", "badge", "initials", "avatarUrl", "available", "insets", "top", "bottom", "leading", "trailing"]) {
     assert.match(nav, new RegExp(`"${key}"`), key);
   }
 });

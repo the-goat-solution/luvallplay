@@ -7,7 +7,7 @@
 // hidden, a blocked seller's, a missing or malformed id) reads exactly the
 // same: "This listing isn't available."
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { Link, useParams } from "@tanstack/react-router";
+import { Link, useParams, useRouter } from "@tanstack/react-router";
 import { contactMailto } from "@luvallplay/core/marketplace";
 import { Dialog } from "../../components/Dialog.tsx";
 import { Icon } from "../../components/Icon.tsx";
@@ -21,6 +21,8 @@ import { safePhoto } from "./ListingCard.tsx";
 import { buyerAction, errorKey, priceText, sportName, statusClass, textLength, type Listing, type MarketMe, type Question } from "./logic.ts";
 import { useMarketT, type MarketT } from "./words.ts";
 import type { MarketKey } from "@luvallplay/i18n/market";
+import { goesBack } from "../../lib/back.ts";
+import { navV2 } from "../../lib/nav-v2-load.ts";
 
 export default function ListingDetailScreen() {
   const { id = "" } = useParams({ strict: false }) as { id?: string };
@@ -61,10 +63,13 @@ function OneListing({ id, me }: { id: string; me: MarketMe }) {
 
   return (
     <section className="screen stack market market-detail" data-screen="nav_market" data-state="ready" data-listing={l.id}>
-      <Link to="/market" search={{}} className="back">
-        <Icon name="chevronLeft" size={20} />
-        {t("back_to_market")}
-      </Link>
+      {/* The new navigation's top bar has Back. */}
+      {!navV2 && (
+        <Link to="/market" search={{}} className="back">
+          <Icon name="chevronLeft" size={20} />
+          {t("back_to_market")}
+        </Link>
+      )}
       {element}
       <div className="market-detail-grid">
         <Photos listing={l} t={t} />
@@ -485,6 +490,7 @@ function AnswerForm({ q, listingId, t }: { q: Question; listingId: number; t: Ma
 
 /** The listing's page after its seller was blocked from there: what happened, as the heading, and the way back. */
 function BlockedNotice({ name }: { name: string }) {
+  const router = useRouter();
   const { t } = useMarketT();
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
@@ -493,7 +499,7 @@ function BlockedNotice({ name }: { name: string }) {
       <div className="card stack empty-state" role="status">
         <h1 className="title" ref={heading} tabIndex={-1}>{t("blocked_page", { name })}</h1>
         <p>{t("block_body")}</p>
-        <Link to="/market" search={{}} className="button button-primary">{t("back_to_market")}</Link>
+        <Link to="/market" search={{}} onClick={goesBack(router, "/market")} className="button button-primary">{t("back_to_market")}</Link>
       </div>
     </section>
   );

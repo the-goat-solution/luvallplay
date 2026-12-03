@@ -163,6 +163,17 @@ describe("one club: Social and the Marketplace switched on for the only club, as
     await root.end();
   });
 
+
+  // A club's own logo and font files are fetched by the app from another origin: the address given must be the one
+  // the app reached the API by (never the site's public one, which may redirect or ask for a sign-in).
+  test("the club's logo and fonts are given at the address the request came to", async () => {
+    resetClubModulesCache();
+    const r = await call("clubs.config", null, { params: { club: "three-wolves" } });
+    assert.equal(r.status, 200, said(r));
+    const theme = r.json.theme as { logoUrl: string | null; fonts: { src: string }[] };
+    assert.ok(theme.fonts.length > 0, said(r));
+    for (const src of [theme.logoUrl!, ...theme.fonts.map((f) => f.src)]) assert.match(src, /^http:\/\/localhost\/(uploads|fonts)\//, src);
+  });
   test("there is one club, and nothing opens until both of the owner's steps are done (the club's rows by the workflow, and the pilot lists)", async () => {
     assert.deepEqual((await rows(`SELECT slug FROM tenants`)).map((r) => r.slug), ["three-wolves"]);
     // Nothing switched: off, though this deployment's availability words say "available" (production ignores them).

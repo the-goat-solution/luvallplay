@@ -1,6 +1,7 @@
 // Sign-in: email, then the 6-digit code (the same codes as the web); in the
 // iOS store app also Sign in with Apple (screens/signin/AppleSignIn.tsx).
 // Text-message sign-in plugs in here later (api.auth.smsStart / smsVerify).
+import { useClubLook } from "../components/club-look.ts";
 import { lazy, Suspense, useEffect, useState, type FormEvent } from "react";
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -189,10 +190,12 @@ function TermsLine() {
 export function SignedOutPage({ club, lead, children }: { club: ClubConfig | null; lead?: string; children: React.ReactNode }) {
   const t = useT(club);
   useLook(club, t("signin_title"));
+  // A club's sign-in and invite wear its faces too (components/club-look.ts).
+  const look = useClubLook(club);
   // No system bars over a signed-out page (nav.ts HIDDEN_NAV): the ones the signed-in app raised go.
   useEffect(() => void hideNav(), []);
   return (
-    <div className="signed-out">
+    <div ref={look} className="signed-out">
       <header className="signed-out-head">
         {club ? (
           <>

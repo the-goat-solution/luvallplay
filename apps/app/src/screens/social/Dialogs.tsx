@@ -2,12 +2,13 @@
 // block (said plainly what it does, then done), delete (asked once). One
 // host per screen, with the line that says what just happened.
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
 import { Dialog } from "../../components/Dialog.tsx";
 import { ReportSheet } from "../../components/ReportSheet.tsx";
 import { codeOf, useSocialActions } from "./data.ts";
 import { errorKey } from "./logic.ts";
 import { useSocialT } from "./words.ts";
+import { goesBack } from "../../lib/back.ts";
 
 type Who = { publicId: string; displayName: string };
 type ReportAsk = { type: "post" | "comment" | "profile"; id: number | string; title: string; author: Who | null };
@@ -38,6 +39,7 @@ function focusHeadingIfLost() {
 
 /** A person's page or a post's page after its author was blocked from there: what happened, said as the heading, and the way back. */
 export function BlockedNotice({ name }: { name: string }) {
+  const router = useRouter();
   const { t } = useSocialT();
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
@@ -46,7 +48,7 @@ export function BlockedNotice({ name }: { name: string }) {
       <div className="card stack empty-state" role="status">
         <h1 className="title" ref={heading} tabIndex={-1}>{t("blocked_page", { name })}</h1>
         <p>{t("block_body")}</p>
-        <Link to="/community" className="button button-primary">{t("back_to_feed")}</Link>
+        <Link to="/community" onClick={goesBack(router, "/community")} className="button button-primary">{t("back_to_feed")}</Link>
       </div>
     </section>
   );

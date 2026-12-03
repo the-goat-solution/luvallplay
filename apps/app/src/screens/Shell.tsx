@@ -16,6 +16,7 @@ import { navV2 } from "../lib/nav-v2-load.ts";
 import type { TabV2Id } from "../lib/nav-v2.ts";
 import { translator } from "../lib/messages.ts";
 import { applyTheme } from "../lib/theme.ts";
+import { ClubSurface, useClubLook } from "../components/club-look.ts";
 import { ClubBadge, ClubLogo, ClubTag } from "../components/ClubTag.tsx";
 import { Icon, type IconName } from "../components/Icon.tsx";
 // The notification banner and what it needs load after the first screen (it is not part of it).
@@ -29,7 +30,7 @@ import type { ArenaState } from "./arena/data.ts";
 import { useVersus } from "./arena/versus-store.ts";
 import { cssToHex, hideNav, onNavEvents, pushNav, startNav } from "../lib/native/nav.ts";
 import { setAppBadge } from "../lib/native/badge.ts";
-import { holdMove, lastMove, moving } from "../lib/page-move.ts";
+import { asBack, holdMove, lastMove, moving } from "../lib/page-move.ts";
 import { closeTopDialog } from "../lib/top-dialog.ts";
 
 // iPhone Duo's native bars (lib/native/nav.ts): where the shell has them, the page draws neither its tab bar nor its
@@ -43,15 +44,18 @@ const TAB_SYMBOL: Record<TabId, string> = { home: "house", player: "trophy", are
 const TAB_ICON: Record<TabId, IconName> = { home: "home", player: "trophy", arena: "rackets", leaderboard: "podium", vision: "vision" };
 
 // The new navigation (build sheet N0), chosen once as the app starts (lib/nav-flag.ts): global tabs under Luvallplay's
-// look (Community a speech bubble, Clubs a crest, Compete a trophy, Me the person), and the club in the address.
+// look (Community a group, Clubs a crest, Compete a trophy, Me the person), and the club in the address.
 const V2 = navV2Enabled();
 /** Compete's club choice: only with the new navigation (its module is loaded then: lib/nav-v2-load.ts). The flag is fixed for the run, so the hooks called never change. */
 const noChoice = (): string | null => null;
-const TAB_ICON_V2: Record<TabV2Id, IconName> = { home: "home", community: "people", clubs: "rackets", compete: "trophy", me: "user" };
-const TAB_SYMBOL_V2: Record<TabV2Id, string> = { home: "house", community: "person.3", clubs: "tennisball", compete: "trophy", me: "person.crop.circle" };
+const TAB_ICON_V2: Record<TabV2Id, IconName> = { home: "home", community: "people", clubs: "crest", compete: "trophy", me: "user" };
+// On a Duo the system's bars draw these same icons (the shell bundles them: apps/native/scripts/nav-icons.mjs); the SF
+// Symbol is only what an icon that isn't there falls back to.
+const TAB_SYMBOL_V2: Record<TabV2Id, string> = { home: "house", community: "person.3", clubs: "shield", compete: "trophy", me: "person.crop.circle" };
+const bundled = (icon: IconName) => `nav-${icon}`;
 
 /** A tab as the bar draws it, from either navigation. */
-type NavTab = { id: string; path: string; label: string; icon: IconName; symbol: string; badge: number };
+type NavTab = { id: string; path: string; label: string; icon: IconName; symbol: string; badge: number; picture?: string | null };
 
 /**
  * The new navigation's top bar buttons: search (find a club, for now) and the notifications bell, which opens the
@@ -95,8 +99,8 @@ function CompeteBar({ clubs, current, configOf, t, pathname }: { clubs: Club[]; 
         clubs.length > 1 && <ClubTag club={current} config={configOf(current)} />
       )}
       <nav className="segmented" aria-label={t("compete_view")}>
-        <Link to="/arena" onClick={remember("arena")} aria-current={pathname.startsWith("/arena") ? "page" : undefined}>{t("compete_challenges")}</Link>
-        <Link to="/leaderboard" onClick={remember("leaderboard")} aria-current={pathname.startsWith("/leaderboard") ? "page" : undefined}>{t("nav_leaderboard")}</Link>
+        <Link to="/arena" replace onClick={remember("arena")} aria-current={pathname.startsWith("/arena") ? "page" : undefined}>{t("compete_challenges")}</Link>
+        <Link to="/leaderboard" replace onClick={remember("leaderboard")} aria-current={pathname.startsWith("/leaderboard") ? "page" : undefined}>{t("nav_leaderboard")}</Link>
       </nav>
     </div>
   );
@@ -131,29 +135,33 @@ function TopActions({ clubs, t }: { clubs: Club[] | null; t: ReturnType<typeof u
 /**
  * The top bar's Back, on every screen that isn't a tab or Home (lib/nav.ts backTarget): back to the screen the person
  * came from, as the system's own bars do, and when there is none (a link from a notification or an email opened it)
- * to the screen it belongs under. Always a real link, so it works with the keyboard, a long press and a screen reader.
+ * to the screen it belongs under, in place of this one. `page` names where it leads (the new navigation names the page
+ * you came from, lib/nav-v2.ts backLabelV2). Always a real link, so it works with the keyboard, a long press and a
+ * screen reader.
  */
 // The top bar's Back was activated: the screen it leads to takes the focus, though Back itself is gone by then.
 let backTapped = false;
 
-function BackButton({ target, t, compact = false }: { target: BackTarget; t: ReturnType<typeof useT>; compact?: boolean }) {
+function BackButton({ target, page, t, compact = false }: { target: BackTarget; page: string; t: ReturnType<typeof useT>; compact?: boolean }) {
   const router = useRouter();
   const canGoBack = useCanGoBack();
   return (
     <Link
       to={target.to as "/home"}
+      replace={!canGoBack}
       className="head-back"
-      aria-label={t("nav_back_to", { page: t(target.parent) })}
+      aria-label={page === t("nav_back") ? page : t("nav_back_to", { page })}
       onClick={(e) => {
         backTapped = true;
-        if (!canGoBack || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        if (!canGoBack) return asBack();
         e.preventDefault();
         router.history.back();
       }}
     >
       <Icon name="chevronLeft" size={26} />
       {/* With the page's name beside it, the chevron alone (its accessible name still says where it leads). */}
-      {!compact && <span className="head-back-label" aria-hidden="true">{t(target.parent)}</span>}
+      {!compact && <span className="head-back-label" aria-hidden="true">{page}</span>}
     </Link>
   );
 }
@@ -182,16 +190,18 @@ function SpacePicker({ clubs, current, configOf, module, onPick = (slug) => stor
     };
   }, [open]);
   const config = configOf(current);
+  const look = useClubLook(config ?? current);
   const head = (
     <>
       {config?.theme.logoUrl ? <ClubLogo config={config} /> : <ClubBadge club={current} config={config} size="head" />}
       <span className="club-name">{current.name}</span>
     </>
   );
-  if (choices.length < 2) return <div className="space-title">{head}</div>;
+  if (choices.length < 2) return <div ref={look} className="space-title">{head}</div>;
   return (
     <div className="switcher space-picker" ref={ref}>
-      <button className="space-title space-button" type="button" aria-label={`${current.name}, ${label ?? t("switch_club")}`} aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)}>
+      {/* In the club's look (components/club-look.ts); each choice below in its own. */}
+      <button ref={look} className="space-title space-button" type="button" aria-label={`${current.name}, ${label ?? t("switch_club")}`} aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)}>
         {head}
         <Icon name="chevronDown" size={18} className="chevron" />
       </button>
@@ -199,6 +209,7 @@ function SpacePicker({ clubs, current, configOf, module, onPick = (slug) => stor
         <ul className="switcher-list card" id={id} aria-label={label ?? t("your_clubs")}>
           {choices.map((c) => (
             <li key={c.slug}>
+              <ClubSurface config={configOf(c) ?? c}>
               <button
                 className="switcher-item"
                 type="button"
@@ -214,6 +225,7 @@ function SpacePicker({ clubs, current, configOf, module, onPick = (slug) => stor
                   <Icon name="check" size={18} className="switcher-check" label={t("switch_current")} />
                 )}
               </button>
+              </ClubSurface>
             </li>
           ))}
         </ul>
@@ -428,7 +440,11 @@ export function Shell() {
   };
   const here = tabForPath(pathname);
   const hereV2 = N ? N.tabV2ForPath(pathname) : null;
-  const back = N ? N.backTargetV2(pathname, multi) : backTarget(pathname);
+  const back = N ? N.backTargetV2(pathname) : backTarget(pathname);
+  // What Back says: the new navigation names the page you came from (lib/trail.ts), else the one this belongs under.
+  N?.noteTrail(at, pathname);
+  const said = back && N ? N.backLabelV2(N.cameFrom(at), back.parent) : null;
+  const backName = back ? ((said && "club" in said ? list.find((c) => c.slug === said.club)?.name : said && t(said.key)) || t(back.parent)) : null;
   // Messages, My profile and the pages under them open as a page of their own, with Back and the page's name in the
   // top bar (its own heading steps aside). On a phone the buttons and the tab bar step aside too; on a wider window,
   // where the rail or the sidebar has room, they stay, so the page doesn't jump sideways.
@@ -503,7 +519,7 @@ export function Shell() {
   // The bar's tabs, from either navigation. The new one's are Luvallplay's, in the person's language (no club's words).
   const plain = translator(lang, null);
   const navTabs: NavTab[] = V2
-    ? tabsV2.map((x) => ({ id: x.id, path: x.path, label: plain(x.label), icon: TAB_ICON_V2[x.id], symbol: TAB_SYMBOL_V2[x.id], badge: x.id === "compete" ? arenaCount : 0 }))
+    ? tabsV2.map((x) => ({ id: x.id, path: x.path, label: plain(x.label), icon: TAB_ICON_V2[x.id], symbol: TAB_SYMBOL_V2[x.id], badge: x.id === "compete" ? arenaCount : 0, picture: x.id === "me" ? session.data?.player.avatarUrl : null }))
     : tabs.map((x) => ({ id: x.id, path: x.path, label: tabLabel(x), icon: TAB_ICON[x.id], symbol: TAB_SYMBOL[x.id], badge: x.id === "arena" ? arenaCount : 0 }));
   const hereId: string | null = V2 ? (hereV2?.id ?? null) : (here?.id ?? null);
   useEffect(() => {
@@ -558,28 +574,35 @@ export function Shell() {
     if (native && !prefs.token) void hideNav();
     if (!native || !ready) return;
     void pushNav({
-      tabs: navTabs.map((x) => ({ id: x.id, label: x.label, symbol: x.symbol, badge: x.badge })),
+      tabs: navTabs.map((x) => ({ id: x.id, label: x.label, symbol: x.symbol, ...(V2 ? { icon: bundled(x.icon) } : {}), avatar: !!x.picture, badge: x.badge })),
       selected: hereId,
       title: titleKey ? t(titleKey) : (config?.club.name ?? t("brand")),
-      back: back ? { label: t(back.parent) } : null,
+      back: backName ? { label: backName } : null,
       focus: focusPage,
-      active: /^\/inbox(\/|$)/.test(pathname) ? "messages" : (V2 ? /^\/settings(\/|$)/ : /^\/(profile|settings)(\/|$)/).test(pathname) ? "profile" : null,
+      active: /^\/inbox(\/|$)/.test(pathname) ? "messages" : (V2 ? /^\/settings(\/|$)/ : /^\/(profile|settings)(\/|$)/).test(pathname) ? "profile" : V2 && pathname === "/clubs/find" ? "search" : null,
       // The page's own colours (read after the look is applied), so the bars and what shows beside them match it.
       tint: cssToHex(getComputedStyle(document.documentElement).getPropertyValue("--primary")),
       background: cssToHex(getComputedStyle(document.body).backgroundColor),
-      // The new navigation: announcements (a megaphone) and Settings (a gear) in place of the messages and the picture.
-      messages: V2 ? { badge: unreadAll, label: t("ann_title"), symbol: "megaphone" } : { badge: unreadAll, label: t("msg_title") },
-      profile: { label: t(V2 ? "nav_settings" : "nav_profile"), initials: navInitials, avatarUrl: avatar?.avatarUrl ?? null, symbol: V2 ? "gearshape" : undefined },
+      // The new navigation: the page's own three top buttons (search, announcements, Settings), with the same icons.
+      search: V2 ? { label: t("top_search"), symbol: "magnifyingglass", icon: bundled("search") } : undefined,
+      messages: V2 ? { badge: unreadAll, label: t("ann_title"), symbol: "megaphone", icon: bundled("megaphone") } : { badge: unreadAll, label: t("msg_title") },
+      profile: { label: t(V2 ? "nav_settings" : "nav_profile"), initials: navInitials, avatarUrl: avatar?.avatarUrl ?? null, ...(V2 ? { symbol: "gearshape", icon: bundled("gear") } : {}) },
       visible: !focused && !pathname.startsWith("/vision/track"),
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [native, ready, tabKey, hereId, arenaCount, unreadAll, navInitials, avatar?.avatarUrl, focused, pathname, lang, titleKey, back?.parent, config?.club.name, dark, config?.theme, focusPage, prefs.token]);
+  }, [native, ready, tabKey, hereId, arenaCount, unreadAll, navInitials, avatar?.avatarUrl, focused, pathname, lang, titleKey, backName, config?.club.name, dark, config?.theme, focusPage, prefs.token]);
   // How tall the system's top bar is, for the page's first heading to share its row (styles/app.css data-native-top).
   useLayoutEffect(() => {
     const el = shellRef.current;
     if (!el || !native) return;
     el.style.setProperty("--native-bar-h", `${navReport.barTop}px`);
-    return () => void el.style.removeProperty("--native-bar-h");
+    // The new navigation floats three buttons (search, announcements, Settings) beside the clock, about 305pt in from the
+    // edge on the Duo's inner display: a heading on that row stops short of them. In px: the buttons don't grow with text.
+    if (V2) el.style.setProperty("--native-pill-w", "288px");
+    return () => {
+      el.style.removeProperty("--native-bar-h");
+      el.style.removeProperty("--native-pill-w");
+    };
   }, [native, navReport.barTop, ready]);
   useEffect(() => {
     if (!native) return;
@@ -588,14 +611,16 @@ export function Shell() {
         const tab = (navV2 ? navV2.TABS_V2 : TABS).find((x) => x.id === id);
         if (tab) void navigate({ to: tab.path });
       },
+      onSearch: () => void navigate({ to: "/clubs/find" }),
       onMessages: () => void navigate({ to: "/inbox" }),
       onProfile: () => void navigate({ to: V2 ? "/settings" : "/profile" }),
       // Back, as the page's own button does it: the screen the person came from, else the one this belongs under.
       onBack: () => {
         // A sheet or dialog open: it closes first, as Escape and Android's back button do.
         if (closeTopDialog() || !back) return;
-        if (router.history.canGoBack()) router.history.back();
-        else void navigate({ to: back.to as "/home" });
+        if (router.history.canGoBack()) return router.history.back();
+        asBack();
+        void navigate({ to: back.to as "/home", replace: true });
       },
     });
   }, [native, navigate, back, router]);
@@ -627,7 +652,7 @@ export function Shell() {
   const screen = waiting ? <Splash /> : <Suspense fallback={<Splash />}>{gone ? null : <Fragment key={fresh}><Outlet /></Fragment>}</Suspense>;
 
   return (
-    <div ref={shellRef} className="shell" data-scroll-restoration-id="shell" data-tabs={noClub && !V2 ? "none" : undefined} data-window-class={cls} data-nav={native ? "bar" : nav} data-native-nav={native ? "" : undefined} data-native-top={native ? (here && !back ? "overlap" : "clear") : undefined} data-page={pathname === "/home" ? "home" : undefined} data-return={seen.current[1] ? "" : undefined} data-page-focus={focusChrome ? "" : undefined} data-bar-title={barTitle ? "" : undefined} data-enter={enter ?? undefined} data-settling={settling ? "" : undefined} data-edge={side ? edge : undefined} data-focus={focused ? "on" : undefined}>
+    <div ref={shellRef} className="shell" data-scroll-restoration-id="shell" data-tabs={noClub && !V2 ? "none" : undefined} data-window-class={cls} data-nav={native ? "bar" : nav} data-native-nav={native ? "" : undefined} data-native-top={native ? ((here || (V2 && /^\/(community|clubs)$/.test(pathname))) && !back ? "overlap" : "clear") : undefined} data-page={pathname === "/home" ? "home" : undefined} data-return={seen.current[1] ? "" : undefined} data-page-focus={focusChrome ? "" : undefined} data-bar-title={barTitle ? "" : undefined} data-enter={enter ?? undefined} data-settling={settling ? "" : undefined} data-edge={side ? edge : undefined} data-focus={focused ? "on" : undefined}>
       <a className="skip-link" href="#main">{t("skip_to_content")}</a>
       <div className="notice-area" aria-live="polite">
         <Suspense fallback={null}>
@@ -640,7 +665,7 @@ export function Shell() {
         </Suspense>
       )}
       <header ref={headRef} className="shell-head" data-space={V2 ? "home" : multi ? (home ? "home" : "club") : undefined} data-back={back ? "" : undefined}>
-        {back && <BackButton target={back} t={t} compact={!!barTitle} />}
+        {back && <BackButton target={back} page={backName!} t={t} compact={!!barTitle} />}
         {barTitle ? (
           <p className="head-title" aria-hidden="true">{barTitle}</p>
         ) : back ? (
@@ -674,7 +699,8 @@ export function Shell() {
                   data-peek={peek === tab.id ? "" : undefined}
                   {...hold(tab.id)}
                 >
-                  <Icon name={tab.icon} />
+                  {/* Me is the person's own picture, once they've set one. */}
+                  {tab.picture ? <img className="tab-picture" src={tab.picture} alt="" width={24} height={24} /> : <Icon name={tab.icon} />}
                   <span className="tab-label">{tab.label}</span>
                   {side && <span className="tab-peek" aria-hidden="true">{tab.label}</span>}
                   {tab.badge > 0 && (

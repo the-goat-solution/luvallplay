@@ -1,6 +1,7 @@
 // Availability polls (module `polls`, build sheet item 1.3): the club's polls,
 // open ones first, each a row to its own page. A club admin also has "New
 // poll". Reached from Home's shortcut; without the module, Home.
+import { lazy, Suspense } from "react";
 import { Link, Navigate } from "@tanstack/react-router";
 import { Bones } from "../../components/Skeleton.tsx";
 import { LoadError } from "../../components/LoadError.tsx";
@@ -8,6 +9,9 @@ import { useSkeleton } from "../../lib/skeleton-timing.ts";
 import { instantDay, instantDayTime } from "../../lib/format.ts";
 import { usePlace } from "../me/parts.tsx";
 import { usePolls, usePollsApi, type PollSummary } from "./data.ts";
+
+// Open matches (item 1.6): the games that need players, opened from here with the polls.
+const OpenMatchesCard = lazy(() => import("../open-matches/ClubCard.tsx"));
 
 export default function PollsScreen() {
   const { on, known } = usePollsApi();
@@ -22,6 +26,9 @@ export default function PollsScreen() {
     <div className="screen stack" data-screen="polls" data-state={data ? "ready" : polls.isError ? "error" : "loading"}>
       <h1 className="page-title">{t("polls_title")}</h1>
       <p className="muted small">{t("polls_sub")}</p>
+      <Suspense fallback={null}>
+        <OpenMatchesCard />
+      </Suspense>
       {data?.canManage && (
         <div className="actions">
           <Link to="/polls/new" className="button button-primary">{t("polls_new")}</Link>
@@ -57,14 +64,16 @@ function Section({ title, polls }: { title: string; polls: PollSummary[] }) {
   );
 }
 
-function PollRow({ poll }: { poll: PollSummary }) {
+/** One poll, a row to its page. `club`: to its page inside that club (the new navigation). */
+export function PollRow({ poll, club }: { poll: PollSummary; club?: string }) {
   const { t, locale, timezone } = usePlace();
   const from = instantDay(poll.firstStartsAt, locale, timezone);
   const to = instantDay(poll.lastStartsAt, locale, timezone);
   const people = poll.responders === 0 ? t("polls_responders_none") : poll.responders === 1 ? t("polls_responders_one") : t("polls_responders", { n: poll.responders });
+  const link = club ? ({ to: "/c/$club/polls/$id", params: { club, id: String(poll.id) } } as const) : ({ to: "/polls/$id", params: { id: String(poll.id) } } as const);
   return (
     <li className="row">
-      <Link to="/polls/$id" params={{ id: String(poll.id) }} className="row-text">
+      <Link {...link} className="row-text">
         <strong>{poll.title}</strong>
         <span className="muted small">{from === to ? from : t("polls_times_range", { from, to })}</span>
         <span className="muted small">

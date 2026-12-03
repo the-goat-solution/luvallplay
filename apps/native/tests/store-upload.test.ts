@@ -173,7 +173,7 @@ function fake(world: { version?: any; infoLocs?: any[]; verLocs?: any[]; sets?: 
     if (!url.startsWith("https://api.appstoreconnect.apple.com")) return new Response(null, { status: 200 }); // an upload operation's own URL
     const p = url.replace("https://api.appstoreconnect.apple.com", "");
     const is = (m: string, re: RegExp) => method === m && re.test(p);
-    if (is("GET", /^\/v1\/apps\?/)) return json({ data: [{ id: "APP1", attributes: {} }] });
+    if (is("GET", /^\/v1\/apps\?/)) return json({ data: [{ id: "APP1", attributes: { bundleId: "com.luvallplay.app" } }] });
     if (is("GET", /^\/v1\/apps\/APP1\/appStoreVersions\?/)) return json({ data: world.version ? [world.version] : [] });
     if (is("POST", /^\/v1\/appStoreVersions$/)) return json({ data: { id: "VER1", attributes: body.data.attributes } }, 201);
     if (is("GET", /^\/v1\/apps\/APP1\/appInfos/)) return json({ data: [{ id: "INFO1", attributes: { appStoreState: "PREPARE_FOR_SUBMISSION" } }] });

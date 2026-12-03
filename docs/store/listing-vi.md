@@ -16,16 +16,23 @@ Luvallplay
 ```
 Luvallplay là ứng dụng dành cho những người chơi thể thao câu lạc bộ. Một ứng dụng, mọi câu lạc bộ bạn tham gia.
 
+Tìm câu lạc bộ
+• Tìm các câu lạc bộ có trên Luvallplay theo tên hoặc thành phố, dạng danh sách hoặc bản đồ
+• Nếu muốn, hãy chia sẻ vị trí để xem nơi gần nhất trước: vị trí chỉ nằm trên điện thoại của bạn
+• Tham gia câu lạc bộ, hoặc gửi yêu cầu nếu câu lạc bộ nhận thành viên theo yêu cầu
+
 Đặt chỗ và quản lý buổi chơi
-• Xem buổi chơi sắp tới của câu lạc bộ và đặt chỗ chỉ với vài lần chạm
+• Xem buổi chơi sắp tới và đặt chỗ chỉ với vài lần chạm
 • Không đến được? Hủy ngay trong ứng dụng, câu lạc bộ sẽ biết liền
+• Xem đường đi, hoặc thêm buổi chơi vào lịch
+• Chọn giờ phù hợp trong bình chọn của câu lạc bộ, xem sân của bạn hoặc vị trí trong danh sách chờ
+• Thiếu người? Đăng một trận, thành viên câu lạc bộ tham gia chỉ với một chạm
 • Xem gói thành viên, quyền lợi và ngày gia hạn
 • Thanh toán phí thành viên, phí buổi chơi và đơn hàng ở cửa hàng của câu lạc bộ an toàn qua mạng. Đây là các dịch vụ ngoài đời thực của câu lạc bộ, thanh toán bằng thẻ qua Stripe
 
 Thi đấu cùng câu lạc bộ
 • Thách đấu người chơi khác và xác nhận kết quả trận
-• Leo bảng xếp hạng của câu lạc bộ và xem thứ hạng của bạn trong Đấu trường
-• Tích lũy điểm và lên hạng khi bạn chơi
+• Leo bảng xếp hạng, xem thứ hạng trong Đấu trường và chia sẻ thứ hạng của bạn
 
 Theo dõi trận đấu với trình theo dõi Vision
 • Hướng điện thoại về phía sân, hoặc phân tích video trận đấu, để xem số cú đánh, pha cầu, tốc độ và quãng đường của từng người chơi
@@ -38,12 +45,12 @@ Cộng đồng: bài đăng và kết quả của câu lạc bộ (với những
 • Báo cáo hoặc chặn bất kỳ ai từ menu trên mỗi bài viết, bình luận hay hồ sơ
 
 Giữ liên lạc
-• Tin nhắn và thông báo của câu lạc bộ trong một hộp thư
-• Tự chọn loại thông báo bạn muốn nhận: thách đấu, kết quả trận, nhắc lịch chơi và nhiều hơn. Không có gì được bật cho đến khi bạn đồng ý
+• Tin nhắn và thông báo của câu lạc bộ ở một nơi
+• Tự chọn loại thông báo bạn muốn nhận. Không có gì được bật cho đến khi bạn đồng ý
 
 Dữ liệu của bạn, do bạn quyết định
 • Đăng nhập bằng mã dùng một lần gửi qua email: không cần nhớ mật khẩu
-• Tải bản sao dữ liệu của bạn, hoặc xóa tài khoản, ngay trong Hồ sơ của tôi
+• Tải bản sao dữ liệu của bạn, hoặc xóa tài khoản, trong Cài đặt
 • Có tiếng Anh và tiếng Việt
 
 Luvallplay dành cho câu lạc bộ ở mọi quy mô. Hãy nhờ câu lạc bộ của bạn tham gia tại luvallplay.com.
@@ -51,7 +58,14 @@ Luvallplay dành cho câu lạc bộ ở mọi quy mô. Hãy nhờ câu lạc b�
 Dành cho người từ 18 tuổi trở lên. Câu hỏi hoặc lo ngại về an toàn: hello@luvallplay.com và safety@luvallplay.com.
 ```
 
-## Ghi chú phát hành (bản 1.0; tối đa 500)
+## Ghi chú phát hành (bản 1.0.1; tối đa 500)
 ```
-Chào mừng đến với Luvallplay 1.0. Đặt và hủy buổi chơi, xem gói thành viên, thách đấu trong Đấu trường, leo bảng xếp hạng, theo dõi trận đấu với Vision và theo dõi câu lạc bộ trong Cộng đồng.
+Giao diện mới: Trang chủ, Cộng đồng, Câu lạc bộ, Thách đấu và bạn.
+• Tìm câu lạc bộ theo tên hoặc thành phố, gần nhất trước nếu bạn chia sẻ vị trí
+• Tham gia hoặc xin tham gia câu lạc bộ
+• Trả lời bình chọn lịch, xem sân hoặc vị trí chờ
+• Đăng trận cần người, hoặc tham gia
+• Thêm trình độ và lối chơi, chỉ mình bạn thấy
+• Thông báo cho Cộng đồng
+• Trang Cài đặt và Thông báo riêng
 ```

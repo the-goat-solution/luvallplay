@@ -70,9 +70,9 @@ for (const [file, heads] of ASC) {
     assert.deepEqual(urls.slice(1), [`https://luvallplay.com/${lang}/support`, "https://luvallplay.com", `https://luvallplay.com/${lang}/privacy`]);
   });
 
-  test(`${file}: the description promises only what 1.0 does`, () => {
+  test(`${file}: the description promises only what 1.0.1 does`, () => {
     const { text } = field(file, heads.desc);
-    for (const banned of [/marketplace/i, /juniors?\b/i, /find a club/i, /connected apps/i, /coming (later|soon)/i, /sắp có|sẽ có sau/i, /\bfree\s+(trial|pass)/i])
+    for (const banned of [/marketplace/i, /juniors?\b/i, /connected apps/i, /coming (later|soon)/i, /sắp có|sẽ có sau/i, /\bfree\s+(trial|pass)/i])
       assert.doesNotMatch(text, banned, `the description mentions something that isn't in 1.0: ${banned}`);
     assert.match(text, /31 March 2027|31 tháng 3 năm 2027/, "Vision's free period must be stated with its end date");
     assert.match(text, /18/, "18+ only");
@@ -91,9 +91,12 @@ test("App Review notes: at most 4000 characters, with every point Apple needs, a
     ["no digital goods", /No digital goods/],
     ["Vision free until 31 March 2027", /free in the app until 31 March 2027/],
     ["Sign in with Apple", /Sign in with Apple/],
-    ["how to reach Arena", /Arena \(third tab\)/],
-    ["how to reach Vision, under the name this club gives it", /Vision \(fifth tab; this club names it "Wolf Vision"\)/],
-    ["how to reach Community", /Home → Community → Join/],
+    ["how to reach the Arena", /Challenges \(fourth tab: the Arena/],
+    ["how to reach Vision", /Clubs → Three Wolves → Vision/],
+    ["how to reach Community", /Community → Join/],
+    ["where Settings is", /Settings \(the gear\)/],
+    ["optional location, kept on the phone", /Location \(optional[\s\S]*never sent or stored\)/],
+    ["report and block on an open game", /open game has "Report this game" and "Block"/],
     ["Join asks for 18+ and the rules", /18 or older[\s\S]*community rules/],
     ["report and block (1.2)", /Report[\s\S]*Block/],
     ["account deletion (5.1.1(v))", /Delete my account/],
@@ -128,7 +131,7 @@ for (const [file, heads] of PLAY) {
     assert.match(text, /18/);
     assert.match(text, /safety@luvallplay\.com/);
     assert.match(text, /Community|Cộng đồng/, "Social (Community) is in 1.0");
-    for (const banned of [/marketplace/i, /juniors?\b/i, /find a club/i, /coming (later|soon)/i, /sắp có|sẽ có sau/i, /\$\d|\bNZD\b/]) assert.doesNotMatch(text, banned, String(banned));
+    for (const banned of [/marketplace/i, /juniors?\b/i, /coming (later|soon)/i, /sắp có|sẽ có sau/i, /\$\d|\bNZD\b/]) assert.doesNotMatch(text, banned, String(banned));
     assert.doesNotMatch(doc(file), /\(\d+ (characters|ký tự)\)/, "a hand-written count goes stale; the test counts");
   });
 }

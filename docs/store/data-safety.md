@@ -10,7 +10,7 @@ For Play Console → App content → Data safety. Answers describe the **1.0 sto
 |---|---|
 | Does the app collect or share any of the required user data types? | **Yes** |
 | Is all of the user data collected by the app encrypted in transit? | **Yes** (HTTPS only) |
-| Do you provide a way for users to request that their data be deleted? | **Yes**: in the app (**My profile → Settings → Your data → Delete my account**) **and** on a public web page. **OWNER CHECK:** the web page (store plan Task 2.2) must be live; paste its URL in "Delete account URL". |
+| Do you provide a way for users to request that their data be deleted? | **Yes**: in the app (**Settings (the gear at the top) → Your data → Delete my account**) **and** on a public web page. **OWNER CHECK:** the web page (store plan Task 2.2) must be live; paste its URL in "Delete account URL". |
 | Does the app follow the Families policy? | **No** (18+ only; Mature 17+ rating, `docs/plans/store/age-rating.md`). Revisit when Juniors is switched on. |
 | Independent security review | No |
 

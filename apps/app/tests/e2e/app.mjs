@@ -1719,7 +1719,7 @@ describe("APP · the Arena", () => {
     }
   });
 
-  test("APP44 · the ladder's pictures on the Player tab, the Leaderboard and the Arena; a played game's tracked stats from the feed; a player's card that opens the Arena on them", async () => {
+  test("APP44 · the ladder's pictures on the Player tab, the Leaderboard and the Arena; a played game's tracked stats from the feed; a player's card that offers a singles challenge", async () => {
     const mia = await signedIn(PEOPLE.member.email, { viewport: { width: 1000, height: 1000 } });
     const pete = await sessionToken(PEOPLE.player.email);
     const cora = await sessionToken(PEOPLE.coach.email);
@@ -1773,7 +1773,7 @@ describe("APP · the Arena", () => {
       assert.ok((await page.locator(".achievements svg[role=img]").count()) > 0);
       assert.ok((await page.locator(".ladder svg[role=img]").count()) > 3);
 
-      // The Leaderboard: a badge on every face; a card's Challenge opens the Arena on that player.
+      // The Leaderboard: a badge on every face; a card offers a singles challenge to that player (asked to confirm first).
       await page.goto(`${APP}/leaderboard`);
       await page.waitForSelector('[data-screen="nav_leaderboard"][data-state="ready"]');
       const rows = await page.locator(".board-row").count();
@@ -1785,9 +1785,10 @@ describe("APP · the Arena", () => {
         await coraRow.getByRole("button").click();
         const card = page.getByRole("dialog");
         await card.locator("svg[role=img]").first().waitFor();
-        await card.getByRole("button", { name: "Challenge" }).click();
-        await page.waitForURL(`${APP}/arena`);
-        await page.getByText("Post a challenge with your partner so they can accept it.").waitFor();
+        await card.getByRole("button", { name: "Challenge to a singles game (1v1)" }).click();
+        await card.getByRole("heading", { name: "Send a singles challenge?" }).waitFor();
+        await card.getByRole("button", { name: "Back" }).click();
+        await card.getByRole("button", { name: "Challenge to a singles game (1v1)" }).waitFor();
       }
       assert.deepEqual(problems.filter((p) => !/Failed to load resource/i.test(p)), []);
     } finally {
@@ -1889,7 +1890,7 @@ describe("APP · the Arena", () => {
 describe("APP · the Leaderboard", () => {
   const READY = '[data-screen="nav_leaderboard"][data-state="ready"]';
 
-  test("APP35 · the Leaderboard: the board as the API has it, periods and sources, a player's card whose Challenge opens the Arena", async () => {
+  test("APP35 · the Leaderboard: the board as the API has it, periods and sources, a player's card that offers a singles challenge (confirmed first)", async () => {
     const { context, token } = await signedIn(PEOPLE.member.email);
     const page = await context.newPage();
     const problems = watch(page);
@@ -1916,8 +1917,15 @@ describe("APP · the Leaderboard", () => {
         await page.locator(".board-row", { hasText: other.name }).first().getByRole("button").click();
         const card = page.getByRole("dialog", { name: other.name });
         await card.getByText("Recent form").waitFor();
-        await card.getByRole("button", { name: /^(Challenge|Accept their challenge)$/ }).click();
-        await page.waitForURL(`${APP}/arena`);
+        // Singles from here (doubles stay on the Arena's board): a confirmation first, and Back sends nothing.
+        const singles = card.getByRole("button", { name: "Challenge to a singles game (1v1)" });
+        await singles.waitFor();
+        if (await singles.isEnabled()) {
+          await singles.click();
+          await card.getByRole("heading", { name: "Send a singles challenge?" }).waitFor();
+          await card.getByRole("button", { name: "Back" }).click();
+          await singles.waitFor();
+        }
       }
       assert.deepEqual(problems, []);
     } finally {
@@ -1942,7 +1950,7 @@ describe("APP · the Player tab", () => {
       assert.equal(await allTime.locator("dd").textContent(), String(stats.attended.lifetime));
       assert.match(await page.locator(".stat-feature dd").textContent(), new RegExp(`${stats.streak.current}$`));
       await page.getByRole("img", { name: "Last 26 weeks" }).waitFor();
-      assert.equal(await page.locator("#history-title ~ ul li").count(), Math.min(40, new Set([...stats.attendedDates, ...stats.rrHistory.map((r) => r.date)]).size));
+      assert.equal(await page.locator("[aria-labelledby=history-title] ul li").count(), Math.min(40, new Set([...stats.attendedDates, ...stats.rrHistory.map((r) => r.date)]).size));
       await page.getByRole("heading", { name: "The ladder" }).waitFor();
       assert.equal(await page.locator(".ladder [aria-current]").count(), 1, "your tier is marked");
       // A kit item says what it takes.
@@ -3983,18 +3991,19 @@ describe("APP · accessibility and the page's rules", () => {
     await failed.context.close();
   });
 
-  test("APP14 · the built page carries a strict Content-Security-Policy that names only the API host, Stripe's, the tracker's models, the photo store and the club map's tiles", async () => {
+  test("APP14 · the built page carries a strict Content-Security-Policy that names only the API host, Stripe's, reCAPTCHA's, the tracker's models, the photo store and the club map's tiles", async () => {
     const html = await (await fetch(`${APP}/signin`)).text();
     const csp = html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)?.[1] ?? "";
     assert.match(csp, /default-src 'self'/);
     // Stripe's published hosts, for the card form (loaded only on a payment step);
     // WebAssembly (the tracker's runtime) may compile, but no script may eval.
-    assert.match(csp, /script-src 'self' 'wasm-unsafe-eval' https:\/\/js\.stripe\.com(;|$)/);
-    assert.match(csp, /frame-src https:\/\/js\.stripe\.com https:\/\/hooks\.stripe\.com(;|$)/);
+    // Google's reCAPTCHA (its script, frame and answers), which Google requires before it texts a sign-in code.
+    assert.match(csp, /script-src 'self' 'wasm-unsafe-eval' https:\/\/js\.stripe\.com https:\/\/www\.google\.com\/recaptcha\/ https:\/\/www\.gstatic\.com\/recaptcha\/(;|$)/);
+    assert.match(csp, /frame-src https:\/\/js\.stripe\.com https:\/\/hooks\.stripe\.com https:\/\/www\.google\.com\/recaptcha\/ https:\/\/recaptcha\.google\.com\/recaptcha\/(;|$)/);
     assert.match(csp, /style-src 'self'(;|$)/);
     // Videos chosen on the device only (the tracker and the labelling tool).
     assert.match(csp, /media-src 'self' blob:(;|$)/);
-    assert.match(csp, new RegExp(`connect-src 'self' ${env.base.replace(/[.:/]/g, "\\$&")} https://api\\.luvallplay\\.com https://api\\.stripe\\.com https://storage\\.googleapis\\.com https://vercel\\.com/api/blob/ https://\\*\\.public\\.blob\\.vercel-storage\\.com https://tiles\\.openfreemap\\.org(;|$)`));
+    assert.match(csp, new RegExp(`connect-src 'self' ${env.base.replace(/[.:/]/g, "\\$&")} https://api\\.luvallplay\\.com https://api\\.stripe\\.com https://www\\.google\\.com/recaptcha/ https://storage\\.googleapis\\.com https://vercel\\.com/api/blob/ https://\\*\\.public\\.blob\\.vercel-storage\\.com https://tiles\\.openfreemap\\.org(;|$)`));
     assert.match(csp, /worker-src 'self' blob:(;|$)/);
     // Fonts: the app's own, and a club's from its website (the API host).
     assert.match(csp, new RegExp(`font-src 'self' https: ${env.base.replace(/[.:/]/g, "\\$&")} https://api\\.luvallplay\\.com(;|$)`));
@@ -4658,7 +4667,7 @@ describe("APP · Sign in with Apple (build plan §4.8, step 12)", () => {
   }
   const emailReady = (page) => page.getByRole("button", { name: "Send my code" }).waitFor();
 
-  test("APP-APPLE1 · only the iOS store app, and only when the server is set up: a browser and Android never ask; this server isn't set up, so no button", async () => {
+  test("APP-APPLE1 · only the iOS store app, and only when the server is set up: a browser and Android never show it; this server isn't set up, so no button", async () => {
     for (const [name, platform, apple] of [["a browser", null, true], ["the Android app", "android", true], ["the iOS app without the plugin", "ios-no-plugin", true], ["the iOS app, server not set up", "ios", undefined]]) {
       const context = await browser.newContext({ viewport: PHONE, serviceWorkers: "block" });
       if (platform === "ios-no-plugin") await storeApp(context, "ios", null);
@@ -4668,10 +4677,12 @@ describe("APP · Sign in with Apple (build plan §4.8, step 12)", () => {
       const problems = watch(page);
       await page.goto(`${APP}/signin`);
       await emailReady(page);
-      if (platform === "ios") await page.waitForResponse((r) => r.url().endsWith("/auth/methods") && r.request().method() === "GET");
+      // Every sign-in screen asks once (whether text sign-in is on: the phone's reCAPTCHA key), the iOS app's Apple button
+      // with it (the same answer, asked once).
+      for (let i = 0; i < 50 && seen.calls === 0; i++) await page.waitForTimeout(100);
       await page.waitForTimeout(300);
       assert.equal(await page.locator('[data-signin="apple"]').count(), 0, name);
-      assert.equal(seen.calls, platform === "ios" ? 1 : 0, `${name}: asks the server only in the iOS app`);
+      assert.equal(seen.calls, 1, `${name}: asks the server once`);
       assert.deepEqual(problems, [], name);
       await context.close();
     }

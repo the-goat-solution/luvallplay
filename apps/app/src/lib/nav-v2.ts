@@ -93,8 +93,9 @@ export function clubPath(club: string, sub = ""): string {
 // ── Back, titles and pages of their own ──────────────────────────────────
 
 /**
- * Where the top bar's Back leads (as lib/nav.ts backTarget). Tabs have none. A club page and its sections lead back to
- * the Clubs tab.
+ * Which pages have a Back, and where it leads when there is no page before this one (a link from outside opened it):
+ * otherwise Back returns to the page the person came from (screens/Shell.tsx). Tabs have none. A club page and its
+ * sections belong under the Clubs tab.
  */
 export function backTargetV2(pathname: string): BackTarget | null {
   const p = pathname.replace(/\/+$/, "") || "/";
@@ -109,11 +110,30 @@ export function backTargetV2(pathname: string): BackTarget | null {
     return null;
   }
   if (p === "/clubs/find") return { to: "/clubs", parent: "nav_clubs" };
+  // The Marketplace isn't a tab here: it has a way back too.
+  if (p === "/market") return { to: "/home", parent: "nav_home" };
+  if (/^\/market\/[^/]+$/.test(p)) return { to: "/market", parent: "nav_market" };
   if (/^\/community\/(join|rules|clubs\/[^/]+|people\/[^/]+|posts\/[^/]+)$/.test(p)) return { to: "/community", parent: "nav_community" };
   if (p === "/settings") return { to: "/me", parent: "nav_me" };
   if (p === "/inbox" || p === "/welcome") return { to: "/home", parent: "nav_home" };
   if (/^\/inbox\/[^/]+$/.test(p)) return { to: "/inbox", parent: "ann_title" };
   return null;
+}
+
+/**
+ * What Back says: the page it returns to (`from`, the one before in the history), else the screen this one belongs
+ * under. A club is named by its own name (the caller has it); a person's profile and a post are just "Back".
+ */
+export function backLabelV2(from: string | null, parent: AppKey): { key: AppKey } | { club: string } {
+  if (from === null) return { key: parent };
+  const p = from.replace(/\/+$/, "") || "/";
+  const club = clubOfPath(p) ?? new RegExp(`^/community/clubs/(${SLUG})$`).exec(p)?.[1] ?? null;
+  if (club && (sectionOfPath(p) || !clubRest(p))) return { club };
+  // A page inside one of these is not that screen: naming it would promise somewhere else.
+  if (/^\/(community|market|inbox)\/./.test(p) && !p.startsWith("/community/clubs/")) return { key: "nav_back" };
+  if (p === "/clubs/find") return { key: "top_search" };
+  if (p === "/leaderboard") return { key: "nav_leaderboard" };
+  return { key: titleKeyForPathV2(p) ?? "nav_back" };
 }
 
 /** Pages of their own (the tab bar and the top buttons step aside on a phone, as lib/nav.ts isFocusPath). */

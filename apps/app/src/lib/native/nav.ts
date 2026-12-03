@@ -22,6 +22,8 @@ export type NavTab = {
   symbol: string;
   /** An icon the shell bundles (the page's own, e.g. "nav-home"), drawn in place of `symbol` where it has it. */
   icon?: string;
+  /** Draw the person's picture (`profile.avatarUrl`) in place of the icon, once it has loaded. */
+  avatar?: boolean;
   badge?: number;
 };
 export type NavInsets = { top: number; bottom: number; leading: number; trailing: number };

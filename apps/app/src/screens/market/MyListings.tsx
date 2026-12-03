@@ -18,6 +18,7 @@ import { safePhoto } from "./ListingCard.tsx";
 import { errorKey, localDay, noticeText, priceText, statusClass, type MineListing, type Notice } from "./logic.ts";
 import { useMarketT, type MarketT } from "./words.ts";
 import type { MarketKey } from "@luvallplay/i18n/market";
+import { navV2 } from "../../lib/nav-v2-load.ts";
 
 export default function MyListingsScreen() {
   return (
@@ -39,10 +40,13 @@ function Mine() {
 
   return (
     <section className="screen stack market" data-screen="nav_market" data-state={mine.data ? "ready" : mine.isError ? "error" : "loading"}>
-      <Link to="/market" search={{}} className="back">
-        <Icon name="chevronLeft" size={20} />
-        {t("back_to_market")}
-      </Link>
+      {/* The new navigation's top bar has Back. */}
+      {!navV2 && (
+        <Link to="/market" search={{}} className="back">
+          <Icon name="chevronLeft" size={20} />
+          {t("back_to_market")}
+        </Link>
+      )}
       <div className="market-head">
         <h1>{t("mine_title")}</h1>
         <Link to="/market/$id" params={{ id: "new" }} className="button button-primary button-small">{t("preview_sell")}</Link>

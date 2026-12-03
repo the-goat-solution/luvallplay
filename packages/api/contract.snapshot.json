@@ -3485,9 +3485,19 @@
                   "t": "string",
                   "nullable": true
                 },
+                "latitude": {
+                  "t": "number",
+                  "nullable": true,
+                  "optional": true
+                },
                 "logoUrl": {
                   "t": "string",
                   "nullable": true
+                },
+                "longitude": {
+                  "t": "number",
+                  "nullable": true,
+                  "optional": true
                 },
                 "memberCount": {
                   "t": "number",

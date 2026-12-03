@@ -1,10 +1,9 @@
 // The Clubs tab (the new navigation, lib/nav-flag.ts): a search field on top, and under it the clubs as highlights,
-// each with "See more" to its page (/c/<club>): yours (in each club's look, with its next play day), then the ones to
-// discover. Typing searches the club directory (GET /api/v1/app/clubs/directory?q=&limit=&cursor= -> { clubs: [{ slug,
-// name, logoUrl, sports, city, memberCount }], nextCursor }): only clubs that chose to be listed, never a member list.
-// A club you aren't in opens with its look and how to join. The top bar's search is this screen with the field focused
-// (/clubs/find, screens/club/FindClubs.tsx).
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+// each with "See more" to its page (/c/<club>): yours (in each club's look, with its next play day), then ones to
+// discover (GET /api/v1/app/clubs/directory: only clubs that chose to be listed, never a member list). A club you
+// aren't in opens with its look and how to join. The field searches the clubs you're in; every listed club is searched
+// on the page the top bar's search opens (/clubs/find, FindClubs.tsx), which typing here offers too.
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useInfiniteQuery, useQueries } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { api, apiForClub } from "../../app.ts";
@@ -12,25 +11,20 @@ import { useClubConfigs, useClubs, useLang, useMode, useT, useWho, type Club, ty
 import { ClubBadge } from "../../components/ClubTag.tsx";
 import { CourtArt } from "../../components/CourtArt.tsx";
 import { Icon } from "../../components/Icon.tsx";
+import { LoadError } from "../../components/LoadError.tsx";
+import { Bones } from "../../components/Skeleton.tsx";
 import { dayLabel, localeOf } from "../../lib/format.ts";
+import { matchesClub } from "../../lib/club-search.ts";
 import { initials } from "../../lib/home.ts";
 import { applyTheme } from "../../lib/theme.ts";
 import { meKey, type Me } from "../me/data.ts";
 import { clubSportName, coverOf } from "./club-page.ts";
 import { useClubPageT } from "./words.ts";
+import { useEveryClub } from "./directory.ts";
+import { useWordsInAddress } from "./words-in-address.ts";
 import "../../styles/club.css";
 
 const PAGE = 20;
-
-/** The query text, settled: a request per keystroke would hammer the directory. */
-function useSettled(value: string, ms: number): string {
-  const [settled, setSettled] = useState(value);
-  useEffect(() => {
-    const id = setTimeout(() => setSettled(value), ms);
-    return () => clearTimeout(id);
-  }, [value, ms]);
-  return settled;
-}
 
 type Listed = { slug: string; name: string; logoUrl: string | null; sports: readonly string[]; city?: string | null; memberCount?: number | null };
 
@@ -83,7 +77,7 @@ function ListedHighlight({ club }: { club: Listed }) {
   return <Highlight slug={club.slug} name={club.name} cover={null} mark={mark} line={line} />;
 }
 
-export default function ClubsScreen({ focus = false }: { focus?: boolean }) {
+export default function ClubsScreen() {
   const who = useWho();
   const t = useT();
   const w = useClubPageT();
@@ -99,77 +93,80 @@ export default function ClubsScreen({ focus = false }: { focus?: boolean }) {
       staleTime: 30_000,
     })),
   });
-  const [q, setQ] = useState("");
-  const settled = useSettled(q.trim(), 250);
-  const searching = settled !== "";
+  const { q, setQ, typed } = useWordsInAddress("/clubs");
+  // Cities come from the listings: all of them are read once something is typed.
+  const every = useEveryClub(typed !== "" && clubs.length > 0);
   const directory = useInfiniteQuery({
-    queryKey: ["club-directory", who, settled],
+    queryKey: ["club-directory", who, "discover"],
     enabled: !!who,
     initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam, signal }) => api.clubs.directory({ q: settled || undefined, limit: PAGE, cursor: pageParam }, { signal }),
+    queryFn: ({ pageParam, signal }) => api.clubs.directory({ limit: PAGE, cursor: pageParam }, { signal }),
     getNextPageParam: (last) => last.nextCursor ?? undefined,
     staleTime: 60_000,
   });
   const listed: Listed[] = directory.data?.pages.flatMap((p) => p.clubs) ?? [];
   const mine = new Set(clubs.map((c) => c.slug));
-  // Nothing typed: the ones that aren't already yours, above.
-  const others = searching ? listed : listed.filter((c) => !mine.has(c.slug));
-  const state = directory.isError ? "error" : directory.isPending ? "loading" : searching && others.length === 0 ? "empty" : "ready";
-  const found = (c: Listed) => {
-    const i = clubs.findIndex((m) => m.slug === c.slug);
-    return i >= 0 ? <MyHighlight key={c.slug} club={clubs[i]} config={configs[i]} me={homes[i]?.data as Me | undefined} /> : <ListedHighlight key={c.slug} club={c} />;
-  };
+  // The ones that aren't already yours, above.
+  const others = listed.filter((c) => !mine.has(c.slug));
+  const state = typed ? "ready" : directory.isError && !directory.data ? "error" : directory.isPending ? "loading" : "ready";
+  // Yours that match: by name or sport, and by city where the listing says one.
+  const matching = clubs
+    .map((club, i) => ({ club, i }))
+    .filter(({ club, i }) => matchesClub({ name: club.name, sports: configs[i]?.club.sports ?? [], city: [...every.clubs, ...listed].find((c) => c.slug === club.slug)?.city ?? null }, typed));
+  const yours = (club: Club, i: number) => <MyHighlight key={club.slug} club={club} config={configs[i]} me={homes[i]?.data as Me | undefined} />;
   return (
-    <section className="screen stack clubs-screen" data-screen={focus ? "clubs_find" : "nav_clubs"} data-state={state}>
-      <h1 className="page-title">{t(focus ? "clubs_find" : "nav_clubs")}</h1>
+    <section className="screen stack clubs-screen" data-screen="nav_clubs" data-state={state}>
+      <h1 className="page-title">{t("nav_clubs")}</h1>
       <form role="search" className="find-field" onSubmit={(e) => e.preventDefault()}>
-        <label htmlFor={id} className="visually-hidden">{w("clubs_find_field")}</label>
+        <label htmlFor={id} className="visually-hidden">{w("clubs_mine_field")}</label>
         <Icon name="search" size={20} />
-        {/* Opened from the top bar's search to type at once. */}
-        {/* eslint-disable-next-line jsx-a11y/no-autofocus */}
-        <input id={id} type="search" enterKeyHint="search" autoComplete="off" autoFocus={focus} maxLength={80} placeholder={w("clubs_find_field")} value={q} onChange={(e) => setQ(e.target.value)} />
+        <input id={id} type="search" enterKeyHint="search" autoComplete="off" maxLength={80} placeholder={w("clubs_mine_field")} value={q} onChange={(e) => setQ(e.target.value)} />
       </form>
-      {!searching && clubs.length > 0 && (
-        <section className="stack" aria-labelledby="your-clubs">
-          <h2 className="section-title" id="your-clubs">{t("your_clubs")}</h2>
-          <ul className="club-cards">
-            {clubs.map((c, i) => <MyHighlight key={c.slug} club={c} config={configs[i]} me={homes[i]?.data as Me | undefined} />)}
-          </ul>
-        </section>
-      )}
-      {!searching && clubsData && clubs.length === 0 && (
-        <div className="card stack empty-state">
-          <span className="empty-icon"><Icon name="crest" size={28} /></span>
-          <h2 className="title">{t("noclub_title")}</h2>
-          <p className="muted">{t("noclub_body")}</p>
-        </div>
-      )}
-      {state === "error" && (
-        <div className="card stack" role="alert">
-          <p className="muted">{w("clubs_find_error")}</p>
+      {typed ? (
+        <>
+          {matching.length > 0 ? (
+            <ul className="club-cards" aria-label={t("your_clubs")}>{matching.map(({ club, i }) => yours(club, i))}</ul>
+          ) : every.reading || (clubs.length > 0 && !every.loaded && !every.failed) ? (
+            <Bones spec="C201" />
+          ) : (
+            <p className="muted" role="status">{w("clubs_mine_none")}</p>
+          )}
           <div>
-            <button type="button" className="button" onClick={() => void directory.refetch()}>{w("clubs_find_retry")}</button>
+            <Link to="/clubs/find" search={{ q: typed } as never} className="button">
+              <Icon name="search" size={18} />
+              {w("clubs_search_all", { q: typed })}
+            </Link>
           </div>
-        </div>
-      )}
-      {state === "loading" && <div className="card skeleton" aria-busy="true" style={{ minHeight: "7rem" }} />}
-      {state === "empty" && (
-        <div className="card stack empty-state" role="status">
-          <span className="empty-icon"><Icon name="search" size={28} /></span>
-          <h2 className="title">{w("clubs_find_none_title")}</h2>
-          <p className="muted">{w("clubs_find_none_body")}</p>
-        </div>
-      )}
-      {state === "ready" && others.length > 0 && (
-        <section className="stack" aria-label={searching ? t("clubs_find") : undefined} aria-labelledby={searching ? undefined : "discover-clubs"}>
-          {!searching && <h2 className="section-title" id="discover-clubs">{w("clubs_discover")}</h2>}
-          <ul className="club-cards">{others.map(found)}</ul>
-        </section>
-      )}
-      {state === "ready" && directory.hasNextPage && (
-        <div>
-          <button type="button" className="button" disabled={directory.isFetchingNextPage} onClick={() => void directory.fetchNextPage()}>{w("clubs_find_more")}</button>
-        </div>
+        </>
+      ) : (
+        <>
+          {clubs.length > 0 && (
+            <section className="stack" aria-labelledby="your-clubs">
+              <h2 className="section-title" id="your-clubs">{t("your_clubs")}</h2>
+              <ul className="club-cards">{clubs.map(yours)}</ul>
+            </section>
+          )}
+          {clubsData && clubs.length === 0 && (
+            <div className="card stack empty-state">
+              <span className="empty-icon"><Icon name="crest" size={28} /></span>
+              <h2 className="title">{t("noclub_title")}</h2>
+              <p className="muted">{t("noclub_body")}</p>
+            </div>
+          )}
+          {state === "error" && <LoadError onRetry={() => void directory.refetch()} />}
+          {state === "loading" && <Bones spec="C201" />}
+          {state === "ready" && others.length > 0 && (
+            <section className="stack" aria-labelledby="discover-clubs">
+              <h2 className="section-title" id="discover-clubs">{w("clubs_discover")}</h2>
+              <ul className="club-cards">{others.map((c) => <ListedHighlight key={c.slug} club={c} />)}</ul>
+            </section>
+          )}
+          {state === "ready" && directory.hasNextPage && (
+            <div>
+              <button type="button" className="button" disabled={directory.isFetchingNextPage} onClick={() => void directory.fetchNextPage()}>{w("clubs_find_more")}</button>
+            </div>
+          )}
+        </>
       )}
     </section>
   );

@@ -52,7 +52,8 @@ function ClubHeader({ club, config, section }: { club: Club; config: ClubConfig;
         <ul>
           {clubSections(config.modules).map((s) => (
             <li key={s.id}>
-              <Link to={clubPath(club.slug, s.sub) as "/home"} className="club-section" activeOptions={{ exact: true }} activeProps={{}} aria-current={s.id === section ? "page" : undefined}>
+              {/* In place of this section: Back leaves the club page, never steps through its sections. */}
+              <Link to={clubPath(club.slug, s.sub) as "/home"} replace className="club-section" activeOptions={{ exact: true }} activeProps={{}} aria-current={s.id === section ? "page" : undefined}>
                 {t(s.label)}
               </Link>
             </li>

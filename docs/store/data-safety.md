@@ -36,7 +36,7 @@ For Play Console → App content → Data safety. Answers describe the **1.0 sto
 | **Device or other IDs** | Yes | No | Optional | App functionality | The push address, only if the person turns notifications on (`account.push-device`) |
 | **App info and performance → Crash logs** | Yes | No | Required | App functionality | Sentry crash reports, scrubbed of email, phone, tokens and cookies (`diagnostics.crash`). Sentry is in the build (store plan Task 4.1) once the DSN settings are added: `SENTRY_DSN_APP`, a repository variable, **OWNER CHECK:** set before the release build |
 | **App info and performance → Diagnostics** | Yes | No | Required | App functionality | The same Sentry reports: device model, system and app version. Crash reports are not linked to the person: the app sends no user details, and identifiers added by the crash library are removed before storage. No tracing or replay. Apple: Crash Data, Other Diagnostic Data and Performance Data (Sentry's own manifest declares it), not linked |
-| **Location** (approximate or precise) | **No** | | | | No location permission |
+| **Location** (approximate or precise) | **No** | | | | No location permission (the preview app alone declares one, for its new club search; the position stays on the phone) |
 | **Health and fitness** | **No** | | | | Not in the store apps. Juniors keeps a child's medical note (encrypted) on club websites that turn it on; it is hidden in 1.0 |
 | **Contacts, calendar, web history, files and docs** | **No** | | | | |
 

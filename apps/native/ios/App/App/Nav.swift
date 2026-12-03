@@ -11,7 +11,8 @@ import Capacitor
 /// navigation controllers, and hosts the page's web view inside the selected one.
 ///
 /// - Tabs: each of the page's tabs is a tab of the controller (title and icon, with its count). An icon is the page's
-///   own, bundled in Assets.xcassets (scripts/nav-icons.mjs), with an SF Symbol to fall back on.
+///   own, bundled in Assets.xcassets (scripts/nav-icons.mjs), with an SF Symbol to fall back on. A tab can ask for the
+///   person's picture instead (`avatar`: Me), drawn round once `profile.avatarUrl` has loaded.
 /// - Top bar (the selected tab's navigation bar): the screen's title; on the leading side a Back button when the
 ///   page has a screen to go back to; on the trailing side the person's picture (or initials), the messages
 ///   button with its unread count, and a search button when the page asks for one.
@@ -26,7 +27,7 @@ import Capacitor
 ///
 /// Methods:
 /// - `get()` resolves `{ available, insets: { top, bottom, leading, trailing } }` (the web view's safe area).
-/// - `set({ tabs: [{ id, label, symbol, icon?, badge? }], selected, title, back: { label } | null, search?: { label, symbol, icon? },
+/// - `set({ tabs: [{ id, label, symbol, icon?, avatar?, badge? }], selected, title, back: { label } | null, search?: { label, symbol, icon? },
 ///          messages: { badge, label, symbol?, icon? }, profile: { label, initials, avatarUrl?, symbol?, icon? }, visible })`
 ///   updates the bars and resolves the same report.
 /// Events: `tabSelected { id }`, `backTapped`, `searchTapped`, `messagesTapped`, `profileTapped`, `navChange { available, insets }`.
@@ -46,6 +47,8 @@ public final class NavPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarControllerDel
         let label: String
         let symbol: String
         let icon: String?
+        /// The person's picture takes the icon's place (once it has loaded).
+        let avatar: Bool
     }
 
     private struct Config {
@@ -133,7 +136,7 @@ public final class NavPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarControllerDel
         var next = Config()
         for entry in call.getArray("tabs", JSObject.self) ?? [] {
             guard let id = entry["id"] as? String, !id.isEmpty else { continue }
-            next.tabs.append(Tab(id: id, label: entry["label"] as? String ?? id, symbol: entry["symbol"] as? String ?? "circle", icon: entry["icon"] as? String))
+            next.tabs.append(Tab(id: id, label: entry["label"] as? String ?? id, symbol: entry["symbol"] as? String ?? "circle", icon: entry["icon"] as? String, avatar: entry["avatar"] as? Bool ?? false))
             next.badges.append(NavPlugin.count(entry["badge"]))
         }
         next.selected = call.getString("selected")
@@ -339,7 +342,41 @@ public final class NavPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarControllerDel
             avatarImage = nil
             if let url = config.avatarURL { loadAvatar(url) }
         }
+        showTabPictures(config)
         publishIfChanged()
+    }
+
+    /// A tab that asked for the person's picture has it, with a ring in the page's main colour when it is the one
+    /// shown; its icon until the picture has loaded.
+    private func showTabPictures(_ config: Config) {
+        for (index, nav) in navigators.enumerated() where index < shownTabs.count && shownTabs[index].avatar {
+            if let photo = avatarImage {
+                nav.tabBarItem.image = NavPlugin.tabPicture(photo, ring: nil)
+                nav.tabBarItem.selectedImage = NavPlugin.tabPicture(photo, ring: config.tint ?? .tintColor)
+            } else {
+                nav.tabBarItem.image = NavPlugin.image(icon: shownTabs[index].icon, symbol: shownTabs[index].symbol)
+                nav.tabBarItem.selectedImage = nil
+            }
+        }
+    }
+
+    /// The picture as a tab's icon: round, filling its circle, in its own colours (never tinted).
+    private static func tabPicture(_ photo: UIImage, ring: UIColor?) -> UIImage {
+        let size = CGSize(width: 26, height: 26)
+        let image = UIGraphicsImageRenderer(size: size).image { _ in
+            let rect = CGRect(origin: .zero, size: size)
+            UIBezierPath(ovalIn: rect).addClip()
+            let scale = max(size.width / max(photo.size.width, 1), size.height / max(photo.size.height, 1))
+            let drawn = CGSize(width: photo.size.width * scale, height: photo.size.height * scale)
+            photo.draw(in: CGRect(x: (size.width - drawn.width) / 2, y: (size.height - drawn.height) / 2, width: drawn.width, height: drawn.height))
+            if let ring = ring {
+                ring.setStroke()
+                let path = UIBezierPath(ovalIn: rect.insetBy(dx: 1.25, dy: 1.25))
+                path.lineWidth = 2.5
+                path.stroke()
+            }
+        }
+        return image.withRenderingMode(.alwaysOriginal)
     }
 
     /// The trailing buttons (the picture or Settings, the messages, then search, outermost first), the title, and Back on the leading side.

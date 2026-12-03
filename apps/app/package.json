@@ -31,6 +31,7 @@
     "@tanstack/react-router": "^1.170.46",
     "@vercel/blob": "^2.8.1",
     "jsqr": "^1.4.0",
+    "maplibre-gl": "^6.20.0",
     "qrcode": "^1.5.4",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"

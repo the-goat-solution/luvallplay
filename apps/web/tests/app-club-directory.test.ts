@@ -14,7 +14,7 @@ import pg from "pg";
 import { ENDPOINTS, type Endpoint } from "@luvallplay/api/contract";
 import { directoryResponse, DIRECTORY_MAX_LIMIT } from "@luvallplay/api/schemas";
 import { migrate } from "../scripts/db/migrate.mjs";
-import { decodeDirectoryCursor, directoryLogo, directoryMemberCount, encodeDirectoryCursor } from "../lib/app-club-directory.ts";
+import { decodeDirectoryCursor, directoryLogo, directoryMemberCount, directoryPosition, encodeDirectoryCursor } from "../lib/app-club-directory.ts";
 
 const BASE_URL = process.env.DATA_GUARD_TEST_URL;
 const REQUIRE_DB = process.env.DATA_GUARD_REQUIRE_DB === "1";
@@ -40,6 +40,14 @@ describe("the directory's pure rules", () => {
     for (const bad of ["/uploads/a.png", "http://x.test/a.png", "javascript:alert(1)", "https://x.test/a b", 'https://x.test/"', 5, null, undefined]) assert.equal(directoryLogo(bad), null, String(bad));
   });
 
+  test("a position is two numbers on the globe, or neither", () => {
+    assert.deepEqual(directoryPosition(-39.49, 176.91), { latitude: -39.49, longitude: 176.91 });
+    assert.deepEqual(directoryPosition(0, 0), { latitude: 0, longitude: 0 });
+    for (const [lat, lng] of [[91, 0], [0, 181], ["-39", 176], [-39, null], [undefined, undefined], [Number.NaN, 1]]) {
+      assert.deepEqual(directoryPosition(lat, lng), { latitude: null, longitude: null }, `${String(lat)},${String(lng)}`);
+    }
+  });
+
   test("the endpoint is a signed-in account endpoint, limited like its siblings, with a capped limit and a route file", () => {
     const e = (ENDPOINTS as Record<string, Endpoint>)["clubs.directory"];
     assert.equal(e.method, "GET");
@@ -54,7 +62,7 @@ describe("the directory's pure rules", () => {
 
   test("the answer's shape has no place for a person", () => {
     const names = JSON.stringify(Object.keys((directoryResponse.shape.clubs.element as unknown as { shape: object }).shape));
-    assert.equal(names, '["slug","name","logoUrl","sports","city","memberCount"]');
+    assert.equal(names, '["slug","name","logoUrl","sports","city","memberCount","latitude","longitude"]');
   });
 });
 
@@ -98,7 +106,7 @@ describe("GET /clubs/directory over HTTP", { skip: !BASE_URL && !REQUIRE_DB ? "s
     await admin.query(SEED);
     await admin.query(`INSERT INTO player_sessions (player_id, token_hash, expires_at) VALUES ($1, $2, now() + interval '1 day')`, [MIA, sha(token)]);
     // Listed: three clubs (one with accents, one tiny, one big), and a second page's worth.
-    await club("dien-bien", "Điện Biên Badminton", { directory: { listed: true, city: "Hà Nội", logoUrl: "https://cdn.example.test/db.png" } }, 12);
+    await club("dien-bien", "Điện Biên Badminton", { directory: { listed: true, city: "Hà Nội", logoUrl: "https://cdn.example.test/db.png", latitude: 21.03, longitude: 105.85 } }, 12);
     await club("tiny-club", "Tiny Club", { directory: { listed: true, city: "Napier" } }, 3);
     await club("aroha-hub", "Aroha Hub", { logoUrl: "/uploads/own.png", directory: { listed: true } }, 0);
     // Not listed: no flag, flag false, flag a string, closed club.
@@ -133,10 +141,10 @@ describe("GET /clubs/directory over HTTP", { skip: !BASE_URL && !REQUIRE_DB ? "s
     assert.equal(r.status, 200);
     assert.deepEqual(slugs(r), ["aroha-hub", "dien-bien", "page-0", "page-1", "page-2", "page-3", "tiny-club"]);
     assert.equal(r.json.nextCursor, null);
-    for (const c of r.json.clubs) assert.deepEqual(Object.keys(c).sort(), ["city", "logoUrl", "memberCount", "name", "slug", "sports"]);
+    for (const c of r.json.clubs) assert.deepEqual(Object.keys(c).sort(), ["city", "latitude", "logoUrl", "longitude", "memberCount", "name", "slug", "sports"]);
     assert.doesNotThrow(() => directoryResponse.parse(r.json));
     const by = Object.fromEntries(r.json.clubs.map((c) => [c.slug, c]));
-    assert.deepEqual(by["dien-bien"], { slug: "dien-bien", name: "Điện Biên Badminton", logoUrl: "https://cdn.example.test/db.png", sports: ["badminton"], city: "Hà Nội", memberCount: 10 });
+    assert.deepEqual(by["dien-bien"], { slug: "dien-bien", name: "Điện Biên Badminton", logoUrl: "https://cdn.example.test/db.png", sports: ["badminton"], city: "Hà Nội", memberCount: 10, latitude: 21.03, longitude: 105.85 });
     assert.equal(by["tiny-club"].memberCount, null, "3 members: hidden");
     assert.equal(by["aroha-hub"].memberCount, null, "no members: hidden");
     assert.equal(by["aroha-hub"].logoUrl, null, "a path is not a public logo");

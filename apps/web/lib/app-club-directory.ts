@@ -5,7 +5,9 @@
 // site's own content (apps/site), not in the database, so there is no flag to
 // reuse. A club is listed here only when its platform record (tenants.theme,
 // a platform table the app's role can read) says so on purpose:
-//   theme.directory = { listed: true, city?: string, logoUrl?: string }
+//   theme.directory = { listed: true, city?: string, logoUrl?: string, latitude?: number, longitude?: number }
+// latitude and longitude are where the club plays (its hall), for the app's
+// nearest-first list and map: both or neither.
 // Nothing is listed by default. A proper column is a migration.
 // A private (invite only) club is never listed, even when opted in
 // (tenants.privacy, migration 0044; build sheet item 1.2).
@@ -21,7 +23,7 @@ export const DIRECTORY_MIN_MEMBERS = 5;
 /** A shown count is rounded down to a multiple of this. */
 export const DIRECTORY_COUNT_STEP = 5;
 
-export type DirectoryClub = { slug: string; name: string; logoUrl: string | null; sports: string[]; city: string | null; memberCount: number | null };
+export type DirectoryClub = { slug: string; name: string; logoUrl: string | null; sports: string[]; city: string | null; memberCount: number | null; latitude: number | null; longitude: number | null };
 export type DirectoryPage = { clubs: DirectoryClub[]; nextCursor: string | null };
 
 export function directoryMemberCount(n: number): number | null {
@@ -50,13 +52,19 @@ export function directoryLogo(v: unknown): string | null {
   return typeof v === "string" && v.length <= 500 && /^https:\/\/[^\s"'<>]+$/.test(v) ? v : null;
 }
 
+/** A position from the listing record: two numbers on the globe, else neither. */
+export function directoryPosition(latitude: unknown, longitude: unknown): { latitude: number | null; longitude: number | null } {
+  const ok = (v: unknown, most: number): v is number => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= most;
+  return ok(latitude, 90) && ok(longitude, 180) ? { latitude, longitude } : { latitude: null, longitude: null };
+}
+
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 
-function directoryOf(theme: unknown): { city: string | null; logoUrl: string | null } {
+function directoryOf(theme: unknown): Pick<DirectoryClub, "city" | "logoUrl" | "latitude" | "longitude"> {
   const t = obj(theme);
   const d = obj(t.directory);
   const city = typeof d.city === "string" ? d.city.trim().slice(0, 100) : "";
-  return { city: city || null, logoUrl: directoryLogo(d.logoUrl) ?? directoryLogo(t.logoUrl) };
+  return { city: city || null, logoUrl: directoryLogo(d.logoUrl) ?? directoryLogo(t.logoUrl), ...directoryPosition(d.latitude, d.longitude) };
 }
 
 export type DirectoryInput = { q?: string; limit?: number; cursor?: string };
@@ -114,6 +122,8 @@ export async function listDirectory(input: DirectoryInput): Promise<DirectoryPag
       sports: Array.isArray(r.sports) ? r.sports : [],
       city: d.city,
       memberCount: directoryMemberCount(counts.get(r.id) ?? 0),
+      latitude: d.latitude,
+      longitude: d.longitude,
     };
   });
   const last = page[page.length - 1];

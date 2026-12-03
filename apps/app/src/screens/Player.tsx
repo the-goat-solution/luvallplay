@@ -1,6 +1,7 @@
 // The Player tab, as on the website: your rank (points, kit bag,
 // achievements) when the club has the Arena, your play stats and board
 // places, the last 26 weeks, round robin, your history, and the ladder.
+import { lazy, Suspense } from "react";
 import { Link } from "@tanstack/react-router";
 import { useCurrentClub, useLang, useT } from "../hooks.tsx";
 import { localeOf, ordinalKey } from "../lib/format.ts";
@@ -13,6 +14,9 @@ import { PageSkeleton } from "../components/Skeleton.tsx";
 import { useSkeleton } from "../lib/skeleton-timing.ts";
 import { Icon } from "../components/Icon.tsx";
 import { InfoTip } from "../components/InfoTip.tsx";
+
+// Skill ratings (item 2.2): a card in a chunk of its own, drawn only where the club has the module.
+const RatingsCard = lazy(() => import("./ratings/Card.tsx"));
 
 const PERIODS = [["month", "pl_this_month"], ["quarter", "pl_this_quarter"], ["year", "pl_this_year"], ["lifetime", "pl_lifetime"]] as const;
 // The same periods as a table's column heads, one short word each so the table fits a phone.
@@ -55,6 +59,11 @@ export default function PlayerScreen({ embedded = false }: { embedded?: boolean 
       <div className="me-grid">
         <div className="stack">
           {arenaOn && arena.data?.me && <RankCard me={arena.data.me} locale={locale} />}
+          {config?.modules.includes("ratings") && (
+            <Suspense fallback={null}>
+              <RatingsCard />
+            </Suspense>
+          )}
           <section className="stack" aria-labelledby="days-title">
             <h2 id="days-title">{t("pl_play_days")}</h2>
             <dl className="stats stats-4">

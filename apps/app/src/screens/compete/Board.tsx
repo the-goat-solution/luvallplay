@@ -25,6 +25,8 @@ import { useCompeteT } from "./words.ts";
 import "../../styles/compete.css";
 
 // The sheet comes only when asked for: the first screen and this screen's own chunk don't carry it.
+// Skill ratings (item 2.2): a card in a chunk of its own, drawn only where the club has the module.
+const RatingsCard = lazy(() => import("../ratings/Card.tsx"));
 const FiltersSheet = lazy(() => import("./FiltersSheet.tsx").then((m) => ({ default: m.FiltersSheet })));
 
 const tierOf = (index: number) => LADDER[Math.max(0, Math.min(LADDER.length - 1, index))].item;
@@ -138,6 +140,12 @@ export default function CompeteBoardScreen() {
           {config && <p className="stage-kicker">{config.club.name}</p>}
           <h1>{t("lb_title")}</h1>
         </header>
+
+        {config?.modules.includes("ratings") && (
+          <Suspense fallback={null}>
+            <RatingsCard />
+          </Suspense>
+        )}
 
         <div className="compete-filters">
           <button

@@ -94,6 +94,8 @@ const loadPollCreate = () => import("./screens/polls/Create.tsx");
 const loadPollDetail = () => import("./screens/polls/Detail.tsx");
 const loadMatchList = () => import("./screens/open-matches/List.tsx");
 const loadMatch = () => import("./screens/open-matches/Detail.tsx");
+const loadRatingsBoard = () => import("./screens/ratings/Board.tsx");
+const loadRatingsProfile = () => import("./screens/ratings/Profile.tsx");
 const loadShop = () => import("./screens/Shop.tsx");
 const loadVision = () => import("./screens/Vision.tsx");
 const loadVisionTrack = () => import("./screens/VisionTrack.tsx");
@@ -157,6 +159,10 @@ const poll = createRoute({ getParentRoute: () => shell, path: "/polls/$id", comp
 // Open matches (module polls, item 1.6): the games that need players, and one game with its Join button (where a notice opens).
 const matches = createRoute({ getParentRoute: () => shell, path: "/open-matches", component: moved(lazyRouteComponent(loadMatchList)) });
 const match = createRoute({ getParentRoute: () => shell, path: "/open-matches/$id", component: moved(lazyRouteComponent(loadMatch)) });
+// Skill ratings (module ratings, item 2.2): the club's board, your own profile and another member's; reached from a card on the club's Play page, the Compete board and My stats.
+const ratingsBoard = createRoute({ getParentRoute: () => shell, path: "/ratings", component: moved(lazyRouteComponent(loadRatingsBoard)) });
+const ratingsMe = createRoute({ getParentRoute: () => shell, path: "/ratings/me", component: moved(lazyRouteComponent(loadRatingsProfile)) });
+const ratingsPlayer = createRoute({ getParentRoute: () => shell, path: "/ratings/$id", component: moved(lazyRouteComponent(loadRatingsProfile)) });
 // Settings: with the new navigation a page of its own, opened from the gear in the top bar (screens/SettingsPage.tsx); before it, a section of My profile.
 const settings = createRoute({
   getParentRoute: () => shell,
@@ -194,6 +200,9 @@ const clubPollNew = inClub("polls/new", loadPollCreate);
 const clubPoll = inClub("polls/$id", loadPollDetail);
 const clubMatches = inClub("open-matches", loadMatchList);
 const clubMatch = inClub("open-matches/$id", loadMatch);
+const clubRatings = inClub("ratings", loadRatingsBoard);
+const clubRatingsMe = inClub("ratings/me", loadRatingsProfile);
+const clubRatingsPlayer = inClub("ratings/$id", loadRatingsProfile);
 const clubShop = inClub("shop", loadShop);
 const clubAbout = inClub("about", () => import("./screens/club/About.tsx"));
 const clubVision = inClub("vision", loadVision);
@@ -206,9 +215,9 @@ const routeTree = root.addChildren([
   signIn,
   handover,
   shell.addChildren([
-    home, me, profile, player, arena, leaderboard, vision, visionLabel, visionTrack, settings, welcome, membership, family, inbox, inboxNew, inboxThread, community, communityJoin, communityRules, communityClub, communityPerson, communityPost, market, marketPage, shop, calendar, day, polls, pollNew, poll, matches, match,
+    home, me, profile, player, arena, leaderboard, vision, visionLabel, visionTrack, settings, welcome, membership, family, inbox, inboxNew, inboxThread, community, communityJoin, communityRules, communityClub, communityPerson, communityPost, market, marketPage, shop, calendar, day, polls, pollNew, poll, matches, match, ratingsBoard, ratingsMe, ratingsPlayer,
     clubs, clubsFind, compete,
-    clubSpace.addChildren([clubIndex, clubPlay, clubDay, clubPolls, clubPollNew, clubPoll, clubMatches, clubMatch, clubShop, clubAbout, clubVision, clubVisionTrack, clubVisionLabel, clubFamily]),
+    clubSpace.addChildren([clubIndex, clubPlay, clubDay, clubPolls, clubPollNew, clubPoll, clubMatches, clubMatch, clubRatings, clubRatingsMe, clubRatingsPlayer, clubShop, clubAbout, clubVision, clubVisionTrack, clubVisionLabel, clubFamily]),
   ]),
 ]);
 

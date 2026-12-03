@@ -8,6 +8,12 @@ export const clubsEndpoints = defineEndpoints("clubs", {
     response: S.clubsResponse,
     rateLimit: { limit: 120, windowMs: MIN },
   },
+  // A static path: keep it clear of any /clubs/{club} route.
+  "clubs.directory": {
+    method: "GET", path: "/clubs/directory", auth: "session", scope: "account",
+    query: S.directoryQuery, response: S.directoryResponse,
+    rateLimit: { limit: 60, windowMs: MIN },
+  },
   "clubs.config": {
     method: "GET", path: "/clubs/{club}/config", auth: "public", scope: "club",
     params: S.clubParams, response: S.clubConfigResponse,

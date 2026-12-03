@@ -29,7 +29,8 @@ export const COMPOSER_ID = "write";
 
 type Stage = "idle" | "photo" | "post";
 
-export function Composer({ me, inputRef }: { me: SocialMe; inputRef?: Ref<HTMLTextAreaElement> }) {
+/** `startClub`: the slug of the club the post starts in (a club page's Posts); the person can still choose another. */
+export function Composer({ me, inputRef, startClub }: { me: SocialMe; inputRef?: Ref<HTMLTextAreaElement>; startClub?: string }) {
   const { t } = useSocialT();
   const app = useT();
   const { post } = useSocialActions();
@@ -37,7 +38,7 @@ export function Composer({ me, inputRef }: { me: SocialMe; inputRef?: Ref<HTMLTe
   const session = useSession();
   const playerId = session.data?.player.id ?? null;
   const [body, setBody] = useState("");
-  const [clubId, setClubId] = useState<number | null>(me.clubs[0]?.id ?? null);
+  const [clubId, setClubId] = useState<number | null>(me.clubs.find((c) => c.slug === startClub)?.id ?? me.clubs[0]?.id ?? null);
   // Who can see it: the club unless they choose otherwise, every time (never remembered).
   const [visibility, setVisibility] = useState<PostVisibility>("club");
   const whoId = useId();

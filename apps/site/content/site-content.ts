@@ -15,7 +15,7 @@ export const settings: SiteSettings = {
   launchMode: "coming-soon",
   searchIndexing: true,
   wizardUrl: "",
-  appStoreUrl: "",
+  appStoreUrl: "https://apps.apple.com/nz/app/luvallplay/id6840187077",
   playStoreUrl: "",
   bookingUrl: "",
   // Luvallplay's role mailboxes (owner, 1 Dec 2026): support, and the child-safety contact

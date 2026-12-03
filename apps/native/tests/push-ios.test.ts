@@ -67,7 +67,7 @@ test("the iOS workflow writes the file from its secret before the web build, and
   const w = read("../../../.github/workflows/ios-release.yml");
   const write = w.indexOf("pnpm --filter native google-service-info");
   assert.ok(write > 0 && write < w.indexOf("pnpm --filter native web"), "the file first");
-  assert.match(w, /GOOGLE_SERVICE_INFO_PLIST: \$\{\{ secrets\.GOOGLE_SERVICE_INFO_PLIST \}\}/);
+  assert.match(w, /GOOGLE_SERVICE_INFO_PLIST: \$\{\{ inputs\.variant == 'preview' && secrets\.GOOGLE_SERVICE_INFO_PLIST_PREVIEW \|\| secrets\.GOOGLE_SERVICE_INFO_PLIST \}\}/);
   assert.match(w, /NATIVE_PLATFORM: ios/);
   assert.match(read("../../../.github/workflows/ci.yml"), /NATIVE_API_BASE: https:\/\/api\.luvallplay\.com\n\s+NATIVE_PLATFORM: ios/);
   assert.doesNotMatch(read("../../../.github/workflows/android-release.yml"), /NATIVE_PLATFORM: ios/);

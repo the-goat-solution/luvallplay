@@ -15,8 +15,9 @@
 import { createSign } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { variantOf } from "./variant.mjs";
 
-export const PACKAGE = "com.luvallplay.app";
+export const PACKAGE = variantOf().appId;
 const SCOPE = "https://www.googleapis.com/auth/androidpublisher";
 const API = "https://androidpublisher.googleapis.com";
 

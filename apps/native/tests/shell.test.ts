@@ -1,5 +1,6 @@
 // The store app's identity and safety settings: these are what Google Play
 // (and later Apple) hold us to, and the id can never change once published.
+import { spawnSync } from "node:child_process";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -12,7 +13,7 @@ test("one identity everywhere: com.luvallplay.app, named Luvallplay", () => {
   assert.equal(config.appName, "Luvallplay");
   const gradle = read("../android/app/build.gradle");
   assert.match(gradle, /namespace = "com\.luvallplay\.app"/);
-  assert.match(gradle, /applicationId "com\.luvallplay\.app"/);
+  assert.match(gradle, /applicationId preview \? "com\.luvallplay\.app\.preview" : "com\.luvallplay\.app"/);
   assert.match(read("../android/app/src/main/res/values/strings.xml"), /<string name="app_name">Luvallplay<\/string>/);
   // The same id the players' app links to in the store.
   assert.match(read("../../app/tests/e2e/app.mjs"), /play\.google\.com\/store\/apps\/details\?id=com\.luvallplay\.app/);
@@ -148,4 +149,31 @@ test("Android: a Vietnamese resource set and the per-app language list", () => {
   assert.ok(vi.length > 0);
   const en = names("../android/app/src/main/res/values/strings.xml");
   for (const k of vi) assert.ok(en.includes(k), `${k} also exists in the default strings`);
+});
+
+test("two identities: the store app and the preview app, which can sit side by side on a phone", async () => {
+  // @ts-expect-error a plain script, no types
+  const { variantOf, PRODUCTION, PREVIEW } = await import("../scripts/variant.mjs");
+  assert.deepEqual(variantOf({}), PRODUCTION);
+  assert.deepEqual(variantOf({ NATIVE_VARIANT: "production" }), PRODUCTION);
+  assert.equal(variantOf({ NATIVE_VARIANT: "preview" }).appId, "com.luvallplay.app.preview");
+  assert.equal(PREVIEW.appName, "Luvallplay Preview");
+  assert.throws(() => variantOf({ NATIVE_VARIANT: "staging" }), /production" or "preview/);
+  assert.notEqual(PREVIEW.appId, PRODUCTION.appId);
+  // Android: the label and package come from the variant; iOS: the display name is a build setting.
+  assert.match(read("../android/app/build.gradle"), /"Luvallplay Preview"/);
+  assert.match(read("../android/app/src/main/AndroidManifest.xml"), /android:label="\$\{appLabel\}"/);
+  assert.match(read("../ios/App/App/Info.plist"), /<string>\$\(APP_DISPLAY_NAME\)<\/string>/);
+  assert.match(read("../ios/App/App.xcodeproj/project.pbxproj"), /APP_DISPLAY_NAME = Luvallplay;/);
+});
+
+test("the preview app is only ever built for the test clubs, and a test build is only ever the preview app", () => {
+  const run = (env: Record<string, string>) =>
+    spawnSync("node", ["scripts/build-web.mjs"], { cwd: new URL("..", import.meta.url), env: { PATH: process.env.PATH ?? "", NATIVE_API_BASE: "https://x.example", ...env }, encoding: "utf8" });
+  const previewProd = run({ NATIVE_VARIANT: "preview" });
+  assert.notEqual(previewProd.status, 0);
+  assert.match(previewProd.stderr, /test clubs only/);
+  const testProd = run({ NATIVE_TEST_BUILD: "1" });
+  assert.notEqual(testProd.status, 0);
+  assert.match(testProd.stderr, /must be the preview app/);
 });

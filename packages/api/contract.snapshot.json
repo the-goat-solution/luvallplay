@@ -3069,6 +3069,11 @@
               "artSet": {
                 "t": "string"
               },
+              "coverUrl": {
+                "t": "string",
+                "nullable": true,
+                "optional": true
+              },
               "dark": {
                 "t": "object",
                 "fields": {
@@ -3229,6 +3234,69 @@
                 "nullable": true
               }
             }
+          }
+        }
+      }
+    },
+    "clubs.directory": {
+      "method": "GET",
+      "path": "/clubs/directory",
+      "auth": "session",
+      "query": {
+        "t": "object",
+        "fields": {
+          "cursor": {
+            "t": "string",
+            "optional": true
+          },
+          "limit": {
+            "t": "number",
+            "optional": true
+          },
+          "q": {
+            "t": "string",
+            "optional": true
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "clubs": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "city": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "logoUrl": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "memberCount": {
+                  "t": "number",
+                  "nullable": true
+                },
+                "name": {
+                  "t": "string"
+                },
+                "slug": {
+                  "t": "string"
+                },
+                "sports": {
+                  "t": "array",
+                  "of": {
+                    "t": "string"
+                  }
+                }
+              }
+            }
+          },
+          "nextCursor": {
+            "t": "string",
+            "nullable": true
           }
         }
       }

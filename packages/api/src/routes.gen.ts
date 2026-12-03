@@ -34,6 +34,7 @@ export const ROUTES = {
   "auth.smsStart": { method: "POST", path: "/auth/sms/start", auth: "public", args: "b" },
   "auth.smsVerify": { method: "POST", path: "/auth/sms/verify", auth: "public", args: "b" },
   "clubs.config": { method: "GET", path: "/clubs/{club}/config", auth: "public", args: "p" },
+  "clubs.directory": { method: "GET", path: "/clubs/directory", auth: "session", args: "q" },
   "clubs.list": { method: "GET", path: "/clubs", auth: "session" },
   "family.add": { method: "POST", path: "/clubs/{club}/family", auth: "session", args: "pb" },
   "family.book": { method: "POST", path: "/clubs/{club}/family/{id}/bookings", auth: "session", args: "pb" },

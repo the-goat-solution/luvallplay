@@ -2847,7 +2847,9 @@ describe("C · the members' move to the app (sunset plan)", () => {
       fetch(`${second.base}${path}`, { method, redirect: "manual", headers: { Cookie: `tw_player=${mia.token}`, "Content-Type": "application/json", Origin: second.base }, body: method === "GET" ? undefined : "{}" });
     try {
       const refused = await call("POST", "/api/profile/privacy");
-      assert.equal(refused.status, 410);
+      // On a failure, say what answered and what that server logged.
+      const seen = refused.status === 410 ? "" : `${await refused.clone().text()}\n--- second server (${second.base}) log:\n${second.serverLog.join("").slice(-3000)}`;
+      assert.equal(refused.status, 410, seen);
       assert.equal((await refused.json()).error, "moved_to_app");
       assert.notEqual((await call("GET", "/api/profile/me")).status, 410);
       assert.notEqual((await call("GET", "/api/v1/app/account/profile")).status, 410);

@@ -1,0 +1,4 @@
+{
+  "change": "2026-12-social-replies-edits",
+  "description": "Community reply threads and editing your own words (build sheet item C6; migration 0050_social_replies_edits): new nullable columns on the platform-wide social_comments (parent_id, reply_to_id, edited_at, reply_notified_at) and social_posts (edited_at), and social_tags.dropped_by_edit (NOT NULL, default false), with two self-referencing foreign keys and two partial indexes. No existing row changes. Additive: no row, account, email, phone, session, role or membership may change. Rehearsal on a copy, so nothing is volatile."
+}

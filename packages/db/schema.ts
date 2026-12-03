@@ -2037,6 +2037,8 @@ export const social_posts = pgTable("social_posts", {
 	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 	// 0038: who can see it. 'club' (the default, every post before 0038) or 'everyone' (Community, across clubs).
 	visibility: text().default('club').notNull(),
+	// 0050: when its author last changed the words; NULL = never ("edited" in the app). No history is kept.
+	edited_at: timestamp({ withTimezone: true, mode: 'string' }),
 }, (table) => [
 	index("social_posts_created_idx").using("btree", table.created_at.desc().nullsFirst(), table.id.desc().nullsFirst()),
 	index("social_posts_club_created_idx").using("btree", table.club_id.asc().nullsLast(), table.created_at.desc().nullsFirst(), table.id.desc().nullsFirst()),
@@ -2068,11 +2070,24 @@ export const social_comments = pgTable("social_comments", {
 	body: text().notNull(),
 	state: text().default('visible').notNull(),
 	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	// 0050: the top-level comment a reply hangs under (NULL: a comment on the post), the comment it answers, when its
+	// author last changed the words, and when its reply notice was sent (claimed once).
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	parent_id: bigint({ mode: "number" }),
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	reply_to_id: bigint({ mode: "number" }),
+	edited_at: timestamp({ withTimezone: true, mode: 'string' }),
+	reply_notified_at: timestamp({ withTimezone: true, mode: 'string' }),
 }, (table) => [
 	index("social_comments_post_idx").using("btree", table.post_id.asc().nullsLast(), table.created_at.asc().nullsLast(), table.id.asc().nullsLast()),
 	index("social_comments_author_id_idx").using("btree", table.author_id.asc().nullsLast()),
 	foreignKey({ columns: [table.post_id], foreignColumns: [social_posts.id], name: "social_comments_post_id_fkey" }).onDelete("cascade"),
+	index("social_comments_parent_id_idx").using("btree", table.parent_id.asc().nullsLast()).where(sql`parent_id IS NOT NULL`),
+	index("social_comments_reply_to_id_idx").using("btree", table.reply_to_id.asc().nullsLast()).where(sql`reply_to_id IS NOT NULL`),
 	foreignKey({ columns: [table.author_id], foreignColumns: [players.id], name: "social_comments_author_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.parent_id], foreignColumns: [table.id], name: "social_comments_parent_id_fkey" }).onDelete("set null"),
+	foreignKey({ columns: [table.reply_to_id], foreignColumns: [table.id], name: "social_comments_reply_to_id_fkey" }).onDelete("set null"),
+	check("social_comments_parent_not_self_check", sql`(parent_id <> id)`),
 	check("social_comments_body_check", sql`char_length(body) BETWEEN 1 AND 300`),
 	check("social_comments_state_check", sql`state = ANY (ARRAY['visible'::text, 'held'::text, 'hidden'::text, 'removed'::text])`),
 ]);
@@ -2100,6 +2115,8 @@ export const social_tags = pgTable("social_tags", {
 	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 	removed_at: timestamp({ withTimezone: true, mode: 'string' }),
 	notified_at: timestamp({ withTimezone: true, mode: 'string' }),
+	// 0050: removed from the words by an edit (removed_at is set too), kept so putting the person back never tells them twice.
+	dropped_by_edit: boolean().default(false).notNull(),
 }, (table) => [
 	uniqueIndex("social_tags_post_tagged_key").using("btree", table.post_id.asc().nullsLast(), table.tagged_id.asc().nullsLast()).where(sql`post_id IS NOT NULL`),
 	uniqueIndex("social_tags_comment_tagged_key").using("btree", table.comment_id.asc().nullsLast(), table.tagged_id.asc().nullsLast()).where(sql`comment_id IS NOT NULL`),

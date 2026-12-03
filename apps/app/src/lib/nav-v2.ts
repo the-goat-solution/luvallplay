@@ -103,6 +103,8 @@ export function backTargetV2(pathname: string, multi: boolean): BackTarget | nul
     if (sectionOfPath(p)) return multi ? { to: "/clubs", parent: "nav_clubs" } : null;
     if (/^day\/[^/]+$/.test(rest) || rest === "polls") return { to: clubPath(club, "play"), parent: "club_play" };
     if (/^polls\/[^/]+$/.test(rest)) return { to: clubPath(club, "polls"), parent: "polls_title" };
+    // Open matches (item 1.6): the card on the club's Play page leads in, and Back leads there.
+    if (/^open-matches(\/[^/]+)?$/.test(rest)) return { to: clubPath(club, "play"), parent: "club_play" };
     if (/^vision\/(track|label)$/.test(rest)) return { to: clubPath(club, "vision"), parent: "nav_vision" };
     if (rest === "family") return { to: "/me", parent: "nav_me" };
     return null;
@@ -118,7 +120,7 @@ export function backTargetV2(pathname: string, multi: boolean): BackTarget | nul
 /** Pages of their own (the tab bar and the top buttons step aside on a phone, as lib/nav.ts isFocusPath). */
 export function isFocusPathV2(pathname: string): boolean {
   const rest = clubRest(pathname);
-  if (rest !== null) return /^(day\/[^/]+|polls(\/[^/]+)?|family)$/.test(rest);
+  if (rest !== null) return /^(day\/[^/]+|polls(\/[^/]+)?|open-matches(\/[^/]+)?|family)$/.test(rest);
   return /^\/(inbox|settings)(\/|$)/.test(pathname);
 }
 

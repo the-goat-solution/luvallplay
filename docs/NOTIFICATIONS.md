@@ -94,6 +94,33 @@ A result posted is the Arena's own notice (`result` kind, `lib/arena-db.ts`); a
 poll has no result of its own, so nothing is added. A poll that closes by its
 time (not by an admin) tells nobody: nothing runs at that moment.
 
+## Open matches (module `polls`, build sheet item 1.6)
+
+Sent by `apps/web/lib/open-matches/notify.ts`, from `lib/app-open-matches.ts` after
+the answer, and only by the call that made the change (tapping Join twice, leaving
+twice, cancelling a cancelled game: no event, so nobody is told twice). Nothing is
+sent when the club's polls module is off. Never to the person who did it, to someone
+blocked either way with them or suspended, or to anyone who is not an active member
+with a live account (the same receiver rule as polls). All are `roster` notices, so a
+push goes only to those who switched roster notices on.
+
+Every notice opens `/c/<club>/open-matches/<id>`: a page that **shows** the game and
+its one big Join button. Opening it (a GET) never joins; the person's own tap does, and
+if someone took the last slot first the tap answers "full" and changes nothing.
+
+| Event | Who is told | Kind / type | Push | Inbox |
+|---|---|---|---|---|
+| A member posts a game that needs players | every active member (at most 500) | roster / openMatch | yes (a game needs a player) | yes |
+| Someone joins and a slot is still free | the poster | roster / openMatchJoined | no | yes |
+| Someone joins and takes the last slot | everyone in the game but that person (the poster gets this one, not "joined") | roster / openMatchFull | no | yes |
+| A joiner leaves | the others still in it | roster / openMatchLeft | no | yes |
+| The poster cancels | everyone who had joined | roster / openMatchCancelled | yes (they would turn up) | yes |
+
+A game that reaches its time tells nobody (nothing runs at that moment), and one
+that is already full, cancelled or begun when the "posted" notice is worked out sends
+none. At most three open games per member keeps the volume sane; all five notices
+share one `group` per game, so a later one replaces an earlier one on the phone.
+
 ## Joining a club (build sheet item 1.2)
 
 | Event | Who is told | Kind / type | Inbox |

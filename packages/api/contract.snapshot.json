@@ -8413,6 +8413,766 @@
         }
       }
     },
+    "openMatches.cancel": {
+      "method": "POST",
+      "path": "/clubs/{club}/open-matches/{id}/cancel",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          },
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "body": {
+        "t": "object",
+        "fields": {}
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "match": {
+            "t": "object",
+            "fields": {
+              "canCancel": {
+                "t": "boolean"
+              },
+              "canJoin": {
+                "t": "boolean"
+              },
+              "canLeave": {
+                "t": "boolean"
+              },
+              "createdAt": {
+                "t": "string"
+              },
+              "discipline": {
+                "t": "enum",
+                "values": [
+                  "singles",
+                  "doubles",
+                  "mixed"
+                ],
+                "nullable": true
+              },
+              "filled": {
+                "t": "number"
+              },
+              "freeSlots": {
+                "t": "number"
+              },
+              "id": {
+                "t": "number"
+              },
+              "joined": {
+                "t": "boolean"
+              },
+              "level": {
+                "t": "enum",
+                "values": [
+                  "beginner",
+                  "improver",
+                  "intermediate",
+                  "advanced",
+                  "competitive"
+                ],
+                "nullable": true
+              },
+              "mine": {
+                "t": "boolean"
+              },
+              "note": {
+                "t": "string",
+                "nullable": true
+              },
+              "people": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "poster": {
+                      "t": "boolean"
+                    },
+                    "you": {
+                      "t": "boolean"
+                    }
+                  }
+                }
+              },
+              "place": {
+                "t": "string",
+                "nullable": true
+              },
+              "poster": {
+                "t": "string",
+                "nullable": true
+              },
+              "slots": {
+                "t": "number"
+              },
+              "startsAt": {
+                "t": "string"
+              },
+              "state": {
+                "t": "enum",
+                "values": [
+                  "open",
+                  "full",
+                  "started",
+                  "cancelled"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "openMatches.create": {
+      "method": "POST",
+      "path": "/clubs/{club}/open-matches",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          }
+        }
+      },
+      "body": {
+        "t": "object",
+        "fields": {
+          "discipline": {
+            "t": "enum",
+            "values": [
+              "singles",
+              "doubles",
+              "mixed"
+            ],
+            "nullable": true,
+            "optional": true
+          },
+          "level": {
+            "t": "enum",
+            "values": [
+              "beginner",
+              "improver",
+              "intermediate",
+              "advanced",
+              "competitive"
+            ],
+            "nullable": true,
+            "optional": true
+          },
+          "note": {
+            "t": "string",
+            "nullable": true,
+            "optional": true
+          },
+          "place": {
+            "t": "string",
+            "nullable": true,
+            "optional": true
+          },
+          "slots": {
+            "t": "number"
+          },
+          "startsAt": {
+            "t": "string"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "match": {
+            "t": "object",
+            "fields": {
+              "canCancel": {
+                "t": "boolean"
+              },
+              "canJoin": {
+                "t": "boolean"
+              },
+              "canLeave": {
+                "t": "boolean"
+              },
+              "createdAt": {
+                "t": "string"
+              },
+              "discipline": {
+                "t": "enum",
+                "values": [
+                  "singles",
+                  "doubles",
+                  "mixed"
+                ],
+                "nullable": true
+              },
+              "filled": {
+                "t": "number"
+              },
+              "freeSlots": {
+                "t": "number"
+              },
+              "id": {
+                "t": "number"
+              },
+              "joined": {
+                "t": "boolean"
+              },
+              "level": {
+                "t": "enum",
+                "values": [
+                  "beginner",
+                  "improver",
+                  "intermediate",
+                  "advanced",
+                  "competitive"
+                ],
+                "nullable": true
+              },
+              "mine": {
+                "t": "boolean"
+              },
+              "note": {
+                "t": "string",
+                "nullable": true
+              },
+              "people": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "poster": {
+                      "t": "boolean"
+                    },
+                    "you": {
+                      "t": "boolean"
+                    }
+                  }
+                }
+              },
+              "place": {
+                "t": "string",
+                "nullable": true
+              },
+              "poster": {
+                "t": "string",
+                "nullable": true
+              },
+              "slots": {
+                "t": "number"
+              },
+              "startsAt": {
+                "t": "string"
+              },
+              "state": {
+                "t": "enum",
+                "values": [
+                  "open",
+                  "full",
+                  "started",
+                  "cancelled"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "openMatches.get": {
+      "method": "GET",
+      "path": "/clubs/{club}/open-matches/{id}",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          },
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "match": {
+            "t": "object",
+            "fields": {
+              "canCancel": {
+                "t": "boolean"
+              },
+              "canJoin": {
+                "t": "boolean"
+              },
+              "canLeave": {
+                "t": "boolean"
+              },
+              "createdAt": {
+                "t": "string"
+              },
+              "discipline": {
+                "t": "enum",
+                "values": [
+                  "singles",
+                  "doubles",
+                  "mixed"
+                ],
+                "nullable": true
+              },
+              "filled": {
+                "t": "number"
+              },
+              "freeSlots": {
+                "t": "number"
+              },
+              "id": {
+                "t": "number"
+              },
+              "joined": {
+                "t": "boolean"
+              },
+              "level": {
+                "t": "enum",
+                "values": [
+                  "beginner",
+                  "improver",
+                  "intermediate",
+                  "advanced",
+                  "competitive"
+                ],
+                "nullable": true
+              },
+              "mine": {
+                "t": "boolean"
+              },
+              "note": {
+                "t": "string",
+                "nullable": true
+              },
+              "people": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "poster": {
+                      "t": "boolean"
+                    },
+                    "you": {
+                      "t": "boolean"
+                    }
+                  }
+                }
+              },
+              "place": {
+                "t": "string",
+                "nullable": true
+              },
+              "poster": {
+                "t": "string",
+                "nullable": true
+              },
+              "slots": {
+                "t": "number"
+              },
+              "startsAt": {
+                "t": "string"
+              },
+              "state": {
+                "t": "enum",
+                "values": [
+                  "open",
+                  "full",
+                  "started",
+                  "cancelled"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "openMatches.join": {
+      "method": "POST",
+      "path": "/clubs/{club}/open-matches/{id}/join",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          },
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "body": {
+        "t": "object",
+        "fields": {}
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "match": {
+            "t": "object",
+            "fields": {
+              "canCancel": {
+                "t": "boolean"
+              },
+              "canJoin": {
+                "t": "boolean"
+              },
+              "canLeave": {
+                "t": "boolean"
+              },
+              "createdAt": {
+                "t": "string"
+              },
+              "discipline": {
+                "t": "enum",
+                "values": [
+                  "singles",
+                  "doubles",
+                  "mixed"
+                ],
+                "nullable": true
+              },
+              "filled": {
+                "t": "number"
+              },
+              "freeSlots": {
+                "t": "number"
+              },
+              "id": {
+                "t": "number"
+              },
+              "joined": {
+                "t": "boolean"
+              },
+              "level": {
+                "t": "enum",
+                "values": [
+                  "beginner",
+                  "improver",
+                  "intermediate",
+                  "advanced",
+                  "competitive"
+                ],
+                "nullable": true
+              },
+              "mine": {
+                "t": "boolean"
+              },
+              "note": {
+                "t": "string",
+                "nullable": true
+              },
+              "people": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "poster": {
+                      "t": "boolean"
+                    },
+                    "you": {
+                      "t": "boolean"
+                    }
+                  }
+                }
+              },
+              "place": {
+                "t": "string",
+                "nullable": true
+              },
+              "poster": {
+                "t": "string",
+                "nullable": true
+              },
+              "slots": {
+                "t": "number"
+              },
+              "startsAt": {
+                "t": "string"
+              },
+              "state": {
+                "t": "enum",
+                "values": [
+                  "open",
+                  "full",
+                  "started",
+                  "cancelled"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "openMatches.leave": {
+      "method": "POST",
+      "path": "/clubs/{club}/open-matches/{id}/leave",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          },
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "body": {
+        "t": "object",
+        "fields": {}
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "match": {
+            "t": "object",
+            "fields": {
+              "canCancel": {
+                "t": "boolean"
+              },
+              "canJoin": {
+                "t": "boolean"
+              },
+              "canLeave": {
+                "t": "boolean"
+              },
+              "createdAt": {
+                "t": "string"
+              },
+              "discipline": {
+                "t": "enum",
+                "values": [
+                  "singles",
+                  "doubles",
+                  "mixed"
+                ],
+                "nullable": true
+              },
+              "filled": {
+                "t": "number"
+              },
+              "freeSlots": {
+                "t": "number"
+              },
+              "id": {
+                "t": "number"
+              },
+              "joined": {
+                "t": "boolean"
+              },
+              "level": {
+                "t": "enum",
+                "values": [
+                  "beginner",
+                  "improver",
+                  "intermediate",
+                  "advanced",
+                  "competitive"
+                ],
+                "nullable": true
+              },
+              "mine": {
+                "t": "boolean"
+              },
+              "note": {
+                "t": "string",
+                "nullable": true
+              },
+              "people": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "poster": {
+                      "t": "boolean"
+                    },
+                    "you": {
+                      "t": "boolean"
+                    }
+                  }
+                }
+              },
+              "place": {
+                "t": "string",
+                "nullable": true
+              },
+              "poster": {
+                "t": "string",
+                "nullable": true
+              },
+              "slots": {
+                "t": "number"
+              },
+              "startsAt": {
+                "t": "string"
+              },
+              "state": {
+                "t": "enum",
+                "values": [
+                  "open",
+                  "full",
+                  "started",
+                  "cancelled"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "openMatches.list": {
+      "method": "GET",
+      "path": "/clubs/{club}/open-matches",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "matches": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "canCancel": {
+                  "t": "boolean"
+                },
+                "canJoin": {
+                  "t": "boolean"
+                },
+                "canLeave": {
+                  "t": "boolean"
+                },
+                "createdAt": {
+                  "t": "string"
+                },
+                "discipline": {
+                  "t": "enum",
+                  "values": [
+                    "singles",
+                    "doubles",
+                    "mixed"
+                  ],
+                  "nullable": true
+                },
+                "filled": {
+                  "t": "number"
+                },
+                "freeSlots": {
+                  "t": "number"
+                },
+                "id": {
+                  "t": "number"
+                },
+                "joined": {
+                  "t": "boolean"
+                },
+                "level": {
+                  "t": "enum",
+                  "values": [
+                    "beginner",
+                    "improver",
+                    "intermediate",
+                    "advanced",
+                    "competitive"
+                  ],
+                  "nullable": true
+                },
+                "mine": {
+                  "t": "boolean"
+                },
+                "note": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "people": {
+                  "t": "array",
+                  "of": {
+                    "t": "object",
+                    "fields": {
+                      "name": {
+                        "t": "string",
+                        "nullable": true
+                      },
+                      "poster": {
+                        "t": "boolean"
+                      },
+                      "you": {
+                        "t": "boolean"
+                      }
+                    }
+                  }
+                },
+                "place": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "poster": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "slots": {
+                  "t": "number"
+                },
+                "startsAt": {
+                  "t": "string"
+                },
+                "state": {
+                  "t": "enum",
+                  "values": [
+                    "open",
+                    "full",
+                    "started",
+                    "cancelled"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "photos.add": {
       "method": "POST",
       "path": "/clubs/{club}/me/photos",

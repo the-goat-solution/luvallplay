@@ -1,0 +1,11 @@
+/* Open matches (screens/open-matches): loaded with those screens and the card, never with the first screen. */
+/* The time of a game is the page's main fact. */
+.open-match-when { margin: 0; font-size: var(--text-lg, 1.25rem); font-weight: 700; color: var(--heading); }
+/* One Join button, as large as a thumb needs, across the page: the point of the page when a notice opens it. */
+.open-match-join { width: 100%; min-height: 3.5rem; font-size: 1.125rem; }
+.open-match-joined { border-color: var(--primary); }
+.open-match-note { margin: 0; }
+.open-match-free .row-text { border: 1.5px dashed var(--line); border-radius: var(--radius-md); padding: 0.5rem 0.75rem; }
+/* A row is one link: its whole height is the target. */
+.open-match-link { min-height: 2.75rem; text-decoration: none; color: inherit; }
+.open-match-dialog textarea { min-height: 4rem; }

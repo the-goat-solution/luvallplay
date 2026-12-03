@@ -87,7 +87,7 @@ export const en = {
   invite_not_found: "We can't find that club. Check the link, or sign in below.",
 
   nav_label: "Main",
-  nav_me: "Profile",
+  nav_me: "Me",
   me_membership: "Membership",
   mem_day: "Day",
   nav_arena: "Arena",
@@ -234,6 +234,11 @@ export const en = {
 
   // The inbox: conversations with the club's admins.
   msg_title: "Messages",
+  ann_title: "Announcements",
+  ann_empty: "No notifications yet.",
+  ann_today: "Today",
+  ann_yesterday: "Yesterday",
+  ann_earlier: "Show {n} earlier",
   msg_sub: "Questions for the club? Message the admins.",
   msg_new: "New message",
   msg_empty: "No messages yet.",

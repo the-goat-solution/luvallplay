@@ -67,7 +67,7 @@ function TopActionsV2({ clubs, t }: { clubs: Club[] | null; t: ReturnType<typeof
       <Link
         to="/inbox"
         className="head-icon"
-        aria-label={unread > 0 ? `${t("top_notifications")}, ${t("me_inbox_unread", { n: unread })}` : t("top_notifications")}
+        aria-label={unread > 0 ? `${t("ann_title")}, ${t("me_inbox_unread", { n: unread })}` : t("ann_title")}
         activeProps={{ "aria-current": "page" }}
       >
         <Icon name="megaphone" />
@@ -568,7 +568,7 @@ export function Shell() {
       tint: cssToHex(getComputedStyle(document.documentElement).getPropertyValue("--primary")),
       background: cssToHex(getComputedStyle(document.body).backgroundColor),
       // The new navigation: announcements (a megaphone) and Settings (a gear) in place of the messages and the picture.
-      messages: { badge: unreadAll, label: V2 ? t("top_notifications") : t("msg_title"), symbol: V2 ? "megaphone" : undefined },
+      messages: { badge: unreadAll, label: V2 ? t("ann_title") : t("msg_title"), symbol: V2 ? "megaphone" : undefined },
       profile: { label: V2 ? t("nav_settings") : t("nav_profile"), initials: navInitials, avatarUrl: avatar?.avatarUrl ?? null, symbol: V2 ? "gearshape" : undefined },
       visible: !focused && !pathname.startsWith("/vision/track"),
     });

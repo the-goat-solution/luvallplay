@@ -20,6 +20,15 @@ import { LoadError } from "../components/LoadError.tsx";
 import { Bones } from "../components/Skeleton.tsx";
 import { useSkeleton } from "../lib/skeleton-timing.ts";
 import { Icon } from "../components/Icon.tsx";
+import { navV2Enabled } from "../lib/nav-flag.ts";
+
+const V2 = navV2Enabled();
+
+/** The app's own conversation of notices (apps/web/lib/messages-db.ts NOTIFICATIONS_SUBJECT): kept apart from the conversations with the admins. */
+const NOTICE_SUBJECTS = ["Notifications", "Thông báo"];
+const isNotice = (th: { subject: string }) => NOTICE_SUBJECTS.includes(th.subject);
+/** The conversations with the admins: with the new navigation, not the notices. */
+const talk = <T extends { subject: string }>(threads: T[]): T[] => (V2 ? threads.filter((th) => !isNotice(th)) : threads);
 
 type T = ReturnType<typeof useT>;
 
@@ -85,7 +94,7 @@ function AllThreads({ clubs, open }: { clubs: Club[]; open: Open }) {
       <Bones spec="r3" />
     );
   }
-  const merged = latestThreads(clubs.map((c, i) => ({ club: i, threads: lists[i].data?.threads ?? [] })));
+  const merged = latestThreads(clubs.map((c, i) => ({ club: i, threads: talk(lists[i].data?.threads ?? []) })));
   return (
     <>
       {lists.some((l) => l.isError) && <LoadError compact onRetry={() => lists.forEach((l) => l.isError && void l.refetch())} />}
@@ -117,10 +126,11 @@ function ThreadList({ openId }: { openId: number | null }) {
       <Bones spec="r3" />
     );
   }
-  if (threads.data.threads.length === 0) return <p className="muted">{t("msg_empty")}</p>;
+  const own = talk(threads.data.threads);
+  if (own.length === 0) return <p className="muted">{t("msg_empty")}</p>;
   return (
     <ul className="threads">
-      {threads.data.threads.map((th) => (
+      {own.map((th) => (
         <ThreadLink key={th.id} th={th} club={null} config={null} open={{ id: openId, club: null }} t={t} locale={locale} />
       ))}
     </ul>
@@ -255,7 +265,123 @@ function Compose({ club }: { club: Club | null }) {
   );
 }
 
-export default function InboxScreen() {
+
+type Tab = "notices" | "messages";
+/** How many notices show at first, and how many more each "Show earlier" adds: a long feed never becomes a long page. */
+const FIRST = 10;
+const MORE = 20;
+
+/** "Today", "Yesterday", else the day: the heading over a day's notices. */
+function dayHead(iso: string, locale: string, t: T): string {
+  const d = new Date(iso);
+  const day = (x: Date) => x.toDateString();
+  const now = new Date();
+  if (day(d) === day(now)) return t("ann_today");
+  if (day(d) === day(new Date(now.getTime() - 86_400_000))) return t("ann_yesterday");
+  return d.toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short" });
+}
+
+/** One club's notices (the app's own conversation), newest first, a few at a time. Opening it marks them read. */
+function NoticeFeed({ id }: { id: number }) {
+  const { config } = useCurrentClub();
+  const t = useT(config);
+  const locale = useLocale();
+  const thread = useThread(id);
+  const [shown, setShown] = useState(FIRST);
+  if (!thread.data) return thread.isError ? <LoadError compact onRetry={() => void thread.refetch()} /> : <Bones spec="r3" />;
+  const all = [...thread.data.messages].reverse();
+  const items = all.slice(0, shown);
+  let last = "";
+  return (
+    <div className="stack">
+      <ul className="rows notice-feed">
+        {items.map((m) => {
+          const head = dayHead(m.createdAt, locale, t);
+          const [title, ...rest] = m.body.split("\n");
+          const body = rest.join(" ").trim();
+          const heading = head !== last;
+          last = head;
+          return (
+            <li key={m.id} className="notice-day-item">
+              {heading && <p className="day-head muted small">{head}</p>}
+              <div className="row">
+                <span className="row-text">
+                  <strong>{title}</strong>
+                  {body && <span className="muted small">{body}</span>}
+                </span>
+                <time className="muted small" dateTime={m.createdAt}>{new Date(m.createdAt).toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" })}</time>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      {all.length > shown && (
+        <div>
+          <button type="button" className="button button-quiet" onClick={() => setShown(shown + MORE)}>
+            {t("ann_earlier", { n: Math.min(MORE, all.length - shown) })}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The notices of every club the person is in: one feed with one club, a titled feed for each with several. */
+function Notices({ clubs, ids }: { clubs: Club[]; ids: (number | null)[] }) {
+  const t = useT(null);
+  const configs = useClubConfigs(clubs);
+  const feeds = clubs.flatMap((c, i) => (ids[i] === null ? [] : [{ club: c, config: configs[i], id: ids[i] as number }]));
+  if (feeds.length === 0) return <p className="muted">{t("ann_empty")}</p>;
+  return (
+    <div className="stack">
+      {feeds.map(({ club, config, id }) => (
+        <ClubScopeProvider key={club.slug} club={club}>
+          {clubs.length > 1 && <ClubTag club={club} config={config} />}
+          <NoticeFeed id={id} />
+        </ClubScopeProvider>
+      ))}
+    </div>
+  );
+}
+
+/** Each club's conversations, as the lists load: the notices' conversation and whether either kind has something unread. */
+function useKinds(clubs: Club[]) {
+  const who = useWho();
+  const lists = useQueries({
+    queries: clubs.map((c) => ({
+      queryKey: ["messages", c.slug, who],
+      queryFn: ({ signal }: { signal: AbortSignal }) => apiForClub(c.apiBase).messages.list({ club: c.slug }, { signal }),
+      enabled: !!who,
+      staleTime: 15_000,
+    })),
+  });
+  const loaded = lists.length > 0 && lists.every((l) => l.data || l.isError);
+  const noticeIds = lists.map((l) => l.data?.threads.find(isNotice)?.id ?? null);
+  const unreadNotices = lists.some((l) => l.data?.threads.some((th) => isNotice(th) && th.unread));
+  const unreadTalk = lists.some((l) => l.data?.threads.some((th) => !isNotice(th) && th.unread));
+  return { loaded, noticeIds, unreadNotices, unreadTalk };
+}
+
+/** The two halves of the announcements page: the app's notices, and the messages with the club's admins. */
+function Tabs({ tab, set, t, unread }: { tab: Tab; set: (tab: Tab) => void; t: T; unread: Record<Tab, boolean> }) {
+  return (
+    <nav className="segmented" aria-label={t("ann_title")}>
+      {(["notices", "messages"] as const).map((k) => (
+        <button key={k} type="button" aria-pressed={tab === k} onClick={() => set(k)}>
+          {k === "notices" ? t("top_notifications") : t("msg_title")}
+          {unread[k] && tab !== k && (
+            <>
+              <span className="unread-dot" aria-hidden="true" />
+              <span className="visually-hidden">{t("msg_new_badge")}</span>
+            </>
+          )}
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+function InboxClassic() {
   const clubs = useClubs().data?.clubs ?? null;
   const multi = !!clubs && clubs.length > 1;
   const { config: clubConfig, current } = useCurrentClub();
@@ -307,4 +433,83 @@ export default function InboxScreen() {
 
 function Scoped({ club, children }: { club: Club | null; children: React.ReactNode }) {
   return club ? <ClubScopeProvider club={club}>{children}</ClubScopeProvider> : <>{children}</>;
+}
+
+/** The announcements page (the new navigation): the app's notices and the messages with the admins, one at a time under two tabs. */
+function InboxV2() {
+  const clubs = useClubs().data?.clubs ?? null;
+  const multi = !!clubs && clubs.length > 1;
+  const { config: clubConfig, current } = useCurrentClub();
+  const t = useT(multi ? null : clubConfig);
+  const search = useSearch({ strict: false }) as { club?: string };
+  const club = multi ? (clubs.find((c) => c.slug === search.club) ?? null) : current;
+  const { pathname } = useLocation();
+  const params = useParams({ strict: false }) as { id?: string };
+  const navigate = useNavigate();
+  const composing = /\/inbox\/new\/?$/.test(pathname);
+  const id = !composing && params.id && /^\d{1,10}$/.test(params.id) ? Number(params.id) : null;
+  const detail = composing || !!params.id;
+  const list = clubs ?? (current ? [current] : []);
+  const kinds = useKinds(list);
+  // A link to the notices' own conversation (an old notification) lands on the notices.
+  const noticeLink = id !== null && list.some((c, i) => kinds.noticeIds[i] === id && (!multi || c.slug === search.club));
+  // Opens on what is waiting: the notices, unless only a message is unread. Then it stays where the person put it.
+  const [auto, setAuto] = useState<Tab | null>(null);
+  const [picked, setPicked] = useState<Tab | null>(null);
+  useEffect(() => {
+    if (auto === null && kinds.loaded) setAuto(!kinds.unreadNotices && kinds.unreadTalk ? "messages" : "notices");
+  }, [auto, kinds.loaded, kinds.unreadNotices, kinds.unreadTalk]);
+  const tab: Tab | null = noticeLink ? "notices" : detail ? "messages" : (picked ?? auto);
+  const choose = (next: Tab) => {
+    setPicked(next);
+    if (detail) void navigate({ to: "/inbox", search: {} });
+  };
+  return (
+    <section className="screen stack" data-screen="ann_title" data-open={detail ? "detail" : "list"}>
+      <h1 className="page-title">{t("ann_title")}</h1>
+      <Tabs tab={tab ?? "notices"} set={choose} t={t} unread={{ notices: kinds.unreadNotices, messages: kinds.unreadTalk }} />
+      {tab === null ? (
+        <Bones spec="r3" />
+      ) : tab === "notices" ? (
+        <div className="card stack">
+          <Notices clubs={list} ids={kinds.noticeIds} />
+        </div>
+      ) : (
+        <div className="inbox">
+          <div className="inbox-list card stack">
+            <p className="muted small">{t("msg_sub")}</p>
+            <div>
+              <Link to="/inbox/new" className="button button-primary" aria-current={composing ? "page" : undefined}>
+                {t("msg_new")}
+              </Link>
+            </div>
+            {multi ? <AllThreads clubs={clubs} open={{ id, club: club?.slug ?? null }} /> : <ThreadList openId={id} />}
+          </div>
+          <div className="inbox-detail card stack">
+            {composing ? (
+              multi && !club ? (
+                <PickClub clubs={clubs} />
+              ) : (
+                <Scoped club={multi ? club : null}>
+                  <Compose club={multi ? club : null} />
+                </Scoped>
+              )
+            ) : id !== null ? (
+              <Scoped club={multi ? (club ?? current) : null}>
+                <ThreadView key={`${club?.slug ?? ""}:${id}`} id={id} />
+              </Scoped>
+            ) : params.id ? (
+              <p role="alert">{t("msg_not_found")}</p>
+            ) : (
+              <p className="muted">{t("msg_pick")}</p>
+            )}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+export default function InboxScreen() {
+  return V2 ? <InboxV2 /> : <InboxClassic />;
 }

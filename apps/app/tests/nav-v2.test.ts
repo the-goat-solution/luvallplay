@@ -202,7 +202,7 @@ describe("the club page", () => {
     assert.deepEqual(backTargetV2("/c/tw/vision/track", false), { to: "/c/tw/vision", parent: "nav_vision" });
     assert.deepEqual(backTargetV2("/c/tw/family", false), { to: "/me", parent: "nav_me" });
     assert.deepEqual(backTargetV2("/clubs/find", false), { to: "/clubs", parent: "nav_clubs" });
-    assert.deepEqual(backTargetV2("/inbox/4", false), { to: "/inbox", parent: "msg_title" });
+    assert.deepEqual(backTargetV2("/inbox/4", false), { to: "/inbox", parent: "ann_title" });
     assert.deepEqual(backTargetV2("/settings", false), { to: "/me", parent: "nav_me" });
     assert.deepEqual(backTargetV2("/community/posts/4", false), { to: "/community", parent: "nav_community" });
   });

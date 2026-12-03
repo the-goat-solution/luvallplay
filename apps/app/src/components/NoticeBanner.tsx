@@ -9,7 +9,8 @@
 // Announced politely, once, to a screen reader.
 import { useEffect, useRef, useSyncExternalStore, type PointerEvent } from "react";
 import { Icon, type IconName } from "./Icon.tsx";
-import { initialOf, noticeStore, styleOf, type Notice } from "../lib/notice.ts";
+import { initialOf, styleOf } from "../lib/notice.ts";
+import { noticeStore, type Notice } from "../lib/notice-store.ts";
 import type { useT } from "../hooks.tsx";
 
 type T = ReturnType<typeof useT>;
@@ -57,7 +58,7 @@ export function NoticeBanner({ go, t }: { go: (path: string) => void; t: T }) {
   // Gone with the screen it was shown over (signing out unmounts the shell).
   useEffect(() => () => noticeStore.dismiss(), []);
 
-  if (!notice) return <div className="notice-area" aria-live="polite" />;
+  if (!notice) return null;
 
   const hold = () => {
     held.current = true;
@@ -101,7 +102,6 @@ export function NoticeBanner({ go, t }: { go: (path: string) => void; t: T }) {
   );
 
   return (
-    <div className="notice-area" aria-live="polite">
       <div
         className="notice-banner"
         key={notice.id}
@@ -128,6 +128,5 @@ export function NoticeBanner({ go, t }: { go: (path: string) => void; t: T }) {
           <Icon name="close" size={18} />
         </button>
       </div>
-    </div>
   );
 }

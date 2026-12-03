@@ -9,22 +9,9 @@
 // (a newer server) still shows, with its kind's picture, or the bell's.
 import { NOTICE_TYPES, isNoticeType, type NoticeTone, type NoticeType } from "@luvallplay/core/notices";
 import { pathFromPush } from "./native/push.ts";
+import { noticeStore, type Notice } from "./notice-store.ts";
 
-export type Notice = {
-  id: number;
-  title: string;
-  body: string;
-  /** The club's name (a second, smaller line). */
-  subtitle: string | null;
-  type: NoticeType | null;
-  kind: string | null;
-  /** The person behind it, by display name. */
-  actor: string | null;
-  /** Notices of one group replace each other. */
-  group: string | null;
-  /** The screen a tap opens: only a path inside the app. */
-  path: string | null;
-};
+export { noticeStore, type Notice };
 
 export type Incoming = { title?: string; body?: string; data?: Record<string, unknown> };
 
@@ -65,31 +52,6 @@ export function initialOf(name: string | null): string {
   const first = [...(name ?? "").trim()][0];
   return first ? first.toUpperCase() : "";
 }
-
-// ── The one waiting place ──────────────────────────────────────────────────
-// One banner at a time: a newer notice replaces the one on screen.
-let current: Notice | null = null;
-const listeners = new Set<() => void>();
-const emit = () => listeners.forEach((l) => l());
-
-export const noticeStore = {
-  get: (): Notice | null => current,
-  subscribe(listener: () => void): () => void {
-    listeners.add(listener);
-    return () => void listeners.delete(listener);
-  },
-  show(notice: Notice | null): void {
-    if (!notice) return;
-    current = notice;
-    emit();
-  },
-  /** Closes the banner (only if it is still that notice: a newer one stays). */
-  dismiss(id?: number): void {
-    if (!current || (id !== undefined && current.id !== id)) return;
-    current = null;
-    emit();
-  },
-};
 
 /** For a pushed notification that arrived while the app is open. */
 export function showIncoming(incoming: Incoming): void {

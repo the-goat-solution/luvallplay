@@ -109,7 +109,7 @@ function ClubHome() {
           {needsAttention(data.membership) && <MembershipAlert m={data.membership} inline />}
           {!data.membership && data.join && <JoinLine join={data.join} />}
         </NextUp>
-        <QuickLinks items={shortcuts} />
+        <QuickLinks items={shortcuts} club={current?.slug ?? null} />
       </div>
       <HomeArea kind="club" clubs={clubs}>
         <AreaColumns

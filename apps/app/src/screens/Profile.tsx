@@ -8,7 +8,7 @@
 //   appearance, connected apps, install, Club admin, signing out.
 // With several clubs it is Luvallplay's, like Home, each card tagged with
 // its club; with one, the club's.
-import { useEffect, useId } from "react";
+import { useEffect, useId, type ReactNode } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { apiForClub } from "../app.ts";
 import { ClubScopeProvider, useClubConfigs, useClubs, useCurrentClub, useSession, useT, type Club, useWho } from "../hooks.tsx";
@@ -118,7 +118,8 @@ function Memberships({ clubs, multi, results }: { clubs: Club[]; multi: boolean;
   );
 }
 
-export default function ProfileScreen() {
+/** `stats`: Me's stats section (the new navigation, screens/MeTab.tsx), under the header. */
+export default function ProfileScreen({ stats }: { stats?: ReactNode } = {}) {
   const clubs = useClubs().data?.clubs ?? [];
   const multi = clubs.length > 1;
   const results = useMeAll(clubs);
@@ -130,6 +131,7 @@ export default function ProfileScreen() {
   return (
     <section className="screen stack profile" data-screen="nav_profile" data-split="">
       <Head pill={pill} waiting={results.some((r) => !r.data && !r.isError)} />
+      {stats}
       <Memberships clubs={clubs} multi={multi} results={results} />
       {/* One row per club that has Juniors on; nothing otherwise (screens/family). */}
       {clubs.map((club) => (

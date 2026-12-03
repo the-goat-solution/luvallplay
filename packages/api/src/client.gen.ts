@@ -289,6 +289,16 @@ export type Api = {
     /** PUT /clubs/{club}/polls/{id}/vote (signed in) */
     vote: (params: ParamsOf<"polls.vote">, body: BodyOf<"polls.vote">, options?: Options) => Promise<ResponseOf<"polls.vote">>;
   };
+  ratings: {
+    /** GET /clubs/{club}/ratings (signed in) */
+    board: (params: ParamsOf<"ratings.board">, query: QueryOf<"ratings.board">, options?: Options) => Promise<ResponseOf<"ratings.board">>;
+    /** GET /clubs/{club}/ratings/me/history (signed in) */
+    history: (params: ParamsOf<"ratings.history">, query: QueryOf<"ratings.history">, options?: Options) => Promise<ResponseOf<"ratings.history">>;
+    /** GET /clubs/{club}/ratings/me (signed in) */
+    me: (params: ParamsOf<"ratings.me">, query: QueryOf<"ratings.me">, options?: Options) => Promise<ResponseOf<"ratings.me">>;
+    /** GET /clubs/{club}/players/{id}/rating (signed in) */
+    player: (params: ParamsOf<"ratings.player">, query: QueryOf<"ratings.player">, options?: Options) => Promise<ResponseOf<"ratings.player">>;
+  };
   results: {
     /** POST /clubs/{club}/results/{id}/confirm (signed in) */
     confirm: (params: ParamsOf<"results.confirm">, body: BodyOf<"results.confirm">, options?: Options) => Promise<ResponseOf<"results.confirm">>;

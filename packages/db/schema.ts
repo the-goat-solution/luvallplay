@@ -87,7 +87,8 @@ export const api_tokens = pgTable("api_tokens", {
 
 export const arena_challenges = pgTable("arena_challenges", {
 	id: serial().primaryKey().notNull(),
-	posting_pair: integer().notNull(),
+	// NULL for a singles challenge (migration 0053): one player is no pair.
+	posting_pair: integer(),
 	p1: integer().notNull(),
 	p2: integer().notNull(),
 	accepting_pair: integer(),
@@ -118,7 +119,12 @@ export const arena_challenges = pgTable("arena_challenges", {
 	void_reason: text(),
 	// Phase 3 step 2: the club that owns the row. Nullable with a default until step 10.
 	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull().references(() => tenants.id, { onDelete: "restrict" }),
+	// Singles (migration 0053): the format, and the one person a singles challenge was sent to.
+	format: text().default('doubles').notNull(),
+	invited_player: integer(),
 }, (table) => [
+	check("arena_challenges_format_check", sql`format = ANY (ARRAY['doubles'::text, 'singles'::text])`),
+	check("arena_challenges_singles_shape_check", sql`((format = 'doubles'::text) AND (posting_pair IS NOT NULL)) OR ((format = 'singles'::text) AND (posting_pair IS NULL) AND (accepting_pair IS NULL) AND (invited_player IS NOT NULL) AND (p2 = p1) AND ((a1 IS NULL) OR (a2 = a1)))`),
 	uniqueIndex("arena_challenges_one_open").using("btree", table.posting_pair.asc().nullsLast()).where(sql`(status = 'open'::text)`),
 	index("arena_challenges_status").using("btree", table.status.asc().nullsLast()),
 ]);
@@ -860,7 +866,7 @@ export const rating_history = pgTable("rating_history", {
 
 export const pv_arena_challenges = pgTable("pv_arena_challenges", {
 	id: serial().primaryKey().notNull(),
-	posting_pair: integer().notNull(),
+	posting_pair: integer(),
 	p1: integer().notNull(),
 	p2: integer().notNull(),
 	accepting_pair: integer(),
@@ -889,7 +895,11 @@ export const pv_arena_challenges = pgTable("pv_arena_challenges", {
 	resolved_by_admin: boolean().default(false).notNull(),
 	completed_at: timestamp({ withTimezone: true, mode: 'string' }),
 	void_reason: text(),
+	format: text().default('doubles').notNull(),
+	invited_player: integer(),
 }, (table) => [
+	check("pv_arena_challenges_format_check", sql`format = ANY (ARRAY['doubles'::text, 'singles'::text])`),
+	check("pv_arena_challenges_singles_shape_check", sql`((format = 'doubles'::text) AND (posting_pair IS NOT NULL)) OR ((format = 'singles'::text) AND (posting_pair IS NULL) AND (accepting_pair IS NULL) AND (invited_player IS NOT NULL) AND (p2 = p1) AND ((a1 IS NULL) OR (a2 = a1)))`),
 	uniqueIndex("pv_arena_challenges_one_open").using("btree", table.posting_pair.asc().nullsLast()).where(sql`(status = 'open'::text)`),
 	index("pv_arena_challenges_status").using("btree", table.status.asc().nullsLast()),
 ]);
@@ -1704,6 +1714,46 @@ export const club_join_requests = pgTable("club_join_requests", {
 	check("club_join_requests_status_check", sql`status = ANY (ARRAY['pending'::text, 'approved'::text, 'declined'::text])`),
 	check("club_join_requests_message_check", sql`(message IS NULL) OR ((char_length(message) >= 1) AND (char_length(message) <= 300))`),
 	check("club_join_requests_decided_check", sql`((status = 'pending'::text) = (decided_at IS NULL)) AND ((decided_at IS NULL) = (decided_by IS NULL))`),
+]);
+
+// Paying for a membership in cash (0052): a member's request to join, or to
+// renew a one-time membership, paid in cash to the club. Pending until an
+// owner or admin confirms the cash was received (then membership_id is the
+// membership made) or rejects it. Withdrawing deletes it.
+export const membership_cash_requests = pgTable("membership_cash_requests", {
+	id: serial().primaryKey().notNull(),
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	player_id: integer().notNull(),
+	// join, or renew (continues renewal_of; another plan is a plan change).
+	kind: text().notNull(),
+	plan: text().notNull(),
+	day: text().notNull(),
+	// The price when asked, in the club's minor units: what the admin collects.
+	amount_cents: integer().notNull(),
+	renewal_of: integer(),
+	status: text().default('pending').notNull(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	decided_by: integer(),
+	decided_at: timestamp({ withTimezone: true, mode: 'string' }),
+	membership_id: integer(),
+}, (table) => [
+	uniqueIndex("membership_cash_requests_one_open").using("btree", table.tenant_id.asc().nullsLast(), table.player_id.asc().nullsLast()).where(sql`(status = 'pending'::text)`),
+	index("membership_cash_requests_player_id_idx").using("btree", table.player_id.asc().nullsLast()),
+	index("membership_cash_requests_decided_by_idx").using("btree", table.decided_by.asc().nullsLast()),
+	index("membership_cash_requests_renewal_of_idx").using("btree", table.renewal_of.asc().nullsLast()),
+	index("membership_cash_requests_membership_id_idx").using("btree", table.membership_id.asc().nullsLast()),
+	index("membership_cash_requests_tenant_status_idx").using("btree", table.tenant_id.asc().nullsLast(), table.status.asc().nullsLast(), table.created_at.asc().nullsLast()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "membership_cash_requests_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "membership_cash_requests_player_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.decided_by], foreignColumns: [players.id], name: "membership_cash_requests_decided_by_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.renewal_of], foreignColumns: [memberships.id], name: "membership_cash_requests_renewal_of_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.membership_id], foreignColumns: [memberships.id], name: "membership_cash_requests_membership_id_fkey" }).onDelete("restrict"),
+	check("membership_cash_requests_kind_check", sql`(kind = ANY (ARRAY['join'::text, 'renew'::text])) AND ((kind = 'renew'::text) = (renewal_of IS NOT NULL))`),
+	check("membership_cash_requests_plan_check", sql`plan = ANY (ARRAY['monthly'::text, 'quarterly'::text])`),
+	check("membership_cash_requests_day_check", sql`day = ANY (ARRAY['friday'::text, 'wednesday'::text])`),
+	check("membership_cash_requests_amount_check", sql`amount_cents >= 0`),
+	check("membership_cash_requests_status_check", sql`status = ANY (ARRAY['pending'::text, 'confirmed'::text, 'rejected'::text])`),
+	check("membership_cash_requests_decided_check", sql`((status = 'pending'::text) = (decided_at IS NULL)) AND ((decided_at IS NULL) = (decided_by IS NULL)) AND ((membership_id IS NULL) OR (status = 'confirmed'::text))`),
 ]);
 
 // Junior accounts (§6.8): a child's profile has no login, email or phone. A

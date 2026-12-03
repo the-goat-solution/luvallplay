@@ -78,7 +78,7 @@ export function ChildBookings({ childId, data, ft }: { childId: number; data: Fa
       {paid && <p className="notice" role="status">{ft("book_pay_done")}</p>}
       {error && <p className="notice notice-error" role="alert">{error}</p>}
       {paying && (
-        <Dialog label={ft("book_pay_title")} onClose={() => setPaying(null)}>
+        <Dialog label={ft("book_pay_title")} onClose={() => setPaying(null)} dismissOutside={false}>
           <h2>{ft("book_pay_title")}</h2>
           <p className="muted">{ft("book_pay_for", { date: dayLabel(paying.date, lang), price: paying.price })}</p>
           <CardPayment

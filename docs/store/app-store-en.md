@@ -2,7 +2,7 @@
 
 Bundle id `com.luvallplay.app` · Team `75XLUPLLJ9` · Primary category **Sports**, secondary **Social Networking** · Age rating **18+**, the adult tier (see [`docs/plans/store/age-rating.md`](../plans/store/age-rating.md)).
 
-The **Store listing** workflow sends each block to App Store Connect (`docs/store/README.md`); the App Review contact and sign-in are typed there by the owner. `apps/native/tests/store-listing.test.ts` checks every limit; the limit in each heading is Apple's. The text describes only what the 2.0.0 build does: Social is on for the pilot club only, so the description speaks of Community where the club has it. Marketplace, Juniors, Vision passes and Connected apps are not in the store build and are not mentioned. Find a club lists only clubs that chose to be listed, and its map and closest-first order need a club's position (`theme.directory`).
+The **Store listing** workflow sends each block to App Store Connect (`docs/store/README.md`); the App Review contact and sign-in are typed there by the owner. `apps/native/tests/store-listing.test.ts` checks every limit; the limit in each heading is Apple's. The text describes only what the 2.1.0 build does: Social is on for the pilot club only, so the description speaks of Community where the club has it. Marketplace, Juniors, Vision passes and Connected apps are not in the store build and are not mentioned. Find a club lists only clubs that chose to be listed, and its map and closest-first order need a club's position (`theme.directory`).
 
 ## Name (max 30)
 ```
@@ -114,7 +114,7 @@ Privacy URL:   https://luvallplay.com/en/privacy
 
 ## App Review notes (max 4000)
 ```
-Luvallplay is a companion app for sports clubs: members book play days, manage a club membership, challenge each other in the Arena and follow their club in Community. New in 2.0.0: a new navigation, finding and joining clubs, availability polls, open games and optional location.
+Luvallplay is a companion app for sports clubs: members book play days, manage a club membership, challenge each other in the Arena and follow their club in Community. New in 2.1.0: phone sign-in, singles challenges, cash membership payments and achievement bonus points.
 
 SIGNING IN
 The User name above is the review email address and the Password is a 6-digit sign-in code that works only for that address. On the sign-in screen enter the email address, tap the button to get a code, and type that code (no email is sent to the review address). Sign in with Apple is offered too; a new account made that way belongs to no club yet, so please use the review address to see the app in full.

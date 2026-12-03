@@ -55,4 +55,22 @@ export const clubsEndpoints = defineEndpoints("clubs", {
     params: S.clubParams, body: S.clubJoinSettingsRequest, response: S.clubJoinAdminResponse,
     rateLimit: { limit: 20, windowMs: 10 * MIN },
   },
+  // Where the club plays (the club page's "Where"). Its members read it (GET); owners and admins (403 forbidden
+  // otherwise) set or clear it (PUT) and look an address up (GET .../search: 503 unavailable when the geocoder
+  // doesn't answer or is switched off). The lookup goes through our server, never from the phone to the geocoder.
+  "clubs.place": {
+    method: "GET", path: "/clubs/{club}/place", auth: "session", scope: "club",
+    params: S.clubParams, response: S.clubPlaceResponse,
+    rateLimit: { limit: 60, windowMs: MIN },
+  },
+  "clubs.placeSet": {
+    method: "PUT", path: "/clubs/{club}/place", auth: "session", scope: "club",
+    params: S.clubParams, body: S.clubPlaceRequest, response: S.clubPlaceResponse,
+    rateLimit: { limit: 20, windowMs: 10 * MIN },
+  },
+  "clubs.placeSearch": {
+    method: "GET", path: "/clubs/{club}/place/search", auth: "session", scope: "club",
+    params: S.clubParams, query: S.clubPlaceSearchQuery, response: S.clubPlaceSearchResponse,
+    rateLimit: { limit: 30, windowMs: MIN, shared: true },
+  },
 });

@@ -32,6 +32,10 @@ export type PairView = { id: number; name: string | null; players: [PlayerChip, 
 export type ChallengeView = {
   id: number;
   status: ChallengeRow["status"];
+  /** Doubles (pair against pair) or singles (one against one: each side's two chips are the same player). */
+  format: ChallengeRow["format"];
+  /** Who a singles challenge was sent to (they accept or decline it); null in doubles. */
+  invited: PlayerChip | null;
   posting: PairView;
   accepting: PairView | null;
   note: string | null;
@@ -54,10 +58,12 @@ export type ChallengeView = {
   tracking: { rallies: number; hits: number; quality: number } | null;
 };
 export type FeedItem =
-  | { kind: "result"; id: number; at: string; winners: PairView; losers: PairView; scoreW: number | null; scoreL: number | null; retired: boolean; stickers: string[]; hasStats: boolean }
+  | { kind: "result"; id: number; at: string; format: ChallengeRow["format"]; winners: PairView; losers: PairView; scoreW: number | null; scoreL: number | null; retired: boolean; stickers: string[]; hasStats: boolean }
   | { kind: "rankup"; at: string; player: PlayerChip; rank: number };
 export type AfterGame = {
   challengeId: number;
+  /** Singles: no pair to keep or put back up (the card asks nothing). */
+  format: ChallengeRow["format"];
   won: boolean;
   total: number;
   base: number;
@@ -121,10 +127,12 @@ export async function buildArenaState(viewer: { id: number } | null, opts: { max
       tarnishing: r?.tarnishing ?? false,
     };
   };
-  const pairView = (pairId: number, players: [number, number]): PairView => ({
-    id: pairId,
-    name: world.pairs.get(pairId)?.name ?? null,
-    players: [chip(players[0]), chip(players[1])],
+  // A side: a pair's two players, or (singles) one player, whose chip is given twice (id 0: no pair) so that
+  // every app that reads a side as two players still works; the app shows a singles side as one person.
+  const pairView = (pairId: number | null, players: readonly number[]): PairView => ({
+    id: pairId ?? 0,
+    name: pairId ? (world.pairs.get(pairId)?.name ?? null) : null,
+    players: [chip(players[0]), chip(players[1] ?? players[0])],
     avgRank: avgRank(world, players),
   });
 
@@ -132,12 +140,23 @@ export async function buildArenaState(viewer: { id: number } | null, opts: { max
   const crownPairId = world.crown?.pairId ?? null;
 
   const view = (c: ChallengeRow): ChallengeView => {
-    const mySide = viewer ? (c.postingPlayers.includes(viewer.id) ? "posting" : c.acceptingPlayers?.includes(viewer.id) ? "accepting" : null) : null;
+    // The person a singles challenge was sent to is its accepting side already (they answer it).
+    const mySide = viewer
+      ? c.postingPlayers.includes(viewer.id)
+        ? "posting"
+        : c.acceptingPlayers?.includes(viewer.id) || c.invitedPlayer === viewer.id
+          ? "accepting"
+          : null
+      : null;
     const enteredSide = c.enteredBy ? (c.postingPlayers.includes(c.enteredBy) ? "posting" : "accepting") : null;
-    const canCompare = c.status === "open" && myPair && !mySide;
+    const singles = c.format === "singles";
+    const canCompare = !singles && c.status === "open" && myPair && !mySide;
+    const invitedNow = singles && c.status === "open" && viewer?.id === c.invitedPlayer;
     return {
       id: c.id,
       status: c.status,
+      format: c.format,
+      invited: c.invitedPlayer ? chip(c.invitedPlayer) : null,
       posting: pairView(c.postingPair, c.postingPlayers),
       accepting: c.acceptingPair && c.acceptingPlayers ? pairView(c.acceptingPair, c.acceptingPlayers) : null,
       note: c.note,
@@ -151,9 +170,13 @@ export async function buildArenaState(viewer: { id: number } | null, opts: { max
       enteredByMySide: mySide && enteredSide ? enteredSide === mySide : null,
       mySide,
       blocker: viewer && c.status === "open" ? acceptBlocker(world, c, viewer.id) : null,
-      h2h: canCompare ? headToHead(world, myPair!.players, c.postingPlayers) : null,
-      offer: canCompare ? { ...bonusesOnOffer(world, myPair!.players, c.postingPlayers), crown: c.postingPair === crownPairId } : null,
-      crownMatch: crownPairId !== null && (c.postingPair === crownPairId || c.acceptingPair === crownPairId),
+      h2h: canCompare ? headToHead(world, myPair!.players, c.postingPlayers) : invitedNow ? headToHead(world, [viewer!.id], c.postingPlayers) : null,
+      offer: canCompare
+        ? { ...bonusesOnOffer(world, myPair!.players, c.postingPlayers), crown: c.postingPair === crownPairId }
+        : invitedNow
+          ? { ...bonusesOnOffer(world, [viewer!.id], c.postingPlayers), crown: false }
+          : null,
+      crownMatch: !singles && crownPairId !== null && (c.postingPair === crownPairId || c.acceptingPair === crownPairId),
       hasStats: world.statsFor.has(c.id),
       tracking: world.trackingFor.get(c.id) ?? null,
     };
@@ -161,15 +184,16 @@ export async function buildArenaState(viewer: { id: number } | null, opts: { max
 
   // What everyone sees, what each player sees of their own, and the feed: lib/arena-board-rules.ts (blocking reads the same).
   const everyone: readonly string[] = BOARD_STATUSES_FOR_EVERYONE;
+  // Singles challenges are sent to one person: never on the board for everyone, only in the two people's own list.
   const open = world.challenges
-    .filter((c) => c.status === "open" && everyone.includes(c.status))
+    .filter((c) => c.status === "open" && c.format === "doubles" && everyone.includes(c.status))
     .sort((a, b) => Number(b.postingPair === crownPairId) - Number(a.postingPair === crownPairId) || b.postedAt.localeCompare(a.postedAt))
     .map(view);
   const live = world.challenges.filter((c) => c.status === "live" && everyone.includes(c.status)).map(view);
   const mine = viewer
     ? world.challenges
         .filter((c) => (BOARD_STATUSES_FOR_PLAYERS as readonly string[]).includes(c.status))
-        .filter((c) => c.postingPlayers.includes(viewer.id) || c.acceptingPlayers?.includes(viewer.id))
+        .filter((c) => c.postingPlayers.includes(viewer.id) || c.acceptingPlayers?.includes(viewer.id) || (c.status === "open" && c.invitedPlayer === viewer.id))
         .map(view)
     : [];
 
@@ -213,7 +237,7 @@ export async function buildArenaState(viewer: { id: number } | null, opts: { max
 async function meView(
   world: World,
   id: number,
-  pairView: (pairId: number, players: [number, number]) => PairView,
+  pairView: (pairId: number | null, players: readonly number[]) => PairView,
   chip: (id: number) => PlayerChip,
 ): Promise<MeView | null> {
   const p = world.players.get(id);
@@ -241,10 +265,11 @@ async function meView(
     const c = world.challenges.find((x) => x.id === r.challengeId)!;
     if (answeredIds.has(c.id) || !c.completedAt || Date.parse(c.completedAt) < recentCut) continue;
     const posting = c.postingPlayers.includes(id);
-    const opp = posting ? pairView(c.acceptingPair!, c.acceptingPlayers!) : pairView(c.postingPair, c.postingPlayers);
+    const opp = posting ? pairView(c.acceptingPair, c.acceptingPlayers!) : pairView(c.postingPair, c.postingPlayers);
     const mine = posting ? c.postingPlayers : c.acceptingPlayers!;
     after.push({
       challengeId: c.id,
+      format: c.format,
       won: r.won,
       total: r.total,
       base: r.base,

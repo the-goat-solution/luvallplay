@@ -4,13 +4,13 @@
 import type { MouseEvent, ReactNode } from "react";
 import { openOutside } from "../lib/native/open.ts";
 
-export function OutsideLink({ href, className, children }: { href: string; className?: string; children: ReactNode }) {
+export function OutsideLink({ href, className, children, label }: { href: string; className?: string; children: ReactNode; /** Its name, for a link that shows only an icon. */ label?: string }) {
   const open = (e: MouseEvent) => {
     e.preventDefault();
     openOutside(href, undefined, (url) => void window.open(url, "_blank", "noopener"));
   };
   return (
-    <a href={href} className={className} target="_blank" rel="noopener" onClick={open}>
+    <a href={href} className={className} target="_blank" rel="noopener" onClick={open} aria-label={label} title={label}>
       {children}
     </a>
   );

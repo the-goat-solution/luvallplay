@@ -436,8 +436,8 @@ describe("the built page's rules", () => {
   test("the CSP lets in Cloudflare's bot check only in a build with its site key (script and frame, nothing else)", () => {
     const vite = read("../vite.config.ts");
     assert.match(vite, /const turnstile = env\.VITE_TURNSTILE_SITE_KEY \? ` \$\{TURNSTILE\}` : "";/);
-    assert.match(vite, /`script-src 'self' 'wasm-unsafe-eval' \$\{STRIPE\.script\}\$\{turnstile\}`/);
-    assert.match(vite, /`frame-src \$\{STRIPE\.frame\}\$\{turnstile\}`/);
+    assert.match(vite, /`script-src 'self' 'wasm-unsafe-eval' \$\{STRIPE\.script\} \$\{RECAPTCHA\.script\}\$\{turnstile\}`/);
+    assert.match(vite, /`frame-src \$\{STRIPE\.frame\} \$\{RECAPTCHA\.frame\}\$\{turnstile\}`/);
     assert.equal(vite.match(/\$\{turnstile\}/g)?.length, 2);
   });
   test("vercel.json: the ignore rule, SPA fallback, no framing, long cache for hashed assets", () => {

@@ -3,7 +3,7 @@
 import { ApiError } from "@luvallplay/api/client";
 import type { AppKey } from "@luvallplay/i18n/app";
 
-export function signInErrorKey(err: unknown, fallback: AppKey): AppKey {
+export function signInErrorKey<K extends string = AppKey>(err: unknown, fallback: K): AppKey | K {
   if (!(err instanceof ApiError)) return "error_generic";
   if (err.offline) return "offline";
   if (err.code === "invalid_email") return "signin_err_invalid_email";

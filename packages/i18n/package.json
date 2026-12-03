@@ -15,6 +15,7 @@
     "./admin": "./src/admin.ts",
     "./moderation": "./src/moderation.ts",
     "./market": "./src/market.ts",
+    "./lineup": "./src/lineup.ts",
     "./social": "./src/social.ts",
     "./club-page": "./src/club-page.ts",
     "./juniors-entry": "./src/juniors-entry.ts",

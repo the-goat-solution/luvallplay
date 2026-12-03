@@ -1,6 +1,7 @@
 // Availability polls (module `polls`, build sheet item 1.3): the club's polls,
 // open ones first, each a row to its own page. A club admin also has "New
 // poll". Reached from Home's shortcut; without the module, Home.
+import { lazy, Suspense } from "react";
 import { Link, Navigate } from "@tanstack/react-router";
 import { Bones } from "../../components/Skeleton.tsx";
 import { LoadError } from "../../components/LoadError.tsx";
@@ -8,6 +9,9 @@ import { useSkeleton } from "../../lib/skeleton-timing.ts";
 import { instantDay, instantDayTime } from "../../lib/format.ts";
 import { usePlace } from "../me/parts.tsx";
 import { usePolls, usePollsApi, type PollSummary } from "./data.ts";
+
+// Open matches (item 1.6): the games that need players, opened from here with the polls.
+const OpenMatchesCard = lazy(() => import("../open-matches/ClubCard.tsx"));
 
 export default function PollsScreen() {
   const { on, known } = usePollsApi();
@@ -22,6 +26,9 @@ export default function PollsScreen() {
     <div className="screen stack" data-screen="polls" data-state={data ? "ready" : polls.isError ? "error" : "loading"}>
       <h1 className="page-title">{t("polls_title")}</h1>
       <p className="muted small">{t("polls_sub")}</p>
+      <Suspense fallback={null}>
+        <OpenMatchesCard />
+      </Suspense>
       {data?.canManage && (
         <div className="actions">
           <Link to="/polls/new" className="button button-primary">{t("polls_new")}</Link>

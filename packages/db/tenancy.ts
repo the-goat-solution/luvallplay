@@ -56,6 +56,8 @@ export const CLUB_OWNED_TABLES = [
   "messages",
   "mini_game_draws",
   "mini_game_scores",
+  "open_match_players", // who is in an open match, the poster included (0046)
+  "open_matches", // a game a member posted that needs more players (0046)
   "player_absences",
   "player_blocks", // one player hides another's notes, pair name and photo, in one club (0029)
   "player_photos",

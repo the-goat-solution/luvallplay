@@ -1495,6 +1495,58 @@ CREATE TABLE notify_channels (
   CONSTRAINT notify_channels_pkey PRIMARY KEY (player_id)
 );
 
+CREATE TABLE open_match_players (
+  tenant_id integer DEFAULT COALESCE(app_tenant_id(), 1) NOT NULL,
+  match_id integer NOT NULL,
+  player_id integer NOT NULL,
+  joined_at timestamp with time zone DEFAULT now() NOT NULL,
+  CONSTRAINT open_match_players_match_in_club_fkey FOREIGN KEY (tenant_id, match_id) REFERENCES open_matches(tenant_id, id) ON DELETE RESTRICT,
+  CONSTRAINT open_match_players_player_id_fkey FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT open_match_players_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE RESTRICT,
+  CONSTRAINT open_match_players_joined_at_not_null NOT NULL joined_at,
+  CONSTRAINT open_match_players_match_id_not_null NOT NULL match_id,
+  CONSTRAINT open_match_players_player_id_not_null NOT NULL player_id,
+  CONSTRAINT open_match_players_tenant_id_not_null NOT NULL tenant_id,
+  CONSTRAINT open_match_players_pkey PRIMARY KEY (tenant_id, match_id, player_id)
+);
+CREATE INDEX open_match_players_player_id_idx ON public.open_match_players USING btree (player_id);
+
+CREATE TABLE open_matches (
+  id integer DEFAULT nextval('open_matches_id_seq'::regclass) NOT NULL,
+  tenant_id integer DEFAULT COALESCE(app_tenant_id(), 1) NOT NULL,
+  created_by integer NOT NULL,
+  starts_at timestamp with time zone NOT NULL,
+  slots smallint NOT NULL,
+  filled smallint DEFAULT 1 NOT NULL,
+  place text,
+  level text,
+  discipline text,
+  note text,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  updated_at timestamp with time zone DEFAULT now() NOT NULL,
+  cancelled_at timestamp with time zone,
+  CONSTRAINT open_matches_discipline_check CHECK (((discipline IS NULL) OR (discipline = ANY (ARRAY['singles'::text, 'doubles'::text, 'mixed'::text])))),
+  CONSTRAINT open_matches_filled_check CHECK (((filled >= 1) AND (filled <= slots))),
+  CONSTRAINT open_matches_level_check CHECK (((level IS NULL) OR (level = ANY (ARRAY['beginner'::text, 'improver'::text, 'intermediate'::text, 'advanced'::text, 'competitive'::text])))),
+  CONSTRAINT open_matches_note_check CHECK (((note IS NULL) OR ((char_length(note) >= 1) AND (char_length(note) <= 200)))),
+  CONSTRAINT open_matches_place_check CHECK (((place IS NULL) OR ((char_length(place) >= 1) AND (char_length(place) <= 80)))),
+  CONSTRAINT open_matches_slots_check CHECK (((slots >= 2) AND (slots <= 8))),
+  CONSTRAINT open_matches_created_by_fkey FOREIGN KEY (created_by) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT open_matches_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE RESTRICT,
+  CONSTRAINT open_matches_created_at_not_null NOT NULL created_at,
+  CONSTRAINT open_matches_created_by_not_null NOT NULL created_by,
+  CONSTRAINT open_matches_filled_not_null NOT NULL filled,
+  CONSTRAINT open_matches_id_not_null NOT NULL id,
+  CONSTRAINT open_matches_slots_not_null NOT NULL slots,
+  CONSTRAINT open_matches_starts_at_not_null NOT NULL starts_at,
+  CONSTRAINT open_matches_tenant_id_not_null NOT NULL tenant_id,
+  CONSTRAINT open_matches_updated_at_not_null NOT NULL updated_at,
+  CONSTRAINT open_matches_pkey PRIMARY KEY (id),
+  CONSTRAINT open_matches_tenant_id_id_key UNIQUE (tenant_id, id)
+);
+CREATE INDEX open_matches_created_by_idx ON public.open_matches USING btree (created_by);
+CREATE INDEX open_matches_tenant_starts_idx ON public.open_matches USING btree (tenant_id, starts_at);
+
 CREATE TABLE plans (
   id text NOT NULL,
   name text NOT NULL,
@@ -2919,6 +2971,7 @@ CREATE SEQUENCE message_threads_id_seq AS integer OWNED BY message_threads.id;
 CREATE SEQUENCE messages_id_seq AS integer OWNED BY messages.id;
 CREATE SEQUENCE mini_game_draws_id_seq AS integer OWNED BY mini_game_draws.id;
 CREATE SEQUENCE moderation_actions_id_seq AS bigint OWNED BY moderation_actions.id;
+CREATE SEQUENCE open_matches_id_seq AS integer OWNED BY open_matches.id;
 CREATE SEQUENCE player_events_id_seq AS integer OWNED BY player_events.id;
 CREATE SEQUENCE player_identities_id_seq AS integer OWNED BY player_identities.id;
 CREATE SEQUENCE player_photos_id_seq AS integer OWNED BY player_photos.id;
@@ -3312,6 +3365,8 @@ ALTER TABLE message_threads ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE messages ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE mini_game_draws ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE mini_game_scores ENABLE AND FORCE ROW LEVEL SECURITY;
+ALTER TABLE open_match_players ENABLE AND FORCE ROW LEVEL SECURITY;
+ALTER TABLE open_matches ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE player_absences ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE player_blocks ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE player_photos ENABLE AND FORCE ROW LEVEL SECURITY;
@@ -3388,6 +3443,8 @@ POLICY tenant_isolation ON message_threads (PERMISSIVE) FOR ALL TO {public} USIN
 POLICY tenant_isolation ON messages (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON mini_game_draws (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON mini_game_scores (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
+POLICY tenant_isolation ON open_match_players (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
+POLICY tenant_isolation ON open_matches (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON player_absences (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON player_blocks (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON player_photos (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));

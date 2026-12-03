@@ -163,11 +163,31 @@ Android 15 (API 35) to stay available to new users on newer devices. **Luvallpla
 from search results quoting the help page, not the page itself, so confirm the date on the page. Expect the next step
 (API 37) around August 2027.
 
+## 6. What the Play Console showed on 3 Dec (screenshots from the owner)
+
+- **App content shows every form unfinished:** Content Rating (submit new questionnaire), Target audience and content
+  (update; target age 18+), Privacy policy (set `https://luvallplay.com/en/privacy`), Ads declaration, Data safety,
+  **Health apps**, **Trader status**. Google will not publish an app with these open: this is the most likely reason
+  the release is "In review" and not live.
+- **Dashboard:** Update status "In review"; Production "Active, 0 active devices, 177 countries"; the production release
+  has "Send the release to Google for review" ticked and only "Publish your app on Google Play" left. The app name is
+  still "com.luvallplay.app (unreviewed)", which is normal until the first review ends.
+- **Closed testing:** production access is already offered and the release is sent, so the 12-tester rule does not
+  appear to apply to this account (an organisation account, or one created before 13 Nov 2023). The empty closed-testing
+  "1.0" draft is not needed: delete it or fill it, it does not block production. Confirm in Settings → Developer account.
+
+Two declarations the earlier drafts did not cover:
+
+| Form | Suggested answer | Why / what to check |
+|---|---|---|
+| **Health apps** | Select that the app has **no health features** (no Health Connect, no medical, no fitness or activity tracking of the body) | Vision analyses shuttle and match statistics, not the person's health, and the child's medical note belongs to Juniors, hidden in 1.0. If Play's list shows a category you think Vision falls under, read it first |
+| **Trader status** (EU Digital Services Act) | Almost certainly **trader**: the app takes club memberships, session fees and shop orders. Provide the business name, address, phone and email | These details appear **publicly** on the app's EU store listing. **Owner decision**: it is a legal declaration, and a non-trader answer needs a reason that no commercial activity happens through the app |
+
 ## Still by hand (cannot be done from the repo)
 
 1. **Closed testing release:** add a bundle (Add from library, 972 or 1211), save, roll out. The rollout errors are the empty release.
 2. **Testers:** add 12 or more (email list or Google Group), have each opt in and install, keep them in for 14 days.
-3. **Forms** in App content: Data safety (paste from §2, or import `data-safety-play.csv`), Content rating, Target audience (18+), Ads (none), Child safety standards, App access (§4), Privacy policy URL, Delete account URL.
+3. **Forms** in App content (all seven were open on 3 Dec, including Health apps and Trader status): Data safety (paste from §2, or import `data-safety-play.csv`), Content rating, Target audience (18+), Ads (none), Child safety standards, App access (§4), Privacy policy URL, Delete account URL.
 4. **Read the merged manifest** (§1): confirm `POST_NOTIFICATIONS` and the absence of `AD_ID`; decide on removing `MODIFY_AUDIO_SETTINGS`.
 5. **Open the live URLs** as a reviewer: privacy, delete-account, child-safety standards, app-link `assetlinks.json` (signing-key fingerprint).
 6. **Choose the build to publish** (1.0.0 code 972 or 2.0.0 code 1211) and make the Data safety answers match it.

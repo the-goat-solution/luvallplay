@@ -158,7 +158,7 @@ export function AllClubsHome({ clubs }: { clubs: Club[] }) {
           )}
         </NextUp>
       </Scoped>
-      <QuickLinks items={shortcuts} />
+      <QuickLinks items={shortcuts} club={only?.club.slug ?? null} />
       </div>
       <HomeArea kind="club" clubs={area} look={look}>
         <AreaColumns

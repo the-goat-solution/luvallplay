@@ -1,8 +1,11 @@
 // Routes. The shell is in the first bundle; sign-in, an invite, the handover
 // and each tab's screen are chunks of their own, loaded when first opened
 // (sign-in's is fetched as the app starts without a token: main.tsx).
-import { createRootRoute, createRoute, createRouter, lazyRouteComponent, Navigate, Outlet, redirect } from "@tanstack/react-router";
-import { store } from "./app.ts";
+import { createRootRoute, createRoute, createRouter, lazyRouteComponent, Navigate, Outlet, redirect, type RouteComponent } from "@tanstack/react-router";
+import { storage, store } from "./app.ts";
+import { useBareInvite } from "./hooks.tsx";
+import { navV2Enabled } from "./lib/nav-flag.ts";
+import { loadNavV2 } from "./lib/nav-v2-load.ts";
 import { appNext, nextSearch } from "./lib/next-path.ts";
 import { boardSearch } from "./lib/board-search.ts";
 import { startMoves } from "./lib/page-move.ts";
@@ -41,31 +44,72 @@ const signIn = createRoute({
   pendingComponent: Splash,
 });
 
-const invite = createRoute({ getParentRoute: () => root, path: "/c/$club", component: lazyRouteComponent(() => import("./screens/Invite.tsx"), "InviteScreen"), pendingComponent: Splash });
 // The cutover's handover from the club's website (lib/handover.ts): signed in or not, it decides where to go.
 const handover = createRoute({ getParentRoute: () => root, path: "/handover", component: lazyRouteComponent(() => import("./screens/Handover.tsx"), "HandoverScreen"), pendingComponent: Splash });
+
+// The new navigation (build sheet N0), chosen once as the app starts (lib/nav-flag.ts). Off: every route below is
+// today's, and the new ones send to the screen of today's that shows the same.
+const V2 = navV2Enabled();
+/** A club's invite or QR link, /c/<club> itself (not its pages). */
+const INVITE = /^\/c\/[^/]+\/?$/;
+
+/**
+ * The shell, or a club's invite on a page of its own (the club's look, then sign-in: screens/Invite.tsx), as it always
+ * was for someone signed out, for someone not in the club, and for everyone while the new navigation is off. A member
+ * with the new navigation gets the club's page in the shell instead (screens/club/ClubSpace.tsx).
+ */
+function ShellRoute() {
+  return useBareInvite() ? <Outlet /> : <Shell />;
+}
 
 const shell = createRoute({
   getParentRoute: () => root,
   id: "shell",
-  beforeLoad: ({ location }) => {
-    // Signed out: to sign-in, keeping the address asked for so it opens afterwards.
-    if (!store.get().token) throw redirect({ to: "/signin", search: nextSearch({ next: location.href }), replace: true });
+  beforeLoad: async ({ location }) => {
+    // Signed out: to sign-in, keeping the address asked for so it opens afterwards. An invite link opens as it is.
+    if (!store.get().token && !INVITE.test(location.pathname)) throw redirect({ to: "/signin", search: nextSearch({ next: location.href }), replace: true });
+    // The new navigation's rules, before the shell draws (lib/nav-v2-load.ts).
+    if (V2) await loadNavV2();
   },
-  component: Shell,
+  component: ShellRoute,
 });
+
+/** A route of today's navigation: its screen, or with the new navigation a move to where that screen now is (screens/Moved.tsx). */
+const movedScreen = V2 ? lazyRouteComponent(() => import("./screens/Moved.tsx")) : null;
+const moved = (screen: RouteComponent): RouteComponent => movedScreen ?? screen;
+
+/** A route of the new navigation only: with it off, today's screen that shows the same (lib/nav-v2.ts oldRouteFor). */
+const onlyV2 = async ({ location }: { location: { pathname: string; search: unknown } }) => {
+  if (V2) return;
+  const { oldRouteFor } = await import("./lib/nav-v2-moves.ts");
+  const old = oldRouteFor(location.pathname, location.search as Record<string, unknown>);
+  if (old?.club) store.set({ club: old.club });
+  throw redirect({ href: old?.href ?? "/home", replace: true });
+};
+
+// Screens that today's routes and the club page's share: one loader each, so the first script names each chunk once.
+const loadDay = () => import("./screens/Day.tsx");
+const loadPollList = () => import("./screens/polls/List.tsx");
+const loadPollCreate = () => import("./screens/polls/Create.tsx");
+const loadPollDetail = () => import("./screens/polls/Detail.tsx");
+const loadShop = () => import("./screens/Shop.tsx");
+const loadVision = () => import("./screens/Vision.tsx");
+const loadVisionTrack = () => import("./screens/VisionTrack.tsx");
+const loadVisionLabel = () => import("./screens/VisionLabel.tsx");
+const loadFamily = () => import("./screens/Family.tsx");
 
 // Home's Play calendar card is a chunk of its own (screens/me/LazyCalendarCard.tsx), fetched with Home's, so the card is
 // there with Home's first frame.
 const home = createRoute({ getParentRoute: () => shell, path: "/home", component: lazyRouteComponent(() => Promise.all([import("./screens/Home.tsx"), loadCalendarCard()]).then(([m]) => m)) });
-// Me was the first tab before Home; Settings now lives in My profile. Old links still land.
-const me = createRoute({ getParentRoute: () => shell, path: "/me", beforeLoad: () => { throw redirect({ to: "/home", replace: true }); } });
-const profile = createRoute({ getParentRoute: () => shell, path: "/profile", component: lazyRouteComponent(() => import("./screens/Profile.tsx")) });
+// Me was the first tab before Home; Settings now lives in My profile. Old links still land. With the new navigation
+// Me is a tab again: your stats, memberships, photos and settings (screens/MeTab.tsx).
+const me = createRoute({ getParentRoute: () => shell, path: "/me", beforeLoad: () => { if (!V2) throw redirect({ to: "/home", replace: true }); }, component: lazyRouteComponent(() => import("./screens/MeTab.tsx")) });
+const profile = createRoute({ getParentRoute: () => shell, path: "/profile", component: moved(lazyRouteComponent(() => import("./screens/Profile.tsx"))) });
 const arena = createRoute({ getParentRoute: () => shell, path: "/arena", component: lazyRouteComponent(() => import("./screens/Arena.tsx")) });
 // The chosen board is in the address (lib/board-search.ts).
 const leaderboard = createRoute({ getParentRoute: () => shell, path: "/leaderboard", validateSearch: boardSearch, component: lazyRouteComponent(() => import("./screens/Leaderboard.tsx")) });
-const vision = createRoute({ getParentRoute: () => shell, path: "/vision", component: lazyRouteComponent(() => import("./screens/Vision.tsx")) });
-const player = createRoute({ getParentRoute: () => shell, path: "/player", component: lazyRouteComponent(() => import("./screens/Player.tsx")) });
+const vision = createRoute({ getParentRoute: () => shell, path: "/vision", component: moved(lazyRouteComponent(loadVision)) });
+const player = createRoute({ getParentRoute: () => shell, path: "/player", component: moved(lazyRouteComponent(() => import("./screens/Player.tsx"))) });
 // The inbox isn't a tab (as on the website, where it opens from Me's bell).
 const inboxScreen = lazyRouteComponent(() => import("./screens/Inbox.tsx"));
 // With several clubs, a conversation is one club's: ?club=<slug> says whose.
@@ -75,12 +119,12 @@ const inbox = createRoute({ getParentRoute: () => shell, path: "/inbox", compone
 const inboxNew = createRoute({ getParentRoute: () => shell, path: "/inbox/new", component: inboxScreen, validateSearch: clubSearch });
 const inboxThread = createRoute({ getParentRoute: () => shell, path: "/inbox/$id", component: inboxScreen, validateSearch: clubSearch });
 const welcome = createRoute({ getParentRoute: () => shell, path: "/welcome", validateSearch: nextSearch, component: lazyRouteComponent(() => import("./screens/Welcome.tsx")) });
-const membership = createRoute({ getParentRoute: () => shell, path: "/membership", component: lazyRouteComponent(() => import("./screens/Membership.tsx")) });
+const membership = createRoute({ getParentRoute: () => shell, path: "/membership", component: moved(lazyRouteComponent(() => import("./screens/Membership.tsx"))) });
 // Family (module juniors): a guardian's children in the club shown. Reached from My profile.
-const family = createRoute({ getParentRoute: () => shell, path: "/family", component: lazyRouteComponent(() => import("./screens/Family.tsx")) });
+const family = createRoute({ getParentRoute: () => shell, path: "/family", component: moved(lazyRouteComponent(loadFamily)) });
 // The tracker has no skeleton (it is a camera stage): Vision stays up while its code comes, however long.
-const visionTrack = createRoute({ getParentRoute: () => shell, path: "/vision/track", pendingMs: Infinity, component: lazyRouteComponent(() => import("./screens/VisionTrack.tsx")) });
-const visionLabel = createRoute({ getParentRoute: () => shell, path: "/vision/label", component: lazyRouteComponent(() => import("./screens/VisionLabel.tsx")) });
+const visionTrack = createRoute({ getParentRoute: () => shell, path: "/vision/track", pendingMs: Infinity, component: moved(lazyRouteComponent(loadVisionTrack)) });
+const visionLabel = createRoute({ getParentRoute: () => shell, path: "/vision/label", component: moved(lazyRouteComponent(loadVisionLabel)) });
 // The club feed (Social): pages of Home, outside the tab bar, reached from Home's card. Without
 // Social each page goes Home (screens/social/Gate.tsx), as an address the app doesn't have does.
 const community = createRoute({ getParentRoute: () => shell, path: "/community", component: lazyRouteComponent(() => import("./screens/social/Feed.tsx")) });
@@ -98,19 +142,60 @@ const market = createRoute({ getParentRoute: () => shell, path: "/market", compo
 const marketPage = createRoute({ getParentRoute: () => shell, path: "/market/$id", component: marketScreen });
 // The club shop, opened out from Home's strip: every product with its sizes and ways to pay, and your
 // orders (screens/Shop.tsx). Home's page; ?club=<slug> narrows it to one club when there are several.
-const shop = createRoute({ getParentRoute: () => shell, path: "/shop", validateSearch: clubSearch, component: lazyRouteComponent(() => import("./screens/Shop.tsx")) });
+const shop = createRoute({ getParentRoute: () => shell, path: "/shop", validateSearch: clubSearch, component: moved(lazyRouteComponent(loadShop)) });
 // Home's Play calendar opened out (every play day, by month), and one play day on its own page, opened from a
 // calendar row: ?club=<slug> says whose with several clubs (screens/Calendar.tsx, screens/Day.tsx).
-const calendar = createRoute({ getParentRoute: () => shell, path: "/calendar", component: lazyRouteComponent(() => import("./screens/Calendar.tsx")) });
-const day = createRoute({ getParentRoute: () => shell, path: "/day/$date", validateSearch: clubSearch, component: lazyRouteComponent(() => import("./screens/Day.tsx")) });
+const calendar = createRoute({ getParentRoute: () => shell, path: "/calendar", component: moved(lazyRouteComponent(() => import("./screens/Calendar.tsx"))) });
+const day = createRoute({ getParentRoute: () => shell, path: "/day/$date", validateSearch: clubSearch, component: moved(lazyRouteComponent(loadDay)) });
 // Availability polls (module polls): the club's polls, a new one (club admins), one poll; reached from
 // Home's shortcut. Without the module, each page goes Home (screens/polls).
-const polls = createRoute({ getParentRoute: () => shell, path: "/polls", component: lazyRouteComponent(() => import("./screens/polls/List.tsx")) });
-const pollNew = createRoute({ getParentRoute: () => shell, path: "/polls/new", component: lazyRouteComponent(() => import("./screens/polls/Create.tsx")) });
-const poll = createRoute({ getParentRoute: () => shell, path: "/polls/$id", component: lazyRouteComponent(() => import("./screens/polls/Detail.tsx")) });
-const settings = createRoute({ getParentRoute: () => shell, path: "/settings", beforeLoad: () => { throw redirect({ to: "/profile", hash: "settings", replace: true }); } });
+const polls = createRoute({ getParentRoute: () => shell, path: "/polls", component: moved(lazyRouteComponent(loadPollList)) });
+const pollNew = createRoute({ getParentRoute: () => shell, path: "/polls/new", component: moved(lazyRouteComponent(loadPollCreate)) });
+const poll = createRoute({ getParentRoute: () => shell, path: "/polls/$id", component: moved(lazyRouteComponent(loadPollDetail)) });
+const settings = createRoute({ getParentRoute: () => shell, path: "/settings", beforeLoad: () => { throw redirect({ to: V2 ? "/me" : "/profile", hash: "settings", replace: true }); } });
 
-const routeTree = root.addChildren([index, signIn, invite, handover, shell.addChildren([home, me, profile, player, arena, leaderboard, vision, visionLabel, visionTrack, settings, welcome, membership, family, inbox, inboxNew, inboxThread, community, communityJoin, communityRules, communityPerson, communityPost, market, marketPage, shop, calendar, day, polls, pollNew, poll])]);
+// ── The new navigation's own routes (build sheet N0) ──
+// The Clubs tab: with one club straight onto its page, with several the list, and find-a-club (screens/club).
+const clubs = createRoute({ getParentRoute: () => shell, path: "/clubs", beforeLoad: onlyV2, component: lazyRouteComponent(() => import("./screens/club/Clubs.tsx")) });
+const clubsFind = createRoute({ getParentRoute: () => shell, path: "/clubs/find", beforeLoad: onlyV2, component: lazyRouteComponent(() => import("./screens/club/FindClubs.tsx")) });
+// The Compete tab: the Arena's challenges (/arena) or the Leaderboard (/leaderboard), the one last open.
+const compete = createRoute({
+  getParentRoute: () => shell,
+  path: "/compete",
+  beforeLoad: async (ctx) => {
+    await onlyV2(ctx);
+    throw redirect({ to: storage.get("competeView") === "leaderboard" ? "/leaderboard" : "/arena", replace: true });
+  },
+});
+// A club's page: the club is in the address, and everything inside is that club's (screens/club/ClubSpace.tsx).
+// /c/<club> itself is also the club's invite link (ShellRoute above, screens/club/Index.tsx).
+// Its pages (not the invite itself) with the new navigation off: today's screen that shows the same (onlyV2).
+const clubSpace = createRoute({ getParentRoute: () => shell, path: "/c/$club", beforeLoad: ({ location }) => (INVITE.test(location.pathname) ? undefined : onlyV2({ location })), component: V2 ? lazyRouteComponent(() => import("./screens/club/ClubSpace.tsx")) : Outlet, pendingComponent: Splash });
+const clubIndex = createRoute({ getParentRoute: () => clubSpace, path: "/", component: lazyRouteComponent(() => import("./screens/club/Index.tsx")), pendingComponent: Splash });
+const inClub = <P extends string>(path: P, load: () => Promise<{ default: RouteComponent }>, extra: { pendingMs?: number } = {}) =>
+  createRoute({ getParentRoute: () => clubSpace, path, component: lazyRouteComponent(load), ...extra });
+const clubPlay = inClub("play", () => import("./screens/club/Play.tsx"));
+const clubDay = inClub("day/$date", loadDay);
+const clubPolls = inClub("polls", loadPollList);
+const clubPollNew = inClub("polls/new", loadPollCreate);
+const clubPoll = inClub("polls/$id", loadPollDetail);
+const clubShop = inClub("shop", loadShop);
+const clubAbout = inClub("about", () => import("./screens/club/About.tsx"));
+const clubVision = inClub("vision", loadVision);
+const clubVisionTrack = inClub("vision/track", loadVisionTrack, { pendingMs: Infinity });
+const clubVisionLabel = inClub("vision/label", loadVisionLabel);
+const clubFamily = inClub("family", loadFamily);
+
+const routeTree = root.addChildren([
+  index,
+  signIn,
+  handover,
+  shell.addChildren([
+    home, me, profile, player, arena, leaderboard, vision, visionLabel, visionTrack, settings, welcome, membership, family, inbox, inboxNew, inboxThread, community, communityJoin, communityRules, communityPerson, communityPost, market, marketPage, shop, calendar, day, polls, pollNew, poll,
+    clubs, clubsFind, compete,
+    clubSpace.addChildren([clubIndex, clubPlay, clubDay, clubPolls, clubPollNew, clubPoll, clubShop, clubAbout, clubVision, clubVisionTrack, clubVisionLabel, clubFamily]),
+  ]),
+]);
 
 export const router = createRouter({
   routeTree,

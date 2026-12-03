@@ -10,7 +10,7 @@ import { SignInForm, SignedOutPage } from "./SignIn.tsx";
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 export function InviteScreen() {
-  const { club: raw } = useParams({ from: "/c/$club" });
+  const { club: raw = "" } = useParams({ strict: false }) as { club?: string };
   const slug = SLUG.test(raw) ? raw : null;
   const { token } = usePrefs();
   const navigate = useNavigate();

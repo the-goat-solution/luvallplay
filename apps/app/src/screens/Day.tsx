@@ -132,7 +132,9 @@ function DayDetail({ row }: { row: CalendarRow }) {
 
 export default function DayScreen() {
   const { date } = useParams({ strict: false }) as { date?: string };
-  const search = useSearch({ strict: false }) as { club?: string };
+  // The club: ?club= on /day/<date>, or a club page's own (/c/<club>/day/<date>).
+  const { club: inPath } = useParams({ strict: false }) as { club?: string };
+  const search = { club: (useSearch({ strict: false }) as { club?: string }).club ?? inPath };
   const { current, config } = useCurrentClub();
   const t = useT(config);
   const slug = search.club ?? current?.slug ?? null;

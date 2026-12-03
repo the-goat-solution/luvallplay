@@ -68,11 +68,37 @@ that person. The checklist:
 | A visible comment on your post | the post's author | social / comment | yes |
 | Kudos newly given on your post | the post's author ("Linh and 2 others…") | social / kudos | no |
 | Someone follows you | the person followed | social / follow | yes |
+| You are tagged in a visible post or comment | the tagged person | social / mention | yes |
 
 The `social` kind is **on** for anyone with a phone registered until they switch
 it off (every other kind is opt-in). Not yet built, and needing a notice when
-they are: tags and mentions (`mention`), replies to a comment, a reported post
-decision for the reporter, and a club announcement.
+they are: replies to a comment, a reported post decision for the reporter, and a
+club announcement.
+
+### Tags (`mention`, build sheet items C4 and C5)
+
+Sent by `apps/web/lib/social/mentions.ts` (`tellAboutMentions`), after the answer,
+for each person tagged with `@{publicId}` in a post or comment.
+
+- **Once.** A `social_tags.notified_at` claim (one `UPDATE ... WHERE notified_at IS NULL`)
+  decides who is told, so a retry, an edit or two requests at once tell a person
+  once. A person who takes their tag off is not told again.
+- **Never the actor, never a blocked or suspended person, never a club-banned one.** Checked again
+  when the notice is sent, not only when the tag was made. A failure to notify never fails the post.
+- **Held or hidden content tells nobody.** A post held for its photo, or a hidden
+  post or comment, claims nothing. When it is shown (an admin approving the photo,
+  `lib/photos-db.ts`; a moderator restoring it, `lib/moderation/queue.ts`) the people
+  tagged are told then (`mentions-after.ts`). Content that was already told and is hidden and restored
+  is not told again.
+- **The opt-out.** `mention` is the `social` kind: the same Community switch as comments
+  turns its push off. The inbox item is kept. The banner and the inbox item link to the post
+  (`/community/posts/<id>`) and use the rally-coral dot.
+- **Not batched.** The group is the target (`mention:post:<id>` or `mention:comment:<id>`), so
+  a mention never replaces another person's notice. A comment on your post that also tags you
+  sends the mention only.
+- **At most 50 a day** for one writer (a cap that stops one account from flooding people).
+- Tags are for people who share a Social club and are visible to the writer
+  (`profileVisibleSql`); juniors can never be tagged; at most 10 a post or comment.
 
 ## Polls and lineups (module `polls`)
 

@@ -9,7 +9,9 @@
 //
 // What goes, for good (rows deleted, not marked):
 //   kudos they gave and kudos on their posts; comments they wrote and
-//   comments on their posts; their posts; follows and blocks, both ways; a
+//   comments on their posts; their posts; the tags that name them in other
+//   people's posts and comments, and the tags in their own words (those go
+//   with the words: social_tags cascades from posts and comments); follows and blocks, both ways; a
 //   club's ban of them; their post and listing photos, files included; any
 //   other file in their own post and listing folders of the photo store that
 //   no photo row names (uploaded and never registered); their profile.
@@ -203,6 +205,8 @@ async function forgetOnce(db: RightsDb, playerId: number, { env = process.env, d
     ).rows;
 
     const theirs = `SELECT id FROM social_posts WHERE author_id = $1`;
+    // Tags that name them in anyone's words (0048). Tags in their own posts and comments go with those rows (ON DELETE CASCADE).
+    await client.query(`DELETE FROM social_tags WHERE tagged_id = $1`, [playerId]);
     await client.query(`DELETE FROM social_kudos WHERE player_id = $1 OR post_id IN (${theirs})`, [playerId]);
     const comments = (await client.query(`DELETE FROM social_comments WHERE author_id = $1 OR post_id IN (${theirs}) RETURNING author_id`, [playerId])).rows;
     const posts = (await client.query(`DELETE FROM social_posts WHERE author_id = $1 RETURNING id, photo_id`, [playerId])).rows;
@@ -280,6 +284,11 @@ export type SocialExport = {
   comments: { id: number; postId: number; state: string; body: string; createdAt: string }[];
   /** Posts they gave kudos to. */
   kudos: { postId: number; createdAt: string }[];
+  /**
+   * Where other people tagged them (a post's or a comment's id, no words, no one named): the tag is theirs to know about
+   * and to remove. `removed`: they took it off. Tags in their own words are the "@{public id}" tokens in `posts` and `comments`.
+   */
+  tags: { targetType: "post" | "comment"; targetId: number; removed: boolean; createdAt: string }[];
   following: ExportedPerson[];
   blocked: ExportedPerson[];
   /** Reports they filed: what kind of thing, why, and their own words when the key can open them. Never who or what was reported. */
@@ -319,6 +328,7 @@ export async function exportSocial(db: Db, playerId: number, { env = process.env
   );
   const comments = await q(`SELECT id, post_id, state, body, created_at FROM social_comments WHERE author_id = $1 ORDER BY created_at, id`);
   const kudos = await q(`SELECT post_id, created_at FROM social_kudos WHERE player_id = $1 ORDER BY created_at, post_id`);
+  const tags = await q(`SELECT post_id, comment_id, removed_at, created_at FROM social_tags WHERE tagged_id = $1 ORDER BY created_at, id`);
   // Someone they follow or blocked is always listed by public id (it is the person's own choice, and how to undo it).
   // The display name only while that person is still in Social where the exporter could meet them: not suspended,
   // a live account, and a club with Social in common, or an `everyone` profile that still has such a club. (Not the
@@ -375,6 +385,7 @@ export async function exportSocial(db: Db, playerId: number, { env = process.env
     posts: posts.map((r) => ({ id: Number(r.id), kind: String(r.kind), state: String(r.state), visibility: String(r.visibility), body: r.body === null ? null : String(r.body), photoUrl: typeof r.display_url === "string" ? r.display_url : null, createdAt: iso(r.created_at) })),
     comments: comments.map((r) => ({ id: Number(r.id), postId: Number(r.post_id), state: String(r.state), body: String(r.body), createdAt: iso(r.created_at) })),
     kudos: kudos.map((r) => ({ postId: Number(r.post_id), createdAt: iso(r.created_at) })),
+    tags: tags.map((r) => ({ targetType: r.post_id === null ? ("comment" as const) : ("post" as const), targetId: Number(r.post_id ?? r.comment_id), removed: r.removed_at !== null, createdAt: iso(r.created_at) })),
     following: following.map(person),
     blocked: blocked.map(person),
     reports: reports.map((r) => ({ targetType: String(r.target_type), reason: String(r.reason), status: String(r.status), details: details(r), createdAt: iso(r.created_at) })),

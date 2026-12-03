@@ -20,7 +20,7 @@ import { Link } from "@tanstack/react-router";
 import { Icon } from "../../components/Icon.tsx";
 import { LoadError } from "../../components/LoadError.tsx";
 import { useFeed, useFeedScope, useNow, useSocialMe } from "./data.ts";
-import { ago, isForEveryone, matchLine, personInitials, safePhotoUrl, scoreText, type Post, type SocialT } from "./logic.ts";
+import { ago, bodyLine, isForEveryone, matchLine, personInitials, safePhotoUrl, scoreText, type Post, type SocialT } from "./logic.ts";
 import { Avatar, PostHeader, usePostClub } from "./PostHeader.tsx";
 import { useClubLook } from "../../components/club-look.ts";
 import { navV2Enabled } from "../../lib/nav-flag.ts";
@@ -31,7 +31,7 @@ import "../../styles/social.css";
 function postText(p: Post, t: SocialT, rank: (index: number) => string): string {
   if (p.kind === "match") return [matchLine(p, t), p.match?.score ? scoreText(p.match.score) : ""].filter(Boolean).join(" ");
   if (p.kind === "rank_up") return t("rank_up", { who: p.author.displayName, rank: rank(p.rankIndex ?? 0) });
-  return p.body ?? "";
+  return bodyLine(p);
 }
 
 export function FeedPreview({ limit = 3, clubs }: { limit?: number; clubs?: readonly string[] }) {

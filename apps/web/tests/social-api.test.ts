@@ -249,7 +249,7 @@ describe("Social's endpoints over HTTP", { skip: !BASE_URL && !REQUIRE_DB ? "set
   test("posts, comments, kudos, follows and the feed answer with the library's results as HTTP codes", async () => {
     process.env.SOCIAL_AVAILABILITY = "available";
     await setSocial(true);
-    await admin.query(`TRUNCATE social_follows, user_blocks, social_kudos, social_comments, social_posts, social_profiles`);
+    await admin.query(`TRUNCATE social_follows, user_blocks, social_tags, social_kudos, social_comments, social_posts, social_profiles`);
     const mia = String(((await join(MIA, "Smash Queen")).json.profile as Record<string, unknown>).publicId);
     const pete = String(((await join(PETE, "Pete the Smash")).json.profile as Record<string, unknown>).publicId);
 
@@ -298,7 +298,7 @@ describe("Social's endpoints over HTTP", { skip: !BASE_URL && !REQUIRE_DB ? "set
   test("social.feed?club= narrows the feed to those clubs' spaces and never widens it", async () => {
     process.env.SOCIAL_AVAILABILITY = "available";
     await setSocial(true);
-    await admin.query(`TRUNCATE social_follows, user_blocks, social_kudos, social_comments, social_posts, social_profiles`);
+    await admin.query(`TRUNCATE social_follows, user_blocks, social_tags, social_kudos, social_comments, social_posts, social_profiles`);
     const club2 = Number(
       (
         await rows(
@@ -341,7 +341,7 @@ describe("Social's endpoints over HTTP", { skip: !BASE_URL && !REQUIRE_DB ? "set
   test("Community: social.post takes who can see it (club unless said), social.feed?scope= filters to my clubs", async () => {
     process.env.SOCIAL_AVAILABILITY = "available";
     await setSocial(true);
-    await admin.query(`TRUNCATE social_follows, user_blocks, social_kudos, social_comments, social_posts, social_profiles`);
+    await admin.query(`TRUNCATE social_follows, user_blocks, social_tags, social_kudos, social_comments, social_posts, social_profiles`);
     const club2 = Number((await rows(`SELECT id FROM tenants WHERE slug = 'hanoi-smash'`))[0].id);
     await admin.query(`UPDATE club_members SET status = 'active' WHERE tenant_id = $1 AND user_id = $2`, [club2, QUINN]);
     await admin.query(`DELETE FROM club_members WHERE tenant_id = 1 AND user_id = $1`, [QUINN]);
@@ -386,7 +386,7 @@ describe("Social's endpoints over HTTP", { skip: !BASE_URL && !REQUIRE_DB ? "set
   test("whatever the person can't see answers exactly as an id nobody has", async () => {
     process.env.SOCIAL_AVAILABILITY = "available";
     await setSocial(true);
-    await admin.query(`TRUNCATE social_follows, user_blocks, social_kudos, social_comments, social_posts, social_profiles`);
+    await admin.query(`TRUNCATE social_follows, user_blocks, social_tags, social_kudos, social_comments, social_posts, social_profiles`);
     const mia = String(((await join(MIA, "Smash Queen")).json.profile as Record<string, unknown>).publicId);
     await join(PETE, "Pete the Smash");
     const postId = String(((await call("social.post", MIA, { body: { clubId: 1, body: "Hello" } })).json.post as Record<string, unknown>).id);
@@ -420,7 +420,7 @@ describe("Social's endpoints over HTTP", { skip: !BASE_URL && !REQUIRE_DB ? "set
     process.env.SOCIAL_AVAILABILITY = "available";
     await setSocial(true);
     await admin.query(`TRUNCATE content_reports, moderation_evidence, moderation_actions CASCADE`);
-    await admin.query(`TRUNCATE social_follows, user_blocks, social_kudos, social_comments, social_posts, social_profiles`);
+    await admin.query(`TRUNCATE social_follows, user_blocks, social_tags, social_kudos, social_comments, social_posts, social_profiles`);
     const mia = String(((await join(MIA, "Smash Queen")).json.profile as Record<string, unknown>).publicId);
     await join(PETE, "Pete the Smash");
     const postId = Number(((await call("social.post", MIA, { body: { clubId: 1, body: "Hello" } })).json.post as Record<string, unknown>).id);
@@ -455,7 +455,7 @@ describe("Social's endpoints over HTTP", { skip: !BASE_URL && !REQUIRE_DB ? "set
     process.env.SOCIAL_AVAILABILITY = "available";
     await setSocial(true);
     await admin.query(`TRUNCATE content_reports, moderation_evidence, moderation_actions CASCADE`);
-    await admin.query(`TRUNCATE social_follows, user_blocks, social_kudos, social_comments, social_posts, social_profiles, player_suspensions`);
+    await admin.query(`TRUNCATE social_follows, user_blocks, social_tags, social_kudos, social_comments, social_posts, social_profiles, player_suspensions`);
     // Mia is the harasser, Pete the person she harasses, Quinn someone else in the club.
     const mia = String(((await join(MIA, "Smash Queen")).json.profile as Record<string, unknown>).publicId);
     const pete = String(((await join(PETE, "Pete the Smash")).json.profile as Record<string, unknown>).publicId);
@@ -539,7 +539,7 @@ describe("Social's endpoints over HTTP", { skip: !BASE_URL && !REQUIRE_DB ? "set
     process.env.SOCIAL_AVAILABILITY = "available";
     await setSocial(true);
     await admin.query(`TRUNCATE content_reports, moderation_evidence, moderation_actions CASCADE`);
-    await admin.query(`TRUNCATE social_follows, user_blocks, social_kudos, social_comments, social_posts, social_profiles, player_suspensions`);
+    await admin.query(`TRUNCATE social_follows, user_blocks, social_tags, social_kudos, social_comments, social_posts, social_profiles, player_suspensions`);
     const mia = String(((await join(MIA, "Smash Queen")).json.profile as Record<string, unknown>).publicId);
     await join(QUINN, "Quinn Q");
     const postId = Number(((await call("social.post", MIA, { body: { clubId: 1, body: "Hello" } })).json.post as Record<string, unknown>).id);
@@ -578,7 +578,7 @@ describe("Social's endpoints over HTTP", { skip: !BASE_URL && !REQUIRE_DB ? "set
   test("blocks: by public id, both ways, listed, lifted; an id nobody has answers as someone out of sight", async () => {
     process.env.SOCIAL_AVAILABILITY = "available";
     await setSocial(true);
-    await admin.query(`TRUNCATE social_follows, user_blocks, social_kudos, social_comments, social_posts, social_profiles`);
+    await admin.query(`TRUNCATE social_follows, user_blocks, social_tags, social_kudos, social_comments, social_posts, social_profiles`);
     const mia = String(((await join(MIA, "Smash Queen")).json.profile as Record<string, unknown>).publicId);
     const pete = String(((await join(PETE, "Pete the Smash")).json.profile as Record<string, unknown>).publicId);
     await call("social.follow", MIA, { params: { id: pete } });

@@ -22,6 +22,7 @@
     "./player-profile": "./src/player-profile.ts",
     "./open-matches": "./src/open-matches.ts",
     "./match-results": "./src/match-results.ts",
+    "./social-tags": "./src/social-tags.ts",
     "./compete": "./src/compete.ts",
     "./juniors-entry": "./src/juniors-entry.ts",
     "./signin-apple": "./src/signin-apple.ts",

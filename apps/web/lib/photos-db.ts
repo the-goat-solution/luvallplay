@@ -1,7 +1,8 @@
-import { screenText } from "@luvallplay/core/social";
+import { screenText, withoutTags } from "@luvallplay/core/social";
 import { sql } from "./database";
 import { clubShortName } from "./club-brand";
 import { tenantSlugSetting } from "./tenant-settings";
+import { tellMentionsAfter } from "./social/mentions-after";
 
 // Admin → Photos is the club's own page: it lists, counts, changes and
 // features only the photos filed under the club this deployment serves
@@ -246,8 +247,10 @@ export async function adminSetPhotoStatus(id: number, status: PhotoStatus): Prom
       [id, status, tenantSlugSetting()],
     );
     const r = rows[0];
-    if (r && status === "approved" && r.purpose === "social") await releaseHeldPosts(client, id, Number(r.player_id), Number(r.tenant_id));
+    const released = r && status === "approved" && r.purpose === "social" ? await releaseHeldPosts(client, id, Number(r.player_id), Number(r.tenant_id)) : [];
     await client.query("COMMIT");
+    // A post that was held with tags in it tells the people tagged only now that it is shown (lib/social/mentions.ts).
+    for (const postId of released) tellMentionsAfter(postId);
     return r ? { purpose: r.purpose as PhotoPurpose } : null;
   } catch (e) {
     await client.query("ROLLBACK").catch(() => {});
@@ -270,15 +273,18 @@ async function releaseHeldPosts(
   photoId: number,
   authorId: number,
   clubId: number,
-): Promise<void> {
+): Promise<number[]> {
+  const released: number[] = [];
   const { rows } = await client.query(
     `SELECT id, body FROM social_posts WHERE photo_id = $1 AND author_id = $2 AND club_id = $3 AND state = 'held' FOR UPDATE;`,
     [photoId, authorId, clubId],
   );
   for (const post of rows) {
-    if (post.body !== null && screenText(String(post.body)) !== "ok") continue;
-    await client.query(`UPDATE social_posts SET state = 'visible' WHERE id = $1 AND state = 'held';`, [post.id]);
+    if (post.body !== null && screenText(withoutTags(String(post.body))) !== "ok") continue;
+    const done = await client.query(`UPDATE social_posts SET state = 'visible' WHERE id = $1 AND state = 'held' RETURNING id;`, [post.id]);
+    if (done.rows[0]) released.push(Number(post.id));
   }
+  return released;
 }
 
 /** Featured means "first in the Gallery", so only a Gallery photo of this club can be. */

@@ -7,18 +7,20 @@ import { Link } from "@tanstack/react-router";
 import { OverflowMenu, type MenuItem } from "../../components/OverflowMenu.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { Comments } from "./Comments.tsx";
+import { Tagged } from "./Tagged.tsx";
 import { PostPhoto } from "./PostPhoto.tsx";
 import { useSocialActions } from "./data.ts";
 import { ago, isForEveryone, matchLine, safePhotoUrl, scoreText, type Post } from "./logic.ts";
 import { Avatar, PostHeader, usePostClub } from "./PostHeader.tsx";
 import { useClubLook } from "../../components/club-look.ts";
 import { navV2Enabled } from "../../lib/nav-flag.ts";
-import { useSocialT } from "./words.ts";
+import { useSocialT, useTagsT } from "./words.ts";
 import type { SocialDialogs } from "./Dialogs.tsx";
 
 /** `showClub` is today's head (the new navigation's says it by itself: PostHeader.tsx); `inClub`: on that club's own page. */
 export function PostCard({ post, dialogs, showClub, now, openComments = false, inClub = false }: { post: Post; dialogs: SocialDialogs; showClub: boolean; now: number; openComments?: boolean; inClub?: boolean }) {
   const { t, locale, rank } = useSocialT();
+  const tt = useTagsT();
   const actions = useSocialActions();
   const [open, setOpen] = useState(openComments);
   const photo = safePhotoUrl(post.photoUrl);
@@ -34,6 +36,7 @@ export function PostCard({ post, dialogs, showClub, now, openComments = false, i
   const menu: MenuItem[] = post.mine
     ? [{ label: t("delete"), danger: true, onSelect: () => dialogs.confirmDelete({ kind: "post", id: post.id }) }]
     : [
+        ...(post.tags?.some((g) => g.mine) ? [{ label: tt("tag_remove"), onSelect: () => actions.removeTag.mutate({ postId: post.id }) }] : []),
         { label: t("report"), onSelect: () => dialogs.report({ type: "post", id: post.id, title: t("report_post"), author: post.author }) },
         { label: t("block", { name }), danger: true, onSelect: () => dialogs.block(post.author) },
       ];
@@ -88,7 +91,7 @@ export function PostCard({ post, dialogs, showClub, now, openComments = false, i
         </p>
       )}
       {photo && <PostPhoto key={photo} src={photo} width={post.photoWidth} height={post.photoHeight} author={name} />}
-      {post.body && <p className="social-body">{post.body}</p>}
+      {post.body && <p className="social-body"><Tagged body={post.body} tags={post.tags} /></p>}
       {post.state === "held" && <p className="notice">{t("state_held")}</p>}
       {post.state === "hidden" && <p className="notice notice-error">{t("state_hidden")}</p>}
 
@@ -111,6 +114,8 @@ export function PostCard({ post, dialogs, showClub, now, openComments = false, i
           <span>{post.comments === 0 ? t("comments_none_btn") : t(post.comments === 1 ? "comments_one" : "comments_n", { n: post.comments })}</span>
         </button>
       </div>
+      {actions.removeTag.isSuccess && actions.removeTag.variables?.postId === post.id && actions.removeTag.variables.commentId === undefined && <p className="muted small" role="status">{tt("tag_removed")}</p>}
+      {actions.removeTag.isError && actions.removeTag.variables?.postId === post.id && actions.removeTag.variables.commentId === undefined && <p className="notice notice-error small" role="alert">{tt("tag_remove_failed")}</p>}
       {kudosFailed && <p className="notice notice-error small" role="alert">{t("kudos_failed")}</p>}
       <div id={commentsId} hidden={!open}>
         {open && <Comments post={post} dialogs={dialogs} now={now} />}

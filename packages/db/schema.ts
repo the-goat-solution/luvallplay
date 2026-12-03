@@ -2089,6 +2089,27 @@ export const social_kudos = pgTable("social_kudos", {
 	primaryKey({ columns: [table.post_id, table.player_id], name: "social_kudos_pkey" }),
 ]);
 
+// A person tagged in one post or one comment (0048). The words carry the person's public id; this row is the tag.
+export const social_tags = pgTable("social_tags", {
+	id: bigserial({ mode: "number" }).primaryKey().notNull(),
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	post_id: bigint({ mode: "number" }),
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	comment_id: bigint({ mode: "number" }),
+	tagged_id: integer().notNull(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	removed_at: timestamp({ withTimezone: true, mode: 'string' }),
+	notified_at: timestamp({ withTimezone: true, mode: 'string' }),
+}, (table) => [
+	uniqueIndex("social_tags_post_tagged_key").using("btree", table.post_id.asc().nullsLast(), table.tagged_id.asc().nullsLast()).where(sql`post_id IS NOT NULL`),
+	uniqueIndex("social_tags_comment_tagged_key").using("btree", table.comment_id.asc().nullsLast(), table.tagged_id.asc().nullsLast()).where(sql`comment_id IS NOT NULL`),
+	index("social_tags_tagged_id_idx").using("btree", table.tagged_id.asc().nullsLast()),
+	foreignKey({ columns: [table.post_id], foreignColumns: [social_posts.id], name: "social_tags_post_id_fkey" }).onDelete("cascade"),
+	foreignKey({ columns: [table.comment_id], foreignColumns: [social_comments.id], name: "social_tags_comment_id_fkey" }).onDelete("cascade"),
+	foreignKey({ columns: [table.tagged_id], foreignColumns: [players.id], name: "social_tags_tagged_id_fkey" }).onDelete("restrict"),
+	check("social_tags_one_target_check", sql`(post_id IS NULL) <> (comment_id IS NULL)`),
+]);
+
 // A club switches a person off in its own space.
 export const social_club_bans = pgTable("social_club_bans", {
 	club_id: integer().notNull(),

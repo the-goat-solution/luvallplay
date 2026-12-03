@@ -18,6 +18,7 @@ import { ENDPOINTS, type BodyOf, type Endpoint, type EndpointId, type ParamsOf, 
 import { clubConfig } from "./club";
 import { loadClubConfigFromDb, type ClubConfig } from "./club-config";
 import { enabledModules } from "./club-modules";
+import { clubOpenTo } from "./club-join/guard.ts";
 import { sql } from "./database";
 import { PLAYER_COOKIE, PLAYER_SESSION_DAYS, sessionForToken, sha256 } from "./player-auth";
 import type { Player } from "./player-db";
@@ -333,6 +334,9 @@ export function appRoute<K extends EndpointId, A = undefined>(id: K, handler: Ha
         // Before the query and body are looked at: with its module off, an
         // endpoint isn't there, whatever is sent to it.
         if (endpoint.module && !(await enabledModules(sql)).has(endpoint.module)) return error(request, fail(404, "module_off"));
+        // A request-to-join or private club is its members' (lib/club-join/guard.ts); a public one, as every club is
+        // until its owner or admin changes it, is open as before.
+        if (endpoint.auth === "session" && session && !(await clubOpenTo(sql, id, here.slug, session.player.id))) return error(request, fail(403, "not_member"));
       }
 
       let query: unknown;

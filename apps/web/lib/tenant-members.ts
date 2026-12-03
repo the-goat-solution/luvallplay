@@ -30,7 +30,8 @@ export function defaultTenantSlug(): string {
 
 // One row per person IN THE CLUB. Accounts are global, so an account is not
 // a member of a club just by existing (audit C1): a row is written for
-// someone who is joining ($3), who already has a row, or who holds a role in
+// someone who is joining ($3; with $4, only while the club is public), who
+// already has a row, or who holds a role in
 // this club. A club role (owner, admin, coach) comes from this club's
 // club_roles; without one, the person is a member, and an existing
 // member/guest row keeps its role. `status` (the club's own enable/disable
@@ -42,7 +43,7 @@ FROM players p
 CROSS JOIN tenants t
 LEFT JOIN club_roles r ON r.player_id = p.id AND r.tenant_id = t.id
 WHERE t.slug = $1 AND ($2::int IS NULL OR p.id = $2)
-  AND ($3::boolean OR r.player_id IS NOT NULL
+  AND (($3::boolean AND (NOT $4::boolean OR COALESCE(to_jsonb(t) ->> 'privacy', 'public') = 'public')) OR r.player_id IS NOT NULL
        OR EXISTS (SELECT 1 FROM club_members m WHERE m.tenant_id = t.id AND m.user_id = p.id))
 ON CONFLICT (tenant_id, user_id) DO UPDATE SET
   role = CASE
@@ -64,18 +65,21 @@ function isMissingTable(err: unknown): boolean {
 
 /** Brings the rows of the club's own people in line. Returns how many rows it wrote. */
 export async function reconcileClubMembers(db: Db, slug = defaultTenantSlug()): Promise<number> {
-  const { rows } = await db.query(UPSERT, [slug, null, false]);
+  const { rows } = await db.query(UPSERT, [slug, null, false, false]);
   return rows.length;
 }
 
 /**
  * Makes the person a member of the club (a new account made on the club's
  * site, an accepted invite). Someone already in the club keeps their row.
- * Never throws, like mirrorClubMember.
+ * With `onlyIfOpen`, only while the club is public (build sheet item 1.2:
+ * every club is until its owner or admin changes it): a new account on a
+ * request-to-join or private club asks, or uses the club's invite link
+ * (lib/club-join). Never throws, like mirrorClubMember.
  */
-export async function joinClub(db: Db, playerId: number, slug = defaultTenantSlug()): Promise<void> {
+export async function joinClub(db: Db, playerId: number, slug = defaultTenantSlug(), { onlyIfOpen = false }: { onlyIfOpen?: boolean } = {}): Promise<void> {
   try {
-    await db.query(UPSERT, [slug, playerId, true]);
+    await db.query(UPSERT, [slug, playerId, true, onlyIfOpen]);
   } catch (err) {
     if (isMissingTable(err)) return;
     console.error(`[tenants] could not add ${playerId} to the club:`, err);
@@ -92,7 +96,7 @@ export async function joinClub(db: Db, playerId: number, slug = defaultTenantSlu
  */
 export async function mirrorClubMember(db: Db, playerId: number | null, slug = defaultTenantSlug()): Promise<void> {
   try {
-    await db.query(UPSERT, [slug, playerId, false]);
+    await db.query(UPSERT, [slug, playerId, false, false]);
   } catch (err) {
     // Migration 0003 not applied yet (expand: the app may deploy first).
     if (isMissingTable(err)) return;

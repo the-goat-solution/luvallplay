@@ -138,3 +138,58 @@ export type ClubConfigResponse = z.infer<typeof clubConfigResponse>;
 export const clubParams = z.object({
   club: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/).max(63),
 });
+
+// Joining a club (build sheet item 1.2): a club is public (anyone joins, the
+// default), request (an owner or admin approves) or private (invite link
+// only). The rules are packages/core/src/club-join.ts; these are only the
+// shapes on the wire.
+export const clubPrivacySchema = z.enum(["public", "request", "private"]);
+/** The code in a club's invite link (/c/<club>?invite=<code>). */
+const inviteCode = z.string().max(64);
+
+export const clubJoinStateQuery = z.object({ invite: inviteCode.optional() });
+
+export const clubJoinStateResponse = z.object({
+  privacy: clubPrivacySchema,
+  /**
+   * What the club's invite offers this person: they're in; join (a public
+   * club, or any club through its invite link); ask to join (a request
+   * club); their request waits; invite only (a private club without its
+   * link); or they can't (switched off by the club, or suspended).
+   */
+  action: z.enum(["member", "join", "request", "pending", "invite_only", "blocked"]),
+  /** Their open request (action "pending"), else null. */
+  request: z.object({ message: z.string().nullable(), createdAt: z.string() }).nullable(),
+  /** An owner or admin of the club: may decide requests and set the level. */
+  canManage: z.boolean(),
+});
+
+/** Join (a public club, or with the invite link's code), or ask to join a request club (with an optional note). */
+export const clubJoinRequest = z.object({
+  invite: inviteCode.optional(),
+  message: z.string().max(1000).optional(),
+});
+
+export const clubJoinRequestParams = clubParams.extend({ id: z.coerce.number<number>().int().positive().max(2147483647) });
+
+export const clubJoinDecideRequest = z.object({ decision: z.enum(["approve", "decline"]) });
+
+export const clubJoinSettingsRequest = z.object({
+  privacy: clubPrivacySchema.optional(),
+  /** Replace the invite link's code: the old link stops working. */
+  newInviteLink: z.boolean().optional(),
+});
+
+/** What an owner or admin sees: the level, the invite link, and the open requests (oldest first). */
+export const clubJoinAdminResponse = z.object({
+  privacy: clubPrivacySchema,
+  /** The app's path of the club's invite link, with its code when it has one ("/c/<club>?invite=<code>"). */
+  invitePath: z.string(),
+  requests: z.array(z.object({
+    id: z.number().int(),
+    /** The name members see (a display name, never an email). */
+    name: z.string(),
+    message: z.string().nullable(),
+    createdAt: z.string(),
+  })),
+});

@@ -494,6 +494,33 @@ CREATE TABLE club_forms (
 );
 CREATE INDEX club_forms_published_by_user_id_idx ON public.club_forms USING btree (published_by_user_id);
 
+CREATE TABLE club_join_requests (
+  id integer DEFAULT nextval('club_join_requests_id_seq'::regclass) NOT NULL,
+  tenant_id integer DEFAULT COALESCE(app_tenant_id(), 1) NOT NULL,
+  player_id integer NOT NULL,
+  status text DEFAULT 'pending'::text NOT NULL,
+  message text,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  decided_by integer,
+  decided_at timestamp with time zone,
+  CONSTRAINT club_join_requests_decided_check CHECK ((((status = 'pending'::text) = (decided_at IS NULL)) AND ((decided_at IS NULL) = (decided_by IS NULL)))),
+  CONSTRAINT club_join_requests_message_check CHECK (((message IS NULL) OR ((char_length(message) >= 1) AND (char_length(message) <= 300)))),
+  CONSTRAINT club_join_requests_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'declined'::text]))),
+  CONSTRAINT club_join_requests_decided_by_fkey FOREIGN KEY (decided_by) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT club_join_requests_player_id_fkey FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT club_join_requests_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE RESTRICT,
+  CONSTRAINT club_join_requests_created_at_not_null NOT NULL created_at,
+  CONSTRAINT club_join_requests_id_not_null NOT NULL id,
+  CONSTRAINT club_join_requests_player_id_not_null NOT NULL player_id,
+  CONSTRAINT club_join_requests_status_not_null NOT NULL status,
+  CONSTRAINT club_join_requests_tenant_id_not_null NOT NULL tenant_id,
+  CONSTRAINT club_join_requests_pkey PRIMARY KEY (id)
+);
+CREATE INDEX club_join_requests_decided_by_idx ON public.club_join_requests USING btree (decided_by);
+CREATE UNIQUE INDEX club_join_requests_one_open ON public.club_join_requests USING btree (tenant_id, player_id) WHERE (status = 'pending'::text);
+CREATE INDEX club_join_requests_player_id_idx ON public.club_join_requests USING btree (player_id);
+CREATE INDEX club_join_requests_tenant_status_idx ON public.club_join_requests USING btree (tenant_id, status, created_at);
+
 CREATE TABLE club_members (
   tenant_id integer NOT NULL,
   user_id integer NOT NULL,
@@ -1650,6 +1677,28 @@ CREATE TABLE player_settings (
   CONSTRAINT player_settings_pkey PRIMARY KEY (key)
 );
 
+CREATE TABLE player_sport_profiles (
+  player_id integer NOT NULL,
+  sport text NOT NULL,
+  level text,
+  side text,
+  style text,
+  discipline text,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  updated_at timestamp with time zone DEFAULT now() NOT NULL,
+  CONSTRAINT player_sport_profiles_discipline_check CHECK (((discipline IS NULL) OR (discipline = ANY (ARRAY['singles'::text, 'doubles'::text, 'mixed'::text])))),
+  CONSTRAINT player_sport_profiles_level_check CHECK (((level IS NULL) OR (level = ANY (ARRAY['beginner'::text, 'improver'::text, 'intermediate'::text, 'advanced'::text, 'competitive'::text])))),
+  CONSTRAINT player_sport_profiles_side_check CHECK (((side IS NULL) OR (side = ANY (ARRAY['left'::text, 'right'::text, 'either'::text])))),
+  CONSTRAINT player_sport_profiles_sport_check CHECK ((sport ~ '^[a-z][a-z-]{1,39}$'::text)),
+  CONSTRAINT player_sport_profiles_style_check CHECK (((style IS NULL) OR (style = ANY (ARRAY['attacking'::text, 'defensive'::text, 'all_round'::text, 'net_player'::text])))),
+  CONSTRAINT player_sport_profiles_player_id_fkey FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT player_sport_profiles_created_at_not_null NOT NULL created_at,
+  CONSTRAINT player_sport_profiles_player_id_not_null NOT NULL player_id,
+  CONSTRAINT player_sport_profiles_sport_not_null NOT NULL sport,
+  CONSTRAINT player_sport_profiles_updated_at_not_null NOT NULL updated_at,
+  CONSTRAINT player_sport_profiles_pkey PRIMARY KEY (player_id, sport)
+);
+
 CREATE TABLE player_suspensions (
   id bigint NOT NULL,
   player_id integer,
@@ -1725,6 +1774,77 @@ CREATE TABLE players (
 CREATE UNIQUE INDEX players_minigame_name_idx ON public.players USING btree (lower(minigame_name)) WHERE (minigame_name IS NOT NULL);
 CREATE UNIQUE INDEX players_phone_index_verified ON public.players USING btree (phone_index) WHERE ((phone_verified_at IS NOT NULL) AND (deleted_at IS NULL));
 CREATE UNIQUE INDEX players_phone_verified_idx ON public.players USING btree (phone_e164) WHERE ((phone_verified_at IS NOT NULL) AND (deleted_at IS NULL));
+
+CREATE TABLE poll_lineup_entries (
+  tenant_id integer DEFAULT COALESCE(app_tenant_id(), 1) NOT NULL,
+  lineup_id integer NOT NULL,
+  player_id integer NOT NULL,
+  status text NOT NULL,
+  court smallint,
+  wait_position integer,
+  source text NOT NULL,
+  joined_at timestamp with time zone NOT NULL,
+  promoted_at timestamp with time zone,
+  updated_at timestamp with time zone DEFAULT now() NOT NULL,
+  CONSTRAINT poll_lineup_entries_court_check CHECK (((court IS NULL) OR ((court >= 1) AND (court <= 20)))),
+  CONSTRAINT poll_lineup_entries_playing_check CHECK (((status = 'playing'::text) = (court IS NOT NULL))),
+  CONSTRAINT poll_lineup_entries_source_check CHECK ((source = ANY (ARRAY['yes'::text, 'maybe'::text, 'late'::text]))),
+  CONSTRAINT poll_lineup_entries_status_check CHECK ((status = ANY (ARRAY['playing'::text, 'waiting'::text, 'withdrawn'::text]))),
+  CONSTRAINT poll_lineup_entries_wait_position_check CHECK (((wait_position IS NULL) OR (wait_position >= 1))),
+  CONSTRAINT poll_lineup_entries_waiting_check CHECK (((status = 'waiting'::text) = (wait_position IS NOT NULL))),
+  CONSTRAINT poll_lineup_entries_lineup_in_club_fkey FOREIGN KEY (tenant_id, lineup_id) REFERENCES poll_lineups(tenant_id, id) ON DELETE RESTRICT,
+  CONSTRAINT poll_lineup_entries_player_id_fkey FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT poll_lineup_entries_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE RESTRICT,
+  CONSTRAINT poll_lineup_entries_joined_at_not_null NOT NULL joined_at,
+  CONSTRAINT poll_lineup_entries_lineup_id_not_null NOT NULL lineup_id,
+  CONSTRAINT poll_lineup_entries_player_id_not_null NOT NULL player_id,
+  CONSTRAINT poll_lineup_entries_source_not_null NOT NULL source,
+  CONSTRAINT poll_lineup_entries_status_not_null NOT NULL status,
+  CONSTRAINT poll_lineup_entries_tenant_id_not_null NOT NULL tenant_id,
+  CONSTRAINT poll_lineup_entries_updated_at_not_null NOT NULL updated_at,
+  CONSTRAINT poll_lineup_entries_pkey PRIMARY KEY (tenant_id, lineup_id, player_id)
+);
+CREATE INDEX poll_lineup_entries_player_id_idx ON public.poll_lineup_entries USING btree (player_id);
+
+CREATE TABLE poll_lineups (
+  id integer DEFAULT nextval('poll_lineups_id_seq'::regclass) NOT NULL,
+  tenant_id integer DEFAULT COALESCE(app_tenant_id(), 1) NOT NULL,
+  poll_id integer NOT NULL,
+  option_id integer NOT NULL,
+  courts smallint NOT NULL,
+  per_court smallint NOT NULL,
+  version integer DEFAULT 1 NOT NULL,
+  created_by integer NOT NULL,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  updated_at timestamp with time zone DEFAULT now() NOT NULL,
+  published_at timestamp with time zone,
+  published_by integer,
+  CONSTRAINT poll_lineups_courts_check CHECK (((courts >= 1) AND (courts <= 20))),
+  CONSTRAINT poll_lineups_per_court_check CHECK (((per_court >= 1) AND (per_court <= 8))),
+  CONSTRAINT poll_lineups_published_check CHECK (((published_at IS NULL) = (published_by IS NULL))),
+  CONSTRAINT poll_lineups_version_check CHECK ((version >= 1)),
+  CONSTRAINT poll_lineups_created_by_fkey FOREIGN KEY (created_by) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT poll_lineups_option_in_poll_fkey FOREIGN KEY (tenant_id, poll_id, option_id) REFERENCES poll_options(tenant_id, poll_id, id) ON DELETE RESTRICT,
+  CONSTRAINT poll_lineups_poll_in_club_fkey FOREIGN KEY (tenant_id, poll_id) REFERENCES polls(tenant_id, id) ON DELETE RESTRICT,
+  CONSTRAINT poll_lineups_published_by_fkey FOREIGN KEY (published_by) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT poll_lineups_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE RESTRICT,
+  CONSTRAINT poll_lineups_courts_not_null NOT NULL courts,
+  CONSTRAINT poll_lineups_created_at_not_null NOT NULL created_at,
+  CONSTRAINT poll_lineups_created_by_not_null NOT NULL created_by,
+  CONSTRAINT poll_lineups_id_not_null NOT NULL id,
+  CONSTRAINT poll_lineups_option_id_not_null NOT NULL option_id,
+  CONSTRAINT poll_lineups_per_court_not_null NOT NULL per_court,
+  CONSTRAINT poll_lineups_poll_id_not_null NOT NULL poll_id,
+  CONSTRAINT poll_lineups_tenant_id_not_null NOT NULL tenant_id,
+  CONSTRAINT poll_lineups_updated_at_not_null NOT NULL updated_at,
+  CONSTRAINT poll_lineups_version_not_null NOT NULL version,
+  CONSTRAINT poll_lineups_pkey PRIMARY KEY (id),
+  CONSTRAINT poll_lineups_one_per_poll UNIQUE (tenant_id, poll_id),
+  CONSTRAINT poll_lineups_tenant_id_id_key UNIQUE (tenant_id, id)
+);
+CREATE INDEX poll_lineups_created_by_idx ON public.poll_lineups USING btree (created_by);
+CREATE INDEX poll_lineups_option_idx ON public.poll_lineups USING btree (tenant_id, poll_id, option_id);
+CREATE INDEX poll_lineups_published_by_idx ON public.poll_lineups USING btree (published_by);
 
 CREATE TABLE poll_options (
   id integer DEFAULT nextval('poll_options_id_seq'::regclass) NOT NULL,
@@ -1855,7 +1975,7 @@ CREATE TABLE push_prefs (
   category text NOT NULL,
   enabled boolean NOT NULL,
   updated_at timestamp with time zone DEFAULT now() NOT NULL,
-  CONSTRAINT push_prefs_category_check CHECK ((category = ANY (ARRAY['challenge'::text, 'result'::text, 'message'::text, 'reminder'::text, 'roster'::text, 'payment'::text]))),
+  CONSTRAINT push_prefs_category_check CHECK ((category = ANY (ARRAY['challenge'::text, 'result'::text, 'message'::text, 'reminder'::text, 'roster'::text, 'payment'::text, 'social'::text]))),
   CONSTRAINT push_prefs_player_id_fkey FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE RESTRICT,
   CONSTRAINT push_prefs_category_not_null NOT NULL category,
   CONSTRAINT push_prefs_enabled_not_null NOT NULL enabled,
@@ -2533,11 +2653,15 @@ CREATE TABLE tenants (
   custom_domain text,
   created_at timestamp with time zone DEFAULT now() NOT NULL,
   updated_at timestamp with time zone DEFAULT now() NOT NULL,
+  privacy text DEFAULT 'public'::text NOT NULL,
+  invite_code text,
   CONSTRAINT tenants_country_check CHECK ((country ~ '^[A-Z]{2}$'::text)),
   CONSTRAINT tenants_currency_check CHECK ((currency ~ '^[A-Z]{3}$'::text)),
   CONSTRAINT tenants_custom_domain_check CHECK ((custom_domain = lower(custom_domain))),
   CONSTRAINT tenants_incorporated_check CHECK ((incorporated = ANY (ARRAY['yes'::text, 'no'::text, 'unsure'::text]))),
+  CONSTRAINT tenants_invite_code_check CHECK (((invite_code IS NULL) OR (invite_code ~ '^[A-Za-z0-9_-]{22}$'::text))),
   CONSTRAINT tenants_payment_mode_check CHECK ((payment_mode = ANY (ARRAY['free'::text, 'offline'::text, 'online'::text]))),
+  CONSTRAINT tenants_privacy_check CHECK ((privacy = ANY (ARRAY['public'::text, 'request'::text, 'private'::text]))),
   CONSTRAINT tenants_region_check CHECK ((region ~ '^[a-z][a-z0-9-]*$'::text)),
   CONSTRAINT tenants_slug_check CHECK ((slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'::text)),
   CONSTRAINT tenants_status_check CHECK ((status = ANY (ARRAY['setup'::text, 'active'::text, 'suspended'::text, 'closed'::text]))),
@@ -2550,6 +2674,7 @@ CREATE TABLE tenants (
   CONSTRAINT tenants_languages_not_null NOT NULL languages,
   CONSTRAINT tenants_name_not_null NOT NULL name,
   CONSTRAINT tenants_payment_mode_not_null NOT NULL payment_mode,
+  CONSTRAINT tenants_privacy_not_null NOT NULL privacy,
   CONSTRAINT tenants_region_not_null NOT NULL region,
   CONSTRAINT tenants_slug_not_null NOT NULL slug,
   CONSTRAINT tenants_sports_not_null NOT NULL sports,
@@ -2561,6 +2686,7 @@ CREATE TABLE tenants (
   CONSTRAINT tenants_updated_at_not_null NOT NULL updated_at,
   CONSTRAINT tenants_pkey PRIMARY KEY (id),
   CONSTRAINT tenants_custom_domain_key UNIQUE (custom_domain),
+  CONSTRAINT tenants_invite_code_key UNIQUE (invite_code),
   CONSTRAINT tenants_slug_key UNIQUE (slug)
 );
 
@@ -2769,6 +2895,7 @@ CREATE SEQUENCE bank_transactions_id_seq AS integer OWNED BY bank_transactions.i
 CREATE SEQUENCE bookings_id_seq AS integer OWNED BY bookings.id;
 CREATE SEQUENCE cancellation_feedback_id_seq AS integer OWNED BY cancellation_feedback.id;
 CREATE SEQUENCE club_forms_id_seq AS integer OWNED BY club_forms.id;
+CREATE SEQUENCE club_join_requests_id_seq AS integer OWNED BY club_join_requests.id;
 CREATE SEQUENCE club_onboardings_id_seq AS integer OWNED BY club_onboardings.id;
 CREATE SEQUENCE club_plans_id_seq AS integer OWNED BY club_plans.id;
 CREATE SEQUENCE content_reports_id_seq AS bigint OWNED BY content_reports.id;
@@ -2798,6 +2925,7 @@ CREATE SEQUENCE player_photos_id_seq AS integer OWNED BY player_photos.id;
 CREATE SEQUENCE player_sessions_id_seq AS integer OWNED BY player_sessions.id;
 CREATE SEQUENCE player_suspensions_id_seq AS bigint OWNED BY player_suspensions.id;
 CREATE SEQUENCE players_id_seq AS integer OWNED BY players.id;
+CREATE SEQUENCE poll_lineups_id_seq AS integer OWNED BY poll_lineups.id;
 CREATE SEQUENCE poll_options_id_seq AS integer OWNED BY poll_options.id;
 CREATE SEQUENCE polls_id_seq AS integer OWNED BY polls.id;
 CREATE SEQUENCE push_devices_id_seq AS integer OWNED BY push_devices.id;
@@ -3156,6 +3284,7 @@ ALTER TABLE cancellation_feedback ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE casual_play_profiles ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE casual_play_sessions ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE club_forms ENABLE AND FORCE ROW LEVEL SECURITY;
+ALTER TABLE club_join_requests ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE club_members ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE club_plans ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE club_roles ENABLE AND FORCE ROW LEVEL SECURITY;
@@ -3186,6 +3315,8 @@ ALTER TABLE mini_game_scores ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE player_absences ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE player_blocks ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE player_photos ENABLE AND FORCE ROW LEVEL SECURITY;
+ALTER TABLE poll_lineup_entries ENABLE AND FORCE ROW LEVEL SECURITY;
+ALTER TABLE poll_lineups ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE poll_options ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE poll_votes ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE polls ENABLE AND FORCE ROW LEVEL SECURITY;
@@ -3229,6 +3360,7 @@ POLICY tenant_isolation ON cancellation_feedback (PERMISSIVE) FOR ALL TO {public
 POLICY tenant_isolation ON casual_play_profiles (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON casual_play_sessions (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON club_forms (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
+POLICY tenant_isolation ON club_join_requests (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON club_members (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON club_plans (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON club_roles (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
@@ -3259,6 +3391,8 @@ POLICY tenant_isolation ON mini_game_scores (PERMISSIVE) FOR ALL TO {public} USI
 POLICY tenant_isolation ON player_absences (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON player_blocks (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON player_photos (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
+POLICY tenant_isolation ON poll_lineup_entries (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
+POLICY tenant_isolation ON poll_lineups (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON poll_options (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON poll_votes (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON polls (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));

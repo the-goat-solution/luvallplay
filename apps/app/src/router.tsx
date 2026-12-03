@@ -107,7 +107,7 @@ const me = createRoute({ getParentRoute: () => shell, path: "/me", beforeLoad: (
 const profile = createRoute({ getParentRoute: () => shell, path: "/profile", component: moved(lazyRouteComponent(() => import("./screens/Profile.tsx"))) });
 const arena = createRoute({ getParentRoute: () => shell, path: "/arena", component: lazyRouteComponent(() => import("./screens/Arena.tsx")) });
 // The chosen board is in the address (lib/board-search.ts).
-const leaderboard = createRoute({ getParentRoute: () => shell, path: "/leaderboard", validateSearch: boardSearch, component: lazyRouteComponent(() => import("./screens/Leaderboard.tsx")) });
+const leaderboard = createRoute({ getParentRoute: () => shell, path: "/leaderboard", validateSearch: boardSearch, component: lazyRouteComponent(V2 ? () => import("./screens/compete/Board.tsx") : () => import("./screens/Leaderboard.tsx")) });
 const vision = createRoute({ getParentRoute: () => shell, path: "/vision", component: moved(lazyRouteComponent(loadVision)) });
 const player = createRoute({ getParentRoute: () => shell, path: "/player", component: moved(lazyRouteComponent(() => import("./screens/Player.tsx"))) });
 // The inbox isn't a tab (as on the website, where it opens from Me's bell).
@@ -152,7 +152,13 @@ const day = createRoute({ getParentRoute: () => shell, path: "/day/$date", valid
 const polls = createRoute({ getParentRoute: () => shell, path: "/polls", component: moved(lazyRouteComponent(loadPollList)) });
 const pollNew = createRoute({ getParentRoute: () => shell, path: "/polls/new", component: moved(lazyRouteComponent(loadPollCreate)) });
 const poll = createRoute({ getParentRoute: () => shell, path: "/polls/$id", component: moved(lazyRouteComponent(loadPollDetail)) });
-const settings = createRoute({ getParentRoute: () => shell, path: "/settings", beforeLoad: () => { throw redirect({ to: V2 ? "/me" : "/profile", hash: "settings", replace: true }); } });
+// Settings: with the new navigation a page of its own, opened from the gear in the top bar (screens/SettingsPage.tsx); before it, a section of My profile.
+const settings = createRoute({
+  getParentRoute: () => shell,
+  path: "/settings",
+  beforeLoad: () => { if (!V2) throw redirect({ to: "/profile", hash: "settings", replace: true }); },
+  component: lazyRouteComponent(() => import("./screens/SettingsPage.tsx")),
+});
 
 // ── The new navigation's own routes (build sheet N0) ──
 // The Clubs tab: with one club straight onto its page, with several the list, and find-a-club (screens/club).

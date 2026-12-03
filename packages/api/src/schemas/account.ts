@@ -60,8 +60,8 @@ export const adminHandoffResponse = z.object({
 export const deleteAccountRequest = z.object({ confirm: z.literal("DELETE") });
 
 // Push notifications (the store app). It is opt-in: every kind starts off.
-/** The kinds a person chooses between: a challenge, a result to confirm, a message from the club, a play-day reminder, the roster, a payment problem. */
-export const pushKindSchema = z.enum(["challenge", "result", "message", "reminder", "roster", "payment"]);
+/** The kinds a person chooses between: a challenge, a result to confirm, a message from the club, a play-day reminder, the roster, a payment problem, Community activity (comments, kudos, new followers). */
+export const pushKindSchema = z.enum(["challenge", "result", "message", "reminder", "roster", "payment", "social"]);
 const pushKinds = z.object({
   challenge: z.boolean(),
   result: z.boolean(),
@@ -69,6 +69,7 @@ const pushKinds = z.object({
   reminder: z.boolean(),
   roster: z.boolean(),
   payment: z.boolean(),
+  social: z.boolean(),
 });
 /** A device's push address as the phone gives it. It is stored sealed and never sent back. */
 const pushAddress = z.string().regex(/^[A-Za-z0-9_:.\-]{32,4096}$/);
@@ -89,3 +90,31 @@ export const pushKindsResponse = z.object({ ok: z.literal(true), kinds: pushKind
 // How a person is notified (account-wide). Email and in-app messages start on.
 export const notifyChannels = z.object({ email: z.boolean(), inapp: z.boolean() });
 export const notifyChannelsRequest = notifyChannels.partial().strict().refine((v) => Object.keys(v).length > 0);
+
+// How the person plays (build sheet item 1.1: profile onboarding), per sport. Every answer may be empty: skipping
+// never blocks anyone. The words are packages/core/src/player-profile.ts (a test keeps the two lists equal). Private
+// to the person: no one else is ever sent these.
+export const profileLevel = z.enum(["beginner", "improver", "intermediate", "advanced", "competitive"]);
+export const profileSide = z.enum(["left", "right", "either"]);
+export const profileStyle = z.enum(["attacking", "defensive", "all_round", "net_player"]);
+export const profileDiscipline = z.enum(["singles", "doubles", "mixed"]);
+/** The sports with a scoring pack (packages/core/src/scoring/rules.ts). */
+export const profileSport = z.enum(["badminton", "pickleball", "table-tennis", "squash", "volleyball", "tennis", "futsal", "football", "basketball"]);
+export const playingProfile = z.object({
+  sport: profileSport,
+  level: profileLevel.nullable(),
+  side: profileSide.nullable(),
+  style: profileStyle.nullable(),
+  discipline: profileDiscipline.nullable(),
+});
+/** What is saved for the sport: a missing answer is cleared. Anything else in the body is refused. */
+export const playingProfileRequest = z
+  .object({
+    sport: profileSport,
+    level: profileLevel.nullish(),
+    side: profileSide.nullish(),
+    style: profileStyle.nullish(),
+    discipline: profileDiscipline.nullish(),
+  })
+  .strict();
+export const playingResponse = z.object({ profiles: z.array(playingProfile) });

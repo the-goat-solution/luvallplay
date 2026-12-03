@@ -1,0 +1,229 @@
+// Compete's board (build sheet N1, behind lib/nav-flag.ts: the new navigation's /leaderboard; today's is
+// screens/Leaderboard.tsx, untouched). The scope (which club) is the one control above it (Shell.tsx CompeteBar). Here:
+// one Filters button with the applied filters said in a line beside it (nothing hides behind a default), Clear, the
+// points of the club for the period, and the viewer's own row always shown: in the list when it is on screen, pinned
+// at the foot when it is not, with "Jump to me". The filters are the address's (lib/board-search.ts).
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { useNavigate, useSearch } from "@tanstack/react-router";
+import { ITEMS, LADDER, nextRank } from "@luvallplay/core/ranks";
+import { boardSearch, queryOf } from "../../lib/board-search.ts";
+import { activeFilters, applyDraft, cleared, needsPin, meState, windowOf, type Draft, type Query } from "../../lib/compete-board.ts";
+import { useCurrentClub, useLang, useT } from "../../hooks.tsx";
+import { localeOf } from "../../lib/format.ts";
+import { useSkeleton } from "../../lib/skeleton-timing.ts";
+import { useArenaT } from "../arena/words.ts";
+import { useBoard, type Board, type BoardRow } from "../leaderboard/data.ts";
+import { PlayerCard } from "../leaderboard/PlayerCard.tsx";
+import { RankIcon } from "../../components/RankIcon.tsx";
+import { LoadError } from "../../components/LoadError.tsx";
+import { Bones } from "../../components/Skeleton.tsx";
+import { Meter, Stage, prefersLessMotion } from "../../components/Stage.tsx";
+import { Icon } from "../../components/Icon.tsx";
+import { InfoTip } from "../../components/InfoTip.tsx";
+import { PERIOD_LABEL, SOURCE_LABEL } from "./labels.ts";
+import { useCompeteT } from "./words.ts";
+import "../../styles/compete.css";
+
+// The sheet comes only when asked for: the first screen and this screen's own chunk don't carry it.
+const FiltersSheet = lazy(() => import("./FiltersSheet.tsx").then((m) => ({ default: m.FiltersSheet })));
+
+const tierOf = (index: number) => LADDER[Math.max(0, Math.min(LADDER.length - 1, index))].item;
+
+function rangeTitle(b: Board, t: ReturnType<typeof useT>, locale: string): string {
+  const r = b.range;
+  if (r.period === "lifetime" || !r.start) return t("lb_lifetime");
+  if (r.period === "year") return b.isCurrent ? `${t("lb_ytd")} ${r.key}` : r.key;
+  if (r.period === "quarter") return r.key.replace(/^(\d{4})-(Q\d)$/, "$2 $1");
+  return new Date(`${r.start}T00:00:00Z`).toLocaleDateString(locale, { timeZone: "UTC", month: "long", year: "numeric" });
+}
+
+export default function CompeteBoardScreen() {
+  const { config } = useCurrentClub();
+  const t = useT(config);
+  const lang = useLang();
+  const w = useCompeteT();
+  const { rank } = useArenaT();
+  const navigate = useNavigate({ from: "/leaderboard" });
+  const q: Query = queryOf(boardSearch(useSearch({ from: "/shell/leaderboard" }) as Record<string, unknown>));
+  const setQ = (next: Query) => void navigate({ search: boardSearch(next as Record<string, unknown>) });
+  const [selected, setSelected] = useState<number | null>(null);
+  const [filtering, setFiltering] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const board = useBoard(q);
+  const b = board.data;
+  const phase = useSkeleton(!b && !board.isError);
+  const locale = localeOf(lang, config?.club.country ?? "");
+
+  // Your own row in the list, and whether it is on screen (the pinned row steps in when it is not).
+  const [meRow, setMeRow] = useState<HTMLLIElement | null>(null);
+  const [meOnScreen, setMeOnScreen] = useState(false);
+  const [jumping, setJumping] = useState(false);
+  useEffect(() => {
+    if (!meRow) return setMeOnScreen(false);
+    const io = new IntersectionObserver(([e]) => setMeOnScreen(!!e?.isIntersecting), { threshold: 0.5, rootMargin: "0px 0px -80px 0px" });
+    io.observe(meRow);
+    return () => io.disconnect();
+  }, [meRow]);
+  const reach = useCallback(() => {
+    meRow?.scrollIntoView({ block: "center", behavior: prefersLessMotion() ? "auto" : "smooth" });
+    meRow?.querySelector("button")?.focus({ preventScroll: true });
+  }, [meRow]);
+  // "Jump to me" for a row below the first fifty: the rest of the list comes first, then the scroll.
+  useEffect(() => {
+    if (!jumping || !meRow) return;
+    setJumping(false);
+    reach();
+  }, [jumping, meRow, reach]);
+
+  const filters = activeFilters(q);
+  const clear = () => setQ(cleared());
+  const apply = (d: Draft) => {
+    setFiltering(false);
+    setQ(applyDraft(q, d));
+  };
+
+  const breakdown = (r: BoardRow) => {
+    if (b?.source !== "all") return "";
+    const parts: string[] = [];
+    if (r.play) parts.push(r.play === 1 ? t("lb_day") : t("lb_days", { n: r.play }));
+    if (r.rr) parts.push(t("lb_rr_part", { n: r.rr }));
+    if (r.challenges) parts.push(r.challenges === 1 ? t("lb_ch_part1") : t("lb_ch_part", { n: r.challenges }));
+    return parts.join(" · ");
+  };
+  const row = (r: BoardRow, mine: boolean) => (
+    <li key={r.playerId} ref={mine ? setMeRow : undefined} className={`board-row${mine ? " board-mine" : ""}`}>
+      <button type="button" className="board-button" aria-haspopup="dialog" onClick={() => setSelected(r.playerId)}>
+        <span className={`board-rank${r.rank <= 3 ? ` board-top${r.rank}` : ""}`}>{r.rank}</span>
+        <span className="board-face">
+          <span className="avatar avatar-small" aria-hidden="true">{r.avatarUrl ? <img src={r.avatarUrl} alt="" loading="lazy" /> : r.initials}</span>
+          <RankIcon index={r.index} tarnished={r.tarnishing} px={22} className="board-face-rank" />
+        </span>
+        <span className="row-text">
+          <span>
+            <strong>{r.name}</strong>
+            {mine && <em> · {t("lb_you")}</em>}
+            {r.seat && (
+              <span className="tag board-seat">
+                <RankIcon index={r.index} seat={r.seat} px={16} />
+                {t(r.seat === "alpha" ? "lb_alpha" : "lb_silver")}
+              </span>
+            )}
+          </span>
+          <span className="muted small">{[ITEMS[tierOf(r.index)][lang], breakdown(r)].filter(Boolean).join(" · ")}</span>
+        </span>
+        <span className="board-value">{t("lb_wp_val", { n: r.value })}</span>
+      </button>
+    </li>
+  );
+
+  const me = b ? meState(b) : null;
+  const { shown, hidden } = windowOf(b?.rows ?? [], expanded);
+  const pinned = !!b && !!me && needsPin(me, meOnScreen);
+  const next = b?.me.ladder ? nextRank(b.me.ladder.index) : null;
+  const periodText = b ? rangeTitle(b, t, locale) : t(PERIOD_LABEL[q.period]);
+  const count = b ? (b.rows.length === 1 ? w("compete_count_1") : w("compete_count", { n: b.rows.length })) : "";
+
+  const toMe = () => {
+    if (me?.kind === "listed" && me.index >= shown.length) {
+      setExpanded(true);
+      setJumping(true);
+    } else reach();
+  };
+
+  return (
+    <Stage>
+      <div className="screen leaderboard compete-board" data-screen="nav_leaderboard" data-state={b ? "ready" : board.isError ? "error" : "loading"}>
+        <header className="stage-hero">
+          {config && <p className="stage-kicker">{config.club.name}</p>}
+          <h1>{t("lb_title")}</h1>
+        </header>
+
+        <div className="compete-filters">
+          <button
+            type="button"
+            className="button compete-filters-button"
+            aria-haspopup="dialog"
+            aria-label={filters.length ? w("compete_filters_applied", { n: filters.length }) : w("compete_filters")}
+            onClick={() => setFiltering(true)}
+          >
+            {w("compete_filters")}
+            {filters.length > 0 && <span className="compete-count" aria-hidden="true">{filters.length}</span>}
+          </button>
+          <p className="compete-summary">
+            <span className="visually-hidden">{w("compete_applied")}: </span>
+            {periodText} · {t(SOURCE_LABEL[q.source])}
+          </p>
+          {filters.length > 0 && <button type="button" className="button button-quiet" onClick={clear}>{w("compete_clear")}</button>}
+        </div>
+
+        {board.isError && !b && <LoadError onRetry={() => void board.refetch()} />}
+        {!b || phase === 1 ? (
+          !board.isError && <Bones page="leaderboard" />
+        ) : (
+          <div className="stack" aria-busy={board.isFetching}>
+            <p className="visually-hidden" role="status">{board.isFetching ? "" : count}</p>
+            {b.period !== "lifetime" && (
+              <div className="period-stepper">
+                <button type="button" className="icon-button" aria-label={t("lb_prev")} disabled={!b.prevKey} onClick={() => setQ({ ...q, key: b.prevKey ?? undefined })}>‹</button>
+                <h2>{periodText}</h2>
+                <button type="button" className="icon-button" aria-label={t("lb_next")} disabled={!b.nextKey} onClick={() => setQ({ ...q, key: b.nextKey ?? undefined })}>›</button>
+              </div>
+            )}
+            <div className="compete-meta">
+              <p className="muted small">
+                {count} <InfoTip label={t("info_label")}>{t("lb_how")}</InfoTip>
+              </p>
+              <button type="button" className="button button-quiet compete-jump" disabled={me?.kind !== "listed"} onClick={toMe}>
+                {w("compete_jump")}
+              </button>
+            </div>
+            {me && me.kind !== "listed" && (
+              // Not on the board (hidden by choice, or no points yet): said here, where it can't be missed.
+              <p className="notice compete-standing" data-kind={me.kind}>{me.kind === "hidden" ? t("lb_hidden_self", { rank: me.rank }) : w("compete_unranked")}</p>
+            )}
+            {b.me.ladder && next && (
+              <div className="card next-tier">
+                <RankIcon index={next.index} px={48} />
+                <span className="next-tier-text">
+                  <strong>{t("lb_next_tier", { tier: rank(next.index) })}</strong>
+                  <Meter
+                    value={(b.me.ladder.wpTotal - LADDER[b.me.ladder.index].wp) / Math.max(1, next.wp - LADDER[b.me.ladder.index].wp)}
+                    label={t("lb_next_tier", { tier: rank(next.index) })}
+                  />
+                  <span className="muted small">{t("lb_next_tier_to_go", { n: Math.max(1, next.wp - b.me.ladder.wpTotal), total: b.me.ladder.wpTotal })}</span>
+                </span>
+              </div>
+            )}
+            {b.rows.length === 0 ? (
+              <div className="card stack empty-state">
+                <span className="empty-icon"><Icon name="trophy" size={28} /></span>
+                <p className="muted">{filters.length ? w("compete_no_match") : t("lb_empty")}</p>
+                {filters.length > 0 && <button type="button" className="button" onClick={clear}>{w("compete_clear_all")}</button>}
+              </div>
+            ) : (
+              <>
+                <ol className={`board${board.isPlaceholderData ? " compete-stale" : ""}`}>{shown.map((r) => row(r, r.playerId === b.me.id))}</ol>
+                {hidden > 0 && <button type="button" className="button button-quiet" onClick={() => setExpanded(true)}>{w("compete_show_all", { n: b.rows.length })}</button>}
+              </>
+            )}
+            {pinned && me?.kind === "listed" && (
+              <div className="compete-pinned">
+                <button type="button" className="board-button" aria-label={w("compete_pinned", { rank: me.row.rank, points: t("lb_wp_val", { n: me.row.value }) })} onClick={toMe}>
+                  <span className="board-rank">{me.row.rank}</span>
+                  <span className="row-text"><strong>{t("lb_you")}</strong></span>
+                  <span className="board-value">{t("lb_wp_val", { n: me.row.value })}</span>
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+        {filtering && (
+          <Suspense fallback={null}>
+            <FiltersSheet draft={{ source: q.source, period: q.period }} onApply={apply} onClose={() => setFiltering(false)} />
+          </Suspense>
+        )}
+        {selected !== null && <PlayerCard id={selected} onClose={() => setSelected(null)} />}
+      </div>
+    </Stage>
+  );
+}

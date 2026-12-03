@@ -682,6 +682,8 @@ const SESSION_ENDPOINTS = [
   ["GET", "/account/profile"],
   ["POST", "/account/details"],
   ["POST", "/account/language"],
+  ["GET", "/account/playing"],
+  ["PUT", "/account/playing"],
   ["POST", "/account/privacy"],
   ["POST", "/account/phone"],
   ["POST", "/account/photo"],
@@ -720,6 +722,17 @@ const SESSION_ENDPOINTS = [
   ["GET", "/clubs/{club}/polls/{id}"],
   ["PUT", "/clubs/{club}/polls/{id}/vote"],
   ["POST", "/clubs/{club}/polls/{id}/close"],
+  ["GET", "/clubs/{club}/polls/{id}/lineup"],
+  ["PUT", "/clubs/{club}/polls/{id}/lineup"],
+  ["POST", "/clubs/{club}/polls/{id}/lineup/publish"],
+  ["POST", "/clubs/{club}/polls/{id}/lineup/withdraw"],
+  ["POST", "/clubs/{club}/polls/{id}/lineup/join"],
+  ["GET", "/clubs/{club}/join"],
+  ["POST", "/clubs/{club}/join"],
+  ["DELETE", "/clubs/{club}/join"],
+  ["GET", "/clubs/{club}/join/requests"],
+  ["POST", "/clubs/{club}/join/requests/{id}"],
+  ["POST", "/clubs/{club}/join/settings"],
   ["GET", "/clubs/{club}/vision"],
   ["GET", "/clubs/{club}/vision/challenges/{id}"],
   ["GET", "/clubs/{club}/vision/players"],
@@ -1286,7 +1299,8 @@ describe("API · the players' app API", () => {
     const call = (who, method, path, body) => appApi(method, path, { token: who.token, body });
     const devices = async (email) => (await db.query(`SELECT d.* FROM push_devices d JOIN players p ON p.id = d.player_id WHERE p.email = $1 ORDER BY d.id`, [email])).rows;
     try {
-      const off = { challenge: false, result: false, message: false, reminder: false, roster: false, payment: false };
+      // Everything starts off except Community (social), which is on until switched off.
+      const off = { challenge: false, result: false, message: false, reminder: false, roster: false, payment: false, social: true };
       assert.deepEqual((await call(pete, "GET", "/account/push")).json, { available: true, devices: 0, kinds: off });
 
       // Registering: sealed in the database, never sent back; twice is once.

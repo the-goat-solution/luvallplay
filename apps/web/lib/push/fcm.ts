@@ -17,7 +17,24 @@ import { sideEffectAllowed } from "../side-effects";
 
 // The shapes lib/messages/channels/push.ts asks of a sender, written out here
 // so nothing outside lib/messages imports from it (its own rule).
-export type PushNotification = { tokens: readonly string[]; title: string; body: string; path?: string; badge?: number };
+export type PushNotification = {
+  tokens: readonly string[];
+  title: string;
+  body: string;
+  path?: string;
+  badge?: number;
+  /** A second, smaller line above the body (iOS shows it under the title; the app's banner shows it as the club). */
+  subtitle?: string;
+  /** What kind and what happened (lib/notify-player.ts): the app's banner picks its icon and colour from them. */
+  kind?: string;
+  type?: string;
+  /** The person behind it, by display name: the app's banner shows their initial. */
+  actor?: string;
+  /** Notices with the same group replace each other on the phone instead of piling up. */
+  group?: string;
+  /** A picture to show in the banner: https only. */
+  image?: string;
+};
 export type PushSendResult = { ok: true; providerId?: string } | { ok: false; reason: string };
 export type PushSender = (notification: PushNotification) => Promise<PushSendResult>;
 
@@ -54,17 +71,55 @@ export function fcmConfigured(env: Env = process.env): boolean {
   return parseServiceAccount(env.FCM_SERVICE_ACCOUNT) !== null;
 }
 
-/** The message Firebase is given for one address. Only strings in `data`; the path only when it is a path inside the app. */
-export function fcmMessage(notification: Pick<PushNotification, "title" | "body" | "path" | "badge">, token: string): Record<string, unknown> {
+/** The accent Android tints the small notification icon with: the app's own green (public/manifest.webmanifest theme_color). */
+const ANDROID_ACCENT = "#0E6B4F";
+
+/** A group becomes a tag / collapse id: short, plain characters (APNs allows 64 bytes). */
+const groupOf = (g: string | undefined): string | null => (g && /^[A-Za-z0-9:_.\-]{1,64}$/.test(g) ? g : null);
+/** A picture only from an https address. */
+const imageOf = (u: string | undefined): string | null => {
+  if (!u) return null;
+  try {
+    const url = new URL(u);
+    return url.protocol === "https:" && url.href.length <= 1000 ? url.href : null;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * The message Firebase is given for one address. Only strings in `data`; the
+ * path only when it is a path inside the app. `data` also carries what the
+ * app's own banner needs while the app is open (the phone shows nothing then):
+ * kind, type, actor, subtitle, group.
+ */
+export function fcmMessage(notification: Omit<PushNotification, "tokens">, token: string): Record<string, unknown> {
   const path = notification.path && notification.path.startsWith("/") && !notification.path.startsWith("//") ? notification.path : null;
+  const group = groupOf(notification.group);
+  const image = imageOf(notification.image);
+  const badge = badgeOf(notification.badge);
+  const data: Record<string, string> = {
+    ...(path ? { path } : {}),
+    ...(notification.kind ? { kind: notification.kind } : {}),
+    ...(notification.type ? { type: notification.type } : {}),
+    ...(notification.actor ? { actor: notification.actor } : {}),
+    ...(notification.subtitle ? { subtitle: notification.subtitle } : {}),
+    ...(group ? { group } : {}),
+    ...(image ? { image } : {}),
+  };
+  const alert = { title: notification.title, body: notification.body, ...(notification.subtitle ? { subtitle: notification.subtitle } : {}) };
   return {
     token,
-    notification: { title: notification.title, body: notification.body },
-    ...(path ? { data: { path } } : {}),
-    android: { priority: "high" },
-    // iOS: deliver at once, with the default sound (the alert comes from `notification`), and the app icon's red
-    // count: what the person has unread, when the sender knows it (lib/notify-player.ts).
-    apns: { headers: { "apns-priority": "10" }, payload: { aps: { sound: "default", ...(badgeOf(notification.badge) !== null ? { badge: badgeOf(notification.badge) } : {}) } } },
+    notification: { title: notification.title, body: notification.body, ...(image ? { image } : {}) },
+    ...(Object.keys(data).length ? { data } : {}),
+    android: { priority: "high", notification: { color: ANDROID_ACCENT, ...(group ? { tag: group } : {}) } },
+    // iOS: deliver at once, with the default sound, and the app icon's red count: what the person has unread, when the
+    // sender knows it (lib/notify-player.ts). The alert is spelled out here so it can carry a subtitle; a group
+    // stacks and replaces notices (thread-id, collapse id); a picture needs the app's service extension (mutable-content).
+    apns: {
+      headers: { "apns-priority": "10", ...(group ? { "apns-collapse-id": group } : {}) },
+      payload: { aps: { alert, sound: "default", ...(badge !== null ? { badge } : {}), ...(group ? { "thread-id": group } : {}), ...(image ? { "mutable-content": 1 } : {}) } },
+    },
   };
 }
 

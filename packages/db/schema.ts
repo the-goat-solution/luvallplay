@@ -706,7 +706,7 @@ export const push_prefs = pgTable("push_prefs", {
 }, (table) => [
 	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "push_prefs_player_id_fkey" }).onDelete("restrict"),
 	primaryKey({ columns: [table.player_id, table.category], name: "push_prefs_pkey" }),
-	check("push_prefs_category_check", sql`category = ANY (ARRAY['challenge'::text, 'result'::text, 'message'::text, 'reminder'::text, 'roster'::text, 'payment'::text])`),
+	check("push_prefs_category_check", sql`category = ANY (ARRAY['challenge'::text, 'result'::text, 'message'::text, 'reminder'::text, 'roster'::text, 'payment'::text, 'social'::text])`),
 ]);
 
 // How a person is notified besides push: email and in-app messages (no row = both on).
@@ -745,6 +745,27 @@ export const player_settings = pgTable("player_settings", {
 	value: text().notNull(),
 	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 });
+
+// How a person plays, per sport (build sheet item 1.1; migration 0045). Platform-wide: no tenant_id and no
+// row-level security. Every answer may be empty. Private to the person.
+export const player_sport_profiles = pgTable("player_sport_profiles", {
+	player_id: integer().notNull(),
+	sport: text().notNull(),
+	level: text(),
+	side: text(),
+	style: text(),
+	discipline: text(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	primaryKey({ columns: [table.player_id, table.sport], name: "player_sport_profiles_pkey"}),
+	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "player_sport_profiles_player_id_fkey" }).onDelete("restrict"),
+	check("player_sport_profiles_sport_check", sql`sport ~ '^[a-z][a-z-]{1,39}$'::text`),
+	check("player_sport_profiles_level_check", sql`(level IS NULL) OR (level = ANY (ARRAY['beginner'::text, 'improver'::text, 'intermediate'::text, 'advanced'::text, 'competitive'::text]))`),
+	check("player_sport_profiles_side_check", sql`(side IS NULL) OR (side = ANY (ARRAY['left'::text, 'right'::text, 'either'::text]))`),
+	check("player_sport_profiles_style_check", sql`(style IS NULL) OR (style = ANY (ARRAY['attacking'::text, 'defensive'::text, 'all_round'::text, 'net_player'::text]))`),
+	check("player_sport_profiles_discipline_check", sql`(discipline IS NULL) OR (discipline = ANY (ARRAY['singles'::text, 'doubles'::text, 'mixed'::text]))`),
+]);
 
 export const pv_arena_challenges = pgTable("pv_arena_challenges", {
 	id: serial().primaryKey().notNull(),
@@ -1489,9 +1510,15 @@ export const tenants = pgTable("tenants", {
 	custom_domain: text(),
 	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	// Who can join (build sheet item 1.2; migration 0044): public (anyone, today's
+	// behaviour), request (an owner or admin approves) or private (invite link only).
+	privacy: text().default('public').notNull(),
+	// The code in the club's invite link (/c/<club>?invite=<code>); NULL until one is made.
+	invite_code: text(),
 }, (table) => [
 	unique("tenants_slug_key").on(table.slug),
 	unique("tenants_custom_domain_key").on(table.custom_domain),
+	unique("tenants_invite_code_key").on(table.invite_code),
 	check("tenants_slug_check", sql`slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'::text`),
 	check("tenants_status_check", sql`status = ANY (ARRAY['setup'::text, 'active'::text, 'suspended'::text, 'closed'::text])`),
 	check("tenants_country_check", sql`country ~ '^[A-Z]{2}$'::text`),
@@ -1501,6 +1528,8 @@ export const tenants = pgTable("tenants", {
 	check("tenants_incorporated_check", sql`incorporated = ANY (ARRAY['yes'::text, 'no'::text, 'unsure'::text])`),
 	check("tenants_stripe_status_check", sql`stripe_status = ANY (ARRAY['none'::text, 'connecting'::text, 'connected'::text])`),
 	check("tenants_custom_domain_check", sql`custom_domain = lower(custom_domain)`),
+	check("tenants_privacy_check", sql`privacy = ANY (ARRAY['public'::text, 'request'::text, 'private'::text])`),
+	check("tenants_invite_code_check", sql`(invite_code IS NULL) OR (invite_code ~ '^[A-Za-z0-9_-]{22}$'::text)`),
 ]);
 
 // Which modules a club has on (§6.2.3), with each module's settings. Core
@@ -1557,6 +1586,33 @@ export const club_members = pgTable("club_members", {
 	primaryKey({ columns: [table.tenant_id, table.user_id], name: "club_members_pkey"}),
 	check("club_members_role_check", sql`role = ANY (ARRAY['owner'::text, 'admin'::text, 'coach'::text, 'member'::text, 'guest'::text])`),
 	check("club_members_status_check", sql`status = ANY (ARRAY['active'::text, 'disabled'::text])`),
+]);
+
+// A person asking to join a request-to-join club (build sheet item 1.2;
+// migration 0044): pending, then approved or declined by an owner or admin.
+// At most one open request per person per club. Withdrawing deletes it.
+export const club_join_requests = pgTable("club_join_requests", {
+	id: serial().primaryKey().notNull(),
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	player_id: integer().notNull(),
+	status: text().default('pending').notNull(),
+	// The note to the club's admins; NULL when none was written.
+	message: text(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	// The owner or admin who decided, and when. NULL while pending.
+	decided_by: integer(),
+	decided_at: timestamp({ withTimezone: true, mode: 'string' }),
+}, (table) => [
+	uniqueIndex("club_join_requests_one_open").using("btree", table.tenant_id.asc().nullsLast(), table.player_id.asc().nullsLast()).where(sql`(status = 'pending'::text)`),
+	index("club_join_requests_player_id_idx").using("btree", table.player_id.asc().nullsLast()),
+	index("club_join_requests_decided_by_idx").using("btree", table.decided_by.asc().nullsLast()),
+	index("club_join_requests_tenant_status_idx").using("btree", table.tenant_id.asc().nullsLast(), table.status.asc().nullsLast(), table.created_at.asc().nullsLast()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "club_join_requests_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "club_join_requests_player_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.decided_by], foreignColumns: [players.id], name: "club_join_requests_decided_by_fkey" }).onDelete("restrict"),
+	check("club_join_requests_status_check", sql`status = ANY (ARRAY['pending'::text, 'approved'::text, 'declined'::text])`),
+	check("club_join_requests_message_check", sql`(message IS NULL) OR ((char_length(message) >= 1) AND (char_length(message) <= 300))`),
+	check("club_join_requests_decided_check", sql`((status = 'pending'::text) = (decided_at IS NULL)) AND ((decided_at IS NULL) = (decided_by IS NULL))`),
 ]);
 
 // Junior accounts (§6.8): a child's profile has no login, email or phone. A
@@ -2415,4 +2471,71 @@ export const poll_votes = pgTable("poll_votes", {
 	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "poll_votes_player_id_fkey" }).onDelete("restrict"),
 	primaryKey({ columns: [table.tenant_id, table.option_id, table.player_id], name: "poll_votes_pkey" }),
 	check("poll_votes_answer_check", sql`answer = ANY (ARRAY['yes'::text, 'maybe'::text, 'no'::text])`),
+]);
+
+// Lineups with a waiting list (3-week build sheet, item 1.4; migration 0042):
+// at most one per poll, for one of its times; a draft until an admin
+// publishes it. `version` goes up with every change. Never deleted.
+export const poll_lineups = pgTable("poll_lineups", {
+	id: serial().primaryKey().notNull(),
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	poll_id: integer().notNull(),
+	// The time this lineup is for.
+	option_id: integer().notNull(),
+	courts: smallint().notNull(),
+	per_court: smallint().notNull(),
+	// One more with every change (optimistic concurrency).
+	version: integer().default(1).notNull(),
+	created_by: integer().notNull(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	// NULL: a draft, seen by club admins only.
+	published_at: timestamp({ withTimezone: true, mode: 'string' }),
+	published_by: integer(),
+}, (table) => [
+	index("poll_lineups_option_idx").using("btree", table.tenant_id.asc().nullsLast(), table.poll_id.asc().nullsLast(), table.option_id.asc().nullsLast()),
+	index("poll_lineups_created_by_idx").using("btree", table.created_by.asc().nullsLast()),
+	index("poll_lineups_published_by_idx").using("btree", table.published_by.asc().nullsLast()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "poll_lineups_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.tenant_id, table.poll_id], foreignColumns: [polls.tenant_id, polls.id], name: "poll_lineups_poll_in_club_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.tenant_id, table.poll_id, table.option_id], foreignColumns: [poll_options.tenant_id, poll_options.poll_id, poll_options.id], name: "poll_lineups_option_in_poll_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.created_by], foreignColumns: [players.id], name: "poll_lineups_created_by_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.published_by], foreignColumns: [players.id], name: "poll_lineups_published_by_fkey" }).onDelete("restrict"),
+	unique("poll_lineups_tenant_id_id_key").on(table.tenant_id, table.id),
+	unique("poll_lineups_one_per_poll").on(table.tenant_id, table.poll_id),
+	check("poll_lineups_courts_check", sql`(courts >= 1) AND (courts <= 20)`),
+	check("poll_lineups_per_court_check", sql`(per_court >= 1) AND (per_court <= 8)`),
+	check("poll_lineups_version_check", sql`version >= 1`),
+	check("poll_lineups_published_check", sql`(published_at IS NULL) = (published_by IS NULL)`),
+]);
+
+// One row per person on a lineup: playing (a court), waiting (a place, 1 next
+// in) or withdrawn (left, kept on the record).
+export const poll_lineup_entries = pgTable("poll_lineup_entries", {
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	lineup_id: integer().notNull(),
+	player_id: integer().notNull(),
+	status: text().notNull(),
+	// While playing: their court (1 is the first).
+	court: smallint(),
+	// While waiting: their place in the list (1 is next in).
+	wait_position: integer(),
+	source: text().notNull(),
+	// First come, first served: their answer's time, or when they asked to join.
+	joined_at: timestamp({ withTimezone: true, mode: 'string' }).notNull(),
+	// When they moved from the waiting list onto a court.
+	promoted_at: timestamp({ withTimezone: true, mode: 'string' }),
+	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("poll_lineup_entries_player_id_idx").using("btree", table.player_id.asc().nullsLast()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "poll_lineup_entries_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.tenant_id, table.lineup_id], foreignColumns: [poll_lineups.tenant_id, poll_lineups.id], name: "poll_lineup_entries_lineup_in_club_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "poll_lineup_entries_player_id_fkey" }).onDelete("restrict"),
+	primaryKey({ columns: [table.tenant_id, table.lineup_id, table.player_id], name: "poll_lineup_entries_pkey" }),
+	check("poll_lineup_entries_status_check", sql`status = ANY (ARRAY['playing'::text, 'waiting'::text, 'withdrawn'::text])`),
+	check("poll_lineup_entries_source_check", sql`source = ANY (ARRAY['yes'::text, 'maybe'::text, 'late'::text])`),
+	check("poll_lineup_entries_court_check", sql`(court IS NULL) OR ((court >= 1) AND (court <= 20))`),
+	check("poll_lineup_entries_wait_position_check", sql`(wait_position IS NULL) OR (wait_position >= 1)`),
+	check("poll_lineup_entries_playing_check", sql`(status = 'playing'::text) = (court IS NOT NULL)`),
+	check("poll_lineup_entries_waiting_check", sql`(status = 'waiting'::text) = (wait_position IS NOT NULL)`),
 ]);

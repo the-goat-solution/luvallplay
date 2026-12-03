@@ -28,6 +28,8 @@ import { socialAccess, type SocialAccess } from "./access.ts";
 import { addComment, deleteComment, listComments, setKudos } from "./comments.ts";
 import { feed, onePost, profilePosts, type FeedCursor, type FeedScope } from "./feed.ts";
 import { follow, unfollow } from "./follows.ts";
+import { tellAboutSocial, type SocialEvent } from "./notify.ts";
+import { after } from "next/server";
 import { registerSocialPhoto, socialPhotoUploadAnswer } from "./photos.ts";
 import { createPost, deletePost } from "./posts.ts";
 import { marketAccess } from "../marketplace/members.ts";
@@ -125,8 +127,20 @@ export async function socialPerson(player: Player, publicId: string) {
   return r.ok ? { profile: r.value } : fail(404, "not_found");
 }
 
+/** Tells the person an action concerns, after the answer is sent (nobody waits for it). Not for a preview's test tables. */
+export function tellLater(event: SocialEvent): void {
+  if (!process.env.POSTGRES_URL) return;
+  const work = () => tellAboutSocial(sql, event).then(() => undefined);
+  try {
+    after(work);
+  } catch {
+    // outside a request
+    void work();
+  }
+}
+
 export async function socialFollow(player: Player, publicId: string) {
-  const r = await follow(sql, player.id, publicId);
+  const r = await follow(sql, player.id, publicId, { onEvent: tellLater });
   return r.ok ? { ok: true as const } : refuse(r.code, { not_found: 404, self: 400, not_joined: 409 });
 }
 
@@ -193,7 +207,7 @@ export async function socialComments(player: Player, postId: number) {
 }
 
 export async function socialAddComment(player: Player, postId: number, body: string) {
-  const r = await addComment(sql, player.id, postId, body);
+  const r = await addComment(sql, player.id, postId, body, { onEvent: tellLater });
   return r.ok ? { comment: r.value } : refuse(r.code, { not_found: 404, not_joined: 409, rules_outdated: 409, rate_limited: 429 });
 }
 
@@ -203,7 +217,7 @@ export async function socialDeleteComment(player: Player, commentId: number) {
 }
 
 export async function socialKudos(player: Player, postId: number, on: boolean) {
-  const r = await setKudos(sql, player.id, postId, on);
+  const r = await setKudos(sql, player.id, postId, on, { onEvent: tellLater });
   return r.ok ? r.value : refuse(r.code, { not_found: 404, not_joined: 409 });
 }
 

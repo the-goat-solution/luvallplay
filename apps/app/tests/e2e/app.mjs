@@ -1491,8 +1491,21 @@ describe("APP · settings: the account", () => {
       await a.page.getByLabel("First name").fill("Nina");
       await a.page.getByLabel("Last name").fill("New");
       await a.page.getByRole("button", { name: "Continue" }).click();
+      // Then how they play (item 1.1): a few taps, saved, and on to Home. Skip is covered below.
+      await a.page.getByRole("heading", { name: "How you play" }).waitFor();
+      assert.equal(await a.page.getByRole("button", { name: "Save" }).isDisabled(), true, "nothing chosen yet: Save waits, Skip does not");
+      await a.page.getByRole("button", { name: "Improver" }).click();
+      await a.page.getByRole("button", { name: "Left" }).click();
+      await a.page.getByRole("button", { name: "Doubles" }).click();
+      await a.page.getByRole("button", { name: "Save" }).click();
       await a.page.waitForURL(`${APP}/home`);
       await a.page.waitForSelector(ME_READY);
+      assert.deepEqual((await db.query(`SELECT sport, level, side, style, discipline FROM player_sport_profiles WHERE player_id = (SELECT id FROM players WHERE email = $1)`, [first])).rows, [{ sport: "badminton", level: "improver", side: "left", style: null, discipline: "doubles" }]);
+      await a.page.goto(`${APP}/profile`);
+      const card = a.page.locator('[data-section="playing"]');
+      await card.getByText("Improver").waitFor();
+      assert.match(await card.textContent(), /Left/);
+      assert.match(await card.textContent(), /Doubles/);
       assert.equal(await a.page.getByText("Add your name so your club knows who you are.").count(), 0);
       assert.deepEqual((await db.query(`SELECT first_name, last_name FROM players WHERE email = $1`, [first])).rows[0], { first_name: "Nina", last_name: "New" });
       await a.context.close();
@@ -1504,7 +1517,10 @@ describe("APP · settings: the account", () => {
       await b.page.waitForURL(`${APP}/welcome`);
       await b.page.getByLabel("First name").fill("Ned");
       await b.page.getByRole("button", { name: "Continue" }).click();
+      // Skipping how they play never blocks them: Home, and nothing is stored.
+      await b.page.getByRole("button", { name: "Skip for now" }).click();
       await b.page.waitForURL(`${APP}/home`);
+      assert.equal((await db.query(`SELECT 1 FROM player_sport_profiles WHERE player_id = (SELECT id FROM players WHERE email = $1)`, [second])).rowCount, 0);
       assert.equal(await b.page.getByRole("link", { name: "Add my name" }).count(), 0);
       await b.context.close();
     } finally {

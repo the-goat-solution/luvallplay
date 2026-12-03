@@ -10,6 +10,8 @@ import { plugin } from "./platform.ts";
 type Handle = { remove(): Promise<void> } | Promise<{ remove(): Promise<void> }>;
 type Permission = { receive: "prompt" | "prompt-with-rationale" | "granted" | "denied" };
 type Tap = { notification: { data?: Record<string, unknown> } };
+/** A notification that arrived while the app is open: what the phone would have shown. */
+export type Received = { title?: string; body?: string; data?: Record<string, unknown> };
 export type PushPlugin = {
   checkPermissions(): Promise<Permission>;
   requestPermissions(): Promise<Permission>;
@@ -18,6 +20,7 @@ export type PushPlugin = {
   addListener(event: "registration", listener: (token: { value: string }) => void): Handle;
   addListener(event: "registrationError", listener: (error: { error: string }) => void): Handle;
   addListener(event: "pushNotificationActionPerformed", listener: (tap: Tap) => void): Handle;
+  addListener(event: "pushNotificationReceived", listener: (notification: Received) => void): Handle;
 };
 
 const BUILT_WITH_PUSH: boolean = import.meta.env?.VITE_PUSH === "1";
@@ -95,4 +98,13 @@ export function onPushTap(go: (path: string) => void, native: PushPlugin | undef
     const path = pathFromPush(notification.data);
     if (path) go(path);
   });
+}
+
+/**
+ * A notification arrives while the app is open (the phone shows no banner then):
+ * the app shows its own (lib/notice.ts, components/NoticeBanner.tsx).
+ */
+export function onPushReceived(show: (received: Received) => void, native: PushPlugin | undefined = pushPlugin()): void {
+  if (!native) return;
+  void native.addListener("pushNotificationReceived", (notification) => show(notification));
 }

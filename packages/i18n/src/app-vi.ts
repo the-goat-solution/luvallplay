@@ -80,8 +80,6 @@ export const vi: Messages<AppKey> = {
   signin_err_captcha: "Chúng tôi chưa xác nhận được bạn là người thật. Vui lòng thử lại.",
   signin_err_send: "Chúng tôi chưa gửi được email. Vui lòng thử lại.",
 
-  invite_lead: "Đăng nhập để mở {club} trong ứng dụng.",
-  invite_not_found: "Không tìm thấy câu lạc bộ này. Hãy kiểm tra đường dẫn hoặc đăng nhập bên dưới.",
 
   nav_label: "Chính",
   nav_me: "Tôi",
@@ -228,6 +226,12 @@ export const vi: Messages<AppKey> = {
   welcome_dismiss: "Xong",
 
   msg_title: "Tin nhắn",
+  ann_title: "Thông báo chung",
+  ann_empty: "Chưa có thông báo nào.",
+  ann_mark_all: "Đánh dấu tất cả đã đọc",
+  ann_today: "Hôm nay",
+  ann_yesterday: "Hôm qua",
+  ann_earlier: "Xem thêm {n} thông báo cũ hơn",
   msg_sub: "Có câu hỏi cho CLB? Nhắn cho quản trị viên.",
   msg_new: "Tin nhắn mới",
   msg_empty: "Chưa có tin nhắn.",
@@ -584,6 +588,8 @@ export const vi: Messages<AppKey> = {
   getapp_later: "Để sau",
   getapp_close: "Đóng",
   nav_home: "Trang chủ",
+  notice_now: "vừa xong",
+  notice_dismiss: "Đóng thông báo",
   info_label: "Thông tin thêm",
   nav_back_to: "Quay lại {page}",
   nav_family: "Gia đình",
@@ -662,6 +668,7 @@ export const vi: Messages<AppKey> = {
   push_kind_reminder: "Lời nhắc trước buổi chơi",
   push_kind_roster: "Danh sách thi đấu đã có",
   push_kind_payment: "Sự cố với một khoản thanh toán",
+  push_kind_social: "Bình luận, kudos và người theo dõi mới",
   settings_theme: "Giao diện",
   settings_theme_system: "Tự động",
   settings_theme_light: "Sáng",

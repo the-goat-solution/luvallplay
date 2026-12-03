@@ -3,7 +3,8 @@
 import { catchOutsideLinks, closeOutside } from "./open.ts";
 import { plugin } from "./platform.ts";
 import { pathFromLink } from "./public-url.ts";
-import { onPushTap } from "./push.ts";
+import { showIncoming } from "../notice.ts";
+import { onPushReceived, onPushTap } from "./push.ts";
 import { closeTopDialog } from "../top-dialog.ts";
 
 // Closes the sheet or dialog on top first (lib/top-dialog.ts).
@@ -46,5 +47,7 @@ export function startShell(host: ShellHost, app: AppPlugin | undefined = plugin<
   });
   catchOutsideLinks();
   onPushTap((path) => host.go(path));
+  // While the app is open the phone shows nothing: the app's own banner does (components/NoticeBanner.tsx).
+  onPushReceived(showIncoming);
   void app.addListener("backButton", (data) => onBack(data, host, () => void app.exitApp()));
 }

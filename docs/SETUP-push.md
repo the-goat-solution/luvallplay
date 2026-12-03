@@ -50,7 +50,9 @@ Push is only one of three ways a person can be told. In **Settings → How you'r
 
 - **Email** (on by default; as before),
 - **Messages in the app** (on by default): reminders and notices appear in a "Notifications" conversation in their Inbox,
-- **Push on this phone** (off until they turn it on, then per kind as above).
+- **Push on this phone** (off until they turn it on, then per kind as above; Community's kind is on until switched off).
+
+How notifications are built, and what to do when a new feature needs one: `docs/NOTIFICATIONS.md`.
 
 Nothing is sent from a preview or test deployment: push only goes out from production.
 

@@ -1,0 +1,19 @@
+{
+  "change": "2026-12-poll-lineups (production run)",
+  "description": "Lineups with a waiting list (migration 0042_poll_lineups, production run): two new, empty club tables (poll_lineups, poll_lineup_entries), each with row-level security (tenant_isolation) and the club's default tenant_id; DELETE taken back from the app's role on poll_lineups. Nothing existing is altered. Additive: no row, account, email, phone, session, role or membership may change. Live traffic keeps writing while the migration runs, so the tables below are listed as volatile.",
+  "volatile": [
+    "player_sessions",
+    "players.claimed_at",
+    "player_settings",
+    "player_events",
+    "message_threads",
+    "messages",
+    "finance_sync_state",
+    "admin_audit_log",
+    "admin_handoffs",
+    "admin_invites",
+    "auth_codes",
+    "sms_sends",
+    "usage_counters"
+  ]
+}

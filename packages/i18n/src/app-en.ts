@@ -83,8 +83,6 @@ export const en = {
   signin_err_captcha: "We couldn't confirm you're a person. Please try again.",
   signin_err_send: "We couldn't send the email. Please try again.",
 
-  invite_lead: "Sign in to open {club} in the app.",
-  invite_not_found: "We can't find that club. Check the link, or sign in below.",
 
   nav_label: "Main",
   nav_me: "Me",
@@ -234,6 +232,12 @@ export const en = {
 
   // The inbox: conversations with the club's admins.
   msg_title: "Messages",
+  ann_title: "Announcements",
+  ann_empty: "No notifications yet.",
+  ann_mark_all: "Mark all as read",
+  ann_today: "Today",
+  ann_yesterday: "Yesterday",
+  ann_earlier: "Show {n} earlier",
   msg_sub: "Questions for the club? Message the admins.",
   msg_new: "New message",
   msg_empty: "No messages yet.",
@@ -590,6 +594,8 @@ export const en = {
   getapp_later: "Not now",
   getapp_close: "Close",
   nav_home: "Home",
+  notice_now: "now",
+  notice_dismiss: "Dismiss notification",
   info_label: "More information",
   nav_back_to: "Back to {page}",
   nav_family: "Family",
@@ -669,6 +675,7 @@ export const en = {
   push_kind_reminder: "A reminder before I play",
   push_kind_roster: "The roster is out",
   push_kind_payment: "A problem with a payment",
+  push_kind_social: "Comments, kudos and new followers",
   settings_theme: "Appearance",
   settings_theme_system: "Auto",
   settings_theme_light: "Light",

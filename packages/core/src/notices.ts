@@ -1,0 +1,51 @@
+// What a notification is about, for the banner that shows it (the phone's
+// banner and the app's own, apps/app/src/components/NoticeBanner.tsx).
+//
+// Two levels, on purpose:
+//   kind  what the person switches on or off in Settings → "Tell me about"
+//         (push_prefs.category). Few, and each is a promise to the person.
+//   type  what actually happened. Many; each picks its icon and tone. Several
+//         types can share one kind (a comment, kudos and a new follower are
+//         all "social").
+//
+// ADDING A NOTIFICATION (a new feature that people should hear about, for
+// example being tagged or mentioned): read docs/NOTIFICATIONS.md. The short
+// version: add the type here, call notifyPlayer from the feature with that
+// type, and only add a new kind when the person should be able to switch it
+// off separately. tests/notice-registry.test.ts fails when the pieces drift.
+
+/** What a person chooses between in Settings (push_prefs.category). */
+export const PUSH_KINDS = ["challenge", "result", "message", "reminder", "roster", "payment", "social"] as const;
+export type PushKind = (typeof PUSH_KINDS)[number];
+
+/** How strongly a banner is coloured: the club's own colour, the warm accent, or kudos' coral. */
+export type NoticeTone = "primary" | "accent" | "heart";
+
+export const NOTICE_TYPES = {
+  challenge: { kind: "challenge", icon: "rackets", tone: "primary" },
+  result: { kind: "result", icon: "trophy", tone: "primary" },
+  message: { kind: "message", icon: "message", tone: "primary" },
+  reminder: { kind: "reminder", icon: "calendar", tone: "accent" },
+  // Joining a club (item 1.2): a request for its admins, the answer for the person who asked. Listed before
+  // "roster" so a plain roster notice keeps roster's own look (the app's lib/notice.ts: the last of a kind wins).
+  join_request: { kind: "roster", icon: "userPlus", tone: "accent" },
+  join_answer: { kind: "roster", icon: "check", tone: "primary" },
+  roster: { kind: "roster", icon: "calendar", tone: "accent" },
+  payment: { kind: "payment", icon: "card", tone: "accent" },
+  // Availability polls and lineups (module polls); all "roster": a time to play
+  poll: { kind: "roster", icon: "calendar", tone: "accent" },
+  pollClosed: { kind: "roster", icon: "check", tone: "primary" },
+  lineup: { kind: "roster", icon: "rackets", tone: "primary" },
+  spotOpened: { kind: "roster", icon: "bolt", tone: "accent" },
+  // Community
+  comment: { kind: "social", icon: "comment", tone: "primary" },
+  kudos: { kind: "social", icon: "heart", tone: "heart" },
+  follow: { kind: "social", icon: "userPlus", tone: "accent" },
+} as const satisfies Record<string, { kind: PushKind; icon: string; tone: NoticeTone }>;
+
+export type NoticeType = keyof typeof NOTICE_TYPES;
+
+export const isNoticeType = (v: unknown): v is NoticeType => typeof v === "string" && Object.prototype.hasOwnProperty.call(NOTICE_TYPES, v);
+
+/** The kinds that are ON for a person who has a phone registered but never chose (everything else starts off). */
+export const PUSH_KINDS_DEFAULT_ON: readonly PushKind[] = ["social"];

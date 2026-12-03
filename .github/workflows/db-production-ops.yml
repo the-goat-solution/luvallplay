@@ -10,6 +10,8 @@
 # - social-on / social-off: switch the social and moderation modules on / off for
 #   the club with slug three-wolves only (the SQL of docs/rehearsals/2026-12-social-switch-on.md).
 #   Prints the rows before and after. The Vercel SOCIAL_PILOT_TENANTS setting is not part of this.
+# - polls-on / polls-off: the 'polls' row alone on / off (no moderation row). Polls need the
+#   pilot list too: POLLS_PILOT_TENANTS in Vercel. Polls, votes and notes are kept when off.
 # - market-on / market-off: the same for the marketplace module (with moderation, which it
 #   requires; docs/rehearsals/2026-12-market-switch-on.md). The Vercel MARKET_PILOT_TENANTS
 #   setting is not part of this. Either -off leaves moderation on while the club's other
@@ -52,6 +54,8 @@ on:
           - social-off
           - market-on
           - market-off
+          - polls-on
+          - polls-off
           - backup-role
           - backup-password-reset
       apply:

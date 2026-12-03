@@ -6,6 +6,8 @@
 //   node scripts/db/ops.mjs social-off [--apply --confirm social-off]
 //   node scripts/db/ops.mjs market-on  [--apply --confirm market-on]
 //   node scripts/db/ops.mjs market-off [--apply --confirm market-off]
+//   node scripts/db/ops.mjs polls-on   [--apply --confirm polls-on]
+//   node scripts/db/ops.mjs polls-off  [--apply --confirm polls-off]
 //   node scripts/db/ops.mjs backup-role [--apply --confirm backup-role]
 //   node scripts/db/ops.mjs backup-password-reset [--apply --confirm backup-password-reset]
 //
@@ -44,7 +46,7 @@ import { chmodSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const OPERATIONS = ["check", "social-on", "social-off", "market-on", "market-off", "backup-role", "backup-password-reset"];
+export const OPERATIONS = ["check", "social-on", "social-off", "market-on", "market-off", "polls-on", "polls-off", "backup-role", "backup-password-reset"];
 export const TENANT_SLUG = "three-wolves";
 
 const q = (text) => text.replace(/^\n/, "").replace(/\n\s*$/, "");
@@ -104,8 +106,30 @@ WHERE tenant_id = (SELECT id FROM tenants WHERE slug = 'three-wolves')
     OR (module_id = 'moderation' AND NOT EXISTS (
       SELECT 1 FROM tenant_modules o WHERE o.tenant_id = tenant_modules.tenant_id AND o.module_id = 'social' AND o.enabled)))`);
 
+/** The rows an availability-polls switch touches: the polls row only (polls need no moderation), for the club by its slug only. */
+export const POLLS_ROWS_SQL = q(`
+SELECT t.id AS tenant_id, t.slug, tm.module_id, tm.enabled, tm.enabled_at, tm.locked, tm.updated_at
+FROM tenant_modules tm
+JOIN tenants t ON t.id = tm.tenant_id
+WHERE t.slug = 'three-wolves' AND tm.module_id = 'polls'
+ORDER BY tm.module_id`);
+
+/** Availability polls on for the club: its 'polls' row. Nothing else (polls need no moderation). */
+export const POLLS_ON_SQL = q(`
+INSERT INTO tenant_modules (tenant_id, module_id, enabled, enabled_at, updated_at)
+SELECT t.id, 'polls', TRUE, now(), now()
+FROM tenants t
+WHERE t.slug = 'three-wolves'
+ON CONFLICT (tenant_id, module_id)
+DO UPDATE SET enabled = TRUE, enabled_at = now(), updated_at = now()`);
+
+/** Its undo: the polls row off. Polls, votes and notes are kept. */
+export const POLLS_OFF_SQL = q(`
+UPDATE tenant_modules SET enabled = FALSE, updated_at = now()
+WHERE tenant_id = (SELECT id FROM tenants WHERE slug = 'three-wolves') AND module_id = 'polls'`);
+
 /**
- * The two module switches, by operation: the module, its rows query, its statements, and the other
+ * The module switches, by operation: the module, its rows query, its statements, and the other
  * module that shares moderation with it.
  */
 export const SWITCHES = {
@@ -113,6 +137,9 @@ export const SWITCHES = {
   "social-off": { module: "social", other: "marketplace", on: false, sql: SOCIAL_OFF_SQL, rowsSql: SOCIAL_ROWS_SQL, pilot: "SOCIAL_PILOT_TENANTS" },
   "market-on": { module: "marketplace", other: "social", on: true, sql: MARKET_ON_SQL, rowsSql: MARKET_ROWS_SQL, pilot: "MARKET_PILOT_TENANTS" },
   "market-off": { module: "marketplace", other: "social", on: false, sql: MARKET_OFF_SQL, rowsSql: MARKET_ROWS_SQL, pilot: "MARKET_PILOT_TENANTS" },
+  // Polls stand alone: no moderation row, no other module (moderation: false).
+  "polls-on": { module: "polls", other: null, moderation: false, on: true, sql: POLLS_ON_SQL, rowsSql: POLLS_ROWS_SQL, pilot: "POLLS_PILOT_TENANTS" },
+  "polls-off": { module: "polls", other: null, moderation: false, on: false, sql: POLLS_OFF_SQL, rowsSql: POLLS_ROWS_SQL, pilot: "POLLS_PILOT_TENANTS" },
 };
 
 /** Social's other module's row, for social-off's after-check (its rows query lists moderation and social only). */
@@ -394,8 +421,9 @@ export const MARKET_TABLES_MISSING = "Marketplace tables missing: apply migratio
  * are on. Off: the module's row (if any) is off, and moderation's is off unless the other module is on.
  */
 export function switchRowsOk(operation, rows, otherOn) {
-  const { module, on } = SWITCHES[operation];
+  const { module, on, moderation } = SWITCHES[operation];
   const row = (id) => rows.find((r) => r.module_id === id);
+  if (moderation === false) return on ? row(module)?.enabled === true : !row(module) || row(module).enabled === false;
   if (on) return [module, "moderation"].every((id) => row(id)?.enabled === true);
   if (row(module) && row(module).enabled !== false) return false;
   if (!row("moderation")) return true;
@@ -404,6 +432,7 @@ export function switchRowsOk(operation, rows, otherOn) {
 
 async function otherModuleOn(client, operation, rows) {
   const { other } = SWITCHES[operation];
+  if (!other) return false;
   const listed = rows.find((r) => r.module_id === other);
   if (listed) return listed.enabled === true;
   if (other !== "marketplace") return false;
@@ -411,11 +440,12 @@ async function otherModuleOn(client, operation, rows) {
 }
 
 async function runSwitch({ operation, mode, client, out }) {
-  const { module, on: wantEnabled, sql, rowsSql, pilot } = SWITCHES[operation];
+  const { module, on: wantEnabled, sql, rowsSql, pilot, moderation } = SWITCHES[operation];
+  const withModeration = moderation !== false;
   // A row locked the other way would make the switch lie (an admin pinned it). Only the rows this switch would write count:
   // moderation's not, on the way off, while the other module keeps it on.
   const lockedAgainst = wantEnabled ? "off" : "on";
-  const writes = (otherOn) => (r) => r.module_id === module || (r.module_id === "moderation" && (wantEnabled || !otherOn));
+  const writes = (otherOn) => (r) => r.module_id === module || (withModeration && r.module_id === "moderation" && (wantEnabled || !otherOn));
   out(`SQL that ${mode === "apply" ? "runs" : "would run"} (for the club with slug '${TENANT_SLUG}' only):`);
   out(sql);
   out("");
@@ -428,7 +458,7 @@ async function runSwitch({ operation, mode, client, out }) {
     out(`Preflight: the role is a superuser or BYPASSRLS: ${pre.roleOk ? "yes" : "NO (apply would refuse)"}; the club '${TENANT_SLUG}' exists: ${pre.tenantOk ? "yes" : "NO (apply would refuse)"}`);
     if (operation === "market-on") out(`Preflight: the Marketplace's tables (migrations 0031–0035) are there: ${pre.tablesOk ? "yes" : `NO (apply would refuse: ${MARKET_TABLES_MISSING})`}`);
     out("Rows now:");
-    out(table(before.rows, `(no ${module}/moderation rows for this club yet)`));
+    out(table(before.rows, withModeration ? `(no ${module}/moderation rows for this club yet)` : `(no ${module} row for this club yet)`));
     if (otherOn) out(`moderation would stay on: the club's ${SWITCHES[operation].other} row is on.`);
     if (before.rows.some((r) => writes(otherOn)(r) && r.locked === lockedAgainst)) out(`NOTE: a row is locked '${lockedAgainst}'; apply would refuse.`);
     out("");
@@ -463,7 +493,7 @@ async function runSwitch({ operation, mode, client, out }) {
       if (!wantEnabled && otherOn) out(`moderation stays on: the club's ${SWITCHES[operation].other} row is on, and its reports use the same queue.`);
       if (!switchRowsOk(operation, after.rows, otherOn)) {
         throw new Error(
-          `Expected ${wantEnabled ? `exactly the two rows (${module}, moderation) to read enabled = true` : `${module} to read enabled = false, and moderation ${otherOn ? "to stay on" : "off"}`}; rolled back, nothing changed.`,
+          `Expected ${wantEnabled ? (withModeration ? `exactly the two rows (${module}, moderation) to read enabled = true` : `the ${module} row to read enabled = true`) : `${module} to read enabled = false, and moderation ${otherOn ? "to stay on" : "off"}`}; rolled back, nothing changed.`,
         );
       }
     }

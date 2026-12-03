@@ -1,0 +1,4 @@
+{
+  "change": "2026-12-poll-lineups",
+  "description": "Lineups with a waiting list (build sheet item 1.4; migration 0042_poll_lineups): two new, empty club tables (poll_lineups, poll_lineup_entries), each with row-level security (tenant_isolation) and the club's default tenant_id; DELETE taken back from the app's role on poll_lineups. Nothing existing is altered. Additive: no row, account, email, phone, session, role or membership may change. Rehearsal on a copy, so nothing is volatile."
+}

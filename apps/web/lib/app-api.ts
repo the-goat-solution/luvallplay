@@ -160,9 +160,14 @@ export function apiBaseForRegion(region: string, request: Request): string | nul
   const configured = process.env[`API_BASE_${region.toUpperCase().replace(/[^A-Z0-9]/g, "_")}`]?.trim().replace(/\/+$/, "");
   if (configured) return `${configured}/api/v1/app`;
   if (region !== deploymentRegion()) return null;
+  return `${requestOrigin(request)}/api/v1/app`;
+}
+
+/** The address the caller reached this deployment by. */
+export function requestOrigin(request: Request): string {
   const proto = request.headers.get("x-forwarded-proto") ?? new URL(request.url).protocol.replace(":", "");
   const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? new URL(request.url).host;
-  return `${proto}://${host}/api/v1/app`;
+  return `${proto}://${host}`;
 }
 
 let storedClub: { at: number; slug: string; config: ClubConfig } | null = null;

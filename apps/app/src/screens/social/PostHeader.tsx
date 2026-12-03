@@ -10,6 +10,7 @@ import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { ClubBadge } from "../../components/ClubTag.tsx";
 import { Icon } from "../../components/Icon.tsx";
+import type { LookSource } from "../../components/club-look.ts";
 import { useClubConfigs, useClubs } from "../../hooks.tsx";
 import { initials } from "../../lib/home.ts";
 import { ago, isForEveryone, personInitials, safePhotoUrl, type Post } from "./logic.ts";
@@ -43,6 +44,14 @@ function ToClub({ slug, mine, className, id, picture = false, children }: { slug
   ) : (
     <Link to="/c/$club" params={{ club: slug }} className={className} id={id} {...hidden}>{children}</Link>
   );
+}
+
+/** The look a club's post wears: its club's, one of the reader's; null for a post that isn't shown as a club's (`asClub`). */
+export function usePostClub(post: Post, asClub: boolean): LookSource {
+  const clubs = useClubs().data?.clubs ?? [];
+  const configs = useClubConfigs(clubs);
+  const i = asClub ? clubs.findIndex((c) => c.slug === post.club.slug) : -1;
+  return i >= 0 ? (configs[i] ?? clubs[i]) : null;
 }
 
 /** The club's logo (its own, from its config, when it is one of the reader's clubs), else its initials. */

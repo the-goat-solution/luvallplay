@@ -175,6 +175,7 @@ span.social-name:hover { text-decoration: none; }
 .social-club-picture > .social-club-person { position: absolute; right: -0.375rem; bottom: -0.375rem; display: inline-flex; border-radius: 50%; text-decoration: none; }
 .social-club-person .social-avatar { box-shadow: 0 0 0 2px var(--surface-raised); }
 .social-club-name { overflow-wrap: anywhere; }
+[data-club-look] .social-club-name { font-family: var(--font-display); color: var(--heading); }
 .social-by { color: var(--ink); font-weight: 600; text-decoration: none; }
 a.social-by:hover { text-decoration: underline; text-underline-offset: 0.2em; }
 

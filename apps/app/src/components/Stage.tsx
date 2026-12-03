@@ -8,6 +8,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useCurrentClub, useMode } from "../hooks.tsx";
 import { applyTheme } from "../lib/theme.ts";
+import { applyClubFonts } from "../lib/club-fonts.ts";
 import { RankIcon } from "./RankIcon.tsx";
 import "../styles/stage.css";
 import "../styles/fold-stage.css";
@@ -29,6 +30,7 @@ export function Stage({ children, foldSplit = true }: { children: ReactNode; fol
   const mode = useMode();
   useLayoutEffect(() => {
     if (ref.current) applyTheme(ref.current, theme, mode);
+    applyClubFonts(theme?.fonts ?? []);
   }, [theme, mode]);
   return (
     <div ref={ref} className="stage" data-stage="" data-look-scope="" data-theme={mode} data-fold-split={foldSplit ? "" : undefined}>

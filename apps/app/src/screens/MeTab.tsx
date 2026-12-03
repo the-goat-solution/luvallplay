@@ -2,6 +2,7 @@
 // stats (the Player screen, for one club: with several, chosen here and kept for Me only), then My profile's sections:
 // memberships across clubs, photos, family, listings, club websites, settings. /player, /profile and /settings land
 // here (#stats, #settings).
+import { ClubSurface } from "../components/club-look.ts";
 import { useEffect } from "react";
 import { ClubScopeProvider, useClubConfigs, useClubs, useT } from "../hooks.tsx";
 import { setClubChoice, useClubChoice } from "../lib/club-choice.ts";
@@ -28,14 +29,18 @@ export default function MeTab() {
       {clubs.length > 1 && (
         <div className="club-filter" role="group" aria-label={t("compete_choose_club")}>
           {clubs.map((c, i) => (
-            <button key={c.slug} type="button" className="chip-button chip-club" aria-pressed={c.slug === club.slug} onClick={() => setClubChoice("stats", c.slug)}>
-              <ClubTag club={c} config={configs[i]} />
-            </button>
+            <ClubSurface key={c.slug} config={configs[i] ?? c}>
+              <button type="button" className="chip-button chip-club" aria-pressed={c.slug === club.slug} onClick={() => setClubChoice("stats", c.slug)}>
+                <ClubTag club={c} config={configs[i]} />
+              </button>
+            </ClubSurface>
           ))}
         </div>
       )}
       <ClubScopeProvider club={club}>
-        <PlayerScreen embedded />
+        <ClubSurface config={configs[clubs.indexOf(club)] ?? club}>
+          <PlayerScreen embedded />
+        </ClubSurface>
       </ClubScopeProvider>
     </section>
   );

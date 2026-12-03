@@ -23,6 +23,7 @@ import { ClubScopeProvider, useClubConfigs, useMode, usePrefs, useSession, useT,
 import { firstOf, homeLimits, needsAttention, nextAcross } from "../../lib/home.ts";
 import { calendarRows } from "./calendar-data.ts";
 import { ClubTag } from "../../components/ClubTag.tsx";
+import { useClubLook } from "../../components/club-look.ts";
 import { AreaColumns, HomeArea } from "../../components/HomeArea.tsx";
 import { ClubShortcuts } from "../../components/ClubShortcuts.tsx";
 import { navV2Enabled } from "../../lib/nav-flag.ts";
@@ -44,6 +45,14 @@ import { LazyMarketPreview } from "../market/LazyMarketPreview.tsx";
 type T = ReturnType<typeof useT>;
 type Loaded = { club: Club; config: ClubConfig | null; me: Me };
 
+function FilterChip({ club, config, pressed }: { club: Club; config: ClubConfig | null; pressed: boolean }) {
+  return (
+    <button ref={useClubLook(config ?? club)} type="button" className="chip-button chip-club" aria-pressed={pressed} onClick={() => store.set({ homeClub: club.slug })}>
+      <ClubTag club={club} config={config} />
+    </button>
+  );
+}
+
 function Filter({ clubs, configs, chosen, t }: { clubs: Club[]; configs: (ClubConfig | null)[]; chosen: string | null; t: T }) {
   return (
     <div className="club-filter" role="group" aria-label={t("home_filter")}>
@@ -51,9 +60,7 @@ function Filter({ clubs, configs, chosen, t }: { clubs: Club[]; configs: (ClubCo
         {t("home_all_clubs")}
       </button>
       {clubs.map((c, i) => (
-        <button key={c.slug} type="button" className="chip-button chip-club" aria-pressed={chosen === c.slug} onClick={() => store.set({ homeClub: c.slug })}>
-          <ClubTag club={c} config={configs[i]} />
-        </button>
+        <FilterChip key={c.slug} club={c} config={configs[i]} pressed={chosen === c.slug} />
       ))}
     </div>
   );
@@ -140,7 +147,7 @@ export function AllClubsHome({ clubs }: { clubs: Club[] }) {
         </ClubScopeProvider>
       ))}
       <Scoped club={next?.club.club ?? null}>
-        <NextUp day={next?.item ?? null} membership={only?.me.membership ?? null} stats={only?.me.stats ?? null}>
+        <NextUp day={next?.item ?? null} config={next?.club.config ?? next?.club.club} membership={only?.me.membership ?? null} stats={only?.me.stats ?? null}>
           {alerts.map((l) => (
             <ClubScopeProvider key={`alert:${l.club.slug}`} club={l.club}>
               <MembershipAlert m={l.me.membership} inline />

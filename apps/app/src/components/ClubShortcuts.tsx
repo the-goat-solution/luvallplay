@@ -4,6 +4,16 @@ import { useId } from "react";
 import { Link } from "@tanstack/react-router";
 import { useT, type Club, type ClubConfig } from "../hooks.tsx";
 import { ClubBadge } from "./ClubTag.tsx";
+import { useClubLook } from "./club-look.ts";
+
+function Shortcut({ club, config }: { club: Club; config: ClubConfig | null }) {
+  return (
+    <Link ref={useClubLook(config ?? club)} to="/c/$club" params={{ club: club.slug }} className="club-shortcut">
+      <ClubBadge club={club} config={config} sport={false} />
+      <span className="club-shortcut-name">{club.name}</span>
+    </Link>
+  );
+}
 
 export function ClubShortcuts({ clubs }: { clubs: { club: Club; config: ClubConfig | null }[] }) {
   const t = useT(null);
@@ -15,10 +25,7 @@ export function ClubShortcuts({ clubs }: { clubs: { club: Club; config: ClubConf
       <ul>
         {clubs.map(({ club, config }) => (
           <li key={club.slug}>
-            <Link to="/c/$club" params={{ club: club.slug }} className="club-shortcut">
-              <ClubBadge club={club} config={config} sport={false} />
-              <span>{club.name}</span>
-            </Link>
+            <Shortcut club={club} config={config} />
           </li>
         ))}
       </ul>

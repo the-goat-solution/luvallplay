@@ -16,6 +16,7 @@ import { navV2 } from "../lib/nav-v2-load.ts";
 import type { TabV2Id } from "../lib/nav-v2.ts";
 import { translator } from "../lib/messages.ts";
 import { applyTheme } from "../lib/theme.ts";
+import { ClubSurface, useClubLook } from "../components/club-look.ts";
 import { ClubBadge, ClubLogo, ClubTag } from "../components/ClubTag.tsx";
 import { Icon, type IconName } from "../components/Icon.tsx";
 // The notification banner and what it needs load after the first screen (it is not part of it).
@@ -189,16 +190,18 @@ function SpacePicker({ clubs, current, configOf, module, onPick = (slug) => stor
     };
   }, [open]);
   const config = configOf(current);
+  const look = useClubLook(config ?? current);
   const head = (
     <>
       {config?.theme.logoUrl ? <ClubLogo config={config} /> : <ClubBadge club={current} config={config} size="head" />}
       <span className="club-name">{current.name}</span>
     </>
   );
-  if (choices.length < 2) return <div className="space-title">{head}</div>;
+  if (choices.length < 2) return <div ref={look} className="space-title">{head}</div>;
   return (
     <div className="switcher space-picker" ref={ref}>
-      <button className="space-title space-button" type="button" aria-label={`${current.name}, ${label ?? t("switch_club")}`} aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)}>
+      {/* In the club's look (components/club-look.ts); each choice below in its own. */}
+      <button ref={look} className="space-title space-button" type="button" aria-label={`${current.name}, ${label ?? t("switch_club")}`} aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)}>
         {head}
         <Icon name="chevronDown" size={18} className="chevron" />
       </button>
@@ -206,6 +209,7 @@ function SpacePicker({ clubs, current, configOf, module, onPick = (slug) => stor
         <ul className="switcher-list card" id={id} aria-label={label ?? t("your_clubs")}>
           {choices.map((c) => (
             <li key={c.slug}>
+              <ClubSurface config={configOf(c) ?? c}>
               <button
                 className="switcher-item"
                 type="button"
@@ -221,6 +225,7 @@ function SpacePicker({ clubs, current, configOf, module, onPick = (slug) => stor
                   <Icon name="check" size={18} className="switcher-check" label={t("switch_current")} />
                 )}
               </button>
+              </ClubSurface>
             </li>
           ))}
         </ul>

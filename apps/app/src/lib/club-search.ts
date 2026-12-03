@@ -1,6 +1,7 @@
 // Finding a club (screens/club): what matches what was typed, how far each club is, what to suggest before anything
 // is typed and what might finish the typing. Pure (tests/club-search.test.ts). Distances are worked out here, on the
 // device: a person's position is never sent anywhere.
+import type { Club } from "../hooks.tsx";
 import { foldForSearch, foldedIncludes } from "@luvallplay/core/text-fold";
 import { sportName } from "@luvallplay/i18n/club-page";
 
@@ -15,6 +16,8 @@ export type FoundClub = {
   memberCount: number | null;
   /** Where the club plays, when its public listing says. */
   position: Position | null;
+  /** The club's look, as the list sent it (components/club-look.ts). */
+  theme?: Club["theme"];
 };
 
 type Lang = "en" | "vi";

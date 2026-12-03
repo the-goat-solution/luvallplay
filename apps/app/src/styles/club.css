@@ -84,6 +84,7 @@
 .club-row:hover strong { text-decoration: underline; }
 .club-row-mark .club-badge, .club-row-mark .club-card-logo { width: 2.75rem; height: 2.75rem; box-shadow: none; }
 .club-row-why { color: var(--primary-ink); }
+.club-card[data-club-look] h3, li[data-club-look] .club-row strong { font-family: var(--font-display); color: var(--heading); }
 .club-row-km { flex: none; white-space: nowrap; }
 .club-row > .icon { flex: none; color: var(--ink-muted); }
 /* The map library's zoom buttons are 29px: a finger's size here. */

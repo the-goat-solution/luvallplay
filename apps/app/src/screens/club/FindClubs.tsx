@@ -8,6 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { api } from "../../app.ts";
 import { useClubConfigs, useClubs, useLang, useT, useWho } from "../../hooks.tsx";
+import { useClubLook, type LookSource } from "../../components/club-look.ts";
 import { ClubBadge } from "../../components/ClubTag.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { LoadError } from "../../components/LoadError.tsx";
@@ -36,6 +37,11 @@ function MapFailed() {
 const ClubMap = MAP_ON ? lazy(() => import("./ClubMap.tsx").catch(() => ({ default: MapFailed }))) : null;
 
 type Search = { q?: string; view?: "map" };
+
+/** A row in its club's look. */
+function ClubRow({ config, children }: { config: LookSource; children: ReactNode }) {
+  return <li ref={useClubLook(config)}>{children}</li>;
+}
 
 export default function FindClubs() {
   const who = useWho();
@@ -68,11 +74,11 @@ export default function FindClubs() {
   const listed = new Map<string, FoundClub>(
     [...directory.clubs, ...(asked.data?.clubs ?? [])].map((c) => [
       c.slug,
-      { slug: c.slug, name: c.name, logoUrl: c.logoUrl, sports: c.sports, city: c.city, memberCount: c.memberCount, position: positionOf(c) },
+      { slug: c.slug, name: c.name, logoUrl: c.logoUrl, sports: c.sports, city: c.city, memberCount: c.memberCount, position: positionOf(c), theme: c.theme },
     ]),
   );
   // Their own clubs are found too, listed or not.
-  const mine: FoundClub[] = clubs.map((c, i) => listed.get(c.slug) ?? { slug: c.slug, name: c.name, logoUrl: null, sports: configs[i]?.club.sports ?? [], city: null, memberCount: null, position: null });
+  const mine: FoundClub[] = clubs.map((c, i) => listed.get(c.slug) ?? { slug: c.slug, name: c.name, logoUrl: null, sports: configs[i]?.club.sports ?? [], city: null, memberCount: null, position: null, theme: c.theme });
   const every = [...listed.values(), ...mine.filter((c) => !listed.has(c.slug))];
   const joined = new Set(clubs.map((c) => c.slug));
 
@@ -101,6 +107,12 @@ export default function FindClubs() {
   const [selected, setSelected] = useState<string | null>(back.selected);
   const picked = onMap.find((c) => c.slug === selected && c.position) ?? null;
 
+  // ── Their looks ── yours from their configs; the others from what came with the list.
+  const lookOf = (slug: string): LookSource => {
+    const i = clubs.findIndex((m) => m.slug === slug);
+    return i >= 0 ? (configs[i] ?? clubs[i]) : listed.get(slug);
+  };
+
   useEffect(() => {
     Object.assign(left, { words: typed, shown, selected });
   }, [typed, shown, selected]);
@@ -116,16 +128,18 @@ export default function FindClubs() {
     const km = kmTo(c, where.position);
     const sports = c.sports.map((s) => clubSportName([s], lang)).filter(Boolean).join(", ");
     const line = [sports, c.city, c.memberCount ? w("clubs_find_members", { n: String(c.memberCount) }) : null].filter(Boolean).join(" · ");
+    const config = lookOf(c.slug);
+    const logo = c.logoUrl ?? config?.theme?.logoUrl;
     const mark: ReactNode =
       i >= 0 ? (
         <ClubBadge club={clubs[i]} config={configs[i]} sport={false} />
       ) : (
         <span className="club-card-logo" aria-hidden="true">
-          {c.logoUrl ? <img src={c.logoUrl} alt="" width={44} height={44} loading="lazy" /> : initials(c.name)}
+          {logo ? <img src={logo} alt="" width={44} height={44} loading="lazy" /> : initials(c.name)}
         </span>
       );
     return (
-      <li key={c.slug}>
+      <ClubRow key={c.slug} config={config}>
         <Link to="/c/$club" params={{ club: c.slug }} className="club-row" onClick={() => (left.byRow = true)}>
           <span className="club-row-mark">{mark}</span>
           <span className="row-text">
@@ -137,7 +151,7 @@ export default function FindClubs() {
           {km !== null && <span className="muted small club-row-km">{km < 1 ? w("find_under_km") : w("find_km", { n: String(Math.round(km)) })}</span>}
           <Icon name="chevronRight" size={18} />
         </Link>
-      </li>
+      </ClubRow>
     );
   };
 
@@ -203,7 +217,7 @@ export default function FindClubs() {
             <>
               <div className="club-map-frame">
                 <Suspense fallback={<div className="club-map skeleton" aria-busy="true" />}>
-                  <ClubMap clubs={onMap} selected={selected} onSelect={setSelected} />
+                  <ClubMap clubs={onMap} lookOf={lookOf} selected={selected} onSelect={setSelected} />
                 </Suspense>
                 {/* Over the foot of the map, where it is seen without scrolling. */}
                 <div className="club-map-picked" aria-live="polite">{picked && <ul className="card club-rows">{row(picked)}</ul>}</div>

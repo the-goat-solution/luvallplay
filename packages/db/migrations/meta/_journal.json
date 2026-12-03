@@ -330,6 +330,13 @@
       "when": 1796321000000,
       "tag": "0049_club_covers",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1796328000000,
+      "tag": "0051_ratings",
+      "breakpoints": true
     }
   ]
 }

@@ -410,6 +410,11 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: true
+          # The newest emulator asks for a 7.3 GB userdata partition by
+          # default and the runner has about 3.9 GB free, so it refused to
+          # start ("Not enough space to create userdata partition"). The smoke
+          # run installs one debug APK; 2 GB is plenty.
+          disk-size: 2048M
           script: apps/native/scripts/smoke-launch.sh
       - name: The launch screenshot
         if: always()

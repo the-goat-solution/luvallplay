@@ -53,6 +53,8 @@ export const NOTICE_TYPES = {
   // Community. A tag (build sheet item C5) is a social moment: the rally-coral tone, like kudos. Listed first so the
   // plain "social" kind keeps follow's look (the app's lib/notice.ts: the last of a kind wins).
   mention: { kind: "social", icon: "user", tone: "heart" },
+  // A reply to your comment (build sheet item C6): a conversation with you in it, the comment's own look.
+  reply: { kind: "social", icon: "comment", tone: "primary" },
   comment: { kind: "social", icon: "comment", tone: "primary" },
   kudos: { kind: "social", icon: "heart", tone: "heart" },
   follow: { kind: "social", icon: "userPlus", tone: "accent" },

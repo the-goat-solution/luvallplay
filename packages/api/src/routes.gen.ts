@@ -146,6 +146,8 @@ export const ROUTES = {
   "social.comments": { method: "GET", path: "/social/posts/{id}/comments", auth: "session", args: "p" },
   "social.deleteComment": { method: "DELETE", path: "/social/comments/{id}", auth: "session", args: "p" },
   "social.deletePost": { method: "DELETE", path: "/social/posts/{id}", auth: "session", args: "p" },
+  "social.editComment": { method: "PATCH", path: "/social/comments/{id}", auth: "session", args: "pb" },
+  "social.editPost": { method: "PATCH", path: "/social/posts/{id}", auth: "session", args: "pb" },
   "social.feed": { method: "GET", path: "/social/feed", auth: "session", args: "q" },
   "social.follow": { method: "PUT", path: "/social/people/{id}/follow", auth: "session", args: "p" },
   "social.getPost": { method: "GET", path: "/social/posts/{id}", auth: "session", args: "p" },

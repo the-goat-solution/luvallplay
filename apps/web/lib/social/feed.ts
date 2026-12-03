@@ -71,6 +71,8 @@ export type FeedPost = {
   kudosByMe: boolean;
   comments: number;
   createdAt: string;
+  /** Its author changed the words after posting (C6). Left out when never. */
+  edited?: true;
   mine: boolean;
   /** The people tagged in the post's words that this viewer may see (lib/social/tags.ts); left out when there are none. */
   tags?: ReadTag[];
@@ -155,7 +157,7 @@ function matchOf(m: MatchRow, side: Side, authorId: number, names: Map<number, s
  */
 async function page(db: Db, viewerId: number, clubIds: number[], env: Env, source: string, sourceArg: unknown, cursor: FeedCursor | null, limit: number): Promise<FeedPage> {
   const { rows } = await db.query(
-    `SELECT p.id, p.kind, p.state, p.body, p.ref_key, p.author_id, p.club_id, p.visibility, p.created_at,
+    `SELECT p.id, p.kind, p.state, p.body, p.ref_key, p.author_id, p.club_id, p.visibility, p.created_at, (p.edited_at IS NOT NULL) AS edited,
             to_char(p.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS stamp,
             sp.public_id, sp.display_name, t.slug, t.name,
             ph.display_url AS photo_url, ph.width AS photo_width, ph.height AS photo_height,
@@ -208,6 +210,7 @@ async function page(db: Db, viewerId: number, clubIds: number[], env: Env, sourc
       comments: Number(r.comments),
       createdAt: new Date(r.created_at as string | Date).toISOString(),
       mine: authorId === viewerId,
+      ...(r.edited === true ? { edited: true as const } : {}),
     };
     if (r.kind === "match") {
       const ref = refs.get(id);

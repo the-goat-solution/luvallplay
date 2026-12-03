@@ -139,6 +139,30 @@ export async function storeTags(db: Db, target: Target, accounts: number[]): Pro
 }
 
 /**
+ * Makes the tag rows match the words after an EDIT (C6), on the transaction that changed them. `accounts` are the people
+ * the new words tag, already checked by validateTags.
+ * - A person no longer in the words: a tag never told is deleted; one already told is kept as taken out by the edit
+ *   (removed_at and dropped_by_edit), so the notice that was claimed is remembered.
+ * - A person put back who was taken out by an edit: the tag stands again, with its old claim, so they are NOT told twice.
+ * - A person whose tag they took off themselves stays off, whatever the words say.
+ * - A person newly in the words gets a new row (notified_at empty): they are told once, by tellAboutMentions.
+ * Returns how many new rows there are (the ones to tell).
+ */
+export async function syncTags(db: Db, target: Target, accounts: number[]): Promise<{ added: number }> {
+  const column = target.postId !== undefined ? "post_id" : "comment_id";
+  const id = target.postId ?? target.commentId;
+  await db.query(`DELETE FROM social_tags WHERE ${column} = $1 AND removed_at IS NULL AND notified_at IS NULL AND NOT (tagged_id = ANY($2::int[]))`, [id, accounts]);
+  await db.query(`UPDATE social_tags SET removed_at = now(), dropped_by_edit = true WHERE ${column} = $1 AND removed_at IS NULL AND notified_at IS NOT NULL AND NOT (tagged_id = ANY($2::int[]))`, [id, accounts]);
+  await db.query(`UPDATE social_tags SET removed_at = NULL, dropped_by_edit = false WHERE ${column} = $1 AND dropped_by_edit AND tagged_id = ANY($2::int[])`, [id, accounts]);
+  if (accounts.length === 0) return { added: 0 };
+  const { rows } = await db.query(
+    `INSERT INTO social_tags (${column}, tagged_id) SELECT $1::bigint, t FROM unnest($2::int[]) AS t ON CONFLICT DO NOTHING RETURNING id`,
+    [id, accounts],
+  );
+  return { added: rows.length };
+}
+
+/**
  * Who `writerId` may tag, for the "@" box: people whose display name (or one of its words) starts with `text`.
  * `ctx`: the post being written (its club and who it is for) or the post being commented on. A comment on a post the
  * writer can't see gives nobody. An empty list is the answer for anything that isn't a name.

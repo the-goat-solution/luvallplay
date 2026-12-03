@@ -148,6 +148,8 @@ export const socialPost = z.object({
   comments: z.number().int(),
   createdAt: z.string(),
   mine: z.boolean(),
+  /** Its author changed the words after posting (C6). Left out: never (or an older server). */
+  edited: z.literal(true).optional(),
   /** The people tagged in its words that this person may see. Left out: none (or an older server). */
   tags: z.array(socialTag).optional(),
 });
@@ -192,13 +194,37 @@ export const socialComment = z.object({
   state: z.enum(["visible", "held", "hidden"]),
   createdAt: z.string(),
   mine: z.boolean(),
+  /**
+   * Replies, one level deep (C6). `parentId`: the top-level comment this hangs under; `replyToId`: the comment it
+   * answers (the top-level one, or another reply). Both left out for a comment on the post itself. A reply whose
+   * parent is not in the list (it was deleted, held, hidden, or is by someone this person has blocked) is drawn under
+   * "this comment was removed", so the thread keeps its shape.
+   */
+  parentId: z.number().int().optional(),
+  replyToId: z.number().int().optional(),
+  /** Its author changed the words after writing them. Left out: never (or an older server). */
+  edited: z.literal(true).optional(),
   /** The people tagged in its words that this person may see. Left out: none (or an older server). */
   tags: z.array(socialTag).optional(),
 });
 export const socialCommentsResponse = z.object({ comments: z.array(socialComment) });
 /** Refusals: 400 required, too_long, not_allowed, tag_invalid (a tag names someone the person may not tag, or no one), too_many_tags (more than 10); 404 not_found; 409 not_joined; 429 rate_limited. */
-export const socialCommentRequest = z.object({ body: z.string().max(3000) });
+export const socialCommentRequest = z
+  .object({
+    body: z.string().max(3000),
+    /** A reply: the comment on the SAME post that this answers (a reply to a reply hangs under the same top-level one). Left out: a comment on the post. 404 not_found for one the person can't read. */
+    parentId: z.number().int().positive().max(MAX_ROW_ID).optional(),
+  })
+  .strict();
 export const socialCommentResponse = z.object({ comment: socialComment });
+/**
+ * Change the words of the person's OWN post or comment (build sheet C6): only the words, nothing else can be sent. The
+ * same checks as a new one (400 required, too_long, not_allowed, tag_invalid, too_many_tags); 404 not_found for anyone
+ * else's, one taken down, and an id nobody has; 409 not_joined, rules_outdated. A photo post's words may be emptied.
+ * Answers the post / comment as it is now (with "edited" on it).
+ */
+export const socialEditPostRequest = z.object({ body: z.string().max(5000) }).strict();
+export const socialEditCommentRequest = z.object({ body: z.string().max(3000) }).strict();
 /**
  * The "@" box (social.tagSearch): people the person may tag, by the letters they typed. Say where the words are
  * going: `postId`, a comment on that post; or `clubId` (and `visibility`, "club" when left out), a new post in that club.

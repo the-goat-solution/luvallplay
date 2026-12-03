@@ -1726,6 +1726,77 @@ CREATE UNIQUE INDEX players_minigame_name_idx ON public.players USING btree (low
 CREATE UNIQUE INDEX players_phone_index_verified ON public.players USING btree (phone_index) WHERE ((phone_verified_at IS NOT NULL) AND (deleted_at IS NULL));
 CREATE UNIQUE INDEX players_phone_verified_idx ON public.players USING btree (phone_e164) WHERE ((phone_verified_at IS NOT NULL) AND (deleted_at IS NULL));
 
+CREATE TABLE poll_lineup_entries (
+  tenant_id integer DEFAULT COALESCE(app_tenant_id(), 1) NOT NULL,
+  lineup_id integer NOT NULL,
+  player_id integer NOT NULL,
+  status text NOT NULL,
+  court smallint,
+  wait_position integer,
+  source text NOT NULL,
+  joined_at timestamp with time zone NOT NULL,
+  promoted_at timestamp with time zone,
+  updated_at timestamp with time zone DEFAULT now() NOT NULL,
+  CONSTRAINT poll_lineup_entries_court_check CHECK (((court IS NULL) OR ((court >= 1) AND (court <= 20)))),
+  CONSTRAINT poll_lineup_entries_playing_check CHECK (((status = 'playing'::text) = (court IS NOT NULL))),
+  CONSTRAINT poll_lineup_entries_source_check CHECK ((source = ANY (ARRAY['yes'::text, 'maybe'::text, 'late'::text]))),
+  CONSTRAINT poll_lineup_entries_status_check CHECK ((status = ANY (ARRAY['playing'::text, 'waiting'::text, 'withdrawn'::text]))),
+  CONSTRAINT poll_lineup_entries_wait_position_check CHECK (((wait_position IS NULL) OR (wait_position >= 1))),
+  CONSTRAINT poll_lineup_entries_waiting_check CHECK (((status = 'waiting'::text) = (wait_position IS NOT NULL))),
+  CONSTRAINT poll_lineup_entries_lineup_in_club_fkey FOREIGN KEY (tenant_id, lineup_id) REFERENCES poll_lineups(tenant_id, id) ON DELETE RESTRICT,
+  CONSTRAINT poll_lineup_entries_player_id_fkey FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT poll_lineup_entries_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE RESTRICT,
+  CONSTRAINT poll_lineup_entries_joined_at_not_null NOT NULL joined_at,
+  CONSTRAINT poll_lineup_entries_lineup_id_not_null NOT NULL lineup_id,
+  CONSTRAINT poll_lineup_entries_player_id_not_null NOT NULL player_id,
+  CONSTRAINT poll_lineup_entries_source_not_null NOT NULL source,
+  CONSTRAINT poll_lineup_entries_status_not_null NOT NULL status,
+  CONSTRAINT poll_lineup_entries_tenant_id_not_null NOT NULL tenant_id,
+  CONSTRAINT poll_lineup_entries_updated_at_not_null NOT NULL updated_at,
+  CONSTRAINT poll_lineup_entries_pkey PRIMARY KEY (tenant_id, lineup_id, player_id)
+);
+CREATE INDEX poll_lineup_entries_player_id_idx ON public.poll_lineup_entries USING btree (player_id);
+
+CREATE TABLE poll_lineups (
+  id integer DEFAULT nextval('poll_lineups_id_seq'::regclass) NOT NULL,
+  tenant_id integer DEFAULT COALESCE(app_tenant_id(), 1) NOT NULL,
+  poll_id integer NOT NULL,
+  option_id integer NOT NULL,
+  courts smallint NOT NULL,
+  per_court smallint NOT NULL,
+  version integer DEFAULT 1 NOT NULL,
+  created_by integer NOT NULL,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  updated_at timestamp with time zone DEFAULT now() NOT NULL,
+  published_at timestamp with time zone,
+  published_by integer,
+  CONSTRAINT poll_lineups_courts_check CHECK (((courts >= 1) AND (courts <= 20))),
+  CONSTRAINT poll_lineups_per_court_check CHECK (((per_court >= 1) AND (per_court <= 8))),
+  CONSTRAINT poll_lineups_published_check CHECK (((published_at IS NULL) = (published_by IS NULL))),
+  CONSTRAINT poll_lineups_version_check CHECK ((version >= 1)),
+  CONSTRAINT poll_lineups_created_by_fkey FOREIGN KEY (created_by) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT poll_lineups_option_in_poll_fkey FOREIGN KEY (tenant_id, poll_id, option_id) REFERENCES poll_options(tenant_id, poll_id, id) ON DELETE RESTRICT,
+  CONSTRAINT poll_lineups_poll_in_club_fkey FOREIGN KEY (tenant_id, poll_id) REFERENCES polls(tenant_id, id) ON DELETE RESTRICT,
+  CONSTRAINT poll_lineups_published_by_fkey FOREIGN KEY (published_by) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT poll_lineups_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE RESTRICT,
+  CONSTRAINT poll_lineups_courts_not_null NOT NULL courts,
+  CONSTRAINT poll_lineups_created_at_not_null NOT NULL created_at,
+  CONSTRAINT poll_lineups_created_by_not_null NOT NULL created_by,
+  CONSTRAINT poll_lineups_id_not_null NOT NULL id,
+  CONSTRAINT poll_lineups_option_id_not_null NOT NULL option_id,
+  CONSTRAINT poll_lineups_per_court_not_null NOT NULL per_court,
+  CONSTRAINT poll_lineups_poll_id_not_null NOT NULL poll_id,
+  CONSTRAINT poll_lineups_tenant_id_not_null NOT NULL tenant_id,
+  CONSTRAINT poll_lineups_updated_at_not_null NOT NULL updated_at,
+  CONSTRAINT poll_lineups_version_not_null NOT NULL version,
+  CONSTRAINT poll_lineups_pkey PRIMARY KEY (id),
+  CONSTRAINT poll_lineups_one_per_poll UNIQUE (tenant_id, poll_id),
+  CONSTRAINT poll_lineups_tenant_id_id_key UNIQUE (tenant_id, id)
+);
+CREATE INDEX poll_lineups_created_by_idx ON public.poll_lineups USING btree (created_by);
+CREATE INDEX poll_lineups_option_idx ON public.poll_lineups USING btree (tenant_id, poll_id, option_id);
+CREATE INDEX poll_lineups_published_by_idx ON public.poll_lineups USING btree (published_by);
+
 CREATE TABLE poll_options (
   id integer DEFAULT nextval('poll_options_id_seq'::regclass) NOT NULL,
   tenant_id integer DEFAULT COALESCE(app_tenant_id(), 1) NOT NULL,
@@ -2798,6 +2869,7 @@ CREATE SEQUENCE player_photos_id_seq AS integer OWNED BY player_photos.id;
 CREATE SEQUENCE player_sessions_id_seq AS integer OWNED BY player_sessions.id;
 CREATE SEQUENCE player_suspensions_id_seq AS bigint OWNED BY player_suspensions.id;
 CREATE SEQUENCE players_id_seq AS integer OWNED BY players.id;
+CREATE SEQUENCE poll_lineups_id_seq AS integer OWNED BY poll_lineups.id;
 CREATE SEQUENCE poll_options_id_seq AS integer OWNED BY poll_options.id;
 CREATE SEQUENCE polls_id_seq AS integer OWNED BY polls.id;
 CREATE SEQUENCE push_devices_id_seq AS integer OWNED BY push_devices.id;
@@ -3186,6 +3258,8 @@ ALTER TABLE mini_game_scores ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE player_absences ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE player_blocks ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE player_photos ENABLE AND FORCE ROW LEVEL SECURITY;
+ALTER TABLE poll_lineup_entries ENABLE AND FORCE ROW LEVEL SECURITY;
+ALTER TABLE poll_lineups ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE poll_options ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE poll_votes ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE polls ENABLE AND FORCE ROW LEVEL SECURITY;
@@ -3259,6 +3333,8 @@ POLICY tenant_isolation ON mini_game_scores (PERMISSIVE) FOR ALL TO {public} USI
 POLICY tenant_isolation ON player_absences (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON player_blocks (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON player_photos (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
+POLICY tenant_isolation ON poll_lineup_entries (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
+POLICY tenant_isolation ON poll_lineups (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON poll_options (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON poll_votes (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON polls (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));

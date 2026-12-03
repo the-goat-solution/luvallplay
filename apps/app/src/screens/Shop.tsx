@@ -5,7 +5,7 @@
 // section per club, or the club in ?club=. A tile's #product-<id> is
 // scrolled to once the products are there. No shop: Home.
 import { useEffect } from "react";
-import { Link, Navigate, useLocation, useSearch } from "@tanstack/react-router";
+import { Link, Navigate, useLocation, useParams, useSearch } from "@tanstack/react-router";
 import { ClubScopeProvider, useClubConfigs, useClubs, useCurrentClub, useT } from "../hooks.tsx";
 import { Icon } from "../components/Icon.tsx";
 import { ShopSection } from "./shop/ShopSection.tsx";
@@ -32,7 +32,8 @@ export default function ShopScreen() {
   const clubs = useClubs().data?.clubs ?? null;
   const configs = useClubConfigs(clubs);
   const { config } = useCurrentClub();
-  const search = useSearch({ strict: false }) as { club?: string };
+  // The club: ?club= on /shop, or a club page's own (/c/<club>/shop).
+  const search = { club: (useSearch({ strict: false }) as { club?: string }).club ?? (useParams({ strict: false }) as { club?: string }).club };
   const hash = useLocation({ select: (l) => l.hash });
   const several = (clubs?.length ?? 0) > 1;
   const t = useT(several ? null : config);

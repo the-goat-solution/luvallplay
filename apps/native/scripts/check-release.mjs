@@ -12,6 +12,10 @@ import { readGoogleServices } from "./write-google-services.mjs";
 import { readGoogleServiceInfo } from "./write-google-service-info.mjs";
 import path from "node:path";
 import { testCrashProblems } from "./test-crash.mjs";
+import { variantOf } from "./variant.mjs";
+
+// The preview app has no app links (its package isn't in assetlinks.json / the apple-app-site-association file).
+const preview = variantOf().variant === "preview";
 
 // The one-off test-crash build is never a store build (scripts/test-crash.mjs): VITE_TEST_CRASH in the
 // environment fails this check unless --test-crash-build is given, and `--built-web` (run after
@@ -28,14 +32,14 @@ if (process.argv.includes("--test-crash-build")) console.warn("! TEST-CRASH BUIL
 const allowPlaceholderLinks = process.argv.includes("--allow-placeholder-links");
 const links = JSON.parse(readFileSync(path.resolve(import.meta.dirname, "../../app/public/.well-known/assetlinks.json"), "utf8"));
 const fingerprints = links.flatMap((l) => l.target?.sha256_cert_fingerprints ?? []);
-if (!process.argv.includes("--ios-only") && (fingerprints.length === 0 || fingerprints.some((f) => !/^([0-9A-F]{2}:){31}[0-9A-F]{2}$/.test(f)))) {
+if (!preview && !process.argv.includes("--ios-only") && (fingerprints.length === 0 || fingerprints.some((f) => !/^([0-9A-F]{2}:){31}[0-9A-F]{2}$/.test(f)))) {
   if (allowPlaceholderLinks) console.warn("! assetlinks.json still has the placeholder fingerprint: links to app.luvallplay.com open the browser, not the app. Fine for internal testing only.");
   else problems.push(
     "apps/app/public/.well-known/assetlinks.json still has the placeholder fingerprint. Copy the SHA-256 certificate fingerprint from Play Console → Luvallplay → Test and release → App integrity → App signing (\"App signing key certificate\"), and put it there. Without it, links to app.luvallplay.com open the browser, not the app.",
   );
 }
 const aasa = readFileSync(path.resolve(import.meta.dirname, "../../app/public/.well-known/apple-app-site-association"), "utf8");
-if (/TEAM_ID_PLACEHOLDER/.test(aasa) && !process.argv.includes("--android-only")) {
+if (!preview && /TEAM_ID_PLACEHOLDER/.test(aasa) && !process.argv.includes("--android-only")) {
   problems.push("apps/app/public/.well-known/apple-app-site-association still has TEAM_ID_PLACEHOLDER. Put your Apple Team ID (developer.apple.com → Membership details) in front of com.luvallplay.app. Without it, links to app.luvallplay.com open Safari, not the iPhone app.");
 }
 if (!process.argv.includes("--ios-only")) {

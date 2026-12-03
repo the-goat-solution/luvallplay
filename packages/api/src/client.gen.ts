@@ -74,6 +74,8 @@ export type Api = {
   clubs: {
     /** GET /clubs/{club}/config (no sign-in needed) */
     config: (params: ParamsOf<"clubs.config">, options?: Options) => Promise<ResponseOf<"clubs.config">>;
+    /** GET /clubs/directory (signed in) */
+    directory: (query: QueryOf<"clubs.directory">, options?: Options) => Promise<ResponseOf<"clubs.directory">>;
     /** GET /clubs (signed in) */
     list: (options?: Options) => Promise<ResponseOf<"clubs.list">>;
   };

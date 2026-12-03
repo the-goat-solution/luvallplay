@@ -667,6 +667,7 @@ const SESSION_ENDPOINTS = [
   ["GET", "/auth/session"],
   ["POST", "/auth/logout"],
   ["GET", "/clubs"],
+  ["GET", "/clubs/directory"],
   ["GET", "/clubs/{club}/me"],
   ["POST", "/clubs/{club}/me/absence"],
   ["POST", "/account/welcome-dismissed"],

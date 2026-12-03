@@ -18,7 +18,8 @@ const PERIODS = [["month", "pl_this_month"], ["quarter", "pl_this_quarter"], ["y
 // The same periods as a table's column heads, one short word each so the table fits a phone.
 const COLUMNS = { month: "pl_col_month", quarter: "pl_col_quarter", year: "pl_col_year", lifetime: "pl_lifetime" } as const;
 
-export default function PlayerScreen() {
+/** `embedded`: as a section of Me (the new navigation, screens/MeTab.tsx), under Me's own heading. */
+export default function PlayerScreen({ embedded = false }: { embedded?: boolean } = {}) {
   const { config } = useCurrentClub();
   const t = useT(config);
   const lang = useLang();
@@ -35,8 +36,8 @@ export default function PlayerScreen() {
 
   if (!s && stats.isError) {
     return (
-      <div className="screen" data-screen="nav_player" data-state="error">
-        <h1>{t("pl_title")}</h1>
+      <div className={embedded ? "stack" : "screen"} data-screen="nav_player" data-state="error">
+        {!embedded && <h1>{t("pl_title")}</h1>}
         <LoadError onRetry={() => void stats.refetch()} />
       </div>
     );
@@ -49,8 +50,8 @@ export default function PlayerScreen() {
   const history = [...new Set([...s.attendedDates, ...s.rrHistory.map((r) => r.date)])].sort().reverse().slice(0, 40);
 
   return (
-    <div className="screen player" data-screen="nav_player" data-state="ready">
-      <h1>{t("pl_title")}</h1>
+    <div className={embedded ? "player stack" : "screen player"} data-screen="nav_player" data-state="ready">
+      {!embedded && <h1>{t("pl_title")}</h1>}
       <div className="me-grid">
         <div className="stack">
           {arenaOn && arena.data?.me && <RankCard me={arena.data.me} locale={locale} />}

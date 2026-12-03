@@ -1,7 +1,7 @@
 # Luvallplay — 3-Week Build Sheet
 
 **Source:** competitive review of luvall.app (padel app) plus Playtomic, Spond, Hello Club and AI-video apps, 3 Dec 2026.
-**Version:** v3, updated Thu 3 Dec (adds build standards: research protocol, skill routing, structure and design-system guardrails). Starts today with a small, token-light "Day 0", then full days from Fri 4 Dec when your usage resets.
+**Version:** v4, updated Thu 3 Dec (v3 added build standards: research protocol, skill routing, structure and design-system guardrails; v4 adds the Community track: tagging, a global Community feed, and club pages with cover images, see "Community track" below). Starts today with a small, token-light "Day 0", then full days from Fri 4 Dec when your usage resets.
 **Window:** Thu 3 Dec (partial) – Wed 23 Dec 2026 (NZDT). Weekly cutoffs are hard stops: at cutoff, ship what is done, cut what is not.
 **Strategy in one line:** LuvALL has the play and compete layer but no video. Luvallplay builds the same loop for badminton and uses **Vision as the scorer**, so the data layer fills itself.
 
@@ -231,6 +231,79 @@ If a check fails, fix it before cutoff or cut the item.
 
 ---
 
+## Community track (added Thu 3 Dec): tagging, global feed, club pages
+
+**Goal:** Community opens as one global feed, structured like a familiar social feed. A club has its own page, with a cover (header) image, where its club-only posts live. People can be tagged in posts and comments.
+
+**Facts from the code** (full audit: `community-audit.md` in this folder). This is an extension of what exists, not a new build:
+- One feed already exists at `/community`. It has a composer, post cards, kudos, flat comments, and keyset pages with infinite scroll. Today "everyone or my club" is only a client filter, and Community is reached from Home's card, not a tab.
+- Posts already carry `visibility` (`club` or `everyone`, migration 0038). Photos already have an approval and SafeSearch pipeline (`player_photos`).
+- Missing: mentions (table, search, rendering, notifications), a club page, a cover image field, any social push category, reply threads.
+- Social is a **pilot module** (`social`, hidden, `SOCIAL_PILOT_TENANTS`). Everything below stays behind that gate until you lift it.
+
+**How it is structured** (the user-facing model; words follow the glossary: "Community", "club page", "tag"):
+
+| Place | Shows | Who sees it |
+|-------|-------|-------------|
+| **Community** (global feed) | Posts with audience "everyone", posts from people you follow, your own posts. Each post has a club chip that opens the club page. | Anyone with a social profile |
+| **Club page** | Header with cover image, club logo and name, sport, member count, join or leave. Tabs: **Posts** (club-only posts first, then the club's public posts) and **About**. | Members see club-only posts. Non-members see the header, About, and the club's public posts. |
+| **Composer** | Audience chooser: "My club" (default) or "Everyone". Tag people with "@". | Same rules as the post |
+
+**Items**
+
+| # | Pri | Item | Size | Done when |
+|---|-----|------|------|-----------|
+| N0 | P0 | **Navigation restructure** (details in the section below). Global bottom tabs under Luvallplay branding: Home, Community, Clubs, Compete, Me. Global top bar. Club features move inside the club page. The club goes in the URL (`/c/$club/...`). New in-app find-clubs. | 6 to 8 d | Every existing screen is reachable; a one-club player reaches their club page in one tap; switching tabs never changes the club |
+| N1 | P1 | **Compete: Arena and Leaderboard merged, filters reworked** (details below). | 3 d | One scope control and one Filters sheet; your own row always visible; no filter hidden behind a default |
+| C1 | P0 | **Community as a destination.** Replace the client "All / My club" filter with two real places: the global Community feed and the club page. Community is a **bottom tab** (decided), part of the new navigation (N0), and hidden while a club's Social is off. Each post card gets a club chip that opens the club page. | 1.5 d | Opening Community shows the global feed; tapping a chip opens that club's page; pilot-off clubs see no change |
+| C2 | P0 | **Club page.** Header (cover, logo, name, sport, members, join or leave state), Posts and About tabs, club-only posts for members, empty and loading states. Club theme applies only inside this page (rule C7). Stays sport-neutral. | 2.5 d | A member sees club-only posts; a non-member sees only public ones; both work at 375 px, light and dark |
+| C3 | P0 | **Club cover image.** Decided: a cover can **only be set by a club admin, through the admin portal** (`apps/web`; the players' app only displays it). The role check is on the server. No moderation queue; the upload still strips GPS, checks type and size (a limit tighter than the 100 MB photo limit) and runs automated SafeSearch. Reuse the `player_photos` pipeline with a new purpose `club_cover`, a fixed 3:1 crop with a safe area, alt text. No cover means a token-based fallback (court-line motif), never a stock photo. | 2 d | An admin sets the cover in the admin portal and it shows on the club page; an image that fails the checks never shows; the players' app has no way to set it |
+| C4 | P0 | **Tag people in posts and comments.** Type "@" to search and pick; tags are stored by public id (never account id), rendered as links, capped at 10 per post. Decided: you can tag **people who share at least one Social club with you**. Rules reuse `profileVisibleSql`: not blocked either way, not suspended, not club-banned, in a Social club. A tagged person can remove their own tag. Juniors have no account and **can never be tagged**; keep it that way. Tags in held or hidden content notify nobody. | 3 d | Tag a member in a post and a comment; a blocked or banned user cannot be found or tagged; removing a tag works; held content does not notify |
+| C5 | P0 | **Tag notifications.** New `social` push category (migration on the `push_prefs` CHECK), in-app inbox item, per-category opt-out. Batch kudos and comments; mentions are never batched away. A tag notification links to the post. Use the `rally-coral` notification dot (a social moment, allowed by the design rules). | 1 d | A tag arrives once, to the right person, and obeys the opt-out; blocked users get nothing |
+| C6 | P1 | **Reply threads** (one level) and author **edit and delete** of own posts and comments. `parent_id` on comments. | 2 d | A reply nests under its comment; an author edits or removes their own post |
+| C7 | P1 | **Moderation and privacy review.** Tags and covers are new abuse surfaces: report a tag, report a cover, covers in the moderation queue, junior checks, cross-club access for cover images (SECURITY DEFINER path like 0038), `backend-design:security-discipline` pass. | 1 d | Reports route to the existing queue; a security review has no open findings |
+| C8 | Stretch | Several reaction types; a photo carousel (several photos per post); link previews. | 3 d | Defer |
+
+**Planned load:** P0 = 16 to 18 d (N0 adds 6 to 8 d to the 10 d of C1 to C5), P1 = 6 d, Stretch = 3 d. This does not fit in Weeks 1 to 3, which are already full.
+
+**Where it goes**
+- **N0 is pulled forward (decided Thu 3 Dec):** the navigation restructure is built Thu 3 and Fri 4 Dec by parallel agents, so Week 1 is not touched, and goes out on the published app as soon as it is verified. It ships behind a flag (rule C12) and turns on for everyone after a test build passes. Cut line: if not done by Fri evening, ship tabs, the global top bar and the club in the URL, and move find-clubs and the Compete merge to next week. N1 (filters) follows.
+- **Default for the rest:** a Week 4+ track, starting Mon 28 Dec, after the Christmas buffer. Order: N0 first (the navigation everything sits in), then C1 and C2 (structure), C3 (cover), C4 then C5 (tags), then N1, C6 and C7.
+- **Pull-forward:** if the Vision spike (2.4) returns PARTIAL or NO-GO, the days freed in Week 3 go to **C1 to C3**, ahead of 3.5 to 3.7, because they make the product visibly better to a new club.
+- Never ship C4 without C5's blocking and opt-out rules. Decided: Social goes live for clubs **as soon as it is ready**, because it keeps people using the app; "ready" means C7's security and moderation pass, not a date.
+
+**Structural rules for this track** (they follow Build standards C and D)
+- *Reused / New* for every PR. Extend `Feed.tsx`, `PostCard.tsx`, `Composer.tsx`, `lib/social/*`, and the photo pipeline; do not build a second feed or a second photo store.
+- Visibility is decided in one place (`postVisibleSql`). Tags and covers go through it, never around it.
+- The global Community feed is a **platform surface**: Luvallplay tokens only. The club page is a **club space**: the club theme overrides a few tokens, with the contrast fallback from C7.
+- A cover with text on it needs a legible scrim, not a colour guess. No new colours, no emoji, no stock or AI-generated people.
+- Every string in English and Vietnamese in `packages/i18n/src/social.ts` (the types already enforce it). "Tag" in the UI; `mention` stays an internal name.
+- Components to register as they are first built (rule of two): club header, cover image, club chip, audience chooser, mention picker, mention link.
+- Module boundary: tag parsing and eligibility are one pure module with its own tests; screens never decide who can be tagged.
+
+### Navigation (N0, N1): global shell, club pages inside
+
+Decided direction: the top bar and the bottom tabs are **global and Luvallplay-branded**; a club's own features live inside that club's page. Research and options: `navigation-advice.md` in this folder; what exists today: `nav-inventory.md`.
+
+| Bottom tab | Holds |
+|-----------|-------|
+| **Home** | Your next play day across clubs, what needs a reply, quick actions |
+| **Community** | The global feed, with a club chip on each post (the C1 destination) |
+| **Clubs** | Your clubs and find-clubs. With one club it opens straight onto that club's page |
+| **Compete** | Arena and Leaderboard merged, with a scope switch: My club, City, Country, World |
+| **Me** | Your stats (today's Player tab), memberships across clubs, settings |
+
+- **Top bar:** always Luvallplay-branded, also inside a club page: the mark, search (clubs and people), a notifications bell. Messages move under the bell. The avatar goes (Me is a tab).
+- **Club page:** the club's cover, logo and theme apply inside the page only (rule C7). Sections sit at the top of the page, not in the bottom bar: Posts, Play (calendar, sign-up, polls, lineups, round robin), Shop, About (membership, rules, contact), and Vision where the club has it. A module a club does not have simply does not appear.
+- **The club is in the URL** (`/c/$club/...`). This removes today's rough edges: tabs that show if *any* club has the module, a club that changes silently when you switch tabs, and two stored club choices (`club`, `homeClub`).
+- **Guidance used:** three to five bottom destinations of equal weight ([Android](https://developer.android.com/design/ui/mobile/guides/layout-and-content/layout-and-nav-patterns)); the fewest tabs that work and no overflow ([Apple](https://developer.apple.com/design/human-interface-guidelines/tab-bars.md)). Apple's live page could not be opened here: check its wording.
+- **Compete filters (N1):** one scope control (only the scopes with data), one Filters button opening a sheet (period, points source, age band, sport) with a count badge and a one-line summary, your row always pinned, a "Jump to me" button, provisional players listed apart with the reliability badge. Global boards are opt-in, no juniors (as `rating/boards.ts` already requires), and need the rating storage of item 2.1 first; until then the scope switch shows Wolf Points for your own club.
+- **Risks:** one extra tap for single-club players (answer: the Clubs tab opens onto the club page, and Home shows the next play day); deep links and push links must keep working while routes change; store builds hold some modules back (marketplace, juniors), so tabs must hide cleanly.
+
+**Exit test:** a member of two clubs opens Community, sees a global feed, taps a club chip, lands on that club's page with its cover, posts a club-only post, tags a clubmate, and the clubmate gets exactly one notification; a blocked user is not offered in the picker.
+
+**Cut line:** if behind, drop C6, then C7's non-security parts. Do not cut the block, ban and junior rules in C4, or the admin-only rule in C3.
+
 ## Decisions needed (owner: you)
 
 | By | Decision | Why it blocks |
@@ -242,6 +315,12 @@ If a check fails, fix it before cutoff or cut the item.
 | Thu 10 Dec | Pricing display: free under N members plus a setup fee. Pick N and the fee. | Needed for the website copy in 3.4 and the onboarding kit |
 | Thu 17 Dec | Vision spike result: GO / PARTIAL / NO-GO | Decides the shape of Week 3 |
 | Thu 17 Dec | How Luvallplay's name and domain stay clearly distinct from "LuvALL" (a padel app at luvall.app) | Avoid search, trademark and app-store confusion before going public |
+| Decided Thu 3 Dec | Who can be tagged: people who share at least one Social club | Sets the search scope for C4 |
+| Decided Thu 3 Dec | Club covers: set only by a club admin through the admin portal | Sets C3 (no player upload, no review queue) |
+| Decided Thu 3 Dec | Community is a bottom tab; the tabs are consolidated (Arena and Leaderboard become Compete) | Sets N0 and N1 |
+| Decided Thu 3 Dec | The Social pilot gate lifts as soon as Social is ready | Gates every item in the Community track; "ready" = C7 passes |
+| Before N0 starts | Does Vision sit inside the club page (recommended), or keep its own tab? | Decides the fifth tab and where video stats live |
+| Before N0 starts | Allow the research hosts (Material 3, Nielsen Norman Group, help centres) so the navigation research can be logged with primary sources, or accept the current partly unsourced note | The research protocol needs primary sources |
 
 ---
 
@@ -261,6 +340,8 @@ If a check fails, fix it before cutoff or cut the item.
 | Ratings feel unfair or opaque | Players distrust the app | Reliability badge, one-tap "why did it move" explanation, log all changes |
 | Capacity lower than assumed | Scope overrun | Fill in the capacity table; cut Stretch, then P1, per each week's cut line |
 | Name confusion with LuvALL | Search and brand dilution | Decision row above; check before launching the guides in 3.5 |
+| Tags used for harassment, or an offensive cover image | Harm to members, store review problems | Block, ban and junior rules in C4, cover review in C3 and C7, per-category opt-out in C5 |
+| Community track does not fit before Christmas | Slips to January | Default start Mon 28 Dec; pull C1 to C3 forward only if Vision frees days |
 
 ## Definition of done (every item)
 - [ ] Works on a phone-sized screen (375 px) in light and dark themes

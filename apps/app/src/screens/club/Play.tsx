@@ -1,0 +1,31 @@
+// A club page's Play (the new navigation): the club's play days (the calendar screen, narrowed to this club: a row
+// opens the day, with sign-up and paying), and its availability polls where the club has them.
+import { Link } from "@tanstack/react-router";
+import { useCurrentClub, useT } from "../../hooks.tsx";
+import { Icon } from "../../components/Icon.tsx";
+import CalendarScreen from "../Calendar.tsx";
+import { useClubPageT } from "./words.ts";
+
+export default function ClubPlay() {
+  const { current, config } = useCurrentClub();
+  const t = useT(config);
+  const w = useClubPageT();
+  if (!current) return null;
+  return (
+    <>
+      <CalendarScreen club={current.slug} />
+      {config?.modules.includes("polls") && (
+        <section className="card stack" aria-labelledby="club-polls">
+          <div className="card-head">
+            <h2 id="club-polls">{t("polls_title")}</h2>
+            <Link to="/c/$club/polls" params={{ club: current.slug }} className="button button-quiet button-small">
+              {t("home_see_all")}
+              <Icon name="chevronRight" size={18} />
+            </Link>
+          </div>
+          <p className="muted">{w("club_polls_lead")}</p>
+        </section>
+      )}
+    </>
+  );
+}

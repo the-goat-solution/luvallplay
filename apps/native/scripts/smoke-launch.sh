@@ -5,7 +5,7 @@
 # come in a later step; this proves the bundle installs, starts and stays up.
 set -euo pipefail
 APK="${1:-apps/native/android/app/build/outputs/apk/debug/app-debug.apk}"
-PKG=com.luvallplay.app
+PKG="${APP_PACKAGE:-com.luvallplay.app}"
 
 adb install -r "$APK"
 adb logcat -c

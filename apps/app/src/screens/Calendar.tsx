@@ -12,14 +12,15 @@ import { useCalendarRows } from "./me/calendar-rows.ts";
 import { usePlace } from "./me/parts.tsx";
 import { DayRows, DroppedNotices, useDayActions } from "./me/PlayCalendar.tsx";
 
-export default function CalendarScreen() {
+/** `club`: one club's days only, in its words (a club page's Play, screens/club/Play.tsx). */
+export default function CalendarScreen({ club }: { club?: string } = {}) {
   const clubs = useClubs().data?.clubs ?? null;
-  const several = (clubs?.length ?? 0) > 1;
+  const several = !club && (clubs?.length ?? 0) > 1;
   const { homeClub } = usePrefs();
   const { config } = useCurrentClub();
   const t = useT(several ? null : config);
   const { locale } = usePlace();
-  const only = several && clubs?.some((c) => c.slug === homeClub) ? homeClub : null;
+  const only = club ?? (several && clubs?.some((c) => c.slug === homeClub) ? homeClub : null);
   const cal = useCalendarRows(only);
   const [notice, setNotice] = useState("");
   const [openActions, sheet] = useDayActions(setNotice);

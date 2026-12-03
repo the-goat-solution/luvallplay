@@ -18,7 +18,6 @@
   inset: var(--dialog-top) var(--dialog-right) var(--dialog-bottom) var(--dialog-left);
   width: min(32rem, calc(100vw - var(--dialog-left) - var(--dialog-right) - 2rem));
   max-width: none;
-  max-height: calc(100vh - var(--dialog-top) - var(--dialog-bottom) - 2rem);
   max-height: calc(100dvh - var(--dialog-top) - var(--dialog-bottom) - 2rem); overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain;
   border: 1px solid var(--card-border); border-radius: var(--radius-xl); padding: 1.5rem; background: var(--surface-raised); color: var(--ink);
   box-shadow: var(--shadow-2);
@@ -39,7 +38,6 @@
 @media (max-width: 37.4375rem) {
   .dialog.sheet, .dialog:not(.photo-viewer, .moment, .share-card) {
     inset: auto var(--dialog-right) 0 var(--dialog-left); width: auto; margin: 0;
-    max-height: calc(100vh - var(--dialog-top) - 1rem);
     max-height: calc(100dvh - var(--dialog-top) - 1rem);
     border-bottom: 0; border-radius: var(--radius-xl) var(--radius-xl) 0 0;
     padding-bottom: calc(1.25rem + var(--dialog-bottom));

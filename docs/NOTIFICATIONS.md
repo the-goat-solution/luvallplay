@@ -73,6 +73,17 @@ it off (every other kind is opt-in). Not yet built, and needing a notice when
 they are: tags and mentions (`mention`), replies to a comment, a reported post
 decision for the reporter, and a club announcement.
 
+## Joining a club (build sheet item 1.2)
+
+| Event | Who is told | Kind / type | Inbox |
+|---|---|---|---|
+| Someone asks to join a club | the club's owners and admins (not the asker, not anyone suspended or blocked either way) | roster / join_request | yes |
+| An owner or admin approves or declines a request | the asker only (not the admin who decided, not if suspended) | roster / join_answer | yes |
+
+Sent once each, after the response (`apps/web/lib/club-join/notify.ts`). They use the
+`roster` kind, so a push goes only to those who switched roster notices on; the
+Inbox has them unless the person turned that off. A request withdrawn, or an invite-link join, tells nobody.
+
 ## Not done yet
 
 - Pictures in a banner: the sender accepts an `https` image (`image`), but no

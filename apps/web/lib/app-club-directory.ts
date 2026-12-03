@@ -7,6 +7,8 @@
 // a platform table the app's role can read) says so on purpose:
 //   theme.directory = { listed: true, city?: string, logoUrl?: string }
 // Nothing is listed by default. A proper column is a migration.
+// A private (invite only) club is never listed, even when opted in
+// (tenants.privacy, migration 0044; build sheet item 1.2).
 //
 // What it never shows: a person, a member list, a junior, a club's settings.
 // The member count is rounded down and hidden for small clubs.

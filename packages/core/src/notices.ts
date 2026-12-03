@@ -26,6 +26,10 @@ export const NOTICE_TYPES = {
   result: { kind: "result", icon: "trophy", tone: "primary" },
   message: { kind: "message", icon: "message", tone: "primary" },
   reminder: { kind: "reminder", icon: "calendar", tone: "accent" },
+  // Joining a club (item 1.2): a request for its admins, the answer for the person who asked. Listed before
+  // "roster" so a plain roster notice keeps roster's own look (the app's lib/notice.ts: the last of a kind wins).
+  join_request: { kind: "roster", icon: "userPlus", tone: "accent" },
+  join_answer: { kind: "roster", icon: "check", tone: "primary" },
   roster: { kind: "roster", icon: "calendar", tone: "accent" },
   payment: { kind: "payment", icon: "card", tone: "accent" },
   // Community

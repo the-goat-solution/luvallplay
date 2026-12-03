@@ -481,7 +481,7 @@ CREATE TABLE club_covers (
   CONSTRAINT club_covers_file_check CHECK ((((status = 'approved'::text) = (file_url IS NOT NULL)) AND ((file_url IS NULL) OR (file_url ~ '^https://'::text)))),
   CONSTRAINT club_covers_reason_check CHECK ((reason = ANY (ARRAY['checked'::text, 'not_configured'::text, 'error'::text]))),
   CONSTRAINT club_covers_removed_check CHECK (((status = 'removed'::text) = (removed_at IS NOT NULL))),
-  CONSTRAINT club_covers_size_check CHECK ((((width >= 1) AND (width <= 20000)) AND ((height >= 1) AND (height <= 20000)) AND ((bytes >= 1) AND (bytes <= 10485760)))),
+  CONSTRAINT club_covers_size_check CHECK (((width >= 1) AND (width <= 20000) AND ((height >= 1) AND (height <= 20000)) AND ((bytes >= 1) AND (bytes <= 10485760)))),
   CONSTRAINT club_covers_status_check CHECK ((status = ANY (ARRAY['approved'::text, 'needs_review'::text, 'rejected'::text, 'removed'::text]))),
   CONSTRAINT club_covers_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE RESTRICT,
   CONSTRAINT club_covers_uploaded_by_fkey FOREIGN KEY (uploaded_by) REFERENCES players(id) ON DELETE RESTRICT,

@@ -109,7 +109,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # The tests check the store app's identity: not under the preview variant the build is made with.
-      - run: NATIVE_VARIANT= pnpm --filter native typecheck && NATIVE_VARIANT= pnpm --filter native test
+      - run: env -u NATIVE_VARIANT pnpm --filter native typecheck && env -u NATIVE_VARIANT pnpm --filter native test
       # Push notifications: the Firebase project's iOS file, written from the
       # GOOGLE_SERVICE_INFO_PLIST secret (a file for another app stops the build;
       # no secret means a build without push, said in the log). The same file is

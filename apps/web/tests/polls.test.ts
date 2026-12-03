@@ -164,3 +164,17 @@ test("whose name a person sees: an admin sees every member; a member sees themse
   assert.equal(voterNameShown({ viewerId: 1, voterId: 2, viewerIsAdmin: false, voterVisible: true }), true);
   assert.equal(voterNameShown({ viewerId: 1, voterId: 2, viewerIsAdmin: false, voterVisible: false }), false, "hidden from the leaderboard: a count only");
 });
+
+test("the module is off for every club until a club is in POLLS_PILOT_TENANTS (and its own switch is on)", async () => {
+  const { hiddenModuleOn } = await import("../lib/juniors/switch-rule.ts");
+  const { MODULES } = await import("@luvallplay/modules");
+  assert.equal(MODULES.find((m) => m.id === "polls")?.availability, "hidden", "ships dark");
+  const PROD = { VERCEL_ENV: "production" };
+  for (const env of [{}, PROD, { VERCEL_ENV: "preview" }, { ...PROD, POLLS_AVAILABILITY: "available" }, { ...PROD, SOCIAL_PILOT_TENANTS: "1" }]) {
+    for (const club of [1, 2, null]) assert.equal(hiddenModuleOn("polls", null, env, club), false, `${JSON.stringify(env)} ${club}`);
+  }
+  assert.equal(hiddenModuleOn("polls", null, { ...PROD, POLLS_PILOT_TENANTS: "1" }, 1), true);
+  assert.equal(hiddenModuleOn("polls", null, { ...PROD, POLLS_PILOT_TENANTS: "1" }, 2), false);
+  assert.equal(hiddenModuleOn("social", null, { ...PROD, POLLS_PILOT_TENANTS: "1" }, 1), false, "the polls list opens nothing else");
+  assert.equal(hiddenModuleOn("polls", null, { VERCEL_ENV: "preview", POLLS_AVAILABILITY: "available" }, 2), true, "outside production the word opens it");
+});

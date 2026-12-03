@@ -115,6 +115,7 @@ test("modules that own no route of their own are listed, so the gap is deliberat
   // routes arrive with Phase 3b step 6.
   // Social: hidden; its endpoints are under /api/v1/app, where each one
   // names its module and the wrapper answers 404 while it is off.
-  assert.deepEqual(OPTIONAL.filter((id) => !withRoutes.has(id)).sort(), ["forms-waivers", "payments-to-check", "social"]);
+  // Availability polls: hidden; the same, its endpoints are the app's `polls.*`.
+  assert.deepEqual(OPTIONAL.filter((id) => !withRoutes.has(id)).sort(), ["forms-waivers", "payments-to-check", "polls", "social"]);
   assert.ok(moduleOwnedPrefixes().length > 30);
 });

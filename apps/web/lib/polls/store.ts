@@ -214,10 +214,19 @@ export async function vote(
   return ok((await getPoll(db, clubId, pollId, viewer, now))!);
 }
 
+/**
+ * An admin closes a poll early. Closing a closed poll changes nothing and answers the poll as it is.
+ * `closedNow` is true only for the call that closed it (the one that may tell people, lib/polls/notify.ts).
+ */
+export async function closePollOnce(db: Db, clubId: number, pollId: number, viewer: Viewer, now = new Date()): Promise<Result<{ poll: PollDetail; closedNow: boolean }, "forbidden" | "not_found">> {
+  if (!viewer.admin) return err("forbidden");
+  const closed = await db.query(`UPDATE polls SET closed_at = now(), closed_by = $3 WHERE tenant_id = $1 AND id = $2 AND closed_at IS NULL RETURNING id`, [clubId, pollId, viewer.playerId]);
+  const poll = await getPoll(db, clubId, pollId, viewer, now);
+  return poll ? ok({ poll, closedNow: closed.rows.length > 0 }) : err("not_found");
+}
+
 /** An admin closes a poll early. Closing a closed poll changes nothing and answers the poll as it is. */
 export async function closePoll(db: Db, clubId: number, pollId: number, viewer: Viewer, now = new Date()): Promise<Result<PollDetail, "forbidden" | "not_found">> {
-  if (!viewer.admin) return err("forbidden");
-  await db.query(`UPDATE polls SET closed_at = now(), closed_by = $3 WHERE tenant_id = $1 AND id = $2 AND closed_at IS NULL`, [clubId, pollId, viewer.playerId]);
-  const poll = await getPoll(db, clubId, pollId, viewer, now);
-  return poll ? ok(poll) : err("not_found");
+  const r = await closePollOnce(db, clubId, pollId, viewer, now);
+  return r.ok ? ok(r.value.poll) : r;
 }

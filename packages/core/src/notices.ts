@@ -28,6 +28,11 @@ export const NOTICE_TYPES = {
   reminder: { kind: "reminder", icon: "calendar", tone: "accent" },
   roster: { kind: "roster", icon: "calendar", tone: "accent" },
   payment: { kind: "payment", icon: "card", tone: "accent" },
+  // Availability polls and lineups (module polls); all "roster": a time to play
+  poll: { kind: "roster", icon: "calendar", tone: "accent" },
+  pollClosed: { kind: "roster", icon: "check", tone: "primary" },
+  lineup: { kind: "roster", icon: "rackets", tone: "primary" },
+  spotOpened: { kind: "roster", icon: "bolt", tone: "accent" },
   // Community
   comment: { kind: "social", icon: "comment", tone: "primary" },
   kudos: { kind: "social", icon: "heart", tone: "heart" },

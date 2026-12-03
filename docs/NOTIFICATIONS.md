@@ -49,7 +49,8 @@ that person. The checklist:
      name, never an email or a real name that person didn't make public.
    - `path` is a screen inside the app. Make sure it opens for the receiver.
    - `group` makes later notices replace earlier ones ("kudos on post 7").
-   - `inapp: false` keeps chatty notices out of the Inbox.
+   - `inapp: false` keeps chatty notices out of the Inbox; `push: false` keeps a
+     notice that needs no answer out of the phone's notifications (Inbox only).
 4. **Privacy**: tell only someone who could *see* the thing. Reuse the feature's
    own visibility SQL for the **receiver** (see `apps/web/lib/social/notify.ts`:
    blocks, suspensions, bans, deleted accounts, held content). Never tell a person
@@ -72,6 +73,26 @@ The `social` kind is **on** for anyone with a phone registered until they switch
 it off (every other kind is opt-in). Not yet built, and needing a notice when
 they are: tags and mentions (`mention`), replies to a comment, a reported post
 decision for the reporter, and a club announcement.
+
+## Polls and lineups (module `polls`)
+
+Sent by `apps/web/lib/polls/notify.ts`, from `lib/app-polls.ts` after the answer,
+and only by the call that made the change (closing a closed poll, publishing a
+published lineup, leaving twice: no event, so nobody is told twice). Nothing is
+sent when the club's polls module is off. Never to the person who did it, to
+someone blocked either way with them or suspended, or to anyone who is not an
+active member with a live account (a junior has no account).
+
+| Event | Who is told | Kind / type | Push | Inbox |
+|---|---|---|---|---|
+| A poll is opened | every active member | roster / poll | yes (needs an answer) | yes |
+| A poll is closed by an admin | members who answered, with the best time | roster / pollClosed | no | yes |
+| A lineup is published | people on it and on the waiting list, each with their place | roster / lineup | no | yes |
+| A spot frees and you move up | the person who moves onto a court | roster / spotOpened | yes (needs a response) | yes |
+
+A result posted is the Arena's own notice (`result` kind, `lib/arena-db.ts`); a
+poll has no result of its own, so nothing is added. A poll that closes by its
+time (not by an admin) tells nobody: nothing runs at that moment.
 
 ## Not done yet
 

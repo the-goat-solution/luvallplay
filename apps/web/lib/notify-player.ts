@@ -43,6 +43,8 @@ export type NotifyInput = {
   image?: string;
   /** Add it to the Inbox's Notifications conversation too. Default true; false for chatty notices (kudos). */
   inapp?: boolean;
+  /** Send the push too. Default true; false keeps a notice in the Inbox only (it needs no answer). */
+  push?: boolean;
   /** The caller has already sent the email itself. Informational: nothing here depends on it. */
   emailDone?: boolean;
 };
@@ -137,7 +139,7 @@ export function createNotifier(deps: NotifyDeps) {
           console.error("[notify] inbox message failed:", err instanceof Error ? err.message : "unknown error");
         }
       }
-      if (deps.pushAllowed()) {
+      if (input.push !== false && deps.pushAllowed()) {
         try {
           const send = deps.pushSender();
           const tokens = send ? await addressesFor(deps.db, playerId, input.kind, deps.env) : [];

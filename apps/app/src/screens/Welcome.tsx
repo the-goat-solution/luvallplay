@@ -2,13 +2,17 @@
 // mobile number, as on the website's /login/details. Skippable (the reminder
 // stays until a name is saved). The number is saved as the website saves it
 // (POST /account/phone; the sunset plan's parity gap G2).
-import { useId, useState, type FormEvent } from "react";
+// After the name, a second, skippable step: how they play (level, side, style, what they play; build sheet item 1.1,
+// screens/playing). It is its own chunk, fetched only once the name is saved, so this screen stays as small as before.
+import { lazy, Suspense, useId, useState, type FormEvent } from "react";
 import { useRouter, useSearch } from "@tanstack/react-router";
 import { store } from "../app.ts";
 import { appNext } from "../lib/next-path.ts";
 import { useCurrentClub, useT } from "../hooks.tsx";
 import { useSaveDetails, useSavePhone } from "./settings/data.ts";
 import { checkPhone } from "./settings/phone.ts";
+
+const PlayingForm = lazy(() => import("./playing/PlayingForm.tsx"));
 
 export default function Welcome() {
   const { config } = useCurrentClub();
@@ -24,10 +28,13 @@ export default function Welcome() {
   const [lastName, setLastName] = useState("");
   const [phone, setPhone] = useState("");
   const [phoneError, setPhoneError] = useState(false);
+  const [step, setStep] = useState<"name" | "playing">("name");
   const busy = save.isPending || savePhone.isPending;
+  const leave = () => router.history.replace(after);
+  // The name is saved: on to how they play (which they may skip), then where they were going.
   const done = () => {
     store.set({ needsDetails: false });
-    router.history.replace(after);
+    setStep("playing");
   };
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -47,6 +54,15 @@ export default function Welcome() {
       },
     );
   };
+  if (step === "playing") {
+    return (
+      <div className="screen" data-screen="welcome-playing">
+        <Suspense fallback={null}>
+          <PlayingForm mode="onboarding" onDone={leave} onLeave={leave} />
+        </Suspense>
+      </div>
+    );
+  }
   return (
     <div className="screen" data-screen="welcome">
       <form className="card stack narrow" onSubmit={submit} aria-labelledby="welcome-title" noValidate>

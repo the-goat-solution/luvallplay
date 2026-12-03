@@ -97,6 +97,8 @@ function ClubHome() {
     // Only with the club's memberships on: the screen has nothing to show otherwise.
     ...(config?.modules.includes("memberships") ? [{ to: "/membership", icon: "card", label: t("mem_title") } as Shortcut] : []),
     ...(config?.modules.includes("shop") ? [{ to: "/shop", icon: "bag", label: t("shop_title") } as Shortcut] : []),
+    // Availability polls (module polls): only where the club has them on.
+    ...(config?.modules.includes("polls") ? [{ to: "/polls", icon: "calendar", label: t("polls_short") } as Shortcut] : []),
   ];
   return (
     <section className="screen stack" data-screen="nav_home" data-state="ready" data-split="" data-still={phase > 1 || undefined}>

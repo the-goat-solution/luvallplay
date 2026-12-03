@@ -39,6 +39,7 @@ export function titleKeyForPath(pathname: string): AppKey | null {
   if (space) return `nav_${space[1] as "community" | "market"}`;
   if (pathname === "/membership") return "me_membership";
   if (pathname === "/shop") return "shop_title";
+  if (/^\/polls(\/|$)/.test(pathname)) return "polls_title";
   if (pathname === "/family") return "nav_family";
   if (pathname === "/calendar") return "cal_title";
   if (/^\/day\/[^/]+$/.test(pathname)) return "day_title";
@@ -60,6 +61,8 @@ export function backTarget(pathname: string): BackTarget | null {
   if (/^\/community\/(join|rules|people\/[^/]+|posts\/[^/]+)$/.test(p)) return { to: "/community", parent: "nav_community" };
   if (p === "/shop" || p === "/calendar" || /^\/day\/[^/]+$/.test(p)) return { to: "/home", parent: "nav_home" };
   if (p === "/inbox") return { to: "/home", parent: "nav_home" };
+  if (p === "/polls") return { to: "/home", parent: "nav_home" };
+  if (/^\/polls\/[^/]+$/.test(p)) return { to: "/polls", parent: "polls_title" };
   if (/^\/inbox\/[^/]+$/.test(p)) return { to: "/inbox", parent: "msg_title" };
   if (p === "/profile") return { to: "/home", parent: "nav_home" };
   if (p === "/membership") return { to: "/profile", parent: "nav_profile" };
@@ -85,8 +88,8 @@ export function isGenericPath(pathname: string): boolean {
  */
 export function isFocusPath(pathname: string): boolean {
   // And the pages those open (Membership, Family) and the shop: a page reached from another, with Back and its name in the bar.
-  // The calendar and a play day's page too, opened from Home's Play calendar.
-  return /^\/(inbox|profile|settings)(\/|$)/.test(pathname) || /^\/(membership|family|shop|calendar)\/?$/.test(pathname) || /^\/day\/[^/]+\/?$/.test(pathname);
+  // The calendar and a play day's page too, opened from Home's Play calendar; and the club's availability polls.
+  return /^\/(inbox|profile|settings|polls)(\/|$)/.test(pathname) || /^\/(membership|family|shop|calendar)\/?$/.test(pathname) || /^\/day\/[^/]+\/?$/.test(pathname);
 }
 
 // ── Several clubs (hooks.tsx explains the idea) ──────────────────────────

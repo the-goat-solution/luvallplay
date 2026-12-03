@@ -110,6 +110,8 @@ export function AllClubsHome({ clubs }: { clubs: Club[] }) {
     { to: "/inbox", icon: "message", label: t("msg_title"), count: unread },
     ...(only?.config?.modules.includes("memberships") ? [{ to: "/membership", icon: "card", label: t("mem_title"), onOpen: () => store.set({ club: only.club.slug }) } as Shortcut] : []),
     ...(shown.some((l) => l.config?.modules.includes("shop")) ? [{ to: "/shop", icon: "bag", label: t("shop_title") } as Shortcut] : []),
+    // A poll is one club's: with one club shown, that club's polls.
+    ...(only?.config?.modules.includes("polls") ? [{ to: "/polls", icon: "calendar", label: t("polls_short"), onOpen: () => store.set({ club: only.club.slug }) } as Shortcut] : []),
   ];
 
   return (

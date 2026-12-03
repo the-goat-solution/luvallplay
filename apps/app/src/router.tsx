@@ -103,9 +103,14 @@ const shop = createRoute({ getParentRoute: () => shell, path: "/shop", validateS
 // calendar row: ?club=<slug> says whose with several clubs (screens/Calendar.tsx, screens/Day.tsx).
 const calendar = createRoute({ getParentRoute: () => shell, path: "/calendar", component: lazyRouteComponent(() => import("./screens/Calendar.tsx")) });
 const day = createRoute({ getParentRoute: () => shell, path: "/day/$date", validateSearch: clubSearch, component: lazyRouteComponent(() => import("./screens/Day.tsx")) });
+// Availability polls (module polls): the club's polls, a new one (club admins), one poll; reached from
+// Home's shortcut. Without the module, each page goes Home (screens/polls).
+const polls = createRoute({ getParentRoute: () => shell, path: "/polls", component: lazyRouteComponent(() => import("./screens/polls/List.tsx")) });
+const pollNew = createRoute({ getParentRoute: () => shell, path: "/polls/new", component: lazyRouteComponent(() => import("./screens/polls/Create.tsx")) });
+const poll = createRoute({ getParentRoute: () => shell, path: "/polls/$id", component: lazyRouteComponent(() => import("./screens/polls/Detail.tsx")) });
 const settings = createRoute({ getParentRoute: () => shell, path: "/settings", beforeLoad: () => { throw redirect({ to: "/profile", hash: "settings", replace: true }); } });
 
-const routeTree = root.addChildren([index, signIn, invite, handover, shell.addChildren([home, me, profile, player, arena, leaderboard, vision, visionLabel, visionTrack, settings, welcome, membership, family, inbox, inboxNew, inboxThread, community, communityJoin, communityRules, communityPerson, communityPost, market, marketPage, shop, calendar, day])]);
+const routeTree = root.addChildren([index, signIn, invite, handover, shell.addChildren([home, me, profile, player, arena, leaderboard, vision, visionLabel, visionTrack, settings, welcome, membership, family, inbox, inboxNew, inboxThread, community, communityJoin, communityRules, communityPerson, communityPost, market, marketPage, shop, calendar, day, polls, pollNew, poll])]);
 
 export const router = createRouter({
   routeTree,

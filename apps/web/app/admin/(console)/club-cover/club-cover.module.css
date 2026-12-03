@@ -1,0 +1,21 @@
+/* Admin → Club cover. The preview is drawn like the players' app draws the club page's header at 375 px wide:
+   a 3:1 picture, the crest and name over a scrim at its foot (apps/app styles/club.css). */
+.layout { display: grid; gap: 1.5rem; grid-template-columns: minmax(0, 1fr); align-items: start; }
+@media (min-width: 900px) { .layout { grid-template-columns: minmax(0, 1fr) minmax(0, 24rem); } }
+.controls { display: grid; gap: 1rem; min-width: 0; }
+.sliders { display: grid; gap: 0.75rem; margin: 0; padding: 0; border: 0; min-width: 0; }
+.sliders input[type="range"] { width: 100%; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.ok { margin: 0; font-weight: 600; color: var(--primary); }
+.previewColumn { display: grid; gap: 0.5rem; min-width: 0; }
+/* A phone's content width: 375 px less the page's own margins. */
+.phone { width: min(100%, 343px); }
+.frame { position: relative; overflow: hidden; aspect-ratio: 3 / 1; min-height: 7.5rem; border-radius: 12px; background: var(--primary); color: #fff; display: grid; place-items: center; isolation: isolate; }
+.picture { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; }
+.empty { position: relative; z-index: 1; padding: 0.75rem; font-size: 0.8125rem; text-align: center; }
+.scrim { position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(to top, rgb(0 0 0 / 0.62) 0%, rgb(0 0 0 / 0.25) 45%, transparent 75%); }
+.id { position: absolute; z-index: 2; left: 1rem; right: 1rem; bottom: 0.875rem; display: flex; align-items: center; gap: 0.75rem; }
+.crest { width: 3rem; height: 3rem; flex: none; border-radius: 50%; background: rgb(255 255 255 / 0.9); box-shadow: 0 0 0 2px #fff; }
+.name { font-weight: 700; font-size: 1.375rem; line-height: 1.1; }
+/* The safe area: where the picture's subject belongs. */
+.safe { position: absolute; z-index: 3; border: 2px dashed #fff; outline: 1px solid rgb(0 0 0 / 0.5); border-radius: 4px; pointer-events: none; }

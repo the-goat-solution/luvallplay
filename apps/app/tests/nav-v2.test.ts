@@ -20,7 +20,7 @@ import {
 import { shortcutV2 } from "../src/lib/home.ts";
 import { MOVED_PATHS, oldRouteFor, redirectV2, type ClubPicker } from "../src/lib/nav-v2-moves.ts";
 import { spaceClub } from "../src/lib/nav.ts";
-import { clubSportName, coverOf, clubCountryName } from "../src/screens/club/club-page.ts";
+import { clubSportName, coverAltOf, coverOf, clubCountryName } from "../src/screens/club/club-page.ts";
 
 describe("the flag", () => {
   test("off by default; the build turns it on with VITE_NAV_V2=1", () => {
@@ -242,6 +242,15 @@ describe("the club page", () => {
     assert.equal(coverOf(config({ coverUrl: "http://cdn.example/c.webp" })), null);
     assert.equal(coverOf(config({ coverUrl: "javascript:alert(1)" })), null);
     assert.equal(coverOf(config({ coverUrl: "https://x/a.png) , url(https://y" })), null);
+  });
+  test("the cover's alt text is the admin's words, and only with a cover", () => {
+    const config = (theme: object) => ({ theme, club: {} });
+    assert.equal(coverAltOf(null), "");
+    assert.equal(coverAltOf(config({ coverAlt: "Players on court 3" })), "", "words with no picture say nothing");
+    assert.equal(coverAltOf(config({ coverUrl: "https://cdn.example/c.webp" })), "", "a picture with no words is decorative");
+    assert.equal(coverAltOf(config({ coverUrl: "https://cdn.example/c.webp", coverAlt: "  Players on court 3 " })), "Players on court 3");
+    assert.equal(coverAltOf(config({ coverUrl: "https://cdn.example/c.webp", coverAlt: "x".repeat(300) })).length, 140);
+    assert.equal(coverAltOf(config({ coverUrl: "https://cdn.example/c.webp", coverAlt: 5 })), "");
   });
   test("the club's sport in words, for a known club only", () => {
     assert.equal(clubSportName(["badminton"], "en"), "Badminton");

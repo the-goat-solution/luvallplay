@@ -27,6 +27,7 @@ export const CLUB_OWNED_TABLES = [
   "cancellation_feedback",
   "casual_play_profiles",
   "casual_play_sessions",
+  "club_covers", // the cover pictures an admin tried to set, and their check (0049)
   "club_forms",
   "club_join_requests", // a person asking to join a request-to-join club (0044)
   "club_members",

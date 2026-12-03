@@ -11,7 +11,7 @@ import { LoadError } from "../../components/LoadError.tsx";
 import { Bones, PageSkeleton } from "../../components/Skeleton.tsx";
 import { ClubScopeProvider, useClubConfig, useClubs, useLang, useMode, type Club, type ClubConfig } from "../../hooks.tsx";
 import { useClubLook } from "../../components/club-look.ts";
-import { clubSportName, coverOf } from "../club/club-page.ts";
+import { clubSportName, coverAltOf, coverOf } from "../club/club-page.ts";
 import { useClubPageT } from "../club/words.ts";
 import { clubSportIcon } from "../../lib/sport.ts";
 import { usePlace } from "../me/parts.tsx";
@@ -67,7 +67,7 @@ function Group({ club, config, me }: { club: Club; config: ClubConfig; me: Socia
       {element}
       <header className="club-head">
         <div className="club-cover">
-          {cover ? <img className="club-cover-image" src={cover} alt="" /> : <CourtArt />}
+          {cover ? <img className="club-cover-image" src={cover} alt={coverAltOf(config)} width={1500} height={500} loading="lazy" decoding="async" /> : <CourtArt />}
           <div className="club-cover-scrim" />
           <div className="club-id">
             <ClubBadge club={club} config={config} size="head" sport={false} />

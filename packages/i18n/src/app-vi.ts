@@ -80,8 +80,6 @@ export const vi: Messages<AppKey> = {
   signin_err_captcha: "Chúng tôi chưa xác nhận được bạn là người thật. Vui lòng thử lại.",
   signin_err_send: "Chúng tôi chưa gửi được email. Vui lòng thử lại.",
 
-  invite_lead: "Đăng nhập để mở {club} trong ứng dụng.",
-  invite_not_found: "Không tìm thấy câu lạc bộ này. Hãy kiểm tra đường dẫn hoặc đăng nhập bên dưới.",
 
   nav_label: "Chính",
   nav_me: "Tôi",

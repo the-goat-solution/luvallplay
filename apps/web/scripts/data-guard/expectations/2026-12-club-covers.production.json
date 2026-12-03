@@ -1,0 +1,18 @@
+{
+  "change": "2026-12-club-covers (production run)",
+  "description": "Club cover image (migration 0049_club_covers, production run): one new, empty club table (club_covers) with row-level security (tenant_isolation) and the club's default tenant_id. It records the cover pictures a club owner or admin tried to set and the automatic check's verdict; tenants.theme is not touched. Additive: no row, account, email, phone, session, role or membership may change. Live traffic keeps writing while the migration runs, so the tables below are listed as volatile.",
+  "volatile": [
+    "player_sessions",
+    "players.claimed_at",
+    "player_settings",
+    "player_events",
+    "message_threads",
+    "messages",
+    "finance_sync_state",
+    "admin_audit_log",
+    "admin_invites",
+    "auth_codes",
+    "sms_sends",
+    "usage_counters"
+  ]
+}

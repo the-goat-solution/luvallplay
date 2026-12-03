@@ -68,11 +68,37 @@ that person. The checklist:
 | A visible comment on your post | the post's author | social / comment | yes |
 | Kudos newly given on your post | the post's author ("Linh and 2 others…") | social / kudos | no |
 | Someone follows you | the person followed | social / follow | yes |
+| You are tagged in a visible post or comment | the tagged person | social / mention | yes |
 
 The `social` kind is **on** for anyone with a phone registered until they switch
 it off (every other kind is opt-in). Not yet built, and needing a notice when
-they are: tags and mentions (`mention`), replies to a comment, a reported post
-decision for the reporter, and a club announcement.
+they are: replies to a comment, a reported post decision for the reporter, and a
+club announcement.
+
+### Tags (`mention`, build sheet items C4 and C5)
+
+Sent by `apps/web/lib/social/mentions.ts` (`tellAboutMentions`), after the answer,
+for each person tagged with `@{publicId}` in a post or comment.
+
+- **Once.** A `social_tags.notified_at` claim (one `UPDATE ... WHERE notified_at IS NULL`)
+  decides who is told, so a retry, an edit or two requests at once tell a person
+  once. A person who takes their tag off is not told again.
+- **Never the actor, never a blocked or suspended person, never a club-banned one.** Checked again
+  when the notice is sent, not only when the tag was made. A failure to notify never fails the post.
+- **Held or hidden content tells nobody.** A post held for its photo, or a hidden
+  post or comment, claims nothing. When it is shown (an admin approving the photo,
+  `lib/photos-db.ts`; a moderator restoring it, `lib/moderation/queue.ts`) the people
+  tagged are told then (`mentions-after.ts`). Content that was already told and is hidden and restored
+  is not told again.
+- **The opt-out.** `mention` is the `social` kind: the same Community switch as comments
+  turns its push off. The inbox item is kept. The banner and the inbox item link to the post
+  (`/community/posts/<id>`) and use the rally-coral dot.
+- **Not batched.** The group is the target (`mention:post:<id>` or `mention:comment:<id>`), so
+  a mention never replaces another person's notice. A comment on your post that also tags you
+  sends the mention only.
+- **At most 50 a day** for one writer (a cap that stops one account from flooding people).
+- Tags are for people who share a Social club and are visible to the writer
+  (`profileVisibleSql`); juniors can never be tagged; at most 10 a post or comment.
 
 ## Polls and lineups (module `polls`)
 
@@ -120,6 +146,32 @@ A game that reaches its time tells nobody (nothing runs at that moment), and one
 that is already full, cancelled or begun when the "posted" notice is worked out sends
 none. At most three open games per member keeps the volume sane; all five notices
 share one `group` per game, so a later one replaces an earlier one on the phone.
+
+## Recorded game results (module `polls`, build sheet item 1.5)
+
+Sent by `apps/web/lib/match-results/notify.ts`, from `lib/app-match-results.ts` after
+the answer (`after()`), and only by the call that made the change: a second confirm,
+dispute or withdraw is refused (409) and tells nobody. Nothing is sent when the club's
+polls module is off. Never to the person who did it, to someone blocked either way
+with them or suspended, or to anyone who is not an active member with a live account
+(the polls receiver rule). All are kind `result` (listed before `result` in
+`NOTICE_TYPES`, so the app's "last of a kind wins" look is the specific one). Every
+notice opens `/c/<club>/open-matches/<game id>`, where the score card is. Opening it
+never confirms: the person's own tap does. A notice failing never fails the request.
+
+| Event | Who is told | Kind / type | Push | Inbox |
+|---|---|---|---|---|
+| A player enters a score and the club asks for the other side's word | the opponents | result / resultConfirm | yes (it needs an answer) | yes |
+| A player enters a score and the club doesn't ask (saved as validated at once) | the opponents | result / resultSaved | no | yes |
+| A doubles result is entered | the entering side's partner | result / resultSaved | no | yes |
+| The other side confirms | the entering side | result / resultValidated | no | yes |
+| The other side disputes | the entering side | result / resultDisputed | no | yes |
+| The other side disputes | the club's owners and admins | result / resultDisputed | yes (an admin has to settle it) | yes |
+| The entering side takes it back | the opponents | result / resultVoided | no | yes |
+| An admin validates or voids a dispute | every player in the game except that admin | result / resultValidated or resultVoided | no | yes |
+
+A validated result is the data rating persistence (2.1) reads; no notice is sent for
+the rating itself here.
 
 ## Joining a club (build sheet item 1.2)
 

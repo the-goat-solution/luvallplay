@@ -17,13 +17,15 @@
 // waits.
 import { useEffect, useId, useRef, useState, type FormEvent, type Ref } from "react";
 import { Link } from "@tanstack/react-router";
+import { toTokens, type Picked } from "@luvallplay/core/social";
 import { useQueryClient } from "@tanstack/react-query";
 import { Icon } from "../../components/Icon.tsx";
 import { useClubConfigs, useClubs, useSession, useT } from "../../hooks.tsx";
 import { sharePhotoTo, useGalleryOf } from "../me/photos-data.ts";
 import { codeOf, uploadPostPhoto, useSocialActions } from "./data.ts";
-import { errorKey, textLength, type PostVisibility, type SocialMe } from "./logic.ts";
-import { useSocialT } from "./words.ts";
+import { errorKey, tagErrorKey, textLength, type PostVisibility, type SocialMe } from "./logic.ts";
+import { LazyTagBox } from "./LazyTagBox.tsx";
+import { useSocialT, useTagsT } from "./words.ts";
 
 export const COMPOSER_ID = "write";
 
@@ -35,12 +37,15 @@ type Stage = "idle" | "photo" | "post";
  */
 export function Composer({ me, inputRef, startClub, lockClub = false, onClose }: { me: SocialMe; inputRef?: Ref<HTMLTextAreaElement>; startClub?: string; lockClub?: boolean; onClose?: () => void }) {
   const { t } = useSocialT();
+  const tt = useTagsT();
   const app = useT();
   const { post } = useSocialActions();
   const queryClient = useQueryClient();
   const session = useSession();
   const playerId = session.data?.player.id ?? null;
   const [body, setBody] = useState("");
+  // The people picked with "@": who the box's "@Name"s are. The words sent hold their public ids (core toTokens).
+  const [picks, setPicks] = useState<Picked[]>([]);
   const [clubId, setClubId] = useState<number | null>(me.clubs.find((c) => c.slug === startClub)?.id ?? me.clubs[0]?.id ?? null);
   // Who can see it: the club unless they choose otherwise, every time (never remembered).
   const [visibility, setVisibility] = useState<PostVisibility>("club");
@@ -53,7 +58,7 @@ export function Composer({ me, inputRef, startClub, lockClub = false, onClose }:
   const [error, setError] = useState<string | null>(null);
   const picker = useRef<HTMLInputElement>(null);
   const max = me.limits.post;
-  const left = max - textLength(body);
+  const left = max - textLength(toTokens(body, picks).body);
   const photoMode = me.photoUpload ?? null;
 
   // The chosen club as the app knows it (its API host and modules), for its Gallery.
@@ -65,6 +70,9 @@ export function Composer({ me, inputRef, startClub, lockClub = false, onClose }:
   const galleryOn = !!club && !!configs[index]?.modules.includes("gallery");
   const gallery = useGalleryOf(club ? { slug: club.slug, apiBase: club.apiBase } : null, galleryOn && !!file);
   const canGallery = galleryOn && !!gallery.data?.uploadMode;
+
+  // Who may be tagged depends on the club and on who can see the post: a new choice starts the tags again.
+  useEffect(() => setPicks([]), [clubId, visibility]);
 
   useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview]);
 
@@ -110,7 +118,7 @@ export function Composer({ me, inputRef, startClub, lockClub = false, onClose }:
         photoId = photo.id;
       }
       setStage("post");
-      const r = await post.mutateAsync({ clubId, body: text || null, ...(photoId ? { photoId } : {}), visibility });
+      const r = await post.mutateAsync({ clubId, body: toTokens(text, picks).body || null, ...(photoId ? { photoId } : {}), visibility });
       // The Gallery too, when asked: its own upload and check, after the post is safely in.
       const shareToGallery = !!file && toGallery && canGallery && !!club && playerId !== null;
       if (shareToGallery) {
@@ -118,11 +126,14 @@ export function Composer({ me, inputRef, startClub, lockClub = false, onClose }:
       }
       void queryClient.invalidateQueries({ queryKey: ["photos"] });
       setBody("");
+      setPicks([]);
       clear();
       setVisibility("club");
       setDone({ id: r.post.id, state: r.post.state, gallery: shareToGallery });
     } catch (err) {
-      setError(t(errorKey(codeOf(err))));
+      const code = codeOf(err);
+      const tagKey = tagErrorKey(code);
+      setError(tagKey ? tt(tagKey) : t(errorKey(code)));
     } finally {
       setStage("idle");
     }
@@ -136,7 +147,7 @@ export function Composer({ me, inputRef, startClub, lockClub = false, onClose }:
       )}
       <label className="field">
         <span>{t("compose_label")}</span>
-        <textarea id={COMPOSER_ID} ref={inputRef} value={body} onChange={(e) => { setBody(e.target.value); setDone(null); }} placeholder={t("compose_placeholder")} rows={3} aria-invalid={left < 0 || undefined} aria-describedby={`${COMPOSER_ID}-left`} />
+        <LazyTagBox id={COMPOSER_ID} inputRef={inputRef} value={body} onChange={(v) => { setBody(v); setDone(null); }} picks={picks} onPicks={setPicks} scope={{ clubId: clubId ?? 0, visibility }} placeholder={t("compose_placeholder")} rows={3} aria-invalid={left < 0 || undefined} aria-describedby={`${COMPOSER_ID}-left`} />
         <span className={`field-hint small ${left < 0 ? "social-over" : "muted"}`} id={`${COMPOSER_ID}-left`} aria-live="polite">
           {left < 0 ? t("compose_over", { n: -left }) : left <= 50 ? t("compose_left", { n: left }) : ""}
         </span>

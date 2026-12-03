@@ -35,6 +35,8 @@ export const clubThemeSchema = z.object({
   logoUrl: z.string().nullable(),
   /** The club's cover (header) picture, set by a club admin in the admin portal. Absent when none. */
   coverUrl: z.string().nullable().optional(),
+  /** What the cover shows, in the admin's words: the picture's alt text. Present with coverUrl. */
+  coverAlt: z.string().nullable().optional(),
   light: themeTokensSchema,
   dark: themeTokensSchema,
   /** Files for the club's own font families, on its website (absolute addresses). */

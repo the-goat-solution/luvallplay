@@ -22,6 +22,10 @@
 .social-post-head .row-text, .social-profile-head .row-text { flex: 1 1 auto; }
 .social-name { color: var(--heading); font-weight: 700; text-decoration: none; }
 .social-name:hover { text-decoration: underline; text-underline-offset: 0.2em; }
+/* A tagged person in a post's or comment's words (screens/social/Tagged.tsx). */
+.social-tag { color: var(--heading); font-weight: 600; text-decoration: none; }
+a.social-tag:hover { text-decoration: underline; text-underline-offset: 0.2em; }
+.social-tag-gone { color: var(--ink-muted); font-weight: inherit; }
 .social-time { color: inherit; text-decoration: none; }
 .social-time:hover { text-decoration: underline; text-underline-offset: 0.2em; }
 .social-profile-head h1 { margin: 0; overflow-wrap: anywhere; }

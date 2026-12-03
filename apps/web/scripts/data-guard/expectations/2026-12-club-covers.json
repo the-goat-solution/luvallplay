@@ -1,0 +1,4 @@
+{
+  "change": "2026-12-club-covers",
+  "description": "Club cover image (build sheet item C3; migration 0049_club_covers): one new, empty club table (club_covers) with row-level security (tenant_isolation) and the club's default tenant_id. It records the cover pictures a club owner or admin tried to set and the automatic check's verdict; the club's current cover rides in tenants.theme, which this migration does not touch. Additive: no row, account, email, phone, session, role or membership may change. Rehearsal on a copy, so nothing is volatile."
+}

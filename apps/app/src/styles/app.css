@@ -1505,7 +1505,7 @@ a.strip-orders > .icon { color: var(--ink-muted); flex: none; }
    its heaviest selector, which kept the heroes squeezed). Only the two headings that share the row keep clear of the
    buttons, the greeting and a tab screen's own title, never a heading inside them. */
 .shell[data-native-top="overlap"] .shell-main { padding-top: max(0.5rem, calc(env(safe-area-inset-top) - var(--native-bar-h, 0px) + 0.5rem)); }
-.shell[data-native-top="overlap"] :where(.greeting, .screen > h1) { padding-inline-end: var(--native-pill-w, 6.25rem); }
+.shell[data-native-top="overlap"] :where(.greeting, .screen > h1, .compete-bar) { padding-inline-end: var(--native-pill-w, 6.25rem); }
 /* Beside the buttons the heading is one size down, so it stays on one line where it can. */
 .shell[data-native-top="overlap"] .screen > h1 { font-size: var(--title-md); }
 .shell[data-native-top="overlap"] .greeting h1 { font-size: 1.375rem; letter-spacing: 0.01em; }
@@ -1514,14 +1514,14 @@ a.strip-orders > .icon { color: var(--ink-muted); flex: none; }
 .shell[data-native-top="overlap"] .stage-hero { margin-top: var(--native-bar-h, 0px); }
 /* A narrow screen: the greeting and the titles take the whole width, below the buttons, so they keep one line. */
 @container screen (max-width: 30rem) {
-  .shell[data-native-top="overlap"] :where(.greeting, .screen > h1) { padding-inline-end: 0; }
-  .shell[data-native-top="overlap"] .greeting { margin-top: var(--native-bar-h, 0px); }
+  .shell[data-native-top="overlap"] :where(.greeting, .screen > h1, .compete-bar) { padding-inline-end: 0; }
+  .shell[data-native-top="overlap"] :where(.greeting, .compete-bar) { margin-top: var(--native-bar-h, 0px); }
   .shell[data-native-top="overlap"] .greeting h1 { font-size: 1.5rem; }
 }
 /* The Duo's outer display: the system puts the buttons in the status column beside the page (lib/native/status.ts sets
    data-status="rail"), so nothing sits above the content and nothing needs keeping clear of. */
-:root[data-status="rail"] .shell[data-native-top="overlap"] :where(.greeting, .screen > h1) { padding-inline-end: 0; }
-:root[data-status="rail"] .shell[data-native-top="overlap"] :where(.greeting, .stage-hero) { margin-top: 0; }
+:root[data-status="rail"] .shell[data-native-top="overlap"] :where(.greeting, .screen > h1, .compete-bar) { padding-inline-end: 0; }
+:root[data-status="rail"] .shell[data-native-top="overlap"] :where(.greeting, .stage-hero, .compete-bar) { margin-top: 0; }
 
 /* ── Scrolling that feels like the phone's own ──
    On a touch screen the content's scroller (.shell-main, or the shell itself on the side layout) always has a little

@@ -281,7 +281,7 @@ describe("deleting an account deletes its Social data; the download includes it"
       });
       beforeEach(async () => {
         await admin.query(`TRUNCATE content_reports, moderation_evidence, moderation_actions CASCADE`);
-        await admin.query(`TRUNCATE social_follows, user_blocks, social_kudos, social_comments, social_posts, social_club_bans, social_profiles, player_suspensions`);
+        await admin.query(`TRUNCATE social_follows, user_blocks, social_tags, social_kudos, social_comments, social_posts, social_club_bans, social_profiles, player_suspensions`);
         await admin.query(`TRUNCATE market_notices, market_contact_reveals, market_commitments, market_questions, market_listing_photos, market_listings, market_members`);
         await admin.query(`DELETE FROM player_photos WHERE id > 10`);
         await admin.query(
@@ -843,7 +843,7 @@ describe("deleting an account deletes its Social data; the download includes it"
         const s = await zedWithEverything();
         const zed = s.zed.id;
         const out = await exportSocial(db, zed);
-        assert.deepEqual(Object.keys(out).sort(), ["blocked", "clubBans", "comments", "following", "kudos", "posts", "profile", "reports", "suspensions"]);
+        assert.deepEqual(Object.keys(out).sort(), ["blocked", "clubBans", "comments", "following", "kudos", "posts", "profile", "reports", "suspensions", "tags"]);
         assert.deepEqual({ ...out.profile, adultConfirmedAt: null, joinedAt: null, updatedAt: null }, {
           publicId: pid(zed), displayName: "Zed the Lobber", bio: "zedbio left-handed", visibility: "club", rulesVersion: COMMUNITY_RULES_VERSION, adultConfirmedAt: null, joinedAt: null, updatedAt: null,
         });
@@ -916,7 +916,7 @@ describe("deleting an account deletes its Social data; the download includes it"
         const download = await exporter.collectPlayerData((await players.getPlayerById(zed))!);
         assert.deepEqual(download.social, out);
         // A person who never joined: an empty section, not an error.
-        assert.deepEqual(await exportSocial(db, (await person("Never", "Joined")).id), { profile: null, posts: [], comments: [], kudos: [], following: [], blocked: [], reports: [], clubBans: [], suspensions: [] });
+        assert.deepEqual(await exportSocial(db, (await person("Never", "Joined")).id), { profile: null, posts: [], comments: [], kudos: [], following: [], blocked: [], reports: [], clubBans: [], suspensions: [], tags: [] });
       });
     });
   }

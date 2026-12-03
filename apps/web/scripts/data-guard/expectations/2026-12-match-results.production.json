@@ -1,0 +1,19 @@
+{
+  "change": "2026-12-match-results (production run)",
+  "description": "Recorded game results (migration 0047_match_results, production run): two new, empty club tables (match_results, match_result_players), each with row-level security (tenant_isolation) and the club's default tenant_id; DELETE taken back from the app's role on match_results, DELETE and UPDATE on match_result_players. Nothing existing is altered. Additive: no row, account, email, phone, session, role or membership may change. Live traffic keeps writing while the migration runs, so the tables below are listed as volatile.",
+  "volatile": [
+    "player_sessions",
+    "players.claimed_at",
+    "player_settings",
+    "player_events",
+    "message_threads",
+    "messages",
+    "finance_sync_state",
+    "admin_audit_log",
+    "admin_handoffs",
+    "admin_invites",
+    "auth_codes",
+    "sms_sends",
+    "usage_counters"
+  ]
+}

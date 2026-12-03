@@ -3283,6 +3283,11 @@
               "artSet": {
                 "t": "string"
               },
+              "coverAlt": {
+                "t": "string",
+                "nullable": true,
+                "optional": true
+              },
               "coverUrl": {
                 "t": "string",
                 "nullable": true,
@@ -3520,6 +3525,11 @@
                   "fields": {
                     "artSet": {
                       "t": "string"
+                    },
+                    "coverAlt": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
                     },
                     "coverUrl": {
                       "t": "string",
@@ -4111,6 +4121,11 @@
                   "fields": {
                     "artSet": {
                       "t": "string"
+                    },
+                    "coverAlt": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
                     },
                     "coverUrl": {
                       "t": "string",
@@ -12058,6 +12073,1126 @@
         }
       }
     },
+    "results.confirm": {
+      "method": "POST",
+      "path": "/clubs/{club}/results/{id}/confirm",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          },
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "body": {
+        "t": "object",
+        "fields": {}
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "result": {
+            "t": "object",
+            "fields": {
+              "canConfirm": {
+                "t": "boolean"
+              },
+              "canDispute": {
+                "t": "boolean"
+              },
+              "canResolve": {
+                "t": "boolean"
+              },
+              "canWithdraw": {
+                "t": "boolean"
+              },
+              "confirmationRequired": {
+                "t": "boolean"
+              },
+              "confirmed": {
+                "t": "boolean"
+              },
+              "discipline": {
+                "t": "enum",
+                "values": [
+                  "singles",
+                  "doubles"
+                ]
+              },
+              "disputeNote": {
+                "t": "string",
+                "nullable": true
+              },
+              "enteredAt": {
+                "t": "string"
+              },
+              "games": {
+                "t": "array",
+                "of": {
+                  "t": "unknown"
+                }
+              },
+              "gamesA": {
+                "t": "number"
+              },
+              "gamesB": {
+                "t": "number"
+              },
+              "id": {
+                "t": "number"
+              },
+              "openMatchId": {
+                "t": "number"
+              },
+              "playedOn": {
+                "t": "string"
+              },
+              "rules": {
+                "t": "object",
+                "fields": {
+                  "bestOf": {
+                    "t": "number"
+                  },
+                  "cap": {
+                    "t": "number",
+                    "nullable": true
+                  },
+                  "target": {
+                    "t": "number"
+                  },
+                  "winBy": {
+                    "t": "number"
+                  }
+                }
+              },
+              "sideA": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "you": {
+                      "t": "boolean"
+                    }
+                  }
+                }
+              },
+              "sideB": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "you": {
+                      "t": "boolean"
+                    }
+                  }
+                }
+              },
+              "sport": {
+                "t": "string"
+              },
+              "status": {
+                "t": "enum",
+                "values": [
+                  "entered",
+                  "validated",
+                  "disputed",
+                  "void"
+                ]
+              },
+              "validatedBy": {
+                "t": "enum",
+                "values": [
+                  "rules",
+                  "confirmed",
+                  "admin"
+                ],
+                "nullable": true
+              },
+              "winner": {
+                "t": "enum",
+                "values": [
+                  "a",
+                  "b"
+                ]
+              },
+              "yourSide": {
+                "t": "enum",
+                "values": [
+                  "a",
+                  "b"
+                ],
+                "nullable": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "results.create": {
+      "method": "POST",
+      "path": "/clubs/{club}/open-matches/{id}/result",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          },
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "body": {
+        "t": "object",
+        "fields": {
+          "bestOf": {
+            "t": "number",
+            "nullable": true,
+            "optional": true
+          },
+          "games": {
+            "t": "array",
+            "of": {
+              "t": "unknown"
+            }
+          },
+          "partnerId": {
+            "t": "number",
+            "nullable": true,
+            "optional": true
+          },
+          "target": {
+            "t": "number",
+            "nullable": true,
+            "optional": true
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "result": {
+            "t": "object",
+            "fields": {
+              "canConfirm": {
+                "t": "boolean"
+              },
+              "canDispute": {
+                "t": "boolean"
+              },
+              "canResolve": {
+                "t": "boolean"
+              },
+              "canWithdraw": {
+                "t": "boolean"
+              },
+              "confirmationRequired": {
+                "t": "boolean"
+              },
+              "confirmed": {
+                "t": "boolean"
+              },
+              "discipline": {
+                "t": "enum",
+                "values": [
+                  "singles",
+                  "doubles"
+                ]
+              },
+              "disputeNote": {
+                "t": "string",
+                "nullable": true
+              },
+              "enteredAt": {
+                "t": "string"
+              },
+              "games": {
+                "t": "array",
+                "of": {
+                  "t": "unknown"
+                }
+              },
+              "gamesA": {
+                "t": "number"
+              },
+              "gamesB": {
+                "t": "number"
+              },
+              "id": {
+                "t": "number"
+              },
+              "openMatchId": {
+                "t": "number"
+              },
+              "playedOn": {
+                "t": "string"
+              },
+              "rules": {
+                "t": "object",
+                "fields": {
+                  "bestOf": {
+                    "t": "number"
+                  },
+                  "cap": {
+                    "t": "number",
+                    "nullable": true
+                  },
+                  "target": {
+                    "t": "number"
+                  },
+                  "winBy": {
+                    "t": "number"
+                  }
+                }
+              },
+              "sideA": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "you": {
+                      "t": "boolean"
+                    }
+                  }
+                }
+              },
+              "sideB": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "you": {
+                      "t": "boolean"
+                    }
+                  }
+                }
+              },
+              "sport": {
+                "t": "string"
+              },
+              "status": {
+                "t": "enum",
+                "values": [
+                  "entered",
+                  "validated",
+                  "disputed",
+                  "void"
+                ]
+              },
+              "validatedBy": {
+                "t": "enum",
+                "values": [
+                  "rules",
+                  "confirmed",
+                  "admin"
+                ],
+                "nullable": true
+              },
+              "winner": {
+                "t": "enum",
+                "values": [
+                  "a",
+                  "b"
+                ]
+              },
+              "yourSide": {
+                "t": "enum",
+                "values": [
+                  "a",
+                  "b"
+                ],
+                "nullable": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "results.dispute": {
+      "method": "POST",
+      "path": "/clubs/{club}/results/{id}/dispute",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          },
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "body": {
+        "t": "object",
+        "fields": {
+          "note": {
+            "t": "string",
+            "nullable": true,
+            "optional": true
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "result": {
+            "t": "object",
+            "fields": {
+              "canConfirm": {
+                "t": "boolean"
+              },
+              "canDispute": {
+                "t": "boolean"
+              },
+              "canResolve": {
+                "t": "boolean"
+              },
+              "canWithdraw": {
+                "t": "boolean"
+              },
+              "confirmationRequired": {
+                "t": "boolean"
+              },
+              "confirmed": {
+                "t": "boolean"
+              },
+              "discipline": {
+                "t": "enum",
+                "values": [
+                  "singles",
+                  "doubles"
+                ]
+              },
+              "disputeNote": {
+                "t": "string",
+                "nullable": true
+              },
+              "enteredAt": {
+                "t": "string"
+              },
+              "games": {
+                "t": "array",
+                "of": {
+                  "t": "unknown"
+                }
+              },
+              "gamesA": {
+                "t": "number"
+              },
+              "gamesB": {
+                "t": "number"
+              },
+              "id": {
+                "t": "number"
+              },
+              "openMatchId": {
+                "t": "number"
+              },
+              "playedOn": {
+                "t": "string"
+              },
+              "rules": {
+                "t": "object",
+                "fields": {
+                  "bestOf": {
+                    "t": "number"
+                  },
+                  "cap": {
+                    "t": "number",
+                    "nullable": true
+                  },
+                  "target": {
+                    "t": "number"
+                  },
+                  "winBy": {
+                    "t": "number"
+                  }
+                }
+              },
+              "sideA": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "you": {
+                      "t": "boolean"
+                    }
+                  }
+                }
+              },
+              "sideB": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "you": {
+                      "t": "boolean"
+                    }
+                  }
+                }
+              },
+              "sport": {
+                "t": "string"
+              },
+              "status": {
+                "t": "enum",
+                "values": [
+                  "entered",
+                  "validated",
+                  "disputed",
+                  "void"
+                ]
+              },
+              "validatedBy": {
+                "t": "enum",
+                "values": [
+                  "rules",
+                  "confirmed",
+                  "admin"
+                ],
+                "nullable": true
+              },
+              "winner": {
+                "t": "enum",
+                "values": [
+                  "a",
+                  "b"
+                ]
+              },
+              "yourSide": {
+                "t": "enum",
+                "values": [
+                  "a",
+                  "b"
+                ],
+                "nullable": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "results.forMatch": {
+      "method": "GET",
+      "path": "/clubs/{club}/open-matches/{id}/result",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          },
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "blocked": {
+            "t": "string",
+            "nullable": true
+          },
+          "entry": {
+            "t": "object",
+            "fields": {
+              "choices": {
+                "t": "object",
+                "fields": {
+                  "bestOf": {
+                    "t": "array",
+                    "of": {
+                      "t": "number"
+                    }
+                  },
+                  "targets": {
+                    "t": "array",
+                    "of": {
+                      "t": "object",
+                      "fields": {
+                        "cap": {
+                          "t": "number",
+                          "nullable": true
+                        },
+                        "target": {
+                          "t": "number"
+                        },
+                        "winBy": {
+                          "t": "number"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "confirmationRequired": {
+                "t": "boolean"
+              },
+              "defaults": {
+                "t": "object",
+                "fields": {
+                  "bestOf": {
+                    "t": "number"
+                  },
+                  "cap": {
+                    "t": "number",
+                    "nullable": true
+                  },
+                  "target": {
+                    "t": "number"
+                  },
+                  "winBy": {
+                    "t": "number"
+                  }
+                }
+              },
+              "discipline": {
+                "t": "enum",
+                "values": [
+                  "singles",
+                  "doubles"
+                ]
+              },
+              "players": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "id": {
+                      "t": "number"
+                    },
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    }
+                  }
+                }
+              },
+              "sport": {
+                "t": "string"
+              }
+            },
+            "nullable": true
+          },
+          "result": {
+            "t": "object",
+            "fields": {
+              "canConfirm": {
+                "t": "boolean"
+              },
+              "canDispute": {
+                "t": "boolean"
+              },
+              "canResolve": {
+                "t": "boolean"
+              },
+              "canWithdraw": {
+                "t": "boolean"
+              },
+              "confirmationRequired": {
+                "t": "boolean"
+              },
+              "confirmed": {
+                "t": "boolean"
+              },
+              "discipline": {
+                "t": "enum",
+                "values": [
+                  "singles",
+                  "doubles"
+                ]
+              },
+              "disputeNote": {
+                "t": "string",
+                "nullable": true
+              },
+              "enteredAt": {
+                "t": "string"
+              },
+              "games": {
+                "t": "array",
+                "of": {
+                  "t": "unknown"
+                }
+              },
+              "gamesA": {
+                "t": "number"
+              },
+              "gamesB": {
+                "t": "number"
+              },
+              "id": {
+                "t": "number"
+              },
+              "openMatchId": {
+                "t": "number"
+              },
+              "playedOn": {
+                "t": "string"
+              },
+              "rules": {
+                "t": "object",
+                "fields": {
+                  "bestOf": {
+                    "t": "number"
+                  },
+                  "cap": {
+                    "t": "number",
+                    "nullable": true
+                  },
+                  "target": {
+                    "t": "number"
+                  },
+                  "winBy": {
+                    "t": "number"
+                  }
+                }
+              },
+              "sideA": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "you": {
+                      "t": "boolean"
+                    }
+                  }
+                }
+              },
+              "sideB": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "you": {
+                      "t": "boolean"
+                    }
+                  }
+                }
+              },
+              "sport": {
+                "t": "string"
+              },
+              "status": {
+                "t": "enum",
+                "values": [
+                  "entered",
+                  "validated",
+                  "disputed",
+                  "void"
+                ]
+              },
+              "validatedBy": {
+                "t": "enum",
+                "values": [
+                  "rules",
+                  "confirmed",
+                  "admin"
+                ],
+                "nullable": true
+              },
+              "winner": {
+                "t": "enum",
+                "values": [
+                  "a",
+                  "b"
+                ]
+              },
+              "yourSide": {
+                "t": "enum",
+                "values": [
+                  "a",
+                  "b"
+                ],
+                "nullable": true
+              }
+            },
+            "nullable": true
+          }
+        }
+      }
+    },
+    "results.resolve": {
+      "method": "POST",
+      "path": "/clubs/{club}/results/{id}/resolve",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          },
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "body": {
+        "t": "object",
+        "fields": {
+          "outcome": {
+            "t": "enum",
+            "values": [
+              "validate",
+              "void"
+            ]
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "result": {
+            "t": "object",
+            "fields": {
+              "canConfirm": {
+                "t": "boolean"
+              },
+              "canDispute": {
+                "t": "boolean"
+              },
+              "canResolve": {
+                "t": "boolean"
+              },
+              "canWithdraw": {
+                "t": "boolean"
+              },
+              "confirmationRequired": {
+                "t": "boolean"
+              },
+              "confirmed": {
+                "t": "boolean"
+              },
+              "discipline": {
+                "t": "enum",
+                "values": [
+                  "singles",
+                  "doubles"
+                ]
+              },
+              "disputeNote": {
+                "t": "string",
+                "nullable": true
+              },
+              "enteredAt": {
+                "t": "string"
+              },
+              "games": {
+                "t": "array",
+                "of": {
+                  "t": "unknown"
+                }
+              },
+              "gamesA": {
+                "t": "number"
+              },
+              "gamesB": {
+                "t": "number"
+              },
+              "id": {
+                "t": "number"
+              },
+              "openMatchId": {
+                "t": "number"
+              },
+              "playedOn": {
+                "t": "string"
+              },
+              "rules": {
+                "t": "object",
+                "fields": {
+                  "bestOf": {
+                    "t": "number"
+                  },
+                  "cap": {
+                    "t": "number",
+                    "nullable": true
+                  },
+                  "target": {
+                    "t": "number"
+                  },
+                  "winBy": {
+                    "t": "number"
+                  }
+                }
+              },
+              "sideA": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "you": {
+                      "t": "boolean"
+                    }
+                  }
+                }
+              },
+              "sideB": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "you": {
+                      "t": "boolean"
+                    }
+                  }
+                }
+              },
+              "sport": {
+                "t": "string"
+              },
+              "status": {
+                "t": "enum",
+                "values": [
+                  "entered",
+                  "validated",
+                  "disputed",
+                  "void"
+                ]
+              },
+              "validatedBy": {
+                "t": "enum",
+                "values": [
+                  "rules",
+                  "confirmed",
+                  "admin"
+                ],
+                "nullable": true
+              },
+              "winner": {
+                "t": "enum",
+                "values": [
+                  "a",
+                  "b"
+                ]
+              },
+              "yourSide": {
+                "t": "enum",
+                "values": [
+                  "a",
+                  "b"
+                ],
+                "nullable": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "results.withdraw": {
+      "method": "POST",
+      "path": "/clubs/{club}/results/{id}/withdraw",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          },
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "body": {
+        "t": "object",
+        "fields": {}
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "result": {
+            "t": "object",
+            "fields": {
+              "canConfirm": {
+                "t": "boolean"
+              },
+              "canDispute": {
+                "t": "boolean"
+              },
+              "canResolve": {
+                "t": "boolean"
+              },
+              "canWithdraw": {
+                "t": "boolean"
+              },
+              "confirmationRequired": {
+                "t": "boolean"
+              },
+              "confirmed": {
+                "t": "boolean"
+              },
+              "discipline": {
+                "t": "enum",
+                "values": [
+                  "singles",
+                  "doubles"
+                ]
+              },
+              "disputeNote": {
+                "t": "string",
+                "nullable": true
+              },
+              "enteredAt": {
+                "t": "string"
+              },
+              "games": {
+                "t": "array",
+                "of": {
+                  "t": "unknown"
+                }
+              },
+              "gamesA": {
+                "t": "number"
+              },
+              "gamesB": {
+                "t": "number"
+              },
+              "id": {
+                "t": "number"
+              },
+              "openMatchId": {
+                "t": "number"
+              },
+              "playedOn": {
+                "t": "string"
+              },
+              "rules": {
+                "t": "object",
+                "fields": {
+                  "bestOf": {
+                    "t": "number"
+                  },
+                  "cap": {
+                    "t": "number",
+                    "nullable": true
+                  },
+                  "target": {
+                    "t": "number"
+                  },
+                  "winBy": {
+                    "t": "number"
+                  }
+                }
+              },
+              "sideA": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "you": {
+                      "t": "boolean"
+                    }
+                  }
+                }
+              },
+              "sideB": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "you": {
+                      "t": "boolean"
+                    }
+                  }
+                }
+              },
+              "sport": {
+                "t": "string"
+              },
+              "status": {
+                "t": "enum",
+                "values": [
+                  "entered",
+                  "validated",
+                  "disputed",
+                  "void"
+                ]
+              },
+              "validatedBy": {
+                "t": "enum",
+                "values": [
+                  "rules",
+                  "confirmed",
+                  "admin"
+                ],
+                "nullable": true
+              },
+              "winner": {
+                "t": "enum",
+                "values": [
+                  "a",
+                  "b"
+                ]
+              },
+              "yourSide": {
+                "t": "enum",
+                "values": [
+                  "a",
+                  "b"
+                ],
+                "nullable": true
+              }
+            }
+          }
+        }
+      }
+    },
     "safety.block": {
       "method": "PUT",
       "path": "/clubs/{club}/blocks/{id}",
@@ -12641,6 +13776,26 @@
                   "held",
                   "hidden"
                 ]
+              },
+              "tags": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "displayName": {
+                      "t": "string"
+                    },
+                    "mine": {
+                      "t": "literal",
+                      "value": true,
+                      "optional": true
+                    },
+                    "publicId": {
+                      "t": "string"
+                    }
+                  }
+                },
+                "optional": true
               }
             }
           }
@@ -12706,6 +13861,26 @@
                     "held",
                     "hidden"
                   ]
+                },
+                "tags": {
+                  "t": "array",
+                  "of": {
+                    "t": "object",
+                    "fields": {
+                      "displayName": {
+                        "t": "string"
+                      },
+                      "mine": {
+                        "t": "literal",
+                        "value": true,
+                        "optional": true
+                      },
+                      "publicId": {
+                        "t": "string"
+                      }
+                    }
+                  },
+                  "optional": true
                 }
               }
             }
@@ -12917,6 +14092,26 @@
                     "hidden"
                   ]
                 },
+                "tags": {
+                  "t": "array",
+                  "of": {
+                    "t": "object",
+                    "fields": {
+                      "displayName": {
+                        "t": "string"
+                      },
+                      "mine": {
+                        "t": "literal",
+                        "value": true,
+                        "optional": true
+                      },
+                      "publicId": {
+                        "t": "string"
+                      }
+                    }
+                  },
+                  "optional": true
+                },
                 "visibility": {
                   "t": "enum",
                   "values": [
@@ -13081,6 +14276,26 @@
                   "held",
                   "hidden"
                 ]
+              },
+              "tags": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "displayName": {
+                      "t": "string"
+                    },
+                    "mine": {
+                      "t": "literal",
+                      "value": true,
+                      "optional": true
+                    },
+                    "publicId": {
+                      "t": "string"
+                    }
+                  }
+                },
+                "optional": true
               },
               "visibility": {
                 "t": "enum",
@@ -13443,6 +14658,26 @@
                     "hidden"
                   ]
                 },
+                "tags": {
+                  "t": "array",
+                  "of": {
+                    "t": "object",
+                    "fields": {
+                      "displayName": {
+                        "t": "string"
+                      },
+                      "mine": {
+                        "t": "literal",
+                        "value": true,
+                        "optional": true
+                      },
+                      "publicId": {
+                        "t": "string"
+                      }
+                    }
+                  },
+                  "optional": true
+                },
                 "visibility": {
                   "t": "enum",
                   "values": [
@@ -13656,6 +14891,98 @@
                   "everyone"
                 ],
                 "nullable": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "social.removeCommentTag": {
+      "method": "DELETE",
+      "path": "/social/comments/{id}/tags/me",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "ok": {
+            "t": "literal",
+            "value": true
+          }
+        }
+      }
+    },
+    "social.removePostTag": {
+      "method": "DELETE",
+      "path": "/social/posts/{id}/tags/me",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "ok": {
+            "t": "literal",
+            "value": true
+          }
+        }
+      }
+    },
+    "social.tagSearch": {
+      "method": "GET",
+      "path": "/social/tags/search",
+      "auth": "session",
+      "query": {
+        "t": "object",
+        "fields": {
+          "clubId": {
+            "t": "number",
+            "optional": true
+          },
+          "postId": {
+            "t": "number",
+            "optional": true
+          },
+          "q": {
+            "t": "string"
+          },
+          "visibility": {
+            "t": "enum",
+            "values": [
+              "club",
+              "everyone"
+            ],
+            "optional": true
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "people": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "displayName": {
+                  "t": "string"
+                },
+                "publicId": {
+                  "t": "string"
+                }
               }
             }
           }

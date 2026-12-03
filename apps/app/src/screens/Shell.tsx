@@ -18,9 +18,7 @@ import { translator } from "../lib/messages.ts";
 import { applyTheme } from "../lib/theme.ts";
 import { ClubBadge, ClubLogo, ClubTag } from "../components/ClubTag.tsx";
 import { Icon, type IconName } from "../components/Icon.tsx";
-import { noticeStore } from "../lib/notice-store.ts";
-
-// The notification banner loads only when a notice arrives (it is not part of the first screen).
+// The notification banner and what it needs load after the first screen (it is not part of it).
 const NoticeBanner = lazy(() => import("../components/NoticeBanner.tsx").then((m) => ({ default: m.NoticeBanner })));
 import { useUnread } from "./me/data.ts";
 import { focus } from "../lib/focus.ts";
@@ -351,7 +349,6 @@ export function Shell() {
   const navRef = useRef<HTMLElement>(null);
   const navigate = useNavigate();
   const router = useRouter();
-  const hasNotice = useSyncExternalStore(noticeStore.subscribe, () => noticeStore.get() !== null, () => false);
   const queryClient = useQueryClient();
 
   // Signed out (here, on another tab's 401, or the token was refused): back to sign-in.
@@ -629,11 +626,9 @@ export function Shell() {
     <div ref={shellRef} className="shell" data-scroll-restoration-id="shell" data-tabs={noClub && !V2 ? "none" : undefined} data-window-class={cls} data-nav={native ? "bar" : nav} data-native-nav={native ? "" : undefined} data-native-top={native ? (here && !back ? "overlap" : "clear") : undefined} data-page={pathname === "/home" ? "home" : undefined} data-return={seen.current[1] ? "" : undefined} data-page-focus={focusChrome ? "" : undefined} data-bar-title={barTitle ? "" : undefined} data-enter={enter ?? undefined} data-settling={settling ? "" : undefined} data-edge={side ? edge : undefined} data-focus={focused ? "on" : undefined}>
       <a className="skip-link" href="#main">{t("skip_to_content")}</a>
       <div className="notice-area" aria-live="polite">
-        {hasNotice && (
-          <Suspense fallback={null}>
-            <NoticeBanner go={(path) => router.history.push(path)} t={t} />
-          </Suspense>
-        )}
+        <Suspense fallback={null}>
+          <NoticeBanner go={(path) => router.history.push(path)} t={t} />
+        </Suspense>
       </div>
       {TOUCH && (
         <Suspense fallback={null}>

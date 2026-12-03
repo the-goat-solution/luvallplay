@@ -58,6 +58,8 @@ export const CLUB_OWNED_TABLES = [
   "player_absences",
   "player_blocks", // one player hides another's notes, pair name and photo, in one club (0029)
   "player_photos",
+  "poll_lineup_entries", // a person playing, waiting or withdrawn on a lineup (0042)
+  "poll_lineups", // the lineup built from a poll for one time (0042)
   "poll_options", // an availability poll's times (0040)
   "poll_votes", // a member's answer for one time (0040)
   "polls", // an availability poll (0040)

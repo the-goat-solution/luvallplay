@@ -8772,6 +8772,1326 @@
         }
       }
     },
+    "polls.lineup": {
+      "method": "GET",
+      "path": "/clubs/{club}/polls/{id}/lineup",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          },
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "canManage": {
+            "t": "boolean"
+          },
+          "lineup": {
+            "t": "object",
+            "fields": {
+              "canJoin": {
+                "t": "boolean"
+              },
+              "canLeave": {
+                "t": "boolean"
+              },
+              "capacity": {
+                "t": "number"
+              },
+              "courtList": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "court": {
+                      "t": "number"
+                    },
+                    "players": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "court": {
+                            "t": "number",
+                            "nullable": true
+                          },
+                          "id": {
+                            "t": "number"
+                          },
+                          "joinedAt": {
+                            "t": "string"
+                          },
+                          "me": {
+                            "t": "boolean"
+                          },
+                          "name": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "promotedAt": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "source": {
+                            "t": "enum",
+                            "values": [
+                              "yes",
+                              "maybe",
+                              "late"
+                            ]
+                          },
+                          "status": {
+                            "t": "enum",
+                            "values": [
+                              "playing",
+                              "waiting",
+                              "withdrawn"
+                            ]
+                          },
+                          "waitPosition": {
+                            "t": "number",
+                            "nullable": true
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "courts": {
+                "t": "number"
+              },
+              "endsAt": {
+                "t": "string",
+                "nullable": true
+              },
+              "id": {
+                "t": "number"
+              },
+              "mine": {
+                "t": "object",
+                "fields": {
+                  "court": {
+                    "t": "number",
+                    "nullable": true
+                  },
+                  "status": {
+                    "t": "enum",
+                    "values": [
+                      "playing",
+                      "waiting",
+                      "withdrawn"
+                    ]
+                  },
+                  "waitPosition": {
+                    "t": "number",
+                    "nullable": true
+                  }
+                },
+                "nullable": true
+              },
+              "openSpots": {
+                "t": "number"
+              },
+              "optionId": {
+                "t": "number"
+              },
+              "perCourt": {
+                "t": "number"
+              },
+              "pollId": {
+                "t": "number"
+              },
+              "published": {
+                "t": "boolean"
+              },
+              "publishedAt": {
+                "t": "string",
+                "nullable": true
+              },
+              "started": {
+                "t": "boolean"
+              },
+              "startsAt": {
+                "t": "string"
+              },
+              "waiting": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "court": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "id": {
+                      "t": "number"
+                    },
+                    "joinedAt": {
+                      "t": "string"
+                    },
+                    "me": {
+                      "t": "boolean"
+                    },
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "promotedAt": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "source": {
+                      "t": "enum",
+                      "values": [
+                        "yes",
+                        "maybe",
+                        "late"
+                      ]
+                    },
+                    "status": {
+                      "t": "enum",
+                      "values": [
+                        "playing",
+                        "waiting",
+                        "withdrawn"
+                      ]
+                    },
+                    "waitPosition": {
+                      "t": "number",
+                      "nullable": true
+                    }
+                  }
+                }
+              },
+              "withdrawn": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "court": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "id": {
+                      "t": "number"
+                    },
+                    "joinedAt": {
+                      "t": "string"
+                    },
+                    "me": {
+                      "t": "boolean"
+                    },
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "promotedAt": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "source": {
+                      "t": "enum",
+                      "values": [
+                        "yes",
+                        "maybe",
+                        "late"
+                      ]
+                    },
+                    "status": {
+                      "t": "enum",
+                      "values": [
+                        "playing",
+                        "waiting",
+                        "withdrawn"
+                      ]
+                    },
+                    "waitPosition": {
+                      "t": "number",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            },
+            "nullable": true
+          },
+          "promoted": {
+            "t": "number",
+            "nullable": true
+          }
+        }
+      }
+    },
+    "polls.lineupBuild": {
+      "method": "PUT",
+      "path": "/clubs/{club}/polls/{id}/lineup",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          },
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "body": {
+        "t": "object",
+        "fields": {
+          "courts": {
+            "t": "number"
+          },
+          "optionId": {
+            "t": "number"
+          },
+          "perCourt": {
+            "t": "number"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "canManage": {
+            "t": "boolean"
+          },
+          "lineup": {
+            "t": "object",
+            "fields": {
+              "canJoin": {
+                "t": "boolean"
+              },
+              "canLeave": {
+                "t": "boolean"
+              },
+              "capacity": {
+                "t": "number"
+              },
+              "courtList": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "court": {
+                      "t": "number"
+                    },
+                    "players": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "court": {
+                            "t": "number",
+                            "nullable": true
+                          },
+                          "id": {
+                            "t": "number"
+                          },
+                          "joinedAt": {
+                            "t": "string"
+                          },
+                          "me": {
+                            "t": "boolean"
+                          },
+                          "name": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "promotedAt": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "source": {
+                            "t": "enum",
+                            "values": [
+                              "yes",
+                              "maybe",
+                              "late"
+                            ]
+                          },
+                          "status": {
+                            "t": "enum",
+                            "values": [
+                              "playing",
+                              "waiting",
+                              "withdrawn"
+                            ]
+                          },
+                          "waitPosition": {
+                            "t": "number",
+                            "nullable": true
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "courts": {
+                "t": "number"
+              },
+              "endsAt": {
+                "t": "string",
+                "nullable": true
+              },
+              "id": {
+                "t": "number"
+              },
+              "mine": {
+                "t": "object",
+                "fields": {
+                  "court": {
+                    "t": "number",
+                    "nullable": true
+                  },
+                  "status": {
+                    "t": "enum",
+                    "values": [
+                      "playing",
+                      "waiting",
+                      "withdrawn"
+                    ]
+                  },
+                  "waitPosition": {
+                    "t": "number",
+                    "nullable": true
+                  }
+                },
+                "nullable": true
+              },
+              "openSpots": {
+                "t": "number"
+              },
+              "optionId": {
+                "t": "number"
+              },
+              "perCourt": {
+                "t": "number"
+              },
+              "pollId": {
+                "t": "number"
+              },
+              "published": {
+                "t": "boolean"
+              },
+              "publishedAt": {
+                "t": "string",
+                "nullable": true
+              },
+              "started": {
+                "t": "boolean"
+              },
+              "startsAt": {
+                "t": "string"
+              },
+              "waiting": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "court": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "id": {
+                      "t": "number"
+                    },
+                    "joinedAt": {
+                      "t": "string"
+                    },
+                    "me": {
+                      "t": "boolean"
+                    },
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "promotedAt": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "source": {
+                      "t": "enum",
+                      "values": [
+                        "yes",
+                        "maybe",
+                        "late"
+                      ]
+                    },
+                    "status": {
+                      "t": "enum",
+                      "values": [
+                        "playing",
+                        "waiting",
+                        "withdrawn"
+                      ]
+                    },
+                    "waitPosition": {
+                      "t": "number",
+                      "nullable": true
+                    }
+                  }
+                }
+              },
+              "withdrawn": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "court": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "id": {
+                      "t": "number"
+                    },
+                    "joinedAt": {
+                      "t": "string"
+                    },
+                    "me": {
+                      "t": "boolean"
+                    },
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "promotedAt": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "source": {
+                      "t": "enum",
+                      "values": [
+                        "yes",
+                        "maybe",
+                        "late"
+                      ]
+                    },
+                    "status": {
+                      "t": "enum",
+                      "values": [
+                        "playing",
+                        "waiting",
+                        "withdrawn"
+                      ]
+                    },
+                    "waitPosition": {
+                      "t": "number",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            },
+            "nullable": true
+          },
+          "promoted": {
+            "t": "number",
+            "nullable": true
+          }
+        }
+      }
+    },
+    "polls.lineupJoin": {
+      "method": "POST",
+      "path": "/clubs/{club}/polls/{id}/lineup/join",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          },
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "body": {
+        "t": "object",
+        "fields": {}
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "canManage": {
+            "t": "boolean"
+          },
+          "lineup": {
+            "t": "object",
+            "fields": {
+              "canJoin": {
+                "t": "boolean"
+              },
+              "canLeave": {
+                "t": "boolean"
+              },
+              "capacity": {
+                "t": "number"
+              },
+              "courtList": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "court": {
+                      "t": "number"
+                    },
+                    "players": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "court": {
+                            "t": "number",
+                            "nullable": true
+                          },
+                          "id": {
+                            "t": "number"
+                          },
+                          "joinedAt": {
+                            "t": "string"
+                          },
+                          "me": {
+                            "t": "boolean"
+                          },
+                          "name": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "promotedAt": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "source": {
+                            "t": "enum",
+                            "values": [
+                              "yes",
+                              "maybe",
+                              "late"
+                            ]
+                          },
+                          "status": {
+                            "t": "enum",
+                            "values": [
+                              "playing",
+                              "waiting",
+                              "withdrawn"
+                            ]
+                          },
+                          "waitPosition": {
+                            "t": "number",
+                            "nullable": true
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "courts": {
+                "t": "number"
+              },
+              "endsAt": {
+                "t": "string",
+                "nullable": true
+              },
+              "id": {
+                "t": "number"
+              },
+              "mine": {
+                "t": "object",
+                "fields": {
+                  "court": {
+                    "t": "number",
+                    "nullable": true
+                  },
+                  "status": {
+                    "t": "enum",
+                    "values": [
+                      "playing",
+                      "waiting",
+                      "withdrawn"
+                    ]
+                  },
+                  "waitPosition": {
+                    "t": "number",
+                    "nullable": true
+                  }
+                },
+                "nullable": true
+              },
+              "openSpots": {
+                "t": "number"
+              },
+              "optionId": {
+                "t": "number"
+              },
+              "perCourt": {
+                "t": "number"
+              },
+              "pollId": {
+                "t": "number"
+              },
+              "published": {
+                "t": "boolean"
+              },
+              "publishedAt": {
+                "t": "string",
+                "nullable": true
+              },
+              "started": {
+                "t": "boolean"
+              },
+              "startsAt": {
+                "t": "string"
+              },
+              "waiting": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "court": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "id": {
+                      "t": "number"
+                    },
+                    "joinedAt": {
+                      "t": "string"
+                    },
+                    "me": {
+                      "t": "boolean"
+                    },
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "promotedAt": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "source": {
+                      "t": "enum",
+                      "values": [
+                        "yes",
+                        "maybe",
+                        "late"
+                      ]
+                    },
+                    "status": {
+                      "t": "enum",
+                      "values": [
+                        "playing",
+                        "waiting",
+                        "withdrawn"
+                      ]
+                    },
+                    "waitPosition": {
+                      "t": "number",
+                      "nullable": true
+                    }
+                  }
+                }
+              },
+              "withdrawn": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "court": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "id": {
+                      "t": "number"
+                    },
+                    "joinedAt": {
+                      "t": "string"
+                    },
+                    "me": {
+                      "t": "boolean"
+                    },
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "promotedAt": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "source": {
+                      "t": "enum",
+                      "values": [
+                        "yes",
+                        "maybe",
+                        "late"
+                      ]
+                    },
+                    "status": {
+                      "t": "enum",
+                      "values": [
+                        "playing",
+                        "waiting",
+                        "withdrawn"
+                      ]
+                    },
+                    "waitPosition": {
+                      "t": "number",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            },
+            "nullable": true
+          },
+          "promoted": {
+            "t": "number",
+            "nullable": true
+          }
+        }
+      }
+    },
+    "polls.lineupPublish": {
+      "method": "POST",
+      "path": "/clubs/{club}/polls/{id}/lineup/publish",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          },
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "body": {
+        "t": "object",
+        "fields": {}
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "canManage": {
+            "t": "boolean"
+          },
+          "lineup": {
+            "t": "object",
+            "fields": {
+              "canJoin": {
+                "t": "boolean"
+              },
+              "canLeave": {
+                "t": "boolean"
+              },
+              "capacity": {
+                "t": "number"
+              },
+              "courtList": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "court": {
+                      "t": "number"
+                    },
+                    "players": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "court": {
+                            "t": "number",
+                            "nullable": true
+                          },
+                          "id": {
+                            "t": "number"
+                          },
+                          "joinedAt": {
+                            "t": "string"
+                          },
+                          "me": {
+                            "t": "boolean"
+                          },
+                          "name": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "promotedAt": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "source": {
+                            "t": "enum",
+                            "values": [
+                              "yes",
+                              "maybe",
+                              "late"
+                            ]
+                          },
+                          "status": {
+                            "t": "enum",
+                            "values": [
+                              "playing",
+                              "waiting",
+                              "withdrawn"
+                            ]
+                          },
+                          "waitPosition": {
+                            "t": "number",
+                            "nullable": true
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "courts": {
+                "t": "number"
+              },
+              "endsAt": {
+                "t": "string",
+                "nullable": true
+              },
+              "id": {
+                "t": "number"
+              },
+              "mine": {
+                "t": "object",
+                "fields": {
+                  "court": {
+                    "t": "number",
+                    "nullable": true
+                  },
+                  "status": {
+                    "t": "enum",
+                    "values": [
+                      "playing",
+                      "waiting",
+                      "withdrawn"
+                    ]
+                  },
+                  "waitPosition": {
+                    "t": "number",
+                    "nullable": true
+                  }
+                },
+                "nullable": true
+              },
+              "openSpots": {
+                "t": "number"
+              },
+              "optionId": {
+                "t": "number"
+              },
+              "perCourt": {
+                "t": "number"
+              },
+              "pollId": {
+                "t": "number"
+              },
+              "published": {
+                "t": "boolean"
+              },
+              "publishedAt": {
+                "t": "string",
+                "nullable": true
+              },
+              "started": {
+                "t": "boolean"
+              },
+              "startsAt": {
+                "t": "string"
+              },
+              "waiting": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "court": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "id": {
+                      "t": "number"
+                    },
+                    "joinedAt": {
+                      "t": "string"
+                    },
+                    "me": {
+                      "t": "boolean"
+                    },
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "promotedAt": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "source": {
+                      "t": "enum",
+                      "values": [
+                        "yes",
+                        "maybe",
+                        "late"
+                      ]
+                    },
+                    "status": {
+                      "t": "enum",
+                      "values": [
+                        "playing",
+                        "waiting",
+                        "withdrawn"
+                      ]
+                    },
+                    "waitPosition": {
+                      "t": "number",
+                      "nullable": true
+                    }
+                  }
+                }
+              },
+              "withdrawn": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "court": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "id": {
+                      "t": "number"
+                    },
+                    "joinedAt": {
+                      "t": "string"
+                    },
+                    "me": {
+                      "t": "boolean"
+                    },
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "promotedAt": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "source": {
+                      "t": "enum",
+                      "values": [
+                        "yes",
+                        "maybe",
+                        "late"
+                      ]
+                    },
+                    "status": {
+                      "t": "enum",
+                      "values": [
+                        "playing",
+                        "waiting",
+                        "withdrawn"
+                      ]
+                    },
+                    "waitPosition": {
+                      "t": "number",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            },
+            "nullable": true
+          },
+          "promoted": {
+            "t": "number",
+            "nullable": true
+          }
+        }
+      }
+    },
+    "polls.lineupWithdraw": {
+      "method": "POST",
+      "path": "/clubs/{club}/polls/{id}/lineup/withdraw",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          },
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "body": {
+        "t": "object",
+        "fields": {
+          "playerId": {
+            "t": "number"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "canManage": {
+            "t": "boolean"
+          },
+          "lineup": {
+            "t": "object",
+            "fields": {
+              "canJoin": {
+                "t": "boolean"
+              },
+              "canLeave": {
+                "t": "boolean"
+              },
+              "capacity": {
+                "t": "number"
+              },
+              "courtList": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "court": {
+                      "t": "number"
+                    },
+                    "players": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "court": {
+                            "t": "number",
+                            "nullable": true
+                          },
+                          "id": {
+                            "t": "number"
+                          },
+                          "joinedAt": {
+                            "t": "string"
+                          },
+                          "me": {
+                            "t": "boolean"
+                          },
+                          "name": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "promotedAt": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "source": {
+                            "t": "enum",
+                            "values": [
+                              "yes",
+                              "maybe",
+                              "late"
+                            ]
+                          },
+                          "status": {
+                            "t": "enum",
+                            "values": [
+                              "playing",
+                              "waiting",
+                              "withdrawn"
+                            ]
+                          },
+                          "waitPosition": {
+                            "t": "number",
+                            "nullable": true
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "courts": {
+                "t": "number"
+              },
+              "endsAt": {
+                "t": "string",
+                "nullable": true
+              },
+              "id": {
+                "t": "number"
+              },
+              "mine": {
+                "t": "object",
+                "fields": {
+                  "court": {
+                    "t": "number",
+                    "nullable": true
+                  },
+                  "status": {
+                    "t": "enum",
+                    "values": [
+                      "playing",
+                      "waiting",
+                      "withdrawn"
+                    ]
+                  },
+                  "waitPosition": {
+                    "t": "number",
+                    "nullable": true
+                  }
+                },
+                "nullable": true
+              },
+              "openSpots": {
+                "t": "number"
+              },
+              "optionId": {
+                "t": "number"
+              },
+              "perCourt": {
+                "t": "number"
+              },
+              "pollId": {
+                "t": "number"
+              },
+              "published": {
+                "t": "boolean"
+              },
+              "publishedAt": {
+                "t": "string",
+                "nullable": true
+              },
+              "started": {
+                "t": "boolean"
+              },
+              "startsAt": {
+                "t": "string"
+              },
+              "waiting": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "court": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "id": {
+                      "t": "number"
+                    },
+                    "joinedAt": {
+                      "t": "string"
+                    },
+                    "me": {
+                      "t": "boolean"
+                    },
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "promotedAt": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "source": {
+                      "t": "enum",
+                      "values": [
+                        "yes",
+                        "maybe",
+                        "late"
+                      ]
+                    },
+                    "status": {
+                      "t": "enum",
+                      "values": [
+                        "playing",
+                        "waiting",
+                        "withdrawn"
+                      ]
+                    },
+                    "waitPosition": {
+                      "t": "number",
+                      "nullable": true
+                    }
+                  }
+                }
+              },
+              "withdrawn": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "court": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "id": {
+                      "t": "number"
+                    },
+                    "joinedAt": {
+                      "t": "string"
+                    },
+                    "me": {
+                      "t": "boolean"
+                    },
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "promotedAt": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "source": {
+                      "t": "enum",
+                      "values": [
+                        "yes",
+                        "maybe",
+                        "late"
+                      ]
+                    },
+                    "status": {
+                      "t": "enum",
+                      "values": [
+                        "playing",
+                        "waiting",
+                        "withdrawn"
+                      ]
+                    },
+                    "waitPosition": {
+                      "t": "number",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            },
+            "nullable": true
+          },
+          "promoted": {
+            "t": "number",
+            "nullable": true
+          }
+        }
+      }
+    },
     "polls.list": {
       "method": "GET",
       "path": "/clubs/{club}/polls",

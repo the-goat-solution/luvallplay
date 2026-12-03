@@ -10,6 +10,16 @@
 // packages/core/src/polls). Answers on a closed poll, or for a time that has
 // begun, are 409 poll_closed / option_started; the vote is a PUT: sending the
 // same answers again changes nothing.
+//
+// Lineups (item 1.4): one per poll, built by a club admin from a closed poll
+// (409 poll_open otherwise) for one of its times (400 unknown_option), with
+// courts 1-20 and players per court 1-8 (400 courts_invalid /
+// per_court_invalid). Building again is allowed while it is a draft (409
+// published after). A member sees it once published (lineup null before),
+// leaves it themselves and joins late; an admin takes anyone off. Nobody
+// changes it once its time has begun (409 started). 404 no_lineup when there
+// is none; 409 not_published, already_in, already_out; 404 not_in_lineup;
+// 409 conflict when it kept changing underneath (try again).
 import { defineEndpoints, MIN } from "../endpoint.ts";
 import * as S from "../schemas.ts";
 
@@ -37,6 +47,31 @@ export const pollsEndpoints = defineEndpoints("polls", {
   "polls.close": {
     method: "POST", path: "/clubs/{club}/polls/{id}/close", auth: "session", scope: "club", module: "polls",
     params: S.pollParams, body: S.emptyRequest, response: S.pollResponse,
+    rateLimit: { limit: 20, windowMs: 10 * MIN },
+  },
+  "polls.lineup": {
+    method: "GET", path: "/clubs/{club}/polls/{id}/lineup", auth: "session", scope: "club", module: "polls",
+    params: S.pollParams, response: S.pollLineupResponse,
+    rateLimit: { limit: 120, windowMs: MIN },
+  },
+  "polls.lineupBuild": {
+    method: "PUT", path: "/clubs/{club}/polls/{id}/lineup", auth: "session", scope: "club", module: "polls",
+    params: S.pollParams, body: S.pollLineupBuildRequest, response: S.pollLineupResponse,
+    rateLimit: { limit: 30, windowMs: 10 * MIN },
+  },
+  "polls.lineupPublish": {
+    method: "POST", path: "/clubs/{club}/polls/{id}/lineup/publish", auth: "session", scope: "club", module: "polls",
+    params: S.pollParams, body: S.emptyRequest, response: S.pollLineupResponse,
+    rateLimit: { limit: 20, windowMs: 10 * MIN },
+  },
+  "polls.lineupWithdraw": {
+    method: "POST", path: "/clubs/{club}/polls/{id}/lineup/withdraw", auth: "session", scope: "club", module: "polls",
+    params: S.pollParams, body: S.pollLineupWithdrawRequest, response: S.pollLineupResponse,
+    rateLimit: { limit: 60, windowMs: 10 * MIN },
+  },
+  "polls.lineupJoin": {
+    method: "POST", path: "/clubs/{club}/polls/{id}/lineup/join", auth: "session", scope: "club", module: "polls",
+    params: S.pollParams, body: S.emptyRequest, response: S.pollLineupResponse,
     rateLimit: { limit: 20, windowMs: 10 * MIN },
   },
 });

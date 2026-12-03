@@ -244,6 +244,16 @@ export type Api = {
     create: (params: ParamsOf<"polls.create">, body: BodyOf<"polls.create">, options?: Options) => Promise<ResponseOf<"polls.create">>;
     /** GET /clubs/{club}/polls/{id} (signed in) */
     get: (params: ParamsOf<"polls.get">, options?: Options) => Promise<ResponseOf<"polls.get">>;
+    /** GET /clubs/{club}/polls/{id}/lineup (signed in) */
+    lineup: (params: ParamsOf<"polls.lineup">, options?: Options) => Promise<ResponseOf<"polls.lineup">>;
+    /** PUT /clubs/{club}/polls/{id}/lineup (signed in) */
+    lineupBuild: (params: ParamsOf<"polls.lineupBuild">, body: BodyOf<"polls.lineupBuild">, options?: Options) => Promise<ResponseOf<"polls.lineupBuild">>;
+    /** POST /clubs/{club}/polls/{id}/lineup/join (signed in) */
+    lineupJoin: (params: ParamsOf<"polls.lineupJoin">, body: BodyOf<"polls.lineupJoin">, options?: Options) => Promise<ResponseOf<"polls.lineupJoin">>;
+    /** POST /clubs/{club}/polls/{id}/lineup/publish (signed in) */
+    lineupPublish: (params: ParamsOf<"polls.lineupPublish">, body: BodyOf<"polls.lineupPublish">, options?: Options) => Promise<ResponseOf<"polls.lineupPublish">>;
+    /** POST /clubs/{club}/polls/{id}/lineup/withdraw (signed in) */
+    lineupWithdraw: (params: ParamsOf<"polls.lineupWithdraw">, body: BodyOf<"polls.lineupWithdraw">, options?: Options) => Promise<ResponseOf<"polls.lineupWithdraw">>;
     /** GET /clubs/{club}/polls (signed in) */
     list: (params: ParamsOf<"polls.list">, options?: Options) => Promise<ResponseOf<"polls.list">>;
     /** PUT /clubs/{club}/polls/{id}/vote (signed in) */

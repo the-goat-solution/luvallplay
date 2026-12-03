@@ -127,6 +127,16 @@ test("prepare, dry run before the first apply: the app's own 1.0 version stands 
   assert.match(did.join("\n"), /attach build 581/);
 });
 
+test("prepare, dry run of a new version while the last one is on sale: says what it can't compare yet, and doesn't fail", async () => {
+  const f = fakeAsc({ versions: [{ id: "VER1", attributes: { versionString: "1.0.0", appStoreState: "READY_FOR_DISTRIBUTION" } }] });
+  const said: string[] = [];
+  const did = await prepareSubmission({ asc: f.asc, bundleId: "com.luvallplay.app", version: "2.0.0", texts: TEXTS, ageFile: AGE, apply: false, submit: false, log: (l: string) => said.push(l) });
+  assert.deepEqual(f.writes(), []);
+  assert.match(did.join("\n"), /content rights/, "what belongs to the app is still compared");
+  assert.match(said.join("\n"), /Version 2\.0\.0 isn't in App Store Connect yet/);
+  await assert.rejects(prepareSubmission({ asc: f.asc, bundleId: "com.luvallplay.app", version: "2.0.0", texts: TEXTS, ageFile: AGE, apply: true, submit: false }), /isn't in App Store Connect yet: run the listing with apply first/);
+});
+
 test("prepare, apply: writes each, leaves the reviewer's contact and sign-in alone, and does not submit unless asked", async () => {
   const f = fakeAsc({ versions: [{ id: "VER1", attributes: { versionString: "1.0.0", appStoreState: "PREPARE_FOR_SUBMISSION" } }] });
   await prepareSubmission({ asc: f.asc, bundleId: "com.luvallplay.app", version: "1.0.0", texts: TEXTS, ageFile: AGE, apply: true, submit: false });

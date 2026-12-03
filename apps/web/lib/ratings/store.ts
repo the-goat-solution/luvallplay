@@ -201,7 +201,8 @@ export async function myHistory(db: Db, playerId: number, sport: string, discipl
       date: String(g.date),
       partners: (g.partnerIds ?? []).map(person),
       opponents: (g.opponentIds ?? []).map(person),
-      expected: Math.round(Number(g.expected) * 100) / 100,
+      // A chance, 0 to 1, to two decimals (not money).
+      expected: Number(Number(g.expected).toFixed(2)),
       result: g.score === 1 ? "win" : g.score === 0 ? "loss" : "draw",
       points: Math.round(Number(g.points) * 10) / 10,
     })),

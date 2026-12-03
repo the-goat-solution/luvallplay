@@ -502,8 +502,10 @@ body:has([data-stage][data-theme="light"]) { background: var(--stage-deep); }
 .dialog.player-card { padding: 0; overflow: hidden; width: min(26rem, calc(100vw - var(--dialog-left) - var(--dialog-right) - 2rem)); }
 .dialog.player-card[open] { display: flex; flex-direction: column; }
 .player-card > .stack { display: flex; flex-direction: column; gap: 0; flex: 1 1 auto; min-height: 0; }
-.pc-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; gap: 1rem; align-content: start; padding: 1rem 1.25rem; padding-top: 3.25rem; }
+.pc-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; grid-auto-rows: max-content; gap: 1rem; align-content: start; padding: 1rem 1.25rem; padding-top: 3.25rem; }
 .pc-body > * { min-width: 0; margin: 0; }
+/* The hero keeps its size when the foot grows (the singles confirmation): the body scrolls instead. */
+.pc-body > .card-face { flex-shrink: 0; min-height: min-content; }
 .pc-body .card-name { overflow-wrap: anywhere; }
 .pc-close { position: absolute; top: 0.5rem; inset-inline-end: 0.5rem; z-index: 1; }
 .pc-actions { flex: none; display: grid; gap: 0.5rem; padding: 0.75rem 1.25rem 1rem; border-top: 1px solid var(--line); background: var(--surface-raised); }

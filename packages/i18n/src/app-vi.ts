@@ -399,6 +399,7 @@ export const vi: Messages<AppKey> = {
   rc_ach_label_earned: "{name}, đã đạt, +{wp} WP",
   rc_ach_label_locked: "{name}, chưa đạt, đáng giá +{wp} WP",
   rc_wp_from_ach: "{n} từ thành tích",
+  rc_wp_all_from_ach: "tất cả từ thành tích",
   pl_rank_attendance: "Buổi chơi",
   pl_rank_rr: "Vòng tròn",
   pl_not_ranked: "—",

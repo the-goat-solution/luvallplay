@@ -93,9 +93,7 @@ export function PhotosCard({ t, playerId, onlyWhenOn = false }: { t: T; playerId
           <button type="button" className="button" aria-expanded={adding} onClick={() => setAdding((a) => !a)}>{t("ph_add_gallery")}</button>
         </div>
       )}
-      {!enabled ? (
-        <p className="muted">{t("ph_not_configured")}</p>
-      ) : uploader ? (
+      {uploader ? (
         <div className="stack-tight photo-uploader">
           <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={(e) => pick(e.target.files)} data-testid="photo-camera" />
           <input ref={library} type="file" accept="image/*" multiple hidden onChange={(e) => pick(e.target.files)} data-testid="photo-library" />
@@ -153,6 +151,8 @@ export function PhotosCard({ t, playerId, onlyWhenOn = false }: { t: T; playerId
           </ul>
         )
       )}
+      {/* About adding photos only, so under the ones already there, not above them. */}
+      {!enabled && <p className="muted small">{t("ph_not_configured")}</p>}
     </section>
   );
 }

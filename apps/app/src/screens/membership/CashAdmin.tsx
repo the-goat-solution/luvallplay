@@ -4,7 +4,7 @@
 // Its own chunk, loaded only for people who can open the club's admin. The admin console's Members page has the same.
 import { useState } from "react";
 import { Dialog } from "../../components/Dialog.tsx";
-import { dayLabel, money } from "../../lib/format.ts";
+import { instantDay, money } from "../../lib/format.ts";
 import { daysName, planName, usePlace } from "../me/parts.tsx";
 import { useCashAdmin, useCashDecide, type CashAdmin as CashAdminView } from "./data.ts";
 import type { AppKey } from "@luvallplay/i18n/app";
@@ -13,7 +13,7 @@ type Row = CashAdminView["requests"][number];
 const ERR: Record<string, AppKey> = { sessions_full: "mem_cash_err_room", decided: "mem_cash_err_decided", not_found: "mem_cash_err_decided", payment_failed: "mem_cash_err_payment", already_member: "mem_cash_err_member", already_renewed: "mem_cash_err_member" };
 
 export default function CashAdmin({ clubName }: { clubName: string }) {
-  const { t, locale, currency } = usePlace();
+  const { t, locale, currency, timezone } = usePlace();
   const view = useCashAdmin(true);
   const decide = useCashDecide();
   const [asking, setAsking] = useState<{ row: Row; decision: "confirm" | "reject" } | null>(null);
@@ -44,7 +44,7 @@ export default function CashAdmin({ clubName }: { clubName: string }) {
       </div>
       {said && <p className={`notice${said.ok ? "" : " notice-error"}`} role={said.ok ? "status" : "alert"}>{said.text}</p>}
       {requests.length > 0 && (
-        <ul className="list">
+        <ul className="rows">
           {requests.map((r) => (
             <li className="row" key={r.id}>
               <span className="row-text">
@@ -53,7 +53,7 @@ export default function CashAdmin({ clubName }: { clubName: string }) {
                   {t(r.kind === "renew" ? "mem_cash_admin_renew" : "mem_cash_admin_join")} · {planName(t, r.plan)} · {daysName(t, r.day)}
                 </span>
                 <span className="small">
-                  <strong>{money(r.amountCents, currency)}</strong> · {t("mem_cash_asked_on", { date: dayLabel(r.createdAt.slice(0, 10), locale) })}
+                  <strong>{money(r.amountCents, currency)}</strong> · {t("mem_cash_asked_on", { date: instantDay(r.createdAt, locale, timezone) })}
                 </span>
               </span>
               <span className="actions">

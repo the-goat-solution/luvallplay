@@ -515,7 +515,7 @@ async function runSteps({ step, context, settle, save, APP, api, tokens, base })
   // ── 6 Challenges ──
   await step("34-board", async () => {
     const c = await open("member", "/leaderboard", '[data-screen="nav_leaderboard"][data-state="ready"]');
-    await save(c.page, "34-leaderboard", "Leaderboard: the categories as a segmented control, rows with rank tiers");
+    await save(c.page, "34-leaderboard", "Leaderboard: the category (All, Challenges, ...) said beside Filters, rows with rank tiers");
     await toTop(c.page, c.page.locator(".board-button").first(), 160);
     await save(c.page, "35-leaderboard-tiers", "Leaderboard scrolled: a line where the list steps into each rank tier");
     await c.page.locator(".board-button", { hasText: "Kai" }).first().click();

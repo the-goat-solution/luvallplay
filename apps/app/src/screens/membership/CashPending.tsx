@@ -3,12 +3,12 @@
 // membership card (a renewal), not a card of its own (joining).
 import { useState } from "react";
 import { Dialog } from "../../components/Dialog.tsx";
-import { dayLabel, money } from "../../lib/format.ts";
+import { instantDay, money } from "../../lib/format.ts";
 import { daysName, planName, usePlace } from "../me/parts.tsx";
 import { useCashWithdraw, type CashRequest } from "./data.ts";
 
 export function CashPending({ request, inline = false, onDone }: { request: CashRequest; inline?: boolean; onDone?: (text: string) => void }) {
-  const { t, locale, currency } = usePlace();
+  const { t, locale, currency, timezone } = usePlace();
   const withdraw = useCashWithdraw();
   const [asking, setAsking] = useState(false);
   const vars = { plan: planName(t, request.plan), day: daysName(t, request.day), amount: money(request.amountCents, currency) };
@@ -19,7 +19,7 @@ export function CashPending({ request, inline = false, onDone }: { request: Cash
       <div className="card-head">
         <div className="stack-tight">
           <Heading className={inline ? "heading" : "title"} id={`cash-${request.id}`}>{t("mem_cash_pending_title")}</Heading>
-          <p className="muted small">{t("mem_cash_asked_on", { date: dayLabel(request.createdAt.slice(0, 10), locale) })}</p>
+          <p className="muted small">{t("mem_cash_asked_on", { date: instantDay(request.createdAt, locale, timezone) })}</p>
         </div>
         <span className="status status-pending">{t("mem_cash_status")}</span>
       </div>

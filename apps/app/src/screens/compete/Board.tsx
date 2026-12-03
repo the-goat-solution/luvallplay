@@ -3,14 +3,14 @@
 // one Filters button with the applied filters said in a line beside it (nothing hides behind a default), Clear, the
 // points of the club for the period, and the viewer's own row always shown: in the list when it is on screen, pinned
 // at the foot when it is not, with "Jump to me". The filters are the address's (lib/board-search.ts).
-// The rank categories are kept apart as they were on the first board (screens/Leaderboard.tsx and the website's
-// LeaderboardView): the points' source as tabs on the board itself (All / Challenges / Play days / Round robin), and,
-// while the list runs from the top tier down, a line where it steps into each rank tier (its icon, name and threshold).
+// The points' categories (All / Challenges / Play days / Round robin) are a group in the Filters sheet, said in the
+// summary beside the button; while the list runs from the top tier down, a line where it steps into each rank tier
+// (its icon, name and threshold) keeps the ranks apart.
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { ITEMS, LADDER, nextRank } from "@luvallplay/core/ranks";
 import { boardSearch, queryOf } from "../../lib/board-search.ts";
-import { SOURCES, activeFilters, applyDraft, cleared, needsPin, meState, windowOf, type Draft, type Query } from "../../lib/compete-board.ts";
+import { activeFilters, applyDraft, cleared, needsPin, meState, windowOf, type Draft, type Query } from "../../lib/compete-board.ts";
 import { useCurrentClub, useLang, useT } from "../../hooks.tsx";
 import { localeOf } from "../../lib/format.ts";
 import { useSkeleton } from "../../lib/skeleton-timing.ts";
@@ -113,7 +113,7 @@ export default function CompeteBoardScreen() {
             {r.seat && (
               <span className="tag board-seat">
                 <RankIcon index={r.index} seat={r.seat} px={16} />
-                {t(r.seat === "alpha" ? "lb_alpha" : "lb_silver")}
+                <span className="board-seat-text">{t(r.seat === "alpha" ? "lb_alpha" : "lb_silver")}</span>
               </span>
             )}
           </span>
@@ -146,15 +146,6 @@ export default function CompeteBoardScreen() {
           <h1>{t("lb_title")}</h1>
         </header>
 
-        {/* The points' categories, as tabs on the board (as before the Filters sheet): one tap, and always in view. */}
-        <nav className="segmented compete-categories" aria-label={t("lb_points_from")}>
-          {SOURCES.map((s) => (
-            <button key={s} type="button" aria-pressed={q.source === s} onClick={() => setQ({ ...q, source: s, key: b && !b.isCurrent ? b.range.key : undefined })}>
-              {t(SOURCE_LABEL[s])}
-            </button>
-          ))}
-        </nav>
-
         <div className="compete-filters">
           <button
             type="button"
@@ -168,7 +159,7 @@ export default function CompeteBoardScreen() {
           </button>
           <p className="compete-summary">
             <span className="visually-hidden">{w("compete_applied")}: </span>
-            {periodText} · {t(SOURCE_LABEL[q.source])}
+            {periodText} · <strong>{t(SOURCE_LABEL[q.source])}</strong>
           </p>
           {filters.length > 0 && <button type="button" className="button button-quiet" onClick={clear}>{w("compete_clear")}</button>}
         </div>

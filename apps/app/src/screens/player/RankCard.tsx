@@ -35,10 +35,21 @@ export function RankCard({ me, locale }: { me: Me; locale: string }) {
   const [opened, setOpened] = useState<AchievementKey | null>(null);
   const myId = useSession().data?.player.id ?? null;
   const strip = useRef<HTMLUListElement>(null);
-  // A long bag starts scrolled to its end: the latest item and the next one in view.
+  // A long bag starts scrolled to its end, on a whole item: the first picture in view is never cut at the card's edge.
+  // The strip gets a little room after its last item so the scroll can stop on an item boundary.
   useLayoutEffect(() => {
     const el = strip.current;
-    if (el) el.scrollLeft = el.scrollWidth;
+    if (!el) return;
+    el.style.paddingRight = "";
+    const max = el.scrollWidth - el.clientWidth;
+    if (max <= 0) return;
+    const pad = parseFloat(getComputedStyle(el).paddingLeft || "0");
+    const box = el.getBoundingClientRect();
+    const starts = Array.from(el.children, (li) => li.getBoundingClientRect().left - box.left + el.scrollLeft - pad);
+    const stop = starts.find((x) => x >= max - 0.5);
+    if (stop === undefined) return void (el.scrollLeft = max);
+    el.style.paddingRight = `${parseFloat(getComputedStyle(el).paddingRight || "0") + (stop - max)}px`;
+    el.scrollLeft = stop;
   }, [r.earned]);
 
   const fromAch = r.wpAchievements ?? 0;
@@ -93,7 +104,7 @@ export function RankCard({ me, locale }: { me: Me; locale: string }) {
               <dt>{t(k)}</dt>
               <dd>
                 <span className="stat-value">{v}</span>
-                {k === "wp_bonuses" && fromAch > 0 && <span className="rc-source-note">{app("rc_wp_from_ach", { n: fromAch })}</span>}
+                {k === "wp_bonuses" && fromAch > 0 && <span className="rc-source-note">{fromAch === v ? app("rc_wp_all_from_ach") : app("rc_wp_from_ach", { n: fromAch })}</span>}
               </dd>
             </div>
           ))}

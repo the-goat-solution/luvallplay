@@ -119,6 +119,11 @@ export async function collectPlayerData(player: Player): Promise<Record<string, 
     roundRobin,
     photos,
     appMove,
+    // How they said they play, per sport (build sheet item 1.1). Theirs alone: nobody else ever sees it.
+    playing: await rowsOrEmpty(
+      `SELECT sport, level, side, style, discipline, created_at, updated_at FROM player_sport_profiles WHERE player_id = $1 ORDER BY sport;`,
+      [player.id],
+    ),
     challenges: await arenaExport(player.id).catch(() => null),
     // Their own profile, posts, comments, follows, blocks and reports; nothing anyone else wrote.
     social: await socialOrNull(player.id),

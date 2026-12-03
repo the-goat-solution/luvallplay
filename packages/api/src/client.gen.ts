@@ -26,6 +26,8 @@ export type Api = {
     phone: (body: BodyOf<"account.phone">, options?: Options) => Promise<ResponseOf<"account.phone">>;
     /** POST /account/photo (signed in) */
     photo: (body: BodyOf<"account.photo">, options?: Options) => Promise<ResponseOf<"account.photo">>;
+    /** GET /account/playing (signed in) */
+    playing: (options?: Options) => Promise<ResponseOf<"account.playing">>;
     /** POST /account/privacy (signed in) */
     privacy: (body: BodyOf<"account.privacy">, options?: Options) => Promise<ResponseOf<"account.privacy">>;
     /** GET /account/profile (signed in) */
@@ -40,6 +42,8 @@ export type Api = {
     pushRemoveDevice: (body: BodyOf<"account.pushRemoveDevice">, options?: Options) => Promise<ResponseOf<"account.pushRemoveDevice">>;
     /** DELETE /account/photo (signed in) */
     removePhoto: (options?: Options) => Promise<ResponseOf<"account.removePhoto">>;
+    /** PUT /account/playing (signed in) */
+    savePlaying: (body: BodyOf<"account.savePlaying">, options?: Options) => Promise<ResponseOf<"account.savePlaying">>;
     /** POST /account/notify-channels (signed in) */
     setNotifyChannels: (body: BodyOf<"account.setNotifyChannels">, options?: Options) => Promise<ResponseOf<"account.setNotifyChannels">>;
   };

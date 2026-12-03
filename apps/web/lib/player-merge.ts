@@ -359,6 +359,17 @@ async function mergeAccounts(
     notes.push(`Round robin results under "${dupeName}" now count as "${keepName}".`);
   }
 
+  // How they said they play (build sheet item 1.1): the kept account's own answer for a sport wins; the duplicate's
+  // answer for a sport the kept account has none for moves over; the rest goes with the duplicate.
+  if (await has("player_sport_profiles")) {
+    count("playing profiles", (await q(
+      `UPDATE player_sport_profiles p SET player_id = $1 WHERE p.player_id = $2
+         AND NOT EXISTS (SELECT 1 FROM player_sport_profiles o WHERE o.player_id = $1 AND o.sport = p.sport);`,
+      [k, d],
+    )).rowCount);
+    await q(`DELETE FROM player_sport_profiles WHERE player_id = $1;`, [d]);
+  }
+
   // ── Retire the duplicate, then give the kept account what it lacked ─
   await q(`DELETE FROM player_sessions WHERE player_id = $1;`, [d]);
   await q(

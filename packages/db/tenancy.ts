@@ -111,6 +111,7 @@ export const PLATFORM_TABLES = [
   "player_events", // account events (sign-in, install)
   "player_identities", // which Apple ID belongs to which account (the refresh token sealed)
   "player_sessions",
+  "player_sport_profiles", // how a person plays, per sport; private to them (0045)
   "push_devices", // a person's phones that asked for notifications (the address sealed)
   "push_prefs", // which kinds of notification a person asked for
   "player_settings", // platform switches (SMS on/off, alert timestamps)

@@ -47,8 +47,8 @@ const TAB_ICON: Record<TabId, IconName> = { home: "home", player: "trophy", aren
 const V2 = navV2Enabled();
 /** Compete's club choice: only with the new navigation (its module is loaded then: lib/nav-v2-load.ts). The flag is fixed for the run, so the hooks called never change. */
 const noChoice = (): string | null => null;
-const TAB_ICON_V2: Record<TabV2Id, IconName> = { home: "home", community: "comment", clubs: "shield", compete: "trophy", me: "user" };
-const TAB_SYMBOL_V2: Record<TabV2Id, string> = { home: "house", community: "bubble.left", clubs: "shield", compete: "trophy", me: "person.crop.circle" };
+const TAB_ICON_V2: Record<TabV2Id, IconName> = { home: "home", community: "people", clubs: "rackets", compete: "trophy", me: "user" };
+const TAB_SYMBOL_V2: Record<TabV2Id, string> = { home: "house", community: "person.3", clubs: "tennisball", compete: "trophy", me: "person.crop.circle" };
 
 /** A tab as the bar draws it, from either navigation. */
 type NavTab = { id: string; path: string; label: string; icon: IconName; symbol: string; badge: number };
@@ -70,8 +70,11 @@ function TopActionsV2({ clubs, t }: { clubs: Club[] | null; t: ReturnType<typeof
         aria-label={unread > 0 ? `${t("top_notifications")}, ${t("me_inbox_unread", { n: unread })}` : t("top_notifications")}
         activeProps={{ "aria-current": "page" }}
       >
-        <Icon name="bell" />
+        <Icon name="megaphone" />
         {unread > 0 && <span className="badge" aria-hidden="true">{badgeText(unread)}</span>}
+      </Link>
+      <Link to="/settings" className="head-icon" aria-label={t("nav_settings")} activeProps={{ "aria-current": "page" }}>
+        <Icon name="gear" />
       </Link>
     </div>
   );
@@ -560,12 +563,13 @@ export function Shell() {
       title: titleKey ? t(titleKey) : (config?.club.name ?? t("brand")),
       back: back ? { label: t(back.parent) } : null,
       focus: focusPage,
-      active: /^\/inbox(\/|$)/.test(pathname) ? "messages" : !V2 && /^\/(profile|settings)(\/|$)/.test(pathname) ? "profile" : null,
+      active: /^\/inbox(\/|$)/.test(pathname) ? "messages" : (V2 ? /^\/settings(\/|$)/ : /^\/(profile|settings)(\/|$)/).test(pathname) ? "profile" : null,
       // The page's own colours (read after the look is applied), so the bars and what shows beside them match it.
       tint: cssToHex(getComputedStyle(document.documentElement).getPropertyValue("--primary")),
       background: cssToHex(getComputedStyle(document.body).backgroundColor),
-      messages: { badge: unreadAll, label: t("msg_title") },
-      profile: { label: t("nav_profile"), initials: navInitials, avatarUrl: avatar?.avatarUrl ?? null },
+      // The new navigation: announcements (a megaphone) and Settings (a gear) in place of the messages and the picture.
+      messages: { badge: unreadAll, label: V2 ? t("top_notifications") : t("msg_title"), symbol: V2 ? "megaphone" : undefined },
+      profile: { label: V2 ? t("nav_settings") : t("nav_profile"), initials: navInitials, avatarUrl: avatar?.avatarUrl ?? null, symbol: V2 ? "gearshape" : undefined },
       visible: !focused && !pathname.startsWith("/vision/track"),
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -585,7 +589,7 @@ export function Shell() {
         if (tab) void navigate({ to: tab.path });
       },
       onMessages: () => void navigate({ to: "/inbox" }),
-      onProfile: () => void navigate({ to: V2 ? "/me" : "/profile" }),
+      onProfile: () => void navigate({ to: V2 ? "/settings" : "/profile" }),
       // Back, as the page's own button does it: the screen the person came from, else the one this belongs under.
       onBack: () => {
         // A sheet or dialog open: it closes first, as Escape and Android's back button do.

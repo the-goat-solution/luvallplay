@@ -87,7 +87,7 @@ export const en = {
   invite_not_found: "We can't find that club. Check the link, or sign in below.",
 
   nav_label: "Main",
-  nav_me: "Me",
+  nav_me: "Profile",
   me_membership: "Membership",
   mem_day: "Day",
   nav_arena: "Arena",

@@ -84,7 +84,7 @@ export const vi: Messages<AppKey> = {
   invite_not_found: "Không tìm thấy câu lạc bộ này. Hãy kiểm tra đường dẫn hoặc đăng nhập bên dưới.",
 
   nav_label: "Chính",
-  nav_me: "Tôi",
+  nav_me: "Hồ sơ",
   me_membership: "Gói thành viên",
   mem_day: "Ngày",
   nav_arena: "Đấu trường",

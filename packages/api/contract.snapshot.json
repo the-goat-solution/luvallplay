@@ -3514,6 +3514,179 @@
                   "of": {
                     "t": "string"
                   }
+                },
+                "theme": {
+                  "t": "object",
+                  "fields": {
+                    "artSet": {
+                      "t": "string"
+                    },
+                    "coverUrl": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
+                    },
+                    "dark": {
+                      "t": "object",
+                      "fields": {
+                        "accent": {
+                          "t": "string"
+                        },
+                        "control-border": {
+                          "t": "string"
+                        },
+                        "danger": {
+                          "t": "string"
+                        },
+                        "focus": {
+                          "t": "string"
+                        },
+                        "font-display": {
+                          "t": "string"
+                        },
+                        "font-text": {
+                          "t": "string"
+                        },
+                        "ink": {
+                          "t": "string"
+                        },
+                        "ink-muted": {
+                          "t": "string"
+                        },
+                        "line": {
+                          "t": "string"
+                        },
+                        "on-accent": {
+                          "t": "string"
+                        },
+                        "on-primary": {
+                          "t": "string"
+                        },
+                        "on-primary-strong": {
+                          "t": "string",
+                          "optional": true
+                        },
+                        "primary": {
+                          "t": "string"
+                        },
+                        "primary-strong": {
+                          "t": "string",
+                          "optional": true
+                        },
+                        "success": {
+                          "t": "string",
+                          "optional": true
+                        },
+                        "surface": {
+                          "t": "string"
+                        },
+                        "surface-raised": {
+                          "t": "string"
+                        },
+                        "surface-sunken": {
+                          "t": "string",
+                          "optional": true
+                        }
+                      }
+                    },
+                    "fonts": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "family": {
+                            "t": "string"
+                          },
+                          "src": {
+                            "t": "string"
+                          },
+                          "style": {
+                            "t": "enum",
+                            "values": [
+                              "normal",
+                              "italic"
+                            ]
+                          },
+                          "weight": {
+                            "t": "number"
+                          }
+                        }
+                      },
+                      "optional": true
+                    },
+                    "light": {
+                      "t": "object",
+                      "fields": {
+                        "accent": {
+                          "t": "string"
+                        },
+                        "control-border": {
+                          "t": "string"
+                        },
+                        "danger": {
+                          "t": "string"
+                        },
+                        "focus": {
+                          "t": "string"
+                        },
+                        "font-display": {
+                          "t": "string"
+                        },
+                        "font-text": {
+                          "t": "string"
+                        },
+                        "ink": {
+                          "t": "string"
+                        },
+                        "ink-muted": {
+                          "t": "string"
+                        },
+                        "line": {
+                          "t": "string"
+                        },
+                        "on-accent": {
+                          "t": "string"
+                        },
+                        "on-primary": {
+                          "t": "string"
+                        },
+                        "on-primary-strong": {
+                          "t": "string",
+                          "optional": true
+                        },
+                        "primary": {
+                          "t": "string"
+                        },
+                        "primary-strong": {
+                          "t": "string",
+                          "optional": true
+                        },
+                        "success": {
+                          "t": "string",
+                          "optional": true
+                        },
+                        "surface": {
+                          "t": "string"
+                        },
+                        "surface-raised": {
+                          "t": "string"
+                        },
+                        "surface-sunken": {
+                          "t": "string",
+                          "optional": true
+                        }
+                      }
+                    },
+                    "logoUrl": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "scheme": {
+                      "t": "string",
+                      "nullable": true
+                    }
+                  },
+                  "optional": true
                 }
               }
             }
@@ -3932,6 +4105,179 @@
                     "active",
                     "disabled"
                   ]
+                },
+                "theme": {
+                  "t": "object",
+                  "fields": {
+                    "artSet": {
+                      "t": "string"
+                    },
+                    "coverUrl": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
+                    },
+                    "dark": {
+                      "t": "object",
+                      "fields": {
+                        "accent": {
+                          "t": "string"
+                        },
+                        "control-border": {
+                          "t": "string"
+                        },
+                        "danger": {
+                          "t": "string"
+                        },
+                        "focus": {
+                          "t": "string"
+                        },
+                        "font-display": {
+                          "t": "string"
+                        },
+                        "font-text": {
+                          "t": "string"
+                        },
+                        "ink": {
+                          "t": "string"
+                        },
+                        "ink-muted": {
+                          "t": "string"
+                        },
+                        "line": {
+                          "t": "string"
+                        },
+                        "on-accent": {
+                          "t": "string"
+                        },
+                        "on-primary": {
+                          "t": "string"
+                        },
+                        "on-primary-strong": {
+                          "t": "string",
+                          "optional": true
+                        },
+                        "primary": {
+                          "t": "string"
+                        },
+                        "primary-strong": {
+                          "t": "string",
+                          "optional": true
+                        },
+                        "success": {
+                          "t": "string",
+                          "optional": true
+                        },
+                        "surface": {
+                          "t": "string"
+                        },
+                        "surface-raised": {
+                          "t": "string"
+                        },
+                        "surface-sunken": {
+                          "t": "string",
+                          "optional": true
+                        }
+                      }
+                    },
+                    "fonts": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "family": {
+                            "t": "string"
+                          },
+                          "src": {
+                            "t": "string"
+                          },
+                          "style": {
+                            "t": "enum",
+                            "values": [
+                              "normal",
+                              "italic"
+                            ]
+                          },
+                          "weight": {
+                            "t": "number"
+                          }
+                        }
+                      },
+                      "optional": true
+                    },
+                    "light": {
+                      "t": "object",
+                      "fields": {
+                        "accent": {
+                          "t": "string"
+                        },
+                        "control-border": {
+                          "t": "string"
+                        },
+                        "danger": {
+                          "t": "string"
+                        },
+                        "focus": {
+                          "t": "string"
+                        },
+                        "font-display": {
+                          "t": "string"
+                        },
+                        "font-text": {
+                          "t": "string"
+                        },
+                        "ink": {
+                          "t": "string"
+                        },
+                        "ink-muted": {
+                          "t": "string"
+                        },
+                        "line": {
+                          "t": "string"
+                        },
+                        "on-accent": {
+                          "t": "string"
+                        },
+                        "on-primary": {
+                          "t": "string"
+                        },
+                        "on-primary-strong": {
+                          "t": "string",
+                          "optional": true
+                        },
+                        "primary": {
+                          "t": "string"
+                        },
+                        "primary-strong": {
+                          "t": "string",
+                          "optional": true
+                        },
+                        "success": {
+                          "t": "string",
+                          "optional": true
+                        },
+                        "surface": {
+                          "t": "string"
+                        },
+                        "surface-raised": {
+                          "t": "string"
+                        },
+                        "surface-sunken": {
+                          "t": "string",
+                          "optional": true
+                        }
+                      }
+                    },
+                    "logoUrl": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "scheme": {
+                      "t": "string",
+                      "nullable": true
+                    }
+                  },
+                  "optional": true
                 }
               }
             }

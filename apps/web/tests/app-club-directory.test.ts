@@ -62,7 +62,7 @@ describe("the directory's pure rules", () => {
 
   test("the answer's shape has no place for a person", () => {
     const names = JSON.stringify(Object.keys((directoryResponse.shape.clubs.element as unknown as { shape: object }).shape));
-    assert.equal(names, '["slug","name","logoUrl","sports","city","memberCount","latitude","longitude"]');
+    assert.equal(names, '["slug","name","logoUrl","sports","city","memberCount","latitude","longitude","theme"]');
   });
 });
 
@@ -82,7 +82,7 @@ describe("GET /clubs/directory over HTTP", { skip: !BASE_URL && !REQUIRE_DB ? "s
   let GET: Handler;
   const call = async (query = "", headers: Record<string, string> = { authorization: `Bearer ${token}` }) => {
     const r = await GET(new Request(`http://localhost/api/v1/app/clubs/directory${query ? `?${query}` : ""}`, { headers }));
-    return { status: r.status, json: (await r.json()) as { clubs: { slug: string; name: string; logoUrl: string | null; sports: string[]; city: string | null; memberCount: number | null }[]; nextCursor: string | null } & { error?: string } };
+    return { status: r.status, json: (await r.json()) as { clubs: { slug: string; name: string; logoUrl: string | null; sports: string[]; city: string | null; memberCount: number | null; theme: Record<string, unknown> }[]; nextCursor: string | null } & { error?: string } };
   };
   const slugs = (r: { json: { clubs: { slug: string }[] } }) => r.json.clubs.map((c) => c.slug);
 
@@ -141,10 +141,14 @@ describe("GET /clubs/directory over HTTP", { skip: !BASE_URL && !REQUIRE_DB ? "s
     assert.equal(r.status, 200);
     assert.deepEqual(slugs(r), ["aroha-hub", "dien-bien", "page-0", "page-1", "page-2", "page-3", "tiny-club"]);
     assert.equal(r.json.nextCursor, null);
-    for (const c of r.json.clubs) assert.deepEqual(Object.keys(c).sort(), ["city", "latitude", "logoUrl", "longitude", "memberCount", "name", "slug", "sports"]);
+    for (const c of r.json.clubs) assert.deepEqual(Object.keys(c).sort(), ["city", "latitude", "logoUrl", "longitude", "memberCount", "name", "slug", "sports", "theme"]);
     assert.doesNotThrow(() => directoryResponse.parse(r.json));
     const by = Object.fromEntries(r.json.clubs.map((c) => [c.slug, c]));
-    assert.deepEqual(by["dien-bien"], { slug: "dien-bien", name: "Điện Biên Badminton", logoUrl: "https://cdn.example.test/db.png", sports: ["badminton"], city: "Hà Nội", memberCount: 10, latitude: 21.03, longitude: 105.85 });
+    // Each club's look comes with it, and only presentation: nothing else of its record.
+    for (const c of r.json.clubs) assert.deepEqual(Object.keys(c.theme).sort(), ["artSet", "dark", "fonts", "light", "logoUrl", "scheme"]);
+    const dienBien: Record<string, unknown> = { ...by["dien-bien"] };
+    delete dienBien.theme;
+    assert.deepEqual(dienBien, { slug: "dien-bien", name: "Điện Biên Badminton", logoUrl: "https://cdn.example.test/db.png", sports: ["badminton"], city: "Hà Nội", memberCount: 10, latitude: 21.03, longitude: 105.85 });
     assert.equal(by["tiny-club"].memberCount, null, "3 members: hidden");
     assert.equal(by["aroha-hub"].memberCount, null, "no members: hidden");
     assert.equal(by["aroha-hub"].logoUrl, null, "a path is not a public logo");

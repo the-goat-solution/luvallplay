@@ -5,8 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { LngLatBounds, Map as MapView, Marker, NavigationControl, setWorkerUrl } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { useMode, type ClubConfig } from "../../hooks.tsx";
-import { wearClubLook } from "../../components/club-look.ts";
+import { useMode } from "../../hooks.tsx";
+import { wearClubLook, type LookSource } from "../../components/club-look.ts";
 import { initials } from "../../lib/home.ts";
 import type { FoundClub } from "../../lib/club-search.ts";
 import { useClubPageT } from "./words.ts";
@@ -39,7 +39,7 @@ function pin(club: FoundClub, press: () => void): HTMLButtonElement {
   return button;
 }
 
-export default function ClubMap({ clubs, lookOf, selected, onSelect }: { clubs: readonly FoundClub[]; lookOf: (slug: string) => ClubConfig | null; selected: string | null; onSelect: (slug: string) => void }) {
+export default function ClubMap({ clubs, lookOf, selected, onSelect }: { clubs: readonly FoundClub[]; lookOf: (slug: string) => LookSource; selected: string | null; onSelect: (slug: string) => void }) {
   const w = useClubPageT();
   const mode = useMode();
   const box = useRef<HTMLDivElement>(null);
@@ -130,9 +130,9 @@ export default function ClubMap({ clubs, lookOf, selected, onSelect }: { clubs: 
   // Each pin in its club's look, and with its logo, once that is read (after the pins, and again as more arrive).
   useEffect(() => {
     for (const [slug, element] of pins.current) {
-      const config = lookOf(slug);
-      wearClubLook(element, config?.theme, mode);
-      const logo = config?.theme.logoUrl;
+      const theme = lookOf(slug)?.theme;
+      wearClubLook(element, theme, mode);
+      const logo = theme?.logoUrl;
       if (logo && !element.querySelector("img")) {
         const img = document.createElement("img");
         img.src = logo;

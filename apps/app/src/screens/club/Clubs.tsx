@@ -1,15 +1,14 @@
 // The Clubs tab (the new navigation, lib/nav-flag.ts): a search field on top, and under it the clubs as highlights,
 // each with "See more" to its page (/c/<club>): yours (in each club's look, with its next play day), then ones to
 // discover (GET /api/v1/app/clubs/directory: only clubs that chose to be listed, never a member list), in their own
-// looks too (their public config). A club you aren't in opens with how to join. The field searches the clubs you're in; every listed club is searched
+// looks too (they come with the list). A club you aren't in opens with how to join. The field searches the clubs you're in; every listed club is searched
 // on the page the top bar's search opens (/clubs/find, FindClubs.tsx), which typing here offers too.
 import { useId, useState, type ReactNode } from "react";
 import { useInfiniteQuery, useQueries } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { api, apiForClub } from "../../app.ts";
 import { useClubConfigs, useClubs, useLang, useT, useWho, type Club, type ClubConfig } from "../../hooks.tsx";
-import { useClubLook } from "../../components/club-look.ts";
-import { useListedClubConfig } from "../../components/club-look-listed.ts";
+import { useClubLook, type LookSource } from "../../components/club-look.ts";
 import { ClubBadge } from "../../components/ClubTag.tsx";
 import { CourtArt } from "../../components/CourtArt.tsx";
 import { Icon } from "../../components/Icon.tsx";
@@ -27,10 +26,10 @@ import "../../styles/club.css";
 
 const PAGE = 20;
 
-type Listed = { slug: string; name: string; logoUrl: string | null; sports: readonly string[]; city?: string | null; memberCount?: number | null };
+type Listed = { slug: string; name: string; logoUrl: string | null; sports: readonly string[]; city?: string | null; memberCount?: number | null; theme?: ClubConfig["theme"] };
 
 /** One club's highlight: its picture (or the court lines), mark, name, a line about it, and "See more" (the whole card opens it). */
-function Highlight({ slug, name, cover, mark, line, config }: { slug: string; name: string; cover: string | null; mark: ReactNode; line: string; config?: ClubConfig | null }) {
+function Highlight({ slug, name, cover, mark, line, config }: { slug: string; name: string; cover: string | null; mark: ReactNode; line: string; config?: LookSource }) {
   const w = useClubPageT();
   // Each club's card wears its club's look.
   const look = useClubLook(config);
@@ -59,21 +58,20 @@ function MyHighlight({ club, config, me }: { club: Club; config: ClubConfig | nu
   const next = me?.calendar.find((d) => !d.paused)?.date ?? null;
   const sport = config ? clubSportName(config.club.sports, lang) : null;
   const when = me ? (next ? w("club_next_day", { date: dayLabel(next, localeOf(lang, config?.club.country ?? "")) }) : w("club_no_next")) : null;
-  return <Highlight slug={club.slug} name={club.name} cover={coverOf(config)} config={config} mark={<ClubBadge club={club} config={config} sport={false} />} line={[sport, when].filter(Boolean).join(" · ")} />;
+  return <Highlight slug={club.slug} name={club.name} cover={coverOf(config)} config={config ?? club} mark={<ClubBadge club={club} config={config} sport={false} />} line={[sport, when].filter(Boolean).join(" · ")} />;
 }
 
 function ListedHighlight({ club }: { club: Listed }) {
   const w = useClubPageT();
   const lang = useLang();
-  const config = useListedClubConfig(club.slug);
-  const logo = club.logoUrl ?? config?.theme.logoUrl;
+  const logo = club.logoUrl ?? club.theme?.logoUrl;
   const line = [clubSportName(club.sports, lang), club.city, club.memberCount ? w("clubs_find_members", { n: String(club.memberCount) }) : null].filter(Boolean).join(" · ");
   const mark = (
     <span className="club-card-logo" aria-hidden="true">
       {logo ? <img src={logo} alt="" width={48} height={48} loading="lazy" /> : initials(club.name)}
     </span>
   );
-  return <Highlight slug={club.slug} name={club.name} cover={null} mark={mark} line={line} config={config} />;
+  return <Highlight slug={club.slug} name={club.name} cover={null} mark={mark} line={line} config={club} />;
 }
 
 export default function ClubsScreen() {

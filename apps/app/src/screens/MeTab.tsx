@@ -29,7 +29,7 @@ export default function MeTab() {
       {clubs.length > 1 && (
         <div className="club-filter" role="group" aria-label={t("compete_choose_club")}>
           {clubs.map((c, i) => (
-            <ClubSurface key={c.slug} config={configs[i]}>
+            <ClubSurface key={c.slug} config={configs[i] ?? c}>
               <button type="button" className="chip-button chip-club" aria-pressed={c.slug === club.slug} onClick={() => setClubChoice("stats", c.slug)}>
                 <ClubTag club={c} config={configs[i]} />
               </button>
@@ -38,7 +38,7 @@ export default function MeTab() {
         </div>
       )}
       <ClubScopeProvider club={club}>
-        <ClubSurface config={configs[clubs.indexOf(club)]}>
+        <ClubSurface config={configs[clubs.indexOf(club)] ?? club}>
           <PlayerScreen embedded />
         </ClubSurface>
       </ClubScopeProvider>

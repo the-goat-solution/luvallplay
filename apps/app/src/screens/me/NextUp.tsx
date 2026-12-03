@@ -16,8 +16,7 @@ import { daysUntil, todayAt, whenNear } from "../../lib/home.ts";
 import { usePlace } from "./parts.tsx";
 import { CourtArt } from "../../components/CourtArt.tsx";
 import { ScopeTag } from "../../components/ClubTag.tsx";
-import { useClubLook } from "../../components/club-look.ts";
-import type { ClubConfig } from "../../hooks.tsx";
+import { useClubLook, type LookSource } from "../../components/club-look.ts";
 import { Icon } from "../../components/Icon.tsx";
 import { DayLinks, DaySheet, type DaySheetKind } from "./DayLinks.tsx";
 
@@ -49,7 +48,7 @@ function Going({ stats }: { stats: Me["stats"] }) {
 }
 
 /** `config`: the club whose day it is, for its look (components/club-look.ts). */
-export function NextUp({ day, config, membership, stats, children }: { day: PlayDay | null; config?: ClubConfig | null; membership?: Membership | null; stats?: Me["stats"] | null; children?: ReactNode }) {
+export function NextUp({ day, config, membership, stats, children }: { day: PlayDay | null; config?: LookSource; membership?: Membership | null; stats?: Me["stats"] | null; children?: ReactNode }) {
   const look = useClubLook(config);
   const { t, locale, timezone } = usePlace();
   const absence = useAbsence();

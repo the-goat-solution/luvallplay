@@ -8,7 +8,7 @@ import { useClubLook } from "./club-look.ts";
 
 function Shortcut({ club, config }: { club: Club; config: ClubConfig | null }) {
   return (
-    <Link ref={useClubLook(config)} to="/c/$club" params={{ club: club.slug }} className="club-shortcut">
+    <Link ref={useClubLook(config ?? club)} to="/c/$club" params={{ club: club.slug }} className="club-shortcut">
       <ClubBadge club={club} config={config} sport={false} />
       <span className="club-shortcut-name">{club.name}</span>
     </Link>

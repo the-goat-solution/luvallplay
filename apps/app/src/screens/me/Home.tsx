@@ -47,7 +47,7 @@ type Loaded = { club: Club; config: ClubConfig | null; me: Me };
 
 function FilterChip({ club, config, pressed }: { club: Club; config: ClubConfig | null; pressed: boolean }) {
   return (
-    <button ref={useClubLook(config)} type="button" className="chip-button chip-club" aria-pressed={pressed} onClick={() => store.set({ homeClub: club.slug })}>
+    <button ref={useClubLook(config ?? club)} type="button" className="chip-button chip-club" aria-pressed={pressed} onClick={() => store.set({ homeClub: club.slug })}>
       <ClubTag club={club} config={config} />
     </button>
   );
@@ -147,7 +147,7 @@ export function AllClubsHome({ clubs }: { clubs: Club[] }) {
         </ClubScopeProvider>
       ))}
       <Scoped club={next?.club.club ?? null}>
-        <NextUp day={next?.item ?? null} config={next?.club.config} membership={only?.me.membership ?? null} stats={only?.me.stats ?? null}>
+        <NextUp day={next?.item ?? null} config={next?.club.config ?? next?.club.club} membership={only?.me.membership ?? null} stats={only?.me.stats ?? null}>
           {alerts.map((l) => (
             <ClubScopeProvider key={`alert:${l.club.slug}`} club={l.club}>
               <MembershipAlert m={l.me.membership} inline />

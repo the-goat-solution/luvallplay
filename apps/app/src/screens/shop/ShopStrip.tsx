@@ -75,7 +75,7 @@ export function ShopStrip({ clubs }: { clubs: ShopClub[] }) {
             const web = c.config?.club.webUrl ?? "";
             return (
               <li key={`${c.club.slug}:${tile.id}`}>
-                <ClubSurface config={c.config}>
+                <ClubSurface config={c.config ?? c.club}>
                 <Link to="/shop" search={seeAll(c.club.slug)} hash={`product-${tile.id}`} className="strip-tile">
                   <span className="strip-photo">
                     {tile.image ? <img src={tile.image.startsWith("/") ? `${web}${tile.image}` : tile.image} alt="" loading="lazy" decoding="async" /> : <Icon name="bag" size={28} />}

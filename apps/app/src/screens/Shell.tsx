@@ -190,7 +190,7 @@ function SpacePicker({ clubs, current, configOf, module, onPick = (slug) => stor
     };
   }, [open]);
   const config = configOf(current);
-  const look = useClubLook(config);
+  const look = useClubLook(config ?? current);
   const head = (
     <>
       {config?.theme.logoUrl ? <ClubLogo config={config} /> : <ClubBadge club={current} config={config} size="head" />}
@@ -209,7 +209,7 @@ function SpacePicker({ clubs, current, configOf, module, onPick = (slug) => stor
         <ul className="switcher-list card" id={id} aria-label={label ?? t("your_clubs")}>
           {choices.map((c) => (
             <li key={c.slug}>
-              <ClubSurface config={configOf(c)}>
+              <ClubSurface config={configOf(c) ?? c}>
               <button
                 className="switcher-item"
                 type="button"

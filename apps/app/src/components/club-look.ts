@@ -10,6 +10,12 @@ import { applyTheme, type Mode } from "../lib/theme.ts";
 
 type Theme = ClubConfig["theme"] | null | undefined;
 
+/**
+ * Where a club's look comes from: its config, else its entry in a list of clubs (yours, or the directory), which
+ * carries the look too, so a club wears it even where its config can't be read.
+ */
+export type LookSource = { theme?: Theme } | null | undefined;
+
 /** Dress `el` in a club's look, or take it off again when there is none. */
 export function wearClubLook(el: HTMLElement, theme: Theme, mode: Mode): void {
   if (!navV2Enabled()) return;
@@ -30,9 +36,9 @@ export function wearClubLook(el: HTMLElement, theme: Theme, mode: Mode): void {
 }
 
 /** For an element's `ref`: it wears this club's look (nobody's: none). */
-export function useClubLook(config: ClubConfig | null | undefined) {
+export function useClubLook(source: LookSource) {
   const mode = useMode();
-  const theme = config?.theme;
+  const theme = source?.theme;
   return useCallback(
     (el: HTMLElement | null) => {
       if (el) wearClubLook(el, theme, mode);
@@ -42,6 +48,6 @@ export function useClubLook(config: ClubConfig | null | undefined) {
 }
 
 /** Wraps something of one club's that has no element of its own to dress; it takes no part in the layout. */
-export function ClubSurface({ config, children }: { config: ClubConfig | null | undefined; children: ReactNode }) {
+export function ClubSurface({ config, children }: { config: LookSource; children: ReactNode }) {
   return createElement("div", { ref: useClubLook(config), className: "club-surface" }, children);
 }

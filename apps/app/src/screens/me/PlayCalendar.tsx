@@ -81,7 +81,8 @@ function RowBody({ r, onActions }: { r: CalendarRow; onActions: (r: CalendarRow)
   const chip = s === "open" && currency ? `${statusWord(t, s, d)} · ${money(r.casualPrice, currency)}` : statusWord(t, s, d);
   const actions = dayActions(d, { webUrl });
   // The day's own club's look (components/club-look.ts).
-  const look = useClubLook(useCurrentClub().config);
+  const own = useCurrentClub();
+  const look = useClubLook(own.config ?? own.current);
   return (
     <li ref={look} className={`cal-row cal-row-${s}`}>
       <Link

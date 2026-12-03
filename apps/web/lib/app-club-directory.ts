@@ -16,6 +16,8 @@
 // The member count is rounded down and hidden for small clubs.
 import { foldForSearch, sqlFold } from "@luvallplay/core/text-fold";
 import { DIRECTORY_MAX_LIMIT } from "@luvallplay/api/schemas";
+import type { ResolvedClubTheme } from "@luvallplay/ui";
+import { appClubTheme } from "./app-club-look.ts";
 import { sql } from "./database.ts";
 
 /** Under this many members a club's size is not shown (null): a tiny club could be picked out. */
@@ -23,7 +25,7 @@ export const DIRECTORY_MIN_MEMBERS = 5;
 /** A shown count is rounded down to a multiple of this. */
 export const DIRECTORY_COUNT_STEP = 5;
 
-export type DirectoryClub = { slug: string; name: string; logoUrl: string | null; sports: string[]; city: string | null; memberCount: number | null; latitude: number | null; longitude: number | null };
+export type DirectoryClub = { slug: string; name: string; logoUrl: string | null; sports: string[]; city: string | null; memberCount: number | null; latitude: number | null; longitude: number | null; theme: ResolvedClubTheme };
 export type DirectoryPage = { clubs: DirectoryClub[]; nextCursor: string | null };
 
 export function directoryMemberCount(n: number): number | null {
@@ -69,8 +71,11 @@ function directoryOf(theme: unknown): Pick<DirectoryClub, "city" | "logoUrl" | "
 
 export type DirectoryInput = { q?: string; limit?: number; cursor?: string };
 
-/** One page of listed clubs, by folded name then id. Null when the cursor is not one this endpoint made. */
-export async function listDirectory(input: DirectoryInput): Promise<DirectoryPage | null> {
+/**
+ * One page of listed clubs, by folded name then id. Null when the cursor is not one this endpoint made. `origin`: the
+ * address the app reached us by, for a look's files (lib/app-club-look.ts).
+ */
+export async function listDirectory(input: DirectoryInput, origin = ""): Promise<DirectoryPage | null> {
   const limit = Math.min(Math.max(Math.trunc(input.limit ?? 20), 1), DIRECTORY_MAX_LIMIT);
   const after = input.cursor ? decodeDirectoryCursor(input.cursor) : null;
   if (input.cursor && !after) return null;
@@ -124,6 +129,7 @@ export async function listDirectory(input: DirectoryInput): Promise<DirectoryPag
       memberCount: directoryMemberCount(counts.get(r.id) ?? 0),
       latitude: d.latitude,
       longitude: d.longitude,
+      theme: appClubTheme(r.theme, r.slug, origin),
     };
   });
   const last = page[page.length - 1];

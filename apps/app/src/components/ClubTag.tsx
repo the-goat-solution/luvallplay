@@ -9,10 +9,10 @@ import { useClubLook } from "./club-look.ts";
 import { Icon } from "./Icon.tsx";
 
 /** The club's colour on the element, as a custom property (the page's policy allows no inline styles). */
-function useClubColour(config: ClubConfig | null) {
+function useClubColour(theme: ClubConfig["theme"] | undefined) {
   const mode = useMode();
-  const colour = config?.theme[mode].primary ?? null;
-  const onColour = config?.theme[mode]["on-primary"] ?? null;
+  const colour = theme?.[mode].primary ?? null;
+  const onColour = theme?.[mode]["on-primary"] ?? null;
   return useCallback(
     (el: HTMLElement | null) => {
       if (!el) return;
@@ -38,8 +38,10 @@ export function SportMark({ config }: { config: ClubConfig | null }) {
 
 /** The round mark: the crest on a light disc, or initials on the club's colour, with the club's sport at its lower right. */
 export function ClubBadge({ club, config, size = "small", sport = true }: { club: Club; config: ClubConfig | null; size?: "small" | "head"; sport?: boolean }) {
-  const ref = useClubColour(config);
-  const logo = config?.theme.logoUrl;
+  // Without its config, the look that came with the club in the list.
+  const theme = config?.theme ?? club.theme;
+  const ref = useClubColour(theme);
+  const logo = theme?.logoUrl;
   return (
     <span className="club-mark">
       <span className={`club-badge club-badge-${size}${logo ? " club-badge-logo" : ""}`} ref={ref} aria-hidden="true">
@@ -63,7 +65,7 @@ export function ClubLogo({ config, size = 40 }: { config: ClubConfig; size?: num
 /** The mark and the name, as a label on a card or a row. */
 export function ClubTag({ club, config, quiet = false }: { club: Club; config: ClubConfig | null; quiet?: boolean }) {
   return (
-    <span ref={useClubLook(config)} className={`club-tag${quiet ? " club-tag-quiet" : ""}`}>
+    <span ref={useClubLook(config ?? club)} className={`club-tag${quiet ? " club-tag-quiet" : ""}`}>
       <ClubBadge club={club} config={config} sport={!quiet} />
       <span className="club-tag-name">{club.name}</span>
     </span>

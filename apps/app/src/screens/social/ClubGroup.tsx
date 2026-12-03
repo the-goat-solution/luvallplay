@@ -42,7 +42,8 @@ function ClubGroup({ slug, me }: { slug: string; me: SocialMe }) {
   const config = query.data ?? null;
   // Community only lists the clubs where this person has it.
   if (clubs && (!club || !me.clubs.some((c) => c.slug === slug))) return <Navigate to="/c/$club" params={{ club: slug }} replace />;
-  if (!club || !config) return query.isError ? <LoadError onRetry={() => void query.refetch()} /> : <Bones spec="C201 C201" />;
+  // By "has failed", not by "failing now": see screens/club/ClubSpace.tsx.
+  if (!club || !config) return club && query.errorUpdateCount > 0 ? <LoadError onRetry={() => void query.refetch()} /> : <Bones spec="C201 C201" />;
   return (
     <ClubScopeProvider club={club}>
       <Group club={club} config={config} me={me} />

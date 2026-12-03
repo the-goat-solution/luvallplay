@@ -7,9 +7,8 @@ import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type React
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { api } from "../../app.ts";
-import { useClubConfigs, useClubs, useLang, useT, useWho, type ClubConfig } from "../../hooks.tsx";
-import { useClubLook } from "../../components/club-look.ts";
-import { useListedClubConfigs } from "../../components/club-look-listed.ts";
+import { useClubConfigs, useClubs, useLang, useT, useWho } from "../../hooks.tsx";
+import { useClubLook, type LookSource } from "../../components/club-look.ts";
 import { ClubBadge } from "../../components/ClubTag.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { LoadError } from "../../components/LoadError.tsx";
@@ -26,8 +25,6 @@ import { useWordsInAddress } from "./words-in-address.ts";
 import "../../styles/club.css";
 
 const SHOWN = 20;
-/** The most clubs that aren't theirs whose look is read at once (their public config, one request each). */
-const LOOKS = 30;
 
 /** Where the person had got to, for coming back from a club: the rows opened up, the pin picked, and that they left by one. */
 const left = { words: "", shown: SHOWN, selected: null as string | null, byRow: false };
@@ -42,7 +39,7 @@ const ClubMap = MAP_ON ? lazy(() => import("./ClubMap.tsx").catch(() => ({ defau
 type Search = { q?: string; view?: "map" };
 
 /** A row in its club's look. */
-function ClubRow({ config, children }: { config: ClubConfig | null | undefined; children: ReactNode }) {
+function ClubRow({ config, children }: { config: LookSource; children: ReactNode }) {
   return <li ref={useClubLook(config)}>{children}</li>;
 }
 
@@ -77,11 +74,11 @@ export default function FindClubs() {
   const listed = new Map<string, FoundClub>(
     [...directory.clubs, ...(asked.data?.clubs ?? [])].map((c) => [
       c.slug,
-      { slug: c.slug, name: c.name, logoUrl: c.logoUrl, sports: c.sports, city: c.city, memberCount: c.memberCount, position: positionOf(c) },
+      { slug: c.slug, name: c.name, logoUrl: c.logoUrl, sports: c.sports, city: c.city, memberCount: c.memberCount, position: positionOf(c), theme: c.theme },
     ]),
   );
   // Their own clubs are found too, listed or not.
-  const mine: FoundClub[] = clubs.map((c, i) => listed.get(c.slug) ?? { slug: c.slug, name: c.name, logoUrl: null, sports: configs[i]?.club.sports ?? [], city: null, memberCount: null, position: null });
+  const mine: FoundClub[] = clubs.map((c, i) => listed.get(c.slug) ?? { slug: c.slug, name: c.name, logoUrl: null, sports: configs[i]?.club.sports ?? [], city: null, memberCount: null, position: null, theme: c.theme });
   const every = [...listed.values(), ...mine.filter((c) => !listed.has(c.slug))];
   const joined = new Set(clubs.map((c) => c.slug));
 
@@ -110,12 +107,10 @@ export default function FindClubs() {
   const [selected, setSelected] = useState<string | null>(back.selected);
   const picked = onMap.find((c) => c.slug === selected && c.position) ?? null;
 
-  // ── Their looks ── yours are at hand; the others on screen are read as they show.
-  const onScreen = view === "map" ? [...(picked ? [picked] : []), ...onMap.filter((c) => c.position)] : typed ? results : [...suggested.map((s) => s.club), ...all.slice(0, shown)];
-  const listedLooks = useListedClubConfigs([...new Set(onScreen.filter((c) => !joined.has(c.slug)).map((c) => c.slug))].slice(0, LOOKS));
-  const lookOf = (slug: string): ClubConfig | null => {
+  // ── Their looks ── yours from their configs; the others from what came with the list.
+  const lookOf = (slug: string): LookSource => {
     const i = clubs.findIndex((m) => m.slug === slug);
-    return i >= 0 ? configs[i] : (listedLooks.get(slug) ?? null);
+    return i >= 0 ? (configs[i] ?? clubs[i]) : listed.get(slug);
   };
 
   useEffect(() => {
@@ -134,7 +129,7 @@ export default function FindClubs() {
     const sports = c.sports.map((s) => clubSportName([s], lang)).filter(Boolean).join(", ");
     const line = [sports, c.city, c.memberCount ? w("clubs_find_members", { n: String(c.memberCount) }) : null].filter(Boolean).join(" · ");
     const config = lookOf(c.slug);
-    const logo = c.logoUrl ?? config?.theme.logoUrl;
+    const logo = c.logoUrl ?? config?.theme?.logoUrl;
     const mark: ReactNode =
       i >= 0 ? (
         <ClubBadge club={clubs[i]} config={configs[i]} sport={false} />

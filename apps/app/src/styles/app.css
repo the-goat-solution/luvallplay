@@ -1195,7 +1195,8 @@ progress { width: 100%; height: 0.5rem; accent-color: var(--primary); }
 .club-surface { display: contents; }
 [data-club-look] .signed-out-foot { font-family: var(--brand-font-text); }
 [data-club-look] > .club-name, [data-club-look] .space-button > .club-name, [data-club-look] .switcher-name { font-family: var(--font-display); }
-.hero .club-tag, .hero .club-tag[data-club-look] { color: var(--on-primary-strong); }
+/* Another club's tag on the hero (a payment alert) wears its own look, whose colours are not the hero's: it takes the text colour round it. */
+.hero .club-tag, .hero .club-tag[data-club-look] { color: inherit; }
 .hero .club-badge { box-shadow: 0 0 0 2px color-mix(in oklab, var(--on-primary-strong) 30%, transparent); }
 .hero-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
 .thread-link .club-tag { margin-bottom: 0.125rem; }

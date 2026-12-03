@@ -112,7 +112,7 @@ function Memberships({ clubs, multi, results }: { clubs: Club[]; multi: boolean;
       <div className="panes">
         {cards.map(({ club, node }) => (
           <ClubScopeProvider key={club.slug} club={club}>
-            <ClubSurface config={configs[clubs.indexOf(club)]}>{node}</ClubSurface>
+            <ClubSurface config={configs[clubs.indexOf(club)] ?? club}>{node}</ClubSurface>
           </ClubScopeProvider>
         ))}
         {session.data &&

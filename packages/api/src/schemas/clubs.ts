@@ -3,49 +3,6 @@ import { z } from "zod";
 
 export const clubRoleSchema = z.enum(["owner", "admin", "coach", "member", "guest"]);
 
-/** A club the signed-in person belongs to. */
-export const clubSummarySchema = z.object({
-  slug: z.string(),
-  name: z.string(),
-  role: clubRoleSchema,
-  /** The club's own switch for this person: a disabled member sees the club but can't use it. */
-  status: z.enum(["active", "disabled"]),
-  region: z.string(),
-  /** Where this club's API lives (its region's base URL, ending in /api/v1/app). */
-  apiBase: z.string(),
-  /** The web admin can be opened by this person (the "Club admin" button). */
-  canOpenAdmin: z.boolean(),
-});
-export const clubsResponse = z.object({ clubs: z.array(clubSummarySchema) });
-
-// The club directory (the app's Clubs tab, "find a club"): the clubs that
-// chose to be listed publicly. Nothing here names a person or a member list.
-export const DIRECTORY_MAX_LIMIT = 30;
-export const directoryQuery = z.object({
-  /** Words in the club's name or city (any case, accents or not). */
-  q: z.string().max(80).optional(),
-  limit: z.coerce.number<number>().int().min(1).max(DIRECTORY_MAX_LIMIT).optional(),
-  /** The previous answer's `nextCursor`, as it was. */
-  cursor: z.string().max(200).optional(),
-});
-export const directoryClubSchema = z.object({
-  slug: z.string(),
-  name: z.string(),
-  /** An https address, or null when the club has no public logo. */
-  logoUrl: z.string().nullable(),
-  sports: z.array(z.string()),
-  city: z.string().nullable(),
-  /** Rounded down to a multiple of 5; null for a club with fewer than 5 members (or when it can't be counted). */
-  memberCount: z.number().int().nullable(),
-  /** Where the club plays, from its public listing: both or neither (absent from an older server). */
-  latitude: z.number().min(-90).max(90).nullable().optional(),
-  longitude: z.number().min(-180).max(180).nullable().optional(),
-});
-export const directoryResponse = z.object({
-  clubs: z.array(directoryClubSchema),
-  nextCursor: z.string().nullable(),
-});
-
 /** The semantic tokens of packages/ui, by name. Values are CSS colours or font stacks. */
 export const themeTokensSchema = z.object({
   primary: z.string(),
@@ -82,6 +39,53 @@ export const clubThemeSchema = z.object({
   dark: themeTokensSchema,
   /** Files for the club's own font families, on its website (absolute addresses). */
   fonts: z.array(z.object({ family: z.string(), src: z.string(), weight: z.number().int(), style: z.enum(["normal", "italic"]) })).optional(),
+});
+
+/** A club the signed-in person belongs to. */
+export const clubSummarySchema = z.object({
+  slug: z.string(),
+  name: z.string(),
+  role: clubRoleSchema,
+  /** The club's own switch for this person: a disabled member sees the club but can't use it. */
+  status: z.enum(["active", "disabled"]),
+  region: z.string(),
+  /** Where this club's API lives (its region's base URL, ending in /api/v1/app). */
+  apiBase: z.string(),
+  /** The web admin can be opened by this person (the "Club admin" button). */
+  canOpenAdmin: z.boolean(),
+  /** The club's look, so it shows even where its own config can't be read (absent from an older server). */
+  theme: clubThemeSchema.optional(),
+});
+export const clubsResponse = z.object({ clubs: z.array(clubSummarySchema) });
+
+// The club directory (the app's Clubs tab, "find a club"): the clubs that
+// chose to be listed publicly. Nothing here names a person or a member list.
+export const DIRECTORY_MAX_LIMIT = 30;
+export const directoryQuery = z.object({
+  /** Words in the club's name or city (any case, accents or not). */
+  q: z.string().max(80).optional(),
+  limit: z.coerce.number<number>().int().min(1).max(DIRECTORY_MAX_LIMIT).optional(),
+  /** The previous answer's `nextCursor`, as it was. */
+  cursor: z.string().max(200).optional(),
+});
+export const directoryClubSchema = z.object({
+  slug: z.string(),
+  name: z.string(),
+  /** An https address, or null when the club has no public logo. */
+  logoUrl: z.string().nullable(),
+  sports: z.array(z.string()),
+  city: z.string().nullable(),
+  /** Rounded down to a multiple of 5; null for a club with fewer than 5 members (or when it can't be counted). */
+  memberCount: z.number().int().nullable(),
+  /** Where the club plays, from its public listing: both or neither (absent from an older server). */
+  latitude: z.number().min(-90).max(90).nullable().optional(),
+  longitude: z.number().min(-180).max(180).nullable().optional(),
+  /** The club's look, for its card, row and pin (absent from an older server). */
+  theme: clubThemeSchema.optional(),
+});
+export const directoryResponse = z.object({
+  clubs: z.array(directoryClubSchema),
+  nextCursor: z.string().nullable(),
 });
 
 const termsSchema = z.object({

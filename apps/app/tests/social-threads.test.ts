@@ -25,7 +25,7 @@ describe("threads", () => {
 });
 
 describe("who a reply answers", () => {
-  const list = [c(1, { author: { publicId: "p2", displayName: "Minh" } }), c(2, { parentId: 1, replyToId: 1 })];
+  const list = [c(1, { author: { publicId: "p2", displayName: "Minh", avatarUrl: null } }), c(2, { parentId: 1, replyToId: 1 })];
   test("the name when that comment is in the list, null when it is gone or the comment is not a reply", () => {
     assert.equal(repliedTo(list[1]!, list), "Minh");
     assert.equal(repliedTo(c(3, { parentId: 1, replyToId: 99 }), list), null);

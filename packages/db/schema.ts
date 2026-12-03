@@ -87,7 +87,8 @@ export const api_tokens = pgTable("api_tokens", {
 
 export const arena_challenges = pgTable("arena_challenges", {
 	id: serial().primaryKey().notNull(),
-	posting_pair: integer().notNull(),
+	// NULL for a singles challenge (migration 0052): one player is no pair.
+	posting_pair: integer(),
 	p1: integer().notNull(),
 	p2: integer().notNull(),
 	accepting_pair: integer(),
@@ -118,7 +119,12 @@ export const arena_challenges = pgTable("arena_challenges", {
 	void_reason: text(),
 	// Phase 3 step 2: the club that owns the row. Nullable with a default until step 10.
 	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull().references(() => tenants.id, { onDelete: "restrict" }),
+	// Singles (migration 0052): the format, and the one person a singles challenge was sent to.
+	format: text().default('doubles').notNull(),
+	invited_player: integer(),
 }, (table) => [
+	check("arena_challenges_format_check", sql`format = ANY (ARRAY['doubles'::text, 'singles'::text])`),
+	check("arena_challenges_singles_shape_check", sql`((format = 'doubles'::text) AND (posting_pair IS NOT NULL)) OR ((format = 'singles'::text) AND (posting_pair IS NULL) AND (accepting_pair IS NULL) AND (invited_player IS NOT NULL) AND (p2 = p1) AND ((a1 IS NULL) OR (a2 = a1)))`),
 	uniqueIndex("arena_challenges_one_open").using("btree", table.posting_pair.asc().nullsLast()).where(sql`(status = 'open'::text)`),
 	index("arena_challenges_status").using("btree", table.status.asc().nullsLast()),
 ]);
@@ -769,7 +775,7 @@ export const player_sport_profiles = pgTable("player_sport_profiles", {
 
 export const pv_arena_challenges = pgTable("pv_arena_challenges", {
 	id: serial().primaryKey().notNull(),
-	posting_pair: integer().notNull(),
+	posting_pair: integer(),
 	p1: integer().notNull(),
 	p2: integer().notNull(),
 	accepting_pair: integer(),
@@ -798,7 +804,11 @@ export const pv_arena_challenges = pgTable("pv_arena_challenges", {
 	resolved_by_admin: boolean().default(false).notNull(),
 	completed_at: timestamp({ withTimezone: true, mode: 'string' }),
 	void_reason: text(),
+	format: text().default('doubles').notNull(),
+	invited_player: integer(),
 }, (table) => [
+	check("pv_arena_challenges_format_check", sql`format = ANY (ARRAY['doubles'::text, 'singles'::text])`),
+	check("pv_arena_challenges_singles_shape_check", sql`((format = 'doubles'::text) AND (posting_pair IS NOT NULL)) OR ((format = 'singles'::text) AND (posting_pair IS NULL) AND (accepting_pair IS NULL) AND (invited_player IS NOT NULL) AND (p2 = p1) AND ((a1 IS NULL) OR (a2 = a1)))`),
 	uniqueIndex("pv_arena_challenges_one_open").using("btree", table.posting_pair.asc().nullsLast()).where(sql`(status = 'open'::text)`),
 	index("pv_arena_challenges_status").using("btree", table.status.asc().nullsLast()),
 ]);

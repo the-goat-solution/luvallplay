@@ -208,6 +208,17 @@ html[data-theme="dark"] .button-apple { background: white; border-color: white; 
   width: 100%;
   transition: border-color var(--ease), box-shadow var(--ease);
 }
+/* A field never pushes its frame wider: a date or time box keeps its own wide minimum on iPhones unless told not to. */
+.field > :is(input, select, textarea) { min-width: 0; max-width: 100%; }
+@supports (-webkit-touch-callout: none) {
+  .field input:is([type="date"], [type="time"], [type="datetime-local"]) { -webkit-appearance: none; appearance: none; display: block; }
+}
+.field input::-webkit-date-and-time-value { text-align: start; }
+/* Two short fields side by side (date and time, start and end), one under the other when there's no room for both;
+   their boxes line up at the foot when one label wraps. */
+.field-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(8.5rem, 100%), 1fr)); gap: 0.75rem; align-items: end; min-width: 0; }
+/* A new poll's times (screens/polls/Create.tsx): a hairline between one time and the next. */
+.poll-slot + .poll-slot { border-top: 1px solid var(--line); padding-top: 1rem; }
 .field input:focus, .field select:focus, .field textarea:focus {
   outline: none;
   border-color: var(--accent);

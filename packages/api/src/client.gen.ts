@@ -214,6 +214,14 @@ export type Api = {
     action: (params: ParamsOf<"membership.action">, body: BodyOf<"membership.action">, options?: Options) => Promise<ResponseOf<"membership.action">>;
     /** GET /clubs/{club}/membership/billing (signed in) */
     billing: (params: ParamsOf<"membership.billing">, options?: Options) => Promise<ResponseOf<"membership.billing">>;
+    /** POST /clubs/{club}/membership/cash (signed in) */
+    cash: (params: ParamsOf<"membership.cash">, body: BodyOf<"membership.cash">, options?: Options) => Promise<ResponseOf<"membership.cash">>;
+    /** POST /clubs/{club}/membership/cash/requests/{id} (signed in) */
+    cashDecide: (params: ParamsOf<"membership.cashDecide">, body: BodyOf<"membership.cashDecide">, options?: Options) => Promise<ResponseOf<"membership.cashDecide">>;
+    /** GET /clubs/{club}/membership/cash/requests (signed in) */
+    cashRequests: (params: ParamsOf<"membership.cashRequests">, options?: Options) => Promise<ResponseOf<"membership.cashRequests">>;
+    /** DELETE /clubs/{club}/membership/cash (signed in) */
+    cashWithdraw: (params: ParamsOf<"membership.cashWithdraw">, options?: Options) => Promise<ResponseOf<"membership.cashWithdraw">>;
     /** POST /clubs/{club}/membership/join (signed in) */
     join: (params: ParamsOf<"membership.join">, body: BodyOf<"membership.join">, options?: Options) => Promise<ResponseOf<"membership.join">>;
     /** POST /clubs/{club}/membership/portal (signed in) */

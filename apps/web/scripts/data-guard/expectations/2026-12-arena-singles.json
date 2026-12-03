@@ -1,0 +1,4 @@
+{
+  "change": "2026-12-arena-singles",
+  "description": "Arena singles (one against one) challenges (migration 0052_arena_singles): new columns on arena_challenges and pv_arena_challenges (format, NOT NULL with the constant default 'doubles'; invited_player, nullable), posting_pair no longer NOT NULL, and two CHECKs every existing row already meets. No existing row changes. Additive: no row, account, email, phone, session, role or membership may change. Rehearsal on a copy, so nothing is volatile."
+}

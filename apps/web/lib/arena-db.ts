@@ -12,6 +12,7 @@ import { clubShortName } from "./club-brand";
 import { notifyPlayer } from "./notify-player";
 import { clubDateKeyForInstant, getClubToday } from "./dates";
 import { postConfirmedMatch, postRankUp } from "./social/auto-posts";
+import { arenaReach, tellArena, type ArenaNoticeEvent } from "./arena-notify";
 import { cleanText, screenText } from "@luvallplay/core/social";
 import { DISPLAY_NAME_SQL, computeStreaks, initialsOf, periodRange, rankRows, type PeriodRange } from "./stats-periods";
 import {
@@ -21,8 +22,10 @@ import {
   CODE_ATTEMPTS_PER_10_MIN,
   CODE_TTL_SECONDS,
   GIANT_KILLER_STEPS,
+  PAIR_ASK_TTL_SECONDS,
   PAIR_REQUEST_TTL_SECONDS,
   SCORE_WINDOW_HOURS,
+  SINGLES_ANSWER_DAYS,
   SEAT_WINDOW_DAYS,
   UPKEEP_WINDOW_DAYS,
   WP,
@@ -39,10 +42,14 @@ import {
   progressToNext,
   replayChallenges,
   wpInWindow,
+  pairAskBlocker,
+  singlesChallengeBlocker,
   type AchievementKey,
+  type ChallengeFormat,
   type CrownEvent,
   type CrownState,
   type HistoryGame,
+  type Reach,
   type ReplayChallenge,
   type ReplayPlayerResult,
   type Seat,
@@ -152,10 +159,16 @@ export type ChallengeStatus = "open" | "accepted" | "live" | "awaiting" | "compl
 
 export type ChallengeRow = {
   id: number;
-  postingPair: number;
-  postingPlayers: [number, number];
+  /** Doubles (pair against pair, from the board) or singles (one against one, sent to one person). */
+  format: ChallengeFormat;
+  /** The posting pair; null in singles (a side of one player is no pair). */
+  postingPair: number | null;
+  /** A side's players: two in doubles, one in singles (the row keeps p2 = p1 and a2 = a1). */
+  postingPlayers: number[];
   acceptingPair: number | null;
-  acceptingPlayers: [number, number] | null;
+  acceptingPlayers: number[] | null;
+  /** The person a singles challenge was sent to (only they can accept or decline it); null in doubles. */
+  invitedPlayer: number | null;
   note: string | null;
   status: ChallengeStatus;
   availableUntil: string;
@@ -179,12 +192,15 @@ export type ChallengeRow = {
 
 function mapChallenge(r: Record<string, unknown>): ChallengeRow {
   const iso = (v: unknown) => (v ? new Date(v as string).toISOString() : null);
+  const singles = r.format === "singles";
   return {
     id: r.id as number,
-    postingPair: r.posting_pair as number,
-    postingPlayers: [r.p1 as number, r.p2 as number],
+    format: singles ? "singles" : "doubles",
+    postingPair: (r.posting_pair as number) ?? null,
+    postingPlayers: singles ? [r.p1 as number] : [r.p1 as number, r.p2 as number],
     acceptingPair: (r.accepting_pair as number) ?? null,
-    acceptingPlayers: r.a1 ? [r.a1 as number, r.a2 as number] : null,
+    acceptingPlayers: r.a1 ? (singles ? [r.a1 as number] : [r.a1 as number, r.a2 as number]) : null,
+    invitedPlayer: (r.invited_player as number) ?? null,
     note: (r.note as string) ?? null,
     status: r.status as ChallengeStatus,
     availableUntil: iso(r.available_until)!,
@@ -442,13 +458,15 @@ export async function loadWorld(opts: { skipSync?: boolean } = {}): Promise<Worl
   }
 
   const challenges = ch.rows.map(mapChallenge);
-  const completed = challenges.filter((c) => c.status === "completed" && c.acceptingPair && c.acceptingPlayers);
+  const completed = challenges.filter((c) => c.status === "completed" && c.acceptingPlayers && (c.format === "singles" || c.acceptingPair));
   const replayInput: ReplayChallenge[] = completed.map((c) => ({
     id: c.id,
     at: c.completedAt ?? c.enteredAt ?? c.postedAt,
     date: c.playedOn ?? today,
-    posting: { pairId: c.postingPair, players: c.postingPlayers },
-    accepting: { pairId: c.acceptingPair!, players: c.acceptingPlayers! },
+    format: c.format,
+    // A singles side is no pair: pair id 0, which no pair has (pair ids start at 1), so it never counts for one.
+    posting: { pairId: c.postingPair ?? 0, players: c.postingPlayers },
+    accepting: { pairId: c.acceptingPair ?? 0, players: c.acceptingPlayers! },
     postingScore: c.scorePosting,
     acceptingScore: c.scoreAccepting,
     retiredBy: c.retiredBy,

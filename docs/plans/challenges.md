@@ -238,7 +238,12 @@ open ──accept──▶ accepted ──code check-in──▶ live ──scor
 | **🐺 Pack Leader** | Most challenges played in the last 90 days. | Rewards showing up, not winning. |
 | **🏆 Season champion** | Most WP earned in the quarter. | Permanent trophy on the profile. |
 
-### 7.2 Achievements (one-off badges, no points)
+### 7.2 Achievements (one-off badges, each with a one-off WP bonus)
+
+Since Dec 2026 each badge pays a small bonus once, on the day it is earned (`wp` in packages/core `ACHIEVEMENTS`):
+First Blood 2, Nail-biter 3, Polished 3, Golden Point 5, Social Wolf 5, Giant-killer 5, Hot Streak 5, Iron Wolf 8,
+Crown Taker 8, Loyal Partner 10 (54 in all). The bonus is derived from the records like the badge itself (no ledger
+table), counts in Bonuses, the total, the rank, the 60/90-day windows and the "all" leaderboard.
 
 - **First Blood:** first challenge win.
 - **Golden Point:** win 30–29.

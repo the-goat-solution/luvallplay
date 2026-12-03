@@ -2,7 +2,9 @@
 // an optional end and places) and an optional time to stop taking answers.
 // Every date and time is the club's own clock (zonedInstant), whatever the
 // device's. The server checks it all again (packages/core/src/polls) and says
-// what's wrong; a member who opens this page gets that answer too.
+// what's wrong; a member who opens this page gets that answer too. On a phone
+// nothing is wider than the page: the start and end (and the closing date and
+// time) sit side by side when there's room, one under the other when not.
 import { useState, type FormEvent } from "react";
 import { Navigate, useNavigate } from "@tanstack/react-router";
 import { zonedInstant } from "../../lib/format.ts";
@@ -70,20 +72,22 @@ export default function NewPollScreen() {
           <h2 id="poll-times">{t("polls_form_times")}</h2>
           <p className="muted small">{t("polls_form_times_hint")}</p>
           {slots.map((s, i) => (
-            <fieldset key={s.key} className="stack">
+            <fieldset key={s.key} className="stack poll-slot">
               <legend className="field-label">{t("polls_form_time_n", { n: i + 1 })}</legend>
               <label className="field">
                 {t("polls_form_date")}
                 <input type="date" value={s.date} required onChange={(e) => set(s.key, { date: e.target.value })} />
               </label>
-              <label className="field">
-                {t("polls_form_start")}
-                <input type="time" value={s.start} required onChange={(e) => set(s.key, { start: e.target.value })} />
-              </label>
-              <label className="field">
-                {t("polls_form_end")}
-                <input type="time" value={s.end} onChange={(e) => set(s.key, { end: e.target.value })} />
-              </label>
+              <div className="field-pair">
+                <label className="field">
+                  {t("polls_form_start")}
+                  <input type="time" value={s.start} required onChange={(e) => set(s.key, { start: e.target.value })} />
+                </label>
+                <label className="field">
+                  {t("polls_form_end")}
+                  <input type="time" value={s.end} onChange={(e) => set(s.key, { end: e.target.value })} />
+                </label>
+              </div>
               <label className="field">
                 {t("polls_form_capacity")}
                 <input type="number" inputMode="numeric" min={1} max={500} step={1} value={s.capacity} onChange={(e) => set(s.key, { capacity: e.target.value })} />
@@ -107,14 +111,16 @@ export default function NewPollScreen() {
         <section className="card stack" aria-labelledby="poll-closes">
           <h2 id="poll-closes">{t("polls_form_closes")}</h2>
           <p className="muted small">{t("polls_form_closes_hint")}</p>
-          <label className="field">
-            {t("polls_form_closes_date")}
-            <input type="date" value={closesDate} onChange={(e) => setClosesDate(e.target.value)} />
-          </label>
-          <label className="field">
-            {t("polls_form_closes_time")}
-            <input type="time" value={closesTime} onChange={(e) => setClosesTime(e.target.value)} />
-          </label>
+          <div className="field-pair">
+            <label className="field">
+              {t("polls_form_closes_date")}
+              <input type="date" value={closesDate} onChange={(e) => setClosesDate(e.target.value)} />
+            </label>
+            <label className="field">
+              {t("polls_form_closes_time")}
+              <input type="time" value={closesTime} onChange={(e) => setClosesTime(e.target.value)} />
+            </label>
+          </div>
         </section>
 
         {problem && <p className="notice notice-error" role="alert">{problem}</p>}

@@ -45,7 +45,8 @@ export const PAGES = {
     body: "{home-lead {greeting P.greeting-date T} B295.sk-hero-card {quick-links B66 B66 B66}} {home-area H.section-title.home-area-head [ C491 | C455 C253 ]}",
     // Under 360 px its status card and the feed's card wrap onto more lines.
   }, { body: "{home-lead {greeting P.greeting-date T} B414.sk-hero-card {quick-links B88 B88 B88}} {home-area H.section-title.home-area-head C389 C439 C253}" }),
-  player: wide(page(/^\/player$/, "nav_player", "player", "T", "[ C511 C286 C833 C209 S4 C214 | C121 C99 C135 C874 ]"), { body: "[ C532 C294 C708 C222 S4 C198 | C128 C136 C143 C882 ]" }),
+  player: wide(page(/^\/player$/, "nav_player", "player", "T", "[ C666 C540 C209 S4 C214 | C121 C99 C135 C874 ]"), { body: "[ C690 C420 C222 S4 C198 | C128 C136 C143 C882 ]" }),
+  // The rank card holds the kit bag now (one strip), then the achievements grid: estimated, re-measure at 393 and 1024 px.
   // Without the Arena: no rank, kit bag or achievements at the top (the Player tab picks it; an address can't tell).
   playerPlain: page(/^$/, "nav_player", "player", "T", "[ C209 S4 C214 | C121 C99 C135 C874 ]"),
   arena: onStage(wide(page(/^\/arena$/, "nav_arena", "arena", "X231", "[ C386 | C278 ]"), { head: "X201", body: "[ C394 | C294 ]" })),

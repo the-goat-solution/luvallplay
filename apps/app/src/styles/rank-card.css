@@ -38,7 +38,3 @@
 }
 .ach-grid .earned .ach-wp-badge { background: var(--success-soft); color: var(--success); }
 .ach-grid .earned .ach-tile { border-color: color-mix(in srgb, var(--success) 35%, transparent); }
-
-@media (prefers-reduced-motion: no-preference) {
-  .kit-strip { scroll-behavior: smooth; }
-}

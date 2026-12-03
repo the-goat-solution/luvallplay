@@ -29,3 +29,13 @@ export function appStoreId(settings: Pick<SiteSettings, "appStoreUrl">, env: Env
   if (fromEnv && /^\d{6,}$/.test(fromEnv)) return fromEnv;
   return /\/id(\d{6,})/.exec(appStoreUrl(settings, env) ?? "")?.[1] ?? null;
 }
+
+/**
+ * Apple's official "Download on the App Store" artwork (public/badges/), one
+ * file per language and per colour, exactly as Apple supplies it. Apple allows
+ * only its black or white version, unaltered, so the brand fit is picking the
+ * one that suits the ground: black on light, white on dark.
+ */
+export function appStoreBadge(lang: "en" | "vi"): { black: string; white: string; width: number; height: number } {
+  return { black: `/badges/app-store-${lang}-black.svg`, white: `/badges/app-store-${lang}-white.svg`, width: 120, height: 40 };
+}

@@ -58,6 +58,9 @@ export const CLUB_OWNED_TABLES = [
   "player_absences",
   "player_blocks", // one player hides another's notes, pair name and photo, in one club (0029)
   "player_photos",
+  "poll_options", // an availability poll's times (0040)
+  "poll_votes", // a member's answer for one time (0040)
+  "polls", // an availability poll (0040)
   "pricing_plans",
   "rr_results",
   "session_alert_state",

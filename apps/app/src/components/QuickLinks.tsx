@@ -7,7 +7,7 @@ import { Link } from "@tanstack/react-router";
 import { useT } from "../hooks.tsx";
 import { Icon, type IconName } from "./Icon.tsx";
 
-export type Shortcut = { to: "/inbox" | "/membership" | "/shop"; icon: IconName; label: string; count?: number; onOpen?: () => void };
+export type Shortcut = { to: "/inbox" | "/membership" | "/shop" | "/polls"; icon: IconName; label: string; count?: number; onOpen?: () => void };
 
 export function QuickLinks({ items }: { items: Shortcut[] }) {
   const t = useT();

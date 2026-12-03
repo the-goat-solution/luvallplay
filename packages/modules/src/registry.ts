@@ -182,6 +182,27 @@ export const dayRequests = defineModule({
   },
 });
 
+/**
+ * Availability polls (3-week build sheet, item 1.3): a club admin offers 2 to
+ * 4 times for a play day, members answer yes, maybe or no for each, and the
+ * admin sees which time suits most people. HIDDEN platform-wide while it is
+ * piloted: the ordinary switch refuses it, and a club's row saying "on"
+ * counts only for a club in POLLS_PILOT_TENANTS (lib/juniors/switch-rule.ts),
+ * so it is off for every club until both are set. Its endpoints are the
+ * players' app's `polls.*` (packages/api, module "polls"); no admin page,
+ * cron or email of its own (notifications come with item 1.7).
+ */
+export const polls = defineModule({
+  id: "polls",
+  scope: "club",
+  group: "run",
+  payments: "none",
+  plan: "free",
+  availability: "hidden",
+  name: { en: "Availability polls", vi: "Bình chọn lịch chơi" },
+  liveActivity: "open polls",
+});
+
 // ── Money (all optional; a free-play club leaves the group off, §6.2.1) ──────
 
 export const memberships = defineModule({
@@ -455,6 +476,7 @@ export const MODULES = [
   courtBoard,
   roundRobin,
   dayRequests,
+  polls,
   memberships,
   paymentsToCheck,
   bankMatching,

@@ -1,0 +1,4 @@
+{
+  "change": "2026-12-polls",
+  "description": "Availability polls (build sheet item 1.3; migration 0040_polls): three new, empty club tables (polls, poll_options, poll_votes), each with row-level security (tenant_isolation) and the club's default tenant_id; DELETE taken back from the app's role on polls and poll_options. Nothing existing is altered. Additive: no row, account, email, phone, session, role or membership may change. Rehearsal on a copy, so nothing is volatile."
+}

@@ -51,6 +51,8 @@ export const MODULE_LINES: Readonly<Record<string, ModuleLines>> = {
   moderation: { lines: ["social", "marketplace"] },
   social: { lines: ["social"] },
   marketplace: { lines: ["marketplace"] },
+  // Hidden until a club is piloted (POLLS_PILOT_TENANTS), so its line stays "soon".
+  polls: { lines: ["polls"] },
 };
 
 /**

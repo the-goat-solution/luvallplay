@@ -1726,6 +1726,79 @@ CREATE UNIQUE INDEX players_minigame_name_idx ON public.players USING btree (low
 CREATE UNIQUE INDEX players_phone_index_verified ON public.players USING btree (phone_index) WHERE ((phone_verified_at IS NOT NULL) AND (deleted_at IS NULL));
 CREATE UNIQUE INDEX players_phone_verified_idx ON public.players USING btree (phone_e164) WHERE ((phone_verified_at IS NOT NULL) AND (deleted_at IS NULL));
 
+CREATE TABLE poll_options (
+  id integer DEFAULT nextval('poll_options_id_seq'::regclass) NOT NULL,
+  tenant_id integer DEFAULT COALESCE(app_tenant_id(), 1) NOT NULL,
+  poll_id integer NOT NULL,
+  position smallint NOT NULL,
+  starts_at timestamp with time zone NOT NULL,
+  ends_at timestamp with time zone,
+  capacity integer,
+  CONSTRAINT poll_options_capacity_check CHECK (((capacity IS NULL) OR ((capacity >= 1) AND (capacity <= 500)))),
+  CONSTRAINT poll_options_ends_check CHECK (((ends_at IS NULL) OR (ends_at > starts_at))),
+  CONSTRAINT poll_options_position_check CHECK ((("position" >= 1) AND ("position" <= 4))),
+  CONSTRAINT poll_options_poll_in_club_fkey FOREIGN KEY (tenant_id, poll_id) REFERENCES polls(tenant_id, id) ON DELETE RESTRICT,
+  CONSTRAINT poll_options_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE RESTRICT,
+  CONSTRAINT poll_options_id_not_null NOT NULL id,
+  CONSTRAINT poll_options_poll_id_not_null NOT NULL poll_id,
+  CONSTRAINT poll_options_position_not_null NOT NULL "position",
+  CONSTRAINT poll_options_starts_at_not_null NOT NULL starts_at,
+  CONSTRAINT poll_options_tenant_id_not_null NOT NULL tenant_id,
+  CONSTRAINT poll_options_pkey PRIMARY KEY (id),
+  CONSTRAINT poll_options_one_per_position UNIQUE (poll_id, "position"),
+  CONSTRAINT poll_options_tenant_poll_id_key UNIQUE (tenant_id, poll_id, id)
+);
+
+CREATE TABLE poll_votes (
+  tenant_id integer DEFAULT COALESCE(app_tenant_id(), 1) NOT NULL,
+  poll_id integer NOT NULL,
+  option_id integer NOT NULL,
+  player_id integer NOT NULL,
+  answer text NOT NULL,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  updated_at timestamp with time zone DEFAULT now() NOT NULL,
+  CONSTRAINT poll_votes_answer_check CHECK ((answer = ANY (ARRAY['yes'::text, 'maybe'::text, 'no'::text]))),
+  CONSTRAINT poll_votes_option_in_poll_fkey FOREIGN KEY (tenant_id, poll_id, option_id) REFERENCES poll_options(tenant_id, poll_id, id) ON DELETE RESTRICT,
+  CONSTRAINT poll_votes_player_id_fkey FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT poll_votes_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE RESTRICT,
+  CONSTRAINT poll_votes_answer_not_null NOT NULL answer,
+  CONSTRAINT poll_votes_created_at_not_null NOT NULL created_at,
+  CONSTRAINT poll_votes_option_id_not_null NOT NULL option_id,
+  CONSTRAINT poll_votes_player_id_not_null NOT NULL player_id,
+  CONSTRAINT poll_votes_poll_id_not_null NOT NULL poll_id,
+  CONSTRAINT poll_votes_tenant_id_not_null NOT NULL tenant_id,
+  CONSTRAINT poll_votes_updated_at_not_null NOT NULL updated_at,
+  CONSTRAINT poll_votes_pkey PRIMARY KEY (tenant_id, option_id, player_id)
+);
+CREATE INDEX poll_votes_player_id_idx ON public.poll_votes USING btree (player_id);
+CREATE INDEX poll_votes_poll_idx ON public.poll_votes USING btree (tenant_id, poll_id, option_id);
+
+CREATE TABLE polls (
+  id integer DEFAULT nextval('polls_id_seq'::regclass) NOT NULL,
+  tenant_id integer DEFAULT COALESCE(app_tenant_id(), 1) NOT NULL,
+  title text NOT NULL,
+  created_by integer NOT NULL,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  closes_at timestamp with time zone,
+  closed_at timestamp with time zone,
+  closed_by integer,
+  CONSTRAINT polls_closed_check CHECK (((closed_at IS NULL) = (closed_by IS NULL))),
+  CONSTRAINT polls_title_check CHECK (((char_length(btrim(title)) >= 1) AND (char_length(btrim(title)) <= 120))),
+  CONSTRAINT polls_closed_by_fkey FOREIGN KEY (closed_by) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT polls_created_by_fkey FOREIGN KEY (created_by) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT polls_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE RESTRICT,
+  CONSTRAINT polls_created_at_not_null NOT NULL created_at,
+  CONSTRAINT polls_created_by_not_null NOT NULL created_by,
+  CONSTRAINT polls_id_not_null NOT NULL id,
+  CONSTRAINT polls_tenant_id_not_null NOT NULL tenant_id,
+  CONSTRAINT polls_title_not_null NOT NULL title,
+  CONSTRAINT polls_pkey PRIMARY KEY (id),
+  CONSTRAINT polls_tenant_id_id_key UNIQUE (tenant_id, id)
+);
+CREATE INDEX polls_closed_by_idx ON public.polls USING btree (closed_by);
+CREATE INDEX polls_created_by_idx ON public.polls USING btree (created_by);
+CREATE INDEX polls_tenant_created_idx ON public.polls USING btree (tenant_id, created_at DESC);
+
 CREATE TABLE pricing_plans (
   plan_id text NOT NULL,
   name jsonb DEFAULT '{}'::jsonb NOT NULL,
@@ -2725,6 +2798,8 @@ CREATE SEQUENCE player_photos_id_seq AS integer OWNED BY player_photos.id;
 CREATE SEQUENCE player_sessions_id_seq AS integer OWNED BY player_sessions.id;
 CREATE SEQUENCE player_suspensions_id_seq AS bigint OWNED BY player_suspensions.id;
 CREATE SEQUENCE players_id_seq AS integer OWNED BY players.id;
+CREATE SEQUENCE poll_options_id_seq AS integer OWNED BY poll_options.id;
+CREATE SEQUENCE polls_id_seq AS integer OWNED BY polls.id;
 CREATE SEQUENCE push_devices_id_seq AS integer OWNED BY push_devices.id;
 CREATE SEQUENCE pv_arena_challenges_id_seq AS integer OWNED BY pv_arena_challenges.id;
 CREATE SEQUENCE pv_arena_codes_id_seq AS integer OWNED BY pv_arena_codes.id;
@@ -3111,6 +3186,9 @@ ALTER TABLE mini_game_scores ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE player_absences ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE player_blocks ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE player_photos ENABLE AND FORCE ROW LEVEL SECURITY;
+ALTER TABLE poll_options ENABLE AND FORCE ROW LEVEL SECURITY;
+ALTER TABLE poll_votes ENABLE AND FORCE ROW LEVEL SECURITY;
+ALTER TABLE polls ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE pricing_plans ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE rr_results ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE session_alert_state ENABLE AND FORCE ROW LEVEL SECURITY;
@@ -3181,6 +3259,9 @@ POLICY tenant_isolation ON mini_game_scores (PERMISSIVE) FOR ALL TO {public} USI
 POLICY tenant_isolation ON player_absences (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON player_blocks (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON player_photos (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
+POLICY tenant_isolation ON poll_options (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
+POLICY tenant_isolation ON poll_votes (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
+POLICY tenant_isolation ON polls (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON pricing_plans (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON rr_results (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON session_alert_state (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));

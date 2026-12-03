@@ -71,6 +71,30 @@ export function scoringFor(sport: string): ScoringRules | null {
   return Object.hasOwn(SCORING, sport) ? SCORING[sport as ScoredSport] : null;
 }
 
+/** Club-variant overrides for a sport's usual rules; omitted fields keep the sport's own values. */
+export type RallyVariant = { target?: number; winBy?: number; cap?: number | null; bestOf?: number };
+
+/**
+ * A copy of a rally sport's rules with club-variant numbers (e.g. badminton
+ * games to 15, or best of 5). Pure data in, data out: no sport words here.
+ * The variant's `bestOf` becomes the usual length, so `checkMatch` accepts it.
+ * Throws on numbers that can't make a game (a cap at or below the target, an even best-of).
+ * Note: the 21 / cap 30 / best-of-3 values for badminton are from memory; to verify against BWF Laws of Badminton.
+ */
+export function withVariant(rules: ScoringRules, v: RallyVariant): ScoringRules {
+  if (rules.game.kind !== "rally") throw new Error("withVariant: not a rally sport");
+  const base = rules.game;
+  const target = v.target ?? base.target;
+  const winBy = v.winBy ?? base.winBy;
+  const cap = v.cap === undefined ? base.cap : v.cap;
+  const bestOf = v.bestOf ?? rules.bestOf[0];
+  const ok = Number.isInteger(target) && target > 0 && Number.isInteger(winBy) && winBy >= 1 && winBy <= target
+    && (cap === null || (Number.isInteger(cap) && cap > target)) && Number.isInteger(bestOf) && bestOf > 0 && bestOf % 2 === 1;
+  if (!ok) throw new Error("withVariant: invalid variant");
+  const { decider: _decider, ...rest } = rules;
+  return { ...rest, game: rally(target, winBy, cap), bestOf: [bestOf, ...rules.bestOf.filter((n) => n !== bestOf)] };
+}
+
 const isCount = (n: number) => Number.isInteger(n) && n >= 0;
 
 /** Whether `a`–`b` can be the final score of one game under `game`. */

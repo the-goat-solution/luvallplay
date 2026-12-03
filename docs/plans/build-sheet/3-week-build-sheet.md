@@ -1,0 +1,287 @@
+# Luvallplay — 3-Week Build Sheet
+
+**Source:** competitive review of luvall.app (padel app) plus Playtomic, Spond, Hello Club and AI-video apps, 3 Dec 2026.
+**Version:** v3, updated Thu 3 Dec (adds build standards: research protocol, skill routing, structure and design-system guardrails). Starts today with a small, token-light "Day 0", then full days from Fri 4 Dec when your usage resets.
+**Window:** Thu 3 Dec (partial) – Wed 23 Dec 2026 (NZDT). Weekly cutoffs are hard stops: at cutoff, ship what is done, cut what is not.
+**Strategy in one line:** LuvALL has the play and compete layer but no video. Luvallplay builds the same loop for badminton and uses **Vision as the scorer**, so the data layer fills itself.
+
+---
+
+## 0. Cutoffs at a glance
+
+| Week | Dates | Theme | Cutoff (10:30 pm NZDT) | Demo / exit test |
+|------|-------|-------|--------------------|------------------|
+| 1 | Thu 3 Dec (Day 0) – Thu 10 Dec | **Play loop**: groups, polls, lineups, scores | **Thu 10 Dec** | One real club night run end-to-end in the app |
+| 2 | Fri 11 Dec – Thu 17 Dec | **Compete and rate**: ratings, ladder, rotating formats, recap, Vision spike | **Thu 17 Dec** | Ratings move after a validated match; Vision go/no-go decided |
+| 3 | Fri 18 Dec – Wed 23 Dec | **Vision as scorer and go-to-market**: video to draft match, website pages, club onboarding | **Wed 23 Dec** | Upload a recording, confirm the draft, see ladder and recap update |
+
+Week 3 ends a day early on purpose: Christmas Eve is Thu 24 Dec, and NZ clubs are likely quiet over the holidays (confirm with your clubs). Keep Thu 24 Dec free as buffer, not as planned work.
+
+### Working rules
+- Every item follows the **Build standards** below (research, skills, structure, design system). Every cutoff runs the **weekly consistency gate** (section E) before the exit test.
+- Plan to **70–80% of capacity**. Each week has P0 (must ship), P1 (should ship) and Stretch. Cut Stretch first, then P1. Never cut the exit test.
+- Sizes are in ideal working days (d). Week 1 has 5 full working days (Fri 4 – Thu 10 Dec) plus today's partial Day 0, Week 2 has 5, and Week 3 has 4 (Fri 18, Mon 21, Tue 22, Wed 23 Dec). The P0 load is roughly 9–10 d in each of Weeks 1 and 2, so this sheet **assumes about two people building in parallel** (for example, one on app and data, one on design, website and Vision). If you are working alone, treat P0 as the whole plan, move every P1 to Week 4+, and expect to stretch to about 5–6 weeks.
+- Fill in the capacity table below before starting. If capacity is under 8 d/week, drop all P1 items from Weeks 1 and 2 and move them to a "Week 4+" list.
+- Stack-agnostic: this sheet says *what* and *how you know it's done*, not which framework.
+
+### Capacity (fill in)
+| Person | Days available W1 | W2 | W3 | Notes |
+|--------|------------------|----|----|-------|
+| | | | | |
+| **Total** | | | | Plan load to 70–80% |
+
+---
+
+## Build standards (read before every item)
+
+Two things already exist and are the source of truth: the **Luvallplay brand design system** ([tokens, voice, logo rules](https://claude.ai/artifact/7do36zHNvLp3pFdNUC7euj)) and the **platform website design canvas** ([Luvallplay website](https://claude.ai/artifact/9ZN762cjvaZw7zzJzjzuM5)). The brand README also describes an existing app (sessions and sign-ups, memberships, challenges, rankings, club finder, social, marketplace, hand-drawn SVG icons). I could not see that codebase, so item 0 below is to find out what is already built before adding anything.
+
+### A. Research protocol
+
+Run before any item that depends on how something works or what others do. Time-box: 30 minutes for a small or medium item, 2 hours for Vision.
+
+1. **Primary sources first.** Official laws of the sport for scoring rules (BWF Laws of Badminton), vendor help centres for how competitors work (for example Playtomic's level and reliability pages), platform documentation for PWA, push and video APIs. Blogs and app-store blurbs are last.
+2. **Tools.** WebSearch in standard mode by default; extended mode for niche or very recent facts. Always fetch the page itself instead of trusting snippets. For JavaScript-rendered sites use a real browser, as was done for luvall.app.
+3. **Skills.** `mattpocock-skills:research` for one question answered from primary sources; `anthropic-skills:deep-research` only for large multi-source questions (such as the Vision approach); `product-management:competitive-brief` when comparing products; `research-desk:decision-matrix` when choosing between named options.
+4. **Log it.** Save each result as `docs/research/YYYY-MM-DD-topic.md`: question, sources with URL and date accessed, finding, confidence, decision, and what would change the decision.
+5. **Verified versus claimed.** Mark vendor or competitor numbers as self-reported unless independently confirmed (LuvALL's "10k+ matches" is an example).
+6. **Patterns, not assets.** Learn from competitors' features and flows; never copy their copy, layouts, icons or screenshots. Do not sign up to competitor apps with real club data.
+7. **Stop rule.** Research ends in a decision. If the time-box runs out, take the reversible option, log it, and move on.
+
+### B. Skill routing
+
+Load the process skill first (it sets the approach), then the implementation skills. Note which skills you used in the commit or PR description. If a skill's advice conflicts with this sheet or the design system, the sheet and the design system win.
+
+| When | Skill(s) |
+|------|----------|
+| Starting a large or unclear item | `superpowers:brainstorming`, then `agent-engineering:plan-change` |
+| Pure logic: score rules, rating, rotation generator | `superpowers:test-driven-development` or `mattpocock-skills:tdd` |
+| Naming, domain model, module boundaries | `mattpocock-skills:domain-modeling`, `mattpocock-skills:codebase-design` |
+| Tables, migrations, queries | `backend-design:data-modeling-discipline`, `migration-safety`, `query-discipline` |
+| Group roles, privacy levels, permissions | `backend-design:auth-and-authorization`, `security-discipline` |
+| Notifications, confirm-once flows, Vision drafts | `backend-design:idempotency-and-side-effects`, `error-handling-as-design` |
+| Any new or changed screen | `ui-consistency`: `finding-patterns` → `planning` → `implementing` → `verifying` (small change: `adjusting` → `implementing` → `verifying`) |
+| Screen behaviour and states | `ui-ux-behaves:ui-ux` plus `-form`, `-table`, `-dialog`, `-passive`; `vectorlab-ux-skills:empty-states`, `errors`, `loaders`, `verbs`, `keyboard`, `reduced-motion`, `viewports` |
+| Copy | `design-skills:ux-writing`, then `ui-ux-behaves:copy-check` |
+| Website pages and guides | `website-design:landing-page`, `website-design:review-page`, `marketing:seo-audit` |
+| Logo and brand use | `brand-studio:brand-review` |
+| Accessibility | `ui-consistency:accessibility`, `design:accessibility-review` |
+| Languages | `zizi-skills:i18n` |
+| Bugs | `superpowers:systematic-debugging` |
+| Before saying "done" | `superpowers:verification-before-completion`, `agent-engineering:verify-change`, `agent-engineering:review-change`, `ui-design-review:review` for screens |
+| Ending a session | `zizi-skills:handoff` (this is the D0.7 resume note) |
+
+### C. Structure guardrails
+
+1. **Reuse before build (item 0).** For every item, first find what the existing app already has (sessions, sign-ups, challenges, rankings, membership). Extend it; do not build a parallel structure. Each PR states one line: *Reused: … New: …*.
+2. **One glossary.** Use Luvallplay's own words (session, game, play day, court, team, members, challenge, ranking), not LuvALL's. Shared surfaces stay **sport-neutral**; sport words appear only where the club's sport is known. Proposed mapping, to confirm on D0.8: LuvALL "match" → game; "club night" → session; "challenge match" → challenge; "ladder" → ranking.
+3. **Sport as configuration.** Scoring rules, formats and disciplines live in a per-sport ruleset (badminton first). Shared code and shared strings contain no badminton-specific logic or words.
+4. **Module boundaries.** One module per concern with a small public interface: score rules, rating, format generators (rotation, Mexicano), polls and lineups, notifications, Vision adapter. Screens never compute ratings or validate scores themselves.
+5. **Derived data is replayable.** Store validated results as immutable records and store rating history. A rating is always recomputable from results, so the algorithm can be tuned and replayed without losing data.
+6. **Vision output is a draft.** It never becomes a validated result without human confirmation. Store its confidence and the source clip reference. The same upload produces the same draft (idempotent).
+7. **Club theming.** Clubs bring their own colours and logo (Three Wolves keeps its navy and wolves), but only inside club spaces, through a small theme layer that overrides a few tokens. Platform surfaces always use Luvallplay tokens. If a club colour fails the contrast rules, fall back to the Luvallplay token.
+8. **Permissions on the server.** Roles (member, group admin, platform) and group privacy levels are enforced on every query, not just hidden in the UI.
+9. **Languages from the first commit.** The brand rules require every string in English and Vietnamese. Use a string table, no concatenated sentences, and formatters for dates and plurals. Write English that translates cleanly.
+10. **Privacy and video.** Get consent before recording or storing footage, set a retention limit, and support deletion on request. Juniors play in clubs: take extra care and get parent or guardian consent. Check against the NZ Privacy Act 2020 (this is a checklist, not legal advice).
+11. **Boring by default.** No new dependency without a one-line justification in the PR (`backend-design:boring-by-default`).
+12. **Feature flags.** New features ship behind a flag, enabled per club, until the weekly gate passes.
+
+### D. Design system guardrails (from the Luvallplay brand system)
+
+The tokens file and brand README define the rules below. Do not invent alternatives; change them only in the design system.
+
+| Area | Rule |
+|------|------|
+| **Tokens only** | No hex, px or font literals in screens or components. Use token names: `court-green`, `smash-lime`, `rally-coral`, `surface`, `surface-raised`, `ink`, `ink-muted`, `line`, `control-border`, `focus`, `danger`, and `space-1/2/4/6/10`, `radius-sm/lg/pill`. A grep for colour literals outside the tokens file must return nothing. |
+| **Colour roles** | `court-green` is the primary action colour. `smash-lime` is an accent **fill only**, never text on light grounds, one use per screen. `rally-coral` is for social moments only (kudos, new follower, notification dots). `danger` always comes with a word or icon. Inputs use `control-border`. |
+| **Type** | Barlow Condensed for headlines, scores, ranks and big numbers (tabular numerals); Be Vietnam Pro for everything people read. Style names: `display-xl`, `display`, `score`, `title`, `heading`, `body`, `small`, `label`. Never set long text in Barlow Condensed or scores in Be Vietnam Pro. |
+| **Shape and surface** | Pills for primary buttons, chips and the active tab; `radius-lg` cards and sheets; `radius-sm` inputs. Flat surfaces separated by `line` dividers, not heavy shadows. |
+| **Voice** | Warm, direct, a little playful; sentence case; no emoji in product UI; numerals ("3 courts", "21–19"); the tagline is always **"Love all, play."** |
+| **Motion** | 150–250 ms for UI, a small bounce on rank-ups and score confirmations; with reduced motion, fade only. |
+| **Accessibility** | Touch targets at least 44pt / 48dp; visible 2px focus ring with 2px offset; never rely on colour alone (the reliability badge needs a word or icon for low, medium and high); layouts work from 375 to 1280 px in light and dark themes. |
+| **Logo and icons** | Use the supplied SVG files only; never redraw, recolour or add effects; keep clear space and minimum sizes. New icons are single-weight line icons (1.9px stroke at 24px, round caps) matching the existing set. |
+| **Imagery** | Real community sport across several sports; no stock "athletes", no AI-generated people. |
+| **Components** | The design system currently has tokens and brand rules but **no components**. Add each reusable component (README plus preview) the day it is first built, and before it appears on a second screen. Rule of two: a pattern used on two screens becomes a component. |
+| **Stay distinct** | LuvALL also uses a dark theme with a green accent. Review marketing pages in the light theme first, lead with the heart-in-bloom mark and the court-line motif, and keep the Luvallplay name and tagline prominent. |
+
+**Component inventory to build (and register) in order:**
+- Week 1: button (primary, secondary, text), chip, card, form field, tab bar, list row, empty state, poll option, lineup card, notification item.
+- Week 2: score display, rating badge and reliability badge, ranking row, format round card, recap card.
+- Week 3: draft-match review card, video upload, highlight clip card, marketing hero and section.
+
+### E. Weekly consistency gate (60 minutes, before every exit test)
+
+- [ ] `ui-consistency:verifying` run on every page changed this week
+- [ ] No colour, size or font literals outside the tokens file
+- [ ] No sport-specific words in shared surfaces; glossary respected
+- [ ] Contrast, focus ring, 375 px layout and reduced motion checked in light and dark
+- [ ] Every new string exists in English and Vietnamese
+- [ ] New components are registered in the design system
+- [ ] Each PR states *Reused / New* and the skills used
+- [ ] Weekly check-in template filled in
+
+If a check fails, fix it before cutoff or cut the item.
+
+---
+
+## Day 0: today, Thu 3 Dec (partial day, token-light)
+
+**Rule for today:** spend your remaining budget on work that is small, well-defined and does not depend on reading your whole codebase. Do **D0.8 first** (it changes D0.3), then the rest in order, and stop when the budget runs low. Each task ends in a saved file, so nothing is lost when you hit the limit.
+
+| # | Item | Size | Cost | Done when | Unblocks |
+|---|------|------|------|-----------|----------|
+| D0.1 | **Pick the pilot club and night.** Choose a club night on Wed 9 or Thu 10 Dec (Three Wolves is the natural option). Tell the admin to expect a trial. | 10 min | none | Club and date written in the Decisions table below | Week 1 exit test |
+| D0.2 | **Collect 3–5 real badminton recordings** for the Vision spike: phone footage from club nights, different courts and angles, singles and doubles if possible. Get consent from the people filmed first, and store the files somewhere private. | 0.25 d | none (human task) | Files saved and named by date and court; consent noted | Week 2 Vision spike (2.4), which can then start early |
+| D0.3 | **Data model sketch** for player profile, group, membership, poll and votes, lineup, match and result. Plain tables or a diagram; no code yet. | 0.5 d | low | One-page sketch saved in the repo | Items 1.1–1.5 |
+| D0.4 | **Badminton score validation rules** as a small pure function that takes a per-sport ruleset (badminton first), with a test table. Standard rule set: games to 21, rally scoring, two clear points, capped at 30 (30–29 wins), best of three games. Make target score and best-of configurable so club variants (such as games to 15) work. | 0.25 d | low | Function and tests pass on valid and invalid scores | Item 1.5 |
+| D0.5 | **Vision spike test sheet**: a table of what to measure per recording (score correct, rally count, winner per rally, player identification) and the pass threshold for GO. | 0.25 d | low | Sheet saved | Item 2.4 |
+| D0.6 | *(only if budget remains)* **Rating function spec**: Elo-style update with a reliability factor, plus a unit-test table of expected outcomes. Pure function, no UI. | 0.5 d | low | Spec and tests saved | Item 2.1 |
+| D0.8 | **Reuse audit and glossary (do first).** List what the existing app already has for sessions, sign-ups, challenges, rankings and membership, and mark each Week 1–2 item *reuse*, *extend* or *new*. Confirm the glossary mapping in Build standards C2. | 0.25 d | low | One-page audit table and glossary saved | Every later item; D0.3 |
+| D0.9 | **Tokens in the app.** Check that the app's styles match `tokens.json` in the Luvallplay brand design system (colours in both themes, type styles, spacing, radius). Fix any drift in one place. Run the colour-literal grep. | 0.25 d | low | App tokens match the design system; grep returns nothing | First screen on Fri 4 Dec |
+| D0.7 | **Resume note**: three lines saying what is done, what is next, and any open question. | 5 min | none | Saved at the end of the session | Tomorrow's first prompt |
+
+**Day 0 total:** about 2–2.5 d of work if you had the whole budget, which you won't today. Realistic target today: D0.8, D0.1, D0.2, D0.3, D0.4, D0.7. D0.1 and D0.2 cost no tokens at all. Anything not reached today moves to Fri 4 Dec before 1.1.
+
+### Week 1 day plan (compressed by today's start)
+
+| Day | Plan |
+|-----|------|
+| Thu 3 Dec | Day 0 above |
+| Fri 4 Dec | Reset day. Finish any unreached Day 0 items (D0.8 and D0.9 first), then 1.1 profile onboarding and start 1.2 groups |
+| Mon 7 Dec | Finish 1.2; build 1.3 availability polls |
+| Tue 8 Dec | 1.4 lineup and waiting list; 1.5 score capture. **End-of-day check against the cut line** |
+| Wed 9 Dec | 1.6 open matches, 1.7 notifications, bug fixes, dry-run the pilot with test data |
+| Thu 10 Dec | Cutoff at 10:30 pm. Stop merging features before the pilot session starts (hotfixes only after that). If the pilot club night runs this evening, it must finish before cutoff; log the results that night or by Fri 11 Dec |
+
+---
+
+## Week 1: Play loop (cutoff Thu 10 Dec)
+
+**Goal:** a group admin can organise a club night and record results without a group chat.
+
+| # | Pri | Item | Size | Done when |
+|---|-----|------|------|-----------|
+| 1.1 | P0 | **Player profile onboarding**: level, preferred side, playing style, discipline (singles / doubles / mixed). Under 60 seconds. Data model from D0.3. | 1 d | New user completes it; the data is stored and visible on their profile |
+| 1.2 | P0 | **Groups** with three privacy levels: public, request-to-join, private (invite only). Admin role. | 1.5 d | Admin creates a group, invites by link, approves a join request |
+| 1.3 | P0 | **Availability polls**: admin posts date and time slots (2–4), members vote, admin sees overlap at a glance. | 2 d | A poll closes and shows who is available per slot |
+| 1.4 | P0 | **Lineup builder with waiting list**: admin builds matches or courts from poll votes; late voters land on a waiting list automatically. | 2 d | Over-subscribed poll produces a lineup plus an ordered waiting list |
+| 1.5 | P0 | **Score capture and validation**: enter sets quickly; reject impossible badminton scores; second-party confirmation optional. Wire in the D0.4 rules function. | 1 d | Invalid scores are blocked; a valid match is saved as "validated" |
+| 1.6 | P1 | **Open matches**: a match with a free slot is published as open; one-tap join from a notification. | 1.5 d | Free slot appears as open; a joiner fills it |
+| 1.7 | P1 | **Notifications**: poll opened, lineup published, slot freed, result posted. Keep push for things that need a response; everything else goes in-app. | 1 d | Each trigger fires once, to the right people |
+| 1.8 | Stretch | Group chat with reactions and up to 3 pinned messages | 2 d | Defer to Week 4+ if not started by Mon 7 Dec |
+
+**Planned load:** P0 = 7.5 d, P1 = 2.5 d, Stretch = 2 d (down from 9 d P0 because Day 0 pre-builds the data model and score rules).
+**Exit test (Thu 10 Dec):** run a real club night (Three Wolves is the natural pilot) from poll to lineup to scores inside the app. Note every place the admin fell back to chat or paper. Those notes become Week 2 bug-fixes.
+
+**Cut line:** if behind on Tue 8 Dec, drop 1.7 to in-app only (no push) and push 1.6 to Week 2.
+
+---
+
+## Week 2: Compete and rate (cutoff Thu 17 Dec)
+
+**Goal:** every validated match changes something: a rating, a ladder position, a recap.
+
+| # | Pri | Item | Size | Done when |
+|---|-----|------|------|-----------|
+| 2.1 | P0 | **Rating with reliability.** Elo-style rating per discipline (singles, doubles; mixed counts as doubles in v1). Reliability badge: low / medium / high, rising with the number of competitive matches. Only validated *competitive* matches move it. Starting rating comes from the onboarding level. | 3 d | Beating a higher-rated pair raises rating more than beating a lower one; a low-reliability player moves more than a high-reliability one |
+| 2.2 | P0 | **Group leaderboard and player profile**: rating trend, reliability badge, partner and opponent records, recent form. | 2 d | Profile and leaderboard update within a minute of a validated match |
+| 2.3 | P0 | **Rotating-partner social format** (Americano-style): admin sets players, courts, points per match; app generates a balanced rotation; live leaderboard. | 2.5 d | 8-player, 2-court night generates 7 rounds with no repeated partners (or the fewest possible) |
+| 2.4 | P0 | **Vision spike (timeboxed to 2 d).** Take 3–5 real club recordings. Measure what Vision can reliably output today: score, rally count, who won each rally, player identification. Write a one-page go/no-go: *can Vision produce a draft match result a human would confirm in under 30 seconds?* | 2 d | One-page finding saved in this repo; decision recorded here: GO / PARTIAL / NO-GO |
+| 2.5 | P1 | **Weekly recap auto-post**: Sunday post with results, top 3 movers, biggest climb, and next week's poll link. | 1.5 d | Recap generates from real data and posts to the group |
+| 2.6 | P1 | **Mexicano format** (standings-based pairings) | 1.5 d | Round 2 pairings follow round 1 standings |
+| 2.7 | Stretch | King of the Court format | 1.5 d | Defer to Week 4+ if not started by Mon 14 Dec |
+| 2.8 | Stretch | Pairs ladder and challenge matches (challenge win = bonus points) | 2 d | Defer to Week 4+ |
+
+**Planned load:** P0 = 9.5 d, P1 = 3 d, Stretch = 3.5 d.
+**Exit test (Thu 17 Dec):** play one rotating night with real players. After the last score, ratings, leaderboard and recap all update with no manual step. Vision spike decision is written down.
+
+**Cut line:** if behind on Tue 15 Dec, drop 2.6 and keep the recap (2.5). The recap is the retention hook; Mexicano is not.
+
+**Design rules for ratings (decided up front so it doesn't get relitigated):**
+- Show the reliability badge next to every rating and explain it in one sentence in the UI. Playtomic users complain about opaque rating changes, so make the "why did my rating move?" answer one tap away.
+- Rating constants and reliability thresholds are proposals. Start simple, log every change, and tune after the first real matches.
+- Do not add inactivity decay in v1. If added later, make it a per-group admin setting, off by default.
+
+---
+
+## Week 3: Vision as scorer and go-to-market (cutoff Wed 23 Dec)
+
+**Goal:** the differentiator works in front of a real club, and the website explains it.
+
+> **Gate:** Vision work depends on the Week 2 spike (2.4).
+> - **GO:** build 3.1–3.3 as written.
+> - **PARTIAL** (for example, Vision gets rally count and winner but not the score reliably): ship 3.1 with *manual score entry plus Vision highlights and rally stats attached to the match*. Skip 3.2's auto-draft.
+> - **NO-GO:** replace 3.1–3.3 with "recording attached to match, no automation", and spend the freed days on 3.4–3.7.
+
+| # | Pri | Item | Size | Done when |
+|---|-----|------|------|-----------|
+| 3.1 | P0 | **Upload recording to draft match**: user uploads a recording (camera-agnostic: phone or any camera), Vision processes it, and the app creates a *draft* match with players, score and result. | 3 d | Upload to draft appears without admin typing the score |
+| 3.2 | P0 | **Human-confirm step**: draft shows score and key moments; a player or admin confirms or edits in under 30 seconds. Confirmed matches enter the normal validated flow (rating, ladder, recap). Never auto-publish an unconfirmed Vision result. | 1.5 d | Confirm triggers a rating update; reject discards the draft |
+| 3.3 | P1 | **Vision output in the loop**: match page shows rally count and highlight clips; the weekly recap includes the highlight of the week. | 1.5 d | A recap contains a clip generated from a confirmed match |
+| 3.4 | P0 | **Pre-signup "What you can do" page**: plain-language feature page (Play, Compete, Track, Belong) with a short admin playbook (Mon poll, midweek lineup, Sun recap). Use real screenshots, not mock numbers. | 1.5 d | Page is live and linked from the home page and sign-in |
+| 3.5 | P1 | **Three SEO guides** for NZ badminton: how to run a rotating-partner night, how to organise a club league, how to run a social tournament. Include schema markup. | 2 d | Three pages published, each ending with "run this in Luvallplay" |
+| 3.6 | P1 | **Club onboarding kit**: one-page setup checklist (profiles, first poll, first night) for the clubs you are setting up. | 1 d | A new club follows it unaided to its first poll |
+| 3.7 | Stretch | Free NZ badminton club directory page (feeds the free-for-NZ-clubs offer) | 2 d | Defer to Week 4+ |
+| 3.8 | Stretch | Add te reo Māori as a third language on key screens. English and Vietnamese are already required for every string by the brand rules, so they ship from Week 1. | 1.5 d | Defer to Week 4+ |
+
+**Planned load (GO path):** P0 = 6 d, P1 = 4.5 d, Stretch = 3.5 d. Only 4 working days this week, so this load needs the two-person assumption above; with less capacity, cut 3.5 and 3.6 first.
+**Exit test (Wed 23 Dec):** record or upload one real game, confirm the draft, and watch the leaderboard and recap update.
+
+**Cut line:** if behind on Mon 21 Dec, cut 3.5 and 3.6 first. Do not cut 3.2 (human confirm) under any circumstances.
+
+---
+
+## Decisions needed (owner: you)
+
+| By | Decision | Why it blocks |
+|----|----------|---------------|
+| Thu 3 Dec (today) | Which club runs the Week 1 pilot night, and on what date (Wed 9 or Thu 10 Dec evening)? | Week 1 exit test needs a real session |
+| Fri 4 Dec | Confirm the glossary mapping (D0.8) and which Week 1–2 items extend existing features instead of being new | Prevents parallel structures |
+| Mon 7 Dec | Who writes and reviews the Vietnamese strings? | Brand rules require English and Vietnamese for every string |
+| Thu 3 Dec (today) | Do the people in the recordings consent to their footage being used for Vision testing? | Week 2 Vision spike needs real footage |
+| Thu 10 Dec | Pricing display: free under N members plus a setup fee. Pick N and the fee. | Needed for the website copy in 3.4 and the onboarding kit |
+| Thu 17 Dec | Vision spike result: GO / PARTIAL / NO-GO | Decides the shape of Week 3 |
+| Thu 17 Dec | How Luvallplay's name and domain stay clearly distinct from "LuvALL" (a padel app at luvall.app) | Avoid search, trademark and app-store confusion before going public |
+
+---
+
+## Deliberately not building (and why)
+
+- **Membership payments and invoicing.** Hello Club and Spond already cover NZ and UK clubs, and Badminton NZ has planned its own national platform. A simple dues ledger (track, don't process) is a possible Week 4+ item. Payment processing adds compliance work and sits outside your differentiator.
+- **Court booking.** Same reason. Integrate or link out later.
+- **Fake social proof.** No "10k+ matches" counters or demo dashboards presented as live data. Use real numbers once you have them.
+- **Inactivity decay and challenge bonuses in v1.** They can feel punitive in casual clubs and aren't needed to prove the loop.
+
+## Risks
+
+| Risk | Impact | Mitigation |
+|------|--------|------------|
+| Vision can't reliably read badminton scores from phone footage | Week 3 differentiator slips | Week 2 spike with go/no-go; PARTIAL path ships stats and highlights with manual score |
+| Clubs on holiday break from late December | Week 3 exit test lacks live players | Use recorded footage from earlier sessions; confirm club schedules this week |
+| Ratings feel unfair or opaque | Players distrust the app | Reliability badge, one-tap "why did it move" explanation, log all changes |
+| Capacity lower than assumed | Scope overrun | Fill in the capacity table; cut Stretch, then P1, per each week's cut line |
+| Name confusion with LuvALL | Search and brand dilution | Decision row above; check before launching the guides in 3.5 |
+
+## Definition of done (every item)
+- [ ] Works on a phone-sized screen (375 px) in light and dark themes
+- [ ] Tested with at least one real club session or recording
+- [ ] Research logged (if the item needed any) and skills used noted in the PR
+- [ ] *Reused / New* stated; no parallel structure for something the app already has
+- [ ] Tokens only, no literals; sport-neutral wording on shared surfaces
+- [ ] Every string in English and Vietnamese
+- [ ] New components registered in the design system
+- [ ] Empty, loading and error states handled
+- [ ] No unconfirmed Vision output is ever shown as a final result
+- [ ] Privacy: members can leave a group and delete their data; analytics cookies are opt-in
+
+## Weekly check-in template (copy each cutoff)
+
+```
+Week N cutoff: [date]
+Shipped:
+Cut / moved to Week 4+:
+Exit test result (pass / fail, what broke):
+Capacity used vs planned:
+Decisions made:
+Next week's top risk:
+```

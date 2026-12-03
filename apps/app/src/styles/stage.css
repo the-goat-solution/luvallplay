@@ -498,8 +498,22 @@ body:has([data-stage][data-theme="light"]) { background: var(--stage-deep); }
 
 /* A player's card: a trading card, the rank's picture first. */
 .player-card { text-align: center; }
+/* Fits its frame: the dialog is a column of three, the body alone scrolls, the close stays at the corner and the actions at the foot. */
+.dialog.player-card { padding: 0; overflow: hidden; width: min(26rem, calc(100vw - var(--dialog-left) - var(--dialog-right) - 2rem)); }
+.dialog.player-card[open] { display: flex; flex-direction: column; }
+.player-card > .stack { display: flex; flex-direction: column; gap: 0; flex: 1 1 auto; min-height: 0; }
+.pc-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; gap: 1rem; align-content: start; padding: 1rem 1.25rem; padding-top: 3.25rem; }
+.pc-body > * { min-width: 0; margin: 0; }
+.pc-body .card-name { overflow-wrap: anywhere; }
+.pc-close { position: absolute; top: 0.5rem; inset-inline-end: 0.5rem; z-index: 1; }
+.pc-actions { flex: none; display: grid; gap: 0.5rem; padding: 0.75rem 1.25rem 1rem; border-top: 1px solid var(--line); background: var(--surface-raised); }
+.pc-actions .button { width: 100%; }
+@media (max-width: 37.4375rem) {
+  .dialog.player-card { width: auto; }
+  .pc-actions { padding-bottom: calc(1rem + var(--dialog-bottom)); }
+}
 .card-face {
-  position: relative; isolation: isolate; display: grid; justify-items: center; gap: 0.375rem; padding: 1.25rem 0.5rem 1rem; margin: -0.5rem -0.5rem 0;
+  position: relative; isolation: isolate; display: grid; justify-items: center; gap: 0.375rem; padding: 1.25rem 0.75rem 1rem; margin: 0;
   border-radius: var(--radius-lg); overflow: hidden;
   background: radial-gradient(80% 70% at 50% 25%, color-mix(in oklab, var(--flood) 24%, transparent), transparent 70%), var(--stage-wash);
   border: 1px solid var(--stage-edge);

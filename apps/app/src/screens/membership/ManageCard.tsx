@@ -242,7 +242,7 @@ export function ManageCard({ m, state, cardUpdated }: { m: Member; state: Member
         </Dialog>
       )}
       {(sheet === "renew" || sheet === "autorenew") && (
-        <Dialog label={sheet === "renew" ? t("mem_renew_title") : t("mem_autorenew_title")} onClose={close}>
+        <Dialog label={sheet === "renew" ? t("mem_renew_title") : t("mem_autorenew_title")} onClose={close} dismissOutside={!payment}>
           <h2>{sheet === "renew" ? t("mem_renew_title") : t("mem_autorenew_title")}</h2>
           {!payment ? (
             <>

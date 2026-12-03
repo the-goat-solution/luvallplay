@@ -50,6 +50,8 @@ export const feedItemSchema = z.discriminatedUnion("kind", [
 ]);
 export const playerRankSchema = z.object({
   wpTotal: z.number(), wpPlayDays: z.number(), wpRoundRobin: z.number(), wpChallenges: z.number(), wpBonuses: z.number(),
+  /** The part of wpBonuses paid by achievements (once each). Older servers send none. */
+  wpAchievements: z.number().optional(),
   wp90: z.number(), wp60: z.number(), earned: z.number(), shown: z.number(),
   tarnishing: z.boolean(), daysToSlip: z.number().nullable(), progress: z.number(), seat: seat.nullable(),
 });

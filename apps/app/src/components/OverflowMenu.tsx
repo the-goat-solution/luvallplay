@@ -4,12 +4,13 @@
 // Escape, a tap outside or choosing an item closes it, and focus goes back
 // to the button. Arrow keys move between the items.
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
-import { Icon } from "./Icon.tsx";
+import { Icon, type IconName } from "./Icon.tsx";
 import "../styles/social.css";
 
 export type MenuItem = { label: string; onSelect: () => void; danger?: boolean };
 
-export function OverflowMenu({ label, items }: { label: string; items: readonly MenuItem[] }) {
+/** `icon`, `className` and `buttonClass` dress the same menu for another place (the pencil on Me's picture, screens/me/AvatarEdit.tsx); `busy` marks the button while an item's work is going. */
+export function OverflowMenu({ label, items, icon = "more", className, buttonClass, busy }: { label: string; items: readonly MenuItem[]; icon?: IconName; className?: string; buttonClass?: string; busy?: boolean }) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
@@ -46,9 +47,9 @@ export function OverflowMenu({ label, items }: { label: string; items: readonly 
 
   if (items.length === 0) return null;
   return (
-    <div className="overflow-menu" ref={box}>
-      <button ref={button} type="button" className="icon-button" aria-label={label} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen((o) => !o)}>
-        <Icon name="more" size={20} />
+    <div className={className ? `overflow-menu ${className}` : "overflow-menu"} ref={box}>
+      <button ref={button} type="button" className={buttonClass ? `icon-button ${buttonClass}` : "icon-button"} aria-busy={busy || undefined} aria-label={label} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen((o) => !o)}>
+        <Icon name={icon} size={20} />
       </button>
       {open && (
         <ul ref={list} id={id} className="overflow-menu-list" role="menu" aria-label={label} onKeyDown={onKey}>

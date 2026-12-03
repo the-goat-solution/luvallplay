@@ -33,7 +33,7 @@ export function useBooking(day: PlayDay, casualPrice: number, onDone: (text: str
     book.mutate(day.date, { onSuccess: (r) => setPaying(r.clientSecret), onError: () => setFailed(true) });
   };
   const dialog = paying && (
-    <Dialog label={t("cal_book_title")} onClose={() => setPaying(null)}>
+    <Dialog label={t("cal_book_title")} onClose={() => setPaying(null)} dismissOutside={false}>
       <h2>{t("cal_book_title")}</h2>
       <p className="muted">{t("cal_book_for", { date: dayLabel(day.date, locale, true), price })}</p>
       <CardPayment

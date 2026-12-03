@@ -213,6 +213,9 @@ html[data-theme="dark"] .button-apple { background: white; border-color: white; 
   border-color: var(--accent);
   box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 30%, transparent);
 }
+/* A mobile number after its fixed country code (+64: the only country we text). */
+.phone-input { display: flex; align-items: stretch; gap: 0.5rem; }
+.phone-prefix { display: flex; align-items: center; padding: 0 0.875rem; border-radius: var(--radius-sm); border: 1.5px solid var(--control-border); background: var(--surface-sunken); color: var(--ink); font-size: max(1rem, 16px); font-weight: 600; font-variant-numeric: tabular-nums; }
 .code-input { font-size: 1.75rem !important; letter-spacing: 0.4em; text-align: center; font-variant-numeric: tabular-nums; min-height: 3.75rem !important; }
 
 .choice { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; cursor: pointer; }
@@ -1293,6 +1296,22 @@ progress { width: 100%; height: 0.5rem; accent-color: var(--primary); }
 /* On a small phone the picture steps down, so the name and the membership pill keep a line each. */
 @media (max-width: 359px) { .profile-head .avatar-large { width: 4rem; height: 4rem; font-size: 1.375rem; } }
 .profile-who { min-width: 0; display: grid; gap: 0.25rem; }
+/* The picture with its pencil (screens/me/AvatarEdit.tsx): the button is a 44px target, drawn as a small badge on the
+   picture's lower right (outside the picture itself, which clips). The menu opens to the right, into the screen. */
+.avatar-edit { position: relative; flex: none; }
+.avatar-edit .avatar-edit-menu { position: absolute; right: -0.75rem; bottom: -0.75rem; }
+.avatar-edit-button { isolation: isolate; color: var(--heading); }
+.avatar-edit-button::before {
+  content: ""; position: absolute; inset: 0.4375rem; z-index: -1; border-radius: 50%;
+  background: var(--surface-raised); border: 1px solid var(--card-border); box-shadow: var(--shadow-1, 0 1px 3px rgb(0 0 0 / 0.18));
+  transition: background var(--ease);
+}
+.avatar-edit-button:hover { background: transparent; }
+.avatar-edit-button:hover::before { background: var(--surface-sunken); }
+.avatar-edit-button[aria-busy="true"] { cursor: progress; opacity: 0.6; }
+.avatar-edit .overflow-menu-list { right: auto; left: 0; }
+.avatar-edit[data-busy] .avatar { opacity: 0.6; }
+.avatar-note-error { color: var(--danger); }
 .profile-who h1 { font-size: var(--title-lg); }
 .profile-who p { overflow-wrap: anywhere; }
 .profile-section { gap: 0.75rem; scroll-margin-top: calc(var(--head-size) + 1rem); }

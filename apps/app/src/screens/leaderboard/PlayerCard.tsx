@@ -46,63 +46,68 @@ export function PlayerCard({ id, onClose }: { id: number; onClose: () => void })
     <Dialog label={sharing ? tl("share_title") : c?.name ?? t("card_close")} onClose={sharing ? () => setSharing(false) : onClose} className={sharing ? "share-card" : "player-card"}>
       {sharing && c ? (
         <LazyShareRank id={id} onClose={() => setSharing(false)} />
-      ) : card.isError ? (
-        <p>{(card.error as { status?: number }).status === 404 ? t("card_hidden") : t("err_generic")}</p>
-      ) : !c ? (
-        <Bones spec="B112" />
       ) : (
         <>
-          <div className="card-face">
-            <div className="card-art">
-              <RankIcon index={c.rankIndex} seat={c.seat} tarnished={c.tarnishing} px={96} />
-              <div className="avatar card-avatar" aria-hidden="true">{c.avatarUrl ? <img src={c.avatarUrl} alt="" width={64} height={64} /> : c.initials}</div>
-            </div>
-            <h2 className="title card-name">{c.name}</h2>
-            <p className="card-rank">{rank(c.rankIndex)}</p>
-            {c.seat && <span className="sticker sticker-flood">{tl(c.seat === "alpha" ? "lb_alpha" : "lb_silver")}</span>}
-          </div>
-          <dl className="stats">
-            <div className="stat"><dt>{t("card_wp_total", { n: "" }).trim()}</dt><dd className="stat-value">{c.wpTotal}</dd></div>
-            <div className="stat"><dt>{t("card_wp_90", { n: "" }).trim()}</dt><dd className="stat-value">{c.wp90}</dd></div>
-          </dl>
-          <div className="stack-tight">
-            <strong>{t("card_form")}</strong>
-            {c.form.length ? (
-              <p className="chips form" aria-label={c.form.join(" ")}>
-                {c.form.map((f, i) => <span key={i} className={f === "W" ? "form-pip form-w" : "form-pip form-l"} aria-hidden="true">{f}</span>)}
-              </p>
+          <button type="button" className="icon-button pc-close" onClick={onClose}><Icon name="close" size={20} label={t("card_close")} /></button>
+          <div className="pc-body">
+            {card.isError ? (
+              <p>{(card.error as { status?: number }).status === 404 ? t("card_hidden") : t("err_generic")}</p>
+            ) : !c ? (
+              <Bones spec="B112" />
             ) : (
-              <p className="muted small">{t("card_form_none")}</p>
+              <>
+                <div className="card-face">
+                  <div className="card-art">
+                    <RankIcon index={c.rankIndex} seat={c.seat} tarnished={c.tarnishing} px={96} />
+                    <div className="avatar card-avatar" aria-hidden="true">{c.avatarUrl ? <img src={c.avatarUrl} alt="" width={64} height={64} /> : c.initials}</div>
+                  </div>
+                  <h2 className="title card-name">{c.name}</h2>
+                  <p className="card-rank">{rank(c.rankIndex)}</p>
+                  {c.seat && <span className="sticker sticker-flood">{tl(c.seat === "alpha" ? "lb_alpha" : "lb_silver")}</span>}
+                </div>
+                <dl className="stats">
+                  <div className="stat"><dt>{t("card_wp_total", { n: "" }).trim()}</dt><dd className="stat-value">{c.wpTotal}</dd></div>
+                  <div className="stat"><dt>{t("card_wp_90", { n: "" }).trim()}</dt><dd className="stat-value">{c.wp90}</dd></div>
+                </dl>
+                <div className="stack-tight">
+                  <strong>{t("card_form")}</strong>
+                  {c.form.length ? (
+                    <p className="chips form" aria-label={c.form.join(" ")}>
+                      {c.form.map((f, i) => <span key={i} className={f === "W" ? "form-pip form-w" : "form-pip form-l"} aria-hidden="true">{f}</span>)}
+                    </p>
+                  ) : (
+                    <p className="muted small">{t("card_form_none")}</p>
+                  )}
+                </div>
+                {c.isMe ? (
+                  <p className="muted">{t("card_you")}</p>
+                ) : c.partner ? (
+                  <p className="muted">{t("card_partner")}</p>
+                ) : (
+                  !c.openChallengeId && <p className="muted small">{t("card_post_hint", { name: c.name })}</p>
+                )}
+                {error && <p className="notice notice-error" role="alert">{error}</p>}
+                <CardMore card={c} onAsk={safety.ask} />
+                {safety.element}
+              </>
             )}
           </div>
-          {c.isMe ? (
-            <>
-              <p className="muted">{t("card_you")}</p>
-              <div>
-                <button type="button" className="button button-accent" onClick={() => setSharing(true)}>
-                  <Icon name="share" size={20} />
-                  {tl("share_open")}
-                </button>
-              </div>
-            </>
-          ) : c.partner ? (
-            <p className="muted">{t("card_partner")}</p>
-          ) : (
-            <>
-              {!c.openChallengeId && <p className="muted small">{t("card_post_hint", { name: c.name })}</p>}
-              <div>
-                <button type="button" className="button button-accent" disabled={action.isPending} onClick={challenge}>
-                  {c.openChallengeId ? t("card_accept_open") : t("card_challenge")}
-                </button>
-              </div>
-            </>
-          )}
-          {error && <p className="notice notice-error" role="alert">{error}</p>}
-          <CardMore card={c} onAsk={safety.ask} />
-          {safety.element}
+          {/* The card's actions, always in view at the foot (a new action is one more button here). */}
+          <div className="pc-actions">
+            {c?.isMe ? (
+              <button type="button" className="button button-accent" onClick={() => setSharing(true)}>
+                <Icon name="share" size={20} />
+                {tl("share_open")}
+              </button>
+            ) : c && !c.partner ? (
+              <button type="button" className="button button-accent" disabled={action.isPending} onClick={challenge}>
+                {c.openChallengeId ? t("card_accept_open") : t("card_challenge")}
+              </button>
+            ) : null}
+            <button type="button" className="button button-quiet" onClick={onClose}>{t("card_close")}</button>
+          </div>
         </>
       )}
-      {!sharing && <div><button type="button" className="button button-quiet" onClick={onClose}>{t("card_close")}</button></div>}
     </Dialog>
   );
 }

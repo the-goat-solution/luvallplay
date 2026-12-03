@@ -69,6 +69,8 @@ const ICONS = {
   // A circled "i" (components/InfoTip.tsx: the note behind a small button).
   info: ["c 12 12 9", "M12 11v5.5", "M12 7.5h.01"],
   close: ["M6 6l12 12", "M18 6 6 18"],
+  // A pencil (edit: the picture on Me).
+  pencil: ["M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17Z", "m14.5 7.5 3 3"],
   // A map pin (a place: where a play day is).
   pin: ["M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z", "c 12 10 2.3"],
   // A box with an arrow out of it (the system's share).

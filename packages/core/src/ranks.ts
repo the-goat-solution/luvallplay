@@ -146,8 +146,8 @@ export const GIANT_KILLER_STEPS = 4;
 /** Hot streak: each win after this many wins in a row. */
 export const HOT_STREAK_AFTER = 3;
 
-/** Where WP came from: play days, round robin, or challenges (wins and bonuses). */
-export type WpSource = "play" | "rr" | "challenge";
+/** Where WP came from: play days, round robin, challenges (wins and bonuses), or achievements (a one-off bonus each). */
+export type WpSource = "play" | "rr" | "challenge" | "achievement";
 /** A dated amount of WP from any source, for windows (60/90 days) and replays. */
 export type WpEvent = { date: string; points: number; source?: WpSource };
 
@@ -394,7 +394,7 @@ export function crownStillHeld(crown: CrownState, today: string, endedPairs: Map
 }
 
 // ---------------------------------------------------------------------------
-// Achievements (one-off badges, no points)
+// Achievements (one-off badges, each with a one-off WP bonus)
 // ---------------------------------------------------------------------------
 
 export type AchievementKey =
@@ -409,18 +409,38 @@ export type AchievementKey =
   | "iron-wolf"
   | "polished";
 
-export const ACHIEVEMENTS: { key: AchievementKey; en: string; vi: string; how: { en: string; vi: string } }[] = [
-  { key: "first-blood", en: "First Blood", vi: "Trận Đầu", how: { en: "Win your first challenge", vi: "Thắng thách đấu đầu tiên" } },
-  { key: "golden-point", en: "Golden Point", vi: "Điểm Vàng", how: { en: "Win 30–29", vi: "Thắng 30–29" } },
-  { key: "nail-biter", en: "Nail-biter", vi: "Nghẹt Thở", how: { en: "Win 22–20 or closer", vi: "Thắng 22–20 hoặc sát hơn" } },
-  { key: "social-wolf", en: "Social Wolf", vi: "Sói Giao Lưu", how: { en: "Play 10 different pairs", vi: "Đấu với 10 cặp khác nhau" } },
-  { key: "loyal-partner", en: "Loyal Partner", vi: "Đồng Đội Trung Thành", how: { en: "20 challenges with the same partner", vi: "20 trận cùng một đồng đội" } },
-  { key: "giant-killer", en: "Giant-killer", vi: "Hạ Gục Gã Khổng Lồ", how: { en: "Beat a pair 4+ steps above you", vi: "Thắng cặp cao hơn bạn 4 bậc trở lên" } },
-  { key: "crown-taker", en: "Crown Taker", vi: "Đoạt Vương Miện", how: { en: "Take the crown", vi: "Giành vương miện" } },
-  { key: "hot-streak", en: "Hot Streak", vi: "Chuỗi Nóng", how: { en: "5 challenge wins in a row", vi: "Thắng 5 trận liên tiếp" } },
-  { key: "iron-wolf", en: "Iron Wolf", vi: "Sói Thép", how: { en: "10 play days in a row", vi: "10 buổi liên tiếp" } },
-  { key: "polished", en: "Polished", vi: "Sáng Bóng", how: { en: "Restore a tarnished rank", vi: "Phục hồi hạng bị xỉn màu" } },
+/**
+ * Each achievement pays its `wp` once, on the day it is earned (the bonus is
+ * worked out from the same records as the badge, so it can never be paid
+ * twice). Small next to the ladder (all ten together: ACHIEVEMENT_WP_TOTAL):
+ * a quick badge is about one win, a long one (Loyal Partner, Iron Wolf, the
+ * crown) a few.
+ */
+export const ACHIEVEMENTS: { key: AchievementKey; en: string; vi: string; wp: number; how: { en: string; vi: string } }[] = [
+  { key: "first-blood", en: "First Blood", vi: "Trận Đầu", wp: 2, how: { en: "Win your first challenge", vi: "Thắng thách đấu đầu tiên" } },
+  { key: "golden-point", en: "Golden Point", vi: "Điểm Vàng", wp: 5, how: { en: "Win 30–29", vi: "Thắng 30–29" } },
+  { key: "nail-biter", en: "Nail-biter", vi: "Nghẹt Thở", wp: 3, how: { en: "Win 22–20 or closer", vi: "Thắng 22–20 hoặc sát hơn" } },
+  { key: "social-wolf", en: "Social Wolf", vi: "Sói Giao Lưu", wp: 5, how: { en: "Play 10 different pairs", vi: "Đấu với 10 cặp khác nhau" } },
+  { key: "loyal-partner", en: "Loyal Partner", vi: "Đồng Đội Trung Thành", wp: 10, how: { en: "20 challenges with the same partner", vi: "20 trận cùng một đồng đội" } },
+  { key: "giant-killer", en: "Giant-killer", vi: "Hạ Gục Gã Khổng Lồ", wp: 5, how: { en: "Beat a pair 4+ steps above you", vi: "Thắng cặp cao hơn bạn 4 bậc trở lên" } },
+  { key: "crown-taker", en: "Crown Taker", vi: "Đoạt Vương Miện", wp: 8, how: { en: "Take the crown", vi: "Giành vương miện" } },
+  { key: "hot-streak", en: "Hot Streak", vi: "Chuỗi Nóng", wp: 5, how: { en: "5 challenge wins in a row", vi: "Thắng 5 trận liên tiếp" } },
+  { key: "iron-wolf", en: "Iron Wolf", vi: "Sói Thép", wp: 8, how: { en: "10 play days in a row", vi: "10 buổi liên tiếp" } },
+  { key: "polished", en: "Polished", vi: "Sáng Bóng", wp: 3, how: { en: "Restore a tarnished rank", vi: "Phục hồi hạng bị xỉn màu" } },
 ];
+
+/** The WP bonus an achievement pays once. */
+export function achievementWp(key: AchievementKey): number {
+  return ACHIEVEMENTS.find((a) => a.key === key)?.wp ?? 0;
+}
+
+/** Every achievement's bonus together: the most achievements can ever add. */
+export const ACHIEVEMENT_WP_TOTAL = ACHIEVEMENTS.reduce((s, a) => s + a.wp, 0);
+
+/** The WP events for the achievements a player holds: one per badge, dated the day it was earned. */
+export function achievementEvents(earned: Partial<Record<AchievementKey, string>>): WpEvent[] {
+  return ACHIEVEMENTS.filter((a) => earned[a.key] && a.wp > 0).map((a) => ({ date: earned[a.key]!, points: a.wp, source: "achievement" as const }));
+}
 
 export type HistoryGame = {
   challengeId: number;

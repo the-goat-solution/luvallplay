@@ -99,7 +99,7 @@ export function AfterGame({ a, me, t, rank, onError }: { a: After; me: NonNullab
   }, [a.won]);
   const bonuses = [["pts_win", a.base, "check"], ...parts.map(([k, n]) => [k, n, BONUS_ICON[k]])].filter(([, n]) => (n as number) > 0) as [string, number, IconName][];
   return (
-    <Dialog label={a.won ? t("victory") : t("good_game")} onClose={() => undefined} className={`moment ${a.won ? "moment-win" : "moment-gg"}`}>
+    <Dialog label={a.won ? t("victory") : t("good_game")} onClose={() => undefined} dismissOutside={false} className={`moment ${a.won ? "moment-win" : "moment-gg"}`}>
       <div className="moment-head">
         {a.won && <Rays />}
         {a.won && <Confetti />}
@@ -173,7 +173,7 @@ export function RankUp({ from, to, t, rank, onError }: { from: number; to: numbe
     }
   };
   return (
-    <Dialog label={t("rankup")} onClose={() => undefined} className="moment moment-rankup">
+    <Dialog label={t("rankup")} onClose={() => undefined} dismissOutside={false} className="moment moment-rankup">
       <div className="moment-head">
         <Rays />
         <Confetti />

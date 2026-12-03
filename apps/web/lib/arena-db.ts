@@ -26,6 +26,7 @@ import {
   SEAT_WINDOW_DAYS,
   UPKEEP_WINDOW_DAYS,
   WP,
+  achievementEvents,
   achievementsFrom,
   assignSeats,
   crownStillHeld,
@@ -214,7 +215,10 @@ export type PlayerRank = {
   wpPlayDays: number;
   wpRoundRobin: number;
   wpChallenges: number;
+  /** Challenge bonuses plus achievement bonuses. */
   wpBonuses: number;
+  /** The part of wpBonuses that came from achievements (each paid once). */
+  wpAchievements: number;
   wp90: number;
   wp60: number;
   earned: number;
@@ -301,7 +305,7 @@ export function loadWorldCached(maxAgeMs: number): Promise<World> {
 
 // Bump to recalculate everyone once more (each environment's ranks are kept
 // separately, so production and previews each run it once).
-const RECALC_KEY = `points_recalc_2026_11_ladder1200${PREFIX ? `:${PREFIX}` : ""}`;
+const RECALC_KEY = `points_recalc_2026_12_achievement_wp${PREFIX ? `:${PREFIX}` : ""}`;
 let pointsSyncedAt = 0;
 
 /**
@@ -454,13 +458,36 @@ export async function loadWorld(opts: { skipSync?: boolean } = {}): Promise<Worl
   for (const p of pairMap.values()) if (p.endedAt) ended.set(p.id, clubDateKeyForInstant(new Date(p.endedAt), (await clubClock()).timezone));
   const replay = replayChallenges(replayInput, baseBefore, ended);
 
+  const peakMap = new Map<number, { seen: number; peak: number; wasTarnished: boolean; polishedAt: string | null }>();
+  for (const r of peaks.rows) {
+    peakMap.set(r.player_id, {
+      seen: r.seen_index,
+      peak: r.peak_index,
+      wasTarnished: r.was_tarnished,
+      polishedAt: r.polished_at ? new Date(r.polished_at).toISOString() : null,
+    });
+  }
+
+  // Achievements and their one-off WP bonus, worked out from the same records
+  // as the badges (achievementsOf), so each is paid exactly once and the
+  // totals, the ladder, the leaderboard and the badges always agree.
+  const clubDays = club.rows.map((r) => r.d as string);
+  const achievementWpEvents = new Map<number, WpEvent[]>();
+  const achievementSource = { results: replay.results, challenges, attendedDates, clubDays, today };
+  for (const id of players.keys()) {
+    const got = achievementsOf(achievementSource, id, peakMap.get(id)?.polishedAt ?? null);
+    const ev = achievementEvents(got);
+    if (ev.length) achievementWpEvents.set(id, ev);
+  }
+  const achievementBefore = (id: number, date: string) => (achievementWpEvents.get(id) ?? []).reduce((s, e) => (e.date < date ? s + e.points : s), 0);
+
   // Rank before/after each result, for the feed.
   const runningChallengeWp = new Map<number, number>();
   const orderedIds = [...replayInput].sort((a, b) => a.at.localeCompare(b.at) || a.id - b.id).map((c) => c.id);
   const results: ResultWithRank[] = [];
   for (const id of orderedIds) {
     for (const r of replay.results.filter((x) => x.challengeId === id)) {
-      const before = baseBefore(r.playerId, r.date) + (runningChallengeWp.get(r.playerId) ?? 0);
+      const before = baseBefore(r.playerId, r.date) + achievementBefore(r.playerId, r.date) + (runningChallengeWp.get(r.playerId) ?? 0);
       results.push({ ...r, rankBefore: indexForWp(before), rankAfter: indexForWp(before + r.total) });
     }
     for (const r of replay.results.filter((x) => x.challengeId === id)) {
@@ -471,16 +498,7 @@ export async function loadWorld(opts: { skipSync?: boolean } = {}): Promise<Worl
   const events = new Map<number, WpEvent[]>();
   for (const [id, ev] of baseEvents) events.set(id, [...ev]);
   for (const r of replay.results) push(events, r.playerId, { date: r.date, points: r.total, source: "challenge" });
-
-  const peakMap = new Map<number, { seen: number; peak: number; wasTarnished: boolean; polishedAt: string | null }>();
-  for (const r of peaks.rows) {
-    peakMap.set(r.player_id, {
-      seen: r.seen_index,
-      peak: r.peak_index,
-      wasTarnished: r.was_tarnished,
-      polishedAt: r.polished_at ? new Date(r.polished_at).toISOString() : null,
-    });
-  }
+  for (const [id, ev] of achievementWpEvents) for (const e of ev) push(events, id, e);
 
   const ranks = new Map<number, PlayerRank>();
   const seatInput: { id: number; earned: number; wp90: number; wpTotal: number }[] = [];
@@ -495,7 +513,9 @@ export async function loadWorld(opts: { skipSync?: boolean } = {}): Promise<Worl
       wpPlayDays: (attendedDates.get(id) ?? []).length * WP.playDay,
       wpRoundRobin: rrTotals.get(id) ?? 0,
       wpChallenges: res.reduce((s, r) => s + r.base, 0),
-      wpBonuses: res.reduce((s, r) => s + r.total - r.base, 0),
+      // Challenge bonuses (giant-killer, new rival, …) and achievement bonuses.
+      wpBonuses: res.reduce((s, r) => s + r.total - r.base, 0) + (achievementWpEvents.get(id) ?? []).reduce((s, e) => s + e.points, 0),
+      wpAchievements: (achievementWpEvents.get(id) ?? []).reduce((s, e) => s + e.points, 0),
       wp90: wpInWindow(ev, today, SEAT_WINDOW_DAYS),
       wp60: wpInWindow(ev, today, UPKEEP_WINDOW_DAYS),
       earned,
@@ -539,7 +559,7 @@ export async function loadWorld(opts: { skipSync?: boolean } = {}): Promise<Worl
     streakOf,
     facedBy,
     attendedDates,
-    clubDays: club.rows.map((r) => r.d as string),
+    clubDays,
     peaks: peakMap,
     statsFor: new Set(stats.rows.filter((r) => r.status === "final").map((r) => r.challenge_id as number)),
     trackingFor: new Map(
@@ -1006,7 +1026,10 @@ export async function syncPlayerRank(world: World, playerId: number): Promise<{ 
 // Achievements, records and the board
 // ---------------------------------------------------------------------------
 
-export function historyFor(world: World, playerId: number): HistoryGame[] {
+/** What historyFor reads: the results (in replay order) and the challenges. */
+type HistorySource = { results: ReplayPlayerResult[]; challenges: ChallengeRow[] };
+
+export function historyFor(world: HistorySource, playerId: number): HistoryGame[] {
   const out: HistoryGame[] = [];
   for (const r of world.results.filter((x) => x.playerId === playerId)) {
     const c = world.challenges.find((x) => x.id === r.challengeId)!;
@@ -1029,7 +1052,12 @@ export function historyFor(world: World, playerId: number): HistoryGame[] {
   return out;
 }
 
-export function achievementsOf(world: World, playerId: number, polishedAt: string | null, history = historyFor(world, playerId)): Partial<Record<AchievementKey, string>> {
+export function achievementsOf(
+  world: HistorySource & Pick<World, "attendedDates" | "clubDays" | "today">,
+  playerId: number,
+  polishedAt: string | null,
+  history = historyFor(world, playerId),
+): Partial<Record<AchievementKey, string>> {
   const attended = [...(world.attendedDates.get(playerId) ?? [])].sort();
   const clubDays = [...new Set([...world.clubDays, ...attended])].sort();
   const iron = attended.length >= 10 && computeStreaks(attended, clubDays, [], world.today).best >= 10 ? attended[attended.length - 1] : null;
@@ -1131,9 +1159,10 @@ export async function getPointsBoard(source: PointsSource, range: PeriodRange, i
   const rows: (PointsBoardRow & { tie: string })[] = [];
   for (const p of world.players.values()) {
     if (!p.visible && p.id !== includePlayerId) continue;
-    const by = { play: 0, rr: 0, challenge: 0 } as Record<WpSource, number>;
+    const by: Record<WpSource, number> = { play: 0, rr: 0, challenge: 0, achievement: 0 };
     for (const e of world.events.get(p.id) ?? []) if (inRange(e.date) && e.source) by[e.source] += e.points;
-    const value = source === "all" ? by.play + by.rr + by.challenge : by[SOURCE_OF[source]];
+    // "All" is every point the player has, achievement bonuses included (as their total and rank are).
+    const value = source === "all" ? by.play + by.rr + by.challenge + by.achievement : by[SOURCE_OF[source]];
     if (value <= 0) continue;
     const r = world.ranks.get(p.id);
     rows.push({

@@ -4,6 +4,7 @@ import { AdminFigure, FeatureArt } from "./ClubArt";
 import { Finder, type FinderClub } from "./Finder";
 import { Icon } from "./icons";
 import { ScoreDemo } from "./ScoreDemo";
+import { StoreButtons } from "./StoreButtons";
 import { t } from "@/lib/messages";
 import { availabilityOf, ctaTarget, href, logoSrc } from "@/lib/site";
 import type { Content, Lang } from "@/lib/types";
@@ -259,8 +260,6 @@ export function How({ lang, content }: P) {
   const h = content.home.how;
   const hero = content.home.hero;
   const s = content.settings;
-  const live = s.launchMode === "live";
-  const stores: ["appStore" | "playStore", string][] = [["appStore", m.mock.appStore], ["playStore", m.mock.playStore]];
   return (
     <section id="members" className="wrap how">
       <div>
@@ -297,18 +296,8 @@ export function How({ lang, content }: P) {
             </li>
           ))}
         </ol>
-        <div className="stores">
-          {stores.map(([kind, label]) => {
-            const target = ctaTarget(kind, lang, s);
-            return (
-              <a key={kind} className="btn btn-dark btn-store" href={target.href} rel={target.external ? "noopener" : undefined}>
-                {target.soon ? <small>{m.badge.soon}</small> : null}
-                {label}
-              </a>
-            );
-          })}
-        </div>
-        {(availabilityOf(content, "storeApps")?.status ?? (live ? "live" : "soon")) === "live" ? null : <p>{(availabilityOf(content, "storeApps")?.note ?? h.storeNote)[lang]}</p>}
+        <StoreButtons lang={lang} settings={s} />
+        {(availabilityOf(content, "androidApp")?.status ?? "soon") === "live" ? null : <p>{h.storeNote[lang]}</p>}
       </div>
     </section>
   );
@@ -403,6 +392,30 @@ export function Pricing({ lang, content, heading = "h2" }: P & { heading?: "h2" 
         <p className="muted">{p.players.body[lang]}</p>
         <a className="btn btn-dark" href={ctaTarget("getApp", lang, s).href}>{p.players.cta[lang]}</a>
       </div>
+    </section>
+  );
+}
+
+// A short, honest summary of how data is protected, linking to the full page.
+export function Trust({ lang }: { lang: Lang }) {
+  const m = t(lang).trust;
+  return (
+    <section id="security" className="wrap trust" aria-labelledby="trust-h">
+      <div className="how-head">
+        <span className="label accent">{m.eyebrow}</span>
+        <h2 id="trust-h" className="h-sec">{m.title}</h2>
+        <p className="lead-sm">{m.lead}</p>
+      </div>
+      <div className="benefits">
+        {m.items.map(([title, body]) => (
+          <div key={title} className="card benefit">
+            <Icon name="check" size={24} />
+            <h3 className="h-small">{title}</h3>
+            <p>{body}</p>
+          </div>
+        ))}
+      </div>
+      <p><a className="btn btn-secondary" href={href(lang, "/security")}>{m.link}</a></p>
     </section>
   );
 }

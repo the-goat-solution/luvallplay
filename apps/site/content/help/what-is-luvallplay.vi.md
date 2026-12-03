@@ -32,7 +32,7 @@ Chúng tôi muốn nói thẳng những gì chưa có:
 
 - **CLB mới.** Luvallplay chưa mở cho CLB mới. Bạn có thể [vào danh sách chờ](/help/start-your-club-waitlist), khi nào mở chúng tôi sẽ mời bạn.
 - **Các môn khác.** Luvallplay được làm cho mọi CLB có buổi chơi đều đặn. Các môn ngoài cầu lông sắp ra mắt.
-- **Ứng dụng trên kho.** Ứng dụng trên App Store và Google Play sắp ra mắt. Hiện các thành viên dùng Luvallplay ngay trên trình duyệt, tại trang riêng của CLB mình.
+- **Ứng dụng Android.** Ứng dụng iPhone đã có trên App Store. Ứng dụng Android sắp có trên Google Play; trong lúc chờ, người dùng Android dùng Luvallplay trên trình duyệt.
 - **Tìm CLB rộng hơn, mạng xã hội và chợ đồ thể thao.** Tất cả đều sắp ra mắt. Trang [tìm CLB](/find-a-club) hiện mới là một danh sách ngắn do chúng tôi tự chọn.
 - **Xếp hạng cho các môn khác.** Sắp ra mắt, mỗi môn một bảng riêng.
 

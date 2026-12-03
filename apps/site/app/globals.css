@@ -159,6 +159,9 @@ a.card:hover, .card.lift:hover { transform: translateY(-6px); box-shadow: var(--
 .btn-ghost { color: #fafaf7; border: 1.5px solid rgba(250, 250, 247, 0.7); background: transparent; }
 .btn-ghost:hover { color: #fafaf7; }
 .btn-store { border-radius: 14px; min-height: 52px; flex-direction: column; align-items: flex-start; gap: 0; padding: 8px 20px; line-height: 20px; }
+.store-badge { display: inline-block; line-height: 0; border-radius: 8px; }
+.store-badge img { height: 52px; width: auto; display: block; }
+.trust { display: flex; flex-direction: column; gap: 32px; padding-block: 72px; }
 .btn-store small { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #d4f23c; line-height: 14px; }
 
 /* Header */

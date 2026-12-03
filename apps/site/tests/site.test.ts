@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
+import { appStoreId } from "../lib/store.ts";
 import { appUrl, ctaTarget, fold, indexingAllowed, originFor, safetyContact } from "../lib/site.ts";
 import { pickLang } from "../proxy.ts";
 import { parseSubmission, rateBucket } from "../lib/forms.ts";
@@ -156,4 +157,25 @@ test("the nav says What’s live (not What’s inside) and has the login button,
   assert.equal(t("en").nav.logIn, "Log in / Sign up");
   assert.equal(t("vi").nav.logIn, "Đăng nhập / Đăng ký");
   assert.ok(!("inside" in t("en").nav) && !("inside" in t("vi").nav));
+});
+
+test("the App Store link works whatever the launch mode, and only Apple's own https links count", () => {
+  const url = "https://apps.apple.com/nz/app/luvallplay/id1234567890";
+  assert.deepEqual(ctaTarget("appStore", "en", { ...settings, appStoreUrl: url }), { href: url, external: true, soon: false });
+  assert.equal(ctaTarget("getApp", "en", { ...settings, appStoreUrl: url }).soon, false);
+  for (const bad of ["http://apps.apple.com/app/id1", "https://example.com/app/id1", "not a url"]) {
+    assert.equal(ctaTarget("appStore", "en", { ...settings, appStoreUrl: bad }).soon, true, bad);
+  }
+});
+
+test("the seeded settings let search engines in (production only, see indexingAllowed)", () => {
+  assert.equal(settings.searchIndexing, true);
+  assert.equal(indexingAllowed(settings, { VERCEL_ENV: "production" }), true);
+  assert.equal(indexingAllowed(settings, { VERCEL_ENV: "preview" }), false);
+});
+
+test("the Smart App Banner id comes from the link or NEXT_PUBLIC_APPLE_APP_ID", () => {
+  assert.equal(appStoreId({ appStoreUrl: "https://apps.apple.com/nz/app/luvallplay/id1234567890" }, {}), "1234567890");
+  assert.equal(appStoreId({ appStoreUrl: "" }, { NEXT_PUBLIC_APPLE_APP_ID: "987654321" }), "987654321");
+  assert.equal(appStoreId({ appStoreUrl: "" }, {}), null);
 });

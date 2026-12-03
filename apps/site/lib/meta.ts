@@ -1,6 +1,7 @@
 // Page metadata: canonical, hreflang, Open Graph and the noindex rule.
 import type { Metadata } from "next";
 import { indexingAllowed, originFor } from "./site";
+import { appStoreId } from "./store";
 import { LANGS, type Content, type Lang } from "./types";
 
 export function pageMeta(lang: Lang, path: string, title: string, description: string, content: Content): Metadata {
@@ -24,6 +25,7 @@ export function pageMeta(lang: Lang, path: string, title: string, description: s
       type: "website",
       images: [{ url: `${originFor(lang)}/${lang}/opengraph-image`, width: 1200, height: 630, alt: lang === "vi" ? "Luvallplay. Love all, play." : "Luvallplay. Love all, play." }],
     },
+    ...(appStoreId(content.settings) ? { itunes: { appId: appStoreId(content.settings) as string } } : {}),
     twitter: { card: "summary_large_image", title, description },
   };
 }

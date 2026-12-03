@@ -9,6 +9,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import path from "node:path";
+import { variantOf } from "./variant.mjs";
 import { platformOf, PUSH_FILES } from "./push-file.mjs";
 import { appDsn } from "./sentry-dsn.mjs";
 
@@ -27,6 +28,23 @@ for (const host of apiHosts) {
   }
 }
 const testBuild = process.env.NATIVE_TEST_BUILD === "1";
+// The preview app (com.luvallplay.app.preview) only ever talks to the test clubs: building it for any other
+// server stops here, so a preview install can never touch live data.
+let identity;
+try {
+  identity = variantOf();
+} catch (error) {
+  console.error(error.message);
+  process.exit(1);
+}
+if (identity.variant === "preview" && !testBuild) {
+  console.error("The preview app is built for the test clubs only: set NATIVE_TEST_BUILD=1 with the test API host (the release workflows do this for variant \"preview\").");
+  process.exit(1);
+}
+if (identity.variant === "production" && testBuild) {
+  console.error("A test-server build must be the preview app (NATIVE_VARIANT=preview): the store app's identity can't talk to the test clubs, or a test build would replace it on a phone.");
+  process.exit(1);
+}
 if (testBuild) console.log(`Test build: API ${apiBase}${apiHosts.length ? ` and ${apiHosts.join(", ")}` : ""}, with the TEST ribbon.`);
 // A one-off test-crash build (the workflows' test_crash option, NATIVE_TEST_CRASH=1): the app gets "Send a test
 // crash" in Settings → About. Always passed explicitly (empty otherwise), so nothing in the environment or a .env

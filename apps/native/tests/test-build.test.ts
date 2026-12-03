@@ -1,4 +1,4 @@
-// The store test build (ios-release.yml, server "test"): it talks to the test
+// The test build (ios-release.yml, variant "preview": its own app, test clubs only): it talks to the test
 // copy of the clubs, carries the TEST ribbon and says "(test)" in TestFlight.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -9,7 +9,12 @@ const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 
 test("the iOS release has a server choice that defaults to production, and test points at the test hosts only", () => {
   const w = read("../../../.github/workflows/ios-release.yml");
-  assert.match(w, /server:\n\s+description: .*\n\s+type: choice\n\s+options: \[production, test\]\n\s+default: production/);
+  assert.match(w, /variant:\n\s+description: .*\n\s+type: choice\n\s+options: \[production, preview\]\n\s+default: production/);
+  assert.doesNotMatch(w, /\n      server:\n/, "no way to build the test server into the store app's identity");
+  assert.match(w, /if \[ "\$VARIANT" = "preview" \]; then\n\s+\{ echo "NATIVE_VARIANT=preview"; echo "SERVER=test"; echo "APP_BUNDLE_ID=\$BUNDLE_ID_PREVIEW"/, "preview is always the test server, with its own bundle id");
+  assert.match(w, /BUNDLE_ID_PREVIEW: com\.luvallplay\.app\.preview/);
+  assert.match(w, /PRODUCT_BUNDLE_IDENTIFIER="\$APP_BUNDLE_ID"/);
+  assert.match(w, /APP_DISPLAY_NAME="\$APP_DISPLAY_NAME"/);
   assert.match(w, /TEST_API_BASE: https:\/\/tw-test\.luvallplay\.com/);
   assert.match(w, /TEST_API_HOSTS: https:\/\/foxes-test\.luvallplay\.com/);
   assert.match(w, /if \[ "\$SERVER" = "test" \]; then\n\s+export NATIVE_API_BASE="\$TEST_API_BASE" NATIVE_API_HOSTS="\$TEST_API_HOSTS" NATIVE_TEST_BUILD=1\n\s+else\n\s+export NATIVE_API_BASE="\$PRODUCTION_API_BASE"/);
@@ -76,3 +81,12 @@ test("both release workflows run the full release check, with no placeholder or 
   }
 });
 
+
+test("the Android preview app: its own package, built for the test clubs only, never on a push to main", () => {
+  const w = read("../../../.github/workflows/android-release.yml");
+  assert.match(w, /variant:\n\s+description: .*\n\s+type: choice\n\s+options: \[production, preview\]\n\s+default: production/);
+  assert.match(w, /NATIVE_VARIANT: \$\{\{ inputs\.variant \|\| 'production' \}\}/, "a push to main (no inputs) is the store app");
+  assert.match(w, /if \[ "\$NATIVE_VARIANT" = "preview" \]; then\n\s+export NATIVE_API_BASE="\$TEST_API_BASE" NATIVE_API_HOSTS="\$TEST_API_HOSTS" NATIVE_TEST_BUILD=1/);
+  assert.match(w, /TEST_API_BASE: https:\/\/tw-test\.luvallplay\.com/);
+  assert.match(w, /TEST_API_HOSTS: https:\/\/foxes-test\.luvallplay\.com/);
+});

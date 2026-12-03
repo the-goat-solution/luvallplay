@@ -43,6 +43,11 @@ on:
         type: choice
         options: [internal]
         default: internal
+      variant:
+        description: "Which app: production (com.luvallplay.app, the store app, live clubs) or preview (com.luvallplay.app.preview, Luvallplay Preview: installs next to the store app, test clubs only, TEST ribbon; needs its own Play Console app)"
+        type: choice
+        options: [production, preview]
+        default: production
       test_crash:
         description: "TEST CRASH BUILD, never for the store: adds Send a test crash to Settings → About, to check Sentry reports. Internal track only"
         type: boolean
@@ -62,6 +67,8 @@ jobs:
     timeout-minutes: 40
     env:
       TEST_CRASH: ${{ inputs.test_crash && '1' || '' }}
+      # The preview app's identity (scripts/variant.mjs): its own package, name and test clubs only.
+      NATIVE_VARIANT: ${{ inputs.variant || 'production' }}
       HAVE_KEY: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' && secrets.ANDROID_KEY_ALIAS != '' && secrets.ANDROID_KEY_PASSWORD != '' }}
     steps:
       - name: Is the upload key set up?
@@ -124,10 +131,15 @@ jobs:
             echo "::error title=NATIVE_API_BASE::Set the repository variable NATIVE_API_BASE (Settings → Secrets and variables → Actions → Variables) to the public API host the app talks to."
             exit 1
           fi
+          if [ "$NATIVE_VARIANT" = "preview" ]; then
+            export NATIVE_API_BASE="$TEST_API_BASE" NATIVE_API_HOSTS="$TEST_API_HOSTS" NATIVE_TEST_BUILD=1
+          fi
           pnpm --filter native web
         env:
           NATIVE_TEST_CRASH: ${{ inputs.test_crash && '1' || '' }}
           NATIVE_API_BASE: ${{ vars.NATIVE_API_BASE }}
+          TEST_API_BASE: https://tw-test.luvallplay.com
+          TEST_API_HOSTS: https://foxes-test.luvallplay.com
           SENTRY_DSN_APP: ${{ vars.SENTRY_DSN_APP || 'https://58b0d7bc16bff49a23bed6ca3fb66f8f@o4512523692736512.ingest.us.sentry.io/4512528327704576' }}
       # The built app has the test-crash item exactly when this is a test-crash build.
       - name: The built app is the kind of build that was asked for
@@ -163,7 +175,7 @@ jobs:
         if: env.HAVE_KEY == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ inputs.test_crash && 'android-crashtest-aab' || 'android-release-aab' }}
+          name: ${{ inputs.test_crash && 'android-crashtest-aab' || inputs.variant == 'preview' && 'android-preview-aab' || 'android-release-aab' }}
           path: apps/native/android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 30

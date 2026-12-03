@@ -1,10 +1,14 @@
 apply plugin: 'com.android.application'
 
 android {
+    // The code's package stays com.luvallplay.app for both apps; only the install identity (applicationId) differs.
     namespace = "com.luvallplay.app"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.luvallplay.app"
+        // NATIVE_VARIANT=preview (the release workflow's "variant" option): the preview app installs next to the store app.
+        def preview = System.getenv("NATIVE_VARIANT") == "preview"
+        applicationId preview ? "com.luvallplay.app.preview" : "com.luvallplay.app"
+        manifestPlaceholders = [appLabel: preview ? "Luvallplay Preview" : "Luvallplay"]
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         // Play needs every upload to have a higher versionCode than the last.

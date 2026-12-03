@@ -11,8 +11,9 @@
 //   GOOGLE_SERVICES_JSON=… pnpm --filter native google-services
 import { writeFileSync } from "node:fs";
 import path from "node:path";
+import { variantOf } from "./variant.mjs";
 
-export const APP_ID = "com.luvallplay.app";
+export const APP_ID = variantOf().appId;
 
 /** The file's text when `raw` is a google-services.json for this app, else an explanation. Never echoes the contents. */
 export function readGoogleServices(raw) {

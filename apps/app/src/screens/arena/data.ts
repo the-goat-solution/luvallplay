@@ -33,7 +33,11 @@ export function useArenaAction() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (action: ArenaAction) => api.arena.action({ club: slug }, action),
-    onSuccess: (r) => queryClient.setQueryData(key, r.state),
+    onSuccess: (r) => {
+      queryClient.setQueryData(key, r.state);
+      // An answer given in the Arena changes what someone's profile offers.
+      void queryClient.invalidateQueries({ queryKey: ["arena-person"] });
+    },
     onError: () => void queryClient.invalidateQueries({ queryKey: key }),
   });
 }
@@ -46,7 +50,58 @@ export function errorCode(err: unknown): string {
   return e?.code ?? "generic";
 }
 
-export const pairTitle = (p: Pair) => p.name || `${p.players[0].name} & ${p.players[1].name}`;
+/** A side's people, each once: two in doubles, one in singles (whose side names its one player twice). */
+export const faces = <P extends { id: number }>(players: readonly P[]): P[] => players.filter((p, i) => players.findIndex((x) => x.id === p.id) === i);
+
+/** Whether a challenge is singles (one against one). Older servers send no format: doubles. */
+export const isSingles = (c: { format?: "doubles" | "singles" }) => c.format === "singles";
+
+export const pairTitle = (p: Pair) => p.name || faces(p.players).map((x) => x.name).join(" & ");
+
+export type ArenaPerson = ResponseOf<"arena.person">["person"];
+
+/**
+ * Where you stand with one person (their profile or rank card): a singles challenge or team-up request waiting
+ * between you, and whether you may send one. `who` is their account id or Social public id. Null (404) when they
+ * aren't in this club or can't be reached (blocked, suspended): no buttons then.
+ */
+export function useArenaPerson(who: string | null) {
+  const { slug, ready, api, key } = useArenaApi();
+  return useQuery({
+    queryKey: ["arena-person", slug, key[2], who],
+    queryFn: async ({ signal }) => {
+      try {
+        return (await api.arena.person({ club: slug, who: who as string }, { signal })).person;
+      } catch (e) {
+        if ((e as { status?: number }).status === 404) return null;
+        throw e;
+      }
+    },
+    enabled: ready && !!who,
+    staleTime: 5_000,
+    retry: false,
+  });
+}
+
+/** One Arena action from someone's profile: the board updates, and so does where you stand with them. */
+export function usePersonAction() {
+  const action = useArenaAction();
+  const queryClient = useQueryClient();
+  return {
+    isPending: action.isPending,
+    run: (a: ArenaAction, opts: { onSuccess?: () => void; onError?: (code: string) => void } = {}) =>
+      action.mutate(a, {
+        onSuccess: () => {
+          void queryClient.invalidateQueries({ queryKey: ["arena-person"] });
+          opts.onSuccess?.();
+        },
+        onError: (e) => {
+          void queryClient.invalidateQueries({ queryKey: ["arena-person"] });
+          opts.onError?.(errorCode(e));
+        },
+      }),
+  };
+}
 
 /** A game's tracked stats (opened from the feed). */
 export function useMatchStats(id: number) {

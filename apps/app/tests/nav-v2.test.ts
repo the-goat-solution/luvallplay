@@ -20,7 +20,7 @@ import {
 import { shortcutV2 } from "../src/lib/home.ts";
 import { MOVED_PATHS, oldRouteFor, redirectV2, type ClubPicker } from "../src/lib/nav-v2-moves.ts";
 import { spaceClub } from "../src/lib/nav.ts";
-import { clubSportName, coverAltOf, coverOf, clubCountryName } from "../src/screens/club/club-page.ts";
+import { clubSportName, clubWebsite, coverAltOf, coverOf, clubCountryName } from "../src/screens/club/club-page.ts";
 
 describe("the flag", () => {
   test("off by default; the build turns it on with VITE_NAV_V2=1", () => {
@@ -268,4 +268,14 @@ test("where a club plays is its country's name; the server's region code is neve
   assert.equal(clubCountryName("VN", "vi"), "Việt Nam");
   assert.equal(clubCountryName("", "en"), null);
   assert.equal(clubCountryName("not a code", "en"), null);
+});
+
+test("the header's website button: an https address only, else no button", () => {
+  assert.equal(clubWebsite("https://threewolves.example/"), "https://threewolves.example/");
+  assert.equal(clubWebsite(" https://threewolves.example "), "https://threewolves.example/");
+  assert.equal(clubWebsite("http://localhost:3000"), null);
+  assert.equal(clubWebsite("javascript:alert(1)"), null);
+  assert.equal(clubWebsite("not a url"), null);
+  assert.equal(clubWebsite(null), null);
+  assert.equal(clubWebsite(undefined), null);
 });

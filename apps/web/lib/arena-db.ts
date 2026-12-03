@@ -695,17 +695,82 @@ async function endPair(client: { query: typeof sql.query }, pairId: number, reas
 
 export async function respondPairRequest(ownerId: number, accept: boolean): Promise<void> {
   const { rows } = await sql.query(
-    `SELECT id, consumed_by FROM ${T.codes} WHERE purpose = 'pair' AND owner_id = $1 AND status = 'requested' AND expires_at > NOW()
+    `SELECT id, consumed_by, code_hash FROM ${T.codes} WHERE purpose = 'pair' AND owner_id = $1 AND status = 'requested' AND expires_at > NOW()
      ORDER BY id DESC LIMIT 1;`,
     [ownerId],
   );
   if (!rows.length) throw new ArenaError("request_gone");
   const requesterId = rows[0].consumed_by as number;
+  // A request sent from a profile (not a code read out side by side): the person who asked isn't there to see the answer.
+  const remote = String(rows[0].code_hash).startsWith(ASK_PREFIX);
   if (!accept) {
-    await sql.query(`UPDATE ${T.codes} SET status = 'declined' WHERE id = $1;`, [rows[0].id]);
+    await sql.query(`UPDATE ${T.codes} SET status = 'declined' WHERE id = $1 AND status = 'requested';`, [rows[0].id]);
+    if (remote) tellArena({ type: "pair_answered", actorId: ownerId, to: requesterId, accepted: false });
     return;
   }
   await makePair(ownerId, requesterId, rows[0].id);
+  if (remote) tellArena({ type: "pair_answered", actorId: ownerId, to: requesterId, accepted: true });
+}
+
+/** How a team-up request sent from someone's profile is told apart from one made by typing a code (it has no code). */
+const ASK_PREFIX = "ask:";
+
+/**
+ * The person a profile action is about: by their account id (a rank card) or their Social public id (a
+ * Social profile). Null when there's no such person; who they are to the actor is arenaReach's question.
+ */
+export async function resolveTarget(target: { playerId?: number; publicId?: string }): Promise<number | null> {
+  if (target.playerId && Number.isInteger(target.playerId) && target.playerId > 0) return target.playerId;
+  if (target.publicId && /^[0-9A-Za-z]{12}$/.test(target.publicId)) {
+    const { rows } = await sql.query(`SELECT player_id FROM social_profiles WHERE public_id = $1;`, [target.publicId]);
+    return (rows[0]?.player_id as number | undefined) ?? null;
+  }
+  return null;
+}
+
+/** The pair-up requests a player has asked for (from a profile or with a code) in the last day. */
+async function asksToday(playerId: number): Promise<number> {
+  const { rows } = await sql.query(
+    `SELECT count(*)::int AS n FROM ${T.codes} WHERE purpose = 'pair' AND consumed_by = $1 AND consumed_at > NOW() - INTERVAL '1 day';`,
+    [playerId],
+  );
+  return rows[0]?.n ?? 0;
+}
+
+/**
+ * "Team up" from someone's profile or rank card: a request they accept or decline (in the Arena, or from
+ * the notice that tells them). It is the same request a code typed in makes (lib: respondPairRequest,
+ * cancelPairRequest), only it waits a day (PAIR_ASK_TTL_SECONDS) instead of five minutes, and the answer
+ * is sent back to the asker. One request from a person at a time: asking someone else replaces it.
+ */
+export async function askToPair(playerId: number, target: { playerId?: number; publicId?: string }): Promise<number> {
+  const to = await resolveTarget(target);
+  if (!to) throw new ArenaError("not_found");
+  const reach = await arenaReach(sql, playerId, to);
+  const world = await loadWorld();
+  const mine = world.activePairOf.get(playerId);
+  const theirs = world.activePairOf.get(to);
+  const { rows: waiting } = await sql.query(
+    `SELECT 1 FROM ${T.codes} WHERE purpose = 'pair' AND status = 'requested' AND expires_at > NOW() AND consumed_by = $1 AND owner_id = $2 LIMIT 1;`,
+    [playerId, to],
+  );
+  const blocker = pairAskBlocker({
+    reach,
+    partners: Boolean(mine && mine.id === theirs?.id),
+    busy: [mine, theirs].some((p) => p && busyChallengeFor(world, p.id)),
+    asksToday: await asksToday(playerId),
+    alreadyAsked: waiting.length > 0,
+  });
+  if (blocker) throw new ArenaError(blocker);
+  // One request at a time from a person: an earlier one (to anyone) is withdrawn.
+  await sql.query(`UPDATE ${T.codes} SET status = 'cancelled' WHERE purpose = 'pair' AND status = 'requested' AND consumed_by = $1;`, [playerId]);
+  await sql.query(
+    `INSERT INTO ${T.codes} (purpose, code_hash, owner_id, status, expires_at, consumed_by, consumed_at)
+     VALUES ('pair', $1, $2, 'requested', NOW() + ($3 * INTERVAL '1 second'), $4, NOW());`,
+    [`${ASK_PREFIX}${crypto.randomUUID()}`, to, PAIR_ASK_TTL_SECONDS, playerId],
+  );
+  tellArena({ type: "pair_asked", actorId: playerId, to });
+  return to;
 }
 
 /** Creates the pair (ending any current pair of either player) and marks the code used. */
@@ -872,8 +937,92 @@ export async function cancelChallenge(playerId: number, id: number): Promise<voi
   await sql.query(`UPDATE ${T.challenges} SET status = 'cancelled' WHERE id = $1 AND status = 'open';`, [id]);
 }
 
-/** Why a pair can't take a challenge on, or null if it can. */
+// ---------------------------------------------------------------------------
+// Singles: one against one, sent to one person
+// ---------------------------------------------------------------------------
+
+const UNDER_WAY: ChallengeStatus[] = ["open", ...ACTIVE];
+
+/** The singles challenge waiting or under way between two players, from either side. */
+function singlesBetween(world: World, a: number, b: number): ChallengeRow | undefined {
+  return world.challenges.find(
+    (c) =>
+      c.format === "singles" &&
+      UNDER_WAY.includes(c.status) &&
+      ((c.postingPlayers[0] === a && (c.invitedPlayer === b || c.acceptingPlayers?.[0] === b)) ||
+        (c.postingPlayers[0] === b && (c.invitedPlayer === a || c.acceptingPlayers?.[0] === a))),
+  );
+}
+
+/** Club dates on which singles between these two were accepted (the same-players cap, lib/ranks CAPS). */
+function sameTwoDates(world: World, a: number, b: number): string[] {
+  const key = foursomeKey([a, b]);
+  return world.challenges
+    .filter((x) => x.format === "singles" && x.acceptedAt && x.acceptingPlayers && [...ACTIVE, "completed"].includes(x.status))
+    .filter((x) => foursomeKey([...x.postingPlayers, ...x.acceptingPlayers!]) === key)
+    .map((x) => clubDateKeyForInstant(new Date(x.acceptedAt!), world.timezone));
+}
+
+/** Why `from` can't send `to` a singles challenge (lib/ranks singlesChallengeBlocker), with what the world knows. */
+export function singlesBlocker(world: World, from: number, to: number, reach: Reach): string | null {
+  const between = singlesBetween(world, from, to);
+  return singlesChallengeBlocker({
+    reach,
+    from,
+    between: between ? { id: between.id, status: between.status as "open", postedBy: between.postingPlayers[0] } : null,
+    pending: world.challenges.filter((c) => c.format === "singles" && c.status === "open" && c.postingPlayers[0] === from).length,
+    sameTwoDates: sameTwoDates(world, from, to),
+    today: world.today,
+  });
+}
+
+/**
+ * "Challenge to a singles game (1v1)" from someone's profile or rank card: a challenge to that one person,
+ * open for SINGLES_ANSWER_DAYS. Only they can accept (it isn't on the board) or decline it; the sender can
+ * take it back. Once accepted it is played, scored and confirmed like any challenge.
+ */
+export async function challengePlayer(playerId: number, target: { playerId?: number; publicId?: string }, rawNote: string): Promise<number> {
+  const to = await resolveTarget(target);
+  if (!to) throw new ArenaError("not_found");
+  const reach = await arenaReach(sql, playerId, to);
+  const world = await loadWorld();
+  const blocker = singlesBlocker(world, playerId, to, reach);
+  if (blocker) throw new ArenaError(blocker);
+  const note = arenaText(rawNote, 120, "bad_note");
+  const until = nzEndOfDay(addDaysKey(world.today, SINGLES_ANSWER_DAYS));
+  const { rows } = await sql.query(
+    `INSERT INTO ${T.challenges} (format, posting_pair, p1, p2, invited_player, note, available_until, posted_by)
+     VALUES ('singles', NULL, $1, $1, $2, $3, $4, $1) RETURNING id;`,
+    [playerId, to, note, until.toISOString()],
+  );
+  const id = rows[0].id as number;
+  tellArena({ type: "singles_sent", actorId: playerId, to, challengeId: id });
+  return id;
+}
+
+/** The person a singles challenge was sent to says no. Nothing is lost; the sender is told. */
+export async function declineChallenge(playerId: number, id: number): Promise<void> {
+  const c = await getChallenge(id);
+  if (c.format !== "singles" || c.invitedPlayer !== playerId) throw new ArenaError("not_yours");
+  const { rowCount } = await sql.query(
+    `UPDATE ${T.challenges} SET status = 'cancelled', called_off_by = $2 WHERE id = $1 AND status = 'open';`,
+    [id, playerId],
+  );
+  if (!rowCount) throw new ArenaError("not_open");
+  tellArena({ type: "singles_answered", actorId: playerId, to: c.postingPlayers[0], challengeId: id, accepted: false });
+}
+
+/** Why a pair can't take a challenge on (or, in singles, the invited player can't accept), or null if it can. */
 export function acceptBlocker(world: World, c: ChallengeRow, playerId: number): string | null {
+  if (c.format === "singles") {
+    if (c.status !== "open") return "not_open";
+    if (c.postingPlayers.includes(playerId)) return "own";
+    if (c.invitedPlayer !== playerId) return "not_invited";
+    // One singles game under way at a time for each of the two (doubles games don't count).
+    const inSingles = (id: number) => world.challenges.some((x) => x.format === "singles" && ACTIVE.includes(x.status) && [...x.postingPlayers, ...(x.acceptingPlayers ?? [])].includes(id));
+    if (inSingles(playerId) || inSingles(c.postingPlayers[0])) return "singles_busy";
+    return repeatMatchupBlocker(sameTwoDates(world, c.postingPlayers[0], playerId), world.today);
+  }
   const pair = world.activePairOf.get(playerId);
   if (!pair) return "no_pair";
   if (c.status !== "open") return "not_open";
@@ -897,6 +1046,18 @@ export async function acceptChallenge(playerId: number, id: number): Promise<voi
   if (!c) throw new ArenaError("not_found");
   const blocker = acceptBlocker(world, c, playerId);
   if (blocker) throw new ArenaError(blocker);
+  if (c.format === "singles") {
+    // Still allowed to deal with each other (a block or a suspension since it was sent ends it here).
+    if ((await arenaReach(sql, playerId, c.postingPlayers[0])) !== "ok") throw new ArenaError("cant_reach");
+    const { rowCount } = await sql.query(
+      `UPDATE ${T.challenges} SET status = 'accepted', a1 = $2, a2 = $2, accepted_by = $2, accepted_at = NOW()
+       WHERE id = $1 AND status = 'open' AND format = 'singles' AND invited_player = $2 AND available_until > NOW();`,
+      [id, playerId],
+    );
+    if (!rowCount) throw new ArenaError("not_open");
+    tellArena({ type: "singles_answered", actorId: playerId, to: c.postingPlayers[0], challengeId: id, accepted: true });
+    return;
+  }
   const pair = world.activePairOf.get(playerId)!;
   const { rowCount } = await sql.query(
     `UPDATE ${T.challenges} SET status = 'accepted', accepting_pair = $2, a1 = $3, a2 = $4, accepted_by = $5, accepted_at = NOW()
@@ -977,7 +1138,9 @@ export async function answerAfterGame(playerId: number, id: number, keep: boolea
      ON CONFLICT (challenge_id, player_id) DO UPDATE SET keep_pair = EXCLUDED.keep_pair, again = EXCLUDED.again, answered_at = NOW();`,
     [id, playerId, keep, again],
   );
-  const pairId = side === "posting" ? c.postingPair : c.acceptingPair!;
+  // Singles has no pair to keep or put back up: the answer is only recorded (the after-game card is done).
+  if (c.format === "singles") return;
+  const pairId = side === "posting" ? c.postingPair! : c.acceptingPair!;
   const world = await loadWorld();
   const current = world.activePairOf.get(playerId);
   if (!keep) {
@@ -1061,8 +1224,8 @@ export function historyFor(world: HistorySource, playerId: number): HistoryGame[
       retired: Boolean(c.retiredBy),
       own: r.pointsFor,
       other: r.pointsAgainst,
-      partnerId: mine.find((p) => p !== playerId) ?? playerId,
-      opponentPairKey: pairKey(theirs[0], theirs[1]),
+      partnerId: c.format === "singles" ? null : (mine.find((p) => p !== playerId) ?? playerId),
+      opponentPairKey: pairKey(theirs[0], theirs[1] ?? theirs[0]),
       giantKiller: r.giantKiller > 0,
       crownBounty: r.crownBounty > 0,
     });
@@ -1092,15 +1255,15 @@ export function pairRecord(world: World, pairId: number): { won: number; lost: n
 }
 
 /** Head-to-head between two pairs (by the players in them, any time they met as these pairs). */
-export function headToHead(world: World, mine: [number, number], theirs: [number, number]): { won: number; lost: number } {
-  const k1 = pairKey(mine[0], mine[1]);
-  const k2 = pairKey(theirs[0], theirs[1]);
+export function headToHead(world: World, mine: readonly number[], theirs: readonly number[]): { won: number; lost: number } {
+  const k1 = foursomeKey([...mine]);
+  const k2 = foursomeKey([...theirs]);
   let won = 0;
   let lost = 0;
   for (const c of world.challenges) {
     if (c.status !== "completed" || !c.acceptingPlayers) continue;
-    const ka = pairKey(c.postingPlayers[0], c.postingPlayers[1]);
-    const kb = pairKey(c.acceptingPlayers[0], c.acceptingPlayers[1]);
+    const ka = foursomeKey(c.postingPlayers);
+    const kb = foursomeKey(c.acceptingPlayers);
     if (!((ka === k1 && kb === k2) || (ka === k2 && kb === k1))) continue;
     const r = world.results.find((x) => x.challengeId === c.id && x.playerId === mine[0]);
     if (r?.won) won++;
@@ -1109,11 +1272,11 @@ export function headToHead(world: World, mine: [number, number], theirs: [number
   return { won, lost };
 }
 
-export function avgRank(world: World, players: [number, number]): number {
-  return ((world.ranks.get(players[0])?.earned ?? 0) + (world.ranks.get(players[1])?.earned ?? 0)) / 2;
+export function avgRank(world: World, players: readonly number[]): number {
+  return players.reduce((s, p) => s + (world.ranks.get(p)?.earned ?? 0), 0) / Math.max(1, players.length);
 }
 
-export function bonusesOnOffer(world: World, mine: [number, number], theirs: [number, number]): { giantKiller: boolean; newRival: boolean } {
+export function bonusesOnOffer(world: World, mine: readonly number[], theirs: readonly number[]): { giantKiller: boolean; newRival: boolean } {
   return {
     giantKiller: avgRank(world, theirs) - avgRank(world, mine) >= GIANT_KILLER_STEPS,
     newRival: !mine.some((m) => theirs.some((t) => world.facedBy.get(m)?.has(t))),
@@ -1227,9 +1390,9 @@ export async function liveMatchFor(playerId: number): Promise<number | null> {
   return (rows[0]?.id as number | undefined) ?? null;
 }
 
-/** Things waiting on the player (badge on the Arena tab): a score to confirm, a team-up request. Two cheap queries. */
+/** Things waiting on the player (badge on the Arena tab): a score to confirm, a team-up request, a singles challenge to answer. Three cheap queries. */
 export async function countArenaActions(playerId: number): Promise<number> {
-  const [scores, requests] = await Promise.all([
+  const [scores, requests, invites] = await Promise.all([
     sql.query(
       `SELECT count(*)::int AS n FROM ${T.challenges}
        WHERE status = 'awaiting' AND entered_at > NOW() - ($2 * INTERVAL '1 hour')
@@ -1240,8 +1403,12 @@ export async function countArenaActions(playerId: number): Promise<number> {
       `SELECT count(*)::int AS n FROM ${T.codes} WHERE purpose = 'pair' AND owner_id = $1 AND status = 'requested' AND expires_at > NOW();`,
       [playerId],
     ),
+    sql.query(
+      `SELECT count(*)::int AS n FROM ${T.challenges} WHERE format = 'singles' AND status = 'open' AND invited_player = $1 AND available_until > NOW();`,
+      [playerId],
+    ),
   ]);
-  return (scores.rows[0]?.n ?? 0) + (requests.rows[0]?.n ?? 0);
+  return (scores.rows[0]?.n ?? 0) + (requests.rows[0]?.n ?? 0) + (invites.rows[0]?.n ?? 0);
 }
 
 // ---------------------------------------------------------------------------
@@ -1323,7 +1490,7 @@ export async function endPlayerArena(playerId: number): Promise<void> {
   const { rows } = await sql.query(`SELECT pair_id FROM ${T.members} WHERE player_id = $1 AND active;`, [playerId]);
   for (const r of rows) await endPair(sql, r.pair_id, "account_deleted");
   await sql.query(
-    `UPDATE ${T.challenges} SET status = 'cancelled' WHERE status IN ('open', 'accepted') AND (p1 = $1 OR p2 = $1 OR a1 = $1 OR a2 = $1);`,
+    `UPDATE ${T.challenges} SET status = 'cancelled' WHERE status IN ('open', 'accepted') AND (p1 = $1 OR p2 = $1 OR a1 = $1 OR a2 = $1 OR invited_player = $1);`,
     [playerId],
   );
 }
@@ -1338,8 +1505,8 @@ export async function arenaExport(playerId: number): Promise<Record<string, unkn
       [playerId],
     ),
     sql.query(
-      `SELECT id, status, posted_at, accepted_at, checked_in_at, played_on, score_posting, score_accepting, retired_by, completed_at
-       FROM ${T.challenges} WHERE p1 = $1 OR p2 = $1 OR a1 = $1 OR a2 = $1 ORDER BY id;`,
+      `SELECT id, format, status, posted_at, accepted_at, checked_in_at, played_on, score_posting, score_accepting, retired_by, completed_at
+       FROM ${T.challenges} WHERE p1 = $1 OR p2 = $1 OR a1 = $1 OR a2 = $1 OR invited_player = $1 ORDER BY id;`,
       [playerId],
     ),
   ]);

@@ -899,6 +899,14 @@
                       "t": "boolean",
                       "nullable": true
                     },
+                    "format": {
+                      "t": "enum",
+                      "values": [
+                        "doubles",
+                        "singles"
+                      ],
+                      "optional": true
+                    },
                     "h2h": {
                       "t": "object",
                       "fields": {
@@ -916,6 +924,36 @@
                     },
                     "id": {
                       "t": "number"
+                    },
+                    "invited": {
+                      "t": "object",
+                      "fields": {
+                        "id": {
+                          "t": "number"
+                        },
+                        "initials": {
+                          "t": "string"
+                        },
+                        "name": {
+                          "t": "string"
+                        },
+                        "rank": {
+                          "t": "number"
+                        },
+                        "seat": {
+                          "t": "enum",
+                          "values": [
+                            "alpha",
+                            "silver"
+                          ],
+                          "nullable": true
+                        },
+                        "tarnishing": {
+                          "t": "boolean"
+                        }
+                      },
+                      "nullable": true,
+                      "optional": true
                     },
                     "mySide": {
                       "t": "enum",
@@ -1036,6 +1074,14 @@
                         },
                         "crownBounty": {
                           "t": "number"
+                        },
+                        "format": {
+                          "t": "enum",
+                          "values": [
+                            "doubles",
+                            "singles"
+                          ],
+                          "optional": true
                         },
                         "giantKiller": {
                           "t": "number"
@@ -1345,6 +1391,14 @@
                       "t": "boolean",
                       "nullable": true
                     },
+                    "format": {
+                      "t": "enum",
+                      "values": [
+                        "doubles",
+                        "singles"
+                      ],
+                      "optional": true
+                    },
                     "h2h": {
                       "t": "object",
                       "fields": {
@@ -1362,6 +1416,36 @@
                     },
                     "id": {
                       "t": "number"
+                    },
+                    "invited": {
+                      "t": "object",
+                      "fields": {
+                        "id": {
+                          "t": "number"
+                        },
+                        "initials": {
+                          "t": "string"
+                        },
+                        "name": {
+                          "t": "string"
+                        },
+                        "rank": {
+                          "t": "number"
+                        },
+                        "seat": {
+                          "t": "enum",
+                          "values": [
+                            "alpha",
+                            "silver"
+                          ],
+                          "nullable": true
+                        },
+                        "tarnishing": {
+                          "t": "boolean"
+                        }
+                      },
+                      "nullable": true,
+                      "optional": true
                     },
                     "mySide": {
                       "t": "enum",
@@ -1515,6 +1599,14 @@
                       "t": "boolean",
                       "nullable": true
                     },
+                    "format": {
+                      "t": "enum",
+                      "values": [
+                        "doubles",
+                        "singles"
+                      ],
+                      "optional": true
+                    },
                     "h2h": {
                       "t": "object",
                       "fields": {
@@ -1532,6 +1624,36 @@
                     },
                     "id": {
                       "t": "number"
+                    },
+                    "invited": {
+                      "t": "object",
+                      "fields": {
+                        "id": {
+                          "t": "number"
+                        },
+                        "initials": {
+                          "t": "string"
+                        },
+                        "name": {
+                          "t": "string"
+                        },
+                        "rank": {
+                          "t": "number"
+                        },
+                        "seat": {
+                          "t": "enum",
+                          "values": [
+                            "alpha",
+                            "silver"
+                          ],
+                          "nullable": true
+                        },
+                        "tarnishing": {
+                          "t": "boolean"
+                        }
+                      },
+                      "nullable": true,
+                      "optional": true
                     },
                     "mySide": {
                       "t": "enum",
@@ -1790,6 +1912,76 @@
         }
       }
     },
+    "arena.person": {
+      "method": "GET",
+      "path": "/clubs/{club}/arena/people/{who}",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          },
+          "who": {
+            "t": "string"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "person": {
+            "t": "object",
+            "fields": {
+              "isMe": {
+                "t": "boolean"
+              },
+              "pairAsk": {
+                "t": "enum",
+                "values": [
+                  "sent",
+                  "received"
+                ],
+                "nullable": true
+              },
+              "pairBlocker": {
+                "t": "string",
+                "nullable": true
+              },
+              "partner": {
+                "t": "boolean"
+              },
+              "singles": {
+                "t": "object",
+                "fields": {
+                  "id": {
+                    "t": "number"
+                  },
+                  "mine": {
+                    "t": "boolean"
+                  },
+                  "status": {
+                    "t": "enum",
+                    "values": [
+                      "open",
+                      "accepted",
+                      "live",
+                      "awaiting",
+                      "disputed"
+                    ]
+                  }
+                },
+                "nullable": true
+              },
+              "singlesBlocker": {
+                "t": "string",
+                "nullable": true
+              }
+            }
+          }
+        }
+      }
+    },
     "arena.state": {
       "method": "GET",
       "path": "/clubs/{club}/arena",
@@ -1978,6 +2170,14 @@
                   "t": "boolean",
                   "nullable": true
                 },
+                "format": {
+                  "t": "enum",
+                  "values": [
+                    "doubles",
+                    "singles"
+                  ],
+                  "optional": true
+                },
                 "h2h": {
                   "t": "object",
                   "fields": {
@@ -1995,6 +2195,36 @@
                 },
                 "id": {
                   "t": "number"
+                },
+                "invited": {
+                  "t": "object",
+                  "fields": {
+                    "id": {
+                      "t": "number"
+                    },
+                    "initials": {
+                      "t": "string"
+                    },
+                    "name": {
+                      "t": "string"
+                    },
+                    "rank": {
+                      "t": "number"
+                    },
+                    "seat": {
+                      "t": "enum",
+                      "values": [
+                        "alpha",
+                        "silver"
+                      ],
+                      "nullable": true
+                    },
+                    "tarnishing": {
+                      "t": "boolean"
+                    }
+                  },
+                  "nullable": true,
+                  "optional": true
                 },
                 "mySide": {
                   "t": "enum",
@@ -2115,6 +2345,14 @@
                     },
                     "crownBounty": {
                       "t": "number"
+                    },
+                    "format": {
+                      "t": "enum",
+                      "values": [
+                        "doubles",
+                        "singles"
+                      ],
+                      "optional": true
                     },
                     "giantKiller": {
                       "t": "number"
@@ -2424,6 +2662,14 @@
                   "t": "boolean",
                   "nullable": true
                 },
+                "format": {
+                  "t": "enum",
+                  "values": [
+                    "doubles",
+                    "singles"
+                  ],
+                  "optional": true
+                },
                 "h2h": {
                   "t": "object",
                   "fields": {
@@ -2441,6 +2687,36 @@
                 },
                 "id": {
                   "t": "number"
+                },
+                "invited": {
+                  "t": "object",
+                  "fields": {
+                    "id": {
+                      "t": "number"
+                    },
+                    "initials": {
+                      "t": "string"
+                    },
+                    "name": {
+                      "t": "string"
+                    },
+                    "rank": {
+                      "t": "number"
+                    },
+                    "seat": {
+                      "t": "enum",
+                      "values": [
+                        "alpha",
+                        "silver"
+                      ],
+                      "nullable": true
+                    },
+                    "tarnishing": {
+                      "t": "boolean"
+                    }
+                  },
+                  "nullable": true,
+                  "optional": true
                 },
                 "mySide": {
                   "t": "enum",
@@ -2594,6 +2870,14 @@
                   "t": "boolean",
                   "nullable": true
                 },
+                "format": {
+                  "t": "enum",
+                  "values": [
+                    "doubles",
+                    "singles"
+                  ],
+                  "optional": true
+                },
                 "h2h": {
                   "t": "object",
                   "fields": {
@@ -2611,6 +2895,36 @@
                 },
                 "id": {
                   "t": "number"
+                },
+                "invited": {
+                  "t": "object",
+                  "fields": {
+                    "id": {
+                      "t": "number"
+                    },
+                    "initials": {
+                      "t": "string"
+                    },
+                    "name": {
+                      "t": "string"
+                    },
+                    "rank": {
+                      "t": "number"
+                    },
+                    "seat": {
+                      "t": "enum",
+                      "values": [
+                        "alpha",
+                        "silver"
+                      ],
+                      "nullable": true
+                    },
+                    "tarnishing": {
+                      "t": "boolean"
+                    }
+                  },
+                  "nullable": true,
+                  "optional": true
                 },
                 "mySide": {
                   "t": "enum",

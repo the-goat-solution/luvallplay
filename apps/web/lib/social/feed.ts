@@ -122,7 +122,8 @@ async function matches(db: Db, ids: number[]): Promise<Map<number, MatchRow>> {
     `SELECT id, p1, p2, a1, a2, score_posting, score_accepting, retired_by FROM arena_challenges WHERE id = ANY($1::int[]) AND status = 'completed'`,
     [ids],
   );
-  const people = (...v: unknown[]) => v.filter((x) => x !== null && x !== undefined).map(Number);
+  // A singles game's row names its one player twice (p2 = p1, a2 = a1): each person once.
+  const people = (...v: unknown[]) => [...new Set(v.filter((x) => x !== null && x !== undefined).map(Number))];
   for (const r of rows) {
     out.set(Number(r.id), {
       id: Number(r.id),

@@ -52,6 +52,8 @@ export type Api = {
     action: (params: ParamsOf<"arena.action">, body: BodyOf<"arena.action">, options?: Options) => Promise<ResponseOf<"arena.action">>;
     /** GET /clubs/{club}/arena/challenges/{id}/stats (signed in) */
     matchStats: (params: ParamsOf<"arena.matchStats">, options?: Options) => Promise<ResponseOf<"arena.matchStats">>;
+    /** GET /clubs/{club}/arena/people/{who} (signed in) */
+    person: (params: ParamsOf<"arena.person">, options?: Options) => Promise<ResponseOf<"arena.person">>;
     /** GET /clubs/{club}/arena (signed in) */
     state: (params: ParamsOf<"arena.state">, options?: Options) => Promise<ResponseOf<"arena.state">>;
   };

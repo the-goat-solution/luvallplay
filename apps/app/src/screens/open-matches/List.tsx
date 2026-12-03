@@ -13,8 +13,11 @@ import { usePlace } from "../me/parts.tsx";
 import { usePollsApi } from "../polls/data.ts";
 import { useOpenMatchActions, useOpenMatches, useOpenT, type OpenT } from "./data.ts";
 import { MatchRow } from "./parts.tsx";
-import { DISCIPLINES, DISCIPLINE_KEY, LEVELS, LEVEL_KEY, SLOT_CHOICES, blankPost, openMatchErrorKey, postBody, type PostForm } from "./logic.ts";
+import { DEFAULT_SLOTS, DISCIPLINES, DISCIPLINE_KEY, LEVELS, LEVEL_KEY, SLOT_CHOICES, blankPost, openMatchErrorKey, postBody, type PostForm } from "./logic.ts";
 import "../../styles/open-matches.css";
+
+const SLOT_MIN = SLOT_CHOICES[0];
+const SLOT_MAX = SLOT_CHOICES[SLOT_CHOICES.length - 1];
 
 export default function OpenMatchesScreen() {
   const { on, known } = usePollsApi();
@@ -52,7 +55,11 @@ export default function OpenMatchesScreen() {
   );
 }
 
-/** The form to post a game, in a dialog. The date and time are the club's own clock; the server checks the rest. */
+/**
+ * The form to post a game, in a dialog (a sheet from the bottom on a phone). The date and time are the club's own
+ * clock; the server checks the rest. Short fields sit in pairs and the players are a stepper, so a phone shows the
+ * whole form without scrolling inside it (a very small screen still scrolls the sheet).
+ */
 function PostDialog({ t, onClose }: { t: OpenT; onClose: () => void }) {
   const { timezone } = usePlace();
   const { create } = useOpenMatchActions(null);
@@ -60,6 +67,7 @@ function PostDialog({ t, onClose }: { t: OpenT; onClose: () => void }) {
   const [f, setF] = useState<PostForm>(blankPost);
   const [local, setLocal] = useState<string | null>(null);
   const set = (patch: Partial<PostForm>) => setF((x) => ({ ...x, ...patch }));
+  const slots = Number(f.slots) || DEFAULT_SLOTS;
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setLocal(null);
@@ -69,48 +77,55 @@ function PostDialog({ t, onClose }: { t: OpenT; onClose: () => void }) {
   };
   const problem = local ?? (create.isError ? t(openMatchErrorKey(create.error)) : null);
   return (
-    <Dialog label={t("post_title")} onClose={onClose} className="open-match-dialog">
+    <Dialog label={t("post_title")} onClose={onClose} className="open-match-dialog sheet">
       <h2>{t("post_title")}</h2>
-      <p className="muted small">{t("post_lead")}</p>
-      <form className="stack" onSubmit={submit} noValidate>
-        <label className="field">
-          {t("form_date")}
-          <input type="date" value={f.date} required onChange={(e) => set({ date: e.target.value })} />
-        </label>
-        <label className="field">
-          {t("form_start")}
-          <input type="time" value={f.start} required onChange={(e) => set({ start: e.target.value })} />
-        </label>
-        <label className="field">
-          {t("form_slots")}
-          <select value={f.slots} onChange={(e) => set({ slots: e.target.value })} aria-describedby="open-match-slots-hint">
-            {SLOT_CHOICES.map((n) => <option key={n} value={n}>{n}</option>)}
-          </select>
-          <span id="open-match-slots-hint" className="field-hint muted small">{t("form_slots_hint")}</span>
-        </label>
+      <p className="muted small open-match-lead">{t("post_lead")}</p>
+      <form className="stack open-match-form" onSubmit={submit} noValidate>
+        <div className="field-pair">
+          <label className="field">
+            {t("form_date")}
+            <input type="date" value={f.date} required onChange={(e) => set({ date: e.target.value })} />
+          </label>
+          <label className="field">
+            {t("form_start")}
+            <input type="time" value={f.start} required onChange={(e) => set({ start: e.target.value })} />
+          </label>
+        </div>
+        <div className="open-match-players" role="group" aria-labelledby="open-match-slots-label" aria-describedby="open-match-slots-hint">
+          <span className="open-match-players-text">
+            <span className="field-label" id="open-match-slots-label">{t("form_slots")}</span>
+            <span id="open-match-slots-hint" className="muted small">{t("form_slots_hint")}</span>
+          </span>
+          <span className="open-match-stepper">
+            <button type="button" className="button" aria-label={`${t("form_slots")}: −1`} disabled={slots <= SLOT_MIN} onClick={() => set({ slots: String(slots - 1) })}>−</button>
+            <output aria-live="polite" aria-labelledby="open-match-slots-label">{slots}</output>
+            <button type="button" className="button" aria-label={`${t("form_slots")}: +1`} disabled={slots >= SLOT_MAX} onClick={() => set({ slots: String(slots + 1) })}>+</button>
+          </span>
+        </div>
+        <div className="field-pair">
+          <label className="field">
+            {t("form_discipline")}
+            <select value={f.discipline} onChange={(e) => set({ discipline: e.target.value })}>
+              <option value="">{t("form_any")}</option>
+              {DISCIPLINES.map((d) => <option key={d} value={d}>{t(DISCIPLINE_KEY[d])}</option>)}
+            </select>
+          </label>
+          <label className="field">
+            {t("form_level")}
+            <select value={f.level} onChange={(e) => set({ level: e.target.value })}>
+              <option value="">{t("form_any")}</option>
+              {LEVELS.map((l) => <option key={l} value={l}>{t(LEVEL_KEY[l])}</option>)}
+            </select>
+          </label>
+        </div>
         <label className="field">
           {t("form_place")}
-          <input type="text" value={f.place} maxLength={80} onChange={(e) => set({ place: e.target.value })} aria-describedby="open-match-place-hint" />
-          <span id="open-match-place-hint" className="field-hint muted small">{t("form_place_hint")}</span>
-        </label>
-        <label className="field">
-          {t("form_level")}
-          <select value={f.level} onChange={(e) => set({ level: e.target.value })}>
-            <option value="">{t("form_any")}</option>
-            {LEVELS.map((l) => <option key={l} value={l}>{t(LEVEL_KEY[l])}</option>)}
-          </select>
-        </label>
-        <label className="field">
-          {t("form_discipline")}
-          <select value={f.discipline} onChange={(e) => set({ discipline: e.target.value })}>
-            <option value="">{t("form_any")}</option>
-            {DISCIPLINES.map((d) => <option key={d} value={d}>{t(DISCIPLINE_KEY[d])}</option>)}
-          </select>
+          <input type="text" value={f.place} maxLength={80} placeholder={t("form_place_hint")} onChange={(e) => set({ place: e.target.value })} />
         </label>
         <label className="field">
           {t("form_note")}
           <textarea value={f.note} maxLength={200} rows={2} onChange={(e) => set({ note: e.target.value })} aria-describedby="open-match-note-hint" />
-          <span id="open-match-note-hint" className="field-hint muted small">{t("form_note_hint")}</span>
+          <span id="open-match-note-hint" className="visually-hidden">{t("form_note_hint")}</span>
         </label>
         {problem && <p className="notice notice-error" role="alert">{problem}</p>}
         <div className="actions">

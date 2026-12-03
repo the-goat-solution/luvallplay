@@ -25,6 +25,7 @@ export const ROUTES = {
   "account.setNotifyChannels": { method: "POST", path: "/account/notify-channels", auth: "session", args: "b" },
   "arena.action": { method: "POST", path: "/clubs/{club}/arena", auth: "session", args: "pb" },
   "arena.matchStats": { method: "GET", path: "/clubs/{club}/arena/challenges/{id}/stats", auth: "session", args: "p" },
+  "arena.person": { method: "GET", path: "/clubs/{club}/arena/people/{who}", auth: "session", args: "p" },
   "arena.state": { method: "GET", path: "/clubs/{club}/arena", auth: "session", args: "p" },
   "auth.apple": { method: "POST", path: "/auth/apple", auth: "public", args: "b" },
   "auth.emailStart": { method: "POST", path: "/auth/email/start", auth: "public", args: "b" },

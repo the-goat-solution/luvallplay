@@ -218,7 +218,8 @@ html[data-theme="dark"] .button-apple { background: white; border-color: white; 
    their boxes line up at the foot when one label wraps. */
 .field-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(8.5rem, 100%), 1fr)); gap: 0.75rem; align-items: end; min-width: 0; }
 /* A new poll's times (screens/polls/Create.tsx): a hairline between one time and the next. */
-.poll-slot + .poll-slot { border-top: 1px solid var(--line); padding-top: 1rem; }
+.poll-slot + .poll-slot > legend { float: left; width: 100%; border-top: 1px solid var(--line); padding-top: 1rem; }
+.poll-slot + .poll-slot > legend + * { clear: both; }
 .field input:focus, .field select:focus, .field textarea:focus {
   outline: none;
   border-color: var(--accent);

@@ -1,7 +1,7 @@
 # Luvallplay — 3-Week Build Sheet
 
 **Source:** competitive review of luvall.app (padel app) plus Playtomic, Spond, Hello Club and AI-video apps, 3 Dec 2026.
-**Version:** v3, updated Thu 3 Dec (adds build standards: research protocol, skill routing, structure and design-system guardrails). Starts today with a small, token-light "Day 0", then full days from Fri 4 Dec when your usage resets.
+**Version:** v4, updated Thu 3 Dec (v3 added build standards: research protocol, skill routing, structure and design-system guardrails; v4 adds the Community track: tagging, a global Community feed, and club pages with cover images, see "Community track" below). Starts today with a small, token-light "Day 0", then full days from Fri 4 Dec when your usage resets.
 **Window:** Thu 3 Dec (partial) – Wed 23 Dec 2026 (NZDT). Weekly cutoffs are hard stops: at cutoff, ship what is done, cut what is not.
 **Strategy in one line:** LuvALL has the play and compete layer but no video. Luvallplay builds the same loop for badminton and uses **Vision as the scorer**, so the data layer fills itself.
 
@@ -231,6 +231,57 @@ If a check fails, fix it before cutoff or cut the item.
 
 ---
 
+## Community track (added Thu 3 Dec): tagging, global feed, club pages
+
+**Goal:** Community opens as one global feed, structured like a familiar social feed. A club has its own page, with a cover (header) image, where its club-only posts live. People can be tagged in posts and comments.
+
+**Facts from the code** (full audit: `community-audit.md` in this folder). This is an extension of what exists, not a new build:
+- One feed already exists at `/community`. It has a composer, post cards, kudos, flat comments, and keyset pages with infinite scroll. Today "everyone or my club" is only a client filter, and Community is reached from Home's card, not a tab.
+- Posts already carry `visibility` (`club` or `everyone`, migration 0038). Photos already have an approval and SafeSearch pipeline (`player_photos`).
+- Missing: mentions (table, search, rendering, notifications), a club page, a cover image field, any social push category, reply threads.
+- Social is a **pilot module** (`social`, hidden, `SOCIAL_PILOT_TENANTS`). Everything below stays behind that gate until you lift it.
+
+**How it is structured** (the user-facing model; words follow the glossary: "Community", "club page", "tag"):
+
+| Place | Shows | Who sees it |
+|-------|-------|-------------|
+| **Community** (global feed) | Posts with audience "everyone", posts from people you follow, your own posts. Each post has a club chip that opens the club page. | Anyone with a social profile |
+| **Club page** | Header with cover image, club logo and name, sport, member count, join or leave. Tabs: **Posts** (club-only posts first, then the club's public posts) and **About**. | Members see club-only posts. Non-members see the header, About, and the club's public posts. |
+| **Composer** | Audience chooser: "My club" (default) or "Everyone". Tag people with "@". | Same rules as the post |
+
+**Items**
+
+| # | Pri | Item | Size | Done when |
+|---|-----|------|------|-----------|
+| C1 | P0 | **Community as a destination.** Replace the client "All / My club" filter with two real places: the global Community feed and the club page. Add Community to the bottom tabs (or the entry the design review picks), respecting `SOCIAL_PILOT_TENANTS`. Each post card gets a club chip that opens the club page. | 1.5 d | Opening Community shows the global feed; tapping a chip opens that club's page; pilot-off clubs see no change |
+| C2 | P0 | **Club page.** Header (cover, logo, name, sport, members, join or leave state), Posts and About tabs, club-only posts for members, empty and loading states. Club theme applies only inside this page (rule C7). Stays sport-neutral. | 2.5 d | A member sees club-only posts; a non-member sees only public ones; both work at 375 px, light and dark |
+| C3 | P0 | **Club cover image.** Admin-only upload (club owner or admin, enforced on the server). Reuse the `player_photos` pipeline with a new purpose `club_cover`: device-side prep strips GPS, then approval and SafeSearch, a size limit tighter than the 100 MB photo limit, a fixed 3:1 crop with a safe area, alt text. No cover means a token-based fallback (court-line motif), never a stock photo. | 2 d | Admin uploads, it passes review, it shows on the club page; a rejected image never shows; non-admins cannot upload |
+| C4 | P0 | **Tag people in posts and comments.** Type "@" to search and pick; tags are stored by public id (never account id), rendered as links, capped at 10 per post. Rules reuse `profileVisibleSql`: not blocked either way, not suspended, not club-banned, in a Social club. A tagged person can remove their own tag. Juniors have no account and **can never be tagged**; keep it that way. Tags in held or hidden content notify nobody. | 3 d | Tag a member in a post and a comment; a blocked or banned user cannot be found or tagged; removing a tag works; held content does not notify |
+| C5 | P0 | **Tag notifications.** New `social` push category (migration on the `push_prefs` CHECK), in-app inbox item, per-category opt-out. Batch kudos and comments; mentions are never batched away. A tag notification links to the post. Use the `rally-coral` notification dot (a social moment, allowed by the design rules). | 1 d | A tag arrives once, to the right person, and obeys the opt-out; blocked users get nothing |
+| C6 | P1 | **Reply threads** (one level) and author **edit and delete** of own posts and comments. `parent_id` on comments. | 2 d | A reply nests under its comment; an author edits or removes their own post |
+| C7 | P1 | **Moderation and privacy review.** Tags and covers are new abuse surfaces: report a tag, report a cover, covers in the moderation queue, junior checks, cross-club access for cover images (SECURITY DEFINER path like 0038), `backend-design:security-discipline` pass. | 1 d | Reports route to the existing queue; a security review has no open findings |
+| C8 | Stretch | Several reaction types; a photo carousel (several photos per post); link previews. | 3 d | Defer |
+
+**Planned load:** P0 = 10 d, P1 = 3 d, Stretch = 3 d. This does not fit in Weeks 1 to 3, which are already full.
+
+**Where it goes**
+- **Default:** a Week 4+ track, starting Mon 28 Dec, after the Christmas buffer. Order: C1 and C2 first (structure), C3 (cover), C4 then C5 (tags), then C6 and C7.
+- **Pull-forward:** if the Vision spike (2.4) returns PARTIAL or NO-GO, the days freed in Week 3 go to **C1 to C3**, ahead of 3.5 to 3.7, because they make the product visibly better to a new club.
+- Never ship C4 without C5's blocking and opt-out rules, and never lift the pilot gate before C7 passes.
+
+**Structural rules for this track** (they follow Build standards C and D)
+- *Reused / New* for every PR. Extend `Feed.tsx`, `PostCard.tsx`, `Composer.tsx`, `lib/social/*`, and the photo pipeline; do not build a second feed or a second photo store.
+- Visibility is decided in one place (`postVisibleSql`). Tags and covers go through it, never around it.
+- The global Community feed is a **platform surface**: Luvallplay tokens only. The club page is a **club space**: the club theme overrides a few tokens, with the contrast fallback from C7.
+- A cover with text on it needs a legible scrim, not a colour guess. No new colours, no emoji, no stock or AI-generated people.
+- Every string in English and Vietnamese in `packages/i18n/src/social.ts` (the types already enforce it). "Tag" in the UI; `mention` stays an internal name.
+- Components to register as they are first built (rule of two): club header, cover image, club chip, audience chooser, mention picker, mention link.
+- Module boundary: tag parsing and eligibility are one pure module with its own tests; screens never decide who can be tagged.
+
+**Exit test:** a member of two clubs opens Community, sees a global feed, taps a club chip, lands on that club's page with its cover, posts a club-only post, tags a clubmate, and the clubmate gets exactly one notification; a blocked user is not offered in the picker.
+
+**Cut line:** if behind, drop C6, then C7's non-security parts. Do not cut the block, ban and junior rules in C4, or the admin-only rule in C3.
+
 ## Decisions needed (owner: you)
 
 | By | Decision | Why it blocks |
@@ -242,6 +293,10 @@ If a check fails, fix it before cutoff or cut the item.
 | Thu 10 Dec | Pricing display: free under N members plus a setup fee. Pick N and the fee. | Needed for the website copy in 3.4 and the onboarding kit |
 | Thu 17 Dec | Vision spike result: GO / PARTIAL / NO-GO | Decides the shape of Week 3 |
 | Thu 17 Dec | How Luvallplay's name and domain stay clearly distinct from "LuvALL" (a padel app at luvall.app) | Avoid search, trademark and app-store confusion before going public |
+| Before C4 starts | Who can be tagged: only people who share a Social club with the author, or anyone with a public social profile? | Decides the search scope and the abuse risk |
+| Before C3 starts | Do club covers need admin-approved review before showing, or only automated SafeSearch? | Decides moderation load and launch speed |
+| Before C1 starts | Is Community a bottom tab, or does it stay reached from Home? | Changes the navigation for every club |
+| Before C7 passes | When does the `social` pilot gate lift, and for which clubs first? | Gates every item in the Community track |
 
 ---
 
@@ -261,6 +316,8 @@ If a check fails, fix it before cutoff or cut the item.
 | Ratings feel unfair or opaque | Players distrust the app | Reliability badge, one-tap "why did it move" explanation, log all changes |
 | Capacity lower than assumed | Scope overrun | Fill in the capacity table; cut Stretch, then P1, per each week's cut line |
 | Name confusion with LuvALL | Search and brand dilution | Decision row above; check before launching the guides in 3.5 |
+| Tags used for harassment, or an offensive cover image | Harm to members, store review problems | Block, ban and junior rules in C4, cover review in C3 and C7, per-category opt-out in C5 |
+| Community track does not fit before Christmas | Slips to January | Default start Mon 28 Dec; pull C1 to C3 forward only if Vision frees days |
 
 ## Definition of done (every item)
 - [ ] Works on a phone-sized screen (375 px) in light and dark themes

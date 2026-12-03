@@ -302,6 +302,13 @@
       "when": 1796282000000,
       "tag": "0045_player_sport_profiles",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1796284000000,
+      "tag": "0046_open_matches",
+      "breakpoints": true
     }
   ]
 }

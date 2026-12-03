@@ -2539,3 +2539,51 @@ export const poll_lineup_entries = pgTable("poll_lineup_entries", {
 	check("poll_lineup_entries_playing_check", sql`(status = 'playing'::text) = (court IS NOT NULL)`),
 	check("poll_lineup_entries_waiting_check", sql`(status = 'waiting'::text) = (wait_position IS NOT NULL)`),
 ]);
+
+// Open matches (3-week build sheet, item 1.6; migration 0046): a game posted by
+// a member that needs more players. `filled` is how many are in it (kept equal
+// to the rows in open_match_players by single-statement writes; filled <= slots
+// is the backstop for two people taking the last slot). Cancelled, never deleted.
+export const open_matches = pgTable("open_matches", {
+	id: serial().primaryKey().notNull(),
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	created_by: integer().notNull(),
+	starts_at: timestamp({ withTimezone: true, mode: 'string' }).notNull(),
+	// How many players the game takes in all, and how many are in it now.
+	slots: smallint().notNull(),
+	filled: smallint().default(1).notNull(),
+	place: text(),
+	level: text(),
+	discipline: text(),
+	note: text(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	// NULL until the poster cancels it.
+	cancelled_at: timestamp({ withTimezone: true, mode: 'string' }),
+}, (table) => [
+	index("open_matches_created_by_idx").using("btree", table.created_by.asc().nullsLast()),
+	index("open_matches_tenant_starts_idx").using("btree", table.tenant_id.asc().nullsLast(), table.starts_at.asc().nullsLast()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "open_matches_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.created_by], foreignColumns: [players.id], name: "open_matches_created_by_fkey" }).onDelete("restrict"),
+	unique("open_matches_tenant_id_id_key").on(table.tenant_id, table.id),
+	check("open_matches_slots_check", sql`(slots >= 2) AND (slots <= 8)`),
+	check("open_matches_filled_check", sql`(filled >= 1) AND (filled <= slots)`),
+	check("open_matches_place_check", sql`(place IS NULL) OR ((char_length(place) >= 1) AND (char_length(place) <= 80))`),
+	check("open_matches_note_check", sql`(note IS NULL) OR ((char_length(note) >= 1) AND (char_length(note) <= 200))`),
+	check("open_matches_level_check", sql`(level IS NULL) OR (level = ANY (ARRAY['beginner'::text, 'improver'::text, 'intermediate'::text, 'advanced'::text, 'competitive'::text]))`),
+	check("open_matches_discipline_check", sql`(discipline IS NULL) OR (discipline = ANY (ARRAY['singles'::text, 'doubles'::text, 'mixed'::text]))`),
+]);
+
+// Who is in an open match, the poster included; leaving deletes the row.
+export const open_match_players = pgTable("open_match_players", {
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	match_id: integer().notNull(),
+	player_id: integer().notNull(),
+	joined_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("open_match_players_player_id_idx").using("btree", table.player_id.asc().nullsLast()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "open_match_players_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.tenant_id, table.match_id], foreignColumns: [open_matches.tenant_id, open_matches.id], name: "open_match_players_match_in_club_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "open_match_players_player_id_fkey" }).onDelete("restrict"),
+	primaryKey({ columns: [table.tenant_id, table.match_id, table.player_id], name: "open_match_players_pkey" }),
+]);

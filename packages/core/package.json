@@ -32,7 +32,8 @@
     "./polls": "./src/polls/index.ts",
     "./notices": "./src/notices.ts",
     "./club-join": "./src/club-join.ts",
-    "./player-profile": "./src/player-profile.ts"
+    "./player-profile": "./src/player-profile.ts",
+    "./open-matches": "./src/open-matches.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"

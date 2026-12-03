@@ -20,6 +20,8 @@ export type NavTab = {
   label: string;
   /** An SF Symbol name, e.g. "house". */
   symbol: string;
+  /** An icon the shell bundles (the page's own, e.g. "nav-home"), drawn in place of `symbol` where it has it. */
+  icon?: string;
   badge?: number;
 };
 export type NavInsets = { top: number; bottom: number; leading: number; trailing: number };
@@ -37,16 +39,18 @@ export type NavState = {
   title: string;
   /** A page the top buttons open (Messages, My profile): the tab bar and the buttons step aside and only Back stays. */
   focus: boolean;
-  /** Which of the two top buttons is the screen being shown (Messages, My profile), so it reads as selected. */
-  active: "messages" | "profile" | null;
+  /** Which of the top buttons is the screen being shown (search, Messages, My profile), so it reads as selected. */
+  active: "search" | "messages" | "profile" | null;
   /** The page's own colours, so the system's bars and whatever shows under them match it: its main colour and its ground, as #rrggbb. */
   tint: string;
   background: string;
   /** Back's label (the screen it leads to), or null when this screen has none. */
   back: { label: string } | null;
-  /** `symbol`: a system symbol to draw in place of the default (the message bubble; the person's picture). */
-  messages: { badge: number; label: string; symbol?: string };
-  profile: { label: string; initials: string; avatarUrl?: string | null; symbol?: string };
+  /** A third top button, beside the other two (the new navigation's search); without it there is none. */
+  search?: { label: string; symbol: string; icon?: string };
+  /** `symbol`: a system symbol to draw in place of the default (the message bubble; the person's picture); `icon`: a bundled one, first. */
+  messages: { badge: number; label: string; symbol?: string; icon?: string };
+  profile: { label: string; initials: string; avatarUrl?: string | null; symbol?: string; icon?: string };
   /** False hides both bars (a full-screen page) and frees their room. */
   visible: boolean;
 };
@@ -56,7 +60,7 @@ export type NavPlugin = {
   get(): Promise<NavReport>;
   set(state: NavState): Promise<NavReport>;
   addListener(event: "tabSelected", listener: (e: { id: string }) => void): Handle;
-  addListener(event: "messagesTapped" | "profileTapped" | "backTapped", listener: () => void): Handle;
+  addListener(event: "searchTapped" | "messagesTapped" | "profileTapped" | "backTapped", listener: () => void): Handle;
   addListener(event: "navChange", listener: (report: NavReport) => void): Handle;
 };
 
@@ -154,7 +158,7 @@ export function hideNav(native: NavPlugin | undefined = plugin<NavPlugin>("Nav")
 
 /** Calls back when a system bar is tapped. Returns a function that stops listening. */
 export function onNavEvents(
-  handlers: { onTab?: (id: string) => void; onMessages?: () => void; onProfile?: () => void; onBack?: () => void },
+  handlers: { onTab?: (id: string) => void; onSearch?: () => void; onMessages?: () => void; onProfile?: () => void; onBack?: () => void },
   native: NavPlugin | undefined = plugin<NavPlugin>("Nav"),
 ): () => void {
   if (!native) return () => {};
@@ -162,6 +166,7 @@ export function onNavEvents(
     native.addListener("tabSelected", (e) => {
       if (typeof e?.id === "string") handlers.onTab?.(e.id);
     }),
+    native.addListener("searchTapped", () => handlers.onSearch?.()),
     native.addListener("messagesTapped", () => handlers.onMessages?.()),
     native.addListener("profileTapped", () => handlers.onProfile?.()),
     native.addListener("backTapped", () => handlers.onBack?.()),

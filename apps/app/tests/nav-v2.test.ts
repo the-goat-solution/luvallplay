@@ -97,10 +97,10 @@ describe("old addresses (deep links, push and email links, store links)", () => 
   test("the routes are where this test reads them", () => {
     assert.ok(shellPaths.length > 25, `${shellPaths.length} shell routes`);
     assert.ok(clubPaths.includes("/c/$club/play") && clubPaths.includes("/c/$club/day/$date"));
-    for (const r of ["/clubs", "/clubs/find", "/compete", "/me"]) assert.ok(shellPaths.includes(r), r);
+    for (const r of ["/clubs", "/clubs/find", "/community/clubs/$club", "/compete", "/me"]) assert.ok(shellPaths.includes(r), r);
   });
   test("every route of today's navigation still opens a screen with the new one: it stays, or moves to a route that exists", () => {
-    const today = shellPaths.filter((r) => !["/clubs", "/clubs/find", "/compete"].includes(r));
+    const today = shellPaths.filter((r) => !["/clubs", "/clubs/find", "/community/clubs/$club", "/compete"].includes(r));
     for (const route of today) {
       const href = sample(route);
       const to = redirectV2(href, {}, "", pickFirst);
@@ -159,6 +159,7 @@ describe("old addresses (deep links, push and email links, store links)", () => 
     assert.deepEqual(oldRouteFor("/c/tw/vision", { challenge: 2 }), { href: "/vision?challenge=2", club: "tw" });
     assert.deepEqual(oldRouteFor("/compete"), { href: "/arena", club: null });
     assert.deepEqual(oldRouteFor("/clubs"), { href: "/home", club: null });
+    assert.deepEqual(oldRouteFor("/community/clubs/tw"), { href: "/community", club: null });
     // The invite link itself is the same address in both: it isn't moved.
     assert.equal(oldRouteFor("/c/tw"), null);
     // Each answer is a route of today's navigation.
@@ -177,13 +178,14 @@ describe("the club page", () => {
     assert.equal(clubOfPath("/clubs"), null);
     assert.equal(clubOfPath("/c/"), null);
   });
-  test("a section the club lacks isn't there; Play and About always are", () => {
+  test("a section the club lacks isn't there; Play and Membership always are, in that order; no Posts", () => {
     assert.deepEqual(clubSections([]).map((s) => s.id), ["play", "about"]);
-    assert.deepEqual(clubSections(["social", "shop", "vision", "arena"]).map((s) => s.id), ["posts", "play", "shop", "about", "vision"]);
-    assert.deepEqual(clubSections(["shop"]).map((s) => s.id), ["play", "shop", "about"]);
+    assert.deepEqual(clubSections([]).map((s) => s.label), ["club_play", "mem_title"]);
+    assert.deepEqual(clubSections(["social", "shop", "vision", "arena"]).map((s) => s.id), ["play", "about", "shop", "vision"]);
+    assert.deepEqual(clubSections(["shop"]).map((s) => s.id), ["play", "about", "shop"]);
   });
   test("which section an address shows; a page inside one is none", () => {
-    assert.equal(sectionOfPath("/c/tw"), "posts");
+    assert.equal(sectionOfPath("/c/tw"), "play");
     assert.equal(sectionOfPath("/c/tw/play"), "play");
     assert.equal(sectionOfPath("/c/tw/about/"), "about");
     assert.equal(sectionOfPath("/c/tw/vision"), "vision");
@@ -191,26 +193,27 @@ describe("the club page", () => {
     assert.equal(sectionOfPath("/c/tw/vision/track"), null);
     assert.equal(sectionOfPath("/play"), null);
   });
-  test("Back: none on tabs; the club page is the Clubs tab's own screen with one club, and goes to the list with several", () => {
-    for (const p of ["/home", "/community", "/clubs", "/compete", "/arena", "/leaderboard", "/me"]) assert.equal(backTargetV2(p, true), null, p);
-    assert.equal(backTargetV2("/c/tw", false), null);
-    assert.equal(backTargetV2("/c/tw/play", false), null);
-    assert.deepEqual(backTargetV2("/c/tw/shop", true), { to: "/clubs", parent: "nav_clubs" });
-    assert.deepEqual(backTargetV2("/c/tw/day/2026-12-04", false), { to: "/c/tw/play", parent: "club_play" });
-    assert.deepEqual(backTargetV2("/c/tw/polls", false), { to: "/c/tw/play", parent: "club_play" });
-    assert.deepEqual(backTargetV2("/c/tw/polls/3", false), { to: "/c/tw/polls", parent: "polls_title" });
-    assert.deepEqual(backTargetV2("/c/tw/vision/track", false), { to: "/c/tw/vision", parent: "nav_vision" });
-    assert.deepEqual(backTargetV2("/c/tw/family", false), { to: "/me", parent: "nav_me" });
-    assert.deepEqual(backTargetV2("/clubs/find", false), { to: "/clubs", parent: "nav_clubs" });
-    assert.deepEqual(backTargetV2("/inbox/4", false), { to: "/inbox", parent: "ann_title" });
-    assert.deepEqual(backTargetV2("/settings", false), { to: "/me", parent: "nav_me" });
-    assert.deepEqual(backTargetV2("/community/posts/4", false), { to: "/community", parent: "nav_community" });
+  test("Back: none on tabs; a club page and its sections lead to the Clubs tab", () => {
+    for (const p of ["/home", "/community", "/clubs", "/compete", "/arena", "/leaderboard", "/me"]) assert.equal(backTargetV2(p), null, p);
+    assert.deepEqual(backTargetV2("/c/tw"), { to: "/clubs", parent: "nav_clubs" });
+    assert.deepEqual(backTargetV2("/c/tw/play"), { to: "/clubs", parent: "nav_clubs" });
+    assert.deepEqual(backTargetV2("/community/clubs/tw"), { to: "/community", parent: "nav_community" });
+    assert.deepEqual(backTargetV2("/c/tw/shop"), { to: "/clubs", parent: "nav_clubs" });
+    assert.deepEqual(backTargetV2("/c/tw/day/2026-12-04"), { to: "/c/tw/play", parent: "club_play" });
+    assert.deepEqual(backTargetV2("/c/tw/polls"), { to: "/c/tw/play", parent: "club_play" });
+    assert.deepEqual(backTargetV2("/c/tw/polls/3"), { to: "/c/tw/polls", parent: "polls_title" });
+    assert.deepEqual(backTargetV2("/c/tw/vision/track"), { to: "/c/tw/vision", parent: "club_vision" });
+    assert.deepEqual(backTargetV2("/c/tw/family"), { to: "/me", parent: "nav_me" });
+    assert.deepEqual(backTargetV2("/clubs/find"), { to: "/clubs", parent: "nav_clubs" });
+    assert.deepEqual(backTargetV2("/inbox/4"), { to: "/inbox", parent: "ann_title" });
+    assert.deepEqual(backTargetV2("/settings"), { to: "/me", parent: "nav_me" });
+    assert.deepEqual(backTargetV2("/community/posts/4"), { to: "/community", parent: "nav_community" });
   });
   test("every screen that isn't a tab has a way back that ends at a tab", () => {
     const tabs = TABS_V2.map((t) => t.path as string);
-    for (const p of ["/c/tw/day/2026-12-04", "/c/tw/polls/new", "/c/tw/polls/3", "/c/tw/vision/label", "/c/tw/family", "/clubs/find", "/inbox", "/inbox/2", "/community/rules", "/welcome"]) {
+    for (const p of ["/c/tw/day/2026-12-04", "/c/tw/polls/new", "/c/tw/polls/3", "/c/tw/vision/label", "/c/tw/family", "/clubs/find", "/inbox", "/inbox/2", "/community/rules", "/community/clubs/tw", "/welcome"]) {
       let at = p;
-      for (let hops = 0; hops < 5 && backTargetV2(at, true); hops++) at = backTargetV2(at, true)!.to;
+      for (let hops = 0; hops < 5 && backTargetV2(at); hops++) at = backTargetV2(at)!.to;
       assert.ok(tabs.includes(at), `${p} ends at ${at}`);
     }
   });
@@ -219,7 +222,7 @@ describe("the club page", () => {
     for (const p of ["/home", "/me", "/c/tw", "/c/tw/play", "/c/tw/vision/track", "/clubs/find"]) assert.equal(isFocusPathV2(p), false, p);
     assert.equal(titleKeyForPathV2("/me"), "nav_me");
     assert.equal(titleKeyForPathV2("/c/tw/play"), "club_play");
-    assert.equal(titleKeyForPathV2("/c/tw"), "club_posts");
+    assert.equal(titleKeyForPathV2("/c/tw"), "club_play");
     assert.equal(titleKeyForPathV2("/arena"), "nav_compete");
     assert.equal(titleKeyForPathV2("/c/tw/day/2026-12-04"), "day_title");
   });

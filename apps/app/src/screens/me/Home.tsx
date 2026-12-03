@@ -24,6 +24,8 @@ import { firstOf, homeLimits, needsAttention, nextAcross } from "../../lib/home.
 import { calendarRows } from "./calendar-data.ts";
 import { ClubTag } from "../../components/ClubTag.tsx";
 import { AreaColumns, HomeArea } from "../../components/HomeArea.tsx";
+import { ClubShortcuts } from "../../components/ClubShortcuts.tsx";
+import { navV2Enabled } from "../../lib/nav-flag.ts";
 import { LoadError } from "../../components/LoadError.tsx";
 import { meKey, type Me, useQueue, withWaiting } from "./data.ts";
 import { JoinLine } from "./JoinLine.tsx";
@@ -159,12 +161,14 @@ export function AllClubsHome({ clubs }: { clubs: Club[] }) {
         </NextUp>
       </Scoped>
       <QuickLinks items={shortcuts} club={only?.club.slug ?? null} />
+      {/* Every club of yours, whichever the filter shows. */}
+      {navV2Enabled() && <ClubShortcuts clubs={clubs.map((club, i) => ({ club, config: configs[i] }))} />}
       </div>
       <HomeArea kind="club" clubs={area} look={look}>
         <AreaColumns
           compact={compact}
           days={<CalendarCard rows={rows} sub={t("home_cal_sub")} />}
-          feed={<LazyFeedPreview limit={limits.feed} clubs={shown.map((l) => l.club.slug)} />}
+          feed={<LazyFeedPreview limit={navV2Enabled() ? 5 : limits.feed} clubs={shown.map((l) => l.club.slug)} />}
           shop={<ShopStrip clubs={area} />}
         />
       </HomeArea>

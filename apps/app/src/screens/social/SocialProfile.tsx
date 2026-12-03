@@ -8,6 +8,7 @@ import { useRef, useState } from "react";
 import { Link, useParams } from "@tanstack/react-router";
 import { LoadError } from "../../components/LoadError.tsx";
 import { OverflowMenu } from "../../components/OverflowMenu.tsx";
+import { navV2Enabled } from "../../lib/nav-flag.ts";
 import { codeOf, usePerson, usePersonPosts, useSocialActions } from "./data.ts";
 import { BlockedNotice, useSocialDialogs } from "./Dialogs.tsx";
 import { ProfileEdit } from "./ProfileEdit.tsx";
@@ -15,7 +16,7 @@ import { PostList } from "./Feed.tsx";
 import { PageSkeleton } from "../../components/Skeleton.tsx";
 import { Missing, SocialGate } from "./Gate.tsx";
 import { errorKey, type SocialMe } from "./logic.ts";
-import { Avatar } from "./PostCard.tsx";
+import { Avatar } from "./PostHeader.tsx";
 import { useSocialT } from "./words.ts";
 
 export default function SocialProfileScreen() {
@@ -58,7 +59,7 @@ function Profile({ id, me }: { id: string; me: SocialMe }) {
       {element}
       <div className="card stack social-profile">
         <div className="social-profile-head">
-          <Avatar name={p.displayName} size="lg" />
+          <Avatar name={p.displayName} src={navV2Enabled() ? p.avatarUrl : null} size="lg" />
           <div className="stack-tight row-text">
             <h1 className="title">{p.displayName}</h1>
             <p className="muted small">{t("joined_on", { date: joined })}</p>

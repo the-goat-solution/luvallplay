@@ -107,7 +107,7 @@ test("taps reach the handlers, and stopping removes the listeners", async () => 
   assert.deepEqual(seen, ["tab:arena", "messages", "profile", "back"]);
   stop();
   await new Promise((done) => setTimeout(done));
-  assert.deepEqual(removed.sort(), ["backTapped", "messagesTapped", "profileTapped", "tabSelected"]);
+  assert.deepEqual(removed.sort(), ["backTapped", "messagesTapped", "profileTapped", "searchTapped", "tabSelected"]);
 });
 
 test("after a sign-out the system's bars are hidden (no stale title or Back over sign-in), once, and shown again by the next state", async () => {

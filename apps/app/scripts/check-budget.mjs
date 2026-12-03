@@ -29,7 +29,8 @@ import path from "node:path";
 // and Privacy line on sign-in and the legal links (about 1 KB), plus the crash-reporting starter (about 0.4 KB; Sentry
 // itself loads later, never on the first screen). Every new screen must still fit.
 // js: 159.5 (was 159) for the new navigation's top bar: the megaphone and three-people icons and the Settings link (about 0.3 KB).
-const BUDGET_KB = { js: 159.5, css: 17.5, fonts: 150 };
+// js: 160 (was 159.5) for the new navigation's Home shortcuts into your clubs (large logos) and its two new icons, Clubs and Refresh (about 0.4 KB).
+const BUDGET_KB = { js: 160, css: 17.5, fonts: 150 };
 const dist = path.resolve(import.meta.dirname, "..", process.argv[2] ?? "dist");
 const html = readFileSync(path.join(dist, "index.html"), "utf8");
 const kb = (file) => gzipSync(readFileSync(path.join(dist, file)), { level: 9 }).length / 1024;

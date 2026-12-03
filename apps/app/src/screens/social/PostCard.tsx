@@ -9,19 +9,14 @@ import { Icon } from "../../components/Icon.tsx";
 import { Comments } from "./Comments.tsx";
 import { PostPhoto } from "./PostPhoto.tsx";
 import { useSocialActions } from "./data.ts";
-import { ago, isForEveryone, matchLine, personInitials, safePhotoUrl, scoreText, type Post } from "./logic.ts";
+import { ago, isForEveryone, matchLine, safePhotoUrl, scoreText, type Post } from "./logic.ts";
+import { Avatar, PostHeader } from "./PostHeader.tsx";
+import { navV2Enabled } from "../../lib/nav-flag.ts";
 import { useSocialT } from "./words.ts";
 import type { SocialDialogs } from "./Dialogs.tsx";
 
-export function Avatar({ name, size = "md" }: { name: string; size?: "md" | "lg" }) {
-  return (
-    <span className={`social-avatar social-avatar-${size}`} aria-hidden="true">
-      {personInitials(name)}
-    </span>
-  );
-}
-
-export function PostCard({ post, dialogs, showClub, now, openComments = false }: { post: Post; dialogs: SocialDialogs; showClub: boolean; now: number; openComments?: boolean }) {
+/** `showClub` is today's head (the new navigation's says it by itself: PostHeader.tsx); `inClub`: on that club's own page. */
+export function PostCard({ post, dialogs, showClub, now, openComments = false, inClub = false }: { post: Post; dialogs: SocialDialogs; showClub: boolean; now: number; openComments?: boolean; inClub?: boolean }) {
   const { t, locale, rank } = useSocialT();
   const actions = useSocialActions();
   const [open, setOpen] = useState(openComments);
@@ -30,6 +25,9 @@ export function PostCard({ post, dialogs, showClub, now, openComments = false }:
   const titleId = useId();
   const commentsId = useId();
   const name = post.author.displayName;
+  const v2 = navV2Enabled();
+  // A club's post is named by its club and its person (PostHeader.tsx).
+  const asClub = v2 && !inClub && !isForEveryone(post);
 
   const menu: MenuItem[] = post.mine
     ? [{ label: t("delete"), danger: true, onSelect: () => dialogs.confirmDelete({ kind: "post", id: post.id }) }]
@@ -39,35 +37,41 @@ export function PostCard({ post, dialogs, showClub, now, openComments = false }:
       ];
 
   return (
-    <article className={`card stack social-post social-post-${post.kind}`} id={`post-${post.id}`} aria-labelledby={titleId}>
-      <header className="social-post-head">
-        <Avatar name={name} />
-        <span className="row-text">
-          {post.author.profile === false ? (
-            // Their profile is for their own clubs: the name, without a way to a page that isn't there for this person.
-            <span className="social-name" id={titleId}>{name}</span>
-          ) : (
-            <Link to="/community/people/$id" params={{ id: post.author.publicId }} className="social-name" id={titleId}>
-              {name}
-            </Link>
-          )}
-          <span className="muted small social-meta">
-            {showClub && <>{post.club.name} · </>}
-            <Link to="/community/posts/$id" params={{ id: String(post.id) }} className="social-time">
-              <time dateTime={post.createdAt}>{ago(post.createdAt, now, t, locale)}</time>
-            </Link>
-            {isForEveryone(post) && (
-              <>
-                <span aria-hidden="true"> · </span>
-                <span className="social-everyone" title={t("post_everyone")}>
-                  <Icon name="globe" size={14} label={t("post_everyone")} />
-                </span>
-              </>
+    <article className={`card stack social-post social-post-${post.kind}`} id={`post-${post.id}`} aria-labelledby={asClub ? `${titleId} ${titleId}-by` : titleId}>
+      {v2 ? (
+        <PostHeader post={post} now={now} titleId={titleId} inClub={inClub}>
+          <OverflowMenu label={t("more")} items={menu} />
+        </PostHeader>
+      ) : (
+        <header className="social-post-head">
+          <Avatar name={name} />
+          <span className="row-text">
+            {post.author.profile === false ? (
+              // Their profile is for their own clubs: the name, without a way to a page that isn't there for this person.
+              <span className="social-name" id={titleId}>{name}</span>
+            ) : (
+              <Link to="/community/people/$id" params={{ id: post.author.publicId }} className="social-name" id={titleId}>
+                {name}
+              </Link>
             )}
+            <span className="muted small social-meta">
+              {showClub && <>{post.club.name} · </>}
+              <Link to="/community/posts/$id" params={{ id: String(post.id) }} className="social-time">
+                <time dateTime={post.createdAt}>{ago(post.createdAt, now, t, locale)}</time>
+              </Link>
+              {isForEveryone(post) && (
+                <>
+                  <span aria-hidden="true"> · </span>
+                  <span className="social-everyone" title={t("post_everyone")}>
+                    <Icon name="globe" size={14} label={t("post_everyone")} />
+                  </span>
+                </>
+              )}
+            </span>
           </span>
-        </span>
-        <OverflowMenu label={t("more")} items={menu} />
-      </header>
+          <OverflowMenu label={t("more")} items={menu} />
+        </header>
+      )}
 
       {post.kind === "match" && (
         <div className="social-match">

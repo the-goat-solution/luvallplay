@@ -57,14 +57,16 @@ function Section({ title, polls }: { title: string; polls: PollSummary[] }) {
   );
 }
 
-function PollRow({ poll }: { poll: PollSummary }) {
+/** One poll, a row to its page. `club`: to its page inside that club (the new navigation). */
+export function PollRow({ poll, club }: { poll: PollSummary; club?: string }) {
   const { t, locale, timezone } = usePlace();
   const from = instantDay(poll.firstStartsAt, locale, timezone);
   const to = instantDay(poll.lastStartsAt, locale, timezone);
   const people = poll.responders === 0 ? t("polls_responders_none") : poll.responders === 1 ? t("polls_responders_one") : t("polls_responders", { n: poll.responders });
+  const link = club ? ({ to: "/c/$club/polls/$id", params: { club, id: String(poll.id) } } as const) : ({ to: "/polls/$id", params: { id: String(poll.id) } } as const);
   return (
     <li className="row">
-      <Link to="/polls/$id" params={{ id: String(poll.id) }} className="row-text">
+      <Link {...link} className="row-text">
         <strong>{poll.title}</strong>
         <span className="muted small">{from === to ? from : t("polls_times_range", { from, to })}</span>
         <span className="muted small">

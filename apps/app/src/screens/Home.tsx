@@ -14,6 +14,8 @@ import { useClubs, useCurrentClub, useLang, useMode, useSession, useT, useWindow
 import { Icon } from "../components/Icon.tsx";
 import { isNative } from "../lib/native/platform.ts";
 import { AreaColumns, HomeArea } from "../components/HomeArea.tsx";
+import { ClubShortcuts } from "../components/ClubShortcuts.tsx";
+import { navV2Enabled } from "../lib/nav-flag.ts";
 import { nextUp } from "../lib/format.ts";
 import { homeLimits, needsAttention } from "../lib/home.ts";
 import { useMe } from "./me/data.ts";
@@ -110,12 +112,13 @@ function ClubHome() {
           {!data.membership && data.join && <JoinLine join={data.join} />}
         </NextUp>
         <QuickLinks items={shortcuts} club={current?.slug ?? null} />
+        {navV2Enabled() && <ClubShortcuts clubs={clubs} />}
       </div>
       <HomeArea kind="club" clubs={clubs}>
         <AreaColumns
           compact={compact}
           days={<CalendarCard rows={current ? calendarRows([{ club: current, config, me: data }], false, mode) : []} />}
-          feed={<LazyFeedPreview limit={limits.feed} clubs={current ? [current.slug] : undefined} />}
+          feed={<LazyFeedPreview limit={navV2Enabled() ? 5 : limits.feed} clubs={current ? [current.slug] : undefined} />}
           shop={<ShopStrip clubs={clubs} />}
         />
       </HomeArea>

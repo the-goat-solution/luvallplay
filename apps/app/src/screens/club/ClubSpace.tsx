@@ -2,7 +2,7 @@
 // never a stored choice, so nothing else can change it. Inside, everything is that club's (ClubScopeProvider) and wears
 // its look (its tokens set on this element only, rule C7): the top bar and the tabs around it stay Luvallplay's.
 //
-// Its own sections (Posts, Play, Shop, About, Vision; those the club has) sit at the top, under the header with the
+// Its own sections (Play, Membership, Shop, Vision; those the club has) sit at the top, under the header with the
 // cover; a page inside one (a play day, a poll, the tracker) shows on its own, with Back. Each section's content is an
 // existing screen (router.tsx), only hosted here.
 //
@@ -92,8 +92,8 @@ export default function ClubSpace() {
   // A page of a club they aren't in: its invite (to Home when they're signed in, as an invite does).
   if (clubs && !club) return <Navigate to="/c/$club" params={{ club: slug }} replace />;
   const section = sectionOfPath(pathname);
-  // A section the club doesn't have (its module is off): the club's page. (Posts without Social: Index.tsx.)
-  if (config && section && section !== "posts" && !clubSections(config.modules).some((s) => s.id === section)) {
+  // A section the club doesn't have (its module is off): the club's page.
+  if (config && section && !clubSections(config.modules).some((s) => s.id === section)) {
     return <Navigate to="/c/$club" params={{ club: slug }} replace />;
   }
   return (

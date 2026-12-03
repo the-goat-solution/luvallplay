@@ -1,5 +1,5 @@
 // Singles (1v1) challenges and team-up requests sent from a profile or rank card (docs/plans/challenges.md,
-// "Singles"; migration 0052): the points replay, who may send what, and who is told (lib/arena-notify.ts,
+// "Singles"; migration 0053): the points replay, who may send what, and who is told (lib/arena-notify.ts,
 // docs/NOTIFICATIONS.md "The Arena"). No database: the notice's reads go to a fake.
 import { test } from "node:test";
 import assert from "node:assert/strict";

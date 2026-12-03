@@ -237,7 +237,7 @@ open ──accept──▶ accepted ──code check-in──▶ live ──scor
 - **Anti-abuse:** at most **3 singles challenges waiting** per sender; one singles game under way per player; one challenge between the same two at a time; the same-players cap (3 a day, 10 in 30 days) as for four players in doubles.
 - **Team up:** the same pair request as a typed code, sent to that person (it waits **a day**, not 5 minutes). One request out at a time (asking someone else withdraws it), **10 a day**. Accepting forms the pair as before (ending either player's current pair, refused while one has a game under way). Both sides see it pending; the sender can cancel.
 - **Notices:** `docs/NOTIFICATIONS.md`, "The Arena".
-- **Data:** migration `0052_arena_singles` (`format`, `invited_player`, `posting_pair` nullable; a singles row keeps `p2 = p1`, `a2 = a1`).
+- **Data:** migration `0053_arena_singles` (`format`, `invited_player`, `posting_pair` nullable; a singles row keeps `p2 = p1`, `a2 = a1`).
 
 ## 7. Crowns, achievements and seasons
 

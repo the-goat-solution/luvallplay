@@ -1,4 +1,4 @@
-// Paying for a membership in cash (migration 0051, lib/membership-cash): the
+// Paying for a membership in cash (migration 0052, lib/membership-cash): the
 // `membership.cash*` endpoints of the players' app API through their real
 // route files and the real wrapper (lib/app-api.ts), on a real Postgres, plus
 // the decision that makes the membership and the notices. Made-up people only

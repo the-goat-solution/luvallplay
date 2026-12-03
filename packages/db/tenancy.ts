@@ -123,6 +123,9 @@ export const PLATFORM_TABLES = [
   "player_settings", // platform switches (SMS on/off, alert timestamps)
   "players", // the global identity
   "rate_limits", // shared rate-limit counters (hashed keys)
+  "rating_history", // a person's rated weeks per sport and discipline; theirs only (0051)
+  "rating_matches", // the ledger of verified games that count towards ratings (club_id, not tenant_id; 0051)
+  "ratings", // a person's skill rating per sport and discipline, across clubs (0051)
   "schema_runs", // unused since Phase 2; dropped in a later release
   "player_suspensions", // a moderator's decisions about a person; they outlive the account (insert only)
   "sms_sends", // sign-in texts

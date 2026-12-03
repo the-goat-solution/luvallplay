@@ -1,0 +1,4 @@
+{
+  "change": "2026-12-ratings",
+  "description": "Rating persistence (build sheet item 2.1; migration 0051_ratings): three new, empty platform tables (rating_matches: the ledger of verified games that count, club_id not tenant_id; ratings: a person's skill rating per sport and discipline; rating_history: their rated weeks), no tenant_id and no row-level security, like player_sport_profiles; DELETE taken back from the app's role on rating_matches. No existing table, column or row changes. Additive: no row, account, email, phone, session, role or membership may change. Rehearsal on a copy, so nothing is volatile."
+}

@@ -62,7 +62,7 @@ function tellLater(event: CashEvent): void {
   }
 }
 
-/** The member's open ask to pay cash in this club (null without one, or before migration 0051). */
+/** The member's open ask to pay cash in this club (null without one, or before migration 0052). */
 async function cashRequestOf(player: Player, club: ClubConfig) {
   if (!process.env.POSTGRES_URL) return null;
   const clubId = await clubIdOf(club);

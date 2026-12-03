@@ -115,6 +115,8 @@ export const ROUTE_OWNERS: readonly (readonly [prefix: string, owner: RouteOwner
   ["/api/cron/moderation-deadlines", "platform"],
   // A club's review queue. The platform's (/admin/platform/moderation) is the platform console's.
   ["/admin/moderation", "moderation"],
+  // Skill ratings (item 2.1): the nightly job that freezes the week and catches what the on-validation refresh missed.
+  ["/api/cron/ratings", "ratings"],
   // The Marketplace's daily expiry, and the club's own listings (Task 6).
   ["/api/cron/market-expire", "marketplace"],
   ["/admin/marketplace", "marketplace"],

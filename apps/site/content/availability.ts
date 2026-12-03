@@ -36,6 +36,7 @@ const rows: Row[] = [
   ["donations", "players", "limited", l("Donations to your club", "Ủng hộ câu lạc bộ"), FIRST_CLUB],
   ["marketplace", "players", "soon", l("Marketplace", "Chợ đồ thể thao"), l("Buying, selling and swapping gear is coming soon.", "Mua, bán và trao đổi đồ sắp có.")],
   ["polls", "players", "soon", l("Availability polls", "Bình chọn lịch chơi"), l("Polls to find a time that suits most of your club are coming soon.", "Bình chọn để tìm giờ chơi phù hợp với nhiều thành viên nhất sắp có.")],
+  ["ratings", "players", "soon", l("Skill ratings", "Điểm trình độ"), l("A skill rating for singles and doubles, moved only by confirmed results, is coming soon.", "Điểm trình độ cho đánh đơn và đánh đôi, chỉ thay đổi theo kết quả đã được xác nhận, sắp có.")],
   // For clubs
   ["newClubs", "clubs", "soon", l("Starting a new club", "Lập câu lạc bộ mới"), l("Not open yet. The waitlist is open, and founding clubs are invited in small groups.", "Chưa mở. Danh sách chờ đang mở, và các câu lạc bộ sáng lập được mời theo từng nhóm nhỏ.")],
   ["setupWizard", "clubs", "soon", l("Set-up in about 5 minutes", "Thiết lập trong khoảng 5 phút"), WITH_CLUBS],

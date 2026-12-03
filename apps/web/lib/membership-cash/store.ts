@@ -1,4 +1,4 @@
-// Paying for a membership in cash (migration 0051, membership_cash_requests).
+// Paying for a membership in cash (migration 0052, membership_cash_requests).
 //
 // A member asks, in the app, to join or to renew a one-time membership (the
 // same plan or another one: a plan change) and to pay the club in cash. The
@@ -59,7 +59,7 @@ export function publicOf(r: CashRequestRow): CashRequest {
   return { id: r.id, kind: r.kind, plan: r.plan, day: r.day, amountCents: r.amountCents, createdAt: r.createdAt };
 }
 
-/** The member's open ask in this club, if any. Null on a database without migration 0051. */
+/** The member's open ask in this club, if any. Null on a database without migration 0052. */
 export async function pendingFor(db: Db, clubId: number, playerId: number): Promise<CashRequestRow | null> {
   try {
     const { rows } = await db.query(`SELECT ${COLUMNS} FROM membership_cash_requests r WHERE r.tenant_id = $1 AND r.player_id = $2 AND r.status = 'pending'`, [clubId, playerId]);

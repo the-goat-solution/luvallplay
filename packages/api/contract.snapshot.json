@@ -12783,6 +12783,563 @@
         }
       }
     },
+    "ratings.board": {
+      "method": "GET",
+      "path": "/clubs/{club}/ratings",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          }
+        }
+      },
+      "query": {
+        "t": "object",
+        "fields": {
+          "discipline": {
+            "t": "enum",
+            "values": [
+              "singles",
+              "doubles"
+            ],
+            "optional": true
+          },
+          "sport": {
+            "t": "string",
+            "optional": true
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "discipline": {
+            "t": "enum",
+            "values": [
+              "singles",
+              "doubles"
+            ]
+          },
+          "provisional": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "games": {
+                  "t": "number"
+                },
+                "name": {
+                  "t": "string"
+                },
+                "playerId": {
+                  "t": "number"
+                },
+                "rank": {
+                  "t": "number"
+                },
+                "rating": {
+                  "t": "number"
+                },
+                "rd": {
+                  "t": "number"
+                },
+                "reliability": {
+                  "t": "enum",
+                  "values": [
+                    "low",
+                    "medium",
+                    "high"
+                  ]
+                },
+                "you": {
+                  "t": "boolean"
+                }
+              }
+            }
+          },
+          "ranked": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "games": {
+                  "t": "number"
+                },
+                "name": {
+                  "t": "string"
+                },
+                "playerId": {
+                  "t": "number"
+                },
+                "rank": {
+                  "t": "number"
+                },
+                "rating": {
+                  "t": "number"
+                },
+                "rd": {
+                  "t": "number"
+                },
+                "reliability": {
+                  "t": "enum",
+                  "values": [
+                    "low",
+                    "medium",
+                    "high"
+                  ]
+                },
+                "you": {
+                  "t": "boolean"
+                }
+              }
+            }
+          },
+          "sport": {
+            "t": "string",
+            "nullable": true
+          },
+          "you": {
+            "t": "object",
+            "fields": {
+              "discipline": {
+                "t": "enum",
+                "values": [
+                  "singles",
+                  "doubles"
+                ]
+              },
+              "draws": {
+                "t": "number"
+              },
+              "games": {
+                "t": "number"
+              },
+              "high": {
+                "t": "number"
+              },
+              "lastPlayed": {
+                "t": "string",
+                "nullable": true
+              },
+              "losses": {
+                "t": "number"
+              },
+              "low": {
+                "t": "number"
+              },
+              "rating": {
+                "t": "number"
+              },
+              "rd": {
+                "t": "number"
+              },
+              "reliability": {
+                "t": "enum",
+                "values": [
+                  "low",
+                  "medium",
+                  "high"
+                ]
+              },
+              "wins": {
+                "t": "number"
+              }
+            },
+            "nullable": true
+          }
+        }
+      }
+    },
+    "ratings.history": {
+      "method": "GET",
+      "path": "/clubs/{club}/ratings/me/history",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          }
+        }
+      },
+      "query": {
+        "t": "object",
+        "fields": {
+          "before": {
+            "t": "string",
+            "optional": true
+          },
+          "discipline": {
+            "t": "enum",
+            "values": [
+              "singles",
+              "doubles"
+            ],
+            "optional": true
+          },
+          "sport": {
+            "t": "string",
+            "optional": true
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "discipline": {
+            "t": "enum",
+            "values": [
+              "singles",
+              "doubles"
+            ]
+          },
+          "nextBefore": {
+            "t": "string",
+            "nullable": true
+          },
+          "pending": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "after": {
+                  "t": "number"
+                },
+                "before": {
+                  "t": "number"
+                },
+                "change": {
+                  "t": "number"
+                },
+                "games": {
+                  "t": "array",
+                  "of": {
+                    "t": "object",
+                    "fields": {
+                      "date": {
+                        "t": "string"
+                      },
+                      "expected": {
+                        "t": "number"
+                      },
+                      "opponents": {
+                        "t": "array",
+                        "of": {
+                          "t": "object",
+                          "fields": {
+                            "name": {
+                              "t": "string",
+                              "nullable": true
+                            }
+                          }
+                        }
+                      },
+                      "partners": {
+                        "t": "array",
+                        "of": {
+                          "t": "object",
+                          "fields": {
+                            "name": {
+                              "t": "string",
+                              "nullable": true
+                            }
+                          }
+                        }
+                      },
+                      "points": {
+                        "t": "number"
+                      },
+                      "result": {
+                        "t": "enum",
+                        "values": [
+                          "win",
+                          "loss",
+                          "draw"
+                        ]
+                      }
+                    }
+                  }
+                },
+                "idleWeeks": {
+                  "t": "number"
+                },
+                "periodStart": {
+                  "t": "string"
+                }
+              }
+            }
+          },
+          "sport": {
+            "t": "string",
+            "nullable": true
+          },
+          "weeks": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "after": {
+                  "t": "number"
+                },
+                "before": {
+                  "t": "number"
+                },
+                "change": {
+                  "t": "number"
+                },
+                "games": {
+                  "t": "array",
+                  "of": {
+                    "t": "object",
+                    "fields": {
+                      "date": {
+                        "t": "string"
+                      },
+                      "expected": {
+                        "t": "number"
+                      },
+                      "opponents": {
+                        "t": "array",
+                        "of": {
+                          "t": "object",
+                          "fields": {
+                            "name": {
+                              "t": "string",
+                              "nullable": true
+                            }
+                          }
+                        }
+                      },
+                      "partners": {
+                        "t": "array",
+                        "of": {
+                          "t": "object",
+                          "fields": {
+                            "name": {
+                              "t": "string",
+                              "nullable": true
+                            }
+                          }
+                        }
+                      },
+                      "points": {
+                        "t": "number"
+                      },
+                      "result": {
+                        "t": "enum",
+                        "values": [
+                          "win",
+                          "loss",
+                          "draw"
+                        ]
+                      }
+                    }
+                  }
+                },
+                "idleWeeks": {
+                  "t": "number"
+                },
+                "periodStart": {
+                  "t": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "ratings.me": {
+      "method": "GET",
+      "path": "/clubs/{club}/ratings/me",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          }
+        }
+      },
+      "query": {
+        "t": "object",
+        "fields": {
+          "sport": {
+            "t": "string",
+            "optional": true
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "ratings": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "discipline": {
+                  "t": "enum",
+                  "values": [
+                    "singles",
+                    "doubles"
+                  ]
+                },
+                "draws": {
+                  "t": "number"
+                },
+                "games": {
+                  "t": "number"
+                },
+                "high": {
+                  "t": "number"
+                },
+                "lastPlayed": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "losses": {
+                  "t": "number"
+                },
+                "low": {
+                  "t": "number"
+                },
+                "rating": {
+                  "t": "number"
+                },
+                "rd": {
+                  "t": "number"
+                },
+                "reliability": {
+                  "t": "enum",
+                  "values": [
+                    "low",
+                    "medium",
+                    "high"
+                  ]
+                },
+                "thisWeek": {
+                  "t": "number"
+                },
+                "trend": {
+                  "t": "array",
+                  "of": {
+                    "t": "object",
+                    "fields": {
+                      "periodStart": {
+                        "t": "string"
+                      },
+                      "rating": {
+                        "t": "number"
+                      }
+                    }
+                  }
+                },
+                "wins": {
+                  "t": "number"
+                }
+              }
+            }
+          },
+          "sport": {
+            "t": "string",
+            "nullable": true
+          }
+        }
+      }
+    },
+    "ratings.player": {
+      "method": "GET",
+      "path": "/clubs/{club}/players/{id}/rating",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          },
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "query": {
+        "t": "object",
+        "fields": {
+          "sport": {
+            "t": "string",
+            "optional": true
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "name": {
+            "t": "string"
+          },
+          "playerId": {
+            "t": "number"
+          },
+          "ratings": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "discipline": {
+                  "t": "enum",
+                  "values": [
+                    "singles",
+                    "doubles"
+                  ]
+                },
+                "draws": {
+                  "t": "number"
+                },
+                "games": {
+                  "t": "number"
+                },
+                "high": {
+                  "t": "number"
+                },
+                "lastPlayed": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "losses": {
+                  "t": "number"
+                },
+                "low": {
+                  "t": "number"
+                },
+                "rating": {
+                  "t": "number"
+                },
+                "rd": {
+                  "t": "number"
+                },
+                "reliability": {
+                  "t": "enum",
+                  "values": [
+                    "low",
+                    "medium",
+                    "high"
+                  ]
+                },
+                "wins": {
+                  "t": "number"
+                }
+              }
+            }
+          },
+          "sport": {
+            "t": "string",
+            "nullable": true
+          }
+        }
+      }
+    },
     "results.confirm": {
       "method": "POST",
       "path": "/clubs/{club}/results/{id}/confirm",

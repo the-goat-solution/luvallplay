@@ -6,14 +6,14 @@
 // helps: writing the first post. Pull down (or Refresh) for new posts; older
 // ones load as the end comes into view. Reached from Home's card.
 import { useEffect, useRef } from "react";
-import { Link, useLocation } from "@tanstack/react-router";
+import { Link, Navigate, useLocation } from "@tanstack/react-router";
 import { Icon } from "../../components/Icon.tsx";
 import { LoadError } from "../../components/LoadError.tsx";
 import { Composer } from "./Composer.tsx";
-import { useFeed, useFeedScope, useNow } from "./data.ts";
+import { useFeed, useFeedScope, useNow, useSocialMe } from "./data.ts";
 import { useSocialDialogs } from "./Dialogs.tsx";
 import { Bones, PageSkeleton } from "../../components/Skeleton.tsx";
-import { SocialGate } from "./Gate.tsx";
+import { SocialGate, Suspended } from "./Gate.tsx";
 import type { FeedPages, FeedScope, SocialMe } from "./logic.ts";
 import { PostCard } from "./PostCard.tsx";
 import { useSocialT } from "./words.ts";
@@ -146,6 +146,61 @@ function Feed({ me }: { me: SocialMe }) {
       <p className="small">
         <Link to="/community/rules">{t("rules_link")}</Link>
       </p>
+    </section>
+  );
+}
+
+/**
+ * A club page's Posts (the new navigation, screens/club): this club's posts, newest first, with the composer starting
+ * in this club. The same list and cards as Community. Not in Community yet: the way to join, as Home's card says it.
+ * Social off for the person (or suspended): the club page's other sections stay; this one says so or steps aside.
+ */
+export function ClubFeed({ club }: { club: string }) {
+  const { t } = useSocialT();
+  const me = useSocialMe();
+  const joined = me.state === "on";
+  const feed = useFeed({ clubs: [club], scope: "club", enabled: joined });
+  const { dialogs, element } = useSocialDialogs();
+  const write = useRef<HTMLTextAreaElement>(null);
+  if (me.state === "loading") return <Bones spec="C201 C201" />;
+  if (me.state === "error") return <LoadError onRetry={me.retry} />;
+  if (me.state === "suspended") return <Suspended me={me.data as SocialMe} />;
+  // No Community for this person: the club page opens on Play instead.
+  if (me.state === "off" || !me.data) return <Navigate to="/c/$club/play" params={{ club }} replace />;
+  if (!joined) {
+    return (
+      <section className="card stack" data-screen="club_posts" data-state="join">
+        <p className="muted">{t("preview_join_body")}</p>
+        <div>
+          <Link to="/community/join" className="button button-primary">{t("preview_join")}</Link>
+        </div>
+      </section>
+    );
+  }
+  return (
+    <section className="stack social" data-screen="club_posts" data-state={feed.data ? "ready" : feed.isError ? "error" : "loading"}>
+      {element}
+      <Composer me={me.data} inputRef={write} startClub={club} />
+      {!feed.data ? (
+        feed.isError ? <LoadError onRetry={() => void feed.refetch()} /> : <Bones spec="C201 C201" />
+      ) : (
+        <PostList
+          data={feed.data}
+          me={me.data}
+          more={feed}
+          dialogs={dialogs}
+          empty={
+            <div className="card stack empty-state">
+              <span className="empty-icon"><Icon name="rackets" size={28} /></span>
+              <h2>{t("feed_empty")}</h2>
+              <p className="muted">{t("feed_empty_club_hint")}</p>
+              <div>
+                <button type="button" className="button button-primary" onClick={() => write.current?.focus()}>{t("feed_empty_button")}</button>
+              </div>
+            </div>
+          }
+        />
+      )}
     </section>
   );
 }

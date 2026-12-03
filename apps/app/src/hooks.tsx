@@ -2,6 +2,7 @@
 // club and its config, the text.
 import { createContext, createElement, useContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
+import { useLocation } from "@tanstack/react-router";
 import type { ResponseOf } from "@luvallplay/api/contract";
 import { api, apiForClub, storage, store } from "./app.ts";
 import { ownerOf } from "./lib/offline.ts";
@@ -9,6 +10,7 @@ import { langs, loadLang, pickLang, translator, type Lang, type T } from "./lib/
 import type { Prefs } from "./lib/store.ts";
 import { resolveMode, type Mode } from "./lib/theme.ts";
 import { withProductRules } from "./lib/modules.ts";
+import { navV2Enabled } from "./lib/nav-flag.ts";
 import { navEdge, navFor, parseSeat, windowClass, type NavKind, type WindowClass } from "./lib/window-class.ts";
 
 export type ClubConfig = ResponseOf<"clubs.config">;
@@ -241,4 +243,20 @@ export function useEnterClub(): () => void {
   return () => {
     if (scope) store.set({ club: scope.slug });
   };
+}
+
+/**
+ * Whether this address is a club's invite on a page of its own (/c/<club>: the club's look, then sign-in), outside the
+ * shell: always with today's navigation; with the new one (lib/nav-flag.ts) for someone signed out or not in the club.
+ * A member with the new navigation gets the club's page instead (screens/club/ClubSpace.tsx).
+ */
+export function useBareInvite(): boolean {
+  const pathname = useLocation({ select: (l) => l.pathname });
+  const { token } = usePrefs();
+  const clubs = useClubs().data?.clubs;
+  const invite = /^\/c\/([^/]+)\/?$/.exec(pathname);
+  if (!invite) return false;
+  if (!navV2Enabled() || !token) return true;
+  const slug = invite[1];
+  return !!clubs && !clubs.some((c) => c.slug === slug);
 }

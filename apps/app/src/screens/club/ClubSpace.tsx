@@ -1,0 +1,109 @@
+// A club's page (the new navigation, build sheet N0 and C2; lib/nav-flag.ts): the club is the address's (/c/<club>),
+// never a stored choice, so nothing else can change it. Inside, everything is that club's (ClubScopeProvider) and wears
+// its look (its tokens set on this element only, rule C7): the top bar and the tabs around it stay Luvallplay's.
+//
+// Its own sections (Posts, Play, Shop, About, Vision; those the club has) sit at the top, under the header with the
+// cover; a page inside one (a play day, a poll, the tracker) shows on its own, with Back. Each section's content is an
+// existing screen (router.tsx), only hosted here.
+//
+// Someone signed out or not in the club gets its invite instead (router.tsx ShellRoute, screens/club/Index.tsx).
+import { useEffect, useLayoutEffect, useRef } from "react";
+import { Link, Navigate, Outlet, useLocation, useParams } from "@tanstack/react-router";
+import { store } from "../../app.ts";
+import { ClubScopeProvider, useBareInvite, useClubConfig, useClubs, useLang, useMode, useT, type Club, type ClubConfig } from "../../hooks.tsx";
+import { applyTheme } from "../../lib/theme.ts";
+import { applyClubFonts } from "../../lib/club-fonts.ts";
+import { clubPath, clubSections, sectionOfPath, type ClubSectionId } from "../../lib/nav-v2.ts";
+import { clubSportIcon } from "../../lib/sport.ts";
+import { ClubBadge } from "../../components/ClubTag.tsx";
+import { CourtArt } from "../../components/CourtArt.tsx";
+import { Icon } from "../../components/Icon.tsx";
+import { Bones } from "../../components/Skeleton.tsx";
+import { clubSportName, coverOf } from "./club-page.ts";
+import { useClubPageT } from "./words.ts";
+import "../../styles/club.css";
+
+/** The header: the cover (the club's picture, 3:1, or the court-line motif), the crest, name and sport, the sections. */
+function ClubHeader({ club, config, section }: { club: Club; config: ClubConfig; section: ClubSectionId }) {
+  const t = useT(config);
+  const w = useClubPageT();
+  const cover = coverOf(config);
+  const sport = clubSportName(config.club.sports, useLang());
+  const sportIcon = clubSportIcon(config.club.sports);
+  return (
+    <header className="club-head">
+      <div className="club-cover">
+        {cover ? <img className="club-cover-image" src={cover} alt="" /> : <CourtArt />}
+        <div className="club-cover-scrim" />
+        <div className="club-id">
+          <ClubBadge club={club} config={config} size="head" sport={false} />
+          <div className="club-id-text">
+            <p className="club-title">{club.name}</p>
+            {sport && (
+              <p className="club-sport">
+                {sportIcon && <Icon name={sportIcon} size={16} />}
+                {sport}
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
+      <nav className="club-sections" aria-label={w("club_sections", { club: club.name })}>
+        <ul>
+          {clubSections(config.modules).map((s) => (
+            <li key={s.id}>
+              <Link to={clubPath(club.slug, s.sub) as "/home"} className="club-section" aria-current={s.id === section ? "page" : undefined}>
+                {t(s.label)}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    </header>
+  );
+}
+
+export default function ClubSpace() {
+  const bare = useBareInvite();
+  const { club: slug = "" } = useParams({ strict: false }) as { club?: string };
+  const pathname = useLocation({ select: (l) => l.pathname });
+  const clubs = useClubs().data?.clubs ?? null;
+  const club = clubs?.find((c) => c.slug === slug) ?? null;
+  const config = useClubConfig(club?.slug ?? null, club?.apiBase).data ?? null;
+  const mode = useMode();
+  const ref = useRef<HTMLDivElement>(null);
+  // The last club opened: where an address without a club (a link inside a screen not moved yet, lib/nav-v2.ts
+  // redirectV2) goes. Read only for that; what this page shows is the address's club.
+  useEffect(() => {
+    if (club && store.get().club !== club.slug) store.set({ club: club.slug });
+  }, [club]);
+  // The club's look, on this page only.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || !config) return;
+    applyTheme(el, config.theme, mode);
+    applyClubFonts(config.theme.fonts ?? []);
+  }, [config, mode, bare]);
+
+  // Someone not in the club, or signed out: the invite, on a page of its own (Index.tsx).
+  if (bare) return <Outlet />;
+  // A page of a club they aren't in: its invite (to Home when they're signed in, as an invite does).
+  if (clubs && !club) return <Navigate to="/c/$club" params={{ club: slug }} replace />;
+  const section = sectionOfPath(pathname);
+  // A section the club doesn't have (its module is off): the club's page. (Posts without Social: Index.tsx.)
+  if (config && section && section !== "posts" && !clubSections(config.modules).some((s) => s.id === section)) {
+    return <Navigate to="/c/$club" params={{ club: slug }} replace />;
+  }
+  return (
+    <div ref={ref} className="club-space" data-look-scope="" data-section={section ?? undefined}>
+      {club && config && section && <ClubHeader club={club} config={config} section={section} />}
+      {club && config ? (
+        <ClubScopeProvider club={club}>
+          <Outlet />
+        </ClubScopeProvider>
+      ) : (
+        <Bones page="calendar" />
+      )}
+    </div>
+  );
+}

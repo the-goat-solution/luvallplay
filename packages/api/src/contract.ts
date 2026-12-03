@@ -29,6 +29,7 @@ import { moderationEndpoints } from "./endpoints/moderation.ts";
 import { safetyEndpoints } from "./endpoints/safety.ts";
 import { marketEndpoints } from "./endpoints/market.ts";
 import { pollsEndpoints } from "./endpoints/polls.ts";
+import { openMatchesEndpoints } from "./endpoints/open-matches.ts";
 
 export type { Auth, Endpoint } from "./endpoint.ts";
 
@@ -58,6 +59,7 @@ export const ENDPOINTS = {
   ...safetyEndpoints,
   ...marketEndpoints,
   ...pollsEndpoints,
+  ...openMatchesEndpoints,
 };
 
 export type EndpointId = keyof typeof ENDPOINTS;

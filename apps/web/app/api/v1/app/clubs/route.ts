@@ -1,9 +1,10 @@
 import { hasAdminAccess } from "@luvallplay/auth";
 import { getAccess } from "@/lib/admin-roles";
-import { apiBaseForRegion, appRoute, deploymentClub, fail } from "@/lib/app-api";
+import { apiBaseForRegion, appRoute, deploymentClub, fail, requestOrigin } from "@/lib/app-api";
+import { appClubTheme } from "@/lib/app-club-look";
 import { privacyBySlug } from "@/lib/club-join/guard";
 import { sql } from "@/lib/database";
-import { listClubsForPlayer } from "@/lib/repos/clubs";
+import { getClubPresentation, listClubsForPlayer } from "@/lib/repos/clubs";
 
 const ROLES = new Set(["owner", "admin", "coach", "member", "guest"]);
 
@@ -30,6 +31,7 @@ const route = appRoute("clubs.list", async ({ player, request }) => {
       region: r.region,
       apiBase,
       canOpenAdmin: mine && hasAdminAccess(access),
+      theme: appClubTheme(r.theme, r.slug, requestOrigin(request)),
     }];
   });
   // Every account on this deployment belongs to its club, even before the
@@ -39,6 +41,7 @@ const route = appRoute("clubs.list", async ({ player, request }) => {
   // club_members row, above) and those holding a role in it.
   const open = access.role !== null || access.platformAdmin || (await privacyBySlug(sql, here.slug).catch(() => "public" as const)) === "public";
   if (open && !clubs.some((c) => c.slug === here.slug)) {
+    const stored = await getClubPresentation(here.slug).catch(() => null);
     clubs.unshift({
       slug: here.slug,
       name: here.name,
@@ -47,6 +50,7 @@ const route = appRoute("clubs.list", async ({ player, request }) => {
       region: here.region,
       apiBase: apiBaseForRegion(here.region, request) ?? `${new URL(request.url).origin}/api/v1/app`,
       canOpenAdmin: hasAdminAccess(access),
+      theme: appClubTheme(stored?.theme, here.slug, requestOrigin(request)),
     });
   }
   return { clubs };

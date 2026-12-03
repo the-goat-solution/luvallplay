@@ -4,7 +4,7 @@
 // another club's, a blocked or suspended author, deleted) reads exactly like
 // an id nobody has, as everywhere in Social (Review Focus 6).
 import { useState } from "react";
-import { Link, useNavigate, useParams } from "@tanstack/react-router";
+import { Link, useNavigate, useParams, useRouter } from "@tanstack/react-router";
 import { LoadError } from "../../components/LoadError.tsx";
 import { useNow, useOnePost } from "./data.ts";
 import { BlockedNotice, useSocialDialogs } from "./Dialogs.tsx";
@@ -13,6 +13,7 @@ import { Missing, SocialGate } from "./Gate.tsx";
 import type { SocialMe } from "./logic.ts";
 import { PostCard } from "./PostCard.tsx";
 import { useSocialT } from "./words.ts";
+import { navV2 } from "../../lib/nav-v2-load.ts";
 
 export default function PostPageScreen() {
   const { id = "" } = useParams({ strict: false }) as { id?: string };
@@ -26,6 +27,7 @@ export default function PostPageScreen() {
 function OnePost({ id, me }: { id: string; me: SocialMe }) {
   const { t } = useSocialT();
   const navigate = useNavigate();
+  const router = useRouter();
   const now = useNow();
   const postId = /^[1-9][0-9]{0,15}$/.test(id) ? Number(id) : null;
   const valid = postId !== null && Number.isSafeInteger(postId);
@@ -33,9 +35,11 @@ function OnePost({ id, me }: { id: string; me: SocialMe }) {
   const [blocked, setBlocked] = useState<string | null>(null);
   const { dialogs, element } = useSocialDialogs({
     onBlocked: (who) => setBlocked(who.displayName),
-    // Their own post, deleted from its page: back to the feed, which says so.
+    // Their own post, deleted from its page: back to the page it was opened from, else to the feed.
     onDeleted: (ask) => {
-      if (ask.kind === "post") void navigate({ to: "/community", replace: true });
+      if (ask.kind !== "post") return;
+      if (navV2 && router.history.canGoBack()) router.history.back();
+      else void navigate({ to: "/community", replace: true });
     },
   });
 

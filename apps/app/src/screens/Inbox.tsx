@@ -22,6 +22,7 @@ import { Bones } from "../components/Skeleton.tsx";
 import { useSkeleton } from "../lib/skeleton-timing.ts";
 import { Icon } from "../components/Icon.tsx";
 import { navV2Enabled } from "../lib/nav-flag.ts";
+import { backIfCameFrom } from "../lib/back.ts";
 
 const V2 = navV2Enabled();
 
@@ -476,6 +477,7 @@ function InboxV2() {
   const { pathname } = useLocation();
   const params = useParams({ strict: false }) as { id?: string };
   const navigate = useNavigate();
+  const router = useRouter();
   const composing = /\/inbox\/new\/?$/.test(pathname);
   const id = !composing && params.id && /^\d{1,10}$/.test(params.id) ? Number(params.id) : null;
   const detail = composing || !!params.id;
@@ -492,7 +494,8 @@ function InboxV2() {
   const tab: Tab | null = noticeLink ? "notices" : detail ? "messages" : (picked ?? auto);
   const choose = (next: Tab) => {
     setPicked(next);
-    if (detail) void navigate({ to: "/inbox", search: {} });
+    // Out of a conversation to the other half: back to the list when that is where it was opened from, else in its place.
+    if (detail && !backIfCameFrom(router, "/inbox")) void navigate({ to: "/inbox", search: {}, replace: true });
   };
   return (
     <section className="screen stack" data-screen="ann_title" data-open={detail ? "detail" : "list"}>

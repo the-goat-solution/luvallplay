@@ -1,0 +1,4 @@
+{
+  "change": "2026-12-open-matches",
+  "description": "Open matches (build sheet item 1.6; migration 0046_open_matches): two new, empty club tables (open_matches, open_match_players), each with row-level security (tenant_isolation) and the club's default tenant_id; DELETE taken back from the app's role on open_matches. Nothing existing is altered. Additive: no row, account, email, phone, session, role or membership may change. Rehearsal on a copy, so nothing is volatile."
+}

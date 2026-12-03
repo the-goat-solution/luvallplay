@@ -30,6 +30,12 @@ export const NOTICE_TYPES = {
   // "roster" so a plain roster notice keeps roster's own look (the app's lib/notice.ts: the last of a kind wins).
   join_request: { kind: "roster", icon: "userPlus", tone: "accent" },
   join_answer: { kind: "roster", icon: "check", tone: "primary" },
+  // Open matches (item 1.6, module polls): a game needs players (to the club), someone joined, it filled, someone left, it was cancelled (to those in it).
+  openMatch: { kind: "roster", icon: "people", tone: "accent" },
+  openMatchJoined: { kind: "roster", icon: "userPlus", tone: "primary" },
+  openMatchFull: { kind: "roster", icon: "check", tone: "primary" },
+  openMatchLeft: { kind: "roster", icon: "people", tone: "accent" },
+  openMatchCancelled: { kind: "roster", icon: "close", tone: "accent" },
   roster: { kind: "roster", icon: "calendar", tone: "accent" },
   payment: { kind: "payment", icon: "card", tone: "accent" },
   // Availability polls and lineups (module polls); all "roster": a time to play

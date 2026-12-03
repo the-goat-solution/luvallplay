@@ -185,3 +185,30 @@ test("a move started before the last one ended: the older one's slow timer and i
   await settle();
   assert.equal(dataset.move, undefined);
 });
+
+test("under the new navigation its own pages move, and its tabs don't", async () => {
+  const { backTargetV2 } = await import("../src/lib/nav-v2.ts");
+  const move = (action: string, from: string, to: string) => moveOf(action, from, to, backTargetV2);
+  assert.equal(move("PUSH", "/home", "/c/three-wolves/play"), "forward", "a club's page");
+  assert.equal(move("BACK", "/c/three-wolves/play", "/home"), "back");
+  assert.equal(move("BACK", "/community/clubs/three-wolves", "/community"), "back");
+  assert.equal(move("BACK", "/settings", "/me"), "back");
+  assert.equal(move("BACK", "/clubs/find", "/home"), "back");
+  assert.equal(move("BACK", "/market", "/home"), "back");
+  assert.equal(move("PUSH", "/home", "/community"), null, "Community is a tab here, not a page");
+  assert.equal(move("BACK", "/community", "/home"), null);
+  assert.equal(move("REPLACE", "/c/three-wolves/play", "/c/three-wolves/shop"), null, "another section of the club");
+});
+
+test("Back with no page before it replaces this one and still moves as Back", async () => {
+  const { asBack } = await import("../src/lib/page-move.ts");
+  const { router } = fakeRouter("/c/three-wolves/play", "/clubs");
+  startMoves(router as never);
+  asBack();
+  await router.load({ action: { type: "REPLACE" } });
+  assert.equal(lastMove(), "back");
+  await settle();
+  router.history.location.pathname = "/home";
+  await router.load({ action: { type: "REPLACE" } });
+  assert.equal(lastMove(), null, "only the load that was asked for");
+});

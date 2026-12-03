@@ -12,12 +12,18 @@
 // shows (posts shared with everyone from other clubs too, each with its club's
 // name and a globe); "My club" narrows it to `clubs` (slugs: the clubs on
 // Home), or to the person's own clubs when left out.
+// With the new navigation (lib/nav-flag.ts) it is Community's "All" in short,
+// whatever the filter: each entry headed as there (PostHeader.tsx), its text,
+// photo and counts opening the post, and "Share something".
 import { useId } from "react";
 import { Link } from "@tanstack/react-router";
 import { Icon } from "../../components/Icon.tsx";
 import { LoadError } from "../../components/LoadError.tsx";
 import { useFeed, useFeedScope, useNow, useSocialMe } from "./data.ts";
 import { ago, isForEveryone, matchLine, personInitials, safePhotoUrl, scoreText, type Post, type SocialT } from "./logic.ts";
+import { Avatar, PostHeader, usePostClub } from "./PostHeader.tsx";
+import { useClubLook } from "../../components/club-look.ts";
+import { navV2Enabled } from "../../lib/nav-flag.ts";
 import { useSocialT } from "./words.ts";
 import "../../styles/social.css";
 
@@ -33,7 +39,9 @@ export function FeedPreview({ limit = 3, clubs }: { limit?: number; clubs?: read
   const titleId = useId();
   const me = useSocialMe();
   const joined = me.state === "on";
-  const [scope] = useFeedScope();
+  const v2 = navV2Enabled();
+  const [chosen] = useFeedScope();
+  const scope = v2 ? "all" : chosen;
   // "All": the feed's own list, whatever clubs Home shows. "My club": the clubs on Home.
   const shown = scope === "club" ? clubs : undefined;
   const feed = useFeed({ clubs: shown, scope, enabled: joined });
@@ -70,8 +78,22 @@ export function FeedPreview({ limit = 3, clubs }: { limit?: number; clubs?: read
   }
 
   const name = me.data?.profile?.displayName ?? "";
-  // "Write a post": the feed with its composer focused (Feed.tsx reads #write).
-  const write = (
+  // "Write a post": the feed with its composer focused (Feed.tsx reads #write). Under the new navigation it looks as
+  // Community's own does (ShareBlock.tsx): your picture, the way to your profile, and "Share something".
+  const profile = me.data?.profile;
+  const write = v2 ? (
+    <div className="social-share">
+      {profile && (
+        <Link to="/community/people/$id" params={{ id: profile.publicId }} className="social-share-me" aria-label={t("my_profile")} title={t("my_profile")}>
+          <Avatar name={profile.displayName} src={profile.avatarUrl} />
+        </Link>
+      )}
+      <Link to="/community" hash="write" className="social-share-button">
+        <span>{t("compose_label")}</span>
+        <Icon name="image" size={20} />
+      </Link>
+    </div>
+  ) : (
     <Link to="/community" hash="write" className="feed-write">
       <span className="social-avatar feed-avatar" aria-hidden="true">{personInitials(name)}</span>
       <span className="feed-write-prompt">{t("preview_write_prompt")}</span>
@@ -103,10 +125,14 @@ export function FeedPreview({ limit = 3, clubs }: { limit?: number; clubs?: read
       {write}
       {posts.length === 0 ? (
         <p className="muted">
-          <strong>{t("preview_none")}</strong>
+          <strong>{t(v2 ? "feed_empty" : "preview_none")}</strong>
           <br />
-          {t("preview_none_hint")}
+          {t(v2 ? "feed_empty_hint" : "preview_none_hint")}
         </p>
+      ) : v2 ? (
+        <ul className="feed-posts feed-posts-v2">
+          {posts.map((p) => <Entry key={p.id} post={p} now={now} text={postText(p, t, rank)} />)}
+        </ul>
       ) : (
         <ul className="feed-posts">
           {posts.map((p) => {
@@ -150,5 +176,39 @@ export function FeedPreview({ limit = 3, clubs }: { limit?: number; clubs?: read
         </ul>
       )}
     </section>
+  );
+}
+
+/** One post in short, under the new navigation: its head (who, as in Community), then what it says, its photo and counts, opening the post. */
+function Entry({ post, now, text }: { post: Post; now: number; text: string }) {
+  const { t } = useSocialT();
+  const titleId = useId();
+  const photo = safePhotoUrl(post.photoUrl);
+  const look = useClubLook(usePostClub(post, !isForEveryone(post)));
+  return (
+    <li ref={look}>
+      {/* A club's post is named by its club and who posted it (PostHeader.tsx), so two from one club aren't heard alike. */}
+      <article aria-labelledby={`${titleId} ${titleId}-by`}>
+        <PostHeader post={post} now={now} titleId={titleId} />
+        <Link to="/community/posts/$id" params={{ id: String(post.id) }} className="feed-post">
+          <span className="feed-post-text">
+            {text && <span className="feed-post-body">{text}</span>}
+            <span className="feed-post-counts muted small">
+              <span className="icon-line">
+                <Icon name="heart" size={14} />
+                <span aria-hidden="true">{post.kudos}</span>
+                <span className="visually-hidden">{post.kudos === 1 ? t("kudos_count_one") : t("kudos_count", { n: post.kudos })}</span>
+              </span>
+              <span className="icon-line">
+                <Icon name="comment" size={14} />
+                <span aria-hidden="true">{post.comments}</span>
+                <span className="visually-hidden">{post.comments === 1 ? t("comments_one") : t("comments_n", { n: post.comments })}</span>
+              </span>
+            </span>
+          </span>
+          {photo && <img className="feed-thumb" src={photo} alt="" width={64} height={64} loading="lazy" decoding="async" />}
+        </Link>
+      </article>
+    </li>
   );
 }

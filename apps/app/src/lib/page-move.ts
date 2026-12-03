@@ -12,16 +12,20 @@
 // button, the browser's own), so this wraps it: the old page is pictured before anything of the new one is drawn.
 import type { AnyRouter } from "@tanstack/react-router";
 import { backTarget } from "./nav.ts";
+import { navV2 } from "./nav-v2-load.ts";
 
 export type Move = "forward" | "back";
 /** What the last load was: a move, a move the browser has already animated ("ua": Safari's swipe from the edge), or none. */
 export type MoveKind = Move | "ua" | null;
 
+/** Which pages have a Back, by the rules of the navigation in use. */
+const rules = () => navV2?.backTargetV2 ?? backTarget;
+
 /** A move between a page and one it opened: "forward" into an inner page, "back" out of one; null for a tab, a redirect, a reload. */
-export function moveOf(action: string | undefined, from: string | undefined, to: string): Move | null {
+export function moveOf(action: string | undefined, from: string | undefined, to: string, backOf: (pathname: string) => unknown = rules()): Move | null {
   if (!from || from === to) return null;
-  if (action === "PUSH" || action === "FORWARD") return backTarget(to) ? "forward" : null;
-  return action === "BACK" && backTarget(from) ? "back" : null;
+  if (action === "PUSH" || action === "FORWARD") return backOf(to) ? "forward" : null;
+  return action === "BACK" && backOf(from) ? "back" : null;
 }
 
 /** Whether a view transition may carry a move: the browser has them, motion is welcome, and the phone isn't a low-end Android. */
@@ -30,6 +34,13 @@ export function canTransition(w: Window & typeof globalThis = window): boolean {
   const lowEnd = /Android/.test(n.userAgent) && ((n.deviceMemory ?? 8) <= 2 || (n.hardwareConcurrency || 8) <= 4);
   return "startViewTransition" in w.document && !lowEnd && !w.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 }
+
+let asked: Move | null = null;
+/**
+ * The next load is Back with no page to go back to (a link from outside opened this one): it replaces this page with
+ * the one it belongs under, and moves as Back does.
+ */
+export const asBack = () => void (asked = "back");
 
 const root = typeof document === "undefined" ? null : document.documentElement;
 type Transit = { t?: ViewTransition; slow?: number; hold?: Promise<unknown> };
@@ -52,7 +63,8 @@ export function startMoves(router: AnyRouter): void {
   addEventListener("popstate", (e) => void (shown = !!(e as PopStateEvent & { hasUAVisualTransition?: boolean }).hasUAVisualTransition), true);
   const load = router.load;
   router.load = (opts) => {
-    const move = moveOf(opts?.action?.type, router.state.location.pathname, router.history.location.pathname);
+    const move = asked ?? moveOf(opts?.action?.type, router.state.location.pathname, router.history.location.pathname);
+    asked = null;
     last = move && shown ? "ua" : move;
     shown = false;
     if (last !== "forward" && last !== "back") return load(opts);

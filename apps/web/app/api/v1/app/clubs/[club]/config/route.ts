@@ -1,6 +1,6 @@
 import { currencyExponent } from "@luvallplay/core/money";
-import { resolveClubTheme } from "@luvallplay/ui";
-import { apiBaseForRegion, appRoute } from "@/lib/app-api";
+import { apiBaseForRegion, appRoute, requestOrigin } from "@/lib/app-api";
+import { appClubTheme } from "@/lib/app-club-look";
 import { enabledModules } from "@/lib/club-modules";
 import { sql } from "@/lib/database";
 import { getSiteUrl } from "@/lib/email-layout";
@@ -14,7 +14,6 @@ const route = appRoute("clubs.config", async ({ club, request }) => {
     console.error("[app-api] could not read the club's theme:", err);
     return null;
   });
-  const theme = resolveClubTheme(stored?.theme, club.slug);
   const modules = [...(await enabledModules(sql))].sort();
   const mode = stored?.paymentMode;
   return {
@@ -34,12 +33,7 @@ const route = appRoute("clubs.config", async ({ club, request }) => {
     },
     apiBase: apiBaseForRegion(club.region, request) ?? `${new URL(request.url).origin}/api/v1/app`,
     modules,
-    // A logo or font stored as a path lives on the club's web host.
-    theme: {
-      ...theme,
-      logoUrl: theme.logoUrl?.startsWith("/") ? `${getSiteUrl()}${theme.logoUrl}` : theme.logoUrl,
-      fonts: theme.fonts.map((f) => ({ ...f, src: f.src.startsWith("/") ? `${getSiteUrl()}${f.src}` : f.src })),
-    },
+    theme: appClubTheme(stored?.theme, club.slug, requestOrigin(request)),
     terms: club.terms,
     settings: {
       playDays: { bookingWindowDays: club.playDays.bookingWindowDays, bookingCutoffHour: club.playDays.bookingCutoffHour },

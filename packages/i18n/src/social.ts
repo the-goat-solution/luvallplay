@@ -103,6 +103,7 @@ const en = {
   report_failed: "The report didn't go through. Try again.",
 
   // The composer.
+  group_club_page: "Club page",
   compose_label: "Share something",
   compose_placeholder: "How did tonight's games go?",
   compose_club: "Post in",
@@ -352,6 +353,7 @@ const vi: Messages<keyof typeof en> = {
   report_block_too: "Chặn luôn {name}",
   report_failed: "Chưa gửi được báo cáo. Hãy thử lại.",
 
+  group_club_page: "Trang câu lạc bộ",
   compose_label: "Chia sẻ điều gì đó",
   compose_placeholder: "Tối nay bạn đánh thế nào?",
   compose_club: "Đăng ở",

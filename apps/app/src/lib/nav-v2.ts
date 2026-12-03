@@ -60,16 +60,17 @@ export function tabV2ForPath(pathname: string): TabV2 | null {
 
 // ── The club page's sections ─────────────────────────────────────────────
 
-export type ClubSectionId = "posts" | "play" | "shop" | "about" | "vision";
-export type ClubSection = { id: ClubSectionId; sub: "" | "play" | "shop" | "about" | "vision"; label: AppKey; module: string | null };
+export type ClubSectionId = "play" | "about" | "shop" | "vision";
+export type ClubSection = { id: ClubSectionId; sub: ClubSectionId; label: AppKey; module: string | null };
 
-// At the top of the club page (not the bottom bar). A section whose module the club has off isn't there.
+// At the top of the club page (not the bottom bar): Play, Membership (its address is still /about), Shop, Vision. A
+// section whose module the club has off isn't there. A club's posts are in Community (/community/clubs/<club>), not
+// here; /c/<club> itself opens Play.
 export const CLUB_SECTIONS: readonly ClubSection[] = [
-  { id: "posts", sub: "", label: "club_posts", module: "social" },
   { id: "play", sub: "play", label: "club_play", module: null },
+  { id: "about", sub: "about", label: "mem_title", module: null },
   { id: "shop", sub: "shop", label: "club_shop", module: "shop" },
-  { id: "about", sub: "about", label: "club_about", module: null },
-  { id: "vision", sub: "vision", label: "nav_vision", module: "vision" },
+  { id: "vision", sub: "vision", label: "club_vision", module: "vision" },
 ];
 
 /** The sections a club has (its modules, with the product rules applied: lib/modules.ts). */
@@ -77,11 +78,11 @@ export function clubSections(modules: readonly string[]): ClubSection[] {
   return CLUB_SECTIONS.filter((s) => s.module === null || modules.includes(s.module));
 }
 
-/** The section a club page's address shows (its own page is Posts), or null for a page inside one (a play day, a poll). */
+/** The section a club page's address shows (its own page opens Play), or null for a page inside one (a play day, a poll). */
 export function sectionOfPath(pathname: string): ClubSectionId | null {
   const rest = clubRest(pathname);
   if (rest === null) return null;
-  return CLUB_SECTIONS.find((s) => s.sub === rest)?.id ?? null;
+  return rest === "" ? "play" : (CLUB_SECTIONS.find((s) => s.sub === rest)?.id ?? null);
 }
 
 /** A club page's address: /c/<club>, or one of its sections or pages. */
@@ -92,33 +93,55 @@ export function clubPath(club: string, sub = ""): string {
 // ── Back, titles and pages of their own ──────────────────────────────────
 
 /**
- * Where the top bar's Back leads (as lib/nav.ts backTarget). Tabs have none. A club page and its sections are the
- * Clubs tab's own screen with one club (the tab opens straight onto it), so none then; with several, back to the list.
+ * Which pages have a Back, and where it leads when there is no page before this one (a link from outside opened it):
+ * otherwise Back returns to the page the person came from (screens/Shell.tsx). Tabs have none. A club page and its
+ * sections belong under the Clubs tab.
  */
-export function backTargetV2(pathname: string, multi: boolean): BackTarget | null {
+export function backTargetV2(pathname: string): BackTarget | null {
   const p = pathname.replace(/\/+$/, "") || "/";
   const club = clubOfPath(p);
   if (club) {
     const rest = clubRest(p) ?? "";
-    if (sectionOfPath(p)) return multi ? { to: "/clubs", parent: "nav_clubs" } : null;
+    if (sectionOfPath(p)) return { to: "/clubs", parent: "nav_clubs" };
     if (/^day\/[^/]+$/.test(rest) || rest === "polls") return { to: clubPath(club, "play"), parent: "club_play" };
     if (/^polls\/[^/]+$/.test(rest)) return { to: clubPath(club, "polls"), parent: "polls_title" };
-    if (/^vision\/(track|label)$/.test(rest)) return { to: clubPath(club, "vision"), parent: "nav_vision" };
+    // Open matches (item 1.6): the card on the club's Play page leads in, and Back leads there.
+    if (/^open-matches(\/[^/]+)?$/.test(rest)) return { to: clubPath(club, "play"), parent: "club_play" };
+    if (/^vision\/(track|label)$/.test(rest)) return { to: clubPath(club, "vision"), parent: "club_vision" };
     if (rest === "family") return { to: "/me", parent: "nav_me" };
     return null;
   }
   if (p === "/clubs/find") return { to: "/clubs", parent: "nav_clubs" };
-  if (/^\/community\/(join|rules|people\/[^/]+|posts\/[^/]+)$/.test(p)) return { to: "/community", parent: "nav_community" };
+  // The Marketplace isn't a tab here: it has a way back too.
+  if (p === "/market") return { to: "/home", parent: "nav_home" };
+  if (/^\/market\/[^/]+$/.test(p)) return { to: "/market", parent: "nav_market" };
+  if (/^\/community\/(join|rules|clubs\/[^/]+|people\/[^/]+|posts\/[^/]+)$/.test(p)) return { to: "/community", parent: "nav_community" };
   if (p === "/settings") return { to: "/me", parent: "nav_me" };
   if (p === "/inbox" || p === "/welcome") return { to: "/home", parent: "nav_home" };
   if (/^\/inbox\/[^/]+$/.test(p)) return { to: "/inbox", parent: "ann_title" };
   return null;
 }
 
+/**
+ * What Back says: the page it returns to (`from`, the one before in the history), else the screen this one belongs
+ * under. A club is named by its own name (the caller has it); a person's profile and a post are just "Back".
+ */
+export function backLabelV2(from: string | null, parent: AppKey): { key: AppKey } | { club: string } {
+  if (from === null) return { key: parent };
+  const p = from.replace(/\/+$/, "") || "/";
+  const club = clubOfPath(p) ?? new RegExp(`^/community/clubs/(${SLUG})$`).exec(p)?.[1] ?? null;
+  if (club && (sectionOfPath(p) || !clubRest(p))) return { club };
+  // A page inside one of these is not that screen: naming it would promise somewhere else.
+  if (/^\/(community|market|inbox)\/./.test(p) && !p.startsWith("/community/clubs/")) return { key: "nav_back" };
+  if (p === "/clubs/find") return { key: "top_search" };
+  if (p === "/leaderboard") return { key: "nav_leaderboard" };
+  return { key: titleKeyForPathV2(p) ?? "nav_back" };
+}
+
 /** Pages of their own (the tab bar and the top buttons step aside on a phone, as lib/nav.ts isFocusPath). */
 export function isFocusPathV2(pathname: string): boolean {
   const rest = clubRest(pathname);
-  if (rest !== null) return /^(day\/[^/]+|polls(\/[^/]+)?|family)$/.test(rest);
+  if (rest !== null) return /^(day\/[^/]+|polls(\/[^/]+)?|open-matches(\/[^/]+)?|family)$/.test(rest);
   return /^\/(inbox|settings)(\/|$)/.test(pathname);
 }
 
@@ -132,7 +155,7 @@ export function titleKeyForPathV2(pathname: string): AppKey | null {
     if (/^day\//.test(rest)) return "day_title";
     if (/^polls/.test(rest)) return "polls_title";
     if (rest === "family") return "nav_family";
-    if (/^vision\//.test(rest)) return "nav_vision";
+    if (/^vision\//.test(rest)) return "club_vision";
     return null;
   }
   if (p === "/clubs/find") return "clubs_find";

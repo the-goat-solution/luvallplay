@@ -3,7 +3,7 @@ import { orm, schema } from "../database.ts";
 
 const { tenants, club_members } = schema;
 
-export type ClubMembershipRow = { slug: string; name: string; region: string; role: string; status: string };
+export type ClubMembershipRow = { slug: string; name: string; region: string; role: string; status: string; theme: unknown };
 
 /**
  * The clubs a person belongs to, from club_members. With the club scope
@@ -12,7 +12,7 @@ export type ClubMembershipRow = { slug: string; name: string; region: string; ro
  */
 export async function listClubsForPlayer(playerId: number): Promise<ClubMembershipRow[]> {
   return orm()
-    .select({ slug: tenants.slug, name: tenants.name, region: tenants.region, role: club_members.role, status: club_members.status })
+    .select({ slug: tenants.slug, name: tenants.name, region: tenants.region, role: club_members.role, status: club_members.status, theme: tenants.theme })
     .from(club_members)
     .innerJoin(tenants, eq(tenants.id, club_members.tenant_id))
     .where(and(eq(club_members.user_id, playerId), eq(tenants.status, "active")))

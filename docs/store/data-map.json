@@ -1663,7 +1663,7 @@
   "notCollected": [
     {
       "what": "Location (approximate or precise)",
-      "why": "The app has no location permission and the code reads no location."
+      "why": "The store build has no location permission and reads no location. The preview app's new club search can ask for it; the position is used on the phone to sort clubs and is never sent."
     },
     {
       "what": "Health and fitness",

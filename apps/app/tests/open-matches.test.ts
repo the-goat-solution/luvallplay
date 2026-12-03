@@ -72,6 +72,6 @@ test("the pages are pages of their own, with Back to where the card is,", () => 
   }
   for (const p of ["/c/three-wolves/open-matches", "/c/three-wolves/open-matches/7"]) {
     assert.equal(isFocusPathV2(p), true, p);
-    assert.deepEqual(backTargetV2(p, false), { to: "/c/three-wolves/play", parent: "club_play" }, p);
+    assert.deepEqual(backTargetV2(p), { to: "/c/three-wolves/play", parent: "club_play" }, p);
   }
 });

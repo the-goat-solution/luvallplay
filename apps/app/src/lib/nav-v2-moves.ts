@@ -64,6 +64,8 @@ export function oldRouteFor(pathname: string, search: Search = {}): { href: stri
   if (p === "/me") return { href: "/home", club: null };
   if (p === "/clubs" || p === "/clubs/find") return { href: "/home", club: null };
   if (p === "/compete") return { href: "/arena", club: null };
+  // A club's page in Community: today's navigation shows its posts in Community itself.
+  if (/^\/community\/clubs\/[^/]+$/.test(p)) return { href: "/community", club: null };
   const club = clubOfPath(p);
   const rest = clubRest(p);
   if (!club || rest === null || rest === "") return null;

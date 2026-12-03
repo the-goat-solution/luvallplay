@@ -9,24 +9,13 @@
 // Luvallplay's, whatever the page's, through the same [data-look-scope]
 // mechanism as GetTheApp.tsx (the CSP allows no inline styles, so the tokens
 // are set from an effect).
-import { Children, useEffect, useId, useRef, type ReactNode } from "react";
+import { Children, useEffect, useId, useRef, type ReactNode, type Ref } from "react";
 import { useMode, useT, type Club, type ClubConfig } from "../hooks.tsx";
 import { areaShown } from "../lib/home.ts";
 import { themeVars, type Mode } from "../lib/theme.ts";
 import { LuvallplayMark } from "../Frame.tsx";
 import { ClubBadge } from "./ClubTag.tsx";
-import { Link } from "@tanstack/react-router";
 import { navV2Enabled } from "../lib/nav-flag.ts";
-
-/** The club area's heading: with the new navigation (lib/nav-flag.ts) it opens the club's page. */
-function ClubHeading({ club, children }: { club: Club; children: ReactNode }) {
-  if (!navV2Enabled()) return <>{children}</>;
-  return (
-    <Link to="/c/$club" params={{ club: club.slug }} className="home-area-link">
-      {children}
-    </Link>
-  );
-}
 
 type ClubArea = { kind: "club"; clubs: { club: Club; config: ClubConfig | null }[]; look?: ClubConfig | null };
 type AcrossArea = { kind: "across" };
@@ -62,6 +51,14 @@ export function HomeArea(props: (ClubArea | AcrossArea) & { children: ReactNode 
   const ref = useLookVars(props.kind, look, mode, shown);
   if (!shown) return null;
   const scoped = props.kind === "across" || !!look;
+  // The new navigation names your clubs beside this (ClubShortcuts.tsx), so the club area has no heading of its own.
+  if (props.kind === "club" && navV2Enabled()) {
+    return (
+      <div ref={ref as Ref<HTMLDivElement>} className="home-area home-area-club" data-look-scope={scoped ? "" : undefined}>
+        {props.children}
+      </div>
+    );
+  }
   return (
     <section ref={ref} className={`home-area home-area-${props.kind}`} aria-labelledby={id} data-look-scope={scoped ? "" : undefined}>
       <h2 className="section-title home-area-head" id={id}>
@@ -73,13 +70,13 @@ export function HomeArea(props: (ClubArea | AcrossArea) & { children: ReactNode 
         ) : props.clubs.length === 0 ? (
           <span>{t("home_your_club")}</span>
         ) : props.clubs.length === 1 ? (
-          <ClubHeading club={props.clubs[0].club}>
+          <>
             <ClubBadge club={props.clubs[0].club} config={props.clubs[0].config} />
             <span>
               {props.clubs[0].club.name}
               <span className="visually-hidden">, {t("home_your_club")}</span>
             </span>
-          </ClubHeading>
+          </>
         ) : (
           <>
             <span className="home-area-badges">

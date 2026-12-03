@@ -25,7 +25,7 @@ const usage = scanSource(readSources());
 const used = [...usage.services.keys()];
 
 /** The settings a Hanoi deployment runs with (§6.9 "The Hanoi stack"). */
-const HANOI_SETTINGS = { DATABASE_DRIVER: "postgres", STORAGE_DRIVER: "s3" };
+const HANOI_SETTINGS = { DATABASE_DRIVER: "postgres", STORAGE_DRIVER: "s3", VITE_MAP_OFF: "1" };
 
 // The services that stop this code from being deployed to Hanoi today. Take
 // a line out when its work is done; never add one without the owner's OK,
@@ -69,14 +69,14 @@ test("Hanoi: exactly the pinned services block a build, and each says what it ne
   assert.deepEqual(findings.filter((f) => !f.ok).map((f) => f.service).sort(), HANOI_BLOCKERS);
   for (const f of findings.filter((f) => !f.ok)) assert.match(f.detail, /Needs: /, f.service);
   // What a Hanoi deployment keeps off by its settings.
-  assert.deepEqual(findings.filter((f) => f.status === "switched-off").map((f) => [f.service, f.ok]), [["neon", true], ["anthropic", true], ["google-vision", true], ["firebase-messaging", true], ["sign-in-with-apple", true], ["sentry", true], ["akahu", true]]);
+  assert.deepEqual(findings.filter((f) => f.status === "switched-off").map((f) => [f.service, f.ok]), [["neon", true], ["anthropic", true], ["google-vision", true], ["firebase-messaging", true], ["sign-in-with-apple", true], ["sentry", true], ["akahu", true], ["openfreemap", true]]);
 });
 
 test("Hanoi: a switched-off service blocks the build when its setting is in the wrong position", () => {
   const bad = (env: Record<string, string>) => checkRegion("han", used, env).filter((f) => f.status === "switched-off" && !f.ok).map((f) => f.service);
-  assert.deepEqual(bad({}), ["neon"], "the default driver is Neon's");
-  assert.deepEqual(bad({ DATABASE_DRIVER: "neon" }), ["neon"]);
-  assert.deepEqual(bad({ DATABASE_DRIVER: "PG" }), []);
+  assert.deepEqual(bad({}), ["neon", "openfreemap"], "the default driver is Neon's, and the map is on unless switched off");
+  assert.deepEqual(bad({ DATABASE_DRIVER: "neon", VITE_MAP_OFF: "1" }), ["neon"]);
+  assert.deepEqual(bad({ DATABASE_DRIVER: "PG", VITE_MAP_OFF: "1" }), []);
   assert.deepEqual(bad({ ...HANOI_SETTINGS, GOOGLE_VISION_ENABLED: "1" }), ["google-vision"], "photos would go to Google");
   assert.deepEqual(bad({ ...HANOI_SETTINGS, AKAHU_APP_TOKEN: "app_token_x" }), ["akahu"]);
   assert.deepEqual(bad({ ...HANOI_SETTINGS, APPLE_SIGNIN_CLIENT_IDS: "com.luvallplay.app" }), ["sign-in-with-apple"], "sign-ins would be checked with Apple");

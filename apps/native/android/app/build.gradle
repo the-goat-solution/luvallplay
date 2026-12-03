@@ -22,6 +22,14 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // The preview app may ask where the phone is (the new navigation's club search): its extra manifest declares it.
+    // The store app declares no such permission, as its privacy notice says.
+    if (System.getenv("NATIVE_VARIANT") == "preview") {
+        sourceSets {
+            debug.manifest.srcFile("src/preview/AndroidManifest.xml")
+            release.manifest.srcFile("src/preview/AndroidManifest.xml")
+        }
+    }
     // The upload key signs the bundle that goes to Google Play (Play App Signing
     // re-signs it with the app signing key). It comes from the environment, never
     // from the repository: ANDROID_KEYSTORE_PATH, ANDROID_KEYSTORE_PASSWORD,

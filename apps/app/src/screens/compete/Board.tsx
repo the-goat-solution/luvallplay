@@ -45,7 +45,8 @@ export default function CompeteBoardScreen() {
   const { rank } = useArenaT();
   const navigate = useNavigate({ from: "/leaderboard" });
   const q: Query = queryOf(boardSearch(useSearch({ from: "/shell/leaderboard" }) as Record<string, unknown>));
-  const setQ = (next: Query) => void navigate({ search: boardSearch(next as Record<string, unknown>) });
+  // A filter or another period is the same page: Back leaves the board, never steps through what was chosen.
+  const setQ = (next: Query) => void navigate({ search: boardSearch(next as Record<string, unknown>), replace: true });
   const [selected, setSelected] = useState<number | null>(null);
   const [filtering, setFiltering] = useState(false);
   const [expanded, setExpanded] = useState(false);

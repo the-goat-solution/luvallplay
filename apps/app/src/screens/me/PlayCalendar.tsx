@@ -19,7 +19,8 @@
 // on its own club (calendar-data.ts).
 import { lazy, Suspense, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { ClubScopeProvider, usePrefs, type Club } from "../../hooks.tsx";
+import { ClubScopeProvider, useCurrentClub, usePrefs, type Club } from "../../hooks.tsx";
+import { useClubLook } from "../../components/club-look.ts";
 import { ScopeTag } from "../../components/ClubTag.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { store, storage } from "../../app.ts";
@@ -79,8 +80,11 @@ function RowBody({ r, onActions }: { r: CalendarRow; onActions: (r: CalendarRow)
   const time = shortRange(d.startTime, d.endTime, locale, timezone);
   const chip = s === "open" && currency ? `${statusWord(t, s, d)} · ${money(r.casualPrice, currency)}` : statusWord(t, s, d);
   const actions = dayActions(d, { webUrl });
+  // The day's own club's look (components/club-look.ts).
+  const own = useCurrentClub();
+  const look = useClubLook(own.config ?? own.current);
   return (
-    <li className={`cal-row cal-row-${s}`}>
+    <li ref={look} className={`cal-row cal-row-${s}`}>
       <Link
         to="/day/$date"
         params={{ date: d.date }}

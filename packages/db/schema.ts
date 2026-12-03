@@ -2351,3 +2351,68 @@ export const market_notices = pgTable("market_notices", {
 	foreignKey({ columns: [table.listing_id], foreignColumns: [market_listings.id], name: "market_notices_listing_id_fkey" }).onDelete("cascade"),
 	check("market_notices_kind_check", sql`kind = ANY (ARRAY['wants_to_buy'::text, 'confirmed'::text, 'answered'::text, 'terms_changed'::text])`),
 ]);
+
+// Availability polls (3-week build sheet, item 1.3; migration 0040): a club
+// admin offers 2 to 4 times, members answer yes, maybe or no for each. Club
+// tables with row-level security. A poll and its times are closed, never deleted.
+export const polls = pgTable("polls", {
+	id: serial().primaryKey().notNull(),
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	title: text().notNull(),
+	created_by: integer().notNull(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	// Answers are taken until then; NULL: until an admin closes it.
+	closes_at: timestamp({ withTimezone: true, mode: 'string' }),
+	// An admin closed it early.
+	closed_at: timestamp({ withTimezone: true, mode: 'string' }),
+	closed_by: integer(),
+}, (table) => [
+	index("polls_tenant_created_idx").using("btree", table.tenant_id.asc().nullsLast(), table.created_at.desc().nullsFirst()),
+	index("polls_created_by_idx").using("btree", table.created_by.asc().nullsLast()),
+	index("polls_closed_by_idx").using("btree", table.closed_by.asc().nullsLast()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "polls_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.created_by], foreignColumns: [players.id], name: "polls_created_by_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.closed_by], foreignColumns: [players.id], name: "polls_closed_by_fkey" }).onDelete("restrict"),
+	unique("polls_tenant_id_id_key").on(table.tenant_id, table.id),
+	check("polls_title_check", sql`(char_length(btrim(title)) >= 1) AND (char_length(btrim(title)) <= 120)`),
+	check("polls_closed_check", sql`(closed_at IS NULL) = (closed_by IS NULL)`),
+]);
+
+// A poll's times, 1 the earliest (at most 4: positions 1 to 4, one row each).
+export const poll_options = pgTable("poll_options", {
+	id: serial().primaryKey().notNull(),
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	poll_id: integer().notNull(),
+	position: smallint().notNull(),
+	starts_at: timestamp({ withTimezone: true, mode: 'string' }).notNull(),
+	ends_at: timestamp({ withTimezone: true, mode: 'string' }),
+	// How many can play at that time; NULL: no limit given.
+	capacity: integer(),
+}, (table) => [
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "poll_options_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.tenant_id, table.poll_id], foreignColumns: [polls.tenant_id, polls.id], name: "poll_options_poll_in_club_fkey" }).onDelete("restrict"),
+	unique("poll_options_tenant_poll_id_key").on(table.tenant_id, table.poll_id, table.id),
+	unique("poll_options_one_per_position").on(table.poll_id, table.position),
+	check("poll_options_position_check", sql`(position >= 1) AND (position <= 4)`),
+	check("poll_options_ends_check", sql`(ends_at IS NULL) OR (ends_at > starts_at)`),
+	check("poll_options_capacity_check", sql`(capacity IS NULL) OR ((capacity >= 1) AND (capacity <= 500))`),
+]);
+
+// One answer per member per time; changing it updates the row.
+export const poll_votes = pgTable("poll_votes", {
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	poll_id: integer().notNull(),
+	option_id: integer().notNull(),
+	player_id: integer().notNull(),
+	answer: text().notNull(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("poll_votes_poll_idx").using("btree", table.tenant_id.asc().nullsLast(), table.poll_id.asc().nullsLast(), table.option_id.asc().nullsLast()),
+	index("poll_votes_player_id_idx").using("btree", table.player_id.asc().nullsLast()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "poll_votes_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.tenant_id, table.poll_id, table.option_id], foreignColumns: [poll_options.tenant_id, poll_options.poll_id, poll_options.id], name: "poll_votes_option_in_poll_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "poll_votes_player_id_fkey" }).onDelete("restrict"),
+	primaryKey({ columns: [table.tenant_id, table.option_id, table.player_id], name: "poll_votes_pkey" }),
+	check("poll_votes_answer_check", sql`answer = ANY (ARRAY['yes'::text, 'maybe'::text, 'no'::text])`),
+]);

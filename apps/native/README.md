@@ -99,6 +99,25 @@ From then on: Actions → **Android release** → Run workflow → tick **Upload
 
 If anything fails, the run says why in plain words (the script never prints a key or a token).
 
+## Two apps: the store app and the preview app
+
+The store app (`com.luvallplay.app`, "Luvallplay") and the **preview app** (`com.luvallplay.app.preview`, "Luvallplay Preview") are different apps to the phone, so both can be installed together and an App Store install never replaces a TestFlight build (it used to: one bundle id).
+
+- **Preview is locked to the test clubs.** `pnpm --filter native web` refuses to build the preview app for any other server, and refuses a test-server build under the store app's id (`scripts/variant.mjs`, `NATIVE_VARIANT=preview`). Every screen has the TEST ribbon.
+- **iOS**: Actions → **iOS release** → Run workflow → `variant: preview` (tick *upload* for TestFlight). The store app is `variant: production`.
+- **Android**: Actions → **Android release** → Run workflow → `variant: preview`. A push to `main` is always the store app. The bundle is the `android-preview-aab` artifact.
+- Preview builds have no app links (`app.luvallplay.com` links keep opening the store app).
+
+### For the owner: the preview app (once)
+
+1. **Apple**: developer.apple.com → Identifiers → **+** → App IDs → bundle id `com.luvallplay.app.preview`, with Push Notifications, Sign in with Apple and Associated Domains ticked (the same as the store app).
+2. **App Store Connect** → Apps → **+** New App: name "Luvallplay Preview", bundle id `com.luvallplay.app.preview`, SKU `luvallplay-preview`. It stays in TestFlight; it is never submitted for review. Add your testers to it (internal testing).
+3. **Firebase** → Project settings → Your apps: add an **iOS** app `com.luvallplay.app.preview` (download its `GoogleService-Info.plist`) and an **Android** app `com.luvallplay.app.preview`. Upload the same APNs key. GitHub secrets: `GOOGLE_SERVICE_INFO_PLIST_PREVIEW` = the new plist; `GOOGLE_SERVICES_JSON` = re-download the project's file (it now holds both Android apps).
+4. **Sign in with Apple** (test servers): add `com.luvallplay.app.preview` to `APPLE_SIGNIN_CLIENT_IDS` (comma-separated) in the test copies' environment, `docs/SETUP-apple-signin.md`. Not the production server.
+5. **Play Console** (only if you want the Android preview): create an app with the package name `com.luvallplay.app.preview`, upload its first bundle by hand to internal testing (same steps as the store app), and give the upload service account access to it.
+
+Remove the old TestFlight install of "Luvallplay" from the phone once the preview app is on it.
+
 ## Push notifications (off until there is a Firebase project)
 
 `@capacitor/push-notifications` is in the Android project, and the app's side is `apps/app/src/lib/native/push.ts`. It stays off until the build has the Firebase project's file:

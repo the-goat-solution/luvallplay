@@ -33,10 +33,10 @@ test("Android: a test-crash build is version-name -crashtest, its own artifact, 
   const w = android();
   assert.match(w, /\$\(node -p "require\('\.\/apps\/native\/package\.json'\)\.version"\)\$\{TEST_CRASH:\+-crashtest\}" >> "\$GITHUB_OUTPUT"/);
   assert.match(w, /ANDROID_VERSION_NAME: \$\{\{ steps\.version\.outputs\.name \}\}/);
-  assert.match(w, /name: \$\{\{ inputs\.test_crash && 'android-crashtest-aab' \|\| 'android-release-aab' \}\}/);
+  assert.match(w, /name: \$\{\{ inputs\.test_crash && 'android-crashtest-aab' \|\| inputs\.variant == 'preview' && 'android-preview-aab' \|\| 'android-release-aab' \}\}/);
   assert.match(w, /\[ "\$TRACK" = "internal" \] \|\| \{ echo "::error title=Test crash::[^}]*exit 1; \}/);
   assert.match(w, /--track internal --status draft --name "TEST CRASH BUILD - do not promote/);
-  assert.deepEqual([...w.matchAll(/options: \[([^\]]*)\]/g)].map((m) => m[1]), ["internal"], "the track choice is internal only");
+  assert.deepEqual([...w.matchAll(/options: \[([^\]]*)\]/g)].map((m) => m[1]), ["internal", "production, preview"], "the track choice is internal only; the other choice is the app (store or preview)");
   assert.match(w, /push:\n\s+branches: \[main\]/);
   assert.doesNotMatch(w.split("\non:\n")[0].split("\n").filter((l) => !l.startsWith("#")).join("\n"), /test_crash/, "a push to main never runs a test-crash build");
 });

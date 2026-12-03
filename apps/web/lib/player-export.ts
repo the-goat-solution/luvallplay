@@ -124,6 +124,38 @@ export async function collectPlayerData(player: Player): Promise<Record<string, 
       `SELECT sport, level, side, style, discipline, created_at, updated_at FROM player_sport_profiles WHERE player_id = $1 ORDER BY sport;`,
       [player.id],
     ),
+    // Which times they said they can play, and the court or waiting place a club gave them.
+    pollAnswers: await rowsOrEmpty(
+      `SELECT p.title AS poll, o.starts_at, v.answer, v.updated_at
+       FROM poll_votes v JOIN polls p ON p.id = v.poll_id JOIN poll_options o ON o.id = v.option_id
+       WHERE v.player_id = $1 ORDER BY o.starts_at, v.option_id;`,
+      [player.id],
+    ),
+    lineupPlaces: await rowsOrEmpty(
+      `SELECT p.title AS poll, o.starts_at, e.status, e.court, e.wait_position, e.joined_at
+       FROM poll_lineup_entries e JOIN poll_lineups l ON l.id = e.lineup_id JOIN polls p ON p.id = l.poll_id JOIN poll_options o ON o.id = l.option_id
+       WHERE e.player_id = $1 ORDER BY o.starts_at, e.lineup_id;`,
+      [player.id],
+    ),
+    // Their requests to join a club, with the note they wrote.
+    clubRequests: await rowsOrEmpty(
+      `SELECT t.name AS club, r.status, r.message, r.created_at, r.decided_at
+       FROM club_join_requests r JOIN tenants t ON t.id = r.tenant_id WHERE r.player_id = $1 ORDER BY r.created_at, r.id;`,
+      [player.id],
+    ),
+    // Games they posted, and the ones they joined (times only: the rest is the poster's).
+    openGames: {
+      posted: await rowsOrEmpty(
+        `SELECT starts_at, slots, filled, place, level, discipline, note, created_at, cancelled_at
+         FROM open_matches WHERE created_by = $1 ORDER BY starts_at, id;`,
+        [player.id],
+      ),
+      joined: await rowsOrEmpty(
+        `SELECT m.starts_at, j.joined_at FROM open_match_players j JOIN open_matches m ON m.id = j.match_id
+         WHERE j.player_id = $1 AND m.created_by <> $1 ORDER BY m.starts_at, m.id;`,
+        [player.id],
+      ),
+    },
     challenges: await arenaExport(player.id).catch(() => null),
     // Their own profile, posts, comments, follows, blocks and reports; nothing anyone else wrote.
     social: await socialOrNull(player.id),

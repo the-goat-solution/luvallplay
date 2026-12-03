@@ -50,6 +50,11 @@ on:
         description: "The iOS build number to attach (empty = the newest processed build of this version)"
         type: string
         default: ""
+      ios_release_type:
+        description: "After Apple approves: MANUAL (you release it) or AFTER_APPROVAL (it goes out by itself)"
+        type: choice
+        options: [MANUAL, AFTER_APPROVAL]
+        default: MANUAL
       play_release:
         description: "Google Play production release (needs apply): none, staged (20%) or full"
         type: choice
@@ -118,6 +123,7 @@ jobs:
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           SUBMIT_IOS: ${{ inputs.submit_ios }}
           IOS_BUILD: ${{ inputs.ios_build }}
+          IOS_RELEASE_TYPE: ${{ inputs.ios_release_type }}
           PLAY_RELEASE: ${{ inputs.play_release }}
           PLAY_VERSION_CODE: ${{ inputs.play_version_code }}
         run: node .github/scripts/asc-store-listing.mjs

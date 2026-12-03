@@ -7,7 +7,7 @@
 // Pure: callers read the rows and hand them over; nothing here touches a
 // database.
 
-export type MatchSource = "arena" | "round-robin";
+export type MatchSource = "arena" | "round-robin" | "match-result";
 
 /** One verified game, ready for the rating engine. */
 export type VerifiedMatch = {
@@ -146,4 +146,36 @@ export function verifyRoundRobinGame(g: RoundRobinGameFacts, sport: string): Ver
       winner: g.scoreA > g.scoreB ? "a" : g.scoreA < g.scoreB ? "b" : "draw",
     },
   };
+}
+
+/** The columns of a recorded game result (build sheet item 1.5, match_results) that decide whether it counts. */
+export type MatchResultFacts = {
+  id: number;
+  clubId: number;
+  /** entered | validated | disputed | void (packages/core/src/match-results.ts). */
+  status: string;
+  sideA: number[];
+  sideB: number[];
+  /** The day it was played (the club's local date, YYYY-MM-DD). */
+  playedOn: string | null;
+  winner: string | null;
+};
+
+/**
+ * A recorded game result as a verified match, or the reason it doesn't count.
+ * Only a `validated` result counts: its scores passed the sport's rules and,
+ * where the club asks for it, the other side confirmed (or an admin settled a
+ * dispute). Waiting, disputed and void results are left out, so a draft or an
+ * unconfirmed entry never moves a rating.
+ */
+export function verifyMatchResult(r: MatchResultFacts, sport: string): Verdict {
+  if (r.status === "void") return { excluded: "void" };
+  if (r.status === "disputed") return { excluded: "disputed" };
+  if (r.status === "entered") return { excluded: "not_confirmed_by_opponent" };
+  if (r.status !== "validated") return { excluded: "not_completed" };
+  const sides = cleanSides(r.sideA, r.sideB);
+  if (!sides) return { excluded: "bad_players" };
+  if (r.winner !== "a" && r.winner !== "b") return { excluded: "no_score" };
+  if (!r.playedOn || !ISO_DATE.test(r.playedOn)) return { excluded: "no_date" };
+  return { match: { id: `result:${r.clubId}:${r.id}`, source: "match-result", sport, clubId: r.clubId, date: r.playedOn, sideA: sides.a, sideB: sides.b, winner: r.winner } };
 }

@@ -23,6 +23,13 @@ export type NoticeTone = "primary" | "accent" | "heart";
 
 export const NOTICE_TYPES = {
   challenge: { kind: "challenge", icon: "rackets", tone: "primary" },
+  // Recorded game results (item 1.5, module polls): a score to confirm (to the other side), a score saved, it was confirmed
+  // (validated), disputed, or withdrawn / voided. Listed before "result" so a plain result notice keeps the kind's own look.
+  resultConfirm: { kind: "result", icon: "check", tone: "accent" },
+  resultSaved: { kind: "result", icon: "trophy", tone: "primary" },
+  resultValidated: { kind: "result", icon: "check", tone: "primary" },
+  resultDisputed: { kind: "result", icon: "close", tone: "accent" },
+  resultVoided: { kind: "result", icon: "close", tone: "accent" },
   result: { kind: "result", icon: "trophy", tone: "primary" },
   message: { kind: "message", icon: "message", tone: "primary" },
   reminder: { kind: "reminder", icon: "calendar", tone: "accent" },

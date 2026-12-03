@@ -121,6 +121,32 @@ that is already full, cancelled or begun when the "posted" notice is worked out 
 none. At most three open games per member keeps the volume sane; all five notices
 share one `group` per game, so a later one replaces an earlier one on the phone.
 
+## Recorded game results (module `polls`, build sheet item 1.5)
+
+Sent by `apps/web/lib/match-results/notify.ts`, from `lib/app-match-results.ts` after
+the answer (`after()`), and only by the call that made the change: a second confirm,
+dispute or withdraw is refused (409) and tells nobody. Nothing is sent when the club's
+polls module is off. Never to the person who did it, to someone blocked either way
+with them or suspended, or to anyone who is not an active member with a live account
+(the polls receiver rule). All are kind `result` (listed before `result` in
+`NOTICE_TYPES`, so the app's "last of a kind wins" look is the specific one). Every
+notice opens `/c/<club>/open-matches/<game id>`, where the score card is. Opening it
+never confirms: the person's own tap does. A notice failing never fails the request.
+
+| Event | Who is told | Kind / type | Push | Inbox |
+|---|---|---|---|---|
+| A player enters a score and the club asks for the other side's word | the opponents | result / resultConfirm | yes (it needs an answer) | yes |
+| A player enters a score and the club doesn't ask (saved as validated at once) | the opponents | result / resultSaved | no | yes |
+| A doubles result is entered | the entering side's partner | result / resultSaved | no | yes |
+| The other side confirms | the entering side | result / resultValidated | no | yes |
+| The other side disputes | the entering side | result / resultDisputed | no | yes |
+| The other side disputes | the club's owners and admins | result / resultDisputed | yes (an admin has to settle it) | yes |
+| The entering side takes it back | the opponents | result / resultVoided | no | yes |
+| An admin validates or voids a dispute | every player in the game except that admin | result / resultValidated or resultVoided | no | yes |
+
+A validated result is the data rating persistence (2.1) reads; no notice is sent for
+the rating itself here.
+
 ## Joining a club (build sheet item 1.2)
 
 | Event | Who is told | Kind / type | Inbox |

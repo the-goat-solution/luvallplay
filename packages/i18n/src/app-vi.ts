@@ -703,7 +703,7 @@ export const vi: Messages<AppKey> = {
   sf_block: "Chặn {name}",
   sf_unblock: "Bỏ chặn {name}",
   sf_block_title: "Chặn {name}?",
-  sf_block_body: "Bạn sẽ không thấy ghi chú thách đấu, tên cặp hay ảnh của họ trong câu lạc bộ này. Họ không được báo. Bạn có thể bỏ chặn trong Cài đặt.",
+  sf_block_body: "Bạn sẽ không thấy ghi chú thách đấu, tên cặp, ảnh hay trận mở của họ trong câu lạc bộ này. Họ không được báo. Bạn có thể bỏ chặn trong Cài đặt.",
   sf_block_confirm: "Chặn",
   sf_blocked_done: "Đã chặn {name}.",
   sf_unblocked_done: "Đã bỏ chặn {name}.",

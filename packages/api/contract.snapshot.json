@@ -8525,6 +8525,11 @@
                 "t": "string",
                 "nullable": true
               },
+              "posterId": {
+                "t": "number",
+                "nullable": true,
+                "optional": true
+              },
               "slots": {
                 "t": "number"
               },
@@ -8683,6 +8688,11 @@
                 "t": "string",
                 "nullable": true
               },
+              "posterId": {
+                "t": "number",
+                "nullable": true,
+                "optional": true
+              },
               "slots": {
                 "t": "number"
               },
@@ -8800,6 +8810,11 @@
               "poster": {
                 "t": "string",
                 "nullable": true
+              },
+              "posterId": {
+                "t": "number",
+                "nullable": true,
+                "optional": true
               },
               "slots": {
                 "t": "number"
@@ -8923,6 +8938,11 @@
                 "t": "string",
                 "nullable": true
               },
+              "posterId": {
+                "t": "number",
+                "nullable": true,
+                "optional": true
+              },
               "slots": {
                 "t": "number"
               },
@@ -9045,6 +9065,11 @@
                 "t": "string",
                 "nullable": true
               },
+              "posterId": {
+                "t": "number",
+                "nullable": true,
+                "optional": true
+              },
               "slots": {
                 "t": "number"
               },
@@ -9161,6 +9186,11 @@
                 "poster": {
                   "t": "string",
                   "nullable": true
+                },
+                "posterId": {
+                  "t": "number",
+                  "nullable": true,
+                  "optional": true
                 },
                 "slots": {
                   "t": "number"

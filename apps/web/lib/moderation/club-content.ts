@@ -151,18 +151,27 @@ export type ClubBlock = { blockerId: number; blockedId: unknown; clubId: number 
 export type BlockedPlayer = { playerId: number; name: string | null; blockedAt: string };
 
 /**
- * Blocks someone in this club whom the blocker already sees there (SEEN),
- * never yourself. Again is the same answer. `not_found` for anyone else (a
- * hidden or former member with nothing in the Arena, another club's, a
- * deleted account, an id nobody has), and for a blocker who isn't an active
- * member here: blocking can't be used to find who exists.
+ * Player `p` has a game still to come among the club's open games (what they wrote there is shown to every member),
+ * so they can be blocked from its page. For blocking only: the list of blocks still names by SEEN, so someone off the
+ * leaderboard is never named by it.
+ */
+const POSTING = (p: string, club: string) =>
+  `EXISTS (SELECT 1 FROM open_matches om WHERE om.tenant_id = ${club} AND om.created_by = ${p}.id AND om.cancelled_at IS NULL AND om.starts_at > now() AND ${p}.deleted_at IS NULL)`;
+
+/**
+ * Blocks someone in this club whom the blocker already sees there (SEEN), or
+ * who has an open game there (POSTING), never yourself. Again is the same
+ * answer. `not_found` for anyone else (a hidden or former member with nothing
+ * in the Arena, another club's, a deleted account, an id nobody has), and for
+ * a blocker who isn't an active member here: blocking can't be used to find
+ * who exists.
  */
 export async function blockInClub(db: Db, { clubId, blockerId, blockedId }: ClubBlock): Promise<Result<null, "not_found">> {
   if (!isId(clubId) || !isId(blockerId) || !isId(blockedId) || blockerId === blockedId) return err("not_found");
   const { rows } = await db.query(
     `WITH who AS (
        SELECT b.id FROM players b
-       WHERE b.id = $3 AND ${SEEN("b", "$1", "$2")} AND ${MEMBER("$2", "$1")}
+       WHERE b.id = $3 AND (${SEEN("b", "$1", "$2")} OR ${POSTING("b", "$1")}) AND ${MEMBER("$2", "$1")}
      ), added AS (
        INSERT INTO player_blocks (tenant_id, blocker_id, blocked_id) SELECT $1, $2, who.id FROM who
        ON CONFLICT (tenant_id, blocker_id, blocked_id) DO NOTHING

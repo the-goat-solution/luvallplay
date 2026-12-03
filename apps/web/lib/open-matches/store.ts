@@ -56,6 +56,8 @@ export type OpenMatchView = {
   createdAt: string;
   /** The poster's name as the viewer may see it. */
   poster: string | null;
+  /** The poster's account, for blocking them; null on the viewer's own game. */
+  posterId: number | null;
   /** The people in it, the poster first, then in the order they joined. */
   people: MatchPerson[];
   /** The viewer posted it. */
@@ -128,6 +130,7 @@ async function load(db: Db, clubId: number, viewer: Viewer, where: string, param
       discipline: (h.discipline as ProfileDiscipline | null) ?? null,
       createdAt: iso(h.created_at)!,
       poster: list.find((p) => p.poster)?.name ?? null,
+      posterId: mine ? null : posterId,
       people: list,
       mine,
       joined: viewerIn,

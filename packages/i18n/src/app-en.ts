@@ -710,7 +710,7 @@ export const en = {
   sf_block: "Block {name}",
   sf_unblock: "Unblock {name}",
   sf_block_title: "Block {name}?",
-  sf_block_body: "You won't see their challenge notes, pair name or photo in this club. They aren't told. You can unblock them in Settings.",
+  sf_block_body: "You won't see their challenge notes, pair name, photo or open games in this club. They aren't told. You can unblock them in Settings.",
   sf_block_confirm: "Block",
   sf_blocked_done: "{name} is blocked.",
   sf_unblocked_done: "{name} is unblocked.",

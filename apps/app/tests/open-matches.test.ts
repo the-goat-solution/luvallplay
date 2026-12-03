@@ -9,7 +9,7 @@ import { openMatches } from "@luvallplay/i18n/open-matches";
 import { backTarget, isFocusPath } from "../src/lib/nav.ts";
 import { backTargetV2, isFocusPathV2 } from "../src/lib/nav-v2.ts";
 import { oldRouteFor, redirectV2 } from "../src/lib/nav-v2-moves.ts";
-import { DEFAULT_SLOTS, OPEN_MATCH_ERRORS, blankPost, freeKey, openMatchErrorKey, postBody } from "../src/screens/open-matches/logic.ts";
+import { DEFAULT_SLOTS, OPEN_MATCH_ERRORS, blankPost, freeKey, openMatchErrorKey, postBody, reportGameHref } from "../src/screens/open-matches/logic.ts";
 
 test("both languages say everything, nothing is empty, no emoji, and the Vietnamese is its own", () => {
   assert.deepEqual(Object.keys(openMatches.vi).sort(), Object.keys(openMatches.en).sort());
@@ -27,7 +27,7 @@ test("both languages say everything, nothing is empty, no emoji, and the Vietnam
 
 test("every code the server answers with has its own sentence; an unknown one has the general one", () => {
   const codes = [
-    "starts_invalid", "starts_in_past", "starts_too_far", "slots_invalid", "place_too_long", "note_too_long", "level_invalid", "discipline_invalid",
+    "starts_invalid", "starts_in_past", "starts_too_far", "slots_invalid", "place_too_long", "note_too_long", "not_allowed", "level_invalid", "discipline_invalid",
     "too_many", "suspended", "not_member", "forbidden", "not_found", "already_in", "full", "started", "cancelled", "not_in", "poster",
   ];
   for (const code of codes) {
@@ -74,4 +74,8 @@ test("the pages are pages of their own, with Back to where the card is,", () => 
     assert.equal(isFocusPathV2(p), true, p);
     assert.deepEqual(backTargetV2(p), { to: "/c/three-wolves/play", parent: "club_play" }, p);
   }
+});
+
+test("reporting a game writes to the safety contact, naming the game", () => {
+  assert.equal(reportGameHref("Report: open game 7 at three-wolves"), "mailto:safety@luvallplay.com?subject=Report%3A%20open%20game%207%20at%20three-wolves");
 });

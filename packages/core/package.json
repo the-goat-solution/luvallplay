@@ -31,7 +31,8 @@
     "./marketplace": "./src/marketplace/index.ts",
     "./polls": "./src/polls/index.ts",
     "./notices": "./src/notices.ts",
-    "./club-join": "./src/club-join.ts"
+    "./club-join": "./src/club-join.ts",
+    "./player-profile": "./src/player-profile.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"

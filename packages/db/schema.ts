@@ -746,6 +746,27 @@ export const player_settings = pgTable("player_settings", {
 	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 });
 
+// How a person plays, per sport (build sheet item 1.1; migration 0045). Platform-wide: no tenant_id and no
+// row-level security. Every answer may be empty. Private to the person.
+export const player_sport_profiles = pgTable("player_sport_profiles", {
+	player_id: integer().notNull(),
+	sport: text().notNull(),
+	level: text(),
+	side: text(),
+	style: text(),
+	discipline: text(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	primaryKey({ columns: [table.player_id, table.sport], name: "player_sport_profiles_pkey"}),
+	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "player_sport_profiles_player_id_fkey" }).onDelete("restrict"),
+	check("player_sport_profiles_sport_check", sql`sport ~ '^[a-z][a-z-]{1,39}$'::text`),
+	check("player_sport_profiles_level_check", sql`(level IS NULL) OR (level = ANY (ARRAY['beginner'::text, 'improver'::text, 'intermediate'::text, 'advanced'::text, 'competitive'::text]))`),
+	check("player_sport_profiles_side_check", sql`(side IS NULL) OR (side = ANY (ARRAY['left'::text, 'right'::text, 'either'::text]))`),
+	check("player_sport_profiles_style_check", sql`(style IS NULL) OR (style = ANY (ARRAY['attacking'::text, 'defensive'::text, 'all_round'::text, 'net_player'::text]))`),
+	check("player_sport_profiles_discipline_check", sql`(discipline IS NULL) OR (discipline = ANY (ARRAY['singles'::text, 'doubles'::text, 'mixed'::text]))`),
+]);
+
 export const pv_arena_challenges = pgTable("pv_arena_challenges", {
 	id: serial().primaryKey().notNull(),
 	posting_pair: integer().notNull(),

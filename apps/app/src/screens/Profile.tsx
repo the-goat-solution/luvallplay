@@ -1,6 +1,7 @@
 // My profile: who the person is, everything that is theirs, in one place.
 // Opened from their picture in the top bar (as most apps do).
 // - The header: picture, name, email.
+// - How you play (level, preferred side, style, discipline), with Edit; private to the person.
 // - Memberships: each club's (or the way in), with Manage.
 // - My photos, for the clubs that share them.
 // - My listings, with the Marketplace.
@@ -26,6 +27,7 @@ import { Bones } from "../components/Skeleton.tsx";
 import { FamilyEntry } from "./family/Entry.tsx";
 import { WebsiteEntry } from "./me/WebsiteEntry.tsx";
 import { LazyMarketEntry } from "./market/LazyEntry.tsx";
+import { LazyPlayingCard } from "./playing/LazyCard.tsx";
 
 const V2 = navV2Enabled();
 
@@ -138,6 +140,8 @@ export default function ProfileScreen({ stats }: { stats?: ReactNode } = {}) {
       <Head pill={pill} waiting={results.some((r) => !r.data && !r.isError)} />
       {/* The new navigation: the picture is changed here, the rest of Settings is a page of its own (the gear, screens/SettingsPage.tsx). */}
       {V2 && <AccountCards part="photo" />}
+      {/* How they play: level, side, style, discipline (build sheet item 1.1; screens/playing). Theirs alone. */}
+      <LazyPlayingCard />
       {stats}
       <Memberships clubs={clubs} multi={multi} results={results} />
       {/* One row per club that has Juniors on; nothing otherwise (screens/family). */}

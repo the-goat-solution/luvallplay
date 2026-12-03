@@ -682,6 +682,8 @@ const SESSION_ENDPOINTS = [
   ["GET", "/account/profile"],
   ["POST", "/account/details"],
   ["POST", "/account/language"],
+  ["GET", "/account/playing"],
+  ["PUT", "/account/playing"],
   ["POST", "/account/privacy"],
   ["POST", "/account/phone"],
   ["POST", "/account/photo"],

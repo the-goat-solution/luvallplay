@@ -3,13 +3,16 @@
 // own (tests/social.test.ts).
 import type { ResponseOf } from "@luvallplay/api/contract";
 import type { SocialKey } from "@luvallplay/i18n/social";
-import { cleanText } from "@luvallplay/core/social";
+import type { SocialTagsKey } from "@luvallplay/i18n/social-tags";
+import { cleanText, plainWords } from "@luvallplay/core/social";
 
 export type SocialMe = ResponseOf<"social.me">;
 export type FeedPage = ResponseOf<"social.feed">;
 export type Post = FeedPage["posts"][number];
 export type Comment = ResponseOf<"social.comments">["comments"][number];
 export type Person = ResponseOf<"social.profile">["profile"];
+/** A person tagged in a post's or comment's words. */
+export type Tag = NonNullable<Post["tags"]>[number];
 /** The feed as an infinite query holds it. */
 export type FeedPages = { pages: FeedPage[]; pageParams: unknown[] };
 /** Community's filter: every post the person may see ("all"), or only their own clubs' ("club"). */
@@ -96,7 +99,7 @@ export function matchLine(post: Post, t: SocialT): string {
 export function postLine(post: Post, t: SocialT, rank: (index: number) => string): string {
   if (post.kind === "match") return [matchLine(post, t), post.match?.score ? scoreText(post.match.score) : ""].filter(Boolean).join(" ");
   if (post.kind === "rank_up") return t("rank_up", { who: post.author.displayName, rank: rank(post.rankIndex ?? 0) });
-  return post.body ? `${post.author.displayName}: ${post.body}` : post.author.displayName;
+  return post.body ? `${post.author.displayName}: ${bodyLine(post)}` : post.author.displayName;
 }
 
 /** How long ago, short: "just now", "5 min", "2 h", "yesterday", then the date in the person's way of writing it. */
@@ -182,4 +185,37 @@ const ERROR_KEYS = new Set<string>([
 /** The words for a refusal's code, or the general ones. */
 export function errorKey(code: string | undefined): SocialKey {
   return code && ERROR_KEYS.has(code) ? (`err_${code}` as SocialKey) : "err_generic";
+}
+
+/** The words with each tag token as "@Name" (or "@…" for one this person can't see): a tag is never shown as its token. */
+export function bodyLine(item: { body?: string | null; tags?: readonly Tag[] }): string {
+  return plainWords(item.body ?? "", new Map((item.tags ?? []).map((g) => [g.publicId, g.displayName])), "…");
+}
+
+/** The words for a tag refusal (they live in the tags' own namespace), or null for any other code. */
+export function tagErrorKey(code: string | undefined): SocialTagsKey | null {
+  return code === "tag_invalid" ? "err_tag_invalid" : code === "too_many_tags" ? "err_too_many_tags" : null;
+}
+
+/** A name being typed after an "@": where the "@" is, and the letters after it. */
+export type Mention = { start: number; query: string };
+const MENTION_MAX = 30;
+
+/**
+ * The "@name" the caret is in, or null. The "@" must begin the words or follow a space or a new line (so an email
+ * address isn't one), and the letters after it stay on one line and within a name's length.
+ */
+export function activeMention(text: string, caret: number): Mention | null {
+  const before = text.slice(0, caret);
+  const at = before.lastIndexOf("@");
+  if (at < 0 || (at > 0 && !/\s/.test(before[at - 1] ?? ""))) return null;
+  const query = before.slice(at + 1);
+  if (!query || query.length > MENTION_MAX || /[\n@{}]/.test(query) || query.startsWith(" ")) return null;
+  return { start: at, query };
+}
+
+/** The words with the typed "@letters" replaced by "@Name " (the box shows names; tokens are made on sending), and where the caret goes. */
+export function applyPick(text: string, caret: number, mention: Mention, name: string): { text: string; caret: number } {
+  const insert = `@${name} `;
+  return { text: text.slice(0, mention.start) + insert + text.slice(caret), caret: mention.start + insert.length };
 }

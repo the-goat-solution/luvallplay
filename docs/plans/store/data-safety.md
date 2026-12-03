@@ -20,6 +20,7 @@ Social adds **user content: posts, photos and comments**. It is **linked to the 
 | Post photos | `player_photos` with `purpose = 'social'`, the file in our photo store | With the post, once the image check has approved it | Yes, the file too |
 | Comments (≤300) and kudos | `social_comments`, `social_kudos` | Whoever can see the post | Yes |
 | Follows | `social_follows` | Counts on a profile | Yes, both ways |
+| Tags (who is tagged in a post or comment) | `social_tags` | The tagged person and whoever can see the post | Yes (deleted with the account; export lists the tags you were given) |
 | Blocks | `user_blocks` | Only the person who blocked | Yes, both ways |
 | A club switching a person off in its space | `social_club_bans` | That club's admins | Yes (the row about them; a ban they made as an admin stays, without their id) |
 | Reports a person files: the reason, and optional details (≤1,000) | `content_reports`; the details are stored only sealed (`MODERATION_KEKS`) | Moderators | The report stays with no reporter and no details |

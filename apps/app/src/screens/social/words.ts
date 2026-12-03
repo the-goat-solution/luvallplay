@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { format } from "@luvallplay/i18n/format";
 import { social } from "@luvallplay/i18n/social";
+import { st, type SocialTagsKey } from "@luvallplay/i18n/social-tags";
 import { LADDER, rankName } from "@luvallplay/core/ranks";
 import { useLang } from "../../hooks.tsx";
 import { deviceCountry, localeOf } from "../../lib/format.ts";
@@ -17,4 +18,10 @@ export function useSocialT(): { t: SocialT; lang: "en" | "vi"; locale: string; r
     const rank = (index: number) => rankName(LADDER[Math.max(0, Math.min(LADDER.length - 1, index))], lang);
     return { t, lang, locale: localeOf(lang, deviceCountry()), rank };
   }, [lang]);
+}
+
+/** The words for tagging people (the `social-tags` namespace, its own file so the app's word lists don't grow). */
+export function useTagsT(): (key: SocialTagsKey, vars?: Record<string, string | number>) => string {
+  const lang = useLang();
+  return useMemo(() => (key, vars) => st(lang, key, vars), [lang]);
 }

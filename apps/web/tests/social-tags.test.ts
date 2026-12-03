@@ -170,7 +170,6 @@ describe("tags in posts and comments, the search, removing your own, and the not
   for (const mode of ["off", "enforce"] as const) {
     describe(`TENANT_SCOPE=${mode}`, () => {
       let db: { query: (text: string, params?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }>; connect: () => Promise<TxClient> };
-      let ids = 0;
       before(async () => {
         await database.closeDatabase();
         process.env.TENANT_SCOPE = mode;
@@ -183,7 +182,6 @@ describe("tags in posts and comments, the search, removing your own, and the not
         await admin.query(`UPDATE club_members SET status = 'active' WHERE user_id IN ($1, $2, $3, $4, $5, $6, $7, $8)`, [MIA, PETE, QUINN, SIONE, TAMA, LINH, NAM, NOPROFILE]);
         await admin.query(`INSERT INTO tenant_modules (tenant_id, module_id, enabled) VALUES (1, 'social', true), ($1, 'social', true) ON CONFLICT (tenant_id, module_id) DO UPDATE SET enabled = true`, [club2]);
         publicIds.clear();
-        ids++;
       });
 
       test("the connection is what the mode says, and the tags table is the app's to use", async () => {

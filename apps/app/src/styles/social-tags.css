@@ -1,0 +1,16 @@
+/* The "@" picker (screens/social/TagBox.tsx): a list under the words box, one person a row, each a full-size target. */
+.tag-box { position: relative; display: block; }
+.tag-box textarea { width: 100%; }
+.tag-list {
+  position: absolute; inset-inline: 0; top: 100%; z-index: 20; margin: 0.25rem 0 0; padding: 0.25rem; list-style: none;
+  max-height: 14rem; overflow-y: auto; background: var(--surface-raised); border: 1px solid var(--card-border);
+  border-radius: var(--radius-md); box-shadow: var(--shadow-2);
+}
+.tag-list[hidden] { display: none; }
+.tag-option {
+  display: flex; align-items: center; min-height: 2.75rem; padding: 0.5rem 0.75rem; border-radius: var(--radius-sm);
+  color: var(--ink); cursor: pointer; overflow-wrap: anywhere;
+}
+.tag-option:hover, .tag-option[aria-selected="true"] { background: var(--surface-sunken); color: var(--heading); }
+.tag-option[aria-selected="true"] { outline: 2px solid var(--heading); outline-offset: -2px; }
+.tag-none { margin: 0.25rem 0 0; }

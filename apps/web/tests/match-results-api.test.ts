@@ -258,12 +258,15 @@ describe("recorded results over HTTP", { skip: !BASE_URL && !REQUIRE_DB ? "set D
     assert.equal((await rows(`SELECT 1 FROM match_results WHERE open_match_id = $1`, [g1])).length, 1);
   });
 
-  test("a validated result is the verified-match data rating persistence will read; other statuses are left out", async () => {
-    const [row] = await rows(`SELECT id, status, sport, winner, played_on::text AS played_on FROM match_results WHERE id = $1`, [r1]);
+  test("a validated result is the verified-match data rating persistence reads; other statuses, and the entering side's word alone, are left out", async () => {
+    const [row] = await rows(`SELECT id, status, validated_by, sport, winner, played_on::text AS played_on FROM match_results WHERE id = $1`, [r1]);
     const sides = await rows(`SELECT player_id, side FROM match_result_players WHERE result_id = $1 ORDER BY player_id`, [r1]);
-    const facts = { id: row.id, clubId: 1, status: row.status, sideA: sides.filter((s) => s.side === "a").map((s) => s.player_id), sideB: sides.filter((s) => s.side === "b").map((s) => s.player_id), playedOn: row.played_on, winner: row.winner };
-    assert.equal(verifyMatchResult(facts, row.sport).match?.id, `result:1:${r1}`);
-    for (const status of ["entered", "disputed", "void"]) assert.ok(verifyMatchResult({ ...facts, status }, row.sport).excluded, status);
+    const facts = { id: row.id, clubId: 1, status: row.status, validatedBy: row.validated_by, sideA: sides.filter((s) => s.side === "a").map((s) => s.player_id), sideB: sides.filter((s) => s.side === "b").map((s) => s.player_id), playedOn: row.played_on, winner: row.winner };
+    // Validated by the rules alone: it moves no rating until the other side confirms it (2.1).
+    assert.equal(row.validated_by, "rules");
+    assert.equal(verifyMatchResult(facts, row.sport).excluded, "not_confirmed_by_opponent");
+    assert.equal(verifyMatchResult({ ...facts, validatedBy: "confirmed" }, row.sport).match?.id, `result:1:${r1}`);
+    for (const status of ["entered", "disputed", "void"]) assert.ok(verifyMatchResult({ ...facts, status, validatedBy: "confirmed" }, row.sport).excluded, status);
   });
 
   test("the other side disputes a result: it is unvalidated until an admin settles it; the entering side can't dispute or confirm its own", async () => {
@@ -280,7 +283,7 @@ describe("recorded results over HTTP", { skip: !BASE_URL && !REQUIRE_DB ? "set D
     assert.equal((await call("results.dispute", PETE, { id: r1, body: {} })).status, 200);
     assert.equal(said(await call("results.confirm", PETE, { id: r1 })), '409 {"error":"disputed"}');
     assert.equal(said(await call("results.withdraw", MIA, { id: r1 })), '409 {"error":"disputed"}');
-    assert.equal(verifyMatchResult({ id: r1, clubId: 1, status: "disputed", sideA: [MIA], sideB: [PETE], playedOn: "2026-12-04", winner: "a" }, "badminton").excluded, "disputed");
+    assert.equal(verifyMatchResult({ id: r1, clubId: 1, status: "disputed", validatedBy: null, sideA: [MIA], sideB: [PETE], playedOn: "2026-12-04", winner: "a" }, "badminton").excluded, "disputed");
     // Told once each: the entering side (Mia) and the club's admins (Olivia, Adam); never the one who disputed.
     const after = await inboxes();
     const gained = Object.fromEntries([...after].map(([id, b]) => [id, b.length - (before.get(id)?.length ?? 0)]).filter(([, n]) => n !== 0));
@@ -339,7 +342,7 @@ describe("recorded results over HTTP", { skip: !BASE_URL && !REQUIRE_DB ? "set D
       assert.equal(made.status, 201, said(made));
       const id = made.json.result.id;
       assert.deepEqual({ status: made.json.result.status, validatedBy: made.json.result.validatedBy, confirmationRequired: made.json.result.confirmationRequired, canWithdraw: made.json.result.canWithdraw, canConfirm: made.json.result.canConfirm }, { status: "entered", validatedBy: null, confirmationRequired: true, canWithdraw: true, canConfirm: false });
-      assert.equal(verifyMatchResult({ id, clubId: 1, status: "entered", sideA: [MIA], sideB: [PETE], playedOn: "2026-12-04", winner: "a" }, "badminton").excluded, "not_confirmed_by_opponent");
+      assert.equal(verifyMatchResult({ id, clubId: 1, status: "entered", validatedBy: null, sideA: [MIA], sideB: [PETE], playedOn: "2026-12-04", winner: "a" }, "badminton").excluded, "not_confirmed_by_opponent");
       const told = await inboxes();
       assert.deepEqual(Object.fromEntries([...told].map(([k, b]) => [k, b.length - (before.get(k)?.length ?? 0)]).filter(([, n]) => n !== 0)), { [PETE]: 1 }, "only the other side");
       assert.match(told.get(PETE)!.at(-1)!, /entered the score\n10–21, 12–21\. Is it right\? Confirm it, or say it's wrong\.\n\/c\/three-wolves\/open-matches\/\d+$/, "the receiver's own points come first");

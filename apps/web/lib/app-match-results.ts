@@ -17,6 +17,7 @@ import type { Player } from "./player-db";
 import { isMember, type Viewer } from "./open-matches/store.ts";
 import { confirmResult, disputeResult, enterResult, problemsText, resolveResult, resultForMatch, withdrawResult, type Change } from "./match-results/store.ts";
 import { tellAboutResults, type ResultEvent } from "./match-results/notify.ts";
+import { requestRatingRefresh } from "./app-ratings";
 import { cleanText, screenText } from "@luvallplay/core/social";
 
 /** Tells people after the answer is sent, and only for a change this call made. Not while polls is off for the club. Never throws. */
@@ -86,7 +87,13 @@ async function changed(
   if (!("clubId" in w)) return w;
   const r = await run(w.clubId, w.viewer);
   if (!r.ok) return refuse(r.code);
-  if (r.value.changed) tell(event(w.clubId, r.value.result.id));
+  if (r.value.changed) {
+    tell(event(w.clubId, r.value.result.id));
+    // Confirming, disputing, withdrawing or settling can make a result start
+    // or stop counting for skill ratings (item 2.1). Entering one never does
+    // on its own: it counts only once the other side or an admin agrees.
+    requestRatingRefresh(w.clubId);
+  }
   return { result: r.value.result };
 }
 

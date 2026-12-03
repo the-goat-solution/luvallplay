@@ -1,0 +1,19 @@
+{
+  "change": "2026-12-ratings (production run)",
+  "description": "Rating persistence (migration 0051_ratings, production run): three new, empty platform tables (rating_matches, ratings, rating_history), no tenant_id and no row-level security, like player_sport_profiles; DELETE taken back from the app's role on rating_matches. No existing table, column or row changes. Additive: no row, account, email, phone, session, role or membership may change. Live traffic keeps writing while the migration runs, so the tables below are listed as volatile.",
+  "volatile": [
+    "player_sessions",
+    "players.claimed_at",
+    "player_settings",
+    "player_events",
+    "message_threads",
+    "messages",
+    "finance_sync_state",
+    "admin_audit_log",
+    "admin_handoffs",
+    "admin_invites",
+    "auth_codes",
+    "sms_sends",
+    "usage_counters"
+  ]
+}

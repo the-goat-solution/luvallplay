@@ -204,9 +204,13 @@ test("transitions: who may confirm, dispute, withdraw and settle", () => {
 });
 
 test("only a validated result counts towards a rating, and it counts once as a verified match", () => {
-  const facts = { id: 7, clubId: 1, sideA: [1, 2], sideB: [3, 4], playedOn: "2026-12-08", winner: "a" };
+  const facts = { id: 7, clubId: 1, sideA: [1, 2], sideB: [3, 4], playedOn: "2026-12-08", winner: "a", validatedBy: "confirmed" };
   const v = verifyMatchResult({ ...facts, status: "validated" }, "badminton");
   assert.deepEqual(v.match, { id: "result:1:7", source: "match-result", sport: "badminton", clubId: 1, date: "2026-12-08", sideA: [1, 2], sideB: [3, 4], winner: "a" });
+  assert.equal(verifyMatchResult({ ...facts, status: "validated", validatedBy: "admin" }, "badminton").match?.id, "result:1:7");
+  // Validated on the entering side's word alone: it waits for the other side (or an admin) before it moves a rating (2.1).
+  assert.equal(verifyMatchResult({ ...facts, status: "validated", validatedBy: "rules" }, "badminton").excluded, "not_confirmed_by_opponent");
+  assert.equal(verifyMatchResult({ ...facts, status: "validated", validatedBy: null }, "badminton").excluded, "not_confirmed_by_opponent");
   assert.equal(verifyMatchResult({ ...facts, status: "entered" }, "badminton").excluded, "not_confirmed_by_opponent");
   assert.equal(verifyMatchResult({ ...facts, status: "disputed" }, "badminton").excluded, "disputed");
   assert.equal(verifyMatchResult({ ...facts, status: "void" }, "badminton").excluded, "void");

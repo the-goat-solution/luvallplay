@@ -309,6 +309,13 @@
       "when": 1796284000000,
       "tag": "0046_open_matches",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1796320300000,
+      "tag": "0048_social_tags",
+      "breakpoints": true
     }
   ]
 }

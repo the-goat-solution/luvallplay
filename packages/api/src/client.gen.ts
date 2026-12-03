@@ -340,6 +340,12 @@ export type Api = {
     post: (body: BodyOf<"social.post">, options?: Options) => Promise<ResponseOf<"social.post">>;
     /** GET /social/people/{id} (signed in) */
     profile: (params: ParamsOf<"social.profile">, options?: Options) => Promise<ResponseOf<"social.profile">>;
+    /** DELETE /social/comments/{id}/tags/me (signed in) */
+    removeCommentTag: (params: ParamsOf<"social.removeCommentTag">, options?: Options) => Promise<ResponseOf<"social.removeCommentTag">>;
+    /** DELETE /social/posts/{id}/tags/me (signed in) */
+    removePostTag: (params: ParamsOf<"social.removePostTag">, options?: Options) => Promise<ResponseOf<"social.removePostTag">>;
+    /** GET /social/tags/search (signed in) */
+    tagSearch: (query: QueryOf<"social.tagSearch">, options?: Options) => Promise<ResponseOf<"social.tagSearch">>;
     /** DELETE /social/people/{id}/follow (signed in) */
     unfollow: (params: ParamsOf<"social.unfollow">, options?: Options) => Promise<ResponseOf<"social.unfollow">>;
     /** DELETE /social/posts/{id}/kudos (signed in) */

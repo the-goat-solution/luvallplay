@@ -2638,6 +2638,27 @@ CREATE TABLE social_profiles (
   CONSTRAINT social_profiles_public_id_key UNIQUE (public_id)
 );
 
+CREATE TABLE social_tags (
+  id bigint DEFAULT nextval('social_tags_id_seq'::regclass) NOT NULL,
+  post_id bigint,
+  comment_id bigint,
+  tagged_id integer NOT NULL,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  removed_at timestamp with time zone,
+  notified_at timestamp with time zone,
+  CONSTRAINT social_tags_one_target_check CHECK (((post_id IS NULL) <> (comment_id IS NULL))),
+  CONSTRAINT social_tags_comment_id_fkey FOREIGN KEY (comment_id) REFERENCES social_comments(id) ON DELETE CASCADE,
+  CONSTRAINT social_tags_post_id_fkey FOREIGN KEY (post_id) REFERENCES social_posts(id) ON DELETE CASCADE,
+  CONSTRAINT social_tags_tagged_id_fkey FOREIGN KEY (tagged_id) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT social_tags_created_at_not_null NOT NULL created_at,
+  CONSTRAINT social_tags_id_not_null NOT NULL id,
+  CONSTRAINT social_tags_tagged_id_not_null NOT NULL tagged_id,
+  CONSTRAINT social_tags_pkey PRIMARY KEY (id)
+);
+CREATE UNIQUE INDEX social_tags_comment_tagged_key ON public.social_tags USING btree (comment_id, tagged_id) WHERE (comment_id IS NOT NULL);
+CREATE UNIQUE INDEX social_tags_post_tagged_key ON public.social_tags USING btree (post_id, tagged_id) WHERE (post_id IS NOT NULL);
+CREATE INDEX social_tags_tagged_id_idx ON public.social_tags USING btree (tagged_id);
+
 CREATE TABLE stripe_events (
   event_id text NOT NULL,
   type text NOT NULL,
@@ -2998,6 +3019,7 @@ CREATE SEQUENCE shop_variants_id_seq AS integer OWNED BY shop_variants.id;
 CREATE SEQUENCE sms_sends_id_seq AS integer OWNED BY sms_sends.id;
 CREATE SEQUENCE social_comments_id_seq AS bigint OWNED BY social_comments.id;
 CREATE SEQUENCE social_posts_id_seq AS bigint OWNED BY social_posts.id;
+CREATE SEQUENCE social_tags_id_seq AS bigint OWNED BY social_tags.id;
 CREATE SEQUENCE tenants_id_seq AS integer OWNED BY tenants.id;
 CREATE SEQUENCE waitlist_id_seq AS integer OWNED BY waitlist.id;
 CREATE SEQUENCE webhook_deliveries_id_seq AS integer OWNED BY webhook_deliveries.id;

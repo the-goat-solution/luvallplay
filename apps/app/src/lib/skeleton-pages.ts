@@ -66,6 +66,12 @@ export const PAGES = {
   visionLabel: page(/^\/vision\/label$/, "vision-label", "vision-label", "T", "C289"),
   feed: page(/^\/community$/, "nav_community", "stack social", "{card-head.social-head T K2}", "C226 C201 C201 C223"),
   post: page(/^\/community\/posts\//, "nav_community", "stack social", "T", "C260 R2"),
+  communityClub: page(/^\/community\/clubs\//, "club_group", "stack social club-group", "B184 B44.sk-btn", "B48 C201 C201"),
+  // The new navigation's Home and Community (pageFor picks them; no address of their own).
+  homeV2: wide(page(/^$/, "nav_home", "stack", "", "{home-lead {greeting P.greeting-date T} B362.sk-hero-card {quick-links B88 B88 B88}} {home-area H.section-title B96 C439 C253}"), {
+    body: "{home-lead {greeting P.greeting-date T} B295.sk-hero-card {quick-links B66 B66 B66}} {home-area [ H.section-title B96 C491 | C455 C253 ]}",
+  }),
+  feedV2: page(/^$/, "nav_community", "stack social", "{social-title T O44}", "B48 B44 C201 C201 C223"),
   person: page(/^\/community\/people\//, "nav_community", "stack social", "{profile-head O80.avatar-large {profile-who T P}}", "C201 C201"),
   communityCard: page(/^\/community\/(join|rules)$/, "nav_community", "stack social", "", "C640"),
   market: page(/^\/market$/, "nav_market", "stack market", "{sk-split T K2} B48", "K4 G6"),
@@ -76,9 +82,15 @@ export const PAGES = {
 export type PageName = keyof typeof PAGES;
 
 /** The page an address shows (vision/track, a camera screen, has none: the stage is its own). */
-export function pageFor(pathname: string): SkeletonPage | null {
+/** `v2`: the new navigation (lib/nav-flag.ts), whose Home and Community are laid out differently. */
+export function pageFor(pathname: string, v2 = false): SkeletonPage | null {
   const p = pathname.replace(/\/+$/, "") || "/";
-  return Object.values(PAGES).find((x) => x.path.test(p)) ?? null;
+  const found = Object.values(PAGES).find((x) => x.path.test(p)) ?? null;
+  return v2 ? asV2(found) : found;
+}
+
+export function asV2(p: SkeletonPage | null): SkeletonPage | null {
+  return p === PAGES.home ? PAGES.homeV2 : p === PAGES.feed ? PAGES.feedV2 : p;
 }
 
 /** A spec's pieces (see the top of this file). Unknown words are skipped, never thrown on. */

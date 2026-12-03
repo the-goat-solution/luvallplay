@@ -5,17 +5,21 @@
 // yet; confirmed Arena games show up here) and offers the one thing that
 // helps: writing the first post. Pull down (or Refresh) for new posts; older
 // ones load as the end comes into view. Reached from Home's card.
-import { useEffect, useRef } from "react";
-import { Link, Navigate, useLocation } from "@tanstack/react-router";
+// With the new navigation (lib/nav-flag.ts) it is a tab: Refresh is an icon
+// beside the title, and writing starts from "Share something" (ShareBlock.tsx).
+import { useEffect, useRef, useState } from "react";
+import { Link, useLocation } from "@tanstack/react-router";
 import { Icon } from "../../components/Icon.tsx";
 import { LoadError } from "../../components/LoadError.tsx";
 import { Composer } from "./Composer.tsx";
-import { useFeed, useFeedScope, useNow, useSocialMe } from "./data.ts";
+import { useFeed, useFeedScope, useNow } from "./data.ts";
 import { useSocialDialogs } from "./Dialogs.tsx";
 import { Bones, PageSkeleton } from "../../components/Skeleton.tsx";
-import { SocialGate, Suspended } from "./Gate.tsx";
+import { SocialGate } from "./Gate.tsx";
 import type { FeedPages, FeedScope, SocialMe } from "./logic.ts";
 import { PostCard } from "./PostCard.tsx";
+import { ShareBlock } from "./ShareBlock.tsx";
+import { navV2Enabled } from "../../lib/nav-flag.ts";
 import { useSocialT } from "./words.ts";
 
 
@@ -42,7 +46,7 @@ export function useLoadMore(more: { hasNextPage: boolean; isFetchingNextPage: bo
   return end;
 }
 
-export function PostList({ data, me, more, dialogs, empty }: { data: FeedPages; me: SocialMe; more: { hasNextPage: boolean; isFetchingNextPage: boolean; fetchNextPage: () => unknown }; dialogs: ReturnType<typeof useSocialDialogs>["dialogs"]; empty: React.ReactNode }) {
+export function PostList({ data, me, more, dialogs, empty, inClub = false }: { data: FeedPages; me: SocialMe; more: { hasNextPage: boolean; isFetchingNextPage: boolean; fetchNextPage: () => unknown }; dialogs: ReturnType<typeof useSocialDialogs>["dialogs"]; empty: React.ReactNode; inClub?: boolean }) {
   const { t } = useSocialT();
   const now = useNow();
   const end = useLoadMore(more);
@@ -53,7 +57,7 @@ export function PostList({ data, me, more, dialogs, empty }: { data: FeedPages; 
     <>
       <div className="stack social-posts">
         {posts.map((p) => (
-          <PostCard key={p.id} post={p} dialogs={dialogs} now={now} showClub={me.clubs.length > 1 || !mine.has(p.club.slug)} />
+          <PostCard key={p.id} post={p} dialogs={dialogs} now={now} showClub={me.clubs.length > 1 || !mine.has(p.club.slug)} inClub={inClub} />
         ))}
       </div>
       <div ref={end} className="social-more">
@@ -90,34 +94,52 @@ function Feed({ me }: { me: SocialMe }) {
   const [scope] = useFeedScope();
   const feed = useFeed({ scope });
   const { dialogs, element } = useSocialDialogs();
+  const v2 = navV2Enabled();
   const write = useRef<HTMLTextAreaElement>(null);
+  const [writing, setWriting] = useState(false);
   // /community#write (Home's "Write the first post"): straight to the box.
   const hash = useLocation({ select: (l) => l.hash });
   useEffect(() => {
-    if (hash === "write") write.current?.focus();
-  }, [hash]);
+    if (hash !== "write") return;
+    if (v2) setWriting(true);
+    else write.current?.focus();
+  }, [hash, v2]);
+  // (Under the new navigation the box may be put away: opened first, then ShareBlock focuses it.)
+  const startWriting = () => {
+    if (v2) setWriting(true);
+    write.current?.focus();
+  };
 
   // Pull to refresh is the shell's (components/PullToRefresh.tsx), as on every screen: it asks for the feed again.
   // (This screen once had a pull of its own as well, so one pull refreshed twice.)
   const refreshing = feed.isRefetching && !feed.isFetchingNextPage;
   return (
     <section className="screen stack social" data-screen="nav_community" data-state={feed.data ? "ready" : feed.isError ? "error" : "loading"}>
-      <div className="card-head social-head">
-        <h1 tabIndex={-1}>{t("title")}</h1>
-        <div className="actions">
-          {me.profile && (
-            <Link to="/community/people/$id" params={{ id: me.profile.publicId }} className="button button-small">
-              {t("my_profile")}
-            </Link>
-          )}
-          <button type="button" className="button button-quiet button-small" disabled={feed.isFetching} onClick={() => void feed.refetch()}>
-            {t("refresh")}
+      {v2 ? (
+        <div className="social-title">
+          <h1 tabIndex={-1}>{t("title")}</h1>
+          <button type="button" className="icon-button social-refresh" aria-label={t("refresh")} title={t("refresh")} aria-busy={refreshing || undefined} disabled={feed.isFetching} onClick={() => void feed.refetch()}>
+            <Icon name="refresh" size={22} />
           </button>
         </div>
-      </div>
+      ) : (
+        <div className="card-head social-head">
+          <h1 tabIndex={-1}>{t("title")}</h1>
+          <div className="actions">
+            {me.profile && (
+              <Link to="/community/people/$id" params={{ id: me.profile.publicId }} className="button button-small">
+                {t("my_profile")}
+              </Link>
+            )}
+            <button type="button" className="button button-quiet button-small" disabled={feed.isFetching} onClick={() => void feed.refetch()}>
+              {t("refresh")}
+            </button>
+          </div>
+        </div>
+      )}
       <p className="muted small social-pull" role="status">{refreshing ? t("refreshing") : ""}</p>
       {element}
-      <Composer me={me} inputRef={write} />
+      {v2 ? <ShareBlock me={me} inputRef={write} open={writing} onOpen={setWriting} /> : <Composer me={me} inputRef={write} />}
       <ScopeFilter me={me} />
       {!feed.data ? (
         feed.isError ? (
@@ -137,7 +159,7 @@ function Feed({ me }: { me: SocialMe }) {
               <h2>{t("feed_empty")}</h2>
               <p className="muted">{t(scope === "club" ? "feed_empty_club_hint" : "feed_empty_hint")}</p>
               <div>
-                <button type="button" className="button button-primary" onClick={() => write.current?.focus()}>{t("feed_empty_button")}</button>
+                <button type="button" className="button button-primary" onClick={startWriting}>{t("feed_empty_button")}</button>
               </div>
             </div>
           }
@@ -146,61 +168,6 @@ function Feed({ me }: { me: SocialMe }) {
       <p className="small">
         <Link to="/community/rules">{t("rules_link")}</Link>
       </p>
-    </section>
-  );
-}
-
-/**
- * A club page's Posts (the new navigation, screens/club): this club's posts, newest first, with the composer starting
- * in this club. The same list and cards as Community. Not in Community yet: the way to join, as Home's card says it.
- * Social off for the person (or suspended): the club page's other sections stay; this one says so or steps aside.
- */
-export function ClubFeed({ club }: { club: string }) {
-  const { t } = useSocialT();
-  const me = useSocialMe();
-  const joined = me.state === "on";
-  const feed = useFeed({ clubs: [club], scope: "club", enabled: joined });
-  const { dialogs, element } = useSocialDialogs();
-  const write = useRef<HTMLTextAreaElement>(null);
-  if (me.state === "loading") return <Bones spec="C201 C201" />;
-  if (me.state === "error") return <LoadError onRetry={me.retry} />;
-  if (me.state === "suspended") return <Suspended me={me.data as SocialMe} />;
-  // No Community for this person: the club page opens on Play instead.
-  if (me.state === "off" || !me.data) return <Navigate to="/c/$club/play" params={{ club }} replace />;
-  if (!joined) {
-    return (
-      <section className="card stack" data-screen="club_posts" data-state="join">
-        <p className="muted">{t("preview_join_body")}</p>
-        <div>
-          <Link to="/community/join" className="button button-primary">{t("preview_join")}</Link>
-        </div>
-      </section>
-    );
-  }
-  return (
-    <section className="stack social" data-screen="club_posts" data-state={feed.data ? "ready" : feed.isError ? "error" : "loading"}>
-      {element}
-      <Composer me={me.data} inputRef={write} startClub={club} />
-      {!feed.data ? (
-        feed.isError ? <LoadError onRetry={() => void feed.refetch()} /> : <Bones spec="C201 C201" />
-      ) : (
-        <PostList
-          data={feed.data}
-          me={me.data}
-          more={feed}
-          dialogs={dialogs}
-          empty={
-            <div className="card stack empty-state">
-              <span className="empty-icon"><Icon name="rackets" size={28} /></span>
-              <h2>{t("feed_empty")}</h2>
-              <p className="muted">{t("feed_empty_club_hint")}</p>
-              <div>
-                <button type="button" className="button button-primary" onClick={() => write.current?.focus()}>{t("feed_empty_button")}</button>
-              </div>
-            </div>
-          }
-        />
-      )}
     </section>
   );
 }

@@ -37,6 +37,9 @@ export const directoryClubSchema = z.object({
   city: z.string().nullable(),
   /** Rounded down to a multiple of 5; null for a club with fewer than 5 members (or when it can't be counted). */
   memberCount: z.number().int().nullable(),
+  /** Where the club plays, from its public listing: both or neither (absent from an older server). */
+  latitude: z.number().min(-90).max(90).nullable().optional(),
+  longitude: z.number().min(-180).max(180).nullable().optional(),
 });
 export const directoryResponse = z.object({
   clubs: z.array(directoryClubSchema),

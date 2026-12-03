@@ -224,6 +224,17 @@ describe("the stylesheet's rules", () => {
       for (const at of unguardedAnimations(sheet)) assert.fail(`${name}: an animation outside @media (prefers-reduced-motion: no-preference): ${at}`);
     }
   });
+  test("every block is closed: an unclosed @media would swallow the rules after it", () => {
+    for (const [name, sheet] of sheets) {
+      let depth = 0;
+      for (const ch of sheet.replace(/\/\*[\s\S]*?\*\//g, "").replace(/"[^"\n]*"|'[^'\n]*'/g, "")) {
+        if (ch === "{") depth++;
+        else if (ch === "}") depth--;
+        assert.ok(depth >= 0, `${name}: a closing brace too many`);
+      }
+      assert.equal(depth, 0, `${name}: ${depth} block(s) never closed`);
+    }
+  });
   test("only semantic and design-system tokens: no brand names, no colour literals", () => {
     assert.doesNotMatch(css, /navy|bronze|cream|court-green|smash-lime|wolf/i);
     const hex = css.match(/#[0-9a-f]{3,8}\b/gi) ?? [];

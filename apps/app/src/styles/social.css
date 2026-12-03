@@ -163,3 +163,54 @@ span.social-name:hover { text-decoration: none; }
   position: absolute; top: 0.375rem; right: 0.375rem;
   background: color-mix(in srgb, var(--surface-raised) 88%, transparent); box-shadow: var(--shadow-1, 0 1px 4px rgb(0 0 0 / 0.2));
 }
+
+/* The new navigation (lib/nav-flag.ts). A post's head (PostHeader.tsx): pictures, and a club leading its post with the
+   person's picture small on its corner. */
+.social-avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.social-avatar-xs { width: 1.5rem; height: 1.5rem; font-size: 0.5625rem; }
+.social-club-picture { position: relative; flex: none; display: inline-flex; margin-inline-end: 0.25rem; }
+.social-club-picture > a { display: inline-flex; text-decoration: none; }
+.social-club-picture .club-badge, .social-club-blank { width: 2.75rem; height: 2.75rem; border-radius: 50%; font-size: var(--text-sm); }
+.social-club-blank { display: grid; place-items: center; background: var(--primary-soft); color: var(--primary-ink); font-weight: 700; }
+.social-club-picture > .social-club-person { position: absolute; right: -0.375rem; bottom: -0.375rem; display: inline-flex; border-radius: 50%; text-decoration: none; }
+.social-club-person .social-avatar { box-shadow: 0 0 0 2px var(--surface-raised); }
+.social-club-name { overflow-wrap: anywhere; }
+.social-by { color: var(--ink); font-weight: 600; text-decoration: none; }
+a.social-by:hover { text-decoration: underline; text-underline-offset: 0.2em; }
+
+/* Community's title row: Refresh as an icon at its end. On the iPhone Duo the system's buttons float at that corner
+   (styles/app.css data-native-top), so the row keeps clear of them. */
+.social-title { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.social-title h1 { margin: 0; min-width: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .social-refresh[aria-busy="true"] .icon { animation: social-spin 0.9s linear infinite; }
+}
+@keyframes social-spin { to { transform: rotate(1turn); } }
+.shell[data-native-top="overlap"] .social-title { padding-inline-end: var(--native-pill-w, 6.25rem); }
+.shell[data-native-top="overlap"] .social-title h1 { font-size: var(--title-md); }
+@container screen (max-width: 30rem) {
+  .shell[data-native-top="overlap"] .social-title { padding-inline-end: 0; margin-top: var(--native-bar-h, 0px); }
+}
+:root[data-status="rail"] .shell[data-native-top="overlap"] .social-title { padding-inline-end: 0; margin-top: 0; }
+
+/* "Share something" (ShareBlock.tsx): your picture and a field-shaped button; the composer it opens has its own close. */
+.social-share { display: flex; align-items: center; gap: 0.625rem; }
+.social-share-me { display: inline-flex; flex: none; border-radius: 50%; text-decoration: none; }
+.social-share-button {
+  flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 3rem;
+  padding: 0.5rem 1.125rem; border: 1px solid var(--card-border); border-radius: var(--radius-pill);
+  background: var(--surface-raised); color: var(--ink-muted); font: inherit; text-align: start; text-decoration: none; cursor: pointer;
+  box-shadow: var(--shadow-1);
+}
+.social-share-button:hover { color: var(--ink); }
+.social-share-button .icon { flex: none; color: var(--primary-ink); }
+.social-composer { position: relative; }
+.social-composer-close { position: absolute; top: 0.5rem; inset-inline-end: 0.5rem; z-index: 1; font-size: 1.5rem; line-height: 1; }
+
+/* Home's card in short: the head as in Community, then the post. */
+.feed-posts-v2 > li { padding-block: 0.75rem; }
+.feed-posts-v2 article { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.375rem; }
+.feed-posts-v2 .feed-post { padding: 0.25rem; margin-inline: -0.25rem; }
+
+/* A club's group page (ClubGroup.tsx). */
+.club-group .club-id h1 { margin: 0; }

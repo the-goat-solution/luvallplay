@@ -29,8 +29,11 @@ export const COMPOSER_ID = "write";
 
 type Stage = "idle" | "photo" | "post";
 
-/** `startClub`: the slug of the club the post starts in (a club page's Posts); the person can still choose another. */
-export function Composer({ me, inputRef, startClub }: { me: SocialMe; inputRef?: Ref<HTMLTextAreaElement>; startClub?: string }) {
+/**
+ * `startClub`: the slug of the club the post starts in (a club's group page); with `lockClub` it stays there.
+ * `onClose`: it was opened by "Share something" (ShareBlock.tsx) and can be put away again.
+ */
+export function Composer({ me, inputRef, startClub, lockClub = false, onClose }: { me: SocialMe; inputRef?: Ref<HTMLTextAreaElement>; startClub?: string; lockClub?: boolean; onClose?: () => void }) {
   const { t } = useSocialT();
   const app = useT();
   const { post } = useSocialActions();
@@ -128,6 +131,9 @@ export function Composer({ me, inputRef, startClub }: { me: SocialMe; inputRef?:
   if (me.clubs.length === 0) return null;
   return (
     <form className="card stack social-composer" onSubmit={(e) => void submit(e)}>
+      {onClose && (
+        <button type="button" className="icon-button social-composer-close" aria-label={app("close")} onClick={onClose}>×</button>
+      )}
       <label className="field">
         <span>{t("compose_label")}</span>
         <textarea id={COMPOSER_ID} ref={inputRef} value={body} onChange={(e) => { setBody(e.target.value); setDone(null); }} placeholder={t("compose_placeholder")} rows={3} aria-invalid={left < 0 || undefined} aria-describedby={`${COMPOSER_ID}-left`} />
@@ -171,7 +177,7 @@ export function Composer({ me, inputRef, startClub }: { me: SocialMe; inputRef?:
             </button>
           </>
         )}
-        {me.clubs.length > 1 && (
+        {me.clubs.length > 1 && !lockClub && (
           <label className="field social-composer-club">
             <span>{t("compose_club")}</span>
             <select value={clubId ?? ""} disabled={busy} onChange={(e) => { setClubId(Number(e.target.value)); setToGallery(false); }}>

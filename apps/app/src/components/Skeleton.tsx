@@ -10,7 +10,8 @@ import { useLocation } from "@tanstack/react-router";
 import { useT, useWindowClass } from "../hooks.tsx";
 import { clock, HANDOVER, SKELETON_DELAY, skeletonStart } from "../lib/skeleton-timing.ts";
 import { Stage } from "./Stage.tsx";
-import { PAGES, pageFor, parseSpec, type PageName, type Piece, type SkeletonPage } from "../lib/skeleton-pages.ts";
+import { navV2Enabled } from "../lib/nav-flag.ts";
+import { asV2, PAGES, pageFor, parseSpec, type PageName, type Piece, type SkeletonPage } from "../lib/skeleton-pages.ts";
 import "../styles/skeleton.css";
 
 // Text lines of a few lengths, so a block of text doesn't read as a table.
@@ -132,7 +133,9 @@ export function PageSkeleton({ name, now }: { name?: PageName; now?: boolean }) 
   const t = useT();
   const pathname = useLocation({ select: (l) => l.pathname });
   const { on, say } = useShown(now);
-  const p = useSizes(name ? PAGES[name] : pageFor(pathname));
+  const v2 = navV2Enabled();
+  const named = name ? PAGES[name] : null;
+  const p = useSizes(name ? (v2 ? asV2(named) : named) : pageFor(pathname, v2));
   if (!p) return null;
   // The status stands outside the hidden, busy blocks, there and empty from the start, filled once: so it is said.
   const page = (

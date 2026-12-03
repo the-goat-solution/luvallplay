@@ -568,8 +568,8 @@ export function Shell() {
       tint: cssToHex(getComputedStyle(document.documentElement).getPropertyValue("--primary")),
       background: cssToHex(getComputedStyle(document.body).backgroundColor),
       // The new navigation: announcements (a megaphone) and Settings (a gear) in place of the messages and the picture.
-      messages: { badge: unreadAll, label: V2 ? t("ann_title") : t("msg_title"), symbol: V2 ? "megaphone" : undefined },
-      profile: { label: V2 ? t("nav_settings") : t("nav_profile"), initials: navInitials, avatarUrl: avatar?.avatarUrl ?? null, symbol: V2 ? "gearshape" : undefined },
+      messages: V2 ? { badge: unreadAll, label: t("ann_title"), symbol: "megaphone" } : { badge: unreadAll, label: t("msg_title") },
+      profile: { label: t(V2 ? "nav_settings" : "nav_profile"), initials: navInitials, avatarUrl: avatar?.avatarUrl ?? null, symbol: V2 ? "gearshape" : undefined },
       visible: !focused && !pathname.startsWith("/vision/track"),
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps

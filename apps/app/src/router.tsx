@@ -107,7 +107,7 @@ const me = createRoute({ getParentRoute: () => shell, path: "/me", beforeLoad: (
 const profile = createRoute({ getParentRoute: () => shell, path: "/profile", component: moved(lazyRouteComponent(() => import("./screens/Profile.tsx"))) });
 const arena = createRoute({ getParentRoute: () => shell, path: "/arena", component: lazyRouteComponent(() => import("./screens/Arena.tsx")) });
 // The chosen board is in the address (lib/board-search.ts).
-const leaderboard = createRoute({ getParentRoute: () => shell, path: "/leaderboard", validateSearch: boardSearch, component: lazyRouteComponent(() => import("./screens/Leaderboard.tsx")) });
+const leaderboard = createRoute({ getParentRoute: () => shell, path: "/leaderboard", validateSearch: boardSearch, component: lazyRouteComponent(V2 ? () => import("./screens/compete/Board.tsx") : () => import("./screens/Leaderboard.tsx")) });
 const vision = createRoute({ getParentRoute: () => shell, path: "/vision", component: moved(lazyRouteComponent(loadVision)) });
 const player = createRoute({ getParentRoute: () => shell, path: "/player", component: moved(lazyRouteComponent(() => import("./screens/Player.tsx"))) });
 // The inbox isn't a tab (as on the website, where it opens from Me's bell).

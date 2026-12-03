@@ -1,7 +1,7 @@
 ---
 title: "Điều khoản sử dụng"
 summary: "Điều khoản viết dễ hiểu cho việc sử dụng các ứng dụng và trang web Luvallplay."
-updated: 2026-12-02
+updated: 2026-12-03
 ---
 
 ## Nói ngắn gọn
@@ -73,7 +73,7 @@ Chúng tôi có thể gỡ nội dung, giới hạn những gì một tài kho�
 
 ## Chấm dứt tài khoản
 
-Bạn có thể xoá tài khoản bất cứ lúc nào: trong ứng dụng tại **Hồ sơ của tôi**, **Cài đặt**, **Dữ liệu của bạn**, hoặc trên [trang xoá tài khoản](/delete-account) của chúng tôi. Những gì bị xoá và những gì được giữ lại có trong [chính sách quyền riêng tư](/privacy).
+Bạn có thể xoá tài khoản bất cứ lúc nào: trong ứng dụng iPhone và Android tại **Cài đặt** (biểu tượng bánh răng ở trên cùng), **Dữ liệu của bạn**, trong ứng dụng web tại **Hồ sơ của tôi**, **Cài đặt**, **Dữ liệu của bạn**, hoặc trên [trang xoá tài khoản](/delete-account) của chúng tôi. Những gì bị xoá và những gì được giữ lại có trong [chính sách quyền riêng tư](/privacy).
 
 ## Dùng thử sớm và "sắp ra mắt"
 

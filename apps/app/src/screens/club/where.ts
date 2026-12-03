@@ -3,6 +3,7 @@
 // (lib/club-search.ts). What is remembered is only that they asked.
 import { useCallback, useEffect, useState } from "react";
 import { storage } from "../../app.ts";
+import { askPosition } from "../../lib/native/where.ts";
 import type { Position } from "../../lib/club-search.ts";
 
 export type WhereState = "off" | "finding" | "on" | "denied" | "failed";
@@ -19,20 +20,18 @@ export function useWhere() {
   const find = useCallback(() => {
     if (!supported) return;
     setState("finding");
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        held = { latitude: coords.latitude, longitude: coords.longitude };
-        storage.set(REMEMBER, "1");
-        setPosition(held);
-        setState("on");
-      },
-      (error) => {
+    void askPosition().then((answer) => {
+      if (typeof answer === "string") {
         // Refused: don't ask again on the next visit.
-        if (error.code === 1) storage.remove(REMEMBER);
-        setState(error.code === 1 ? "denied" : "failed");
-      },
-      { enableHighAccuracy: false, timeout: 10_000, maximumAge: 600_000 },
-    );
+        if (answer === "denied") storage.remove(REMEMBER);
+        setState(answer);
+        return;
+      }
+      held = answer;
+      storage.set(REMEMBER, "1");
+      setPosition(held);
+      setState("on");
+    });
   }, [supported]);
 
   const stop = useCallback(() => {

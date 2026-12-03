@@ -13,9 +13,11 @@ import { Dialog } from "../../components/Dialog.tsx";
 import { LoadError } from "../../components/LoadError.tsx";
 import { useSkeleton } from "../../lib/skeleton-timing.ts";
 import { usePollsApi } from "../polls/data.ts";
+import { useSafety } from "../safety/Safety.tsx";
+import { useCurrentClub, useT } from "../../hooks.tsx";
 import { useOpenMatch, useOpenMatchActions, useOpenT, type OpenMatch, type OpenT } from "./data.ts";
 import { StateTag, hintsOf, peopleNames, useWhen } from "./parts.tsx";
-import { openMatchErrorKey } from "./logic.ts";
+import { openMatchErrorKey, reportGameHref } from "./logic.ts";
 import "../../styles/open-matches.css";
 
 export default function OpenMatchScreen() {
@@ -24,6 +26,8 @@ export default function OpenMatchScreen() {
   const { on, known } = usePollsApi();
   const t = useOpenT();
   const match = useOpenMatch(id);
+  // Up here: what a block did is still said after the game it hid has gone from the page.
+  const safety = useSafety();
   const phase = useSkeleton(!match.data && !match.isError && id !== null);
   if (known && !on) return <Navigate to="/home" replace />;
   const status = (match.error as { status?: number } | null)?.status;
@@ -41,14 +45,17 @@ export default function OpenMatchScreen() {
       ) : !m || phase === 1 ? (
         <Bones page="poll" />
       ) : (
-        <MatchBody m={m} t={t} />
+        <MatchBody m={m} t={t} onBlock={(playerId, name) => safety.ask({ kind: "block", playerId, name })} />
       )}
+      {safety.element}
     </div>
   );
 }
 
-function MatchBody({ m, t }: { m: OpenMatch; t: OpenT }) {
+function MatchBody({ m, t, onBlock }: { m: OpenMatch; t: OpenT; onBlock: (playerId: number, name: string) => void }) {
   const when = useWhen();
+  const { slug, config } = useCurrentClub();
+  const club = useT(config);
   const { join, leave, cancel } = useOpenMatchActions(m.id);
   const [asking, setAsking] = useState<"leave" | "cancel" | null>(null);
   const hints = hintsOf(m, t);
@@ -107,6 +114,18 @@ function MatchBody({ m, t }: { m: OpenMatch; t: OpenT }) {
         {m.canCancel && <button type="button" className="button button-danger" onClick={() => setAsking("cancel")}>{t("cancel_match")}</button>}
         <Link to="/open-matches" className="button button-quiet">{t("back_to_list")}</Link>
       </div>
+
+      {/* Someone else's game: its words can be reported, and its poster blocked (Apple 1.2). */}
+      {!m.mine && (
+        <div className="actions">
+          <a className="button button-quiet button-small" href={reportGameHref(t("report_subject", { id: m.id, club: slug ?? "" }))}>{t("report_game")}</a>
+          {typeof m.posterId === "number" && (
+            <button type="button" className="button button-quiet button-small" onClick={() => onBlock(m.posterId as number, m.poster ?? club("sf_someone"))}>
+              {club("sf_block", { name: m.poster ?? club("sf_someone") })}
+            </button>
+          )}
+        </div>
+      )}
 
       {asking === "leave" && (
         <Dialog label={t("leave_title")} onClose={() => setAsking(null)}>

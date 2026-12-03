@@ -72,7 +72,7 @@ export function useSafety(): { ask: (a: SafetyAsk) => void; element: ReactNode }
   };
   // What a block hides is left out by the server: the boards and cards are asked again.
   const refresh = () =>
-    Promise.all(["arena", "leaderboard", "player-card"].map((k) => queryClient.invalidateQueries({ queryKey: [k, club] })));
+    Promise.all(["arena", "leaderboard", "player-card", "open-matches", "open-match"].map((k) => queryClient.invalidateQueries({ queryKey: [k, club] })));
 
   const change = async (who: { playerId: number; name: string }, on: boolean) => {
     setBusy(true);

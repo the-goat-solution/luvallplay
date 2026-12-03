@@ -4,3 +4,4 @@
 "NSMicrophoneUsageDescription" = "Luvallplay lắng nghe tiếng mỗi cú đánh khi Vision theo dõi trận đấu của bạn. Không có gì được ghi âm hay gửi đi.";
 "NSPhotoLibraryAddUsageDescription" = "Luvallplay chỉ lưu ảnh vào thư viện ảnh của bạn khi bạn chọn Lưu hình ảnh.";
 "NSPhotoLibraryUsageDescription" = "Chọn một bức ảnh cho hồ sơ của bạn hoặc thư viện ảnh của câu lạc bộ.";
+"NSLocationWhenInUseUsageDescription" = "Luvallplay dùng vị trí của bạn để xếp các câu lạc bộ từ gần đến xa. Vị trí chỉ nằm trên điện thoại của bạn.";

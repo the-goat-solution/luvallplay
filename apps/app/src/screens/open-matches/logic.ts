@@ -13,6 +13,7 @@ export const OPEN_MATCH_ERRORS: Record<string, OpenMatchesKey> = {
   slots_invalid: "err_slots_invalid",
   place_too_long: "err_place_too_long",
   note_too_long: "err_note_too_long",
+  not_allowed: "err_not_allowed",
   level_invalid: "err_level_invalid",
   discipline_invalid: "err_discipline_invalid",
   too_many: "err_too_many",
@@ -75,6 +76,14 @@ export function postBody(f: PostForm, timeZone: string): { body: { startsAt: str
       discipline: (f.discipline || null) as Discipline | null,
     },
   };
+}
+
+/** Luvallplay's published safety contact (the same address the safety page and the store listings give). */
+export const SAFETY_EMAIL = "safety@luvallplay.com";
+
+/** An email to the safety contact about one game, its subject naming it. */
+export function reportGameHref(subject: string): string {
+  return `mailto:${SAFETY_EMAIL}?subject=${encodeURIComponent(subject)}`;
 }
 
 /** The words for how many slots a game has free. */

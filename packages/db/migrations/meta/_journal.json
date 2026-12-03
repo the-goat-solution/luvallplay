@@ -288,6 +288,13 @@
       "when": 1796272800000,
       "tag": "0042_poll_lineups",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1796280000000,
+      "tag": "0044_club_privacy",
+      "breakpoints": true
     }
   ]
 }

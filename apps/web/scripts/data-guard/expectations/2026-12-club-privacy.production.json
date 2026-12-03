@@ -1,0 +1,18 @@
+{
+  "change": "2026-12-club-privacy (production run)",
+  "description": "Groups with three privacy levels (migration 0044_club_privacy, production run): two new columns on tenants, privacy (DEFAULT 'public', today's behaviour for every club, with a CHECK of public, request or private) and invite_code (NULL, unique, a CHECK on its shape), and one new, empty club table (club_join_requests) with row-level security (tenant_isolation) and the club's default tenant_id. Every existing club reads 'public' and has no invite code. Additive: no row, account, email, phone, session, role or membership may change. Live traffic keeps writing while the migration runs, so the tables below are listed as volatile.",
+  "volatile": [
+    "player_sessions",
+    "players.claimed_at",
+    "player_settings",
+    "player_events",
+    "message_threads",
+    "messages",
+    "finance_sync_state",
+    "admin_audit_log",
+    "admin_invites",
+    "auth_codes",
+    "sms_sends",
+    "usage_counters"
+  ]
+}

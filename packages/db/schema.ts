@@ -1489,9 +1489,15 @@ export const tenants = pgTable("tenants", {
 	custom_domain: text(),
 	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	// Who can join (build sheet item 1.2; migration 0044): public (anyone, today's
+	// behaviour), request (an owner or admin approves) or private (invite link only).
+	privacy: text().default('public').notNull(),
+	// The code in the club's invite link (/c/<club>?invite=<code>); NULL until one is made.
+	invite_code: text(),
 }, (table) => [
 	unique("tenants_slug_key").on(table.slug),
 	unique("tenants_custom_domain_key").on(table.custom_domain),
+	unique("tenants_invite_code_key").on(table.invite_code),
 	check("tenants_slug_check", sql`slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'::text`),
 	check("tenants_status_check", sql`status = ANY (ARRAY['setup'::text, 'active'::text, 'suspended'::text, 'closed'::text])`),
 	check("tenants_country_check", sql`country ~ '^[A-Z]{2}$'::text`),
@@ -1501,6 +1507,8 @@ export const tenants = pgTable("tenants", {
 	check("tenants_incorporated_check", sql`incorporated = ANY (ARRAY['yes'::text, 'no'::text, 'unsure'::text])`),
 	check("tenants_stripe_status_check", sql`stripe_status = ANY (ARRAY['none'::text, 'connecting'::text, 'connected'::text])`),
 	check("tenants_custom_domain_check", sql`custom_domain = lower(custom_domain)`),
+	check("tenants_privacy_check", sql`privacy = ANY (ARRAY['public'::text, 'request'::text, 'private'::text])`),
+	check("tenants_invite_code_check", sql`(invite_code IS NULL) OR (invite_code ~ '^[A-Za-z0-9_-]{22}$'::text)`),
 ]);
 
 // Which modules a club has on (§6.2.3), with each module's settings. Core
@@ -1557,6 +1565,33 @@ export const club_members = pgTable("club_members", {
 	primaryKey({ columns: [table.tenant_id, table.user_id], name: "club_members_pkey"}),
 	check("club_members_role_check", sql`role = ANY (ARRAY['owner'::text, 'admin'::text, 'coach'::text, 'member'::text, 'guest'::text])`),
 	check("club_members_status_check", sql`status = ANY (ARRAY['active'::text, 'disabled'::text])`),
+]);
+
+// A person asking to join a request-to-join club (build sheet item 1.2;
+// migration 0044): pending, then approved or declined by an owner or admin.
+// At most one open request per person per club. Withdrawing deletes it.
+export const club_join_requests = pgTable("club_join_requests", {
+	id: serial().primaryKey().notNull(),
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	player_id: integer().notNull(),
+	status: text().default('pending').notNull(),
+	// The note to the club's admins; NULL when none was written.
+	message: text(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	// The owner or admin who decided, and when. NULL while pending.
+	decided_by: integer(),
+	decided_at: timestamp({ withTimezone: true, mode: 'string' }),
+}, (table) => [
+	uniqueIndex("club_join_requests_one_open").using("btree", table.tenant_id.asc().nullsLast(), table.player_id.asc().nullsLast()).where(sql`(status = 'pending'::text)`),
+	index("club_join_requests_player_id_idx").using("btree", table.player_id.asc().nullsLast()),
+	index("club_join_requests_decided_by_idx").using("btree", table.decided_by.asc().nullsLast()),
+	index("club_join_requests_tenant_status_idx").using("btree", table.tenant_id.asc().nullsLast(), table.status.asc().nullsLast(), table.created_at.asc().nullsLast()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "club_join_requests_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "club_join_requests_player_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.decided_by], foreignColumns: [players.id], name: "club_join_requests_decided_by_fkey" }).onDelete("restrict"),
+	check("club_join_requests_status_check", sql`status = ANY (ARRAY['pending'::text, 'approved'::text, 'declined'::text])`),
+	check("club_join_requests_message_check", sql`(message IS NULL) OR ((char_length(message) >= 1) AND (char_length(message) <= 300))`),
+	check("club_join_requests_decided_check", sql`((status = 'pending'::text) = (decided_at IS NULL)) AND ((decided_at IS NULL) = (decided_by IS NULL))`),
 ]);
 
 // Junior accounts (§6.8): a child's profile has no login, email or phone. A

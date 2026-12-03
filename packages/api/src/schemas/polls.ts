@@ -91,3 +91,83 @@ export const pollCreateRequest = z.object({
 export const pollVoteRequest = z.object({
   votes: z.array(z.object({ optionId: z.number().int().positive().max(2147483647), answer: pollAnswerSchema })).min(1).max(10),
 });
+
+// ── Lineups with a waiting list (build sheet item 1.4) ──────────────────────
+// Built by a club admin from a closed poll's answers for one time; the rules
+// are packages/core/src/polls/lineup.ts.
+
+export const LINEUP_STATUS_VALUES = ["playing", "waiting", "withdrawn"] as const;
+export const LINEUP_SOURCE_VALUES = ["yes", "maybe", "late"] as const;
+
+/** One person on the lineup, as the person asking may see them. */
+export const pollLineupEntrySchema = z.object({
+  id: z.number().int(),
+  /** Null when the person asking may not see the name (the polls rule), or the account is deleted. */
+  name: z.string().nullable(),
+  /** The person asking. */
+  me: z.boolean(),
+  status: z.enum(LINEUP_STATUS_VALUES),
+  /** While playing: their court, 1 the first. */
+  court: z.number().int().nullable(),
+  /** While waiting: their place, 1 next in. */
+  waitPosition: z.number().int().nullable(),
+  /** How they got on: their poll answer, or joining late. */
+  source: z.enum(LINEUP_SOURCE_VALUES),
+  /** First come, first served: when they answered (or asked to join). */
+  joinedAt: z.string(),
+  /** When they moved from the waiting list onto a court; null if they never did. */
+  promotedAt: z.string().nullable(),
+});
+
+export const pollLineupSchema = z.object({
+  id: z.number().int(),
+  pollId: z.number().int(),
+  /** The poll's time this lineup is for. */
+  optionId: z.number().int(),
+  startsAt: z.string(),
+  endsAt: z.string().nullable(),
+  courts: z.number().int(),
+  perCourt: z.number().int(),
+  /** courts × perCourt. */
+  capacity: z.number().int(),
+  /** Places on the courts nobody has (only when nobody waits). */
+  openSpots: z.number().int(),
+  /** Members see it; before that, a draft only club admins see. */
+  published: z.boolean(),
+  publishedAt: z.string().nullable(),
+  /** Its time has begun: nobody joins or leaves any more. */
+  started: z.boolean(),
+  /** Every court, 1 first, with who plays on it. */
+  courtList: z.array(z.object({ court: z.number().int(), players: z.array(pollLineupEntrySchema) })),
+  /** The waiting list in order: the first is next in. */
+  waiting: z.array(pollLineupEntrySchema),
+  /** Who left (club admins only; empty for members). */
+  withdrawn: z.array(pollLineupEntrySchema),
+  /** The person asking's own place, or null. */
+  mine: z.object({ status: z.enum(LINEUP_STATUS_VALUES), court: z.number().int().nullable(), waitPosition: z.number().int().nullable() }).nullable(),
+  /** The person asking may join (published, not begun, not on it). */
+  canJoin: z.boolean(),
+  /** The person asking may leave (published, not begun, on it). */
+  canLeave: z.boolean(),
+});
+
+export const pollLineupResponse = z.object({
+  /** Null: no lineup yet, or (for a member) still a draft. */
+  lineup: pollLineupSchema.nullable(),
+  /** The person may build, publish and change it (a club owner or admin). */
+  canManage: z.boolean(),
+  /** After someone left: who took their place from the waiting list (null otherwise). */
+  promoted: z.number().int().nullable(),
+});
+
+/** Build (or build again, while a draft) the lineup for one of the poll's times. */
+export const pollLineupBuildRequest = z.object({
+  optionId: z.number().int().positive().max(2147483647),
+  courts: z.number().int(),
+  perCourt: z.number().int(),
+});
+
+/** Take someone off the lineup (a member: only themselves). */
+export const pollLineupWithdrawRequest = z.object({
+  playerId: z.number().int().positive().max(2147483647),
+});

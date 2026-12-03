@@ -13,9 +13,26 @@ import type { ClubConfig } from "./club-config";
 import { sql } from "./database";
 import type { Player } from "./player-db";
 import { closePoll, createPoll, getPoll, isMember, listPolls, vote, type Viewer } from "./polls/store.ts";
+import { buildPollLineup, getLineup, joinLineup, publishLineup, withdrawFromLineup } from "./polls/lineup-store.ts";
 
 /** Codes that aren't a 400 (a bad poll or bad answers). */
-const STATUS: Record<string, number> = { forbidden: 403, not_member: 403, not_found: 404, poll_closed: 409, option_started: 409 };
+const STATUS: Record<string, number> = {
+  forbidden: 403,
+  not_member: 403,
+  not_found: 404,
+  poll_closed: 409,
+  option_started: 409,
+  // Lineups (item 1.4).
+  no_lineup: 404,
+  not_in_lineup: 404,
+  poll_open: 409,
+  published: 409,
+  not_published: 409,
+  started: 409,
+  already_in: 409,
+  already_out: 409,
+  conflict: 409,
+};
 const refuse = (code: string) => fail(STATUS[code] ?? 400, code);
 
 /** The club's id and who is asking; a person who is neither an active member nor an admin of the club is refused. */
@@ -60,4 +77,41 @@ export async function pollsClose(player: Player, club: ClubConfig, id: number) {
   if (!("clubId" in w)) return w;
   const r = await closePoll(sql, w.clubId, id, w.viewer);
   return r.ok ? { poll: r.value, canManage: true } : refuse(r.code);
+}
+
+// ── Lineups with a waiting list (item 1.4): lib/polls/lineup-store.ts ──
+
+export async function lineupGet(player: Player, club: ClubConfig, id: number) {
+  const w = await who(player, club);
+  if (!("clubId" in w)) return w;
+  const r = await getLineup(sql, w.clubId, id, w.viewer);
+  return r.ok ? { lineup: r.value, canManage: w.viewer.admin, promoted: null } : refuse(r.code);
+}
+
+export async function lineupBuild(player: Player, club: ClubConfig, id: number, body: BodyOf<"polls.lineupBuild">) {
+  const w = await who(player, club);
+  if (!("clubId" in w)) return w;
+  const r = await buildPollLineup(sql, w.clubId, id, w.viewer, body);
+  return r.ok ? { lineup: r.value, canManage: true, promoted: null } : refuse(r.code);
+}
+
+export async function lineupPublish(player: Player, club: ClubConfig, id: number) {
+  const w = await who(player, club);
+  if (!("clubId" in w)) return w;
+  const r = await publishLineup(sql, w.clubId, id, w.viewer);
+  return r.ok ? { lineup: r.value, canManage: true, promoted: null } : refuse(r.code);
+}
+
+export async function lineupWithdraw(player: Player, club: ClubConfig, id: number, body: BodyOf<"polls.lineupWithdraw">) {
+  const w = await who(player, club);
+  if (!("clubId" in w)) return w;
+  const r = await withdrawFromLineup(sql, w.clubId, id, w.viewer, body.playerId);
+  return r.ok ? { lineup: r.value.lineup, canManage: w.viewer.admin, promoted: r.value.promoted } : refuse(r.code);
+}
+
+export async function lineupJoin(player: Player, club: ClubConfig, id: number) {
+  const w = await who(player, club);
+  if (!("clubId" in w)) return w;
+  const r = await joinLineup(sql, w.clubId, id, w.viewer);
+  return r.ok ? { lineup: r.value.lineup, canManage: w.viewer.admin, promoted: null } : refuse(r.code);
 }

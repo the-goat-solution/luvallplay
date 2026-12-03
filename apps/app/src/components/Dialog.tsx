@@ -2,7 +2,7 @@
 // with Escape. Shared by every screen (the Arena, membership, the calendar,
 // the shop), so it stays small and imports nothing of theirs. Its styles (and
 // every sheet's place) come with it: styles/dialog.css.
-import { useRouterState } from "@tanstack/react-router";
+import { useLocation } from "@tanstack/react-router";
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import { isTopDialog, navLinkAt, pointOutside } from "../lib/dialog-dismiss.ts";
 import "../styles/dialog.css";
@@ -45,7 +45,7 @@ export function useDismissOutside(ref: RefObject<HTMLDialogElement | null>, onCl
     };
   }, [ref, enabled]);
   // A new page (a link inside the dialog, Back, a notification) closes it too: it belongs to the page it was opened on.
-  const path = useRouterState({ select: (s) => s.location.pathname });
+  const path = useLocation({ select: (l) => l.pathname });
   const opened = useRef(path);
   useEffect(() => {
     if (path === opened.current) return;

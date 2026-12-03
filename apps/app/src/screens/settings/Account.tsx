@@ -202,7 +202,7 @@ function YourData({ t }: { t: T }) {
  * The account cards, once the account has loaded (a quiet line until then): the person's picture and details
  * ("profile"), or their privacy and their data ("privacy"), which My profile shows further down, after the preferences.
  */
-export function AccountCards({ part }: { part: "profile" | "privacy" }) {
+export function AccountCards({ part }: { part: "profile" | "photo" | "details" | "privacy" }) {
   const { config } = useCurrentClub();
   const t = useT(config);
   const profile = useProfile();
@@ -229,14 +229,15 @@ export function AccountCards({ part }: { part: "profile" | "privacy" }) {
     setPhoneOpen(false);
   };
   if (!profile.data) {
-    if (profile.isError) return part === "privacy" ? null : <LoadError onRetry={() => void profile.refetch()} />;
-    return <Bones spec={part === "privacy" ? "C120 C172" : "C132 C511"} />;
+    if (profile.isError) return part === "privacy" || part === "photo" ? null : <LoadError onRetry={() => void profile.refetch()} />;
+    return <Bones spec={part === "privacy" ? "C120 C172" : part === "photo" ? "C132" : "C132 C511"} />;
   }
   const p = profile.data;
+  if (part === "photo") return <Photo p={p} t={t} />;
   return (
-    part === "profile" ? (
+    part === "profile" || part === "details" ? (
       <>
-        <Photo p={p} t={t} />
+        {part === "profile" && <Photo p={p} t={t} />}
         <Details p={p} t={t} phone={phone} />
         {phoneOpen && (
           <Suspense fallback={<p className="muted" role="status">{t("loading")}</p>}>

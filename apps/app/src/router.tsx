@@ -152,7 +152,13 @@ const day = createRoute({ getParentRoute: () => shell, path: "/day/$date", valid
 const polls = createRoute({ getParentRoute: () => shell, path: "/polls", component: moved(lazyRouteComponent(loadPollList)) });
 const pollNew = createRoute({ getParentRoute: () => shell, path: "/polls/new", component: moved(lazyRouteComponent(loadPollCreate)) });
 const poll = createRoute({ getParentRoute: () => shell, path: "/polls/$id", component: moved(lazyRouteComponent(loadPollDetail)) });
-const settings = createRoute({ getParentRoute: () => shell, path: "/settings", beforeLoad: () => { throw redirect({ to: V2 ? "/me" : "/profile", hash: "settings", replace: true }); } });
+// Settings: with the new navigation a page of its own, opened from the gear in the top bar (screens/SettingsPage.tsx); before it, a section of My profile.
+const settings = createRoute({
+  getParentRoute: () => shell,
+  path: "/settings",
+  beforeLoad: () => { if (!V2) throw redirect({ to: "/profile", hash: "settings", replace: true }); },
+  component: lazyRouteComponent(() => import("./screens/SettingsPage.tsx")),
+});
 
 // ── The new navigation's own routes (build sheet N0) ──
 // The Clubs tab: with one club straight onto its page, with several the list, and find-a-club (screens/club).

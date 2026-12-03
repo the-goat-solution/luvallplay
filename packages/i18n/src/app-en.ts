@@ -234,6 +234,12 @@ export const en = {
 
   // The inbox: conversations with the club's admins.
   msg_title: "Messages",
+  ann_title: "Announcements",
+  ann_empty: "No notifications yet.",
+  ann_mark_all: "Mark all as read",
+  ann_today: "Today",
+  ann_yesterday: "Yesterday",
+  ann_earlier: "Show {n} earlier",
   msg_sub: "Questions for the club? Message the admins.",
   msg_new: "New message",
   msg_empty: "No messages yet.",

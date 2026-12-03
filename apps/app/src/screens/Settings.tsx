@@ -23,7 +23,7 @@ import { useSaveLanguage } from "./settings/data.ts";
 import type { ThemeChoice } from "../lib/theme.ts";
 
 /** Settings, as sections of My profile (screens/Profile.tsx). */
-export function SettingsSections() {
+export function SettingsSections({ photo = true }: { photo?: boolean } = {}) {
   const { config, current } = useCurrentClub();
   // Settings are the person's own: with several clubs, in Luvallplay's words.
   const clubs = useClubs().data?.clubs ?? [];
@@ -54,7 +54,7 @@ export function SettingsSections() {
       <h2 className="section-title" id="settings-title">{t("profile_settings")}</h2>
       <div className="settings-cards">
         {/* Who you are, then how the app looks and tells you things, then privacy, then the rest. */}
-        <AccountCards part="profile" />
+        <AccountCards part={photo ? "profile" : "details"} />
         {/* Connected apps (screens/settings/ConnectedApps.tsx) is kept but not shown for now. */}
         {/* A card with its label above, and the choices as one radio group named by it (a fieldset's legend sits on the card's border). */}
         <section className="card stack" aria-labelledby="settings-look-title">

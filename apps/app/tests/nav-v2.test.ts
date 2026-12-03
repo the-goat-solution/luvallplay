@@ -202,7 +202,8 @@ describe("the club page", () => {
     assert.deepEqual(backTargetV2("/c/tw/vision/track", false), { to: "/c/tw/vision", parent: "nav_vision" });
     assert.deepEqual(backTargetV2("/c/tw/family", false), { to: "/me", parent: "nav_me" });
     assert.deepEqual(backTargetV2("/clubs/find", false), { to: "/clubs", parent: "nav_clubs" });
-    assert.deepEqual(backTargetV2("/inbox/4", false), { to: "/inbox", parent: "msg_title" });
+    assert.deepEqual(backTargetV2("/inbox/4", false), { to: "/inbox", parent: "ann_title" });
+    assert.deepEqual(backTargetV2("/settings", false), { to: "/me", parent: "nav_me" });
     assert.deepEqual(backTargetV2("/community/posts/4", false), { to: "/community", parent: "nav_community" });
   });
   test("every screen that isn't a tab has a way back that ends at a tab", () => {
@@ -214,7 +215,7 @@ describe("the club page", () => {
     }
   });
   test("pages of their own; titles", () => {
-    for (const p of ["/inbox", "/inbox/3", "/c/tw/day/2026-12-04", "/c/tw/polls", "/c/tw/polls/4", "/c/tw/family"]) assert.equal(isFocusPathV2(p), true, p);
+    for (const p of ["/inbox", "/inbox/3", "/c/tw/day/2026-12-04", "/c/tw/polls", "/c/tw/polls/4", "/c/tw/family", "/settings"]) assert.equal(isFocusPathV2(p), true, p);
     for (const p of ["/home", "/me", "/c/tw", "/c/tw/play", "/c/tw/vision/track", "/clubs/find"]) assert.equal(isFocusPathV2(p), false, p);
     assert.equal(titleKeyForPathV2("/me"), "nav_me");
     assert.equal(titleKeyForPathV2("/c/tw/play"), "club_play");

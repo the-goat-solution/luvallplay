@@ -108,7 +108,8 @@ jobs:
         if: env.HAVE_KEY == 'true'
       - name: Types and the shell's identity and settings
         if: env.HAVE_KEY == 'true'
-        run: pnpm --filter native typecheck && pnpm --filter native test
+        # The tests check the store app's identity: not under the preview variant the build is made with.
+        run: NATIVE_VARIANT= pnpm --filter native typecheck && NATIVE_VARIANT= pnpm --filter native test
       - name: The Firebase file, from its secret
         if: env.HAVE_KEY == 'true'
         run: pnpm --filter native google-services

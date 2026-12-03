@@ -228,6 +228,17 @@ open ──accept──▶ accepted ──code check-in──▶ live ──scor
 
 ---
 
+### 6.3 Singles (1v1) and team-up requests from a profile (added Dec 2026)
+
+- **Where:** another player's rank card (Leaderboard) and their Social profile show **"Challenge to a singles game (1v1)"** (a one-against-one icon) and **"Team up"**. Never on your own; not for someone blocked either way, suspended, or not an active member of the club (the server leaves the buttons out).
+- **Singles is always one against one** from there: a short confirmation shows *You vs them*, "Singles (1v1) · one game to 21", what's at stake and an optional note. **Doubles** stays as it was: a pair puts itself up on the board and another pair accepts (a rank card still offers "Take on their pair (doubles)" when their pair is up).
+- **Lifecycle:** sent → the one person challenged **accepts or declines** (in the Arena, on the sender's profile, from the notice) within **3 days** (then it expires); the sender can take it back. Accepted singles are checked in, scored and confirmed exactly like doubles (`lib/arena-db.ts`).
+- **Points:** the same as doubles, per player: 2 WP a win, Giant-killer (rank gap of 4 steps), New rival, Hot streak. **No Crown:** the Crown belongs to pairs, so singles never take, defend or keep it warm. Singles count for the Pack Leader and the feed, never for Loyal Partner. Match Analyzer tracking is doubles only for now.
+- **Anti-abuse:** at most **3 singles challenges waiting** per sender; one singles game under way per player; one challenge between the same two at a time; the same-players cap (3 a day, 10 in 30 days) as for four players in doubles.
+- **Team up:** the same pair request as a typed code, sent to that person (it waits **a day**, not 5 minutes). One request out at a time (asking someone else withdraws it), **10 a day**. Accepting forms the pair as before (ending either player's current pair, refused while one has a game under way). Both sides see it pending; the sender can cancel.
+- **Notices:** `docs/NOTIFICATIONS.md`, "The Arena".
+- **Data:** migration `0052_arena_singles` (`format`, `invited_player`, `posting_pair` nullable; a singles row keeps `p2 = p1`, `a2 = a1`).
+
 ## 7. Crowns, achievements and seasons
 
 ### 7.1 Crowns

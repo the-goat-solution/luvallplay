@@ -811,7 +811,7 @@ a.button { display: inline-flex; align-items: center; justify-content: center; g
   font-size: var(--text-xs); font-weight: 700;
   background: var(--success-soft); color: var(--success);
 }
-.status-ending { background: var(--accent-soft); color: var(--ink); }
+.status-ending, .status-pending { background: var(--accent-soft); color: var(--ink); }
 .status-past_due { background: var(--danger-soft); color: var(--danger); }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr)); gap: 0.75rem; margin: 0; }
 .stat {

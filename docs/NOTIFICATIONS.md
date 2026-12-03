@@ -127,6 +127,33 @@ top-level comment, and says whom it answers (`reply_to_id`).
   of held content releases nothing.
 - **Deleting** your own comment or post notifies nobody. Replies to a deleted comment stay, under "This comment was removed."
 
+## The Arena: singles challenges and team-up requests (module `arena`)
+
+Sent by `apps/web/lib/arena-notify.ts` (`tellArena`), from `lib/arena-db.ts` after the
+change committed and after the answer, only by the call that made it (a second accept or
+decline finds nothing open and is refused, so nobody is told twice). All are the `challenge`
+kind (listed before the plain `challenge` type in `NOTICE_TYPES`), so the person's own
+"Challenges" switch rules the push. Every notice opens `/arena`, where the answer buttons
+are (the same answers are on the other person's profile and rank card); opening it never
+answers. Never to the person who did it, to someone blocked either way with them (Social,
+Marketplace or a club card), to or from a suspended person, or to anyone who isn't an
+active member with a live account (`arenaReach`, read again when the notice is sent).
+Preview deployments' test tables tell nobody.
+
+| Event | Who is told | Kind / type | Push | Inbox |
+|---|---|---|---|---|
+| A singles (1v1) challenge is sent from a profile or rank card | the person challenged | challenge / challengeSingles | yes (it needs an answer) | yes |
+| The person challenged accepts | the sender | challenge / challengeAnswer | yes (arrange the game) | yes |
+| The person challenged declines | the sender | challenge / challengeAnswer | no | yes |
+| Someone asks you to team up from your profile or rank card | the person asked | challenge / pairRequest | yes (it needs an answer) | yes |
+| The person asked teams up | the asker | challenge / pairAnswer | yes | yes |
+| The person asked says no | the asker | challenge / pairAnswer | no | yes |
+
+A team-up made by reading out a 5-digit code or scanning a QR is answered side by side, so
+it tells nobody; doubles challenges keep their own plain `challenge` / `result` notices
+(accepted, a score to confirm). The group is per challenge (`arena:challenge:<id>`) or per
+two people (`arena:pair:<asker>:<asked>`), so an answer replaces its question on the phone.
+
 ## Polls and lineups (module `polls`)
 
 Sent by `apps/web/lib/polls/notify.ts`, from `lib/app-polls.ts` after the answer,
@@ -218,3 +245,19 @@ Inbox has them unless the person turned that off. A request withdrawn, or an inv
   a notification service extension.
 - Notices are in English, like the other server-sent notices; the app's own
   chrome is translated.
+
+## Memberships paid in cash, and members changing theirs (module `memberships`)
+
+Sent by `apps/web/lib/membership-cash/notify.ts` (`tellAboutCash`), after the answer, from
+`lib/app-membership.ts` and the admin console's Members page. All of the `payment` kind (no new
+switch). Never to the person who acted, a suspended or deleted account, or (for admins) someone
+blocked either way with the member; other admins still hear, so an ask is never lost.
+
+| Event | Who is told | Kind / type | Push | Inbox |
+|---|---|---|---|---|
+| A member asks to join or renew paying in cash | the club's owners and admins (and the club's admin email) | payment / cashRequest | yes (needs an answer) | yes |
+| An admin confirms the cash was received | the member (their membership is active) | payment / cashConfirmed | yes | yes |
+| An admin rejects it | the member | payment / cashRejected | yes | yes |
+| A member changes plan or day, turns auto-renew off, or back on (in the app) | the club's owners and admins | payment / membershipChange | no | yes |
+
+A member withdrawing their own pending ask tells nobody (nothing was paid or booked).

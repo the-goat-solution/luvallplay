@@ -69,6 +69,7 @@ export const ARENA_COPY = {
     err_too_many_asks: "That's a lot of requests today. Try again tomorrow.",
     err_not_invited: "That challenge was sent to someone else.",
     err_own: "That's you.",
+    card_accept_doubles: "Take on their pair (doubles)",
   },
   vi: {
   team_body: "Thách đấu chơi theo cặp.",
@@ -135,5 +136,6 @@ export const ARENA_COPY = {
     err_too_many_asks: "Hôm nay bạn đã gửi nhiều lời mời. Mai thử lại nhé.",
     err_not_invited: "Thách đấu này gửi cho người khác.",
     err_own: "Đó là bạn.",
+    card_accept_doubles: "Nhận lời cặp của họ (đôi)",
   },
 } satisfies Record<"en" | "vi", Record<string, string>>;

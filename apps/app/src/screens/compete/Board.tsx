@@ -3,11 +3,14 @@
 // one Filters button with the applied filters said in a line beside it (nothing hides behind a default), Clear, the
 // points of the club for the period, and the viewer's own row always shown: in the list when it is on screen, pinned
 // at the foot when it is not, with "Jump to me". The filters are the address's (lib/board-search.ts).
+// The rank categories are kept apart as they were on the first board (screens/Leaderboard.tsx and the website's
+// LeaderboardView): the points' source as tabs on the board itself (All / Challenges / Play days / Round robin), and,
+// while the list runs from the top tier down, a line where it steps into each rank tier (its icon, name and threshold).
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { ITEMS, LADDER, nextRank } from "@luvallplay/core/ranks";
 import { boardSearch, queryOf } from "../../lib/board-search.ts";
-import { activeFilters, applyDraft, cleared, needsPin, meState, windowOf, type Draft, type Query } from "../../lib/compete-board.ts";
+import { SOURCES, activeFilters, applyDraft, cleared, needsPin, meState, windowOf, type Draft, type Query } from "../../lib/compete-board.ts";
 import { useCurrentClub, useLang, useT } from "../../hooks.tsx";
 import { localeOf } from "../../lib/format.ts";
 import { useSkeleton } from "../../lib/skeleton-timing.ts";
@@ -28,6 +31,8 @@ import "../../styles/compete.css";
 const FiltersSheet = lazy(() => import("./FiltersSheet.tsx").then((m) => ({ default: m.FiltersSheet })));
 
 const tierOf = (index: number) => LADDER[Math.max(0, Math.min(LADDER.length - 1, index))].item;
+/** The first step of a rank tier (the racket itself, before its kit add-ons): where its line on the board says it starts. */
+const tierStart = (index: number) => LADDER.find((r) => r.item === tierOf(index))!;
 
 function rangeTitle(b: Board, t: ReturnType<typeof useT>, locale: string): string {
   const r = b.range;
@@ -91,6 +96,8 @@ export default function CompeteBoardScreen() {
     if (r.challenges) parts.push(r.challenges === 1 ? t("lb_ch_part1") : t("lb_ch_part", { n: r.challenges }));
     return parts.join(" · ");
   };
+  // Tier lines only while the list runs from the highest tier down (always so for all points, all time).
+  const tierLines = (rows: readonly BoardRow[]) => rows.every((r, i) => i === 0 || r.index <= rows[i - 1].index);
   const row = (r: BoardRow, mine: boolean) => (
     <li key={r.playerId} ref={mine ? setMeRow : undefined} className={`board-row${mine ? " board-mine" : ""}`}>
       <button type="button" className="board-button" aria-haspopup="dialog" onClick={() => setSelected(r.playerId)}>
@@ -138,6 +145,15 @@ export default function CompeteBoardScreen() {
           {config && <p className="stage-kicker">{config.club.name}</p>}
           <h1>{t("lb_title")}</h1>
         </header>
+
+        {/* The points' categories, as tabs on the board (as before the Filters sheet): one tap, and always in view. */}
+        <nav className="segmented compete-categories" aria-label={t("lb_points_from")}>
+          {SOURCES.map((s) => (
+            <button key={s} type="button" aria-pressed={q.source === s} onClick={() => setQ({ ...q, source: s, key: b && !b.isCurrent ? b.range.key : undefined })}>
+              {t(SOURCE_LABEL[s])}
+            </button>
+          ))}
+        </nav>
 
         <div className="compete-filters">
           <button
@@ -203,7 +219,23 @@ export default function CompeteBoardScreen() {
               </div>
             ) : (
               <>
-                <ol className={`board${board.isPlaceholderData ? " compete-stale" : ""}`}>{shown.map((r) => row(r, r.playerId === b.me.id))}</ol>
+                <ol className={`board${board.isPlaceholderData ? " compete-stale" : ""}`} key={`${b.source}-${b.range.key}`}>
+                  {shown.flatMap((r, i) => {
+                    const out = [];
+                    if (tierLines(shown) && (i === 0 || tierOf(shown[i - 1].index) !== tierOf(r.index))) {
+                      const start = tierStart(r.index);
+                      out.push(
+                        <li key={`tier${r.playerId}`} className="tier-line" aria-hidden="true">
+                          <RankIcon index={start.index} px={22} />
+                          <span>{ITEMS[start.item][lang]}</span>
+                          <small>{start.wp > 0 ? t("lb_tier_from", { n: start.wp }) : t("lb_tier_start")}</small>
+                        </li>,
+                      );
+                    }
+                    out.push(row(r, r.playerId === b.me.id));
+                    return out;
+                  })}
+                </ol>
                 {hidden > 0 && <button type="button" className="button button-quiet" onClick={() => setExpanded(true)}>{w("compete_show_all", { n: b.rows.length })}</button>}
               </>
             )}

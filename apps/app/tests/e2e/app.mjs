@@ -2214,12 +2214,14 @@ describe("APP · membership and casual booking", () => {
       await page.getByText("Receipts (1)").waitFor();
       assert.equal(await page.getByRole("button", { name: "Update card" }).count(), 1);
 
-      await page.getByRole("button", { name: /Upgrade to Quarterly/ }).click();
+      // Change plan: the plans, then the upgrade's own confirmation.
+      await page.getByRole("button", { name: "Change plan" }).click();
+      await page.getByRole("dialog", { name: "Change plan" }).getByRole("button", { name: "Continue" }).click();
       await page.getByRole("dialog").getByRole("button", { name: /^Upgrade from/ }).click();
       await page.getByRole("status").filter({ hasText: "You'll switch to Quarterly on" }).waitFor();
       assert.deepEqual(sent.at(-1), { action: "change", plan: "quarterly", day: "friday" });
 
-      await page.getByRole("button", { name: "Turn off auto-renew" }).click();
+      await page.getByRole("button", { name: "Cancel membership" }).click();
       const leave = page.getByRole("dialog", { name: "Turn off auto-renew" });
       await leave.getByText("Step 1 of 4").waitFor();
       await leave.getByRole("button", { name: "Continue" }).click();

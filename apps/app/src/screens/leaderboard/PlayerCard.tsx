@@ -1,6 +1,8 @@
-// A player's card from the Leaderboard: rank, points, recent form, and
-// "Challenge" (accepts their pair's open challenge, or opens the Arena). On the
-// person's own card, "Share": the card as a picture to share (ShareRank.tsx).
+// A player's card from the Leaderboard: rank, points, recent form, and the
+// Arena's buttons (screens/arena/PersonActions.tsx): "Challenge to a singles game
+// (1v1)" (always singles from here) and "Team up"; when their pair is up for a
+// doubles challenge, taking it on is offered too. On the person's own card,
+// "Share": the card as a picture to share (ShareRank.tsx).
 import { useNavigate } from "@tanstack/react-router";
 import { useArenaAction, errorCode } from "../arena/data.ts";
 import { Dialog } from "../../components/Dialog.tsx";
@@ -13,6 +15,7 @@ import { CardMore, useSafety } from "../safety/Safety.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { LazyShareRank } from "./LazyShareRank.tsx";
 import { Bones } from "../../components/Skeleton.tsx";
+import { PersonActions } from "../arena/PersonActions.tsx";
 
 export function PlayerCard({ id, onClose }: { id: number; onClose: () => void }) {
   const { config } = useCurrentClub();
@@ -83,9 +86,7 @@ export function PlayerCard({ id, onClose }: { id: number; onClose: () => void })
                   <p className="muted">{t("card_you")}</p>
                 ) : c.partner ? (
                   <p className="muted">{t("card_partner")}</p>
-                ) : (
-                  !c.openChallengeId && <p className="muted small">{t("card_post_hint", { name: c.name })}</p>
-                )}
+                ) : null}
                 {error && <p className="notice notice-error" role="alert">{error}</p>}
                 <CardMore card={c} onAsk={safety.ask} />
                 {safety.element}
@@ -99,10 +100,17 @@ export function PlayerCard({ id, onClose }: { id: number; onClose: () => void })
                 <Icon name="share" size={20} />
                 {tl("share_open")}
               </button>
-            ) : c && !c.partner ? (
-              <button type="button" className="button button-accent" disabled={action.isPending} onClick={challenge}>
-                {c.openChallengeId ? t("card_accept_open") : t("card_challenge")}
-              </button>
+            ) : c && !c.blocked && !c.blockedInSocial ? (
+              <>
+                {/* Singles (1v1) and Team up, with what's already waiting between you. */}
+                <PersonActions who={String(c.id)} name={c.name} />
+                {c.openChallengeId && !c.partner && (
+                  <button type="button" className="button button-quiet" disabled={action.isPending} onClick={challenge}>
+                    <Icon name="rackets" size={18} />
+                    {t("card_accept_doubles")}
+                  </button>
+                )}
+              </>
             ) : null}
             <button type="button" className="button button-quiet" onClick={onClose}>{t("card_close")}</button>
           </div>

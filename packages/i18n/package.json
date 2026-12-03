@@ -18,6 +18,7 @@
     "./lineup": "./src/lineup.ts",
     "./social": "./src/social.ts",
     "./club-page": "./src/club-page.ts",
+    "./club-join": "./src/club-join.ts",
     "./compete": "./src/compete.ts",
     "./juniors-entry": "./src/juniors-entry.ts",
     "./signin-apple": "./src/signin-apple.ts",

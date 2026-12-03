@@ -494,6 +494,33 @@ CREATE TABLE club_forms (
 );
 CREATE INDEX club_forms_published_by_user_id_idx ON public.club_forms USING btree (published_by_user_id);
 
+CREATE TABLE club_join_requests (
+  id integer DEFAULT nextval('club_join_requests_id_seq'::regclass) NOT NULL,
+  tenant_id integer DEFAULT COALESCE(app_tenant_id(), 1) NOT NULL,
+  player_id integer NOT NULL,
+  status text DEFAULT 'pending'::text NOT NULL,
+  message text,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  decided_by integer,
+  decided_at timestamp with time zone,
+  CONSTRAINT club_join_requests_decided_check CHECK ((((status = 'pending'::text) = (decided_at IS NULL)) AND ((decided_at IS NULL) = (decided_by IS NULL)))),
+  CONSTRAINT club_join_requests_message_check CHECK (((message IS NULL) OR ((char_length(message) >= 1) AND (char_length(message) <= 300)))),
+  CONSTRAINT club_join_requests_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'declined'::text]))),
+  CONSTRAINT club_join_requests_decided_by_fkey FOREIGN KEY (decided_by) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT club_join_requests_player_id_fkey FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT club_join_requests_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE RESTRICT,
+  CONSTRAINT club_join_requests_created_at_not_null NOT NULL created_at,
+  CONSTRAINT club_join_requests_id_not_null NOT NULL id,
+  CONSTRAINT club_join_requests_player_id_not_null NOT NULL player_id,
+  CONSTRAINT club_join_requests_status_not_null NOT NULL status,
+  CONSTRAINT club_join_requests_tenant_id_not_null NOT NULL tenant_id,
+  CONSTRAINT club_join_requests_pkey PRIMARY KEY (id)
+);
+CREATE INDEX club_join_requests_decided_by_idx ON public.club_join_requests USING btree (decided_by);
+CREATE UNIQUE INDEX club_join_requests_one_open ON public.club_join_requests USING btree (tenant_id, player_id) WHERE (status = 'pending'::text);
+CREATE INDEX club_join_requests_player_id_idx ON public.club_join_requests USING btree (player_id);
+CREATE INDEX club_join_requests_tenant_status_idx ON public.club_join_requests USING btree (tenant_id, status, created_at);
+
 CREATE TABLE club_members (
   tenant_id integer NOT NULL,
   user_id integer NOT NULL,
@@ -2604,11 +2631,15 @@ CREATE TABLE tenants (
   custom_domain text,
   created_at timestamp with time zone DEFAULT now() NOT NULL,
   updated_at timestamp with time zone DEFAULT now() NOT NULL,
+  privacy text DEFAULT 'public'::text NOT NULL,
+  invite_code text,
   CONSTRAINT tenants_country_check CHECK ((country ~ '^[A-Z]{2}$'::text)),
   CONSTRAINT tenants_currency_check CHECK ((currency ~ '^[A-Z]{3}$'::text)),
   CONSTRAINT tenants_custom_domain_check CHECK ((custom_domain = lower(custom_domain))),
   CONSTRAINT tenants_incorporated_check CHECK ((incorporated = ANY (ARRAY['yes'::text, 'no'::text, 'unsure'::text]))),
+  CONSTRAINT tenants_invite_code_check CHECK (((invite_code IS NULL) OR (invite_code ~ '^[A-Za-z0-9_-]{22}$'::text))),
   CONSTRAINT tenants_payment_mode_check CHECK ((payment_mode = ANY (ARRAY['free'::text, 'offline'::text, 'online'::text]))),
+  CONSTRAINT tenants_privacy_check CHECK ((privacy = ANY (ARRAY['public'::text, 'request'::text, 'private'::text]))),
   CONSTRAINT tenants_region_check CHECK ((region ~ '^[a-z][a-z0-9-]*$'::text)),
   CONSTRAINT tenants_slug_check CHECK ((slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'::text)),
   CONSTRAINT tenants_status_check CHECK ((status = ANY (ARRAY['setup'::text, 'active'::text, 'suspended'::text, 'closed'::text]))),
@@ -2621,6 +2652,7 @@ CREATE TABLE tenants (
   CONSTRAINT tenants_languages_not_null NOT NULL languages,
   CONSTRAINT tenants_name_not_null NOT NULL name,
   CONSTRAINT tenants_payment_mode_not_null NOT NULL payment_mode,
+  CONSTRAINT tenants_privacy_not_null NOT NULL privacy,
   CONSTRAINT tenants_region_not_null NOT NULL region,
   CONSTRAINT tenants_slug_not_null NOT NULL slug,
   CONSTRAINT tenants_sports_not_null NOT NULL sports,
@@ -2632,6 +2664,7 @@ CREATE TABLE tenants (
   CONSTRAINT tenants_updated_at_not_null NOT NULL updated_at,
   CONSTRAINT tenants_pkey PRIMARY KEY (id),
   CONSTRAINT tenants_custom_domain_key UNIQUE (custom_domain),
+  CONSTRAINT tenants_invite_code_key UNIQUE (invite_code),
   CONSTRAINT tenants_slug_key UNIQUE (slug)
 );
 
@@ -2840,6 +2873,7 @@ CREATE SEQUENCE bank_transactions_id_seq AS integer OWNED BY bank_transactions.i
 CREATE SEQUENCE bookings_id_seq AS integer OWNED BY bookings.id;
 CREATE SEQUENCE cancellation_feedback_id_seq AS integer OWNED BY cancellation_feedback.id;
 CREATE SEQUENCE club_forms_id_seq AS integer OWNED BY club_forms.id;
+CREATE SEQUENCE club_join_requests_id_seq AS integer OWNED BY club_join_requests.id;
 CREATE SEQUENCE club_onboardings_id_seq AS integer OWNED BY club_onboardings.id;
 CREATE SEQUENCE club_plans_id_seq AS integer OWNED BY club_plans.id;
 CREATE SEQUENCE content_reports_id_seq AS bigint OWNED BY content_reports.id;
@@ -3228,6 +3262,7 @@ ALTER TABLE cancellation_feedback ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE casual_play_profiles ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE casual_play_sessions ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE club_forms ENABLE AND FORCE ROW LEVEL SECURITY;
+ALTER TABLE club_join_requests ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE club_members ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE club_plans ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE club_roles ENABLE AND FORCE ROW LEVEL SECURITY;
@@ -3303,6 +3338,7 @@ POLICY tenant_isolation ON cancellation_feedback (PERMISSIVE) FOR ALL TO {public
 POLICY tenant_isolation ON casual_play_profiles (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON casual_play_sessions (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON club_forms (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
+POLICY tenant_isolation ON club_join_requests (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON club_members (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON club_plans (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON club_roles (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));

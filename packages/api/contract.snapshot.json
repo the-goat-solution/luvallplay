@@ -3311,6 +3311,370 @@
         }
       }
     },
+    "clubs.join": {
+      "method": "POST",
+      "path": "/clubs/{club}/join",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          }
+        }
+      },
+      "body": {
+        "t": "object",
+        "fields": {
+          "invite": {
+            "t": "string",
+            "optional": true
+          },
+          "message": {
+            "t": "string",
+            "optional": true
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "action": {
+            "t": "enum",
+            "values": [
+              "member",
+              "join",
+              "request",
+              "pending",
+              "invite_only",
+              "blocked"
+            ]
+          },
+          "canManage": {
+            "t": "boolean"
+          },
+          "privacy": {
+            "t": "enum",
+            "values": [
+              "public",
+              "request",
+              "private"
+            ]
+          },
+          "request": {
+            "t": "object",
+            "fields": {
+              "createdAt": {
+                "t": "string"
+              },
+              "message": {
+                "t": "string",
+                "nullable": true
+              }
+            },
+            "nullable": true
+          }
+        }
+      }
+    },
+    "clubs.joinDecide": {
+      "method": "POST",
+      "path": "/clubs/{club}/join/requests/{id}",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          },
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "body": {
+        "t": "object",
+        "fields": {
+          "decision": {
+            "t": "enum",
+            "values": [
+              "approve",
+              "decline"
+            ]
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "invitePath": {
+            "t": "string"
+          },
+          "privacy": {
+            "t": "enum",
+            "values": [
+              "public",
+              "request",
+              "private"
+            ]
+          },
+          "requests": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "createdAt": {
+                  "t": "string"
+                },
+                "id": {
+                  "t": "number"
+                },
+                "message": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "name": {
+                  "t": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "clubs.joinRequests": {
+      "method": "GET",
+      "path": "/clubs/{club}/join/requests",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "invitePath": {
+            "t": "string"
+          },
+          "privacy": {
+            "t": "enum",
+            "values": [
+              "public",
+              "request",
+              "private"
+            ]
+          },
+          "requests": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "createdAt": {
+                  "t": "string"
+                },
+                "id": {
+                  "t": "number"
+                },
+                "message": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "name": {
+                  "t": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "clubs.joinSettings": {
+      "method": "POST",
+      "path": "/clubs/{club}/join/settings",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          }
+        }
+      },
+      "body": {
+        "t": "object",
+        "fields": {
+          "newInviteLink": {
+            "t": "boolean",
+            "optional": true
+          },
+          "privacy": {
+            "t": "enum",
+            "values": [
+              "public",
+              "request",
+              "private"
+            ],
+            "optional": true
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "invitePath": {
+            "t": "string"
+          },
+          "privacy": {
+            "t": "enum",
+            "values": [
+              "public",
+              "request",
+              "private"
+            ]
+          },
+          "requests": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "createdAt": {
+                  "t": "string"
+                },
+                "id": {
+                  "t": "number"
+                },
+                "message": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "name": {
+                  "t": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "clubs.joinState": {
+      "method": "GET",
+      "path": "/clubs/{club}/join",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          }
+        }
+      },
+      "query": {
+        "t": "object",
+        "fields": {
+          "invite": {
+            "t": "string",
+            "optional": true
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "action": {
+            "t": "enum",
+            "values": [
+              "member",
+              "join",
+              "request",
+              "pending",
+              "invite_only",
+              "blocked"
+            ]
+          },
+          "canManage": {
+            "t": "boolean"
+          },
+          "privacy": {
+            "t": "enum",
+            "values": [
+              "public",
+              "request",
+              "private"
+            ]
+          },
+          "request": {
+            "t": "object",
+            "fields": {
+              "createdAt": {
+                "t": "string"
+              },
+              "message": {
+                "t": "string",
+                "nullable": true
+              }
+            },
+            "nullable": true
+          }
+        }
+      }
+    },
+    "clubs.joinWithdraw": {
+      "method": "DELETE",
+      "path": "/clubs/{club}/join",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "action": {
+            "t": "enum",
+            "values": [
+              "member",
+              "join",
+              "request",
+              "pending",
+              "invite_only",
+              "blocked"
+            ]
+          },
+          "canManage": {
+            "t": "boolean"
+          },
+          "privacy": {
+            "t": "enum",
+            "values": [
+              "public",
+              "request",
+              "private"
+            ]
+          },
+          "request": {
+            "t": "object",
+            "fields": {
+              "createdAt": {
+                "t": "string"
+              },
+              "message": {
+                "t": "string",
+                "nullable": true
+              }
+            },
+            "nullable": true
+          }
+        }
+      }
+    },
     "clubs.list": {
       "method": "GET",
       "path": "/clubs",

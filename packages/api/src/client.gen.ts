@@ -76,6 +76,18 @@ export type Api = {
     config: (params: ParamsOf<"clubs.config">, options?: Options) => Promise<ResponseOf<"clubs.config">>;
     /** GET /clubs/directory (signed in) */
     directory: (query: QueryOf<"clubs.directory">, options?: Options) => Promise<ResponseOf<"clubs.directory">>;
+    /** POST /clubs/{club}/join (signed in) */
+    join: (params: ParamsOf<"clubs.join">, body: BodyOf<"clubs.join">, options?: Options) => Promise<ResponseOf<"clubs.join">>;
+    /** POST /clubs/{club}/join/requests/{id} (signed in) */
+    joinDecide: (params: ParamsOf<"clubs.joinDecide">, body: BodyOf<"clubs.joinDecide">, options?: Options) => Promise<ResponseOf<"clubs.joinDecide">>;
+    /** GET /clubs/{club}/join/requests (signed in) */
+    joinRequests: (params: ParamsOf<"clubs.joinRequests">, options?: Options) => Promise<ResponseOf<"clubs.joinRequests">>;
+    /** POST /clubs/{club}/join/settings (signed in) */
+    joinSettings: (params: ParamsOf<"clubs.joinSettings">, body: BodyOf<"clubs.joinSettings">, options?: Options) => Promise<ResponseOf<"clubs.joinSettings">>;
+    /** GET /clubs/{club}/join (signed in) */
+    joinState: (params: ParamsOf<"clubs.joinState">, query: QueryOf<"clubs.joinState">, options?: Options) => Promise<ResponseOf<"clubs.joinState">>;
+    /** DELETE /clubs/{club}/join (signed in) */
+    joinWithdraw: (params: ParamsOf<"clubs.joinWithdraw">, options?: Options) => Promise<ResponseOf<"clubs.joinWithdraw">>;
     /** GET /clubs (signed in) */
     list: (options?: Options) => Promise<ResponseOf<"clubs.list">>;
   };

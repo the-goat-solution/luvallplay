@@ -28,6 +28,7 @@ export const CLUB_OWNED_TABLES = [
   "casual_play_profiles",
   "casual_play_sessions",
   "club_forms",
+  "club_join_requests", // a person asking to join a request-to-join club (0044)
   "club_members",
   "club_plans",
   "club_roles",

@@ -1,6 +1,7 @@
 import { hasAdminAccess } from "@luvallplay/auth";
 import { getAccess } from "@/lib/admin-roles";
 import { apiBaseForRegion, appRoute, deploymentClub, fail } from "@/lib/app-api";
+import { privacyBySlug } from "@/lib/club-join/guard";
 import { sql } from "@/lib/database";
 import { listClubsForPlayer } from "@/lib/repos/clubs";
 
@@ -32,8 +33,12 @@ const route = appRoute("clubs.list", async ({ player, request }) => {
     }];
   });
   // Every account on this deployment belongs to its club, even before the
-  // club_members mirror has caught up.
-  if (!clubs.some((c) => c.slug === here.slug)) {
+  // club_members mirror has caught up: while the club is public, as every club
+  // is until its owner or admin changes it (build sheet item 1.2). A
+  // request-to-join or private club lists only the people it has (their
+  // club_members row, above) and those holding a role in it.
+  const open = access.role !== null || access.platformAdmin || (await privacyBySlug(sql, here.slug).catch(() => "public" as const)) === "public";
+  if (open && !clubs.some((c) => c.slug === here.slug)) {
     clubs.unshift({
       slug: here.slug,
       name: here.name,

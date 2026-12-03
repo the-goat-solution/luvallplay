@@ -46,13 +46,15 @@ export function pickBuild(builds, preVersions, version, wanted) {
  * `texts`: { notes, copyright } from the listing file; `ageFile`: age-rating-apple.json.
  * Returns the lines of what changed (or would change).
  */
-export async function prepareSubmission({ asc, bundleId, version, texts, ageFile, build: wantedBuild, apply, submit, log = () => {} }) {
+export async function prepareSubmission({ asc, bundleId, version, texts, ageFile, build: wantedBuild, apply, submit, releaseType = "MANUAL", log = () => {} }) {
   const did = [];
   const act = (s) => {
     did.push(s);
     log(`  ${apply ? "DONE" : "WOULD"}: ${s}`);
   };
   if (submit && !apply) throw new Error("submit needs apply.");
+  // MANUAL: released by hand once approved. AFTER_APPROVAL: out by itself as soon as Apple approves it.
+  if (!["MANUAL", "AFTER_APPROVAL"].includes(releaseType)) throw new Error(`The release type is MANUAL or AFTER_APPROVAL, not ${releaseType}.`);
   if ([...texts.notes].length > NOTES_MAX) throw new Error(`The App Review notes are ${[...texts.notes].length} characters (max ${NOTES_MAX}).`);
   const record = await appRecord(asc, bundleId);
   const app = record.id;
@@ -105,7 +107,7 @@ export async function prepareSubmission({ asc, bundleId, version, texts, ageFile
     if (apply) await asc.patch(`/v1/ageRatingDeclarations/${age.data.id}`, { data: { type: "ageRatingDeclarations", id: age.data.id, attributes: ageChange } });
   }
 
-  // The version: copyright, released by hand after approval, the notes, the build.
+  // The version: copyright, how it is released after approval, the notes, the build.
   const versions = await asc.get(`/v1/apps/${app}/appStoreVersions?filter[versionString]=${encodeURIComponent(version)}&filter[platform]=IOS&limit=5`);
   // On a dry run the app's own first version may not carry our number yet (the listing step renames it on apply).
   const ver = versions.data[0] ?? (await asc.get(`/v1/apps/${app}/appStoreVersions?filter[platform]=IOS&limit=10`)).data.find((v) => EDITABLE.has(stateOf(v)));
@@ -113,7 +115,7 @@ export async function prepareSubmission({ asc, bundleId, version, texts, ageFile
   if (!EDITABLE.has(stateOf(ver))) throw new Error(`Version ${version} is ${stateOf(ver)}: nothing can be changed or sent now.`);
   const verChange = {};
   if (ver.attributes.copyright !== texts.copyright) verChange.copyright = texts.copyright;
-  if (ver.attributes.releaseType !== "MANUAL") verChange.releaseType = "MANUAL";
+  if (ver.attributes.releaseType !== releaseType) verChange.releaseType = releaseType;
   if (Object.keys(verChange).length) {
     act(`set on the version: ${Object.entries(verChange).map(([k, v]) => `${k} ${v}`).join(", ")}`);
     if (apply) await asc.patch(`/v1/appStoreVersions/${ver.id}`, { data: { type: "appStoreVersions", id: ver.id, attributes: verChange } });

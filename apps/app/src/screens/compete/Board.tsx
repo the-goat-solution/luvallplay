@@ -60,7 +60,7 @@ export default function CompeteBoardScreen() {
   const [jumping, setJumping] = useState(false);
   useEffect(() => {
     if (!meRow) return setMeOnScreen(false);
-    const io = new IntersectionObserver(([e]) => setMeOnScreen(!!e?.isIntersecting), { threshold: 0.5 });
+    const io = new IntersectionObserver(([e]) => setMeOnScreen(!!e?.isIntersecting), { threshold: 0.5, rootMargin: "0px 0px -80px 0px" });
     io.observe(meRow);
     return () => io.disconnect();
   }, [meRow]);
@@ -123,6 +123,13 @@ export default function CompeteBoardScreen() {
   const periodText = b ? rangeTitle(b, t, locale) : t(PERIOD_LABEL[q.period]);
   const count = b ? (b.rows.length === 1 ? w("compete_count_1") : w("compete_count", { n: b.rows.length })) : "";
 
+  const toMe = () => {
+    if (me?.kind === "listed" && me.index >= shown.length) {
+      setExpanded(true);
+      setJumping(true);
+    } else reach();
+  };
+
   return (
     <Stage>
       <div className="screen leaderboard compete-board" data-screen="nav_leaderboard" data-state={b ? "ready" : board.isError ? "error" : "loading"}>
@@ -147,9 +154,6 @@ export default function CompeteBoardScreen() {
             {periodText} · {t(SOURCE_LABEL[q.source])}
           </p>
           {filters.length > 0 && <button type="button" className="button button-quiet" onClick={clear}>{w("compete_clear")}</button>}
-          <button type="button" className="button button-quiet compete-jump" disabled={me?.kind !== "listed"} onClick={() => (me?.kind === "listed" && me.index >= shown.length ? (setExpanded(true), setJumping(true)) : reach())}>
-            {w("compete_jump")}
-          </button>
         </div>
 
         {board.isError && !b && <LoadError onRetry={() => void board.refetch()} />}
@@ -165,9 +169,18 @@ export default function CompeteBoardScreen() {
                 <button type="button" className="icon-button" aria-label={t("lb_next")} disabled={!b.nextKey} onClick={() => setQ({ ...q, key: b.nextKey ?? undefined })}>›</button>
               </div>
             )}
-            <p className="muted small">
-              {count} · {t("lb_points_from")} <InfoTip label={t("info_label")}>{t("lb_how")}</InfoTip>
-            </p>
+            <div className="compete-meta">
+              <p className="muted small">
+                {count} <InfoTip label={t("info_label")}>{t("lb_how")}</InfoTip>
+              </p>
+              <button type="button" className="button button-quiet compete-jump" disabled={me?.kind !== "listed"} onClick={toMe}>
+                {w("compete_jump")}
+              </button>
+            </div>
+            {me && me.kind !== "listed" && (
+              // Not on the board (hidden by choice, or no points yet): said here, where it can't be missed.
+              <p className="notice compete-standing" data-kind={me.kind}>{me.kind === "hidden" ? t("lb_hidden_self", { rank: me.rank }) : w("compete_unranked")}</p>
+            )}
             {b.me.ladder && next && (
               <div className="card next-tier">
                 <RankIcon index={next.index} px={48} />
@@ -193,17 +206,13 @@ export default function CompeteBoardScreen() {
                 {hidden > 0 && <button type="button" className="button button-quiet" onClick={() => setExpanded(true)}>{w("compete_show_all", { n: b.rows.length })}</button>}
               </>
             )}
-            {pinned && me && (
-              <div className="compete-pinned" data-kind={me.kind}>
-                {me.kind === "listed" ? (
-                  <button type="button" className="board-button" aria-label={w("compete_pinned", { rank: me.row.rank, points: t("lb_wp_val", { n: me.row.value }) })} onClick={() => (me.index >= shown.length ? (setExpanded(true), setJumping(true)) : reach())}>
-                    <span className="board-rank">{me.row.rank}</span>
-                    <span className="row-text"><strong>{t("lb_you")}</strong></span>
-                    <span className="board-value">{t("lb_wp_val", { n: me.row.value })}</span>
-                  </button>
-                ) : (
-                  <p className="notice">{me.kind === "hidden" ? t("lb_hidden_self", { rank: me.rank }) : w("compete_unranked")}</p>
-                )}
+            {pinned && me?.kind === "listed" && (
+              <div className="compete-pinned">
+                <button type="button" className="board-button" aria-label={w("compete_pinned", { rank: me.row.rank, points: t("lb_wp_val", { n: me.row.value }) })} onClick={toMe}>
+                  <span className="board-rank">{me.row.rank}</span>
+                  <span className="row-text"><strong>{t("lb_you")}</strong></span>
+                  <span className="board-value">{t("lb_wp_val", { n: me.row.value })}</span>
+                </button>
               </div>
             )}
           </div>

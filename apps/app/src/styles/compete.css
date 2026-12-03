@@ -11,17 +11,18 @@
 /* The applied filters, always said, so a default is never a hidden filter. */
 .compete-summary { flex: 1 1 8rem; min-width: 0; margin: 0; font-size: var(--text-sm); color: var(--ink); overflow-wrap: anywhere; }
 .compete-filters .button-quiet { color: var(--ink); }
-.compete-jump { margin-inline-start: auto; }
+.compete-meta { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.compete-meta p { margin: 0; }
+.compete-standing { margin: 0; }
 .compete-jump:disabled { opacity: 0.5; }
 
 /* While another filter's board is on its way, the one on screen is shown as stale rather than as the answer. */
 .compete-stale { opacity: 0.55; transition: opacity var(--ease); }
 
 /* Your own row, kept in view when it has scrolled away: it sits at the foot of the screen above the tabs and the
-   list keeps its own. A button when you are on the board, a note when you are not (hidden, or no points yet). */
+   list keeps its own. Not being on the board (hidden by choice, or no points yet) is a note above the list instead. */
 .compete-pinned { position: sticky; bottom: 0.5rem; z-index: 2; margin-top: 0.25rem; }
-.compete-pinned .board-button { box-shadow: var(--shadow-2); outline: 2px solid var(--primary); outline-offset: -2px; }
-.compete-pinned .notice { margin: 0; box-shadow: var(--shadow-2); }
+.stage .compete-pinned .board-button { background: var(--surface-raised); box-shadow: var(--shadow-2); outline: 2px solid var(--primary); outline-offset: -2px; }
 
 /* The Filters sheet: a sheet from the bottom on a phone, a dialog on a wide screen (styles/dialog.css .dialog.sheet). */
 .filters-sheet { padding: 1rem 1.25rem; overscroll-behavior: contain; }

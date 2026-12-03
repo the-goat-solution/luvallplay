@@ -605,7 +605,7 @@ export const en = {
   nav_market: "Marketplace",
   // The new navigation (build sheet N0, behind the app's navV2 flag): tabs, the top bar, the club page, Compete, Me.
   nav_clubs: "Clubs",
-  nav_compete: "Arena",
+  nav_compete: "Challenges",
   top_search: "Search",
   top_notifications: "Notifications",
   club_play: "Play",
@@ -613,7 +613,7 @@ export const en = {
   club_vision: "Vision",
   clubs_find: "Find a club",
   compete_view: "Show",
-  compete_challenges: "Challenges",
+  compete_challenges: "Arena",
   compete_choose_club: "Choose a club",
   greet_morning: "Good morning, {name}",
   greet_afternoon: "Good afternoon, {name}",

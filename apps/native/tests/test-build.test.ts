@@ -51,9 +51,9 @@ test("the app declares it uses no non-exempt encryption, so TestFlight builds do
   assert.match(plist, /<key>ITSAppUsesNonExemptEncryption<\/key>\n\t<false\/>/);
 });
 
-test("the marketing version comes from package.json (1.0.0); the build number is run_number * 10 + run_attempt", () => {
+test("the marketing version comes from package.json (1.0.1); the build number is run_number * 10 + run_attempt", () => {
   const pkg = JSON.parse(read("../package.json"));
-  assert.equal(pkg.version, "1.0.0");
+  assert.equal(pkg.version, "1.0.1");
   const ios = read("../../../.github/workflows/ios-release.yml");
   const android = read("../../../.github/workflows/android-release.yml");
   assert.match(ios, /MARKETING_VERSION="\$VERSION"/);

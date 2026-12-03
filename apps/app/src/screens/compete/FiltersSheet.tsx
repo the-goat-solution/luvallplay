@@ -8,6 +8,7 @@ import { Icon } from "../../components/Icon.tsx";
 import { useCurrentClub, useT } from "../../hooks.tsx";
 import { NO_FILTERS, PERIODS, SOURCES, type Draft } from "../../lib/compete-board.ts";
 import { PERIOD_LABEL, SOURCE_LABEL } from "./labels.ts";
+import { useCompeteT } from "./words.ts";
 import "../../styles/compete.css";
 
 function Group<V extends string>({ legend, name, value, options, label, onPick }: { legend: string; name: string; value: V; options: readonly V[]; label: (v: V) => string; onPick: (v: V) => void }) {
@@ -28,10 +29,11 @@ function Group<V extends string>({ legend, name, value, options, label, onPick }
 
 export function FiltersSheet({ draft: start, onApply, onClose }: { draft: Draft; onApply: (d: Draft) => void; onClose: () => void }) {
   const t = useT(useCurrentClub().config);
+  const w = useCompeteT();
   const [draft, setDraft] = useState<Draft>(start);
   const changed = draft.period !== NO_FILTERS.period || draft.source !== NO_FILTERS.source;
   return (
-    <Dialog label={t("compete_filters")} onClose={onClose} className="filters-sheet sheet">
+    <Dialog label={w("compete_filters")} onClose={onClose} className="filters-sheet sheet">
       <form
         className="stack"
         onSubmit={(e) => {
@@ -40,16 +42,16 @@ export function FiltersSheet({ draft: start, onApply, onClose }: { draft: Draft;
         }}
       >
         <div className="filters-head">
-          <h2>{t("compete_filters")}</h2>
-          <button type="button" className="icon-button" aria-label={t("compete_close")} onClick={onClose}>
+          <h2>{w("compete_filters")}</h2>
+          <button type="button" className="icon-button" aria-label={w("compete_close")} onClick={onClose}>
             <Icon name="close" size={22} />
           </button>
         </div>
         <Group legend={t("lb_period")} name="period" value={draft.period} options={PERIODS} label={(v) => t(PERIOD_LABEL[v])} onPick={(period) => setDraft({ ...draft, period })} />
         <Group legend={t("lb_points_from")} name="source" value={draft.source} options={SOURCES} label={(v) => t(SOURCE_LABEL[v])} onPick={(source) => setDraft({ ...draft, source })} />
         <div className="filters-actions">
-          <button type="submit" className="button button-primary">{t("compete_show_results")}</button>
-          <button type="button" className="button button-quiet" disabled={!changed} onClick={() => setDraft({ ...NO_FILTERS })}>{t("compete_clear_all")}</button>
+          <button type="submit" className="button button-primary">{w("compete_show_results")}</button>
+          <button type="button" className="button button-quiet" disabled={!changed} onClick={() => setDraft({ ...NO_FILTERS })}>{w("compete_clear_all")}</button>
         </div>
       </form>
     </Dialog>

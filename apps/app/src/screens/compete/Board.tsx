@@ -21,6 +21,7 @@ import { Meter, Stage, prefersLessMotion } from "../../components/Stage.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { InfoTip } from "../../components/InfoTip.tsx";
 import { PERIOD_LABEL, SOURCE_LABEL } from "./labels.ts";
+import { useCompeteT } from "./words.ts";
 import "../../styles/compete.css";
 
 // The sheet comes only when asked for: the first screen and this screen's own chunk don't carry it.
@@ -40,6 +41,7 @@ export default function CompeteBoardScreen() {
   const { config } = useCurrentClub();
   const t = useT(config);
   const lang = useLang();
+  const w = useCompeteT();
   const { rank } = useArenaT();
   const navigate = useNavigate({ from: "/leaderboard" });
   const q: Query = queryOf(boardSearch(useSearch({ from: "/shell/leaderboard" }) as Record<string, unknown>));
@@ -119,7 +121,7 @@ export default function CompeteBoardScreen() {
   const pinned = !!b && !!me && needsPin(me, meOnScreen);
   const next = b?.me.ladder ? nextRank(b.me.ladder.index) : null;
   const periodText = b ? rangeTitle(b, t, locale) : t(PERIOD_LABEL[q.period]);
-  const count = b ? (b.rows.length === 1 ? t("compete_count_1") : t("compete_count", { n: b.rows.length })) : "";
+  const count = b ? (b.rows.length === 1 ? w("compete_count_1") : w("compete_count", { n: b.rows.length })) : "";
 
   return (
     <Stage>
@@ -134,19 +136,19 @@ export default function CompeteBoardScreen() {
             type="button"
             className="button compete-filters-button"
             aria-haspopup="dialog"
-            aria-label={filters.length ? t("compete_filters_applied", { n: filters.length }) : t("compete_filters")}
+            aria-label={filters.length ? w("compete_filters_applied", { n: filters.length }) : w("compete_filters")}
             onClick={() => setFiltering(true)}
           >
-            {t("compete_filters")}
+            {w("compete_filters")}
             {filters.length > 0 && <span className="compete-count" aria-hidden="true">{filters.length}</span>}
           </button>
           <p className="compete-summary">
-            <span className="visually-hidden">{t("compete_applied")}: </span>
+            <span className="visually-hidden">{w("compete_applied")}: </span>
             {periodText} · {t(SOURCE_LABEL[q.source])}
           </p>
-          {filters.length > 0 && <button type="button" className="button button-quiet" onClick={clear}>{t("compete_clear")}</button>}
+          {filters.length > 0 && <button type="button" className="button button-quiet" onClick={clear}>{w("compete_clear")}</button>}
           <button type="button" className="button button-quiet compete-jump" disabled={me?.kind !== "listed"} onClick={() => (me?.kind === "listed" && me.index >= shown.length ? (setExpanded(true), setJumping(true)) : reach())}>
-            {t("compete_jump")}
+            {w("compete_jump")}
           </button>
         </div>
 
@@ -182,25 +184,25 @@ export default function CompeteBoardScreen() {
             {b.rows.length === 0 ? (
               <div className="card stack empty-state">
                 <span className="empty-icon"><Icon name="trophy" size={28} /></span>
-                <p className="muted">{filters.length ? t("compete_no_match") : t("lb_empty")}</p>
-                {filters.length > 0 && <button type="button" className="button" onClick={clear}>{t("compete_clear_all")}</button>}
+                <p className="muted">{filters.length ? w("compete_no_match") : t("lb_empty")}</p>
+                {filters.length > 0 && <button type="button" className="button" onClick={clear}>{w("compete_clear_all")}</button>}
               </div>
             ) : (
               <>
                 <ol className={`board${board.isPlaceholderData ? " compete-stale" : ""}`}>{shown.map((r) => row(r, r.playerId === b.me.id))}</ol>
-                {hidden > 0 && <button type="button" className="button button-quiet" onClick={() => setExpanded(true)}>{t("compete_show_all", { n: b.rows.length })}</button>}
+                {hidden > 0 && <button type="button" className="button button-quiet" onClick={() => setExpanded(true)}>{w("compete_show_all", { n: b.rows.length })}</button>}
               </>
             )}
             {pinned && me && (
               <div className="compete-pinned" data-kind={me.kind}>
                 {me.kind === "listed" ? (
-                  <button type="button" className="board-button" aria-label={t("compete_pinned", { rank: me.row.rank, points: t("lb_wp_val", { n: me.row.value }) })} onClick={() => (me.index >= shown.length ? (setExpanded(true), setJumping(true)) : reach())}>
+                  <button type="button" className="board-button" aria-label={w("compete_pinned", { rank: me.row.rank, points: t("lb_wp_val", { n: me.row.value }) })} onClick={() => (me.index >= shown.length ? (setExpanded(true), setJumping(true)) : reach())}>
                     <span className="board-rank">{me.row.rank}</span>
                     <span className="row-text"><strong>{t("lb_you")}</strong></span>
                     <span className="board-value">{t("lb_wp_val", { n: me.row.value })}</span>
                   </button>
                 ) : (
-                  <p className="notice">{me.kind === "hidden" ? t("lb_hidden_self", { rank: me.rank }) : t("compete_unranked")}</p>
+                  <p className="notice">{me.kind === "hidden" ? t("lb_hidden_self", { rank: me.rank }) : w("compete_unranked")}</p>
                 )}
               </div>
             )}

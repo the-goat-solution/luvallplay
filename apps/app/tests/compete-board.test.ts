@@ -3,7 +3,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { app } from "@luvallplay/i18n/app";
+import { compete } from "@luvallplay/i18n/compete";
 import { navV2From } from "../src/lib/nav-flag.ts";
 import { boardSearch, queryOf } from "../src/lib/board-search.ts";
 import { FIRST_ROWS, activeFilters, applyDraft, cleared, meState, needsPin, windowOf } from "../src/lib/compete-board.ts";
@@ -77,11 +77,11 @@ describe("with the flag off nothing changes", () => {
 
 describe("the words", () => {
   test("every string is in English and Vietnamese, in sentence case, with no emoji", () => {
-    const keys = Object.keys(app.en).filter((k) => k.startsWith("compete_"));
+    const keys = Object.keys(compete.en);
     assert.ok(keys.length >= 13);
     for (const k of keys) {
-      const en = (app.en as Record<string, string>)[k];
-      const vi = (app.vi as Record<string, string>)[k];
+      const en = (compete.en as Record<string, string>)[k];
+      const vi = (compete.vi as Record<string, string>)[k];
       assert.ok(en && vi, k);
       assert.doesNotMatch(en + vi, /\p{Extended_Pictographic}/u, k);
       // Sentence case: no capital after the first word of an English line (names such as "Wolf Points" aren't in these).

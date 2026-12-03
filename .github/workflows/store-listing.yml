@@ -12,6 +12,7 @@
 #   What's New) for en-US and vi, and replaces the iPhone 6.9" and iPad 13"
 #   screenshot sets.
 # - screenshots off: leaves the pictures alone.
+# - play off: Google Play is left exactly as it is (the App Store only).
 #
 # Not done here, by hand in App Store Connect: App Privacy, Age Rating, App
 # Review information, the build, and the Play Console forms.
@@ -55,6 +56,10 @@ on:
         type: choice
         options: [MANUAL, AFTER_APPROVAL]
         default: MANUAL
+      play:
+        description: "Also Google Play (its listing text and pictures, and any release asked for). Off leaves Play exactly as it is, e.g. while a release is in review there"
+        type: boolean
+        default: true
       play_release:
         description: "Google Play production release (needs apply): none, staged (20%) or full"
         type: choice
@@ -124,6 +129,7 @@ jobs:
           SUBMIT_IOS: ${{ inputs.submit_ios }}
           IOS_BUILD: ${{ inputs.ios_build }}
           IOS_RELEASE_TYPE: ${{ inputs.ios_release_type }}
+          PLAY: ${{ inputs.play }}
           PLAY_RELEASE: ${{ inputs.play_release }}
           PLAY_VERSION_CODE: ${{ inputs.play_version_code }}
         run: node .github/scripts/asc-store-listing.mjs

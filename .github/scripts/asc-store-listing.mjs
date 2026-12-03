@@ -24,7 +24,7 @@ import { readServiceAccount } from "../../apps/native/scripts/play-upload.mjs";
 import { PLAY_LISTINGS, findPlayImages, parsePlayListing, playClient, syncPlay, validatePlayListing } from "../../apps/native/scripts/play-store.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const { APPLY, SCREENSHOTS = "true", SCREENSHOT_DIR, BUNDLE_ID = "com.luvallplay.app", VERSION = "2.0.0", ASC_IPHONE_DISPLAY_TYPE, ASC_IPAD_DISPLAY_TYPE, SUBMIT_IOS, IOS_BUILD, IOS_RELEASE_TYPE, PLAY_RELEASE = "none", PLAY_VERSION_CODE } = process.env;
+const { APPLY, SCREENSHOTS = "true", SCREENSHOT_DIR, BUNDLE_ID = "com.luvallplay.app", VERSION = "2.0.0", ASC_IPHONE_DISPLAY_TYPE, ASC_IPAD_DISPLAY_TYPE, SUBMIT_IOS, IOS_BUILD, IOS_RELEASE_TYPE, PLAY = "true", PLAY_RELEASE = "none", PLAY_VERSION_CODE } = process.env;
 const apply = APPLY === "true";
 const withShots = SCREENSHOTS !== "false";
 const haveKey = Boolean(process.env.ASC_KEY_P8 && process.env.ASC_KEY_ID && process.env.ASC_ISSUER_ID);
@@ -79,6 +79,9 @@ console.log("Play listing text: en, vi parsed, every length limit met.");
 const submitIos = SUBMIT_IOS === "true";
 const playRelease = PLAY_RELEASE === "staged" ? { fraction: 0.2 } : PLAY_RELEASE === "full" ? { fraction: 1 } : null;
 if ((submitIos || playRelease) && !apply) fail("Submit", ["Sending for review needs apply."]);
+// Off leaves Play exactly as it is: writing there while a release is in review sends it for review again.
+const playOn = PLAY !== "false";
+if (!playOn && playRelease) fail("Submit", ["Play is off, so there can be no Play release."]);
 const failures = [];
 
 if (!haveKey) {
@@ -113,8 +116,9 @@ if (!haveKey) {
   }
 }
 
-const account = readServiceAccount(process.env.PLAY_SERVICE_ACCOUNT_JSON);
-if (!account.ok) {
+const account = playOn ? readServiceAccount(process.env.PLAY_SERVICE_ACCOUNT_JSON) : null;
+if (!playOn) console.log("\nGoogle Play: left alone (play is off).");
+else if (!account.ok) {
   if (apply) failures.push(`Google Play: ${account.problem}`);
   console.log(`\nGoogle Play: nothing compared (${account.problem})`);
 } else {

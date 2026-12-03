@@ -4,6 +4,7 @@
 // network, no real key.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { generateKeyPairSync } from "node:crypto";
 import { readFileSync } from "node:fs";
 // @ts-expect-error plain JS module
@@ -306,4 +307,25 @@ test("the app is the one with exactly this bundle id: Apple's filter also return
   assert.equal((await appRecord(asc, "com.luvallplay.app")).id, "STORE");
   assert.equal(await appId(asc, "com.luvallplay.app.preview"), "PREVIEW");
   await assert.rejects(appRecord({ get: async () => ({ data: [preview] }) }, "com.luvallplay.app"), /No app with bundle id com\.luvallplay\.app\./);
+});
+
+// An Apple release while Google is still reviewing the last one: writing Play's text or pictures then would
+// restart that review, so the workflow can leave Play alone.
+test("Play off: the run leaves Google Play alone, and refuses to release there", () => {
+  const script = new URL("../../../.github/scripts/asc-store-listing.mjs", import.meta.url).pathname;
+  // No keys and no screenshots: nothing here reaches either store.
+  const run = (env: Record<string, string>) => spawnSync(process.execPath, [script], { encoding: "utf8", env: { PATH: process.env.PATH ?? "", SCREENSHOTS: "false", ...env } });
+  const on = run({});
+  assert.equal(on.status, 0, on.stdout + on.stderr);
+  assert.match(on.stdout, /Google Play: nothing compared/);
+  const off = run({ PLAY: "false" });
+  assert.equal(off.status, 0, off.stdout + off.stderr);
+  assert.match(off.stdout, /Google Play: left alone/);
+  assert.doesNotMatch(off.stdout, /nothing compared \(|against Google Play|Applying to Google Play/);
+  const both = run({ PLAY: "false", PLAY_RELEASE: "full", APPLY: "true" });
+  assert.notEqual(both.status, 0);
+  assert.match(both.stdout + both.stderr, /Play is off, so there can be no Play release/);
+  const workflow = readFileSync(new URL("../../../.github/workflows/store-listing.yml", import.meta.url), "utf8");
+  assert.match(workflow, /\n      play:\n(        .*\n)*?        default: true\n/);
+  assert.match(workflow, /\n          PLAY: \$\{\{ inputs\.play \}\}\n/);
 });

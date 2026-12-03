@@ -305,6 +305,9 @@
               },
               "roster": {
                 "t": "boolean"
+              },
+              "social": {
+                "t": "boolean"
               }
             }
           }
@@ -370,6 +373,10 @@
           "roster": {
             "t": "boolean",
             "optional": true
+          },
+          "social": {
+            "t": "boolean",
+            "optional": true
           }
         }
       },
@@ -395,6 +402,9 @@
                 "t": "boolean"
               },
               "roster": {
+                "t": "boolean"
+              },
+              "social": {
                 "t": "boolean"
               }
             }

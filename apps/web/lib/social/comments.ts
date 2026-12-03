@@ -33,6 +33,7 @@ import { notSuspendedSql } from "../moderation/suspensions.ts";
 import type { Env } from "../juniors/switch-rule.ts";
 import { withPlayerLock } from "../player-lock.ts";
 import { socialAccess } from "./access.ts";
+import type { SocialEvent } from "./notify.ts";
 import { bannedInClub, isRowId, loadVisiblePost, type Db, type LockDb, type VisiblePost } from "./posts.ts";
 import { profileVisibleSql, socialClubsParam } from "./visible.ts";
 
@@ -105,6 +106,20 @@ function comment(r: Record<string, unknown>, viewerId: number): Comment {
   };
 }
 
+/**
+ * Told about each new action by someone else (a visible comment, kudos newly given) so the post's author can be
+ * notified (lib/social/notify.ts). Called after the write has committed; its failure never fails the action.
+ */
+export type OnSocialEvent = (event: SocialEvent) => void;
+
+function told(onEvent: OnSocialEvent | undefined, event: SocialEvent): void {
+  try {
+    onEvent?.(event);
+  } catch {
+    // Telling is best effort.
+  }
+}
+
 /** The comments on a post the viewer may read, oldest first (at most COMMENTS_SHOWN). */
 export async function listComments(db: Db, viewerId: number, postId: unknown, { env = process.env }: { env?: Env } = {}): Promise<Result<Comment[], "not_found">> {
   const post = await loadVisiblePost(db, viewerId, postId, { env });
@@ -140,7 +155,7 @@ export async function addComment(
   authorId: number,
   postId: unknown,
   body: unknown,
-  { env = process.env }: { env?: Env } = {},
+  { env = process.env, onEvent }: { env?: Env; onEvent?: OnSocialEvent } = {},
 ): Promise<Result<Comment, "not_found" | "not_joined" | "rules_outdated" | "required" | "too_long" | "not_allowed" | "rate_limited">> {
   const access = await socialAccess(db, authorId, env);
   if (!access.ok) return err("not_found");
@@ -156,7 +171,7 @@ export async function addComment(
   const state = screened === "hold" ? "held" : "visible";
   const profile = access.profile;
   try {
-    return await withPlayerLock(db, authorId, "social.comments", async (tx) => {
+    const written = await withPlayerLock(db, authorId, "social.comments", async (tx) => {
       const today = await tx.query(`SELECT count(*)::int AS n FROM social_comments WHERE author_id = $1 AND created_at > now() - interval '24 hours'`, [authorId]);
       if (Number(today.rows[0]?.n ?? 0) >= COMMENTS_PER_DAY) return err("rate_limited");
       const { rows } = await tx.query(`INSERT INTO social_comments (post_id, author_id, body, state) VALUES ($1, $2, $3, $4) RETURNING id, created_at`, [post.id, authorId, cleaned.text, state]);
@@ -169,6 +184,9 @@ export async function addComment(
         mine: true,
       } as Comment);
     });
+    // A held comment waits for a moderator: nobody is told about it yet.
+    if (written.ok && state === "visible") told(onEvent, { type: "comment", commentId: written.value.id, postId: post.id, postAuthorId: post.authorId, actorId: authorId, actorName: profile.displayName });
+    return written;
   } catch (e) {
     // The post was deleted for good between the look and the insert.
     if ((e as { code?: string }).code === "23503") return err("not_found");
@@ -200,7 +218,7 @@ export async function setKudos(
   playerId: number,
   postId: unknown,
   on: boolean,
-  { env = process.env }: { env?: Env } = {},
+  { env = process.env, onEvent }: { env?: Env; onEvent?: OnSocialEvent } = {},
 ): Promise<Result<{ kudos: number; kudosByMe: boolean }, "not_found" | "not_joined">> {
   const access = await socialAccess(db, playerId, env);
   if (!access.ok) return err("not_found");
@@ -208,8 +226,11 @@ export async function setKudos(
   const post = await writablePost(db, playerId, postId, env);
   if (!post) return err("not_found");
   try {
-    if (on === true) await db.query(`INSERT INTO social_kudos (post_id, player_id) VALUES ($1, $2) ON CONFLICT (post_id, player_id) DO NOTHING`, [post.id, playerId]);
-    else await db.query(`DELETE FROM social_kudos WHERE post_id = $1 AND player_id = $2`, [post.id, playerId]);
+    if (on === true) {
+      const given = await db.query(`INSERT INTO social_kudos (post_id, player_id) VALUES ($1, $2) ON CONFLICT (post_id, player_id) DO NOTHING RETURNING post_id`, [post.id, playerId]);
+      // Only newly given kudos tell the author: giving them again, or on a post taken back and given again, is the same kudos.
+      if (given.rows.length > 0 && access.profile) told(onEvent, { type: "kudos", postId: post.id, postAuthorId: post.authorId, actorId: playerId, actorName: access.profile.displayName });
+    } else await db.query(`DELETE FROM social_kudos WHERE post_id = $1 AND player_id = $2`, [post.id, playerId]);
   } catch (e) {
     if ((e as { code?: string }).code === "23503") return err("not_found");
     throw e;

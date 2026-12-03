@@ -706,7 +706,7 @@ export const push_prefs = pgTable("push_prefs", {
 }, (table) => [
 	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "push_prefs_player_id_fkey" }).onDelete("restrict"),
 	primaryKey({ columns: [table.player_id, table.category], name: "push_prefs_pkey" }),
-	check("push_prefs_category_check", sql`category = ANY (ARRAY['challenge'::text, 'result'::text, 'message'::text, 'reminder'::text, 'roster'::text, 'payment'::text])`),
+	check("push_prefs_category_check", sql`category = ANY (ARRAY['challenge'::text, 'result'::text, 'message'::text, 'reminder'::text, 'roster'::text, 'payment'::text, 'social'::text])`),
 ]);
 
 // How a person is notified besides push: email and in-app messages (no row = both on).

@@ -12,16 +12,19 @@
 // - An address is never logged and never returned to any caller except the
 //   sender (addressesFor).
 // - It is opt-in: a kind of notification is sent only when the person turned
-//   it on.
+//   it on. The exception is PUSH_KINDS_DEFAULT_ON (Community): once a phone is
+//   registered, those kinds are on until the person switches them off, so a
+//   person who turned push on before a kind existed still hears about it.
 import { createHash } from "node:crypto";
+import { PUSH_KINDS, PUSH_KINDS_DEFAULT_ON, type PushKind } from "@luvallplay/core/notices";
 import { pushSeal, pushSealAvailable } from "./seal.ts";
 
 export type Db = { query: (text: string, params?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }> };
 type Env = Record<string, string | undefined>;
 
 /** The kinds of notification a person chooses between (build plan §4.2). */
-export const PUSH_CATEGORIES = ["challenge", "result", "message", "reminder", "roster", "payment"] as const;
-export type PushCategory = (typeof PUSH_CATEGORIES)[number];
+export const PUSH_CATEGORIES = PUSH_KINDS;
+export type PushCategory = PushKind;
 export const PUSH_PLATFORMS = ["android", "ios"] as const;
 export type PushPlatform = (typeof PUSH_PLATFORMS)[number];
 
@@ -93,11 +96,11 @@ export async function countDevices(db: Db, playerId: number): Promise<number> {
   return Number((await db.query(`SELECT count(*)::int AS n FROM push_devices WHERE player_id = $1`, [playerId])).rows[0].n);
 }
 
-/** Which kinds the person asked for. Anything never chosen is off. */
+/** Which kinds the person asked for. Anything never chosen is off, except PUSH_KINDS_DEFAULT_ON (on until switched off). */
 export async function getPrefs(db: Db, playerId: number): Promise<PushPrefs> {
-  const { rows } = await db.query(`SELECT category FROM push_prefs WHERE player_id = $1 AND enabled`, [playerId]);
-  const on = new Set(rows.map((r) => String(r.category)));
-  return Object.fromEntries(PUSH_CATEGORIES.map((c) => [c, on.has(c)])) as PushPrefs;
+  const { rows } = await db.query(`SELECT category, enabled FROM push_prefs WHERE player_id = $1`, [playerId]);
+  const chosen = new Map(rows.map((r) => [String(r.category), r.enabled === true]));
+  return Object.fromEntries(PUSH_CATEGORIES.map((c) => [c, chosen.get(c) ?? PUSH_KINDS_DEFAULT_ON.includes(c)])) as PushPrefs;
 }
 
 /** Turns kinds on or off; kinds not named stay as they are. Unknown kinds are refused. */
@@ -125,9 +128,9 @@ export async function addressesFor(db: Db, playerId: number, category: PushCateg
   const { rows } = await db.query(
     `SELECT d.id, d.sealed FROM push_devices d
        JOIN players p ON p.id = d.player_id AND p.deleted_at IS NULL
-       JOIN push_prefs f ON f.player_id = d.player_id AND f.category = $2 AND f.enabled
-      WHERE d.player_id = $1 ORDER BY d.id`,
-    [playerId, category],
+       LEFT JOIN push_prefs f ON f.player_id = d.player_id AND f.category = $2
+      WHERE d.player_id = $1 AND COALESCE(f.enabled, $3::boolean) ORDER BY d.id`,
+    [playerId, category, PUSH_KINDS_DEFAULT_ON.includes(category)],
   );
   const seal = pushSeal(env);
   const out: string[] = [];

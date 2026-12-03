@@ -60,8 +60,8 @@ export const adminHandoffResponse = z.object({
 export const deleteAccountRequest = z.object({ confirm: z.literal("DELETE") });
 
 // Push notifications (the store app). It is opt-in: every kind starts off.
-/** The kinds a person chooses between: a challenge, a result to confirm, a message from the club, a play-day reminder, the roster, a payment problem. */
-export const pushKindSchema = z.enum(["challenge", "result", "message", "reminder", "roster", "payment"]);
+/** The kinds a person chooses between: a challenge, a result to confirm, a message from the club, a play-day reminder, the roster, a payment problem, Community activity (comments, kudos, new followers). */
+export const pushKindSchema = z.enum(["challenge", "result", "message", "reminder", "roster", "payment", "social"]);
 const pushKinds = z.object({
   challenge: z.boolean(),
   result: z.boolean(),
@@ -69,6 +69,7 @@ const pushKinds = z.object({
   reminder: z.boolean(),
   roster: z.boolean(),
   payment: z.boolean(),
+  social: z.boolean(),
 });
 /** A device's push address as the phone gives it. It is stored sealed and never sent back. */
 const pushAddress = z.string().regex(/^[A-Za-z0-9_:.\-]{32,4096}$/);

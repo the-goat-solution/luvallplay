@@ -41,7 +41,10 @@ const DAYS: Record<string, string> = { friday: "Fridays", wednesday: "Wednesdays
 function dateWords(key: string | null | undefined): string {
   if (!key) return "";
   const d = new Date(`${key}T00:00:00Z`);
-  return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("en-NZ", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" });
+  if (Number.isNaN(d.getTime())) return "";
+  const wd = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getUTCDay()];
+  const mo = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getUTCMonth()];
+  return `${wd} ${d.getUTCDate()} ${mo}`;
 }
 
 /** The club's owners and admins who may hear about `memberId`: live, not suspended, no block either way, not the actor. */

@@ -706,6 +706,8 @@ const en = {
   aud_shop_refund: "Refunded a shop order",
   aud_settings_pricing_plan_saved: "Saved a pricing plan",
   aud_settings_club_saved: "Saved the session settings",
+  aud_membership_cash_confirmed: "Confirmed a member's cash payment",
+  aud_membership_cash_rejected: "Rejected a member's cash payment",
   aud_players_email_changed: "Changed a member's email",
   aud_players_merged: "Merged two accounts",
   aud_players_sms_switch: "Switched text messages on or off",
@@ -2469,6 +2471,8 @@ const vi: Messages<keyof typeof en> = {
   // U13: the next 18 audit labels (settings to juniors_form_retire) are a first draft: NEEDS NATIVE REVIEW.
   aud_settings_pricing_plan_saved: "Lưu một gói giá",
   aud_settings_club_saved: "Lưu cài đặt buổi chơi",
+  aud_membership_cash_confirmed: "Xác nhận tiền mặt của hội viên",
+  aud_membership_cash_rejected: "Từ chối tiền mặt của hội viên",
   aud_players_email_changed: "Đổi email của một hội viên",
   aud_players_merged: "Gộp hai tài khoản",
   aud_players_sms_switch: "Bật hoặc tắt tin nhắn SMS",

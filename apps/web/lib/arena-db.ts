@@ -693,11 +693,13 @@ async function endPair(client: { query: typeof sql.query }, pairId: number, reas
   await client.query(`UPDATE ${T.challenges} SET status = 'cancelled' WHERE posting_pair = $1 AND status = 'open';`, [pairId]);
 }
 
-export async function respondPairRequest(ownerId: number, accept: boolean): Promise<void> {
+export async function respondPairRequest(ownerId: number, accept: boolean, fromId?: number): Promise<void> {
+  // `fromId`: the answer is to that person's request (given on their profile); otherwise to the newest.
   const { rows } = await sql.query(
     `SELECT id, consumed_by, code_hash FROM ${T.codes} WHERE purpose = 'pair' AND owner_id = $1 AND status = 'requested' AND expires_at > NOW()
+       AND ($2::int IS NULL OR consumed_by = $2)
      ORDER BY id DESC LIMIT 1;`,
-    [ownerId],
+    [ownerId, fromId ?? null],
   );
   if (!rows.length) throw new ArenaError("request_gone");
   const requesterId = rows[0].consumed_by as number;

@@ -92,7 +92,9 @@ export function AfterGame({ a, me, t, rank, onError }: { a: After; me: NonNullab
   const [keep, setKeep] = useState<boolean | null>(null);
   const [again, setAgain] = useState<boolean | null>(null);
   const next = nextRank(me.rank.shown);
-  const ready = keep === false || (keep === true && again !== null);
+  // Singles: no pair to keep, nothing to put back up; the card is just the result.
+  const singles = a.format === "singles";
+  const ready = singles || keep === false || (keep === true && again !== null);
   const parts: [string, number][] = [["pts_gk", a.giantKiller], ["pts_nr", a.newRival], ["pts_hs", a.hotStreak], ["pts_cb", a.crownBounty]];
   useEffect(() => {
     if (a.won) buzz();
@@ -130,6 +132,7 @@ export function AfterGame({ a, me, t, rank, onError }: { a: After; me: NonNullab
         </div>
       </div>
       <LazySharedToFeed />
+      {!singles && (
       <fieldset className="stack">
         <legend>{t("keep_q")}</legend>
         <div className="actions">
@@ -137,7 +140,8 @@ export function AfterGame({ a, me, t, rank, onError }: { a: After; me: NonNullab
           <label className="choice"><input type="radio" name="keep" checked={keep === false} onChange={() => setKeep(false)} /><span>{t("keep_no")}</span></label>
         </div>
       </fieldset>
-      {keep !== false && (
+      )}
+      {!singles && keep !== false && (
         <fieldset className="stack">
           <legend>{t("again_q")}</legend>
           <div className="actions">

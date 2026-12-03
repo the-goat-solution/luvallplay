@@ -112,7 +112,8 @@ export const arenaActionRequest = z.discriminatedUnion("action", [
   z.object({ action: z.literal("pair_invite") }),
   z.object({ action: z.literal("pair_join"), code: z.string().max(20) }),
   z.object({ action: z.literal("checkin_now"), id: challengeId }),
-  z.object({ action: z.literal("pair_respond"), accept: z.boolean() }),
+  // `from`: answer that person's request (from their profile); without it, the newest request.
+  z.object({ action: z.literal("pair_respond"), accept: z.boolean(), from: arenaPersonRef.optional() }),
   z.object({ action: z.literal("pair_cancel") }),
   z.object({ action: z.literal("pair_leave") }),
   z.object({ action: z.literal("pair_rename"), name: z.string().max(60) }),

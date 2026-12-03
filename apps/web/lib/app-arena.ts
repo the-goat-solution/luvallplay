@@ -58,7 +58,7 @@ async function run(playerId: number, a: ArenaAction): Promise<Code> {
     case "pair_invite": return createPairInvite(playerId);
     case "pair_join": await joinPairInvite(playerId, a.code); return null;
     case "checkin_now": await checkInNow(playerId, a.id); return null;
-    case "pair_respond": await respondPairRequest(playerId, a.accept); return null;
+    case "pair_respond": await respondPairRequest(playerId, a.accept, a.from ? (await resolveTarget(personRef(a.from))) ?? -1 : undefined); return null;
     case "pair_cancel": await cancelPairRequest(playerId); return null;
     case "pair_leave": await leavePair(playerId); return null;
     case "pair_rename": await renamePair(playerId, a.name); return null;

@@ -63,3 +63,40 @@ export function useRefreshSoon() {
   const refresh = useRefresh();
   return (ms = 2500) => window.setTimeout(refresh, ms);
 }
+
+export type CashRequest = NonNullable<MembershipState["cashRequest"]>;
+export type CashAdmin = ResponseOf<"membership.cashRequests">;
+
+/** Ask to pay in cash (join, or renew a one-time membership): pending until the club confirms the cash. */
+export function useCashAsk() {
+  const { slug, api } = useClubApi();
+  const refresh = useRefresh();
+  return useMutation({ mutationFn: (body: BodyOf<"membership.cash">) => api.membership.cash({ club: slug }, body), onSuccess: refresh });
+}
+
+export function useCashWithdraw() {
+  const { slug, api } = useClubApi();
+  const refresh = useRefresh();
+  return useMutation({ mutationFn: () => api.membership.cashWithdraw({ club: slug }), onSuccess: refresh });
+}
+
+/** Owners and admins: the cash asks waiting (403 for anyone else: no card). */
+export function useCashAdmin(enabled: boolean) {
+  const { who, slug, ready, on, api } = useClubApi();
+  return useQuery({
+    queryKey: ["membership", "cash-admin", slug, who],
+    queryFn: ({ signal }) => api.membership.cashRequests({ club: slug }, { signal }),
+    enabled: ready && on && enabled,
+    retry: false,
+    staleTime: 15_000,
+  });
+}
+
+export function useCashDecide() {
+  const { who, slug, api } = useClubApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id: number; decision: "confirm" | "reject" }) => api.membership.cashDecide({ club: slug, id: v.id }, { decision: v.decision }),
+    onSuccess: (data) => queryClient.setQueryData(["membership", "cash-admin", slug, who], data),
+  });
+}

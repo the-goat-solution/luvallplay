@@ -169,7 +169,7 @@ describe("paying in cash over HTTP", { skip: !BASE_URL && !REQUIRE_DB ? "set DAT
     // One open ask at a time; a member can't also ask to join.
     assert.equal(said(await call("membership.cash", kai, { body: { kind: "join", plan: "quarterly", day: "friday" } })), "409 already_pending");
     assert.equal(said(await call("membership.cash", MIA, { body: { kind: "join", plan: "monthly", day: "friday" } })), "409 already_member");
-    assert.equal(said(await call("membership.cash", kai, { body: { kind: "renew", plan: "monthly" } })), "409 already_pending");
+    assert.equal(said(await call("membership.cash", kai, { body: { kind: "renew", plan: "monthly" } })), "404 no_membership", "nothing to renew");
 
     // Withdrawn: nothing kept, and they can ask again.
     assert.equal(said(await call("membership.cashWithdraw", kai)), "200");

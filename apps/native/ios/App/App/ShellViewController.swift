@@ -1,5 +1,6 @@
 import UIKit
 import Capacitor
+import CoreLocation
 import UserNotifications
 
 /// The store app's web view controller: Capacitor's own, plus Sign in with
@@ -130,6 +131,8 @@ class ShellViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(nav)
         // Opening another app (Maps, Google Maps, Calendar) by its link (LauncherPlugin below): on every build.
         bridge?.registerPluginInstance(LauncherPlugin())
+        // Where the phone is, for sorting clubs by distance (WherePlugin below): on every build.
+        bridge?.registerPluginInstance(WherePlugin())
 
         #if FOLD_API
         bridge?.registerPluginInstance(fold)
@@ -286,5 +289,64 @@ public final class LauncherPlugin: CAPPlugin, CAPBridgedPlugin {
         DispatchQueue.main.async {
             UIApplication.shared.open(url, options: [:]) { done in call.resolve(["completed": done]) }
         }
+    }
+}
+
+/// Where the phone is, for sorting clubs by distance (apps/app/src/lib/native/where.ts). Asked through iOS here so the
+/// person is asked once, in the app's own name: the web view's geolocation asks a second time, naming "localhost".
+/// Only while the app is in use; the position goes to the page and nowhere else.
+@objc(WherePlugin)
+public final class WherePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelegate {
+    public let identifier = "WherePlugin"
+    public let jsName = "Where"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "get", returnType: CAPPluginReturnPromise),
+    ]
+
+    /// The asks waiting for an answer, and the manager that is finding it (made on the main thread).
+    private var waiting: [CAPPluginCall] = []
+    private var manager: CLLocationManager?
+
+    /// `{ latitude, longitude }`; rejects with code "denied" when location is refused, "failed" otherwise.
+    @objc func get(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            self.waiting.append(call)
+            let manager = self.manager ?? CLLocationManager()
+            self.manager = manager
+            manager.delegate = self
+            manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
+            self.proceed(manager)
+        }
+    }
+
+    private func proceed(_ manager: CLLocationManager) {
+        guard !waiting.isEmpty else { return }
+        switch manager.authorizationStatus {
+        case .notDetermined: manager.requestWhenInUseAuthorization()
+        case .authorizedWhenInUse, .authorizedAlways: manager.requestLocation()
+        default: refuse("denied")
+        }
+    }
+
+    // Also called as the manager is made; then there is nothing to do until the person has answered.
+    public func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        if manager.authorizationStatus != .notDetermined { proceed(manager) }
+    }
+
+    public func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        guard let place = locations.last?.coordinate else { return }
+        let calls = waiting
+        waiting = []
+        calls.forEach { $0.resolve(["latitude": place.latitude, "longitude": place.longitude]) }
+    }
+
+    public func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        refuse((error as? CLError)?.code == .denied ? "denied" : "failed")
+    }
+
+    private func refuse(_ code: String) {
+        let calls = waiting
+        waiting = []
+        calls.forEach { $0.reject("No location.", code) }
     }
 }

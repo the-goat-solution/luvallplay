@@ -220,10 +220,11 @@ export async function ensurePlayerForEmail(
     [email, firstName, lastName, phone, toE164(phone), options.details?.stripeCustomerId ?? null, options.via],
   );
   const id = rows[0]?.id as number | undefined;
-  // A new account made on the club's site is a member of that club. First:
+  // A new account made on the club's site is a member of that club (while it is public:
+  // a request-to-join or private club is joined through lib/club-join). First:
   // a second try finds the account and joins nobody, so nothing that can
   // fail may come between the insert and this.
-  if (id) await joinClub(sql, id);
+  if (id) await joinClub(sql, id, undefined, { onlyIfOpen: true });
   // The sealed copy is bound to the account's id, which exists only now. If
   // it can't be written just then the account stands with its plain number,
   // and the backfill (scripts/pii/backfill-phone.mjs) seals it later. Only

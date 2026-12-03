@@ -93,6 +93,14 @@ export function SettingsSections({ photo = true }: { photo?: boolean } = {}) {
         {multi
           ? clubs.filter((c) => c.canOpenAdmin).map((c) => <ClubAdmin key={c.slug} clubName={c.name} email={session.data?.player.email} apiBase={c.apiBase} />)
           : current?.canOpenAdmin && <ClubAdmin clubName={current.name} email={session.data?.player.email} />}
+        {/* Who can join each club the person runs, its invite link and the requests waiting (either navigation). */}
+        {(multi ? clubs : current ? [current] : [])
+          .filter((c) => c.canOpenAdmin)
+          .map((c) => (
+            <Suspense key={`join-${c.slug}`} fallback={null}>
+              <JoinAdmin slug={c.slug} clubName={c.name} apiBase={c.apiBase} />
+            </Suspense>
+          ))}
         <AboutCard t={t} lang={lang} />
         <div className="card stack">
           <h2>{t("settings_account")}</h2>
@@ -111,6 +119,9 @@ export function SettingsSections({ photo = true }: { photo?: boolean } = {}) {
     </section>
   );
 }
+
+// Joining a club, for its owners and admins (build sheet item 1.2): its own chunk, fetched only for them.
+const JoinAdmin = lazy(() => import("./club/JoinAdmin.tsx"));
 
 // Only in a test-crash build (VITE_TEST_CRASH=1, never a store build): the replaced env check leaves the item and its code out of every other build.
 const TestCrash = import.meta.env.VITE_TEST_CRASH === "1" ? lazy(() => import("./settings/TestCrash.tsx")) : null;

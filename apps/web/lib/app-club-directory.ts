@@ -7,6 +7,8 @@
 // a platform table the app's role can read) says so on purpose:
 //   theme.directory = { listed: true, city?: string, logoUrl?: string }
 // Nothing is listed by default. A proper column is a migration.
+// A private (invite only) club is never listed, even when opted in
+// (tenants.privacy, migration 0044; build sheet item 1.2).
 //
 // What it never shows: a person, a member list, a junior, a club's settings.
 // The member count is rounded down and hidden for small clubs.
@@ -67,7 +69,8 @@ export async function listDirectory(input: DirectoryInput): Promise<DirectoryPag
   const typed = foldForSearch(input.q ?? "");
 
   const params: unknown[] = [];
-  const where = [`status = 'active'`, `theme #> '{directory,listed}' = 'true'::jsonb`];
+  // A private club is never listed (build sheet item 1.2; read through to_jsonb so a database before migration 0044 lists as before).
+  const where = [`status = 'active'`, `theme #> '{directory,listed}' = 'true'::jsonb`, `privacy_level <> 'private'`];
   if (typed) {
     // Contains (so a prefix matches too), on the name or the city; % _ \ typed by the person are plain letters.
     params.push(`%${typed.replace(/[\\%_]/g, (c) => `\\${c}`)}%`);
@@ -80,10 +83,10 @@ export async function listDirectory(input: DirectoryInput): Promise<DirectoryPag
   params.push(limit + 1);
   const text = `
     SELECT id, slug, name, sports, theme, fname FROM (
-      SELECT id, slug, name, sports, theme, status,
+      SELECT id, slug, name, sports, theme, status, privacy_level,
              ${sqlFold("name")} AS fname,
              ${sqlFold("city_text")} AS fcity
-      FROM (SELECT *, COALESCE(theme #>> '{directory,city}', '') AS city_text FROM tenants) x
+      FROM (SELECT tenants.*, COALESCE(theme #>> '{directory,city}', '') AS city_text, COALESCE(to_jsonb(tenants) ->> 'privacy', 'public') AS privacy_level FROM tenants) x
     ) t
     WHERE ${where.join(" AND ")}
     ORDER BY fname, id

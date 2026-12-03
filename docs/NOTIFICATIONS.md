@@ -94,6 +94,17 @@ A result posted is the Arena's own notice (`result` kind, `lib/arena-db.ts`); a
 poll has no result of its own, so nothing is added. A poll that closes by its
 time (not by an admin) tells nobody: nothing runs at that moment.
 
+## Joining a club (build sheet item 1.2)
+
+| Event | Who is told | Kind / type | Inbox |
+|---|---|---|---|
+| Someone asks to join a club | the club's owners and admins (not the asker, not anyone suspended or blocked either way) | roster / join_request | yes |
+| An owner or admin approves or declines a request | the asker only (not the admin who decided, not if suspended) | roster / join_answer | yes |
+
+Sent once each, after the response (`apps/web/lib/club-join/notify.ts`). They use the
+`roster` kind, so a push goes only to those who switched roster notices on; the
+Inbox has them unless the person turned that off. A request withdrawn, or an invite-link join, tells nobody.
+
 ## Not done yet
 
 - Pictures in a banner: the sender accepts an `https` image (`image`), but no

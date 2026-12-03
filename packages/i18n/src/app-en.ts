@@ -83,8 +83,6 @@ export const en = {
   signin_err_captcha: "We couldn't confirm you're a person. Please try again.",
   signin_err_send: "We couldn't send the email. Please try again.",
 
-  invite_lead: "Sign in to open {club} in the app.",
-  invite_not_found: "We can't find that club. Check the link, or sign in below.",
 
   nav_label: "Main",
   nav_me: "Me",

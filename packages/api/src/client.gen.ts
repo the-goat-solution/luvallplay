@@ -332,6 +332,10 @@ export type Api = {
     deleteComment: (params: ParamsOf<"social.deleteComment">, options?: Options) => Promise<ResponseOf<"social.deleteComment">>;
     /** DELETE /social/posts/{id} (signed in) */
     deletePost: (params: ParamsOf<"social.deletePost">, options?: Options) => Promise<ResponseOf<"social.deletePost">>;
+    /** PATCH /social/comments/{id} (signed in) */
+    editComment: (params: ParamsOf<"social.editComment">, body: BodyOf<"social.editComment">, options?: Options) => Promise<ResponseOf<"social.editComment">>;
+    /** PATCH /social/posts/{id} (signed in) */
+    editPost: (params: ParamsOf<"social.editPost">, body: BodyOf<"social.editPost">, options?: Options) => Promise<ResponseOf<"social.editPost">>;
     /** GET /social/feed (signed in) */
     feed: (query: QueryOf<"social.feed">, options?: Options) => Promise<ResponseOf<"social.feed">>;
     /** PUT /social/people/{id}/follow (signed in) */

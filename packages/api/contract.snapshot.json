@@ -13728,6 +13728,10 @@
         "fields": {
           "body": {
             "t": "string"
+          },
+          "parentId": {
+            "t": "number",
+            "optional": true
           }
         }
       },
@@ -13763,11 +13767,24 @@
               "createdAt": {
                 "t": "string"
               },
+              "edited": {
+                "t": "literal",
+                "value": true,
+                "optional": true
+              },
               "id": {
                 "t": "number"
               },
               "mine": {
                 "t": "boolean"
+              },
+              "parentId": {
+                "t": "number",
+                "optional": true
+              },
+              "replyToId": {
+                "t": "number",
+                "optional": true
               },
               "state": {
                 "t": "enum",
@@ -13848,11 +13865,24 @@
                 "createdAt": {
                   "t": "string"
                 },
+                "edited": {
+                  "t": "literal",
+                  "value": true,
+                  "optional": true
+                },
                 "id": {
                   "t": "number"
                 },
                 "mine": {
                   "t": "boolean"
+                },
+                "parentId": {
+                  "t": "number",
+                  "optional": true
+                },
+                "replyToId": {
+                  "t": "number",
+                  "optional": true
                 },
                 "state": {
                   "t": "enum",
@@ -13928,6 +13958,285 @@
           "ok": {
             "t": "literal",
             "value": true
+          }
+        }
+      }
+    },
+    "social.editComment": {
+      "method": "PATCH",
+      "path": "/social/comments/{id}",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "body": {
+        "t": "object",
+        "fields": {
+          "body": {
+            "t": "string"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "comment": {
+            "t": "object",
+            "fields": {
+              "author": {
+                "t": "object",
+                "fields": {
+                  "avatarUrl": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "displayName": {
+                    "t": "string"
+                  },
+                  "profile": {
+                    "t": "literal",
+                    "value": false,
+                    "optional": true
+                  },
+                  "publicId": {
+                    "t": "string"
+                  }
+                }
+              },
+              "body": {
+                "t": "string"
+              },
+              "createdAt": {
+                "t": "string"
+              },
+              "edited": {
+                "t": "literal",
+                "value": true,
+                "optional": true
+              },
+              "id": {
+                "t": "number"
+              },
+              "mine": {
+                "t": "boolean"
+              },
+              "parentId": {
+                "t": "number",
+                "optional": true
+              },
+              "replyToId": {
+                "t": "number",
+                "optional": true
+              },
+              "state": {
+                "t": "enum",
+                "values": [
+                  "visible",
+                  "held",
+                  "hidden"
+                ]
+              },
+              "tags": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "displayName": {
+                      "t": "string"
+                    },
+                    "mine": {
+                      "t": "literal",
+                      "value": true,
+                      "optional": true
+                    },
+                    "publicId": {
+                      "t": "string"
+                    }
+                  }
+                },
+                "optional": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "social.editPost": {
+      "method": "PATCH",
+      "path": "/social/posts/{id}",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "body": {
+        "t": "object",
+        "fields": {
+          "body": {
+            "t": "string"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "post": {
+            "t": "object",
+            "fields": {
+              "author": {
+                "t": "object",
+                "fields": {
+                  "avatarUrl": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "displayName": {
+                    "t": "string"
+                  },
+                  "profile": {
+                    "t": "literal",
+                    "value": false,
+                    "optional": true
+                  },
+                  "publicId": {
+                    "t": "string"
+                  }
+                }
+              },
+              "body": {
+                "t": "string",
+                "nullable": true
+              },
+              "club": {
+                "t": "object",
+                "fields": {
+                  "name": {
+                    "t": "string"
+                  },
+                  "slug": {
+                    "t": "string"
+                  }
+                }
+              },
+              "comments": {
+                "t": "number"
+              },
+              "createdAt": {
+                "t": "string"
+              },
+              "edited": {
+                "t": "literal",
+                "value": true,
+                "optional": true
+              },
+              "id": {
+                "t": "number"
+              },
+              "kind": {
+                "t": "enum",
+                "values": [
+                  "match",
+                  "rank_up",
+                  "photo",
+                  "text"
+                ]
+              },
+              "kudos": {
+                "t": "number"
+              },
+              "kudosByMe": {
+                "t": "boolean"
+              },
+              "match": {
+                "t": "object",
+                "fields": {
+                  "opponents": {
+                    "t": "array",
+                    "of": {
+                      "t": "string"
+                    }
+                  },
+                  "partner": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "score": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "won": {
+                    "t": "boolean"
+                  }
+                },
+                "optional": true
+              },
+              "mine": {
+                "t": "boolean"
+              },
+              "photoHeight": {
+                "t": "number",
+                "nullable": true,
+                "optional": true
+              },
+              "photoUrl": {
+                "t": "string",
+                "optional": true
+              },
+              "photoWidth": {
+                "t": "number",
+                "nullable": true,
+                "optional": true
+              },
+              "rankIndex": {
+                "t": "number",
+                "optional": true
+              },
+              "state": {
+                "t": "enum",
+                "values": [
+                  "visible",
+                  "held",
+                  "hidden"
+                ]
+              },
+              "tags": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "displayName": {
+                      "t": "string"
+                    },
+                    "mine": {
+                      "t": "literal",
+                      "value": true,
+                      "optional": true
+                    },
+                    "publicId": {
+                      "t": "string"
+                    }
+                  }
+                },
+                "optional": true
+              },
+              "visibility": {
+                "t": "enum",
+                "values": [
+                  "club",
+                  "everyone"
+                ],
+                "optional": true
+              }
+            }
           }
         }
       }
@@ -14021,6 +14330,11 @@
                 },
                 "createdAt": {
                   "t": "string"
+                },
+                "edited": {
+                  "t": "literal",
+                  "value": true,
+                  "optional": true
                 },
                 "id": {
                   "t": "number"
@@ -14206,6 +14520,11 @@
               },
               "createdAt": {
                 "t": "string"
+              },
+              "edited": {
+                "t": "literal",
+                "value": true,
+                "optional": true
               },
               "id": {
                 "t": "number"
@@ -14587,6 +14906,11 @@
                 },
                 "createdAt": {
                   "t": "string"
+                },
+                "edited": {
+                  "t": "literal",
+                  "value": true,
+                  "optional": true
                 },
                 "id": {
                   "t": "number"

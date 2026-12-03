@@ -18,7 +18,7 @@ Social adds **user content: posts, photos and comments**. It is **linked to the 
 | "I am 18 or older" and the rules version accepted, each with its time | `social_profiles` | Nobody; kept as the record of consent | Yes |
 | Posts (≤500 characters), and automatic posts for a confirmed match or a rank-up | `social_posts` | As the profile | Yes |
 | Post photos | `player_photos` with `purpose = 'social'`, the file in our photo store | With the post, once the image check has approved it | Yes, the file too |
-| Comments (≤300) and kudos | `social_comments`, `social_kudos` | Whoever can see the post | Yes |
+| Comments (≤300), replies (one level, with which comment they answer) and kudos; whether and when an author edited their post or comment (the earlier words are not kept) | `social_comments`, `social_kudos`, `social_posts` | Whoever can see the post | Yes (a reply someone else wrote to you stays, with the link to your comment cleared) |
 | Follows | `social_follows` | Counts on a profile | Yes, both ways |
 | Tags (who is tagged in a post or comment) | `social_tags` | The tagged person and whoever can see the post | Yes (deleted with the account; export lists the tags you were given) |
 | Blocks | `user_blocks` | Only the person who blocked | Yes, both ways |

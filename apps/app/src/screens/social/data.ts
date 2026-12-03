@@ -232,11 +232,21 @@ export function useSocialActions() {
       onError: (_e, { post }) => updatePages(qc, who, (d) => withKudos(d, post.id, { kudos: post.kudos, kudosByMe: post.kudosByMe })),
     }),
     comment: useMutation({
-      mutationFn: (v: { postId: number; body: string }) => api.social.comment({ id: v.postId }, { body: v.body }),
+      // `parentId`: a reply to that comment (the server hangs it under the top-level one).
+      mutationFn: (v: { postId: number; body: string; parentId?: number }) => api.social.comment({ id: v.postId }, { body: v.body, ...(v.parentId === undefined ? {} : { parentId: v.parentId }) }),
       onSuccess: (_r, v) => {
         updatePages(qc, who, (d) => withComments(d, v.postId, 1));
         void qc.invalidateQueries({ queryKey: ["social", who, "comments", v.postId] });
       },
+    }),
+    // The author changes the words of their own comment or reply, or post (build sheet C6); every list is read again.
+    editComment: useMutation({
+      mutationFn: (v: { id: number; postId: number; body: string }) => api.social.editComment({ id: v.id }, { body: v.body }),
+      onSuccess: () => refreshAll(),
+    }),
+    editPost: useMutation({
+      mutationFn: (v: { id: number; body: string }) => api.social.editPost({ id: v.id }, { body: v.body }),
+      onSuccess: () => refreshAll(),
     }),
     deleteComment: useMutation({
       mutationFn: (v: { id: number; postId: number }) => api.social.deleteComment({ id: v.id }),

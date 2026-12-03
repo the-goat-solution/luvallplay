@@ -68,6 +68,12 @@ export const socialEndpoints = defineEndpoints("social", {
     params: S.socialPostParams, response: S.socialOnePostResponse,
     rateLimit: { limit: 60, windowMs: MIN },
   },
+  // Edit the person's OWN post (C6): the words only; the same checks as a new post. 404 not_found for anyone else's.
+  "social.editPost": {
+    method: "PATCH", path: "/social/posts/{id}", auth: "session", scope: "account",
+    params: S.socialPostParams, body: S.socialEditPostRequest, response: S.socialOnePostResponse,
+    rateLimit: write(20, 10 * MIN),
+  },
   "social.deletePost": {
     method: "DELETE", path: "/social/posts/{id}", auth: "session", scope: "account",
     params: S.socialPostParams, response: S.okResponse,
@@ -82,6 +88,12 @@ export const socialEndpoints = defineEndpoints("social", {
     method: "POST", path: "/social/posts/{id}/comments", auth: "session", scope: "account",
     params: S.socialPostParams, body: S.socialCommentRequest, response: S.socialCommentResponse,
     rateLimit: write(20, 10 * MIN),
+  },
+  // Edit the person's OWN comment or reply (C6): the words only; the same checks as a new comment.
+  "social.editComment": {
+    method: "PATCH", path: "/social/comments/{id}", auth: "session", scope: "account",
+    params: S.socialPostParams, body: S.socialEditCommentRequest, response: S.socialCommentResponse,
+    rateLimit: write(30, 10 * MIN),
   },
   "social.deleteComment": {
     method: "DELETE", path: "/social/comments/{id}", auth: "session", scope: "account",

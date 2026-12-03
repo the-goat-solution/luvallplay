@@ -2654,10 +2654,17 @@ CREATE TABLE social_comments (
   body text NOT NULL,
   state text DEFAULT 'visible'::text NOT NULL,
   created_at timestamp with time zone DEFAULT now() NOT NULL,
+  parent_id bigint,
+  reply_to_id bigint,
+  edited_at timestamp with time zone,
+  reply_notified_at timestamp with time zone,
   CONSTRAINT social_comments_body_check CHECK (((char_length(body) >= 1) AND (char_length(body) <= 300))),
+  CONSTRAINT social_comments_parent_not_self_check CHECK ((parent_id <> id)),
   CONSTRAINT social_comments_state_check CHECK ((state = ANY (ARRAY['visible'::text, 'held'::text, 'hidden'::text, 'removed'::text]))),
   CONSTRAINT social_comments_author_id_fkey FOREIGN KEY (author_id) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT social_comments_parent_id_fkey FOREIGN KEY (parent_id) REFERENCES social_comments(id) ON DELETE SET NULL,
   CONSTRAINT social_comments_post_id_fkey FOREIGN KEY (post_id) REFERENCES social_posts(id) ON DELETE CASCADE,
+  CONSTRAINT social_comments_reply_to_id_fkey FOREIGN KEY (reply_to_id) REFERENCES social_comments(id) ON DELETE SET NULL,
   CONSTRAINT social_comments_author_id_not_null NOT NULL author_id,
   CONSTRAINT social_comments_body_not_null NOT NULL body,
   CONSTRAINT social_comments_created_at_not_null NOT NULL created_at,
@@ -2667,7 +2674,9 @@ CREATE TABLE social_comments (
   CONSTRAINT social_comments_pkey PRIMARY KEY (id)
 );
 CREATE INDEX social_comments_author_id_idx ON public.social_comments USING btree (author_id);
+CREATE INDEX social_comments_parent_id_idx ON public.social_comments USING btree (parent_id) WHERE (parent_id IS NOT NULL);
 CREATE INDEX social_comments_post_idx ON public.social_comments USING btree (post_id, created_at, id);
+CREATE INDEX social_comments_reply_to_id_idx ON public.social_comments USING btree (reply_to_id) WHERE (reply_to_id IS NOT NULL);
 
 CREATE TABLE social_follows (
   follower_id integer NOT NULL,
@@ -2707,6 +2716,7 @@ CREATE TABLE social_posts (
   state text DEFAULT 'visible'::text NOT NULL,
   created_at timestamp with time zone DEFAULT now() NOT NULL,
   visibility text DEFAULT 'club'::text NOT NULL,
+  edited_at timestamp with time zone,
   CONSTRAINT social_posts_auto_has_key_check CHECK (((kind <> ALL (ARRAY['match'::text, 'rank_up'::text])) OR (ref_key IS NOT NULL))),
   CONSTRAINT social_posts_body_check CHECK ((char_length(body) <= 500)),
   CONSTRAINT social_posts_everyone_kind_check CHECK (((visibility = 'club'::text) OR (kind = ANY (ARRAY['text'::text, 'photo'::text])))),
@@ -2770,11 +2780,13 @@ CREATE TABLE social_tags (
   created_at timestamp with time zone DEFAULT now() NOT NULL,
   removed_at timestamp with time zone,
   notified_at timestamp with time zone,
+  dropped_by_edit boolean DEFAULT false NOT NULL,
   CONSTRAINT social_tags_one_target_check CHECK (((post_id IS NULL) <> (comment_id IS NULL))),
   CONSTRAINT social_tags_comment_id_fkey FOREIGN KEY (comment_id) REFERENCES social_comments(id) ON DELETE CASCADE,
   CONSTRAINT social_tags_post_id_fkey FOREIGN KEY (post_id) REFERENCES social_posts(id) ON DELETE CASCADE,
   CONSTRAINT social_tags_tagged_id_fkey FOREIGN KEY (tagged_id) REFERENCES players(id) ON DELETE RESTRICT,
   CONSTRAINT social_tags_created_at_not_null NOT NULL created_at,
+  CONSTRAINT social_tags_dropped_by_edit_not_null NOT NULL dropped_by_edit,
   CONSTRAINT social_tags_id_not_null NOT NULL id,
   CONSTRAINT social_tags_tagged_id_not_null NOT NULL tagged_id,
   CONSTRAINT social_tags_pkey PRIMARY KEY (id)

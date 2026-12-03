@@ -7,7 +7,7 @@ import { Dialog } from "../../components/Dialog.tsx";
 import { ReportSheet } from "../../components/ReportSheet.tsx";
 import { codeOf, useSocialActions } from "./data.ts";
 import { errorKey } from "./logic.ts";
-import { useSocialT } from "./words.ts";
+import { useSocialT, useThreadsT } from "./words.ts";
 import { goesBack } from "../../lib/back.ts";
 
 type Who = { publicId: string; displayName: string };
@@ -56,6 +56,7 @@ export function BlockedNotice({ name }: { name: string }) {
 
 export function useSocialDialogs(opts: { onBlocked?: (who: Who) => void; onDeleted?: (ask: DeleteAsk) => void } = {}): { dialogs: SocialDialogs; element: ReactNode } {
   const { t } = useSocialT();
+  const th = useThreadsT();
   const actions = useSocialActions();
   const [report, setReport] = useState<ReportAsk | null>(null);
   const [block, setBlock] = useState<Who | null>(null);
@@ -124,6 +125,7 @@ export function useSocialDialogs(opts: { onBlocked?: (who: Who) => void; onDelet
       {del && (
         <Dialog label={t(del.kind === "post" ? "delete_post_q" : "delete_comment_q")} onClose={() => setDel(null)}>
           <p>{t(del.kind === "post" ? "delete_post_q" : "delete_comment_q")}</p>
+          {del.kind === "comment" && <p className="muted small">{th("delete_comment_replies")}</p>}
           <div className="actions">
             <button type="button" className="button button-danger" disabled={actions.deletePost.isPending || actions.deleteComment.isPending} onClick={() => runDelete(del)}>{t("delete")}</button>
             <button type="button" className="button" onClick={() => setDel(null)}>{t("cancel")}</button>

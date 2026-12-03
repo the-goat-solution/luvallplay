@@ -2,20 +2,20 @@
 // the same "···" menu as a post. On a post shared with everyone the box says
 // that its comments are seen by everyone too; a commenter whose profile isn't
 // open to the reader is named without a link.
-import { useId, useState, type FormEvent } from "react";
-import { Link } from "@tanstack/react-router";
+import { lazy, Suspense, useId, useState, type FormEvent } from "react";
 import { toTokens, type Picked } from "@luvallplay/core/social";
 import { LoadError } from "../../components/LoadError.tsx";
-import { OverflowMenu } from "../../components/OverflowMenu.tsx";
 import { codeOf, useComments, useSocialActions, useSocialMe } from "./data.ts";
-import { ago, errorKey, isForEveryone, tagErrorKey, textLength, type Post } from "./logic.ts";
+import { errorKey, isForEveryone, tagErrorKey, textLength, type Post } from "./logic.ts";
 import { LazyTagBox } from "./LazyTagBox.tsx";
-import { Tagged } from "./Tagged.tsx";
 import { useSocialT, useTagsT } from "./words.ts";
 import type { SocialDialogs } from "./Dialogs.tsx";
 
+// The threaded list (replies, edit in place) is its own chunk, fetched when comments are opened.
+const Thread = lazy(() => import("./Thread.tsx"));
+
 export function Comments({ post, dialogs, now }: { post: Post; dialogs: SocialDialogs; now: number }) {
-  const { t, locale } = useSocialT();
+  const { t } = useSocialT();
   const tt = useTagsT();
   const comments = useComments(post.id, true);
   const actions = useSocialActions();
@@ -41,36 +41,9 @@ export function Comments({ post, dialogs, now }: { post: Post; dialogs: SocialDi
       ) : comments.data.length === 0 ? (
         <p className="muted small">{t("comments_none")}</p>
       ) : (
-        <ul className="rows social-comment-list">
-          {comments.data.map((c) => (
-            <li key={c.id} className="row social-comment">
-              <span className="row-text">
-                <span className="small">
-                  {c.author.profile === false ? (
-                    <span className="social-name">{c.author.displayName}</span>
-                  ) : (
-                    <Link to="/community/people/$id" params={{ id: c.author.publicId }} className="social-name">{c.author.displayName}</Link>
-                  )}
-                  <span className="muted"> · <time dateTime={c.createdAt}>{ago(c.createdAt, now, t, locale)}</time></span>
-                </span>
-                <span className="social-comment-body"><Tagged body={c.body} tags={c.tags} /></span>
-                {c.state !== "visible" && <span className="muted small">{t(c.state === "held" ? "state_held" : "state_hidden")}</span>}
-              </span>
-              <OverflowMenu
-                label={t("more")}
-                items={
-                  c.mine
-                    ? [{ label: t("delete"), danger: true, onSelect: () => dialogs.confirmDelete({ kind: "comment", id: c.id, postId: post.id }) }]
-                    : [
-                        ...(c.tags?.some((g) => g.mine) ? [{ label: tt("tag_remove"), onSelect: () => actions.removeTag.mutate({ postId: post.id, commentId: c.id }) }] : []),
-                        { label: t("report"), onSelect: () => dialogs.report({ type: "comment", id: c.id, title: t("report_comment"), author: c.author }) },
-                        { label: t("block", { name: c.author.displayName }), danger: true, onSelect: () => dialogs.block(c.author) },
-                      ]
-                }
-              />
-            </li>
-          ))}
-        </ul>
+        <Suspense fallback={<div className="skeleton social-comments-skeleton" aria-busy="true"><span className="visually-hidden">{t("loading")}</span></div>}>
+          <Thread post={post} comments={comments.data} dialogs={dialogs} now={now} />
+        </Suspense>
       )}
       {actions.removeTag.isSuccess && actions.removeTag.variables?.commentId !== undefined && <p className="muted small" role="status">{tt("tag_removed")}</p>}
       {actions.removeTag.isError && actions.removeTag.variables?.commentId !== undefined && <p className="notice notice-error small" role="alert">{tt("tag_remove_failed")}</p>}

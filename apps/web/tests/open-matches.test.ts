@@ -8,7 +8,6 @@ import { NOTICE_TYPES } from "@luvallplay/core/notices";
 import { OPEN_MATCH_LIMITS, checkNewOpenMatch, freeSlots, openMatchState } from "@luvallplay/core/open-matches";
 import { openMatchNotices, tellAboutOpenMatches, PUBLISH_FAN_OUT, type OpenMatchEvent } from "../lib/open-matches/notify.ts";
 import type { Db } from "../lib/polls/store.ts";
-import type { NotifyInput } from "../lib/notify-player.ts";
 
 const NOW = new Date("2030-01-07T09:00:00.000Z");
 const day = (n: number, hour = 7) => new Date(Date.UTC(2030, 0, n, hour)).toISOString();
@@ -138,7 +137,7 @@ test("joined: the poster only (Inbox); full: everyone in it (Inbox); left: those
 
 test("telling never throws, skips a module that is off, and one failed notice doesn't stop the rest", async () => {
   const sent: number[] = [];
-  const notify = async (id: number, _input: NotifyInput) => {
+  const notify = async (id: number) => {
     if (id === 3) throw new Error("push down");
     sent.push(id);
   };

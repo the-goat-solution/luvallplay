@@ -20,9 +20,6 @@ import { createHash } from "node:crypto";
 import pg from "pg";
 import { ENDPOINTS, type Endpoint } from "@luvallplay/api/contract";
 import { migrate } from "../scripts/db/migrate.mjs";
-import { whenLine } from "../lib/polls/notify.ts";
-
-const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const BASE_URL = process.env.DATA_GUARD_TEST_URL;
 const REQUIRE_DB = process.env.DATA_GUARD_REQUIRE_DB === "1";
@@ -85,22 +82,6 @@ describe("open matches over HTTP", { skip: !BASE_URL && !REQUIRE_DB ? "set DATA_
   const post = async (who: number, extra: Record<string, unknown> = {}) => call("openMatches.create", who, { body: { startsAt: day(10), slots: 4, place: "Court 3", level: "intermediate", ...extra } });
   const resetLimits = () => admin.query(`DELETE FROM rate_limits`);
 
-  /** Each person's Inbox "Notifications" messages, oldest first, once the notices have stopped arriving (they are sent after the answer). */
-  async function inboxes(): Promise<Map<number, string[]>> {
-    const read = async () =>
-      (await admin.query(`SELECT t.player_id, m.body FROM messages m JOIN message_threads t ON t.id = m.thread_id WHERE t.subject IN ('Notifications', 'Thông báo') ORDER BY m.id`)).rows;
-    let rows = await read();
-    for (let stable = 0; stable < 3; ) {
-      await new Promise((r) => setTimeout(r, 120));
-      const next = await read();
-      stable = next.length === rows.length ? stable + 1 : 0;
-      rows = next;
-    }
-    const by = new Map<number, string[]>();
-    for (const r of rows) by.set(Number(r.player_id), [...(by.get(Number(r.player_id)) ?? []), String(r.body)]);
-    return by;
-  }
-  const counts = (m: Map<number, string[]>) => Object.fromEntries([...m].map(([id, b]) => [id, b.length]));
   /** The counter must always equal the people in the game, and never pass the slots. */
   async function assertCounters() {
     const bad = (

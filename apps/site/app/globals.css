@@ -159,6 +159,20 @@ a.card:hover, .card.lift:hover { transform: translateY(-6px); box-shadow: var(--
 .btn-ghost { color: #fafaf7; border: 1.5px solid rgba(250, 250, 247, 0.7); background: transparent; }
 .btn-ghost:hover { color: #fafaf7; }
 .btn-store { border-radius: 14px; min-height: 52px; flex-direction: column; align-items: flex-start; gap: 0; padding: 8px 20px; line-height: 20px; }
+.store-badge { display: inline-block; line-height: 0; border-radius: 8px; }
+.store-badge img { height: 52px; width: auto; display: block; }
+.badge-on-dark { display: none !important; }
+:root[data-theme="dark"] .badge-on-light { display: none !important; }
+:root[data-theme="dark"] .badge-on-dark { display: block !important; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .badge-on-light { display: none !important; }
+  :root:not([data-theme="light"]) .badge-on-dark { display: block !important; }
+}
+.trust-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px; }
+.trust-item { padding: 22px; display: flex; flex-direction: column; gap: 8px; }
+.trust-item svg { color: var(--ink-muted); }
+.trust-item p { font-size: 14px; line-height: 20px; color: var(--ink-muted); }
+.trust { display: flex; flex-direction: column; gap: 32px; padding-block: 72px; }
 .btn-store small { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #d4f23c; line-height: 14px; }
 
 /* Header */

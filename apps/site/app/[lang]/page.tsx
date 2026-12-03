@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import { Features, FinderSection, ForClubs, Hero, How, Pricing, Vision } from "@/components/Home";
+import { Features, FinderSection, ForClubs, Hero, How, Pricing, Trust, Vision } from "@/components/Home";
 import { render } from "@/components/Pages";
 import { getContent } from "@/lib/content";
 import { jsonLd, pageMeta } from "@/lib/meta";
 import { originFor } from "@/lib/site";
+import { appStoreUrl } from "@/lib/store";
 import type { Lang } from "@/lib/types";
 
 type Props = { params: Promise<{ lang: string }> };
@@ -26,14 +27,26 @@ export default async function HomePage({ params }: Props) {
       url: origin,
       logo: `${origin}/brand/luvallplay-mark.svg`,
       slogan: "Love all, play.",
+      description: content.home.seoDescription[lang],
+      email: content.settings.contactEmail,
+      sameAs: ["https://www.youtube.com/@LuvAllPlay", "https://www.instagram.com/luvallplay"],
       parentOrganization: { "@type": "Organization", name: content.settings.companyName },
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      name: "Luvallplay",
+      alternateName: ["Luv All Play", "Love all, play."],
+      url: origin,
+      inLanguage: ["en", "vi"],
     },
     {
       "@context": "https://schema.org",
       "@type": "SoftwareApplication",
       name: "Luvallplay",
       applicationCategory: "SportsApplication",
-      operatingSystem: "Web",
+      operatingSystem: appStoreUrl(content.settings) ? "iOS, Web" : "Web",
+      ...(appStoreUrl(content.settings) ? { downloadUrl: appStoreUrl(content.settings) } : {}),
       description: content.home.seoDescription[lang],
       inLanguage: ["en", "vi"],
       offers: { "@type": "Offer", price: "0", priceCurrency: "NZD", description: content.home.pricing.players.body[lang] },
@@ -48,6 +61,7 @@ export default async function HomePage({ params }: Props) {
       <How {...p} />
       <Vision {...p} />
       <Pricing {...p} />
+      <Trust lang={lang} />
       <FinderSection {...p} />
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(ld)} />
     </>

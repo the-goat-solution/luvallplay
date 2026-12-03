@@ -60,6 +60,6 @@ export const MODULE_LINES: Readonly<Record<string, ModuleLines>> = {
  * club finder, set-up, sports, languages). They are checked by hand.
  */
 export const NOT_A_MODULE: readonly string[] = [
-  "finder", "playersApp", "storeApps",
+  "finder", "playersApp", "storeApps", "androidApp",
   "newClubs", "setupWizard", "badminton", "otherSports", "languages",
 ];

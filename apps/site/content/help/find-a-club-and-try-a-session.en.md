@@ -50,7 +50,7 @@ We're not in your town yet, but you can help change that.
 
 - **Invite a club.** Know a club that would suit Luvallplay? Use **Invite a club** on the [find a club](/find-a-club) page and tell us about them.
 - **Tell your organiser.** If you play somewhere already, send them [what is Luvallplay?](/help/what-is-luvallplay). It answers the first 5 questions they'll ask.
-- **Get the app news.** Store apps are coming soon. Use **Get the app** on this site and we'll email you when they're ready.
+- **Get the app.** The iPhone app is on the App Store. Use **Get the app** on this site. The Android app is coming soon, and we'll email you when it's ready.
 
 ## Trying any club for the first time
 
@@ -70,7 +70,7 @@ Luvallplay is free for players. A club may charge for its own sessions or member
 
 **Do I need an account to book a casual session?** At this club, a casual booking only needs your name, email and phone number. Members sign in to manage their bookings. See [signing in with an email code](/help/signing-in-with-an-email-code).
 
-**Is there an app to download?** Store apps are coming soon. Today the club's site works in your phone's browser.
+**Is there an app to download?** Yes, on iPhone: it's on the App Store. The Android app is coming soon; until then the club's site works in your phone's browser.
 
 **Other sports?** Badminton is the live sport today. Other sports are coming soon.
 

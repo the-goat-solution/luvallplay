@@ -5,8 +5,8 @@
 #   it for 30 days as the "android-release-aab" artifact (download it, upload
 #   it by hand in Play Console for the first build).
 # - "Run workflow" (Actions tab), with "Upload to Play" ticked: also sends it to
-#   the internal testing track as a draft release the owner rolls out in Play
-#   Console. Never automatic, never on a pull request.
+#   the internal testing track (or, with track "alpha", the Closed testing track)
+#   as a draft release the owner rolls out in Play Console. Never automatic, never on a pull request.
 # - Without the signing secrets the job says so and finishes green: nothing is
 #   built, nothing is uploaded. Pull requests never run this file (the debug
 #   build in ci.yml covers them), so no secret reaches code from a fork.
@@ -39,9 +39,9 @@ on:
         type: boolean
         default: false
       track:
-        description: Play track
+        description: "Play track: internal testing, or alpha (the Closed testing track, which starts the 12-tester, 14-day clock)"
         type: choice
-        options: [internal]
+        options: [internal, alpha]
         default: internal
       variant:
         description: "Which app: production (com.luvallplay.app, the store app, live clubs) or preview (com.luvallplay.app.preview, Luvallplay Preview: installs next to the store app, test clubs only, TEST ribbon; needs its own Play Console app)"

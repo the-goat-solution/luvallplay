@@ -598,7 +598,7 @@ export const vi: Messages<AppKey> = {
   nav_community: "Cộng đồng",
   nav_market: "Chợ",
   nav_clubs: "Câu lạc bộ",
-  nav_compete: "Thách đấu",
+  nav_compete: "Đấu trường",
   top_search: "Tìm kiếm",
   top_notifications: "Thông báo",
   club_play: "Lịch chơi",

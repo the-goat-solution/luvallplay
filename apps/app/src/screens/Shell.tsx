@@ -15,6 +15,7 @@ import { translator } from "../lib/messages.ts";
 import { applyTheme } from "../lib/theme.ts";
 import { ClubBadge, ClubLogo } from "../components/ClubTag.tsx";
 import { Icon, type IconName } from "../components/Icon.tsx";
+import { NoticeBanner } from "../components/NoticeBanner.tsx";
 import { useUnread } from "./me/data.ts";
 import { focus } from "../lib/focus.ts";
 import { online } from "../lib/offline.ts";
@@ -546,6 +547,7 @@ export function Shell() {
   return (
     <div ref={shellRef} className="shell" data-scroll-restoration-id="shell" data-tabs={noClub ? "none" : undefined} data-window-class={cls} data-nav={native ? "bar" : nav} data-native-nav={native ? "" : undefined} data-native-top={native ? (here && !back ? "overlap" : "clear") : undefined} data-page={pathname === "/home" ? "home" : undefined} data-return={seen.current[1] ? "" : undefined} data-page-focus={focusChrome ? "" : undefined} data-bar-title={barTitle ? "" : undefined} data-enter={enter ?? undefined} data-settling={settling ? "" : undefined} data-edge={side ? edge : undefined} data-focus={focused ? "on" : undefined}>
       <a className="skip-link" href="#main">{t("skip_to_content")}</a>
+      <NoticeBanner go={(path) => router.history.push(path)} t={t} />
       {TOUCH && (
         <Suspense fallback={null}>
           <PullToRefresh {...pull} label={t("refreshing")} />

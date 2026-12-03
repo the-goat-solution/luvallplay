@@ -21,6 +21,7 @@ import { err, ok, type Result } from "../moderation/result.ts";
 import { notSuspendedSql } from "../moderation/suspensions.ts";
 import type { Env } from "../juniors/switch-rule.ts";
 import { socialAccess } from "./access.ts";
+import type { SocialEvent } from "./notify.ts";
 import { isPublicId } from "./public-id.ts";
 import { loadVisibleProfile, socialClubsParam } from "./visible.ts";
 
@@ -37,8 +38,14 @@ const BLOCKED = `EXISTS (SELECT 1 FROM user_blocks ub WHERE (ub.blocker_id = $1 
  * connection (`connect()`): the write runs in a short transaction behind the
  * pair's lock. Not to be called inside withPlayerLock (locks don't nest).
  */
-export async function follow(db: PairDb, followerId: number, publicId: unknown, { env = process.env }: { env?: Env } = {}): Promise<Result<null, "not_found" | "self" | "not_joined">> {
-  if (!(await socialAccess(db, followerId, env)).ok) return err("not_found");
+export async function follow(
+  db: PairDb,
+  followerId: number,
+  publicId: unknown,
+  { env = process.env, onEvent }: { env?: Env; onEvent?: (event: SocialEvent) => void } = {},
+): Promise<Result<null, "not_found" | "self" | "not_joined">> {
+  const access = await socialAccess(db, followerId, env);
+  if (!access.ok) return err("not_found");
   const target = await loadVisibleProfile(db, followerId, publicId, env);
   if (!target) return err("not_found");
   if (target.mine) return err("self");
@@ -54,14 +61,23 @@ export async function follow(db: PairDb, followerId: number, publicId: unknown, 
               INSERT INTO social_follows (follower_id, followee_id)
               SELECT $1::int, $2::int WHERE EXISTS (SELECT 1 FROM me) AND NOT ${BLOCKED}
               ON CONFLICT (follower_id, followee_id) DO NOTHING
+              RETURNING follower_id
             )
-       SELECT EXISTS (SELECT 1 FROM me) AS joined, ${BLOCKED} AS blocked`,
+       SELECT EXISTS (SELECT 1 FROM me) AS joined, ${BLOCKED} AS blocked, EXISTS (SELECT 1 FROM added) AS added`,
       [followerId, target.playerId],
     );
     return rows[0];
   });
   if (row?.blocked === true) return err("not_found");
   if (row?.joined !== true) return err("not_joined");
+  // Only a new follow tells the person (following again changes nothing). Best effort: it never fails the follow.
+  if (row.added === true && access.profile) {
+    try {
+      onEvent?.({ type: "follow", followeeId: target.playerId, actorId: followerId, actorName: access.profile.displayName, actorPublicId: access.profile.publicId });
+    } catch {
+      // Telling is best effort.
+    }
+  }
   return ok(null);
 }
 

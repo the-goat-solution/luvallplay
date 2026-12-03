@@ -14,6 +14,7 @@ import "@luvallplay/ui/tokens.css";
 import "@luvallplay/ui/system.css";
 import "./styles/app.css";
 import "./styles/fold-app.css";
+import "./styles/notice.css";
 import { api, apiAs, storage, store } from "./app.ts";
 import { watchInstall } from "./lib/install.ts";
 import { clearOffline, ownerOf, restoreCache, saveCache } from "./lib/offline.ts";

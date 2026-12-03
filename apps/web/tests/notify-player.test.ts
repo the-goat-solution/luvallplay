@@ -113,3 +113,32 @@ test("the Inbox text is the line, then the detail; a push line stays short", asy
   await notifier.notifyPlayer(3, { ...INPUT, title: "x".repeat(300) });
   assert.equal(pushes[0].body.length, 118);
 });
+
+test("a typed notice makes a rich push: its headline, the club as subtitle, what happened and who; a plain one is unchanged", async () => {
+  const { notifier, pushes, inapp } = setup();
+  const rich = { kind: "social" as const, type: "comment" as const, clubName: "Three Wolves", title: "Linh commented on your post", body: "See you Friday!", actor: "Linh", path: "/community/posts/7", group: "g1" };
+  assert.deepEqual(await notifier.notifyPlayer(3, rich), { email: true, inapp: true, push: 1 });
+  assert.deepEqual(pushes[0], {
+    tokens: [TOKEN],
+    title: "Linh commented on your post",
+    body: "See you Friday!",
+    subtitle: "Three Wolves",
+    kind: "social",
+    type: "comment",
+    actor: "Linh",
+    group: "g1",
+    path: "/community/posts/7",
+    badge: 2,
+  });
+  assert.equal(inapp.length, 1);
+  // `preview` is what the banner quotes, kept short for a lock screen.
+  await notifier.notifyPlayer(3, { ...rich, preview: "y".repeat(300) });
+  assert.equal(pushes[1].body.length, 118);
+});
+
+test("inapp: false keeps a chatty notice out of the Inbox but still pushes", async () => {
+  const { notifier, pushes, inapp } = setup();
+  assert.deepEqual(await notifier.notifyPlayer(3, { kind: "social", type: "kudos", clubName: "Three Wolves", title: "Linh gave kudos to your post", body: "", inapp: false }), { email: true, inapp: false, push: 1 });
+  assert.equal(inapp.length, 0);
+  assert.equal(pushes.length, 1);
+});

@@ -9,6 +9,8 @@
 const ICONS = {
   home: ["M4 10.2 12 4l8 6.2V19a1.5 1.5 0 0 1-1.5 1.5H15v-5.5H9v5.5H5.5A1.5 1.5 0 0 1 4 19Z"],
   user: ["c 12 8 4", "M4.5 20.5c.9-3.8 3.9-6 7.5-6s6.6 2.2 7.5 6"],
+  // A person with a plus (a new follower: components/NoticeBanner.tsx).
+  userPlus: ["c 10 8 4", "M3.5 20.5c.8-3.8 3.4-6 6.5-6 1.3 0 2.5.4 3.5 1", "M19 12v6", "M16 15h6"],
   trophy: ["M7.5 4h9v5.5a4.5 4.5 0 0 1-9 0Z", "M7.5 6H5.8A1.8 1.8 0 0 0 4 7.8v.4A3.8 3.8 0 0 0 7.8 12", "M16.5 6h1.7A1.8 1.8 0 0 1 20 7.8v.4a3.8 3.8 0 0 1-3.8 3.8", "M12 14v4", "M8 20.5h8", "M9.5 18h5"],
   // Two rackets crossed (the Arena: challenges).
   rackets: ["e 6.6 6.6 2.8 3.8 -45", "M9.2 9.2 20 20", "e 17.4 6.6 2.8 3.8 45", "M14.8 9.2 4 20"],

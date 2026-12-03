@@ -295,6 +295,13 @@
       "when": 1796280000000,
       "tag": "0044_club_privacy",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1796282000000,
+      "tag": "0045_player_sport_profiles",
+      "breakpoints": true
     }
   ]
 }

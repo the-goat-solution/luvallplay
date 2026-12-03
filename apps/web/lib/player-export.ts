@@ -156,6 +156,13 @@ export async function collectPlayerData(player: Player): Promise<Record<string, 
         [player.id],
       ),
     },
+    // The scores recorded for games they played, and the note they left if they disputed one (the other players' names are theirs to give).
+    gameResults: await rowsOrEmpty(
+      `SELECT r.played_on, r.sport, r.discipline, r.games, r.status, rp.side, r.entered_by = $1 AS entered_by_me, r.dispute_note, r.entered_at
+       FROM match_result_players rp JOIN match_results r ON r.tenant_id = rp.tenant_id AND r.id = rp.result_id
+       WHERE rp.player_id = $1 ORDER BY r.played_on, r.id;`,
+      [player.id],
+    ),
     challenges: await arenaExport(player.id).catch(() => null),
     // Their own profile, posts, comments, follows, blocks and reports; nothing anyone else wrote.
     social: await socialOrNull(player.id),

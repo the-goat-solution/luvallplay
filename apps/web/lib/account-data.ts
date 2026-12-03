@@ -282,6 +282,8 @@ async function forgetClubRows(tx: TxClient, clubId: number, playerId: number, em
       p,
     ),
   );
+  // A result of a game keeps its scores and its players (other people's record), but the note they wrote with a dispute goes.
+  add("match_results", await changed(tx, `UPDATE match_results SET dispute_note = NULL, updated_at = now() WHERE tenant_id = $2 AND disputed_by = $1 AND dispute_note IS NOT NULL`, p));
   add("wv_updates", await changed(tx, `UPDATE wv_updates SET player_id = NULL WHERE tenant_id = $2 AND player_id = $1`, p));
   add("wv_labels", await changed(tx, `UPDATE wv_labels SET player_id = NULL, video_name = '' WHERE tenant_id = $2 AND player_id = $1`, p));
 

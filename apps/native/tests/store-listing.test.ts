@@ -70,10 +70,10 @@ for (const [file, heads] of ASC) {
     assert.deepEqual(urls.slice(1), [`https://luvallplay.com/${lang}/support`, "https://luvallplay.com", `https://luvallplay.com/${lang}/privacy`]);
   });
 
-  test(`${file}: the description promises only what 1.0.1 does`, () => {
+  test(`${file}: the description promises only what 2.0.0 does`, () => {
     const { text } = field(file, heads.desc);
     for (const banned of [/marketplace/i, /juniors?\b/i, /connected apps/i, /coming (later|soon)/i, /sắp có|sẽ có sau/i, /\bfree\s+(trial|pass)/i])
-      assert.doesNotMatch(text, banned, `the description mentions something that isn't in 1.0: ${banned}`);
+      assert.doesNotMatch(text, banned, `the description mentions something that isn't in 2.0: ${banned}`);
     assert.match(text, /31 March 2027|31 tháng 3 năm 2027/, "Vision's free period must be stated with its end date");
     assert.match(text, /18/, "18+ only");
     assert.match(text, /hello@luvallplay\.com/);
@@ -201,4 +201,14 @@ test("wherever the docs/store files state response hours, they say \"aim to\" an
     assert.match(text, /at weekends and on public holidays it can take longer/, `${file} states hours without the weekend clause`);
   }
   assert.match(doc("app-store-en.md"), /12 hours[\s\S]*24 hours; at weekends and on public holidays it can take longer/);
+});
+
+test("the release being prepared: its notes and the Store listing workflow name the version the app is built as", () => {
+  const version: string = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
+  const v = version.replaceAll(".", "\\.");
+  assert.match(doc("listing-en-AU.md"), new RegExp(`^## Release notes \\(version ${v}; max 500\\)$`, "m"));
+  assert.match(doc("listing-vi.md"), new RegExp(`^## Ghi chú phát hành \\(bản ${v}; tối đa 500\\)$`, "m"));
+  assert.match(doc("app-store-en.md"), new RegExp(`New in ${v}:`), "the App Review notes say what is new in this version");
+  const workflow = readFileSync(new URL("../../../.github/workflows/store-listing.yml", import.meta.url), "utf8");
+  assert.match(workflow, new RegExp(`version:\\n\\s+description: .*\\n\\s+type: string\\n\\s+default: "${v}"`));
 });

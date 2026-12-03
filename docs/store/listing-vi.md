@@ -58,14 +58,16 @@ Luvallplay dành cho câu lạc bộ ở mọi quy mô. Hãy nhờ câu lạc b�
 Dành cho người từ 18 tuổi trở lên. Câu hỏi hoặc lo ngại về an toàn: hello@luvallplay.com và safety@luvallplay.com.
 ```
 
-## Ghi chú phát hành (bản 1.0.1; tối đa 500)
+## Ghi chú phát hành (bản 2.0.0; tối đa 500)
 ```
-Giao diện mới: Trang chủ, Cộng đồng, Câu lạc bộ, Thách đấu và bạn.
-• Tìm câu lạc bộ theo tên hoặc thành phố, gần nhất trước nếu bạn chia sẻ vị trí
-• Tham gia hoặc xin tham gia câu lạc bộ
-• Trả lời bình chọn lịch, xem sân hoặc vị trí chờ
-• Đăng trận cần người, hoặc tham gia
-• Thêm trình độ và lối chơi, chỉ mình bạn thấy
+Luvallplay 2.0: giao diện mới Trang chủ, Cộng đồng, Câu lạc bộ, Thách đấu, Tôi.
+• Tìm câu lạc bộ trên danh sách hoặc bản đồ, gần nhất trước nếu bạn chia sẻ vị trí
+• Tham gia hoặc xin tham gia
+• Mỗi câu lạc bộ có màu và phông chữ riêng
+• Trả lời bình chọn, xem sân hoặc vị trí chờ
+• Đăng hoặc tham gia trận cần người
+• Xem đường đi, thêm buổi chơi vào lịch
+• Thêm trình độ, lối chơi, chỉ bạn thấy
+• Chia sẻ thứ hạng
 • Thông báo cho Cộng đồng
-• Trang Cài đặt và Thông báo riêng
 ```

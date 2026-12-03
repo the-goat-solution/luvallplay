@@ -2,7 +2,7 @@
 
 Package `com.luvallplay.app` · Category: **Sports** · Tags: Sports, Social · Content rating: **Mature 17+** (see `docs/plans/store/age-rating.md`) · Target audience: 18 and over
 
-The limits in each heading are Play's; `apps/native/tests/store-listing.test.ts` checks them. The text describes the 1.0.1 build: Social is in (pilot clubs only), Vision is free until 31 March 2027, Find a club is in, and Marketplace, Juniors, Vision passes and Connected apps are not in the store build and are not mentioned.
+The limits in each heading are Play's; `apps/native/tests/store-listing.test.ts` checks them. The text describes the 2.0.0 build: Social is in (pilot clubs only), Vision is free until 31 March 2027, Find a club is in, and Marketplace, Juniors, Vision passes and Connected apps are not in the store build and are not mentioned.
 
 ## App name (max 30)
 ```
@@ -60,16 +60,18 @@ Luvallplay is made for clubs of every size. Ask your club to join at luvallplay.
 Players aged 18 and over. Questions or a safety concern: hello@luvallplay.com and safety@luvallplay.com.
 ```
 
-## Release notes (version 1.0.1; max 500)
+## Release notes (version 2.0.0; max 500)
 ```
-A new layout: Home, Community, Clubs, Challenges and you.
-• Find a club: search by name or city, closest first if you share your location
+Luvallplay 2.0: a new layout with Home, Community, Clubs, Challenges and Me.
+• Find a club on a list or map, closest first if you share your location
 • Join a club, or ask to join
-• Answer your club's polls and see your court or waiting-list place
-• Post a game that needs players, or join one
-• Add your level and playing style, seen only by you
+• Clubs show their own colours and fonts
+• Answer polls and see your court or waiting-list place
+• Post or join a game that needs players
+• Directions and add to calendar for your next play day
+• Add your level and style, seen only by you
+• Share your rank
 • Notifications for Community
-• Settings and Announcements of their own
 ```
 
 ## Graphics (generated, not drafted by hand)

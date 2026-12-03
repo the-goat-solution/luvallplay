@@ -70,14 +70,24 @@ cầu lông,câu lạc bộ,thể thao,đặt sân,thành viên,bảng xếp h�
 
 ## Có gì mới (tối đa 4000)
 ```
-Giao diện mới: Trang chủ, Cộng đồng, Câu lạc bộ, Thách đấu và bạn.
-• Tìm câu lạc bộ theo tên hoặc thành phố, gần nhất trước nếu bạn chia sẻ vị trí
+Chào mừng đến với Luvallplay 2.0, giao diện mới: Trang chủ, Cộng đồng, Câu lạc bộ, Thách đấu và Tôi.
+
+CÂU LẠC BỘ
+• Tìm câu lạc bộ theo tên hoặc thành phố, dạng danh sách hoặc bản đồ
+• Chia sẻ vị trí để xem nơi gần nhất trước. Vị trí chỉ nằm trên điện thoại của bạn
 • Tham gia hoặc xin tham gia câu lạc bộ
-• Trả lời bình chọn lịch, xem sân hoặc vị trí chờ
+• Mỗi câu lạc bộ nay có màu sắc và phông chữ riêng
+
+CHƠI
+• Trả lời bình chọn lịch, xem sân hoặc vị trí chờ của bạn
 • Đăng trận cần người, hoặc tham gia
+• Xem đường đi đến buổi chơi tiếp theo, hoặc thêm vào lịch
+
+BẠN
 • Thêm trình độ và lối chơi, chỉ mình bạn thấy
+• Chia sẻ thứ hạng của bạn
+• Cài đặt và Thông báo có trang riêng
 • Thông báo cho Cộng đồng
-• Trang Cài đặt và Thông báo riêng
 ```
 
 ## URL

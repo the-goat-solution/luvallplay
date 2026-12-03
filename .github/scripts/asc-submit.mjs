@@ -66,7 +66,7 @@ export async function prepareSubmission({ asc, bundleId, version, texts, ageFile
   }
 
   // Price and availability: free, everywhere. Apple takes no version for review until a price is set.
-  const prices = await asc.get(`/v1/apps/${app}/appPriceSchedule/manualPrices?limit=5`).catch(() => null);
+  const prices = await asc.get(`/v1/appPriceSchedules/${app}/manualPrices?limit=5`).catch(() => null);
   if (!prices?.data?.length) {
     act("set the price: free (base territory USA)");
     if (apply) {

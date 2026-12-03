@@ -53,7 +53,7 @@ function fakeAsc(world: any = {}) {
       return json({ data: w.versions.filter((v: any) => v.attributes.versionString === want) });
     }
     if (is("GET", /^\/v1\/apps\/APP1\/appStoreVersions\?/)) return json({ data: w.versions });
-    if (is("GET", /appPriceSchedule\/manualPrices/)) return json({ data: w.priced ? [{ id: "PR1" }] : [] });
+    if (is("GET", /^\/v1\/appPriceSchedules\/[^/?]+\/manualPrices/)) return json({ data: w.priced ? [{ id: "PR1" }] : [] });
     if (is("GET", /appPricePoints/)) return json({ data: [{ id: "PP99", attributes: { customerPrice: "0.99" } }, { id: "PP0", attributes: { customerPrice: "0.0" } }] });
     if (is("GET", /appAvailabilityV2/)) return w.available ? json({ data: { id: "AV1" } }) : json({ errors: [] }, 404);
     if (is("GET", /^\/v1\/territories/)) return json({ data: [{ id: "USA" }, { id: "NZL" }, { id: "VNM" }] });

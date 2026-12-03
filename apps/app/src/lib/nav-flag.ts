@@ -1,6 +1,6 @@
 // The navigation restructure (build sheet N0: global tabs Home, Community, Clubs, Compete, Me; the club in the
 // address) ships behind this flag (Build standards C12). The store app builds with it on
-// (apps/native/scripts/build-web.mjs, from 1.0.1); the web app is off until its build says so.
+// (apps/native/scripts/build-web.mjs, from 2.0.0); the web app is off until its build says so.
 //
 // On when the build says so (VITE_NAV_V2=1), or on one device for testing: localStorage "luvallplay.navV2" set to
 // "1" turns it on and "0" turns it off, whatever the build says. Read once, as the app starts (the routes and the shell

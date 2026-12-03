@@ -152,6 +152,7 @@ test("Android: a Vietnamese resource set and the per-app language list", () => {
 });
 
 test("two identities: the store app and the preview app, which can sit side by side on a phone", async () => {
+  // @ts-expect-error a plain script, no types
   const { variantOf, PRODUCTION, PREVIEW } = await import("../scripts/variant.mjs");
   assert.deepEqual(variantOf({}), PRODUCTION);
   assert.deepEqual(variantOf({ NATIVE_VARIANT: "production" }), PRODUCTION);

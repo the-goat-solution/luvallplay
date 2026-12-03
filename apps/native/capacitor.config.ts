@@ -4,6 +4,7 @@
 // `appId` is the store identity (Google Play's package name, later Apple's
 // bundle id). It can never change once the app is published.
 import type { CapacitorConfig } from "@capacitor/cli";
+// @ts-expect-error a plain script, no types
 import { variantOf } from "./scripts/variant.mjs";
 
 // NATIVE_VARIANT=preview builds the preview app (TestFlight / Play internal

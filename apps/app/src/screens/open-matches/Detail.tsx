@@ -6,7 +6,7 @@
 // can leave, the poster can cancel (each asks first). Whether a slot is free is
 // the server's: if someone took the last one a moment earlier, the tap answers
 // "full" and nothing changes.
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Link, Navigate, useParams } from "@tanstack/react-router";
 import { Bones } from "../../components/Skeleton.tsx";
 import { Dialog } from "../../components/Dialog.tsx";
@@ -19,6 +19,9 @@ import { useOpenMatch, useOpenMatchActions, useOpenT, type OpenMatch, type OpenT
 import { StateTag, hintsOf, peopleNames, useWhen } from "./parts.tsx";
 import { openMatchErrorKey, reportGameHref } from "./logic.ts";
 import "../../styles/open-matches.css";
+
+// The score entry and result card: its own chunk, fetched only when a started game's page opens.
+const ResultCard = lazy(() => import("./ResultCard.tsx"));
 
 export default function OpenMatchScreen() {
   const { id: raw } = useParams({ strict: false }) as { id?: string };
@@ -91,6 +94,12 @@ function MatchBody({ m, t, onBlock }: { m: OpenMatch; t: OpenT; onBlock: (player
           ))}
         </ul>
       </section>
+
+      {m.state === "started" && (
+        <Suspense fallback={null}>
+          <ResultCard matchId={m.id} />
+        </Suspense>
+      )}
 
       {m.canJoin && (
         <div className="stack">

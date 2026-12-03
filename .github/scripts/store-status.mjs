@@ -117,7 +117,18 @@ export async function playStatus(call, say = out) {
     for (const t of tracks.tracks ?? []) {
       const releases = (t.releases ?? []).map((r) => `${r.name ?? "unnamed"} [${(r.versionCodes ?? []).join(",")}] ${r.status}${r.userFraction ? ` ${Math.round(r.userFraction * 100)}%` : ""}`);
       out(`- Track ${t.track}: ${releases.join("; ") || "no release"}`);
+      // A release with no bundle is refused at rollout ("does not add or remove any app bundles"): say so here.
+      for (const r of t.releases ?? []) if (!(r.versionCodes ?? []).length) out(`  - ⚠ Release "${r.name ?? "unnamed"}" on ${t.track} has no app bundle, so Play will refuse to roll it out: add one (Add from library) or upload with the Android release workflow.`);
+      // The testers API only lists Google Groups (individual email lists aren't readable), and not the opt-in count.
+      if (t.track !== "production") {
+        const testers = await call("Testers", `/edits/${edit.id}/testers/${t.track}`).catch((e) => ({ problem: e.message }));
+        if (testers.problem) out(`  - Testers: ${testers.problem}`);
+        else out(`  - Testers: ${(testers.googleGroups ?? []).length ? `Google Groups ${testers.googleGroups.join(", ")}` : "no Google Group (an email list can't be read through the API: check Play Console → Testers)"}`);
+      }
     }
+    const bundles = await call("Bundles", `/edits/${edit.id}/bundles`).catch((e) => ({ problem: e.message }));
+    if (bundles.problem) out(`- Bundles: ${bundles.problem}`);
+    else out(`- Bundles uploaded (version codes): ${(bundles.bundles ?? []).map((b) => b.versionCode).sort((a, b) => b - a).join(", ") || "none"}`);
   } finally {
     await call("Closing the edit", `/edits/${edit.id}`, { method: "DELETE" }).catch(() => {});
   }

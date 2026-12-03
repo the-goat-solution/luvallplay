@@ -29,3 +29,4 @@ export * from "./schemas/social.ts";
 export * from "./schemas/moderation.ts";
 export * from "./schemas/market.ts";
 export * from "./schemas/polls.ts";
+export * from "./schemas/open-matches.ts";

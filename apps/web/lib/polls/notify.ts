@@ -54,7 +54,7 @@ export function whenLine(iso: string): string {
   return `${parts.weekday} ${parts.day} ${parts.month}, ${parts.hour}:${parts.minute} ${String(parts.dayPeriod).toLowerCase()}`;
 }
 
-const short = (text: string, max: number) => {
+export const short = (text: string, max: number) => {
   const t = text.replace(/\s+/g, " ").trim();
   return t.length > max ? `${t.slice(0, max - 1)}…` : t;
 };
@@ -64,11 +64,11 @@ const short = (text: string, max: number) => {
  * blocked either way with the actor, not suspended. `extra` narrows further
  * (it may use $3 and the alias `cm`).
  */
-const RECEIVER = `cm.tenant_id = $1 AND cm.status = 'active' AND cm.user_id <> $2
+export const RECEIVER = `cm.tenant_id = $1 AND cm.status = 'active' AND cm.user_id <> $2
      AND EXISTS (SELECT 1 FROM players rp WHERE rp.id = cm.user_id AND rp.deleted_at IS NULL)
      AND ${notBlockedSql("$2", "cm.user_id")} AND ${notSuspendedSql("cm.user_id", "social")}`;
 
-async function actorName(db: Db, actorId: number): Promise<string | null> {
+export async function actorName(db: Db, actorId: number): Promise<string | null> {
   const r = (await db.query(`SELECT ${DISPLAY_NAME_SQL} AS name FROM players p WHERE p.id = $1 AND p.deleted_at IS NULL`, [actorId])).rows[0];
   const name = String(r?.name ?? "").trim();
   return name || null;

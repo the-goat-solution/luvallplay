@@ -1,23 +1,27 @@
 // The sheets every Social screen opens from a "···" menu: report (two taps),
 // block (said plainly what it does, then done), delete (asked once). One
-// host per screen, with the line that says what just happened.
-import { useEffect, useRef, useState, type ReactNode } from "react";
+// host per screen, with the line that says what just happened. A moderator's
+// "Take down" (build sheet C7) opens its own sheet, fetched on first use.
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useRouter } from "@tanstack/react-router";
 import { Dialog } from "../../components/Dialog.tsx";
 import { ReportSheet } from "../../components/ReportSheet.tsx";
 import { codeOf, useSocialActions } from "./data.ts";
 import { errorKey } from "./logic.ts";
-import { useSocialT, useThreadsT } from "./words.ts";
+import { useSafetyT, useSocialT, useThreadsT } from "./words.ts";
+import type { RemoveAsk } from "./ModRemoveSheet.tsx";
 import { goesBack } from "../../lib/back.ts";
 
 type Who = { publicId: string; displayName: string };
-type ReportAsk = { type: "post" | "comment" | "profile"; id: number | string; title: string; author: Who | null };
+type ReportAsk = { type: "post" | "comment" | "profile" | "tag" | "club_cover"; id: number | string; title: string; author: Who | null };
+const ModRemoveSheet = lazy(() => import("./ModRemoveSheet.tsx"));
 type DeleteAsk = { kind: "post"; id: number } | { kind: "comment"; id: number; postId: number };
 
 export type SocialDialogs = {
   report: (ask: ReportAsk) => void;
   block: (who: Who) => void;
   confirmDelete: (ask: DeleteAsk) => void;
+  modRemove: (ask: RemoveAsk) => void;
 };
 
 /**
@@ -57,7 +61,9 @@ export function BlockedNotice({ name }: { name: string }) {
 export function useSocialDialogs(opts: { onBlocked?: (who: Who) => void; onDeleted?: (ask: DeleteAsk) => void } = {}): { dialogs: SocialDialogs; element: ReactNode } {
   const { t } = useSocialT();
   const th = useThreadsT();
+  const s = useSafetyT();
   const actions = useSocialActions();
+  const [remove, setRemove] = useState<RemoveAsk | null>(null);
   const [report, setReport] = useState<ReportAsk | null>(null);
   const [block, setBlock] = useState<Who | null>(null);
   const [del, setDel] = useState<DeleteAsk | null>(null);
@@ -69,7 +75,7 @@ export function useSocialDialogs(opts: { onBlocked?: (who: Who) => void; onDelet
     timer.current = window.setTimeout(() => setMessage(null), 5000);
   };
 
-  const dialogs: SocialDialogs = { report: setReport, block: setBlock, confirmDelete: setDel };
+  const dialogs: SocialDialogs = { report: setReport, block: setBlock, confirmDelete: setDel, modRemove: setRemove };
 
   const runBlock = (who: Who) =>
     actions.block.mutate(who.publicId, {
@@ -111,6 +117,20 @@ export function useSocialDialogs(opts: { onBlocked?: (who: Who) => void; onDelet
           send={(reason, details) => actions.report.mutateAsync({ targetType: report.type, targetId: report.id, reason, details })}
           block={report.author ? { name: report.author.displayName, run: () => setBlock(report.author) } : undefined}
         />
+      )}
+      {remove && (
+        <Suspense fallback={null}>
+          <ModRemoveSheet
+            ask={remove}
+            onClose={() => setRemove(null)}
+            send={(reason, details) => actions.modRemove.mutateAsync({ targetType: remove.kind, targetId: remove.id, reason, details })}
+            onDone={() => {
+              setRemove(null);
+              say(true, s("mod_removed"));
+              focusHeadingIfLost();
+            }}
+          />
+        </Suspense>
       )}
       {block && (
         <Dialog label={t("block_title", { name: block.displayName })} onClose={() => setBlock(null)}>

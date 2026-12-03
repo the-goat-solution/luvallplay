@@ -166,7 +166,8 @@ export async function tellAboutMentions(db: Db, event: MentionEvent, deps: Menti
     }
     return sent;
   } catch (err) {
-    console.error("[social] tag notice failed:", err instanceof Error ? err.message : "unknown error");
+    // The kind of failure only: a database message can carry a row's values.
+    console.error("[social] tag notice failed:", (err as { code?: string } | null)?.code ?? (err instanceof Error ? err.name : "unknown error"));
     return false;
   }
 }

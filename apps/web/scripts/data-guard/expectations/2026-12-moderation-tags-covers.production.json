@@ -1,0 +1,19 @@
+{
+  "change": "2026-12-moderation-tags-covers (production run)",
+  "description": "Moderation and privacy review of tags and club covers (migration 0052_moderation_tags_covers, production run): two target_type checks accept two more kinds, two SECURITY DEFINER functions answer for a club cover too, and one new SECURITY DEFINER function serves filing a report about a cover. No existing row changes. Additive: no row, account, email, phone, session, role or membership may change. Live traffic keeps writing while the migration runs, so the tables below are listed as volatile.",
+  "volatile": [
+    "player_sessions",
+    "players.claimed_at",
+    "player_settings",
+    "player_events",
+    "message_threads",
+    "messages",
+    "finance_sync_state",
+    "admin_audit_log",
+    "admin_handoffs",
+    "admin_invites",
+    "auth_codes",
+    "sms_sends",
+    "usage_counters"
+  ]
+}

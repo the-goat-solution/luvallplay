@@ -1,0 +1,4 @@
+{
+  "change": "2026-12-moderation-tags-covers",
+  "description": "Moderation and privacy review of tags and club covers (build sheet item C7; migration 0052_moderation_tags_covers): the target_type checks of content_reports and moderation_actions accept 'tag' and 'club_cover'; the SECURITY DEFINER functions moderation_club_target and moderation_take_down answer for a club cover too; one new SECURITY DEFINER function, moderation_club_cover, callable by the app's role only. No existing row changes. Additive: no row, account, email, phone, session, role or membership may change. Rehearsal on a copy, so nothing is volatile."
+}

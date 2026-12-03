@@ -50,6 +50,10 @@ export const NOTICE_TYPES = {
   pollClosed: { kind: "roster", icon: "check", tone: "primary" },
   lineup: { kind: "roster", icon: "rackets", tone: "primary" },
   spotOpened: { kind: "roster", icon: "bolt", tone: "accent" },
+  // A moderator took down something of yours (build sheet item C7): your post or comment, a tag you wrote, or, for a
+  // club's owners and admins, the club's cover. Inbox only (no push): it needs no answer. Listed before the other
+  // Community types so the plain "social" kind keeps follow's look.
+  moderated: { kind: "social", icon: "close", tone: "accent" },
   // Community. A tag (build sheet item C5) is a social moment: the rally-coral tone, like kudos. Listed first so the
   // plain "social" kind keeps follow's look (the app's lib/notice.ts: the last of a kind wins).
   mention: { kind: "social", icon: "user", tone: "heart" },

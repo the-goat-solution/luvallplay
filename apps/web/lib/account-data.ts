@@ -13,7 +13,10 @@
 // What goes, for good (rows deleted):
 //   platform tables  auth_codes for the account's email (sign-in codes, any
 //                    letter case), player_events, player_sport_profiles (how
-//                    the person said they play, build sheet item 1.1); and, in the FINAL pass
+//                    the person said they play, build sheet item 1.1),
+//                    ratings and rating_history (their skill ratings, item
+//                    2.1; the games stay in rating_matches by bare ids, which
+//                    opponents' history shows as "a former player"); and, in the FINAL pass
 //                    only, push_prefs and notify_channels. A missing
 //                    notify_channels row means "email on": deleted before the
 //                    account row is scrubbed, a deletion that then failed
@@ -177,7 +180,10 @@ export async function forgetAccountData(db: TxDb, player: { id: number; email: s
   try {
     await inTransaction(db, async (tx) => {
       add("auth_codes", await changed(tx, `DELETE FROM auth_codes WHERE lower(trim(email)) = $1`, [email]));
-      const tables = final ? ["player_events", "player_sport_profiles", "push_prefs", "notify_channels"] : ["player_events", "player_sport_profiles"];
+      // ratings and rating_history in both passes: the ratings job could seed a row again in between (it skips deleted accounts).
+      const tables = final
+        ? ["player_events", "player_sport_profiles", "rating_history", "ratings", "push_prefs", "notify_channels"]
+        : ["player_events", "player_sport_profiles", "rating_history", "ratings"];
       for (const table of tables) add(table, await changed(tx, `DELETE FROM ${table} WHERE player_id = $1`, [player.id]));
     });
   } catch (e) {

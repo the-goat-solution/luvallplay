@@ -173,6 +173,20 @@ never confirms: the person's own tap does. A notice failing never fails the requ
 A validated result is the data rating persistence (2.1) reads; no notice is sent for
 the rating itself here.
 
+## Skill ratings (module `ratings`, build sheet item 2.1)
+
+**No notice, on purpose.** A rating moves only when a recorded result starts or stops
+counting (the other side confirms, disputes, or an admin validates or voids it) or an
+Arena challenge is confirmed, and every player of that game is already told about that
+change (the table above, and the Arena's own messages). The rating that follows is
+derived from it, so it isn't announced a second time; the design
+(`docs/plans/build-sheet/2.1-rating-persistence-design.md`) has no rating notice. The
+nightly job (`/api/cron/ratings`) that freezes a week sends nothing either. Nobody's
+action changes another person's rating except through a result, so there is no
+"someone did something to you" event without a notice. Stated in code in
+`apps/web/lib/ratings/job.ts` and `apps/web/lib/app-ratings.ts`. If 2.2's screens want
+a "your rating changed this week" summary, it is a new type added with them.
+
 ## Joining a club (build sheet item 1.2)
 
 | Event | Who is told | Kind / type | Inbox |

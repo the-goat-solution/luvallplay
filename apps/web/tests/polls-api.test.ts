@@ -28,7 +28,10 @@ const routeFile = (e: Endpoint) => `${APP_DIR}${e.path.replace(/\{(\w+)\}/g, "[$
 
 test("the polls endpoints are signed-in club endpoints of the polls module, each with a route file", () => {
   const all = pollsEndpoints();
-  assert.deepEqual(all.map(([id]) => id).sort(), ["polls.close", "polls.create", "polls.get", "polls.list", "polls.vote"]);
+  // The lineup endpoints (item 1.4) are tested in poll-lineup-api.test.ts.
+  assert.deepEqual(all.map(([id]) => id).sort(), [
+    "polls.close", "polls.create", "polls.get", "polls.lineup", "polls.lineupBuild", "polls.lineupJoin", "polls.lineupPublish", "polls.lineupWithdraw", "polls.list", "polls.vote",
+  ]);
   for (const [id, e] of all) {
     assert.equal(e.auth, "session", id);
     assert.equal(e.scope, "club", id);

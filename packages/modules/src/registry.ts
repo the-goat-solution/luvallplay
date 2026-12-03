@@ -188,7 +188,9 @@ export const dayRequests = defineModule({
  * admin sees which time suits most people. HIDDEN platform-wide while it is
  * piloted: the ordinary switch refuses it, and a club's row saying "on"
  * counts only for a club in POLLS_PILOT_TENANTS (lib/juniors/switch-rule.ts),
- * so it is off for every club until both are set. Its endpoints are the
+ * so it is off for every club until both are set. The lineup and waiting
+ * list built from a closed poll (item 1.4) are part of it, behind the same
+ * switch. Its endpoints are the
  * players' app's `polls.*` (packages/api, module "polls"); no admin page,
  * cron or email of its own (notifications come with item 1.7).
  */

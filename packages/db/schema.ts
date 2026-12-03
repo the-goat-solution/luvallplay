@@ -2416,3 +2416,70 @@ export const poll_votes = pgTable("poll_votes", {
 	primaryKey({ columns: [table.tenant_id, table.option_id, table.player_id], name: "poll_votes_pkey" }),
 	check("poll_votes_answer_check", sql`answer = ANY (ARRAY['yes'::text, 'maybe'::text, 'no'::text])`),
 ]);
+
+// Lineups with a waiting list (3-week build sheet, item 1.4; migration 0042):
+// at most one per poll, for one of its times; a draft until an admin
+// publishes it. `version` goes up with every change. Never deleted.
+export const poll_lineups = pgTable("poll_lineups", {
+	id: serial().primaryKey().notNull(),
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	poll_id: integer().notNull(),
+	// The time this lineup is for.
+	option_id: integer().notNull(),
+	courts: smallint().notNull(),
+	per_court: smallint().notNull(),
+	// One more with every change (optimistic concurrency).
+	version: integer().default(1).notNull(),
+	created_by: integer().notNull(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	// NULL: a draft, seen by club admins only.
+	published_at: timestamp({ withTimezone: true, mode: 'string' }),
+	published_by: integer(),
+}, (table) => [
+	index("poll_lineups_option_idx").using("btree", table.tenant_id.asc().nullsLast(), table.poll_id.asc().nullsLast(), table.option_id.asc().nullsLast()),
+	index("poll_lineups_created_by_idx").using("btree", table.created_by.asc().nullsLast()),
+	index("poll_lineups_published_by_idx").using("btree", table.published_by.asc().nullsLast()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "poll_lineups_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.tenant_id, table.poll_id], foreignColumns: [polls.tenant_id, polls.id], name: "poll_lineups_poll_in_club_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.tenant_id, table.poll_id, table.option_id], foreignColumns: [poll_options.tenant_id, poll_options.poll_id, poll_options.id], name: "poll_lineups_option_in_poll_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.created_by], foreignColumns: [players.id], name: "poll_lineups_created_by_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.published_by], foreignColumns: [players.id], name: "poll_lineups_published_by_fkey" }).onDelete("restrict"),
+	unique("poll_lineups_tenant_id_id_key").on(table.tenant_id, table.id),
+	unique("poll_lineups_one_per_poll").on(table.tenant_id, table.poll_id),
+	check("poll_lineups_courts_check", sql`(courts >= 1) AND (courts <= 20)`),
+	check("poll_lineups_per_court_check", sql`(per_court >= 1) AND (per_court <= 8)`),
+	check("poll_lineups_version_check", sql`version >= 1`),
+	check("poll_lineups_published_check", sql`(published_at IS NULL) = (published_by IS NULL)`),
+]);
+
+// One row per person on a lineup: playing (a court), waiting (a place, 1 next
+// in) or withdrawn (left, kept on the record).
+export const poll_lineup_entries = pgTable("poll_lineup_entries", {
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	lineup_id: integer().notNull(),
+	player_id: integer().notNull(),
+	status: text().notNull(),
+	// While playing: their court (1 is the first).
+	court: smallint(),
+	// While waiting: their place in the list (1 is next in).
+	wait_position: integer(),
+	source: text().notNull(),
+	// First come, first served: their answer's time, or when they asked to join.
+	joined_at: timestamp({ withTimezone: true, mode: 'string' }).notNull(),
+	// When they moved from the waiting list onto a court.
+	promoted_at: timestamp({ withTimezone: true, mode: 'string' }),
+	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("poll_lineup_entries_player_id_idx").using("btree", table.player_id.asc().nullsLast()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "poll_lineup_entries_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.tenant_id, table.lineup_id], foreignColumns: [poll_lineups.tenant_id, poll_lineups.id], name: "poll_lineup_entries_lineup_in_club_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "poll_lineup_entries_player_id_fkey" }).onDelete("restrict"),
+	primaryKey({ columns: [table.tenant_id, table.lineup_id, table.player_id], name: "poll_lineup_entries_pkey" }),
+	check("poll_lineup_entries_status_check", sql`status = ANY (ARRAY['playing'::text, 'waiting'::text, 'withdrawn'::text])`),
+	check("poll_lineup_entries_source_check", sql`source = ANY (ARRAY['yes'::text, 'maybe'::text, 'late'::text])`),
+	check("poll_lineup_entries_court_check", sql`(court IS NULL) OR ((court >= 1) AND (court <= 20))`),
+	check("poll_lineup_entries_wait_position_check", sql`(wait_position IS NULL) OR (wait_position >= 1)`),
+	check("poll_lineup_entries_playing_check", sql`(status = 'playing'::text) = (court IS NOT NULL)`),
+	check("poll_lineup_entries_waiting_check", sql`(status = 'waiting'::text) = (wait_position IS NOT NULL)`),
+]);

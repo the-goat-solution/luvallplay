@@ -1,8 +1,9 @@
 // One availability poll: each time with yes, maybe or no (saved on tap,
 // changeable until the poll closes), the counts and the names the server lets
 // this person see, and "Who can come" in the overlap order. A club admin can
-// close it early. Without the module, Home.
-import { useState } from "react";
+// close it early. Once closed, the lineup and waiting list (Lineup.tsx, item
+// 1.4). Without the module, Home.
+import { lazy, Suspense, useState } from "react";
 import { Link, Navigate, useParams } from "@tanstack/react-router";
 import { Bones } from "../../components/Skeleton.tsx";
 import { Dialog } from "../../components/Dialog.tsx";
@@ -14,6 +15,9 @@ import { usePlace } from "../me/parts.tsx";
 import { ANSWERS, ANSWER_KEY, errorKey, usePoll, usePollActions, usePollsApi, type Answer, type Poll, type PollOption } from "./data.ts";
 
 const NAMES_SHOWN = 8;
+
+// The lineup (item 1.4): only on a closed poll, and its own chunk, loaded when one is shown.
+const LineupSection = lazy(() => import("./Lineup.tsx"));
 
 export default function PollScreen() {
   const { id: raw } = useParams({ strict: false }) as { id?: string };
@@ -125,6 +129,12 @@ function PollBody({ poll, canManage }: { poll: Poll; canManage: boolean }) {
           ))}
         </ol>
       </section>
+
+      {!poll.open && (
+        <Suspense fallback={null}>
+          <LineupSection poll={poll} canManage={canManage} />
+        </Suspense>
+      )}
 
       {canManage && poll.open && (
         <div className="actions">

@@ -353,7 +353,7 @@ describe("review queues, moderators' actions and the deadlines job", { skip: !BA
         db = { query: (text, params) => database.sql.query(text, params), connect: () => database.sql.connect() };
       });
       beforeEach(async () => {
-        await admin.query(`TRUNCATE moderation_evidence, moderation_actions, content_reports, social_follows, user_blocks, social_kudos, social_comments, social_posts, social_club_bans, social_profiles, player_suspensions`);
+        await admin.query(`TRUNCATE moderation_evidence, moderation_actions, content_reports, social_follows, user_blocks, social_tags, social_kudos, social_comments, social_posts, social_club_bans, social_profiles, player_suspensions`);
         await admin.query(`UPDATE players SET deleted_at = NULL WHERE id = ANY($1::int[])`, [[MIA, PETE, QUINN, SIONE, TAMA, LINH, NAM]]);
         await admin.query(`DELETE FROM club_roles WHERE tenant_id = 1 AND player_id = ANY($1::int[])`, [[MIA, PETE]]);
         await admin.query(`INSERT INTO tenant_modules (tenant_id, module_id, enabled) VALUES (1, 'social', true), ($1, 'social', true) ON CONFLICT (tenant_id, module_id) DO UPDATE SET enabled = true`, [club2]);

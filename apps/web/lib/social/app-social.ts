@@ -32,6 +32,7 @@ import { tellAboutSocial, type SocialEvent } from "./notify.ts";
 import { after } from "next/server";
 import { registerSocialPhoto, socialPhotoUploadAnswer } from "./photos.ts";
 import { createPost, deletePost } from "./posts.ts";
+import { removeOwnTag, searchTaggable, type TagContext } from "./tags.ts";
 import { marketAccess } from "../marketplace/members.ts";
 import { getProfile, joinSocial, updateProfile } from "./profiles.ts";
 // Registers listings and questions as report targets (Marketplace plan, Task 3).
@@ -187,7 +188,7 @@ export async function socialPersonPosts(player: Player, publicId: string, query:
 // ── Posts, comments, kudos ──────────────────────────────────────────────────
 
 export async function socialCreatePost(player: Player, body: { clubId: number; body?: string | null; photoId?: number | null; visibility?: "club" | "everyone" }) {
-  const r = await createPost(sql, player.id, body);
+  const r = await createPost(sql, player.id, body, { onEvent: tellLater });
   return r.ok ? { post: r.value } : refuse(r.code, { not_member: 403, not_joined: 409, rules_outdated: 409, photo_not_found: 404, rate_limited: 429 });
 }
 
@@ -219,6 +220,21 @@ export async function socialDeleteComment(player: Player, commentId: number) {
 export async function socialKudos(player: Player, postId: number, on: boolean) {
   const r = await setKudos(sql, player.id, postId, on, { onEvent: tellLater });
   return r.ok ? r.value : refuse(r.code, { not_found: 404, not_joined: 409 });
+}
+
+// ── Tags ────────────────────────────────────────────────────────────────────
+
+/** The "@" box. The place the words are going is named by exactly one of postId (a comment) and clubId (a new post). */
+export async function socialTagSearch(player: Player, query: { q: string; clubId?: number; postId?: number; visibility?: "club" | "everyone" }) {
+  if ((query.postId === undefined) === (query.clubId === undefined)) return fail(400, "bad_request");
+  const ctx: TagContext = query.postId !== undefined ? { kind: "comment", postId: query.postId } : { kind: "post", clubId: query.clubId!, visibility: query.visibility ?? "club" };
+  return { people: await searchTaggable(sql, player.id, query.q, ctx) };
+}
+
+/** The tagged person takes their own tag off. */
+export async function socialRemoveTag(player: Player, target: { postId: number } | { commentId: number }) {
+  const r = await removeOwnTag(sql, player.id, target);
+  return r.ok ? { ok: true as const } : fail(404, "not_found");
 }
 
 // ── A post's photo ──────────────────────────────────────────────────────────

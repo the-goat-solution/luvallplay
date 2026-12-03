@@ -22,14 +22,18 @@ import { notBlockedSql } from "../moderation/blocks.ts";
 import { notSuspendedSql } from "../moderation/suspensions.ts";
 import type { Env } from "../juniors/switch-rule.ts";
 import { socialAccess } from "./access.ts";
+import { plainWords } from "@luvallplay/core/social";
 import { commentVisibleSql, kudosCountedSql } from "./comments.ts";
+import { tellAboutMentions, type MentionEvent } from "./mentions.ts";
 
 export type Db = { query: (text: string, params?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }> };
 
 export type SocialEvent =
   | { type: "comment"; commentId: number; postId: number; postAuthorId: number; actorId: number; actorName: string }
   | { type: "kudos"; postId: number; postAuthorId: number; actorId: number; actorName: string }
-  | { type: "follow"; followeeId: number; actorId: number; actorName: string; actorPublicId: string };
+  | { type: "follow"; followeeId: number; actorId: number; actorName: string; actorPublicId: string }
+  // Someone was tagged in a new (or newly shown) post or comment: lib/social/mentions.ts works out who to tell.
+  | MentionEvent;
 
 export type SocialNotifyDeps = {
   notify?: (playerId: number, input: NotifyInput) => Promise<unknown>;
@@ -54,7 +58,7 @@ export function namesLine(first: string, others: number): string {
  * The notice for one event, or null when its recipient shouldn't get one. The
  * database is only read; sending is the caller's.
  */
-export async function socialNotice(db: Db, event: SocialEvent, { env = process.env, clubName = clubShortName }: Pick<SocialNotifyDeps, "env" | "clubName"> = {}): Promise<{ to: number; input: NotifyInput } | null> {
+export async function socialNotice(db: Db, event: Exclude<SocialEvent, MentionEvent>, { env = process.env, clubName = clubShortName }: Pick<SocialNotifyDeps, "env" | "clubName"> = {}): Promise<{ to: number; input: NotifyInput } | null> {
   const to = event.type === "follow" ? event.followeeId : event.postAuthorId;
   if (to === event.actorId) return null;
   if (!(await socialAccess(db, to, env)).ok) return null;
@@ -63,7 +67,8 @@ export async function socialNotice(db: Db, event: SocialEvent, { env = process.e
   if (event.type === "comment") {
     const { rows } = await db.query(
       `SELECT c.body AS comment, p.body AS post FROM social_comments c JOIN social_posts p ON p.id = c.post_id
-        WHERE c.id = $2 AND p.id = $3 AND ${commentVisibleSql("$1")}`,
+        WHERE c.id = $2 AND p.id = $3 AND ${commentVisibleSql("$1")}
+          AND NOT EXISTS (SELECT 1 FROM social_tags tg WHERE tg.comment_id = c.id AND tg.tagged_id = $1 AND tg.removed_at IS NULL)`,
       [to, event.commentId, event.postId],
     );
     if (!rows[0]) return null;
@@ -74,8 +79,8 @@ export async function socialNotice(db: Db, event: SocialEvent, { env = process.e
         type: "comment",
         clubName: club,
         title: `${event.actorName} commented on your post`,
-        body: snippet(rows[0].comment, 140),
-        preview: snippet(rows[0].comment, 100),
+        body: snippet(plainWords(String(rows[0].comment), new Map(), "someone"), 140),
+        preview: snippet(plainWords(String(rows[0].comment), new Map(), "someone"), 100),
         actor: event.actorName,
         path: `/community/posts/${event.postId}`,
       },
@@ -91,7 +96,7 @@ export async function socialNotice(db: Db, event: SocialEvent, { env = process.e
       [to, event.postId, event.actorId],
     );
     if (!rows[0]) return null;
-    const post = quoted(snippet(rows[0].post, 80));
+    const post = quoted(snippet(plainWords(String(rows[0].post ?? ""), new Map(), "someone"), 80));
     return {
       to,
       input: {
@@ -132,6 +137,8 @@ export async function socialNotice(db: Db, event: SocialEvent, { env = process.e
 /** Works out and sends the notice for one event. Never throws. */
 export async function tellAboutSocial(db: Db, event: SocialEvent, deps: SocialNotifyDeps = {}): Promise<boolean> {
   try {
+    // A tag has its own rules and its own once-only claim (lib/social/mentions.ts).
+    if (event.type === "mention") return await tellAboutMentions(db, event, deps);
     const notice = await socialNotice(db, event, deps);
     if (!notice) return false;
     await (deps.notify ?? notifyPlayer)(notice.to, notice.input);

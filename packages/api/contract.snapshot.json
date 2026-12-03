@@ -13761,6 +13761,26 @@
                   "held",
                   "hidden"
                 ]
+              },
+              "tags": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "displayName": {
+                      "t": "string"
+                    },
+                    "mine": {
+                      "t": "literal",
+                      "value": true,
+                      "optional": true
+                    },
+                    "publicId": {
+                      "t": "string"
+                    }
+                  }
+                },
+                "optional": true
               }
             }
           }
@@ -13826,6 +13846,26 @@
                     "held",
                     "hidden"
                   ]
+                },
+                "tags": {
+                  "t": "array",
+                  "of": {
+                    "t": "object",
+                    "fields": {
+                      "displayName": {
+                        "t": "string"
+                      },
+                      "mine": {
+                        "t": "literal",
+                        "value": true,
+                        "optional": true
+                      },
+                      "publicId": {
+                        "t": "string"
+                      }
+                    }
+                  },
+                  "optional": true
                 }
               }
             }
@@ -14037,6 +14077,26 @@
                     "hidden"
                   ]
                 },
+                "tags": {
+                  "t": "array",
+                  "of": {
+                    "t": "object",
+                    "fields": {
+                      "displayName": {
+                        "t": "string"
+                      },
+                      "mine": {
+                        "t": "literal",
+                        "value": true,
+                        "optional": true
+                      },
+                      "publicId": {
+                        "t": "string"
+                      }
+                    }
+                  },
+                  "optional": true
+                },
                 "visibility": {
                   "t": "enum",
                   "values": [
@@ -14201,6 +14261,26 @@
                   "held",
                   "hidden"
                 ]
+              },
+              "tags": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "displayName": {
+                      "t": "string"
+                    },
+                    "mine": {
+                      "t": "literal",
+                      "value": true,
+                      "optional": true
+                    },
+                    "publicId": {
+                      "t": "string"
+                    }
+                  }
+                },
+                "optional": true
               },
               "visibility": {
                 "t": "enum",
@@ -14563,6 +14643,26 @@
                     "hidden"
                   ]
                 },
+                "tags": {
+                  "t": "array",
+                  "of": {
+                    "t": "object",
+                    "fields": {
+                      "displayName": {
+                        "t": "string"
+                      },
+                      "mine": {
+                        "t": "literal",
+                        "value": true,
+                        "optional": true
+                      },
+                      "publicId": {
+                        "t": "string"
+                      }
+                    }
+                  },
+                  "optional": true
+                },
                 "visibility": {
                   "t": "enum",
                   "values": [
@@ -14776,6 +14876,98 @@
                   "everyone"
                 ],
                 "nullable": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "social.removeCommentTag": {
+      "method": "DELETE",
+      "path": "/social/comments/{id}/tags/me",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "ok": {
+            "t": "literal",
+            "value": true
+          }
+        }
+      }
+    },
+    "social.removePostTag": {
+      "method": "DELETE",
+      "path": "/social/posts/{id}/tags/me",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "ok": {
+            "t": "literal",
+            "value": true
+          }
+        }
+      }
+    },
+    "social.tagSearch": {
+      "method": "GET",
+      "path": "/social/tags/search",
+      "auth": "session",
+      "query": {
+        "t": "object",
+        "fields": {
+          "clubId": {
+            "t": "number",
+            "optional": true
+          },
+          "postId": {
+            "t": "number",
+            "optional": true
+          },
+          "q": {
+            "t": "string"
+          },
+          "visibility": {
+            "t": "enum",
+            "values": [
+              "club",
+              "everyone"
+            ],
+            "optional": true
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "people": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "displayName": {
+                  "t": "string"
+                },
+                "publicId": {
+                  "t": "string"
+                }
               }
             }
           }

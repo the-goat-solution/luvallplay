@@ -12,8 +12,27 @@ import { clubIdOf } from "./app-club-moderation";
 import type { ClubConfig } from "./club-config";
 import { sql } from "./database";
 import type { Player } from "./player-db";
-import { closePoll, createPoll, getPoll, isMember, listPolls, vote, type Viewer } from "./polls/store.ts";
-import { buildPollLineup, getLineup, joinLineup, publishLineup, withdrawFromLineup } from "./polls/lineup-store.ts";
+import { after } from "next/server";
+import { enabledModules } from "./club-modules";
+import { closePollOnce, createPoll, getPoll, isMember, listPolls, vote, type Viewer } from "./polls/store.ts";
+import { buildPollLineup, getLineup, joinLineup, publishLineupOnce, withdrawFromLineup } from "./polls/lineup-store.ts";
+import { tellAboutPolls, type PollEvent } from "./polls/notify.ts";
+
+/**
+ * Tells people (lib/polls/notify.ts) after the answer is sent, and only for a
+ * change that this call made. Not while polls is off for the club. Never throws.
+ */
+function tell(event: PollEvent): void {
+  const work = async () => {
+    await tellAboutPolls(sql, event, { moduleOn: async () => (await enabledModules(sql)).has("polls") });
+  };
+  try {
+    after(work);
+  } catch {
+    // outside a request (a script, a test): as soon as the change is committed
+    void work();
+  }
+}
 
 /** Codes that aren't a 400 (a bad poll or bad answers). */
 const STATUS: Record<string, number> = {
@@ -62,7 +81,9 @@ export async function pollsCreate(player: Player, club: ClubConfig, body: BodyOf
   const w = await who(player, club);
   if (!("clubId" in w)) return w;
   const r = await createPoll(sql, w.clubId, w.viewer, body);
-  return r.ok ? { poll: r.value, canManage: true } : refuse(r.code);
+  if (!r.ok) return refuse(r.code);
+  tell({ type: "opened", clubId: w.clubId, pollId: r.value.id, actorId: player.id, title: r.value.title, firstStartsAt: r.value.firstStartsAt, options: r.value.options.length });
+  return { poll: r.value, canManage: true };
 }
 
 export async function pollsVote(player: Player, club: ClubConfig, id: number, body: BodyOf<"polls.vote">) {
@@ -75,8 +96,13 @@ export async function pollsVote(player: Player, club: ClubConfig, id: number, bo
 export async function pollsClose(player: Player, club: ClubConfig, id: number) {
   const w = await who(player, club);
   if (!("clubId" in w)) return w;
-  const r = await closePoll(sql, w.clubId, id, w.viewer);
-  return r.ok ? { poll: r.value, canManage: true } : refuse(r.code);
+  const r = await closePollOnce(sql, w.clubId, id, w.viewer);
+  if (!r.ok) return refuse(r.code);
+  if (r.value.closedNow) {
+    const best = r.value.poll.options.find((o) => o.best);
+    tell({ type: "closed", clubId: w.clubId, pollId: id, actorId: player.id, title: r.value.poll.title, bestStartsAt: best?.startsAt ?? null });
+  }
+  return { poll: r.value.poll, canManage: true };
 }
 
 // ── Lineups with a waiting list (item 1.4): lib/polls/lineup-store.ts ──
@@ -98,15 +124,22 @@ export async function lineupBuild(player: Player, club: ClubConfig, id: number, 
 export async function lineupPublish(player: Player, club: ClubConfig, id: number) {
   const w = await who(player, club);
   if (!("clubId" in w)) return w;
-  const r = await publishLineup(sql, w.clubId, id, w.viewer);
-  return r.ok ? { lineup: r.value, canManage: true, promoted: null } : refuse(r.code);
+  const r = await publishLineupOnce(sql, w.clubId, id, w.viewer);
+  if (!r.ok) return refuse(r.code);
+  if (r.value.publishedNow) {
+    const poll = await getPoll(sql, w.clubId, id, w.viewer);
+    tell({ type: "lineup", clubId: w.clubId, pollId: id, actorId: player.id, title: poll?.title ?? "" });
+  }
+  return { lineup: r.value.lineup, canManage: true, promoted: null };
 }
 
 export async function lineupWithdraw(player: Player, club: ClubConfig, id: number, body: BodyOf<"polls.lineupWithdraw">) {
   const w = await who(player, club);
   if (!("clubId" in w)) return w;
   const r = await withdrawFromLineup(sql, w.clubId, id, w.viewer, body.playerId);
-  return r.ok ? { lineup: r.value.lineup, canManage: w.viewer.admin, promoted: r.value.promoted } : refuse(r.code);
+  if (!r.ok) return refuse(r.code);
+  if (r.value.promoted !== null) tell({ type: "spot", clubId: w.clubId, pollId: id, actorId: player.id, playerId: r.value.promoted });
+  return { lineup: r.value.lineup, canManage: w.viewer.admin, promoted: r.value.promoted };
 }
 
 export async function lineupJoin(player: Player, club: ClubConfig, id: number) {

@@ -7,6 +7,7 @@
 //
 // Needs a local Postgres (E2E_PG_URL, default postgres://postgres:postgres@localhost:5432).
 import { spawn, spawnSync } from "node:child_process";
+import net from "node:net";
 import pg from "pg";
 
 const PG = process.env.E2E_PG_URL ?? "postgres://postgres:postgres@localhost:5432";
@@ -68,6 +69,23 @@ async function waitFor(url, tries = 120) {
     await new Promise((r) => setTimeout(r, 500));
   }
   throw new Error(`server did not come up at ${url}`);
+}
+
+// True once nothing listens on the port. A second server that was just
+// stopped can still be shutting down (stop() signals it but does not wait);
+// starting the next one on the same port meanwhile would leave its requests
+// answered by the old one, at the old one's settings.
+async function portFree(port, tries = 60) {
+  for (let i = 0; i < tries; i++) {
+    const busy = await new Promise((resolve) => {
+      const c = net.connect({ port, host: "127.0.0.1" });
+      c.once("connect", () => (c.destroy(), resolve(true)));
+      c.once("error", () => resolve(false));
+    });
+    if (!busy) return;
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  throw new Error(`port ${port} is still in use`);
 }
 
 async function seed() {
@@ -253,6 +271,7 @@ export async function ensureAppLogin() {
 
 export async function startSecondServer(serverEnv, extra, port = PORT + 1) {
   const base = `http://localhost:${port}`;
+  await portFree(port);
   const env = { ...serverEnv, ...extra, PORT: String(port), NEXT_PUBLIC_SITE_URL: base };
   const server = spawn("npx", ["next", "start", "-p", String(port)], { env, stdio: ["ignore", "pipe", "pipe"], detached: true });
   const serverLog = [];

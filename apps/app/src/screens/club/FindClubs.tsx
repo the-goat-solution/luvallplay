@@ -7,7 +7,9 @@ import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type React
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { api } from "../../app.ts";
-import { useClubConfigs, useClubs, useLang, useT, useWho } from "../../hooks.tsx";
+import { useClubConfigs, useClubs, useLang, useT, useWho, type ClubConfig } from "../../hooks.tsx";
+import { useClubLook } from "../../components/club-look.ts";
+import { useListedClubConfigs } from "../../components/club-look-listed.ts";
 import { ClubBadge } from "../../components/ClubTag.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { LoadError } from "../../components/LoadError.tsx";
@@ -24,6 +26,8 @@ import { useWordsInAddress } from "./words-in-address.ts";
 import "../../styles/club.css";
 
 const SHOWN = 20;
+/** The most clubs that aren't theirs whose look is read at once (their public config, one request each). */
+const LOOKS = 30;
 
 /** Where the person had got to, for coming back from a club: the rows opened up, the pin picked, and that they left by one. */
 const left = { words: "", shown: SHOWN, selected: null as string | null, byRow: false };
@@ -36,6 +40,11 @@ function MapFailed() {
 const ClubMap = MAP_ON ? lazy(() => import("./ClubMap.tsx").catch(() => ({ default: MapFailed }))) : null;
 
 type Search = { q?: string; view?: "map" };
+
+/** A row in its club's look. */
+function ClubRow({ config, children }: { config: ClubConfig | null | undefined; children: ReactNode }) {
+  return <li ref={useClubLook(config)}>{children}</li>;
+}
 
 export default function FindClubs() {
   const who = useWho();
@@ -101,6 +110,14 @@ export default function FindClubs() {
   const [selected, setSelected] = useState<string | null>(back.selected);
   const picked = onMap.find((c) => c.slug === selected && c.position) ?? null;
 
+  // ── Their looks ── yours are at hand; the others on screen are read as they show.
+  const onScreen = view === "map" ? [...(picked ? [picked] : []), ...onMap.filter((c) => c.position)] : typed ? results : [...suggested.map((s) => s.club), ...all.slice(0, shown)];
+  const listedLooks = useListedClubConfigs([...new Set(onScreen.filter((c) => !joined.has(c.slug)).map((c) => c.slug))].slice(0, LOOKS));
+  const lookOf = (slug: string): ClubConfig | null => {
+    const i = clubs.findIndex((m) => m.slug === slug);
+    return i >= 0 ? configs[i] : (listedLooks.get(slug) ?? null);
+  };
+
   useEffect(() => {
     Object.assign(left, { words: typed, shown, selected });
   }, [typed, shown, selected]);
@@ -116,16 +133,18 @@ export default function FindClubs() {
     const km = kmTo(c, where.position);
     const sports = c.sports.map((s) => clubSportName([s], lang)).filter(Boolean).join(", ");
     const line = [sports, c.city, c.memberCount ? w("clubs_find_members", { n: String(c.memberCount) }) : null].filter(Boolean).join(" · ");
+    const config = lookOf(c.slug);
+    const logo = c.logoUrl ?? config?.theme.logoUrl;
     const mark: ReactNode =
       i >= 0 ? (
         <ClubBadge club={clubs[i]} config={configs[i]} sport={false} />
       ) : (
         <span className="club-card-logo" aria-hidden="true">
-          {c.logoUrl ? <img src={c.logoUrl} alt="" width={44} height={44} loading="lazy" /> : initials(c.name)}
+          {logo ? <img src={logo} alt="" width={44} height={44} loading="lazy" /> : initials(c.name)}
         </span>
       );
     return (
-      <li key={c.slug}>
+      <ClubRow key={c.slug} config={config}>
         <Link to="/c/$club" params={{ club: c.slug }} className="club-row" onClick={() => (left.byRow = true)}>
           <span className="club-row-mark">{mark}</span>
           <span className="row-text">
@@ -137,7 +156,7 @@ export default function FindClubs() {
           {km !== null && <span className="muted small club-row-km">{km < 1 ? w("find_under_km") : w("find_km", { n: String(Math.round(km)) })}</span>}
           <Icon name="chevronRight" size={18} />
         </Link>
-      </li>
+      </ClubRow>
     );
   };
 
@@ -203,7 +222,7 @@ export default function FindClubs() {
             <>
               <div className="club-map-frame">
                 <Suspense fallback={<div className="club-map skeleton" aria-busy="true" />}>
-                  <ClubMap clubs={onMap} selected={selected} onSelect={setSelected} />
+                  <ClubMap clubs={onMap} lookOf={lookOf} selected={selected} onSelect={setSelected} />
                 </Suspense>
                 {/* Over the foot of the map, where it is seen without scrolling. */}
                 <div className="club-map-picked" aria-live="polite">{picked && <ul className="card club-rows">{row(picked)}</ul>}</div>

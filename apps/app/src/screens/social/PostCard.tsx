@@ -10,7 +10,8 @@ import { Comments } from "./Comments.tsx";
 import { PostPhoto } from "./PostPhoto.tsx";
 import { useSocialActions } from "./data.ts";
 import { ago, isForEveryone, matchLine, safePhotoUrl, scoreText, type Post } from "./logic.ts";
-import { Avatar, PostHeader } from "./PostHeader.tsx";
+import { Avatar, PostHeader, usePostClub } from "./PostHeader.tsx";
+import { useClubLook } from "../../components/club-look.ts";
 import { navV2Enabled } from "../../lib/nav-flag.ts";
 import { useSocialT } from "./words.ts";
 import type { SocialDialogs } from "./Dialogs.tsx";
@@ -28,6 +29,7 @@ export function PostCard({ post, dialogs, showClub, now, openComments = false, i
   const v2 = navV2Enabled();
   // A club's post is named by its club and its person (PostHeader.tsx).
   const asClub = v2 && !inClub && !isForEveryone(post);
+  const look = useClubLook(usePostClub(post, asClub));
 
   const menu: MenuItem[] = post.mine
     ? [{ label: t("delete"), danger: true, onSelect: () => dialogs.confirmDelete({ kind: "post", id: post.id }) }]
@@ -37,7 +39,7 @@ export function PostCard({ post, dialogs, showClub, now, openComments = false, i
       ];
 
   return (
-    <article className={`card stack social-post social-post-${post.kind}`} id={`post-${post.id}`} aria-labelledby={asClub ? `${titleId} ${titleId}-by` : titleId}>
+    <article ref={look} className={`card stack social-post social-post-${post.kind}`} id={`post-${post.id}`} aria-labelledby={asClub ? `${titleId} ${titleId}-by` : titleId}>
       {v2 ? (
         <PostHeader post={post} now={now} titleId={titleId} inClub={inClub}>
           <OverflowMenu label={t("more")} items={menu} />

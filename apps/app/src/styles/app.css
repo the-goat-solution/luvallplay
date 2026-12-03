@@ -98,16 +98,17 @@ fieldset.card > legend + * { clear: both; }
    --font-display and --font-text are Luvallplay's, always (packages/ui tokens.css): the profile, settings, messages,
    sign-in, buttons, forms, the tab bar, every card of the app. A club's own faces (lib/theme.ts keeps them under
    their own names) are worn only by what belongs to the club: its name in the top bar, its hero card, its badge and
-   tag, and the floodlit stage of its Arena, Leaderboard and Vision. Inside these the two variables mean the club's,
-   so everything written with them follows. A club with no font of its own keeps ours. */
+   tag, the floodlit stage of its Arena, Leaderboard and Vision, and (the new navigation, components/club-look.ts)
+   whatever wears its look: its page, its card, row and shortcut, its posts. Inside these the two variables mean the
+   club's, so everything written with them follows. A club with no font of its own keeps ours. */
 /* Luvallplay's own faces by another name, for a club's surface to fall back to when its club has no font of its own.
    (Here, not in packages/ui tokens.css: that file is generated and holds only semantic tokens.) */
 :root { --brand-font-display: var(--font-display); --brand-font-text: var(--font-text); }
-.shell-head .club-name, .hero, .stage, .club-tag, .club-badge {
+.shell-head .club-name, .hero, .stage, .club-tag, .club-badge, [data-club-look] {
   --font-display: var(--club-font-display, var(--brand-font-display));
   --font-text: var(--club-font-text, var(--brand-font-text));
 }
-.hero, .stage { font-family: var(--font-text); }
+.hero, .stage, [data-club-look] { font-family: var(--font-text); }
 
 /* A hero card: the deep brand colour (the website's "Next up"). */
 .hero {
@@ -1188,7 +1189,13 @@ progress { width: 100%; height: 0.5rem; accent-color: var(--primary); }
 .club-tag-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .club-tag-quiet { font-weight: 600; color: var(--ink-muted); font-size: var(--text-xs); gap: 0.375rem; }
 .club-tag-quiet .club-badge { width: 1.125rem; height: 1.125rem; font-size: 0.5rem; }
-.hero .club-tag { color: var(--on-primary-strong); }
+/* A club's name where its look is worn (components/club-look.ts): its display face, and its colour where it leads. */
+.club-tag[data-club-look]:not(.club-tag-quiet) { color: var(--heading); }
+.club-tag[data-club-look] .club-tag-name, .club-shortcut[data-club-look] .club-shortcut-name { font-family: var(--font-display); }
+.club-surface { display: contents; }
+[data-club-look] .signed-out-foot { font-family: var(--brand-font-text); }
+[data-club-look] > .club-name, [data-club-look] .space-button > .club-name, [data-club-look] .switcher-name { font-family: var(--font-display); }
+.hero .club-tag, .hero .club-tag[data-club-look] { color: var(--on-primary-strong); }
 .hero .club-badge { box-shadow: 0 0 0 2px color-mix(in oklab, var(--on-primary-strong) 30%, transparent); }
 .hero-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
 .thread-link .club-tag { margin-bottom: 0.125rem; }

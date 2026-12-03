@@ -5,6 +5,7 @@ import { useCallback } from "react";
 import { useCurrentClub, useMode, useMultiClub, useScopeClub, type Club, type ClubConfig } from "../hooks.tsx";
 import { initials } from "../lib/home.ts";
 import { clubSportIcon } from "../lib/sport.ts";
+import { useClubLook } from "./club-look.ts";
 import { Icon } from "./Icon.tsx";
 
 /** The club's colour on the element, as a custom property (the page's policy allows no inline styles). */
@@ -62,7 +63,7 @@ export function ClubLogo({ config, size = 40 }: { config: ClubConfig; size?: num
 /** The mark and the name, as a label on a card or a row. */
 export function ClubTag({ club, config, quiet = false }: { club: Club; config: ClubConfig | null; quiet?: boolean }) {
   return (
-    <span className={`club-tag${quiet ? " club-tag-quiet" : ""}`}>
+    <span ref={useClubLook(config)} className={`club-tag${quiet ? " club-tag-quiet" : ""}`}>
       <ClubBadge club={club} config={config} sport={!quiet} />
       <span className="club-tag-name">{club.name}</span>
     </span>

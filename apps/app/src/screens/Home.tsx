@@ -107,7 +107,7 @@ function ClubHome() {
       <div className="home-lead">
         <Greeting firstName={session.data?.player.firstName ?? data.player.firstName} />
         {data.welcome && <WelcomeNotice firstName={data.player.firstName} />}
-        <NextUp day={next} membership={data.membership} stats={data.stats}>
+        <NextUp day={next} config={config} membership={data.membership} stats={data.stats}>
           {needsAttention(data.membership) && <MembershipAlert m={data.membership} inline />}
           {!data.membership && data.join && <JoinLine join={data.join} />}
         </NextUp>

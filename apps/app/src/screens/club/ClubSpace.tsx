@@ -7,12 +7,11 @@
 // existing screen (router.tsx), only hosted here.
 //
 // Someone signed out or not in the club gets its invite instead (router.tsx ShellRoute, screens/club/Index.tsx).
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect } from "react";
 import { Link, Navigate, Outlet, useLocation, useParams } from "@tanstack/react-router";
 import { store } from "../../app.ts";
-import { ClubScopeProvider, useBareInvite, useClubConfig, useClubs, useLang, useMode, useT, type Club, type ClubConfig } from "../../hooks.tsx";
-import { applyTheme } from "../../lib/theme.ts";
-import { applyClubFonts } from "../../lib/club-fonts.ts";
+import { ClubScopeProvider, useBareInvite, useClubConfig, useClubs, useLang, useT, type Club, type ClubConfig } from "../../hooks.tsx";
+import { useClubLook } from "../../components/club-look.ts";
 import { clubOfPath, clubPath, clubSections, sectionOfPath, type ClubSectionId } from "../../lib/nav-v2.ts";
 import { clubSportIcon } from "../../lib/sport.ts";
 import { ClubBadge } from "../../components/ClubTag.tsx";
@@ -71,20 +70,13 @@ export default function ClubSpace() {
   const clubs = useClubs().data?.clubs ?? null;
   const club = clubs?.find((c) => c.slug === slug) ?? null;
   const config = useClubConfig(club?.slug ?? null, club?.apiBase).data ?? null;
-  const mode = useMode();
-  const ref = useRef<HTMLDivElement>(null);
   // The last club opened: where an address without a club (a link inside a screen not moved yet, lib/nav-v2.ts
   // redirectV2) goes. Read only for that; what this page shows is the address's club.
   useEffect(() => {
     if (club && store.get().club !== club.slug) store.set({ club: club.slug });
   }, [club]);
   // The club's look, on this page only.
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el || !config) return;
-    applyTheme(el, config.theme, mode);
-    applyClubFonts(config.theme.fonts ?? []);
-  }, [config, mode, bare]);
+  const look = useClubLook(config);
 
   // Someone not in the club, or signed out: the invite, on a page of its own (Index.tsx).
   if (bare) return <Outlet />;
@@ -98,7 +90,7 @@ export default function ClubSpace() {
     return <Navigate to="/c/$club" params={{ club: slug }} replace />;
   }
   return (
-    <div ref={ref} className="club-space" data-look-scope="" data-section={section ?? undefined}>
+    <div ref={look} className="club-space" data-look-scope="" data-section={section ?? undefined}>
       {club && config && section && <ClubHeader club={club} config={config} section={section} />}
       {club && config ? (
         <ClubScopeProvider club={club}>

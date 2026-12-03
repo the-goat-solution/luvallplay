@@ -2,7 +2,7 @@
 // and name, the way to the club's own page, writing to this club, its open polls (each a row to the poll's page) and its
 // posts, newest first. In the club's look, on this page only. Not one of your clubs: the club's page, which says how to
 // join. Reached by tapping a club on a post.
-import { useLayoutEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Link, Navigate, useParams } from "@tanstack/react-router";
 import { ClubBadge } from "../../components/ClubTag.tsx";
 import { CourtArt } from "../../components/CourtArt.tsx";
@@ -10,8 +10,7 @@ import { Icon } from "../../components/Icon.tsx";
 import { LoadError } from "../../components/LoadError.tsx";
 import { Bones, PageSkeleton } from "../../components/Skeleton.tsx";
 import { ClubScopeProvider, useClubConfig, useClubs, useLang, useMode, type Club, type ClubConfig } from "../../hooks.tsx";
-import { applyClubFonts } from "../../lib/club-fonts.ts";
-import { applyTheme } from "../../lib/theme.ts";
+import { useClubLook } from "../../components/club-look.ts";
 import { clubSportName, coverOf } from "../club/club-page.ts";
 import { useClubPageT } from "../club/words.ts";
 import { clubSportIcon } from "../../lib/sport.ts";
@@ -55,12 +54,7 @@ function Group({ club, config, me }: { club: Club; config: ClubConfig; me: Socia
   const { t } = useSocialT();
   const sport = clubSportName(config.club.sports, useLang());
   const mode = useMode();
-  const ref = useRef<HTMLElement>(null);
-  useLayoutEffect(() => {
-    if (!ref.current) return;
-    applyTheme(ref.current, config.theme, mode);
-    applyClubFonts(config.theme.fonts ?? []);
-  }, [config, mode]);
+  const look = useClubLook(config);
   const feed = useFeed({ clubs: [club.slug], scope: "club" });
   const { dialogs, element } = useSocialDialogs();
   const write = useRef<HTMLTextAreaElement>(null);
@@ -68,7 +62,7 @@ function Group({ club, config, me }: { club: Club; config: ClubConfig; me: Socia
   const cover = coverOf(config);
   const sportIcon = clubSportIcon(config.club.sports);
   return (
-    <section ref={ref} className="screen stack social club-group" data-screen="club_group" data-look-scope="" data-state={feed.data ? "ready" : feed.isError ? "error" : "loading"}>
+    <section ref={look} className="screen stack social club-group" data-screen="club_group" data-look-scope="" data-state={feed.data ? "ready" : feed.isError ? "error" : "loading"}>
       {element}
       <header className="club-head">
         <div className="club-cover">

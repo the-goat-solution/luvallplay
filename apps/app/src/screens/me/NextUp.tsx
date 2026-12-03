@@ -16,6 +16,8 @@ import { daysUntil, todayAt, whenNear } from "../../lib/home.ts";
 import { usePlace } from "./parts.tsx";
 import { CourtArt } from "../../components/CourtArt.tsx";
 import { ScopeTag } from "../../components/ClubTag.tsx";
+import { useClubLook } from "../../components/club-look.ts";
+import type { ClubConfig } from "../../hooks.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { DayLinks, DaySheet, type DaySheetKind } from "./DayLinks.tsx";
 
@@ -46,7 +48,9 @@ function Going({ stats }: { stats: Me["stats"] }) {
   );
 }
 
-export function NextUp({ day, membership, stats, children }: { day: PlayDay | null; membership?: Membership | null; stats?: Me["stats"] | null; children?: ReactNode }) {
+/** `config`: the club whose day it is, for its look (components/club-look.ts). */
+export function NextUp({ day, config, membership, stats, children }: { day: PlayDay | null; config?: ClubConfig | null; membership?: Membership | null; stats?: Me["stats"] | null; children?: ReactNode }) {
+  const look = useClubLook(config);
   const { t, locale, timezone } = usePlace();
   const absence = useAbsence();
   const side = Array.isArray(children) ? children.some(Boolean) : !!children;
@@ -55,7 +59,7 @@ export function NextUp({ day, membership, stats, children }: { day: PlayDay | nu
   const [sheet, setSheet] = useState<DaySheetKind | null>(null);
   return (
     <>
-    <section className="card stack hero next-up" aria-labelledby="next-up-title">
+    <section ref={look} className="card stack hero next-up" aria-labelledby="next-up-title">
       <CourtArt />
       <div className="hero-head">
         <h2 id="next-up-title">{t("me_next_up")}</h2>

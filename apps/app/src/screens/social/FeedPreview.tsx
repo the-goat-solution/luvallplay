@@ -21,7 +21,8 @@ import { Icon } from "../../components/Icon.tsx";
 import { LoadError } from "../../components/LoadError.tsx";
 import { useFeed, useFeedScope, useNow, useSocialMe } from "./data.ts";
 import { ago, isForEveryone, matchLine, personInitials, safePhotoUrl, scoreText, type Post, type SocialT } from "./logic.ts";
-import { Avatar, PostHeader } from "./PostHeader.tsx";
+import { Avatar, PostHeader, usePostClub } from "./PostHeader.tsx";
+import { useClubLook } from "../../components/club-look.ts";
 import { navV2Enabled } from "../../lib/nav-flag.ts";
 import { useSocialT } from "./words.ts";
 import "../../styles/social.css";
@@ -183,8 +184,9 @@ function Entry({ post, now, text }: { post: Post; now: number; text: string }) {
   const { t } = useSocialT();
   const titleId = useId();
   const photo = safePhotoUrl(post.photoUrl);
+  const look = useClubLook(usePostClub(post, !isForEveryone(post)));
   return (
-    <li>
+    <li ref={look}>
       {/* A club's post is named by its club and who posted it (PostHeader.tsx), so two from one club aren't heard alike. */}
       <article aria-labelledby={`${titleId} ${titleId}-by`}>
         <PostHeader post={post} now={now} titleId={titleId} />

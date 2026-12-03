@@ -48,7 +48,7 @@
 //   written behind the person's lock, deleted ones included.
 //
 // Takes a small `Db`, like lib/juniors/family.ts, so tests and scripts share it.
-import { SOCIAL_LIMITS, cleanText, screenText, type PostKind, type PostState, type SocialVisibility } from "@luvallplay/core/social";
+import { SOCIAL_LIMITS, cleanText, screenText, withoutTags, type PostKind, type PostState, type SocialVisibility } from "@luvallplay/core/social";
 import { notBlockedSql } from "../moderation/blocks.ts";
 import { registerReportTarget } from "../moderation/reports.ts";
 import { err, ok, type Result } from "../moderation/result.ts";
@@ -57,6 +57,8 @@ import type { Env } from "../juniors/switch-rule.ts";
 import { withPlayerLock, type LockPool } from "../player-lock.ts";
 import { socialAccess, socialClubIdsDespiteSuspension } from "./access.ts";
 import { deleteSocialPhotos, usablePostPhoto, type DeleteOptions } from "./photos.ts";
+import type { SocialEvent } from "./notify.ts";
+import { storeTags, validateTags } from "./tags.ts";
 import { socialClubsParam } from "./visible.ts";
 
 export type Db = { query: (text: string, params?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }> };
@@ -205,8 +207,8 @@ export async function createPost(
   db: LockDb,
   authorId: number,
   input: PostInput,
-  { env = process.env }: { env?: Env } = {},
-): Promise<Result<CreatedPost, "invalid" | "not_allowed" | "required" | "too_long" | "not_member" | "not_joined" | "rules_outdated" | "photo_not_found" | "rate_limited">> {
+  { env = process.env, onEvent }: { env?: Env; onEvent?: (event: SocialEvent) => void } = {},
+): Promise<Result<CreatedPost, "invalid" | "not_allowed" | "required" | "too_long" | "not_member" | "not_joined" | "rules_outdated" | "photo_not_found" | "rate_limited" | "tag_invalid" | "too_many_tags">> {
   if (!isAccountId(authorId)) return err("not_member");
   const asked = input?.visibility;
   if (asked !== undefined && asked !== null && asked !== "club" && asked !== "everyone") return err("invalid");
@@ -227,7 +229,8 @@ export async function createPost(
   const body = cleaned.ok ? cleaned.text : null;
   let held = false;
   if (body !== null) {
-    const screened = screenText(body);
+    // The words around the tags are what is screened: a person's id is random letters, not a word.
+    const screened = screenText(withoutTags(body));
     if (screened === "reject") return err("not_allowed");
     held = screened === "hold";
   }
@@ -239,8 +242,11 @@ export async function createPost(
     photoId = photo.id;
   }
 
+  // Tags (C4): the tokens in the words are checked here, on the server; their rows are written with the post, below.
+  const tags = body === null ? ok<number[]>([]) : await validateTags(db, authorId, body, { kind: "post", clubId, visibility }, { env });
+  if (!tags.ok) return err(tags.code);
   try {
-    return await withPlayerLock(db, authorId, "social.posts", async (tx) => {
+    const written = await withPlayerLock(db, authorId, "social.posts", async (tx) => {
       const today = await tx.query(`SELECT count(*)::int AS n FROM social_posts WHERE author_id = $1 AND kind IN ('text', 'photo') AND created_at > now() - interval '24 hours'`, [authorId]);
       if (Number(today.rows[0]?.n ?? 0) >= POSTS_PER_DAY) return err("rate_limited");
       const kind = photoId === null ? "text" : "photo";
@@ -248,8 +254,18 @@ export async function createPost(
         `INSERT INTO social_posts (author_id, club_id, kind, body, photo_id, state, visibility) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id, created_at`,
         [authorId, clubId, kind, body, photoId, held ? "held" : "visible", visibility],
       );
+      await storeTags(tx, { postId: Number(rows[0].id) }, tags.value);
       return ok({ id: Number(rows[0].id), kind, state: held ? "held" : "visible", visibility, createdAt: new Date(rows[0].created_at as string | Date).toISOString() } as CreatedPost);
     });
+    // A held post's tags tell nobody yet: they are told if it is released (lib/photos-db.ts), and not before.
+    if (written.ok && written.value.state === "visible" && tags.value.length > 0) {
+      try {
+        onEvent?.({ type: "mention", postId: written.value.id });
+      } catch {
+        // Telling is best effort.
+      }
+    }
+    return written;
   } catch (e) {
     // Another post took the photo between the look and the insert.
     if ((e as { code?: string }).code === "23505" && (e as { constraint?: string }).constraint === "social_posts_photo_id_key") return err("photo_not_found");

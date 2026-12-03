@@ -23,6 +23,13 @@ export type NoticeTone = "primary" | "accent" | "heart";
 
 export const NOTICE_TYPES = {
   challenge: { kind: "challenge", icon: "rackets", tone: "primary" },
+  // Recorded game results (item 1.5, module polls): a score to confirm (to the other side), a score saved, it was confirmed
+  // (validated), disputed, or withdrawn / voided. Listed before "result" so a plain result notice keeps the kind's own look.
+  resultConfirm: { kind: "result", icon: "check", tone: "accent" },
+  resultSaved: { kind: "result", icon: "trophy", tone: "primary" },
+  resultValidated: { kind: "result", icon: "check", tone: "primary" },
+  resultDisputed: { kind: "result", icon: "close", tone: "accent" },
+  resultVoided: { kind: "result", icon: "close", tone: "accent" },
   result: { kind: "result", icon: "trophy", tone: "primary" },
   message: { kind: "message", icon: "message", tone: "primary" },
   reminder: { kind: "reminder", icon: "calendar", tone: "accent" },
@@ -43,7 +50,9 @@ export const NOTICE_TYPES = {
   pollClosed: { kind: "roster", icon: "check", tone: "primary" },
   lineup: { kind: "roster", icon: "rackets", tone: "primary" },
   spotOpened: { kind: "roster", icon: "bolt", tone: "accent" },
-  // Community
+  // Community. A tag (build sheet item C5) is a social moment: the rally-coral tone, like kudos. Listed first so the
+  // plain "social" kind keeps follow's look (the app's lib/notice.ts: the last of a kind wins).
+  mention: { kind: "social", icon: "user", tone: "heart" },
   comment: { kind: "social", icon: "comment", tone: "primary" },
   kudos: { kind: "social", icon: "heart", tone: "heart" },
   follow: { kind: "social", icon: "userPlus", tone: "accent" },

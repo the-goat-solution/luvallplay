@@ -1,0 +1,8 @@
+import { appRoute } from "@/lib/app-api";
+import { socialGate, socialRemoveTag } from "@/lib/social/app-social";
+
+// The tagged person takes their own tag off a post. Nobody else's tag is reachable from here.
+const route = appRoute("social.removePostTag", ({ player, params }) => socialRemoveTag(player, { postId: params.id }), { access: socialGate });
+
+export const DELETE = route.handle;
+export const OPTIONS = route.preflight;

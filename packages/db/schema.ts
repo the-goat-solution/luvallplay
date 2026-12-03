@@ -2089,6 +2089,27 @@ export const social_kudos = pgTable("social_kudos", {
 	primaryKey({ columns: [table.post_id, table.player_id], name: "social_kudos_pkey" }),
 ]);
 
+// A person tagged in one post or one comment (0048). The words carry the person's public id; this row is the tag.
+export const social_tags = pgTable("social_tags", {
+	id: bigserial({ mode: "number" }).primaryKey().notNull(),
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	post_id: bigint({ mode: "number" }),
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	comment_id: bigint({ mode: "number" }),
+	tagged_id: integer().notNull(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	removed_at: timestamp({ withTimezone: true, mode: 'string' }),
+	notified_at: timestamp({ withTimezone: true, mode: 'string' }),
+}, (table) => [
+	uniqueIndex("social_tags_post_tagged_key").using("btree", table.post_id.asc().nullsLast(), table.tagged_id.asc().nullsLast()).where(sql`post_id IS NOT NULL`),
+	uniqueIndex("social_tags_comment_tagged_key").using("btree", table.comment_id.asc().nullsLast(), table.tagged_id.asc().nullsLast()).where(sql`comment_id IS NOT NULL`),
+	index("social_tags_tagged_id_idx").using("btree", table.tagged_id.asc().nullsLast()),
+	foreignKey({ columns: [table.post_id], foreignColumns: [social_posts.id], name: "social_tags_post_id_fkey" }).onDelete("cascade"),
+	foreignKey({ columns: [table.comment_id], foreignColumns: [social_comments.id], name: "social_tags_comment_id_fkey" }).onDelete("cascade"),
+	foreignKey({ columns: [table.tagged_id], foreignColumns: [players.id], name: "social_tags_tagged_id_fkey" }).onDelete("restrict"),
+	check("social_tags_one_target_check", sql`(post_id IS NULL) <> (comment_id IS NULL)`),
+]);
+
 // A club switches a person off in its own space.
 export const social_club_bans = pgTable("social_club_bans", {
 	club_id: integer().notNull(),
@@ -2574,6 +2595,38 @@ export const open_matches = pgTable("open_matches", {
 	check("open_matches_discipline_check", sql`(discipline IS NULL) OR (discipline = ANY (ARRAY['singles'::text, 'doubles'::text, 'mixed'::text]))`),
 ]);
 
+// A club's cover picture, the record of every one an owner or admin tried to set (build sheet C3; migration 0049).
+// Only an approved cover has a file; the club's current one is the single approved row. Marked removed, never deleted.
+export const club_covers = pgTable("club_covers", {
+	id: serial().primaryKey().notNull(),
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	uploaded_by: integer().notNull(),
+	status: text().notNull(),
+	// The stored picture's address: only an approved cover has one.
+	file_url: text(),
+	alt: text().notNull(),
+	width: integer().notNull(),
+	height: integer().notNull(),
+	bytes: integer().notNull(),
+	safesearch: jsonb(),
+	reason: text().notNull(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	// When it stopped being the cover (replaced or removed); NULL while it is.
+	removed_at: timestamp({ withTimezone: true, mode: 'string' }),
+}, (table) => [
+	uniqueIndex("club_covers_one_current").using("btree", table.tenant_id.asc().nullsLast()).where(sql`(status = 'approved'::text)`),
+	index("club_covers_uploaded_by_idx").using("btree", table.uploaded_by.asc().nullsLast()),
+	index("club_covers_tenant_created_idx").using("btree", table.tenant_id.asc().nullsLast(), table.created_at.desc().nullsFirst()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "club_covers_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.uploaded_by], foreignColumns: [players.id], name: "club_covers_uploaded_by_fkey" }).onDelete("restrict"),
+	check("club_covers_status_check", sql`status = ANY (ARRAY['approved'::text, 'needs_review'::text, 'rejected'::text, 'removed'::text])`),
+	check("club_covers_reason_check", sql`reason = ANY (ARRAY['checked'::text, 'not_configured'::text, 'error'::text])`),
+	check("club_covers_alt_check", sql`(char_length(alt) >= 3) AND (char_length(alt) <= 140)`),
+	check("club_covers_size_check", sql`((width >= 1) AND (width <= 20000)) AND ((height >= 1) AND (height <= 20000)) AND ((bytes >= 1) AND (bytes <= 10485760))`),
+	check("club_covers_file_check", sql`((status = 'approved'::text) = (file_url IS NOT NULL)) AND ((file_url IS NULL) OR (file_url ~ '^https://'::text))`),
+	check("club_covers_removed_check", sql`(status = 'removed'::text) = (removed_at IS NOT NULL)`),
+]);
+
 // Who is in an open match, the poster included; leaving deletes the row.
 export const open_match_players = pgTable("open_match_players", {
 	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
@@ -2586,4 +2639,78 @@ export const open_match_players = pgTable("open_match_players", {
 	foreignKey({ columns: [table.tenant_id, table.match_id], foreignColumns: [open_matches.tenant_id, open_matches.id], name: "open_match_players_match_in_club_fkey" }).onDelete("restrict"),
 	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "open_match_players_player_id_fkey" }).onDelete("restrict"),
 	primaryKey({ columns: [table.tenant_id, table.match_id, table.player_id], name: "open_match_players_pkey" }),
+]);
+
+// Recorded game results (3-week build sheet, item 1.5; migration 0047): the
+// scores a player of an open match typed, checked against the sport's scoring
+// rules before they are saved. `games` is [[a, b], ...] with side a first (the
+// side of the person who entered it); `rules` is what it was played to, kept on
+// the row. status: entered (waiting for the other side), validated, disputed or
+// void; validated_by says how it became validated. At most one result per game
+// that isn't void. Voided, never deleted.
+export const match_results = pgTable("match_results", {
+	id: serial().primaryKey().notNull(),
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	open_match_id: integer().notNull(),
+	sport: text().notNull(),
+	discipline: text().notNull(),
+	rules: jsonb().notNull(),
+	games: jsonb().notNull(),
+	games_a: smallint().notNull(),
+	games_b: smallint().notNull(),
+	winner: text().notNull(),
+	played_on: date({ mode: 'string' }).notNull(),
+	status: text().default('entered').notNull(),
+	confirmation_required: boolean().notNull(),
+	validated_by: text(),
+	validated_at: timestamp({ withTimezone: true, mode: 'string' }),
+	entered_by: integer().notNull(),
+	entered_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	confirmed_by: integer(),
+	confirmed_at: timestamp({ withTimezone: true, mode: 'string' }),
+	disputed_by: integer(),
+	disputed_at: timestamp({ withTimezone: true, mode: 'string' }),
+	dispute_note: text(),
+	resolved_by: integer(),
+	resolved_at: timestamp({ withTimezone: true, mode: 'string' }),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	uniqueIndex("match_results_one_live_idx").using("btree", table.tenant_id.asc().nullsLast(), table.open_match_id.asc().nullsLast()).where(sql`(status <> 'void'::text)`),
+	index("match_results_entered_by_idx").using("btree", table.entered_by.asc().nullsLast()),
+	index("match_results_confirmed_by_idx").using("btree", table.confirmed_by.asc().nullsLast()),
+	index("match_results_disputed_by_idx").using("btree", table.disputed_by.asc().nullsLast()),
+	index("match_results_resolved_by_idx").using("btree", table.resolved_by.asc().nullsLast()),
+	index("match_results_tenant_status_idx").using("btree", table.tenant_id.asc().nullsLast(), table.status.asc().nullsLast(), table.entered_at.asc().nullsLast()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "match_results_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.tenant_id, table.open_match_id], foreignColumns: [open_matches.tenant_id, open_matches.id], name: "match_results_match_in_club_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.entered_by], foreignColumns: [players.id], name: "match_results_entered_by_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.confirmed_by], foreignColumns: [players.id], name: "match_results_confirmed_by_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.disputed_by], foreignColumns: [players.id], name: "match_results_disputed_by_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.resolved_by], foreignColumns: [players.id], name: "match_results_resolved_by_fkey" }).onDelete("restrict"),
+	unique("match_results_tenant_id_id_key").on(table.tenant_id, table.id),
+	check("match_results_discipline_check", sql`discipline = ANY (ARRAY['singles'::text, 'doubles'::text])`),
+	check("match_results_status_check", sql`status = ANY (ARRAY['entered'::text, 'validated'::text, 'disputed'::text, 'void'::text])`),
+	check("match_results_winner_check", sql`winner = ANY (ARRAY['a'::text, 'b'::text])`),
+	check("match_results_validated_by_check", sql`(validated_by IS NULL) OR (validated_by = ANY (ARRAY['rules'::text, 'confirmed'::text, 'admin'::text]))`),
+	check("match_results_games_check", sql`(jsonb_typeof(games) = 'array'::text) AND ((jsonb_array_length(games) >= 1) AND (jsonb_array_length(games) <= 5))`),
+	check("match_results_rules_check", sql`jsonb_typeof(rules) = 'object'::text`),
+	check("match_results_games_won_check", sql`(games_a BETWEEN 0 AND 3) AND (games_b BETWEEN 0 AND 3)`),
+	check("match_results_note_check", sql`(dispute_note IS NULL) OR ((char_length(dispute_note) >= 1) AND (char_length(dispute_note) <= 300))`),
+	check("match_results_validated_check", sql`((status = 'validated'::text) = (validated_by IS NOT NULL)) OR (status = 'void'::text)`),
+]);
+
+// Who played on each side of a recorded result; side a is the side of the person who entered it.
+export const match_result_players = pgTable("match_result_players", {
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	result_id: integer().notNull(),
+	player_id: integer().notNull(),
+	side: text().notNull(),
+}, (table) => [
+	index("match_result_players_player_id_idx").using("btree", table.player_id.asc().nullsLast()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "match_result_players_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.tenant_id, table.result_id], foreignColumns: [match_results.tenant_id, match_results.id], name: "match_result_players_result_in_club_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "match_result_players_player_id_fkey" }).onDelete("restrict"),
+	primaryKey({ columns: [table.tenant_id, table.result_id, table.player_id], name: "match_result_players_pkey" }),
+	check("match_result_players_side_check", sql`side = ANY (ARRAY['a'::text, 'b'::text])`),
 ]);

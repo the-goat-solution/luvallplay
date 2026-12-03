@@ -245,6 +245,11 @@ export function useSocialActions() {
         void qc.invalidateQueries({ queryKey: ["social", who, "comments", v.postId] });
       },
     }),
+    // The tagged person takes their own tag off a post, or off a comment on it.
+    removeTag: useMutation({
+      mutationFn: (v: { postId: number; commentId?: number }) => (v.commentId === undefined ? api.social.removePostTag({ id: v.postId }) : api.social.removeCommentTag({ id: v.commentId })),
+      onSuccess: () => refreshAll(),
+    }),
     follow: useMutation({
       mutationFn: (v: { id: string; on: boolean }) => (v.on ? api.social.follow({ id: v.id }) : api.social.unfollow({ id: v.id })),
       onSuccess: (_r, v) => {

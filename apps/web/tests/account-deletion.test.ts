@@ -230,6 +230,14 @@ describe("deleting an account removes what it should, in every club", { skip: !B
         return Number(g.id);
       };
       games.push({ posted: await game(zed.id, "3 days", olive.id), played: await game(zed.id, "-3 days", null), joined: await game(olive.id, "4 days", zed.id) });
+      // A result Olive entered in a game with Zed, which Zed disputed with a note: the note is Zed's words.
+      const joinedGame = games[games.length - 1].joined;
+      const res = await one(
+        `INSERT INTO match_results (tenant_id, open_match_id, sport, discipline, rules, games, games_a, games_b, winner, played_on, status, confirmation_required, entered_by, disputed_by, disputed_at, dispute_note)
+         VALUES ($1, $2, 'badminton', 'singles', '{}'::jsonb, '[[21,10],[21,10]]'::jsonb, 2, 0, 'a', current_date, 'disputed', false, $3, $4, now(), 'That was 21-17') RETURNING id`,
+        [club, joinedGame, olive.id, zed.id],
+      );
+      await admin.query(`INSERT INTO match_result_players (tenant_id, result_id, player_id, side) VALUES ($1, $2, $3, 'a'), ($1, $2, $4, 'b')`, [club, res.id, olive.id, zed.id]);
     }
     // Filed under Zed's address in other letters, linked to no account: Zed's.
     await admin.query(`INSERT INTO casual_play_profiles (tenant_id, email, tier, user_id) VALUES ($1, $2, 2, NULL)`, [club2, ` ${zed.email.toUpperCase()}`]);
@@ -318,10 +326,12 @@ describe("deleting an account removes what it should, in every club", { skip: !B
       // Their own games: no words of theirs left, and none still on.
       open_game_words: await count(`SELECT 1 FROM open_matches WHERE created_by = $1 AND (place IS NOT NULL OR note IS NOT NULL)`, [z]),
       open_games_still_on: await count(`SELECT 1 FROM open_matches WHERE created_by = $1 AND starts_at > now() AND cancelled_at IS NULL`, [z]),
+      // Words they wrote on a game result (the note of a dispute).
+      result_notes: await count(`SELECT 1 FROM match_results WHERE disputed_by = $1 AND dispute_note IS NOT NULL`, [z]),
     };
   }
   // After a deletion: the future absences stay (one in each club, linked to the deleted account until the day passes), the evidence photo stays.
-  const DONE = { auth_codes: 0, push_prefs: 0, notify_channels: 0, player_events: 0, casual_play_profiles: 0, past_absences: 0, future_absences: 2, wv_updates: 0, wv_labels: 0, player_blocks: 0, api_tokens: 0, webhook_endpoints: 0, webhook_deliveries: 0, player_photos: 1, poll_votes: 0, poll_lineup_entries: 0, club_join_requests: 0, open_games_joined: 0, open_game_words: 0, open_games_still_on: 0 };
+  const DONE = { auth_codes: 0, push_prefs: 0, notify_channels: 0, player_events: 0, casual_play_profiles: 0, past_absences: 0, future_absences: 2, wv_updates: 0, wv_labels: 0, player_blocks: 0, api_tokens: 0, webhook_endpoints: 0, webhook_deliveries: 0, player_photos: 1, poll_votes: 0, poll_lineup_entries: 0, club_join_requests: 0, open_games_joined: 0, open_game_words: 0, open_games_still_on: 0, result_notes: 0 };
   /** The other side of the open games: Olive's game gets its slot back, a played game isn't marked cancelled. */
   async function checkGames(w: World) {
     for (const g of w.games) {

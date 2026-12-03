@@ -378,7 +378,7 @@ describe("photos for posts and listings", { skip: !BASE_URL && !REQUIRE_DB ? "se
       await post(MIA, 1, social);
       assert.deepEqual(await rows(`SELECT indexname FROM pg_indexes WHERE tablename = 'social_posts' AND indexname LIKE '%photo%'`), [{ indexname: "social_posts_photo_id_key" }]);
     } finally {
-      await admin.query(`TRUNCATE social_kudos, social_comments, social_posts`);
+      await admin.query(`TRUNCATE social_tags, social_kudos, social_comments, social_posts`);
       await admin.query(`DELETE FROM player_photos WHERE id > 10`);
     }
   });
@@ -393,7 +393,7 @@ describe("photos for posts and listings", { skip: !BASE_URL && !REQUIRE_DB ? "se
         db = { query: (text, params) => database.sql.query(text, params), connect: () => database.sql.connect() } as LockDb;
       });
       beforeEach(async () => {
-        await admin.query(`TRUNCATE social_kudos, social_comments, social_posts`);
+        await admin.query(`TRUNCATE social_tags, social_kudos, social_comments, social_posts`);
         // The fixture's ten Gallery photos stay (ids 1 to 10); everything a test added goes.
         await admin.query(`DELETE FROM player_photos WHERE id > 10`);
         await admin.query(`UPDATE club_members SET status = 'active'`);

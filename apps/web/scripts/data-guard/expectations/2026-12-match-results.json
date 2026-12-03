@@ -1,0 +1,4 @@
+{
+  "change": "2026-12-match-results",
+  "description": "Recorded game results (build sheet item 1.5; migration 0047_match_results): two new, empty club tables (match_results, match_result_players), each with row-level security (tenant_isolation) and the club's default tenant_id; DELETE taken back from the app's role on match_results, DELETE and UPDATE on match_result_players. Nothing existing is altered. Additive: no row, account, email, phone, session, role or membership may change. Rehearsal on a copy, so nothing is volatile."
+}

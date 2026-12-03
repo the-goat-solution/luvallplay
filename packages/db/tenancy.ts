@@ -27,6 +27,7 @@ export const CLUB_OWNED_TABLES = [
   "cancellation_feedback",
   "casual_play_profiles",
   "casual_play_sessions",
+  "club_covers", // the cover pictures an admin tried to set, and their check (0049)
   "club_forms",
   "club_join_requests", // a person asking to join a request-to-join club (0044)
   "club_members",
@@ -53,6 +54,8 @@ export const CLUB_OWNED_TABLES = [
   "membership_reminders_sent",
   "memberships",
   "message_threads",
+  "match_result_players", // who played on each side of a recorded game result (0047)
+  "match_results", // a played game's result: entered, validated, disputed or void (0047)
   "messages",
   "mini_game_draws",
   "mini_game_scores",
@@ -128,6 +131,7 @@ export const PLATFORM_TABLES = [
   "social_kudos",
   "social_posts", // a post in one club's space (club_id); the queries name the club
   "social_profiles", // a person's opt-in social profile, one across clubs
+  "social_tags", // a person tagged in a post or comment (the words name them by public id; 0048)
   "stripe_events", // Stripe events already handled
   "tenants",
   "user_blocks", // one person blocks another (Social and the Marketplace)

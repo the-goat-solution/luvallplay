@@ -309,6 +309,27 @@
       "when": 1796284000000,
       "tag": "0046_open_matches",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1796288000000,
+      "tag": "0047_match_results",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1796320300000,
+      "tag": "0048_social_tags",
+      "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1796321000000,
+      "tag": "0049_club_covers",
+      "breakpoints": true
     }
   ]
 }

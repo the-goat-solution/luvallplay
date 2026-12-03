@@ -168,7 +168,7 @@ describe("opting in, profiles, follows and access", { skip: !BASE_URL && !REQUIR
       });
       beforeEach(async () => {
         await admin.query(`TRUNCATE content_reports, moderation_evidence, moderation_actions CASCADE`);
-        await admin.query(`TRUNCATE social_follows, user_blocks, social_kudos, social_comments, social_posts, social_club_bans, social_profiles, player_suspensions`);
+        await admin.query(`TRUNCATE social_follows, user_blocks, social_tags, social_kudos, social_comments, social_posts, social_club_bans, social_profiles, player_suspensions`);
         await admin.query(`DELETE FROM tenant_modules WHERE module_id = 'social'`);
         await admin.query(`DELETE FROM club_members WHERE user_id = $1 AND tenant_id = 1`, [NAM]);
         await admin.query(`UPDATE club_members SET status = 'active' WHERE user_id IN ($1, $2, $3, $4, $5, $6, $7)`, [MIA, PETE, QUINN, SIONE, TAMA, LINH, NAM]);

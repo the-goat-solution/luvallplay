@@ -19,7 +19,7 @@ import { CourtArt } from "../../components/CourtArt.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { LoadError } from "../../components/LoadError.tsx";
 import { Bones } from "../../components/Skeleton.tsx";
-import { clubSportName, coverOf } from "./club-page.ts";
+import { clubSportName, coverAltOf, coverOf } from "./club-page.ts";
 import { useClubPageT } from "./words.ts";
 import "../../styles/club.css";
 
@@ -33,7 +33,7 @@ function ClubHeader({ club, config, section }: { club: Club; config: ClubConfig;
   return (
     <header className="club-head">
       <div className="club-cover">
-        {cover ? <img className="club-cover-image" src={cover} alt="" /> : <CourtArt />}
+        {cover ? <img className="club-cover-image" src={cover} alt={coverAltOf(config)} width={1500} height={500} loading="lazy" decoding="async" /> : <CourtArt />}
         <div className="club-cover-scrim" />
         <div className="club-id">
           <ClubBadge club={club} config={config} size="head" sport={false} />

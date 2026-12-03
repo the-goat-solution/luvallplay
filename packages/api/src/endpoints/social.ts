@@ -99,6 +99,25 @@ export const socialEndpoints = defineEndpoints("social", {
     params: S.socialPostParams, response: S.socialKudosResponse,
     rateLimit: write(120, 10 * MIN),
   },
+  // Tags (build sheet C4). The "@" box: people the person may tag, at most 8, by public id and display name; a
+  // lookup, so its own tighter budget than a read of the feed. Refusals: 400 bad_request (no place given, or both).
+  "social.tagSearch": {
+    method: "GET", path: "/social/tags/search", auth: "session", scope: "account",
+    query: S.socialTagSearchQuery, response: S.socialTagSearchResponse,
+    rateLimit: { limit: 40, windowMs: MIN },
+  },
+  // The tagged person takes their OWN tag off a post / a comment: there is no tag id to name or guess, and nothing
+  // else can change. 404 not_found for anyone not tagged there, for a tag already off, and for an id nobody has.
+  "social.removePostTag": {
+    method: "DELETE", path: "/social/posts/{id}/tags/me", auth: "session", scope: "account",
+    params: S.socialPostParams, response: S.okResponse,
+    rateLimit: write(60, 10 * MIN),
+  },
+  "social.removeCommentTag": {
+    method: "DELETE", path: "/social/comments/{id}/tags/me", auth: "session", scope: "account",
+    params: S.socialPostParams, response: S.okResponse,
+    rateLimit: write(60, 10 * MIN),
+  },
   // A post's photo, outside the Gallery: the photo store's upload handshake
   // (only into social-photos/<you>/, at most 20 a day), then registering the
   // one file, which runs the image check. Refusals: 400 invalid; 403

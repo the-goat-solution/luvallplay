@@ -71,7 +71,7 @@ function ListedHighlight({ club }: { club: Listed }) {
       {logo ? <img src={logo} alt="" width={48} height={48} loading="lazy" /> : initials(club.name)}
     </span>
   );
-  return <Highlight slug={club.slug} name={club.name} cover={null} mark={mark} line={line} config={club} />;
+  return <Highlight slug={club.slug} name={club.name} cover={coverOf(club.theme ? { theme: club.theme, club } : null)} mark={mark} line={line} config={club} />;
 }
 
 export default function ClubsScreen() {

@@ -118,6 +118,14 @@ export const socialFeedQuery = socialPageQuery.extend({
  * out: it is open. Older servers never send it.
  */
 const socialAuthor = z.object({ publicId: z.string(), displayName: z.string(), avatarUrl: z.string().nullable(), profile: z.literal(false).optional() });
+/**
+ * A person tagged in a post's or comment's words (Community tags). The words carry the tag as the token
+ * "@{<publicId>}"; the app draws it as this person's display name (read by the server now, never from the words),
+ * linked to their profile. A token with no entry here is not a person this reader can see: draw it as plain "@someone".
+ * Only a person the reader may see is listed (an unlisted one tells the reader nothing). `mine`: the reader's own
+ * tag, which they may take off (social.removePostTag, social.removeCommentTag).
+ */
+export const socialTag = z.object({ publicId: z.string(), displayName: z.string(), mine: z.literal(true).optional() });
 export const socialPost = z.object({
   id: z.number().int(),
   kind: z.enum(["match", "rank_up", "photo", "text"]),
@@ -140,6 +148,8 @@ export const socialPost = z.object({
   comments: z.number().int(),
   createdAt: z.string(),
   mine: z.boolean(),
+  /** The people tagged in its words that this person may see. Left out: none (or an older server). */
+  tags: z.array(socialTag).optional(),
 });
 /** One post (social.getPost), as the feed shows it. */
 export const socialOnePostResponse = z.object({ post: socialPost });
@@ -151,7 +161,8 @@ export const socialFeedResponse = z.object({
 /**
  * A post in one of the person's Social clubs: words, a photo registered with
  * social.photoAdd, or both. `visibility` is who can see it: "club" (left
- * out) or "everyone". Refusals: 400 required, too_long, not_allowed;
+ * out) or "everyone". The words may tag people as "@{<publicId>}" (at most 10, only people the person may tag; see
+ * social.tagSearch). Refusals: 400 required, too_long, not_allowed, tag_invalid, too_many_tags;
  * 403 not_member (not a club of theirs with Social, or the club banned
  * them); 404 photo_not_found; 409 not_joined; 429 rate_limited (10 a day).
  * A "held" post is seen only by its author until a moderator looks, whoever
@@ -181,11 +192,27 @@ export const socialComment = z.object({
   state: z.enum(["visible", "held", "hidden"]),
   createdAt: z.string(),
   mine: z.boolean(),
+  /** The people tagged in its words that this person may see. Left out: none (or an older server). */
+  tags: z.array(socialTag).optional(),
 });
 export const socialCommentsResponse = z.object({ comments: z.array(socialComment) });
-/** Refusals: 400 required, too_long, not_allowed; 404 not_found; 409 not_joined; 429 rate_limited. */
+/** Refusals: 400 required, too_long, not_allowed, tag_invalid (a tag names someone the person may not tag, or no one), too_many_tags (more than 10); 404 not_found; 409 not_joined; 429 rate_limited. */
 export const socialCommentRequest = z.object({ body: z.string().max(3000) });
 export const socialCommentResponse = z.object({ comment: socialComment });
+/**
+ * The "@" box (social.tagSearch): people the person may tag, by the letters they typed. Say where the words are
+ * going: `postId`, a comment on that post; or `clubId` (and `visibility`, "club" when left out), a new post in that club.
+ * Neither (or both), or letters that aren't a name: 400 bad_request. Everything the person may not see, tag or find is
+ * simply not in the list: there is no way to tell it from someone who does not exist. At most 8, each by public id and
+ * display name.
+ */
+export const socialTagSearchQuery = z.object({
+  q: z.string().min(1).max(80),
+  clubId: z.coerce.number<number>().int().positive().max(2147483647).optional(),
+  postId: z.coerce.number<number>().int().positive().max(MAX_ROW_ID).optional(),
+  visibility: socialPostVisibility.optional(),
+});
+export const socialTagSearchResponse = z.object({ people: z.array(socialTag.omit({ mine: true })) });
 export const socialKudosResponse = z.object({ kudos: z.number().int(), kudosByMe: z.boolean() });
 
 /** A post's photo: the club it is for travels in the path (the store's handshake has no room for it). */

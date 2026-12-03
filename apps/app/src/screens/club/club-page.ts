@@ -2,15 +2,20 @@
 import { sportName } from "@luvallplay/i18n/club-page";
 
 /**
- * The club's cover picture (build sheet C3: set by a club admin in the admin portal, shown here): `coverUrl` on the
- * club's theme or on the club, when the config carries one and it is an https address. Null otherwise: the page draws
- * the court-line motif instead, never a stock photo. (The API's config schema doesn't list the field yet: until it
- * does, this stays null and the fallback shows.)
+ * The club's cover picture (build sheet C3: set by a club admin in the admin portal, shown here, never set from the
+ * app): `coverUrl` on the club's theme (the club's config, the club list and the directory all carry it), when it is
+ * an https address. Null otherwise: the page draws the court-line motif instead, never a stock photo.
  */
 export function coverOf(config: { theme: object; club: object } | null): string | null {
   const read = (o: object | undefined) => (o as { coverUrl?: unknown } | undefined)?.coverUrl;
   const url = read(config?.theme) ?? read(config?.club);
   return typeof url === "string" && /^https:\/\/[^\s"'()]+$/.test(url) ? url : null;
+}
+
+/** What the cover shows, in the club admin's words (its alt text). Empty with no cover or no words: the picture is then decorative. */
+export function coverAltOf(config: { theme: object; club: object } | null): string {
+  const alt = (config?.theme as { coverAlt?: unknown } | undefined)?.coverAlt;
+  return coverOf(config) && typeof alt === "string" ? alt.trim().slice(0, 140) : "";
 }
 
 /**

@@ -25,7 +25,7 @@
 // removal is the moderation pages' job).
 //
 // Takes a small `Db`, like lib/juniors/family.ts, so tests and scripts share it.
-import { SOCIAL_LIMITS, cleanText, screenText } from "@luvallplay/core/social";
+import { SOCIAL_LIMITS, cleanText, screenText, withoutTags } from "@luvallplay/core/social";
 import { noClubBlockSql, notBlockedSql } from "../moderation/blocks.ts";
 import { registerReportTarget } from "../moderation/reports.ts";
 import { err, ok, type Result } from "../moderation/result.ts";
@@ -35,6 +35,7 @@ import { withPlayerLock } from "../player-lock.ts";
 import { socialAccess } from "./access.ts";
 import type { SocialEvent } from "./notify.ts";
 import { bannedInClub, isRowId, loadVisiblePost, type Db, type LockDb, type VisiblePost } from "./posts.ts";
+import { attachTags, storeTags, validateTags, type ReadTag } from "./tags.ts";
 import { profileVisibleSql, socialClubsParam } from "./visible.ts";
 
 /** Comments a person may write in 24 hours. */
@@ -91,6 +92,8 @@ export type Comment = {
   state: "visible" | "held" | "hidden";
   createdAt: string;
   mine: boolean;
+  /** The people tagged in it that this reader may see (lib/social/tags.ts); left out when there are none. */
+  tags?: ReadTag[];
 };
 
 const COMMENT_COLUMNS = `c.id, c.body, c.state, c.created_at, c.author_id, csp.public_id, csp.display_name`;
@@ -134,7 +137,8 @@ export async function listComments(db: Db, viewerId: number, postId: unknown, { 
      ORDER BY c.created_at, c.id LIMIT ${COMMENTS_SHOWN}`,
     [viewerId, post.id, socialClubsParam(env)],
   );
-  return ok(rows.map((r) => comment(r, viewerId)));
+  const tags = await attachTags(db, viewerId, { commentIds: rows.map((r) => Number(r.id)) }, { env });
+  return ok(rows.map((r) => ({ ...comment(r, viewerId), ...(tags.has(`comment:${Number(r.id)}`) ? { tags: tags.get(`comment:${Number(r.id)}`) } : {}) })));
 }
 
 /** The caller may write on this post: it is there for them, shown to others, and its club hasn't banned them. */
@@ -156,7 +160,7 @@ export async function addComment(
   postId: unknown,
   body: unknown,
   { env = process.env, onEvent }: { env?: Env; onEvent?: OnSocialEvent } = {},
-): Promise<Result<Comment, "not_found" | "not_joined" | "rules_outdated" | "required" | "too_long" | "not_allowed" | "rate_limited">> {
+): Promise<Result<Comment, "not_found" | "not_joined" | "rules_outdated" | "required" | "too_long" | "not_allowed" | "rate_limited" | "tag_invalid" | "too_many_tags">> {
   const access = await socialAccess(db, authorId, env);
   if (!access.ok) return err("not_found");
   if (!access.profile) return err("not_joined");
@@ -164,10 +168,14 @@ export async function addComment(
   if (!access.rulesCurrent) return err("rules_outdated");
   const cleaned = cleanText(body, SOCIAL_LIMITS.comment);
   if (!cleaned.ok) return err(cleaned.code);
-  const screened = screenText(cleaned.text);
+  // The words around the tags are what is screened: a person's id is random letters, not a word.
+  const screened = screenText(withoutTags(cleaned.text));
   if (screened === "reject") return err("not_allowed");
   const post = await writablePost(db, authorId, postId, env);
   if (!post) return err("not_found");
+  // Tags (C4): the tokens in the words are checked here, on the server; their rows are written with the comment, below.
+  const tags = await validateTags(db, authorId, cleaned.text, { kind: "comment", postId: post.id }, { env });
+  if (!tags.ok) return err(tags.code);
   const state = screened === "hold" ? "held" : "visible";
   const profile = access.profile;
   try {
@@ -175,6 +183,8 @@ export async function addComment(
       const today = await tx.query(`SELECT count(*)::int AS n FROM social_comments WHERE author_id = $1 AND created_at > now() - interval '24 hours'`, [authorId]);
       if (Number(today.rows[0]?.n ?? 0) >= COMMENTS_PER_DAY) return err("rate_limited");
       const { rows } = await tx.query(`INSERT INTO social_comments (post_id, author_id, body, state) VALUES ($1, $2, $3, $4) RETURNING id, created_at`, [post.id, authorId, cleaned.text, state]);
+      await storeTags(tx, { commentId: Number(rows[0].id) }, tags.value);
+      const tagged = await attachTags(tx, authorId, { commentIds: [Number(rows[0].id)] }, { env });
       return ok({
         id: Number(rows[0].id),
         author: { publicId: profile.publicId, displayName: profile.displayName, avatarUrl: null },
@@ -182,9 +192,11 @@ export async function addComment(
         state,
         createdAt: new Date(rows[0].created_at as string | Date).toISOString(),
         mine: true,
+        ...(tagged.size > 0 ? { tags: tagged.get(`comment:${Number(rows[0].id)}`) } : {}),
       } as Comment);
     });
-    // A held comment waits for a moderator: nobody is told about it yet.
+    // A held comment waits for a moderator: nobody is told about it yet, its tags included.
+    if (written.ok && state === "visible" && tags.value.length > 0) told(onEvent, { type: "mention", postId: post.id, commentId: written.value.id });
     if (written.ok && state === "visible") told(onEvent, { type: "comment", commentId: written.value.id, postId: post.id, postAuthorId: post.authorId, actorId: authorId, actorName: profile.displayName });
     return written;
   } catch (e) {

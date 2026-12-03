@@ -186,7 +186,7 @@ describe("posts, comments, kudos, the feed and automatic posts", { skip: !BASE_U
       });
       beforeEach(async () => {
         await admin.query(`TRUNCATE content_reports, moderation_evidence, moderation_actions CASCADE`);
-        await admin.query(`TRUNCATE social_follows, user_blocks, social_kudos, social_comments, social_posts, social_club_bans, social_profiles, player_suspensions`);
+        await admin.query(`TRUNCATE social_follows, user_blocks, social_tags, social_kudos, social_comments, social_posts, social_club_bans, social_profiles, player_suspensions`);
         await admin.query(`DELETE FROM player_photos WHERE id > 10`);
         await admin.query(`DELETE FROM arena_challenges WHERE posting_pair = 901`);
         await admin.query(`DELETE FROM arena_player_ranks WHERE player_id = $1`, [MIA]);

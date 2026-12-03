@@ -28,6 +28,7 @@ import { socialAccess } from "./access.ts";
 import { commentVisibleSql, kudosCountedSql } from "./comments.ts";
 import { postPhotoJoinSql } from "./photos.ts";
 import { MATCH_REF, postVisibleSql, type Db } from "./posts.ts";
+import { attachTags, type ReadTag } from "./tags.ts";
 import { loadVisibleProfile, profileVisibleSql, socialClubsParam } from "./visible.ts";
 
 /** Where the next page starts: the last row's time (to the microsecond, UTC) and id. */
@@ -71,6 +72,8 @@ export type FeedPost = {
   comments: number;
   createdAt: string;
   mine: boolean;
+  /** The people tagged in the post's words that this viewer may see (lib/social/tags.ts); left out when there are none. */
+  tags?: ReadTag[];
 };
 
 export type FeedPage = { posts: FeedPost[]; next: FeedCursor | null };
@@ -186,6 +189,8 @@ async function page(db: Db, viewerId: number, clubIds: number[], env: Env, sourc
   const names = await visibleNames(db, viewerId, [...new Set([...[...played.values()].flatMap((m) => [...m.posting, ...m.accepting]), ...strangers])], env);
   const closed = new Set(strangers.filter((id) => !names.has(id)));
 
+  // The tags in the page's posts, read for this viewer once for the page.
+  const tagged = await attachTags(db, viewerId, { postIds: shown.map((r) => Number(r.id)) }, { env });
   const posts: FeedPost[] = [];
   for (const r of shown) {
     const id = Number(r.id);
@@ -220,6 +225,8 @@ async function page(db: Db, viewerId: number, clubIds: number[], env: Env, sourc
       post.photoWidth = r.photo_width === null ? null : Number(r.photo_width);
       post.photoHeight = r.photo_height === null ? null : Number(r.photo_height);
     }
+    const tags = tagged.get(`post:${id}`);
+    if (tags) post.tags = tags;
     posts.push(post);
   }
   const last = shown[shown.length - 1];

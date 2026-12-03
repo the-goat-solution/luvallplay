@@ -134,7 +134,16 @@ export type QueueOptions = {
 };
 
 export type Actor = { playerId: number; tenantId: number | null; platform: boolean };
-export type ActOptions = { reason?: string | null; days?: 7 | 30 | null; env?: Env };
+export type ActOptions = {
+  reason?: string | null;
+  days?: 7 | 30 | null;
+  env?: Env;
+  /**
+   * Called after the commit when a post or a comment was restored (hidden, now shown again): the people tagged in it
+   * may not have been told while it was out of sight (lib/social/mentions.ts). Never fails the action.
+   */
+  onRestored?: (what: { postId: number; commentId?: number }) => void;
+};
 export type ActError = "not_found" | "forbidden" | "invalid";
 /** `tryAct`'s answer when `act` threw: nothing was written (the transaction was rolled back). */
 export type TryActError = ActError | "error";
@@ -421,7 +430,7 @@ export async function act(
   actor: Actor,
   reportId: number,
   action: ModerationAction,
-  { reason = null, days, env = process.env }: ActOptions = {},
+  { reason = null, days, env = process.env, onRestored }: ActOptions = {},
 ): Promise<Result<{ status: "actioned" | "dismissed" }, ActError>> {
   const asPlatform = actor.platform === true;
   const asClub = !asPlatform && isId(actor.tenantId);
@@ -429,7 +438,8 @@ export async function act(
   if (!isId(reportId)) return err("not_found");
   const cleanReason = typeof reason === "string" && reason.trim() !== "" ? reason.trim() : null;
 
-  return inTransaction(db, async (tx) => {
+  let restored = null as { postId: number; commentId?: number } | null;
+  const result = await inTransaction(db, async (tx) => {
     const row = (
       await tx.query(
         `SELECT r.id, r.target_type, r.target_id, r.club_id, r.queue, r.status, r.reason, a.author_id,
@@ -525,6 +535,13 @@ export async function act(
         const from = action === "restore" ? `'hidden'` : action === "hide" ? `'visible', 'held'` : `'visible', 'held', 'hidden'`;
         const to = action === "restore" ? "visible" : action === "hide" ? "hidden" : "removed";
         changed = await tx.query(`UPDATE ${table} SET state = $2 WHERE id = $1 AND state IN (${from}) RETURNING id`, [targetId, to]);
+        if (action === "restore" && changed.rows.length > 0) {
+          if (targetType === "post") restored = { postId: targetId };
+          else if (targetType === "comment") {
+            const on = (await tx.query(`SELECT post_id FROM social_comments WHERE id = $1`, [targetId])).rows[0];
+            if (on) restored = { postId: Number(on.post_id), commentId: targetId };
+          }
+        }
       }
       if (changed.rows.length === 0) return err("invalid");
     } else if (action === "suspend") {
@@ -559,6 +576,14 @@ export async function act(
     await recordAction(tx, { actorId: actor.playerId, targetType: recordAs.type, targetId: recordAs.id, action, reason: cleanReason, reportId, clubId: asClub ? actor.tenantId : null });
     return ok({ status: isOpen ? status : (row.status as "actioned" | "dismissed") });
   });
+  if (result.ok && restored && onRestored) {
+    try {
+      onRestored(restored);
+    } catch {
+      // Telling is best effort.
+    }
+  }
+  return result;
 }
 
 /**

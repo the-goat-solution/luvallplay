@@ -15,6 +15,7 @@ import { useOpenMatchActions, useOpenMatches, useOpenT, type OpenT } from "./dat
 import { MatchRow } from "./parts.tsx";
 import { DEFAULT_SLOTS, DISCIPLINES, DISCIPLINE_KEY, LEVELS, LEVEL_KEY, SLOT_CHOICES, blankPost, openMatchErrorKey, postBody, type PostForm } from "./logic.ts";
 import "../../styles/open-matches.css";
+import "../../styles/field-pair.css";
 
 const SLOT_MIN = SLOT_CHOICES[0];
 const SLOT_MAX = SLOT_CHOICES[SLOT_CHOICES.length - 1];

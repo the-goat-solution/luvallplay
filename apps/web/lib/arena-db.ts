@@ -12,7 +12,7 @@ import { clubShortName } from "./club-brand";
 import { notifyPlayer } from "./notify-player";
 import { clubDateKeyForInstant, getClubToday } from "./dates";
 import { postConfirmedMatch, postRankUp } from "./social/auto-posts";
-import { arenaReach, tellArena, type ArenaNoticeEvent } from "./arena-notify";
+import { arenaReach, tellArena } from "./arena-notify";
 import { cleanText, screenText } from "@luvallplay/core/social";
 import { DISPLAY_NAME_SQL, computeStreaks, initialsOf, periodRange, rankRows, type PeriodRange } from "./stats-periods";
 import {

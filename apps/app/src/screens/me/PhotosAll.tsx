@@ -9,6 +9,7 @@ import { Icon } from "../../components/Icon.tsx";
 import { LoadError } from "../../components/LoadError.tsx";
 import { Bones } from "../../components/Skeleton.tsx";
 import { STATUS, useDeletePhoto, usePhotos, type MyPhoto } from "./photos-data.ts";
+import "../../styles/me.css";
 
 const PhotoViewer = lazy(() => import("../../components/PhotoViewer.tsx").then((m) => ({ default: m.PhotoViewer })));
 

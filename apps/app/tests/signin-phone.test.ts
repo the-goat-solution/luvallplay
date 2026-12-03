@@ -4,10 +4,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { app } from "@luvallplay/i18n/app";
+import { signinPhone } from "@luvallplay/i18n/signin-phone";
 import { ApiError } from "@luvallplay/api/client";
 import { signInMethodsResponse } from "@luvallplay/api/schemas";
 import { formatSmsNumber, smsNumberFromLocal } from "@luvallplay/core/phone";
-import { smsErrorKey } from "../src/lib/signin-errors.ts";
+import { smsErrorKey } from "../src/lib/sms-errors.ts";
 
 const read = (file: string) => readFileSync(new URL(file, import.meta.url), "utf8");
 
@@ -33,9 +34,12 @@ test("what the server refuses when texting a code has its own words", () => {
   assert.equal(smsErrorKey(new Error("x"), "signin_err_phone"), "error_generic");
 });
 
-test("the phone words are in both languages", () => {
-  for (const key of Object.keys(app.en).filter((k) => /^signin_(method|phone|send_text|code_.*_phone|resent_phone|change_phone|needs_email|err_phone|err_send_text|lead_phone)/.test(k))) {
-    assert.ok((app.vi as Record<string, string>)[key]?.trim(), `${key} in Vietnamese`);
+test("the phone words are in both languages, in their own namespace (they load with the sign-in screen, not the first one)", () => {
+  const keys = Object.keys(signinPhone.en) as (keyof typeof signinPhone.en)[];
+  assert.ok(keys.length >= 17);
+  for (const key of keys) {
+    assert.ok(signinPhone.vi[key]?.trim(), `${key} in Vietnamese`);
+    assert.ok(!(key in app.en), `${key} is not in the app namespace too`);
   }
 });
 

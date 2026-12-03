@@ -58,13 +58,13 @@ export function RankCard({ me, locale }: { me: Me; locale: string }) {
   const top = LADDER[TOP_INDEX];
 
   const caption = (() => {
-    if (picked === "more") return <span>{app("rc_kit_more_caption", { n: kit.more, name: name(top.index), wp: top.wp })}</span>;
+    if (picked === "more") return <span>{t("rc_kit_more_caption", { n: kit.more, name: name(top.index), wp: top.wp })}</span>;
     const item = LADDER[picked];
     const have = picked <= r.earned;
     return (
       <>
-        <span className={`pill${have ? " pill-active" : ""}`}>{have ? app("rc_kit_earned") : app("rc_kit_next", { n: Math.max(0, item.wp - r.wpTotal) })}</span>
-        <span className="kit-caption-name">{app("rc_kit_item", { name: name(picked), wp: item.wp })}</span>
+        <span className={`pill${have ? " pill-active" : ""}`}>{have ? t("rc_kit_earned") : t("rc_kit_next", { n: Math.max(0, item.wp - r.wpTotal) })}</span>
+        <span className="kit-caption-name">{t("rc_kit_item", { name: name(picked), wp: item.wp })}</span>
       </>
     );
   })();
@@ -104,7 +104,7 @@ export function RankCard({ me, locale }: { me: Me; locale: string }) {
               <dt>{t(k)}</dt>
               <dd>
                 <span className="stat-value">{v}</span>
-                {k === "wp_bonuses" && fromAch > 0 && <span className="rc-source-note">{fromAch === v ? app("rc_wp_all_from_ach") : app("rc_wp_from_ach", { n: fromAch })}</span>}
+                {k === "wp_bonuses" && fromAch > 0 && <span className="rc-source-note">{fromAch === v ? t("rc_wp_all_from_ach") : t("rc_wp_from_ach", { n: fromAch })}</span>}
               </dd>
             </div>
           ))}
@@ -113,7 +113,7 @@ export function RankCard({ me, locale }: { me: Me; locale: string }) {
         <div className="rc-kit" role="group" aria-labelledby="kit-title">
           <h3 id="kit-title" className="rc-sub">
             {t("kit_bag")}
-            <span className="rc-count">{app("rc_kit_count", { n: r.earned + 1, total: LADDER.length })}</span>
+            <span className="rc-count">{t("rc_kit_count", { n: r.earned + 1, total: LADDER.length })}</span>
             <InfoTip label={app("info_label")}>{t("kit_bag_body")}</InfoTip>
           </h3>
           <ul className="kit kit-strip" ref={strip}>
@@ -126,7 +126,7 @@ export function RankCard({ me, locale }: { me: Me; locale: string }) {
             ))}
             {kit.more > 0 && (
               <li>
-                <button type="button" className="kit-item kit-more" aria-pressed={picked === "more"} aria-label={app("rc_kit_more_label", { n: kit.more })} onClick={() => setPicked("more")}>
+                <button type="button" className="kit-item kit-more" aria-pressed={picked === "more"} aria-label={t("rc_kit_more_label", { n: kit.more })} onClick={() => setPicked("more")}>
                   +{kit.more}
                 </button>
               </li>
@@ -144,8 +144,8 @@ export function RankCard({ me, locale }: { me: Me; locale: string }) {
         <div className="rc-ach-head">
           <h2 id="ach-title">{t("achievements")}</h2>
           <span className="muted small">
-            {app("rc_ach_count", { n: earnedCount, total: ACHIEVEMENTS.length })}
-            {earnedWp > 0 && <> · {app("rc_ach_wp_earned", { n: earnedWp })}</>}
+            {t("rc_ach_count", { n: earnedCount, total: ACHIEVEMENTS.length })}
+            {earnedWp > 0 && <> · {t("rc_ach_wp_earned", { n: earnedWp })}</>}
           </span>
         </div>
         <ul className="achievements ach-grid">
@@ -157,12 +157,12 @@ export function RankCard({ me, locale }: { me: Me; locale: string }) {
                   type="button"
                   className="ach-tile"
                   aria-haspopup="dialog"
-                  aria-label={app(when ? "rc_ach_label_earned" : "rc_ach_label_locked", { name: a[lang], wp: a.wp })}
+                  aria-label={t(when ? "rc_ach_label_earned" : "rc_ach_label_locked", { name: a[lang], wp: a.wp })}
                   onClick={() => setOpened(a.key)}
                 >
                   <AchievementIcon kind={a.key} px={40} />
                   <span className="ach-name">{a[lang]}</span>
-                  <span className="ach-wp-badge">{app("rc_ach_wp", { n: a.wp })}</span>
+                  <span className="ach-wp-badge">{t("rc_ach_wp", { n: a.wp })}</span>
                 </button>
               </li>
             );

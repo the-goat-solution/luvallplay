@@ -45,3 +45,8 @@
 @media (min-width: 600px) {
   .filters-sheet { padding: 1.5rem; }
 }
+/* The points board's seat pill (screens/compete/Board.tsx). Tight (a phone): the pill is its icon alone, its name still read out, so the player's name keeps the room. */
+@container screen (max-width: 30rem) {
+  .board-seat { padding-inline: 0.25rem; }
+  .board-seat-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}

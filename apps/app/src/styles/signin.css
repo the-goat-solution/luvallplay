@@ -1,0 +1,4 @@
+/* Sign-in's own pieces (screens/SignIn.tsx), loaded with it, not on the first screen. */
+/* A mobile number after its fixed country code (+64: the only country we text). */
+.phone-input { display: flex; align-items: stretch; gap: 0.5rem; }
+.phone-prefix { display: flex; flex: none; white-space: nowrap; align-items: center; padding: 0 0.875rem; border-radius: var(--radius-sm); border: 1.5px solid var(--control-border); background: var(--surface-sunken); color: var(--ink); font-size: max(1rem, 16px); font-weight: 600; font-variant-numeric: tabular-nums; }

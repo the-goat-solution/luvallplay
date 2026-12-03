@@ -716,6 +716,10 @@ const SESSION_ENDPOINTS = [
   ["POST", "/clubs/{club}/membership"],
   ["POST", "/clubs/{club}/membership/portal"],
   ["POST", "/clubs/{club}/membership/join"],
+  ["POST", "/clubs/{club}/membership/cash"],
+  ["DELETE", "/clubs/{club}/membership/cash"],
+  ["GET", "/clubs/{club}/membership/cash/requests"],
+  ["POST", "/clubs/{club}/membership/cash/requests/{id}"],
   ["POST", "/clubs/{club}/me/book"],
   ["GET", "/clubs/{club}/polls"],
   ["POST", "/clubs/{club}/polls"],
@@ -758,6 +762,10 @@ const SESSION_ENDPOINTS = [
   ["POST", "/clubs/{club}/vision/model"],
   ["POST", "/clubs/{club}/vision/share"],
   ["GET", "/clubs/{club}/arena/challenges/{id}/stats"],
+  ["GET", "/clubs/{club}/arena/people/{who}"],
+  ["GET", "/clubs/{club}/place"],
+  ["PUT", "/clubs/{club}/place"],
+  ["GET", "/clubs/{club}/place/search"],
   ["GET", "/clubs/{club}/family"],
   ["POST", "/clubs/{club}/family"],
   ["PATCH", "/clubs/{club}/family/{id}"],
@@ -1386,7 +1394,8 @@ describe("API · the players' app API", () => {
     // The journeys' server has no Apple settings (lib/apple-signin/config.ts): as production until the owner sets them.
     const methods = await appApi("GET", "/auth/methods");
     assert.equal(methods.status, 200);
-    assert.deepEqual(methods.json, { apple: false });
+    // No reCAPTCHA key either (the phone sign-in stays hidden until one is set: lib/sms.ts).
+    assert.deepEqual(methods.json, { apple: false, recaptchaSiteKey: null });
     const before = (await db.query(`SELECT count(*)::int AS n FROM players`)).rows[0].n;
     const body = { identityToken: "eyJhbGciOiJSUzI1NiJ9.e30.c2lnbmF0dXJl", nonce: "n".repeat(43), authorizationCode: null, givenName: "Mia", familyName: null };
     const tried = await appApi("POST", "/auth/apple", { body });
@@ -1690,7 +1699,8 @@ describe("API · the players' app API", () => {
     try {
       const state = await call("GET", "/membership");
       assert.equal(state.status, 200);
-      assert.deepEqual(Object.keys(state.json).sort(), ["days", "membership", "monthRank", "pausedDays", "prices", "streak"]);
+      assert.deepEqual(Object.keys(state.json).sort(), ["cashRequest", "days", "membership", "monthRank", "pausedDays", "prices", "streak"]);
+      assert.equal(state.json.cashRequest, null, "no cash request waiting");
       const m = state.json.membership;
       assert.ok(m, "Mia is a member");
       assert.deepEqual(Object.keys(m).sort(), ["cancelAtPeriodEnd", "continuation", "day", "daysLeft", "manageable", "method", "periodEnd", "periodStart", "plan", "recurring", "status"]);

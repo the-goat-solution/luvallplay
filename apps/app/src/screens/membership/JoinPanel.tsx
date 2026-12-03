@@ -3,13 +3,14 @@
 import { useState } from "react";
 import { CardPayment } from "../../components/CardPayment.tsx";
 import { dayLabel, money } from "../../lib/format.ts";
-import { daysName, planName, usePlace } from "../me/parts.tsx";
+import { daysName, planName } from "../me/parts.tsx";
+import { useMembershipPlace } from "./words.ts";
 import { useCashAsk, useJoin, useRefreshSoon, type Day, type MembershipState, type Plan } from "./data.ts";
 
 const JOIN_ERR = { sessions_full: "mem_full", already_member: "mem_already_member", day_paused: "mem_err_day_paused", already_pending: "mem_err_already_pending" } as const;
 
 export function JoinPanel({ state }: { state: MembershipState }) {
-  const { t, locale, currency } = usePlace();
+  const { t, locale, currency } = useMembershipPlace();
   const join = useJoin();
   const cash = useCashAsk();
   const refreshSoon = useRefreshSoon();

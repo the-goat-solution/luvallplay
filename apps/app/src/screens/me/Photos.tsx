@@ -19,6 +19,7 @@ import { InfoTip } from "../../components/InfoTip.tsx";
 import type { T } from "../../lib/messages.ts";
 import { LoadError } from "../../components/LoadError.tsx";
 import { PREVIEW, usePhotos, useSharePhoto, type PhotoStatus } from "./photos-data.ts";
+import "../../styles/me.css";
 
 type JobState = "preparing" | "checking" | PhotoStatus | "failed";
 type Job = { name: string; preview: string; state: JobState };

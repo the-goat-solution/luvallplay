@@ -5,23 +5,23 @@
 // on auto-renew (Stripe), cancel (the leave flow), resume, and receipts.
 import { useEffect, useState } from "react";
 import { isStripeInvoiceLink, onOutsideClosed, openOutside } from "../../lib/native/open.ts";
-import type { AppKey } from "@luvallplay/i18n/app";
 import { CardPayment } from "../../components/CardPayment.tsx";
 import { Dialog } from "../../components/Dialog.tsx";
 import { dayLabel, money } from "../../lib/format.ts";
-import { daysName, planName, usePlace } from "../me/parts.tsx";
+import { daysName, planName } from "../me/parts.tsx";
+import { useMembershipPlace, type MembershipKey } from "./words.ts";
 import { membershipAction } from "./action.ts";
 import { LeaveFlow } from "./LeaveFlow.tsx";
 import { CashPending } from "./CashPending.tsx";
 import { useBilling, useCashAsk, useMembershipAction, usePortal, useRefreshSoon, type Member, type MembershipState, type Plan } from "./data.ts";
 import { Icon } from "../../components/Icon.tsx";
 
-const ERR: Record<string, AppKey> = { day_paused: "mem_err_day_paused", sessions_full: "mem_err_sessions_full", already_renewed: "mem_err_already_renewed", nothing_to_pay: "mem_err_nothing_to_pay", contact_club: "mem_err_contact_club", already_pending: "mem_err_already_pending", not_one_time: "mem_err_generic" };
+const ERR: Record<string, MembershipKey> = { day_paused: "mem_err_day_paused", sessions_full: "mem_err_sessions_full", already_renewed: "mem_err_already_renewed", nothing_to_pay: "mem_err_nothing_to_pay", contact_club: "mem_err_contact_club", already_pending: "mem_err_already_pending", not_one_time: "mem_err_generic" };
 const STATUS = { active: "mem_status_active", ending: "mem_status_ending", upcoming: "mem_status_upcoming", past_due: "mem_status_past_due" } as const;
 type Sheet = null | "plan" | "upgrade" | "day" | "renew" | "autorenew" | "cancel" | "downgrade";
 
 export function ManageCard({ m, state, cardUpdated }: { m: Member; state: MembershipState; cardUpdated: boolean }) {
-  const { t, locale, currency } = usePlace();
+  const { t, locale, currency } = useMembershipPlace();
   const billing = useBilling(true);
   const action = useMembershipAction();
   const cash = useCashAsk();

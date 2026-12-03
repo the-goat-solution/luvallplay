@@ -7,21 +7,25 @@
 // A number with no account yet is confirmed first, then asks for an email:
 // that email's code is verified together with the number's `phoneProof`.
 import { useClubLook } from "../components/club-look.ts";
-import { lazy, Suspense, useEffect, useState, type FormEvent } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, store } from "../app.ts";
 import { appNext } from "../lib/next-path.ts";
-import { signInErrorKey as errorKey, smsErrorKey } from "../lib/signin-errors.ts";
+import { signInErrorKey as errorKey } from "../lib/signin-errors.ts";
+import { smsErrorKey } from "../lib/sms-errors.ts";
 import { useRecaptcha } from "../lib/recaptcha.ts";
 import { formatSmsNumber, smsNumberFromLocal } from "@luvallplay/core/phone";
 import type { AppKey } from "@luvallplay/i18n/app";
+import { format, type Vars } from "@luvallplay/i18n/format";
+import { signinPhone, type SigninPhoneKey } from "@luvallplay/i18n/signin-phone";
 import { LuvallplayMark, Notice, OnLuvallplay, useLook } from "../Frame.tsx";
 import { OutsideLink } from "../components/OutsideLink.tsx";
 import { Turnstile } from "../components/Turnstile.tsx";
 import { legalUrls } from "../lib/legal.ts";
 import { platform, plugin } from "../lib/native/platform.ts";
 import { hideNav } from "../lib/native/nav.ts";
+import "../styles/signin.css";
 
 // Sign in with Apple: the store app on iPhone and iPad only (its shell has the
 // plugin). Its button, code and words are their own chunk, never loaded elsewhere.
@@ -34,13 +38,17 @@ import { useLang, useT, type ClubConfig } from "../hooks.tsx";
 
 const RESEND_WAIT_S = 30;
 
+type SignInKey = AppKey | SigninPhoneKey;
+
 /**
  * The form itself; `club` is set on a club's invite link (the club to open
  * after sign-in), `next` is the screen asked for before sign-in (Home if none).
  */
 export function SignInForm({ club, next }: { club?: string; next?: string }) {
-  const t = useT();
+  const appT = useT();
   const lang = useLang();
+  // The app's words, and the phone's own (@luvallplay/i18n/signin-phone: they load with this screen, not the first one).
+  const t = useMemo(() => (key: SignInKey, vars?: Vars) => (Object.hasOwn(signinPhone.en, key) ? format(signinPhone[lang][key as SigninPhoneKey], vars, lang) : appT(key as AppKey, vars)), [appT, lang]);
   const navigate = useNavigate();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -51,7 +59,7 @@ export function SignInForm({ club, next }: { club?: string; next?: string }) {
   const [code, setCode] = useState("");
   const [step, setStep] = useState<"enter" | "code">("enter");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<AppKey | null>(null);
+  const [error, setError] = useState<SignInKey | null>(null);
   // "Send a new code": after a pause (the email may just be slow), and said when sent.
   const [resendAt, setResendAt] = useState(0);
   const [wait, setWait] = useState(0);

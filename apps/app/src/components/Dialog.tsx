@@ -4,7 +4,7 @@
 // every sheet's place) come with it: styles/dialog.css.
 import { useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
-import { isTopDialog, navLinkAt, pointOutside } from "../lib/top-dialog.ts";
+import { isTopDialog, navLinkAt, pointOutside } from "../lib/dialog-dismiss.ts";
 import "../styles/dialog.css";
 
 /**

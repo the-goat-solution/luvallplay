@@ -5,15 +5,15 @@
 import { useState } from "react";
 import { Dialog } from "../../components/Dialog.tsx";
 import { instantDay, money } from "../../lib/format.ts";
-import { daysName, planName, usePlace } from "../me/parts.tsx";
+import { daysName, planName } from "../me/parts.tsx";
+import { useMembershipPlace, type MembershipKey } from "./words.ts";
 import { useCashAdmin, useCashDecide, type CashAdmin as CashAdminView } from "./data.ts";
-import type { AppKey } from "@luvallplay/i18n/app";
 
 type Row = CashAdminView["requests"][number];
-const ERR: Record<string, AppKey> = { sessions_full: "mem_cash_err_room", decided: "mem_cash_err_decided", not_found: "mem_cash_err_decided", payment_failed: "mem_cash_err_payment", already_member: "mem_cash_err_member", already_renewed: "mem_cash_err_member" };
+const ERR: Record<string, MembershipKey> = { sessions_full: "mem_cash_err_room", decided: "mem_cash_err_decided", not_found: "mem_cash_err_decided", payment_failed: "mem_cash_err_payment", already_member: "mem_cash_err_member", already_renewed: "mem_cash_err_member" };
 
 export default function CashAdmin({ clubName }: { clubName: string }) {
-  const { t, locale, currency, timezone } = usePlace();
+  const { t, locale, currency, timezone } = useMembershipPlace();
   const view = useCashAdmin(true);
   const decide = useCashDecide();
   const [asking, setAsking] = useState<{ row: Row; decision: "confirm" | "reject" } | null>(null);

@@ -7,6 +7,7 @@ import { OverflowMenu, type MenuItem } from "../../components/OverflowMenu.tsx";
 import { useT } from "../../hooks.tsx";
 import { squarePhoto } from "../../lib/photo.ts";
 import { usePhoto } from "../settings/data.ts";
+import "../../styles/me.css";
 
 export type AvatarNote = { ok: boolean; text: string };
 

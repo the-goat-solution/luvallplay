@@ -10,6 +10,7 @@ import { Navigate, useNavigate } from "@tanstack/react-router";
 import { zonedInstant } from "../../lib/format.ts";
 import { usePlace } from "../me/parts.tsx";
 import { errorKey, usePollActions, usePollsApi } from "./data.ts";
+import "../../styles/field-pair.css";
 
 type Slot = { key: number; date: string; start: string; end: string; capacity: string };
 

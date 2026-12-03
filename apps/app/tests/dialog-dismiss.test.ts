@@ -1,7 +1,8 @@
-// A tap outside a dialog closes it; a tap on the app's navigation closes it and goes there (lib/top-dialog.ts).
+// A tap outside a dialog closes it; a tap on the app's navigation closes it and goes there (lib/dialog-dismiss.ts, lib/top-dialog.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { closeTopDialog, isTopDialog, navLinkAt, pointOutside } from "../src/lib/top-dialog.ts";
+import { closeTopDialog } from "../src/lib/top-dialog.ts";
+import { isTopDialog, navLinkAt, pointOutside } from "../src/lib/dialog-dismiss.ts";
 
 const box = { left: 10, right: 110, top: 100, bottom: 300 };
 const link = (r: { left: number; top: number; width: number; height: number }) => ({ getBoundingClientRect: () => ({ ...r, right: r.left + r.width, bottom: r.top + r.height }) });

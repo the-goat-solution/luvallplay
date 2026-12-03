@@ -4,11 +4,12 @@
 import { useState } from "react";
 import { Dialog } from "../../components/Dialog.tsx";
 import { instantDay, money } from "../../lib/format.ts";
-import { daysName, planName, usePlace } from "../me/parts.tsx";
+import { daysName, planName } from "../me/parts.tsx";
+import { useMembershipPlace } from "./words.ts";
 import { useCashWithdraw, type CashRequest } from "./data.ts";
 
 export function CashPending({ request, inline = false, onDone }: { request: CashRequest; inline?: boolean; onDone?: (text: string) => void }) {
-  const { t, locale, currency, timezone } = usePlace();
+  const { t, locale, currency, timezone } = useMembershipPlace();
   const withdraw = useCashWithdraw();
   const [asking, setAsking] = useState(false);
   const vars = { plan: planName(t, request.plan), day: daysName(t, request.day), amount: money(request.amountCents, currency) };

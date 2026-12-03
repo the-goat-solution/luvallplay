@@ -289,6 +289,20 @@ export type Api = {
     /** PUT /clubs/{club}/polls/{id}/vote (signed in) */
     vote: (params: ParamsOf<"polls.vote">, body: BodyOf<"polls.vote">, options?: Options) => Promise<ResponseOf<"polls.vote">>;
   };
+  results: {
+    /** POST /clubs/{club}/results/{id}/confirm (signed in) */
+    confirm: (params: ParamsOf<"results.confirm">, body: BodyOf<"results.confirm">, options?: Options) => Promise<ResponseOf<"results.confirm">>;
+    /** POST /clubs/{club}/open-matches/{id}/result (signed in) */
+    create: (params: ParamsOf<"results.create">, body: BodyOf<"results.create">, options?: Options) => Promise<ResponseOf<"results.create">>;
+    /** POST /clubs/{club}/results/{id}/dispute (signed in) */
+    dispute: (params: ParamsOf<"results.dispute">, body: BodyOf<"results.dispute">, options?: Options) => Promise<ResponseOf<"results.dispute">>;
+    /** GET /clubs/{club}/open-matches/{id}/result (signed in) */
+    forMatch: (params: ParamsOf<"results.forMatch">, options?: Options) => Promise<ResponseOf<"results.forMatch">>;
+    /** POST /clubs/{club}/results/{id}/resolve (signed in) */
+    resolve: (params: ParamsOf<"results.resolve">, body: BodyOf<"results.resolve">, options?: Options) => Promise<ResponseOf<"results.resolve">>;
+    /** POST /clubs/{club}/results/{id}/withdraw (signed in) */
+    withdraw: (params: ParamsOf<"results.withdraw">, body: BodyOf<"results.withdraw">, options?: Options) => Promise<ResponseOf<"results.withdraw">>;
+  };
   safety: {
     /** PUT /clubs/{club}/blocks/{id} (signed in) */
     block: (params: ParamsOf<"safety.block">, options?: Options) => Promise<ResponseOf<"safety.block">>;

@@ -51,6 +51,7 @@ export const CLUB_OWNED_TABLES = [
   "junior_payment_records",
   "junior_safety_checks",
   "junior_profiles",
+  "membership_cash_requests", // a member asking to join or renew paying in cash, until an admin confirms (0051)
   "membership_reminders_sent",
   "memberships",
   "message_threads",

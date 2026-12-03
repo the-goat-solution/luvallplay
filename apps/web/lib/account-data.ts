@@ -24,7 +24,8 @@
 //                    account), player_blocks both ways, api_tokens,
 //                    webhook_endpoints (their deliveries go with them, ON
 //                    DELETE CASCADE), their poll_votes, poll_lineup_entries and
-//                    club_join_requests, their places in other people's
+//                    club_join_requests, their open (pending) membership_cash_requests,
+//                    their places in other people's
 //                    open games (the slot is given back), and the person's
 //                    Gallery photos, files first (below)
 // What is emptied: the open games they posted lose the place and note they
@@ -243,6 +244,8 @@ async function forgetClubRows(tx: TxClient, clubId: number, playerId: number, em
   // Their deliveries go with them (ON DELETE CASCADE): the payloads named the person.
   add("webhook_endpoints", await changed(tx, `DELETE FROM webhook_endpoints WHERE tenant_id = $2 AND player_id = $1`, p));
   add("club_join_requests", await changed(tx, `DELETE FROM club_join_requests WHERE tenant_id = $2 AND player_id = $1`, p));
+  // An open ask to pay a membership in cash goes (nothing was paid); a confirmed or rejected one is a payment record, kept like the membership.
+  add("membership_cash_requests", await runIfTableExists(tx, "membership_cash_requests", `DELETE FROM membership_cash_requests WHERE tenant_id = $2 AND player_id = $1 AND status = 'pending'`, p));
   add("poll_votes", await changed(tx, `DELETE FROM poll_votes WHERE tenant_id = $2 AND player_id = $1`, p));
   // The lineups they had a place in count as changed (an admin editing one starts from the new list).
   add(

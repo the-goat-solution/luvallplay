@@ -1321,7 +1321,7 @@ progress { width: 100%; height: 0.5rem; accent-color: var(--primary); }
 .avatar-edit-button { isolation: isolate; color: var(--heading); }
 .avatar-edit-button::before {
   content: ""; position: absolute; inset: 0.4375rem; z-index: -1; border-radius: 50%;
-  background: var(--surface-raised); border: 1px solid var(--card-border); box-shadow: var(--shadow-1, 0 1px 3px rgb(0 0 0 / 0.18));
+  background: var(--surface-raised); border: 1px solid var(--card-border); box-shadow: var(--shadow-1);
   transition: background var(--ease);
 }
 .avatar-edit-button:hover { background: transparent; }

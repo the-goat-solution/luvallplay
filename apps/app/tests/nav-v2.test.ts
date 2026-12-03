@@ -204,6 +204,8 @@ describe("the club page", () => {
     assert.deepEqual(backTargetV2("/c/tw/polls/3"), { to: "/c/tw/polls", parent: "polls_title" });
     assert.deepEqual(backTargetV2("/c/tw/vision/track"), { to: "/c/tw/vision", parent: "club_vision" });
     assert.deepEqual(backTargetV2("/c/tw/family"), { to: "/me", parent: "nav_me" });
+    assert.deepEqual(backTargetV2("/c/tw/history"), { to: "/me", parent: "nav_me" });
+    assert.deepEqual(backTargetV2("/c/tw/photos"), { to: "/me", parent: "nav_me" });
     assert.deepEqual(backTargetV2("/clubs/find"), { to: "/clubs", parent: "nav_clubs" });
     assert.deepEqual(backTargetV2("/inbox/4"), { to: "/inbox", parent: "ann_title" });
     assert.deepEqual(backTargetV2("/settings"), { to: "/me", parent: "nav_me" });
@@ -211,16 +213,18 @@ describe("the club page", () => {
   });
   test("every screen that isn't a tab has a way back that ends at a tab", () => {
     const tabs = TABS_V2.map((t) => t.path as string);
-    for (const p of ["/c/tw/day/2026-12-04", "/c/tw/polls/new", "/c/tw/polls/3", "/c/tw/vision/label", "/c/tw/family", "/clubs/find", "/inbox", "/inbox/2", "/community/rules", "/community/clubs/tw", "/welcome"]) {
+    for (const p of ["/c/tw/day/2026-12-04", "/c/tw/polls/new", "/c/tw/polls/3", "/c/tw/vision/label", "/c/tw/family", "/c/tw/history", "/c/tw/photos", "/clubs/find", "/inbox", "/inbox/2", "/community/rules", "/community/clubs/tw", "/welcome"]) {
       let at = p;
       for (let hops = 0; hops < 5 && backTargetV2(at); hops++) at = backTargetV2(at)!.to;
       assert.ok(tabs.includes(at), `${p} ends at ${at}`);
     }
   });
   test("pages of their own; titles", () => {
-    for (const p of ["/inbox", "/inbox/3", "/c/tw/day/2026-12-04", "/c/tw/polls", "/c/tw/polls/4", "/c/tw/family", "/settings"]) assert.equal(isFocusPathV2(p), true, p);
+    for (const p of ["/inbox", "/inbox/3", "/c/tw/day/2026-12-04", "/c/tw/polls", "/c/tw/polls/4", "/c/tw/family", "/c/tw/history", "/c/tw/photos", "/settings"]) assert.equal(isFocusPathV2(p), true, p);
     for (const p of ["/home", "/me", "/c/tw", "/c/tw/play", "/c/tw/vision/track", "/clubs/find"]) assert.equal(isFocusPathV2(p), false, p);
     assert.equal(titleKeyForPathV2("/me"), "nav_me");
+    assert.equal(titleKeyForPathV2("/c/tw/history"), "pl_history_title");
+    assert.equal(titleKeyForPathV2("/c/tw/photos"), "ph_title");
     assert.equal(titleKeyForPathV2("/c/tw/play"), "club_play");
     assert.equal(titleKeyForPathV2("/c/tw"), "club_play");
     assert.equal(titleKeyForPathV2("/arena"), "nav_compete");

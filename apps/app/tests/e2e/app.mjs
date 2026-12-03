@@ -4442,18 +4442,15 @@ describe("APP · the cutover's fixes", () => {
     }
   });
 
-  test("CUT5 · My profile: a row back to the club's website", async () => {
+  test("CUT5 · My profile: no club website block (it is on the club's own page)", async () => {
     const { context } = await signedIn(PEOPLE.member.email);
     const base = await realConfig();
     await serveJson(context, `${api}/clubs/three-wolves/config`, () => ({ ...base, club: { ...base.club, webUrl: "https://club.example" } }));
     const page = await context.newPage();
     try {
       await page.goto(`${APP}/profile`);
-      const row = page.locator('[data-entry="website"]');
-      await row.waitFor();
-      assert.equal(await row.getAttribute("href"), "https://club.example/");
-      assert.equal(await row.getAttribute("target"), "_blank");
-      assert.match(await row.textContent(), /Three Wolves.*website/);
+      await page.waitForSelector(PROFILE_READY);
+      assert.equal(await page.locator('[data-entry="website"]').count(), 0);
     } finally {
       await context.close();
     }

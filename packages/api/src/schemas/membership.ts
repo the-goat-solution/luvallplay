@@ -5,6 +5,17 @@ import { dateKeySchema } from "./me.ts";
 const tier = z.enum(["monthly", "quarterly"]);
 /** The weekdays a membership can be for (as the club's payments are set up). */
 const membershipDay = z.enum(["friday", "wednesday"]);
+/** An ask to pay in cash (below: membership.cash). */
+export const cashRequestSchema = z.object({
+  id: z.number().int(),
+  /** join: no membership yet; renew: the next period of a one-time membership. */
+  kind: z.enum(["join", "renew"]),
+  plan: tier,
+  day: membershipDay,
+  /** What to hand the club, in minor units of its currency. */
+  amountCents: z.number().int(),
+  createdAt: z.string(),
+});
 export const membershipStateResponse = z.object({
   membership: z.object({
     plan: tier,
@@ -29,6 +40,8 @@ export const membershipStateResponse = z.object({
   pausedDays: z.array(z.string()),
   streak: z.number().int(),
   monthRank: z.number().int().nullable(),
+  /** An ask to pay in cash, pending until the club confirms it received the cash (nothing is booked until then). */
+  cashRequest: cashRequestSchema.nullable().optional(),
 });
 export const billingResponse = z.object({
   card: z.object({ brand: z.string(), last4: z.string(), expMonth: z.number().int(), expYear: z.number().int() }).nullable(),
@@ -69,3 +82,19 @@ export const portalResponse = z.object({ url: z.string().url() });
 export const joinRequest = z.object({ plan: tier, day: membershipDay, recurring: z.boolean() });
 export const paymentStartResponse = z.object({ clientSecret: z.string(), periodStart: z.string().nullable() });
 export const bookRequest = z.object({ date: dateKeySchema });
+
+// Paying in cash. A member asks to join, or to renew a one-time membership
+// (with the same plan or another one: a plan change), paying the club in
+// cash; it is pending, with no membership and no access, until an owner or
+// admin confirms the cash was received (or rejects it). The member can
+// withdraw it while it is pending.
+export const cashAskRequest = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("join"), plan: tier, day: membershipDay }),
+  z.object({ kind: z.literal("renew"), plan: tier }),
+]);
+export const cashAskResponse = z.object({ cashRequest: cashRequestSchema });
+/** Owners and admins: the asks waiting for cash, oldest first (display names, never emails). */
+export const cashRequestsResponse = z.object({
+  requests: z.array(cashRequestSchema.extend({ name: z.string() })),
+});
+export const cashDecideRequest = z.object({ decision: z.enum(["confirm", "reject"]) });

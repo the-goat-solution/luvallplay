@@ -1,0 +1,19 @@
+{
+  "change": "2026-12-membership-cash (production run)",
+  "description": "Paying for a membership in cash (migration 0051_membership_cash_requests, production run): one new, empty club table (membership_cash_requests) with row-level security (tenant_isolation), its checks, indexes and foreign keys to tenants, players and memberships. Additive: no row, account, email, phone, session, role or membership may change. Live traffic keeps writing while the migration runs, so the tables below are listed as volatile.",
+  "volatile": [
+    "player_sessions",
+    "players.claimed_at",
+    "player_settings",
+    "player_events",
+    "message_threads",
+    "messages",
+    "finance_sync_state",
+    "admin_audit_log",
+    "admin_handoffs",
+    "admin_invites",
+    "auth_codes",
+    "sms_sends",
+    "usage_counters"
+  ]
+}

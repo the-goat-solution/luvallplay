@@ -1421,6 +1421,33 @@
       "onAccountDeletion": "deleted"
     },
     {
+      "id": "membership.cash-requests",
+      "data": "Asks to join or renew a membership paying the club in cash (plan, day, price), and the club's answer",
+      "stored": "membership_cash_requests",
+      "storage": "plain",
+      "sources": [
+        "apps/web/lib/membership-cash/store.ts"
+      ],
+      "collectedIn": [
+        "app"
+      ],
+      "inStoreBuild": true,
+      "required": "optional",
+      "purpose": "Letting a member pay in cash and the club confirm it was received.",
+      "apple": [
+        "NSPrivacyCollectedDataTypePurchaseHistory"
+      ],
+      "play": [
+        "Financial info: Purchase history"
+      ],
+      "linked": true,
+      "processors": [
+        "neon"
+      ],
+      "retention": "No end date in the code: part of the club's payment records. [[OWNER]] decides.",
+      "onAccountDeletion": "an open ask is deleted; a confirmed or rejected one is kept as a payment record"
+    },
+    {
       "id": "vision.match-stats",
       "data": "Match statistics saved from the Vision tracker (rallies, hits, distance, speed per player)",
       "stored": "arena_match_stats (stats, live)",

@@ -143,6 +143,12 @@ export async function collectPlayerData(player: Player): Promise<Record<string, 
        FROM club_join_requests r JOIN tenants t ON t.id = r.tenant_id WHERE r.player_id = $1 ORDER BY r.created_at, r.id;`,
       [player.id],
     ),
+    // Their asks to pay a membership in cash, and what the club answered.
+    cashMembershipRequests: await rowsOrEmpty(
+      `SELECT t.name AS club, r.kind, r.plan, r.day, r.amount_cents, r.status, r.created_at, r.decided_at
+       FROM membership_cash_requests r JOIN tenants t ON t.id = r.tenant_id WHERE r.player_id = $1 ORDER BY r.created_at, r.id;`,
+      [player.id],
+    ),
     // Games they posted, and the ones they joined (times only: the rest is the poster's).
     openGames: {
       posted: await rowsOrEmpty(

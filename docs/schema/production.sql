@@ -1428,6 +1428,49 @@ CREATE UNIQUE INDEX match_results_one_live_idx ON public.match_results USING btr
 CREATE INDEX match_results_resolved_by_idx ON public.match_results USING btree (resolved_by);
 CREATE INDEX match_results_tenant_status_idx ON public.match_results USING btree (tenant_id, status, entered_at);
 
+CREATE TABLE membership_cash_requests (
+  id integer DEFAULT nextval('membership_cash_requests_id_seq'::regclass) NOT NULL,
+  tenant_id integer DEFAULT COALESCE(app_tenant_id(), 1) NOT NULL,
+  player_id integer NOT NULL,
+  kind text NOT NULL,
+  plan text NOT NULL,
+  day text NOT NULL,
+  amount_cents integer NOT NULL,
+  renewal_of integer,
+  status text DEFAULT 'pending'::text NOT NULL,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  decided_by integer,
+  decided_at timestamp with time zone,
+  membership_id integer,
+  CONSTRAINT membership_cash_requests_amount_check CHECK ((amount_cents >= 0)),
+  CONSTRAINT membership_cash_requests_day_check CHECK ((day = ANY (ARRAY['friday'::text, 'wednesday'::text]))),
+  CONSTRAINT membership_cash_requests_decided_check CHECK ((((status = 'pending'::text) = (decided_at IS NULL)) AND ((decided_at IS NULL) = (decided_by IS NULL)) AND ((membership_id IS NULL) OR (status = 'confirmed'::text)))),
+  CONSTRAINT membership_cash_requests_kind_check CHECK (((kind = ANY (ARRAY['join'::text, 'renew'::text])) AND ((kind = 'renew'::text) = (renewal_of IS NOT NULL)))),
+  CONSTRAINT membership_cash_requests_plan_check CHECK ((plan = ANY (ARRAY['monthly'::text, 'quarterly'::text]))),
+  CONSTRAINT membership_cash_requests_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'confirmed'::text, 'rejected'::text]))),
+  CONSTRAINT membership_cash_requests_decided_by_fkey FOREIGN KEY (decided_by) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT membership_cash_requests_membership_id_fkey FOREIGN KEY (membership_id) REFERENCES memberships(id) ON DELETE RESTRICT,
+  CONSTRAINT membership_cash_requests_player_id_fkey FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT membership_cash_requests_renewal_of_fkey FOREIGN KEY (renewal_of) REFERENCES memberships(id) ON DELETE RESTRICT,
+  CONSTRAINT membership_cash_requests_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE RESTRICT,
+  CONSTRAINT membership_cash_requests_amount_cents_not_null NOT NULL amount_cents,
+  CONSTRAINT membership_cash_requests_created_at_not_null NOT NULL created_at,
+  CONSTRAINT membership_cash_requests_day_not_null NOT NULL day,
+  CONSTRAINT membership_cash_requests_id_not_null NOT NULL id,
+  CONSTRAINT membership_cash_requests_kind_not_null NOT NULL kind,
+  CONSTRAINT membership_cash_requests_plan_not_null NOT NULL plan,
+  CONSTRAINT membership_cash_requests_player_id_not_null NOT NULL player_id,
+  CONSTRAINT membership_cash_requests_status_not_null NOT NULL status,
+  CONSTRAINT membership_cash_requests_tenant_id_not_null NOT NULL tenant_id,
+  CONSTRAINT membership_cash_requests_pkey PRIMARY KEY (id)
+);
+CREATE INDEX membership_cash_requests_decided_by_idx ON public.membership_cash_requests USING btree (decided_by);
+CREATE INDEX membership_cash_requests_membership_id_idx ON public.membership_cash_requests USING btree (membership_id);
+CREATE UNIQUE INDEX membership_cash_requests_one_open ON public.membership_cash_requests USING btree (tenant_id, player_id) WHERE (status = 'pending'::text);
+CREATE INDEX membership_cash_requests_player_id_idx ON public.membership_cash_requests USING btree (player_id);
+CREATE INDEX membership_cash_requests_renewal_of_idx ON public.membership_cash_requests USING btree (renewal_of);
+CREATE INDEX membership_cash_requests_tenant_status_idx ON public.membership_cash_requests USING btree (tenant_id, status, created_at);
+
 CREATE TABLE membership_reminders_sent (
   membership_id integer NOT NULL,
   session_date date NOT NULL,
@@ -3125,6 +3168,7 @@ CREATE SEQUENCE market_listings_id_seq AS bigint OWNED BY market_listings.id;
 CREATE SEQUENCE market_notices_id_seq AS bigint OWNED BY market_notices.id;
 CREATE SEQUENCE market_questions_id_seq AS bigint OWNED BY market_questions.id;
 CREATE SEQUENCE match_results_id_seq AS integer OWNED BY match_results.id;
+CREATE SEQUENCE membership_cash_requests_id_seq AS integer OWNED BY membership_cash_requests.id;
 CREATE SEQUENCE memberships_id_seq AS integer OWNED BY memberships.id;
 CREATE SEQUENCE message_threads_id_seq AS integer OWNED BY message_threads.id;
 CREATE SEQUENCE messages_id_seq AS integer OWNED BY messages.id;
@@ -3522,6 +3566,7 @@ ALTER TABLE junior_profiles ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE junior_safety_checks ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE match_result_players ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE match_results ENABLE AND FORCE ROW LEVEL SECURITY;
+ALTER TABLE membership_cash_requests ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE membership_reminders_sent ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE memberships ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE message_threads ENABLE AND FORCE ROW LEVEL SECURITY;
@@ -3603,6 +3648,7 @@ POLICY tenant_isolation ON junior_profiles (PERMISSIVE) FOR ALL TO {public} USIN
 POLICY tenant_isolation ON junior_safety_checks (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON match_result_players (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON match_results (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
+POLICY tenant_isolation ON membership_cash_requests (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON membership_reminders_sent (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON memberships (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON message_threads (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));

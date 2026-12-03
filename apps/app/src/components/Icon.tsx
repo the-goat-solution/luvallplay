@@ -14,6 +14,8 @@ const ICONS = {
   trophy: ["M7.5 4h9v5.5a4.5 4.5 0 0 1-9 0Z", "M7.5 6H5.8A1.8 1.8 0 0 0 4 7.8v.4A3.8 3.8 0 0 0 7.8 12", "M16.5 6h1.7A1.8 1.8 0 0 1 20 7.8v.4a3.8 3.8 0 0 1-3.8 3.8", "M12 14v4", "M8 20.5h8", "M9.5 18h5"],
   // Two rackets crossed (the Arena: challenges).
   rackets: ["e 6.6 6.6 2.8 3.8 -45", "M9.2 9.2 20 20", "e 17.4 6.6 2.8 3.8 45", "M14.8 9.2 4 20"],
+  // One person facing one other, a spark between them (a singles challenge: one against one).
+  oneVsOne: ["c 5.5 8 2.5", "M1.5 19.5c.4-3 2-4.8 4-4.8s3.6 1.8 4 4.8", "c 18.5 8 2.5", "M14.5 19.5c.4-3 2-4.8 4-4.8s3.6 1.8 4 4.8", "M12.8 8.5 11 12h2l-1.8 3.5"],
   podium: ["M3 20.5h18", "M9 20.5V8.5h6v12", "M4 20.5V13h5", "M15 20.5V11h5v9.5"],
   // An eye in a camera's frame (Vision: AI tracking).
   vision: ["M3 7.5V5.5a2.5 2.5 0 0 1 2.5-2.5h2", "M16.5 3h2A2.5 2.5 0 0 1 21 5.5v2", "M21 16.5v2a2.5 2.5 0 0 1-2.5 2.5h-2", "M7.5 21h-2A2.5 2.5 0 0 1 3 18.5v-2", "M6.5 12s2-3.75 5.5-3.75S17.5 12 17.5 12 15.5 15.75 12 15.75 6.5 12 6.5 12Z", "c 12 12 1.4"],

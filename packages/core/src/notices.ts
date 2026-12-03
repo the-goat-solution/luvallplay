@@ -22,6 +22,13 @@ export type PushKind = (typeof PUSH_KINDS)[number];
 export type NoticeTone = "primary" | "accent" | "heart";
 
 export const NOTICE_TYPES = {
+  // The Arena, person to person (lib/arena-notify.ts): a singles (1v1) challenge sent to you and its answer, a
+  // team-up request sent to you from your profile and its answer. Listed before "challenge" so a plain challenge
+  // notice keeps the kind's own look (the app's lib/notice.ts: the last of a kind wins).
+  challengeSingles: { kind: "challenge", icon: "oneVsOne", tone: "accent" },
+  challengeAnswer: { kind: "challenge", icon: "check", tone: "primary" },
+  pairRequest: { kind: "challenge", icon: "userPlus", tone: "accent" },
+  pairAnswer: { kind: "challenge", icon: "check", tone: "primary" },
   challenge: { kind: "challenge", icon: "rackets", tone: "primary" },
   // Recorded game results (item 1.5, module polls): a score to confirm (to the other side), a score saved, it was confirmed
   // (validated), disputed, or withdrawn / voided. Listed before "result" so a plain result notice keeps the kind's own look.
@@ -44,6 +51,13 @@ export const NOTICE_TYPES = {
   openMatchLeft: { kind: "roster", icon: "people", tone: "accent" },
   openMatchCancelled: { kind: "roster", icon: "close", tone: "accent" },
   roster: { kind: "roster", icon: "calendar", tone: "accent" },
+  // Memberships paid in cash (the club page's Membership tab): an ask to pay cash (to the club's owners and admins),
+  // the club's answer (to the member), and a member changing or cancelling their membership (to the owners and admins,
+  // Inbox only). Listed before "payment" so a plain payment notice keeps its own look (the last of a kind wins).
+  cashRequest: { kind: "payment", icon: "card", tone: "accent" },
+  cashConfirmed: { kind: "payment", icon: "check", tone: "primary" },
+  cashRejected: { kind: "payment", icon: "close", tone: "accent" },
+  membershipChange: { kind: "payment", icon: "info", tone: "primary" },
   payment: { kind: "payment", icon: "card", tone: "accent" },
   // Availability polls and lineups (module polls); all "roster": a time to play
   poll: { kind: "roster", icon: "calendar", tone: "accent" },

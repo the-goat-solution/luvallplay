@@ -232,6 +232,17 @@ export const REGIONAL_SERVICES: readonly RegionalService[] = [
     hosts: ["tiles.openfreemap.org"],
     regions: { syd: sydney, han: { status: "switched-off", by: { env: "VITE_MAP_OFF", is: ["1"] }, instead: "The club search as a list, with no map view" } },
   },
+  {
+    id: "openstreetmap-nominatim",
+    name: "OpenStreetMap Nominatim (address lookup)",
+    purpose: "A club admin looking up the club's own address (the club page's Where), from our server only (apps/web/lib/geocode.ts)",
+    processedIn: "Outside Vietnam",
+    // The words a club admin types to find the club's hall: a place, not a person. Sent by our server, never the phone.
+    personalData: [],
+    packages: [],
+    hosts: ["nominatim.openstreetmap.org"],
+    regions: { syd: sydney, han: { status: "switched-off", by: { env: "VITE_MAP_OFF", is: ["1"] }, instead: "No address lookup and no map: the club page shows no Where" } },
+  },
 ];
 
 /**

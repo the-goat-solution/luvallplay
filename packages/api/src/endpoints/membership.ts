@@ -35,4 +35,32 @@ export const membershipEndpoints = defineEndpoints("membership", {
     params: S.clubParams, body: S.joinRequest, response: S.paymentStartResponse,
     rateLimit: { limit: 10, windowMs: MIN },
   },
+  // Paying in cash: ask to join, or to renew a one-time membership (another
+  // plan is a plan change), paying the club in cash (POST: 409
+  // already_pending, already_member, already_renewed, not_one_time,
+  // day_paused; 404 no_membership for a renewal), or withdraw the ask
+  // (DELETE: 404 no_request). Nothing is booked until an owner or admin
+  // confirms the cash was received. Owners and admins only (403 forbidden):
+  // the asks waiting, and a decision (404 not_found, 409 decided,
+  // sessions_full, already_member, already_renewed, payment_failed).
+  "membership.cash": {
+    method: "POST", path: "/clubs/{club}/membership/cash", auth: "session", scope: "club", module: "memberships",
+    params: S.clubParams, body: S.cashAskRequest, response: S.cashAskResponse,
+    rateLimit: { limit: 10, windowMs: 10 * MIN },
+  },
+  "membership.cashWithdraw": {
+    method: "DELETE", path: "/clubs/{club}/membership/cash", auth: "session", scope: "club", module: "memberships",
+    params: S.clubParams, response: S.okResponse,
+    rateLimit: { limit: 10, windowMs: 10 * MIN },
+  },
+  "membership.cashRequests": {
+    method: "GET", path: "/clubs/{club}/membership/cash/requests", auth: "session", scope: "club", module: "memberships",
+    params: S.clubParams, response: S.cashRequestsResponse,
+    rateLimit: { limit: 60, windowMs: MIN },
+  },
+  "membership.cashDecide": {
+    method: "POST", path: "/clubs/{club}/membership/cash/requests/{id}", auth: "session", scope: "club", module: "memberships",
+    params: S.clubJoinRequestParams, body: S.cashDecideRequest, response: S.cashRequestsResponse,
+    rateLimit: { limit: 60, windowMs: 10 * MIN },
+  },
 });

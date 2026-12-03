@@ -253,13 +253,25 @@ export function isValidGameScore(a: number, b: number): boolean {
 // Replay: points, bonuses and crowns from the match history
 // ---------------------------------------------------------------------------
 
+/**
+ * A challenge's format. Doubles: a pair against a pair, posted on the board for any pair to take on.
+ * Singles: one player against one other, sent to that person (from their profile or rank card), who
+ * accepts or declines. Points are the same (2 WP a win, plus Giant-killer, New rival and Hot streak);
+ * the Crown belongs to pairs, so a singles game never takes, defends or keeps it.
+ */
+export type ChallengeFormat = "doubles" | "singles";
+export const CHALLENGE_FORMATS: readonly ChallengeFormat[] = ["doubles", "singles"];
+
 export type ReplayChallenge = {
   id: number;
   /** When the result was confirmed (ISO); the replay runs in this order. */
   at: string;
   date: string;
-  posting: { pairId: number; players: [number, number] };
-  accepting: { pairId: number; players: [number, number] };
+  /** Doubles when left out (every challenge before singles). */
+  format?: ChallengeFormat;
+  /** A side's players: two for doubles, one for singles. A singles side's pairId is 0 (no pair). */
+  posting: { pairId: number; players: readonly number[] };
+  accepting: { pairId: number; players: readonly number[] };
   /** Scores; null with `retiredBy` when a pair couldn't finish. */
   postingScore: number | null;
   acceptingScore: number | null;
@@ -307,8 +319,8 @@ export function replayChallenges(
   let crown: CrownState = null;
 
   const wpOf = (p: number, date: string) => wpBefore(p, date) + (challengeWp.get(p) ?? 0);
-  const avgIndex = (players: [number, number], date: string) =>
-    (indexForWp(wpOf(players[0], date)) + indexForWp(wpOf(players[1], date))) / 2;
+  const avgIndex = (players: readonly number[], date: string) =>
+    players.reduce((s, p) => s + indexForWp(wpOf(p, date)), 0) / Math.max(1, players.length);
   const crownLapsed = (date: string) => {
     if (!crown) return;
     const ended = endedPairs.get(crown.pairId);
@@ -321,9 +333,11 @@ export function replayChallenges(
     const winners = postingWon ? c.posting : c.accepting;
     const losers = postingWon ? c.accepting : c.posting;
     const retired = Boolean(c.retiredBy);
+    // The Crown is a pair's: a singles game leaves it as it is (it isn't taken, defended or kept warm).
+    const singles = c.format === "singles";
 
     const gk = !retired && avgIndex(losers.players, c.date) - avgIndex(winners.players, c.date) >= GIANT_KILLER_STEPS;
-    const tookCrown = !retired && crown !== null && crown.pairId === losers.pairId;
+    const tookCrown = !singles && !retired && crown !== null && crown.pairId === losers.pairId;
     const bothWooden =
       avgIndex(winners.players, c.date) >= WOODEN_INDEX && avgIndex(losers.players, c.date) >= WOODEN_INDEX;
 
@@ -371,11 +385,12 @@ export function replayChallenges(
       }
     }
     const held = crown as CrownState;
+    if (singles) continue;
     if (held && held.pairId === winners.pairId) {
       crown = { ...held, defences: held.defences + 1, lastPlayed: c.date };
       if (!retired) crownHistory.push({ challengeId: c.id, pairId: winners.pairId, kind: "defended" });
     } else if (tookCrown || (!held && bothWooden && !retired)) {
-      crown = { pairId: winners.pairId, players: winners.players, since: c.date, defences: 0, lastPlayed: c.date };
+      crown = { pairId: winners.pairId, players: [winners.players[0], winners.players[1] ?? winners.players[0]], since: c.date, defences: 0, lastPlayed: c.date };
       crownHistory.push({ challengeId: c.id, pairId: winners.pairId, kind: tookCrown ? "taken" : "crowned" });
     } else if (held && held.pairId === losers.pairId) {
       crown = { ...held, lastPlayed: c.date };
@@ -449,7 +464,8 @@ export type HistoryGame = {
   retired: boolean;
   own: number;
   other: number;
-  partnerId: number;
+  /** Their partner in a doubles game; null in singles (no partner, so it never counts towards Loyal Partner). */
+  partnerId: number | null;
   opponentPairKey: string;
   giantKiller: boolean;
   crownBounty: boolean;
@@ -476,8 +492,10 @@ export function achievementsFrom(
     if (g.crownBounty) set("crown-taker", g.date);
     opponents.add(g.opponentPairKey);
     if (opponents.size >= 10) set("social-wolf", g.date);
-    partners.set(g.partnerId, (partners.get(g.partnerId) ?? 0) + 1);
-    if ((partners.get(g.partnerId) ?? 0) >= 20) set("loyal-partner", g.date);
+    if (g.partnerId !== null) {
+      partners.set(g.partnerId, (partners.get(g.partnerId) ?? 0) + 1);
+      if ((partners.get(g.partnerId) ?? 0) >= 20) set("loyal-partner", g.date);
+    }
     run = g.won ? run + 1 : 0;
     if (run >= 5) set("hot-streak", g.date);
   }
@@ -500,7 +518,7 @@ export function achievementProgressFrom(games: HistoryGame[]): Partial<Record<Ac
   for (const g of games) {
     if (g.retired) continue;
     opponents.add(g.opponentPairKey);
-    partners.set(g.partnerId, (partners.get(g.partnerId) ?? 0) + 1);
+    if (g.partnerId !== null) partners.set(g.partnerId, (partners.get(g.partnerId) ?? 0) + 1);
     run = g.won ? run + 1 : 0;
   }
   const cap = (have: number, need: number): AchievementProgress => ({ have: Math.min(have, need - 1), need });
@@ -561,4 +579,61 @@ export const AVAILABILITY_DAYS = [0, 3, 7] as const;
 /** Random 5-digit code, 10000–99999. */
 export function randomCode(rand: () => number = Math.random): string {
   return String(10000 + Math.floor(rand() * 90000));
+}
+
+// ---------------------------------------------------------------------------
+// Singles challenges and quick team-up requests (from a player's profile or rank card)
+// ---------------------------------------------------------------------------
+
+/** A singles challenge waits this many club days (to the end of the last) for its answer, then expires. */
+export const SINGLES_ANSWER_DAYS = 3;
+/** Singles challenges one player can have waiting for an answer at once (they can't spam the club). */
+export const SINGLES_PENDING_MAX = 3;
+/** A team-up request sent from someone's profile waits this long for an answer (a code read out waits PAIR_REQUEST_TTL_SECONDS). */
+export const PAIR_ASK_TTL_SECONDS = 24 * 3600;
+/** Team-up requests (asked from a profile, or by typing a code) one player can send in a day. */
+export const PAIR_ASKS_PER_DAY = 10;
+
+/** What stands between two people, as the server reads it (blocks, suspensions, membership). */
+export type Reach = "ok" | "self" | "not_found" | "blocked" | "suspended";
+
+/** The singles challenge (if any) between two players that is waiting or under way, from either side. */
+export type SinglesBetween = { id: number; status: "open" | "accepted" | "live" | "awaiting" | "disputed"; postedBy: number } | null;
+
+/**
+ * Why `from` can't send a singles challenge to `to`, or null when they can. Pure: the caller reads
+ * the facts. `reach` is whether the two may deal with each other at all; `between` is a challenge
+ * already waiting or under way between them; `pending` is how many singles challenges `from` has
+ * waiting for an answer; `sameTwoDates` the club dates earlier singles between the two were
+ * accepted (the same cap as four players in doubles: lib/ranks CAPS).
+ */
+export function singlesChallengeBlocker(input: {
+  reach: Reach;
+  from: number;
+  between: SinglesBetween;
+  pending: number;
+  sameTwoDates: string[];
+  today: string;
+}): string | null {
+  if (input.reach !== "ok") return input.reach === "self" ? "own" : input.reach === "not_found" ? "not_found" : "cant_reach";
+  if (input.between) {
+    if (input.between.status !== "open") return "singles_busy";
+    return input.between.postedBy === input.from ? "already_challenged" : "they_challenged";
+  }
+  if (input.pending >= SINGLES_PENDING_MAX) return "too_many_pending";
+  return repeatMatchupBlocker(input.sameTwoDates, input.today);
+}
+
+/**
+ * Why `from` can't ask `to` to team up, or null. `partners`: they already are; `busy`: either one's
+ * pair has a game accepted or under way (a new pair would end it); `asksToday`: requests `from`
+ * sent in the last day; `alreadyAsked`: a request from `from` to `to` is still waiting.
+ */
+export function pairAskBlocker(input: { reach: Reach; partners: boolean; busy: boolean; asksToday: number; alreadyAsked: boolean }): string | null {
+  if (input.reach !== "ok") return input.reach === "self" ? "own" : input.reach === "not_found" ? "not_found" : "cant_reach";
+  if (input.partners) return "already_partners";
+  if (input.alreadyAsked) return "already_asked";
+  if (input.busy) return "pair_busy";
+  if (input.asksToday >= PAIR_ASKS_PER_DAY) return "too_many_asks";
+  return null;
 }

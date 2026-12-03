@@ -509,7 +509,7 @@ body:has([data-stage][data-theme="light"]) { background: var(--stage-deep); }
 .pc-actions { flex: none; display: grid; gap: 0.5rem; padding: 0.75rem 1.25rem 1rem; border-top: 1px solid var(--line); background: var(--surface-raised); }
 .pc-actions .button { width: 100%; }
 @media (max-width: 37.4375rem) {
-  .dialog.player-card { width: auto; }
+  .dialog.player-card[open] { width: auto; padding: 0; }
   .pc-actions { padding-bottom: calc(1rem + var(--dialog-bottom)); }
 }
 .card-face {

@@ -1260,6 +1260,10 @@
                       "wp90": {
                         "t": "number"
                       },
+                      "wpAchievements": {
+                        "t": "number",
+                        "optional": true
+                      },
                       "wpBonuses": {
                         "t": "number"
                       },
@@ -2335,6 +2339,10 @@
                   "wp90": {
                     "t": "number"
                   },
+                  "wpAchievements": {
+                    "t": "number",
+                    "optional": true
+                  },
                   "wpBonuses": {
                     "t": "number"
                   },
@@ -2949,6 +2957,11 @@
         "fields": {
           "apple": {
             "t": "boolean"
+          },
+          "recaptchaSiteKey": {
+            "t": "string",
+            "nullable": true,
+            "optional": true
           }
         }
       }
@@ -4296,6 +4309,141 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "clubs.place": {
+      "method": "GET",
+      "path": "/clubs/{club}/place",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "canEdit": {
+            "t": "boolean"
+          },
+          "place": {
+            "t": "object",
+            "fields": {
+              "address": {
+                "t": "string"
+              },
+              "latitude": {
+                "t": "number"
+              },
+              "longitude": {
+                "t": "number"
+              }
+            },
+            "nullable": true
+          }
+        }
+      }
+    },
+    "clubs.placeSearch": {
+      "method": "GET",
+      "path": "/clubs/{club}/place/search",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          }
+        }
+      },
+      "query": {
+        "t": "object",
+        "fields": {
+          "q": {
+            "t": "string"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "results": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "address": {
+                  "t": "string"
+                },
+                "latitude": {
+                  "t": "number"
+                },
+                "longitude": {
+                  "t": "number"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "clubs.placeSet": {
+      "method": "PUT",
+      "path": "/clubs/{club}/place",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          }
+        }
+      },
+      "body": {
+        "t": "object",
+        "fields": {
+          "place": {
+            "t": "object",
+            "fields": {
+              "address": {
+                "t": "string"
+              },
+              "latitude": {
+                "t": "number"
+              },
+              "longitude": {
+                "t": "number"
+              }
+            },
+            "nullable": true
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "canEdit": {
+            "t": "boolean"
+          },
+          "place": {
+            "t": "object",
+            "fields": {
+              "address": {
+                "t": "string"
+              },
+              "latitude": {
+                "t": "number"
+              },
+              "longitude": {
+                "t": "number"
+              }
+            },
+            "nullable": true
           }
         }
       }

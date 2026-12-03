@@ -73,7 +73,7 @@ export function PhotosCard({ t, playerId, onlyWhenOn = false }: { t: T; playerId
   // The strip: the latest photos that can be shown (one the check refused has no picture to show).
   const shown = data.photos.filter((ph) => ph.status !== "rejected");
   const strip = shown.slice(0, PREVIEW);
-  const rest = data.photos.length - strip.length;
+  const rest = shown.length - strip.length;
   // Without the club feed, adding to the Gallery is the way in, so it stays open.
   const uploader = enabled && (adding || !feedOn);
 

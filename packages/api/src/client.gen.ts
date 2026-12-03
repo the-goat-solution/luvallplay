@@ -94,6 +94,12 @@ export type Api = {
     joinWithdraw: (params: ParamsOf<"clubs.joinWithdraw">, options?: Options) => Promise<ResponseOf<"clubs.joinWithdraw">>;
     /** GET /clubs (signed in) */
     list: (options?: Options) => Promise<ResponseOf<"clubs.list">>;
+    /** GET /clubs/{club}/place (signed in) */
+    place: (params: ParamsOf<"clubs.place">, options?: Options) => Promise<ResponseOf<"clubs.place">>;
+    /** GET /clubs/{club}/place/search (signed in) */
+    placeSearch: (params: ParamsOf<"clubs.placeSearch">, query: QueryOf<"clubs.placeSearch">, options?: Options) => Promise<ResponseOf<"clubs.placeSearch">>;
+    /** PUT /clubs/{club}/place (signed in) */
+    placeSet: (params: ParamsOf<"clubs.placeSet">, body: BodyOf<"clubs.placeSet">, options?: Options) => Promise<ResponseOf<"clubs.placeSet">>;
   };
   family: {
     /** POST /clubs/{club}/family (signed in) */

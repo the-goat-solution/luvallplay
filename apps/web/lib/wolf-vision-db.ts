@@ -146,18 +146,33 @@ export async function submitCheckerUpdate(playerId: number | null, base: Checker
 
 // ── Labelling set ─────────────────────────────────────────────────────────
 
-export const labelSchema = z.object({
-  videoName: z.string().min(1).max(200),
-  duration: z.number().min(0).max(4 * 3600),
-  hits: z.array(z.object({ t: z.number().min(0), player: z.number().int().min(0).max(3), rally: z.number().int().min(0) })).max(10000),
-});
+/**
+ * Doubles hits: who hit as the camera sees them, 0 near-left … 3 far-right. Singles hits (mode "singles"): 0 near,
+ * 1 far. Labels made before singles have no mode (doubles).
+ */
+export const labelSchema = z
+  .object({
+    videoName: z.string().min(1).max(200),
+    duration: z.number().min(0).max(4 * 3600),
+    mode: z.enum(["doubles", "singles"]).optional(),
+    hits: z.array(z.object({ t: z.number().min(0), player: z.number().int().min(0).max(3), rally: z.number().int().min(0) })).max(10000),
+  })
+  .refine((l) => l.mode !== "singles" || l.hits.every((h) => h.player <= 1), { message: "singles has two players", path: ["hits"] });
+
+/**
+ * What goes in the labels table's `hits` column (jsonb, no migration): doubles stays the bare array it always was;
+ * singles is `{ mode: "singles", hits: [...] }`, so a reader tells them apart by the shape.
+ */
+export function labelsPayload(l: z.infer<typeof labelSchema>): unknown {
+  return l.mode === "singles" ? { mode: "singles", hits: l.hits } : l.hits;
+}
 
 export async function saveLabels(playerId: number, l: z.infer<typeof labelSchema>): Promise<number> {
   const { rows } = await sql.query(`INSERT INTO ${WV.labels} (player_id, video_name, duration, hits) VALUES ($1, $2, $3, $4) RETURNING id;`, [
     playerId,
     l.videoName,
     l.duration,
-    JSON.stringify(l.hits),
+    JSON.stringify(labelsPayload(l)),
   ]);
   return Number(rows[0].id);
 }

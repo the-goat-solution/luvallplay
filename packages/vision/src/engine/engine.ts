@@ -8,6 +8,8 @@
 import {
   COURT,
   MotionTracker,
+  courtSpan,
+  playersIn,
   computeMotion,
   groupRallies,
   motionAt,
@@ -17,6 +19,7 @@ import {
   summarise,
   type Box,
   type Detection,
+  type GameMode,
   type MatchSummary,
   type Motion,
   type Pt,
@@ -24,7 +27,7 @@ import {
   type TrackPoint,
 } from "../match-analyzer.ts";
 import { HitFusion, acceptThreshold, expectedRecall, type Cue, type FusionContext, type Hit } from "./hits.ts";
-import { DOUBLES_SLOTS, IdentityTracker, type PersonObs, type Slot } from "./identity.ts";
+import { IdentityTracker, slotsFor, type PersonObs, type Slot } from "./identity.ts";
 import { brightness, estimateShift, findBlobs, maskCount, motionMask, noiseSigma, projections } from "./imaging.ts";
 import { courtToImage, imageToCourt, metresPerPixel, type CourtCamera } from "./lens.ts";
 import type { Onset } from "./audio.ts";
@@ -52,6 +55,9 @@ export type EngineOptions = {
   cam: CourtCamera;
   videoW: number;
   videoH: number;
+  /** Doubles (default) or singles: two players, the singles lines. */
+  mode?: GameMode;
+  /** Player slots (default: the mode's own). */
   slots?: Slot[];
   /** Taps used for the court (for the court quality factor). */
   courtPoints?: number;
@@ -112,9 +118,10 @@ function isRepeat(a: Uint8Array, b: Uint8Array): boolean {
 }
 
 export class MatchEngine {
+  readonly mode: GameMode;
   readonly identity: IdentityTracker;
   readonly fusion = new HitFusion();
-  readonly quality = new QualityMeter();
+  readonly quality: QualityMeter;
   readonly shuttle: ShuttleTracker;
   private cam: CourtCamera;
   private readonly W: number;
@@ -138,6 +145,8 @@ export class MatchEngine {
   readonly checker: ShuttleChecker | null;
   private readonly autoTrain: boolean;
   private nextCid = 1;
+  /** Every shuttle candidate of a frame with its checker features (scripts/train-checker.ts labels them from the simulator's truth). */
+  onCandidates?: (t: number, list: { x: number; y: number; f: Float32Array }[]) => void;
   private feats = new Map<number, { t: number; f: Float32Array }>();
   /** Self-labelled samples seen this session (positives, negatives) and those trained on. */
   readonly training = { pos: 0, neg: 0, trained: 0 };
@@ -162,10 +171,12 @@ export class MatchEngine {
     this.cam = { ...opts.cam, shift: { x: 0, y: 0 } };
     this.W = opts.videoW;
     this.H = opts.videoH;
-    this.slots = opts.slots ?? DOUBLES_SLOTS;
+    this.mode = opts.mode ?? (opts.slots && opts.slots.length === playersIn("singles") ? "singles" : "doubles");
+    this.slots = opts.slots ?? slotsFor(this.mode);
+    this.quality = new QualityMeter(this.mode);
     this.audioOn = opts.audioOn ?? true;
     this.cam3 = cameraFromHomography(opts.cam.toImage, opts.videoW, opts.videoH, opts.hfov ?? HFOV_PRIOR[opts.lens ?? "wide"]);
-    this.identity = new IdentityTracker(this.slots);
+    this.identity = new IdentityTracker(this.slots, this.mode);
     this.identity.centreX = (p) => courtToImage(this.cam, { x: COURT.width / 2, y: p.y }).x;
     this.shuttle = new ShuttleTracker({ width: this.W });
     this.poses = this.slots.map(() => []);
@@ -267,6 +278,7 @@ export class MatchEngine {
         }
         cands.length = 0;
         cands.push(...kept);
+        this.onCandidates?.(b.t, kept.map((cd) => ({ x: cd.x, y: cd.y, f: this.feats.get(cd.id!)!.f })));
         for (const [id, v] of this.feats) if (b.t - v.t > 4) this.feats.delete(id);
         const cues = this.shuttle.update(b.t, cands, boxes.filter((x): x is Box => !!x));
         this.learnFromTracker();
@@ -335,6 +347,7 @@ export class MatchEngine {
       sideOf: (p) => this.slots[p].side,
       playersOn: (side) => this.slots.map((s, i) => (s.side === side ? i : -1)).filter((i) => i >= 0),
       players: this.slots.length,
+      mode: this.mode,
       audioOn: this.audioOn,
       reach: (pl, x, y, t) => {
         // With the pose layer: distance to the racket head (beyond the wrist, along the forearm), in torso lengths.
@@ -456,8 +469,9 @@ export class MatchEngine {
   farRoi(): Box | null {
     if (!this.cam3) return null;
     const pts: Pt[] = [];
-    for (const x of [-1, COURT.width + 1])
-      for (const y of [COURT.net - 0.5, COURT.length + 1.5])
+    const span = courtSpan(this.mode);
+    for (const x of [span.x0 - 1, span.x1 + 1])
+      for (const y of [COURT.net - 0.5, span.y1 + 1.5])
         for (const z of [0, 2.4]) {
           const q = project3(this.cam3, this.cam, [x, y, z]);
           if (q) pts.push(q);
@@ -503,12 +517,13 @@ export class MatchEngine {
       if (d.box[1] + d.box[3] >= this.H * 0.985 || d.box[3] >= this.H * 0.9) continue;
       const foot = { x: d.box[0] + d.box[2] / 2, y: d.box[1] + d.box[3] };
       const p = imageToCourt(this.cam, foot);
-      if (!Number.isFinite(p.x) || !Number.isFinite(p.y) || !onCourt(p)) continue;
+      if (!Number.isFinite(p.x) || !Number.isFinite(p.y) || !onCourt(p, this.mode)) continue;
       const mpp = metresPerPixel(this.cam, foot);
       // Where a pixel covers several centimetres of floor (the far half seen from a low or
       // side-on camera), people on the bench just behind the court project inside its
       // margins: there, only confident detections within the lines count.
-      if (mpp * (this.W / 1920) > 0.03 && (d.score < 0.4 || p.x < -0.3 || p.x > COURT.width + 0.3 || p.y < -0.3 || p.y > COURT.length + 0.3)) continue;
+      const span = courtSpan(this.mode);
+      if (mpp * (this.W / 1920) > 0.03 && (d.score < 0.4 || p.x < span.x0 - 0.3 || p.x > span.x1 + 0.3 || p.y < span.y0 - 0.3 || p.y > span.y1 + 0.3)) continue;
       // Cut off by the side of the frame: half a person (never picked up as a player).
       const edge = d.box[0] <= this.W * 0.005 || d.box[0] + d.box[2] >= this.W * 0.995;
       obs.push({ box: d.box, score: d.score, look: d.look, p, mpp, h3: this.standingHeight(p, d.box), edge });
@@ -648,7 +663,7 @@ export class MatchEngine {
       shuttle: this.shuttle.trail(t),
       hits,
       rally,
-      quality: { q, factors: this.quality.factors(), threshold: acceptThreshold(q), recall: expectedRecall(q, this.audioOn), audio: this.audioOn },
+      quality: { q, factors: this.quality.factors(), threshold: acceptThreshold(q), recall: expectedRecall(q, this.audioOn, this.mode), audio: this.audioOn },
       estimate: this.fusion.estimate(),
       waiting: this.identity.players.filter((p) => !p.kf).length,
       elapsed: this.startT === null ? 0 : t - this.startT,

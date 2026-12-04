@@ -7,12 +7,15 @@ import { fitCamera, LENS_PRIOR } from "./lens.ts";
 import { partLooks, toGray } from "./imaging.ts";
 import { MatchSim, type SimFrame, type SimOptions } from "./sim.ts";
 import type { Hit } from "./hits.ts";
-import type { Detection } from "../match-analyzer.ts";
+import type { Detection, GameMode } from "../match-analyzer.ts";
 
 export type HitScore = { truth: number; found: number; matched: number; rightPlayer: number; rightSide: number; precision: number; recall: number; attribution: number; side: number };
 
-/** Matches found hits to true hits within ±tol seconds (each used once, closest first). */
-export function scoreHits(truth: { t: number; player: number }[], found: Hit[], tol = 0.25): HitScore {
+/** Which side of the net a player index is on: doubles 0,1 near and 2,3 far; singles 0 near, 1 far. */
+export const sideOfPlayer = (player: number, mode: GameMode = "doubles"): 0 | 1 => (mode === "singles" ? (player === 0 ? 0 : 1) : player < 2 ? 0 : 1);
+
+/** Matches found hits to true hits within ±tol seconds (each used once, closest first). In singles the side decides the hitter, so right player = right side. */
+export function scoreHits(truth: { t: number; player: number }[], found: Hit[], tol = 0.25, mode: GameMode = "doubles"): HitScore {
   const pairs: { i: number; j: number; d: number }[] = [];
   truth.forEach((g, i) => found.forEach((h, j) => {
     const d = Math.abs(g.t - h.t);
@@ -27,7 +30,7 @@ export function scoreHits(truth: { t: number; player: number }[], found: Hit[], 
     ui.add(i);
     uj.add(j);
     if (truth[i].player === found[j].player) right++;
-    if (truth[i].player < 2 === found[j].player < 2) side++;
+    if (sideOfPlayer(truth[i].player, mode) === sideOfPlayer(found[j].player, mode)) side++;
   }
   const m = ui.size;
   return {
@@ -72,10 +75,12 @@ export function runSim(opts: SimOptions & { audio?: boolean }, seconds: number, 
   const cam = useTruthCamera ? sim.cam : fitCamera(sim.taps(6), w, h, LENS_PRIOR[opts.lens ?? "wide"]);
   if (!cam) throw new Error("calibration failed");
   // The 3D camera uses the iPhone field-of-view prior, not the simulator's exact value (69° / 108°).
-  const engine = new MatchEngine({ cam, videoW: w, videoH: h, courtPoints: 6, lens: opts.lens ?? "wide", audioOn: audio });
+  const mode: GameMode = sim.mode;
+  const n = sim.players.length;
+  const engine = new MatchEngine({ cam, videoW: w, videoH: h, courtPoints: 6, lens: opts.lens ?? "wide", audioOn: audio, mode });
   const gray = new Uint8Array(w * h);
   let idOk = 0, idAll = 0;
-  const truthPath: { x: number; y: number }[][] = [[], [], [], []];
+  const truthPath: { x: number; y: number }[][] = Array.from({ length: n }, () => []);
   const frames = Math.round(seconds * (opts.fps ?? 30));
   for (let k = 0; k < frames; k++) {
     const f = sim.step();
@@ -94,9 +99,9 @@ export function runSim(opts: SimOptions & { audio?: boolean }, seconds: number, 
     }
   }
   const fin = engine.finish();
-  const hits = scoreHits(sim.hits, engine.fusion.hits);
+  const hits = scoreHits(sim.hits, engine.fusion.hits, 0.25, mode);
   const truthDist = truthPath.map((path) => path.reduce((a, p, i) => (i ? a + Math.hypot(p.x - path[i - 1].x, p.y - path[i - 1].y) : 0), 0));
-  const distErr = fin.players.reduce((a, p, i) => a + Math.abs(p.distance - truthDist[i]) / Math.max(1, truthDist[i]), 0) / 4;
+  const distErr = fin.players.reduce((a, p, i) => a + Math.abs(p.distance - truthDist[i]) / Math.max(1, truthDist[i]), 0) / n;
   return {
     hits,
     identity: idAll ? idOk / idAll : 0,

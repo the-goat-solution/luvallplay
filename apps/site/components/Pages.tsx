@@ -170,6 +170,7 @@ export function InfoPage({ lang, content, pageKey }: P & { pageKey: string }) {
         <div className="cta-row">
           <a className="btn btn-secondary" href={href(lang, "/what-you-can-do")}>{m.nav.whatYouCanDo}</a>
           <a className="btn btn-secondary" href={href(lang, "/club-setup")}>{m.nav.clubSetup}</a>
+          <a className="btn btn-secondary" href={href(lang, "/guides")}>{m.nav.guides}</a>
         </div>
       ) : null}
       {pageKey === "pricing" || pageKey === "for-clubs" ? (

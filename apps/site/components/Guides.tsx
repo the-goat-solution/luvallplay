@@ -2,6 +2,7 @@
 // lib/messages.ts, structure in lib/guides.ts. No numbers and no interface are
 // drawn here: each feature is a line with an icon, and its chip comes from the
 // availability list, so the page can't promise more than the platform has.
+import { GuideCards } from "./GuideArticles";
 import { Icon } from "./icons";
 import { StatusChip } from "./Pages";
 import { KIT_PATH, KIT_STEPS, PLAYBOOK, SHOTS, WYCD_SECTIONS, weakest } from "@/lib/guides";
@@ -91,6 +92,12 @@ export function WhatYouCanDo({ lang, content }: P) {
           <a className="btn btn-primary btn-lg" href={href(lang, KIT_PATH)}>{w.ctaKit}</a>
           <a className="btn btn-secondary btn-lg" href={href(lang, "/find-a-club")}>{w.ctaFind}</a>
         </div>
+      </section>
+
+      <section className="help-group" aria-labelledby="wycd-guides">
+        <h2 id="wycd-guides">{m.guides.title}</h2>
+        <p className="lead-sm">{m.guides.lead}</p>
+        <GuideCards lang={lang} />
       </section>
     </div>
   );

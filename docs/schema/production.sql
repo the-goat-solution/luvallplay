@@ -1696,6 +1696,7 @@ CREATE TABLE open_matches (
   created_at timestamp with time zone DEFAULT now() NOT NULL,
   updated_at timestamp with time zone DEFAULT now() NOT NULL,
   cancelled_at timestamp with time zone,
+  slot_freed_notified_at timestamp with time zone,
   CONSTRAINT open_matches_discipline_check CHECK (((discipline IS NULL) OR (discipline = ANY (ARRAY['singles'::text, 'doubles'::text, 'mixed'::text])))),
   CONSTRAINT open_matches_filled_check CHECK (((filled >= 1) AND (filled <= slots))),
   CONSTRAINT open_matches_level_check CHECK (((level IS NULL) OR (level = ANY (ARRAY['beginner'::text, 'improver'::text, 'intermediate'::text, 'advanced'::text, 'competitive'::text])))),

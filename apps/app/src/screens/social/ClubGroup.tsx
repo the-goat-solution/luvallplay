@@ -23,7 +23,7 @@ import { PostList } from "./Feed.tsx";
 import { SocialGate } from "./Gate.tsx";
 import type { SocialMe } from "./logic.ts";
 import { ShareBlock } from "./ShareBlock.tsx";
-import { useSocialT } from "./words.ts";
+import { useSafetyT, useSocialT } from "./words.ts";
 import "../../styles/club.css";
 
 export default function ClubGroupScreen() {
@@ -53,6 +53,7 @@ function ClubGroup({ slug, me }: { slug: string; me: SocialMe }) {
 
 function Group({ club, config, me }: { club: Club; config: ClubConfig; me: SocialMe }) {
   const { t } = useSocialT();
+  const s = useSafetyT();
   const sport = clubSportName(config.club.sports, useLang());
   const mode = useMode();
   const look = useClubLook(config);
@@ -86,6 +87,12 @@ function Group({ club, config, me }: { club: Club; config: ClubConfig; me: Socia
           <Icon name="crest" size={18} />
           {t("group_club_page")}
         </Link>
+        {/* The cover is set by the club's admins: anyone who sees it can report it to Luvallplay's moderators (C7). */}
+        {cover && (
+          <button type="button" className="button button-quiet button-small" onClick={() => dialogs.report({ type: "club_cover", id: club.slug, title: s("cover_report_title"), author: null })}>
+            {s("cover_report")}
+          </button>
+        )}
       </header>
       <ShareBlock me={me} inputRef={write} open={writing} onOpen={setWriting} club={club.slug} />
       <Polls club={club.slug} />

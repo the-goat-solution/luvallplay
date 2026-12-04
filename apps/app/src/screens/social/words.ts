@@ -5,6 +5,7 @@ import { format } from "@luvallplay/i18n/format";
 import { social } from "@luvallplay/i18n/social";
 import { st, type SocialTagsKey } from "@luvallplay/i18n/social-tags";
 import { sth, type SocialThreadsKey } from "@luvallplay/i18n/social-threads";
+import { sst, type SocialSafetyKey } from "@luvallplay/i18n/social-safety";
 import { LADDER, rankName } from "@luvallplay/core/ranks";
 import { useLang } from "../../hooks.tsx";
 import { deviceCountry, localeOf } from "../../lib/format.ts";
@@ -31,4 +32,10 @@ export function useTagsT(): (key: SocialTagsKey, vars?: Record<string, string | 
 export function useThreadsT(): (key: SocialThreadsKey, vars?: Record<string, string | number>) => string {
   const lang = useLang();
   return useMemo(() => (key, vars) => sth(lang, key, vars), [lang]);
+}
+
+/** The words for reporting a tag or a cover and a moderator's take-down (the `social-safety` namespace, build sheet C7). */
+export function useSafetyT(): (key: SocialSafetyKey, vars?: Record<string, string | number>) => string {
+  const lang = useLang();
+  return useMemo(() => (key, vars) => sst(lang, key, vars), [lang]);
 }

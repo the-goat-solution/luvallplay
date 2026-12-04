@@ -19,6 +19,13 @@ export const moderationEndpoints = defineEndpoints("moderation", {
     body: S.reportRequest, response: S.okResponse,
     rateLimit: write(20, 60 * MIN),
   },
+  // A club's admin (for their club's posts, with its review queue open) or a Luvallplay moderator takes down someone
+  // else's post or comment (C7): their report, hidden at once through the review queue. 201 when done.
+  "moderation.remove": {
+    method: "POST", path: "/moderation/removals", auth: "session", scope: "account",
+    body: S.moderationRemoveRequest, response: S.okResponse,
+    rateLimit: write(30, 10 * MIN),
+  },
   // The people this person has blocked, newest first, each by the identity they can see
   // (a Marketplace id and name for someone without Social, or a block made from the Marketplace).
   "moderation.blocks": {

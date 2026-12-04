@@ -7,7 +7,7 @@ import { codeOf, useSocialActions, useSocialMe } from "./data.ts";
 import { errorKey, tagErrorKey, textLength, type Tag } from "./logic.ts";
 import { LazyTagBox } from "./LazyTagBox.tsx";
 import { fromTokens } from "./thread.ts";
-import { useSocialT, useTagsT, useThreadsT } from "./words.ts";
+import { useSafetyT, useSocialT, useTagsT, useThreadsT } from "./words.ts";
 import "../../styles/social-threads.css";
 
 export type EditTarget = { kind: "comment" | "post"; id: number; postId: number };
@@ -16,6 +16,7 @@ export default function EditBox({ target, body, tags, allowEmpty = false, onDone
   const { t } = useSocialT();
   const tt = useTagsT();
   const th = useThreadsT();
+  const s = useSafetyT();
   const actions = useSocialActions();
   const me = useSocialMe().data;
   const max = (target.kind === "post" ? me?.limits.post : me?.limits.comment) ?? 300;
@@ -48,7 +49,7 @@ export default function EditBox({ target, body, tags, allowEmpty = false, onDone
 
   const error = mutation.isError ? codeOf(mutation.error) : undefined;
   const tagKey = tagErrorKey(error);
-  const errorText = !mutation.isError ? null : error === "not_found" ? th("edit_gone") : tagKey ? tt(tagKey) : t(errorKey(error));
+  const errorText = !mutation.isError ? null : error === "not_found" ? th("edit_gone") : error === "under_review" ? s("err_under_review") : tagKey ? tt(tagKey) : t(errorKey(error));
 
   return (
     <form className="social-edit" onSubmit={submit} onKeyDown={(e) => { if (e.key === "Escape" && !e.defaultPrevented) { e.stopPropagation(); onCancel(); } }}>

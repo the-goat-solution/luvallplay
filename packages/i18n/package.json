@@ -14,6 +14,8 @@
     "./juniors": "./src/juniors.ts",
     "./admin": "./src/admin.ts",
     "./moderation": "./src/moderation.ts",
+    "./moderation-community": "./src/moderation-community.ts",
+    "./social-safety": "./src/social-safety.ts",
     "./market": "./src/market.ts",
     "./lineup": "./src/lineup.ts",
     "./social": "./src/social.ts",

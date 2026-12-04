@@ -38,6 +38,13 @@ import { getProfile, joinSocial, updateProfile } from "./profiles.ts";
 // Registers listings and questions as report targets (Marketplace plan, Task 3).
 import "../marketplace/visible.ts";
 import "../marketplace/questions.ts";
+// Registers tags and club covers as report targets (build sheet item C7).
+import "./tag-reports.ts";
+import "../moderation/cover-reports.ts";
+import { enabledModules } from "../club-modules";
+import { tenantSlugSetting } from "../tenant-settings";
+import { afterTakedown } from "../moderation/after-takedown.ts";
+import { moderatorScope, removeAsModerator, type ModeratorContext } from "../moderation/moderator-remove.ts";
 
 export type SocialOn = Extract<SocialAccess, { ok: true }>;
 
@@ -85,12 +92,14 @@ const PROFILE_STATUS: Record<string, number> = { module_off: 404, suspended: 403
 
 // ── Profiles ────────────────────────────────────────────────────────────────
 
-export async function socialMe(access: SocialAccess) {
+export async function socialMe(access: SocialAccess, player?: Player) {
   const on = access.ok ? access : null;
   const clubs = on
     ? (await sql.query(`SELECT id, slug, name FROM tenants WHERE id = ANY($1::int[]) ORDER BY id`, [on.clubIds])).rows.map((r) => ({ id: Number(r.id), slug: String(r.slug), name: String(r.name) }))
     : [];
+  const moderates = on && player ? await moderatesOf(player.id) : null;
   return {
+    ...(moderates ? { moderates } : {}),
     access: on ? ("on" as const) : ("suspended" as const),
     profile: on?.profile ?? null,
     rulesVersion: COMMUNITY_RULES_VERSION,
@@ -205,7 +214,7 @@ export async function socialDeletePost(player: Player, postId: number) {
 /** The author changes the words of their own post; the answer is the post as the feed shows it. */
 export async function socialEditPost(player: Player, postId: number, body: string) {
   const r = await editPost(sql, player.id, postId, body, { onEvent: tellLater });
-  if (!r.ok) return refuse(r.code, { not_found: 404, not_joined: 409, rules_outdated: 409 });
+  if (!r.ok) return refuse(r.code, { not_found: 404, not_joined: 409, rules_outdated: 409, under_review: 409 });
   const post = await onePost(sql, player.id, r.value.id);
   return post.ok ? { post: post.value } : fail(404, "not_found");
 }
@@ -223,7 +232,7 @@ export async function socialAddComment(player: Player, postId: number, body: str
 /** The author changes the words of their own comment or reply. */
 export async function socialEditComment(player: Player, commentId: number, body: string) {
   const r = await editComment(sql, player.id, commentId, body, { onEvent: tellLater });
-  return r.ok ? { comment: r.value } : refuse(r.code, { not_found: 404, not_joined: 409, rules_outdated: 409 });
+  return r.ok ? { comment: r.value } : refuse(r.code, { not_found: 404, not_joined: 409, rules_outdated: 409, under_review: 409 });
 }
 
 export async function socialDeleteComment(player: Player, commentId: number) {
@@ -294,10 +303,56 @@ export async function moderationReport(player: Player, body: { targetType: strin
     await sendModerationAlert({ serious: [{ id: r.value.id, reason: body.reason, dueAt: dueBy(new Date(), "serious").toISOString() }], nearing: [], escalated: [] }).catch((e) =>
       console.error(`[moderation] the serious-report email failed: ${(e as Error)?.name ?? "Error"}`),
     );
+  } else if (r.ok && isReportReason(body.reason) && body.targetType === "club_cover") {
+    // A club's cover is always the platform's (its club's admins set it), and no club queue holds it: told at once,
+    // as a report from a club with no queue of its own is (lib/app-club-moderation.ts).
+    await sendModerationAlert({ serious: [], nearing: [], escalated: [], filed: [{ id: r.value.id, reason: body.reason, dueAt: dueBy(new Date(), "normal").toISOString() }] }).catch((e) =>
+      console.error(`[moderation] the report email failed: ${(e as Error)?.name ?? "Error"}`),
+    );
   }
   // A repeat of the person's own open report is the report they already made.
   if (r.ok || r.code === "duplicate") return { ok: true as const };
   return refuse(r.code, { not_found: 404 });
+}
+
+/** This deployment's club, and whether its review queue is open (its Moderation module on). */
+async function moderatorContext(): Promise<ModeratorContext> {
+  const row = (await sql.query(`SELECT id FROM tenants WHERE slug = $1`, [tenantSlugSetting()])).rows[0];
+  return { deploymentClubId: row ? Number(row.id) : null, clubQueueOpen: (await enabledModules(sql)).has("moderation") };
+}
+
+/**
+ * What the app may offer this person as a moderator (social.me's `moderates`): the clubs, by slug, whose posts and
+ * comments they may take down from the app, or everywhere. Only when they are one at all; the server decides again on
+ * every take-down (lib/moderation/moderator-remove.ts).
+ */
+async function moderatesOf(playerId: number): Promise<{ everywhere: boolean; clubs: string[] } | null> {
+  try {
+    const scope = await moderatorScope(sql, playerId, await moderatorContext());
+    if (!scope.everywhere && scope.clubIds.length === 0) return null;
+    const clubs = scope.clubIds.length ? (await sql.query(`SELECT slug FROM tenants WHERE id = ANY($1::int[]) ORDER BY id`, [scope.clubIds])).rows.map((r) => String(r.slug)) : [];
+    return { everywhere: scope.everywhere, clubs };
+  } catch {
+    // The menu item is a convenience: without it, a moderator uses the review queue.
+    return null;
+  }
+}
+
+/**
+ * A club's admin or a Luvallplay moderator takes down someone else's post or comment from the app (C7): a report of
+ * theirs, hidden through the review queue's own action. Refusals: 400 invalid_reason, details_too_long; 403
+ * forbidden; 404 not_found; 409 invalid (already out of sight).
+ */
+export async function moderationRemove(player: Player, body: { targetType: "post" | "comment"; targetId: number; reason: string; details?: string | null }) {
+  const r = await removeAsModerator(sql, moderationSeal(), player.id, body, await moderatorContext(), { onTakenDown: (what) => afterTakedown(what, player.id) });
+  if (!r.ok) return refuse(r.code, { not_found: 404, forbidden: 403, invalid_reason: 400, details_too_long: 400, invalid: 409 });
+  // A serious reason: the platform's moderators are told at once, as for any serious report.
+  if (r.value.serious && isReportReason(body.reason)) {
+    await sendModerationAlert({ serious: [{ id: r.value.reportId, reason: body.reason, dueAt: dueBy(new Date(), "serious").toISOString() }], nearing: [], escalated: [] }).catch((e) =>
+      console.error(`[moderation] the serious-report email failed: ${(e as Error)?.name ?? "Error"}`),
+    );
+  }
+  return { ok: true as const };
 }
 
 export async function moderationBlocks(player: Player) {

@@ -35,11 +35,12 @@ function pin(club: FoundClub, press: () => void): HTMLButtonElement {
   } else {
     button.textContent = initials(club.name);
   }
-  button.addEventListener("click", press);
+  // Not a tap on the map behind it (which puts the card away).
+  button.addEventListener("click", (e) => { e.stopPropagation(); press(); });
   return button;
 }
 
-export default function ClubMap({ clubs, lookOf, selected, onSelect }: { clubs: readonly FoundClub[]; lookOf: (slug: string) => LookSource; selected: string | null; onSelect: (slug: string) => void }) {
+export default function ClubMap({ clubs, lookOf, selected, onSelect }: { clubs: readonly FoundClub[]; lookOf: (slug: string) => LookSource; selected: string | null; onSelect: (slug: string | null) => void }) {
   const w = useClubPageT();
   const mode = useMode();
   const box = useRef<HTMLDivElement>(null);
@@ -82,6 +83,8 @@ export default function ClubMap({ clubs, lookOf, selected, onSelect }: { clubs: 
     view.on("error", () => {
       if (!styled) setFailed(true);
     });
+    // A tap on the map itself, away from a pin, puts the picked club's card away.
+    view.on("click", () => select.current(null));
     map.current = view;
     return () => {
       const { lng, lat } = view.getCenter();

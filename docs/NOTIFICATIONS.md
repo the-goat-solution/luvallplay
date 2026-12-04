@@ -281,6 +281,13 @@ one `group` per night, so a later one replaces an earlier one on the phone.
 | The admin starts a round | every player sitting that round out | roster / rotationRound | no | yes |
 | The admin finishes the night | every player: where they came out | roster / rotationFinished | no | yes |
 
+A Mexicano night (build sheet item 2.6) sends the same two notices and no new one. Its
+round 1 is drawn when the night is saved, but every later round is made from the table at
+the moment the admin starts it (`startRound` makes the round and starts it in one
+transaction), so the round-start notice is read from the stored round after that commit and
+is correct for a round generated late. Adding a round to keep a Mexicano night going is the
+same action and the same notice.
+
 Planning a night, planning it again, scoring a match (or correcting a score) and
 cancelling a draft tell nobody: a draft is the admin's, and a score is read on the
 leaderboard, which is computed from the stored scores. Social results never move

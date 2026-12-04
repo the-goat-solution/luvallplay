@@ -9,7 +9,8 @@
 // (lib/rotation/notify.ts, docs/NOTIFICATIONS.md), once, after the change
 // committed, and only from the call that made it. Planning, planning again,
 // scoring and cancelling a draft tell nobody: a draft is the admin's, and a
-// score is read on the leaderboard.
+// score is read on the leaderboard. A Mexicano round is made from the standings
+// at the moment it is started, so the notice always follows the stored round.
 import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -95,6 +96,7 @@ export async function planNight(formData: FormData): Promise<void> {
   const rounds = String(formData.get("rounds") ?? "").trim();
   const result = await saveDraft(sql, club, ctx.player.id, {
     ...(id !== null ? { id } : {}),
+    format: String(formData.get("format") ?? "americano"),
     title: formData.get("title"),
     playedOn: String(formData.get("playedOn") ?? ""),
     courts: num(formData.get("courts")),
@@ -114,7 +116,8 @@ export async function startNextRound(formData: FormData): Promise<void> {
   const id = idOf(formData);
   if (club === null || id === null) return void (await back(LIST, { kind: "toastError", key: "err_failed" }));
   const path = `${LIST}/${id}`;
-  const result = await startRound(sql, club, id);
+  // "Add a round" on a Mexicano night that has played every planned round keeps it going.
+  const result = await startRound(sql, club, id, { extend: String(formData.get("extend") ?? "") === "1" });
   if (!result.ok) return void (await back(path, refusal(result.code)));
   await audit(ctx, { action: "rotation.round_started", target: `rotation:${id}`, meta: { round: result.value.round } });
   tell({ type: "roundStarted", clubId: club, clubSlug: tenantSlugSetting(), eventId: id, round: result.value.round, actorId: ctx.player.id });

@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { scheduleStats, type ScheduleRound } from "@luvallplay/core/rotation";
+import { ROTATION_LIMITS, scheduleStats, type ScheduleRound } from "@luvallplay/core/rotation";
 import { rt, type RotationKey } from "@luvallplay/i18n/rotation";
 import { Badge, ConfirmButton, EmptyState, FormPanel, PageHeader, Section, kit } from "@/components/admin/kit";
 import adminStyles from "@/components/admin/admin.module.css";
@@ -20,7 +20,9 @@ import styles from "../rotation.module.css";
 // then the round being played with a score box for each match, the standings,
 // and the buttons that start the next round (players are told their court and
 // partner) and finish the night (players are told where they came out). Scores
-// can be corrected until the night is finished; the table follows. Club owners
+// can be corrected until the night is finished; the table follows. A Mexicano
+// night shows only round 1 while it is a draft: each later round is made from
+// the standings when the admin starts it, and "Add a round" keeps it going. Club owners
 // and admins only. Results never change ratings.
 
 export const dynamic = "force-dynamic";
@@ -54,7 +56,10 @@ export default async function RotationNightPage({ params }: { params: Promise<{ 
   const names = (people: PersonView[]) => people.map((p) => p.name ?? t("placeholder_name")).join(" & ");
   const members = draft ? await listMembers(db, clubId) : [];
 
-  const stats = draft ? scheduleStats(view.playerIds, view.courts, planOf(view)) : null;
+  const mexicano = view.format === "mexicano";
+  const stats = draft && !mexicano ? scheduleStats(view.playerIds, view.courts, planOf(view)) : null;
+  // A Mexicano night's later rounds don't exist until they start: nothing to show for them yet.
+  const planned = view.rounds.filter((r) => r.matches.length > 0);
 
   return (
     <div className={adminStyles.page}>
@@ -65,16 +70,19 @@ export default async function RotationNightPage({ params }: { params: Promise<{ 
       >
         <div className={styles.facts}>
           <Badge tone={STATUS_TONE[view.status]}>{t(`a_status_${view.status}`)}</Badge>
+          <Badge tone="default">{t(`a_format_${view.format}`)}</Badge>
           <span className={kit.muted}>{view.roundsStarted} / {view.roundsPlanned}</span>
         </div>
       </PageHeader>
 
-      {draft && stats && (
+      {draft && (
         <Section title={t("a_plan_title")}>
-          <p className={styles.hint}>{t("a_plan_lead")}</p>
-          <p className={styles.hint}>
-            {t("a_plan_stats", { partners: stats.partnerRepeats, opponents: stats.opponentRepeats, byes: stats.byesMin === stats.byesMax ? String(stats.byesMin) : `${stats.byesMin} - ${stats.byesMax}` })}
-          </p>
+          <p className={styles.hint}>{t(mexicano ? "a_plan_lead_mexicano" : "a_plan_lead")}</p>
+          {stats && (
+            <p className={styles.hint}>
+              {t("a_plan_stats", { partners: stats.partnerRepeats, opponents: stats.opponentRepeats, byes: stats.byesMin === stats.byesMax ? String(stats.byesMin) : `${stats.byesMin} - ${stats.byesMax}` })}
+            </p>
+          )}
           <div className={styles.actions}>
             <form action={startNextRound}>
               <input type="hidden" name="id" value={view.id} />
@@ -91,12 +99,12 @@ export default async function RotationNightPage({ params }: { params: Promise<{ 
               lang={lang}
               members={members}
               today={getClubToday(new Date(), await clubClock()).dateKey}
-              draft={{ id: view.id, title: view.title, playedOn: view.playedOn, courts: view.courts, pointsPerMatch: view.pointsPerMatch, rounds: view.roundsPlanned, playerIds: view.playerIds }}
+              draft={{ id: view.id, format: view.format, title: view.title, playedOn: view.playedOn, courts: view.courts, pointsPerMatch: view.pointsPerMatch, rounds: view.roundsPlanned, playerIds: view.playerIds }}
             />
           </FormPanel>
           <Section title={t("a_show_planned")}>
             <div className={styles.rounds}>
-              {view.rounds.map((r) => (
+              {planned.map((r) => (
                 <RoundCard key={r.round} round={r} view={view} t={t} names={names} editable={false} />
               ))}
             </div>
@@ -113,14 +121,23 @@ export default async function RotationNightPage({ params }: { params: Promise<{ 
               {nextRound ? (
                 <form action={startNextRound}>
                   <input type="hidden" name="id" value={view.id} />
-                  <ConfirmButton tone="primary" confirm={t("a_start_confirm", { n: nextRound.round })}>{t("a_start_next", { n: nextRound.round })}</ConfirmButton>
+                  <ConfirmButton tone="primary" confirm={t(mexicano ? "a_start_confirm_mexicano" : "a_start_confirm", { n: nextRound.round })}>{t("a_start_next", { n: nextRound.round })}</ConfirmButton>
                 </form>
+              ) : mexicano && view.roundsPlanned < ROTATION_LIMITS.maxRounds ? (
+                <>
+                  <p className={styles.hint}>{t("a_all_rounds_played_mexicano")}</p>
+                  <form action={startNextRound}>
+                    <input type="hidden" name="id" value={view.id} />
+                    <input type="hidden" name="extend" value="1" />
+                    <ConfirmButton tone="primary" confirm={t("a_start_confirm_mexicano", { n: view.roundsPlanned + 1 })}>{t("a_add_round", { n: view.roundsPlanned + 1 })}</ConfirmButton>
+                  </form>
+                </>
               ) : (
                 <p className={styles.hint}>{t("a_all_rounds_played")}</p>
               )}
               <form action={finishNight}>
                 <input type="hidden" name="id" value={view.id} />
-                <ConfirmButton tone={nextRound ? "secondary" : "primary"} confirm={t("a_finish_confirm")}>{t("a_finish")}</ConfirmButton>
+                <ConfirmButton tone={nextRound || mexicano ? "secondary" : "primary"} confirm={t("a_finish_confirm")}>{t("a_finish")}</ConfirmButton>
               </form>
             </div>
           )}

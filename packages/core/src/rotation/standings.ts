@@ -6,7 +6,7 @@
 // rank and are listed in the order they were given (the event's own player
 // order), so the table is the same every time it is built.
 // Only scored matches count; a match with no score yet adds nothing.
-// Format-neutral: Mexicano (item 2.6) ranks the same way.
+// Format-neutral: Mexicano (item 2.6) pairs from this same table.
 import type { PlayerId } from "./schedule.ts";
 
 export type ScoredMatch<P extends PlayerId = PlayerId> = {

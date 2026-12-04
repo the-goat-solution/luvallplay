@@ -198,7 +198,7 @@ describe("rotating-partner nights on Postgres", { skip: !BASE_URL && !REQUIRE_DB
     assert.equal(await code({ pointsPerMatch: 2 }), "points_invalid");
     assert.equal(await code({ rounds: 99 }), "rounds_invalid");
     assert.equal(await code({ playedOn: "2026-02-31" }), "date_invalid");
-    assert.equal(await code({ format: "mexicano" }), "format_unsupported");
+    assert.equal(await code({ format: "king-of-the-court" }), "format_unsupported");
     assert.equal((await admin.query(`SELECT count(*)::int AS n FROM rotation_events`)).rows[0].n, before);
   });
 
@@ -376,6 +376,79 @@ describe("rotating-partner nights on Postgres", { skip: !BASE_URL && !REQUIRE_DB
     }
     // The module off tells nobody.
     assert.equal(await notify.tellAboutRotation(sql(), { type: "roundStarted", clubId: 1, clubSlug: "three-wolves", eventId: id, round: 1, actorId: STRANGER }, { notify: async () => {}, moduleOn: async () => false }), 0);
+  });
+
+  test("Mexicano: round 1 is drawn when the night is saved, round 2 is made from round 1's table when it starts, and is told like any round", async () => {
+    await resetLimits();
+    const made = await plan({ title: "Mexicano", format: "mexicano", rounds: 3, seed: 5 });
+    assert.ok(made.ok, JSON.stringify(made));
+    const id = made.value.id;
+    const count = async (round: number) => (await admin.query(`SELECT count(*)::int AS n FROM rotation_matches m JOIN rotation_rounds r ON r.id = m.round_id WHERE r.event_id = $1 AND r.round_no = $2`, [id, round])).rows[0].n;
+    assert.equal((await admin.query(`SELECT count(*)::int AS n FROM rotation_rounds WHERE event_id = $1`, [id])).rows[0].n, 3, "the planned rounds exist");
+    assert.deepEqual([await count(1), await count(2), await count(3)], [2, 0, 0], "only round 1 is drawn");
+    assert.equal((await store.getForAdmin(sql(), 1, id, OLIVIA))?.format, "mexicano");
+    // Same seed, same draw.
+    const twin = await plan({ title: "Mexicano twin", format: "mexicano", rounds: 3, seed: 5 });
+    assert.ok(twin.ok);
+    const draw = async (event: number) => (await admin.query(`SELECT m.court_no, p.side, array_agg(p.player_id ORDER BY p.player_id) AS who FROM rotation_match_players p JOIN rotation_matches m ON m.id = p.match_id JOIN rotation_rounds r ON r.id = m.round_id WHERE r.event_id = $1 AND r.round_no = 1 GROUP BY 1, 2 ORDER BY 1, 2`, [event])).rows;
+    assert.deepEqual(await draw(twin.value.id), await draw(id));
+    // A player sees nothing of rounds not started: not even an empty one.
+    assert.ok((await store.startRound(sql(), 1, id)).ok);
+    assert.equal((await call("rotation.get", MIA, { id })).json.event.rounds.length, 1);
+    // Round 2 can't start before round 1 is done.
+    assert.deepEqual((await store.startRound(sql(), 1, id)).ok, false);
+    // Court 1 side a wins big, court 2 side a loses: scores set the table.
+    assert.ok((await store.scoreMatch(sql(), 1, id, { round: 1, court: 1, scoreA: 20, scoreB: 4, scoredBy: OLIVIA })).ok);
+    assert.ok((await store.scoreMatch(sql(), 1, id, { round: 1, court: 2, scoreA: 9, scoreB: 15, scoredBy: OLIVIA })).ok);
+    const table = (await store.getForAdmin(sql(), 1, id, OLIVIA))!.standings.map((s) => s.person.id);
+    const second = await store.startRound(sql(), 1, id);
+    assert.deepEqual(second.ok && second.value, { round: 2, first: false });
+    const r2 = (await admin.query(`SELECT m.court_no, p.player_id FROM rotation_match_players p JOIN rotation_matches m ON m.id = p.match_id JOIN rotation_rounds r ON r.id = m.round_id WHERE r.event_id = $1 AND r.round_no = 2 ORDER BY 1, 2`, [id])).rows;
+    // Round 2: the top four of the table are on court 1, the next four on court 2.
+    assert.deepEqual(new Set(r2.filter((r) => r.court_no === 1).map((r) => r.player_id)), new Set(table.slice(0, 4)));
+    assert.deepEqual(new Set(r2.filter((r) => r.court_no === 2).map((r) => r.player_id)), new Set(table.slice(4)));
+    // Told like any round, from the stored plan, even though it was made a moment ago.
+    const sent: { to: number; type: string | undefined; title: string }[] = [];
+    const told = await notify.tellAboutRotation(sql(), { type: "roundStarted", clubId: 1, clubSlug: "three-wolves", eventId: id, round: 2, actorId: STRANGER }, { notify: async (to, input) => void sent.push({ to, type: input.type, title: input.title }), clubName: () => "Three Wolves" });
+    assert.equal(told, 8);
+    assert.ok(sent.every((x) => x.type === "rotationRound" && /^Round 2: court [12]$/.test(x.title)));
+    // The app shows round 2 now, with the same shape as ever.
+    assert.equal((await call("rotation.get", MIA, { id })).json.event.rounds.length, 2);
+    // Two admins tapping at once cannot make the same round twice.
+    assert.ok((await scoreRound(id, 2)).ok);
+    const [x, y] = await Promise.all([store.startRound(sql(), 1, id), store.startRound(sql(), 1, id)]);
+    assert.deepEqual([x.ok, y.ok].sort(), [false, true]);
+    assert.equal(await count(3), 2);
+    assert.equal((await admin.query(`SELECT count(*)::int AS n FROM rotation_match_players p JOIN rotation_rounds r ON r.id = p.round_id WHERE r.event_id = $1 AND r.round_no = 3`, [id])).rows[0].n, 8);
+    // Past the planned rounds only "add a round" goes on, and only for Mexicano.
+    assert.ok((await scoreRound(id, 3)).ok);
+    assert.deepEqual((await store.startRound(sql(), 1, id)).ok, false, "no round left");
+    const extra = await store.startRound(sql(), 1, id, { extend: true });
+    assert.deepEqual(extra.ok && extra.value, { round: 4, first: false });
+    assert.equal((await admin.query(`SELECT rounds_planned FROM rotation_events WHERE id = $1`, [id])).rows[0].rounds_planned, 4);
+    assert.ok((await scoreRound(id, 4)).ok);
+    assert.ok((await store.finishEvent(sql(), 1, id)).ok);
+    // An Americano night can't be extended.
+    const am = await plan({ title: "Fixed", rounds: 1 });
+    assert.ok(am.ok && (await store.startRound(sql(), 1, am.value.id)).ok);
+    assert.ok((await scoreRound(am.value.id, 1)).ok);
+    assert.deepEqual((await store.startRound(sql(), 1, am.value.id, { extend: true })).ok, false);
+    // Still no rating or game result.
+    for (const table of RATING_TABLES) assert.equal((await admin.query(`SELECT count(*)::int AS n FROM ${table}`)).rows[0].n, ratingCounts[table], table);
+  });
+
+  test("Mexicano with a sit-out: nine players, one court of four at a time (courts 2), the sit-out rotates", async () => {
+    const nine = [ADAM, MIA, PETE, P5, P6, TAMA, P9, P10, 1];
+    const made = await plan({ title: "Mexicano nine", format: "mexicano", players: nine, courts: 2, rounds: 3, seed: 11 });
+    assert.ok(made.ok, JSON.stringify(made));
+    const id = made.value.id;
+    for (let r = 1; r <= 3; r++) {
+      assert.ok((await store.startRound(sql(), 1, id)).ok);
+      assert.ok((await scoreRound(id, r, 12 + r, 12 - r)).ok);
+    }
+    const byes = (await admin.query(`SELECT b.player_id FROM rotation_byes b JOIN rotation_rounds r ON r.id = b.round_id WHERE r.event_id = $1 ORDER BY r.round_no`, [id])).rows.map((x) => x.player_id);
+    assert.equal(byes.length, 3);
+    assert.equal(new Set(byes).size, 3, "nobody sits out twice in three rounds of nine");
   });
 
   test("the finish notice: each player is told where they came out, once, and only for a finished night", async () => {

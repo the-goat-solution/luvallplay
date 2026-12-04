@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { compete } from "@luvallplay/i18n/compete";
 import { navV2From } from "../src/lib/nav-flag.ts";
 import { boardSearch, queryOf } from "../src/lib/board-search.ts";
-import { FIRST_ROWS, activeFilters, applyDraft, cleared, meState, needsPin, windowOf } from "../src/lib/compete-board.ts";
+import { FIRST_ROWS, activeFilters, applyDraft, cleared, meState, needsPin, ratingMe, sportOptions, windowOf } from "../src/lib/compete-board.ts";
 
 const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
 
@@ -29,6 +29,35 @@ describe("filters", () => {
   });
   test("what is applied goes in the address and nothing else is kept", () => {
     assert.deepEqual(boardSearch(applyDraft(queryOf({}), { source: "challenges", period: "year" }) as Record<string, unknown>), { source: "challenges", period: "year" });
+  });
+});
+
+describe("ranked by skill rating", () => {
+  test("it counts once, with a format or sport only when they are not the defaults", () => {
+    assert.deepEqual(activeFilters(queryOf({ by: "rating" })), ["by"]);
+    assert.deepEqual(activeFilters(queryOf({ by: "rating", discipline: "singles", sport: "pickleball" })), ["by", "discipline", "sport"]);
+    assert.deepEqual(activeFilters({ source: "all", period: "lifetime", by: "points", sport: "pickleball" }), [], "a sport is the rating board's only");
+  });
+  test("its address holds the ranking, format and sport, and no period or points source", () => {
+    const q = applyDraft(queryOf({ period: "year", key: "2025", source: "rr" }), { source: "rr", period: "year", by: "rating", discipline: "singles", sport: "badminton" });
+    assert.deepEqual(q, { source: "all", period: "lifetime", by: "rating", discipline: "singles", sport: "badminton" });
+    assert.deepEqual(boardSearch(q as Record<string, unknown>), { by: "rating", discipline: "singles", sport: "badminton" });
+    assert.deepEqual(boardSearch({ by: "rating", discipline: "doubles" }), { by: "rating" }, "doubles is the default");
+  });
+  test("going back to points keeps nothing of the rating board", () => {
+    const prev = queryOf({ by: "rating", sport: "badminton" });
+    assert.deepEqual(applyDraft(prev, { source: "play", period: "month", by: "points", sport: "badminton" }), { source: "play", period: "month" });
+  });
+  test("the club's sports are offered as the ratings name them, each once", () => {
+    assert.deepEqual(sportOptions(["Badminton", "table tennis", "badminton", "9", ""]), ["badminton", "table-tennis"]);
+    assert.deepEqual(sportOptions(null), []);
+  });
+  test("you are ranked, still settling, not shown, or unrated: each is something to show", () => {
+    const e = (playerId: number, you = false) => ({ playerId, you });
+    assert.deepEqual(ratingMe({ ranked: [e(1), e(2, true)], provisional: [], you: { rating: 1500 } }), { kind: "ranked", entry: e(2, true) });
+    assert.deepEqual(ratingMe({ ranked: [e(1)], provisional: [e(3, true)], you: { rating: 1400 } }), { kind: "settling", entry: e(3, true) });
+    assert.deepEqual(ratingMe({ ranked: [e(1)], provisional: [], you: { rating: 1400 } }), { kind: "not_shown", rating: 1400 });
+    assert.deepEqual(ratingMe({ ranked: [], provisional: [], you: null }), { kind: "unrated" });
   });
 });
 
@@ -72,6 +101,11 @@ describe("with the flag off nothing changes", () => {
     const board = read("../src/screens/compete/Board.tsx");
     assert.match(board, /lazy\(\(\) => import\("\.\/FiltersSheet\.tsx"\)/);
     assert.doesNotMatch(board, /^import .*FiltersSheet/m);
+  });
+  test("the rating board is loaded when asked for, not with the screen", () => {
+    const board = read("../src/screens/compete/Board.tsx");
+    assert.match(board, /lazy\(\(\) => import\("\.\/Ratings\.tsx"\)/);
+    assert.doesNotMatch(board, /^import .*\/Ratings\.tsx/m);
   });
 });
 

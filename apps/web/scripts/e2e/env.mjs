@@ -269,7 +269,13 @@ export async function ensureAppLogin() {
   return u.toString();
 }
 
-export async function startSecondServer(serverEnv, extra, port = PORT + 1) {
+// Each second server gets a port of its own. Reusing one is not safe: a server
+// that was just stopped finishes its open connections before it exits, and the
+// next test's fetch() reuses a pooled connection to that port, so the old
+// server (at the old test's settings) can answer the new test.
+let nextSecondPort = PORT + 10;
+
+export async function startSecondServer(serverEnv, extra, port = nextSecondPort++) {
   const base = `http://localhost:${port}`;
   await portFree(port);
   const env = { ...serverEnv, ...extra, PORT: String(port), NEXT_PUBLIC_SITE_URL: base };

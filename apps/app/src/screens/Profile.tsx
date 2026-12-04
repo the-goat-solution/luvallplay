@@ -26,13 +26,14 @@ import { usePlace } from "./me/parts.tsx";
 import { dayLabel } from "../lib/format.ts";
 import { LoadError } from "../components/LoadError.tsx";
 import { Bones } from "../components/Skeleton.tsx";
+import { failed, type Loadable } from "../lib/load-state.ts";
 import { FamilyEntry } from "./family/Entry.tsx";
 import { LazyMarketEntry } from "./market/LazyEntry.tsx";
 import { LazyPlayingCard } from "./playing/LazyCard.tsx";
 
 const V2 = navV2Enabled();
 
-type MeQuery = { data?: Me; isError: boolean; refetch: () => unknown };
+type MeQuery = Loadable & { data?: Me; refetch: () => unknown };
 
 /** The membership in one word or two: "Active · renews 18 Dec" with one club, "Member at 1 of 2 clubs" with several. */
 function usePill(clubs: Club[], results: MeQuery[], multi: boolean): { text: string; active: boolean } | null {
@@ -103,7 +104,7 @@ function Memberships({ clubs, multi, results }: { clubs: Club[]; multi: boolean;
     const me = results[i].data as Me | undefined;
     // A club's Me on the way: its card's blocks, so the card doesn't arrive and push Settings down.
     if (!me) {
-      if (results[i].isError) return [{ club, node: <LoadError compact onRetry={() => void results[i].refetch()} /> }];
+      if (failed(results[i])) return [{ club, node: <LoadError compact onRetry={() => void results[i].refetch()} /> }];
       return configs[i]?.modules.includes("memberships") ? [{ club, node: <Bones spec="C218" /> }] : [];
     }
     const node = me.membership ? <MembershipCard m={me.membership} /> : me.join ? <JoinCard join={me.join} /> : null;
@@ -145,7 +146,7 @@ export default function ProfileScreen({ stats }: { stats?: ReactNode } = {}) {
   }, []);
   return (
     <section className="screen stack profile" data-screen="nav_profile" data-split="">
-      <Head pill={pill} waiting={results.some((r) => !r.data && !r.isError)} />
+      <Head pill={pill} waiting={results.some((r) => !r.data && !failed(r))} />
       {/* How they play: level, side, style, discipline (build sheet item 1.1; screens/playing). Theirs alone. */}
       <LazyPlayingCard />
       {stats}

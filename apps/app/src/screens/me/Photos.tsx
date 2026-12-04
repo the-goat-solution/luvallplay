@@ -18,6 +18,7 @@ import { Icon } from "../../components/Icon.tsx";
 import { InfoTip } from "../../components/InfoTip.tsx";
 import type { T } from "../../lib/messages.ts";
 import { LoadError } from "../../components/LoadError.tsx";
+import { failed } from "../../lib/load-state.ts";
 import { PREVIEW, usePhotos, useSharePhoto, type PhotoStatus } from "./photos-data.ts";
 import "../../styles/me.css";
 
@@ -39,7 +40,7 @@ export function PhotosCard({ t, playerId, onlyWhenOn = false }: { t: T; playerId
   const [adding, setAdding] = useState(false);
   const { config, slug } = useCurrentClub();
   const data = list.data;
-  if (!data) return list.isError ? <LoadError compact onRetry={() => void list.refetch()} /> : null;
+  if (!data) return failed(list) ? <LoadError compact onRetry={() => void list.refetch()} /> : null;
   const enabled = data.uploadMode !== null;
   if (onlyWhenOn && !enabled && data.photos.length === 0) return null;
 

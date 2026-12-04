@@ -224,11 +224,74 @@ if someone took the last slot first the tap answers "full" and changes nothing.
 | Someone joins and takes the last slot | everyone in the game but that person (the poster gets this one, not "joined") | roster / openMatchFull | no | yes |
 | A joiner leaves | the others still in it | roster / openMatchLeft | no | yes |
 | The poster cancels | everyone who had joined | roster / openMatchCancelled | yes (they would turn up) | yes |
+| A joiner leaves a **full** game, so a slot is free again | active members not in the game, not blocked either way with the poster or the leaver, not suspended (at most 500) | roster / openMatchSlot | yes (a slot needs someone to take it) | yes |
 
 A game that reaches its time tells nobody (nothing runs at that moment), and one
 that is already full, cancelled or begun when the "posted" notice is worked out sends
-none. At most three open games per member keeps the volume sane; all five notices
+none. At most three open games per member keeps the volume sane; all six notices
 share one `group` per game, so a later one replaces an earlier one on the phone.
+
+**The slot-freed notice (`openMatchSlot`, build sheet item 1.7)** is sent only when the
+leave took a *full* game back to open (`wasFull`); a leave from a game with room tells
+the club nothing (its members were already asked when it was posted). It never names
+the person who left, and the people still in the game get the plain "left" notice
+instead. It is claimed once per 30 minutes per game by one
+`UPDATE open_matches SET slot_freed_notified_at = now() WHERE ... slot_freed_notified_at IS NULL OR < now() - 30 minutes`
+(migration 0056), so a retry, a double tap, or someone joining and leaving a full game in
+a loop tells the club once. A game that is cancelled, begun or full again by the time it
+is worked out sends none and keeps its claim free.
+
+## Build sheet 1.7: the four triggers at a glance
+
+Each fires once, only by the call that made the change, and never to the person who did it.
+Push only where the person has to answer; everything else is the Inbox.
+
+| Trigger | Who is told | Push or Inbox | Opens |
+|---|---|---|---|
+| Poll opened (`poll`) | every active member | push + Inbox (reply with your times) | `/polls/<id>` |
+| Lineup published (`lineup`) | people on it and on the waiting list, each with their place | Inbox only | `/polls/<id>` |
+| Slot freed, waiting list (`spotOpened`) | the person who moves from the waiting list onto a court | push + Inbox (take it or step out) | `/polls/<id>` |
+| Slot freed, open game (`openMatchSlot`) | active members not in the full game | push + Inbox (take it) | `/c/<club>/open-matches/<id>` |
+| Result posted (`resultConfirm`, `resultSaved`, ...) | the opponents (and the partner), then the entering side on confirm or dispute | push only when an answer is needed (confirm, an admin settling a dispute), else Inbox | `/c/<club>/open-matches/<id>` |
+
+All are `roster` or `result` kind notices: the person's own "Tell me about" switch rules
+the push, and the "Messages in the app" switch rules the Inbox. Server-sent notice text is
+English, like the other server-sent notices (see "Not done yet"); no app string is added.
+
+## Rotating-partner nights (module `round-robin`, build sheet item 2.3)
+
+Sent by `apps/web/lib/rotation/notify.ts`, from the admin console's server actions
+(`app/admin/(console)/rotation/actions.ts`) after the answer, and only by the call that
+made the change: starting a round that is already started is refused (`round_open`), and
+finishing a finished night changes nothing, so nobody is told twice. Nothing is sent when
+the club's round-robin module is off. An admin plans, runs and scores a night; a player
+only reads it, so the notices are how a player learns where to go.
+
+Never to the admin who did it, to someone blocked either way with them or suspended, or
+to anyone who is not an active member with a live account (the same receiver rule as
+polls). A partner or opponent the receiver has blocked, or whose account is gone, is
+"a player" in the text. Both are `roster` notices, so a push goes only to those who
+switched roster notices on. Every notice opens `/c/<club>/play`, where the night's card
+shows the leaderboard and "my next match"; opening it never changes anything. Both share
+one `group` per night, so a later one replaces an earlier one on the phone.
+
+| Event | Who is told | Kind / type | Push | Inbox |
+|---|---|---|---|---|
+| The admin starts a round | every player on a court: their court, partner and opponents | roster / rotationRound | yes (they must walk to the court) | yes |
+| The admin starts a round | every player sitting that round out | roster / rotationRound | no | yes |
+| The admin finishes the night | every player: where they came out | roster / rotationFinished | no | yes |
+
+A Mexicano night (build sheet item 2.6) sends the same two notices and no new one. Its
+round 1 is drawn when the night is saved, but every later round is made from the table at
+the moment the admin starts it (`startRound` makes the round and starts it in one
+transaction), so the round-start notice is read from the stored round after that commit and
+is correct for a round generated late. Adding a round to keep a Mexicano night going is the
+same action and the same notice.
+
+Planning a night, planning it again, scoring a match (or correcting a score) and
+cancelling a draft tell nobody: a draft is the admin's, and a score is read on the
+leaderboard, which is computed from the stored scores. Social results never move
+ratings: the rotation tables are never read by the rating code.
 
 ## Recorded game results (module `polls`, build sheet item 1.5)
 
@@ -269,6 +332,32 @@ action changes another person's rating except through a result, so there is no
 "someone did something to you" event without a notice. Stated in code in
 `apps/web/lib/ratings/job.ts` and `apps/web/lib/app-ratings.ts`. If 2.2's screens want
 a "your rating changed this week" summary, it is a new type added with them.
+
+## Weekly recap (module `social`, needs `ratings`, build sheet item 2.5)
+
+**No push and no inbox item, on purpose.** Each Sunday evening (club time) a club that
+turned the recap on gets one recap card at the top of its Community page: the week's
+validated games, the three biggest rating gains, the biggest climb on the board, the
+week's upsets and the link to the open availability poll. It is information that
+repeats weekly and nobody has to act on; a buzz every week would be noise, and the
+poll it links to already has its own notice (Polls and lineups above). It is read
+where people already look: the club's page. The owner asked for in-app only.
+
+- **Stored once per club per ISO week.** `social_club_recaps` has a unique
+  `(club_id, week_key)`; the job inserts with `ON CONFLICT DO NOTHING`, so running it
+  again, hourly or at once, posts nothing more (`apps/web/lib/social/recaps.ts`).
+- **Gates, in order.** Club is active; it is Sunday 18:00 to Monday 06:00 in the club's
+  own timezone; Community and Skill ratings are both on for the club; the club's switch
+  (Admin, Settings, "Weekly recap post", `club_settings` key `weekly_recap`) is on. It
+  is off by default. A week with no validated games posts nothing.
+- **Nobody is named who should not be.** The stored payload holds account ids only.
+  Names are filled in when someone reads it, and drop out per reader for anyone who is
+  blocked either way, suspended, deleted or banned from the club's space. Only people
+  who are on the board (not opted out), have a Community profile and have Community in
+  the club are ever named; people still on the board hold their place. Players with
+  too few games (provisional) are not listed as movers, as on the ratings screen.
+- **Job.** `/api/cron/weekly-recap`, hourly at minute 35 (`35 * * * *`), authorised by
+  `CRON_SECRET` like the other cron routes.
 
 ## Joining a club (build sheet item 1.2)
 

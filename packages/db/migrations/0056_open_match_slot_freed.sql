@@ -1,0 +1,13 @@
+-- Open matches: tell the club when a FULL game gets a slot back (build sheet item 1.7).
+--
+-- open_matches
+--   slot_freed_notified_at  when the club was last told that a full game has a free slot again; NULL = never.
+--                           The notice is claimed by one `UPDATE ... WHERE slot_freed_notified_at IS NULL OR
+--                           slot_freed_notified_at < now() - interval '30 minutes'`, so a retry, a double tap, or someone
+--                           joining and leaving a full game over and over tells the club once, not every time.
+--
+-- Additive: one new nullable column, no default, no existing row changes (ADD COLUMN without a default needs no table
+-- rewrite). The app before this change never names the column, so it runs unchanged against the new schema.
+--
+-- To undo: ALTER TABLE open_matches DROP COLUMN slot_freed_notified_at; and remove 0056 from the journal.
+ALTER TABLE open_matches ADD COLUMN slot_freed_notified_at timestamp with time zone;

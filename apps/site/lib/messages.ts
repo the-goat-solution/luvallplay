@@ -7,7 +7,7 @@ const en = {
   langName: "English",
   skip: "Skip to content",
   home: "Luvallplay home",
-  nav: { main: "Main", footer: "Footer", menu: "Menu", findClub: "Find a club", vision: "Vision", forClubs: "For clubs", pricing: "Pricing", about: "About", security: "Security", help: "Help", contact: "Contact", privacy: "Privacy", terms: "Terms", childSafety: "Child safety", support: "Support", getApp: "Get the app", startClub: "Start your club", logIn: "Log in / Sign up" },
+  nav: { main: "Main", footer: "Footer", menu: "Menu", findClub: "Find a club", vision: "Vision", forClubs: "For clubs", pricing: "Pricing", about: "About", security: "Security", help: "Help", contact: "Contact", privacy: "Privacy", terms: "Terms", childSafety: "Child safety", support: "Support", getApp: "Get the app", startClub: "Start your club", logIn: "Log in / Sign up", whatYouCanDo: "What you can do", clubSetup: "Club setup checklist" },
   badge: { new: "New", soon: "Coming soon", live: "Live", limited: "Early access", demo: "Demo", illustration: "Illustration", sample: "Sample" },
   switchLang: "Language",
   switchTo: "Tiếng Việt",
@@ -147,6 +147,137 @@ const en = {
     scheduling: "Pick a time",
     schedulingNote: "Or pick a time straight away:",
   },
+  // "What you can do" (build sheet 3.4): only what is built today. Each feature’s chip comes from the availability list.
+  wycd: {
+    seoTitle: "What you can do · Luvallplay",
+    seoDescription: "Play, compete, track and belong: what Luvallplay does for badminton clubs and players today, plus the weekly admin playbook.",
+    eyebrow: "For badminton clubs and players",
+    title: "What you can do with Luvallplay",
+    lead: "Get people on court, keep score fairly, see how you are improving and feel part of a club. Here is what works today, in plain words.",
+    rolloutTitle: "Switched on club by club",
+    rolloutBody: "Polls, lineups, open matches, skill ratings and Community are being switched on one club at a time while we test them with real clubs. The label on each feature shows where it stands today.",
+    sections: {
+      play: {
+        title: "Play",
+        lead: "Fill the courts without the group-chat scramble.",
+        items: {
+          poll: { name: "Availability polls", body: "Post a question with two to four times. Members answer Yes, Maybe or No in one tap and see who can come. Add a number of places if you have them." },
+          lineup: { name: "Lineup and waiting list", body: "Close the poll, build the courts from the answers and publish. Anyone who does not fit waits in order and moves up when someone cannot make it." },
+          open: { name: "Open matches", body: "Short of a fourth? Post a game that needs players, and members join with one tap." },
+          rotation: { name: "Rotating-partner nights", body: "A new partner every round, planned as Americano or Mexicano. The organiser runs the night from the admin, and players follow a live table and their next match in the app." },
+        },
+      },
+      compete: {
+        title: "Compete",
+        lead: "Scores everyone agrees on.",
+        items: {
+          score: { name: "Score capture", body: "Enter the score game by game. Scores that cannot happen are flagged as you type, and the other side can confirm or dispute the result." },
+          challenge: { name: "Challenges", body: "Throw down a challenge to a clubmate, agree the score together and earn points towards your rank." },
+          board: { name: "Leaderboards", body: "See where you stand in your club. Players choose whether they appear on a leaderboard." },
+        },
+      },
+      track: {
+        title: "Track",
+        lead: "See your game improve.",
+        items: {
+          rating: { name: "Skill ratings", body: "A rating for singles and doubles that moves only after games that counted. Each rating says how reliable it is, and new players are marked as still settling." },
+          profile: { name: "Your rating profile", body: "Your rating over time, your recent form and your record with partners and opponents, week by week." },
+          recap: { name: "Weekly recap (opt-in)", body: "If your club switches it on, a recap lands on the club’s Community page each Sunday evening: games played, the biggest rating gains, the biggest climb and the open poll. It sends no notification." },
+        },
+      },
+      belong: {
+        title: "Belong",
+        lead: "A club is more than a booking.",
+        items: {
+          community: { name: "Community", body: "Posts, match results and replies for your club, or for everyone on Luvallplay when you choose. Tag the people you played with." },
+          club: { name: "Club pages", body: "Each club has its own page with a cover picture, where it plays, the next play day and its polls. Join straight away, ask to join, or use the club’s invite link." },
+        },
+      },
+    },
+    playbook: {
+      title: "The admin playbook: a week in three steps",
+      lead: "Most of a club week is three small jobs. You do them in the app; the admin is for the rest.",
+      steps: {
+        mon: { day: "Monday", title: "Post the poll", body: "Open Polls, tap New poll and ask which night suits. Offer two to four times, and add the places if the courts are limited." },
+        mid: { day: "Midweek", title: "Build the lineup", body: "Close the poll, choose the courts and players per court, build the lineup and publish it. Players see their court or their place on the waiting list." },
+        sun: { day: "Sunday", title: "Close the week", body: "Play, enter the scores, and let the recap wrap up the week. Switch the weekly recap on once under Pricing & settings in the admin, and it posts itself every Sunday evening." },
+      },
+    },
+    nextTitle: "Ready to try it?",
+    nextBody: "Setting up a club? Follow the checklist and your first poll can be live the same day. Already have an account? Log in and open Polls.",
+    ctaKit: "Open the club setup checklist",
+    ctaFind: "Find a club to join",
+    all: "See everything that is live",
+  },
+  // The club onboarding kit (build sheet 3.6). The menu names are the admin’s own, which is in English.
+  kit: {
+    seoTitle: "Club setup checklist · Luvallplay",
+    seoDescription: "A step-by-step checklist for a new club on Luvallplay: sign in, get members in with profiles, post your first poll and plan your first night.",
+    eyebrow: "For clubs we are setting up",
+    title: "Club setup checklist: from sign-in to your first poll",
+    lead: "Follow the steps in order. Each one says where to tap and how you know it worked. You finish with a poll live and your first night planned.",
+    beforeTitle: "Before you start",
+    before: [
+      "Your club has been switched on by the Luvallplay team. Clubs are invited in small groups; if you are not in yet, join the waitlist.",
+      "You are the club’s owner or an admin, and you have the iPhone app (or a phone browser) and an email address you can open.",
+      "The admin pages are in English for now. This checklist uses their exact names.",
+    ],
+    doneLabel: "Done when",
+    steps: {
+      signin: {
+        title: "Sign in and open the club admin",
+        body: [
+          "Open the Luvallplay app and sign in with your email (we send a six-digit code), a New Zealand mobile number or Apple.",
+          "Go to Settings and tap Club admin. We email you a code to confirm it is you, and the admin opens in your browser.",
+        ],
+        done: "You see the admin’s Today page.",
+      },
+      modules: {
+        title: "Check what is switched on",
+        body: [
+          "In the admin, open Pricing & settings, then Modules. If you want rotating-partner nights, make sure Round robin & mini games is on (only owners can switch it).",
+          "Availability polls, Skill ratings and Community are not in that list. We switch them on for your club. If the app’s Home has no Polls shortcut, tell us on the contact page.",
+        ],
+        done: "You see Rotating partners in the admin’s Play menu, and Polls on the app’s Home.",
+      },
+      join: {
+        title: "Choose who can join, and copy your invite link",
+        body: [
+          "In the app, open Settings and find Joining, followed by your club’s name. Choose Public, Ask to join or Invite only.",
+          "Tap Copy link and share it in your club’s chat. Anyone with the link can join, whatever you chose. Approve requests here as they come in.",
+        ],
+        done: "You have copied the link and sent it to your members.",
+      },
+      profiles: {
+        title: "Get every member signed in with a profile",
+        body: [
+          "Ask members to open the link and sign in. A Welcome screen asks them to check their name and display name, confirm a mobile number and choose whether to show on the leaderboard.",
+          "In the admin, open Players. It lists everyone with an account, so you can check the numbers against your member list. If you already have paying members, use Create accounts for members and Welcome emails on the same page.",
+        ],
+        done: "Most of your regular players show up in the Players list.",
+      },
+      poll: {
+        title: "Post your first poll",
+        body: [
+          "In the app, open Polls from Home and tap New poll. Only club admins see that button.",
+          "Write a question such as “Which night suits you next week?”. Offer two to four times, each with a date and a start time. Add the places if the courts are limited, and a closing time if you want one. Tap Post poll.",
+        ],
+        done: "The poll shows under Open in Polls, and members can answer Yes, Maybe or No.",
+      },
+      night: {
+        title: "Plan your first night",
+        body: [
+          "For a regular night: when answers are in, open the poll, tap Close poll, then Build lineup. Choose the courts and players per court, check the result and tap Publish lineup.",
+          "For a social night with a new partner every round: in the admin open Rotating partners under Play and tap Plan a night. Pick the date, courts, points per match, Americano or Mexicano, and at least four players. Then tap Start round 1 and tell the players, save each score, and Finish the night.",
+        ],
+        done: "Players can see the lineup, or their next match, in the app.",
+      },
+    },
+    helpTitle: "Stuck?",
+    helpBody: "Tell us which step and what you saw. We reply by email.",
+    helpLink: "Contact us",
+    nextLink: "See what members can do in the app",
+  },
   thanks: {
     pendingTitle: "Check your email",
     pendingBody: "We’ve sent you a link. Tap it to confirm your email address, and you’re in. It can take a minute, and it may land in spam.",
@@ -180,7 +311,7 @@ const vi: Messages = {
   langName: "Tiếng Việt",
   skip: "Chuyển đến nội dung",
   home: "Trang chủ Luvallplay",
-  nav: { main: "Chính", footer: "Chân trang", menu: "Menu", findClub: "Tìm câu lạc bộ", vision: "Vision", forClubs: "Cho câu lạc bộ", pricing: "Chi phí", about: "Giới thiệu", security: "Bảo mật", help: "Trợ giúp", contact: "Liên hệ", privacy: "Quyền riêng tư", terms: "Điều khoản", childSafety: "An toàn trẻ em", support: "Hỗ trợ", getApp: "Tải ứng dụng", startClub: "Mở câu lạc bộ", logIn: "Đăng nhập / Đăng ký" },
+  nav: { main: "Chính", footer: "Chân trang", menu: "Menu", findClub: "Tìm câu lạc bộ", vision: "Vision", forClubs: "Cho câu lạc bộ", pricing: "Chi phí", about: "Giới thiệu", security: "Bảo mật", help: "Trợ giúp", contact: "Liên hệ", privacy: "Quyền riêng tư", terms: "Điều khoản", childSafety: "An toàn trẻ em", support: "Hỗ trợ", getApp: "Tải ứng dụng", startClub: "Mở câu lạc bộ", logIn: "Đăng nhập / Đăng ký", whatYouCanDo: "Bạn làm được gì", clubSetup: "Danh sách thiết lập câu lạc bộ" },
   badge: { new: "Mới", soon: "Sắp ra mắt", live: "Đã có", limited: "Dùng thử sớm", demo: "Mẫu", illustration: "Minh hoạ", sample: "Ví dụ" },
   switchLang: "Ngôn ngữ",
   switchTo: "English",
@@ -319,6 +450,135 @@ const vi: Messages = {
     submit: { waitlist: "Vào danh sách chờ", walkthrough: "Đăng ký buổi giới thiệu", invite: "Gửi lời mời", app: "Báo cho tôi", contact: "Gửi lời nhắn" },
     scheduling: "Chọn giờ",
     schedulingNote: "Hoặc chọn giờ ngay:",
+  },
+  wycd: {
+    seoTitle: "Bạn làm được gì với Luvallplay",
+    seoDescription: "Chơi, thi đấu, theo dõi và gắn bó: Luvallplay hiện làm được gì cho câu lạc bộ và người chơi cầu lông, cùng quy trình quản trị hằng tuần.",
+    eyebrow: "Cho câu lạc bộ và người chơi cầu lông",
+    title: "Bạn làm được gì với Luvallplay",
+    lead: "Đưa mọi người ra sân, tính điểm công bằng, thấy mình tiến bộ và cảm thấy mình thuộc về một câu lạc bộ. Đây là những gì đang chạy được, nói bằng lời dễ hiểu.",
+    rolloutTitle: "Bật dần từng câu lạc bộ",
+    rolloutBody: "Bình chọn, danh sách ra sân, trận còn chỗ, điểm trình độ và Cộng đồng đang được bật cho từng câu lạc bộ một trong lúc chúng tôi thử cùng các câu lạc bộ thật. Nhãn trên mỗi tính năng cho biết hiện nó đang ở đâu.",
+    sections: {
+      play: {
+        title: "Chơi",
+        lead: "Lấp đầy các sân mà không phải nháo nhào trong nhóm chat.",
+        items: {
+          poll: { name: "Bình chọn lịch chơi", body: "Đăng một câu hỏi với hai đến bốn khung giờ. Hội viên trả lời Được, Có thể hoặc Không chỉ bằng một lần chạm và thấy ai đến được. Thêm số chỗ nếu bạn có giới hạn." },
+          lineup: { name: "Danh sách ra sân và danh sách chờ", body: "Đóng bình chọn, xếp sân theo các câu trả lời rồi công bố. Ai không còn chỗ sẽ chờ theo thứ tự và được đẩy lên khi có người không đến được." },
+          open: { name: "Trận còn chỗ", body: "Thiếu người thứ tư? Đăng một trận cần thêm người chơi, hội viên tham gia chỉ bằng một lần chạm." },
+          rotation: { name: "Buổi chơi đổi cặp mỗi vòng", body: "Mỗi vòng một bạn đánh cặp mới, xếp theo kiểu Americano hoặc Mexicano. Người tổ chức điều hành buổi chơi từ trang quản trị, còn người chơi theo dõi bảng điểm trực tiếp và trận kế tiếp của mình trong ứng dụng." },
+        },
+      },
+      compete: {
+        title: "Thi đấu",
+        lead: "Tỉ số mà ai cũng đồng ý.",
+        items: {
+          score: { name: "Nhập tỉ số", body: "Nhập tỉ số từng ván. Tỉ số không thể xảy ra sẽ được báo ngay khi bạn gõ, và bên kia có thể xác nhận hoặc phản đối kết quả." },
+          challenge: { name: "Thách đấu", body: "Thách một người bạn trong câu lạc bộ, cùng thống nhất tỉ số và nhận điểm để lên hạng." },
+          board: { name: "Bảng xếp hạng", body: "Xem bạn đứng ở đâu trong câu lạc bộ. Người chơi tự chọn có hiển thị trên bảng xếp hạng hay không." },
+        },
+      },
+      track: {
+        title: "Theo dõi",
+        lead: "Thấy trình độ của mình tiến bộ.",
+        items: {
+          rating: { name: "Điểm trình độ", body: "Điểm cho đánh đơn và đánh đôi, chỉ thay đổi sau những trận đã được tính. Mỗi điểm cho biết độ tin cậy của nó, và người mới được đánh dấu là còn đang ổn định." },
+          profile: { name: "Hồ sơ điểm của bạn", body: "Điểm của bạn theo thời gian, phong độ gần đây và thành tích cùng bạn đánh cặp và đối thủ, từng tuần một." },
+          recap: { name: "Bài tổng kết tuần (tuỳ chọn)", body: "Nếu câu lạc bộ bật lên, mỗi tối Chủ nhật trang Cộng đồng của câu lạc bộ có một bài tổng kết: số trận đã chơi, người tăng điểm nhiều nhất, người leo hạng nhiều nhất và cuộc bình chọn đang mở. Bài này không gửi thông báo." },
+        },
+      },
+      belong: {
+        title: "Gắn bó",
+        lead: "Câu lạc bộ không chỉ là đặt sân.",
+        items: {
+          community: { name: "Cộng đồng", body: "Bài đăng, kết quả trận và phản hồi dành cho câu lạc bộ của bạn, hoặc cho mọi người trên Luvallplay nếu bạn chọn. Gắn thẻ những người bạn đã chơi cùng." },
+          club: { name: "Trang câu lạc bộ", body: "Mỗi câu lạc bộ có trang riêng với ảnh bìa, nơi chơi, ngày chơi kế tiếp và các bình chọn. Tham gia ngay, xin tham gia, hoặc dùng đường dẫn mời của câu lạc bộ." },
+        },
+      },
+    },
+    playbook: {
+      title: "Quy trình quản trị: một tuần ba bước",
+      lead: "Phần lớn một tuần của câu lạc bộ là ba việc nhỏ. Bạn làm chúng trong ứng dụng; trang quản trị dành cho phần còn lại.",
+      steps: {
+        mon: { day: "Thứ Hai", title: "Đăng bình chọn", body: "Mở Bình chọn, chạm Tạo bình chọn và hỏi tối nào hợp. Đưa ra hai đến bốn khung giờ, và thêm số chỗ nếu sân có hạn." },
+        mid: { day: "Giữa tuần", title: "Xếp danh sách ra sân", body: "Đóng bình chọn, chọn số sân và số người mỗi sân, xếp danh sách rồi công bố. Người chơi thấy sân của mình hoặc vị trí trong danh sách chờ." },
+        sun: { day: "Chủ nhật", title: "Khép lại tuần", body: "Chơi, nhập tỉ số, rồi để bài tổng kết khép lại tuần. Chỉ cần bật bài tổng kết tuần một lần ở mục “Pricing & settings” trong trang quản trị, bài sẽ tự đăng vào mỗi tối Chủ nhật." },
+      },
+    },
+    nextTitle: "Sẵn sàng thử chưa?",
+    nextBody: "Đang lập câu lạc bộ? Làm theo danh sách việc cần làm và bình chọn đầu tiên có thể chạy ngay trong ngày. Đã có tài khoản? Đăng nhập và mở Bình chọn.",
+    ctaKit: "Mở danh sách thiết lập câu lạc bộ",
+    ctaFind: "Tìm câu lạc bộ để tham gia",
+    all: "Xem mọi thứ đã có",
+  },
+  kit: {
+    seoTitle: "Danh sách thiết lập câu lạc bộ · Luvallplay",
+    seoDescription: "Danh sách từng bước cho câu lạc bộ mới trên Luvallplay: đăng nhập, đưa hội viên vào với hồ sơ, đăng bình chọn đầu tiên và lên kế hoạch buổi chơi đầu tiên.",
+    eyebrow: "Cho các câu lạc bộ chúng tôi đang thiết lập",
+    title: "Danh sách thiết lập câu lạc bộ: từ đăng nhập đến bình chọn đầu tiên",
+    lead: "Làm theo thứ tự các bước. Mỗi bước cho biết chạm vào đâu và làm sao biết là đã xong. Cuối cùng bạn có một bình chọn đang chạy và buổi chơi đầu tiên đã lên kế hoạch.",
+    beforeTitle: "Trước khi bắt đầu",
+    before: [
+      "Đội ngũ Luvallplay đã bật câu lạc bộ của bạn. Các câu lạc bộ được mời theo từng nhóm nhỏ; nếu bạn chưa có tên, hãy vào danh sách chờ.",
+      "Bạn là chủ hoặc quản trị viên của câu lạc bộ, có ứng dụng iPhone (hoặc trình duyệt trên điện thoại) và một địa chỉ email mở được.",
+      "Các trang quản trị hiện chỉ có tiếng Anh. Danh sách này dùng đúng tên của chúng.",
+    ],
+    doneLabel: "Xong khi",
+    steps: {
+      signin: {
+        title: "Đăng nhập và mở trang quản trị câu lạc bộ",
+        body: [
+          "Mở ứng dụng Luvallplay và đăng nhập bằng email (chúng tôi gửi mã sáu chữ số), số di động New Zealand hoặc Apple.",
+          "Vào Cài đặt và chạm Quản trị câu lạc bộ. Chúng tôi gửi email một mã để xác nhận là bạn, rồi trang quản trị mở trong trình duyệt.",
+        ],
+        done: "Bạn thấy trang “Today” của trang quản trị.",
+      },
+      modules: {
+        title: "Kiểm tra những gì đã được bật",
+        body: [
+          "Trong trang quản trị, mở “Pricing & settings”, rồi “Modules”. Nếu muốn có các buổi chơi đổi cặp mỗi vòng, hãy chắc rằng “Round robin & mini games” đang bật (chỉ chủ câu lạc bộ mới bật tắt được).",
+          "Bình chọn lịch chơi, Điểm trình độ và Cộng đồng không có trong danh sách đó. Chúng tôi bật chúng cho câu lạc bộ của bạn. Nếu Trang chủ của ứng dụng chưa có lối tắt Bình chọn, hãy báo cho chúng tôi ở trang liên hệ.",
+        ],
+        done: "Bạn thấy “Rotating partners” trong mục “Play” của trang quản trị, và Bình chọn ở Trang chủ của ứng dụng.",
+      },
+      join: {
+        title: "Chọn ai được tham gia và sao chép đường dẫn mời",
+        body: [
+          "Trong ứng dụng, mở Cài đặt và tìm mục Tham gia, kèm tên câu lạc bộ của bạn. Chọn Công khai, Xin tham gia hoặc Chỉ qua lời mời.",
+          "Chạm Sao chép đường dẫn và gửi vào nhóm chat của câu lạc bộ. Ai có đường dẫn đều tham gia được, dù bạn chọn thế nào. Duyệt các yêu cầu ngay tại đây khi chúng đến.",
+        ],
+        done: "Bạn đã sao chép đường dẫn và gửi cho hội viên.",
+      },
+      profiles: {
+        title: "Đưa mọi hội viên vào với một hồ sơ",
+        body: [
+          "Nhờ hội viên mở đường dẫn và đăng nhập. Màn hình Chào mừng nhờ họ kiểm tra tên và tên hiển thị, xác nhận số điện thoại và chọn có hiển thị trên bảng xếp hạng hay không.",
+          "Trong trang quản trị, mở “Players”. Trang này liệt kê mọi người có tài khoản, nên bạn đối chiếu được với danh sách hội viên. Nếu đã có hội viên trả phí, hãy dùng “Create accounts for members” và “Welcome emails” trên cùng trang.",
+        ],
+        done: "Phần lớn người chơi thường xuyên của bạn có mặt trong danh sách Players.",
+      },
+      poll: {
+        title: "Đăng bình chọn đầu tiên",
+        body: [
+          "Trong ứng dụng, mở Bình chọn từ Trang chủ và chạm Tạo bình chọn. Chỉ quản trị viên câu lạc bộ mới thấy nút này.",
+          "Viết một câu hỏi như “Tuần sau bạn chơi được tối nào?”. Đưa ra hai đến bốn khung giờ, mỗi khung có ngày và giờ bắt đầu. Thêm số chỗ nếu sân có hạn, và giờ đóng nếu bạn muốn. Chạm Đăng bình chọn.",
+        ],
+        done: "Bình chọn hiện ở mục Đang mở trong Bình chọn, và hội viên trả lời được Được, Có thể hoặc Không.",
+      },
+      night: {
+        title: "Lên kế hoạch buổi chơi đầu tiên",
+        body: [
+          "Với buổi chơi thường: khi đã có câu trả lời, mở bình chọn, chạm Đóng bình chọn, rồi Xếp danh sách. Chọn số sân và số người mỗi sân, xem lại kết quả và chạm Công bố danh sách.",
+          "Với buổi chơi giao lưu mỗi vòng một bạn đánh cặp mới: trong trang quản trị mở “Rotating partners” ở mục “Play” và chọn “Plan a night”. Chọn ngày, số sân, điểm mỗi trận, Americano hay Mexicano, và ít nhất bốn người chơi. Sau đó chọn “Start round 1 and tell the players”, lưu từng tỉ số, rồi “Finish the night”.",
+        ],
+        done: "Người chơi thấy danh sách ra sân, hoặc trận kế tiếp của mình, trong ứng dụng.",
+      },
+    },
+    helpTitle: "Bị kẹt?",
+    helpBody: "Cho chúng tôi biết bước nào và bạn thấy gì. Chúng tôi trả lời qua email.",
+    helpLink: "Liên hệ chúng tôi",
+    nextLink: "Xem hội viên làm được gì trong ứng dụng",
   },
   thanks: {
     pendingTitle: "Hãy kiểm tra email",

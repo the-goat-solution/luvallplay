@@ -16,12 +16,12 @@ function useClubApi() {
   return { who, slug: slug as string, ready: !!who && !!slug && !!current && on, api: apiForClub(current?.apiBase) };
 }
 
-export function useBoard(q: BoardQuery) {
+export function useBoard(q: BoardQuery, on = true) {
   const { who, slug, ready, api } = useClubApi();
   return useQuery({
     queryKey: ["leaderboard", slug, who, q.source ?? "all", q.period ?? "lifetime", q.key ?? ""],
     queryFn: ({ signal }) => api.leaderboard.board({ club: slug }, q, { signal }),
-    enabled: ready,
+    enabled: ready && on,
     staleTime: 30_000,
     placeholderData: keepPreviousData,
   });

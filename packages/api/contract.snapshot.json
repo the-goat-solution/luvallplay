@@ -14499,6 +14499,324 @@
         }
       }
     },
+    "rotation.get": {
+      "method": "GET",
+      "path": "/clubs/{club}/rotation/{id}",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          },
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "event": {
+            "t": "object",
+            "fields": {
+              "courts": {
+                "t": "number"
+              },
+              "format": {
+                "t": "enum",
+                "values": [
+                  "americano",
+                  "mexicano"
+                ]
+              },
+              "id": {
+                "t": "number"
+              },
+              "me": {
+                "t": "object",
+                "fields": {
+                  "next": {
+                    "t": "object",
+                    "fields": {
+                      "court": {
+                        "t": "number"
+                      },
+                      "opponents": {
+                        "t": "array",
+                        "of": {
+                          "t": "object",
+                          "fields": {
+                            "name": {
+                              "t": "string",
+                              "nullable": true
+                            },
+                            "you": {
+                              "t": "boolean"
+                            }
+                          }
+                        }
+                      },
+                      "partner": {
+                        "t": "object",
+                        "fields": {
+                          "name": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "you": {
+                            "t": "boolean"
+                          }
+                        }
+                      },
+                      "round": {
+                        "t": "number"
+                      }
+                    },
+                    "nullable": true
+                  },
+                  "rank": {
+                    "t": "number",
+                    "nullable": true
+                  },
+                  "sittingOut": {
+                    "t": "boolean"
+                  }
+                },
+                "nullable": true
+              },
+              "mine": {
+                "t": "boolean"
+              },
+              "playedOn": {
+                "t": "string"
+              },
+              "players": {
+                "t": "number"
+              },
+              "pointsPerMatch": {
+                "t": "number"
+              },
+              "rounds": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "byes": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "name": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "you": {
+                            "t": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "matches": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "a": {
+                            "t": "array",
+                            "of": {
+                              "t": "object",
+                              "fields": {
+                                "name": {
+                                  "t": "string",
+                                  "nullable": true
+                                },
+                                "you": {
+                                  "t": "boolean"
+                                }
+                              }
+                            }
+                          },
+                          "b": {
+                            "t": "array",
+                            "of": {
+                              "t": "object",
+                              "fields": {
+                                "name": {
+                                  "t": "string",
+                                  "nullable": true
+                                },
+                                "you": {
+                                  "t": "boolean"
+                                }
+                              }
+                            }
+                          },
+                          "court": {
+                            "t": "number"
+                          },
+                          "mine": {
+                            "t": "boolean"
+                          },
+                          "scoreA": {
+                            "t": "number",
+                            "nullable": true
+                          },
+                          "scoreB": {
+                            "t": "number",
+                            "nullable": true
+                          }
+                        }
+                      }
+                    },
+                    "round": {
+                      "t": "number"
+                    },
+                    "startedAt": {
+                      "t": "string"
+                    },
+                    "status": {
+                      "t": "enum",
+                      "values": [
+                        "live",
+                        "done"
+                      ]
+                    }
+                  }
+                }
+              },
+              "roundsPlanned": {
+                "t": "number"
+              },
+              "roundsStarted": {
+                "t": "number"
+              },
+              "standings": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "diff": {
+                      "t": "number"
+                    },
+                    "draws": {
+                      "t": "number"
+                    },
+                    "losses": {
+                      "t": "number"
+                    },
+                    "person": {
+                      "t": "object",
+                      "fields": {
+                        "name": {
+                          "t": "string",
+                          "nullable": true
+                        },
+                        "you": {
+                          "t": "boolean"
+                        }
+                      }
+                    },
+                    "played": {
+                      "t": "number"
+                    },
+                    "pointsAgainst": {
+                      "t": "number"
+                    },
+                    "pointsFor": {
+                      "t": "number"
+                    },
+                    "rank": {
+                      "t": "number"
+                    },
+                    "wins": {
+                      "t": "number"
+                    }
+                  }
+                }
+              },
+              "status": {
+                "t": "enum",
+                "values": [
+                  "live",
+                  "finished"
+                ]
+              },
+              "title": {
+                "t": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "rotation.list": {
+      "method": "GET",
+      "path": "/clubs/{club}/rotation",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "events": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "courts": {
+                  "t": "number"
+                },
+                "format": {
+                  "t": "enum",
+                  "values": [
+                    "americano",
+                    "mexicano"
+                  ]
+                },
+                "id": {
+                  "t": "number"
+                },
+                "mine": {
+                  "t": "boolean"
+                },
+                "playedOn": {
+                  "t": "string"
+                },
+                "players": {
+                  "t": "number"
+                },
+                "pointsPerMatch": {
+                  "t": "number"
+                },
+                "roundsPlanned": {
+                  "t": "number"
+                },
+                "roundsStarted": {
+                  "t": "number"
+                },
+                "status": {
+                  "t": "enum",
+                  "values": [
+                    "live",
+                    "finished"
+                  ]
+                },
+                "title": {
+                  "t": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "safety.block": {
       "method": "PUT",
       "path": "/clubs/{club}/blocks/{id}",
@@ -15012,6 +15330,137 @@
           },
           "playDay": {
             "t": "string",
+            "nullable": true
+          }
+        }
+      }
+    },
+    "social.clubRecap": {
+      "method": "GET",
+      "path": "/social/clubs/{clubId}/recap",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "clubId": {
+            "t": "number"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "recap": {
+            "t": "object",
+            "fields": {
+              "climb": {
+                "t": "object",
+                "fields": {
+                  "from": {
+                    "t": "number"
+                  },
+                  "name": {
+                    "t": "string"
+                  },
+                  "places": {
+                    "t": "number"
+                  },
+                  "to": {
+                    "t": "number"
+                  },
+                  "you": {
+                    "t": "boolean"
+                  }
+                },
+                "nullable": true
+              },
+              "matches": {
+                "t": "number"
+              },
+              "movers": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "after": {
+                      "t": "number"
+                    },
+                    "before": {
+                      "t": "number"
+                    },
+                    "change": {
+                      "t": "number"
+                    },
+                    "name": {
+                      "t": "string"
+                    },
+                    "you": {
+                      "t": "boolean"
+                    }
+                  }
+                }
+              },
+              "notable": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "chance": {
+                      "t": "number"
+                    },
+                    "losers": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "name": {
+                            "t": "string"
+                          },
+                          "you": {
+                            "t": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "winners": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "name": {
+                            "t": "string"
+                          },
+                          "you": {
+                            "t": "boolean"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "poll": {
+                "t": "object",
+                "fields": {
+                  "id": {
+                    "t": "number"
+                  },
+                  "title": {
+                    "t": "string"
+                  }
+                },
+                "nullable": true
+              },
+              "postedAt": {
+                "t": "string"
+              },
+              "weekEnd": {
+                "t": "string"
+              },
+              "weekStart": {
+                "t": "string"
+              }
+            },
             "nullable": true
           }
         }

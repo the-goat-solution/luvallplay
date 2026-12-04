@@ -99,6 +99,7 @@ export function Features({ lang, content }: P) {
       <div className="sec-head-center">
         <h2 className="h-sec">{f.title[lang]}</h2>
         <p className="lead-sm">{f.lead[lang]}</p>
+        <a className="btn btn-secondary" href={href(lang, "/what-you-can-do")}>{m.nav.whatYouCanDo}<Icon name="arrow" size={18} strokeWidth={2.2} /></a>
       </div>
       <AdminFigure caption={m.admin.caption} />
       <div className="bento">

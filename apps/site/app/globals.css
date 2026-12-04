@@ -729,3 +729,40 @@ html:lang(en) .only-vi, html:lang(vi) .only-en { display: none; }
 .status-note a { font-size: 14px; font-weight: 600; align-self: flex-start; padding: 6px 0; }
 .band.court-lines::after { display: none; }
 @media (max-width: 560px) { .status-note li { flex-direction: column; gap: 6px; } }
+
+/* What you can do and the club setup kit (build sheet 3.4 and 3.6): colours are tokens only. */
+.guide-sections { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 20px; }
+.guide-sec { padding: 28px; display: flex; flex-direction: column; gap: 20px; }
+.guide-sec-head { display: flex; align-items: center; gap: 16px; }
+.guide-sec-head > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.guide-sec h2 { font-family: var(--font-display); font-weight: 700; font-size: 40px; line-height: 44px; }
+:lang(vi) .guide-sec h2 { line-height: 48px; }
+.guide-sec-head p { color: var(--ink-muted); font-size: 16px; line-height: 24px; }
+.guide-feat { display: flex; flex-direction: column; gap: 18px; }
+.guide-feat li { display: flex; flex-direction: column; gap: 6px; padding-top: 18px; border-top: 1px solid var(--line); }
+.guide-feat li:first-child { padding-top: 0; border-top: 0; }
+.guide-feat h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; font-size: 18px; line-height: 26px; font-weight: 600; }
+.guide-feat p { color: var(--ink-muted); font-size: 16px; line-height: 26px; }
+.playbook { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 20px; }
+.playbook li { padding: 26px; display: flex; flex-direction: column; gap: 10px; }
+.playbook .label { display: inline-flex; align-items: center; gap: 8px; }
+.playbook h3 { font-family: var(--font-display); font-weight: 700; font-size: 30px; line-height: 34px; }
+.playbook p { color: var(--ink-muted); font-size: 16px; line-height: 26px; }
+.guide-note { max-width: 720px; }
+.guide-note.card:hover { transform: none; }
+.steps { display: flex; flex-direction: column; gap: 20px; }
+.step { padding: 28px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 20px; align-items: start; }
+.step-n { grid-row: span 3; width: 48px; height: 48px; border-radius: 999px; background: var(--tint); color: var(--ink); border: 1px solid var(--line); display: inline-flex; align-items: center; justify-content: center; font-family: var(--font-display); font-weight: 700; font-size: 28px; line-height: 1; }
+.step h2 { font-family: var(--font-display); font-weight: 700; font-size: 34px; line-height: 40px; }
+.step-body { display: flex; flex-direction: column; gap: 10px; }
+.step-body p { color: var(--ink-muted); font-size: 17px; line-height: 28px; }
+.step-done { display: flex; align-items: flex-start; gap: 10px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 16px; line-height: 24px; }
+.step-done svg { flex: none; margin-top: 2px; color: var(--court-green); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .step-done svg { color: var(--link); } }
+:root[data-theme="dark"] .step-done svg { color: var(--link); }
+@media (max-width: 560px) {
+  .step { grid-template-columns: 1fr; padding: 22px; }
+  .step-n { grid-row: auto; }
+  .guide-sec { padding: 22px; }
+  .guide-sec h2 { font-size: 34px; line-height: 38px; }
+}

@@ -96,7 +96,7 @@ export function Faq({ lang, content, topics }: P & { topics?: string[] }) {
   );
 }
 
-function StatusChip({ item, lang }: { item: AvailabilityItem; lang: Lang }) {
+export function StatusChip({ item, lang }: { item: AvailabilityItem; lang: Lang }) {
   const m = t(lang).badge;
   if (item.status === "live") return <span className="chip lime">{m.live}</span>;
   if (item.status === "limited") return <span className="chip chip-outline">{m.limited}</span>;
@@ -166,6 +166,12 @@ export function InfoPage({ lang, content, pageKey }: P & { pageKey: string }) {
       {pageKey === "find-a-club" ? <Finder {...finderProps(lang, content)} heading="h2" /> : null}
       {pageKey === "pricing" ? <div style={{ margin: "0 -24px -64px" }}><Pricing lang={lang} content={content} heading="h2" /></div> : null}
       <Sections page={page} lang={lang} />
+      {pageKey === "for-clubs" ? (
+        <div className="cta-row">
+          <a className="btn btn-secondary" href={href(lang, "/what-you-can-do")}>{m.nav.whatYouCanDo}</a>
+          <a className="btn btn-secondary" href={href(lang, "/club-setup")}>{m.nav.clubSetup}</a>
+        </div>
+      ) : null}
       {pageKey === "pricing" || pageKey === "for-clubs" ? (
         <section className="help-group">
           <h2>{m.help.faq}</h2>

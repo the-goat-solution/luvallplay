@@ -331,6 +331,12 @@ export type Api = {
     /** POST /clubs/{club}/results/{id}/withdraw (signed in) */
     withdraw: (params: ParamsOf<"results.withdraw">, body: BodyOf<"results.withdraw">, options?: Options) => Promise<ResponseOf<"results.withdraw">>;
   };
+  rotation: {
+    /** GET /clubs/{club}/rotation/{id} (signed in) */
+    get: (params: ParamsOf<"rotation.get">, options?: Options) => Promise<ResponseOf<"rotation.get">>;
+    /** GET /clubs/{club}/rotation (signed in) */
+    list: (params: ParamsOf<"rotation.list">, options?: Options) => Promise<ResponseOf<"rotation.list">>;
+  };
   safety: {
     /** PUT /clubs/{club}/blocks/{id} (signed in) */
     block: (params: ParamsOf<"safety.block">, options?: Options) => Promise<ResponseOf<"safety.block">>;
@@ -352,6 +358,8 @@ export type Api = {
     order: (params: ParamsOf<"shop.order">, body: BodyOf<"shop.order">, options?: Options) => Promise<ResponseOf<"shop.order">>;
   };
   social: {
+    /** GET /social/clubs/{clubId}/recap (signed in) */
+    clubRecap: (params: ParamsOf<"social.clubRecap">, options?: Options) => Promise<ResponseOf<"social.clubRecap">>;
     /** POST /social/posts/{id}/comments (signed in) */
     comment: (params: ParamsOf<"social.comment">, body: BodyOf<"social.comment">, options?: Options) => Promise<ResponseOf<"social.comment">>;
     /** GET /social/posts/{id}/comments (signed in) */

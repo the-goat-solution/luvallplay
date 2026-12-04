@@ -15,6 +15,8 @@ test("every language has privacy, terms, support and delete-account on luvallpla
     assert.equal(u.terms, `https://luvallplay.com/${lang}/terms`);
     assert.equal(u.support, `https://luvallplay.com/${lang}/support`);
     assert.equal(u.deleteAccount, `https://luvallplay.com/${lang}/delete-account`);
+    // The sign-in screen's link to the website's feature page (build sheet 3.4).
+    assert.equal(u.whatYouCanDo, `https://luvallplay.com/${lang}/what-you-can-do`);
     for (const url of Object.values(u)) assert.ok(isOutsideLink(url), url);
   }
   assert.equal(legalUrls("vi"), LEGAL_URLS.vi);
@@ -28,7 +30,7 @@ test("a legal link opens in the in-app browser in the store app", () => {
 });
 
 test("the new words exist in both languages and the screens use them", () => {
-  const keys = ["about_title", "about_privacy", "about_terms", "about_rules", "about_support", "about_delete", "about_delete_hint", "about_version", "signin_terms"] as const;
+  const keys = ["about_title", "about_privacy", "about_terms", "about_rules", "about_support", "about_delete", "about_delete_hint", "about_version", "signin_terms", "signin_what_you_can_do"] as const;
   for (const k of keys) {
     assert.ok(app.en[k], `en ${k}`);
     assert.ok(app.vi[k], `vi ${k}`);
@@ -40,4 +42,5 @@ test("the new words exist in both languages and the screens use them", () => {
   assert.match(settings, /<OutsideLink href=\{urls\.deleteAccount\}/);
   assert.match(readFileSync(new URL("../src/components/OutsideLink.tsx", import.meta.url), "utf8"), /openOutside\(/);
   assert.match(signIn, /legalUrls\(/);
+  assert.match(signIn, /<OutsideLink href=\{urls\.whatYouCanDo\}/);
 });

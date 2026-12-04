@@ -66,7 +66,7 @@ function view(r: Row): RatingView {
 const RATING_COLUMNS = `r.discipline, r.rating, r.rd, r.games, r.wins, r.losses, r.draws, r.last_played::text AS last_played`;
 
 /** Whether `playerId` shows on club `clubId`'s boards: an active member, live, visible on leaderboards. */
-const ON_BOARD = (club: string, who: string) =>
+export const ON_BOARD = (club: string, who: string) =>
   `EXISTS (SELECT 1 FROM club_members cm JOIN players bp ON bp.id = cm.user_id
             WHERE cm.tenant_id = ${club} AND cm.user_id = ${who} AND cm.status = 'active'
               AND cm.leaderboard_visible AND bp.leaderboard_visible AND bp.deleted_at IS NULL)`;

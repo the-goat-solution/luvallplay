@@ -29,6 +29,7 @@ const en = {
   nav_pricing_settings: "Pricing & settings",
   nav_admins: "Admins",
   nav_schedule: "Schedule",
+  nav_rotating_partners: "Rotating partners",
   nav_members: "Members",
   nav_bank: "Bank",
   nav_ledger: "Ledger",
@@ -1227,6 +1228,8 @@ const en = {
   set_f_lock: "Booking lock (days)",
   set_f_rounds: "Mini game rounds (games per player, 1–{max})",
   set_f_rounds_hint: "The default for each mini game day; change one day on Admin → Play days.",
+  set_f_recap: "Weekly recap post",
+  set_f_recap_hint: "Every Sunday evening (club time) the club's Community page gets a recap of the week: games played, biggest rating gains, biggest climb and the open poll. Needs Community and Skill ratings on for the club. No notification is sent. Off by default.",
   set_save: "Save settings",
   set_plans_title: "Pricing plans",
   // Modules page
@@ -1799,6 +1802,7 @@ const vi: Messages<keyof typeof en> = {
   nav_pricing_settings: "Giá và cài đặt",
   nav_admins: "Quản trị viên",
   nav_schedule: "Lịch",
+  nav_rotating_partners: "Đổi cặp mỗi vòng",
   nav_members: "Hội viên",
   nav_bank: "Ngân hàng",
   nav_ledger: "Sổ cái",
@@ -2992,6 +2996,8 @@ const vi: Messages<keyof typeof en> = {
   set_f_lock: "Khóa đặt chỗ (ngày)",
   set_f_rounds: "Số vòng mini game (số trận mỗi người, 1–{max})",
   set_f_rounds_hint: "Mặc định cho mỗi ngày mini game; đổi riêng một ngày tại Quản trị → Buổi chơi.",
+  set_f_recap: "Bài tổng kết hằng tuần",
+  set_f_recap_hint: "Mỗi tối Chủ nhật (giờ câu lạc bộ), trang Cộng đồng của câu lạc bộ có bài tổng kết tuần: số trận đã chơi, người tăng điểm nhiều nhất, người leo hạng nhiều nhất và cuộc bình chọn đang mở. Cần bật Cộng đồng và Xếp hạng kỹ năng cho câu lạc bộ. Không gửi thông báo. Mặc định tắt.",
   set_save: "Lưu cài đặt",
   set_plans_title: "Các gói giá",
   // Modules page

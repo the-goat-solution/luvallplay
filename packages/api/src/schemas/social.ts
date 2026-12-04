@@ -260,3 +260,34 @@ export const socialPhotoAddRequest = z.object({
 });
 /** "needs_review": a post with it is held until an admin looks; "rejected": it can't be used. */
 export const socialPhotoAddResponse = z.object({ id: z.number().int(), status: z.enum(["approved", "needs_review", "rejected"]) });
+
+/**
+ * A club's weekly recap post (build sheet item 2.5): a system post by the club,
+ * one per club and ISO week, read for the club page. People are named for the
+ * person asking only (the profile gate: a block, a suspension or a deleted
+ * account takes the name, and the game or line it is in, out of what they see);
+ * ids never travel. `recap` is null when the club has none, or when the person
+ * has no Community in the club.
+ */
+export const socialRecapParams = z.object({ clubId: z.coerce.number<number>().int().positive().max(2147483647) });
+export const socialRecapPerson = z.object({ name: z.string(), you: z.boolean() });
+export const socialRecapResponse = z.object({
+  recap: z
+    .object({
+      /** The Monday and the Sunday of the week, YYYY-MM-DD, the club's own calendar. */
+      weekStart: z.string(),
+      weekEnd: z.string(),
+      postedAt: z.string(),
+      /** Validated games that counted this week. */
+      matches: z.number().int(),
+      /** The biggest upsets (at most 3): the winners' chance beforehand, whole percent. */
+      notable: z.array(z.object({ winners: z.array(socialRecapPerson), losers: z.array(socialRecapPerson), chance: z.number().int() })),
+      /** The largest rating gains (at most 3), on whole points. */
+      movers: z.array(socialRecapPerson.extend({ before: z.number().int(), after: z.number().int(), change: z.number().int() })),
+      /** The largest rise in place on the club's board. */
+      climb: socialRecapPerson.extend({ from: z.number().int(), to: z.number().int(), places: z.number().int() }).nullable(),
+      /** The club's open availability poll when the recap was made. */
+      poll: z.object({ id: z.number().int(), title: z.string() }).nullable(),
+    })
+    .nullable(),
+});

@@ -32,6 +32,7 @@ import { tellAboutSocial, type SocialEvent } from "./notify.ts";
 import { after } from "next/server";
 import { registerSocialPhoto, socialPhotoUploadAnswer } from "./photos.ts";
 import { createPost, deletePost, editPost } from "./posts.ts";
+import { latestRecap } from "./recaps.ts";
 import { removeOwnTag, searchTaggable, type TagContext } from "./tags.ts";
 import { marketAccess } from "../marketplace/members.ts";
 import { getProfile, joinSocial, updateProfile } from "./profiles.ts";
@@ -271,6 +272,11 @@ export async function socialPhotoUpload(request: Request, player: Player, access
   // The library answers in the contract's codes (lib/social/photos.ts); a store's message never reaches here.
   if (r.status !== 200) return fail(r.status, String(r.json.error ?? "invalid"));
   return r.json;
+}
+
+/** A club's latest weekly recap (item 2.5), as this person may see it; `recap: null` for a club they have no Community in. */
+export async function socialClubRecap(player: Player, clubId: number) {
+  return { recap: await latestRecap(sql, player.id, clubId) };
 }
 
 export async function socialPhotoAdd(player: Player, access: SocialOn, clubId: number, body: { url: string; width: number | null; height: number | null; bytes: number }) {

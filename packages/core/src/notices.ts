@@ -50,6 +50,11 @@ export const NOTICE_TYPES = {
   openMatchFull: { kind: "roster", icon: "check", tone: "primary" },
   openMatchLeft: { kind: "roster", icon: "people", tone: "accent" },
   openMatchCancelled: { kind: "roster", icon: "close", tone: "accent" },
+  // A full game has a slot again (to the club members not in it; item 1.7).
+  openMatchSlot: { kind: "roster", icon: "userPlus", tone: "accent" },
+  // Rotating-partner nights (item 2.3, module round-robin): a round started (your court and partner, or "you sit out"), the night is over.
+  rotationRound: { kind: "roster", icon: "rackets", tone: "accent" },
+  rotationFinished: { kind: "roster", icon: "trophy", tone: "primary" },
   roster: { kind: "roster", icon: "calendar", tone: "accent" },
   // Memberships paid in cash (the club page's Membership tab): an ask to pay cash (to the club's owners and admins),
   // the club's answer (to the member), and a member changing or cancelling their membership (to the owners and admins,

@@ -65,6 +65,7 @@ export const vi: Messages<AppKey> = {
   signin_terms: "Khi tiếp tục, bạn đồng ý với {terms} và {privacy}.",
   signin_terms_link: "Điều khoản",
   signin_privacy_link: "Chính sách quyền riêng tư",
+  signin_what_you_can_do: "Xem bạn làm được gì với Luvallplay",
   signin_email: "Email",
   signin_send: "Gửi mã cho tôi",
   signin_sending: "Đang gửi…",

@@ -71,6 +71,12 @@ export const CLUB_OWNED_TABLES = [
   "poll_votes", // a member's answer for one time (0040)
   "polls", // an availability poll (0040)
   "pricing_plans",
+  "rotation_byes", // who sits a round out in a rotating-partner night (0057)
+  "rotation_event_players", // who is playing a rotating-partner night (0057)
+  "rotation_events", // a rotating-partner social night: format, courts, points, status (0057)
+  "rotation_match_players", // who is on each side of a night's match (0057)
+  "rotation_matches", // a match of a round, on a court, with its side scores (0057)
+  "rotation_rounds", // a round of a night: pending, live or done (0057)
   "rr_results",
   "session_alert_state",
   "session_fill_ins",
@@ -130,6 +136,7 @@ export const PLATFORM_TABLES = [
   "player_suspensions", // a moderator's decisions about a person; they outlive the account (insert only)
   "sms_sends", // sign-in texts
   "social_club_bans", // a club switches a person off in its own space (club_id, not tenant_id)
+  "social_club_recaps", // a club's weekly recap post, one per club and ISO week (club_id, not tenant_id; 0058)
   "social_comments",
   "social_follows",
   "social_kudos",

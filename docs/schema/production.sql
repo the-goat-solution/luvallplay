@@ -2993,6 +2993,27 @@ CREATE TABLE social_club_bans (
 );
 CREATE INDEX social_club_bans_player_id_idx ON public.social_club_bans USING btree (player_id);
 
+CREATE TABLE social_club_recaps (
+  id bigint DEFAULT nextval('social_club_recaps_id_seq'::regclass) NOT NULL,
+  club_id integer NOT NULL,
+  week_key text NOT NULL,
+  week_start date NOT NULL,
+  payload jsonb NOT NULL,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  CONSTRAINT social_club_recaps_payload_check CHECK (((jsonb_typeof(payload) = 'object'::text) AND (octet_length((payload)::text) <= 8000))),
+  CONSTRAINT social_club_recaps_week_key_check CHECK ((week_key ~ '^[0-9]{4}-W[0-9]{2}$'::text)),
+  CONSTRAINT social_club_recaps_club_id_fkey FOREIGN KEY (club_id) REFERENCES tenants(id) ON DELETE RESTRICT,
+  CONSTRAINT social_club_recaps_club_id_not_null NOT NULL club_id,
+  CONSTRAINT social_club_recaps_created_at_not_null NOT NULL created_at,
+  CONSTRAINT social_club_recaps_id_not_null NOT NULL id,
+  CONSTRAINT social_club_recaps_payload_not_null NOT NULL payload,
+  CONSTRAINT social_club_recaps_week_key_not_null NOT NULL week_key,
+  CONSTRAINT social_club_recaps_week_start_not_null NOT NULL week_start,
+  CONSTRAINT social_club_recaps_pkey PRIMARY KEY (id),
+  CONSTRAINT social_club_recaps_club_week_key UNIQUE (club_id, week_key)
+);
+CREATE INDEX social_club_recaps_club_week_idx ON public.social_club_recaps USING btree (club_id, week_start DESC);
+
 CREATE TABLE social_comments (
   id bigint DEFAULT nextval('social_comments_id_seq'::regclass) NOT NULL,
   post_id bigint NOT NULL,
@@ -3505,6 +3526,7 @@ CREATE SEQUENCE shop_products_id_seq AS integer OWNED BY shop_products.id;
 CREATE SEQUENCE shop_stock_log_id_seq AS integer OWNED BY shop_stock_log.id;
 CREATE SEQUENCE shop_variants_id_seq AS integer OWNED BY shop_variants.id;
 CREATE SEQUENCE sms_sends_id_seq AS integer OWNED BY sms_sends.id;
+CREATE SEQUENCE social_club_recaps_id_seq AS bigint OWNED BY social_club_recaps.id;
 CREATE SEQUENCE social_comments_id_seq AS bigint OWNED BY social_comments.id;
 CREATE SEQUENCE social_posts_id_seq AS bigint OWNED BY social_posts.id;
 CREATE SEQUENCE social_tags_id_seq AS bigint OWNED BY social_tags.id;

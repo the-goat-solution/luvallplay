@@ -1,0 +1,4 @@
+{
+  "change": "2026-12-social-club-recaps",
+  "description": "Weekly recap auto-post (build sheet item 2.5; migration 0058_social_club_recaps): one new, empty platform table (social_club_recaps: a club's recap post, one per club and ISO week; club_id, no row-level security, like social_posts), UPDATE taken back from the app's role. Nothing existing is altered. Additive: no row, account, email, phone, session, role or membership may change. Rehearsal on a copy, so nothing is volatile."
+}

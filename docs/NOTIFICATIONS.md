@@ -326,6 +326,32 @@ action changes another person's rating except through a result, so there is no
 `apps/web/lib/ratings/job.ts` and `apps/web/lib/app-ratings.ts`. If 2.2's screens want
 a "your rating changed this week" summary, it is a new type added with them.
 
+## Weekly recap (module `social`, needs `ratings`, build sheet item 2.5)
+
+**No push and no inbox item, on purpose.** Each Sunday evening (club time) a club that
+turned the recap on gets one recap card at the top of its Community page: the week's
+validated games, the three biggest rating gains, the biggest climb on the board, the
+week's upsets and the link to the open availability poll. It is information that
+repeats weekly and nobody has to act on; a buzz every week would be noise, and the
+poll it links to already has its own notice (Polls and lineups above). It is read
+where people already look: the club's page. The owner asked for in-app only.
+
+- **Stored once per club per ISO week.** `social_club_recaps` has a unique
+  `(club_id, week_key)`; the job inserts with `ON CONFLICT DO NOTHING`, so running it
+  again, hourly or at once, posts nothing more (`apps/web/lib/social/recaps.ts`).
+- **Gates, in order.** Club is active; it is Sunday 18:00 to Monday 06:00 in the club's
+  own timezone; Community and Skill ratings are both on for the club; the club's switch
+  (Admin, Settings, "Weekly recap post", `club_settings` key `weekly_recap`) is on. It
+  is off by default. A week with no validated games posts nothing.
+- **Nobody is named who should not be.** The stored payload holds account ids only.
+  Names are filled in when someone reads it, and drop out per reader for anyone who is
+  blocked either way, suspended, deleted or banned from the club's space. Only people
+  who are on the board (not opted out), have a Community profile and have Community in
+  the club are ever named; people still on the board hold their place. Players with
+  too few games (provisional) are not listed as movers, as on the ratings screen.
+- **Job.** `/api/cron/weekly-recap`, hourly at minute 35 (`35 * * * *`), authorised by
+  `CRON_SECRET` like the other cron routes.
+
 ## Joining a club (build sheet item 1.2)
 
 | Event | Who is told | Kind / type | Inbox |

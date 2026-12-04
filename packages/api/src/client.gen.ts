@@ -358,6 +358,8 @@ export type Api = {
     order: (params: ParamsOf<"shop.order">, body: BodyOf<"shop.order">, options?: Options) => Promise<ResponseOf<"shop.order">>;
   };
   social: {
+    /** GET /social/clubs/{clubId}/recap (signed in) */
+    clubRecap: (params: ParamsOf<"social.clubRecap">, options?: Options) => Promise<ResponseOf<"social.clubRecap">>;
     /** POST /social/posts/{id}/comments (signed in) */
     comment: (params: ParamsOf<"social.comment">, body: BodyOf<"social.comment">, options?: Options) => Promise<ResponseOf<"social.comment">>;
     /** GET /social/posts/{id}/comments (signed in) */

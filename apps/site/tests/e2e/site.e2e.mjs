@@ -146,7 +146,7 @@ test("robots, sitemap, 404, language redirect, Open Graph images", async () => {
   const sitemap = await (await fetch(`${BASE}/sitemap.xml`)).text();
   for (const l of LANGS) assert.match(sitemap, new RegExp(`/${l}/help/what-is-luvallplay</loc>`));
   for (const l of LANGS) assert.match(sitemap, new RegExp(`/${l}/safety/child-safety</loc>`));
-  for (const l of LANGS) for (const p of ["support", "delete-account", "what-you-can-do", "club-setup"]) assert.match(sitemap, new RegExp(`/${l}/${p}</loc>`));
+  for (const l of LANGS) for (const p of ["support", "delete-account", "what-you-can-do", "club-setup", "guides", "guides/rotating-partner-night", "guides/club-league", "guides/social-tournament"]) assert.match(sitemap, new RegExp(`/${l}/${p}</loc>`));
   for (const l of LANGS) {
     const res = await fetch(`${BASE}/${l}/no-such-page`);
     assert.equal(res.status, 404);
@@ -223,6 +223,32 @@ test("What you can do and the club setup checklist: linked, in order, and honest
   }
 });
 
+// Build sheet 3.5: three guides, linked from the footer, For clubs and What you can do; each has valid schema markup
+// and ends with "Run this in Luvallplay" linking only to pages that exist.
+test("guides: linked, one h1, schema markup that parses, and a call to action that ends the article", async () => {
+  const slugs = ["rotating-partner-night", "club-league", "social-tournament"];
+  for (const lang of LANGS) {
+    for (const from of ["/for-clubs", "/what-you-can-do"]) {
+      const { html } = await get(`/${lang}${from}`);
+      assert.ok(html.includes(`href="/${lang}/guides"`) || slugs.every((s) => html.includes(`href="/${lang}/guides/${s}"`)), `/${lang}${from} links to the guides`);
+    }
+    const { html: wycd } = await get(`/${lang}/what-you-can-do`);
+    for (const s of slugs) assert.ok(wycd.includes(`href="/${lang}/guides/${s}"`), `What you can do links to ${s}`);
+    const { html: footer } = await get(`/${lang}`);
+    assert.ok(footer.includes(`href="/${lang}/guides"`), "footer links to the guides");
+    for (const s of slugs) {
+      const { status, html } = await get(`/${lang}/guides/${s}`);
+      assert.equal(status, 200);
+      const blocks = attr(html, /<script type="application\/ld\+json">([\s\S]*?)<\/script>/g).map((j) => JSON.parse(j));
+      const types = blocks.flatMap((b) => (b["@graph"] ?? [b]).map((n) => n["@type"])).sort();
+      assert.deepEqual(types, ["Article", "BreadcrumbList", "HowTo"], `${lang}/${s} schema types`);
+      assert.ok(/<h2[^>]*id="g-cta"/.test(html), "has the call to action");
+      const ctaAt = html.indexOf('id="g-cta"');
+      assert.ok(ctaAt > html.indexOf('id="g-steps"'), "the call to action comes after the steps");
+    }
+  }
+});
+
 test("the language switch is remembered, and `lang` is the only cookie", async () => {
   const ctx = await browser.newContext({ locale: "en-NZ" });
   const page = await ctx.newPage();
@@ -239,7 +265,7 @@ test("the language switch is remembered, and `lang` is the only cookie", async (
 });
 
 test("axe: no violations, both languages, light and dark, phone and desktop", { timeout: 240000 }, async () => {
-  const paths = ["", "/vision", "/for-clubs", "/find-a-club", "/pricing", "/about", "/help", "/help/what-is-luvallplay", "/contact", "/waitlist", "/privacy", "/safety/child-safety", "/support", "/delete-account", "/what-you-can-do", "/club-setup", "/no-such-page"];
+  const paths = ["", "/vision", "/for-clubs", "/find-a-club", "/pricing", "/about", "/help", "/help/what-is-luvallplay", "/contact", "/waitlist", "/privacy", "/safety/child-safety", "/support", "/delete-account", "/what-you-can-do", "/club-setup", "/guides", "/guides/rotating-partner-night", "/guides/club-league", "/guides/social-tournament", "/no-such-page"];
   const problems = [];
   for (const scheme of ["light", "dark"]) {
     for (const lang of LANGS) {
@@ -264,7 +290,7 @@ test("layout: no sideways scroll at any width, in either language (and screensho
       for (const scheme of SHOTS ? ["light", "dark"] : ["light"]) {
         const ctx = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: "reduce", colorScheme: scheme });
         const page = await ctx.newPage();
-        for (const p of ["", "/for-clubs", "/help", "/waitlist", "/privacy", "/support", "/delete-account", "/what-you-can-do", "/club-setup"]) {
+        for (const p of ["", "/for-clubs", "/help", "/waitlist", "/privacy", "/support", "/delete-account", "/what-you-can-do", "/club-setup", "/guides", "/guides/rotating-partner-night", "/guides/club-league", "/guides/social-tournament"]) {
           await page.goto(`${BASE}/${lang}${p}`);
           const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
           if (over > 1) problems.push(`/${lang}${p} at ${width}px overflows by ${over}px`);

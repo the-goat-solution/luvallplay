@@ -258,6 +258,34 @@ All are `roster` or `result` kind notices: the person's own "Tell me about" swit
 the push, and the "Messages in the app" switch rules the Inbox. Server-sent notice text is
 English, like the other server-sent notices (see "Not done yet"); no app string is added.
 
+## Rotating-partner nights (module `round-robin`, build sheet item 2.3)
+
+Sent by `apps/web/lib/rotation/notify.ts`, from the admin console's server actions
+(`app/admin/(console)/rotation/actions.ts`) after the answer, and only by the call that
+made the change: starting a round that is already started is refused (`round_open`), and
+finishing a finished night changes nothing, so nobody is told twice. Nothing is sent when
+the club's round-robin module is off. An admin plans, runs and scores a night; a player
+only reads it, so the notices are how a player learns where to go.
+
+Never to the admin who did it, to someone blocked either way with them or suspended, or
+to anyone who is not an active member with a live account (the same receiver rule as
+polls). A partner or opponent the receiver has blocked, or whose account is gone, is
+"a player" in the text. Both are `roster` notices, so a push goes only to those who
+switched roster notices on. Every notice opens `/c/<club>/play`, where the night's card
+shows the leaderboard and "my next match"; opening it never changes anything. Both share
+one `group` per night, so a later one replaces an earlier one on the phone.
+
+| Event | Who is told | Kind / type | Push | Inbox |
+|---|---|---|---|---|
+| The admin starts a round | every player on a court: their court, partner and opponents | roster / rotationRound | yes (they must walk to the court) | yes |
+| The admin starts a round | every player sitting that round out | roster / rotationRound | no | yes |
+| The admin finishes the night | every player: where they came out | roster / rotationFinished | no | yes |
+
+Planning a night, planning it again, scoring a match (or correcting a score) and
+cancelling a draft tell nobody: a draft is the admin's, and a score is read on the
+leaderboard, which is computed from the stored scores. Social results never move
+ratings: the rotation tables are never read by the rating code.
+
 ## Recorded game results (module `polls`, build sheet item 1.5)
 
 Sent by `apps/web/lib/match-results/notify.ts`, from `lib/app-match-results.ts` after

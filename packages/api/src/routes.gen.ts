@@ -147,6 +147,8 @@ export const ROUTES = {
   "results.forMatch": { method: "GET", path: "/clubs/{club}/open-matches/{id}/result", auth: "session", args: "p" },
   "results.resolve": { method: "POST", path: "/clubs/{club}/results/{id}/resolve", auth: "session", args: "pb" },
   "results.withdraw": { method: "POST", path: "/clubs/{club}/results/{id}/withdraw", auth: "session", args: "pb" },
+  "rotation.get": { method: "GET", path: "/clubs/{club}/rotation/{id}", auth: "session", args: "p" },
+  "rotation.list": { method: "GET", path: "/clubs/{club}/rotation", auth: "session", args: "p" },
   "safety.block": { method: "PUT", path: "/clubs/{club}/blocks/{id}", auth: "session", args: "p" },
   "safety.blocks": { method: "GET", path: "/clubs/{club}/blocks", auth: "session", args: "p" },
   "safety.report": { method: "POST", path: "/clubs/{club}/reports", auth: "session", args: "pb" },

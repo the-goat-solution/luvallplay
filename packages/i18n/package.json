@@ -25,6 +25,7 @@
     "./open-matches": "./src/open-matches.ts",
     "./match-results": "./src/match-results.ts",
     "./ratings": "./src/ratings.ts",
+    "./rotation": "./src/rotation.ts",
     "./social-tags": "./src/social-tags.ts",
     "./social-threads": "./src/social-threads.ts",
     "./compete": "./src/compete.ts",

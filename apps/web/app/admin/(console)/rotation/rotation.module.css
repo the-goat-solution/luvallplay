@@ -1,0 +1,46 @@
+/* Rotating-partner pages (admin). Colours come from the admin's own variables
+   and currentColor; no colour literals. Phone first: 44px tap targets, nothing
+   scrolls sideways. */
+.plan { display: flex; flex-direction: column; gap: 14px; }
+
+.members {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 18rem;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  border-radius: 8px;
+}
+.member { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 10px; cursor: pointer; }
+
+.facts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+.rounds { display: flex; flex-direction: column; gap: 12px; }
+.round { border: 1px solid color-mix(in srgb, currentColor 18%, transparent); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
+.roundLive { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+.roundHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 0; font-size: 15px; }
+
+.matches { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.match { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; align-items: start; }
+.court { font-weight: 600; white-space: nowrap; }
+.sides { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.side { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; overflow-wrap: anywhere; }
+.names { flex: 1 1 8rem; min-width: 0; }
+.score { width: 4.5rem; min-height: 44px; text-align: center; }
+.scoreForm { display: flex; flex-direction: column; gap: 6px; grid-column: 1 / -1; }
+.scoreRow { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.scored { font-weight: 600; font-variant-numeric: tabular-nums; }
+.vs { font-size: 12px; opacity: 0.7; }
+.bye { margin: 0; font-size: 13px; opacity: 0.8; }
+
+.actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.actions button { min-height: 44px; }
+.hint { margin: 0; font-size: 13px; opacity: 0.8; }
+
+.table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.table th, .table td { padding: 8px 6px; text-align: right; border-bottom: 1px solid color-mix(in srgb, currentColor 12%, transparent); }
+.table th:nth-child(2), .table td:nth-child(2) { text-align: left; overflow-wrap: anywhere; }
+.table th:first-child, .table td:first-child { text-align: left; width: 2rem; }

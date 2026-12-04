@@ -50,7 +50,10 @@
 //   removes them once their day has passed.
 // The account row itself (minigame_name among what is cleared) is
 // deletePlayerAccount's (lib/player-db.ts); Social is forgetSocial's.
-// What stays, on purpose: payment records with their names, emails and
+// What stays, on purpose: a rotating-partner night's rounds, matches and
+// scores (rotation_*, item 2.3): the club's record and the other players'
+// standings; the account row they point at no longer names anyone, so the
+// person shows as "a player". Payment records with their names, emails and
 // phones (memberships, bookings, shop orders, …: tax), the Stripe customer
 // id on the account row (refunds are matched by it), moderation records,
 // child-safety evidence (rows and files: below), sms_sends (hashes only:

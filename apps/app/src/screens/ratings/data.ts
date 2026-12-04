@@ -34,12 +34,13 @@ export function useRatingsApi() {
 /** A person's id or a club's refusal: no reason to ask a second time for a 403 or a 404. */
 const retry = (count: number, err: unknown) => count < 1 && ![403, 404].includes((err as { status?: number } | null)?.status ?? 0);
 
-export function useRatingsBoard(discipline: Discipline) {
+/** The club's board; `sport` is the club's own when left out (Compete's Filters sheet asks for another of its sports). */
+export function useRatingsBoard(discipline: Discipline, sport?: string, on = true) {
   const { slug, ready, api, who } = useRatingsApi();
   return useQuery({
-    queryKey: ["ratings", "board", slug, who, discipline],
-    queryFn: ({ signal }) => api.ratings.board({ club: slug }, { discipline }, { signal }),
-    enabled: ready,
+    queryKey: ["ratings", "board", slug, who, discipline, sport ?? ""],
+    queryFn: ({ signal }) => api.ratings.board({ club: slug }, { discipline, ...(sport ? { sport } : {}) }, { signal }),
+    enabled: ready && on,
     // A match that is validated moves the board within a minute (the job): look again when the screen is opened.
     staleTime: 30_000,
     placeholderData: keepPreviousData,

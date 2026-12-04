@@ -24,6 +24,13 @@ test("anything else is dropped: an unknown source or period, a malformed key, a 
   assert.deepEqual(boardSearch({ key: "2025" }), {});
 });
 
+test("the skill-rating board keeps its own sport and format, and never a period or source", () => {
+  assert.deepEqual(boardSearch({ by: "rating", sport: "badminton", discipline: "singles", period: "year", source: "rr", key: "2025" }), { by: "rating", sport: "badminton", discipline: "singles" });
+  assert.deepEqual(boardSearch({ by: "rating", sport: "Bad<script>", discipline: "mixed" }), { by: "rating" });
+  assert.deepEqual(boardSearch({ by: "points", sport: "badminton" }), {}, "a sport belongs to the rating board only");
+  assert.deepEqual(queryOf({ by: "rating", sport: "badminton" }), { source: "all", period: "lifetime", by: "rating", sport: "badminton" });
+});
+
 test("the board's query fills in the defaults", () => {
   assert.deepEqual(queryOf({}), { source: "all", period: "lifetime" });
   assert.deepEqual(queryOf({ period: "year", key: "2025" }), { source: "all", period: "year", key: "2025" });

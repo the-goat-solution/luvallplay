@@ -40,19 +40,31 @@
 }
 .club-web:hover, .club-web:active { background: color-mix(in oklab, var(--primary-strong) 80%, transparent); }
 .club-web:focus-visible { outline: 2px solid var(--on-primary-strong); outline-offset: 2px; }
-/* A phone: the cover runs to the screen's edges (no card inset, the way the content column's padding is undone for the
-   club filter), taller than 3:1 (12:5 keeps the picture's safe area, its middle 80%, in full), with the name a step
-   smaller so the picture shows. Under the system's own bar (the store app) it keeps its place below it. */
+/* A phone, and the side-bar layout (iPhone Duo's outer display, either display held sideways, a half of the inner one):
+   the cover runs to the window's edges (no card inset, the way the content column's padding is undone for the club
+   filter), taller than 3:1 (12:5 keeps the picture's safe area, its middle 80%, in full), with the name a step smaller
+   so the picture shows. How far it bleeds is what the column keeps clear on each side: 1rem (or the safe area), and on
+   the side bar's edge the bar's column, which the cover runs under (the name stays clear of it). Under the system's own
+   bar (the store app) it keeps its place below it; in the side-bar layout the head row stands above it, so it does too.
+   The community club page (.club-group) shares the header. */
+:is(.club-space, .club-group) { --bleed-l: max(1rem, env(safe-area-inset-left)); --bleed-r: max(1rem, env(safe-area-inset-right)); }
+.shell[data-nav="side"] :is(.club-space, .club-group) { --bleed-r: var(--side-column); }
+.shell[data-nav="side"][data-edge="start"] :is(.club-space, .club-group) { --bleed-l: var(--side-column); --bleed-r: max(1rem, env(safe-area-inset-right)); }
 @media (max-width: 599px) {
-  .club-space > .club-head .club-cover {
-    aspect-ratio: 12 / 5; min-height: 9.5rem; border-radius: 0;
-    margin-inline: calc(-1 * max(1rem, env(safe-area-inset-left))) calc(-1 * max(1rem, env(safe-area-inset-right)));
+  :is(.club-space, .club-group) > .club-head .club-cover {
+    aspect-ratio: 12 / 5; min-height: 9.5rem; border-radius: 0; margin-inline: calc(-1 * var(--bleed-l)) calc(-1 * var(--bleed-r));
   }
-  .shell:not([data-native-nav]):not([data-native-top]) .club-space > .club-head:first-child .club-cover { margin-top: -1.25rem; }
-  .club-space > .club-head .club-title { font-size: clamp(1.125rem, 5vw, 1.375rem); }
-  .club-space > .club-head .club-id { left: max(1rem, env(safe-area-inset-left)); right: max(1rem, env(safe-area-inset-right)); bottom: 0.75rem; }
-  .club-space > .club-head .club-id .club-badge { width: 2.75rem; height: 2.75rem; }
+  .shell:not([data-nav="side"]):not([data-native-nav]):not([data-native-top]) :is(.club-space, .club-group) > .club-head:first-of-type .club-cover { margin-top: -1.25rem; }
+  :is(.club-space, .club-group) > .club-head .club-title { font-size: clamp(1.125rem, 5vw, 1.375rem); }
+  :is(.club-space, .club-group) > .club-head .club-id { left: var(--bleed-l); right: var(--bleed-r); bottom: 0.75rem; }
+  :is(.club-space, .club-group) > .club-head .club-id .club-badge { width: 2.75rem; height: 2.75rem; }
 }
+.shell[data-nav="side"] :is(.club-space, .club-group) > .club-head .club-cover {
+  aspect-ratio: 12 / 5; min-height: 9.5rem; border-radius: 0; margin-inline: calc(-1 * var(--bleed-l)) calc(-1 * var(--bleed-r));
+}
+.shell[data-nav="side"] :is(.club-space, .club-group) > .club-head .club-title { font-size: clamp(1.125rem, 5vw, 1.375rem); }
+.shell[data-nav="side"] :is(.club-space, .club-group) > .club-head .club-id { left: var(--bleed-l); right: var(--bleed-r); bottom: 0.75rem; }
+.shell[data-nav="side"] :is(.club-space, .club-group) > .club-head .club-id .club-badge { width: 2.75rem; height: 2.75rem; }
 
 /* The sections, at the top of the page (not the bottom bar): pills that scroll sideways when they don't fit. */
 .club-sections ul { list-style: none; margin: 0; padding: 0.25rem; display: flex; gap: 0.25rem; overflow-x: auto; scrollbar-width: none; border-radius: var(--radius-pill); background: var(--surface-sunken); }

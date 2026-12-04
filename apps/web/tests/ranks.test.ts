@@ -6,6 +6,10 @@ import {
   LEAGUE_START,
   TOP_INDEX,
   WOODEN_INDEX,
+  ACHIEVEMENTS,
+  ACHIEVEMENT_WP_TOTAL,
+  achievementEvents,
+  achievementWp,
   achievementsFrom,
   achievementProgressFrom,
   assignSeats,
@@ -185,6 +189,27 @@ test("achievements from history", () => {
   assert.equal(a["giant-killer"], "2027-01-03");
   assert.equal(a["hot-streak"], "2027-01-06");
   assert.equal(a["social-wolf"], undefined);
+});
+
+test("achievement bonus: every badge pays a small one-off WP, harder ones more", () => {
+  for (const a of ACHIEVEMENTS) assert.ok(Number.isInteger(a.wp) && a.wp > 0, a.key);
+  // Easy (one win) pays least, long ones pay most; all ten together stay well under one league.
+  assert.ok(achievementWp("first-blood") < achievementWp("golden-point"));
+  assert.ok(achievementWp("loyal-partner") >= Math.max(...ACHIEVEMENTS.map((a) => a.wp)));
+  assert.equal(ACHIEVEMENT_WP_TOTAL, ACHIEVEMENTS.reduce((s, a) => s + a.wp, 0));
+  assert.ok(ACHIEVEMENT_WP_TOTAL < LADDER[LEAGUE_START[3]].wp - LADDER[LEAGUE_START[2]].wp);
+});
+
+test("achievement bonus: one event per badge held, on the day it was earned, never twice", () => {
+  const held = { "first-blood": "2027-01-02", "nail-biter": "2027-01-02", "iron-wolf": "2027-02-10" } as const;
+  const ev = achievementEvents(held);
+  assert.equal(ev.length, 3);
+  assert.ok(ev.every((e) => e.source === "achievement"));
+  assert.deepEqual(ev.find((e) => e.date === "2027-02-10"), { date: "2027-02-10", points: achievementWp("iron-wolf"), source: "achievement" });
+  assert.equal(ev.reduce((s, e) => s + e.points, 0), achievementWp("first-blood") + achievementWp("nail-biter") + achievementWp("iron-wolf"));
+  // The same history read again gives the same events: the bonus is derived, so it can't stack.
+  assert.deepEqual(achievementEvents(held), ev);
+  assert.deepEqual(achievementEvents({}), []);
 });
 
 test("caps: revenge is allowed, the same four can't trade wins without end", () => {

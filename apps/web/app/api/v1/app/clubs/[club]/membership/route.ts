@@ -7,8 +7,8 @@ const read = appRoute("membership.state", async ({ player, club }) => membership
 
 const act = appRoute(
   "membership.action",
-  async ({ player, body }) => {
-    const r = await membershipAction(player, body);
+  async ({ player, club, body }) => {
+    const r = await membershipAction(player, body, club);
     if (!r.ok) return fail(r.status, r.code);
     return r as { ok: true };
   },

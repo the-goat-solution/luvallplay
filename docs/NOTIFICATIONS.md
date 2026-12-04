@@ -69,11 +69,11 @@ that person. The checklist:
 | Kudos newly given on your post | the post's author ("Linh and 2 others…") | social / kudos | no |
 | Someone follows you | the person followed | social / follow | yes |
 | You are tagged in a visible post or comment | the tagged person | social / mention | yes |
+| A visible reply to your comment | the comment's author, and the post's author if a different person | social / reply | yes |
 
 The `social` kind is **on** for anyone with a phone registered until they switch
 it off (every other kind is opt-in). Not yet built, and needing a notice when
-they are: replies to a comment, a reported post decision for the reporter, and a
-club announcement.
+they are: a reported post decision for the reporter, and a club announcement.
 
 ### Tags (`mention`, build sheet items C4 and C5)
 
@@ -99,6 +99,60 @@ for each person tagged with `@{publicId}` in a post or comment.
 - **At most 50 a day** for one writer (a cap that stops one account from flooding people).
 - Tags are for people who share a Social club and are visible to the writer
   (`profileVisibleSql`); juniors can never be tagged; at most 10 a post or comment.
+
+### Replies, edits and deletes (`reply`, build sheet item C6)
+
+Sent by `apps/web/lib/social/replies.ts` (`tellAboutReply`), after the answer, for a
+comment written with a `parentId`. One level of replies: a reply to a reply hangs under the
+top-level comment, and says whom it answers (`reply_to_id`).
+
+- **Who.** The author of the comment answered, and the post's author if that is a different person.
+  Each is told once; the person who wrote the reply is never told. A reply carries `type: "reply"`
+  instead of the plain `comment` notice, so the post's author is not told twice.
+- **Once.** `social_comments.reply_notified_at` is claimed by one `UPDATE ... WHERE reply_notified_at IS NULL`,
+  only while the reply and its post are visible. A retry, an edit or two requests at once tell nobody twice.
+- **Never a blocked, suspended or club-banned person**, and never someone who can no longer see the post or the comment.
+  Checked when the notice is sent. A failure to notify never fails the reply.
+- **Held or hidden replies tell nobody.** When they are shown (the photo or moderation hooks in
+  `mentions-after.ts`, which now also calls `tellAboutReply`) the people are told then, once.
+- **A reply that tags someone** sends the mention to that person only: a person tagged in the reply is
+  skipped by the reply notice, so nobody gets two.
+- **The opt-out and the link.** `reply` is the `social` kind (the Community switch turns its push off, the
+  inbox item stays). It links to the post (`/community/posts/<id>`). The group is `reply:comment:<id>`:
+  never batched with another person's notice.
+- **Editing** (author only, no time window; the words go through the same screen and hold as new ones):
+  an edit never tells anyone who was already told. A person tagged for the first time by an edit is told once
+  (a `mention`); a tag taken out of the words stops being a tag; if the same person is put back they are not
+  told again (`social_tags.dropped_by_edit` remembers it). An edit is never a notice by itself, and an edit
+  of held content releases nothing.
+- **Deleting** your own comment or post notifies nobody. Replies to a deleted comment stay, under "This comment was removed."
+
+## The Arena: singles challenges and team-up requests (module `arena`)
+
+Sent by `apps/web/lib/arena-notify.ts` (`tellArena`), from `lib/arena-db.ts` after the
+change committed and after the answer, only by the call that made it (a second accept or
+decline finds nothing open and is refused, so nobody is told twice). All are the `challenge`
+kind (listed before the plain `challenge` type in `NOTICE_TYPES`), so the person's own
+"Challenges" switch rules the push. Every notice opens `/arena`, where the answer buttons
+are (the same answers are on the other person's profile and rank card); opening it never
+answers. Never to the person who did it, to someone blocked either way with them (Social,
+Marketplace or a club card), to or from a suspended person, or to anyone who isn't an
+active member with a live account (`arenaReach`, read again when the notice is sent).
+Preview deployments' test tables tell nobody.
+
+| Event | Who is told | Kind / type | Push | Inbox |
+|---|---|---|---|---|
+| A singles (1v1) challenge is sent from a profile or rank card | the person challenged | challenge / challengeSingles | yes (it needs an answer) | yes |
+| The person challenged accepts | the sender | challenge / challengeAnswer | yes (arrange the game) | yes |
+| The person challenged declines | the sender | challenge / challengeAnswer | no | yes |
+| Someone asks you to team up from your profile or rank card | the person asked | challenge / pairRequest | yes (it needs an answer) | yes |
+| The person asked teams up | the asker | challenge / pairAnswer | yes | yes |
+| The person asked says no | the asker | challenge / pairAnswer | no | yes |
+
+A team-up made by reading out a 5-digit code or scanning a QR is answered side by side, so
+it tells nobody; doubles challenges keep their own plain `challenge` / `result` notices
+(accepted, a score to confirm). The group is per challenge (`arena:challenge:<id>`) or per
+two people (`arena:pair:<asker>:<asked>`), so an answer replaces its question on the phone.
 
 ## Polls and lineups (module `polls`)
 
@@ -173,6 +227,20 @@ never confirms: the person's own tap does. A notice failing never fails the requ
 A validated result is the data rating persistence (2.1) reads; no notice is sent for
 the rating itself here.
 
+## Skill ratings (module `ratings`, build sheet item 2.1)
+
+**No notice, on purpose.** A rating moves only when a recorded result starts or stops
+counting (the other side confirms, disputes, or an admin validates or voids it) or an
+Arena challenge is confirmed, and every player of that game is already told about that
+change (the table above, and the Arena's own messages). The rating that follows is
+derived from it, so it isn't announced a second time; the design
+(`docs/plans/build-sheet/2.1-rating-persistence-design.md`) has no rating notice. The
+nightly job (`/api/cron/ratings`) that freezes a week sends nothing either. Nobody's
+action changes another person's rating except through a result, so there is no
+"someone did something to you" event without a notice. Stated in code in
+`apps/web/lib/ratings/job.ts` and `apps/web/lib/app-ratings.ts`. If 2.2's screens want
+a "your rating changed this week" summary, it is a new type added with them.
+
 ## Joining a club (build sheet item 1.2)
 
 | Event | Who is told | Kind / type | Inbox |
@@ -191,3 +259,19 @@ Inbox has them unless the person turned that off. A request withdrawn, or an inv
   a notification service extension.
 - Notices are in English, like the other server-sent notices; the app's own
   chrome is translated.
+
+## Memberships paid in cash, and members changing theirs (module `memberships`)
+
+Sent by `apps/web/lib/membership-cash/notify.ts` (`tellAboutCash`), after the answer, from
+`lib/app-membership.ts` and the admin console's Members page. All of the `payment` kind (no new
+switch). Never to the person who acted, a suspended or deleted account, or (for admins) someone
+blocked either way with the member; other admins still hear, so an ask is never lost.
+
+| Event | Who is told | Kind / type | Push | Inbox |
+|---|---|---|---|---|
+| A member asks to join or renew paying in cash | the club's owners and admins (and the club's admin email) | payment / cashRequest | yes (needs an answer) | yes |
+| An admin confirms the cash was received | the member (their membership is active) | payment / cashConfirmed | yes | yes |
+| An admin rejects it | the member | payment / cashRejected | yes | yes |
+| A member changes plan or day, turns auto-renew off, or back on (in the app) | the club's owners and admins | payment / membershipChange | no | yes |
+
+A member withdrawing their own pending ask tells nobody (nothing was paid or booked).

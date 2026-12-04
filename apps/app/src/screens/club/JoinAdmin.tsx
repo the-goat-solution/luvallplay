@@ -106,7 +106,7 @@ export default function JoinAdmin({ slug, clubName, apiBase }: { slug: string; c
         {data.requests.length === 0 ? (
           <p className="muted">{t("requests_none")}</p>
         ) : (
-          <ul className="list">
+          <ul className="rows">
             {data.requests.map((r) => (
               <li className="row" key={r.id}>
                 <span className="row-text">

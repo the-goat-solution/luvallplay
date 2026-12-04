@@ -47,10 +47,14 @@ test("the limit options are additive: the contract old apps were built against i
   // the reports and blocks outside Social (safety.*, store launch U7), ask to fail closed; nothing built before
   // them does, so nothing built before them changes its answer to a store error.
   const failsClosed = (id: string) => id.startsWith("social.") || id.startsWith("moderation.") || id.startsWith("market.") || id.startsWith("safety.");
+  // A GET counts in the shared store only when its limit must hold across instances: the club's address lookup,
+  // which asks an outside geocoder on every call (clubs.placeSearch).
+  const sharedGets = new Set(["clubs.placeSearch"]);
   for (const [id, e] of Object.entries(ENDPOINTS as Record<string, Endpoint>)) {
     if (failsClosed(id) && e.method !== "GET") assert.equal(e.rateLimit.failClosed, true, `${id} failClosed`);
     else assert.equal(e.rateLimit.failClosed, undefined, `${id} failClosed`);
-    assert.equal(e.rateLimit.shared, undefined, `${id} shared`);
+    assert.equal(e.rateLimit.shared, sharedGets.has(id) ? true : undefined, `${id} shared`);
+    if (sharedGets.has(id)) assert.equal(e.method, "GET", `${id}: every other method is shared already`);
   }
 });
 

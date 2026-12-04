@@ -35,7 +35,7 @@ const STATUS: Record<string, { label: AdminKey; tone: BadgeTone }> = {
   void: { label: "ch_st_void", tone: "default" },
 };
 
-function names(world: World, ids: [number, number] | null): string {
+function names(world: World, ids: readonly number[] | null): string {
   if (!ids) return "—";
   return ids.map((id) => world.players.get(id)?.name ?? `#${id}`).join(" & ");
 }

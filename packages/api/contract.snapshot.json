@@ -899,6 +899,14 @@
                       "t": "boolean",
                       "nullable": true
                     },
+                    "format": {
+                      "t": "enum",
+                      "values": [
+                        "doubles",
+                        "singles"
+                      ],
+                      "optional": true
+                    },
                     "h2h": {
                       "t": "object",
                       "fields": {
@@ -916,6 +924,36 @@
                     },
                     "id": {
                       "t": "number"
+                    },
+                    "invited": {
+                      "t": "object",
+                      "fields": {
+                        "id": {
+                          "t": "number"
+                        },
+                        "initials": {
+                          "t": "string"
+                        },
+                        "name": {
+                          "t": "string"
+                        },
+                        "rank": {
+                          "t": "number"
+                        },
+                        "seat": {
+                          "t": "enum",
+                          "values": [
+                            "alpha",
+                            "silver"
+                          ],
+                          "nullable": true
+                        },
+                        "tarnishing": {
+                          "t": "boolean"
+                        }
+                      },
+                      "nullable": true,
+                      "optional": true
                     },
                     "mySide": {
                       "t": "enum",
@@ -1036,6 +1074,14 @@
                         },
                         "crownBounty": {
                           "t": "number"
+                        },
+                        "format": {
+                          "t": "enum",
+                          "values": [
+                            "doubles",
+                            "singles"
+                          ],
+                          "optional": true
                         },
                         "giantKiller": {
                           "t": "number"
@@ -1260,6 +1306,10 @@
                       "wp90": {
                         "t": "number"
                       },
+                      "wpAchievements": {
+                        "t": "number",
+                        "optional": true
+                      },
                       "wpBonuses": {
                         "t": "number"
                       },
@@ -1341,6 +1391,14 @@
                       "t": "boolean",
                       "nullable": true
                     },
+                    "format": {
+                      "t": "enum",
+                      "values": [
+                        "doubles",
+                        "singles"
+                      ],
+                      "optional": true
+                    },
                     "h2h": {
                       "t": "object",
                       "fields": {
@@ -1358,6 +1416,36 @@
                     },
                     "id": {
                       "t": "number"
+                    },
+                    "invited": {
+                      "t": "object",
+                      "fields": {
+                        "id": {
+                          "t": "number"
+                        },
+                        "initials": {
+                          "t": "string"
+                        },
+                        "name": {
+                          "t": "string"
+                        },
+                        "rank": {
+                          "t": "number"
+                        },
+                        "seat": {
+                          "t": "enum",
+                          "values": [
+                            "alpha",
+                            "silver"
+                          ],
+                          "nullable": true
+                        },
+                        "tarnishing": {
+                          "t": "boolean"
+                        }
+                      },
+                      "nullable": true,
+                      "optional": true
                     },
                     "mySide": {
                       "t": "enum",
@@ -1511,6 +1599,14 @@
                       "t": "boolean",
                       "nullable": true
                     },
+                    "format": {
+                      "t": "enum",
+                      "values": [
+                        "doubles",
+                        "singles"
+                      ],
+                      "optional": true
+                    },
                     "h2h": {
                       "t": "object",
                       "fields": {
@@ -1528,6 +1624,36 @@
                     },
                     "id": {
                       "t": "number"
+                    },
+                    "invited": {
+                      "t": "object",
+                      "fields": {
+                        "id": {
+                          "t": "number"
+                        },
+                        "initials": {
+                          "t": "string"
+                        },
+                        "name": {
+                          "t": "string"
+                        },
+                        "rank": {
+                          "t": "number"
+                        },
+                        "seat": {
+                          "t": "enum",
+                          "values": [
+                            "alpha",
+                            "silver"
+                          ],
+                          "nullable": true
+                        },
+                        "tarnishing": {
+                          "t": "boolean"
+                        }
+                      },
+                      "nullable": true,
+                      "optional": true
                     },
                     "mySide": {
                       "t": "enum",
@@ -1786,6 +1912,76 @@
         }
       }
     },
+    "arena.person": {
+      "method": "GET",
+      "path": "/clubs/{club}/arena/people/{who}",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          },
+          "who": {
+            "t": "string"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "person": {
+            "t": "object",
+            "fields": {
+              "isMe": {
+                "t": "boolean"
+              },
+              "pairAsk": {
+                "t": "enum",
+                "values": [
+                  "sent",
+                  "received"
+                ],
+                "nullable": true
+              },
+              "pairBlocker": {
+                "t": "string",
+                "nullable": true
+              },
+              "partner": {
+                "t": "boolean"
+              },
+              "singles": {
+                "t": "object",
+                "fields": {
+                  "id": {
+                    "t": "number"
+                  },
+                  "mine": {
+                    "t": "boolean"
+                  },
+                  "status": {
+                    "t": "enum",
+                    "values": [
+                      "open",
+                      "accepted",
+                      "live",
+                      "awaiting",
+                      "disputed"
+                    ]
+                  }
+                },
+                "nullable": true
+              },
+              "singlesBlocker": {
+                "t": "string",
+                "nullable": true
+              }
+            }
+          }
+        }
+      }
+    },
     "arena.state": {
       "method": "GET",
       "path": "/clubs/{club}/arena",
@@ -1974,6 +2170,14 @@
                   "t": "boolean",
                   "nullable": true
                 },
+                "format": {
+                  "t": "enum",
+                  "values": [
+                    "doubles",
+                    "singles"
+                  ],
+                  "optional": true
+                },
                 "h2h": {
                   "t": "object",
                   "fields": {
@@ -1991,6 +2195,36 @@
                 },
                 "id": {
                   "t": "number"
+                },
+                "invited": {
+                  "t": "object",
+                  "fields": {
+                    "id": {
+                      "t": "number"
+                    },
+                    "initials": {
+                      "t": "string"
+                    },
+                    "name": {
+                      "t": "string"
+                    },
+                    "rank": {
+                      "t": "number"
+                    },
+                    "seat": {
+                      "t": "enum",
+                      "values": [
+                        "alpha",
+                        "silver"
+                      ],
+                      "nullable": true
+                    },
+                    "tarnishing": {
+                      "t": "boolean"
+                    }
+                  },
+                  "nullable": true,
+                  "optional": true
                 },
                 "mySide": {
                   "t": "enum",
@@ -2111,6 +2345,14 @@
                     },
                     "crownBounty": {
                       "t": "number"
+                    },
+                    "format": {
+                      "t": "enum",
+                      "values": [
+                        "doubles",
+                        "singles"
+                      ],
+                      "optional": true
                     },
                     "giantKiller": {
                       "t": "number"
@@ -2335,6 +2577,10 @@
                   "wp90": {
                     "t": "number"
                   },
+                  "wpAchievements": {
+                    "t": "number",
+                    "optional": true
+                  },
                   "wpBonuses": {
                     "t": "number"
                   },
@@ -2416,6 +2662,14 @@
                   "t": "boolean",
                   "nullable": true
                 },
+                "format": {
+                  "t": "enum",
+                  "values": [
+                    "doubles",
+                    "singles"
+                  ],
+                  "optional": true
+                },
                 "h2h": {
                   "t": "object",
                   "fields": {
@@ -2433,6 +2687,36 @@
                 },
                 "id": {
                   "t": "number"
+                },
+                "invited": {
+                  "t": "object",
+                  "fields": {
+                    "id": {
+                      "t": "number"
+                    },
+                    "initials": {
+                      "t": "string"
+                    },
+                    "name": {
+                      "t": "string"
+                    },
+                    "rank": {
+                      "t": "number"
+                    },
+                    "seat": {
+                      "t": "enum",
+                      "values": [
+                        "alpha",
+                        "silver"
+                      ],
+                      "nullable": true
+                    },
+                    "tarnishing": {
+                      "t": "boolean"
+                    }
+                  },
+                  "nullable": true,
+                  "optional": true
                 },
                 "mySide": {
                   "t": "enum",
@@ -2586,6 +2870,14 @@
                   "t": "boolean",
                   "nullable": true
                 },
+                "format": {
+                  "t": "enum",
+                  "values": [
+                    "doubles",
+                    "singles"
+                  ],
+                  "optional": true
+                },
                 "h2h": {
                   "t": "object",
                   "fields": {
@@ -2603,6 +2895,36 @@
                 },
                 "id": {
                   "t": "number"
+                },
+                "invited": {
+                  "t": "object",
+                  "fields": {
+                    "id": {
+                      "t": "number"
+                    },
+                    "initials": {
+                      "t": "string"
+                    },
+                    "name": {
+                      "t": "string"
+                    },
+                    "rank": {
+                      "t": "number"
+                    },
+                    "seat": {
+                      "t": "enum",
+                      "values": [
+                        "alpha",
+                        "silver"
+                      ],
+                      "nullable": true
+                    },
+                    "tarnishing": {
+                      "t": "boolean"
+                    }
+                  },
+                  "nullable": true,
+                  "optional": true
                 },
                 "mySide": {
                   "t": "enum",
@@ -2949,6 +3271,11 @@
         "fields": {
           "apple": {
             "t": "boolean"
+          },
+          "recaptchaSiteKey": {
+            "t": "string",
+            "nullable": true,
+            "optional": true
           }
         }
       }
@@ -4296,6 +4623,141 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "clubs.place": {
+      "method": "GET",
+      "path": "/clubs/{club}/place",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "canEdit": {
+            "t": "boolean"
+          },
+          "place": {
+            "t": "object",
+            "fields": {
+              "address": {
+                "t": "string"
+              },
+              "latitude": {
+                "t": "number"
+              },
+              "longitude": {
+                "t": "number"
+              }
+            },
+            "nullable": true
+          }
+        }
+      }
+    },
+    "clubs.placeSearch": {
+      "method": "GET",
+      "path": "/clubs/{club}/place/search",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          }
+        }
+      },
+      "query": {
+        "t": "object",
+        "fields": {
+          "q": {
+            "t": "string"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "results": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "address": {
+                  "t": "string"
+                },
+                "latitude": {
+                  "t": "number"
+                },
+                "longitude": {
+                  "t": "number"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "clubs.placeSet": {
+      "method": "PUT",
+      "path": "/clubs/{club}/place",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          }
+        }
+      },
+      "body": {
+        "t": "object",
+        "fields": {
+          "place": {
+            "t": "object",
+            "fields": {
+              "address": {
+                "t": "string"
+              },
+              "latitude": {
+                "t": "number"
+              },
+              "longitude": {
+                "t": "number"
+              }
+            },
+            "nullable": true
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "canEdit": {
+            "t": "boolean"
+          },
+          "place": {
+            "t": "object",
+            "fields": {
+              "address": {
+                "t": "string"
+              },
+              "latitude": {
+                "t": "number"
+              },
+              "longitude": {
+                "t": "number"
+              }
+            },
+            "nullable": true
           }
         }
       }
@@ -8264,6 +8726,217 @@
         }
       }
     },
+    "membership.cash": {
+      "method": "POST",
+      "path": "/clubs/{club}/membership/cash",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          }
+        }
+      },
+      "body": {
+        "t": "unknown"
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "cashRequest": {
+            "t": "object",
+            "fields": {
+              "amountCents": {
+                "t": "number"
+              },
+              "createdAt": {
+                "t": "string"
+              },
+              "day": {
+                "t": "enum",
+                "values": [
+                  "friday",
+                  "wednesday"
+                ]
+              },
+              "id": {
+                "t": "number"
+              },
+              "kind": {
+                "t": "enum",
+                "values": [
+                  "join",
+                  "renew"
+                ]
+              },
+              "plan": {
+                "t": "enum",
+                "values": [
+                  "monthly",
+                  "quarterly"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "membership.cashDecide": {
+      "method": "POST",
+      "path": "/clubs/{club}/membership/cash/requests/{id}",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          },
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "body": {
+        "t": "object",
+        "fields": {
+          "decision": {
+            "t": "enum",
+            "values": [
+              "confirm",
+              "reject"
+            ]
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "requests": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "amountCents": {
+                  "t": "number"
+                },
+                "createdAt": {
+                  "t": "string"
+                },
+                "day": {
+                  "t": "enum",
+                  "values": [
+                    "friday",
+                    "wednesday"
+                  ]
+                },
+                "id": {
+                  "t": "number"
+                },
+                "kind": {
+                  "t": "enum",
+                  "values": [
+                    "join",
+                    "renew"
+                  ]
+                },
+                "name": {
+                  "t": "string"
+                },
+                "plan": {
+                  "t": "enum",
+                  "values": [
+                    "monthly",
+                    "quarterly"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "membership.cashRequests": {
+      "method": "GET",
+      "path": "/clubs/{club}/membership/cash/requests",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "requests": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "amountCents": {
+                  "t": "number"
+                },
+                "createdAt": {
+                  "t": "string"
+                },
+                "day": {
+                  "t": "enum",
+                  "values": [
+                    "friday",
+                    "wednesday"
+                  ]
+                },
+                "id": {
+                  "t": "number"
+                },
+                "kind": {
+                  "t": "enum",
+                  "values": [
+                    "join",
+                    "renew"
+                  ]
+                },
+                "name": {
+                  "t": "string"
+                },
+                "plan": {
+                  "t": "enum",
+                  "values": [
+                    "monthly",
+                    "quarterly"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "membership.cashWithdraw": {
+      "method": "DELETE",
+      "path": "/clubs/{club}/membership/cash",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "ok": {
+            "t": "literal",
+            "value": true
+          }
+        }
+      }
+    },
     "membership.join": {
       "method": "POST",
       "path": "/clubs/{club}/membership/join",
@@ -8351,6 +9024,43 @@
       "response": {
         "t": "object",
         "fields": {
+          "cashRequest": {
+            "t": "object",
+            "fields": {
+              "amountCents": {
+                "t": "number"
+              },
+              "createdAt": {
+                "t": "string"
+              },
+              "day": {
+                "t": "enum",
+                "values": [
+                  "friday",
+                  "wednesday"
+                ]
+              },
+              "id": {
+                "t": "number"
+              },
+              "kind": {
+                "t": "enum",
+                "values": [
+                  "join",
+                  "renew"
+                ]
+              },
+              "plan": {
+                "t": "enum",
+                "values": [
+                  "monthly",
+                  "quarterly"
+                ]
+              }
+            },
+            "nullable": true,
+            "optional": true
+          },
           "days": {
             "t": "array",
             "of": {
@@ -12073,6 +12783,563 @@
         }
       }
     },
+    "ratings.board": {
+      "method": "GET",
+      "path": "/clubs/{club}/ratings",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          }
+        }
+      },
+      "query": {
+        "t": "object",
+        "fields": {
+          "discipline": {
+            "t": "enum",
+            "values": [
+              "singles",
+              "doubles"
+            ],
+            "optional": true
+          },
+          "sport": {
+            "t": "string",
+            "optional": true
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "discipline": {
+            "t": "enum",
+            "values": [
+              "singles",
+              "doubles"
+            ]
+          },
+          "provisional": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "games": {
+                  "t": "number"
+                },
+                "name": {
+                  "t": "string"
+                },
+                "playerId": {
+                  "t": "number"
+                },
+                "rank": {
+                  "t": "number"
+                },
+                "rating": {
+                  "t": "number"
+                },
+                "rd": {
+                  "t": "number"
+                },
+                "reliability": {
+                  "t": "enum",
+                  "values": [
+                    "low",
+                    "medium",
+                    "high"
+                  ]
+                },
+                "you": {
+                  "t": "boolean"
+                }
+              }
+            }
+          },
+          "ranked": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "games": {
+                  "t": "number"
+                },
+                "name": {
+                  "t": "string"
+                },
+                "playerId": {
+                  "t": "number"
+                },
+                "rank": {
+                  "t": "number"
+                },
+                "rating": {
+                  "t": "number"
+                },
+                "rd": {
+                  "t": "number"
+                },
+                "reliability": {
+                  "t": "enum",
+                  "values": [
+                    "low",
+                    "medium",
+                    "high"
+                  ]
+                },
+                "you": {
+                  "t": "boolean"
+                }
+              }
+            }
+          },
+          "sport": {
+            "t": "string",
+            "nullable": true
+          },
+          "you": {
+            "t": "object",
+            "fields": {
+              "discipline": {
+                "t": "enum",
+                "values": [
+                  "singles",
+                  "doubles"
+                ]
+              },
+              "draws": {
+                "t": "number"
+              },
+              "games": {
+                "t": "number"
+              },
+              "high": {
+                "t": "number"
+              },
+              "lastPlayed": {
+                "t": "string",
+                "nullable": true
+              },
+              "losses": {
+                "t": "number"
+              },
+              "low": {
+                "t": "number"
+              },
+              "rating": {
+                "t": "number"
+              },
+              "rd": {
+                "t": "number"
+              },
+              "reliability": {
+                "t": "enum",
+                "values": [
+                  "low",
+                  "medium",
+                  "high"
+                ]
+              },
+              "wins": {
+                "t": "number"
+              }
+            },
+            "nullable": true
+          }
+        }
+      }
+    },
+    "ratings.history": {
+      "method": "GET",
+      "path": "/clubs/{club}/ratings/me/history",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          }
+        }
+      },
+      "query": {
+        "t": "object",
+        "fields": {
+          "before": {
+            "t": "string",
+            "optional": true
+          },
+          "discipline": {
+            "t": "enum",
+            "values": [
+              "singles",
+              "doubles"
+            ],
+            "optional": true
+          },
+          "sport": {
+            "t": "string",
+            "optional": true
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "discipline": {
+            "t": "enum",
+            "values": [
+              "singles",
+              "doubles"
+            ]
+          },
+          "nextBefore": {
+            "t": "string",
+            "nullable": true
+          },
+          "pending": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "after": {
+                  "t": "number"
+                },
+                "before": {
+                  "t": "number"
+                },
+                "change": {
+                  "t": "number"
+                },
+                "games": {
+                  "t": "array",
+                  "of": {
+                    "t": "object",
+                    "fields": {
+                      "date": {
+                        "t": "string"
+                      },
+                      "expected": {
+                        "t": "number"
+                      },
+                      "opponents": {
+                        "t": "array",
+                        "of": {
+                          "t": "object",
+                          "fields": {
+                            "name": {
+                              "t": "string",
+                              "nullable": true
+                            }
+                          }
+                        }
+                      },
+                      "partners": {
+                        "t": "array",
+                        "of": {
+                          "t": "object",
+                          "fields": {
+                            "name": {
+                              "t": "string",
+                              "nullable": true
+                            }
+                          }
+                        }
+                      },
+                      "points": {
+                        "t": "number"
+                      },
+                      "result": {
+                        "t": "enum",
+                        "values": [
+                          "win",
+                          "loss",
+                          "draw"
+                        ]
+                      }
+                    }
+                  }
+                },
+                "idleWeeks": {
+                  "t": "number"
+                },
+                "periodStart": {
+                  "t": "string"
+                }
+              }
+            }
+          },
+          "sport": {
+            "t": "string",
+            "nullable": true
+          },
+          "weeks": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "after": {
+                  "t": "number"
+                },
+                "before": {
+                  "t": "number"
+                },
+                "change": {
+                  "t": "number"
+                },
+                "games": {
+                  "t": "array",
+                  "of": {
+                    "t": "object",
+                    "fields": {
+                      "date": {
+                        "t": "string"
+                      },
+                      "expected": {
+                        "t": "number"
+                      },
+                      "opponents": {
+                        "t": "array",
+                        "of": {
+                          "t": "object",
+                          "fields": {
+                            "name": {
+                              "t": "string",
+                              "nullable": true
+                            }
+                          }
+                        }
+                      },
+                      "partners": {
+                        "t": "array",
+                        "of": {
+                          "t": "object",
+                          "fields": {
+                            "name": {
+                              "t": "string",
+                              "nullable": true
+                            }
+                          }
+                        }
+                      },
+                      "points": {
+                        "t": "number"
+                      },
+                      "result": {
+                        "t": "enum",
+                        "values": [
+                          "win",
+                          "loss",
+                          "draw"
+                        ]
+                      }
+                    }
+                  }
+                },
+                "idleWeeks": {
+                  "t": "number"
+                },
+                "periodStart": {
+                  "t": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "ratings.me": {
+      "method": "GET",
+      "path": "/clubs/{club}/ratings/me",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          }
+        }
+      },
+      "query": {
+        "t": "object",
+        "fields": {
+          "sport": {
+            "t": "string",
+            "optional": true
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "ratings": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "discipline": {
+                  "t": "enum",
+                  "values": [
+                    "singles",
+                    "doubles"
+                  ]
+                },
+                "draws": {
+                  "t": "number"
+                },
+                "games": {
+                  "t": "number"
+                },
+                "high": {
+                  "t": "number"
+                },
+                "lastPlayed": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "losses": {
+                  "t": "number"
+                },
+                "low": {
+                  "t": "number"
+                },
+                "rating": {
+                  "t": "number"
+                },
+                "rd": {
+                  "t": "number"
+                },
+                "reliability": {
+                  "t": "enum",
+                  "values": [
+                    "low",
+                    "medium",
+                    "high"
+                  ]
+                },
+                "thisWeek": {
+                  "t": "number"
+                },
+                "trend": {
+                  "t": "array",
+                  "of": {
+                    "t": "object",
+                    "fields": {
+                      "periodStart": {
+                        "t": "string"
+                      },
+                      "rating": {
+                        "t": "number"
+                      }
+                    }
+                  }
+                },
+                "wins": {
+                  "t": "number"
+                }
+              }
+            }
+          },
+          "sport": {
+            "t": "string",
+            "nullable": true
+          }
+        }
+      }
+    },
+    "ratings.player": {
+      "method": "GET",
+      "path": "/clubs/{club}/players/{id}/rating",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          },
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "query": {
+        "t": "object",
+        "fields": {
+          "sport": {
+            "t": "string",
+            "optional": true
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "name": {
+            "t": "string"
+          },
+          "playerId": {
+            "t": "number"
+          },
+          "ratings": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "discipline": {
+                  "t": "enum",
+                  "values": [
+                    "singles",
+                    "doubles"
+                  ]
+                },
+                "draws": {
+                  "t": "number"
+                },
+                "games": {
+                  "t": "number"
+                },
+                "high": {
+                  "t": "number"
+                },
+                "lastPlayed": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "losses": {
+                  "t": "number"
+                },
+                "low": {
+                  "t": "number"
+                },
+                "rating": {
+                  "t": "number"
+                },
+                "rd": {
+                  "t": "number"
+                },
+                "reliability": {
+                  "t": "enum",
+                  "values": [
+                    "low",
+                    "medium",
+                    "high"
+                  ]
+                },
+                "wins": {
+                  "t": "number"
+                }
+              }
+            }
+          },
+          "sport": {
+            "t": "string",
+            "nullable": true
+          }
+        }
+      }
+    },
     "results.confirm": {
       "method": "POST",
       "path": "/clubs/{club}/results/{id}/confirm",
@@ -13728,6 +14995,10 @@
         "fields": {
           "body": {
             "t": "string"
+          },
+          "parentId": {
+            "t": "number",
+            "optional": true
           }
         }
       },
@@ -13763,11 +15034,24 @@
               "createdAt": {
                 "t": "string"
               },
+              "edited": {
+                "t": "literal",
+                "value": true,
+                "optional": true
+              },
               "id": {
                 "t": "number"
               },
               "mine": {
                 "t": "boolean"
+              },
+              "parentId": {
+                "t": "number",
+                "optional": true
+              },
+              "replyToId": {
+                "t": "number",
+                "optional": true
               },
               "state": {
                 "t": "enum",
@@ -13848,11 +15132,24 @@
                 "createdAt": {
                   "t": "string"
                 },
+                "edited": {
+                  "t": "literal",
+                  "value": true,
+                  "optional": true
+                },
                 "id": {
                   "t": "number"
                 },
                 "mine": {
                   "t": "boolean"
+                },
+                "parentId": {
+                  "t": "number",
+                  "optional": true
+                },
+                "replyToId": {
+                  "t": "number",
+                  "optional": true
                 },
                 "state": {
                   "t": "enum",
@@ -13928,6 +15225,285 @@
           "ok": {
             "t": "literal",
             "value": true
+          }
+        }
+      }
+    },
+    "social.editComment": {
+      "method": "PATCH",
+      "path": "/social/comments/{id}",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "body": {
+        "t": "object",
+        "fields": {
+          "body": {
+            "t": "string"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "comment": {
+            "t": "object",
+            "fields": {
+              "author": {
+                "t": "object",
+                "fields": {
+                  "avatarUrl": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "displayName": {
+                    "t": "string"
+                  },
+                  "profile": {
+                    "t": "literal",
+                    "value": false,
+                    "optional": true
+                  },
+                  "publicId": {
+                    "t": "string"
+                  }
+                }
+              },
+              "body": {
+                "t": "string"
+              },
+              "createdAt": {
+                "t": "string"
+              },
+              "edited": {
+                "t": "literal",
+                "value": true,
+                "optional": true
+              },
+              "id": {
+                "t": "number"
+              },
+              "mine": {
+                "t": "boolean"
+              },
+              "parentId": {
+                "t": "number",
+                "optional": true
+              },
+              "replyToId": {
+                "t": "number",
+                "optional": true
+              },
+              "state": {
+                "t": "enum",
+                "values": [
+                  "visible",
+                  "held",
+                  "hidden"
+                ]
+              },
+              "tags": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "displayName": {
+                      "t": "string"
+                    },
+                    "mine": {
+                      "t": "literal",
+                      "value": true,
+                      "optional": true
+                    },
+                    "publicId": {
+                      "t": "string"
+                    }
+                  }
+                },
+                "optional": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "social.editPost": {
+      "method": "PATCH",
+      "path": "/social/posts/{id}",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "body": {
+        "t": "object",
+        "fields": {
+          "body": {
+            "t": "string"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "post": {
+            "t": "object",
+            "fields": {
+              "author": {
+                "t": "object",
+                "fields": {
+                  "avatarUrl": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "displayName": {
+                    "t": "string"
+                  },
+                  "profile": {
+                    "t": "literal",
+                    "value": false,
+                    "optional": true
+                  },
+                  "publicId": {
+                    "t": "string"
+                  }
+                }
+              },
+              "body": {
+                "t": "string",
+                "nullable": true
+              },
+              "club": {
+                "t": "object",
+                "fields": {
+                  "name": {
+                    "t": "string"
+                  },
+                  "slug": {
+                    "t": "string"
+                  }
+                }
+              },
+              "comments": {
+                "t": "number"
+              },
+              "createdAt": {
+                "t": "string"
+              },
+              "edited": {
+                "t": "literal",
+                "value": true,
+                "optional": true
+              },
+              "id": {
+                "t": "number"
+              },
+              "kind": {
+                "t": "enum",
+                "values": [
+                  "match",
+                  "rank_up",
+                  "photo",
+                  "text"
+                ]
+              },
+              "kudos": {
+                "t": "number"
+              },
+              "kudosByMe": {
+                "t": "boolean"
+              },
+              "match": {
+                "t": "object",
+                "fields": {
+                  "opponents": {
+                    "t": "array",
+                    "of": {
+                      "t": "string"
+                    }
+                  },
+                  "partner": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "score": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "won": {
+                    "t": "boolean"
+                  }
+                },
+                "optional": true
+              },
+              "mine": {
+                "t": "boolean"
+              },
+              "photoHeight": {
+                "t": "number",
+                "nullable": true,
+                "optional": true
+              },
+              "photoUrl": {
+                "t": "string",
+                "optional": true
+              },
+              "photoWidth": {
+                "t": "number",
+                "nullable": true,
+                "optional": true
+              },
+              "rankIndex": {
+                "t": "number",
+                "optional": true
+              },
+              "state": {
+                "t": "enum",
+                "values": [
+                  "visible",
+                  "held",
+                  "hidden"
+                ]
+              },
+              "tags": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "displayName": {
+                      "t": "string"
+                    },
+                    "mine": {
+                      "t": "literal",
+                      "value": true,
+                      "optional": true
+                    },
+                    "publicId": {
+                      "t": "string"
+                    }
+                  }
+                },
+                "optional": true
+              },
+              "visibility": {
+                "t": "enum",
+                "values": [
+                  "club",
+                  "everyone"
+                ],
+                "optional": true
+              }
+            }
           }
         }
       }
@@ -14021,6 +15597,11 @@
                 },
                 "createdAt": {
                   "t": "string"
+                },
+                "edited": {
+                  "t": "literal",
+                  "value": true,
+                  "optional": true
                 },
                 "id": {
                   "t": "number"
@@ -14206,6 +15787,11 @@
               },
               "createdAt": {
                 "t": "string"
+              },
+              "edited": {
+                "t": "literal",
+                "value": true,
+                "optional": true
               },
               "id": {
                 "t": "number"
@@ -14587,6 +16173,11 @@
                 },
                 "createdAt": {
                   "t": "string"
+                },
+                "edited": {
+                  "t": "literal",
+                  "value": true,
+                  "optional": true
                 },
                 "id": {
                   "t": "number"

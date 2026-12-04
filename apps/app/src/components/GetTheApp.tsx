@@ -8,6 +8,7 @@ import { useMode, useT } from "../hooks.tsx";
 import { themeVars } from "../lib/theme.ts";
 import type { Platform } from "../lib/get-app.ts";
 import { Icon, type IconName } from "./Icon.tsx";
+import { useDismissOutside } from "./Dialog.tsx";
 import "../styles/dialog.css";
 
 const POINTS: [IconName, "getapp_reminders" | "getapp_fast" | "getapp_clubs"][] = [
@@ -21,6 +22,7 @@ export default function GetTheApp({ link, platform, onClose }: { link: string; p
   const mode = useMode();
   const ref = useRef<HTMLDialogElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
+  useDismissOutside(ref, onClose);
 
   // Luvallplay's tokens on the dialog itself; system.css derives the rest there ([data-look-scope]).
   useEffect(() => {

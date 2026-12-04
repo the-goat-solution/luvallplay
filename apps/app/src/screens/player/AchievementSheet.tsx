@@ -69,7 +69,10 @@ export function AchievementSheet({ kind, earned, progress, player, locale, onClo
               <p className="small">{t(progressKey(kind), { have: prog.have, need: prog.need })}</p>
             </div>
           )}
-          <p className="muted small">{t("no_points")}</p>
+          <p className="ach-wp">
+            <span className={`pill${earned ? " pill-active" : ""}`}>{t("wp_badge", { n: a.wp })}</span>
+            <span className="muted small">{t(earned ? "points_earned" : "points_once")}</span>
+          </p>
           <div className="ach-actions">
             {earned && (
               <button type="button" className="button button-accent" onClick={() => setSharing(true)}>

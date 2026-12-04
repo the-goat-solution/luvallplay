@@ -40,7 +40,8 @@ export function pairItems(pair: PairLike, meId: number | null, t: T): SafetyItem
   if (yours(pair, meId)) return [];
   const items: SafetyItem[] = [];
   if (has(pair.name)) items.push({ label: t("sf_report_pair", { name: pair.name }), ask: { kind: "report", type: "pair_name", id: pair.id, title: t("sf_report_pair_title"), block: null } });
-  for (const p of pair.players) items.push({ label: t("sf_block", { name: p.name }), ask: { kind: "block", playerId: p.id, name: p.name }, danger: true });
+  // A singles side names its one player twice: offer to block them once.
+  for (const p of pair.players.filter((x, i, all) => all.findIndex((y) => y.id === x.id) === i)) items.push({ label: t("sf_block", { name: p.name }), ask: { kind: "block", playerId: p.id, name: p.name }, danger: true });
   return items;
 }
 

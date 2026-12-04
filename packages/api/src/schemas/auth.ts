@@ -30,9 +30,13 @@ export const handoverRequest = z.object({
  * Which ways of signing in this server offers beyond the email code.
  * `apple`: Sign in with Apple is set up here (the store app on iPhone and
  * iPad shows its button only then).
+ * `recaptchaSiteKey`: text-message sign-in is on (the free texts are not used
+ * up) and this is the public reCAPTCHA key the app solves before it asks for a
+ * text; null or missing: no phone option.
  */
 export const signInMethodsResponse = z.object({
   apple: z.boolean(),
+  recaptchaSiteKey: z.string().nullish(),
 });
 
 /**

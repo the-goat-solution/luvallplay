@@ -58,16 +58,14 @@ Luvallplay dành cho câu lạc bộ ở mọi quy mô. Hãy nhờ câu lạc b�
 Dành cho người từ 18 tuổi trở lên. Câu hỏi hoặc lo ngại về an toàn: hello@luvallplay.com và safety@luvallplay.com.
 ```
 
-## Ghi chú phát hành (bản 2.0.0; tối đa 500)
+## Ghi chú phát hành (bản 2.1.0; tối đa 500)
 ```
-Luvallplay 2.0: giao diện mới Trang chủ, Cộng đồng, Câu lạc bộ, Thách đấu, Tôi.
-• Tìm câu lạc bộ trên danh sách hoặc bản đồ, gần nhất trước nếu bạn chia sẻ vị trí
-• Tham gia hoặc xin tham gia
-• Mỗi câu lạc bộ có màu và phông chữ riêng
-• Trả lời bình chọn, xem sân hoặc vị trí chờ
-• Đăng hoặc tham gia trận cần người
-• Xem đường đi, thêm buổi chơi vào lịch
-• Thêm trình độ, lối chơi, chỉ bạn thấy
-• Chia sẻ thứ hạng
-• Thông báo cho Cộng đồng
+Luvallplay 2.1:
+• Đăng nhập bằng số điện thoại
+• Thách đấu đơn từ hồ sơ của một người, hoặc mời họ ghép đôi
+• Trả phí thành viên bằng tiền mặt: được xác nhận khi câu lạc bộ nhận tiền
+• Đổi gói hoặc hủy thành viên ngay trong ứng dụng
+• Thành tích giờ được cộng điểm thưởng
+• Trang Tôi đầy đủ hơn: đổi ảnh đại diện, xem mọi ảnh và lịch sử
+• Câu lạc bộ: ảnh bìa lớn hơn, liên kết đến trang web và địa điểm của câu lạc bộ
 ```

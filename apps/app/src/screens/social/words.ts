@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { format } from "@luvallplay/i18n/format";
 import { social } from "@luvallplay/i18n/social";
 import { st, type SocialTagsKey } from "@luvallplay/i18n/social-tags";
+import { sth, type SocialThreadsKey } from "@luvallplay/i18n/social-threads";
 import { LADDER, rankName } from "@luvallplay/core/ranks";
 import { useLang } from "../../hooks.tsx";
 import { deviceCountry, localeOf } from "../../lib/format.ts";
@@ -24,4 +25,10 @@ export function useSocialT(): { t: SocialT; lang: "en" | "vi"; locale: string; r
 export function useTagsT(): (key: SocialTagsKey, vars?: Record<string, string | number>) => string {
   const lang = useLang();
   return useMemo(() => (key, vars) => st(lang, key, vars), [lang]);
+}
+
+/** The words for replies and editing (the `social-threads` namespace, its own file so the app's word lists don't grow). */
+export function useThreadsT(): (key: SocialThreadsKey, vars?: Record<string, string | number>) => string {
+  const lang = useLang();
+  return useMemo(() => (key, vars) => sth(lang, key, vars), [lang]);
 }

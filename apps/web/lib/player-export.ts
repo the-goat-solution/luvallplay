@@ -124,6 +124,21 @@ export async function collectPlayerData(player: Player): Promise<Record<string, 
       `SELECT sport, level, side, style, discipline, created_at, updated_at FROM player_sport_profiles WHERE player_id = $1 ORDER BY sport;`,
       [player.id],
     ),
+    // Their skill ratings (build sheet item 2.1): where each started, where it stands, and every rated week with
+    // its games (the date, the chance they were given, the result and the points; not the other players' ids).
+    ratings: await rowsOrEmpty(
+      `SELECT sport, discipline, rating, rd, volatility, games, wins, losses, draws, last_played, seed_rating, seed_rd, seed_level, seed_source,
+              algo_version, created_at, updated_at
+       FROM ratings WHERE player_id = $1 ORDER BY sport, discipline;`,
+      [player.id],
+    ),
+    ratingHistory: await rowsOrEmpty(
+      `SELECT sport, discipline, algo_version, period_start, idle_weeks, before_rating, before_rd, after_rating, after_rd,
+              (SELECT jsonb_agg(jsonb_build_object('date', g->'date', 'expected', g->'expected', 'score', g->'score', 'points', g->'points'))
+                 FROM jsonb_array_elements(games) g) AS games
+       FROM rating_history WHERE player_id = $1 ORDER BY sport, discipline, algo_version, period;`,
+      [player.id],
+    ),
     // Which times they said they can play, and the court or waiting place a club gave them.
     pollAnswers: await rowsOrEmpty(
       `SELECT p.title AS poll, o.starts_at, v.answer, v.updated_at
@@ -141,6 +156,12 @@ export async function collectPlayerData(player: Player): Promise<Record<string, 
     clubRequests: await rowsOrEmpty(
       `SELECT t.name AS club, r.status, r.message, r.created_at, r.decided_at
        FROM club_join_requests r JOIN tenants t ON t.id = r.tenant_id WHERE r.player_id = $1 ORDER BY r.created_at, r.id;`,
+      [player.id],
+    ),
+    // Their asks to pay a membership in cash, and what the club answered.
+    cashMembershipRequests: await rowsOrEmpty(
+      `SELECT t.name AS club, r.kind, r.plan, r.day, r.amount_cents, r.status, r.created_at, r.decided_at
+       FROM membership_cash_requests r JOIN tenants t ON t.id = r.tenant_id WHERE r.player_id = $1 ORDER BY r.created_at, r.id;`,
       [player.id],
     ),
     // Games they posted, and the ones they joined (times only: the rest is the poster's).

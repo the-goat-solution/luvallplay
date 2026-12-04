@@ -20,3 +20,5 @@
 @media (min-width: 600px) {
   .ach-sheet { padding: 1.5rem; }
 }
+/* The badge's one-off bonus: the points as a pill, what they are beside it. */
+.ach-wp { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin: 0; }

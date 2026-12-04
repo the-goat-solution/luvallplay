@@ -108,8 +108,7 @@ export function backTargetV2(pathname: string): BackTarget | null {
     // Open matches (item 1.6): the card on the club's Play page leads in, and Back leads there.
     if (/^open-matches(\/[^/]+)?$/.test(rest)) return { to: clubPath(club, "play"), parent: "club_play" };
     // Skill ratings (item 2.2): the card on the club's Play page leads in; a profile's Back leads to the board.
-    if (rest === "ratings") return { to: clubPath(club, "play"), parent: "club_play" };
-    if (/^ratings\/[^/]+$/.test(rest)) return { to: clubPath(club, "ratings"), parent: "nav_back" };
+    if (rest.startsWith("ratings")) return rest === "ratings" ? { to: clubPath(club, "play"), parent: "club_play" } : { to: clubPath(club, "ratings"), parent: "nav_back" };
     if (/^vision\/(track|label)$/.test(rest)) return { to: clubPath(club, "vision"), parent: "club_vision" };
     if (rest === "family" || rest === "history" || rest === "photos") return { to: "/me", parent: "nav_me" };
     return null;

@@ -65,8 +65,7 @@ export function backTarget(pathname: string): BackTarget | null {
   // Open matches (item 1.6) open from a card on the polls page: Back leads there too.
   if (/^\/(polls\/[^/]+|open-matches(\/[^/]+)?)$/.test(p)) return { to: "/polls", parent: "polls_title" };
   // Skill ratings (item 2.2): the board opens from a card on the leaderboard / My stats; a profile opens from the board.
-  if (p === "/ratings") return { to: "/home", parent: "nav_home" };
-  if (/^\/ratings\/[^/]+$/.test(p)) return { to: "/ratings", parent: "nav_back" };
+  if (p.startsWith("/ratings")) return p === "/ratings" ? { to: "/home", parent: "nav_home" } : { to: "/ratings", parent: "nav_back" };
   if (/^\/inbox\/[^/]+$/.test(p)) return { to: "/inbox", parent: "msg_title" };
   if (p === "/profile") return { to: "/home", parent: "nav_home" };
   if (p === "/membership") return { to: "/profile", parent: "nav_profile" };

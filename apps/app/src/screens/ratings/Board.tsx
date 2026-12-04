@@ -93,7 +93,7 @@ function YourCard({ b, t }: { b: NonNullable<ReturnType<typeof useRatingsBoard>[
     <section className="card stack" aria-labelledby="ratings-you" data-section="ratings-you">
       <div className="card-head">
         <h2 id="ratings-you">{t("your_rating")}</h2>
-        <Link to="/ratings/me" className="button button-quiet button-small">
+        <Link to="/ratings/$id" params={{ id: "me" }} className="button button-quiet button-small">
           {t("your_profile")}
           <Icon name="chevronRight" size={18} />
         </Link>
@@ -141,7 +141,7 @@ function Row({ e, t, settling = false }: { e: BoardEntry; t: RatingsT; settling?
   return (
     <li className={cls || undefined}>
       {e.you ? (
-        <Link to="/ratings/me" className="ratings-link">{inner}</Link>
+        <Link to="/ratings/$id" params={{ id: "me" }} className="ratings-link">{inner}</Link>
       ) : (
         <Link to="/ratings/$id" params={{ id: String(e.playerId) }} className="ratings-link">{inner}</Link>
       )}

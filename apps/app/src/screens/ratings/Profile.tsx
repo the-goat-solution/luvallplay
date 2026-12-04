@@ -30,7 +30,7 @@ export default function RatingsProfileScreen() {
   const { on, known } = useRatingsApi();
   const { id: raw } = useParams({ strict: false }) as { id?: string };
   if (known && !on) return <Navigate to="/home" replace />;
-  if (raw === undefined) return <OwnProfile />;
+  if (raw === undefined || raw === "me") return <OwnProfile />;
   const id = /^\d+$/.test(raw) ? Number(raw) : null;
   return <OtherProfile id={id} />;
 }

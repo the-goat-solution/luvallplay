@@ -55,7 +55,7 @@ export function redirectV2(pathname: string, search: Search, hash: string, pick:
 }
 
 /** The addresses of today's navigation that redirectV2 moves (each is a route in router.tsx: tests check both agree). */
-export const MOVED_PATHS = ["/profile", "/settings", "/player", "/membership", "/family", "/shop", "/calendar", "/day/$date", "/polls", "/polls/new", "/polls/$id", "/open-matches", "/open-matches/$id", "/ratings", "/ratings/me", "/ratings/$id", "/vision", "/vision/track", "/vision/label"] as const;
+export const MOVED_PATHS = ["/profile", "/settings", "/player", "/membership", "/family", "/shop", "/calendar", "/day/$date", "/polls", "/polls/new", "/polls/$id", "/open-matches", "/open-matches/$id", "/ratings", "/ratings/$id", "/vision", "/vision/track", "/vision/label"] as const;
 
 /**
  * The other way: a new address opened while the new navigation is off (a link shared from a device that has it): the
@@ -72,7 +72,7 @@ export function oldRouteFor(pathname: string, search: Search = {}): { href: stri
   const rest = clubRest(p);
   if (!club || rest === null || rest === "") return null;
   const q = query(search);
-  const map: Record<string, string> = { play: "/calendar", shop: `/shop?club=${club}`, about: "/membership", vision: `/vision${q}`, family: "/family", polls: "/polls", "polls/new": "/polls/new", "open-matches": "/open-matches", ratings: "/ratings", "ratings/me": "/ratings/me", "vision/track": `/vision/track${q}`, "vision/label": "/vision/label" };
+  const map: Record<string, string> = { play: "/calendar", shop: `/shop?club=${club}`, about: "/membership", vision: `/vision${q}`, family: "/family", polls: "/polls", "polls/new": "/polls/new", "open-matches": "/open-matches", ratings: "/ratings", "vision/track": `/vision/track${q}`, "vision/label": "/vision/label" };
   if (map[rest]) return { href: map[rest], club };
   const day = /^day\/([^/]+)$/.exec(rest);
   if (day) return { href: `/day/${day[1]}?club=${club}`, club };

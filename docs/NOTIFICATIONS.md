@@ -224,11 +224,39 @@ if someone took the last slot first the tap answers "full" and changes nothing.
 | Someone joins and takes the last slot | everyone in the game but that person (the poster gets this one, not "joined") | roster / openMatchFull | no | yes |
 | A joiner leaves | the others still in it | roster / openMatchLeft | no | yes |
 | The poster cancels | everyone who had joined | roster / openMatchCancelled | yes (they would turn up) | yes |
+| A joiner leaves a **full** game, so a slot is free again | active members not in the game, not blocked either way with the poster or the leaver, not suspended (at most 500) | roster / openMatchSlot | yes (a slot needs someone to take it) | yes |
 
 A game that reaches its time tells nobody (nothing runs at that moment), and one
 that is already full, cancelled or begun when the "posted" notice is worked out sends
-none. At most three open games per member keeps the volume sane; all five notices
+none. At most three open games per member keeps the volume sane; all six notices
 share one `group` per game, so a later one replaces an earlier one on the phone.
+
+**The slot-freed notice (`openMatchSlot`, build sheet item 1.7)** is sent only when the
+leave took a *full* game back to open (`wasFull`); a leave from a game with room tells
+the club nothing (its members were already asked when it was posted). It never names
+the person who left, and the people still in the game get the plain "left" notice
+instead. It is claimed once per 30 minutes per game by one
+`UPDATE open_matches SET slot_freed_notified_at = now() WHERE ... slot_freed_notified_at IS NULL OR < now() - 30 minutes`
+(migration 0056), so a retry, a double tap, or someone joining and leaving a full game in
+a loop tells the club once. A game that is cancelled, begun or full again by the time it
+is worked out sends none and keeps its claim free.
+
+## Build sheet 1.7: the four triggers at a glance
+
+Each fires once, only by the call that made the change, and never to the person who did it.
+Push only where the person has to answer; everything else is the Inbox.
+
+| Trigger | Who is told | Push or Inbox | Opens |
+|---|---|---|---|
+| Poll opened (`poll`) | every active member | push + Inbox (reply with your times) | `/polls/<id>` |
+| Lineup published (`lineup`) | people on it and on the waiting list, each with their place | Inbox only | `/polls/<id>` |
+| Slot freed, waiting list (`spotOpened`) | the person who moves from the waiting list onto a court | push + Inbox (take it or step out) | `/polls/<id>` |
+| Slot freed, open game (`openMatchSlot`) | active members not in the full game | push + Inbox (take it) | `/c/<club>/open-matches/<id>` |
+| Result posted (`resultConfirm`, `resultSaved`, ...) | the opponents (and the partner), then the entering side on confirm or dispute | push only when an answer is needed (confirm, an admin settling a dispute), else Inbox | `/c/<club>/open-matches/<id>` |
+
+All are `roster` or `result` kind notices: the person's own "Tell me about" switch rules
+the push, and the "Messages in the app" switch rules the Inbox. Server-sent notice text is
+English, like the other server-sent notices (see "Not done yet"); no app string is added.
 
 ## Recorded game results (module `polls`, build sheet item 1.5)
 

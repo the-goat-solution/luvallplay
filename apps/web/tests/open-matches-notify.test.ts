@@ -174,6 +174,40 @@ describe("open matches: every trigger tells the right people, once", { skip: !BA
     assert.equal(inbox.get(OLIVIA)!.length, before[OLIVIA]);
   });
 
+  test("a slot freed in a FULL game: the club members not in it are told once; flapping, the poster's blocked and the leaver tell no more", async () => {
+    const made = await call("openMatches.create", ADAM, { body: { startsAt: day(12), slots: 2, place: "Court 5" } });
+    assert.equal(made.status, 201, JSON.stringify(made.json));
+    const h = made.json.match.id;
+    assert.equal((await call("openMatches.join", MIA, { id: h })).status, 200, "now full");
+    const before = counts(await inboxes());
+    // One member blocked the poster after the game was posted: they can't see it, so they aren't asked to join.
+    await admin.query(`INSERT INTO user_blocks (blocker_id, blocked_id) VALUES ($1, $2)`, [TAMA, ADAM]);
+    assert.equal((await call("openMatches.leave", MIA, { id: h })).status, 200);
+    const after1 = await inboxes();
+    const told = [...after1].filter(([id, b]) => b.length > (before[id] ?? 0)).map(([id]) => id);
+    assert.ok(!told.includes(MIA), "the person who left is not told");
+    assert.ok(!told.includes(TAMA), "blocked with the poster: not told");
+    assert.ok(told.includes(OLIVIA) && told.includes(P9), "other members are");
+    const slot = new RegExp(`^A spot opened in a game\\n${esc(whenLine(day(12)))}, Court 5\\. 1 slot is free\\. Tap to join\\.\\n/c/three-wolves/open-matches/${h}$`);
+    assert.match(after1.get(OLIVIA)!.at(-1)!, slot);
+    assert.match(after1.get(ADAM)!.at(-1)!, /^Mia\b.* left the match/, "the poster gets the plain 'left' notice, not the slot one");
+    // Join and leave again (full, then free again) or leave twice: the claim is still warm, so nobody is told again.
+    const mid = counts(after1);
+    assert.equal((await call("openMatches.join", MIA, { id: h })).status, 200);
+    assert.equal((await call("openMatches.leave", MIA, { id: h })).status, 200);
+    assert.equal((await call("openMatches.leave", MIA, { id: h })).status, 409);
+    const after2 = counts(await inboxes());
+    for (const id of [OLIVIA, P9, PETE]) assert.equal(after2[id] ?? 0, mid[id] ?? 0, `player ${id} isn't told twice`);
+    // A game that was not full tells the club nothing when someone leaves.
+    const open = await call("openMatches.create", ADAM, { body: { startsAt: day(13), slots: 4 } });
+    const o = open.json.match.id;
+    assert.equal((await call("openMatches.join", MIA, { id: o })).status, 200);
+    const pre = counts(await inboxes());
+    assert.equal((await call("openMatches.leave", MIA, { id: o })).status, 200);
+    const post = counts(await inboxes());
+    assert.equal(post[OLIVIA] ?? 0, pre[OLIVIA] ?? 0, "not full before: no slot notice");
+  });
+
   test("a refused tap tells nobody", async () => {
     const before = counts(await inboxes());
     assert.equal((await call("openMatches.join", OLIVIA, { id: g })).status, 409, "cancelled");

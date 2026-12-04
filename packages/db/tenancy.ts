@@ -71,6 +71,12 @@ export const CLUB_OWNED_TABLES = [
   "poll_votes", // a member's answer for one time (0040)
   "polls", // an availability poll (0040)
   "pricing_plans",
+  "rotation_byes", // who sits a round out in a rotating-partner night (0056)
+  "rotation_event_players", // who is playing a rotating-partner night (0056)
+  "rotation_events", // a rotating-partner social night: format, courts, points, status (0056)
+  "rotation_match_players", // who is on each side of a night's match (0056)
+  "rotation_matches", // a match of a round, on a court, with its side scores (0056)
+  "rotation_rounds", // a round of a night: pending, live or done (0056)
   "rr_results",
   "session_alert_state",
   "session_fill_ins",

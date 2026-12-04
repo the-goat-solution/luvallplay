@@ -2884,3 +2884,130 @@ export const match_result_players = pgTable("match_result_players", {
 	primaryKey({ columns: [table.tenant_id, table.result_id, table.player_id], name: "match_result_players_pkey" }),
 	check("match_result_players_side_check", sql`side = ANY (ARRAY['a'::text, 'b'::text])`),
 ]);
+
+// Rotating-partner social nights (3-week build sheet, item 2.3; migration 0056;
+// module `round-robin`). event -> rounds -> matches -> side scores -> standings:
+// the standings are never stored, they are worked out from the scores. `format`
+// says which generator planned the night (americano; mexicano in item 2.6).
+// status: draft (being set up), live (a round has started), finished or cancelled.
+// Never deleted. Social results never move ratings.
+export const rotation_events = pgTable("rotation_events", {
+	id: serial().primaryKey().notNull(),
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	format: text().default('americano').notNull(),
+	title: text().notNull(),
+	played_on: date({ mode: 'string' }).notNull(),
+	courts: smallint().notNull(),
+	points_per_match: smallint().notNull(),
+	rounds_planned: smallint().notNull(),
+	seed: integer().notNull(),
+	status: text().default('draft').notNull(),
+	created_by: integer().notNull(),
+	started_at: timestamp({ withTimezone: true, mode: 'string' }),
+	finished_at: timestamp({ withTimezone: true, mode: 'string' }),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("rotation_events_created_by_idx").using("btree", table.created_by.asc().nullsLast()),
+	index("rotation_events_tenant_status_idx").using("btree", table.tenant_id.asc().nullsLast(), table.status.asc().nullsLast(), table.played_on.asc().nullsLast()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "rotation_events_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.created_by], foreignColumns: [players.id], name: "rotation_events_created_by_fkey" }).onDelete("restrict"),
+	unique("rotation_events_tenant_id_id_key").on(table.tenant_id, table.id),
+	check("rotation_events_format_check", sql`format IN ('americano', 'mexicano')`),
+	check("rotation_events_status_check", sql`status IN ('draft', 'live', 'finished', 'cancelled')`),
+	check("rotation_events_title_check", sql`char_length(title) BETWEEN 1 AND 80`),
+	check("rotation_events_courts_check", sql`courts BETWEEN 1 AND 12`),
+	check("rotation_events_points_check", sql`points_per_match BETWEEN 4 AND 99`),
+	check("rotation_events_rounds_check", sql`rounds_planned BETWEEN 1 AND 40`),
+	check("rotation_events_finished_check", sql`(status = 'finished') = (finished_at IS NOT NULL)`),
+	check("rotation_events_started_check", sql`(status IN ('live', 'finished')) = (started_at IS NOT NULL) OR status = 'cancelled'`),
+]);
+
+// Who is playing a night, in the order the admin picked them (the standings' last tie-break).
+export const rotation_event_players = pgTable("rotation_event_players", {
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	event_id: integer().notNull(),
+	player_id: integer().notNull(),
+	seat: smallint().notNull(),
+}, (table) => [
+	index("rotation_event_players_player_id_idx").using("btree", table.player_id.asc().nullsLast()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "rotation_event_players_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.tenant_id, table.event_id], foreignColumns: [rotation_events.tenant_id, rotation_events.id], name: "rotation_event_players_event_in_club_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "rotation_event_players_player_id_fkey" }).onDelete("restrict"),
+	primaryKey({ columns: [table.tenant_id, table.event_id, table.player_id], name: "rotation_event_players_pkey" }),
+	unique("rotation_event_players_seat_key").on(table.tenant_id, table.event_id, table.seat),
+	check("rotation_event_players_seat_check", sql`seat BETWEEN 0 AND 47`),
+]);
+
+// One round of a night: pending (planned), live (started: the players were told) or done (every match has a score).
+export const rotation_rounds = pgTable("rotation_rounds", {
+	id: serial().primaryKey().notNull(),
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	event_id: integer().notNull(),
+	round_no: smallint().notNull(),
+	status: text().default('pending').notNull(),
+	started_at: timestamp({ withTimezone: true, mode: 'string' }),
+	completed_at: timestamp({ withTimezone: true, mode: 'string' }),
+}, (table) => [
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "rotation_rounds_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.tenant_id, table.event_id], foreignColumns: [rotation_events.tenant_id, rotation_events.id], name: "rotation_rounds_event_in_club_fkey" }).onDelete("restrict"),
+	unique("rotation_rounds_tenant_id_id_key").on(table.tenant_id, table.id),
+	unique("rotation_rounds_round_no_key").on(table.tenant_id, table.event_id, table.round_no),
+	check("rotation_rounds_round_no_check", sql`round_no BETWEEN 1 AND 40`),
+	check("rotation_rounds_status_check", sql`status IN ('pending', 'live', 'done')`),
+	check("rotation_rounds_started_check", sql`(status = 'pending') = (started_at IS NULL)`),
+	check("rotation_rounds_completed_check", sql`(status = 'done') = (completed_at IS NOT NULL)`),
+]);
+
+// One match of a round, on a court, with the two side scores (both set or both empty; side a is the first pair listed).
+export const rotation_matches = pgTable("rotation_matches", {
+	id: serial().primaryKey().notNull(),
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	round_id: integer().notNull(),
+	court_no: smallint().notNull(),
+	score_a: smallint(),
+	score_b: smallint(),
+	scored_by: integer(),
+	scored_at: timestamp({ withTimezone: true, mode: 'string' }),
+}, (table) => [
+	index("rotation_matches_scored_by_idx").using("btree", table.scored_by.asc().nullsLast()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "rotation_matches_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.tenant_id, table.round_id], foreignColumns: [rotation_rounds.tenant_id, rotation_rounds.id], name: "rotation_matches_round_in_club_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.scored_by], foreignColumns: [players.id], name: "rotation_matches_scored_by_fkey" }).onDelete("restrict"),
+	unique("rotation_matches_tenant_id_id_key").on(table.tenant_id, table.id),
+	unique("rotation_matches_tenant_id_id_round_key").on(table.tenant_id, table.id, table.round_id),
+	unique("rotation_matches_court_key").on(table.tenant_id, table.round_id, table.court_no),
+	check("rotation_matches_court_check", sql`court_no BETWEEN 1 AND 12`),
+	check("rotation_matches_scores_check", sql`(score_a IS NULL) = (score_b IS NULL) AND (score_a IS NULL) = (scored_by IS NULL) AND (score_a IS NULL) = (scored_at IS NULL)`),
+	check("rotation_matches_score_range_check", sql`(score_a IS NULL OR score_a BETWEEN 0 AND 99) AND (score_b IS NULL OR score_b BETWEEN 0 AND 99)`),
+]);
+
+// Who is on each side of a match; one row per person per round, so nobody is in two matches of a round.
+export const rotation_match_players = pgTable("rotation_match_players", {
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	match_id: integer().notNull(),
+	round_id: integer().notNull(),
+	player_id: integer().notNull(),
+	side: text().notNull(),
+}, (table) => [
+	index("rotation_match_players_player_id_idx").using("btree", table.player_id.asc().nullsLast()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "rotation_match_players_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.tenant_id, table.match_id, table.round_id], foreignColumns: [rotation_matches.tenant_id, rotation_matches.id, rotation_matches.round_id], name: "rotation_match_players_match_in_round_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "rotation_match_players_player_id_fkey" }).onDelete("restrict"),
+	primaryKey({ columns: [table.tenant_id, table.match_id, table.player_id], name: "rotation_match_players_pkey" }),
+	unique("rotation_match_players_one_per_round_key").on(table.tenant_id, table.round_id, table.player_id),
+	check("rotation_match_players_side_check", sql`side IN ('a', 'b')`),
+]);
+
+// Who sits a round out.
+export const rotation_byes = pgTable("rotation_byes", {
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	round_id: integer().notNull(),
+	player_id: integer().notNull(),
+}, (table) => [
+	index("rotation_byes_player_id_idx").using("btree", table.player_id.asc().nullsLast()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "rotation_byes_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.tenant_id, table.round_id], foreignColumns: [rotation_rounds.tenant_id, rotation_rounds.id], name: "rotation_byes_round_in_club_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "rotation_byes_player_id_fkey" }).onDelete("restrict"),
+	primaryKey({ columns: [table.tenant_id, table.round_id, table.player_id], name: "rotation_byes_pkey" }),
+]);

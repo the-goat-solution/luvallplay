@@ -372,6 +372,13 @@
       "when": 1796340000000,
       "tag": "0055_moderation_tags_covers",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1796345000000,
+      "tag": "0056_rotation_events",
+      "breakpoints": true
     }
   ]
 }

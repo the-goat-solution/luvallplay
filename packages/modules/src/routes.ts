@@ -44,6 +44,7 @@ export const ROUTE_OWNERS: readonly (readonly [prefix: string, owner: RouteOwner
   ["/admin/platform", "platform"],
   ["/admin/challenges", "arena"],
   ["/admin/day-requests", "day-requests"],
+  ["/admin/rotation", "round-robin"],
   ["/admin/play-days/schedule", "day-requests"],
   ["/admin/device-check", "vision"],
   ["/admin/financials", "finance"],

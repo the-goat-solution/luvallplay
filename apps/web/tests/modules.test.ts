@@ -51,6 +51,8 @@ const MENU_BEFORE_A1 = [
       { href: "/admin/play-days", label: "Play days" },
       { href: "/admin/play-days/schedule", label: "Schedule", badge: "dayRequests", match: ["/admin/day-requests"] },
       { href: "/admin/challenges", label: "Arena", badge: "disputes" },
+      // Rotating-partner nights (build sheet item 2.3, module round-robin).
+      { href: "/admin/rotation", label: "Rotating partners" },
     ],
   },
   {

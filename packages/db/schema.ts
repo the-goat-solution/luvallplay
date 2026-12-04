@@ -924,6 +924,18 @@ export const pv_arena_codes = pgTable("pv_arena_codes", {
 	index("pv_arena_codes_hash").using("btree", table.purpose.asc().nullsLast(), table.code_hash.asc().nullsLast()).where(sql`(status = 'live'::text)`),
 ]);
 
+// The preview deployments' copy of arena_match_stats (0054): no tenant_id, like the other pv_ tables.
+export const pv_arena_match_stats = pgTable("pv_arena_match_stats", {
+	challenge_id: integer().primaryKey().notNull(),
+	recorded_by: integer().notNull(),
+	stats: jsonb().notNull(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	status: text().default('final').notNull(),
+	live: jsonb(),
+	live_at: timestamp({ withTimezone: true, mode: 'string' }),
+});
+
 export const players = pgTable("players", {
 	id: serial().primaryKey().notNull(),
 	email: text().notNull(),

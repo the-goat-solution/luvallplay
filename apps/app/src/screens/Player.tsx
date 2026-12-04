@@ -13,6 +13,7 @@ import { RankCard, RankLadder } from "./player/RankCard.tsx";
 import { LoadError } from "../components/LoadError.tsx";
 import { PageSkeleton } from "../components/Skeleton.tsx";
 import { useSkeleton } from "../lib/skeleton-timing.ts";
+import { failed, firstLoad } from "../lib/load-state.ts";
 import { Icon } from "../components/Icon.tsx";
 import { InfoTip } from "../components/InfoTip.tsx";
 
@@ -33,10 +34,12 @@ export default function PlayerScreen({ embedded = false }: { embedded?: boolean 
   // 21st, 22nd, 23rd, but 11th to 13th (lib/format.ts).
   const ord = (n: number) => t(ordinalKey(n), { n });
   const date = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString(locale, { timeZone: "UTC", weekday: "short", day: "numeric", month: "short", year: "numeric" });
-  // The rank card leads the page: wait for it too (it would arrive and push everything down).
-  const phase = useSkeleton((!s && !stats.isError) || (arenaOn && !arena.data && !arena.isError));
+  // The rank card leads the page: wait for it too (it would arrive and push everything down), but only on its first
+  // load, and not past a failed try: the page then shows without it, and the Arena's polls and retries go on in the
+  // background without bringing the skeleton back (lib/load-state.ts failed).
+  const phase = useSkeleton(firstLoad(stats) || (arenaOn && firstLoad(arena, true)));
 
-  if (!s && stats.isError) {
+  if (!s && failed(stats)) {
     return (
       <div className={embedded ? "stack" : "screen"} data-screen="nav_player" data-state="error">
         {!embedded && <h1>{t("pl_title")}</h1>}
@@ -58,6 +61,7 @@ export default function PlayerScreen({ embedded = false }: { embedded?: boolean 
       <div className="me-grid">
         <div className="stack">
           {arenaOn && arena.data?.me && <RankCard me={arena.data.me} locale={locale} />}
+          {arenaOn && failed(arena) && <LoadError compact onRetry={() => void arena.refetch()} />}
           <section className="stack" aria-labelledby="days-title">
             <h2 id="days-title">{t("pl_play_days")}</h2>
             <dl className="stats stats-4">

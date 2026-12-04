@@ -4,6 +4,7 @@ import { useCurrentClub, useLang, useT } from "../../hooks.tsx";
 import { localeOf, ordinalKey } from "../../lib/format.ts";
 import { LoadError } from "../../components/LoadError.tsx";
 import { Bones } from "../../components/Skeleton.tsx";
+import { failed } from "../../lib/load-state.ts";
 import { usePlayerStats } from "./data.ts";
 import { HistoryRows } from "./HistoryRows.tsx";
 import { byMonth, playHistory } from "./history.ts";
@@ -20,10 +21,10 @@ export default function HistoryScreen() {
   const monthName = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString(locale, { timeZone: "UTC", month: "long", year: "numeric" });
   const entries = s ? playHistory(s) : [];
   return (
-    <div className="screen stack" data-screen="history" data-state={s ? "ready" : stats.isError ? "error" : "loading"}>
+    <div className="screen stack" data-screen="history" data-state={s ? "ready" : failed(stats) ? "error" : "loading"}>
       <h1 className="page-title">{t("pl_history_title")}</h1>
       {!s ? (
-        stats.isError ? <LoadError onRetry={() => void stats.refetch()} /> : <Bones spec="P.small C120 C120 C120" />
+        failed(stats) ? <LoadError onRetry={() => void stats.refetch()} /> : <Bones spec="P.small C120 C120 C120" />
       ) : entries.length === 0 ? (
         <p className="muted">{t("pl_history_empty")}</p>
       ) : (

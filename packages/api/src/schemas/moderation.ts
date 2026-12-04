@@ -6,8 +6,12 @@ import { z } from "zod";
 import { socialPublicId } from "./social.ts";
 import { clubParams } from "./clubs.ts";
 
-/** What can be reported. A profile by its public id; a post or comment by its number. */
-export const reportTargetType = z.enum(["profile", "post", "comment", "listing", "question", "answer"]);
+/**
+ * What can be reported. A profile by its public id; a post or comment by its number. A tag (C7) by the post or the
+ * comment it is in, as "post:<id>" or "comment:<id>": only the person tagged can report their tag. A club's cover
+ * (C7) by the club's slug.
+ */
+export const reportTargetType = z.enum(["profile", "post", "comment", "listing", "question", "answer", "tag", "club_cover"]);
 /**
  * A report. Refusals: 400 invalid_reason, details_too_long; 404 not_found.
  * A repeat of the person's own open report is accepted the same way.
@@ -16,6 +20,20 @@ export const reportRequest = z.object({
   targetType: reportTargetType,
   targetId: z.union([z.string().max(64), z.number().int()]),
   /** spam, harassment, hate, sexual, violence, self_harm, child_safety, scam, prohibited_item, other. */
+  reason: z.string().max(40),
+  /** At most 1,000 characters; kept sealed, for moderators only. */
+  details: z.string().max(5000).nullable().optional(),
+});
+
+/**
+ * A club's admin or a Luvallplay moderator takes down someone else's post or comment from the app (C7). It is a
+ * report of theirs, acted on at once in the review queue (hidden, undone there). Refusals: 400 invalid_reason,
+ * details_too_long; 403 forbidden (not theirs to moderate); 404 not_found; 409 invalid (already out of sight).
+ */
+export const moderationRemoveRequest = z.object({
+  targetType: z.enum(["post", "comment"]),
+  targetId: z.number().int().positive(),
+  /** As a report's: spam, harassment, hate, sexual, violence, self_harm, child_safety, scam, other. */
   reason: z.string().max(40),
   /** At most 1,000 characters; kept sealed, for moderators only. */
   details: z.string().max(5000).nullable().optional(),

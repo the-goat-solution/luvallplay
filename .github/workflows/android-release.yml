@@ -142,6 +142,8 @@ jobs:
           TEST_API_BASE: https://tw-test.luvallplay.com
           TEST_API_HOSTS: https://foxes-test.luvallplay.com
           SENTRY_DSN_APP: ${{ vars.SENTRY_DSN_APP || 'https://58b0d7bc16bff49a23bed6ca3fb66f8f@o4512523692736512.ingest.us.sentry.io/4512528327704576' }}
+          # Updates over the air (docs/OTA-UPDATES.md): the public Blob store the app looks in. Unset: the app never looks.
+          NATIVE_OTA_BASE: ${{ vars.OTA_BASE_URL }}
       # The built app has the test-crash item exactly when this is a test-crash build.
       - name: The built app is the kind of build that was asked for
         if: env.HAVE_KEY == 'true'

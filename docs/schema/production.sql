@@ -694,7 +694,7 @@ CREATE TABLE content_reports (
   CONSTRAINT content_reports_serious_is_platform_check CHECK (((severity <> 'serious'::text) OR (queue = 'platform'::text))),
   CONSTRAINT content_reports_severity_check CHECK ((severity = ANY (ARRAY['normal'::text, 'serious'::text]))),
   CONSTRAINT content_reports_status_check CHECK ((status = ANY (ARRAY['open'::text, 'actioned'::text, 'dismissed'::text]))),
-  CONSTRAINT content_reports_target_type_check CHECK ((target_type = ANY (ARRAY['profile'::text, 'post'::text, 'comment'::text, 'listing'::text, 'question'::text, 'answer'::text, 'arena_note'::text, 'pair_name'::text, 'avatar'::text, 'gallery_photo'::text]))),
+  CONSTRAINT content_reports_target_type_check CHECK ((target_type = ANY (ARRAY['profile'::text, 'post'::text, 'comment'::text, 'listing'::text, 'question'::text, 'answer'::text, 'arena_note'::text, 'pair_name'::text, 'avatar'::text, 'gallery_photo'::text, 'tag'::text, 'club_cover'::text]))),
   CONSTRAINT content_reports_club_id_fkey FOREIGN KEY (club_id) REFERENCES tenants(id) ON DELETE RESTRICT,
   CONSTRAINT content_reports_reporter_id_fkey FOREIGN KEY (reporter_id) REFERENCES players(id) ON DELETE RESTRICT,
   CONSTRAINT content_reports_created_at_not_null NOT NULL created_at,
@@ -1628,7 +1628,7 @@ CREATE TABLE moderation_actions (
   club_id integer,
   CONSTRAINT moderation_actions_action_check CHECK ((action = ANY (ARRAY['hide'::text, 'restore'::text, 'remove'::text, 'suspend'::text, 'unsuspend'::text, 'club_ban'::text, 'club_unban'::text, 'dismiss'::text]))),
   CONSTRAINT moderation_actions_reason_check CHECK (((char_length(reason) >= 1) AND (char_length(reason) <= 200))),
-  CONSTRAINT moderation_actions_target_type_check CHECK ((target_type = ANY (ARRAY['profile'::text, 'post'::text, 'comment'::text, 'listing'::text, 'question'::text, 'answer'::text, 'arena_note'::text, 'pair_name'::text, 'avatar'::text, 'gallery_photo'::text]))),
+  CONSTRAINT moderation_actions_target_type_check CHECK ((target_type = ANY (ARRAY['profile'::text, 'post'::text, 'comment'::text, 'listing'::text, 'question'::text, 'answer'::text, 'arena_note'::text, 'pair_name'::text, 'avatar'::text, 'gallery_photo'::text, 'tag'::text, 'club_cover'::text]))),
   CONSTRAINT moderation_actions_report_id_fkey FOREIGN KEY (report_id) REFERENCES content_reports(id) ON DELETE RESTRICT,
   CONSTRAINT moderation_actions_action_not_null NOT NULL action,
   CONSTRAINT moderation_actions_created_at_not_null NOT NULL created_at,
@@ -3503,6 +3503,18 @@ AS $function$
               OR (l.status = 'sold' AND EXISTS (SELECT 1 FROM market_commitments c WHERE c.listing_id = l.id AND c.buyer_id = p_viewer_id AND c.state = 'confirmed'))))
   ORDER BY lp.listing_id, lp.position
 $function$;
+CREATE OR REPLACE FUNCTION public.moderation_club_cover(p_club_id integer)
+ RETURNS TABLE(id integer, uploaded_by integer, file_url text, alt text)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  SELECT cc.id, cc.uploaded_by, cc.file_url, cc.alt
+  FROM club_covers cc
+  JOIN tenants t ON t.id = cc.tenant_id
+  WHERE cc.tenant_id = p_club_id AND cc.status = 'approved' AND t.status = 'active'
+    AND t.theme ->> 'coverUrl' = cc.file_url
+$function$;
 CREATE OR REPLACE FUNCTION public.moderation_club_target(p_type text, p_id bigint)
  RETURNS TABLE(author_id integer, words text, picture_url text, state text)
  LANGUAGE sql
@@ -3526,6 +3538,10 @@ AS $function$
     SELECT ph.player_id, ph.caption, ph.display_url,
            CASE WHEN ph.status = 'approved' THEN 'visible' ELSE 'hidden' END
     FROM player_photos ph WHERE p_type = 'gallery_photo' AND ph.id = p_id AND ph.purpose = 'gallery' AND ph.deleted_at IS NULL
+    UNION ALL
+    SELECT cc.uploaded_by, cc.alt, cc.file_url,
+           CASE WHEN cc.status = 'approved' THEN 'visible' END
+    FROM club_covers cc WHERE p_type = 'club_cover' AND cc.id = p_id
   ) x
   WHERE EXISTS (SELECT 1 FROM content_reports r WHERE r.target_type = p_type AND r.target_id = p_id)
 $function$;
@@ -3559,6 +3575,8 @@ CREATE OR REPLACE FUNCTION public.moderation_take_down(p_report_id bigint, p_typ
 AS $function$
 DECLARE
   changed integer := 0;
+  cover_club integer;
+  cover_url text;
 BEGIN
   -- Only through the report being acted on: open, and about exactly this target. Its row is locked until
   -- the caller's transaction ends, so a report closed at the same moment can't be acted on twice.
@@ -3575,6 +3593,23 @@ BEGIN
   ELSIF p_type = 'gallery_photo' THEN
     UPDATE player_photos SET status = 'hidden', reviewed_at = now()
     WHERE id = p_id AND purpose = 'gallery' AND deleted_at IS NULL AND status <> 'hidden';
+  ELSIF p_type = 'club_cover' THEN
+    -- The club's row first, then the cover's: the order lib/club-cover.ts takes them in.
+    SELECT cc.tenant_id INTO cover_club FROM club_covers cc WHERE cc.id = p_id;
+    IF NOT FOUND THEN
+      RETURN false;
+    END IF;
+    PERFORM 1 FROM tenants t WHERE t.id = cover_club FOR UPDATE;
+    SELECT cc.file_url INTO cover_url FROM club_covers cc WHERE cc.id = p_id AND cc.status = 'approved' FOR UPDATE;
+    IF NOT FOUND THEN
+      RETURN false;
+    END IF;
+    UPDATE club_covers SET status = 'removed', file_url = NULL, removed_at = now() WHERE id = p_id AND status = 'approved';
+    GET DIAGNOSTICS changed = ROW_COUNT;
+    -- The theme stops naming it only while it names this very picture (a newer cover stays).
+    UPDATE tenants SET theme = COALESCE(theme, '{}'::jsonb) - 'coverUrl' - 'coverAlt', updated_at = now()
+    WHERE id = cover_club AND theme ->> 'coverUrl' = cover_url;
+    RETURN changed > 0;
   ELSE
     RETURN false;
   END IF;

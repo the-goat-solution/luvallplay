@@ -268,7 +268,12 @@ export function useSocialActions() {
       },
     }),
     report: useMutation({
-      mutationFn: (v: { targetType: "post" | "comment" | "profile"; targetId: string | number; reason: ReportReason; details: string | null }) => api.moderation.report(v),
+      mutationFn: (v: { targetType: "post" | "comment" | "profile" | "tag" | "club_cover"; targetId: string | number; reason: ReportReason; details: string | null }) => api.moderation.report(v),
+    }),
+    // A moderator takes down someone else's post or comment (build sheet C7): through the review queue, so it can be undone.
+    modRemove: useMutation({
+      mutationFn: (v: { targetType: "post" | "comment"; targetId: number; reason: ReportReason; details: string | null }) => api.moderation.remove(v),
+      onSuccess: () => refreshAll(),
     }),
     block: useMutation({
       mutationFn: (publicId: string) => api.moderation.block({ id: publicId }),

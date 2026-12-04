@@ -9,6 +9,8 @@ import { useClubPageT } from "./words.ts";
 
 // Open matches (item 1.6): a chunk of its own, fetched only where the club has the polls module.
 const OpenMatchesCard = lazy(() => import("../open-matches/ClubCard.tsx"));
+// Skill ratings (item 2.2): a card in a chunk of its own, drawn only where the club has the module.
+const RatingsCard = lazy(() => import("../ratings/Card.tsx"));
 
 export default function ClubPlay() {
   const { current, config } = useCurrentClub();
@@ -33,6 +35,11 @@ export default function ClubPlay() {
       {config?.modules.includes("polls") && (
         <Suspense fallback={null}>
           <OpenMatchesCard />
+        </Suspense>
+      )}
+      {config?.modules.includes("ratings") && (
+        <Suspense fallback={null}>
+          <RatingsCard />
         </Suspense>
       )}
     </>

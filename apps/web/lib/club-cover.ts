@@ -143,7 +143,7 @@ export async function setClubCover(
       await db.query("ROLLBACK").catch(() => {});
       await deps.storage.delete([stored.url]).catch(() => {});
       storedUrl = null;
-      console.error(`[club-cover] could not save the cover of club ${clubId}: ${String((err as Error)?.message ?? err).slice(0, 200)}`);
+      console.error(`[club-cover] could not save the cover of club ${clubId}: ${(err as { code?: string } | null)?.code ?? (err as Error)?.name ?? "error"}`);
       return { ok: false, code: "failed" };
     }
     // The cover that was replaced: its file goes (never throws: a leftover file is harmless, it is no longer named anywhere).
@@ -151,7 +151,7 @@ export async function setClubCover(
     return { ok: true, coverUrl: stored.url, alt };
   } catch (err) {
     if (storedUrl) await deps.storage.delete([storedUrl]).catch(() => {});
-    console.error(`[club-cover] an upload for club ${clubId} failed: ${String((err as Error)?.message ?? err).slice(0, 200)}`);
+    console.error(`[club-cover] an upload for club ${clubId} failed: ${(err as { code?: string } | null)?.code ?? (err as Error)?.name ?? "error"}`);
     return { ok: false, code: "failed" };
   } finally {
     db.release();
@@ -180,7 +180,7 @@ export async function removeClubCover(pool: Pool, deps: Pick<CoverDeps, "storage
       await db.query("COMMIT");
     } catch (err) {
       await db.query("ROLLBACK").catch(() => {});
-      console.error(`[club-cover] could not remove the cover of club ${clubId}: ${String((err as Error)?.message ?? err).slice(0, 200)}`);
+      console.error(`[club-cover] could not remove the cover of club ${clubId}: ${(err as { code?: string } | null)?.code ?? (err as Error)?.name ?? "error"}`);
       return { ok: false, code: "failed" };
     }
     if (removed.length) await deps.storage.delete(removed).catch(() => {});

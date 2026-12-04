@@ -14,6 +14,7 @@ import { mt, type ModerationKey } from "@luvallplay/i18n/moderation";
 import { MODERATION_ACTIONS, type ModerationAction } from "@/lib/moderation/actions";
 import { moderationAuditRecord, tryAct } from "@/lib/moderation/queue";
 import { tellMentionsAfter } from "@/lib/social/mentions-after";
+import { afterTakedown } from "@/lib/moderation/after-takedown";
 import { recordAdminAction } from "@/lib/admin-audit";
 import { requireFreshAdminActor } from "@/lib/admin-step-up";
 import { sql } from "@/lib/database";
@@ -44,7 +45,13 @@ export async function moderate(formData: FormData, where: { path: string; platfo
     : { playerId: ctx.player.id, tenantId: where.tenantId, platform: false };
   // tryAct never throws: an error is answered `error` (logged without its words, nothing written),
   // audited as refused, and shown as the invalid-error message, never a 500.
-  const result = await tryAct(sql, actor, reportId, action, { reason: String(formData.get("note") ?? ""), days, onRestored: ({ postId, commentId }) => tellMentionsAfter(postId, commentId) });
+  const result = await tryAct(sql, actor, reportId, action, {
+    reason: String(formData.get("note") ?? ""),
+    days,
+    onRestored: ({ postId, commentId }) => tellMentionsAfter(postId, commentId),
+    // The person whose post, comment, tag or cover it was is told (C7); a cover's file leaves the public store.
+    onTakenDown: (what) => afterTakedown(what, ctx.player.id),
+  });
   await recordAdminAction(ctx, moderationAuditRecord(reportId, action, result));
   if (!result.ok) return back("toastError", result.code === "error" ? "err_invalid" : `err_${result.code}`);
   return back("toast", `done_${action}` as ModerationKey);

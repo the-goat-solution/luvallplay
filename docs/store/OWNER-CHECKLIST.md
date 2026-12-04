@@ -13,6 +13,8 @@
 
 Everything else Claude does with the **Store listing** workflow (`docs/store/README.md`): both stores' listing text and pictures, Apple's categories, age rating answers, review notes and build, and, when you say go, **sending to App Review** (`submit_ios`) and the **Play production release** (`play_release`). Each store refuses a submission until its forms above are done, and the run says which.
 
+**Updates over the air (December 2026).** Small fixes to the players' app can reach phones without App Review once the shell with the updater is in the store: setup, the order for a fix, and how to undo one are in [`docs/OTA-UPDATES.md`](../OTA-UPDATES.md). Two items for you: the GitHub secret `OTA_BLOB_TOKEN` and the variable `OTA_BASE_URL`.
+
 Still to do later, not blocking: nightly backups (B1 below), `HOUSEKEEPING_APPLY`, counsel's review of the legal texts in January.
 
 Rules for every step:

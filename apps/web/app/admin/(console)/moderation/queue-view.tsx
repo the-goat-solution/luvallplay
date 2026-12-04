@@ -1,4 +1,5 @@
-import { isClubTargetType } from "@luvallplay/core/social";
+import { isTakenDownInPlace } from "@luvallplay/core/social";
+import { mct } from "@luvallplay/i18n/moderation-community";
 import type { Lang } from "@luvallplay/i18n";
 import { mt, type ModerationKey } from "@luvallplay/i18n/moderation";
 import { Badge, ConfirmButton, DataTable, kit } from "@/components/admin/kit";
@@ -15,6 +16,13 @@ function dueText(lang: Lang, item: QueueItem): string {
   const left = item.minutesLeft;
   if (item.overdue) return left <= -60 ? mt(lang, "overdue_hours", { n: Math.floor(-left / 60) }) : mt(lang, "overdue");
   return left >= 60 ? mt(lang, "due_in_hours", { n: Math.floor(left / 60) }) : mt(lang, "due_in_minutes", { n: Math.max(1, left) });
+}
+
+/** A kind of target's name: the queues' own words, and Community's newer kinds (C7) from their own namespace. */
+function typeLabel(lang: Lang, type: QueueItem["target"]["type"]): string {
+  if (type === "tag") return mct(lang, "type_tag");
+  if (type === "club_cover") return mct(lang, "type_club_cover");
+  return mt(lang, `type_${type}` as ModerationKey);
 }
 
 const STATE: Record<string, ModerationKey | null> = { visible: null, held: "state_held", hidden: "state_hidden", removed: "state_removed" };
@@ -51,7 +59,7 @@ export function QueueTable({
               <strong>{t(`reason_${i.reason}` as ModerationKey)}</strong> {i.severity === "serious" && <Badge tone="bad">{t("serious")}</Badge>}
               {i.urgent && <Badge tone="bad">{t("urgent")}</Badge>}
               <span className={kit.sub}>
-                {t(`type_${i.target.type}` as ModerationKey)} · #{i.reportId}
+                {typeLabel(lang, i.target.type)} · #{i.reportId}
                 {platform && <> · {i.clubName ?? t("no_club")}</>}
               </span>
               {i.reports > 1 && <span className={kit.sub}>{t("more_reports", { n: i.reports })}</span>}
@@ -99,6 +107,9 @@ export function QueueTable({
                 ) : (
                   shown
                 )}
+                {(i.target.type === "tag" || i.target.type === "club_cover") && !handled && (
+                  <span className={kit.sub}>{mct(lang, i.target.type === "tag" ? "tag_hint" : "cover_hint")}</span>
+                )}
                 {i.evidence !== null && (
                   <details>
                     <summary>{t("evidence")}</summary>
@@ -135,7 +146,7 @@ function Actions({ item, lang, platform, handled, action }: { item: QueueItem; l
   const t = (key: ModerationKey, vars?: Record<string, string | number>) => mt(lang, key, vars);
   const name = item.target.author?.displayName ?? t("someone");
   // A club's own content (an Arena note, a pair's name, a photo): Hide takes it down; nothing to restore or remove after, and no Social switch-off.
-  const clubContent = isClubTargetType(item.target.type);
+  const clubContent = isTakenDownInPlace(item.target.type);
   const content = item.target.type !== "profile" && !clubContent;
   // A listing hidden by three reports is confirmed with Hide (or brought back with Restore); an answer has no state to restore.
   const hideable =

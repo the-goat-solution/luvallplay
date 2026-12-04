@@ -146,7 +146,7 @@ test("robots, sitemap, 404, language redirect, Open Graph images", async () => {
   const sitemap = await (await fetch(`${BASE}/sitemap.xml`)).text();
   for (const l of LANGS) assert.match(sitemap, new RegExp(`/${l}/help/what-is-luvallplay</loc>`));
   for (const l of LANGS) assert.match(sitemap, new RegExp(`/${l}/safety/child-safety</loc>`));
-  for (const l of LANGS) for (const p of ["support", "delete-account"]) assert.match(sitemap, new RegExp(`/${l}/${p}</loc>`));
+  for (const l of LANGS) for (const p of ["support", "delete-account", "what-you-can-do", "club-setup"]) assert.match(sitemap, new RegExp(`/${l}/${p}</loc>`));
   for (const l of LANGS) {
     const res = await fetch(`${BASE}/${l}/no-such-page`);
     assert.equal(res.status, 404);
@@ -191,6 +191,38 @@ test("the header has What’s live and Log in / Sign up, in both languages, on d
   }
 });
 
+// Build sheet 3.4 and 3.6: "What you can do" is linked from the home page, For clubs and the footer, and the club
+// setup kit from it; both read in order (one h1, then the four sections, the playbook, the steps), in both languages.
+test("What you can do and the club setup checklist: linked, in order, and honest about what is switched on", async () => {
+  for (const [lang, sections, playbook, steps] of [
+    ["en", ["Play", "Compete", "Track", "Belong"], /admin playbook/i, 6],
+    ["vi", ["Chơi", "Thi đấu", "Theo dõi", "Gắn bó"], /Quy trình quản trị/, 6],
+  ]) {
+    const ctx = await browser.newContext({ viewport: { width: 375, height: 800 } });
+    const page = await ctx.newPage();
+    for (const from of ["", "/for-clubs"]) {
+      await page.goto(`${BASE}/${lang}${from}`);
+      assert.ok((await page.locator(`main a[href="/${lang}/what-you-can-do"]`).count()) >= 1, `/${lang}${from} links to What you can do`);
+    }
+    assert.equal(await page.locator(`footer a[href="/${lang}/what-you-can-do"]`).count(), 1);
+    assert.equal(await page.locator(`footer a[href="/${lang}/club-setup"]`).count(), 1);
+    await page.goto(`${BASE}/${lang}/what-you-can-do`);
+    assert.equal(await page.locator("h1").count(), 1);
+    const h2 = await page.locator("main h2").allTextContents();
+    assert.deepEqual(h2.slice(0, 4), sections);
+    assert.match(h2[4], playbook);
+    assert.equal(await page.locator(".playbook li").count(), 3);
+    assert.ok((await page.locator(".guide-feat .chip").count()) >= 8, "each feature says where it stands");
+    assert.equal(await page.locator("main img").count(), 0, "no screenshots until real ones are supplied");
+    assert.equal(await page.locator(`main a[href="/${lang}/club-setup"]`).count(), 1);
+    await page.goto(`${BASE}/${lang}/club-setup`);
+    assert.equal(await page.locator("h1").count(), 1);
+    assert.equal(await page.locator(".steps > li").count(), steps);
+    assert.equal(await page.locator(".step-done").count(), steps);
+    await ctx.close();
+  }
+});
+
 test("the language switch is remembered, and `lang` is the only cookie", async () => {
   const ctx = await browser.newContext({ locale: "en-NZ" });
   const page = await ctx.newPage();
@@ -207,7 +239,7 @@ test("the language switch is remembered, and `lang` is the only cookie", async (
 });
 
 test("axe: no violations, both languages, light and dark, phone and desktop", { timeout: 240000 }, async () => {
-  const paths = ["", "/vision", "/for-clubs", "/find-a-club", "/pricing", "/about", "/help", "/help/what-is-luvallplay", "/contact", "/waitlist", "/privacy", "/safety/child-safety", "/support", "/delete-account", "/no-such-page"];
+  const paths = ["", "/vision", "/for-clubs", "/find-a-club", "/pricing", "/about", "/help", "/help/what-is-luvallplay", "/contact", "/waitlist", "/privacy", "/safety/child-safety", "/support", "/delete-account", "/what-you-can-do", "/club-setup", "/no-such-page"];
   const problems = [];
   for (const scheme of ["light", "dark"]) {
     for (const lang of LANGS) {
@@ -232,7 +264,7 @@ test("layout: no sideways scroll at any width, in either language (and screensho
       for (const scheme of SHOTS ? ["light", "dark"] : ["light"]) {
         const ctx = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: "reduce", colorScheme: scheme });
         const page = await ctx.newPage();
-        for (const p of ["", "/for-clubs", "/help", "/waitlist", "/privacy", "/support", "/delete-account"]) {
+        for (const p of ["", "/for-clubs", "/help", "/waitlist", "/privacy", "/support", "/delete-account", "/what-you-can-do", "/club-setup"]) {
           await page.goto(`${BASE}/${lang}${p}`);
           const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
           if (over > 1) problems.push(`/${lang}${p} at ${width}px overflows by ${over}px`);

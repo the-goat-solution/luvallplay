@@ -30,6 +30,29 @@
   color: var(--on-primary-strong); overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
 }
 .club-sport { margin: 0; display: inline-flex; align-items: center; gap: 0.375rem; font-size: var(--text-sm); color: var(--on-primary-strong-muted); }
+/* The club's website: a round icon button at the end of the name's row, clear of the native buttons at the top. */
+.club-id-text { flex: 1; }
+.club-web {
+  flex: none; align-self: flex-end; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 50%;
+  color: var(--on-primary-strong); background: color-mix(in oklab, var(--primary-strong) 55%, transparent);
+  box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--on-primary-strong) 45%, transparent);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); transition: background var(--ease);
+}
+.club-web:hover, .club-web:active { background: color-mix(in oklab, var(--primary-strong) 80%, transparent); }
+.club-web:focus-visible { outline: 2px solid var(--on-primary-strong); outline-offset: 2px; }
+/* A phone: the cover runs to the screen's edges (no card inset, the way the content column's padding is undone for the
+   club filter), taller than 3:1 (12:5 keeps the picture's safe area, its middle 80%, in full), with the name a step
+   smaller so the picture shows. Under the system's own bar (the store app) it keeps its place below it. */
+@media (max-width: 599px) {
+  .club-space > .club-head .club-cover {
+    aspect-ratio: 12 / 5; min-height: 9.5rem; border-radius: 0;
+    margin-inline: calc(-1 * max(1rem, env(safe-area-inset-left))) calc(-1 * max(1rem, env(safe-area-inset-right)));
+  }
+  .shell:not([data-native-nav]):not([data-native-top]) .club-space > .club-head:first-child .club-cover { margin-top: -1.25rem; }
+  .club-space > .club-head .club-title { font-size: clamp(1.125rem, 5vw, 1.375rem); }
+  .club-space > .club-head .club-id { left: max(1rem, env(safe-area-inset-left)); right: max(1rem, env(safe-area-inset-right)); bottom: 0.75rem; }
+  .club-space > .club-head .club-id .club-badge { width: 2.75rem; height: 2.75rem; }
+}
 
 /* The sections, at the top of the page (not the bottom bar): pills that scroll sideways when they don't fit. */
 .club-sections ul { list-style: none; margin: 0; padding: 0.25rem; display: flex; gap: 0.25rem; overflow-x: auto; scrollbar-width: none; border-radius: var(--radius-pill); background: var(--surface-sunken); }
@@ -103,6 +126,21 @@
 
 /* The way back from a club's join page, which has no bars (screens/Invite.tsx): top left, over its banner. */
 .signed-out-back { position: absolute; z-index: 2; top: calc(env(safe-area-inset-top) + 0.5rem); inset-inline-start: calc(env(safe-area-inset-left) + 0.75rem); }
+
+/* The club page's Where (screens/club/ClubPlace.tsx): the address, a small still map with the pin, Open in maps; for an
+   owner or admin, the address lookup's matches as rows to pick. */
+.club-place-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
+.club-place-head .actions { margin: 0; }
+.club-place-address { margin: 0; display: flex; align-items: flex-start; gap: 0.5rem; overflow-wrap: anywhere; }
+.club-place-address > .icon { flex: none; margin-top: 0.125rem; color: var(--accent); }
+.place-map {
+  height: 10rem; width: 100%; border-radius: var(--radius-md); overflow: hidden; overflow: clip;
+  background: var(--surface-sunken); border: 1px solid var(--line);
+}
+@container screen (min-width: 36rem) { .place-map { height: 13rem; } }
+.place-results { list-style: none; margin: 0; padding: 0; }
+.place-results .pick-row { min-height: 3rem; white-space: normal; font-weight: 500; }
+.place-result-text { min-width: 0; overflow-wrap: anywhere; text-align: start; }
 
 /* A club's group page in Community (screens/social/ClubGroup.tsx). */
 .club-group .club-title { color: var(--on-primary-strong); }

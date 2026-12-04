@@ -209,6 +209,9 @@ const clubVision = inClub("vision", loadVision);
 const clubVisionTrack = inClub("vision/track", loadVisionTrack, { pendingMs: Infinity });
 const clubVisionLabel = inClub("vision/label", loadVisionLabel);
 const clubFamily = inClub("family", loadFamily);
+// Opened from Me's "View all": the person's whole play history and all their photos in this club (Back leads to Me).
+const clubHistory = inClub("history", () => import("./screens/player/History.tsx"));
+const clubPhotos = inClub("photos", () => import("./screens/me/PhotosAll.tsx"));
 
 const routeTree = root.addChildren([
   index,
@@ -217,7 +220,7 @@ const routeTree = root.addChildren([
   shell.addChildren([
     home, me, profile, player, arena, leaderboard, vision, visionLabel, visionTrack, settings, welcome, membership, family, inbox, inboxNew, inboxThread, community, communityJoin, communityRules, communityClub, communityPerson, communityPost, market, marketPage, shop, calendar, day, polls, pollNew, poll, matches, match, ratingsBoard, ratingsMe, ratingsPlayer,
     clubs, clubsFind, compete,
-    clubSpace.addChildren([clubIndex, clubPlay, clubDay, clubPolls, clubPollNew, clubPoll, clubMatches, clubMatch, clubRatings, clubRatingsMe, clubRatingsPlayer, clubShop, clubAbout, clubVision, clubVisionTrack, clubVisionLabel, clubFamily]),
+    clubSpace.addChildren([clubIndex, clubPlay, clubDay, clubPolls, clubPollNew, clubPoll, clubMatches, clubMatch, clubRatings, clubRatingsMe, clubRatingsPlayer, clubShop, clubAbout, clubVision, clubVisionTrack, clubVisionLabel, clubFamily, clubHistory, clubPhotos]),
   ]),
 ]);
 

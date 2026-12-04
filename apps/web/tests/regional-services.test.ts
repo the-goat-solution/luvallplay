@@ -69,12 +69,12 @@ test("Hanoi: exactly the pinned services block a build, and each says what it ne
   assert.deepEqual(findings.filter((f) => !f.ok).map((f) => f.service).sort(), HANOI_BLOCKERS);
   for (const f of findings.filter((f) => !f.ok)) assert.match(f.detail, /Needs: /, f.service);
   // What a Hanoi deployment keeps off by its settings.
-  assert.deepEqual(findings.filter((f) => f.status === "switched-off").map((f) => [f.service, f.ok]), [["neon", true], ["anthropic", true], ["google-vision", true], ["firebase-messaging", true], ["sign-in-with-apple", true], ["sentry", true], ["akahu", true], ["openfreemap", true]]);
+  assert.deepEqual(findings.filter((f) => f.status === "switched-off").map((f) => [f.service, f.ok]), [["neon", true], ["anthropic", true], ["google-vision", true], ["firebase-messaging", true], ["sign-in-with-apple", true], ["sentry", true], ["akahu", true], ["openfreemap", true], ["openstreetmap-nominatim", true]]);
 });
 
 test("Hanoi: a switched-off service blocks the build when its setting is in the wrong position", () => {
   const bad = (env: Record<string, string>) => checkRegion("han", used, env).filter((f) => f.status === "switched-off" && !f.ok).map((f) => f.service);
-  assert.deepEqual(bad({}), ["neon", "openfreemap"], "the default driver is Neon's, and the map is on unless switched off");
+  assert.deepEqual(bad({}), ["neon", "openfreemap", "openstreetmap-nominatim"], "the default driver is Neon's, and the map (and the address lookup with it) is on unless switched off");
   assert.deepEqual(bad({ DATABASE_DRIVER: "neon", VITE_MAP_OFF: "1" }), ["neon"]);
   assert.deepEqual(bad({ DATABASE_DRIVER: "PG", VITE_MAP_OFF: "1" }), []);
   assert.deepEqual(bad({ ...HANOI_SETTINGS, GOOGLE_VISION_ENABLED: "1" }), ["google-vision"], "photos would go to Google");

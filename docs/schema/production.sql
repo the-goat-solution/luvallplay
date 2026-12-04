@@ -101,7 +101,7 @@ CREATE TABLE arena_after_game (
 
 CREATE TABLE arena_challenges (
   id integer DEFAULT nextval('arena_challenges_id_seq'::regclass) NOT NULL,
-  posting_pair integer NOT NULL,
+  posting_pair integer,
   p1 integer NOT NULL,
   p2 integer NOT NULL,
   accepting_pair integer,
@@ -131,15 +131,19 @@ CREATE TABLE arena_challenges (
   completed_at timestamp with time zone,
   void_reason text,
   tenant_id integer DEFAULT COALESCE(app_tenant_id(), 1) NOT NULL,
+  format text DEFAULT 'doubles'::text NOT NULL,
+  invited_player integer,
+  CONSTRAINT arena_challenges_format_check CHECK ((format = ANY (ARRAY['doubles'::text, 'singles'::text]))),
+  CONSTRAINT arena_challenges_singles_shape_check CHECK ((((format = 'doubles'::text) AND (posting_pair IS NOT NULL)) OR ((format = 'singles'::text) AND (posting_pair IS NULL) AND (accepting_pair IS NULL) AND (invited_player IS NOT NULL) AND (p2 = p1) AND ((a1 IS NULL) OR (a2 = a1))))),
   CONSTRAINT arena_challenges_tenant_id_tenants_id_fk FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE RESTRICT,
   CONSTRAINT arena_challenges_auto_confirmed_not_null NOT NULL auto_confirmed,
   CONSTRAINT arena_challenges_available_until_not_null NOT NULL available_until,
+  CONSTRAINT arena_challenges_format_not_null NOT NULL format,
   CONSTRAINT arena_challenges_id_not_null NOT NULL id,
   CONSTRAINT arena_challenges_p1_not_null NOT NULL p1,
   CONSTRAINT arena_challenges_p2_not_null NOT NULL p2,
   CONSTRAINT arena_challenges_posted_at_not_null NOT NULL posted_at,
   CONSTRAINT arena_challenges_posted_by_not_null NOT NULL posted_by,
-  CONSTRAINT arena_challenges_posting_pair_not_null NOT NULL posting_pair,
   CONSTRAINT arena_challenges_resolved_by_admin_not_null NOT NULL resolved_by_admin,
   CONSTRAINT arena_challenges_status_not_null NOT NULL status,
   CONSTRAINT arena_challenges_tenant_id_not_null NOT NULL tenant_id,
@@ -1428,6 +1432,49 @@ CREATE UNIQUE INDEX match_results_one_live_idx ON public.match_results USING btr
 CREATE INDEX match_results_resolved_by_idx ON public.match_results USING btree (resolved_by);
 CREATE INDEX match_results_tenant_status_idx ON public.match_results USING btree (tenant_id, status, entered_at);
 
+CREATE TABLE membership_cash_requests (
+  id integer DEFAULT nextval('membership_cash_requests_id_seq'::regclass) NOT NULL,
+  tenant_id integer DEFAULT COALESCE(app_tenant_id(), 1) NOT NULL,
+  player_id integer NOT NULL,
+  kind text NOT NULL,
+  plan text NOT NULL,
+  day text NOT NULL,
+  amount_cents integer NOT NULL,
+  renewal_of integer,
+  status text DEFAULT 'pending'::text NOT NULL,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  decided_by integer,
+  decided_at timestamp with time zone,
+  membership_id integer,
+  CONSTRAINT membership_cash_requests_amount_check CHECK ((amount_cents >= 0)),
+  CONSTRAINT membership_cash_requests_day_check CHECK ((day = ANY (ARRAY['friday'::text, 'wednesday'::text]))),
+  CONSTRAINT membership_cash_requests_decided_check CHECK ((((status = 'pending'::text) = (decided_at IS NULL)) AND ((decided_at IS NULL) = (decided_by IS NULL)) AND ((membership_id IS NULL) OR (status = 'confirmed'::text)))),
+  CONSTRAINT membership_cash_requests_kind_check CHECK (((kind = ANY (ARRAY['join'::text, 'renew'::text])) AND ((kind = 'renew'::text) = (renewal_of IS NOT NULL)))),
+  CONSTRAINT membership_cash_requests_plan_check CHECK ((plan = ANY (ARRAY['monthly'::text, 'quarterly'::text]))),
+  CONSTRAINT membership_cash_requests_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'confirmed'::text, 'rejected'::text]))),
+  CONSTRAINT membership_cash_requests_decided_by_fkey FOREIGN KEY (decided_by) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT membership_cash_requests_membership_id_fkey FOREIGN KEY (membership_id) REFERENCES memberships(id) ON DELETE RESTRICT,
+  CONSTRAINT membership_cash_requests_player_id_fkey FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT membership_cash_requests_renewal_of_fkey FOREIGN KEY (renewal_of) REFERENCES memberships(id) ON DELETE RESTRICT,
+  CONSTRAINT membership_cash_requests_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE RESTRICT,
+  CONSTRAINT membership_cash_requests_amount_cents_not_null NOT NULL amount_cents,
+  CONSTRAINT membership_cash_requests_created_at_not_null NOT NULL created_at,
+  CONSTRAINT membership_cash_requests_day_not_null NOT NULL day,
+  CONSTRAINT membership_cash_requests_id_not_null NOT NULL id,
+  CONSTRAINT membership_cash_requests_kind_not_null NOT NULL kind,
+  CONSTRAINT membership_cash_requests_plan_not_null NOT NULL plan,
+  CONSTRAINT membership_cash_requests_player_id_not_null NOT NULL player_id,
+  CONSTRAINT membership_cash_requests_status_not_null NOT NULL status,
+  CONSTRAINT membership_cash_requests_tenant_id_not_null NOT NULL tenant_id,
+  CONSTRAINT membership_cash_requests_pkey PRIMARY KEY (id)
+);
+CREATE INDEX membership_cash_requests_decided_by_idx ON public.membership_cash_requests USING btree (decided_by);
+CREATE INDEX membership_cash_requests_membership_id_idx ON public.membership_cash_requests USING btree (membership_id);
+CREATE UNIQUE INDEX membership_cash_requests_one_open ON public.membership_cash_requests USING btree (tenant_id, player_id) WHERE (status = 'pending'::text);
+CREATE INDEX membership_cash_requests_player_id_idx ON public.membership_cash_requests USING btree (player_id);
+CREATE INDEX membership_cash_requests_renewal_of_idx ON public.membership_cash_requests USING btree (renewal_of);
+CREATE INDEX membership_cash_requests_tenant_status_idx ON public.membership_cash_requests USING btree (tenant_id, status, created_at);
+
 CREATE TABLE membership_reminders_sent (
   membership_id integer NOT NULL,
   session_date date NOT NULL,
@@ -2174,7 +2221,7 @@ CREATE TABLE pv_arena_after_game (
 
 CREATE TABLE pv_arena_challenges (
   id integer DEFAULT nextval('pv_arena_challenges_id_seq'::regclass) NOT NULL,
-  posting_pair integer NOT NULL,
+  posting_pair integer,
   p1 integer NOT NULL,
   p2 integer NOT NULL,
   accepting_pair integer,
@@ -2203,14 +2250,18 @@ CREATE TABLE pv_arena_challenges (
   resolved_by_admin boolean DEFAULT false NOT NULL,
   completed_at timestamp with time zone,
   void_reason text,
+  format text DEFAULT 'doubles'::text NOT NULL,
+  invited_player integer,
+  CONSTRAINT pv_arena_challenges_format_check CHECK ((format = ANY (ARRAY['doubles'::text, 'singles'::text]))),
+  CONSTRAINT pv_arena_challenges_singles_shape_check CHECK ((((format = 'doubles'::text) AND (posting_pair IS NOT NULL)) OR ((format = 'singles'::text) AND (posting_pair IS NULL) AND (accepting_pair IS NULL) AND (invited_player IS NOT NULL) AND (p2 = p1) AND ((a1 IS NULL) OR (a2 = a1))))),
   CONSTRAINT pv_arena_challenges_auto_confirmed_not_null NOT NULL auto_confirmed,
   CONSTRAINT pv_arena_challenges_available_until_not_null NOT NULL available_until,
+  CONSTRAINT pv_arena_challenges_format_not_null NOT NULL format,
   CONSTRAINT pv_arena_challenges_id_not_null NOT NULL id,
   CONSTRAINT pv_arena_challenges_p1_not_null NOT NULL p1,
   CONSTRAINT pv_arena_challenges_p2_not_null NOT NULL p2,
   CONSTRAINT pv_arena_challenges_posted_at_not_null NOT NULL posted_at,
   CONSTRAINT pv_arena_challenges_posted_by_not_null NOT NULL posted_by,
-  CONSTRAINT pv_arena_challenges_posting_pair_not_null NOT NULL posting_pair,
   CONSTRAINT pv_arena_challenges_resolved_by_admin_not_null NOT NULL resolved_by_admin,
   CONSTRAINT pv_arena_challenges_status_not_null NOT NULL status,
   CONSTRAINT pv_arena_challenges_pkey PRIMARY KEY (id)
@@ -3254,6 +3305,7 @@ CREATE SEQUENCE market_listings_id_seq AS bigint OWNED BY market_listings.id;
 CREATE SEQUENCE market_notices_id_seq AS bigint OWNED BY market_notices.id;
 CREATE SEQUENCE market_questions_id_seq AS bigint OWNED BY market_questions.id;
 CREATE SEQUENCE match_results_id_seq AS integer OWNED BY match_results.id;
+CREATE SEQUENCE membership_cash_requests_id_seq AS integer OWNED BY membership_cash_requests.id;
 CREATE SEQUENCE memberships_id_seq AS integer OWNED BY memberships.id;
 CREATE SEQUENCE message_threads_id_seq AS integer OWNED BY message_threads.id;
 CREATE SEQUENCE messages_id_seq AS integer OWNED BY messages.id;
@@ -3651,6 +3703,7 @@ ALTER TABLE junior_profiles ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE junior_safety_checks ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE match_result_players ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE match_results ENABLE AND FORCE ROW LEVEL SECURITY;
+ALTER TABLE membership_cash_requests ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE membership_reminders_sent ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE memberships ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE message_threads ENABLE AND FORCE ROW LEVEL SECURITY;
@@ -3732,6 +3785,7 @@ POLICY tenant_isolation ON junior_profiles (PERMISSIVE) FOR ALL TO {public} USIN
 POLICY tenant_isolation ON junior_safety_checks (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON match_result_players (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON match_results (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
+POLICY tenant_isolation ON membership_cash_requests (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON membership_reminders_sent (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON memberships (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON message_threads (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));

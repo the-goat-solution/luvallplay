@@ -18,6 +18,17 @@ export function coverAltOf(config: { theme: object; club: object } | null): stri
   return coverOf(config) && typeof alt === "string" ? alt.trim().slice(0, 140) : "";
 }
 
+/** The club's website for the header's link button: an https address only (it opens outside the app), else null. */
+export function clubWebsite(webUrl: string | null | undefined): string | null {
+  if (typeof webUrl !== "string") return null;
+  try {
+    const url = new URL(webUrl.trim());
+    return url.protocol === "https:" && url.hostname ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Where the club plays, as far as its config says: the country's name. (`club.region` is the server region that holds
  * its data, never a place.) Null for a missing or unreadable code.

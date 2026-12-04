@@ -111,7 +111,7 @@ export function backTargetV2(pathname: string): BackTarget | null {
     if (rest === "ratings") return { to: clubPath(club, "play"), parent: "club_play" };
     if (/^ratings\/[^/]+$/.test(rest)) return { to: clubPath(club, "ratings"), parent: "nav_back" };
     if (/^vision\/(track|label)$/.test(rest)) return { to: clubPath(club, "vision"), parent: "club_vision" };
-    if (rest === "family") return { to: "/me", parent: "nav_me" };
+    if (rest === "family" || rest === "history" || rest === "photos") return { to: "/me", parent: "nav_me" };
     return null;
   }
   if (p === "/clubs/find") return { to: "/clubs", parent: "nav_clubs" };
@@ -144,7 +144,7 @@ export function backLabelV2(from: string | null, parent: AppKey): { key: AppKey 
 /** Pages of their own (the tab bar and the top buttons step aside on a phone, as lib/nav.ts isFocusPath). */
 export function isFocusPathV2(pathname: string): boolean {
   const rest = clubRest(pathname);
-  if (rest !== null) return /^(day\/[^/]+|polls(\/[^/]+)?|open-matches(\/[^/]+)?|ratings(\/[^/]+)?|family)$/.test(rest);
+  if (rest !== null) return /^(day\/[^/]+|polls(\/[^/]+)?|open-matches(\/[^/]+)?|ratings(\/[^/]+)?|family|history|photos)$/.test(rest);
   return /^\/(inbox|settings)(\/|$)/.test(pathname);
 }
 
@@ -158,6 +158,8 @@ export function titleKeyForPathV2(pathname: string): AppKey | null {
     if (/^day\//.test(rest)) return "day_title";
     if (/^polls/.test(rest)) return "polls_title";
     if (rest === "family") return "nav_family";
+    if (rest === "history") return "pl_history_title";
+    if (rest === "photos") return "ph_title";
     if (/^vision\//.test(rest)) return "club_vision";
     return null;
   }

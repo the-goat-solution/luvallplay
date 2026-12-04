@@ -3,6 +3,9 @@
 // one Filters button with the applied filters said in a line beside it (nothing hides behind a default), Clear, the
 // points of the club for the period, and the viewer's own row always shown: in the list when it is on screen, pinned
 // at the foot when it is not, with "Jump to me". The filters are the address's (lib/board-search.ts).
+// The points' categories (All / Challenges / Play days / Round robin) are a group in the Filters sheet, said in the
+// summary beside the button; while the list runs from the top tier down, a line where it steps into each rank tier
+// (its icon, name and threshold) keeps the ranks apart.
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { ITEMS, LADDER, nextRank } from "@luvallplay/core/ranks";
@@ -30,6 +33,8 @@ const RatingsCard = lazy(() => import("../ratings/Card.tsx"));
 const FiltersSheet = lazy(() => import("./FiltersSheet.tsx").then((m) => ({ default: m.FiltersSheet })));
 
 const tierOf = (index: number) => LADDER[Math.max(0, Math.min(LADDER.length - 1, index))].item;
+/** The first step of a rank tier (the racket itself, before its kit add-ons): where its line on the board says it starts. */
+const tierStart = (index: number) => LADDER.find((r) => r.item === tierOf(index))!;
 
 function rangeTitle(b: Board, t: ReturnType<typeof useT>, locale: string): string {
   const r = b.range;
@@ -93,6 +98,8 @@ export default function CompeteBoardScreen() {
     if (r.challenges) parts.push(r.challenges === 1 ? t("lb_ch_part1") : t("lb_ch_part", { n: r.challenges }));
     return parts.join(" · ");
   };
+  // Tier lines only while the list runs from the highest tier down (always so for all points, all time).
+  const tierLines = (rows: readonly BoardRow[]) => rows.every((r, i) => i === 0 || r.index <= rows[i - 1].index);
   const row = (r: BoardRow, mine: boolean) => (
     <li key={r.playerId} ref={mine ? setMeRow : undefined} className={`board-row${mine ? " board-mine" : ""}`}>
       <button type="button" className="board-button" aria-haspopup="dialog" onClick={() => setSelected(r.playerId)}>
@@ -108,7 +115,7 @@ export default function CompeteBoardScreen() {
             {r.seat && (
               <span className="tag board-seat">
                 <RankIcon index={r.index} seat={r.seat} px={16} />
-                {t(r.seat === "alpha" ? "lb_alpha" : "lb_silver")}
+                <span className="board-seat-text">{t(r.seat === "alpha" ? "lb_alpha" : "lb_silver")}</span>
               </span>
             )}
           </span>
@@ -160,7 +167,7 @@ export default function CompeteBoardScreen() {
           </button>
           <p className="compete-summary">
             <span className="visually-hidden">{w("compete_applied")}: </span>
-            {periodText} · {t(SOURCE_LABEL[q.source])}
+            {periodText} · <strong>{t(SOURCE_LABEL[q.source])}</strong>
           </p>
           {filters.length > 0 && <button type="button" className="button button-quiet" onClick={clear}>{w("compete_clear")}</button>}
         </div>
@@ -211,7 +218,23 @@ export default function CompeteBoardScreen() {
               </div>
             ) : (
               <>
-                <ol className={`board${board.isPlaceholderData ? " compete-stale" : ""}`}>{shown.map((r) => row(r, r.playerId === b.me.id))}</ol>
+                <ol className={`board${board.isPlaceholderData ? " compete-stale" : ""}`} key={`${b.source}-${b.range.key}`}>
+                  {shown.flatMap((r, i) => {
+                    const out = [];
+                    if (tierLines(shown) && (i === 0 || tierOf(shown[i - 1].index) !== tierOf(r.index))) {
+                      const start = tierStart(r.index);
+                      out.push(
+                        <li key={`tier${r.playerId}`} className="tier-line" aria-hidden="true">
+                          <RankIcon index={start.index} px={22} />
+                          <span>{ITEMS[start.item][lang]}</span>
+                          <small>{start.wp > 0 ? t("lb_tier_from", { n: start.wp }) : t("lb_tier_start")}</small>
+                        </li>,
+                      );
+                    }
+                    out.push(row(r, r.playerId === b.me.id));
+                    return out;
+                  })}
+                </ol>
                 {hidden > 0 && <button type="button" className="button button-quiet" onClick={() => setExpanded(true)}>{w("compete_show_all", { n: b.rows.length })}</button>}
               </>
             )}

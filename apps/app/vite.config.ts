@@ -23,6 +23,8 @@ const STRIPE = { script: "https://js.stripe.com", frame: "https://js.stripe.com 
 // its frame (Cloudflare's published CSP requirements), only in a build with a
 // site key (VITE_TURNSTILE_SITE_KEY), so the app's reach grows only then.
 const TURNSTILE = "https://challenges.cloudflare.com";
+// Google reCAPTCHA, which Google requires before it texts a sign-in code; its key comes from the server (auth.methods), so always allowed.
+const RECAPTCHA = { script: "https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/", frame: "https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/", connect: "https://www.google.com/recaptcha/" };
 
 // The tracker's person and pose models, downloaded on its screen only.
 const MODELS = "https://storage.googleapis.com";
@@ -56,7 +58,7 @@ function csp(env: Record<string, string>): Plugin {
         "default-src 'self'",
         // Stripe's card form (Payment Element), loaded only on a payment step;
         // the tracker's WebAssembly runtime (served from /mediapipe).
-        `script-src 'self' 'wasm-unsafe-eval' ${STRIPE.script}${turnstile}`,
+        `script-src 'self' 'wasm-unsafe-eval' ${STRIPE.script} ${RECAPTCHA.script}${turnstile}`,
         "style-src 'self'",
         `img-src 'self' data: blob: https: ${hosts}`,
         // The app's own fonts, and a club's fonts from wherever its website
@@ -66,9 +68,9 @@ function csp(env: Record<string, string>): Plugin {
         // Videos chosen on the device (the tracker and the labelling tool play them from a blob: address).
         "media-src 'self' blob:",
         // The tracker's detection models (Google's MediaPipe model storage); the club search's map.
-        `connect-src 'self' ${hosts} ${STRIPE.connect} ${MODELS} ${PHOTO_STORE}${map}${crash}`,
+        `connect-src 'self' ${hosts} ${STRIPE.connect} ${RECAPTCHA.connect} ${MODELS} ${PHOTO_STORE}${map}${crash}`,
         "worker-src 'self' blob:",
-        `frame-src ${STRIPE.frame}${turnstile}`,
+        `frame-src ${STRIPE.frame} ${RECAPTCHA.frame}${turnstile}`,
         "base-uri 'self'",
         "form-action 'self'",
         "object-src 'none'",

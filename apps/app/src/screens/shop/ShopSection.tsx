@@ -128,7 +128,7 @@ function ProductCard({ p, cash }: { p: Product; cash: boolean }) {
       )}
       {message && <p className={`notice${message.ok ? "" : " notice-error"}`} role={message.ok ? "status" : "alert"}>{message.text}</p>}
       {checkout && (
-        <Dialog label={t("shop_card_title")} onClose={abandon}>
+        <Dialog label={t("shop_card_title")} onClose={abandon} dismissOutside={false}>
           <h2>{t("shop_card_title")}</h2>
           <p className="muted">{name} · {price}</p>
           <CardPayment

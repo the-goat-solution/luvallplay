@@ -52,7 +52,7 @@ import type { Env } from "../juniors/switch-rule.ts";
 import { withPlayerLock } from "../player-lock.ts";
 import { socialAccess } from "./access.ts";
 import type { SocialEvent } from "./notify.ts";
-import { bannedInClub, isRowId, loadVisiblePost, type Db, type LockDb, type VisiblePost } from "./posts.ts";
+import { bannedInClub, isRowId, loadVisiblePost, underReview, type Db, type LockDb, type VisiblePost } from "./posts.ts";
 import { attachTags, storeTags, syncTags, validateTags, type ReadTag } from "./tags.ts";
 import { profileVisibleSql, socialClubsParam } from "./visible.ts";
 
@@ -278,7 +278,7 @@ export async function editComment(
   commentId: unknown,
   body: unknown,
   { env = process.env, onEvent }: { env?: Env; onEvent?: OnSocialEvent } = {},
-): Promise<Result<Comment, "not_found" | "not_joined" | "rules_outdated" | "required" | "too_long" | "not_allowed" | "tag_invalid" | "too_many_tags">> {
+): Promise<Result<Comment, "not_found" | "not_joined" | "rules_outdated" | "required" | "too_long" | "not_allowed" | "tag_invalid" | "too_many_tags" | "under_review">> {
   if (!isRowId(commentId)) return err("not_found");
   const access = await socialAccess(db, authorId, env);
   if (!access.ok) return err("not_found");
@@ -293,6 +293,8 @@ export async function editComment(
   if (!own) return err("not_found");
   const post = await writablePost(db, authorId, Number(own.post_id), env);
   if (!post) return err("not_found");
+  // What was reported stays as it was until a moderator has looked (C7).
+  if (await underReview(db, { commentId })) return err("under_review");
   const tags = await validateTags(db, authorId, cleaned.text, { kind: "comment", postId: post.id }, { env });
   if (!tags.ok) return err(tags.code);
   const profile = access.profile;

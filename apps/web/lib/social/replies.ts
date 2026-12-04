@@ -120,7 +120,8 @@ export async function tellAboutReply(db: Db, event: ReplyEvent, deps: ReplyDeps 
     for (const n of notices) await (deps.notify ?? notifyPlayer)(n.to, n.input);
     return notices.length > 0;
   } catch (err) {
-    console.error("[social] reply notice failed:", err instanceof Error ? err.message : "unknown error");
+    // The kind of failure only: a database message can carry a row's values.
+    console.error("[social] reply notice failed:", (err as { code?: string } | null)?.code ?? (err instanceof Error ? err.name : "unknown error"));
     return false;
   }
 }

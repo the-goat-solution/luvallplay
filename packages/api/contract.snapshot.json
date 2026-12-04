@@ -9431,6 +9431,43 @@
         }
       }
     },
+    "moderation.remove": {
+      "method": "POST",
+      "path": "/moderation/removals",
+      "auth": "session",
+      "body": {
+        "t": "object",
+        "fields": {
+          "details": {
+            "t": "string",
+            "nullable": true,
+            "optional": true
+          },
+          "reason": {
+            "t": "string"
+          },
+          "targetId": {
+            "t": "number"
+          },
+          "targetType": {
+            "t": "enum",
+            "values": [
+              "post",
+              "comment"
+            ]
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "ok": {
+            "t": "literal",
+            "value": true
+          }
+        }
+      }
+    },
     "moderation.report": {
       "method": "POST",
       "path": "/moderation/reports",
@@ -9457,7 +9494,9 @@
               "comment",
               "listing",
               "question",
-              "answer"
+              "answer",
+              "tag",
+              "club_cover"
             ]
           }
         }
@@ -16035,6 +16074,21 @@
                 "t": "number"
               }
             }
+          },
+          "moderates": {
+            "t": "object",
+            "fields": {
+              "clubs": {
+                "t": "array",
+                "of": {
+                  "t": "string"
+                }
+              },
+              "everywhere": {
+                "t": "boolean"
+              }
+            },
+            "optional": true
           },
           "photoUpload": {
             "t": "enum",

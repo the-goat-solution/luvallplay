@@ -2,7 +2,7 @@
 // one list of the club's points for a period (month, quarter, year, all
 // time) from every source or one, with the tiers marked, your next tier,
 // and a card for each player with a "Challenge" button.
-import { useState, type CSSProperties } from "react";
+import { lazy, Suspense, useState, type CSSProperties } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { boardSearch, queryOf } from "../lib/board-search.ts";
 import { ITEMS, LADDER, nextRank } from "@luvallplay/core/ranks";
@@ -19,6 +19,9 @@ import { useSkeleton } from "../lib/skeleton-timing.ts";
 import { Meter, Stage } from "../components/Stage.tsx";
 import { Icon } from "../components/Icon.tsx";
 import { InfoTip } from "../components/InfoTip.tsx";
+
+// Skill ratings (item 2.2): a card in a chunk of its own, drawn only where the club has the module.
+const RatingsCard = lazy(() => import("./ratings/Card.tsx"));
 
 type Source = NonNullable<BoardQuery["source"]>;
 type Period = NonNullable<BoardQuery["period"]>;
@@ -104,6 +107,11 @@ export default function LeaderboardScreen() {
           ))}
         </nav>
       </header>
+      {config?.modules.includes("ratings") && (
+        <Suspense fallback={null}>
+          <RatingsCard />
+        </Suspense>
+      )}
       {board.isError && !b && <LoadError onRetry={() => void board.refetch()} />}
       {!b || phase === 1 ? (
         !board.isError && <Bones page="leaderboard" />

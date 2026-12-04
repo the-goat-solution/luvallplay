@@ -64,6 +64,8 @@ export function backTarget(pathname: string): BackTarget | null {
   if (p === "/polls") return { to: "/home", parent: "nav_home" };
   // Open matches (item 1.6) open from a card on the polls page: Back leads there too.
   if (/^\/(polls\/[^/]+|open-matches(\/[^/]+)?)$/.test(p)) return { to: "/polls", parent: "polls_title" };
+  // Skill ratings (item 2.2): the board opens from a card on the leaderboard / My stats; a profile opens from the board.
+  if (p.startsWith("/ratings")) return p === "/ratings" ? { to: "/home", parent: "nav_home" } : { to: "/ratings", parent: "nav_back" };
   if (/^\/inbox\/[^/]+$/.test(p)) return { to: "/inbox", parent: "msg_title" };
   if (p === "/profile") return { to: "/home", parent: "nav_home" };
   if (p === "/membership") return { to: "/profile", parent: "nav_profile" };
@@ -90,7 +92,7 @@ export function isGenericPath(pathname: string): boolean {
 export function isFocusPath(pathname: string): boolean {
   // And the pages those open (Membership, Family) and the shop: a page reached from another, with Back and its name in the bar.
   // The calendar and a play day's page too, opened from Home's Play calendar; and the club's availability polls.
-  return /^\/(inbox|profile|settings|polls|open-matches)(\/|$)/.test(pathname) || /^\/(membership|family|shop|calendar)\/?$/.test(pathname) || /^\/day\/[^/]+\/?$/.test(pathname);
+  return /^\/(inbox|profile|settings|polls|open-matches|ratings)(\/|$)/.test(pathname) || /^\/(membership|family|shop|calendar)\/?$/.test(pathname) || /^\/day\/[^/]+\/?$/.test(pathname);
 }
 
 // ── Several clubs (hooks.tsx explains the idea) ──────────────────────────

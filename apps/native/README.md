@@ -179,3 +179,7 @@ The full steps are in [`docs/SETUP-apple-signin.md`](../../docs/SETUP-apple-sign
 5. Migration `player_identities` run on production (lane T's queue, your go-ahead).
 
 Until all of that, nothing changes for anyone.
+
+## Updates over the air
+
+The shell carries `@capgo/capacitor-updater` in manual mode; the players' app looks for a newer copy of itself and runs it on the next open (`apps/app/src/lib/native/ota.ts`, `scripts/ota.mjs`, the **OTA publish** workflow). Anything native still goes through the store, and bumps the version's minor (a bundle only runs on a shell of the same `major.minor`). Setup, the order for a fix and how to undo one: [`docs/OTA-UPDATES.md`](../../docs/OTA-UPDATES.md).

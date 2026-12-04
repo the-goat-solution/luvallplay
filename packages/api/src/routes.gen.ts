@@ -112,6 +112,7 @@ export const ROUTES = {
   "messages.thread": { method: "GET", path: "/clubs/{club}/messages/{id}", auth: "session", args: "p" },
   "moderation.block": { method: "PUT", path: "/moderation/blocks/{id}", auth: "session", args: "p" },
   "moderation.blocks": { method: "GET", path: "/moderation/blocks", auth: "session" },
+  "moderation.remove": { method: "POST", path: "/moderation/removals", auth: "session", args: "b" },
   "moderation.report": { method: "POST", path: "/moderation/reports", auth: "session", args: "b" },
   "moderation.unblock": { method: "DELETE", path: "/moderation/blocks/{id}", auth: "session", args: "p" },
   "openMatches.cancel": { method: "POST", path: "/clubs/{club}/open-matches/{id}/cancel", auth: "session", args: "pb" },

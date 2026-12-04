@@ -67,12 +67,22 @@
 //   question (the seller may answer again); there is nothing to restore. A
 //   club's own listing is never the club's to judge (as a report about its
 //   admins), and has no author (AUTHOR_SQL): no personal suspension.
+// - Community's tags and club covers (build sheet item C7, migration 0055).
+//   A tag is shown as the words it is in, and is on or taken off (`removed`);
+//   hiding or removing it takes it off (social_tags.removed_at), and there is
+//   nothing to restore (the tagged person may have taken it off as well). A
+//   club's cover is read and taken down like a club's own content
+//   (isTakenDownInPlace: moderation_club_target, moderation_take_down), always
+//   from the platform's queue (the club's admins set it); taking it down
+//   clears it from the club's theme, and its file is deleted after the commit
+//   (`onTakenDown`). Every take-down of a post, a comment, a tag or a cover
+//   tells the person whose it was (`onTakenDown`, lib/moderation/takedown-notice.ts).
 // - Order: a child-safety report first, then a prohibited-item or scam
 //   report on a listing (isUrgentReport: due in 12 hours), then by deadline.
 //
 // Takes a small `Db`, like lib/juniors/family.ts. `act` needs `connect()`
 // (one transaction): the app's `sql`, or { query, connect } in tests.
-import { CLUB_TARGET_TYPES, URGENT_LISTING_REASONS, isClubTargetType, type ReportReason, type ReportSeverity, type TargetType } from "@luvallplay/core/social";
+import { CLUB_TARGET_TYPES, URGENT_LISTING_REASONS, isTakenDownInPlace, type ReportReason, type ReportSeverity, type TargetType } from "@luvallplay/core/social";
 import { isCurrency, minorToDecimal } from "@luvallplay/core/money";
 import { ACTION_REASON_MAX, recordAction, type ModerationAction } from "./actions.ts";
 import { err, ok, type Result } from "./result.ts";
@@ -143,6 +153,28 @@ export type ActOptions = {
    * may not have been told while it was out of sight (lib/social/mentions.ts). Never fails the action.
    */
   onRestored?: (what: { postId: number; commentId?: number }) => void;
+  /**
+   * Called after the commit when something was taken down (hidden or removed) by this action: its author is told
+   * (lib/moderation/takedown-notice.ts), and a club's cover's file is deleted from the public store. Never fails the
+   * action.
+   */
+  onTakenDown?: (what: TakenDown) => void;
+};
+
+/**
+ * What a moderator's action took down, for what follows it: telling the person whose it was, and (a club's cover)
+ * deleting the picture's file. `authorId` as the report reads it (null when unknown); `postId` the post a post, a
+ * comment or a tag is in; `coverUrl` the cover's address as it was.
+ */
+export type TakenDown = {
+  targetType: TargetType;
+  targetId: number;
+  authorId: number | null;
+  action: "hide" | "remove";
+  postId?: number;
+  commentId?: number;
+  clubId?: number | null;
+  coverUrl?: string;
 };
 export type ActError = "not_found" | "forbidden" | "invalid";
 /** `tryAct`'s answer when `act` threw: nothing was written (the transaction was rolled back). */
@@ -185,6 +217,9 @@ export const AUTHOR_SQL = `CASE WHEN r.target_type = 'listing' AND EXISTS (SELEC
       WHEN 'avatar' THEN r.target_id::int
       WHEN 'arena_note' THEN (SELECT x.author_id FROM moderation_club_target(r.target_type, r.target_id) x)
       WHEN 'gallery_photo' THEN (SELECT x.author_id FROM moderation_club_target(r.target_type, r.target_id) x)
+      WHEN 'club_cover' THEN (SELECT x.author_id FROM moderation_club_target(r.target_type, r.target_id) x)
+      WHEN 'tag' THEN (SELECT COALESCE(xp.author_id, xc.author_id) FROM social_tags x LEFT JOIN social_posts xp ON xp.id = x.post_id
+                       LEFT JOIN social_comments xc ON xc.id = x.comment_id WHERE x.id = r.target_id)
       WHEN 'listing' THEN (SELECT x.seller_player_id FROM market_listings x WHERE x.id = r.target_id)
       WHEN 'question' THEN (SELECT x.asker_id FROM market_questions x WHERE x.id = r.target_id)
       WHEN 'answer' THEN (SELECT xl.seller_player_id FROM market_questions x JOIN market_listings xl ON xl.id = x.listing_id WHERE x.id = r.target_id)
@@ -223,6 +258,7 @@ const SELECT = `
          (SELECT ph.display_url FROM market_listing_photos lp JOIN player_photos ph ON ph.id = lp.photo_id AND ph.deleted_at IS NULL AND ph.status IN ('approved', 'needs_review')
            WHERE lp.listing_id = ml.id ORDER BY lp.position LIMIT 1) AS listing_photo,
          mq.state AS question_state, mq.body AS question_body, mq.answer AS question_answer, mq.listing_id AS question_listing,
+         tg.id AS tag_id, tg.removed_at IS NULL AS tag_on, COALESCE(tgp.body, tgc.body) AS tag_words, COALESCE(tgc.state, tgp.state) AS tag_words_state,
          (SELECT count(*)::int FROM content_reports o WHERE o.target_type = r.target_type AND o.target_id = r.target_id AND o.status = 'open') AS reports
   FROM content_reports r
   CROSS JOIN LATERAL (SELECT ${AUTHOR_SQL} AS author_id) a
@@ -232,7 +268,10 @@ const SELECT = `
   LEFT JOIN social_comments c ON r.target_type = 'comment' AND c.id = r.target_id
   LEFT JOIN social_profiles tp ON r.target_type = 'profile' AND tp.player_id = r.target_id
   LEFT JOIN LATERAL (SELECT x.state, x.words, x.picture_url FROM moderation_club_target(r.target_type, r.target_id) x
-                     WHERE r.target_type IN (${CLUB_TARGET_TYPES.map((t) => `'${t}'`).join(", ")})) ct ON true
+                     WHERE r.target_type IN (${[...CLUB_TARGET_TYPES, "club_cover"].map((t) => `'${t}'`).join(", ")})) ct ON true
+  LEFT JOIN social_tags tg ON r.target_type = 'tag' AND tg.id = r.target_id
+  LEFT JOIN social_posts tgp ON tgp.id = tg.post_id
+  LEFT JOIN social_comments tgc ON tgc.id = tg.comment_id
   LEFT JOIN market_questions mq ON r.target_type IN ('question', 'answer') AND mq.id = r.target_id
   LEFT JOIN market_listings ml ON (r.target_type = 'listing' AND ml.id = r.target_id) OR (r.target_type IN ('question', 'answer') AND ml.id = mq.listing_id)
   LEFT JOIN players ap ON ap.id = a.author_id
@@ -286,10 +325,14 @@ function toItem(row: Record<string, unknown>, seal: ModerationSeal, { words, evi
     if (state !== "removed" && !gone) preview = String(row.comment_body);
   } else if (type === "profile" && row.profile_name && !gone) {
     preview = row.profile_bio ? `${row.profile_name} · ${row.profile_bio}` : String(row.profile_name);
-  } else if (isClubTargetType(type) && row.club_state) {
+  } else if (type === "tag" && row.tag_id !== null && row.tag_id !== undefined) {
+    // A tag: on or taken off; the words it is in, as they are now (gone with them).
+    state = row.tag_on === true ? "visible" : "removed";
+    if (!gone && row.tag_words !== null && row.tag_words !== undefined && row.tag_words_state !== "removed") preview = String(row.tag_words);
+  } else if (isTakenDownInPlace(type) && row.club_state) {
     // A note or a name is its words; a photo is its picture (and a Gallery photo's caption, if any).
     state = row.club_state as TargetState;
-    if (!gone) {
+    if (!gone || type === "club_cover") {
       preview = (row.club_words as string | null) ?? "";
       photoUrl = (row.club_picture as string | null) ?? null;
     }
@@ -310,7 +353,8 @@ function toItem(row: Record<string, unknown>, seal: ModerationSeal, { words, evi
     state = there ? "visible" : null;
     if (there && !gone) preview = String(row.question_answer);
   }
-  if (gone && type !== "listing") state = null;
+  // A club's listing and a club's cover stay the club's when the account that made them goes.
+  if (gone && type !== "listing" && type !== "club_cover") state = null;
   const listingId = row.listing_id === null || row.listing_id === undefined ? null : Number(row.listing_id);
   const app = playerAppOrigin();
   const link = (type === "listing" || type === "question" || type === "answer") && listingId !== null && preview !== null && app ? `${app}/market/${listingId}` : null;
@@ -430,7 +474,7 @@ export async function act(
   actor: Actor,
   reportId: number,
   action: ModerationAction,
-  { reason = null, days, env = process.env, onRestored }: ActOptions = {},
+  { reason = null, days, env = process.env, onRestored, onTakenDown }: ActOptions = {},
 ): Promise<Result<{ status: "actioned" | "dismissed" }, ActError>> {
   const asPlatform = actor.platform === true;
   const asClub = !asPlatform && isId(actor.tenantId);
@@ -439,6 +483,7 @@ export async function act(
   const cleanReason = typeof reason === "string" && reason.trim() !== "" ? reason.trim() : null;
 
   let restored = null as { postId: number; commentId?: number } | null;
+  let takenDown = null as TakenDown | null;
   const result = await inTransaction(db, async (tx) => {
     const row = (
       await tx.query(
@@ -472,11 +517,44 @@ export async function act(
     const table = targetType === "post" ? "social_posts" : targetType === "comment" ? "social_comments" : targetType === "question" ? "market_questions" : null;
     let recordAs: { type: TargetType; id: number } = { type: targetType, id: targetId };
 
-    if (isClubTargetType(targetType) && (action === "hide" || action === "remove" || action === "restore" || action === "club_ban")) {
+    if (isTakenDownInPlace(targetType) && (action === "hide" || action === "remove" || action === "restore" || action === "club_ban")) {
       // Taken down in place (its own club's row, whichever queue): nothing to restore, and Social's switch-off isn't for these.
       if (action === "restore" || action === "club_ban" || !isOpen) return err("invalid");
+      // A cover's address as it is, read before it is cleared: its file is deleted after the commit.
+      const before =
+        targetType === "club_cover" ? (await tx.query(`SELECT picture_url FROM moderation_club_target($1, $2) WHERE state = 'visible'`, [targetType, targetId])).rows[0] : undefined;
       const done = (await tx.query(`SELECT moderation_take_down($1, $2, $3) AS done`, [reportId, targetType, targetId])).rows[0];
       if (done?.done !== true) return err("invalid");
+      takenDown = {
+        targetType,
+        targetId,
+        authorId,
+        action,
+        clubId: row.club_id === null ? null : Number(row.club_id),
+        ...(typeof before?.picture_url === "string" ? { coverUrl: before.picture_url } : {}),
+      };
+    } else if (targetType === "tag" && (action === "hide" || action === "remove" || action === "restore")) {
+      // A tag is taken off, as the person tagged can take it off themselves. Nothing to restore: putting a tag back
+      // would override the tagged person, who may have taken it off too. The words stay (report the post or the comment).
+      if (action === "restore" || !isOpen) return err("invalid");
+      const off = (
+        await tx.query(
+          `UPDATE social_tags t SET removed_at = now() WHERE t.id = $1 AND t.removed_at IS NULL
+           RETURNING t.post_id, t.comment_id, (SELECT c.post_id FROM social_comments c WHERE c.id = t.comment_id) AS comment_post`,
+          [targetId],
+        )
+      ).rows[0];
+      if (!off) return err("invalid");
+      const postId = off.post_id !== null ? Number(off.post_id) : Number(off.comment_post);
+      takenDown = {
+        targetType,
+        targetId,
+        authorId,
+        action,
+        postId,
+        ...(off.comment_id !== null ? { commentId: Number(off.comment_id) } : {}),
+        clubId: row.club_id === null ? null : Number(row.club_id),
+      };
     } else if (action === "hide" || action === "remove" || action === "restore") {
       if (!table && targetType !== "listing" && targetType !== "answer") return err("invalid");
       if (targetType === "answer" && action === "restore") return err("invalid");
@@ -535,6 +613,18 @@ export async function act(
         const from = action === "restore" ? `'hidden'` : action === "hide" ? `'visible', 'held'` : `'visible', 'held', 'hidden'`;
         const to = action === "restore" ? "visible" : action === "hide" ? "hidden" : "removed";
         changed = await tx.query(`UPDATE ${table} SET state = $2 WHERE id = $1 AND state IN (${from}) RETURNING id`, [targetId, to]);
+        if ((action === "hide" || action === "remove") && changed.rows.length > 0 && (targetType === "post" || targetType === "comment")) {
+          const on = targetType === "comment" ? (await tx.query(`SELECT post_id FROM social_comments WHERE id = $1`, [targetId])).rows[0] : null;
+          takenDown = {
+            targetType,
+            targetId,
+            authorId,
+            action,
+            postId: targetType === "post" ? targetId : Number(on?.post_id),
+            ...(targetType === "comment" ? { commentId: targetId } : {}),
+            clubId: row.club_id === null ? null : Number(row.club_id),
+          };
+        }
         if (action === "restore" && changed.rows.length > 0) {
           if (targetType === "post") restored = { postId: targetId };
           else if (targetType === "comment") {
@@ -581,6 +671,13 @@ export async function act(
       onRestored(restored);
     } catch {
       // Telling is best effort.
+    }
+  }
+  if (result.ok && takenDown && onTakenDown) {
+    try {
+      onTakenDown(takenDown);
+    } catch {
+      // Telling, and deleting a file, are best effort.
     }
   }
   return result;

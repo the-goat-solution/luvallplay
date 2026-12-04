@@ -19,6 +19,8 @@ if ! adb shell pidof "$PKG" >/dev/null; then
 fi
 if adb logcat -d | grep -E "FATAL EXCEPTION|ANR in $PKG|Process: $PKG.*(died|crash)"; then
   echo "::error title=Smoke::the app crashed or stopped responding"
+  # Say which process and why, so the failure can be read from the log.
+  adb logcat -d | grep -E -A 25 "FATAL EXCEPTION|ANR in $PKG" | head -n 120
   exit 1
 fi
 adb exec-out screencap -p > smoke-launch.png || true

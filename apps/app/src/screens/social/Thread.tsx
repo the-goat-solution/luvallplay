@@ -10,7 +10,8 @@ import { ago, errorKey, tagErrorKey, textLength, type Comment, type Post } from 
 import { LazyTagBox } from "./LazyTagBox.tsx";
 import { Tagged } from "./Tagged.tsx";
 import { repliedTo, threadsOf } from "./thread.ts";
-import { useSocialT, useTagsT, useThreadsT } from "./words.ts";
+import { useSafetyT, useSocialT, useTagsT, useThreadsT } from "./words.ts";
+import { canModerate, tagRef } from "./safety.ts";
 import type { SocialDialogs } from "./Dialogs.tsx";
 import "../../styles/social-threads.css";
 
@@ -48,7 +49,9 @@ function CommentRow({ c, reply = false, post, comments, dialogs, now, replying, 
   const { t, locale } = useSocialT();
   const tt = useTagsT();
   const th = useThreadsT();
+  const s = useSafetyT();
   const actions = useSocialActions();
+  const me = useSocialMe().data;
   const replyButton = useRef<HTMLButtonElement>(null);
   const answered = reply ? repliedTo(c, comments) : null;
   const canReply = post.state === "visible" && c.state === "visible";
@@ -97,9 +100,15 @@ function CommentRow({ c, reply = false, post, comments, dialogs, now, replying, 
                   { label: t("delete"), danger: true, onSelect: () => dialogs.confirmDelete({ kind: "comment", id: c.id, postId: post.id }) },
                 ]
               : [
-                  ...(c.tags?.some((g) => g.mine) ? [{ label: tt("tag_remove"), onSelect: () => actions.removeTag.mutate({ postId: post.id, commentId: c.id }) }] : []),
+                  ...(c.tags?.some((g) => g.mine)
+                    ? [
+                        { label: tt("tag_remove"), onSelect: () => actions.removeTag.mutate({ postId: post.id, commentId: c.id }) },
+                        { label: s("tag_report"), onSelect: () => dialogs.report({ type: "tag", id: tagRef({ postId: post.id, commentId: c.id }), title: s("tag_report_title"), author: c.author }) },
+                      ]
+                    : []),
                   { label: t("report"), onSelect: () => dialogs.report({ type: "comment", id: c.id, title: t("report_comment"), author: c.author }) },
                   { label: t("block", { name: c.author.displayName }), danger: true, onSelect: () => dialogs.block(c.author) },
+                  ...(c.state === "visible" && canModerate(me, post.club.slug) ? [{ label: s("mod_remove"), danger: true, onSelect: () => dialogs.modRemove({ kind: "comment" as const, id: c.id, postId: post.id }) }] : []),
                 ]
           }
         />

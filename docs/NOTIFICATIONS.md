@@ -70,6 +70,7 @@ that person. The checklist:
 | Someone follows you | the person followed | social / follow | yes |
 | You are tagged in a visible post or comment | the tagged person | social / mention | yes |
 | A visible reply to your comment | the comment's author, and the post's author if a different person | social / reply | yes |
+| A moderator takes down your post, comment, tag or club cover | its author (the uploader, for a cover) | social / moderated | yes (no push) |
 
 The `social` kind is **on** for anyone with a phone registered until they switch
 it off (every other kind is opt-in). Not yet built, and needing a notice when
@@ -126,6 +127,34 @@ top-level comment, and says whom it answers (`reply_to_id`).
   told again (`social_tags.dropped_by_edit` remembers it). An edit is never a notice by itself, and an edit
   of held content releases nothing.
 - **Deleting** your own comment or post notifies nobody. Replies to a deleted comment stay, under "This comment was removed."
+- **An open report freezes the words.** While a report on the post or comment, or on a tag in it, is open,
+  its author can't edit it (409 `under_review`): an edit can't scrub what a moderator is about to look at.
+  Deleting stays allowed: it takes the content out of everyone's sight, which is what a report asks for, and a
+  child-safety report keeps its sealed evidence either way.
+
+### Moderation (`moderated`, build sheet item C7)
+
+Sent by `apps/web/lib/moderation/takedown-notice.ts` (`tellAboutTakedown`), after the answer
+(`after-takedown.ts`, from `act()`'s `onTakenDown`), when a moderator hides or removes someone's
+content from the review queue, or takes it down from the app (`POST /api/v1/app/moderation/removals`).
+
+- **Who.** The author of the post or comment, the person who wrote a tag, or the admin who uploaded a
+  club's cover. Never the moderator themselves; never a deleted account. A failure to notify never fails the action.
+- **What.** "A moderator took down your post" (comment, a tag you added, your club's cover picture), that it
+  went against the community rules, and how long they have to ask for a second look. Nothing of the content
+  itself. The Inbox only (`push: false`): a take-down is not urgent, and a push about it on a lock screen
+  could be read by someone else. It links to the post (`/community/posts/<id>`), or the club's page for a cover.
+- **Once.** One action is one notice; the group is `moderated:<type>:<id>`, never batched with another.
+  Restoring tells nobody (the content is simply back).
+- **Reports themselves tell no player.** A tag (`tag`, by the person tagged only, named `post:<id>` or
+  `comment:<id>`) and a club's cover (`club_cover`, by club slug; a private club's only by its members; always
+  Luvallplay's own queue) are reported into the same `content_reports` queues as everything else. A cover
+  report emails `PLATFORM_MODERATOR_EMAILS` (the `filed` alert), and a serious reason the `serious` one, as
+  for any report. Telling the reporter about a decision is still not built (above).
+- **A moderator's take-down from the app** is filed as the moderator's own report and hidden through the
+  queue (`moderation_actions` logs it; it shows in the handled list and can be restored there). A club admin
+  with a serious reason hides it at once and leaves the report open for Luvallplay's moderators. Removing for
+  good, suspending and banning stay in the admin portal, behind its step-up sign-in.
 
 ## The Arena: singles challenges and team-up requests (module `arena`)
 

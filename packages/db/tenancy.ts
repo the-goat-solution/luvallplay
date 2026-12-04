@@ -136,6 +136,7 @@ export const PLATFORM_TABLES = [
   "player_suspensions", // a moderator's decisions about a person; they outlive the account (insert only)
   "sms_sends", // sign-in texts
   "social_club_bans", // a club switches a person off in its own space (club_id, not tenant_id)
+  "social_club_recaps", // a club's weekly recap post, one per club and ISO week (club_id, not tenant_id; 0058)
   "social_comments",
   "social_follows",
   "social_kudos",

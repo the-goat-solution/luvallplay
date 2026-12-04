@@ -157,6 +157,7 @@ export const ROUTES = {
   "shop.confirm": { method: "POST", path: "/clubs/{club}/shop/orders/{id}/confirm", auth: "session", args: "pb" },
   "shop.list": { method: "GET", path: "/clubs/{club}/shop", auth: "session", args: "p" },
   "shop.order": { method: "POST", path: "/clubs/{club}/shop/orders", auth: "session", args: "pb" },
+  "social.clubRecap": { method: "GET", path: "/social/clubs/{clubId}/recap", auth: "session", args: "p" },
   "social.comment": { method: "POST", path: "/social/posts/{id}/comments", auth: "session", args: "pb" },
   "social.comments": { method: "GET", path: "/social/posts/{id}/comments", auth: "session", args: "p" },
   "social.deleteComment": { method: "DELETE", path: "/social/comments/{id}", auth: "session", args: "p" },

@@ -2215,6 +2215,24 @@ export const social_posts = pgTable("social_posts", {
 	check("social_posts_everyone_kind_check", sql`visibility = 'club'::text OR (kind = ANY (ARRAY['text'::text, 'photo'::text]))`),
 ]);
 
+// A club's weekly recap (build sheet item 2.5; 0058): a system post by the club, one per club and ISO week
+// (the unique key is what makes the job once-only). People are named when it is read, by the profile gate.
+export const social_club_recaps = pgTable("social_club_recaps", {
+	id: bigserial({ mode: "number" }).primaryKey().notNull(),
+	club_id: integer().notNull(),
+	// ISO 8601 week of the Monday the recap is about: "2026-W50".
+	week_key: text().notNull(),
+	week_start: date({ mode: 'string' }).notNull(),
+	payload: jsonb().notNull(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("social_club_recaps_club_week_idx").using("btree", table.club_id.asc().nullsLast(), table.week_start.desc().nullsFirst()),
+	foreignKey({ columns: [table.club_id], foreignColumns: [tenants.id], name: "social_club_recaps_club_id_fkey" }).onDelete("restrict"),
+	unique("social_club_recaps_club_week_key").on(table.club_id, table.week_key),
+	check("social_club_recaps_week_key_check", sql`week_key ~ '^[0-9]{4}-W[0-9]{2}$'::text`),
+	check("social_club_recaps_payload_check", sql`(jsonb_typeof(payload) = 'object'::text) AND (octet_length((payload)::text) <= 8000)`),
+]);
+
 export const social_comments = pgTable("social_comments", {
 	id: bigserial({ mode: "number" }).primaryKey().notNull(),
 	// You can use { mode: "bigint" } if numbers are exceeding js number limitations

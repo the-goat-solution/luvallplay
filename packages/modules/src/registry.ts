@@ -471,6 +471,8 @@ export const social = defineModule({
   availability: "hidden",
   name: { en: "Social", vi: "Cộng đồng" },
   liveActivity: "posts and follows",
+  // The weekly recap post (item 2.5), hourly: each club's turn is Sunday evening in its own time zone, once a week.
+  crons: [{ id: "weekly-recap", schedule: "35 * * * *", path: "/api/cron/weekly-recap" }],
 });
 
 /**

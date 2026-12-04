@@ -2,7 +2,7 @@
 
 Package `com.luvallplay.app` · Category: **Sports** · Tags: Sports, Social · Content rating: **Mature 17+** (see `docs/plans/store/age-rating.md`) · Target audience: 18 and over
 
-The limits in each heading are Play's; `apps/native/tests/store-listing.test.ts` checks them. The text describes the 2.1.0 build: Social is in (pilot clubs only), Vision is free until 31 March 2027, Find a club is in, and Marketplace, Juniors, Vision passes and Connected apps are not in the store build and are not mentioned.
+The limits in each heading are Play's; `apps/native/tests/store-listing.test.ts` checks them. The text describes the 2.1.1 build: Social is in (pilot clubs only), Vision is free until 31 March 2027, Find a club is in, and Marketplace, Juniors, Vision passes and Connected apps are not in the store build and are not mentioned.
 
 ## App name (max 30)
 ```
@@ -60,9 +60,10 @@ Luvallplay is made for clubs of every size. Ask your club to join at luvallplay.
 Players aged 18 and over. Questions or a safety concern: hello@luvallplay.com and safety@luvallplay.com.
 ```
 
-## Release notes (version 2.1.0; max 500)
+## Release notes (version 2.1.1; max 500)
 ```
-Luvallplay 2.1:
+Luvallplay 2.1.1:
+• A tidier first-time setup on iPhone
 • Sign in with your phone number
 • Challenge someone to a singles game from their profile, or ask them to team up
 • Pay a club membership in cash: it's confirmed when the club has the cash

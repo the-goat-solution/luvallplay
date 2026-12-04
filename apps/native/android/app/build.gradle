@@ -14,7 +14,7 @@ android {
         // Play needs every upload to have a higher versionCode than the last.
         // CI passes run number * 10 + attempt (ANDROID_VERSION_CODE) and the version from package.json (ANDROID_VERSION_NAME); a local build is 1.
         versionCode Integer.parseInt(System.getenv("ANDROID_VERSION_CODE") ?: "1")
-        versionName System.getenv("ANDROID_VERSION_NAME") ?: "2.1.0"
+        versionName System.getenv("ANDROID_VERSION_NAME") ?: "2.1.1"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

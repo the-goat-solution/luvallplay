@@ -8,6 +8,7 @@
 //   node scripts/db/ops.mjs market-off [--apply --confirm market-off]
 //   node scripts/db/ops.mjs polls-on   [--apply --confirm polls-on]
 //   node scripts/db/ops.mjs polls-off  [--apply --confirm polls-off]
+//   node scripts/db/ops.mjs directory-listed-on [--apply --confirm directory-listed-on]
 //   node scripts/db/ops.mjs backup-role [--apply --confirm backup-role]
 //   node scripts/db/ops.mjs backup-password-reset [--apply --confirm backup-password-reset]
 //
@@ -46,7 +47,7 @@ import { chmodSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const OPERATIONS = ["check", "social-on", "social-off", "market-on", "market-off", "polls-on", "polls-off", "backup-role", "backup-password-reset"];
+export const OPERATIONS = ["check", "social-on", "social-off", "market-on", "market-off", "polls-on", "polls-off", "directory-listed-on", "backup-role", "backup-password-reset"];
 export const TENANT_SLUG = "three-wolves";
 
 const q = (text) => text.replace(/^\n/, "").replace(/\n\s*$/, "");
@@ -143,6 +144,17 @@ export const SWITCHES = {
 };
 
 /** Social's other module's row, for social-off's after-check (its rows query lists moderation and social only). */
+// The club's public listing (Find a club): theme.directory.listed. Only the one flag is written; the address, position,
+// city and logo already in the listing are left as they are. A private club is never listed, so it is refused.
+export const DIRECTORY_ROWS_SQL = q(`
+SELECT id AS tenant_id, slug, status, COALESCE(to_jsonb(tenants) ->> 'privacy', 'public') AS privacy,
+  theme #>> '{directory,listed}' AS listed, theme #>> '{directory,address}' AS address,
+  theme #>> '{directory,latitude}' AS latitude, theme #>> '{directory,longitude}' AS longitude
+FROM tenants WHERE slug = 'three-wolves'`);
+export const DIRECTORY_LISTED_ON_SQL = q(`
+UPDATE tenants SET theme = jsonb_set(COALESCE(theme, '{}'::jsonb), '{directory}', COALESCE(theme -> 'directory', '{}'::jsonb) || '{"listed": true}'::jsonb)
+WHERE slug = 'three-wolves' AND COALESCE(to_jsonb(tenants) ->> 'privacy', 'public') <> 'private'`);
+
 export const MARKETPLACE_ROW_SQL = q(`
 SELECT m.enabled
 FROM tenant_modules m
@@ -439,6 +451,43 @@ async function otherModuleOn(client, operation, rows) {
   return (await client.query(MARKETPLACE_ROW_SQL)).rows[0]?.enabled === true;
 }
 
+async function runDirectoryListedOn({ mode, client, out }) {
+  out(`SQL that ${mode === "apply" ? "runs" : "would run"} (for the club with slug '${TENANT_SLUG}' only):`);
+  out(DIRECTORY_LISTED_ON_SQL);
+  out("");
+  if (mode !== "apply") {
+    const before = await readOnly(client, () => client.query(DIRECTORY_ROWS_SQL));
+    out("Listing now:");
+    out(table(before.rows, `(no club '${TENANT_SLUG}')`));
+    out("");
+    out("Dry run: nothing was changed. Run again with apply on and confirm set to directory-listed-on.");
+    return;
+  }
+  await client.query("BEGIN");
+  try {
+    await client.query("SET LOCAL lock_timeout = '5s'");
+    await client.query("SET LOCAL statement_timeout = '30s'");
+    const before = await client.query(DIRECTORY_ROWS_SQL);
+    out("Before:");
+    out(table(before.rows, "(no rows)"));
+    const row = before.rows[0];
+    if (!row) throw new Error(`No tenant with slug '${TENANT_SLUG}' exists; rolled back, nothing changed.`);
+    if (row.privacy === "private") throw new Error("The club is private, and a private club is never listed; rolled back, nothing changed.");
+    const done = await client.query(DIRECTORY_LISTED_ON_SQL);
+    const after = await client.query(DIRECTORY_ROWS_SQL);
+    out("");
+    out(`After (${done.rowCount ?? "?"} row(s) written):`);
+    out(table(after.rows, "(no rows)"));
+    if (after.rows[0]?.listed !== "true") throw new Error("The club's listing does not read listed = true after the write; rolled back, nothing changed.");
+    await client.query("COMMIT");
+  } catch (err) {
+    await rollback(client);
+    throw err;
+  }
+  out("");
+  out("Done: directory-listed-on. This writes no admin_audit_log row: this run's summary is the record. The club now appears in Find a club, and on its map once it has an address.");
+}
+
 async function runSwitch({ operation, mode, client, out }) {
   const { module, on: wantEnabled, sql, rowsSql, pilot, moderation } = SWITCHES[operation];
   const withModeration = moderation !== false;
@@ -659,6 +708,7 @@ export async function runOperation({ operation, apply = false, confirm = "", cli
   out(`Operation: ${operation}. Mode: ${mode === "read" ? "read only" : mode === "apply" ? "APPLY (production changes)" : "dry run (nothing changes)"}`);
   out("");
   if (operation === "check") await runCheck({ client, out });
+  else if (operation === "directory-listed-on") await runDirectoryListedOn({ mode, client, out });
   else if (operation === "backup-role") await runBackupRole({ mode, client, out, env, connect });
   else if (operation === "backup-password-reset") await runBackupPasswordReset({ mode, client, out, env, connect });
   else await runSwitch({ operation, mode, client, out });

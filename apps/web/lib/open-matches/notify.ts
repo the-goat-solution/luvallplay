@@ -9,6 +9,10 @@
 //   full       everyone in it but the person whose join filled it (Inbox)
 //   left       everyone still in it (Inbox)
 //   cancelled  everyone who had joined (push: they would otherwise turn up)
+//   slotOpen   a FULL game got a slot back: the club members not in it (push: a
+//              slot needs someone to take it). Claimed once per 30 minutes
+//              (`slot_freed_notified_at`), so joining and leaving a full game
+//              over and over, or a retry, tells the club once.
 //
 // All use the "roster" kind, so a person's own "Tell me about" switch rules the
 // push (off until they turn it on). Every notice opens
@@ -25,13 +29,15 @@ import { clubShortName } from "../club-brand";
 import type { NotifyInput } from "../notify-player";
 import { notifyPlayer } from "../notify-player";
 import { RECEIVER, actorName, short, whenLine } from "../polls/notify.ts";
+import { notBlockedSql } from "../moderation/blocks.ts";
 import type { Db } from "../polls/store.ts";
 
 export type OpenMatchEvent =
   | { type: "published"; clubId: number; clubSlug: string; matchId: number; actorId: number }
   | { type: "joined"; clubId: number; clubSlug: string; matchId: number; actorId: number; nowFull: boolean }
   | { type: "left"; clubId: number; clubSlug: string; matchId: number; actorId: number }
-  | { type: "cancelled"; clubId: number; clubSlug: string; matchId: number; actorId: number };
+  | { type: "cancelled"; clubId: number; clubSlug: string; matchId: number; actorId: number }
+  | { type: "slotOpen"; clubId: number; clubSlug: string; matchId: number; actorId: number };
 
 export type OpenMatchNotifyDeps = {
   notify?: (playerId: number, input: NotifyInput) => Promise<unknown>;
@@ -42,6 +48,9 @@ export type OpenMatchNotifyDeps = {
 
 /** The most people one "a game needs players" notice goes to (a club has dozens; this is a seatbelt). */
 export const PUBLISH_FAN_OUT = 500;
+
+/** A full game's slot-freed notice goes out at most once in this long (minutes). */
+export const SLOT_FREED_COOLDOWN_MINUTES = 30;
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -69,6 +78,40 @@ export async function openMatchNotices(db: Db, event: OpenMatchEvent, { clubName
       type: "openMatch",
       title: actor ? `${actor} needs ${plural(free, "more player", "more players")}` : "A game needs players",
       body: `${where}${head.level ? `. Level: ${String(head.level)}` : ""}. Tap to join.`,
+      preview: short(where, 100),
+    };
+    return people.rows.map((r) => ({ to: Number(r.user_id), input }));
+  }
+
+  if (event.type === "slotOpen") {
+    // Only a game that still has a free slot, is not cancelled and has not begun needs anyone.
+    if (head.cancelled_at || Date.parse(startsAt) <= Date.now() || free === 0) return [];
+    // Claim the notice: one UPDATE decides who sends, so a retry or a join-and-leave loop tells the club once.
+    const claimed = await db.query(
+      `UPDATE open_matches SET slot_freed_notified_at = now()
+        WHERE tenant_id = $1 AND id = $2 AND cancelled_at IS NULL AND starts_at > now() AND filled < slots
+          AND (slot_freed_notified_at IS NULL OR slot_freed_notified_at < now() - interval '${SLOT_FREED_COOLDOWN_MINUTES} minutes')
+        RETURNING id`,
+      [event.clubId, event.matchId],
+    );
+    if (!claimed.rows[0]) return [];
+    // Members who can see the game (not blocked either way with its poster), who are not in it, never the person who left.
+    const people = await db.query(
+      `SELECT DISTINCT cm.user_id FROM club_members cm
+        WHERE ${RECEIVER} AND ${notBlockedSql("$3", "cm.user_id")}
+          AND NOT EXISTS (SELECT 1 FROM open_match_players mp WHERE mp.tenant_id = $1 AND mp.match_id = $4 AND mp.player_id = cm.user_id)
+        LIMIT ${PUBLISH_FAN_OUT}`,
+      [event.clubId, event.actorId, Number(head.created_by), event.matchId],
+    );
+    // The person who left is not named: they gave a slot back, they did not announce it.
+    const input: NotifyInput = {
+      kind: "roster",
+      clubName: club,
+      path,
+      group: base.group,
+      type: "openMatchSlot",
+      title: "A spot opened in a game",
+      body: `${where}. ${plural(free, "slot is", "slots are")} free. Tap to join.`,
       preview: short(where, 100),
     };
     return people.rows.map((r) => ({ to: Number(r.user_id), input }));

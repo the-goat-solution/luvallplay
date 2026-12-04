@@ -63,8 +63,8 @@ test("a game is cancelled, begun, full or open; free slots never go below zero",
   assert.equal(freeSlots({ filled: 5, slots: 4 }), 0);
 });
 
-test("the five notice types are 'roster' notices the banner knows", () => {
-  for (const t of ["openMatch", "openMatchJoined", "openMatchFull", "openMatchLeft", "openMatchCancelled"] as const) assert.equal(NOTICE_TYPES[t].kind, "roster", t);
+test("the six notice types are 'roster' notices the banner knows", () => {
+  for (const t of ["openMatch", "openMatchJoined", "openMatchFull", "openMatchLeft", "openMatchCancelled", "openMatchSlot"] as const) assert.equal(NOTICE_TYPES[t].kind, "roster", t);
 });
 
 // ── Notices, against a fake database ──────────────────────────────────────
@@ -73,12 +73,13 @@ const opts = { clubName: () => "Three Wolves" };
 const HEAD = { starts_at: "2030-01-10T07:00:00.000Z", slots: 4, filled: 2, place: "Court 3", level: "intermediate", cancelled_at: null, created_by: 2 };
 
 /** Answers by the shape of the query: the match's head, the actor's name, the people a query would return. */
-function fakeDb(o: { head?: Record<string, unknown> | null; people?: number[]; actor?: string | null } = {}): Db & { queries: { text: string; params?: unknown[] }[] } {
+function fakeDb(o: { head?: Record<string, unknown> | null; people?: number[]; actor?: string | null; claim?: boolean } = {}): Db & { queries: { text: string; params?: unknown[] }[] } {
   const queries: { text: string; params?: unknown[] }[] = [];
   return {
     queries,
     query: async (text, params) => {
       queries.push({ text, params });
+      if (text.includes("SET slot_freed_notified_at")) return { rows: o.claim === false ? [] : [{ id: 7 }] };
       if (text.includes("FROM open_matches WHERE")) return { rows: o.head === null ? [] : [o.head ?? HEAD] };
       if (text.includes("AS name FROM players")) return { rows: o.actor === null ? [] : [{ name: o.actor ?? "Adam G." }] };
       return { rows: (o.people ?? [3, 4]).map((user_id) => ({ user_id })) };
@@ -165,4 +166,35 @@ test("telling never throws, skips a module that is off, and one failed notice do
     },
   };
   assert.equal(await tellAboutOpenMatches(broken, ev, opts), 0);
+});
+
+test("slot freed: the members not in a full game, pushed, once; never the one who left, the blocked or those already in", async () => {
+  const db = fakeDb({ people: [3, 4, 5], head: { ...HEAD, filled: 3 } });
+  const notices = await openMatchNotices(db, { type: "slotOpen", ...E, actorId: 6 }, opts);
+  assert.deepEqual(notices.map((n) => n.to), [3, 4, 5]);
+  const n = notices[0].input;
+  assert.equal(n.type, "openMatchSlot");
+  assert.equal(n.kind, "roster");
+  assert.equal(n.push, undefined, "a slot needs someone to take it: pushed");
+  assert.equal(n.actor, undefined, "the person who left is not named");
+  assert.equal(n.path, "/c/three-wolves/open-matches/7");
+  assert.equal(n.group, "open-match:7");
+  assert.match(n.body, /Thu 10 Jan, 8:00 pm, Court 3\. 1 slot is free\. Tap to join\./);
+  // The claim is one UPDATE that only wins when no notice went out in the last 30 minutes.
+  const claim = db.queries.find((q) => q.text.includes("SET slot_freed_notified_at"))!;
+  for (const part of ["slot_freed_notified_at IS NULL", "interval '30 minutes'", "filled < slots", "cancelled_at IS NULL"]) assert.ok(claim.text.includes(part), part);
+  // Receivers: the club's rule, plus not in the game and not blocked either way with its poster; capped.
+  const sql = db.queries.find((q) => q.text.includes("FROM club_members cm"))!;
+  for (const part of ["cm.status = 'active'", "cm.user_id <> $2", "user_blocks", "player_suspensions", "FROM open_match_players mp", `LIMIT ${PUBLISH_FAN_OUT}`]) assert.ok(sql.text.includes(part), part);
+  assert.deepEqual(sql.params, [1, 6, 2, 7], "the leaver is the actor, the poster is checked for blocks");
+});
+
+test("slot freed: nobody when the claim is lost (a retry, or a join-and-leave loop), or the game is gone, still full or begun", async () => {
+  assert.deepEqual(await openMatchNotices(fakeDb({ claim: false, head: { ...HEAD, filled: 3 } }), { type: "slotOpen", ...E, actorId: 6 }, opts), []);
+  assert.deepEqual(await openMatchNotices(fakeDb({ head: null }), { type: "slotOpen", ...E, actorId: 6 }, opts), []);
+  const stillFull = fakeDb({ head: { ...HEAD, filled: 4 } });
+  assert.deepEqual(await openMatchNotices(stillFull, { type: "slotOpen", ...E, actorId: 6 }, opts), []);
+  assert.ok(!stillFull.queries.some((q) => q.text.includes("SET slot_freed_notified_at")), "no claim burnt on a full game");
+  assert.deepEqual(await openMatchNotices(fakeDb({ head: { ...HEAD, cancelled_at: "2030-01-08T00:00:00Z", filled: 3 } }), { type: "slotOpen", ...E, actorId: 6 }, opts), []);
+  assert.deepEqual(await openMatchNotices(fakeDb({ head: { ...HEAD, starts_at: "2020-01-01T00:00:00Z", filled: 3 } }), { type: "slotOpen", ...E, actorId: 6 }, opts), []);
 });

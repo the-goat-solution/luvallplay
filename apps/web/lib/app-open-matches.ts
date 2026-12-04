@@ -95,6 +95,8 @@ export async function openMatchesLeave(player: Player, club: ClubConfig, id: num
   const r = await leaveOpenMatch(sql, w.clubId, id, w.viewer);
   if (!r.ok) return refuse(r.code);
   tell({ type: "left", clubId: w.clubId, clubSlug: club.slug, matchId: id, actorId: player.id });
+  // A full game with a slot again: the club members not in it may want it (item 1.7).
+  if (r.value.wasFull) tell({ type: "slotOpen", clubId: w.clubId, clubSlug: club.slug, matchId: id, actorId: player.id });
   return { match: r.value.match };
 }
 

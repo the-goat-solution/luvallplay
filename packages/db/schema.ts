@@ -2751,6 +2751,8 @@ export const open_matches = pgTable("open_matches", {
 	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 	// NULL until the poster cancels it.
 	cancelled_at: timestamp({ withTimezone: true, mode: 'string' }),
+	// When the club was last told that a full game has a slot again (0056); NULL = never. Claimed by one UPDATE.
+	slot_freed_notified_at: timestamp({ withTimezone: true, mode: 'string' }),
 }, (table) => [
 	index("open_matches_created_by_idx").using("btree", table.created_by.asc().nullsLast()),
 	index("open_matches_tenant_starts_idx").using("btree", table.tenant_id.asc().nullsLast(), table.starts_at.asc().nullsLast()),

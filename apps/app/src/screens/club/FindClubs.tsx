@@ -220,7 +220,16 @@ export default function FindClubs() {
                   <ClubMap clubs={onMap} lookOf={lookOf} selected={selected} onSelect={setSelected} />
                 </Suspense>
                 {/* Over the foot of the map, where it is seen without scrolling. */}
-                <div className="club-map-picked" aria-live="polite">{picked && <ul className="card club-rows">{row(picked)}</ul>}</div>
+                <div className="club-map-picked" aria-live="polite">
+                  {picked && (
+                    <>
+                      <ul className="card club-rows">{row(picked)}</ul>
+                      <button type="button" className="icon-button club-map-close" onClick={() => setSelected(null)} aria-label={t("close")}>
+                        <Icon name="close" size={20} />
+                      </button>
+                    </>
+                  )}
+                </div>
               </div>
               {placed < onMap.length && <p className="muted small">{w("find_map_missing", { n: String(onMap.length - placed) })}</p>}
             </>

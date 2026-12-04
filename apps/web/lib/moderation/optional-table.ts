@@ -33,3 +33,26 @@ export async function runIfTableExists(tx: Q, table: string, text: string, param
     return 0;
   }
 }
+
+const warnedMissing = new Set<string>();
+
+/**
+ * A read from a table that a database may not have, outside a transaction:
+ * answers no rows when the table isn't there (logged once per table and
+ * process), and throws every other error as before. Used for optional parts
+ * of a page, such as the Arena's live-score lookup (pv_arena_match_stats,
+ * which preview databases lacked until migration 0054), so one missing table
+ * doesn't take the whole page down.
+ */
+export async function readIfTableExists<R>(table: string, read: () => Promise<{ rows: R[] }>): Promise<{ rows: R[] }> {
+  try {
+    return await read();
+  } catch (err) {
+    if (!isMissingTable(err)) throw err;
+    if (!warnedMissing.has(table)) {
+      warnedMissing.add(table);
+      console.warn(`[db] ${table} doesn't exist in this database (its migration isn't applied): read as empty.`);
+    }
+    return { rows: [] };
+  }
+}

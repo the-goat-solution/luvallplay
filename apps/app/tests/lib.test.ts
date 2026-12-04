@@ -182,7 +182,7 @@ const SEMANTIC = ["primary", "on-primary", "accent", "on-accent", "surface", "su
 // and lift (lib/keyboard-inset.ts); join-gap, photo-cap and photo-ratio: the Join screen's bar and a post's photo (styles/social.css).
 // dialog-*: the sides every dialog and sheet keeps clear of (the safe area, and the Duo's capsules' column), set on .dialog.
 const DIALOG_SIDES = ["dialog-top", "dialog-right", "dialog-bottom", "dialog-left"];
-const LOCAL = ["keyboard-inset", "keyboard-lift", "join-gap", "photo-cap", "photo-ratio", "nav-size", "head-size", "club", "on-club", "x", "delay", "turn", "drift", "c", "v", "i", "h", "fold", "seg-0-left", "seg-0-right", "seg-0-width", "seg-1-left", "seg-1-right", "seg-1-width", "side-item", "side-pad", "side-w", "side-safe", "side-edge", "side-column", "side-bottom", "side-nav-h", "pull", "pull-n", "ptr", "ptr-top", "status-bottom", "native-bar-h", "native-pill-w", ...DIALOG_SIDES];
+const LOCAL = ["keyboard-inset", "keyboard-lift", "join-gap", "photo-cap", "photo-ratio", "nav-size", "head-size", "club", "on-club", "x", "delay", "turn", "drift", "c", "v", "i", "h", "fold", "seg-0-left", "seg-0-right", "seg-0-width", "seg-1-left", "seg-1-right", "seg-1-width", "side-item", "side-pad", "side-w", "side-safe", "side-edge", "side-column", "side-bottom", "side-nav-h", "bleed-l", "bleed-r", "pull", "pull-n", "ptr", "ptr-top", "status-bottom", "native-bar-h", "native-pill-w", ...DIALOG_SIDES];
 
 /** Each `animation:` (other than none) that isn't inside an @media (prefers-reduced-motion: no-preference) block. */
 function unguardedAnimations(css: string): string[] {

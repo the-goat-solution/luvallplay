@@ -2298,6 +2298,24 @@ CREATE TABLE pv_arena_codes (
 );
 CREATE INDEX pv_arena_codes_hash ON public.pv_arena_codes USING btree (purpose, code_hash) WHERE (status = 'live'::text);
 
+CREATE TABLE pv_arena_match_stats (
+  challenge_id integer NOT NULL,
+  recorded_by integer NOT NULL,
+  stats jsonb NOT NULL,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  updated_at timestamp with time zone DEFAULT now() NOT NULL,
+  status text DEFAULT 'final'::text NOT NULL,
+  live jsonb,
+  live_at timestamp with time zone,
+  CONSTRAINT pv_arena_match_stats_challenge_id_not_null NOT NULL challenge_id,
+  CONSTRAINT pv_arena_match_stats_created_at_not_null NOT NULL created_at,
+  CONSTRAINT pv_arena_match_stats_recorded_by_not_null NOT NULL recorded_by,
+  CONSTRAINT pv_arena_match_stats_stats_not_null NOT NULL stats,
+  CONSTRAINT pv_arena_match_stats_status_not_null NOT NULL status,
+  CONSTRAINT pv_arena_match_stats_updated_at_not_null NOT NULL updated_at,
+  CONSTRAINT pv_arena_match_stats_pkey PRIMARY KEY (challenge_id)
+);
+
 CREATE TABLE pv_arena_pair_members (
   pair_id integer NOT NULL,
   player_id integer NOT NULL,

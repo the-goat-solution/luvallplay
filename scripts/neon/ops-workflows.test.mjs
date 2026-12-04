@@ -69,7 +69,7 @@ test("restore point: NEON_API_KEY only on the one step that calls Neon, no datab
 });
 
 test("production ops: operations are a fixed choice, apply defaults to off, confirm and age_recipient are plain inputs", () => {
-  assert.match(ops.text, /operation:\n(?: {8}.*\n)*? {8}type: choice\n(?: {8}.*\n)*? {8}options:\n {10}- check\n {10}- social-on\n {10}- social-off\n {10}- market-on\n {10}- market-off\n {10}- polls-on\n {10}- polls-off\n {10}- backup-role\n {10}- backup-password-reset\n/);
+  assert.match(ops.text, /operation:\n(?: {8}.*\n)*? {8}type: choice\n(?: {8}.*\n)*? {8}options:\n {10}- check\n {10}- social-on\n {10}- social-off\n {10}- market-on\n {10}- market-off\n {10}- polls-on\n {10}- polls-off\n {10}- directory-listed-on\n {10}- backup-role\n {10}- backup-password-reset\n/);
   assert.match(ops.text, /apply:\n(?: {8}.*\n)*? {8}default: false/);
   assert.match(ops.text, /confirm:\n(?: {8}.*\n)*? {8}type: string/);
   assert.match(ops.text, /^  group: production-database-ops$/m);

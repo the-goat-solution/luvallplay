@@ -17,6 +17,7 @@ import {
   MARKET_TABLES_MISSING,
   MARKET_TABLES_SQL,
   OPERATIONS,
+  DIRECTORY_LISTED_ON_SQL,
   POLLS_OFF_SQL,
   POLLS_ON_SQL,
   POLLS_ROWS_SQL,
@@ -76,7 +77,7 @@ const writes = (log) => log.filter((s) => /^(INSERT|UPDATE|CREATE|GRANT|ALTER|DR
 
 test("gate: check always reads; others dry-run unless apply AND the exact confirm", () => {
   assert.equal(gate({ operation: "check", apply: true, confirm: "nope" }), "read");
-  for (const op of ["social-on", "social-off", "market-on", "market-off", "polls-on", "polls-off", "backup-role", "backup-password-reset"]) {
+  for (const op of ["social-on", "social-off", "market-on", "market-off", "polls-on", "polls-off", "directory-listed-on", "backup-role", "backup-password-reset"]) {
     assert.equal(gate({ operation: op }), "dry-run");
     assert.equal(gate({ operation: op, apply: false, confirm: op }), "dry-run");
     assert.equal(gate({ operation: op, apply: true, confirm: op }), "apply");
@@ -85,7 +86,7 @@ test("gate: check always reads; others dry-run unless apply AND the exact confir
     }
   }
   assert.throws(() => gate({ operation: "drop-everything", apply: true, confirm: "drop-everything" }), GateError);
-  assert.deepEqual(OPERATIONS, ["check", "social-on", "social-off", "market-on", "market-off", "polls-on", "polls-off", "backup-role", "backup-password-reset"]);
+  assert.deepEqual(OPERATIONS, ["check", "social-on", "social-off", "market-on", "market-off", "polls-on", "polls-off", "directory-listed-on", "backup-role", "backup-password-reset"]);
 });
 
 test("a refused apply runs no statement at all", async () => {
@@ -767,4 +768,25 @@ test("polls-off with no rows at all is a success that says so, and names POLLS_P
   assert.equal(client.log.at(-1), "COMMIT");
   assert.deepEqual(writes(client.log), []);
   assert.match(o.text(), /The Vercel POLLS_PILOT_TENANTS setting is separate/);
+});
+
+test("directory-listed-on writes only theme.directory.listed, for the club, and never for a private club", async () => {
+  assert.match(DIRECTORY_LISTED_ON_SQL, /three-wolves/);
+  assert.match(DIRECTORY_LISTED_ON_SQL, /\{"listed": true\}/);
+  assert.match(DIRECTORY_LISTED_ON_SQL, /<> 'private'/);
+  const dry = mockClient([[/FROM tenants WHERE slug = 'three-wolves'/, [{ slug: "three-wolves", privacy: "public", listed: null }]]]);
+  const o1 = collect();
+  await runOperation({ operation: "directory-listed-on", client: dry, out: o1.out });
+  assert.deepEqual(writes(dry.log), []);
+  assert.match(o1.text(), /Dry run: nothing was changed/);
+  let listed = null;
+  const live = mockClient([[/^UPDATE tenants SET theme/, () => { listed = "true"; return { rows: [], rowCount: 1 }; }], [/FROM tenants WHERE slug = 'three-wolves'/, () => [{ slug: "three-wolves", privacy: "public", listed }]]]);
+  const o2 = collect();
+  await runOperation({ operation: "directory-listed-on", apply: true, confirm: "directory-listed-on", client: live, out: o2.out });
+  assert.equal(live.log.at(-1), "COMMIT");
+  assert.equal(writes(live.log).length, 1);
+  const priv = mockClient([[/FROM tenants WHERE slug = 'three-wolves'/, [{ slug: "three-wolves", privacy: "private", listed: null }]]]);
+  await assert.rejects(runOperation({ operation: "directory-listed-on", apply: true, confirm: "directory-listed-on", client: priv, out: collect().out }), /private/);
+  assert.equal(priv.log.at(-1), "ROLLBACK");
+  assert.deepEqual(writes(priv.log), []);
 });

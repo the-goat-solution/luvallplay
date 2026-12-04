@@ -121,7 +121,7 @@ export async function savePricingPlan(p: PlanEdit, actorPlayerId: number | null)
     .where(eq(pricing_plans.plan_id, p.planId));
 }
 
-export async function saveClubSetting(key: "max_casual_spots" | "booking_lock_days", value: number | null, actorPlayerId: number | null): Promise<void> {
+export async function saveClubSetting(key: "max_casual_spots" | "booking_lock_days" | "weekly_recap", value: number | boolean | null, actorPlayerId: number | null): Promise<void> {
   await orm()
     .insert(club_settings)
     .values({ key, value, updated_by: actorPlayerId })

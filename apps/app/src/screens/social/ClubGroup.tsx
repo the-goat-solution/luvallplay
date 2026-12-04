@@ -22,6 +22,7 @@ import { useSocialDialogs } from "./Dialogs.tsx";
 import { PostList } from "./Feed.tsx";
 import { SocialGate } from "./Gate.tsx";
 import type { SocialMe } from "./logic.ts";
+import { LazyRecapCard } from "./LazyRecapCard.tsx";
 import { ShareBlock } from "./ShareBlock.tsx";
 import { useSafetyT, useSocialT } from "./words.ts";
 import "../../styles/club.css";
@@ -62,6 +63,8 @@ function Group({ club, config, me }: { club: Club; config: ClubConfig; me: Socia
   const write = useRef<HTMLTextAreaElement>(null);
   const [writing, setWriting] = useState(false);
   const cover = coverOf(config);
+  // The weekly recap is asked for by the club's number, from the clubs this person has Community in.
+  const recapClub = me.clubs.find((c) => c.slug === club.slug);
   const sportIcon = clubSportIcon(config.club.sports);
   return (
     <section ref={look} className="screen stack social club-group" data-screen="club_group" data-look-scope="" data-state={feed.data ? "ready" : feed.isError ? "error" : "loading"}>
@@ -96,6 +99,7 @@ function Group({ club, config, me }: { club: Club; config: ClubConfig; me: Socia
       </header>
       <ShareBlock me={me} inputRef={write} open={writing} onOpen={setWriting} club={club.slug} />
       <Polls club={club.slug} />
+      {recapClub && <LazyRecapCard clubId={recapClub.id} slug={club.slug} />}
       {!feed.data ? (
         feed.isError ? <LoadError onRetry={() => void feed.refetch()} /> : <Bones spec="C201 C201" />
       ) : (

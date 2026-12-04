@@ -97,7 +97,7 @@ function validCursor(c: unknown): c is FeedCursor {
 const pageSize = (limit: unknown) => (typeof limit === "number" && Number.isInteger(limit) && limit >= 1 ? Math.min(limit, FEED_PAGE_MAX) : FEED_PAGE);
 
 /** The names, among these accounts, that the viewer may see (the profile gate, asked once). */
-async function visibleNames(db: Db, viewerId: number, playerIds: number[], env: Env): Promise<Map<number, string>> {
+export async function visibleNames(db: Db, viewerId: number, playerIds: number[], env: Env): Promise<Map<number, string>> {
   const names = new Map<number, string>();
   if (playerIds.length === 0) return names;
   const { rows } = await db.query(

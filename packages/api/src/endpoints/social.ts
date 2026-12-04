@@ -144,4 +144,11 @@ export const socialEndpoints = defineEndpoints("social", {
     params: S.socialPhotoParams, body: S.socialPhotoAddRequest, response: S.socialPhotoAddResponse,
     rateLimit: write(30, 10 * MIN),
   },
+  // A club's latest weekly recap (build sheet item 2.5), for its club page. A club where the person has no
+  // Community, or none at all, answers `recap: null`; module_off and suspended as for every social.* endpoint.
+  "social.clubRecap": {
+    method: "GET", path: "/social/clubs/{clubId}/recap", auth: "session", scope: "account",
+    params: S.socialRecapParams, response: S.socialRecapResponse,
+    rateLimit: { limit: 60, windowMs: MIN },
+  },
 });

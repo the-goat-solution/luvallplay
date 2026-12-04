@@ -386,6 +386,13 @@
       "when": 1796352000000,
       "tag": "0057_rotation_events",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1796354000000,
+      "tag": "0058_social_club_recaps",
+      "breakpoints": true
     }
   ]
 }

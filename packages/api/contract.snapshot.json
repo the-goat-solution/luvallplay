@@ -15335,6 +15335,137 @@
         }
       }
     },
+    "social.clubRecap": {
+      "method": "GET",
+      "path": "/social/clubs/{clubId}/recap",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "clubId": {
+            "t": "number"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "recap": {
+            "t": "object",
+            "fields": {
+              "climb": {
+                "t": "object",
+                "fields": {
+                  "from": {
+                    "t": "number"
+                  },
+                  "name": {
+                    "t": "string"
+                  },
+                  "places": {
+                    "t": "number"
+                  },
+                  "to": {
+                    "t": "number"
+                  },
+                  "you": {
+                    "t": "boolean"
+                  }
+                },
+                "nullable": true
+              },
+              "matches": {
+                "t": "number"
+              },
+              "movers": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "after": {
+                      "t": "number"
+                    },
+                    "before": {
+                      "t": "number"
+                    },
+                    "change": {
+                      "t": "number"
+                    },
+                    "name": {
+                      "t": "string"
+                    },
+                    "you": {
+                      "t": "boolean"
+                    }
+                  }
+                }
+              },
+              "notable": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "chance": {
+                      "t": "number"
+                    },
+                    "losers": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "name": {
+                            "t": "string"
+                          },
+                          "you": {
+                            "t": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "winners": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "name": {
+                            "t": "string"
+                          },
+                          "you": {
+                            "t": "boolean"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "poll": {
+                "t": "object",
+                "fields": {
+                  "id": {
+                    "t": "number"
+                  },
+                  "title": {
+                    "t": "string"
+                  }
+                },
+                "nullable": true
+              },
+              "postedAt": {
+                "t": "string"
+              },
+              "weekEnd": {
+                "t": "string"
+              },
+              "weekStart": {
+                "t": "string"
+              }
+            },
+            "nullable": true
+          }
+        }
+      }
+    },
     "social.comment": {
       "method": "POST",
       "path": "/social/posts/{id}/comments",

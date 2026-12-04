@@ -816,6 +816,7 @@ const SESSION_ENDPOINTS = [
   ["DELETE", "/social/comments/{id}/tags/me"],
   ["POST", "/social/clubs/{clubId}/photos/upload"],
   ["POST", "/social/clubs/{clubId}/photos"],
+  ["GET", "/social/clubs/{clubId}/recap"],
   ["POST", "/moderation/removals"],
   ["POST", "/moderation/reports"],
   ["GET", "/moderation/blocks"],

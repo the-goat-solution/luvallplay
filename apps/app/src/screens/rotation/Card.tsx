@@ -86,6 +86,7 @@ function Night({ night, t }: { night: RotationNight; t: RotationT }) {
         {" · "}
         {live ? t("rounds_progress", { n: night.roundsStarted, total: night.roundsPlanned }) : t("rounds_progress_finished", { n: night.roundsStarted, total: night.roundsPlanned })}
       </p>
+      {night.format === "mexicano" && <p className="muted">{t("format_mexicano_note")}</p>}
 
       <div className={`rotation-mine${state === "next" ? " rotation-mine-next" : ""}`} aria-live="polite" data-state={state}>
         <h3>{t("mine_title")}</h3>

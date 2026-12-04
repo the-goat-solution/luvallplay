@@ -1,12 +1,13 @@
 import type { Lang } from "@luvallplay/i18n";
+import { RUNNABLE_FORMATS, type RotationFormat } from "@luvallplay/core/rotation";
 import { rt, type RotationKey } from "@luvallplay/i18n/rotation";
-import { Field, TextField, kit } from "@/components/admin/kit";
+import { Field, SelectField, TextField, kit } from "@/components/admin/kit";
 import { SubmitButton } from "@/components/admin/SubmitButton";
 import { planNight } from "./actions";
 import styles from "./rotation.module.css";
 
 /** What a draft already holds, to plan it again. */
-export type PlanDraft = { id: number; title: string; playedOn: string; courts: number; pointsPerMatch: number; rounds: number; playerIds: number[] };
+export type PlanDraft = { id: number; format: RotationFormat; title: string; playedOn: string; courts: number; pointsPerMatch: number; rounds: number; playerIds: number[] };
 
 /**
  * The form that plans a night (and plans a draft again when `draft` is given).
@@ -20,6 +21,13 @@ export function PlanForm({ lang, members, today, draft }: { lang: Lang; members:
     <form action={planNight} className={styles.plan}>
       {draft && <input type="hidden" name="id" value={draft.id} />}
       <div className={kit.formGrid}>
+        <SelectField
+          label={t("a_format")}
+          hint={t("a_format_hint")}
+          name="format"
+          defaultValue={draft?.format ?? "americano"}
+          options={RUNNABLE_FORMATS.map((f) => ({ value: f, label: t(`a_format_${f}`) }))}
+        />
         <TextField label={t("a_name")} hint={t("a_name_hint")} name="title" required maxLength={80} defaultValue={draft?.title ?? ""} />
         <TextField label={t("a_date")} name="playedOn" type="date" required defaultValue={draft?.playedOn ?? today} />
         <TextField label={t("a_courts")} hint={t("a_courts_hint")} name="courts" type="number" inputMode="numeric" min={1} max={12} required defaultValue={draft?.courts ?? 2} />

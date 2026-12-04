@@ -4,8 +4,11 @@
 // and asks the rules every time.
 //
 // The model: event -> rounds -> matches -> side scores -> standings, with a
-// `format` (americano now; mexicano in item 2.6 plans round N+1 from the
-// standings but stores the same rows).
+// `format`. Americano plans every round when the night is saved. Mexicano
+// (item 2.6) plans only round 1 then (seeded); each later round is made from the
+// standings, in the same transaction that starts it, once the one before is
+// done, and stored in the same rows. Its rounds are rows without matches until
+// then, which a player never sees (a round that has not started is not listed).
 //
 // Rules of this file:
 // - Every query names the club (`clubId`, the deployment's club the caller
@@ -37,15 +40,19 @@ import { DISPLAY_NAME_SQL } from "@luvallplay/core/stats-periods";
 import { voterNameShown } from "@luvallplay/core/polls";
 import {
   ROTATION_FORMATS,
+  ROTATION_LIMITS,
   RUNNABLE_FORMATS,
   checkScore,
   checkSetup,
   generateSchedule,
+  planMexicanoRound,
   scheduleProblem,
+  scheduleStats,
   standings as computeStandings,
   type RotationFormat,
   type RotationStatus,
   type RoundStatus,
+  type ScheduleRound,
   type ScheduleStats,
   type ScoreError,
   type SetupError,
@@ -315,6 +322,39 @@ const validDate = (v: unknown): v is string => {
 };
 
 /**
+ * Writes the matches, their sides and the sit-outs of `rounds` into round rows
+ * that already exist (Americano: all of them when the night is saved; Mexicano:
+ * round 1 then, and each later round as it is started).
+ */
+async function insertPlan(tx: Db, clubId: number, eventId: number, rounds: readonly ScheduleRound<number>[]): Promise<void> {
+  const plan = JSON.stringify(rounds.flatMap((r) => r.matches.map((m) => ({ round: r.round, court: m.court, a: m.a, b: m.b }))));
+  const byes = JSON.stringify(rounds.flatMap((r) => r.byes.map((p) => ({ round: r.round, player: p }))));
+  await tx.query(
+    `INSERT INTO rotation_matches (tenant_id, round_id, court_no)
+     SELECT $1, r.id, (m->>'court')::smallint
+       FROM jsonb_array_elements($3::jsonb) m
+       JOIN rotation_rounds r ON r.tenant_id = $1 AND r.event_id = $2 AND r.round_no = (m->>'round')::int`,
+    [clubId, eventId, plan],
+  );
+  await tx.query(
+    `INSERT INTO rotation_match_players (tenant_id, match_id, round_id, player_id, side)
+     SELECT $1, mt.id, mt.round_id, x.pid::int, x.side
+       FROM jsonb_array_elements($3::jsonb) m
+       JOIN rotation_rounds r ON r.tenant_id = $1 AND r.event_id = $2 AND r.round_no = (m->>'round')::int
+       JOIN rotation_matches mt ON mt.tenant_id = $1 AND mt.round_id = r.id AND mt.court_no = (m->>'court')::int
+      CROSS JOIN LATERAL (VALUES ('a', m->'a'->>0), ('a', m->'a'->>1), ('b', m->'b'->>0), ('b', m->'b'->>1)) AS x(side, pid)`,
+    [clubId, eventId, plan],
+  );
+  await tx.query(
+    `INSERT INTO rotation_byes (tenant_id, round_id, player_id)
+     SELECT $1, r.id, (b->>'player')::int
+       FROM jsonb_array_elements($3::jsonb) b
+       JOIN rotation_rounds r ON r.tenant_id = $1 AND r.event_id = $2 AND r.round_no = (b->>'round')::int`,
+    [clubId, eventId, byes],
+  );
+}
+
+/**
  * Saves a night as a draft with its whole plan (every round, match and sit-out),
  * or plans an existing draft again. Nobody is told: a draft is the admin's.
  */
@@ -331,10 +371,15 @@ export async function saveDraft(pool: Pool, clubId: number, actorId: number, inp
   const problem = scheduleProblem({ players, courts: s.courts, rounds: s.rounds });
   if (problem) return err(problem === "players_duplicate" ? "players_duplicate" : problem === "courts_invalid" ? "courts_invalid" : problem === "rounds_invalid" ? "rounds_invalid" : "players_invalid");
   const seed = typeof input.seed === "number" && Number.isSafeInteger(input.seed) && input.seed >= 0 && input.seed <= 2147483647 ? input.seed : Math.floor(Math.random() * 2147483647);
-  const schedule = generateSchedule({ players, courts: s.courts, rounds: s.rounds, seed });
-
-  const plan = JSON.stringify(schedule.rounds.flatMap((r) => r.matches.map((m) => ({ round: r.round, court: m.court, a: m.a, b: m.b }))));
-  const byes = JSON.stringify(schedule.rounds.flatMap((r) => r.byes.map((p) => ({ round: r.round, player: p }))));
+  // Americano: every round now. Mexicano: only round 1 (the seeded draw); the rest wait for the table.
+  let planned: ScheduleRound<number>[];
+  let stats: ScheduleStats;
+  if (format === "mexicano") {
+    planned = [planMexicanoRound({ players, courts: s.courts, previous: [], seed })];
+    stats = scheduleStats(players, s.courts, planned);
+  } else {
+    ({ rounds: planned, stats } = generateSchedule({ players, courts: s.courts, rounds: s.rounds, seed }));
+  }
 
   return inTx(pool, async (tx) => {
     const members = (
@@ -380,30 +425,8 @@ export async function saveDraft(pool: Pool, clubId: number, actorId: number, inp
       [clubId, eventId, players],
     );
     await tx.query(`INSERT INTO rotation_rounds (tenant_id, event_id, round_no) SELECT $1, $2, n::smallint FROM generate_series(1, $3::int) AS n`, [clubId, eventId, s.rounds]);
-    await tx.query(
-      `INSERT INTO rotation_matches (tenant_id, round_id, court_no)
-       SELECT $1, r.id, (m->>'court')::smallint
-         FROM jsonb_array_elements($3::jsonb) m
-         JOIN rotation_rounds r ON r.tenant_id = $1 AND r.event_id = $2 AND r.round_no = (m->>'round')::int`,
-      [clubId, eventId, plan],
-    );
-    await tx.query(
-      `INSERT INTO rotation_match_players (tenant_id, match_id, round_id, player_id, side)
-       SELECT $1, mt.id, mt.round_id, x.pid::int, x.side
-         FROM jsonb_array_elements($3::jsonb) m
-         JOIN rotation_rounds r ON r.tenant_id = $1 AND r.event_id = $2 AND r.round_no = (m->>'round')::int
-         JOIN rotation_matches mt ON mt.tenant_id = $1 AND mt.round_id = r.id AND mt.court_no = (m->>'court')::int
-        CROSS JOIN LATERAL (VALUES ('a', m->'a'->>0), ('a', m->'a'->>1), ('b', m->'b'->>0), ('b', m->'b'->>1)) AS x(side, pid)`,
-      [clubId, eventId, plan],
-    );
-    await tx.query(
-      `INSERT INTO rotation_byes (tenant_id, round_id, player_id)
-       SELECT $1, r.id, (b->>'player')::int
-         FROM jsonb_array_elements($3::jsonb) b
-         JOIN rotation_rounds r ON r.tenant_id = $1 AND r.event_id = $2 AND r.round_no = (b->>'round')::int`,
-      [clubId, eventId, byes],
-    );
-    return ok({ id: eventId, stats: schedule.stats });
+    await insertPlan(tx, clubId, eventId, planned);
+    return ok({ id: eventId, stats });
   });
 }
 
@@ -423,19 +446,91 @@ export async function cancelDraft(db: Db, clubId: number, id: number): Promise<R
 export type StartError = "not_found" | "not_startable" | "round_open" | "no_more_rounds";
 
 /**
- * Starts the next planned round. Only when the night is a draft (this is its
- * first round: it goes live) or live, nothing is being played (the last round
- * is done) and a planned round is left. `first` says it was the night's first.
+ * Makes round `roundNo` of a Mexicano night from the table after the rounds
+ * before it, and stores it in the round's row. The round before is done (the
+ * caller checked), so every match so far has a score. Runs inside the
+ * transaction that starts the round, with the night's row locked, so two admins
+ * tapping at once can't make it twice.
  */
-export async function startRound(pool: Pool, clubId: number, id: number): Promise<Result<{ round: number; first: boolean }, StartError>> {
+async function planMexicanoNext(tx: Db, clubId: number, eventId: number, roundNo: number, ev: Row): Promise<void> {
+  const [people, matchRows, sideRows, byeRows, roundRows] = await Promise.all([
+    tx.query(`SELECT player_id FROM rotation_event_players WHERE tenant_id = $1 AND event_id = $2 ORDER BY seat`, [clubId, eventId]),
+    tx.query(
+      `SELECT m.id, r.round_no, m.court_no, m.score_a, m.score_b FROM rotation_matches m JOIN rotation_rounds r ON r.tenant_id = m.tenant_id AND r.id = m.round_id
+        WHERE m.tenant_id = $1 AND r.event_id = $2 AND r.round_no < $3 ORDER BY r.round_no, m.court_no`,
+      [clubId, eventId, roundNo],
+    ),
+    tx.query(
+      `SELECT mp.match_id, mp.player_id, mp.side FROM rotation_match_players mp JOIN rotation_rounds r ON r.tenant_id = mp.tenant_id AND r.id = mp.round_id
+        WHERE mp.tenant_id = $1 AND r.event_id = $2 AND r.round_no < $3 ORDER BY mp.match_id, mp.side, mp.player_id`,
+      [clubId, eventId, roundNo],
+    ),
+    tx.query(
+      `SELECT r.round_no, b.player_id FROM rotation_byes b JOIN rotation_rounds r ON r.tenant_id = b.tenant_id AND r.id = b.round_id
+        WHERE b.tenant_id = $1 AND r.event_id = $2 AND r.round_no < $3 ORDER BY r.round_no, b.player_id`,
+      [clubId, eventId, roundNo],
+    ),
+    tx.query(`SELECT round_no FROM rotation_rounds WHERE tenant_id = $1 AND event_id = $2 AND round_no < $3 ORDER BY round_no`, [clubId, eventId, roundNo]),
+  ]);
+  const playerIds = people.rows.map((r: Row) => Number(r.player_id));
+  const sides = new Map<number, { a: number[]; b: number[] }>();
+  for (const r of sideRows.rows) {
+    const k = Number(r.match_id);
+    const sd = sides.get(k) ?? { a: [], b: [] };
+    (r.side === "a" ? sd.a : sd.b).push(Number(r.player_id));
+    sides.set(k, sd);
+  }
+  const previous = new Map<number, ScheduleRound<number>>(roundRows.rows.map((r: Row) => [Number(r.round_no), { round: Number(r.round_no), matches: [], byes: [] }]));
+  const scored: { a: [number, number]; b: [number, number]; scoreA: number | null; scoreB: number | null }[] = [];
+  for (const m of matchRows.rows) {
+    const sd = sides.get(Number(m.id));
+    if (!sd || sd.a.length !== 2 || sd.b.length !== 2) continue;
+    const a: [number, number] = [sd.a[0], sd.a[1]];
+    const b: [number, number] = [sd.b[0], sd.b[1]];
+    previous.get(Number(m.round_no))?.matches.push({ court: Number(m.court_no), a, b });
+    scored.push({ a, b, scoreA: m.score_a === null ? null : Number(m.score_a), scoreB: m.score_b === null ? null : Number(m.score_b) });
+  }
+  for (const b of byeRows.rows) previous.get(Number(b.round_no))?.byes.push(Number(b.player_id));
+  const next = planMexicanoRound({
+    players: playerIds,
+    courts: Number(ev.courts),
+    previous: [...previous.values()].sort((x, y) => x.round - y.round),
+    standings: computeStandings(playerIds, scored),
+    seed: Number(ev.seed),
+  });
+  await insertPlan(tx, clubId, eventId, [{ ...next, round: roundNo }]);
+}
+
+/**
+ * Starts the next round. Only when the night is a draft (this is its first
+ * round: it goes live) or live, nothing is being played (the last round is
+ * done) and a planned round is left. `first` says it was the night's first.
+ *
+ * A Mexicano round is made here, from the table after the round before, then
+ * started in the same transaction (round 1 was drawn when the night was saved).
+ * `extend` lets an admin keep a Mexicano night going past its planned rounds
+ * (up to the most a night may have): it adds one round and makes it.
+ */
+export async function startRound(pool: Pool, clubId: number, id: number, opts: { extend?: boolean } = {}): Promise<Result<{ round: number; first: boolean }, StartError>> {
   return inTx(pool, async (tx) => {
-    const ev = (await tx.query(`SELECT status FROM rotation_events WHERE tenant_id = $1 AND id = $2 FOR UPDATE`, [clubId, id])).rows[0];
+    const ev = (await tx.query(`SELECT status, format, courts, seed, rounds_planned FROM rotation_events WHERE tenant_id = $1 AND id = $2 FOR UPDATE`, [clubId, id])).rows[0];
     if (!ev) return err("not_found");
     if (ev.status !== "draft" && ev.status !== "live") return err("not_startable");
     const rounds = (await tx.query(`SELECT round_no, status FROM rotation_rounds WHERE tenant_id = $1 AND event_id = $2 ORDER BY round_no`, [clubId, id])).rows;
     if (rounds.some((r) => r.status === "live")) return err("round_open");
-    const next = rounds.find((r) => r.status === "pending");
+    let next = rounds.find((r) => r.status === "pending");
+    if (!next && opts.extend === true && ev.format === "mexicano" && ev.status === "live") {
+      if (rounds.length >= ROTATION_LIMITS.maxRounds) return err("no_more_rounds");
+      const roundNo = rounds.length + 1;
+      await tx.query(`INSERT INTO rotation_rounds (tenant_id, event_id, round_no) VALUES ($1, $2, $3)`, [clubId, id, roundNo]);
+      await tx.query(`UPDATE rotation_events SET rounds_planned = $3, updated_at = now() WHERE tenant_id = $1 AND id = $2`, [clubId, id, roundNo]);
+      next = { round_no: roundNo, status: "pending" };
+    }
     if (!next) return err("no_more_rounds");
+    if (ev.format === "mexicano") {
+      const has = (await tx.query(`SELECT 1 FROM rotation_matches m JOIN rotation_rounds r ON r.tenant_id = m.tenant_id AND r.id = m.round_id WHERE m.tenant_id = $1 AND r.event_id = $2 AND r.round_no = $3 LIMIT 1`, [clubId, id, next.round_no])).rows[0];
+      if (!has) await planMexicanoNext(tx, clubId, id, Number(next.round_no), ev);
+    }
     await tx.query(`UPDATE rotation_rounds SET status = 'live', started_at = now() WHERE tenant_id = $1 AND event_id = $2 AND round_no = $3`, [clubId, id, next.round_no]);
     const first = ev.status === "draft";
     if (first) await tx.query(`UPDATE rotation_events SET status = 'live', started_at = now(), updated_at = now() WHERE tenant_id = $1 AND id = $2`, [clubId, id]);

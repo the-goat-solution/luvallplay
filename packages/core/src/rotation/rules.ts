@@ -2,11 +2,11 @@
 // `round-robin`): the pure rules. Sport-neutral on purpose: a "game" here is
 // whatever the club plays, up to a fixed number of points.
 //
-// The model every format shares (Americano now, Mexicano in item 2.6):
+// The model every format shares (Americano, and Mexicano from item 2.6):
 //   event -> rounds -> matches -> side scores -> standings
 // An event has a `format`. Americano plans every round before the first ball
-// is hit (schedule.ts); Mexicano will plan round N+1 from the standings after
-// round N, with the same rounds, matches and scores underneath. Standings
+// is hit (schedule.ts); Mexicano plans round N+1 from the standings after
+// round N (mexicano.ts), with the same rounds, matches and scores underneath. Standings
 // (standings.ts) are computed from the stored scores and nothing else.
 //
 // Social results never move ratings: ratings read only validated competitive
@@ -15,8 +15,8 @@
 export const ROTATION_FORMATS = ["americano", "mexicano"] as const;
 export type RotationFormat = (typeof ROTATION_FORMATS)[number];
 
-/** Formats an admin can run today; Mexicano's generator is item 2.6. */
-export const RUNNABLE_FORMATS: readonly RotationFormat[] = ["americano"];
+/** Formats an admin can run: Americano plans every round up front (schedule.ts); Mexicano plans each round from the table after the last (mexicano.ts). */
+export const RUNNABLE_FORMATS: readonly RotationFormat[] = ["americano", "mexicano"];
 
 /** draft: being set up (rounds may be planned, nobody told); live: a round has started; finished; cancelled. */
 export const ROTATION_STATUSES = ["draft", "live", "finished", "cancelled"] as const;

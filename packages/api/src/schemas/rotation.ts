@@ -3,7 +3,8 @@
 // wire. Read-only for players: an admin runs the night from the admin console.
 //
 // event -> rounds -> matches -> side scores -> standings, with a `format`
-// (americano now, mexicano in item 2.6) so the same shapes serve both.
+// (americano, and mexicano from item 2.6, whose rounds are made one at a time from
+// the standings) so the same shapes serve both.
 import { z } from "zod";
 import { clubParams } from "./clubs.ts";
 

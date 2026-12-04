@@ -90,7 +90,7 @@ export function isGenericPath(pathname: string): boolean {
 export function isFocusPath(pathname: string): boolean {
   // And the pages those open (Membership, Family) and the shop: a page reached from another, with Back and its name in the bar.
   // The calendar and a play day's page too, opened from Home's Play calendar; and the club's availability polls.
-  return /^\/(inbox|profile|settings|polls|open-matches)(\/|$)/.test(pathname) || /^\/(membership|family|shop|calendar)\/?$/.test(pathname) || /^\/day\/[^/]+\/?$/.test(pathname);
+  return /^\/(inbox|profile|settings|polls|open-matches|welcome)(\/|$)/.test(pathname) || /^\/(membership|family|shop|calendar)\/?$/.test(pathname) || /^\/day\/[^/]+\/?$/.test(pathname);
 }
 
 // ── Several clubs (hooks.tsx explains the idea) ──────────────────────────

@@ -142,7 +142,7 @@ export function backLabelV2(from: string | null, parent: AppKey): { key: AppKey 
 export function isFocusPathV2(pathname: string): boolean {
   const rest = clubRest(pathname);
   if (rest !== null) return /^(day\/[^/]+|polls(\/[^/]+)?|open-matches(\/[^/]+)?|family|history|photos)$/.test(rest);
-  return /^\/(inbox|settings)(\/|$)/.test(pathname);
+  return /^\/(inbox|settings|welcome)(\/|$)/.test(pathname);
 }
 
 /** The name of the screen at a path, for the page's title and a page of its own's top bar. */

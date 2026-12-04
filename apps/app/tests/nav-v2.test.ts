@@ -220,7 +220,7 @@ describe("the club page", () => {
     }
   });
   test("pages of their own; titles", () => {
-    for (const p of ["/inbox", "/inbox/3", "/c/tw/day/2026-12-04", "/c/tw/polls", "/c/tw/polls/4", "/c/tw/family", "/c/tw/history", "/c/tw/photos", "/settings"]) assert.equal(isFocusPathV2(p), true, p);
+    for (const p of ["/inbox", "/inbox/3", "/c/tw/day/2026-12-04", "/c/tw/polls", "/c/tw/polls/4", "/c/tw/family", "/c/tw/history", "/c/tw/photos", "/settings", "/welcome"]) assert.equal(isFocusPathV2(p), true, p);
     for (const p of ["/home", "/me", "/c/tw", "/c/tw/play", "/c/tw/vision/track", "/clubs/find"]) assert.equal(isFocusPathV2(p), false, p);
     assert.equal(titleKeyForPathV2("/me"), "nav_me");
     assert.equal(titleKeyForPathV2("/c/tw/history"), "pl_history_title");

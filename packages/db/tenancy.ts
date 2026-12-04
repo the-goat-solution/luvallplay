@@ -144,6 +144,7 @@ export const PLATFORM_TABLES = [
   "pv_arena_challenges",
   "pv_arena_code_attempts",
   "pv_arena_codes",
+  "pv_arena_match_stats", // 0054: the copy no earlier migration made
   "pv_arena_pair_members",
   "pv_arena_pairs",
   "pv_arena_player_ranks",

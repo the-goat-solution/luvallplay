@@ -13,6 +13,7 @@ import { Versus, VersusPill, useVersus } from "./arena/Versus.tsx";
 import { LoadError } from "../components/LoadError.tsx";
 import { PageSkeleton } from "../components/Skeleton.tsx";
 import { useSkeleton } from "../lib/skeleton-timing.ts";
+import { failed, firstLoad } from "../lib/load-state.ts";
 import { Stage } from "../components/Stage.tsx";
 import { useSafety } from "./safety/Safety.tsx";
 
@@ -25,7 +26,8 @@ export default function ArenaScreen() {
   const [scoring, setScoring] = useState<Challenge | null>(null);
   const timer = useRef(0);
   const state = arena.data;
-  const phase = useSkeleton(!state && !arena.isError);
+  // First load only: a failed board stays an error while the polls try again (lib/load-state.ts failed).
+  const phase = useSkeleton(firstLoad(arena));
   const versus = useVersus(state);
   // Report a note or a pair's name, block a player (Apple 1.2): every card's "···".
   const safety = useSafety();
@@ -69,7 +71,7 @@ export default function ArenaScreen() {
     if (!theirs) toast(true, t("vs_hint"));
   }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!state && arena.isError) {
+  if (!state && failed(arena)) {
     return (
       <Stage>
         <div className="screen arena" data-screen="nav_arena" data-state="error">

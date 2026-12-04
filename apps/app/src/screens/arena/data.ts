@@ -6,14 +6,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { BodyOf, ResponseOf } from "@luvallplay/api/contract";
 import { apiForClub } from "../../app.ts";
 import { useCurrentClub, useWho } from "../../hooks.tsx";
+import { pollEvery } from "./poll.ts";
 
 export type ArenaState = ResponseOf<"arena.state">;
 export type Challenge = ArenaState["live"][number];
 export type Pair = Challenge["posting"];
 export type Chip = Pair["players"][number];
 export type ArenaAction = BodyOf<"arena.action">;
-
-const POLL_MS = 5_000;
 
 function useArenaApi() {
   const who = useWho();
@@ -25,7 +24,7 @@ function useArenaApi() {
 
 export function useArena() {
   const { key, slug, ready, api } = useArenaApi();
-  return useQuery({ queryKey: key, queryFn: ({ signal }) => api.arena.state({ club: slug }, { signal }), enabled: ready, refetchInterval: POLL_MS, staleTime: 2_000 });
+  return useQuery({ queryKey: key, queryFn: ({ signal }) => api.arena.state({ club: slug }, { signal }), enabled: ready, refetchInterval: (query) => pollEvery(query.state), staleTime: 2_000 });
 }
 
 export function useArenaAction() {

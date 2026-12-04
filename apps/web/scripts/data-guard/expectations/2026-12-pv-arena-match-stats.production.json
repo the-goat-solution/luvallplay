@@ -1,0 +1,19 @@
+{
+  "change": "2026-12-pv-arena-match-stats (production run)",
+  "description": "The preview deployments' copy of arena_match_stats (migration 0054_pv_arena_match_stats, production run): one new, empty table (pv_arena_match_stats) mirroring arena_match_stats without tenant_id, as the other pv_ tables do; nothing on production reads or writes it. Created only if missing. No existing table is touched. Additive: no row, account, email, phone, session, role or membership may change. Live traffic keeps writing while the migration runs, so the tables below are listed as volatile.",
+  "volatile": [
+    "player_sessions",
+    "players.claimed_at",
+    "player_settings",
+    "player_events",
+    "message_threads",
+    "messages",
+    "finance_sync_state",
+    "admin_audit_log",
+    "admin_handoffs",
+    "admin_invites",
+    "auth_codes",
+    "sms_sends",
+    "usage_counters"
+  ]
+}

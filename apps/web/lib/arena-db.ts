@@ -8,6 +8,7 @@ import { getPlayerSetting, setPlayerSetting } from "./player-db";
 import { runStatsBackfill, syncRosterAttendance } from "./stats-db";
 import { after } from "next/server";
 import { hmac } from "./player-auth";
+import { readIfTableExists } from "./moderation/optional-table";
 import { clubShortName } from "./club-brand";
 import { notifyPlayer } from "./notify-player";
 import { clubDateKeyForInstant, getClubToday } from "./dates";
@@ -412,7 +413,11 @@ export async function loadWorld(opts: { skipSync?: boolean } = {}): Promise<Worl
     sql.query(`SELECT * FROM ${T.challenges} ORDER BY id;`),
     sql.query(`SELECT * FROM ${T.ranks} ORDER BY player_id;`),
     sql.query(`SELECT date::text AS d FROM sessions WHERE date <= $1 ORDER BY date;`, [today]),
-    sql.query(`SELECT challenge_id, status, live, (live_at > NOW() - INTERVAL '90 seconds') AS fresh FROM ${T.matchStats} ORDER BY challenge_id;`),
+    // Which games have Match Analyzer stats or a live score: optional, so a database without the table
+    // (preview databases before migration 0054) still loads the Arena, without stats. Other errors throw.
+    readIfTableExists(T.matchStats, () =>
+      sql.query(`SELECT challenge_id, status, live, (live_at > NOW() - INTERVAL '90 seconds') AS fresh FROM ${T.matchStats} ORDER BY challenge_id;`),
+    ),
   ]);
 
   const players = new Map<number, ArenaPlayer>();

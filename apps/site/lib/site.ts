@@ -53,9 +53,10 @@ export const STATIC_PATHS = [
 
 /**
  * Pages whose words live in lib/messages.ts, not in the Studio: the support
- * page and the account-deletion page the stores link to. Also in the sitemap.
+ * page and the account-deletion page the stores link to, "What you can do" and
+ * the club setup kit (lib/guides.ts). Also in the sitemap.
  */
-export const FIXED_PATHS = ["/support", "/delete-account"] as const;
+export const FIXED_PATHS = ["/support", "/delete-account", "/what-you-can-do", "/club-setup"] as const;
 
 /** Where people write for help, and for a safety concern (the stores' listings use the same addresses). */
 export const SUPPORT_EMAIL = "hello@luvallplay.com";

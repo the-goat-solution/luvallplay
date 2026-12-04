@@ -68,6 +68,7 @@ export const en = {
   signin_terms: "By continuing you agree to the {terms} and the {privacy}.",
   signin_terms_link: "Terms",
   signin_privacy_link: "Privacy policy",
+  signin_what_you_can_do: "See what you can do with Luvallplay",
   signin_email: "Email",
   signin_send: "Send my code",
   signin_sending: "Sending…",

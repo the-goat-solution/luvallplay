@@ -33,7 +33,7 @@ test("the limits and the rules version are the plan's", () => {
   assert.deepEqual(POST_STATES, ["visible", "held", "hidden", "removed"]);
   assert.deepEqual(POST_KINDS, ["match", "rank_up", "photo", "text"]);
   assert.deepEqual(SOCIAL_VISIBILITIES, ["club", "everyone"]);
-  assert.deepEqual(TARGET_TYPES, ["profile", "post", "comment", "listing", "question", "answer", "arena_note", "pair_name", "avatar", "gallery_photo"]);
+  assert.deepEqual(TARGET_TYPES, ["profile", "post", "comment", "listing", "question", "answer", "arena_note", "pair_name", "avatar", "gallery_photo", "tag", "club_cover"]);
   // Outside Social (store launch U7): a club's own content, reported from the club's screens.
   assert.deepEqual(CLUB_TARGET_TYPES, ["arena_note", "pair_name", "avatar", "gallery_photo"]);
 });

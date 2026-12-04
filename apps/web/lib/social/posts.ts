@@ -304,6 +304,22 @@ export async function deletePost(db: Db, authorId: number, postId: unknown, { en
 }
 
 /**
+ * Whether a post or a comment is waiting for a moderator: an open report about it, or about a tag in it (C7). Its
+ * author can't change its words meanwhile (`under_review`), so what was reported is what the moderator reads: an edit
+ * can't scrub the words, or take a reported tag out of them, before anyone looks. Deleting stays open to the author
+ * (the words are then gone for everyone, which is what a report asks for).
+ */
+export async function underReview(db: Db, target: { postId: number } | { commentId: number }): Promise<boolean> {
+  const [type, column, id] = "postId" in target ? ["post", "post_id", target.postId] : ["comment", "comment_id", target.commentId];
+  const { rows } = await db.query(
+    `SELECT EXISTS (SELECT 1 FROM content_reports r WHERE r.status = 'open'
+       AND ((r.target_type = $1 AND r.target_id = $2) OR (r.target_type = 'tag' AND r.target_id IN (SELECT t.id FROM social_tags t WHERE t.${column} = $2)))) AS open`,
+    [type, id],
+  );
+  return rows[0]?.open === true;
+}
+
+/**
  * The author changes the words of their own post (build sheet item C6). Only the author, only a text or photo post
  * that is shown or held (an automatic post is made by the app, a hidden or removed one by a moderator or its author),
  * and only while they could write in its club (not suspended, not banned there): anything else is `not_found`, the same
@@ -319,7 +335,7 @@ export async function editPost(
   postId: unknown,
   body: unknown,
   { env = process.env, onEvent }: { env?: Env; onEvent?: (event: SocialEvent) => void } = {},
-): Promise<Result<{ id: number; state: "visible" | "held" }, "not_found" | "not_joined" | "rules_outdated" | "required" | "too_long" | "not_allowed" | "tag_invalid" | "too_many_tags">> {
+): Promise<Result<{ id: number; state: "visible" | "held" }, "not_found" | "not_joined" | "rules_outdated" | "required" | "too_long" | "not_allowed" | "tag_invalid" | "too_many_tags" | "under_review">> {
   if (!isAccountId(authorId)) return err("not_found");
   const access = await socialAccess(db, authorId, env);
   if (!access.ok) return err("not_found");
@@ -328,6 +344,7 @@ export async function editPost(
   const post = await loadVisiblePost(db, authorId, postId, { env });
   if (!post || !post.mine || (post.state !== "visible" && post.state !== "held") || (post.kind !== "text" && post.kind !== "photo")) return err("not_found");
   if (await bannedInClub(db, authorId, post.clubId)) return err("not_found");
+  if (await underReview(db, { postId: post.id })) return err("under_review");
   const cleaned = cleanText(body, SOCIAL_LIMITS.post);
   if (!cleaned.ok && (cleaned.code === "too_long" || post.photoId === null)) return err(cleaned.code);
   const text = cleaned.ok ? cleaned.text : null;

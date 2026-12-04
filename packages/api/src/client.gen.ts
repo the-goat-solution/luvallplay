@@ -246,6 +246,8 @@ export type Api = {
     block: (params: ParamsOf<"moderation.block">, options?: Options) => Promise<ResponseOf<"moderation.block">>;
     /** GET /moderation/blocks (signed in) */
     blocks: (options?: Options) => Promise<ResponseOf<"moderation.blocks">>;
+    /** POST /moderation/removals (signed in) */
+    remove: (body: BodyOf<"moderation.remove">, options?: Options) => Promise<ResponseOf<"moderation.remove">>;
     /** POST /moderation/reports (signed in) */
     report: (body: BodyOf<"moderation.report">, options?: Options) => Promise<ResponseOf<"moderation.report">>;
     /** DELETE /moderation/blocks/{id} (signed in) */

@@ -9,12 +9,13 @@ import { Icon } from "../../components/Icon.tsx";
 import { Comments } from "./Comments.tsx";
 import { Tagged } from "./Tagged.tsx";
 import { PostPhoto } from "./PostPhoto.tsx";
-import { useSocialActions } from "./data.ts";
+import { useSocialActions, useSocialMe } from "./data.ts";
+import { canModerate, tagRef } from "./safety.ts";
 import { ago, isForEveryone, matchLine, safePhotoUrl, scoreText, type Post } from "./logic.ts";
 import { Avatar, PostHeader, usePostClub } from "./PostHeader.tsx";
 import { useClubLook } from "../../components/club-look.ts";
 import { navV2Enabled } from "../../lib/nav-flag.ts";
-import { useSocialT, useTagsT, useThreadsT } from "./words.ts";
+import { useSafetyT, useSocialT, useTagsT, useThreadsT } from "./words.ts";
 import type { SocialDialogs } from "./Dialogs.tsx";
 
 // Editing your own words in place: its own chunk, fetched on the first "Edit".
@@ -25,7 +26,9 @@ export function PostCard({ post, dialogs, showClub, now, openComments = false, i
   const { t, locale, rank } = useSocialT();
   const tt = useTagsT();
   const th = useThreadsT();
+  const s = useSafetyT();
   const actions = useSocialActions();
+  const me = useSocialMe().data;
   const [open, setOpen] = useState(openComments);
   const [editing, setEditing] = useState(false);
   // Text and photo posts, while they are visible or held, may have their words changed by their author.
@@ -46,9 +49,15 @@ export function PostCard({ post, dialogs, showClub, now, openComments = false, i
         { label: t("delete"), danger: true, onSelect: () => dialogs.confirmDelete({ kind: "post", id: post.id }) },
       ]
     : [
-        ...(post.tags?.some((g) => g.mine) ? [{ label: tt("tag_remove"), onSelect: () => actions.removeTag.mutate({ postId: post.id }) }] : []),
+        ...(post.tags?.some((g) => g.mine)
+          ? [
+              { label: tt("tag_remove"), onSelect: () => actions.removeTag.mutate({ postId: post.id }) },
+              { label: s("tag_report"), onSelect: () => dialogs.report({ type: "tag", id: tagRef({ postId: post.id }), title: s("tag_report_title"), author: post.author }) },
+            ]
+          : []),
         { label: t("report"), onSelect: () => dialogs.report({ type: "post", id: post.id, title: t("report_post"), author: post.author }) },
         { label: t("block", { name }), danger: true, onSelect: () => dialogs.block(post.author) },
+        ...(post.state === "visible" && canModerate(me, post.club.slug) ? [{ label: s("mod_remove"), danger: true, onSelect: () => dialogs.modRemove({ kind: "post", id: post.id, postId: post.id }) }] : []),
       ];
 
   return (

@@ -47,6 +47,12 @@ export const socialMeResponse = z.object({
    * shown in Settings. Left out when the deployment hasn't set one address.
    */
   safetyContact: z.string().optional(),
+  /**
+   * Whose posts and comments this person may take down from the app as a moderator (C7): `everywhere` for a
+   * Luvallplay moderator, else the clubs (by slug) they are an owner or admin of with its review queue open. Left out
+   * for everyone else. The server checks again on every take-down.
+   */
+  moderates: z.object({ everywhere: z.boolean(), clubs: z.array(z.string()) }).optional(),
 });
 
 /**

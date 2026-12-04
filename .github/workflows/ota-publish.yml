@@ -1,0 +1,98 @@
+# An over-the-air update of the players' app (the web part of the store app), started by the owner from the
+# Actions tab ("Run workflow"); never on a push. docs/OTA-UPDATES.md says what may go this way and what must go
+# through the store (anything native: a plugin, a permission, Swift or Kotlin code, the shell's version series).
+#
+# It builds the app exactly as the iOS release does (same checks, same API host, same push setting), zips it,
+# uploads the zip to the public Blob store, and then points latest.json at it. Store apps of the same series pick
+# it up within about a minute of opening the app, and start it the next time the app is opened.
+#
+# - variant preview: the test clubs, for the Luvallplay Preview app. Any branch (that's how a change is tried).
+# - variant production: the live clubs, for the store app. Only from main, after the change has been tried on
+#   the preview app.
+# To put an older bundle back, run this on the older commit (main's history): it publishes a new bundle built from it.
+#
+# Secret (set by the owner): OTA_BLOB_TOKEN, the read-write token of the PUBLIC Blob store. Variable: OTA_BASE_URL, that
+# store's address (https://<id>.public.blob.vercel-storage.com), the same one the store builds are given.
+# Also, as in the iOS release: NATIVE_API_BASE, SENTRY_DSN_APP, GOOGLE_SERVICE_INFO_PLIST(_PREVIEW).
+name: OTA publish
+run-name: OTA publish (${{ inputs.variant }}, ${{ github.ref_name }})
+
+on:
+  workflow_dispatch:
+    inputs:
+      variant:
+        description: "Which app: preview (Luvallplay Preview, test clubs) or production (the store app, live clubs; main only)"
+        type: choice
+        options: [preview, production]
+        default: preview
+
+concurrency:
+  group: ota-publish-${{ inputs.variant }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  TEST_API_BASE: https://tw-test.luvallplay.com
+  TEST_API_HOSTS: https://foxes-test.luvallplay.com
+
+jobs:
+  publish:
+    name: Build and publish the bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      VARIANT: ${{ inputs.variant }}
+    steps:
+      - name: The live clubs' app is only ever published from main
+        if: ${{ inputs.variant == 'production' && github.ref != 'refs/heads/main' }}
+        run: |
+          echo "::error title=Production bundles come from main::Run this on main, after the change was tried on the preview app."
+          exit 1
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: The app's identity (production or preview)
+        run: |
+          if [ "$VARIANT" = "preview" ]; then
+            { echo "NATIVE_VARIANT=preview"; echo "SERVER=test"; } >> "$GITHUB_ENV"
+          else
+            { echo "NATIVE_VARIANT=production"; echo "SERVER=production"; } >> "$GITHUB_ENV"
+          fi
+      # The same checks as a store build: a bundle that wouldn't pass them never goes out.
+      - run: env -u NATIVE_VARIANT pnpm --filter native typecheck && env -u NATIVE_VARIANT pnpm --filter native test
+      - run: pnpm --filter app test
+      - name: The Firebase file (so the bundle has push on, as the store build does)
+        env:
+          GOOGLE_SERVICE_INFO_PLIST: ${{ inputs.variant == 'preview' && secrets.GOOGLE_SERVICE_INFO_PLIST_PREVIEW || secrets.GOOGLE_SERVICE_INFO_PLIST }}
+        run: pnpm --filter native google-service-info
+      - name: The players' app, built for the shell
+        env:
+          NATIVE_PLATFORM: ios
+          PRODUCTION_API_BASE: ${{ vars.NATIVE_API_BASE }}
+          SENTRY_DSN_APP: ${{ vars.SENTRY_DSN_APP || 'https://58b0d7bc16bff49a23bed6ca3fb66f8f@o4512523692736512.ingest.us.sentry.io/4512528327704576' }}
+          NATIVE_OTA_BASE: ${{ vars.OTA_BASE_URL }}
+        run: |
+          if [ "$SERVER" = "test" ]; then
+            export NATIVE_API_BASE="$TEST_API_BASE" NATIVE_API_HOSTS="$TEST_API_HOSTS" NATIVE_TEST_BUILD=1
+          else
+            export NATIVE_API_BASE="$PRODUCTION_API_BASE"
+          fi
+          if [ -z "$NATIVE_API_BASE" ]; then
+            echo "::error title=NATIVE_API_BASE::Set the repository variable NATIVE_API_BASE (the public API host)."
+            exit 1
+          fi
+          pnpm --filter native web
+      - name: The built app is a store build (no test-crash item, nothing it shouldn't have)
+        run: pnpm --filter native release:check --built-web
+      - name: Zip it and publish it
+        env:
+          NATIVE_PLATFORM: ios
+          NATIVE_OTA_BASE: ${{ vars.OTA_BASE_URL }}
+          OTA_BLOB_TOKEN: ${{ secrets.OTA_BLOB_TOKEN }}
+        run: node apps/native/scripts/ota-publish.mjs

@@ -12,6 +12,7 @@ import path from "node:path";
 import { variantOf } from "./variant.mjs";
 import { platformOf, PUSH_FILES } from "./push-file.mjs";
 import { appDsn } from "./sentry-dsn.mjs";
+import { otaBase, manifestUrl } from "./ota.mjs";
 
 const apiBase = (process.env.NATIVE_API_BASE ?? "").replace(/\/+$/, "");
 if (!/^https:\/\/[^\s/]+$/.test(apiBase)) {
@@ -75,9 +76,20 @@ if (target.error) {
 const pushFile = PUSH_FILES[target.platform];
 const push = existsSync(pushFile);
 console.log(push ? `Push notifications: on (${path.basename(pushFile)} found for ${target.platform}).` : `Push notifications: off (no ${path.relative(path.resolve(import.meta.dirname, ".."), pushFile)}).`);
+// Over-the-air updates: the address the app looks at for a newer bundle of itself (the repository variable
+// OTA_BASE_URL, a public Blob store's address; docs/OTA-UPDATES.md). Not set, no looking: the app is what the
+// store shipped.
+let ota = "";
+try {
+  ota = manifestUrl(otaBase(process.env.NATIVE_OTA_BASE), identity.variant, target.platform);
+} catch (error) {
+  console.error(error.message);
+  process.exit(1);
+}
+console.log(ota ? `Updates over the air: on (${ota}).` : "Updates over the air: off (no OTA_BASE_URL).");
 const build = spawnSync("npx", ["vite", "build", "--outDir", out, "--emptyOutDir"], {
   cwd: appDir,
   stdio: "inherit",
-  env: { ...process.env, VITE_API_BASE: apiBase, VITE_API_HOSTS: apiHosts.join(","), VITE_TEST_BUILD: testBuild ? "1" : "", VITE_TEST_CRASH: testCrash ? "1" : "", VITE_NAV_V2: "1", VITE_PUSH: push ? "1" : "", VITE_SENTRY_DSN: sentryDsn },
+  env: { ...process.env, VITE_API_BASE: apiBase, VITE_API_HOSTS: apiHosts.join(","), VITE_TEST_BUILD: testBuild ? "1" : "", VITE_TEST_CRASH: testCrash ? "1" : "", VITE_NAV_V2: "1", VITE_PUSH: push ? "1" : "", VITE_SENTRY_DSN: sentryDsn, VITE_OTA_MANIFEST: ota },
 });
 process.exit(build.status ?? 1);

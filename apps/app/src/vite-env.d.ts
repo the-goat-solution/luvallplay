@@ -20,6 +20,8 @@ interface ImportMetaEnv {
   readonly VITE_TEST_CRASH?: string;
   /** Sentry's DSN for crash reports (not secret). Without it Sentry is off: no init, no network. Native builds: repository variable SENTRY_DSN_APP. */
   readonly VITE_SENTRY_DSN?: string;
+  /** The address of the small file that names the newest over-the-air bundle of this app (apps/native, scripts/ota.mjs; the repository variable OTA_BASE_URL). Without it the store app never looks for one. */
+  readonly VITE_OTA_MANIFEST?: string;
   /** "1": the new navigation (build sheet N0: global tabs, the club in the address; lib/nav-flag.ts). Unset: today's. */
   readonly VITE_NAV_V2?: string;
 }

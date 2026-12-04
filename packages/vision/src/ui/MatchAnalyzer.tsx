@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { ObjectDetector } from "@mediapipe/tasks-vision";
 import { fillTerms, fillWords, useHostFocus, useVisionHost } from "../host";
 import { formatClock, landmarkId, type CourtTap, type Pt } from "../match-analyzer";
@@ -33,7 +33,11 @@ import { loadPersonDetector } from "./detector";
 import { PLAYER_COLORS, drawOverlay, setOverlayTheme, type OverlayPlayer } from "./overlay";
 import { MicListener, Pipeline, onsetsFromFile, type FrameSource } from "./pipeline";
 import { COPY } from "./copy";
+import type { AutoAccept } from "./CourtAutoDetect";
 import s from "./analyzer.module.css";
+
+// Automatic court finder: loaded only when the person asks for it, so it is not in the first-screen bundle.
+const CourtAutoDetect = lazy(() => import("./CourtAutoDetect"));
 
 type Mode = "camera" | "video" | "demo";
 type Step = "start" | "setup" | "calibrate" | "track" | "summary";
@@ -221,6 +225,9 @@ export function MatchAnalyzer({
   const [order, setOrder] = useState<number[]>([0, 1, 2, 3]);
   const [sound, setSound] = useState(true);
   const [taps, setTaps] = useState<CourtTap[]>([]);
+  /** What the automatic court finder found; only valid while `taps` is the very array it set (any edit drops it). */
+  const [autoCourt, setAutoCourt] = useState<(AutoAccept & { forTaps: CourtTap[] }) | null>(null);
+  const [autoOpen, setAutoOpen] = useState(false);
   const [target, setTarget] = useState<Pt | null>(DEFAULT_CORNERS[0]);
   const [showPicker, setShowPicker] = useState(true);
   /** A court saved by an earlier session (re-read on every render, so it is true once startTracking saves one). */
@@ -314,10 +321,12 @@ export function MatchAnalyzer({
   const syncSize = (d: Size | null) => setVideoSize((prev) => (sameSize(prev, d) ? prev : d));
   const videoW = videoSize?.w ?? 0;
   const videoH = videoSize?.h ?? 0;
-  const cam: CourtCamera | null = useMemo(
-    () => (videoW ? fitCamera(taps, videoW, videoH, LENS_PRIOR[lens]) : null),
-    [taps, lens, videoW, videoH],
-  );
+  const auto = autoCourt && autoCourt.forTaps === taps ? autoCourt : null;
+  const cam: CourtCamera | null = useMemo(() => {
+    const fit = videoW ? fitCamera(taps, videoW, videoH, LENS_PRIOR[lens]) : null;
+    // Taps made from a fitted model sit on it exactly: keep the model-to-paint error in the court-fit quality.
+    return fit && auto ? { ...fit, rms: Math.max(fit.rms, auto.rms) } : fit;
+  }, [taps, lens, videoW, videoH, auto]);
   const suspect = useMemo(() => (cam ? suspectTap(cam, taps, videoW) : null), [cam, taps, videoW]);
 
   const ensureDetector = useCallback(async () => {
@@ -602,7 +611,7 @@ export function MatchAnalyzer({
         .catch(() => undefined),
       new Promise<undefined>((r) => setTimeout(() => r(undefined), 2500)),
     ]);
-    const engine = new MatchEngine({ cam, videoW: d.w, videoH: d.h, courtPoints: taps.length, lens, audioOn: sound, checker: shared, autoTrain: true });
+    const engine = new MatchEngine({ cam, videoW: d.w, videoH: d.h, courtPoints: taps.length, lens, audioOn: sound, checker: shared, autoTrain: true, hfov: auto?.hfov || undefined });
     const pipe = new Pipeline(engine, d.w, d.h, det);
     pipe.realtime = mode === "camera";
     pipeRef.current = pipe;
@@ -1520,6 +1529,22 @@ export function MatchAnalyzer({
               </button>
             )
           ) : null}
+          {autoOpen && step === "calibrate" ? (
+            <Suspense fallback={null}>
+              <CourtAutoDetect
+                video={videoRef.current}
+                lang={lang}
+                lens={lens}
+                onClose={() => setAutoOpen(false)}
+                onAccept={(a) => {
+                  setLens(a.lens);
+                  setTaps(a.taps);
+                  setAutoCourt({ ...a, forTaps: a.taps });
+                  setAutoOpen(false);
+                }}
+              />
+            </Suspense>
+          ) : null}
           {recording ? (
             <div className={s.rec}>
               <i /> REC
@@ -1553,6 +1578,11 @@ export function MatchAnalyzer({
                 >
                   {c.reset}
                 </button>
+                {mode !== "demo" ? (
+                  <button className={s.btnGhost} type="button" onClick={() => setAutoOpen(true)} data-testid="court-auto-open">
+                    {lang === "vi" ? "Tự tìm sân" : "Find the court for me"}
+                  </button>
+                ) : null}
                 {hasLastCourt ? (
                   <button className={s.btnGhost} type="button" onClick={useLastCourt}>
                     {c.lastCourt}

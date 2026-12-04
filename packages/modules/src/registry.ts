@@ -160,6 +160,11 @@ export const roundRobin = defineModule({
   name: { en: "Round robin & mini games", vi: "Đấu vòng tròn & mini game" },
   app: { routes: ["/mini-game"] },
   webhooks: ["round_robin.result"],
+  // Rotating-partner social nights (build sheet item 2.3): an admin plans, runs and scores a night here; players see
+  // the live leaderboard and their next match in the app (the `rotation.*` endpoints, module "round-robin").
+  admin: {
+    nav: [{ group: "Play", href: "/admin/rotation", label: "Rotating partners", order: 35 }],
+  },
 });
 
 export const dayRequests = defineModule({

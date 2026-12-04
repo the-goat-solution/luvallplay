@@ -379,6 +379,13 @@
       "when": 1796350000000,
       "tag": "0056_open_match_slot_freed",
       "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1796352000000,
+      "tag": "0057_rotation_events",
+      "breakpoints": true
     }
   ]
 }

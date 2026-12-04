@@ -1,0 +1,19 @@
+{
+  "change": "2026-12-rotation-events (production run)",
+  "description": "Rotating-partner social nights (migration 0057_rotation_events, production run): six new, empty club tables (rotation_events, rotation_event_players, rotation_rounds, rotation_matches, rotation_match_players, rotation_byes), each with row-level security (tenant_isolation) and the club's default tenant_id; DELETE taken back from the app's role on rotation_events, UPDATE on rotation_match_players and rotation_byes. Nothing existing is altered. Additive: no row, account, email, phone, session, role or membership may change. Live traffic keeps writing while the migration runs, so the tables below are listed as volatile.",
+  "volatile": [
+    "player_sessions",
+    "players.claimed_at",
+    "player_settings",
+    "player_events",
+    "message_threads",
+    "messages",
+    "finance_sync_state",
+    "admin_audit_log",
+    "admin_handoffs",
+    "admin_invites",
+    "auth_codes",
+    "sms_sends",
+    "usage_counters"
+  ]
+}

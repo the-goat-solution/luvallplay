@@ -184,6 +184,17 @@ export async function collectPlayerData(player: Player): Promise<Record<string, 
        WHERE rp.player_id = $1 ORDER BY r.played_on, r.id;`,
       [player.id],
     ),
+    // The rotating-partner nights they played (build sheet item 2.3): the night, its date and their own side of each score; other players' names are theirs to give.
+    rotationNights: await rowsOrEmpty(
+      `SELECT t.name AS club, e.title, e.format, e.played_on, e.status, e.points_per_match, r.round_no, m.court_no, mp.side, m.score_a, m.score_b
+       FROM rotation_match_players mp
+       JOIN rotation_matches m ON m.tenant_id = mp.tenant_id AND m.id = mp.match_id
+       JOIN rotation_rounds r ON r.tenant_id = mp.tenant_id AND r.id = mp.round_id
+       JOIN rotation_events e ON e.tenant_id = r.tenant_id AND e.id = r.event_id
+       JOIN tenants t ON t.id = e.tenant_id
+       WHERE mp.player_id = $1 AND r.status <> 'pending' ORDER BY e.played_on, e.id, r.round_no;`,
+      [player.id],
+    ),
     challenges: await arenaExport(player.id).catch(() => null),
     // Their own profile, posts, comments, follows, blocks and reports; nothing anyone else wrote.
     social: await socialOrNull(player.id),

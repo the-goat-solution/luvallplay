@@ -747,6 +747,8 @@ const SESSION_ENDPOINTS = [
   ["GET", "/clubs/{club}/ratings/me"],
   ["GET", "/clubs/{club}/ratings/me/history"],
   ["GET", "/clubs/{club}/players/{id}/rating"],
+  ["GET", "/clubs/{club}/rotation"],
+  ["GET", "/clubs/{club}/rotation/{id}"],
   ["GET", "/clubs/{club}/join"],
   ["POST", "/clubs/{club}/join"],
   ["DELETE", "/clubs/{club}/join"],

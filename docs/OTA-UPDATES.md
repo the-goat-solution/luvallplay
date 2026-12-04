@@ -1,0 +1,93 @@
+# Updates over the air (small fixes without App Review)
+
+The store app is a native shell around the players' app (`apps/app`). The shell carries an updater plugin
+(`@capgo/capacitor-updater`, in **manual mode**). The players' app itself looks for a newer copy of itself at our own
+storage, downloads it, and runs it the next time the app is opened. So a fix to a screen, some wording, a style or the
+app's logic can reach phones in minutes, with no App Review.
+
+**What may go this way:** anything inside `apps/app` (and the packages it uses: `api`, `core`, `i18n`, `ui`): screens,
+words, styles, bug fixes, new behaviour of the same app. Apple's rules allow it as long as the app's purpose doesn't change.
+
+**What must still go through the store** (and bump the shell's version series, see below):
+- a new or updated Capacitor plugin, anything in `apps/native/ios` or `android` (Swift, Kotlin, entitlements, Info.plist,
+  permissions, the privacy manifest), `capacitor.config.ts`;
+- anything the app needs from the shell that older shells don't have (the app would call a plugin method that isn't there);
+- a change of what the app is for (new kind of product, a different business).
+
+**Server fixes** (`apps/web`: the API and the admin) never needed any of this: they go live when merged, for every installed app.
+
+## How it works
+
+1. `OTA publish` (GitHub Actions → Run workflow) builds the app exactly as the iOS release does, zips it, uploads the zip
+   to a public Vercel Blob store, and then points one small file, `latest.json`, at it. The zip goes first and the pointer
+   last, so no phone is ever pointed at a file that isn't there yet.
+2. The app, when it opens (and when it comes back to the front after 30 minutes), reads `latest.json`. If it names a bundle
+   this phone isn't running, **made for the same shell series** (see below), the app downloads it. The plugin checks the
+   zip's SHA-256 against `latest.json` before keeping it.
+3. The new bundle starts the **next time the app is opened** (never while someone is using it).
+4. **Automatic undo:** a bundle that doesn't say it is ready within 10 seconds of starting (`notifyAppReady`, a moment after
+   the first screen) is dropped, and the app goes back to the bundle before it (or the one inside the store build), and
+   never tries that bundle again. This covers a bundle that doesn't start. A bundle that starts but is wrong is undone
+   by publishing again (below).
+5. A new store build starts again from its own bundle (`resetWhenUpdate`), then takes newer bundles of its own series.
+
+Nothing about the phone is sent to fetch an update: the app asks for one public file and downloads one public zip. The
+plugin's own servers, statistics and channels are switched off in `capacitor.config.ts` (empty `updateUrl`, `statsUrl`,
+`channelUrl`), so **the App Privacy answers and the privacy policy don't change**.
+
+## The shell's version series: the rule that keeps this safe
+
+A bundle only runs on a shell whose version has the same `major.minor` as the bundle (`2.1.0` and `2.1.7` are series
+`2.1`). **When a change needs a newer shell, bump the minor** (`apps/native/package.json` → `2.2.0`, with the Xcode and
+Gradle versions as for every release). Then:
+- store apps of the old series (2.1.x) keep taking 2.1 bundles only;
+- the moment you publish a 2.2 bundle, the 2.1 apps stop taking updates (they can't run it) until the 2.2 store app is out.
+
+So the order for a change that needs a new shell: store build first, wait until people have it, then bundles.
+Changes that only touch `apps/app` never need the bump.
+
+## Doing a small fix (the usual order)
+
+1. Fix it in `apps/app`, merge to `main` (CI runs as usual).
+2. **OTA publish → variant `preview`** (any branch; main is fine). Open **Luvallplay Preview** on a phone: it picks the
+   bundle up within a minute of opening, starts it the next time you open it. Check the fix.
+3. **OTA publish → variant `production`** (main only). Store-app users get it as they open the app.
+4. Check **Sentry** for new errors in the next hour.
+
+**Put the old bundle back** (a bundle that starts but is wrong): run **OTA publish** on the last good commit. For production
+the workflow only runs on `main`, so revert the bad change on `main` first (a revert PR), then publish. The app takes any
+bundle `latest.json` names that it isn't already running, older or newer.
+
+## One-time setup (owner)
+
+You need the **public** Blob store the club photos already use (it's public; receipts' store is private and must not be
+used). Nothing is created new.
+
+1. **Vercel → Storage →** the public photo store **→ Settings / Tokens** (or `.env.local` tab): copy its **read-write token**
+   (`vercel_blob_rw_…`).
+2. **GitHub → the repository → Settings → Secrets and variables → Actions**:
+   - **Secrets → New repository secret** `OTA_BLOB_TOKEN` = that token;
+   - **Variables → New repository variable** `OTA_BASE_URL` = the store's address, `https://<id>.public.blob.vercel-storage.com`
+     (no slash at the end; it's the start of any club photo's address). The token's `<id>` and this must match: the
+     publisher refuses to run when they differ, and the store build refuses a value that isn't a public Blob address.
+3. The updater plugin has to be in a **store build** before anything works (the shell reads the address that was baked into it):
+   - **Preview app first:** run **iOS release** with variant `preview` and upload on. Install it from TestFlight.
+   - Then **OTA publish** (preview) and check that Luvallplay Preview takes the bundle (see "Trying it").
+   - Then a store build of the production app (a version bump, e.g. `2.1.1`, and an App Review submission, as for any build).
+   Older store builds (2.1.0, without the plugin) never take bundles: they update through the store as before.
+
+## Trying it (preview app)
+
+1. Make a visible but harmless change (for example a word in Settings), merge, run **OTA publish → preview**.
+2. On the phone: open **Luvallplay Preview** (this makes it download), close it from the app switcher, open it again: the change is there.
+3. Make a bundle that can't start (for example throw at the top of `main.tsx` on a branch) and publish it to **preview**: the app
+   opens one more time on the bundle before it, never on the broken one.
+
+## Where things are
+
+- `apps/app/src/lib/native/ota.ts`: what the app accepts from `latest.json`, and what it does with it (`tests/ota.test.ts`).
+- `apps/native/scripts/ota.mjs`, `ota-publish.mjs`: naming, folders, upload (`tests/ota.test.ts` in `apps/native`).
+- `.github/workflows/ota-publish.yml`: the workflow. `ios-release.yml` and `android-release.yml` hand the build `OTA_BASE_URL`.
+- Files in the store: `ota/<production|preview>/<ios|android>/latest.json` and `<version>.zip` (`<shell version>-ota.<run number>`).
+  Old zips stay (a few MB each); delete the old ones from the store whenever you like, but never the one `latest.json` names.
+- Android: the plugin is in the Android shell too, but only iOS has a publish workflow for now.

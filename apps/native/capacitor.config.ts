@@ -26,6 +26,29 @@ const config: CapacitorConfig = {
   server: {
     androidScheme: "https",
   },
+  plugins: {
+    // Over-the-air updates of the players' app (the web part of the shell only; docs/OTA-UPDATES.md). Manual mode:
+    // the app itself looks for a newer bundle (apps/app/src/lib/native/ota.ts) on our own storage, so the plugin
+    // never calls Capgo's servers: no update check, no statistics, no channel lookup (empty addresses switch
+    // each off), and nothing about the phone leaves it. A bundle that doesn't say it is ready within 10
+    // seconds of starting is dropped and the app goes back to the one before (or the one in the store build);
+    // a new store build starts again from its own bundle.
+    CapacitorUpdater: {
+      autoUpdate: false,
+      updateUrl: "",
+      statsUrl: "",
+      channelUrl: "",
+      appReadyTimeout: 10000,
+      resetWhenUpdate: true,
+      autoDeleteFailed: true,
+      autoDeletePrevious: true,
+      allowModifyUrl: false,
+      allowModifyAppId: false,
+      allowSetDefaultChannel: false,
+      allowShakeChannelSelector: false,
+      shakeMenu: false,
+    },
+  },
 };
 
 export default config;

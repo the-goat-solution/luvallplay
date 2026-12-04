@@ -38,6 +38,8 @@ export function onBack(data: { canGoBack: boolean }, host: ShellHost, exit: () =
 
 export function startShell(host: ShellHost, app: AppPlugin | undefined = plugin<AppPlugin>("App")): void {
   if (!app) return;
+  // Updates over the air (docs/OTA-UPDATES.md): says this bundle started well, and looks for a newer one. Its own chunk.
+  void import("./ota.ts").then((m) => m.startOta()).catch(() => {});
   void app.addListener("appUrlOpen", ({ url }) => {
     const path = pathFromLink(url);
     if (!path) return;

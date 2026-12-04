@@ -19,17 +19,23 @@ import { CourtArt } from "../../components/CourtArt.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { LoadError } from "../../components/LoadError.tsx";
 import { Bones } from "../../components/Skeleton.tsx";
-import { clubSportName, coverAltOf, coverOf } from "./club-page.ts";
+import { OutsideLink } from "../../components/OutsideLink.tsx";
+import { clubSportName, clubWebsite, coverAltOf, coverOf } from "./club-page.ts";
 import { useClubPageT } from "./words.ts";
 import "../../styles/club.css";
 
-/** The header: the cover (the club's picture, 3:1, or the court-line motif), the crest, name and sport, the sections. */
+/**
+ * The header: the cover (the club's picture, or the court-line motif) across the page's whole width on a phone, the
+ * crest, name and sport over its foot with a button to the club's website (when it has one; it opens outside the app,
+ * in the in-app browser in the store app), then the sections.
+ */
 function ClubHeader({ club, config, section }: { club: Club; config: ClubConfig; section: ClubSectionId }) {
   const t = useT(config);
   const w = useClubPageT();
   const cover = coverOf(config);
   const sport = clubSportName(config.club.sports, useLang());
   const sportIcon = clubSportIcon(config.club.sports);
+  const website = clubWebsite(config.club.webUrl);
   return (
     <header className="club-head">
       <div className="club-cover">
@@ -46,6 +52,11 @@ function ClubHeader({ club, config, section }: { club: Club; config: ClubConfig;
               </p>
             )}
           </div>
+          {website && (
+            <OutsideLink href={website} className="club-web" label={w("club_website", { club: club.name })}>
+              <Icon name="external" size={20} />
+            </OutsideLink>
+          )}
         </div>
       </div>
       <nav className="club-sections" aria-label={w("club_sections", { club: club.name })}>

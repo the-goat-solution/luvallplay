@@ -59,10 +59,10 @@ async function checkClub(club, hasRls) {
   if (unknown.length) problems.push(tag(`module rows not in the registry: ${unknown.join(", ")}`));
   // A hidden module can't be switched on from Admin, so a row saying it is on should be impossible,
   // except for Social and its Moderation (and the Marketplace) in a club the deployment's pilot list names
-  // (SOCIAL_PILOT_TENANTS / MARKET_PILOT_TENANTS; Availability polls: POLLS_PILOT_TENANTS): the owner switches those on by hand (the Social switch-on
+  // (SOCIAL_PILOT_TENANTS / MARKET_PILOT_TENANTS; Availability polls: POLLS_PILOT_TENANTS; Skill ratings: RATINGS_PILOT_TENANTS): the owner switches those on by hand (the Social switch-on
   // rehearsal, docs/rehearsals/2026-12-social-switch-on.md). Listed without a row, or a row without the list, is still a problem.
   const pilotOpen = (id) =>
-    id === "social" ? pilotModuleOn("social", club.id) : id === "marketplace" ? pilotModuleOn("marketplace", club.id) : id === "moderation" ? pilotModuleOn("social", club.id) || pilotModuleOn("marketplace", club.id) : id === "polls" ? pilotModuleOn("polls", club.id) : false;
+    id === "social" ? pilotModuleOn("social", club.id) : id === "marketplace" ? pilotModuleOn("marketplace", club.id) : id === "moderation" ? pilotModuleOn("social", club.id) || pilotModuleOn("marketplace", club.id) : id === "polls" ? pilotModuleOn("polls", club.id) : id === "ratings" ? pilotModuleOn("ratings", club.id) : false;
   const hiddenOn = modules.filter((m) => m.enabled && MODULES.find((x) => x.id === m.module_id)?.availability === "hidden" && !pilotOpen(m.module_id)).map((m) => m.module_id);
   if (hiddenOn.length) problems.push(tag(`hidden modules switched on: ${hiddenOn.join(", ")}`));
 

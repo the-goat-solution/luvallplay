@@ -146,8 +146,8 @@ export const GIANT_KILLER_STEPS = 4;
 /** Hot streak: each win after this many wins in a row. */
 export const HOT_STREAK_AFTER = 3;
 
-/** Where WP came from: play days, round robin, or challenges (wins and bonuses). */
-export type WpSource = "play" | "rr" | "challenge";
+/** Where WP came from: play days, round robin, challenges (wins and bonuses), or achievements (a one-off bonus each). */
+export type WpSource = "play" | "rr" | "challenge" | "achievement";
 /** A dated amount of WP from any source, for windows (60/90 days) and replays. */
 export type WpEvent = { date: string; points: number; source?: WpSource };
 
@@ -253,13 +253,25 @@ export function isValidGameScore(a: number, b: number): boolean {
 // Replay: points, bonuses and crowns from the match history
 // ---------------------------------------------------------------------------
 
+/**
+ * A challenge's format. Doubles: a pair against a pair, posted on the board for any pair to take on.
+ * Singles: one player against one other, sent to that person (from their profile or rank card), who
+ * accepts or declines. Points are the same (2 WP a win, plus Giant-killer, New rival and Hot streak);
+ * the Crown belongs to pairs, so a singles game never takes, defends or keeps it.
+ */
+export type ChallengeFormat = "doubles" | "singles";
+export const CHALLENGE_FORMATS: readonly ChallengeFormat[] = ["doubles", "singles"];
+
 export type ReplayChallenge = {
   id: number;
   /** When the result was confirmed (ISO); the replay runs in this order. */
   at: string;
   date: string;
-  posting: { pairId: number; players: [number, number] };
-  accepting: { pairId: number; players: [number, number] };
+  /** Doubles when left out (every challenge before singles). */
+  format?: ChallengeFormat;
+  /** A side's players: two for doubles, one for singles. A singles side's pairId is 0 (no pair). */
+  posting: { pairId: number; players: readonly number[] };
+  accepting: { pairId: number; players: readonly number[] };
   /** Scores; null with `retiredBy` when a pair couldn't finish. */
   postingScore: number | null;
   acceptingScore: number | null;
@@ -307,8 +319,8 @@ export function replayChallenges(
   let crown: CrownState = null;
 
   const wpOf = (p: number, date: string) => wpBefore(p, date) + (challengeWp.get(p) ?? 0);
-  const avgIndex = (players: [number, number], date: string) =>
-    (indexForWp(wpOf(players[0], date)) + indexForWp(wpOf(players[1], date))) / 2;
+  const avgIndex = (players: readonly number[], date: string) =>
+    players.reduce((s, p) => s + indexForWp(wpOf(p, date)), 0) / Math.max(1, players.length);
   const crownLapsed = (date: string) => {
     if (!crown) return;
     const ended = endedPairs.get(crown.pairId);
@@ -321,9 +333,11 @@ export function replayChallenges(
     const winners = postingWon ? c.posting : c.accepting;
     const losers = postingWon ? c.accepting : c.posting;
     const retired = Boolean(c.retiredBy);
+    // The Crown is a pair's: a singles game leaves it as it is (it isn't taken, defended or kept warm).
+    const singles = c.format === "singles";
 
     const gk = !retired && avgIndex(losers.players, c.date) - avgIndex(winners.players, c.date) >= GIANT_KILLER_STEPS;
-    const tookCrown = !retired && crown !== null && crown.pairId === losers.pairId;
+    const tookCrown = !singles && !retired && crown !== null && crown.pairId === losers.pairId;
     const bothWooden =
       avgIndex(winners.players, c.date) >= WOODEN_INDEX && avgIndex(losers.players, c.date) >= WOODEN_INDEX;
 
@@ -371,11 +385,12 @@ export function replayChallenges(
       }
     }
     const held = crown as CrownState;
+    if (singles) continue;
     if (held && held.pairId === winners.pairId) {
       crown = { ...held, defences: held.defences + 1, lastPlayed: c.date };
       if (!retired) crownHistory.push({ challengeId: c.id, pairId: winners.pairId, kind: "defended" });
     } else if (tookCrown || (!held && bothWooden && !retired)) {
-      crown = { pairId: winners.pairId, players: winners.players, since: c.date, defences: 0, lastPlayed: c.date };
+      crown = { pairId: winners.pairId, players: [winners.players[0], winners.players[1] ?? winners.players[0]], since: c.date, defences: 0, lastPlayed: c.date };
       crownHistory.push({ challengeId: c.id, pairId: winners.pairId, kind: tookCrown ? "taken" : "crowned" });
     } else if (held && held.pairId === losers.pairId) {
       crown = { ...held, lastPlayed: c.date };
@@ -394,7 +409,7 @@ export function crownStillHeld(crown: CrownState, today: string, endedPairs: Map
 }
 
 // ---------------------------------------------------------------------------
-// Achievements (one-off badges, no points)
+// Achievements (one-off badges, each with a one-off WP bonus)
 // ---------------------------------------------------------------------------
 
 export type AchievementKey =
@@ -409,18 +424,38 @@ export type AchievementKey =
   | "iron-wolf"
   | "polished";
 
-export const ACHIEVEMENTS: { key: AchievementKey; en: string; vi: string; how: { en: string; vi: string } }[] = [
-  { key: "first-blood", en: "First Blood", vi: "Trận Đầu", how: { en: "Win your first challenge", vi: "Thắng thách đấu đầu tiên" } },
-  { key: "golden-point", en: "Golden Point", vi: "Điểm Vàng", how: { en: "Win 30–29", vi: "Thắng 30–29" } },
-  { key: "nail-biter", en: "Nail-biter", vi: "Nghẹt Thở", how: { en: "Win 22–20 or closer", vi: "Thắng 22–20 hoặc sát hơn" } },
-  { key: "social-wolf", en: "Social Wolf", vi: "Sói Giao Lưu", how: { en: "Play 10 different pairs", vi: "Đấu với 10 cặp khác nhau" } },
-  { key: "loyal-partner", en: "Loyal Partner", vi: "Đồng Đội Trung Thành", how: { en: "20 challenges with the same partner", vi: "20 trận cùng một đồng đội" } },
-  { key: "giant-killer", en: "Giant-killer", vi: "Hạ Gục Gã Khổng Lồ", how: { en: "Beat a pair 4+ steps above you", vi: "Thắng cặp cao hơn bạn 4 bậc trở lên" } },
-  { key: "crown-taker", en: "Crown Taker", vi: "Đoạt Vương Miện", how: { en: "Take the crown", vi: "Giành vương miện" } },
-  { key: "hot-streak", en: "Hot Streak", vi: "Chuỗi Nóng", how: { en: "5 challenge wins in a row", vi: "Thắng 5 trận liên tiếp" } },
-  { key: "iron-wolf", en: "Iron Wolf", vi: "Sói Thép", how: { en: "10 play days in a row", vi: "10 buổi liên tiếp" } },
-  { key: "polished", en: "Polished", vi: "Sáng Bóng", how: { en: "Restore a tarnished rank", vi: "Phục hồi hạng bị xỉn màu" } },
+/**
+ * Each achievement pays its `wp` once, on the day it is earned (the bonus is
+ * worked out from the same records as the badge, so it can never be paid
+ * twice). Small next to the ladder (all ten together: ACHIEVEMENT_WP_TOTAL):
+ * a quick badge is about one win, a long one (Loyal Partner, Iron Wolf, the
+ * crown) a few.
+ */
+export const ACHIEVEMENTS: { key: AchievementKey; en: string; vi: string; wp: number; how: { en: string; vi: string } }[] = [
+  { key: "first-blood", en: "First Blood", vi: "Trận Đầu", wp: 2, how: { en: "Win your first challenge", vi: "Thắng thách đấu đầu tiên" } },
+  { key: "golden-point", en: "Golden Point", vi: "Điểm Vàng", wp: 5, how: { en: "Win 30–29", vi: "Thắng 30–29" } },
+  { key: "nail-biter", en: "Nail-biter", vi: "Nghẹt Thở", wp: 3, how: { en: "Win 22–20 or closer", vi: "Thắng 22–20 hoặc sát hơn" } },
+  { key: "social-wolf", en: "Social Wolf", vi: "Sói Giao Lưu", wp: 5, how: { en: "Play 10 different pairs", vi: "Đấu với 10 cặp khác nhau" } },
+  { key: "loyal-partner", en: "Loyal Partner", vi: "Đồng Đội Trung Thành", wp: 10, how: { en: "20 challenges with the same partner", vi: "20 trận cùng một đồng đội" } },
+  { key: "giant-killer", en: "Giant-killer", vi: "Hạ Gục Gã Khổng Lồ", wp: 5, how: { en: "Beat a pair 4+ steps above you", vi: "Thắng cặp cao hơn bạn 4 bậc trở lên" } },
+  { key: "crown-taker", en: "Crown Taker", vi: "Đoạt Vương Miện", wp: 8, how: { en: "Take the crown", vi: "Giành vương miện" } },
+  { key: "hot-streak", en: "Hot Streak", vi: "Chuỗi Nóng", wp: 5, how: { en: "5 challenge wins in a row", vi: "Thắng 5 trận liên tiếp" } },
+  { key: "iron-wolf", en: "Iron Wolf", vi: "Sói Thép", wp: 8, how: { en: "10 play days in a row", vi: "10 buổi liên tiếp" } },
+  { key: "polished", en: "Polished", vi: "Sáng Bóng", wp: 3, how: { en: "Restore a tarnished rank", vi: "Phục hồi hạng bị xỉn màu" } },
 ];
+
+/** The WP bonus an achievement pays once. */
+export function achievementWp(key: AchievementKey): number {
+  return ACHIEVEMENTS.find((a) => a.key === key)?.wp ?? 0;
+}
+
+/** Every achievement's bonus together: the most achievements can ever add. */
+export const ACHIEVEMENT_WP_TOTAL = ACHIEVEMENTS.reduce((s, a) => s + a.wp, 0);
+
+/** The WP events for the achievements a player holds: one per badge, dated the day it was earned. */
+export function achievementEvents(earned: Partial<Record<AchievementKey, string>>): WpEvent[] {
+  return ACHIEVEMENTS.filter((a) => earned[a.key] && a.wp > 0).map((a) => ({ date: earned[a.key]!, points: a.wp, source: "achievement" as const }));
+}
 
 export type HistoryGame = {
   challengeId: number;
@@ -429,7 +464,8 @@ export type HistoryGame = {
   retired: boolean;
   own: number;
   other: number;
-  partnerId: number;
+  /** Their partner in a doubles game; null in singles (no partner, so it never counts towards Loyal Partner). */
+  partnerId: number | null;
   opponentPairKey: string;
   giantKiller: boolean;
   crownBounty: boolean;
@@ -456,8 +492,10 @@ export function achievementsFrom(
     if (g.crownBounty) set("crown-taker", g.date);
     opponents.add(g.opponentPairKey);
     if (opponents.size >= 10) set("social-wolf", g.date);
-    partners.set(g.partnerId, (partners.get(g.partnerId) ?? 0) + 1);
-    if ((partners.get(g.partnerId) ?? 0) >= 20) set("loyal-partner", g.date);
+    if (g.partnerId !== null) {
+      partners.set(g.partnerId, (partners.get(g.partnerId) ?? 0) + 1);
+      if ((partners.get(g.partnerId) ?? 0) >= 20) set("loyal-partner", g.date);
+    }
     run = g.won ? run + 1 : 0;
     if (run >= 5) set("hot-streak", g.date);
   }
@@ -480,7 +518,7 @@ export function achievementProgressFrom(games: HistoryGame[]): Partial<Record<Ac
   for (const g of games) {
     if (g.retired) continue;
     opponents.add(g.opponentPairKey);
-    partners.set(g.partnerId, (partners.get(g.partnerId) ?? 0) + 1);
+    if (g.partnerId !== null) partners.set(g.partnerId, (partners.get(g.partnerId) ?? 0) + 1);
     run = g.won ? run + 1 : 0;
   }
   const cap = (have: number, need: number): AchievementProgress => ({ have: Math.min(have, need - 1), need });
@@ -541,4 +579,61 @@ export const AVAILABILITY_DAYS = [0, 3, 7] as const;
 /** Random 5-digit code, 10000–99999. */
 export function randomCode(rand: () => number = Math.random): string {
   return String(10000 + Math.floor(rand() * 90000));
+}
+
+// ---------------------------------------------------------------------------
+// Singles challenges and quick team-up requests (from a player's profile or rank card)
+// ---------------------------------------------------------------------------
+
+/** A singles challenge waits this many club days (to the end of the last) for its answer, then expires. */
+export const SINGLES_ANSWER_DAYS = 3;
+/** Singles challenges one player can have waiting for an answer at once (they can't spam the club). */
+export const SINGLES_PENDING_MAX = 3;
+/** A team-up request sent from someone's profile waits this long for an answer (a code read out waits PAIR_REQUEST_TTL_SECONDS). */
+export const PAIR_ASK_TTL_SECONDS = 24 * 3600;
+/** Team-up requests (asked from a profile, or by typing a code) one player can send in a day. */
+export const PAIR_ASKS_PER_DAY = 10;
+
+/** What stands between two people, as the server reads it (blocks, suspensions, membership). */
+export type Reach = "ok" | "self" | "not_found" | "blocked" | "suspended";
+
+/** The singles challenge (if any) between two players that is waiting or under way, from either side. */
+export type SinglesBetween = { id: number; status: "open" | "accepted" | "live" | "awaiting" | "disputed"; postedBy: number } | null;
+
+/**
+ * Why `from` can't send a singles challenge to `to`, or null when they can. Pure: the caller reads
+ * the facts. `reach` is whether the two may deal with each other at all; `between` is a challenge
+ * already waiting or under way between them; `pending` is how many singles challenges `from` has
+ * waiting for an answer; `sameTwoDates` the club dates earlier singles between the two were
+ * accepted (the same cap as four players in doubles: lib/ranks CAPS).
+ */
+export function singlesChallengeBlocker(input: {
+  reach: Reach;
+  from: number;
+  between: SinglesBetween;
+  pending: number;
+  sameTwoDates: string[];
+  today: string;
+}): string | null {
+  if (input.reach !== "ok") return input.reach === "self" ? "own" : input.reach === "not_found" ? "not_found" : "cant_reach";
+  if (input.between) {
+    if (input.between.status !== "open") return "singles_busy";
+    return input.between.postedBy === input.from ? "already_challenged" : "they_challenged";
+  }
+  if (input.pending >= SINGLES_PENDING_MAX) return "too_many_pending";
+  return repeatMatchupBlocker(input.sameTwoDates, input.today);
+}
+
+/**
+ * Why `from` can't ask `to` to team up, or null. `partners`: they already are; `busy`: either one's
+ * pair has a game accepted or under way (a new pair would end it); `asksToday`: requests `from`
+ * sent in the last day; `alreadyAsked`: a request from `from` to `to` is still waiting.
+ */
+export function pairAskBlocker(input: { reach: Reach; partners: boolean; busy: boolean; asksToday: number; alreadyAsked: boolean }): string | null {
+  if (input.reach !== "ok") return input.reach === "self" ? "own" : input.reach === "not_found" ? "not_found" : "cant_reach";
+  if (input.partners) return "already_partners";
+  if (input.alreadyAsked) return "already_asked";
+  if (input.busy) return "pair_busy";
+  if (input.asksToday >= PAIR_ASKS_PER_DAY) return "too_many_asks";
+  return null;
 }

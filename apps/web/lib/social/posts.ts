@@ -58,7 +58,7 @@ import { withPlayerLock, type LockPool } from "../player-lock.ts";
 import { socialAccess, socialClubIdsDespiteSuspension } from "./access.ts";
 import { deleteSocialPhotos, usablePostPhoto, type DeleteOptions } from "./photos.ts";
 import type { SocialEvent } from "./notify.ts";
-import { storeTags, validateTags } from "./tags.ts";
+import { storeTags, syncTags, validateTags } from "./tags.ts";
 import { socialClubsParam } from "./visible.ts";
 
 export type Db = { query: (text: string, params?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }> };
@@ -301,6 +301,66 @@ export async function deletePost(db: Db, authorId: number, postId: unknown, { en
     }
   }
   return ok(null);
+}
+
+/**
+ * The author changes the words of their own post (build sheet item C6). Only the author, only a text or photo post
+ * that is shown or held (an automatic post is made by the app, a hidden or removed one by a moderator or its author),
+ * and only while they could write in its club (not suspended, not banned there): anything else is `not_found`, the same
+ * as an id nobody has. The words are cleaned, screened and their tags checked exactly as a new post's: `reject`
+ * refuses, `hold` puts the post `held` (a held one stays held: an edit never releases it). A photo post may have its
+ * words emptied; a text post needs words. The tag rows follow the words (syncTags): only a person newly tagged is told,
+ * once. Words that are the same as now change nothing (no "edited"). No history is kept. `db` must be able to give a
+ * connection (the author's lock).
+ */
+export async function editPost(
+  db: LockDb,
+  authorId: number,
+  postId: unknown,
+  body: unknown,
+  { env = process.env, onEvent }: { env?: Env; onEvent?: (event: SocialEvent) => void } = {},
+): Promise<Result<{ id: number; state: "visible" | "held" }, "not_found" | "not_joined" | "rules_outdated" | "required" | "too_long" | "not_allowed" | "tag_invalid" | "too_many_tags">> {
+  if (!isAccountId(authorId)) return err("not_found");
+  const access = await socialAccess(db, authorId, env);
+  if (!access.ok) return err("not_found");
+  if (!access.profile) return err("not_joined");
+  if (!access.rulesCurrent) return err("rules_outdated");
+  const post = await loadVisiblePost(db, authorId, postId, { env });
+  if (!post || !post.mine || (post.state !== "visible" && post.state !== "held") || (post.kind !== "text" && post.kind !== "photo")) return err("not_found");
+  if (await bannedInClub(db, authorId, post.clubId)) return err("not_found");
+  const cleaned = cleanText(body, SOCIAL_LIMITS.post);
+  if (!cleaned.ok && (cleaned.code === "too_long" || post.photoId === null)) return err(cleaned.code);
+  const text = cleaned.ok ? cleaned.text : null;
+  let hold = false;
+  if (text !== null) {
+    const screened = screenText(withoutTags(text));
+    if (screened === "reject") return err("not_allowed");
+    hold = screened === "hold";
+  }
+  const tags = text === null ? ok<number[]>([]) : await validateTags(db, authorId, text, { kind: "post", clubId: post.clubId, visibility: post.visibility }, { env });
+  if (!tags.ok) return err(tags.code);
+  const done = await withPlayerLock(db, authorId, "social.edits", async (tx) => {
+    const { rows } = await tx.query(
+      `UPDATE social_posts SET body = $3, edited_at = CASE WHEN body IS NOT DISTINCT FROM $3 THEN edited_at ELSE now() END,
+              state = CASE WHEN $4::boolean THEN 'held' ELSE state END
+        WHERE id = $1 AND author_id = $2 AND state IN ('visible', 'held') AND kind IN ('text', 'photo')
+        RETURNING state`,
+      [post.id, authorId, text, hold],
+    );
+    if (!rows[0]) return err("not_found");
+    const { added } = await syncTags(tx, { postId: post.id }, tags.value);
+    return ok({ state: rows[0].state as "visible" | "held", added });
+  });
+  if (!done.ok) return done;
+  // Only a person newly tagged is told, once; a held post tells nobody until it is shown (lib/photos-db.ts, the moderation queue).
+  if (done.value.added > 0 && done.value.state === "visible") {
+    try {
+      onEvent?.({ type: "mention", postId: post.id });
+    } catch {
+      // Telling is best effort.
+    }
+  }
+  return ok({ id: post.id, state: done.value.state });
 }
 
 // Reporting a post: through the same gate as reading it, but neither a block

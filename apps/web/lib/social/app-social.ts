@@ -25,13 +25,13 @@ import { sendModerationAlert } from "../moderation/alerts.ts";
 import { fileReport } from "../moderation/reports.ts";
 import { moderationSeal } from "../moderation/seal.ts";
 import { socialAccess, type SocialAccess } from "./access.ts";
-import { addComment, deleteComment, listComments, setKudos } from "./comments.ts";
+import { addComment, deleteComment, editComment, listComments, setKudos } from "./comments.ts";
 import { feed, onePost, profilePosts, type FeedCursor, type FeedScope } from "./feed.ts";
 import { follow, unfollow } from "./follows.ts";
 import { tellAboutSocial, type SocialEvent } from "./notify.ts";
 import { after } from "next/server";
 import { registerSocialPhoto, socialPhotoUploadAnswer } from "./photos.ts";
-import { createPost, deletePost } from "./posts.ts";
+import { createPost, deletePost, editPost } from "./posts.ts";
 import { removeOwnTag, searchTaggable, type TagContext } from "./tags.ts";
 import { marketAccess } from "../marketplace/members.ts";
 import { getProfile, joinSocial, updateProfile } from "./profiles.ts";
@@ -202,14 +202,28 @@ export async function socialDeletePost(player: Player, postId: number) {
   return r.ok ? { ok: true as const } : fail(404, "not_found");
 }
 
+/** The author changes the words of their own post; the answer is the post as the feed shows it. */
+export async function socialEditPost(player: Player, postId: number, body: string) {
+  const r = await editPost(sql, player.id, postId, body, { onEvent: tellLater });
+  if (!r.ok) return refuse(r.code, { not_found: 404, not_joined: 409, rules_outdated: 409 });
+  const post = await onePost(sql, player.id, r.value.id);
+  return post.ok ? { post: post.value } : fail(404, "not_found");
+}
+
 export async function socialComments(player: Player, postId: number) {
   const r = await listComments(sql, player.id, postId);
   return r.ok ? { comments: r.value } : fail(404, "not_found");
 }
 
-export async function socialAddComment(player: Player, postId: number, body: string) {
-  const r = await addComment(sql, player.id, postId, body, { onEvent: tellLater });
+export async function socialAddComment(player: Player, postId: number, body: string, parentId?: number) {
+  const r = await addComment(sql, player.id, postId, body, { onEvent: tellLater, ...(parentId === undefined ? {} : { parentId }) });
   return r.ok ? { comment: r.value } : refuse(r.code, { not_found: 404, not_joined: 409, rules_outdated: 409, rate_limited: 429 });
+}
+
+/** The author changes the words of their own comment or reply. */
+export async function socialEditComment(player: Player, commentId: number, body: string) {
+  const r = await editComment(sql, player.id, commentId, body, { onEvent: tellLater });
+  return r.ok ? { comment: r.value } : refuse(r.code, { not_found: 404, not_joined: 409, rules_outdated: 409 });
 }
 
 export async function socialDeleteComment(player: Player, commentId: number) {

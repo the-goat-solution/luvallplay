@@ -88,7 +88,7 @@ span.social-name:hover { text-decoration: none; }
 .social-rules-list p { margin: 0.125rem 0 0; }
 .social-rule-title { margin: 0; font-size: var(--text-md); letter-spacing: normal; text-transform: none; }
 .social-rules-open { align-self: flex-start; padding-inline: 0; }
-.social-rules-dialog { max-height: 85vh; overflow-y: auto; }
+.social-rules-dialog { max-height: min(85vh, calc(100dvh - 2rem)); }
 
 /* Joining (JoinSocial.tsx): one screen, one button. The rules in short as a plain list. The button's bar sticks to the
    bottom of what can be seen, which is above the tab bar (the scroller's own bottom padding, which a sticky bar stands

@@ -36,6 +36,8 @@ export const LABELS: Record<string, string> = {
   "shop.refund": "Refunded a shop order",
   "settings.pricing_plan_saved": "Saved a pricing plan",
   "settings.club_saved": "Saved the session settings",
+  "membership.cash_confirmed": "Confirmed a member's cash payment",
+  "membership.cash_rejected": "Rejected a member's cash payment",
   "players.email_changed": "Changed a member's email",
   "players.merged": "Merged two accounts",
   "players.sms_switch": "Switched text messages on or off",

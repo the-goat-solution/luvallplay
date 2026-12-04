@@ -10,7 +10,7 @@ export type FeedWorld = Pick<World, "challenges" | "results" | "statsFor" | "cro
 export function buildFeeds(
   world: FeedWorld,
   viewer: { id: number } | null,
-  pairView: (pairId: number, players: [number, number]) => PairView,
+  pairView: (pairId: number | null, players: readonly number[]) => PairView,
   chip: (id: number) => PlayerChip,
 ): { feed: FeedItem[]; myFeed: FeedItem[] } {
   // Newest first; the id breaks a tie, as the SQL's ORDER BY does.
@@ -24,8 +24,8 @@ export function buildFeeds(
       const w = rs.find((r) => r.won);
       if (!w) continue;
       const winnersPosting = c.postingPlayers.includes(w.playerId);
-      const winners = winnersPosting ? pairView(c.postingPair, c.postingPlayers) : pairView(c.acceptingPair!, c.acceptingPlayers!);
-      const losers = winnersPosting ? pairView(c.acceptingPair!, c.acceptingPlayers!) : pairView(c.postingPair, c.postingPlayers);
+      const winners = winnersPosting ? pairView(c.postingPair, c.postingPlayers) : pairView(c.acceptingPair, c.acceptingPlayers!);
+      const losers = winnersPosting ? pairView(c.acceptingPair, c.acceptingPlayers!) : pairView(c.postingPair, c.postingPlayers);
       const scoreW = winnersPosting ? c.scorePosting : c.scoreAccepting;
       const scoreL = winnersPosting ? c.scoreAccepting : c.scorePosting;
       const stickers: string[] = [];
@@ -34,7 +34,7 @@ export function buildFeeds(
       if (w.giantKiller) stickers.push("giant_killer");
       const crownEvent = world.crownEvents.get(c.id);
       if (crownEvent) stickers.push(`crown_${crownEvent}`);
-      items.push({ kind: "result", id: c.id, at: c.completedAt!, winners, losers, scoreW, scoreL, retired: Boolean(c.retiredBy), stickers, hasStats: world.statsFor.has(c.id) });
+      items.push({ kind: "result", id: c.id, at: c.completedAt!, format: c.format ?? "doubles", winners, losers, scoreW, scoreL, retired: Boolean(c.retiredBy), stickers, hasStats: world.statsFor.has(c.id) });
       for (const r of rs) if (r.rankAfter > r.rankBefore && keep(r.playerId)) items.push({ kind: "rankup", at: c.completedAt!, player: chip(r.playerId), rank: r.rankAfter });
     }
     return items.sort((a, b) => b.at.localeCompare(a.at));

@@ -21,8 +21,26 @@
 // held or hidden one) and a person the post's club hasn't banned. The text is
 // cleaned and screened as a post's is: `reject` refuses, `hold` saves it
 // `held`. At most COMMENTS_PER_DAY in 24 hours, behind the person's lock.
-// Only the person who wrote a comment can delete it here (a moderator's
+// Only the person who wrote a comment can delete or edit it here (a moderator's
 // removal is the moderation pages' job).
+//
+// Replies (C6, one level): a comment may carry `parentId`, the id of another
+// comment on the SAME post that the writer can read. The server stores the
+// TOP-LEVEL comment as parent_id and the one actually answered as reply_to_id:
+// a reply to a reply hangs under the same top-level comment, so a thread is
+// never deeper than one. A comment taken down (deleted, held, hidden or by a
+// person the reader has blocked) leaves its row and the replies under it; the
+// list simply has replies whose parent isn't in it, which the app draws under
+// "this comment was removed". Who is told about a reply: lib/social/replies.ts.
+//
+// Editing (C6): only the author, only a visible or held comment, only while
+// they could write on the post (not banned, not suspended, the post still
+// there for them). The new words go through the same cleaning, word screen
+// and tag rules as new ones: `reject` refuses, `hold` puts the comment back
+// to `held` (a held one stays held: an edit never releases it). The tag rows
+// follow the words (lib/social/tags.ts syncTags); only a person newly tagged
+// is told, once. No history is kept: the old words are not stored, and what a
+// report was filed about is its own copy. `edited_at` says it changed.
 //
 // Takes a small `Db`, like lib/juniors/family.ts, so tests and scripts share it.
 import { SOCIAL_LIMITS, cleanText, screenText, withoutTags } from "@luvallplay/core/social";
@@ -35,7 +53,7 @@ import { withPlayerLock } from "../player-lock.ts";
 import { socialAccess } from "./access.ts";
 import type { SocialEvent } from "./notify.ts";
 import { bannedInClub, isRowId, loadVisiblePost, type Db, type LockDb, type VisiblePost } from "./posts.ts";
-import { attachTags, storeTags, validateTags, type ReadTag } from "./tags.ts";
+import { attachTags, storeTags, syncTags, validateTags, type ReadTag } from "./tags.ts";
 import { profileVisibleSql, socialClubsParam } from "./visible.ts";
 
 /** Comments a person may write in 24 hours. */
@@ -92,11 +110,17 @@ export type Comment = {
   state: "visible" | "held" | "hidden";
   createdAt: string;
   mine: boolean;
+  /** The top-level comment this is a reply under (C6); left out for a comment on the post itself. */
+  parentId?: number;
+  /** The comment this answers (the top-level one, or another reply); left out for a comment on the post itself. */
+  replyToId?: number;
+  /** Its author changed the words after writing them; left out when never. */
+  edited?: true;
   /** The people tagged in it that this reader may see (lib/social/tags.ts); left out when there are none. */
   tags?: ReadTag[];
 };
 
-const COMMENT_COLUMNS = `c.id, c.body, c.state, c.created_at, c.author_id, csp.public_id, csp.display_name`;
+const COMMENT_COLUMNS = `c.id, c.body, c.state, c.created_at, c.author_id, c.parent_id, c.reply_to_id, (c.edited_at IS NOT NULL) AS edited, csp.public_id, csp.display_name`;
 
 function comment(r: Record<string, unknown>, viewerId: number): Comment {
   return {
@@ -106,6 +130,9 @@ function comment(r: Record<string, unknown>, viewerId: number): Comment {
     state: r.state as Comment["state"],
     createdAt: new Date(r.created_at as string | Date).toISOString(),
     mine: Number(r.author_id) === viewerId,
+    ...(r.parent_id === null || r.parent_id === undefined ? {} : { parentId: Number(r.parent_id) }),
+    ...(r.reply_to_id === null || r.reply_to_id === undefined ? {} : { replyToId: Number(r.reply_to_id) }),
+    ...(r.edited === true ? { edited: true as const } : {}),
   };
 }
 
@@ -148,18 +175,41 @@ async function writablePost(db: Db, playerId: number, postId: unknown, env: Env)
   return post;
 }
 
+/** What a reply hangs under: the top-level comment, and the comment it answers. */
+type Thread = { parentId: number; replyToId: number };
+
 /**
- * Writes a comment. The words are checked first (`required`, `too_long`,
- * `not_allowed`), which says nothing about the post; then the post
- * (`not_found`). A `held` answer means only its author sees it for now.
- * `db` must be able to give a connection (the daily cap's lock).
+ * The thread for a reply to comment `answeredId`, which must be on post `postId` (the path's, already checked as
+ * visible and writable), shown, and readable by the writer. A comment on another post, an id nobody has, a comment the
+ * writer can't see (a block, a ban, a suspension, held, hidden, removed) are all `null`, the same answer. A reply to a
+ * reply hangs under that reply's own top-level comment: the depth stays one.
+ */
+async function threadFor(db: Db, writerId: number, postId: number, answeredId: unknown): Promise<Thread | null> {
+  if (!isRowId(answeredId)) return null;
+  const row = (
+    await db.query(
+      `SELECT c.id, c.parent_id FROM social_comments c JOIN social_posts p ON p.id = c.post_id
+        WHERE c.id = $2 AND c.post_id = $3 AND c.state = 'visible' AND ${commentVisibleSql("$1")}`,
+      [writerId, answeredId, postId],
+    )
+  ).rows[0];
+  if (!row) return null;
+  const id = Number(row.id);
+  return { parentId: row.parent_id === null ? id : Number(row.parent_id), replyToId: id };
+}
+
+/**
+ * Writes a comment, or a reply when `parentId` names the comment it answers (see the top of the file). The words are
+ * checked first (`required`, `too_long`, `not_allowed`), which says nothing about the post; then the post
+ * (`not_found`), which a comment to answer on another post, or one the writer can't read, also gives. A `held` answer
+ * means only its author sees it for now. `db` must be able to give a connection (the daily cap's lock).
  */
 export async function addComment(
   db: LockDb,
   authorId: number,
   postId: unknown,
   body: unknown,
-  { env = process.env, onEvent }: { env?: Env; onEvent?: OnSocialEvent } = {},
+  { env = process.env, onEvent, parentId }: { env?: Env; onEvent?: OnSocialEvent; parentId?: unknown } = {},
 ): Promise<Result<Comment, "not_found" | "not_joined" | "rules_outdated" | "required" | "too_long" | "not_allowed" | "rate_limited" | "tag_invalid" | "too_many_tags">> {
   const access = await socialAccess(db, authorId, env);
   if (!access.ok) return err("not_found");
@@ -173,6 +223,11 @@ export async function addComment(
   if (screened === "reject") return err("not_allowed");
   const post = await writablePost(db, authorId, postId, env);
   if (!post) return err("not_found");
+  let thread: Thread | null = null;
+  if (parentId !== undefined && parentId !== null) {
+    thread = await threadFor(db, authorId, post.id, parentId);
+    if (!thread) return err("not_found");
+  }
   // Tags (C4): the tokens in the words are checked here, on the server; their rows are written with the comment, below.
   const tags = await validateTags(db, authorId, cleaned.text, { kind: "comment", postId: post.id }, { env });
   if (!tags.ok) return err(tags.code);
@@ -182,7 +237,7 @@ export async function addComment(
     const written = await withPlayerLock(db, authorId, "social.comments", async (tx) => {
       const today = await tx.query(`SELECT count(*)::int AS n FROM social_comments WHERE author_id = $1 AND created_at > now() - interval '24 hours'`, [authorId]);
       if (Number(today.rows[0]?.n ?? 0) >= COMMENTS_PER_DAY) return err("rate_limited");
-      const { rows } = await tx.query(`INSERT INTO social_comments (post_id, author_id, body, state) VALUES ($1, $2, $3, $4) RETURNING id, created_at`, [post.id, authorId, cleaned.text, state]);
+      const { rows } = await tx.query(`INSERT INTO social_comments (post_id, author_id, body, state, parent_id, reply_to_id) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, created_at`, [post.id, authorId, cleaned.text, state, thread?.parentId ?? null, thread?.replyToId ?? null]);
       await storeTags(tx, { commentId: Number(rows[0].id) }, tags.value);
       const tagged = await attachTags(tx, authorId, { commentIds: [Number(rows[0].id)] }, { env });
       return ok({
@@ -192,18 +247,85 @@ export async function addComment(
         state,
         createdAt: new Date(rows[0].created_at as string | Date).toISOString(),
         mine: true,
+        ...(thread ? { parentId: thread.parentId, replyToId: thread.replyToId } : {}),
         ...(tagged.size > 0 ? { tags: tagged.get(`comment:${Number(rows[0].id)}`) } : {}),
       } as Comment);
     });
-    // A held comment waits for a moderator: nobody is told about it yet, its tags included.
+    // A held comment waits for a moderator: nobody is told about it yet, its tags and its reply included.
     if (written.ok && state === "visible" && tags.value.length > 0) told(onEvent, { type: "mention", postId: post.id, commentId: written.value.id });
-    if (written.ok && state === "visible") told(onEvent, { type: "comment", commentId: written.value.id, postId: post.id, postAuthorId: post.authorId, actorId: authorId, actorName: profile.displayName });
+    // A reply tells the comment's author and the post's author in one go (and the post's author is not also told of a plain comment).
+    if (written.ok && state === "visible") {
+      if (thread) told(onEvent, { type: "reply", commentId: written.value.id, postId: post.id });
+      else told(onEvent, { type: "comment", commentId: written.value.id, postId: post.id, postAuthorId: post.authorId, actorId: authorId, actorName: profile.displayName });
+    }
     return written;
   } catch (e) {
     // The post was deleted for good between the look and the insert.
     if ((e as { code?: string }).code === "23503") return err("not_found");
     throw e;
   }
+}
+
+/**
+ * The author changes the words of their own comment (see the top of the file). `not_found` for anyone else's, one that
+ * is removed or hidden by a moderator, one on a post they can no longer write on (a ban, a block, the post gone), and
+ * an id nobody has; all the same answer. Words that are the same as now change nothing (no "edited"). `db` must be able
+ * to give a connection (the author's lock, so two edits of the same comment don't interleave).
+ */
+export async function editComment(
+  db: LockDb,
+  authorId: number,
+  commentId: unknown,
+  body: unknown,
+  { env = process.env, onEvent }: { env?: Env; onEvent?: OnSocialEvent } = {},
+): Promise<Result<Comment, "not_found" | "not_joined" | "rules_outdated" | "required" | "too_long" | "not_allowed" | "tag_invalid" | "too_many_tags">> {
+  if (!isRowId(commentId)) return err("not_found");
+  const access = await socialAccess(db, authorId, env);
+  if (!access.ok) return err("not_found");
+  if (!access.profile) return err("not_joined");
+  if (!access.rulesCurrent) return err("rules_outdated");
+  const cleaned = cleanText(body, SOCIAL_LIMITS.comment);
+  if (!cleaned.ok) return err(cleaned.code);
+  const screened = screenText(withoutTags(cleaned.text));
+  if (screened === "reject") return err("not_allowed");
+  // Only the author's own, shown or held: the id from the path is never enough on its own.
+  const own = (await db.query(`SELECT post_id FROM social_comments WHERE id = $1 AND author_id = $2 AND state IN ('visible', 'held')`, [commentId, authorId])).rows[0];
+  if (!own) return err("not_found");
+  const post = await writablePost(db, authorId, Number(own.post_id), env);
+  if (!post) return err("not_found");
+  const tags = await validateTags(db, authorId, cleaned.text, { kind: "comment", postId: post.id }, { env });
+  if (!tags.ok) return err(tags.code);
+  const profile = access.profile;
+  const done = await withPlayerLock(db, authorId, "social.edits", async (tx) => {
+    const { rows } = await tx.query(
+      `UPDATE social_comments SET body = $3, edited_at = CASE WHEN body = $3 THEN edited_at ELSE now() END,
+              state = CASE WHEN $4::boolean THEN 'held' ELSE state END
+        WHERE id = $1 AND author_id = $2 AND state IN ('visible', 'held')
+        RETURNING id, state, created_at, edited_at IS NOT NULL AS edited, parent_id, reply_to_id`,
+      [commentId, authorId, cleaned.text, screened === "hold"],
+    );
+    const r = rows[0];
+    if (!r) return err("not_found");
+    const { added } = await syncTags(tx, { commentId }, tags.value);
+    const tagged = await attachTags(tx, authorId, { commentIds: [commentId] }, { env });
+    const comment: Comment = {
+      id: commentId,
+      author: { publicId: profile.publicId, displayName: profile.displayName, avatarUrl: null },
+      body: cleaned.text,
+      state: r.state as Comment["state"],
+      createdAt: new Date(r.created_at as string | Date).toISOString(),
+      mine: true,
+      ...(r.parent_id === null ? {} : { parentId: Number(r.parent_id) }),
+      ...(r.reply_to_id === null ? {} : { replyToId: Number(r.reply_to_id) }),
+      ...(r.edited === true ? { edited: true as const } : {}),
+      ...(tagged.has(`comment:${commentId}`) ? { tags: tagged.get(`comment:${commentId}`) } : {}),
+    };
+    return ok({ comment, added });
+  });
+  if (!done.ok) return done;
+  // Only a person newly tagged is told, once (their tag row's claim); a held comment tells nobody until it is shown.
+  if (done.value.added > 0 && done.value.comment.state === "visible") told(onEvent, { type: "mention", postId: post.id, commentId });
+  return ok(done.value.comment);
 }
 
 /**

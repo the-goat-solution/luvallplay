@@ -2,7 +2,7 @@
 // score as the headline, a rank-up, or the person's words; kudos and
 // comments; and the "···" menu (Report and Block, or Delete for your own).
 // A photo opens full screen (PostPhoto.tsx).
-import { useId, useState } from "react";
+import { lazy, Suspense, useId, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { OverflowMenu, type MenuItem } from "../../components/OverflowMenu.tsx";
 import { Icon } from "../../components/Icon.tsx";
@@ -14,15 +14,22 @@ import { ago, isForEveryone, matchLine, safePhotoUrl, scoreText, type Post } fro
 import { Avatar, PostHeader, usePostClub } from "./PostHeader.tsx";
 import { useClubLook } from "../../components/club-look.ts";
 import { navV2Enabled } from "../../lib/nav-flag.ts";
-import { useSocialT, useTagsT } from "./words.ts";
+import { useSocialT, useTagsT, useThreadsT } from "./words.ts";
 import type { SocialDialogs } from "./Dialogs.tsx";
+
+// Editing your own words in place: its own chunk, fetched on the first "Edit".
+const EditBox = lazy(() => import("./EditBox.tsx"));
 
 /** `showClub` is today's head (the new navigation's says it by itself: PostHeader.tsx); `inClub`: on that club's own page. */
 export function PostCard({ post, dialogs, showClub, now, openComments = false, inClub = false }: { post: Post; dialogs: SocialDialogs; showClub: boolean; now: number; openComments?: boolean; inClub?: boolean }) {
   const { t, locale, rank } = useSocialT();
   const tt = useTagsT();
+  const th = useThreadsT();
   const actions = useSocialActions();
   const [open, setOpen] = useState(openComments);
+  const [editing, setEditing] = useState(false);
+  // Text and photo posts, while they are visible or held, may have their words changed by their author.
+  const canEdit = post.mine && (post.kind === "text" || post.kind === "photo") && post.state !== "hidden";
   const photo = safePhotoUrl(post.photoUrl);
   const kudosFailed = actions.kudos.isError && actions.kudos.variables?.post.id === post.id;
   const titleId = useId();
@@ -34,7 +41,10 @@ export function PostCard({ post, dialogs, showClub, now, openComments = false, i
   const look = useClubLook(usePostClub(post, asClub));
 
   const menu: MenuItem[] = post.mine
-    ? [{ label: t("delete"), danger: true, onSelect: () => dialogs.confirmDelete({ kind: "post", id: post.id }) }]
+    ? [
+        ...(canEdit ? [{ label: th("edit"), onSelect: () => setEditing(true) }] : []),
+        { label: t("delete"), danger: true, onSelect: () => dialogs.confirmDelete({ kind: "post", id: post.id }) },
+      ]
     : [
         ...(post.tags?.some((g) => g.mine) ? [{ label: tt("tag_remove"), onSelect: () => actions.removeTag.mutate({ postId: post.id }) }] : []),
         { label: t("report"), onSelect: () => dialogs.report({ type: "post", id: post.id, title: t("report_post"), author: post.author }) },
@@ -91,7 +101,14 @@ export function PostCard({ post, dialogs, showClub, now, openComments = false, i
         </p>
       )}
       {photo && <PostPhoto key={photo} src={photo} width={post.photoWidth} height={post.photoHeight} author={name} />}
-      {post.body && <p className="social-body"><Tagged body={post.body} tags={post.tags} /></p>}
+      {editing ? (
+        <Suspense fallback={<div className="skeleton social-comments-skeleton" aria-busy="true"><span className="visually-hidden">{t("loading")}</span></div>}>
+          <EditBox target={{ kind: "post", id: post.id, postId: post.id }} body={post.body ?? ""} tags={post.tags} allowEmpty={post.kind === "photo"} onDone={() => setEditing(false)} onCancel={() => setEditing(false)} />
+        </Suspense>
+      ) : (
+        post.body && <p className="social-body"><Tagged body={post.body} tags={post.tags} /></p>
+      )}
+      {post.edited && !editing && <p className="muted small social-edited" title={th("edited_hint")}>{th("edited")}</p>}
       {post.state === "held" && <p className="notice">{t("state_held")}</p>}
       {post.state === "hidden" && <p className="notice notice-error">{t("state_hidden")}</p>}
 

@@ -7,6 +7,8 @@ import { localeOf, ordinalKey } from "../lib/format.ts";
 import { useArena } from "./arena/data.ts";
 import { Heatmap, RrChart } from "./player/Charts.tsx";
 import { usePlayerStats } from "./player/data.ts";
+import { HistoryRows } from "./player/HistoryRows.tsx";
+import { HISTORY_PREVIEW, playHistory } from "./player/history.ts";
 import { RankCard, RankLadder } from "./player/RankCard.tsx";
 import { LoadError } from "../components/LoadError.tsx";
 import { PageSkeleton } from "../components/Skeleton.tsx";
@@ -20,7 +22,7 @@ const COLUMNS = { month: "pl_col_month", quarter: "pl_col_quarter", year: "pl_co
 
 /** `embedded`: as a section of Me (the new navigation, screens/MeTab.tsx), under Me's own heading. */
 export default function PlayerScreen({ embedded = false }: { embedded?: boolean } = {}) {
-  const { config } = useCurrentClub();
+  const { config, slug } = useCurrentClub();
   const t = useT(config);
   const lang = useLang();
   const locale = localeOf(lang, config?.club.country ?? "");
@@ -46,8 +48,9 @@ export default function PlayerScreen({ embedded = false }: { embedded?: boolean 
 
   const games = s.rr.wins + s.rr.losses;
   const winRate = games > 0 ? `${Math.round((s.rr.wins / games) * 100)}%` : "—";
-  const rrByDate = new Map(s.rrHistory.map((r) => [r.date, r]));
-  const history = [...new Set([...s.attendedDates, ...s.rrHistory.map((r) => r.date)])].sort().reverse().slice(0, 40);
+  // On Me only the latest few, with the rest on the History page (View all); the old Player screen keeps its 40.
+  const all = playHistory(s);
+  const history = embedded ? all.slice(0, HISTORY_PREVIEW) : all.slice(0, 40);
 
   return (
     <div className={embedded ? "player stack" : "screen player"} data-screen="nav_player" data-state="ready">
@@ -108,24 +111,13 @@ export default function PlayerScreen({ embedded = false }: { embedded?: boolean 
             {s.rrHistory.length === 0 ? <p className="muted">{t("pl_rr_empty")}</p> : <RrChart history={s.rrHistory} label={t("pl_rr_title")} />}
           </section>
           <section className="card stack" aria-labelledby="history-title">
-            <h2 id="history-title">{t("pl_history_title")}</h2>
-            {history.length === 0 ? (
-              <p className="muted">{t("pl_history_empty")}</p>
-            ) : (
-              <ul className="rows">
-                {history.map((d) => {
-                  const rr = rrByDate.get(d);
-                  return (
-                    <li key={d} className="row">
-                      <span className="row-text">
-                        <time dateTime={d}>{date(d)}</time>
-                        <span className="muted small">{rr ? t("pl_history_rr", { pts: rr.points, w: rr.wins, l: rr.losses, place: t("pl_rr_place", { place: ord(rr.placing), teams: rr.teams }) }) : t("pl_history_day")}</span>
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
+            <div className="card-head">
+              <h2 id="history-title">{t("pl_history_title")}</h2>
+              {embedded && slug && all.length > HISTORY_PREVIEW && (
+                <Link to="/c/$club/history" params={{ club: slug }} className="button button-quiet button-small" data-entry="history">{t("pl_history_all")}<Icon name="arrowRight" size={18} /></Link>
+              )}
+            </div>
+            {history.length === 0 ? <p className="muted">{t("pl_history_empty")}</p> : <HistoryRows entries={history} t={t} ord={ord} date={date} />}
           </section>
           {arenaOn && <RankLadder me={arena.data?.me ?? null} />}
         </div>

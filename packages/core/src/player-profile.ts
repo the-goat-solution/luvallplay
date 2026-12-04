@@ -14,7 +14,7 @@
 // Private to the person: no club view, leaderboard or other player reads it.
 //
 // Pure: the API (apps/web/lib/player-profile) asks these and never decides on its own.
-import { DEFAULT_RATING } from "./rating/glicko2.ts";
+import { DEFAULT_RATING, DEFAULT_RD, DEFAULT_VOLATILITY } from "./rating/glicko2.ts";
 import { SCORED_SPORTS } from "./scoring/rules.ts";
 
 export const PROFILE_LEVELS = ["beginner", "improver", "intermediate", "advanced", "competitive"] as const;
@@ -34,9 +34,9 @@ export const DEFAULT_PROFILE_SPORT = "badminton";
 /**
  * Where a rating starts for each level (Glicko-2's own scale, `DEFAULT_RATING`
  * 1500 in the middle). Steps are a little under one class apart, so a wrong
- * guess is put right within a handful of verified matches. Only the rating is
- * seeded: its deviation stays at the default (a stated level is a guess, so
- * the engine keeps treating the rating as provisional).
+ * guess is put right within a handful of verified matches. The rating's
+ * deviation is `SEED_RD_WITH_LEVEL` (250, still provisional) with a level and
+ * the default 350 without one: `seedFromLevel` (item 2.1).
  */
 export const LEVEL_START_RATING: Readonly<Record<ProfileLevel, number>> = {
   beginner: 1200,
@@ -56,10 +56,37 @@ export const isProfileSport = (v: unknown): v is string => typeof v === "string"
 /**
  * The rating a player starts at, from the level they stated. No level (they
  * skipped, or a value we don't know) is the default start, 1500, exactly what
- * every player gets today. Not persisted anywhere yet (item 2.1).
+ * every player gets today. Stored as the seed of a rating (item 2.1, `seedFromLevel`).
  */
 export function startingRating(level: unknown): number {
   return isProfileLevel(level) ? LEVEL_START_RATING[level] : DEFAULT_RATING;
+}
+
+/**
+ * RD of a rating seeded from a stated level (2.1 design §3). ±2·RD = ±500, so a
+ * wrong self-report corrects itself within weeks, and it is still well above
+ * BOARD_MAX_RD (110): a seeded rating is provisional until it is played in.
+ */
+export const SEED_RD_WITH_LEVEL = 250;
+
+export type RatingSeed = {
+  rating: number;
+  rd: number;
+  volatility: number;
+  /** The level it came from; null when the person gave none. */
+  level: ProfileLevel | null;
+  source: "level" | "default";
+};
+
+/**
+ * Where a person's rating starts in a sport, from the level they stated
+ * (`startingRating`). No level (skipped, unknown) is Glicko-2's own new
+ * rating, 1500 / 350. The seed is frozen when their first game counts (the
+ * caller stores it), so changing the level later never reseeds.
+ */
+export function seedFromLevel(level: unknown): RatingSeed {
+  if (!isProfileLevel(level)) return { rating: DEFAULT_RATING, rd: DEFAULT_RD, volatility: DEFAULT_VOLATILITY, level: null, source: "default" };
+  return { rating: startingRating(level), rd: SEED_RD_WITH_LEVEL, volatility: DEFAULT_VOLATILITY, level, source: "level" };
 }
 
 /** One sport's profile: every answer may be missing. */

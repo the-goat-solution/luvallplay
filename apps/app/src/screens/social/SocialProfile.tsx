@@ -3,7 +3,9 @@
 // the "···" menu (Report, Block) and their posts. Someone the person can't
 // see reads exactly like someone who doesn't exist. Blocked from here, the
 // page says so as its heading (focus goes there) with the way back. On
-// one's own page: Edit profile (name, bio, who sees my posts).
+// one's own page: Edit profile (name, bio, who sees my posts). On someone else's, when
+// they are in the current club's Arena: "Challenge to a singles game (1v1)" and "Team up"
+// (screens/arena/PersonActions.tsx; the server leaves them out for anyone blocked or suspended).
 import { useRef, useState } from "react";
 import { Link, useParams, useRouter } from "@tanstack/react-router";
 import { LoadError } from "../../components/LoadError.tsx";
@@ -19,6 +21,7 @@ import { errorKey, type SocialMe } from "./logic.ts";
 import { Avatar } from "./PostHeader.tsx";
 import { useSocialT } from "./words.ts";
 import { goesBack } from "../../lib/back.ts";
+import { PersonActions } from "../arena/PersonActions.tsx";
 
 export default function SocialProfileScreen() {
   const { id = "" } = useParams({ strict: false }) as { id?: string };
@@ -117,6 +120,7 @@ function Profile({ id, me }: { id: string; me: SocialMe }) {
             {actions.follow.isError && <p className="notice notice-error" role="alert">{t(errorKey(codeOf(actions.follow.error)))}</p>}
           </div>
         )}
+        {!p.mine && <PersonActions who={p.publicId} name={p.displayName} />}
       </div>
       <h2 className="section-title">{t("posts_title")}</h2>
       {!posts.data ? (

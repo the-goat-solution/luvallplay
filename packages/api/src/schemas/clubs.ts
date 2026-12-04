@@ -202,3 +202,27 @@ export const clubJoinAdminResponse = z.object({
     createdAt: z.string(),
   })),
 });
+
+// Where the club plays (its hall): set by an owner or admin in the app, read by its members (the club page's
+// "Where"). Stored with the club's public listing (tenants.theme.directory: the same latitude and longitude the
+// club search's map already reads), so it is never about a person.
+export const clubPlaceSchema = z.object({
+  /** The address as the admin confirmed it (the geocoder's words, or their own). */
+  address: z.string().trim().min(1).max(200),
+  latitude: z.number().min(-90).max(90),
+  longitude: z.number().min(-180).max(180),
+});
+export const clubPlaceResponse = z.object({
+  /** Null when the club has no place set. */
+  place: clubPlaceSchema.nullable(),
+  /** An owner or admin of the club (a platform admin counts): may set or clear the place. */
+  canEdit: z.boolean(),
+});
+/** Set the place, or clear it (null). */
+export const clubPlaceRequest = z.object({ place: clubPlaceSchema.nullable() });
+/** Words of an address to look up (owners and admins only). */
+export const clubPlaceSearchQuery = z.object({ q: z.string().trim().min(3).max(120) });
+export const clubPlaceSearchResponse = z.object({
+  /** At most 5 matches, best first. Empty when nothing matches. */
+  results: z.array(clubPlaceSchema),
+});

@@ -156,3 +156,35 @@ export default function ClubMap({ clubs, lookOf, selected, onSelect }: { clubs: 
   if (failed) return <p className="notice" role="alert">{w("find_map_error")}</p>;
   return <div ref={box} className="club-map" role="region" aria-label={w("find_map_label")} />;
 }
+
+/**
+ * One club's place on a small map (the club page's "Where", About.tsx): a pin at the address, at street level. Still,
+ * so the page scrolls over it; the maps app is for moving around. Here, not in a file of its own, so the map library
+ * stays in this one chunk, out of the offline copy.
+ */
+export function PlaceMap({ latitude, longitude, label }: { latitude: number; longitude: number; label: string }) {
+  const w = useClubPageT();
+  const mode = useMode();
+  const box = useRef<HTMLDivElement>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!box.current) return;
+    let view: MapView;
+    try {
+      view = new MapView({ container: box.current, style: style(mode), center: [longitude, latitude], zoom: 15, interactive: false, attributionControl: { compact: true } });
+    } catch {
+      setFailed(true);
+      return;
+    }
+    let styled = false;
+    view.once("styledata", () => (styled = true));
+    view.on("error", () => {
+      if (!styled) setFailed(true);
+    });
+    const color = getComputedStyle(box.current).getPropertyValue("--primary").trim() || undefined;
+    new Marker({ color }).setLngLat([longitude, latitude]).addTo(view);
+    return () => view.remove();
+  }, [latitude, longitude, mode]);
+  if (failed) return <p className="notice" role="alert">{w("find_map_error")}</p>;
+  return <div ref={box} className="place-map" role="img" aria-label={label} />;
+}

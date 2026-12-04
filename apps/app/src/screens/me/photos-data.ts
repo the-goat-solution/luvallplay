@@ -1,5 +1,6 @@
 // My photos: the list, sharing (prepared on the device, uploaded straight to
 // the club's photo store, then registered and checked), and deleting.
+import type { AppKey } from "@luvallplay/i18n/app";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ResponseOf } from "@luvallplay/api/contract";
 import { API_PREFIX } from "@luvallplay/api/routes";
@@ -8,6 +9,19 @@ import { useCurrentClub, useWho } from "../../hooks.tsx";
 
 export type MyPhotos = ResponseOf<"photos.list">;
 export type PhotoStatus = MyPhotos["photos"][number]["status"];
+export type MyPhoto = MyPhotos["photos"][number];
+
+/** How many photos Me's strip shows before "View all". */
+export const PREVIEW = 6;
+
+/** Where a photo is, in words and in tone (photos' status line, on Me's upload results and the photos page). */
+export const STATUS: Record<PhotoStatus, [AppKey, string]> = {
+  approved: ["ph_status_approved", "ok"],
+  needs_review: ["ph_status_review", "wait"],
+  pending: ["ph_status_review", "wait"],
+  rejected: ["ph_status_rejected", "bad"],
+  hidden: ["ph_status_hidden", "bad"],
+};
 
 function useClub() {
   const who = useWho();

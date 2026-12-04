@@ -74,7 +74,7 @@ export default function LeaderboardScreen() {
             {r.seat && (
               <span className="tag board-seat">
                 <RankIcon index={r.index} seat={r.seat} px={16} />
-                {t(r.seat === "alpha" ? "lb_alpha" : "lb_silver")}
+                <span className="board-seat-text">{t(r.seat === "alpha" ? "lb_alpha" : "lb_silver")}</span>
               </span>
             )}
           </span>

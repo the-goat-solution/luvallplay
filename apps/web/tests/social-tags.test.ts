@@ -189,7 +189,7 @@ describe("tags in posts and comments, the search, removing your own, and the not
         assert.deepEqual(priv, { i: true, u: true });
         // Platform-wide, like social_posts: no tenant_id, no row-level security.
         const cols = (await rows(`SELECT column_name FROM information_schema.columns WHERE table_name = 'social_tags' ORDER BY ordinal_position`)).map((r) => r.column_name);
-        assert.deepEqual(cols, ["id", "post_id", "comment_id", "tagged_id", "created_at", "removed_at", "notified_at"]);
+        assert.deepEqual(cols, ["id", "post_id", "comment_id", "tagged_id", "created_at", "removed_at", "notified_at", "dropped_by_edit"]);
         assert.equal((await rows(`SELECT relrowsecurity FROM pg_class WHERE relname = 'social_tags'`))[0].relrowsecurity, false);
       });
 

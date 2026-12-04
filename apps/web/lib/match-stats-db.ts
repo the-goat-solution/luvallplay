@@ -66,9 +66,10 @@ const RECORDABLE = new Set(["live", "awaiting", "disputed", "completed"]);
 
 function setupFrom(world: World, challengeId: number): MatchSetup {
   const c = world.challenges.find((x) => x.id === challengeId);
-  if (!c || !c.acceptingPlayers || !c.acceptingPair) throw new ArenaError("not_found");
+  // Tracking is set up for doubles (two teams of two); a singles game has no tracked setup yet.
+  if (!c || c.format === "singles" || !c.acceptingPlayers || !c.acceptingPair || c.postingPair === null) throw new ArenaError("not_found");
   const player = (id: number): MatchPlayer => ({ id, name: world.players.get(id)?.name ?? "Wolf", avatarUrl: world.players.get(id)?.avatarUrl ?? null });
-  const pairName = (pairId: number, ids: [number, number]) =>
+  const pairName = (pairId: number, ids: readonly number[]) =>
     world.pairs.get(pairId)?.name || ids.map((id) => world.players.get(id)?.firstName ?? "Wolf").join(" & ");
   return {
     challengeId: c.id,

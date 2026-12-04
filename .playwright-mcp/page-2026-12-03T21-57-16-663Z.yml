@@ -1,0 +1,61 @@
+- generic [ref=e1]:
+  - main [ref=e2]:
+    - generic [ref=e5]:
+      - 'heading "Khung giá»" [level=2] [ref=e6]'
+      - 'group "Khung giá» 1" [ref=e7]':
+        - generic [ref=e9]:
+          - text: NgÃ y
+          - textbox "NgÃ y" [ref=e10]: 2026-12-24
+        - generic [ref=e11]:
+          - generic [ref=e12]:
+            - text: Báº¯t Ä‘áº§u
+            - textbox "Báº¯t Ä‘áº§u" [ref=e13]: 18:00
+          - generic [ref=e14]:
+            - text: Káº¿t thÃºc (khÃ´ng báº¯t buá»™c)
+            - textbox "Káº¿t thÃºc (khÃ´ng báº¯t buá»™c)" [ref=e15]
+        - generic [ref=e16]:
+          - text: Sá»‘ chá»— (khÃ´ng báº¯t buá»™c)
+          - spinbutton "Sá»‘ chá»— (khÃ´ng báº¯t buá»™c)" [ref=e17]
+      - 'group "Khung giá» 2" [ref=e18]':
+        - generic [ref=e20]:
+          - text: NgÃ y
+          - textbox "NgÃ y" [ref=e21]
+  - dialog [ref=e22]:
+    - generic [ref=e23]:
+      - heading "Post a match" [level=2] [ref=e24]
+      - paragraph [ref=e25]: Say when you play and how many players you need. Club members can join with one tap.
+      - generic [ref=e26]:
+        - generic [ref=e27]:
+          - generic [ref=e28]:
+            - text: Date
+            - textbox "Date" [active] [ref=e29]
+          - generic [ref=e30]:
+            - text: Starts
+            - textbox "Starts" [ref=e31]
+        - generic [ref=e32]:
+          - generic [ref=e33]:
+            - generic [ref=e34]: "Tá»•ng sá»‘ ngÆ°á»\x9di chÆ¡i (tÃnh cáº£ báº¡n)"
+            - generic [ref=e35]: "Má»™t tráºn Ä‘Ã¡nh Ä‘Ã´i cáº§n 4 ngÆ°á»\x9di."
+          - generic [ref=e36]:
+            - button "âˆ’" [ref=e37] [cursor=pointer]
+            - status [ref=e38]: "4"
+            - button "+" [ref=e39] [cursor=pointer]
+        - generic [ref=e40]:
+          - generic [ref=e41]:
+            - text: Kind
+            - combobox "Kind" [ref=e42]:
+              - option "Any" [selected]
+          - generic [ref=e43]:
+            - text: Level
+            - combobox "Level" [ref=e44]:
+              - option "Intermediate" [selected]
+        - generic [ref=e45]:
+          - text: Where (optional)
+          - textbox "Where (optional)" [ref=e46]:
+            - /placeholder: For example, Court 3.
+        - generic [ref=e47]:
+          - text: Note
+          - textbox "Note" [ref=e48]
+        - generic [ref=e49]:
+          - button "Post match" [ref=e50] [cursor=pointer]
+          - button "Cancel" [ref=e51] [cursor=pointer]

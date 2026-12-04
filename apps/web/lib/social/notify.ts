@@ -25,6 +25,7 @@ import { socialAccess } from "./access.ts";
 import { plainWords } from "@luvallplay/core/social";
 import { commentVisibleSql, kudosCountedSql } from "./comments.ts";
 import { tellAboutMentions, type MentionEvent } from "./mentions.ts";
+import { tellAboutReply, type ReplyEvent } from "./replies.ts";
 
 export type Db = { query: (text: string, params?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }> };
 
@@ -33,7 +34,9 @@ export type SocialEvent =
   | { type: "kudos"; postId: number; postAuthorId: number; actorId: number; actorName: string }
   | { type: "follow"; followeeId: number; actorId: number; actorName: string; actorPublicId: string }
   // Someone was tagged in a new (or newly shown) post or comment: lib/social/mentions.ts works out who to tell.
-  | MentionEvent;
+  | MentionEvent
+  // A reply to a comment (C6): lib/social/replies.ts works out who to tell (the comment answered, and the post's author).
+  | ReplyEvent;
 
 export type SocialNotifyDeps = {
   notify?: (playerId: number, input: NotifyInput) => Promise<unknown>;
@@ -58,7 +61,7 @@ export function namesLine(first: string, others: number): string {
  * The notice for one event, or null when its recipient shouldn't get one. The
  * database is only read; sending is the caller's.
  */
-export async function socialNotice(db: Db, event: Exclude<SocialEvent, MentionEvent>, { env = process.env, clubName = clubShortName }: Pick<SocialNotifyDeps, "env" | "clubName"> = {}): Promise<{ to: number; input: NotifyInput } | null> {
+export async function socialNotice(db: Db, event: Exclude<SocialEvent, MentionEvent | ReplyEvent>, { env = process.env, clubName = clubShortName }: Pick<SocialNotifyDeps, "env" | "clubName"> = {}): Promise<{ to: number; input: NotifyInput } | null> {
   const to = event.type === "follow" ? event.followeeId : event.postAuthorId;
   if (to === event.actorId) return null;
   if (!(await socialAccess(db, to, env)).ok) return null;
@@ -139,6 +142,8 @@ export async function tellAboutSocial(db: Db, event: SocialEvent, deps: SocialNo
   try {
     // A tag has its own rules and its own once-only claim (lib/social/mentions.ts).
     if (event.type === "mention") return await tellAboutMentions(db, event, deps);
+    // A reply has its own once-only claim and its own receivers (lib/social/replies.ts).
+    if (event.type === "reply") return await tellAboutReply(db, event, deps);
     const notice = await socialNotice(db, event, deps);
     if (!notice) return false;
     await (deps.notify ?? notifyPlayer)(notice.to, notice.input);

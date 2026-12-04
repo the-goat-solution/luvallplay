@@ -370,6 +370,23 @@ async function mergeAccounts(
     await q(`DELETE FROM player_sport_profiles WHERE player_id = $1;`, [d]);
   }
 
+  // Skill ratings (build sheet item 2.1): the duplicate's games in the ledger become the kept account's, and the
+  // duplicate's ratings and history go. Ratings are derived, so the nightly job (or the next result) rebuilds the
+  // kept account's from the ledger, from the kept account's own seed. A game with both accounts in it (the same
+  // person on both sides, or twice on one) is then refused by the replay and stays out (rating_matches
+  // excluded_reason "replay:bad_players").
+  if (await has("rating_matches")) {
+    count("rated games", (await q(
+      `UPDATE rating_matches SET side_a = array_replace(side_a, $2, $1), side_b = array_replace(side_b, $2, $1)
+         WHERE $2 = ANY(side_a) OR $2 = ANY(side_b);`,
+      [k, d],
+    )).rowCount);
+  }
+  if (await has("ratings")) {
+    await q(`DELETE FROM rating_history WHERE player_id = $1;`, [d]);
+    await q(`DELETE FROM ratings WHERE player_id = $1;`, [d]);
+  }
+
   // ── Retire the duplicate, then give the kept account what it lacked ─
   await q(`DELETE FROM player_sessions WHERE player_id = $1;`, [d]);
   await q(

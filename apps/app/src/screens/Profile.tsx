@@ -7,11 +7,12 @@
 // - My listings, with the Marketplace.
 // - Settings (screens/Settings.tsx): picture and details, privacy, language,
 //   appearance, connected apps, install, Club admin, signing out. With the new
-//   navigation only the picture stays here; Settings is the gear's own page.
+//   navigation the picture is changed from the pencil on the header's picture;
+//   Settings is the gear's own page. (The club's website is the club page's, not here.)
 // With several clubs it is Luvallplay's, like Home, each card tagged with
 // its club; with one, the club's.
 import { ClubSurface } from "../components/club-look.ts";
-import { useEffect, useId, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { apiForClub } from "../app.ts";
 import { ClubScopeProvider, useClubConfigs, useClubs, useCurrentClub, useSession, useT, type Club, useWho } from "../hooks.tsx";
@@ -19,14 +20,13 @@ import { meKey, type Me } from "./me/data.ts";
 import { JoinCard, MembershipCard } from "./me/Membership.tsx";
 import { PhotosCard } from "./me/Photos.tsx";
 import { SettingsSections } from "./Settings.tsx";
-import { AccountCards } from "./settings/Account.tsx";
+import { AvatarEdit, type AvatarNote } from "./me/AvatarEdit.tsx";
 import { navV2Enabled } from "../lib/nav-flag.ts";
 import { usePlace } from "./me/parts.tsx";
 import { dayLabel } from "../lib/format.ts";
 import { LoadError } from "../components/LoadError.tsx";
 import { Bones } from "../components/Skeleton.tsx";
 import { FamilyEntry } from "./family/Entry.tsx";
-import { WebsiteEntry } from "./me/WebsiteEntry.tsx";
 import { LazyMarketEntry } from "./market/LazyEntry.tsx";
 import { LazyPlayingCard } from "./playing/LazyCard.tsx";
 
@@ -60,15 +60,22 @@ function Head({ pill, waiting }: { pill: { text: string; active: boolean } | nul
   const name = p ? `${p.firstName} ${p.lastName}`.trim() || p.displayName : "";
   const initials = p ? `${p.firstName.trim()[0] ?? ""}${p.lastName.trim()[0] ?? ""}`.toUpperCase() : "";
   const t = useT();
+  const [note, setNote] = useState<AvatarNote | null>(null);
   return (
     <header className="profile-head">
-      <div className="avatar avatar-large" aria-hidden="true">
-        {p?.avatarUrl ? <img src={p.avatarUrl} alt="" width={96} height={96} /> : initials}
-      </div>
+      {/* The picture is changed or removed here, from the pencil on it (screens/me/AvatarEdit.tsx). */}
+      {V2 && p ? (
+        <AvatarEdit url={p.avatarUrl ?? null} initials={initials} onNote={setNote} />
+      ) : (
+        <div className="avatar avatar-large" aria-hidden="true">
+          {p?.avatarUrl ? <img src={p.avatarUrl} alt="" width={96} height={96} /> : initials}
+        </div>
+      )}
       <div className="profile-who">
         <h1>{name || t("nav_profile")}</h1>
         {p && <p className="muted">{p.email}</p>}
         {pill ? <span className={`pill${pill.active ? " pill-active" : ""}`}>{pill.text}</span> : waiting && <span className="pill skeleton sk-pill" aria-hidden="true">&nbsp;</span>}
+        {note && <p className={note.ok ? "muted small" : "small avatar-note-error"} role={note.ok ? "status" : "alert"}>{note.text}</p>}
       </div>
     </header>
   );
@@ -139,8 +146,6 @@ export default function ProfileScreen({ stats }: { stats?: ReactNode } = {}) {
   return (
     <section className="screen stack profile" data-screen="nav_profile" data-split="">
       <Head pill={pill} waiting={results.some((r) => !r.data && !r.isError)} />
-      {/* The new navigation: the picture is changed here, the rest of Settings is a page of its own (the gear, screens/SettingsPage.tsx). */}
-      {V2 && <AccountCards part="photo" />}
       {/* How they play: level, side, style, discipline (build sheet item 1.1; screens/playing). Theirs alone. */}
       <LazyPlayingCard />
       {stats}
@@ -153,12 +158,6 @@ export default function ProfileScreen({ stats }: { stats?: ReactNode } = {}) {
       ))}
       {/* My listings, for someone with the Marketplace (screens/market/LazyEntry.tsx); nothing otherwise. */}
       <LazyMarketEntry />
-      {/* Back to each club's own website (screens/me/WebsiteEntry.tsx); none for a club without one. With the club rows, above the settings. */}
-      {clubs.map((club) => (
-        <ClubScopeProvider key={`website:${club.slug}`} club={club}>
-          <WebsiteEntry />
-        </ClubScopeProvider>
-      ))}
       {!V2 && <SettingsSections />}
     </section>
   );

@@ -1,0 +1,14 @@
+/* Reply threads and editing in place (screens/social/Thread.tsx, EditBox.tsx): a reply sits one step in, never deeper. */
+.social-thread { list-style: none; display: grid; gap: 0.5rem; }
+.social-replies { margin: 0 0 0 0.5rem; padding: 0 0 0 0.75rem; border-inline-start: 2px solid var(--line); display: grid; gap: 0.5rem; list-style: none; }
+.social-reply { list-style: none; }
+.social-comment { min-width: 0; }
+.social-comment .row-text { min-width: 0; display: grid; gap: 0.25rem; }
+.social-comment-gone { margin: 0; }
+.social-replying { margin: 0; overflow-wrap: anywhere; }
+.social-edited { white-space: nowrap; }
+.social-edit { display: grid; gap: 0.5rem; width: 100%; }
+.social-edit-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+@media (max-width: 400px) {
+  .social-replies { margin-inline-start: 0.25rem; padding-inline-start: 0.5rem; }
+}

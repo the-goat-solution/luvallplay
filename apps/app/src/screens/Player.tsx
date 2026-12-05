@@ -3,7 +3,7 @@
 // places, the last 26 weeks, round robin, your history, and the ladder.
 import { lazy, Suspense } from "react";
 import { Link } from "@tanstack/react-router";
-import { useCurrentClub, useLang, useT } from "../hooks.tsx";
+import { useCurrentClub, useLang, useUiLang, useT } from "../hooks.tsx";
 import { localeOf, ordinalKey } from "../lib/format.ts";
 import { useArena } from "./arena/data.ts";
 import { Heatmap, RrChart } from "./player/Charts.tsx";
@@ -30,7 +30,8 @@ export default function PlayerScreen({ embedded = false }: { embedded?: boolean 
   const { config, slug } = useCurrentClub();
   const t = useT(config);
   const lang = useLang();
-  const locale = localeOf(lang, config?.club.country ?? "");
+  const dateLang = useUiLang();
+  const locale = localeOf(dateLang, config?.club.country ?? "");
   const stats = usePlayerStats();
   const arenaOn = !!config?.modules.includes("arena");
   const arena = useArena();

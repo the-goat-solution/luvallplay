@@ -15,7 +15,7 @@ import { rotation } from "@luvallplay/i18n/rotation";
 import { signinPhone } from "@luvallplay/i18n/signin-phone";
 import { langSchema } from "@luvallplay/api/schemas";
 import { langs, loadLang, pickLang, translator } from "../src/lib/messages.ts";
-import { loadMiNs, miNsReady, nsText } from "../src/lib/ns-text.ts";
+import { loadNs, nsReady, nsText } from "../src/lib/ns-text.ts";
 import { createStore } from "../src/lib/store.ts";
 import { memoryStorage } from "../src/lib/storage.ts";
 
@@ -97,12 +97,12 @@ describe("falling back to English at runtime", () => {
     assert.equal(translator("mi", terms)("nav_vision"), "Wolf Vision");
   });
   test("a screen's own namespace: English until te reo Maori's words are here, then its own, English per missing key", async () => {
-    assert.equal(miNsReady.ready("mi"), false);
-    assert.equal(miNsReady.ready("vi"), true);
+    assert.equal(nsReady.ready("mi"), false);
+    assert.equal(nsReady.ready("vi"), true);
     assert.equal(nsText("compete", compete, "mi", "compete_filters"), "Filters");
     assert.equal(nsText("compete", compete, "vi", "compete_filters"), compete.vi.compete_filters);
-    await loadMiNs();
-    assert.equal(miNsReady.ready("mi"), true);
+    await loadNs("mi");
+    assert.equal(nsReady.ready("mi"), true);
     assert.equal(nsText("compete", compete, "mi", "compete_filters"), "Ngā tātari");
     assert.ok(!Object.hasOwn(miNs.compete, "compete_pinned_rating"));
     assert.equal(nsText("compete", compete, "mi", "compete_pinned_rating"), compete.en.compete_pinned_rating);

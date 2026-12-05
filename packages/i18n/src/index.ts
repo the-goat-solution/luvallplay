@@ -1,6 +1,6 @@
 // @luvallplay/i18n: all of the app's text, in typed per-area namespaces.
 // Phase 2 merged the four separate dictionaries (lib/i18n.ts, profile-i18n.ts,
-// arena-i18n.ts, jersey-i18n.ts) into this package. Languages: en and vi.
+// arena-i18n.ts, jersey-i18n.ts) into this package. Languages: en and vi (Chinese and te reo Maori are partial and in the app only: format.ts).
 //
 // The players' app has its own namespace, imported on its own
 // ("@luvallplay/i18n/app"), so the app's bundle carries only its own text.
@@ -14,7 +14,7 @@ import { jersey, type JerseyKey } from "./jersey.ts";
 import { profile, type ProfileKey } from "./profile.ts";
 import { site, type SiteKey } from "./site.ts";
 
-export { LANGS, NEUTRAL_TERMS, currentTerms, format, setTerms, type Lang, type Messages, type Terms, type Vars } from "./format.ts";
+export { ACCOUNT_LANGS, LANGS, NEUTRAL_TERMS, ZH_COMPLETE, currentTerms, format, serverLang, setTerms, type AccountLang, type Lang, type Messages, type Terms, type Vars } from "./format.ts";
 export type { ArenaKey, JerseyKey, ProfileKey, SiteKey };
 
 export const messages = { site, profile, arena, jersey };

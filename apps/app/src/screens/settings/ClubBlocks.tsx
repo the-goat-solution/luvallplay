@@ -5,7 +5,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiForClub } from "../../app.ts";
-import { useCurrentClub, useLang, useT, useWho } from "../../hooks.tsx";
+import { useCurrentClub, useLang, useUiLang, useT, useWho } from "../../hooks.tsx";
 import { deviceCountry, localeOf } from "../../lib/format.ts";
 import { blockedName } from "../safety/logic.ts";
 
@@ -13,6 +13,7 @@ export function ClubBlocksCard() {
   const { current, slug, config } = useCurrentClub();
   const t = useT(config);
   const lang = useLang();
+  const dateLang = useUiLang();
   const who = useWho();
   const queryClient = useQueryClient();
   const api = apiForClub(current?.apiBase);
@@ -35,7 +36,7 @@ export function ClubBlocksCard() {
       await Promise.all(["club-blocks", "arena", "leaderboard", "player-card"].map((k) => queryClient.invalidateQueries({ queryKey: [k, slug] })));
     }
   };
-  const locale = localeOf(lang, deviceCountry());
+  const locale = localeOf(dateLang, deviceCountry());
   return (
     <section className="card stack" aria-labelledby="club-blocks-title" id="club-blocks">
       <h2 id="club-blocks-title">{t("sf_settings_title", { club: current.name })}</h2>

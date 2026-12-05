@@ -1,3 +1,4 @@
+import { serverLang } from "@luvallplay/i18n";
 import { appRoute, fail } from "@/lib/app-api";
 import { getSiteUrl } from "@/lib/email-layout";
 import { issueEmailCode } from "@/lib/player-auth";
@@ -20,7 +21,7 @@ const route = appRoute(
       console.log(`[auth] sign-in code for ${body.email}: ${result.issued.code}${linkUrl ? `  (${linkUrl})` : ""}`);
     } else {
       try {
-        await sendLoginCodeEmail({ to: body.email, code: result.issued.code, linkUrl, lang: body.lang ?? "en" });
+        await sendLoginCodeEmail({ to: body.email, code: result.issued.code, linkUrl, lang: serverLang(body.lang) });
       } catch (err) {
         console.error("[app-api] email start failed:", err);
         return fail(500, "send_failed");

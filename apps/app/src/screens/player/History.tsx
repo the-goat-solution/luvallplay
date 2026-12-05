@@ -1,6 +1,6 @@
 // History (opened from Me's "View all"): every play day of the person in this club, newest first, a month at a time.
 // The same stats as Me's latest few (usePlayerStats), the same rows.
-import { useCurrentClub, useLang, useT } from "../../hooks.tsx";
+import { useCurrentClub, useLang, useUiLang, useT } from "../../hooks.tsx";
 import { localeOf, ordinalKey } from "../../lib/format.ts";
 import { LoadError } from "../../components/LoadError.tsx";
 import { Bones } from "../../components/Skeleton.tsx";
@@ -13,7 +13,8 @@ export default function HistoryScreen() {
   const { config } = useCurrentClub();
   const t = useT(config);
   const lang = useLang();
-  const locale = localeOf(lang, config?.club.country ?? "");
+  const dateLang = useUiLang();
+  const locale = localeOf(dateLang, config?.club.country ?? "");
   const stats = usePlayerStats();
   const s = stats.data;
   const ord = (n: number) => t(ordinalKey(n), { n });

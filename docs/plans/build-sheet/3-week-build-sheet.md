@@ -231,6 +231,25 @@ If a check fails, fix it before cutoff or cut the item.
 
 ---
 
+## Chinese (Mandarin) localization (added Sat 5 Dec, owner request): build next
+
+**Goal:** Chinese is a full fourth language alongside English, Vietnamese and (partial) te reo Māori, across the players' app, the club admin and the public website. Default script: **Simplified Chinese (`zh`, `zh-Hans`)**. Traditional Chinese (`zh-Hant`) is a later decision; many NZ Chinese-speaking players read Traditional, so confirm with the owner before launch.
+
+**Rule:** unlike te reo Māori, `zh` is a full language in the end: every key in every namespace must exist (the type enforces it, as for Vietnamese). **During Z1-Z4 it is partial, like te reo Māori:** `zh` dictionaries are `PartialMessages`, a missing key reads in English at runtime, and `pnpm --filter @luvallplay/i18n zh:coverage` reports the gaps per namespace. It becomes required in a final step after Z4 (set `ZH_COMPLETE = true` in `packages/i18n/src/format.ts`, then move `zh` into `LANGS` and the dictionaries to `Messages`), after which every item built ships its Chinese strings. Details: `docs/i18n/zh-chinese.md`, terms: `docs/i18n/zh-glossary.md`.
+
+| # | Phase | What | Size | Done when |
+|---|---|---|---|---|
+| Z1 | Foundation | Add `zh` to the language type, `langSchema`, the account language field (the column is plain text, so no migration is expected), the app and admin pickers, `<html lang>`, number/date/money formatting for `zh`, and the completeness tests (zh present and different from English). CJK font stack with no new web font in the first-screen bundle; strings load lazily like Vietnamese. | 1.5 d | Choosing Chinese in Settings switches the shell (done: partial, English fallback key by key, coverage script, one-line switch to "required") |
+| Z2 | App | All app namespaces (about 33 files, about 12,000 lines including Vietnamese) translated, shared terms agreed in one glossary (sport words, Wolf Points, rating, ladder, rotation). Layout check at 375 px (Chinese is shorter, but no clipping, no line-break bugs in buttons and chips). | 3 d | Whole app readable in Chinese, no English leaks except brand names |
+| Z3 | Admin | The club admin's i18n layer already exists (`admin.ts`, `AdminLang`); add `zh` for every page and error. | 2 d | Admin fully switchable |
+| Z4 | Website | `/zh` routes, hreflang (`zh-Hans`) and sitemap, Sanity content fields in Chinese (help, FAQ, legal drafts, guides), the What you can do page, the club setup kit and the three SEO guides. Gate R must still pass for every page in three languages. | 2.5 d | Every public page has a Chinese version; crawl test green |
+| Z5 | Server text | Emails and notices are English-only by design (`docs/NOTIFICATIONS.md`). **Decision needed from the owner:** keep English, or translate by the recipient's language. Default: keep as is. | 1 d if yes | Decision recorded |
+| Z6 | Review | A fluent Mandarin speaker (and ideally a Chinese-speaking club member) reviews glossary and screens before the language is promoted to players. All Chinese is a first draft until then. | owner | Review table signed off |
+
+**Risks:** the first-screen JS budget has about 0.01 KB of headroom, so every Chinese string must load lazily; legal text in Chinese needs a lawyer or at least a native reviewer before it is shown as the Terms or Privacy Policy (show the English as the controlling text until then).
+
+---
+
 ## Community track (added Thu 3 Dec): tagging, global feed, club pages
 
 **Goal:** Community opens as one global feed, structured like a familiar social feed. A club has its own page, with a cover (header) image, where its club-only posts live. People can be tagged in posts and comments.

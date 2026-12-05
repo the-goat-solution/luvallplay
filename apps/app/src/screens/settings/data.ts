@@ -36,7 +36,7 @@ export function useSavePhone() {
 
 export function useSaveLanguage() {
   const refresh = useRefreshAccount();
-  return useMutation({ mutationFn: (lang: "en" | "vi") => api.account.language({ lang }), onSuccess: refresh });
+  return useMutation({ mutationFn: (lang: "en" | "vi" | "zh") => api.account.language({ lang }), onSuccess: refresh });
 }
 
 /** "Show me on the leaderboard" (the switch itself moves at once; see Privacy). */

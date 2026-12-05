@@ -219,17 +219,17 @@ export function useNavEdge(): "start" | "end" {
   );
 }
 
-/** The language the words are in: en, vi or (chosen in Settings, never assumed) te reo Maori. */
+/** The language the words are in: en, vi, Chinese (the account's, or chosen in Settings) or (chosen in Settings, never assumed) te reo Maori. */
 export function useUiLang(): UiLang {
   const { lang } = usePrefs();
   const session = useSession();
-  return pickLang(lang, session.data?.player.lang, typeof navigator === "undefined" ? null : navigator.language);
+  return pickLang(lang, session.data?.player.uiLang, typeof navigator === "undefined" ? null : navigator.language);
 }
 
-/** The language of everything that isn't words (dates, money, the club's own names, the account): te reo Maori reads as English. */
+/** The language of everything that isn't words (the club's own names, the account, the complete dictionaries): te reo Maori and Chinese read as English. */
 export function useLang(): Lang {
   const lang = useUiLang();
-  return lang === "mi" ? "en" : lang;
+  return lang === "vi" ? "vi" : "en";
 }
 
 /** The translator for the person's language. Pass the club's config to use the club's own words. */

@@ -3,13 +3,13 @@
 // for what the app doesn't do yet.
 import type { ReactNode } from "react";
 import type { AppKey } from "@luvallplay/i18n/app";
-import { useCurrentClub, useLang, useT } from "../../hooks.tsx";
+import { useCurrentClub, useT, useUiLang } from "../../hooks.tsx";
 import { deviceCountry, localeOf } from "../../lib/format.ts";
 import { Icon } from "../../components/Icon.tsx";
 
 export function usePlace() {
   const { config } = useCurrentClub();
-  const lang = useLang();
+  const lang = useUiLang();
   const t = useT(config);
   const club = config?.club;
   return {

@@ -195,6 +195,23 @@ export async function collectPlayerData(player: Player): Promise<Record<string, 
        WHERE mp.player_id = $1 AND r.status <> 'pending' ORDER BY e.played_on, e.id, r.round_no;`,
       [player.id],
     ),
+    // The pairs ladder (build sheet item 2.8): the pairs they are or were in (their place, its name) and the challenges those pairs were in, without the other players' names.
+    ladderPairs: await rowsOrEmpty(
+      `SELECT t.name AS club, lp.name AS pair_name, lp.status, lp.position, lp.created_at, lp.activated_at, lp.retired_at, lp.created_by = $1 AS asked_by_me
+       FROM ladder_pairs lp JOIN tenants t ON t.id = lp.tenant_id
+       WHERE $1 IN (lp.player_a, lp.player_b) ORDER BY lp.id;`,
+      [player.id],
+    ),
+    ladderChallenges: await rowsOrEmpty(
+      `SELECT t.name AS club, c.status, c.issued_at, c.settled_at, c.forfeit, c.swapped, c.bonus,
+              ($1 IN (ch.player_a, ch.player_b)) AS my_pair_challenged, (c.winner_pair_id IS NOT NULL) AS decided
+       FROM ladder_challenges c
+       JOIN ladder_pairs ch ON ch.tenant_id = c.tenant_id AND ch.id = c.challenger_pair_id
+       JOIN ladder_pairs d ON d.tenant_id = c.tenant_id AND d.id = c.defender_pair_id
+       JOIN tenants t ON t.id = c.tenant_id
+       WHERE $1 IN (ch.player_a, ch.player_b, d.player_a, d.player_b) ORDER BY c.id;`,
+      [player.id],
+    ),
     challenges: await arenaExport(player.id).catch(() => null),
     // Their own profile, posts, comments, follows, blocks and reports; nothing anyone else wrote.
     social: await socialOrNull(player.id),

@@ -168,7 +168,7 @@ If a check fails, fix it before cutoff or cut the item.
 | 1.5 | P0 | **Score capture and validation**: enter sets quickly; reject impossible badminton scores; second-party confirmation optional. Wire in the D0.4 rules function. | 1 d | Invalid scores are blocked; a valid match is saved as "validated" |
 | 1.6 | P1 | **Open matches**: a match with a free slot is published as open; one-tap join from a notification. | 1.5 d | Free slot appears as open; a joiner fills it |
 | 1.7 | P1 | **Notifications**: poll opened, lineup published, slot freed, result posted. Keep push for things that need a response; everything else goes in-app. | 1 d | Each trigger fires once, to the right people |
-| 1.8 | Stretch | Group chat with reactions and up to 3 pinned messages | 2 d | Defer to Week 4+ if not started by Mon 7 Dec |
+| ~~1.8~~ | Removed | ~~Group chat with reactions and up to 3 pinned messages~~ **Removed from the plan by the owner (5 Dec 2026): there is no chat in this platform.** Do not build it or revive it as a later item. The Social feed and its comments stay as they are. | none | none |
 
 **Planned load:** P0 = 7.5 d, P1 = 2.5 d, Stretch = 2 d (down from 9 d P0 because Day 0 pre-builds the data model and score rules).
 **Exit test (Thu 10 Dec):** run a real club night (Three Wolves is the natural pilot) from poll to lineup to scores inside the app. Note every place the admin fell back to chat or paper. Those notes become Week 2 bug-fixes.

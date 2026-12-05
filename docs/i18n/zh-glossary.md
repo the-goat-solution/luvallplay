@@ -213,3 +213,31 @@ Terms chosen for the website's navigation, footer, language switcher, home hero 
 | Child safety | 儿童安全 | |
 | Tracking cookies | 跟踪 Cookie | Kept as "Cookie". |
 | Language switcher names | English / Tiếng Việt / 简体中文 | Always in the language's own name, never translated. |
+
+## Z4b-2 additions
+
+Terms chosen for the website's page content (`apps/site/content/site-content.ts`, `availability.ts`). First drafts for the Z6 reviewer.
+
+| English | Chinese | Why / notes |
+|---|---|---|
+| Social play | 联谊打球 | A relaxed club night; same 联谊 as "Friday social" (联谊场). |
+| Organiser (of a club) | 组织者 | The people who run a club; 管理员 is kept for the admin role in the app. |
+| Admin area / admin home | 管理后台 / 管理首页 | The organiser's pages. |
+| Ladder (club ladder) | 阶梯榜 | As in the main glossary; the Arena is 竞技场 (players' app wording). |
+| Ranking(s) (the ladder position) | 排名 | Skill rating stays 等级分. |
+| Module | 功能模块 | As Z3-3. |
+| Availability poll | 时间调查 | The glossary's 调查, in full. |
+| Netball | 无板篮球 | The usual Chinese name for netball; a reviewer may prefer 投球 or 女子篮球. |
+| Futsal | 五人制足球 | Same as the ticker. |
+| Pickleball | 匹克球 | Same as the ticker. |
+| Squash / Volleyball / Table tennis | 壁球 / 排球 / 乒乓球 | |
+| Kudos | 点赞 | The Community's thumbs-up. |
+| Merch | 周边 | Club merchandise. |
+| Annual meeting | 年度大会 | As AGM in Z3-4. |
+| Ledger / bank lines | 账本 / 银行流水 | As Z3-4. |
+| Treasurer | 财务 | The person who keeps the club's money; short and natural. |
+| Hash (a stored code) | 哈希 | The security page's wording. |
+| Content Security Policy | 内容安全策略（Content Security Policy） | The English name stays in brackets so it can be searched. |
+| What's live | 已上线功能 | The page title, as the nav label. |
+| Founding club | 创始俱乐部 | As Z4a. |
+| Pricing (page title) | 费用 | As Z4a. |

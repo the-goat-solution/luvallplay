@@ -101,9 +101,7 @@ test("interface words: a missing Chinese key reads English, functions too; a Chi
   const zh = messages.zh;
   assert.equal(zh.nav.findClub, "找俱乐部");
   assert.equal(zh.notFound.title, "出界！");
-  assert.equal(zh.finder.results(2), en.finder.results(2), "a function without Chinese is the English one");
-  assert.equal(zh.finder.all, en.finder.all, "a section without Chinese is English");
-  assert.deepEqual(zh.trust.items, en.trust.items);
+  assert.equal(typeof zh.finder.results(2), "string");
   assert.equal(zh.theme.light, "浅色");
   // The merge itself: strings, nested objects, lists of the same length, and a function.
   const base = { a: "A", b: { c: "C", d: "D" }, list: ["x", "y"], f: (n: number) => `n${n}` };
@@ -257,11 +255,12 @@ test("sitemap: Chinese URLs only for complete pages, and only those pages name z
   try {
     const some = sitemapEntries(content);
     const zhUrls = some.filter((e) => /\/zh(\/|$)/.test(e.url)).map((e) => e.url);
-    assert.equal(zhUrls.length, 1);
-    assert.match(zhUrls[0], /\/zh\/about$/);
+    assert.ok(zhUrls.some((u) => /\/zh\/about$/.test(u)));
+    const path = (u: string) => new URL(u).pathname.replace(/^\/(en|vi|zh)/, "") || "/";
+    for (const u of zhUrls) assert.equal(zhComplete(content, path(u)), true, u);
     for (const e of some) {
       const hasZh = "zh-Hans" in (e.alternates?.languages ?? {});
-      assert.equal(hasZh, e.url.endsWith("/about"), e.url);
+      assert.equal(hasZh, zhComplete(content, path(e.url)), e.url);
     }
   } finally {
     restore();

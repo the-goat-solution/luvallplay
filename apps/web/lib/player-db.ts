@@ -265,7 +265,7 @@ export async function linkMemberAccount(
 
 export async function updatePlayerProfile(
   id: number,
-  input: { firstName: string; lastName: string; displayName: string | null; phone: string | null; lang: Lang },
+  input: { firstName: string; lastName: string; displayName: string | null; phone: string | null; lang: AccountLang },
 ): Promise<void> {
   const phoneE164 = toE164(input.phone);
   const sealed = sealedPhoneUpdate(id, phoneE164, { e164Param: "$6", firstParam: 8 });

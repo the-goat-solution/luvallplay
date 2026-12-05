@@ -8,7 +8,7 @@ const bodySchema = z.object({
   lastName: z.string().trim().max(60).default(""),
   displayName: z.string().trim().max(40).nullable().optional(),
   phone: z.string().trim().max(30).nullable().optional(),
-  lang: z.enum(["en", "vi"]).default("en"),
+  lang: z.enum(["en", "vi", "zh"]).default("en"),
 });
 
 export async function POST(request: Request) {
@@ -28,7 +28,8 @@ export async function POST(request: Request) {
     lastName: body.lastName,
     displayName: body.displayName ?? null,
     phone: body.phone ?? null,
-    lang: body.lang,
+    // The website only offers en/vi; saving details there must not reset a Chinese account.
+    lang: player.accountLang === "zh" && body.lang !== "vi" ? "zh" : body.lang,
   });
   return NextResponse.json({ ok: true });
 }

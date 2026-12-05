@@ -58,13 +58,12 @@ Luvallplay dành cho câu lạc bộ ở mọi quy mô. Hãy nhờ câu lạc b�
 Dành cho người từ 18 tuổi trở lên. Câu hỏi hoặc lo ngại về an toàn: hello@luvallplay.com và safety@luvallplay.com.
 ```
 
-## Ghi chú phát hành (bản 2.1.1; tối đa 500)
+## Ghi chú phát hành (bản 2.1.2; tối đa 500)
 ```
-Luvallplay 2.1.1:
-• Thiết lập lần đầu gọn gàng hơn trên iPhone
+Luvallplay 2.1.2:
+• Xem ai đã gửi kudos cho bài viết, và báo cáo sự cố trong Cài đặt
 • Đăng nhập bằng số điện thoại
 • Thách đấu đơn từ hồ sơ của một người, hoặc mời họ ghép đôi
-• Trả phí thành viên bằng tiền mặt: được xác nhận khi câu lạc bộ nhận tiền
 • Đổi gói hoặc hủy thành viên ngay trong ứng dụng
 • Thành tích giờ được cộng điểm thưởng
 • Trang Tôi đầy đủ hơn: đổi ảnh đại diện, xem mọi ảnh và lịch sử

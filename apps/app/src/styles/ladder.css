@@ -19,3 +19,5 @@
 
 .ladder-rules > summary { min-height: 2.75rem; display: flex; align-items: center; cursor: pointer; font-weight: 600; color: var(--heading); }
 .ladder-rules ul { margin: 0; padding-left: 1.25rem; }
+/* Past the free decline: what declining would cost, said in words (and the button says it again). */
+.ladder-warn { display: block; margin-top: 0.25rem; color: var(--danger, var(--ink)); font-weight: 600; overflow-wrap: anywhere; }

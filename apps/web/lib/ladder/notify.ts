@@ -9,10 +9,14 @@
 //   pairEnded           the other player (Inbox); both players when an admin
 //                       ended it or a player left the club
 //   challenged          both players of the challenged pair (a push: it needs an
-//                       answer within 7 days)
+//                       answer within 7 days; it says that silence gives the
+//                       challenger their place, and so would a decline once the
+//                       pair is past its free one)
 //   challengeAnswered   both players of the challenging pair (Inbox: accepted,
 //                       with the game to play, or declined); on a yes the
-//                       answering person's partner too (Inbox)
+//                       answering person's partner too (Inbox); on a decline that
+//                       gave up the place, the challengers and the decliner's
+//                       partner (Inbox, a "result": who is where now)
 //   challengeCancelled  the other pair (taken back, or a pair left the ladder,
 //                       or an admin cancelled it)
 //   challengeLapsed     both pairs, system (Inbox: nobody answered; a forfeit win
@@ -22,8 +26,8 @@
 //                       swapped, the bonus points)
 //
 // Pair and challenge notices use the "challenge" kind (the person's own "Tell me
-// about" switch rules the push, off until they turn it on); lapses, expiries and
-// results use the "result" kind. Every notice opens /c/<club>/play (the Play page, where the ladder card is).
+// about" switch rules the push, off until they turn it on); lapses, expiries,
+// places given up by a decline and results use the "result" kind. Every notice opens /c/<club>/play (the Play page, where the ladder card is).
 //
 // Who is never told: the person who did it; anyone who isn't an active member
 // with a live account of this club; anyone blocked either way with the actor, or
@@ -41,7 +45,7 @@ import { notifyPlayer } from "../notify-player";
 import { blockedEitherWay } from "../moderation/blocks.ts";
 import { RECEIVER, actorName } from "../polls/notify.ts";
 import type { Db } from "../polls/store.ts";
-import type { LadderEvent } from "./store.ts";
+import { declineGivesPlace, type LadderEvent } from "./store.ts";
 
 export type LadderNotifyEvent = LadderEvent & { clubId: number; clubSlug: string };
 
@@ -140,15 +144,32 @@ export async function ladderNotices(db: Db, event: LadderNotifyEvent, { clubName
   };
 
   switch (event.type) {
-    case "challenged":
+    case "challenged": {
+      // Said up front: what silence costs, and (past the free declines) what a decline costs.
+      const costly = c.status === "pending" && (await declineGivesPlace(db, event.clubId, { id: Number(c.id), challengerPairId: challenger.id, defenderPairId: defender.id }, new Date()));
       await send(defender, challenger, (l) => ({
         kind: "challenge", type: "ladderChallenge",
         title: `${l} challenged your pair`,
-        body: `They are ${ordinal(Number(c.challenger_position))} on the ladder, you are ${ordinal(Number(c.defender_position))}. Accept or decline within ${LADDER_RULES.respondDays} days.`,
+        body: `They are ${ordinal(Number(c.challenger_position))} on the ladder, you are ${ordinal(Number(c.defender_position))}. Accept or decline within ${LADDER_RULES.respondDays} days; if nobody answers, they take your place.${costly ? ` Your pair already declined a challenge in the last ${LADDER_RULES.declineWindowDays} days, so declining this one also gives them your place.` : ""}`,
       }));
       break;
+    }
     case "challengeAnswered":
-      if (event.accepted) {
+      if (!event.accepted && c.swapped === true) {
+        // A decline past the free ones: the challenger took the place. Both challengers, and the decliner's partner.
+        const cNow = (await loadPair(db, event.clubId, challenger.id))?.position;
+        const dNow = (await loadPair(db, event.clubId, defender.id))?.position;
+        await send(challenger, defender, (l) => ({
+          kind: "result", type: "ladderResult", push: false,
+          title: `${l} declined: you take their place`,
+          body: `They had already declined a challenge in the last ${LADDER_RULES.declineWindowDays} days, so this decline gives up their place.${cNow != null ? ` You are now ${ordinal(cNow)}.` : ""} No ladder points without a game.`,
+        }));
+        await send(defender, challenger, (l) => ({
+          kind: "result", type: "ladderResult", push: false,
+          title: `Your pair declined ${l}'s challenge and gave up your place`,
+          body: `Your pair had already used its free decline for the last ${LADDER_RULES.declineWindowDays} days.${dNow != null ? ` You are now ${ordinal(dNow)}.` : ""}`,
+        }));
+      } else if (event.accepted) {
         // Both players of the challenging pair, and the answering person's partner (the game is theirs too).
         await send(challenger, defender, (l) => ({ kind: "challenge", type: "ladderChallenge", push: false, title: `${l} accepted your challenge`, body: `Play the game and enter the score within ${LADDER_RULES.playDays} days. If you win you swap places.` }));
         await send(defender, challenger, (l) => ({ kind: "challenge", type: "ladderChallenge", push: false, title: `Your pair accepted ${l}'s challenge`, body: `Play the game and enter the score within ${LADDER_RULES.playDays} days.` }));
@@ -173,7 +194,7 @@ export async function ladderNotices(db: Db, event: LadderNotifyEvent, { clubName
       await send(challenger, defender, (l) => ({
         kind: "result", type: "ladderResult", push: false,
         title: forfeit ? `${l} didn't answer: you win by forfeit` : `${l} didn't answer your challenge`,
-        body: forfeit ? `You swap places and are now ${ordinal(Number(c.defender_position))}. No bonus points for a forfeit.` : `Nothing moves: a forfeit win counts once every ${LADDER_RULES.forfeitCooldownDays} days for a pair.`,
+        body: forfeit ? `You swap places and are now ${ordinal(Number(c.defender_position))}. No bonus points for a forfeit.` : `Nothing moves: a pair climbs without playing at most once every ${LADDER_RULES.forfeitCooldownDays} days.`,
       }));
       await send(defender, challenger, (l) => ({
         kind: "result", type: "ladderResult", push: false,

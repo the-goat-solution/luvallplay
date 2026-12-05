@@ -1830,7 +1830,7 @@ const vi: Messages<keyof typeof en> = {
   nav_admins: "Quản trị viên",
   nav_schedule: "Lịch",
   nav_rotating_partners: "Đổi cặp mỗi vòng",
-  nav_pairs_ladder: "Bảng xếp hạng cặp đôi",
+  nav_pairs_ladder: "Bảng thách đấu cặp đôi",
   nav_members: "Hội viên",
   nav_bank: "Ngân hàng",
   nav_ledger: "Sổ cái",

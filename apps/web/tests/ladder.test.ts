@@ -8,7 +8,10 @@ import {
   acceptedOverdue,
   cleanPairName,
   closeGap,
+  declineOutcome,
+  declineWindowStart,
   inDeclineCooldown,
+  inRematchCooldown,
   isOpenChallenge,
   lapseOutcome,
   normalisePair,
@@ -26,11 +29,28 @@ import { ladder, lt } from "@luvallplay/i18n/ladder";
 const DAY = 86_400_000;
 const T0 = new Date("2026-12-01T00:00:00Z");
 
-test("the numbers the owner confirms: 3 places, 7 days to answer, 14 to play, 10 points, a forfeit win once in 30 days", () => {
+test("the decided numbers (docs/plans/pairs-ladder-rules.md): 3 places, 7 days to answer, 14 to play, 10 points, one climb without playing in 30 days, one free decline in 30 days, 7 days before a rematch", () => {
   assert.deepEqual(
-    { reach: LADDER_RULES.maxReach, respond: LADDER_RULES.respondDays, play: LADDER_RULES.playDays, bonus: LADDER_RULES.winBonus, forfeit: LADDER_RULES.forfeitCooldownDays, decline: LADDER_RULES.declineCooldownDays },
-    { reach: 3, respond: 7, play: 14, bonus: 10, forfeit: 30, decline: 7 },
+    { reach: LADDER_RULES.maxReach, respond: LADDER_RULES.respondDays, play: LADDER_RULES.playDays, bonus: LADDER_RULES.winBonus, forfeit: LADDER_RULES.forfeitCooldownDays, decline: LADDER_RULES.declineCooldownDays, free: LADDER_RULES.freeDeclines, window: LADDER_RULES.declineWindowDays, rematch: LADDER_RULES.rematchCooldownDays, pairs: LADDER_RULES.maxPairs, name: LADDER_RULES.nameMax },
+    { reach: 3, respond: 7, play: 14, bonus: 10, forfeit: 30, decline: 7, free: 1, window: 30, rematch: 7, pairs: 200, name: 40 },
   );
+});
+
+test("no instant rematch: two pairs that played wait seven days before challenging each other again", () => {
+  assert.equal(inRematchCooldown(null, T0), false);
+  assert.equal(inRematchCooldown(T0, new Date(T0.getTime() + 7 * DAY - 1)), true);
+  assert.equal(inRematchCooldown(T0, new Date(T0.getTime() + 7 * DAY)), false);
+});
+
+test("ducking: the first decline in 30 days is free; a further one gives the challenger the place, unless it already climbed without playing in 30 days or is no longer below", () => {
+  const base = { lastFreeClimbAt: null, challengerBelow: true, now: T0 };
+  assert.equal(declineOutcome({ ...base, declinesInWindow: 0 }), "free");
+  assert.equal(declineOutcome({ ...base, declinesInWindow: 1 }), "gives_place");
+  assert.equal(declineOutcome({ ...base, declinesInWindow: 3 }), "gives_place");
+  assert.equal(declineOutcome({ ...base, declinesInWindow: 1, challengerBelow: false }), "free", "the ladder moved: nothing to swap");
+  assert.equal(declineOutcome({ ...base, declinesInWindow: 1, lastFreeClimbAt: new Date(T0.getTime() - 10 * DAY) }), "free", "no farming places from friends who decline");
+  assert.equal(declineOutcome({ ...base, declinesInWindow: 1, lastFreeClimbAt: new Date(T0.getTime() - 30 * DAY) }), "gives_place");
+  assert.equal(declineWindowStart(T0).getTime(), T0.getTime() - 30 * DAY);
 });
 
 test("a pair is two different people, the lower id first, so the same two are always the same pair", () => {

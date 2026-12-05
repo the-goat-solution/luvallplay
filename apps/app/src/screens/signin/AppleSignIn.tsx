@@ -18,7 +18,7 @@ import { Notice } from "../../Frame.tsx";
 import { askApple } from "../../lib/native/apple.ts";
 import { signInErrorKey } from "../../lib/signin-errors.ts";
 import type { T } from "../../lib/messages.ts";
-import type { Lang } from "@luvallplay/i18n/format";
+import { useNs } from "../../lib/ns-words.ts";
 
 type Session = ResponseOf<"auth.apple">;
 
@@ -32,14 +32,14 @@ const APPLE_CODES: Record<string, SigninAppleKey> = {
   apple_invalid: "apple_err_failed",
 };
 
-export default function AppleSignIn({ lang, t, disabled, onSession }: { lang: Lang; t: T; disabled: boolean; onSession: (session: Session) => Promise<void> }) {
-  const words = signinApple[lang];
+export default function AppleSignIn({ t, disabled, onSession }: { t: T; disabled: boolean; onSession: (session: Session) => Promise<void> }) {
+  const w = useNs("signinApple", signinApple);
   const methods = useQuery({ queryKey: ["auth-methods"], queryFn: ({ signal }) => api.auth.methods({ signal }), staleTime: 5 * 60_000, retry: 1 });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   const shown = !!methods.data?.apple;
-  const label = busy ? words.apple_signing_in : words.apple_button;
+  const label = busy ? w("apple_signing_in") : w("apple_button");
   // The title on one line, at Apple's size when it fits; a pixel smaller at a time when it doesn't.
   useLayoutEffect(() => {
     const el = button.current;
@@ -64,7 +64,7 @@ export default function AppleSignIn({ lang, t, disabled, onSession }: { lang: La
     const asked = await askApple();
     if (!asked.ok) {
       // Closed by the person: back as it was, nothing said.
-      if (!asked.canceled) setError(words.apple_err_failed);
+      if (!asked.canceled) setError(w("apple_err_failed"));
       setBusy(false);
       return;
     }
@@ -72,7 +72,7 @@ export default function AppleSignIn({ lang, t, disabled, onSession }: { lang: La
       await onSession(await api.auth.apple(asked.body));
     } catch (err) {
       const own = err instanceof ApiError ? APPLE_CODES[err.code] : undefined;
-      setError(own ? words[own] : t(signInErrorKey(err, "error_generic")));
+      setError(own ? w(own) : t(signInErrorKey(err, "error_generic")));
       setBusy(false);
     }
   }
@@ -87,7 +87,7 @@ export default function AppleSignIn({ lang, t, disabled, onSession }: { lang: La
       </button>
       {error && <Notice tone="error">{error}</Notice>}
       <p className="signin-or" aria-hidden="true">
-        <span>{words.apple_or}</span>
+        <span>{w("apple_or")}</span>
       </p>
     </>
   );

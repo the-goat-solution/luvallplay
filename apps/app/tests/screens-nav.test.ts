@@ -82,3 +82,15 @@ describe("whose font", () => {
     for (const generic of [".card", ".button", ".tab", ".shell {", "body", ".page-title", ".greeting"]) assert.ok(!rule.includes(generic), `${generic} stays Luvallplay's`);
   });
 });
+
+describe("Compete's switcher (Arena | Leaderboard)", () => {
+  test("on a phone it takes the whole width below the system's buttons: the narrow rule is a media query, because the switcher sits outside the .screen container", () => {
+    const css = readFileSync(new URL("../src/styles/app.css", import.meta.url), "utf8");
+    const rule = css.match(/@media \(max-width: 30rem\) \{\s*\.shell\[data-native-top="overlap"\] \.compete-bar \{([^}]*)\}/);
+    assert.ok(rule, "a media rule for .compete-bar on a narrow window");
+    assert.match(rule[1], /padding-inline-end: 0/);
+    assert.match(rule[1], /margin-top: var\(--native-bar-h/);
+    // The container rule beside it never matched: .compete-bar is not inside a `screen` container (Shell.tsx CompeteBar).
+    assert.doesNotMatch(css, /@container screen[^{]*\{[^}]*\.compete-bar \{[^}]*padding-inline-end: 0/);
+  });
+});

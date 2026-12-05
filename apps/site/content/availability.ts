@@ -10,7 +10,8 @@
 //   soon     not available yet
 import type { Availability, AvailabilityItem, L } from "../lib/types.ts";
 
-const l = (en: string, vi: string): L => ({ en, vi });
+// l(english, vietnamese, chinese?): add the third argument to give a string its Chinese (Simplified) version.
+const l = (en: string, vi: string, zh?: string): L => (zh ? { en, vi, zh } : { en, vi });
 type Row = [key: string, group: AvailabilityItem["group"], status: AvailabilityItem["status"], name: L, note: L];
 
 const FIRST_CLUB = l("In use at the first club on Luvallplay.", "Đang dùng tại câu lạc bộ đầu tiên trên Luvallplay.");

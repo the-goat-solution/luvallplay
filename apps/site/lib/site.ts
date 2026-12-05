@@ -1,5 +1,6 @@
 // Where the site lives, its routes, and where each call to action leads.
 import { appStoreUrl } from "./store.ts";
+import type { Kind } from "./forms-shared.ts";
 import type { Availability, AvailabilityItem, Lang, SiteSettings } from "./types";
 
 type Env = Record<string, string | undefined>;
@@ -61,6 +62,18 @@ export const FIXED_PATHS = ["/support", "/delete-account", "/what-you-can-do", "
 /** Where people write for help, and for a safety concern (the stores' listings use the same addresses). */
 export const SUPPORT_EMAIL = "hello@luvallplay.com";
 export const SAFETY_EMAIL = "safety@luvallplay.com";
+
+/** The pages that are a form, by their path without the slash: which form each is. */
+export const FORM_PAGES: Record<string, Kind> = { contact: "contact", waitlist: "waitlist", walkthrough: "walkthrough", "invite-a-club": "invite", "get-the-app": "app" };
+
+/** The help articles shown beside each form (components/Pages.tsx FormPage). */
+export const FORM_ASIDE: Record<Kind, string[]> = {
+  waitlist: ["start-your-club-waitlist", "choose-how-your-club-charges", "what-is-luvallplay"],
+  walkthrough: ["what-is-luvallplay", "modules-pick-what-you-need"],
+  invite: ["find-a-club-and-try-a-session"],
+  app: ["signing-in-with-an-email-code", "vision-film-your-game"],
+  contact: ["your-data-and-privacy"],
+};
 
 /** The notices kept in content/legal, one file per language. */
 export const LEGAL_SLUGS = ["privacy", "terms", "child-safety"] as const;

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { HelpArticlePage, render } from "@/components/Pages";
 import { getContent, seedContent } from "@/lib/content";
 import { pageMeta } from "@/lib/meta";
-import { LANGS, type Lang } from "@/lib/types";
+import { pick, LANGS, type Lang } from "@/lib/types";
 
 type Props = { params: Promise<{ lang: string; slug: string }> };
 
@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const content = await getContent();
   const a = content.help.find((h) => h.slug === slug);
   if (!a) return {};
-  return pageMeta(lang, `/help/${slug}`, `${a.title[lang]} · Luvallplay`, a.summary[lang], content);
+  return pageMeta(lang, `/help/${slug}`, `${pick(a.title, lang)} · Luvallplay`, pick(a.summary, lang), content);
 }
 
 export default async function Page({ params }: Props) {

@@ -481,11 +481,20 @@ const vi: Record<GuideSlug, GuideText> = {
   },
 };
 
-export const GUIDES: Record<Lang, Record<GuideSlug, GuideText>> = { en, vi };
+/**
+ * The guides by language. Add Chinese as `zh` (the same shape as `en`, every field): until then Chinese readers
+ * get English (`guideText`), and a guide page is not "complete" in Chinese (lib/zh.ts).
+ */
+export const GUIDES: { en: Record<GuideSlug, GuideText>; vi: Record<GuideSlug, GuideText>; zh?: Record<GuideSlug, GuideText> } = { en, vi };
+
+/** One guide in a language; Chinese falls back to the English guide as a whole (a half-translated guide would read badly). */
+export function guideText(lang: Lang, slug: GuideSlug): GuideText {
+  return (lang === "zh" ? GUIDES.zh?.[slug] : GUIDES[lang][slug]) ?? GUIDES.en[slug];
+}
 
 /** Article, HowTo and BreadcrumbList for one guide, as one JSON-LD graph. */
 export function guideSchema(lang: Lang, slug: GuideSlug) {
-  const g = GUIDES[lang][slug];
+  const g = guideText(lang, slug);
   const m = messages[lang];
   const origin = originFor(lang);
   const url = `${origin}/${lang}${guidePath(slug)}`;

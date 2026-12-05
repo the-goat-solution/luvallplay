@@ -36,6 +36,8 @@ export function appStoreId(settings: Pick<SiteSettings, "appStoreUrl">, env: Env
  * only its black or white version, unaltered, so the brand fit is picking the
  * one that suits the ground: black on light, white on dark.
  */
-export function appStoreBadge(lang: "en" | "vi"): { black: string; white: string; width: number; height: number } {
-  return { black: `/badges/app-store-${lang}-black.svg`, white: `/badges/app-store-${lang}-white.svg`, width: 120, height: 40 };
+export function appStoreBadge(lang: "en" | "vi" | "zh"): { black: string; white: string; width: number; height: number } {
+  // No Chinese badge file is supplied yet (Apple provides one: add it to public/badges, then drop this line).
+  const badgeLang = lang === "vi" ? "vi" : "en";
+  return { black: `/badges/app-store-${badgeLang}-black.svg`, white: `/badges/app-store-${badgeLang}-white.svg`, width: 120, height: 40 };
 }

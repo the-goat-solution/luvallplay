@@ -8,7 +8,7 @@ import { StatusChip } from "./Pages";
 import { KIT_PATH, KIT_STEPS, PLAYBOOK, SHOTS, WYCD_SECTIONS, weakest } from "@/lib/guides";
 import { t } from "@/lib/messages";
 import { appUrl, ctaTarget, href } from "@/lib/site";
-import type { Content, Lang } from "@/lib/types";
+import { pick, type Content, type Lang } from "@/lib/types";
 
 type P = { lang: Lang; content: Content };
 
@@ -47,7 +47,7 @@ export function WhatYouCanDo({ lang, content }: P) {
                   <p>{text.lead}</p>
                 </div>
               </div>
-              {shot ? <img src={shot.src} width={shot.width} height={shot.height} alt={shot.alt[lang]} loading="lazy" style={{ maxWidth: "100%", height: "auto" }} /> : null}
+              {shot ? <img src={shot.src} width={shot.width} height={shot.height} alt={pick(shot.alt, lang)} loading="lazy" style={{ maxWidth: "100%", height: "auto" }} /> : null}
               <ul className="guide-feat">
                 {s.items.map(([id, keys]) => {
                   const item = text.items[id as keyof typeof text.items] as { name: string; body: string };

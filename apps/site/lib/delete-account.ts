@@ -24,6 +24,7 @@ export function appApiBase(env: Env = {}): string {
 
 /** The word the person types to confirm, in their language. (The API's own literal is sent whatever they typed.) */
 export function confirmWordFor(lang: Lang): string {
+  // Chinese readers type the English word until the delete-account page is translated (ZH_LEGAL_APPROVED, lib/zh-flags.ts): change both together.
   return lang === "vi" ? "XOÁ" : "DELETE";
 }
 

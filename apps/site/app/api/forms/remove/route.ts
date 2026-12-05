@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { langOr } from "@/lib/types";
 import { removeSubmission } from "@/lib/forms";
 
 export const runtime = "nodejs";
@@ -7,7 +8,7 @@ export const runtime = "nodejs";
 // POST changes anything, so mail scanners that open links can't trigger it.
 export async function GET(req: NextRequest) {
   const token = req.nextUrl.searchParams.get("t") ?? "";
-  const lang = req.nextUrl.searchParams.get("l") === "vi" ? "vi" : "en";
+  const lang = langOr(req.nextUrl.searchParams.get("l"));
   return NextResponse.redirect(new URL(`/${lang}/thanks?status=remove&t=${encodeURIComponent(token)}`, req.url), 303);
 }
 
@@ -20,6 +21,6 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     console.error("[forms] remove failed", err);
   }
-  const fallback = form.get("locale") === "vi" ? "vi" : "en";
+  const fallback = langOr(form.get("locale"));
   return NextResponse.redirect(new URL(`/${lang ?? fallback}/thanks?status=${lang ? "removed" : "invalid"}`, req.url), 303);
 }

@@ -2,23 +2,24 @@ import type { Metadata } from "next";
 import { Features, FinderSection, ForClubs, Hero, How, Pricing, Trust, Vision } from "@/components/Home";
 import { render } from "@/components/Pages";
 import { getContent } from "@/lib/content";
-import { jsonLd, pageMeta } from "@/lib/meta";
+import { alternateLangs, jsonLd, pageMeta } from "@/lib/meta";
 import { originFor } from "@/lib/site";
 import { appStoreUrl } from "@/lib/store";
-import type { Lang } from "@/lib/types";
+import { htmlLang, pick, type Lang } from "@/lib/types";
 
 type Props = { params: Promise<{ lang: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const lang = (await params).lang as Lang;
   const content = await getContent();
-  return pageMeta(lang, "", content.home.seoTitle[lang], content.home.seoDescription[lang], content);
+  return pageMeta(lang, "", pick(content.home.seoTitle, lang), pick(content.home.seoDescription, lang), content);
 }
 
 export default async function HomePage({ params }: Props) {
   const lang = (await params).lang as Lang;
   const content = await getContent();
   const origin = originFor(lang);
+  const inLanguage = alternateLangs(content, "").map(htmlLang);
   const ld = [
     {
       "@context": "https://schema.org",
@@ -27,7 +28,7 @@ export default async function HomePage({ params }: Props) {
       url: origin,
       logo: `${origin}/brand/luvallplay-mark.svg`,
       slogan: "Love all, play.",
-      description: content.home.seoDescription[lang],
+      description: pick(content.home.seoDescription, lang),
       email: content.settings.contactEmail,
       sameAs: ["https://www.youtube.com/@LuvAllPlay", "https://www.instagram.com/luvallplay"],
       parentOrganization: { "@type": "Organization", name: content.settings.companyName },
@@ -38,7 +39,7 @@ export default async function HomePage({ params }: Props) {
       name: "Luvallplay",
       alternateName: ["Luv All Play", "Love all, play."],
       url: origin,
-      inLanguage: ["en", "vi"],
+      inLanguage,
     },
     {
       "@context": "https://schema.org",
@@ -47,9 +48,9 @@ export default async function HomePage({ params }: Props) {
       applicationCategory: "SportsApplication",
       operatingSystem: appStoreUrl(content.settings) ? "iOS, Web" : "Web",
       ...(appStoreUrl(content.settings) ? { downloadUrl: appStoreUrl(content.settings) } : {}),
-      description: content.home.seoDescription[lang],
-      inLanguage: ["en", "vi"],
-      offers: { "@type": "Offer", price: "0", priceCurrency: "NZD", description: content.home.pricing.players.body[lang] },
+      description: pick(content.home.seoDescription, lang),
+      inLanguage,
+      offers: { "@type": "Offer", price: "0", priceCurrency: "NZD", description: pick(content.home.pricing.players.body, lang) },
     },
   ];
   const p = { lang, content };

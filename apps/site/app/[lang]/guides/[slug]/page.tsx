@@ -4,7 +4,7 @@ import { GuideArticle } from "@/components/GuideArticles";
 import { render } from "@/components/Pages";
 import { getContent } from "@/lib/content";
 import { pageMeta } from "@/lib/meta";
-import { GUIDES, GUIDE_SLUGS, guidePath, isGuideSlug } from "@/lib/seo-guides";
+import { GUIDE_SLUGS, guidePath, guideText, isGuideSlug } from "@/lib/seo-guides";
 import { LANGS, type Lang } from "@/lib/types";
 
 type Props = { params: Promise<{ lang: string; slug: string }> };
@@ -17,7 +17,7 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { lang, slug } = (await params) as { lang: Lang; slug: string };
   if (!isGuideSlug(slug)) return {};
-  const g = GUIDES[lang][slug];
+  const g = guideText(lang, slug);
   return pageMeta(lang, guidePath(slug), `${g.seoTitle} · Luvallplay`, g.seoDescription, await getContent());
 }
 

@@ -2,14 +2,52 @@
 // (apps/site-studio/schema.ts) and in the repo's seed (content/), which the
 // site falls back to when Sanity isn't configured or a document is missing.
 
-export const LANGS = ["en", "vi"] as const;
+export const LANGS = ["en", "vi", "zh"] as const;
 export type Lang = (typeof LANGS)[number];
 export function isLang(v: string | undefined): v is Lang {
-  return v === "en" || v === "vi";
+  return v === "en" || v === "vi" || v === "zh";
 }
 
-/** A string in both languages. */
-export type L = { en: string; vi: string };
+/** What each language calls itself (the language switcher shows these, never translated). */
+export const LANG_NAMES: Record<Lang, string> = { en: "English", vi: "Tiếng Việt", zh: "简体中文" };
+
+/** A language code from a query string or a form field, or English. */
+export function langOr(v: FormDataEntryValue | string | null | undefined): Lang {
+  return typeof v === "string" && isLang(v) ? v : "en";
+}
+
+/** The locale each language's dates are written in (Intl). */
+export const LOCALES: Record<Lang, string> = { en: "en-NZ", vi: "vi-VN", zh: "zh-CN" };
+
+/** The BCP-47 tag for <html lang>, hreflang and lang attributes. Chinese is Simplified script: zh-Hans. */
+export function htmlLang(lang: Lang): string {
+  return lang === "zh" ? "zh-Hans" : lang;
+}
+
+/**
+ * A string in each language. English and Vietnamese are required. Chinese (Simplified) is
+ * optional while the site is translated bit by bit (docs/i18n/zh-chinese.md, "Website (Z4a)"):
+ * where it is missing the page shows English. Read it with `pick`, never with `l[lang]`.
+ */
+export type L = { en: string; vi: string; zh?: string };
+
+type Localised<T> = { en: T; vi: T; zh?: T };
+
+/**
+ * The text for a language. Chinese falls back to English when it is missing or empty, one
+ * string at a time (never to Vietnamese). This is the only place that rule lives.
+ */
+export function pick(l: L, lang: Lang): string;
+export function pick(l: LBlocks, lang: Lang): PtBlock[];
+export function pick(l: Localised<string | PtBlock[]>, lang: Lang): string | PtBlock[] {
+  if (lang === "zh") return hasText(l.zh) ? (l.zh as string | PtBlock[]) : l.en;
+  return l[lang];
+}
+
+/** True when a Chinese string or block list holds something. */
+export function hasText(v: string | PtBlock[] | undefined): boolean {
+  return Array.isArray(v) ? v.length > 0 : typeof v === "string" && v.trim() !== "";
+}
 
 /** A Sanity image slot. Empty until a real, consented photo is uploaded. */
 export type ImageSlot = { url?: string; alt?: L } | undefined;
@@ -28,7 +66,7 @@ export type PtBlock = {
   children: PtSpan[];
   markDefs: PtLink[];
 };
-export type LBlocks = { en: PtBlock[]; vi: PtBlock[] };
+export type LBlocks = { en: PtBlock[]; vi: PtBlock[]; zh?: PtBlock[] };
 
 // --- Documents ---------------------------------------------------------------
 export type SiteSettings = {

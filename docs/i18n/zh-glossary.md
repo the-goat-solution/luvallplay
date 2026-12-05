@@ -185,3 +185,31 @@ Terms chosen while translating Compete, ratings, open matches, rotation, phone s
 | Rank names (Plastic Shuttle ... Diamond Racket, Precious, Wooden Racket+) | **keep as is** (English) | They come from the ladder in `packages/core` (`rankName`, en and vi only), so the badges show English. Translate both together later, or keep. |
 | WP (abbreviation of Wolf Points) | **keep as is** | |
 | `wv_live` ("WOLF VISION · LIVE") | **not translated yet** | The Chinese tests forbid "Wolf" in a Chinese string, and the string has no `{visionName}` placeholder to use instead. Reads in English. |
+
+## Z4a additions
+
+Terms chosen for the website's navigation, footer, language switcher, home hero and 404 (`apps/site/lib/messages.zh.ts`, `apps/site/content/site-content.ts`). All first drafts for the Z6 reviewer.
+
+| English | Chinese | Why / notes |
+|---|---|---|
+| Start your club | 创建你的俱乐部 | The main call to action. 创建 (create) over 开办 (open): short, and it matches creating a club in the product. |
+| Book a walkthrough | 预约演示 | A booked live demo for a club organiser. |
+| For clubs | 面向俱乐部 | Nav label for the club organiser pages. |
+| What's live (the availability page) | 已上线功能 | Nav label. 已上线 = live; the badges use 已上线 / 抢先体验 (early access) / 即将推出 (coming soon). |
+| Early access | 抢先体验 | The badge for a feature in limited release. |
+| Coming soon | 即将推出 | |
+| Demo / Sample / Illustration (badges) | 示例 / 样例 / 插图 | |
+| Pricing (nav) | 费用 | Like Vietnamese "Chi phí": the page says what it costs, not a price list. |
+| Log in / Sign up | 登录 / 注册 | |
+| Founding clubs | 创始俱乐部 | The first clubs, which use Luvallplay free. |
+| Waitlist (a club's, and the founding clubs') | 等位名单 | The glossary's 等位名单 for a session waitlist; used here too. |
+| Less admin. More play. | 少点杂事，多点打球。 | The hero. 杂事 (chores) is lighter than 行政. Set without a space before the accent word (打球。 is the accent). |
+| Friday social | 周五联谊场 | A casual club night; 联谊 (get-together) for "social". |
+| Out! (the 404 title) | 出界！ | A badminton line call, as the English and Vietnamese pun on the court. |
+| Theme: Auto / Light / Dark | 自动 / 浅色 / 深色 | |
+| Skip to content | 跳到正文 | |
+| Footer sentence stop | 。 | `footer.sep`: the sentence stop after the company name, so the Chinese reads with a full-width stop. |
+| This page is shown in English (legal banner) | 本页暂以英文显示，以英文版本为准。中文版本经审核后会补上。 | Shown above English legal text until `ZH_LEGAL_APPROVED`. |
+| Child safety | 儿童安全 | |
+| Tracking cookies | 跟踪 Cookie | Kept as "Cookie". |
+| Language switcher names | English / Tiếng Việt / 简体中文 | Always in the language's own name, never translated. |

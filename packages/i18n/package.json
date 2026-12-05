@@ -13,6 +13,7 @@
     "./app": "./src/app.ts",
     "./juniors": "./src/juniors.ts",
     "./admin": "./src/admin.ts",
+    "./admin-zh": "./src/admin-zh.ts",
     "./moderation": "./src/moderation.ts",
     "./moderation-community": "./src/moderation-community.ts",
     "./social-safety": "./src/social-safety.ts",

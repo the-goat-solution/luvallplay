@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { InfoPage, render } from "@/components/Pages";
 import { getContent } from "@/lib/content";
 import { pageMeta } from "@/lib/meta";
-import type { Lang } from "@/lib/types";
+import { pick, type Lang } from "@/lib/types";
 
 type Props = { params: Promise<{ lang: string }> };
 const KEY = "for-clubs";
@@ -11,7 +11,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const lang = (await params).lang as Lang;
   const content = await getContent();
   const page = content.pages[KEY];
-  return pageMeta(lang, `/${KEY}`, page.seoTitle[lang], page.seoDescription[lang], content);
+  return pageMeta(lang, `/${KEY}`, pick(page.seoTitle, lang), pick(page.seoDescription, lang), content);
 }
 
 export default async function Page({ params }: Props) {

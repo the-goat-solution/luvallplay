@@ -6,5 +6,5 @@ import { indexingAllowed, siteOrigin } from "@/lib/site";
 export default async function robots(): Promise<MetadataRoute.Robots> {
   const { settings } = await getContent();
   if (!indexingAllowed(settings)) return { rules: [{ userAgent: "*", disallow: "/" }] };
-  return { rules: [{ userAgent: "*", allow: "/", disallow: ["/api/", "/en/thanks", "/vi/thanks"] }], sitemap: `${siteOrigin()}/sitemap.xml` };
+  return { rules: [{ userAgent: "*", allow: "/", disallow: ["/api/", "/en/thanks", "/vi/thanks", "/zh/thanks"] }], sitemap: `${siteOrigin()}/sitemap.xml` };
 }

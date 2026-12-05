@@ -3058,3 +3058,101 @@ export const rotation_byes = pgTable("rotation_byes", {
 	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "rotation_byes_player_id_fkey" }).onDelete("restrict"),
 	primaryKey({ columns: [table.tenant_id, table.round_id, table.player_id], name: "rotation_byes_pkey" }),
 ]);
+
+// Pairs ladder (build sheet item 2.8, migration 0061; module `polls`): two members
+// of a club registered as a standing pair. status: pending (the partner has not
+// said yes), active (on the ladder: `position` is set, 1 is the top) or retired
+// (`retired_at` set). Positions are unique among a club's active pairs, checked at
+// the end of the statement so two pairs can swap in one UPDATE. Never deleted.
+export const ladder_pairs = pgTable("ladder_pairs", {
+	id: serial().primaryKey().notNull(),
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	player_a: integer().notNull(),
+	player_b: integer().notNull(),
+	name: text(),
+	status: text().default('pending').notNull(),
+	position: smallint(),
+	created_by: integer().notNull(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	activated_at: timestamp({ withTimezone: true, mode: 'string' }),
+	retired_at: timestamp({ withTimezone: true, mode: 'string' }),
+	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("ladder_pairs_player_a_idx").using("btree", table.player_a.asc().nullsLast()),
+	index("ladder_pairs_player_b_idx").using("btree", table.player_b.asc().nullsLast()),
+	index("ladder_pairs_created_by_idx").using("btree", table.created_by.asc().nullsLast()),
+	index("ladder_pairs_tenant_status_idx").using("btree", table.tenant_id.asc().nullsLast(), table.status.asc().nullsLast()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "ladder_pairs_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.player_a], foreignColumns: [players.id], name: "ladder_pairs_player_a_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.player_b], foreignColumns: [players.id], name: "ladder_pairs_player_b_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.created_by], foreignColumns: [players.id], name: "ladder_pairs_created_by_fkey" }).onDelete("restrict"),
+	unique("ladder_pairs_tenant_id_id_key").on(table.tenant_id, table.id),
+	// DEFERRABLE INITIALLY DEFERRED in the migration (checked at the end of a statement, so two pairs can swap in one UPDATE); the builder cannot say so.
+	unique("ladder_pairs_position_key").on(table.tenant_id, table.position),
+	check("ladder_pairs_players_check", sql`player_a < player_b`),
+	check("ladder_pairs_creator_check", sql`created_by IN (player_a, player_b)`),
+	check("ladder_pairs_status_check", sql`status IN ('pending', 'active', 'retired')`),
+	check("ladder_pairs_name_check", sql`name IS NULL OR char_length(name) BETWEEN 1 AND 40`),
+	check("ladder_pairs_position_check", sql`position IS NULL OR position BETWEEN 1 AND 200`),
+	check("ladder_pairs_position_status_check", sql`(status = 'active') = (position IS NOT NULL)`),
+	check("ladder_pairs_retired_check", sql`(status = 'retired') = (retired_at IS NOT NULL)`),
+	check("ladder_pairs_activated_check", sql`status <> 'active' OR activated_at IS NOT NULL`),
+]);
+
+// A challenge from one pair to a pair up to three places above (build sheet item 2.8,
+// migration 0061). Accepted: it has an open game (`open_match_id`) whose validated
+// result settles it (the winner, whether the pairs swapped, the bonus ladder points).
+// A pair is in at most one open (pending or accepted) challenge as challenger and one as defender.
+// Never deleted.
+export const ladder_challenges = pgTable("ladder_challenges", {
+	id: serial().primaryKey().notNull(),
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	challenger_pair_id: integer().notNull(),
+	defender_pair_id: integer().notNull(),
+	challenger_position: smallint().notNull(),
+	defender_position: smallint().notNull(),
+	status: text().default('pending').notNull(),
+	issued_by: integer().notNull(),
+	issued_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	respond_by: timestamp({ withTimezone: true, mode: 'string' }).notNull(),
+	responded_by: integer(),
+	responded_at: timestamp({ withTimezone: true, mode: 'string' }),
+	open_match_id: integer(),
+	play_by: timestamp({ withTimezone: true, mode: 'string' }),
+	settled_at: timestamp({ withTimezone: true, mode: 'string' }),
+	winner_pair_id: integer(),
+	forfeit: boolean().default(false).notNull(),
+	swapped: boolean().default(false).notNull(),
+	bonus: smallint().default(0).notNull(),
+	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	uniqueIndex("ladder_challenges_open_challenger_key").using("btree", table.tenant_id.asc().nullsLast(), table.challenger_pair_id.asc().nullsLast()).where(sql`(status = ANY (ARRAY['pending'::text, 'accepted'::text]))`),
+	uniqueIndex("ladder_challenges_open_defender_key").using("btree", table.tenant_id.asc().nullsLast(), table.defender_pair_id.asc().nullsLast()).where(sql`(status = ANY (ARRAY['pending'::text, 'accepted'::text]))`),
+	uniqueIndex("ladder_challenges_open_match_key").using("btree", table.tenant_id.asc().nullsLast(), table.open_match_id.asc().nullsLast()).where(sql`(open_match_id IS NOT NULL)`),
+	index("ladder_challenges_challenger_idx").using("btree", table.tenant_id.asc().nullsLast(), table.challenger_pair_id.asc().nullsLast()),
+	index("ladder_challenges_defender_idx").using("btree", table.tenant_id.asc().nullsLast(), table.defender_pair_id.asc().nullsLast()),
+	index("ladder_challenges_winner_idx").using("btree", table.tenant_id.asc().nullsLast(), table.winner_pair_id.asc().nullsLast()),
+	index("ladder_challenges_open_match_idx").using("btree", table.tenant_id.asc().nullsLast(), table.open_match_id.asc().nullsLast()),
+	index("ladder_challenges_issued_by_idx").using("btree", table.issued_by.asc().nullsLast()),
+	index("ladder_challenges_responded_by_idx").using("btree", table.responded_by.asc().nullsLast()),
+	index("ladder_challenges_due_idx").using("btree", table.tenant_id.asc().nullsLast(), table.status.asc().nullsLast(), table.respond_by.asc().nullsLast()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "ladder_challenges_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.tenant_id, table.challenger_pair_id], foreignColumns: [ladder_pairs.tenant_id, ladder_pairs.id], name: "ladder_challenges_challenger_in_club_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.tenant_id, table.defender_pair_id], foreignColumns: [ladder_pairs.tenant_id, ladder_pairs.id], name: "ladder_challenges_defender_in_club_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.tenant_id, table.winner_pair_id], foreignColumns: [ladder_pairs.tenant_id, ladder_pairs.id], name: "ladder_challenges_winner_in_club_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.tenant_id, table.open_match_id], foreignColumns: [open_matches.tenant_id, open_matches.id], name: "ladder_challenges_match_in_club_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.issued_by], foreignColumns: [players.id], name: "ladder_challenges_issued_by_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.responded_by], foreignColumns: [players.id], name: "ladder_challenges_responded_by_fkey" }).onDelete("restrict"),
+	unique("ladder_challenges_tenant_id_id_key").on(table.tenant_id, table.id),
+	check("ladder_challenges_status_check", sql`status IN ('pending', 'accepted', 'declined', 'lapsed', 'played', 'expired', 'cancelled')`),
+	check("ladder_challenges_pairs_check", sql`challenger_pair_id <> defender_pair_id`),
+	check("ladder_challenges_positions_check", sql`challenger_position BETWEEN 1 AND 200 AND defender_position BETWEEN 1 AND 200 AND defender_position < challenger_position`),
+	check("ladder_challenges_bonus_check", sql`bonus BETWEEN 0 AND 1000`),
+	check("ladder_challenges_settled_check", sql`(status IN ('pending', 'accepted')) = (settled_at IS NULL)`),
+	check("ladder_challenges_game_check", sql`(open_match_id IS NULL) = (play_by IS NULL)`),
+	check("ladder_challenges_accepted_check", sql`status <> 'accepted' OR (open_match_id IS NOT NULL AND responded_at IS NOT NULL)`),
+	check("ladder_challenges_pending_check", sql`status <> 'pending' OR (open_match_id IS NULL AND responded_at IS NULL)`),
+	check("ladder_challenges_winner_check", sql`winner_pair_id IS NULL OR winner_pair_id IN (challenger_pair_id, defender_pair_id)`),
+	check("ladder_challenges_played_check", sql`CASE status WHEN 'played' THEN winner_pair_id IS NOT NULL AND NOT forfeit WHEN 'lapsed' THEN (forfeit AND winner_pair_id = challenger_pair_id) OR (NOT forfeit AND winner_pair_id IS NULL) ELSE winner_pair_id IS NULL AND NOT forfeit END`),
+	check("ladder_challenges_forfeit_check", sql`NOT forfeit OR (status = 'lapsed' AND swapped AND bonus = 0)`),
+]);

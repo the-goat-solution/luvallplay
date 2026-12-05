@@ -57,6 +57,8 @@ export const CLUB_OWNED_TABLES = [
   "message_threads",
   "match_result_players", // who played on each side of a recorded game result (0047)
   "match_results", // a played game's result: entered, validated, disputed or void (0047)
+  "ladder_challenges", // a challenge between two ladder pairs and how it was settled (0061)
+  "ladder_pairs", // two club members registered as a standing pair on the club's ladder (0061)
   "messages",
   "mini_game_draws",
   "mini_game_scores",

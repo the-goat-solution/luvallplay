@@ -1,0 +1,4 @@
+{
+  "change": "2026-12-pairs-ladder",
+  "description": "Pairs ladder and challenge matches (build sheet item 2.8; migration 0061_pairs_ladder): two new, empty club tables (ladder_pairs, ladder_challenges), each with row-level security (tenant_isolation) and the club's default tenant_id; DELETE taken back from the app's role on both. Nothing existing is altered. Additive: no row, account, email, phone, session, role or membership may change. Rehearsal on a copy, so nothing is volatile."
+}

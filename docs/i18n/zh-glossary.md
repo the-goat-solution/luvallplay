@@ -41,6 +41,8 @@ The audit script (`pnpm --filter @luvallplay/i18n zh:glossary`, `packages/i18n/s
 | Round robin | 循环赛 | Everyone plays everyone. |
 | Rotation (rotating partners) | 轮换搭档 | The partner changes each round. |
 | Ladder | **天梯** | The club ladder (a ranking you climb by challenging). The pairs ladder is 双人天梯, its points 天梯积分. Settled Dec 2026 (was 阶梯榜). |
+| Pairs ladder (module `polls`, item 2.8) | 双人天梯 | The feature's name (admin menu `nav_pairs_ladder`). English keeps "ladder" and Vietnamese says "bảng thách đấu" (not "bảng xếp hạng", the leaderboard): `docs/plans/pairs-ladder-rules.md`. |
+| Place (on the ladder) | 名次 | "You are 3rd" = 你排第 3 名. |
 | Leaderboard | 排行榜 | |
 | Challenge | 挑战 | |
 | Round | 轮 (`第 {n} 轮`) | |

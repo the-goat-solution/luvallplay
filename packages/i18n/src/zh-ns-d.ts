@@ -461,7 +461,7 @@ const onboarding: PartialMessages<OnboardingKey> = {
   owner_email_subject: "你在 Luvallplay 上的俱乐部：{club}",
   owner_email_body: "你好 {name}，{club} 已在 Luvallplay 上设置完成，你是它的所有者。请使用这个邮箱地址登录，打开俱乐部的管理后台。",
   owner_email_button: "打开 {club} 的管理后台",
-  check_welcome: "导入不会给任何人发邮件。俱乐部准备好后，管理后台会在“成员 → 球员”中发送欢迎邮件。",
+  check_welcome: "导入不会给任何人发邮件。俱乐部准备好后，管理后台会在“人员 → 球员”中发送欢迎邮件。",
   check_app: "Luvallplay 应用目前每台服务器只显示一个俱乐部：在应用能显示多个俱乐部之前，这个俱乐部的球员请使用它的网站 {host}。",
   check_live: "俱乐部正在创建中：自动提醒和名单暂时不会运行。等定时邮件改用各俱乐部自己的邮箱地址后才会上线。",
   script_title: "同样的操作，用 Vercel 命令行完成",
@@ -962,7 +962,7 @@ const profile: PartialMessages<ProfileKey> = {
   // Phase 1: Me page, Settings, admin by account.
   login_stepup: "俱乐部管理需要重新登录（距上次已超过 12 小时）。我们会向你的邮箱发送新的验证码。",
   login_stepup_action: "为了保护俱乐部安全，这个操作需要新的验证码。我们会发一个到你的邮箱，然后请再点一次按钮。",
-  acc_delete_last_owner: "你是俱乐部唯一的所有者。删除账号前，请先在“管理 → 成员 → 管理员”中指定另一位所有者。",
+  acc_delete_last_owner: "你是俱乐部唯一的所有者。删除账号前，请先在“管理后台 → 人员 → 管理员”中指定另一位所有者。",
   tab_me: "我的",
   me_title: "我的",
   me_club_admin: "俱乐部管理",

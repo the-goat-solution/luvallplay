@@ -417,7 +417,7 @@ export const zh: PartialMessages<AppKey> = {
   acc_delete: "删除我的账号",
   acc_delete_confirm: "删除你的账号？你会在所有设备上退出登录。根据法律规定，付款记录会保留在俱乐部。自动续费的会员方案在你或俱乐部取消之前会继续续费，所以请先在“会员”中取消。",
   acc_delete_yes: "是的，删除我的账号",
-  acc_delete_last_owner: "你是俱乐部唯一的所有者。删除账号前，请先在“管理 → 成员 → 管理员”中指定另一位所有者。",
+  acc_delete_last_owner: "你是俱乐部唯一的所有者。删除账号前，请先在“管理后台 → 人员 → 管理员”中指定另一位所有者。",
 
   // Connected apps.
   ca_title: "已连接的应用",

@@ -262,6 +262,32 @@ export const bookings = pgTable("bookings", {
 	unique("bookings_payment_intent_id_key").on(table.payment_intent_id),
 ]);
 
+// A person's own bug or error report from inside the app (0060). Platform staff are told and handle it.
+export const bug_reports = pgTable("bug_reports", {
+	id: bigserial({ mode: "number" }).primaryKey().notNull(),
+	player_id: integer().notNull(),
+	kind: text().notNull(),
+	message: text().notNull(),
+	screen: text(),
+	app_build: text(),
+	platform: text().notNull(),
+	status: text().default('open').notNull(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	handled_at: timestamp({ withTimezone: true, mode: 'string' }),
+	handled_by: integer(),
+}, (table) => [
+	index("bug_reports_player_created_idx").using("btree", table.player_id.asc().nullsLast(), table.created_at.desc().nullsFirst()),
+	index("bug_reports_status_created_idx").using("btree", table.status.asc().nullsLast(), table.created_at.desc().nullsFirst()),
+	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "bug_reports_player_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.handled_by], foreignColumns: [players.id], name: "bug_reports_handled_by_fkey" }).onDelete("restrict"),
+	check("bug_reports_kind_check", sql`kind = ANY (ARRAY['bug'::text, 'error'::text])`),
+	check("bug_reports_message_check", sql`(char_length(message) >= 5) AND (char_length(message) <= 2000)`),
+	check("bug_reports_screen_check", sql`(screen IS NULL) OR (char_length(screen) <= 200)`),
+	check("bug_reports_app_build_check", sql`(app_build IS NULL) OR (char_length(app_build) <= 60)`),
+	check("bug_reports_platform_check", sql`platform = ANY (ARRAY['ios'::text, 'android'::text, 'web'::text])`),
+	check("bug_reports_status_check", sql`status = ANY (ARRAY['open'::text, 'done'::text])`),
+]);
+
 export const cancellation_feedback = pgTable("cancellation_feedback", {
 	id: serial().primaryKey().notNull(),
 	player_id: integer(),

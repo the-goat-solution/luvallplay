@@ -10,6 +10,8 @@ export type Api = {
   account: {
     /** POST /account/admin-handoff (signed in) */
     adminHandoff: (body: BodyOf<"account.adminHandoff">, options?: Options) => Promise<ResponseOf<"account.adminHandoff">>;
+    /** POST /account/bug-report (signed in) */
+    bugReport: (body: BodyOf<"account.bugReport">, options?: Options) => Promise<ResponseOf<"account.bugReport">>;
     /** POST /account/delete (signed in) */
     delete: (body: BodyOf<"account.delete">, options?: Options) => Promise<ResponseOf<"account.delete">>;
     /** POST /account/details (signed in) */

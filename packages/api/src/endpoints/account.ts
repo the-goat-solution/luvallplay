@@ -19,6 +19,12 @@ export const accountEndpoints = defineEndpoints("account", {
     body: S.phoneRequest, response: S.phoneResponse,
     rateLimit: { limit: 10, windowMs: MIN },
   },
+  // Report a problem (a bug or an error message): platform staff are told. 400 bad_request: the words are too short or too long.
+  "account.bugReport": {
+    method: "POST", path: "/account/bug-report", auth: "session", scope: "account",
+    body: S.bugReportRequest, response: S.okResponse,
+    rateLimit: { limit: 5, windowMs: 60 * MIN },
+  },
   "account.language": {
     method: "POST", path: "/account/language", auth: "session", scope: "account",
     body: S.languageRequest, response: S.okResponse,

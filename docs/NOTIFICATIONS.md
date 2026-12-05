@@ -76,6 +76,15 @@ The `social` kind is **on** for anyone with a phone registered until they switch
 it off (every other kind is opt-in). Not yet built, and needing a notice when
 they are: a reported post decision for the reporter, and a club announcement.
 
+## Platform staff: bug reports
+
+A person can report a bug or an error from Settings → About → Report a problem (`account.bugReport`,
+`apps/web/lib/bug-reports.ts`). It is kept in `bug_reports` and **every platform admin is emailed** (after the
+response, so a failing email never fails the report); they read and close it in Admin → Platform → Bug reports.
+It is not a `notifyPlayer` notice: staff are told by email only, nothing goes to a club's admins, and the reporter
+is told nothing back (no reply feature yet). The email has the report's number, system, build, screen and their
+words, and goes only where email is set up (`RESEND_API_KEY`, `EMAIL_FROM`).
+
 ### Tags (`mention`, build sheet items C4 and C5)
 
 Sent by `apps/web/lib/social/mentions.ts` (`tellAboutMentions`), after the answer,

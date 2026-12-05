@@ -400,6 +400,13 @@
       "when": 1796430000000,
       "tag": "0059_rotation_king_of_court",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1796440800000,
+      "tag": "0060_bug_reports",
+      "breakpoints": true
     }
   ]
 }

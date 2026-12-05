@@ -31,6 +31,19 @@ export const detailsRequest = z.object({
   displayName: z.string().trim().max(40).nullish(),
 });
 
+/**
+ * A bug or error report from inside the app. Platform staff are told. `kind`: "bug" (something doesn't work) or
+ * "error" (a message or crash the person saw). The words are the person's; the build, system and screen are what the
+ * app knows (the screen is a path, never a query string).
+ */
+export const bugReportRequest = z.object({
+  kind: z.enum(["bug", "error"]),
+  message: z.string().trim().min(5).max(2000),
+  screen: z.string().trim().max(200).nullish(),
+  build: z.string().trim().max(60).nullish(),
+  platform: z.enum(["ios", "android", "web"]),
+});
+
 export const languageRequest = z.object({ lang: accountLangSchema });
 
 /**

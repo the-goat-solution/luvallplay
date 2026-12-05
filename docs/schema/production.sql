@@ -416,6 +416,38 @@ CREATE TABLE bookings (
 CREATE INDEX bookings_email_lower_idx ON public.bookings USING btree (lower(TRIM(BOTH FROM email)));
 CREATE INDEX bookings_user_id_idx ON public.bookings USING btree (user_id);
 
+CREATE TABLE bug_reports (
+  id bigint DEFAULT nextval('bug_reports_id_seq'::regclass) NOT NULL,
+  player_id integer NOT NULL,
+  kind text NOT NULL,
+  message text NOT NULL,
+  screen text,
+  app_build text,
+  platform text NOT NULL,
+  status text DEFAULT 'open'::text NOT NULL,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  handled_at timestamp with time zone,
+  handled_by integer,
+  CONSTRAINT bug_reports_app_build_check CHECK (((app_build IS NULL) OR (char_length(app_build) <= 60))),
+  CONSTRAINT bug_reports_kind_check CHECK ((kind = ANY (ARRAY['bug'::text, 'error'::text]))),
+  CONSTRAINT bug_reports_message_check CHECK (((char_length(message) >= 5) AND (char_length(message) <= 2000))),
+  CONSTRAINT bug_reports_platform_check CHECK ((platform = ANY (ARRAY['ios'::text, 'android'::text, 'web'::text]))),
+  CONSTRAINT bug_reports_screen_check CHECK (((screen IS NULL) OR (char_length(screen) <= 200))),
+  CONSTRAINT bug_reports_status_check CHECK ((status = ANY (ARRAY['open'::text, 'done'::text]))),
+  CONSTRAINT bug_reports_handled_by_fkey FOREIGN KEY (handled_by) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT bug_reports_player_id_fkey FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT bug_reports_created_at_not_null NOT NULL created_at,
+  CONSTRAINT bug_reports_id_not_null NOT NULL id,
+  CONSTRAINT bug_reports_kind_not_null NOT NULL kind,
+  CONSTRAINT bug_reports_message_not_null NOT NULL message,
+  CONSTRAINT bug_reports_platform_not_null NOT NULL platform,
+  CONSTRAINT bug_reports_player_id_not_null NOT NULL player_id,
+  CONSTRAINT bug_reports_status_not_null NOT NULL status,
+  CONSTRAINT bug_reports_pkey PRIMARY KEY (id)
+);
+CREATE INDEX bug_reports_player_created_idx ON public.bug_reports USING btree (player_id, created_at DESC);
+CREATE INDEX bug_reports_status_created_idx ON public.bug_reports USING btree (status, created_at DESC);
+
 CREATE TABLE cancellation_feedback (
   id integer DEFAULT nextval('cancellation_feedback_id_seq'::regclass) NOT NULL,
   player_id integer,
@@ -3469,6 +3501,7 @@ CREATE SEQUENCE auth_codes_id_seq AS integer OWNED BY auth_codes.id;
 CREATE SEQUENCE bank_rules_id_seq AS integer OWNED BY bank_rules.id;
 CREATE SEQUENCE bank_transactions_id_seq AS integer OWNED BY bank_transactions.id;
 CREATE SEQUENCE bookings_id_seq AS integer OWNED BY bookings.id;
+CREATE SEQUENCE bug_reports_id_seq AS bigint OWNED BY bug_reports.id;
 CREATE SEQUENCE cancellation_feedback_id_seq AS integer OWNED BY cancellation_feedback.id;
 CREATE SEQUENCE club_covers_id_seq AS integer OWNED BY club_covers.id;
 CREATE SEQUENCE club_forms_id_seq AS integer OWNED BY club_forms.id;

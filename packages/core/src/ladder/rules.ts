@@ -16,25 +16,47 @@
 // won). They are not Wolf Points and nothing here changes a rating: ratings
 // read only the validated result itself.
 //
-// Every number below is a default for the owner to confirm; they are in one
-// place so changing one is a one-line change.
+// Nobody can sit on a place by refusing to play: a challenge left unanswered
+// lapses as a forfeit, and a pair may decline only `freeDeclines` challenges in
+// `declineWindowDays` before a decline gives the challenger its place. Nobody
+// can farm places either: a pair climbs without playing at most once in
+// `forfeitCooldownDays`, and two pairs that just played wait
+// `rematchCooldownDays` before challenging each other again.
+//
+// The numbers were chosen for small recreational clubs (mostly social doubles,
+// one or two club nights a week, no chat: people arrange games in person) from
+// how real squash, tennis, badminton and pickleball club ladders run. Each one,
+// why, and what to revisit with data: docs/plans/pairs-ladder-rules.md. They
+// are in one place so changing one is a one-line change.
 
 export const LADDER_RULES = {
-  /** A pair may challenge a pair at most this many places above it. */
+  /** A pair may challenge a pair at most this many places above it (the commonest club rule; keeps games roughly even). */
   maxReach: 3,
-  /** The challenged pair has this many days to answer before the challenge lapses. */
+  /** The challenged pair has this many days to answer before the challenge lapses (always spans a club night). */
   respondDays: 7,
-  /** After a challenge is accepted the pairs have this many days to play and enter the result, or it expires (nobody moves). */
+  /** After a challenge is accepted the pairs have this many days to play and enter the result, or it expires (nobody moves). Two club nights for four people. */
   playDays: 14,
-  /** Ladder points a pair earns for winning a PLAYED challenge. A forfeit earns none. */
+  /** Ladder points a pair earns for winning a PLAYED challenge as the challenger. A forfeit or a given-up place earns none. Never a rating. */
   winBonus: 10,
-  /** A lapsed challenge counts as a forfeit win for the challenger at most once in this many days (per challenger pair). */
+  /**
+   * A pair climbs WITHOUT PLAYING (a challenge that lapsed as a forfeit, or one
+   * whose defender gave up the place by declining too often) at most once in
+   * this many days. Stops a pair farming places from absent pairs, or from
+   * friends who decline on purpose. Otherwise the challenge just ends and
+   * nobody moves. (The name stays for the API's `rules`.)
+   */
   forfeitCooldownDays: 30,
   /** After a pair declines, the same challenger may not challenge it again for this many days. */
   declineCooldownDays: 7,
-  /** A club's ladder holds at most this many pairs. */
+  /** A pair may decline this many challenges in `declineWindowDays` at no cost (a holiday, an injury, a busy week). */
+  freeDeclines: 1,
+  /** The window free declines count in. A further decline in it gives the challenger the place (a swap, no points, not a win or a loss). */
+  declineWindowDays: 30,
+  /** After two pairs PLAY a challenge, neither may challenge the other again for this many days (no instant rematch: play other pairs). */
+  rematchCooldownDays: 7,
+  /** A club's ladder holds at most this many pairs (the database allows positions 1 to 200). */
   maxPairs: 200,
-  /** A pair's optional name is 1 to this many characters. */
+  /** A pair's optional name is 1 to this many characters (the database checks the same). */
   nameMax: 40,
 } as const;
 
@@ -45,7 +67,8 @@ export type PairStatus = (typeof PAIR_STATUSES)[number];
 export const CHALLENGE_STATUSES = ["pending", "accepted", "declined", "lapsed", "played", "expired", "cancelled"] as const;
 /**
  * pending: waiting for the challenged pair; accepted: they said yes and a game
- * is waiting for its result; declined: they said no; lapsed: they never
+ * is waiting for its result; declined: they said no (`swapped` when it was past
+ * their free declines and gave the challenger their place); lapsed: they never
  * answered (a forfeit win for the challenger if the cooldown allowed it);
  * played: the result was validated; expired: accepted but not played in time;
  * cancelled: the challenger withdrew it, or a pair left the ladder.
@@ -105,6 +128,28 @@ export function inDeclineCooldown(declinedAt: Date | string | number | null, now
   return declinedAt !== null && now.getTime() < at(declinedAt, LADDER_RULES.declineCooldownDays).getTime();
 }
 
+/** After two pairs played a challenge (either way round), neither challenges the other for `rematchCooldownDays`. True when it still has to wait. */
+export function inRematchCooldown(lastPlayedAt: Date | string | number | null, now: Date): boolean {
+  return lastPlayedAt !== null && now.getTime() < at(lastPlayedAt, LADDER_RULES.rematchCooldownDays).getTime();
+}
+
+/** The start of the window a pair's declines are counted in (declines answered at or after it count). */
+export const declineWindowStart = (now: Date): Date => at(now, -LADDER_RULES.declineWindowDays);
+
+/**
+ * What declining a challenge does, for a defender that has already declined
+ * `declinesInWindow` challenges since `declineWindowStart(now)`:
+ * - "free": within its free declines; nobody moves;
+ * - "gives_place": past its free declines, so the challenger takes its place
+ *   (a swap, no points, no win or loss). Not when the challenger already
+ *   climbed without playing in the last `forfeitCooldownDays`, or no longer
+ *   stands below it: then the decline just stands ("free").
+ */
+export function declineOutcome(o: { declinesInWindow: number; lastFreeClimbAt: Date | string | number | null; challengerBelow: boolean; now: Date }): "free" | "gives_place" {
+  if (o.declinesInWindow < LADDER_RULES.freeDeclines || !o.challengerBelow) return "free";
+  return lapseOutcome(o.lastFreeClimbAt, o.now) === "forfeit" ? "gives_place" : "free";
+}
+
 // ── Lapsing ─────────────────────────────────────────────────────────────────
 
 /** A pending challenge is overdue once its answer window has passed. */
@@ -114,8 +159,9 @@ export const acceptedOverdue = (playByAt: Date | string | number, now: Date): bo
 
 /**
  * What a challenge nobody answered becomes: a forfeit win for the challenger
- * (the pairs swap, no bonus points) unless the challenger already had one in
- * the last `forfeitCooldownDays`, in which case it just lapses and nobody moves.
+ * (the pairs swap, no bonus points) unless the challenger already climbed
+ * without playing (a forfeit, or a place a decline gave up) in the last
+ * `forfeitCooldownDays`, in which case it just lapses and nobody moves.
  */
 export function lapseOutcome(lastForfeitWinAt: Date | string | number | null, now: Date): "forfeit" | "void" {
   if (lastForfeitWinAt === null) return "forfeit";

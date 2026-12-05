@@ -23,8 +23,9 @@
 //   it expects, so a repeat changes nothing (`changed` is false) and nobody is
 //   told twice.
 // - The ladder only moves in `settleAfterResult` (a validated result), in
-//   `sweepLadder` (a lapse that counts as a forfeit win), when a pair leaves
-//   (everyone below moves up), and by the swap of a won challenge. Nothing here
+//   `sweepLadder` (a lapse that counts as a forfeit win), in `answerChallenge`
+//   (a decline past the pair's free ones gives the challenger its place), when
+//   a pair leaves (everyone below moves up), and by the swap of a won challenge. Nothing here
 //   touches a rating: ratings read only the validated result itself.
 // - Names: a person is shown by name to a club admin, to themselves, to their
 //   partner and to the pairs in a challenge with theirs, and to anyone for a
@@ -41,7 +42,10 @@ import {
   LADDER_RULES,
   acceptedOverdue,
   cleanPairName,
+  declineOutcome,
+  declineWindowStart,
   inDeclineCooldown,
+  inRematchCooldown,
   lapseOutcome,
   normalisePair,
   pendingOverdue,
@@ -88,6 +92,31 @@ async function inTx<T>(pool: Pool, fn: (tx: Db) => Promise<T>): Promise<T> {
 
 /** The club's ladder lock, held until the transaction ends. */
 const lock = (tx: Db, clubId: number) => tx.query(`SELECT pg_advisory_xact_lock(61, $1)`, [clubId]);
+
+// ── The history the rules read ──────────────────────────────────────────────
+
+/** When `pairId` last climbed without playing, as the challenger: a lapse that was a forfeit, or a decline that gave it the place (both are `swapped` with no game). */
+async function lastFreeClimb(db: Db, clubId: number, pairId: number): Promise<string | null> {
+  const r = (await db.query(`SELECT max(settled_at) AS at FROM ladder_challenges WHERE tenant_id = $1 AND challenger_pair_id = $2 AND swapped AND status IN ('lapsed', 'declined')`, [clubId, pairId])).rows[0];
+  return iso(r?.at);
+}
+
+/** How many challenges `pairId` declined (as the defender) since `since`, not counting challenge `except`. */
+async function declinesSince(db: Db, clubId: number, pairId: number, since: Date, except = 0): Promise<number> {
+  const r = (await db.query(`SELECT count(*)::int AS n FROM ladder_challenges WHERE tenant_id = $1 AND defender_pair_id = $2 AND status = 'declined' AND responded_at >= $3 AND id <> $4`, [clubId, pairId, since.toISOString(), except])).rows[0];
+  return Number(r?.n ?? 0);
+}
+
+/** Whether, if the defender declined challenge `c` now, the challenger would take its place (the rules' `declineOutcome`, on the rows as they are). */
+export async function declineGivesPlace(db: Db, clubId: number, c: { id: number; challengerPairId: number; defenderPairId: number }, now: Date): Promise<boolean> {
+  const declines = await declinesSince(db, clubId, c.defenderPairId, declineWindowStart(now), c.id);
+  if (declines < LADDER_RULES.freeDeclines) return false;
+  const pos = (await db.query(`SELECT id, position FROM ladder_pairs WHERE tenant_id = $1 AND id IN ($2, $3) AND status = 'active'`, [clubId, c.challengerPairId, c.defenderPairId])).rows;
+  const cp = pos.find((p) => Number(p.id) === c.challengerPairId)?.position;
+  const dp = pos.find((p) => Number(p.id) === c.defenderPairId)?.position;
+  const challengerBelow = cp !== undefined && dp !== undefined && Number(cp) > Number(dp);
+  return declineOutcome({ declinesInWindow: declines, lastFreeClimbAt: await lastFreeClimb(db, clubId, c.challengerPairId), challengerBelow, now }) === "gives_place";
+}
 
 // ── What a change tells the notifier ────────────────────────────────────────
 
@@ -144,6 +173,8 @@ export type ChallengeView = {
   side: "challenger" | "defender" | null;
   canAnswer: boolean;
   canCancel: boolean;
+  /** For the challenged pair while it may answer: declining now would give the challenger its place (it is past its free declines). Shown before they decide. */
+  declineCostsPlace: boolean;
 };
 
 export type MyPair = { pair: PairView; /** The viewer proposed it (and waits for the partner). */ proposedByMe: boolean };
@@ -258,9 +289,20 @@ export async function loadLadder(db: Db, clubId: number, viewer: Viewer, now = n
   const busy = new Set(open.flatMap((c) => [c.challengerPairId, c.defenderPairId]));
   const mineActive = myPairId === null ? null : known.get(myPairId) ?? null;
   const cooldowns = new Map<number, string>();
+  const rematches = new Map<number, string>();
   if (mineActive) {
     for (const r of (await db.query(`SELECT defender_pair_id, max(responded_at) AS at FROM ladder_challenges WHERE tenant_id = $1 AND challenger_pair_id = $2 AND status = 'declined' GROUP BY defender_pair_id`, [clubId, mineActive.id])).rows) cooldowns.set(Number(r.defender_pair_id), iso(r.at)!);
+    for (const r of (
+      await db.query(
+        `SELECT CASE WHEN challenger_pair_id = $2 THEN defender_pair_id ELSE challenger_pair_id END AS other, max(settled_at) AS at
+           FROM ladder_challenges WHERE tenant_id = $1 AND status = 'played' AND $2 IN (challenger_pair_id, defender_pair_id) GROUP BY 1`,
+        [clubId, mineActive.id],
+      )
+    ).rows) rematches.set(Number(r.other), iso(r.at)!);
   }
+  // The challenged pair is told before it decides whether a decline would give its place away.
+  const costly = new Set<number>();
+  if (myPairId !== null) for (const c of open) if (c.status === "pending" && c.defenderPairId === myPairId && (await declineGivesPlace(db, clubId, c, now))) costly.add(c.id);
 
   const view = (p: PairRow): PairView => ({
     id: p.id,
@@ -274,7 +316,7 @@ export async function loadLadder(db: Db, clubId: number, viewer: Viewer, now = n
     mine: p.a === viewer.playerId || p.b === viewer.playerId,
     canChallenge:
       !!mineActive && p.status === "active" && p.id !== mineActive.id && mineActive.position !== null && p.position !== null &&
-      reachProblem(mineActive.position, p.position) === null && !busy.has(p.id) && !busy.has(mineActive.id) && !inDeclineCooldown(cooldowns.get(p.id) ?? null, now),
+      reachProblem(mineActive.position, p.position) === null && !busy.has(p.id) && !busy.has(mineActive.id) && !inDeclineCooldown(cooldowns.get(p.id) ?? null, now) && !inRematchCooldown(rematches.get(p.id) ?? null, now),
   });
   const cView = (c: ChallengeRow): ChallengeView => {
     const challenger = known.get(c.challengerPairId)!;
@@ -298,6 +340,7 @@ export async function loadLadder(db: Db, clubId: number, viewer: Viewer, now = n
       side,
       canAnswer: side === "defender" && c.status === "pending" && !pendingOverdue(c.respondBy, now),
       canCancel: side === "challenger" && c.status === "pending",
+      declineCostsPlace: side === "defender" && c.status === "pending" && costly.has(c.id),
     };
   };
 
@@ -473,6 +516,9 @@ export async function issueChallenge(pool: Pool, clubId: number, actorId: number
     if (busy.length > 0) return err("defender_busy");
     const declined = (await tx.query(`SELECT max(responded_at) AS at FROM ladder_challenges WHERE tenant_id = $1 AND challenger_pair_id = $2 AND defender_pair_id = $3 AND status = 'declined'`, [clubId, mine.id, defenderPairId])).rows[0];
     if (inDeclineCooldown(iso(declined?.at), now)) return err("cooldown");
+    // No instant rematch: two pairs that just played a challenge (either way round) wait before challenging each other again.
+    const played = (await tx.query(`SELECT max(settled_at) AS at FROM ladder_challenges WHERE tenant_id = $1 AND status = 'played' AND ((challenger_pair_id = $2 AND defender_pair_id = $3) OR (challenger_pair_id = $3 AND defender_pair_id = $2))`, [clubId, mine.id, defenderPairId])).rows[0];
+    if (inRematchCooldown(iso(played?.at), now)) return err("cooldown");
     if ((await blockedEitherWay(tx, actorId, Number(theirs.player_a))) || (await blockedEitherWay(tx, actorId, Number(theirs.player_b)))) return err("blocked");
     const made = (
       await tx.query(
@@ -492,7 +538,9 @@ export type AnswerError = "not_found" | "forbidden" | "not_pending" | "too_late"
  * The challenged pair answers. Yes: an open game of the four players is made
  * (starting now, so the result can be entered as soon as it is played) and the
  * pairs have 14 days to play it. No: the challenge is declined (the same pair
- * can't challenge again for 7 days). After the answer window an answer is
+ * can't challenge again for 7 days); past the pair's one free decline in 30
+ * days, the decline gives the challenger its place (`declineGivesPlace`, which
+ * the app shows the pair before they answer). After the answer window an answer is
  * `too_late` (the sweep lapses it). Answering the same way twice changes nothing.
  */
 export async function answerChallenge(pool: Pool, clubId: number, actorId: number, id: number, accept: boolean, now = new Date()): Promise<Result<Change, AnswerError>> {
@@ -510,7 +558,10 @@ export async function answerChallenge(pool: Pool, clubId: number, actorId: numbe
     }
     if (pendingOverdue(iso(c.respond_by)!, now)) return err("too_late");
     if (!accept) {
-      await tx.query(`UPDATE ladder_challenges SET status = 'declined', responded_by = $3, responded_at = $4, settled_at = $4, updated_at = now() WHERE tenant_id = $1 AND id = $2`, [clubId, id, actorId, now.toISOString()]);
+      // Past the pair's free declines, a decline gives the challenger its place: a swap with no game, no points, no win or loss.
+      const givesPlace = await declineGivesPlace(tx, clubId, { id, challengerPairId: Number(c.challenger_pair_id), defenderPairId: Number(c.defender_pair_id) }, now);
+      if (givesPlace) await swapTx(tx, clubId, Number(c.challenger_pair_id), Number(c.defender_pair_id));
+      await tx.query(`UPDATE ladder_challenges SET status = 'declined', responded_by = $3, responded_at = $4, settled_at = $4, swapped = $5, updated_at = now() WHERE tenant_id = $1 AND id = $2`, [clubId, id, actorId, now.toISOString(), givesPlace]);
       return ok({ changed: true, events: [{ type: "challengeAnswered", challengeId: id, actorId, accepted: false } as LadderEvent] });
     }
     const players = [Number(c.c_a), Number(c.c_b), Number(c.d_a), Number(c.d_b)];
@@ -611,8 +662,9 @@ async function settleTx(tx: Db, clubId: number, resultId: number): Promise<Chang
 /**
  * The club's housekeeping, safe to run any time and as often as wanted:
  * - a challenge nobody answered in 7 days lapses: a forfeit win for the
- *   challenger (the pairs swap, no bonus) unless that pair already had one in
- *   the last 30 days, then nobody moves;
+ *   challenger (the pairs swap, no bonus) unless that pair already climbed
+ *   without playing (a forfeit, or a place a decline gave it) in the last 30
+ *   days, then nobody moves;
  * - an accepted challenge not played in 14 days expires (its game is cancelled,
  *   nobody moves);
  * - a pair with a player who is no longer an active member of the club leaves
@@ -645,11 +697,11 @@ export async function sweepLadder(pool: Pool, clubId: number, now = new Date()):
     const pending = (await tx.query(`SELECT c.id, c.challenger_pair_id, c.defender_pair_id, c.respond_by FROM ladder_challenges c WHERE c.tenant_id = $1 AND c.status = 'pending' AND c.respond_by <= $2 ORDER BY c.respond_by, c.id FOR UPDATE`, [clubId, now.toISOString()])).rows;
     for (const c of pending) {
       if (!pendingOverdue(iso(c.respond_by)!, now)) continue;
-      const last = (await tx.query(`SELECT max(settled_at) AS at FROM ladder_challenges WHERE tenant_id = $1 AND challenger_pair_id = $2 AND forfeit`, [clubId, c.challenger_pair_id])).rows[0];
+      const last = await lastFreeClimb(tx, clubId, Number(c.challenger_pair_id));
       const pos = (await tx.query(`SELECT id, position FROM ladder_pairs WHERE tenant_id = $1 AND id IN ($2, $3) AND status = 'active'`, [clubId, c.challenger_pair_id, c.defender_pair_id])).rows;
       const cp = pos.find((p) => Number(p.id) === Number(c.challenger_pair_id))?.position;
       const dp = pos.find((p) => Number(p.id) === Number(c.defender_pair_id))?.position;
-      const forfeit = lapseOutcome(iso(last?.at), now) === "forfeit" && cp !== undefined && dp !== undefined && Number(cp) > Number(dp);
+      const forfeit = lapseOutcome(last, now) === "forfeit" && cp !== undefined && dp !== undefined && Number(cp) > Number(dp);
       if (forfeit) await swapTx(tx, clubId, Number(c.challenger_pair_id), Number(c.defender_pair_id));
       await tx.query(
         `UPDATE ladder_challenges SET status = 'lapsed', settled_at = $3, forfeit = $4, swapped = $4, winner_pair_id = CASE WHEN $4 THEN challenger_pair_id END, updated_at = now() WHERE tenant_id = $1 AND id = $2`,

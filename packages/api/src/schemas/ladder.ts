@@ -59,7 +59,7 @@ export const ladderChallengeSchema = z.object({
   winner: z.enum(LADDER_SIDE_VALUES).nullable(),
   /** The challenge lapsed and counted as a forfeit win for the challenger. */
   forfeit: z.boolean(),
-  /** The two pairs swapped places. */
+  /** The two pairs swapped places (a challenger's win, a forfeit, or a decline past the defender's free ones). */
   swapped: z.boolean(),
   /** Ladder points the winner earned. */
   bonus: z.number().int(),
@@ -69,6 +69,8 @@ export const ladderChallengeSchema = z.object({
   canAnswer: z.boolean(),
   /** They are on the challenging side and it is still unanswered (they can take it back). */
   canCancel: z.boolean(),
+  /** They may answer, and declining now would give the challenger their place (they are past their free declines). Optional for older servers: absent means false. */
+  declineCostsPlace: z.boolean().optional(),
 });
 
 /** The numbers the ladder runs on, so the app can say them without repeating them. */
@@ -77,8 +79,14 @@ export const ladderRulesSchema = z.object({
   respondDays: z.number().int(),
   playDays: z.number().int(),
   winBonus: z.number().int(),
+  /** A pair climbs without playing (a forfeit, or a place a decline gave up) at most once in this many days. */
   forfeitCooldownDays: z.number().int(),
   declineCooldownDays: z.number().int(),
+  /** Declines a pair may make in `declineWindowDays` at no cost; a further one gives the challenger its place. Optional for older servers. */
+  freeDeclines: z.number().int().optional(),
+  declineWindowDays: z.number().int().optional(),
+  /** Days two pairs that played a challenge wait before challenging each other again. Optional for older servers. */
+  rematchCooldownDays: z.number().int().optional(),
 });
 
 export const ladderGetResponse = z.object({

@@ -83,8 +83,12 @@ const pair = (p: PairView) => ({ id: p.id, name: p.name, position: p.position, s
 const challenge = (c: ChallengeView) => ({
   id: c.id, status: c.status, challenger: pair(c.challenger), defender: pair(c.defender), issuedAt: c.issuedAt, respondBy: c.respondBy, playBy: c.playBy, settledAt: c.settledAt,
   openMatchId: c.openMatchId, winner: c.winner, forfeit: c.forfeit, swapped: c.swapped, bonus: c.bonus, side: c.side, canAnswer: c.canAnswer, canCancel: c.canCancel,
+  declineCostsPlace: c.declineCostsPlace,
 });
-const rules = { maxReach: LADDER_RULES.maxReach, respondDays: LADDER_RULES.respondDays, playDays: LADDER_RULES.playDays, winBonus: LADDER_RULES.winBonus, forfeitCooldownDays: LADDER_RULES.forfeitCooldownDays, declineCooldownDays: LADDER_RULES.declineCooldownDays };
+const rules = {
+  maxReach: LADDER_RULES.maxReach, respondDays: LADDER_RULES.respondDays, playDays: LADDER_RULES.playDays, winBonus: LADDER_RULES.winBonus, forfeitCooldownDays: LADDER_RULES.forfeitCooldownDays, declineCooldownDays: LADDER_RULES.declineCooldownDays,
+  freeDeclines: LADDER_RULES.freeDeclines, declineWindowDays: LADDER_RULES.declineWindowDays, rematchCooldownDays: LADDER_RULES.rematchCooldownDays,
+};
 
 /** The ladder in the API's shape. */
 export const ladderBody = (v: LadderView) => ({

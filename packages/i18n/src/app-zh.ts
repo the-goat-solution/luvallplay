@@ -265,9 +265,6 @@ export const zh: PartialMessages<AppKey> = {
   ph_more: "还有 {n} 张",
 
   // Sign-in extras and navigation labels.
-  signin_terms: "继续即表示你同意{terms}和{privacy}。",
-  signin_terms_link: "服务条款",
-  signin_privacy_link: "隐私政策",
   signin_what_you_can_do: "看看 Luvallplay 能做什么",
   signin_err_captcha: "我们无法确认你是真人，请重试。",
   nav_label: "主导航",

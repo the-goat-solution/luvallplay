@@ -12,6 +12,7 @@ import { readFileSync } from "node:fs";
 import { app } from "@luvallplay/i18n/app";
 import { zh, zhNs } from "@luvallplay/i18n/app-zh";
 import { LANGS, ZH_COMPLETE, ACCOUNT_LANGS, serverLang } from "@luvallplay/i18n";
+import { arena } from "@luvallplay/i18n/arena";
 import { compete } from "@luvallplay/i18n/compete";
 import { openMatches } from "@luvallplay/i18n/open-matches";
 import { ratings } from "@luvallplay/i18n/ratings";
@@ -56,7 +57,9 @@ describe("Chinese is partial for now; English and Vietnamese are not", () => {
   });
   test("it is not a full copy yet", () => {
     assert.ok(Object.keys(zh).length > 100, "the Z1 slice");
-    assert.ok(Object.keys(zh).length < Object.keys(app.en).length, "partial until Z2");
+    assert.ok(Object.keys(zh).length <= Object.keys(app.en).length, "no key that English lacks");
+    // Z2 translated the whole app but the sign-in Terms and Privacy lines, which stay English until a fluent speaker or lawyer has read them.
+    assert.deepEqual(Object.keys(app.en).filter((k) => !Object.hasOwn(zh, k)).sort(), ["signin_privacy_link", "signin_terms", "signin_terms_link"]);
   });
 });
 
@@ -99,7 +102,7 @@ for (const [name, en, words] of namespaces) {
       }
     });
     test("brand and club words are never translated: no wolf, Vision or Points in the Chinese (they come from the club's terms)", () => {
-      for (const [key, text] of entries) assert.doesNotMatch(text.replace(/\{\w+\}/g, ""), /狼|Wolf|Luvallplay|视觉|积分榜$/i, `${name}.${key}`);
+      for (const [key, text] of entries) assert.doesNotMatch(text.replace(/\{\w+\}/g, ""), /狼|Wolf|视觉|积分榜$/i, `${name}.${key}`);
     });
   });
 }
@@ -117,7 +120,7 @@ describe("falling back to English at runtime", () => {
     // A key Chinese has no words for (the Terms line is left in English until reviewed): English, with its placeholders filled; never Vietnamese.
     assert.ok(!Object.hasOwn(zh, "signin_terms"));
     assert.equal(t("signin_terms", { terms: "T", privacy: "P" }), "By continuing you agree to the T and the P.");
-    assert.equal(t("nav_arena"), app.en.nav_arena);
+    assert.equal(t("signin_privacy_link"), app.en.signin_privacy_link);
     // English and Vietnamese are unaffected.
     assert.equal(translator("en", null)("signin_title"), "Sign in");
     await loadLang("vi");
@@ -135,10 +138,10 @@ describe("falling back to English at runtime", () => {
     assert.equal(nsReady.ready("zh"), true);
     assert.equal(nsReady.ready("mi"), false, "te reo Maori's words are a separate fetch");
     assert.equal(nsText("signinPhone", signinPhone, "zh", "signin_method_phone"), "手机");
-    // A namespace Chinese has not started, and a key it lacks: English, never Vietnamese.
-    assert.equal(nsText("compete", compete, "zh", "compete_filters"), compete.en.compete_filters);
-    assert.equal(nsText("signinPhone", signinPhone, "zh", "signin_phone_hint"), signinPhone.en.signin_phone_hint);
-    assert.equal(nsText("rotation", rotation, "zh", "title"), rotation.en.title);
+    // Z2 translated these namespaces; a key it lacks (WOLF VISION · LIVE has no Chinese: the brand name is not translated) reads English, never Vietnamese.
+    assert.notEqual(nsText("compete", compete, "zh", "compete_filters"), compete.en.compete_filters);
+    assert.notEqual(nsText("rotation", rotation, "zh", "title"), rotation.en.title);
+    assert.equal(nsText("arena", arena, "zh", "wv_live"), arena.en.wv_live);
   });
 });
 

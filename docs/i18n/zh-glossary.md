@@ -257,3 +257,31 @@ First draft terms from the club admin, slice 3 (finance forms, cover, audit log,
 | One size | 均码 | |
 | Men's / Women's | 男款 / 女款 | |
 | Stock (shop) | 库存 | |
+## Z3-4 additions
+
+Admin shop, jersey registrations, juniors, bank and annual report (first drafts).
+
+| English | Chinese | Notes |
+|---|---|---|
+| Registration (jersey) | 报名 | |
+| Early bird | 早鸟价 / 早鸟 | |
+| Flagged | 已标记 | A possible duplicate or problem. |
+| Guardian | 监护人 | |
+| Safeguarding policy | 儿童保护政策 | |
+| Police vet / Working with children check | 警方背景审查 / 儿童工作资格审查 | Generic wording, not a New Zealand legal term of art. |
+| Safety check | 安全审查 | |
+| Waiver / Consent form | 免责声明 / 同意书 | |
+| Audit log | 审计日志 | |
+| Reconcile / reconciling | 对账 | |
+| Bank line | 银行流水 | |
+| Ledger | 账本 | |
+| Stripe payout | Stripe 打款 | |
+| Held by Stripe | Stripe 代管 | |
+| Opening balance | 期初余额 | |
+| Statement of Receipts and Payments | 收付表 | Cash-basis report. |
+| Receipts / Payments | 收入 / 支出 | |
+| Surplus / Deficit | 盈余 / 亏损 | |
+| Financial year | 财年 | |
+| AGM | 年度大会（AGM） | |
+| Webhook | Webhook | Kept in Latin script. |
+| ANZ, Akahu, GST, PBE SFR-C (NFP) | unchanged | Proper names and standards. |

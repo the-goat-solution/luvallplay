@@ -185,3 +185,26 @@ Terms chosen while translating Compete, ratings, open matches, rotation, phone s
 | Rank names (Plastic Shuttle ... Diamond Racket, Precious, Wooden Racket+) | **keep as is** (English) | They come from the ladder in `packages/core` (`rankName`, en and vi only), so the badges show English. Translate both together later, or keep. |
 | WP (abbreviation of Wolf Points) | **keep as is** | |
 | `wv_live` ("WOLF VISION · LIVE") | **not translated yet** | The Chinese tests forbid "Wolf" in a Chinese string, and the string has no `{visionName}` placeholder to use instead. Reads in English. |
+## Z3-1 additions (club admin, slice 1)
+
+| English | Chinese | Why / notes |
+|---|---|---|
+| Sign-up (a spot on a play day) | 报名 | Casual sign-up = 临时报名. |
+| Waitlist | 候补名单 | |
+| Roster | 名单 | The list of players on one play day. |
+| Stand-in (fill-in) | 替补 | A player covering for a member who can't come. |
+| Mini game (day) | 迷你赛 | Capped-size round robin day. |
+| Tier (round robin) | 组别 (`第 1 组`) | |
+| Court board | 球场看板 | |
+| Attendance | 出勤 | Who actually played. |
+| Bank transfer / cash / card | 银行转账 / 现金 / 银行卡 | |
+| Match to the bank (reconcile) | 与银行对账 | |
+| Billing period | 计费周期 | |
+| Auto-renew | 自动续费 | |
+| Inbox | 收件箱 | Admin conversations with players. |
+| Ledger | 账本 | |
+| Arena | 竞技场 | A club feature name; reviewer may prefer keeping "Arena". |
+| Moderation | 内容审核 | |
+| Juniors | 青少年 | |
+| Merge accounts | 合并账号 | |
+| Points (club points) | 积分 | Not 等级分 (that is the skill rating). |

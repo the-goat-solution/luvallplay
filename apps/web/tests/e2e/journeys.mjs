@@ -948,7 +948,7 @@ describe("API · the players' app API", () => {
     assert.equal(me.status, 200);
     assert.equal(me.json.player.email, PEOPLE.member.email);
     assert.equal(me.json.player.firstName, "Mia");
-    assert.deepEqual(Object.keys(me.json.player).sort(), ["avatarUrl", "displayName", "email", "firstName", "id", "lang", "lastName", "phoneVerified"]);
+    assert.deepEqual(Object.keys(me.json.player).sort(), ["avatarUrl", "displayName", "email", "firstName", "id", "lang", "lastName", "phoneVerified", "uiLang"]);
     assert.equal(me.headers.get("cache-control"), "no-store");
 
     const clubs = await appApi("GET", "/clubs", { token });
@@ -1276,7 +1276,7 @@ describe("API · the players' app API", () => {
     try {
       await db.query(`UPDATE players SET phone = '021 555 0100', phone_e164 = '+64215550100', phone_verified_at = NOW() WHERE id = $1`, [before.id]);
       const profile = (await call("GET", "/account/profile")).json;
-      assert.deepEqual(Object.keys(profile).sort(), ["avatarUrl", "customDisplayName", "defaultDisplayName", "displayName", "email", "firstName", "lang", "lastName", "leaderboardVisible", "phone", "phoneVerified"]);
+      assert.deepEqual(Object.keys(profile).sort(), ["avatarUrl", "customDisplayName", "defaultDisplayName", "displayName", "email", "firstName", "lang", "lastName", "leaderboardVisible", "phone", "phoneVerified", "uiLang"]);
       assert.deepEqual([profile.email, profile.firstName, profile.defaultDisplayName, profile.customDisplayName, profile.phoneVerified], [PEOPLE.player.email, "Pete", "Pete P.", false, true]);
 
       // Details: a chosen display name, then back to the default; the phone keeps its confirmation.

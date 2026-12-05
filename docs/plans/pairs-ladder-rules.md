@@ -83,9 +83,7 @@ and ratings are new. Revisit if results show many one-sided challenge games.
   name). The first draft said "bảng xếp hạng", which is the leaderboard everywhere else in the
   app. Ladder points are "điểm thách đấu". A test keeps "bảng xếp hạng" out of the ladder's
   Vietnamese. Needs a native review.
-- **Chinese: 阶梯榜** ("双人阶梯榜" for the name), as in `docs/i18n/zh-glossary.md`. The admin
-  menu said 天梯 (gaming slang) and now matches. Only the admin menu has Chinese for the ladder
-  today; the ladder's own words are English and Vietnamese.
+- **Chinese: 天梯** ("双人天梯" for the name, 天梯积分 for the points), settled in the Dec 2026 Chinese review (`docs/i18n/zh-glossary.md`). The app card has Chinese words (`zh-ns-e.ts`); the admin ladder page still shows English or Vietnamese because it reads the Latin-script `lang`, not the account language.
 
 ## Not done (needs an owner decision or a migration)
 

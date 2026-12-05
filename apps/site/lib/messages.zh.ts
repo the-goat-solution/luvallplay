@@ -3,7 +3,7 @@
 // merges this over the English one, functions included), so add keys here one
 // section at a time. First draft, not yet reviewed by a fluent speaker:
 // docs/i18n/zh-chinese.md and docs/i18n/zh-glossary.md ("Z4a additions").
-// Never translate Luvallplay, Vision or Arena; never use 狼 (a test rejects it).
+// Never translate Luvallplay or Vision (the Arena is 竞技场, docs/i18n/zh-glossary.md); never use 狼 (a test rejects it).
 import type { PartialMessages } from "./messages";
 
 export const zh: PartialMessages = {

@@ -3,6 +3,10 @@
 > **EVERY CHINESE STRING IN THIS DOCUMENT AND IN THE APP IS A FIRST DRAFT.**
 > It was written by an AI assistant, not a fluent speaker. A fluent Mandarin speaker (ideally also a Chinese-speaking club member) must review all of it, and `docs/i18n/zh-glossary.md`, before Chinese is promoted to players (phase Z6). Until then the tone (你 not 您, friendly and short), the sport words and the choice of 等级分 for "rating" are guesses.
 
+## December 2026 review (model review, not Z6)
+
+`docs/i18n/zh-review-2026-12.md` is the memo. In short: one term per concept across the app, the admin and the website (竞技场, 候补名单, 天梯, 休闲 / 联谊赛, 段位, 球衣, 羽毛球; see the glossary's "Settled" table), checked by a new script, `pnpm --filter @luvallplay/i18n zh:glossary` (`--where`, `--length`, `--strict`); Simplified stays the shipped script (census evidence in the memo); 你 throughout; dates written like `Intl` zh-CN and NZ$ for hand-written amounts; the pairs ladder (`zh-ns-e.ts`) and the kudos list translated; the website's five form pages complete (35 of 39 pages); a gated draft of the delete-account page. Not changed: `ZH_COMPLETE`, `ZH_SITE_REQUIRED`, `ZH_LEGAL_APPROVED`. What each flip still needs: the memo, section 7. Everything is still a first draft for a fluent reviewer.
+
 ## Where this stands: phase Z1 (foundation) is done
 
 Chinese, Simplified script (language code `zh`, `<html lang="zh-Hans">`, shown as **简体中文**) is a real language end to end in the plumbing: the picker, the account, the words, the dates, the fonts, the lazy loading, the tests. Only a small slice is translated. **It is partial on purpose**: any string without a Chinese version shows in English, one string at a time, so a screen can be half Chinese and half English and nothing is ever blank. Z2-Z4 translate the rest (see "What remains").
@@ -180,10 +184,10 @@ Everything not listed above: the rest of the home page, `For clubs`, `Pricing` a
 
 ## Open questions for the owner
 
-1. **Traditional script.** Many Chinese-speaking players in New Zealand read Traditional Chinese (Taiwan, Hong Kong, some older migrants) and others Simplified (mainland China, Singapore, Malaysia). Z1 builds Simplified only (`zh-Hans`). Options: (a) Simplified only, (b) later add `zh-Hant` as a separate, also partial, language (the plumbing here copies over: another code, `zh-Hant` in `<html lang>`, `zh-TW` or `zh-HK` dates, the same CJK font stack with `"PingFang TC"`, `"Noto Sans CJK TC"`, `"Microsoft JhengHei"`), (c) auto-convert (not recommended: names, sport words and idioms differ). Ask the club's Chinese-speaking members which they read before Z6.
-2. **等级分 or 评分 for "rating"**, **你 or 您**, **会员 vs 会籍**: see the glossary. Each is one line to change.
+1. **Traditional script.** Decided (Dec 2026): Simplified only for now. The 2023 Census counts about 145,000 China-born residents against about 13,300 Hong Kong-born and 10,900 Taiwan-born, and about 107,000 Mandarin and 54,000 Cantonese speakers. A Traditional version would be a separate, partial `zh-Hant` language with its own regional wording (羽球, 訊息, 影片, 帳號, 登入…), never an automatic conversion; the memo (section 3) lists what it needs. Revisit if a club asks.
+2. **等级分 or 评分 for "rating"**, **会员 vs 会籍**: see the glossary. Each is one line to change. **你 or 您**: 你 everywhere in the interface (Dec 2026, memo section 4).
 3. **Whether a Chinese-language device should start in Chinese.** Today it does not (it must be chosen, or on the account); once Chinese is complete and the script question is settled, `pickLang` can follow the device like it does for Vietnamese.
-4. **Z5, server text.** Keep emails and notices English for Chinese readers (today), or translate by the recipient's language (`serverLang` in `@luvallplay/i18n` is the one place that maps an account's language to the language the server writes in).
+4. **Z5, server text.** Keep emails and notices English for Chinese readers (today), or translate by the recipient's language (`serverLang` in `@luvallplay/i18n` is the one place that maps an account's language to the language the server writes in). Recommendation (memo, section 8): translate push notices first and emails later, both after Z6; admin and payment emails stay English for now.
 
 ## What remains
 
@@ -192,6 +196,8 @@ Everything not listed above: the rest of the home page, `For clubs`, `Pricing` a
 - **Z4a, the website's plumbing: DONE as a first draft (Dec 2026)**: `/zh` routes, hreflang `zh-Hans` and the sitemap only for complete pages, Sanity Chinese fields, Gate R for three languages, the coverage report, the legal banner, and the nav/footer/home hero/404 in Chinese. See "Website (Z4a)".
 - **Z4b, the website's content:** the rest of the home page, the pages, FAQ, 14 help articles, SEO titles and descriptions, the three guides, `What you can do`, the club setup kit; then the legal text after review (`ZH_LEGAL_APPROVED`); then `ZH_SITE_REQUIRED = true`. Follow "How to add Chinese to a content file".
 - **The final step (after Z4):** set `ZH_COMPLETE = true`; add `"zh"` to `LANGS` and make `Lang` include it (this is the step that makes every `Record<Lang, …>` dictionary require Chinese); change `PartialMessages` to `Messages` for the Chinese dictionaries; fold `accountLangSchema` into `langSchema` only with an API version bump (old apps would otherwise meet `zh` in `lang`); make `serverLang` return `zh` only once emails and notices are translated (Z5).
+- **Pairs ladder and kudos list (Dec 2026): DONE as a first draft** (`zh-ns-e.ts`, the kudos keys in `zh-ns-c.ts`). The admin's ladder page still reads English/Vietnamese words: it calls `lt(lang, …)` with the admin's `lang`; give it the account's text language (`adminTextLang()`) to show the `a_*` Chinese.
+- **Still missing for `ZH_COMPLETE`** (Dec 2026): the club website namespace `site` (241 keys), `arena.wv_live` (needs a `{visionName}` placeholder in English first), and the sign-in agreement line (`signin_terms*`, legal). The website needs only the three legal `.zh.md` files before `ZH_SITE_REQUIRED` can flip.
 - **Z6, review:** a fluent Mandarin speaker signs off the glossary and the review table below.
 
 ## How to review (for the speaker)

@@ -40,6 +40,8 @@ const NOT_MONEY: Record<string, [count: number, what: string]> = {
   "packages/vision/src/ui/copy.ts": [2, "capture quality, as a percentage"],
   "packages/vision/src/ui/MatchAnalyzer.tsx": [6, "scores and quality, as percentages"],
   "packages/vision/src/ui/overlay.ts": [4, "confidence, as percentages"],
+  "packages/vision/scripts/court-eval.mjs": [1, "share of clean synthetic scenes, as a percentage"],
+  "packages/vision/src/ui/CourtAutoDetect.tsx": [1, "detector confidence, as a percentage"],
   "apps/web/components/leaderboard/LeaderboardView.tsx": [1, "ladder progress bar"],
   "apps/web/lib/cutover-engine.ts": [1, "members using the app, as a percentage"],
 };

@@ -1,4 +1,4 @@
-// A doubles game simulator: the ground truth for testing the automatic
+// A doubles or singles game simulator: the ground truth for testing the automatic
 // Match Analyzer, and the preview "test scenario".
 //
 // It renders real pixels through a phone-camera model (pinhole + the same
@@ -10,12 +10,14 @@
 // What it cannot simulate is the neural person detector: person boxes are
 // produced from the true bodies with jitter, dropouts and merges instead.
 
-import { COURT, courtLandmarks, solveHomography, invertMat3, type Box, type CourtTap, type Detection, type Pt } from "../match-analyzer.ts";
+import { COURT, courtLandmarks, courtSpan, solveHomography, invertMat3, type Box, type CourtTap, type Detection, type GameMode, type Pt } from "../match-analyzer.ts";
 import { distort, makeLens, type CourtCamera, type LensPreset } from "./lens.ts";
 import type { Onset } from "./audio.ts";
 
 export type SimOptions = {
   seed?: number;
+  /** "doubles" (default, four players) or "singles" (one player a side: player 0 near, player 1 far). */
+  mode?: GameMode;
   w: number;
   h: number;
   fps?: number;
@@ -125,6 +127,7 @@ export class MatchSim {
   readonly H: number;
   readonly fps: number;
   readonly opts: Required<Omit<SimOptions, "seed" | "w" | "h" | "fps" | "lens">> & { lens: LensPreset };
+  readonly mode: GameMode;
   /** The true court camera (for tests that skip tapping). */
   readonly cam: CourtCamera;
   readonly players: SimPlayer[];
@@ -158,7 +161,9 @@ export class MatchSim {
     this.W = o.w;
     this.H = o.h;
     this.fps = o.fps ?? 30;
+    this.mode = o.mode ?? "doubles";
     this.opts = {
+      mode: this.mode,
       lens: o.lens ?? "wide",
       light: o.light ?? 1,
       noise: o.noise ?? 2,
@@ -189,8 +194,10 @@ export class MatchSim {
     const shirtA: Rgb = [235, 90, 70];
     const shirtB: Rgb = [40, 40, 48];
     const pick = (k: number): Rgb => [[40, 70, 160], [230, 230, 235], [30, 30, 30], [150, 30, 40]][k] as Rgb;
+    const singles = this.mode === "singles";
     const mk = (team: 0 | 1, k: 0 | 1): SimPlayer => {
-      const base = { x: k === 0 ? 1.6 : 4.5, y: team === 0 ? 3.0 : 10.4 };
+      // Singles: one player a side on the centre line, a little deeper than the doubles pair's front line.
+      const base = singles ? { x: COURT.width / 2, y: team === 0 ? 3.4 : 10.0 } : { x: k === 0 ? 1.6 : 4.5, y: team === 0 ? 3.0 : 10.4 };
       const sameShirt = this.opts.sameShirts;
       const shirt = team === 0 ? (sameShirt || k === 0 ? shirtA : ([250, 200, 60] as Rgb)) : sameShirt || k === 0 ? shirtB : ([60, 160, 220] as Rgb);
       const shorts = this.opts.sameShorts ? pick(2) : pick(team * 2 + k);
@@ -198,7 +205,7 @@ export class MatchSim {
         team,
         pos: { ...base },
         vel: { x: 0, y: 0 },
-        height: k === 0 ? 1.68 + r() * 0.04 : 1.8 + r() * 0.05,
+        height: singles ? (team === 0 ? 1.72 : 1.8) + r() * 0.04 : k === 0 ? 1.68 + r() * 0.04 : 1.8 + r() * 0.05,
         shirt,
         shorts,
         skin: [196 - k * 30, 150 - k * 25, 120 - k * 20],
@@ -209,7 +216,7 @@ export class MatchSim {
         swing: null,
       };
     };
-    this.players = [mk(0, 0), mk(0, 1), mk(1, 0), mk(1, 1)];
+    this.players = singles ? [mk(0, 0), mk(1, 1)] : [mk(0, 0), mk(0, 1), mk(1, 0), mk(1, 1)];
     for (let i = 0; i < 9; i++) {
       this.spectators.push({ pos: { x: -2 + i * 1.2, y: 15.6 + (i % 2) * 0.4 }, color: [80 + r() * 150, 80 + r() * 150, 80 + r() * 150], seated: true });
     }
@@ -244,7 +251,11 @@ export class MatchSim {
 
   /** What a careful assistant would tap: visible court points, ±1.5 px. */
   taps(count = 6): CourtTap[] {
-    const want = ["0,0", "6.1,0", "6.1,13.4", "0,13.4", "3.05,4.72", "3.05,8.68", "0,6.7", "6.1,6.7", "0.46,0.76", "5.64,12.64"];
+    // Singles: the singles court's own corners first (what the assistant is asked for in singles), then centre-line points and the net posts.
+    const want =
+      this.mode === "singles"
+        ? ["0.46,0", "5.64,0", "5.64,13.4", "0.46,13.4", "3.05,4.72", "3.05,8.68", "0,6.7", "6.1,6.7", "0,0", "6.1,13.4"]
+        : ["0,0", "6.1,0", "6.1,13.4", "0,13.4", "3.05,4.72", "3.05,8.68", "0,6.7", "6.1,6.7", "0.46,0.76", "5.64,12.64"];
     const lms = courtLandmarks();
     const out: CourtTap[] = [];
     for (const id of want) {
@@ -408,7 +419,11 @@ export class MatchSim {
     const otherFar = team === 0;
     const kind = hitHeight > 2.1 ? (r() < 0.45 ? "smash" : r() < 0.6 ? "clear" : "drop") : hitHeight > 1.2 ? (r() < 0.5 ? "drive" : "clear") : r() < 0.5 ? "lift" : "net";
     const depth = kind === "net" || kind === "drop" ? 1.2 + r() * 1.3 : kind === "smash" || kind === "drive" ? 3 + r() * 2.5 : 4.8 + r() * 1.6;
-    const target = { x: 0.6 + r() * 4.9, y: otherFar ? COURT.net + depth : COURT.net - depth };
+    // Singles: inside the singles side lines (a little in from them), and no deeper than the back line (the long service line of singles).
+    const sp = courtSpan(this.mode);
+    const target = this.mode === "singles"
+      ? { x: sp.x0 + 0.35 + r() * (sp.x1 - sp.x0 - 0.7), y: otherFar ? COURT.net + Math.min(depth, 6.2) : COURT.net - Math.min(depth, 6.2) }
+      : { x: 0.6 + r() * 4.9, y: otherFar ? COURT.net + depth : COURT.net - depth };
     const angle = { smash: -12, drive: 4, clear: 38, drop: 18, lift: 48, net: 30 }[kind];
     let v = aim(from, target, angle);
     // Make sure it clears the net (1.55 m) with a margin.
@@ -455,6 +470,9 @@ export class MatchSim {
     };
     // Partner covers the other side of their half.
     for (const c of cands) if (c.i !== best.i) c.p.target = { x: at[0] < 3.05 ? 4.3 : 1.8, y: c.p.base.y };
+    // Alone on a side (singles) the other player recovers to the middle of their court as the shot is played.
+    const other = this.players.find((p) => p.team !== team);
+    if (this.mode === "singles" && other) other.target = { ...other.base };
   }
 
   private serveAt: { t: number; player: number; from: V3 } | null = null;
@@ -463,8 +481,11 @@ export class MatchSim {
   /** After a rally: the next server walks to the service line. */
   private chooseServer() {
     const team = this.serveTeam;
-    const server = this.players.filter((p) => p.team === team)[this.rand() < 0.5 ? 0 : 1];
-    server.target = { x: server.base.x < 3.05 ? 2.5 : 3.6, y: team === 0 ? 4.4 : 9.0 };
+    const side = this.players.filter((p) => p.team === team);
+    const server = side[side.length > 1 && this.rand() < 0.5 ? 0 : side.length - 1];
+    // Singles serves from the right service court when the server's score is even, the left when odd.
+    const sx = this.mode === "singles" ? (this.rand() < 0.5 ? 2.5 : 3.6) : server.base.x < 3.05 ? 2.5 : 3.6;
+    server.target = { x: sx, y: team === 0 ? 4.4 : 9.0 };
     this.nextServer = server;
   }
 
@@ -473,7 +494,8 @@ export class MatchSim {
     const r = this.rand;
     const team = this.serveTeam;
     this.serveTeam = team === 0 ? 1 : 0;
-    const server = this.nextServer ?? this.players.filter((p) => p.team === team)[r() < 0.5 ? 0 : 1];
+    const side = this.players.filter((p) => p.team === team);
+    const server = this.nextServer ?? side[side.length > 1 && r() < 0.5 ? 0 : side.length - 1];
     this.nextServer = null;
     const sIdx = this.players.indexOf(server);
     server.target = { ...server.pos };

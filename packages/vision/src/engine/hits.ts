@@ -33,6 +33,8 @@
 // precision P(Q) fitted on the simulator (see docs/plans/match-analyzer-auto.md),
 //   N̂ = N_seen·P(Q) / R(Q),   ± = √(N̂·(1 − R)) / R   (binomial).
 
+import type { GameMode } from "../match-analyzer.ts";
+
 export type CueKind = "traj" | "swing" | "audio";
 /**
  * One piece of evidence. Trajectory cues carry the image point and, from the
@@ -63,9 +65,14 @@ export const FUSION = {
 
 /**
  * Detection recall and precision vs capture quality, fitted on the simulator
- * (3 seeds × 60 s per condition; see docs/plans/match-analyzer-auto.md):
- *   R(Q) = 0.76·Q^0.12      P(Q) = 0.8 + 0.18·Q
+ * (3 seeds × 60 s per condition; see docs/plans/match-analyzer-auto.md), one
+ * table per mode (doubles / singles) and per sound (with / visual only):
+ *   R(Q) = rMax·Q^γ        P(Q) = a + b·Q
+ * Singles has its own table: the same game physics but one player a side, so
+ * fewer occlusions of the shuttle and no partner to attribute a hit to.
  */
+export type RecallModel = { rMax: number; gamma: number };
+export type PrecisionModel = { a: number; b: number };
 export const RECALL_MODEL = { rMax: 0.76, gamma: 0.12 };
 export const PRECISION_MODEL = { a: 0.8, b: 0.18 };
 /**
@@ -76,8 +83,29 @@ export const PRECISION_MODEL = { a: 0.8, b: 0.18 };
 export const RECALL_MODEL_SILENT = { rMax: 0.43, gamma: 0.12 };
 export const PRECISION_MODEL_SILENT = { a: 0.45, b: 0.18 };
 
-export function expectedPrecision(q: number, audio = true): number {
-  const m = audio ? PRECISION_MODEL : PRECISION_MODEL_SILENT;
+/**
+ * Weight of "the hitter is on the other side of the net from the last hitter" per mode. With one player a side
+ * a hit's side IS its hitter, so strict alternation is as informative as it gets in singles. Swept on the
+ * simulator (1.1 … 2.4, docs/plans/match-analyzer-auto.md): a higher weight trades precision for recall and
+ * 1.5 is the cautious end of the gain (recall 0.78 → 0.86 at precision 0.93 → 0.91); real halls, with
+ * other courts' sounds, are where a higher weight would cost most, so it stops there.
+ */
+export const ALTERNATION: Record<GameMode, number> = { doubles: FUSION.alternation, singles: 1.5 };
+
+/** Singles tables (simulator fit, docs/plans/match-analyzer-auto.md "Singles"). */
+export const SINGLES_RECALL = { rMax: 1.03, gamma: 1.05 };
+export const SINGLES_PRECISION = { a: 0.81, b: 0.1 };
+export const SINGLES_RECALL_SILENT = { rMax: 0.63, gamma: 1.05 };
+export const SINGLES_PRECISION_SILENT = { a: 0.58, b: 0.1 };
+
+export const MODEL_TABLES: Record<GameMode, { recall: RecallModel; precision: PrecisionModel; recallSilent: RecallModel; precisionSilent: PrecisionModel }> = {
+  doubles: { recall: RECALL_MODEL, precision: PRECISION_MODEL, recallSilent: RECALL_MODEL_SILENT, precisionSilent: PRECISION_MODEL_SILENT },
+  singles: { recall: SINGLES_RECALL, precision: SINGLES_PRECISION, recallSilent: SINGLES_RECALL_SILENT, precisionSilent: SINGLES_PRECISION_SILENT },
+};
+
+export function expectedPrecision(q: number, audio = true, mode: GameMode = "doubles"): number {
+  const t = MODEL_TABLES[mode];
+  const m = audio ? t.precision : t.precisionSilent;
   return Math.min(0.99, m.a + m.b * Math.max(0, Math.min(1, q)));
 }
 
@@ -85,9 +113,10 @@ export function acceptThreshold(q: number): number {
   return 0.5 + 0.25 * (1 - Math.max(0, Math.min(1, q)));
 }
 
-export function expectedRecall(q: number, audio = true): number {
-  const m = audio ? RECALL_MODEL : RECALL_MODEL_SILENT;
-  return Math.max(0.05, m.rMax * Math.pow(Math.max(0.01, Math.min(1, q)), m.gamma));
+export function expectedRecall(q: number, audio = true, mode: GameMode = "doubles"): number {
+  const t = MODEL_TABLES[mode];
+  const m = audio ? t.recall : t.recallSilent;
+  return Math.min(0.98, Math.max(0.05, m.rMax * Math.pow(Math.max(0.01, Math.min(1, q)), m.gamma)));
 }
 
 const sigmoid = (z: number) => 1 / (1 + Math.exp(-z));
@@ -112,6 +141,8 @@ export type FusionContext = {
   reach: (player: number, x: number, y: number, t: number) => number | null;
   /** Number of players. */
   players: number;
+  /** Doubles (default) or singles: picks the recall/precision tables. */
+  mode?: GameMode;
   /** The microphone is on: a hit with no impact sound is then less likely. */
   audioOn: boolean;
   /** Peak swing strength of a player within ±w seconds of t. */
@@ -128,6 +159,7 @@ export class HitFusion {
   private accepted: Hit[] = [];
   private lastQuality = 1;
   private lastAudio = true;
+  private lastMode: GameMode = "doubles";
   readonly latency = 0.35;
 
   private cues: Cue[] = [];
@@ -147,6 +179,7 @@ export class HitFusion {
   update(now: number, ctx: FusionContext): Hit[] {
     this.lastQuality = ctx.quality;
     this.lastAudio = ctx.audioOn;
+    this.lastMode = ctx.mode ?? "doubles";
     const cutoff = now - this.latency;
     const window = (c: Cue) => (c.kind === "swing" ? [-0.15, 0.3] : [-0.25, 0.25]);
     const groups: Pending[] = [];
@@ -232,7 +265,7 @@ export class HitFusion {
       const silent = ctx.audioOn ? (audioCue ? 0 : FUSION.silence) : FUSION.noAudio;
       const own = FUSION.b0 + FUSION.traj * traj + FUSION.swing * swing + FUSION.audio * audio + FUSION.reach * reach + FUSION.rhythm * rhythm + silent;
       scores.push(own);
-      const z = own + FUSION.alternation * alternation;
+      const z = own + (ALTERNATION[ctx.mode ?? "doubles"] ?? FUSION.alternation) * alternation;
       if (!best || z > best.z) best = { player: pl, z, traj, swing, reach };
     }
     if (!best) return;
@@ -270,7 +303,12 @@ export class HitFusion {
         if (!h.scores) return pl === h.player ? 0 : -50; // manual or predicted: fixed
         return h.scores[pl] - Math.max(...h.scores);
       };
-      const missLog = Math.log(Math.max(0.03, 1 - expectedRecall(this.lastQuality, this.lastAudio)));
+      const missLog = Math.log(Math.max(0.03, 1 - expectedRecall(this.lastQuality, this.lastAudio, this.lastMode)));
+      // Two hits on one side too close together cannot both be real: either one of them was given to the wrong
+      // player, or the weaker is not a hit (a swing echo, a stray sound). Dropping the weaker costs about its log-odds
+      // of being real, so a strong pair is flipped and a shaky one is dropped, instead of flipping a whole rally. Singles only:
+      // in doubles the same rule cost 5 points of recall on the simulator (partners' near-simultaneous swings), so doubles keeps the flat −8.
+      const tooQuick = (x: Hit, y: Hit) => ctx.mode !== "singles" ? 8 : Math.min(8, Math.max(0.5, Math.log(Math.min(x.p, y.p) / Math.max(1e-6, 1 - Math.min(x.p, y.p)))));
       let dp = Array.from({ length: n }, (_, pl) => emit(seg[0], pl));
       const back: number[][] = [];
       for (let k = 1; k < seg.length; k++) {
@@ -284,7 +322,7 @@ export class HitFusion {
             // otherwise as likely as a miss (log(1 − R)).
             const gap = seg[k].t - seg[k - 1].t;
             const same = ctx.sideOf(q) === ctx.sideOf(pl);
-            const v = dp[q] + (same ? (gap < MIN_TWO_SHOTS ? -8 : missLog) : 0);
+            const v = dp[q] + (same ? (gap < MIN_TWO_SHOTS ? -tooQuick(seg[k - 1], seg[k]) : missLog) : 0);
             if (v > bestV) {
               bestV = v;
               bestP = q;
@@ -350,7 +388,7 @@ export class HitFusion {
               pl = o;
             }
           }
-          H.splice(i, 0, { t, player: pl, p: 1 - expectedRecall(ctx.quality, ctx.audioOn), status: "predicted", cues: {} });
+          H.splice(i, 0, { t, player: pl, p: 1 - expectedRecall(ctx.quality, ctx.audioOn, ctx.mode), status: "predicted", cues: {} });
         }
         changed = true;
         break;
@@ -362,8 +400,8 @@ export class HitFusion {
   estimate(): { seen: number; predicted: number; estimated: number; plusMinus: number; recall: number } {
     const seen = this.accepted.filter((h) => h.status !== "predicted").length;
     const predicted = this.accepted.length - seen;
-    const R = expectedRecall(this.lastQuality, this.lastAudio);
-    const nHat = (seen * expectedPrecision(this.lastQuality, this.lastAudio)) / R;
+    const R = expectedRecall(this.lastQuality, this.lastAudio, this.lastMode);
+    const nHat = (seen * expectedPrecision(this.lastQuality, this.lastAudio, this.lastMode)) / R;
     return {
       seen,
       predicted,

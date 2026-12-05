@@ -98,7 +98,7 @@ export async function buyPass(player: Player, body: BodyOf<"vision.buy">, reques
     kind,
     amountCents: PASS_PRICE_CENTS[kind],
     name: kind === "live" ? `${visionName()} AI tracker: live match` : `${visionName()} AI tracker: video analysis`,
-    description: kind === "live" ? "AI-enhanced tracking of one live doubles match on your phone." : "AI-enhanced analysis of one uploaded match video.",
+    description: kind === "live" ? "AI-enhanced tracking of one live match on your phone." : "AI-enhanced analysis of one uploaded match video.",
     email: player.email,
     passId: pass.id,
     playerId: player.id,

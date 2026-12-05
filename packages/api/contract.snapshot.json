@@ -1824,6 +1824,13 @@
               "challengeId": {
                 "t": "number"
               },
+              "format": {
+                "t": "enum",
+                "values": [
+                  "doubles",
+                  "singles"
+                ]
+              },
               "score": {
                 "t": "object",
                 "fields": {
@@ -17416,6 +17423,13 @@
               "challengeId": {
                 "t": "number"
               },
+              "format": {
+                "t": "enum",
+                "values": [
+                  "doubles",
+                  "singles"
+                ]
+              },
               "score": {
                 "t": "object",
                 "fields": {
@@ -17538,6 +17552,14 @@
                 }
               }
             }
+          },
+          "mode": {
+            "t": "enum",
+            "values": [
+              "doubles",
+              "singles"
+            ],
+            "optional": true
           },
           "videoName": {
             "t": "string"

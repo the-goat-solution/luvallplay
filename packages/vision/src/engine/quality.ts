@@ -9,6 +9,8 @@
 // Q drives the hit acceptance threshold τ(Q) and the expected-recall model
 // R(Q) in lib/ma/hits.ts.
 
+import type { GameMode } from "../match-analyzer.ts";
+
 export type QualityFactors = { light: number; stability: number; court: number; identity: number; resolution: number };
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
@@ -19,9 +21,18 @@ const smooth = (a: number, b: number, v: number) => {
 
 export const QUALITY_WEIGHTS: QualityFactors = { light: 0.25, stability: 0.25, court: 0.2, identity: 0.2, resolution: 0.1 };
 
-export function combineQuality(f: QualityFactors): number {
+/**
+ * The weights per mode. Singles starts from the doubles weights: the
+ * simulator shows no reason yet to move them (identity is 1.00 in nearly every
+ * singles condition too), and real singles footage is what would show one.
+ * The table exists so a fitted set can be dropped in without touching callers.
+ */
+export const QUALITY_WEIGHTS_BY_MODE: Record<GameMode, QualityFactors> = { doubles: QUALITY_WEIGHTS, singles: QUALITY_WEIGHTS };
+
+export function combineQuality(f: QualityFactors, mode: GameMode = "doubles"): number {
+  const w = QUALITY_WEIGHTS_BY_MODE[mode];
   let q = 1;
-  for (const k of Object.keys(QUALITY_WEIGHTS) as (keyof QualityFactors)[]) q *= Math.pow(Math.max(0.02, f[k]), QUALITY_WEIGHTS[k]);
+  for (const k of Object.keys(w) as (keyof QualityFactors)[]) q *= Math.pow(Math.max(0.02, f[k]), w[k]);
   return clamp01(q);
 }
 
@@ -54,6 +65,12 @@ export class QualityMeter {
   resolution = 0.8;
   identity = 1;
 
+  readonly mode: GameMode;
+
+  constructor(mode: GameMode = "doubles") {
+    this.mode = mode;
+  }
+
   push(mean: number, std: number, noise: number, shake: number) {
     this.samples.push({ mean, std, noise, shake });
     if (this.samples.length > 60) this.samples.shift();
@@ -73,6 +90,6 @@ export class QualityMeter {
   }
 
   value(): number {
-    return combineQuality(this.factors());
+    return combineQuality(this.factors(), this.mode);
   }
 }

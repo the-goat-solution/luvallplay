@@ -3,7 +3,7 @@
 // panels, Copperplate for the brand) unless the host dresses it in a club's
 // own colours, fonts and name (setOverlayTheme, OverlayState.brand). Drawn in
 // video pixels on top of the camera frame; the caller sets the canvas transform.
-import { COURT, courtLines, formatClock, type Box, type Pt, type RallyReadout } from "../match-analyzer";
+import { COURT, courtLines, formatClock, type Box, type GameMode, type Pt, type RallyReadout } from "../match-analyzer";
 import { courtToImage, projectSegment, type CourtCamera } from "../engine/lens";
 import type { Hit } from "../engine/hits";
 import type { QualityFactors } from "../engine/quality";
@@ -87,6 +87,8 @@ export type OverlayState = {
   players: OverlayPlayer[];
   rally: RallyReadout | null;
   teams: [string, string];
+  /** Doubles (default) or singles: singles draws the doubles-only lines dim. */
+  mode?: GameMode;
   shuttle: ShuttlePoint[];
   hits: Hit[];
   quality: { q: number; factors: QualityFactors; threshold: number; recall: number; audio?: boolean } | null;
@@ -156,7 +158,7 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, vw: number, vh: numbe
   const u = landscape ? vh / 1080 : vw / 1080;
   ctx.save();
   ctx.textBaseline = "alphabetic";
-  if (st.cam && st.calibration) drawCourtLines(ctx, st.cam, u);
+  if (st.cam && st.calibration) drawCourtLines(ctx, st.cam, u, st.mode);
   if (st.calibration) drawTaps(ctx, st.calibration, u);
   if (st.cam && st.show.players) {
     drawRings(ctx, st, u);
@@ -615,9 +617,9 @@ function drawMap(ctx: CanvasRenderingContext2D, st: OverlayState, x: number, y: 
   ctx.fillRect(px + pw / 2, py, pw / 2, ph);
   ctx.globalAlpha = 1;
   ctx.lineWidth = 1.4 * u;
-  for (const seg of courtLines()) {
+  for (const seg of courtLines(st.mode)) {
     const a = toMap(seg.a), b = toMap(seg.b);
-    ctx.strokeStyle = seg.dashed ? FLOOD : "rgba(218,234,242,0.5)";
+    ctx.strokeStyle = seg.dashed ? FLOOD : seg.faint ? "rgba(218,234,242,0.18)" : "rgba(218,234,242,0.5)";
     ctx.setLineDash(seg.dashed ? [5 * u, 4 * u] : []);
     ctx.beginPath();
     ctx.moveTo(a.x, a.y);
@@ -649,11 +651,11 @@ function drawMap(ctx: CanvasRenderingContext2D, st: OverlayState, x: number, y: 
 
 // ── Court set-up ─────────────────────────────────────────────────────────
 
-function drawCourtLines(ctx: CanvasRenderingContext2D, cam: CourtCamera, u: number) {
+function drawCourtLines(ctx: CanvasRenderingContext2D, cam: CourtCamera, u: number, mode: GameMode = "doubles") {
   ctx.save();
-  for (const seg of courtLines()) {
+  for (const seg of courtLines(mode)) {
     const pts = projectSegment(cam, seg.a, seg.b);
-    ctx.strokeStyle = seg.dashed ? "rgba(255,255,255,0.9)" : FLOOD;
+    ctx.strokeStyle = seg.dashed ? "rgba(255,255,255,0.9)" : seg.faint ? "rgba(255,213,74,0.3)" : FLOOD;
     ctx.lineWidth = 3.5 * u;
     ctx.setLineDash(seg.dashed ? [12 * u, 10 * u] : []);
     ctx.beginPath();

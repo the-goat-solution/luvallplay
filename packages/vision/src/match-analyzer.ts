@@ -28,6 +28,38 @@ export const COURT_CORNERS: Pt[] = [
 ];
 
 /**
+ * What is being played: doubles (four players, the full width) or singles (one
+ * player a side, the narrower court). The court on the floor is the same
+ * painted doubles court; the mode decides which of its lines are the
+ * boundary:
+ *   doubles: the outer side lines; rallies run to the back boundary line,
+ *            but a serve must land short of the doubles long service line
+ *            0.76 m in from it
+ *   singles: the inner ("singles") side lines; the long service line is the
+ *            back boundary line itself (no 0.76 m line in play)
+ */
+export type GameMode = "doubles" | "singles";
+
+/** Players on court in a mode. */
+export const playersIn = (mode: GameMode): number => (mode === "singles" ? 2 : 4);
+
+/** The mode a team size says: one player a side is singles. */
+export const modeOfTeams = (teams: readonly { players: readonly unknown[] }[]): GameMode => (teams.every((t) => t.players.length === 1) ? "singles" : "doubles");
+
+/** The playing area of a mode, in court metres: x across (side lines), y along (back boundary lines). */
+export function courtSpan(mode: GameMode = "doubles"): { x0: number; x1: number; y0: number; y1: number } {
+  return mode === "singles"
+    ? { x0: COURT.singlesInset, x1: COURT.width - COURT.singlesInset, y0: 0, y1: COURT.length }
+    : { x0: 0, x1: COURT.width, y0: 0, y1: COURT.length };
+}
+
+/** The four playing-area corners of a mode, in tap order: near-left, near-right, far-right, far-left. */
+export function courtCornersFor(mode: GameMode = "doubles"): Pt[] {
+  const { x0, x1, y0, y1 } = courtSpan(mode);
+  return [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }];
+}
+
+/**
  * Solves the homography taking each src point to the matching dst point
  * (exactly four of each). Returns null when the points are degenerate
  * (three in a line, or repeated).
@@ -202,17 +234,23 @@ export function courtHomographyFromTaps(taps: CourtTap[]): { toCourt: Mat3; toIm
   return { toCourt, toImage };
 }
 
-export type Segment = { a: Pt; b: Pt; dashed?: boolean };
+/** `faint`: painted on the floor but not a boundary or service line in this mode (drawn dim). */
+export type Segment = { a: Pt; b: Pt; dashed?: boolean; faint?: boolean };
 
-/** Every painted line of a doubles court, plus the net, in court metres. */
-export function courtLines(): Segment[] {
+/**
+ * Every painted line of the court, plus the net, in court metres. In singles
+ * the lines that only matter for doubles (the outer side lines, the doubles
+ * long service lines 0.76 m in from each back line) are marked faint.
+ */
+export function courtLines(mode: GameMode = "doubles"): Segment[] {
   const { width: W, length: L, net, singlesInset: s, shortService: ss, longServiceDoubles: ld } = COURT;
-  const h = (y: number, x0 = 0, x1: number = W): Segment => ({ a: { x: x0, y }, b: { x: x1, y } });
-  const v = (x: number, y0 = 0, y1: number = L): Segment => ({ a: { x, y: y0 }, b: { x, y: y1 } });
+  const single = mode === "singles";
+  const h = (y: number, x0 = 0, x1: number = W, faint = false): Segment => ({ a: { x: x0, y }, b: { x: x1, y }, ...(faint ? { faint } : {}) });
+  const v = (x: number, y0 = 0, y1: number = L, faint = false): Segment => ({ a: { x, y: y0 }, b: { x, y: y1 }, ...(faint ? { faint } : {}) });
   return [
-    h(0), h(L), v(0), v(W),
+    h(0), h(L), v(0, 0, L, single), v(W, 0, L, single),
     v(s), v(W - s),
-    h(ld), h(L - ld),
+    h(ld, 0, W, single), h(L - ld, 0, W, single),
     h(net - ss), h(net + ss),
     v(W / 2, 0, net - ss), v(W / 2, net + ss, L),
     { ...h(net), dashed: true },
@@ -253,13 +291,10 @@ export function footPoint(box: Box): Pt {
 /** How far outside the lines a player can still be (lunges, deep clears). */
 const COURT_MARGIN = { side: 1.0, end: 2.0 };
 
-export function onCourt(p: Pt): boolean {
-  return (
-    p.x >= -COURT_MARGIN.side &&
-    p.x <= COURT.width + COURT_MARGIN.side &&
-    p.y >= -COURT_MARGIN.end &&
-    p.y <= COURT.length + COURT_MARGIN.end
-  );
+/** Is a floor point on or just around the playing area of the mode (singles: measured from the singles side lines). */
+export function onCourt(p: Pt, mode: GameMode = "doubles"): boolean {
+  const { x0, x1, y0, y1 } = courtSpan(mode);
+  return p.x >= x0 - COURT_MARGIN.side && p.x <= x1 + COURT_MARGIN.side && p.y >= y0 - COURT_MARGIN.end && p.y <= y1 + COURT_MARGIN.end;
 }
 
 export type FrameSize = { w: number; h: number };
@@ -270,11 +305,11 @@ export type FrameSize = { w: number; h: number };
  * edge (the camera operator, someone walking past the lens) are dropped:
  * without their feet there is no telling where they stand.
  */
-export function courtDetections(dets: Detection[], toCourt: Mat3, frame?: FrameSize): CourtDetection[] {
+export function courtDetections(dets: Detection[], toCourt: Mat3, frame?: FrameSize, mode: GameMode = "doubles"): CourtDetection[] {
   return dets
     .filter((d) => !frame || (d.box[1] + d.box[3] < frame.h * 0.985 && d.box[3] < frame.h * 0.9))
     .map((d) => ({ ...d, p: applyHomography(toCourt, footPoint(d.box)) }))
-    .filter((d) => Number.isFinite(d.p.x) && Number.isFinite(d.p.y) && onCourt(d.p));
+    .filter((d) => Number.isFinite(d.p.x) && Number.isFinite(d.p.y) && onCourt(d.p, mode));
 }
 
 /** Detector confidence below which an untagged person is not offered for tagging (spectators, shadows). */

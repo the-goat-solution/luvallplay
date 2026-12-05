@@ -1,11 +1,22 @@
 // The shared pieces of every namespace: the languages the club speaks, the
 // shape of a dictionary, and how {var} placeholders are filled.
+//
+// LANGS is the languages with COMPLETE text (every string required): English and Vietnamese. Te reo Maori ("mi")
+// is deliberately not in it: it is optional and partial, only in the players' app, and only where
+// packages/i18n/src/app-mi.ts has words (everything else falls back to English, key by key).
 
 export const LANGS = ["en", "vi"] as const;
 export type Lang = (typeof LANGS)[number];
 
 /** Every key of a namespace, each a string. Vietnamese dictionaries use this so a missing key is a type error. */
 export type Messages<K extends string> = { readonly [P in K]: string };
+
+/**
+ * A partial dictionary: any subset of a namespace's keys. Te reo Maori ("mi") uses this: it is an optional third
+ * language that may have gaps, and a key it has no words for reads in English. English and Vietnamese keep
+ * `Messages`, so a missing key there is still a type error. See docs/i18n/te-reo-maori.md.
+ */
+export type PartialMessages<K extends string> = { readonly [P in K]?: string };
 
 export type Vars = Record<string, string | number>;
 

@@ -5,13 +5,13 @@
 // table is computed by the server from the stored scores. Nothing is asked of
 // the server while the module is off for the club. Loaded with the card (lazy),
 // never on the first screen.
-import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { ResponseOf } from "@luvallplay/api/contract";
-import { format, type Vars } from "@luvallplay/i18n/format";
+import type { Vars } from "@luvallplay/i18n/format";
 import { rotation, type RotationKey } from "@luvallplay/i18n/rotation";
 import { apiForClub } from "../../app.ts";
-import { useCurrentClub, useLang, useWho } from "../../hooks.tsx";
+import { useCurrentClub, useWho } from "../../hooks.tsx";
+import { useNs } from "../../lib/ns-words.ts";
 
 export type RotationList = ResponseOf<"rotation.list">;
 export type RotationSummary = RotationList["events"][number];
@@ -20,8 +20,7 @@ export type RotationT = (key: RotationKey, vars?: Vars) => string;
 
 /** The rotating-partner words in the person's language. */
 export function useRotationT(): RotationT {
-  const lang = useLang();
-  return useMemo(() => (key, vars) => format(rotation[lang][key], vars, lang), [lang]);
+  return useNs("rotation", rotation);
 }
 
 /** The club whose nights these are, and whether it has the module on (no request is made while it doesn't). */

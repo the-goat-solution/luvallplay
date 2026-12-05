@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Typed messages in per-area namespaces (site, profile, arena, jersey, app), English and Vietnamese.",
+  "description": "Typed messages in per-area namespaces (site, profile, arena, jersey, app), English and Vietnamese (te reo Māori too, partial, in the players' app only).",
   "exports": {
     ".": "./src/index.ts",
     "./site": "./src/site.ts",
@@ -36,6 +36,7 @@
     "./signin-phone": "./src/signin-phone.ts",
     "./app-en": "./src/app-en.ts",
     "./app-vi": "./src/app-vi.ts",
+    "./app-mi": "./src/app-mi.ts",
     "./format": "./src/format.ts",
     "./onboarding": "./src/onboarding.ts"
   },

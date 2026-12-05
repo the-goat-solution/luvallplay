@@ -3,13 +3,13 @@
 // a rating moves only when a verified result counts (the server's job), so the
 // screens never change one. Nothing is asked of the server while the module is
 // off for the club. Loaded with the screens (lazy), never on the first screen.
-import { useMemo } from "react";
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import type { ResponseOf } from "@luvallplay/api/contract";
-import { format, type Vars } from "@luvallplay/i18n/format";
+import type { Vars } from "@luvallplay/i18n/format";
 import { ratings, type RatingsKey } from "@luvallplay/i18n/ratings";
 import { apiForClub } from "../../app.ts";
-import { useCurrentClub, useLang, useWho } from "../../hooks.tsx";
+import { useCurrentClub, useWho } from "../../hooks.tsx";
+import { useNs } from "../../lib/ns-words.ts";
 import type { Discipline } from "./logic.ts";
 
 export type RatingsBoard = ResponseOf<"ratings.board">;
@@ -19,8 +19,7 @@ export type RatingsT = (key: RatingsKey, vars?: Vars) => string;
 
 /** The ratings' words in the person's language. */
 export function useRatingsT(): RatingsT {
-  const lang = useLang();
-  return useMemo(() => (key, vars) => format(ratings[lang][key], vars, lang), [lang]);
+  return useNs("ratings", ratings);
 }
 
 /** The club whose ratings these are, and whether it has the module on (no request is made while it doesn't). */

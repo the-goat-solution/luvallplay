@@ -26,6 +26,8 @@ test("both languages say everything, nothing is empty, no emoji, placeholders ma
   }
   for (const key of Object.keys(ladder.en) as (keyof typeof ladder.en)[]) assert.equal(ph(ladder.vi[key]), ph(ladder.en[key]), key);
   assert.notEqual(ladder.vi.title, ladder.en.title);
+  // Glossary: in Vietnamese "bảng xếp hạng" is the leaderboard; the ladder is "bảng thách đấu" (docs/plans/pairs-ladder-rules.md).
+  for (const [key, text] of Object.entries(ladder.vi)) assert.ok(!/bảng xếp hạng/i.test(text), `vi ${key} says the leaderboard's word`);
 });
 
 test("a refusal is said in its own words; anything unknown is 'that did not work'", () => {
@@ -63,6 +65,9 @@ test("a decided challenge reads as the winner and the loser: played, a forfeit, 
   assert.equal(resultLine(challenge({ status: "lapsed", forfeit: true, winner: "challenger" })).key, "recent_forfeit");
   assert.equal(resultLine(challenge({ status: "lapsed", forfeit: false })).key, "status_lapsed");
   assert.equal(resultLine(challenge({ status: "declined" })).key, "status_declined");
+  // A decline past the defender's free one gave the challenger the place.
+  assert.equal(resultLine(challenge({ status: "declined", swapped: true })).key, "status_declined_place");
+  assert.equal(resultLine(challenge({ status: "declined", swapped: true })).loser.id, de.id);
   assert.equal(resultLine(challenge({ status: "expired" })).key, "status_expired");
   assert.equal(resultLine(challenge({ status: "cancelled" })).key, "status_cancelled");
 });

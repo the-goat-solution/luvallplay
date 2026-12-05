@@ -29,7 +29,8 @@ export default async function LadderPage() {
   const t = (key: LadderKey, vars?: Parameters<typeof lt>[2]) => lt(lang, key, vars);
   const view = ok ? await loadLadder(db, clubId, { playerId: ctx.player.id, admin: true }) : null;
   const pairName = (p: PairView) => p.name ?? t("a_unnamed", { a: p.players[0]?.name ?? t("placeholder_name"), b: p.players[1]?.name ?? t("placeholder_name") });
-  const statusText = (c: ChallengeView) => (c.status === "lapsed" && c.forfeit ? t("a_status_forfeit") : t(`a_status_${c.status}` as LadderKey));
+  const statusText = (c: ChallengeView) =>
+    c.status === "lapsed" && c.forfeit ? t("a_status_forfeit") : c.status === "declined" && c.swapped ? t("a_status_declined_place") : t(`a_status_${c.status}` as LadderKey);
   const outcome = (c: ChallengeView) => [c.winner ? pairName(c.winner === "challenger" ? c.challenger : c.defender) : null, c.swapped ? t("a_swapped") : null, c.bonus > 0 ? t("a_bonus", { n: c.bonus }) : null].filter(Boolean).join(" · ");
   const challengeLine = (c: ChallengeView) => t("a_challenge_line", { challenger: pairName(c.challenger), defender: pairName(c.defender), cp: c.challenger.position ?? "-", dp: c.defender.position ?? "-" });
   const day = (iso: string | null) => (iso ? iso.slice(0, 10) : "");
@@ -37,7 +38,7 @@ export default async function LadderPage() {
   return (
     <div className={adminStyles.page}>
       <PageHeader title={t("a_title")} subtitle={t("a_lead")} />
-      <p className={kit.muted}>{t("a_rules", { reach: LADDER_RULES.maxReach, respond: LADDER_RULES.respondDays, play: LADDER_RULES.playDays, bonus: LADDER_RULES.winBonus, cooldown: LADDER_RULES.forfeitCooldownDays })}</p>
+      <p className={kit.muted}>{t("a_rules", { reach: LADDER_RULES.maxReach, respond: LADDER_RULES.respondDays, play: LADDER_RULES.playDays, bonus: LADDER_RULES.winBonus, cooldown: LADDER_RULES.forfeitCooldownDays, free: LADDER_RULES.freeDeclines, window: LADDER_RULES.declineWindowDays, rematch: LADDER_RULES.rematchCooldownDays })}</p>
 
       <Section title={t("a_ladder")}>
         <DataTable

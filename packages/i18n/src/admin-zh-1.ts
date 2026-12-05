@@ -29,7 +29,7 @@ export const adminZh1: Partial<Record<AdminKey, string>> = {
   nav_admins: "管理员",
   nav_schedule: "日程",
   nav_rotating_partners: "轮换搭档",
-  nav_pairs_ladder: "双人天梯",
+  nav_pairs_ladder: "双人阶梯榜",
   nav_members: "会员",
   nav_bank: "银行",
   nav_ledger: "账本",

@@ -407,6 +407,13 @@
       "when": 1796440800000,
       "tag": "0060_bug_reports",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1796451600000,
+      "tag": "0061_pairs_ladder",
+      "breakpoints": true
     }
   ]
 }

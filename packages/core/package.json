@@ -37,6 +37,7 @@
     "./match-results": "./src/match-results.ts",
     "./club-cover": "./src/club-cover.ts",
     "./rotation": "./src/rotation/index.ts",
+    "./ladder": "./src/ladder/index.ts",
     "./recap": "./src/recap/index.ts"
   },
   "scripts": {

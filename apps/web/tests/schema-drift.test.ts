@@ -121,7 +121,10 @@ describe("schema drift", { skip: !BASE_URL && !REQUIRE_DB ? "set DATA_GUARD_TEST
       // latest dump.
       // Tables, indexes and sequences: a Drizzle schema can't describe the
       // functions and triggers, which the migrations test above covers.
-      const drift = schemaDiff(tablesOnly(readFileSync(EXPECTED_DUMP, "utf8")), tablesOnly(await dumpOf(url)));
+      // Drizzle can't describe DEFERRABLE (db/schema.ts says so beside ladder_pairs), so the migration's deferrable position key
+      // is compared without that clause here; the migrations test above checks it exactly.
+      const expectedTables = tablesOnly(readFileSync(EXPECTED_DUMP, "utf8")).replace(/(CONSTRAINT ladder_pairs_position_key UNIQUE \([^)]*\)) DEFERRABLE INITIALLY DEFERRED/g, "$1");
+      const drift = schemaDiff(expectedTables, tablesOnly(await dumpOf(url)));
       assert.deepEqual(drift, [], `a database built from db/schema.ts differs from ${EXPECTED_DUMP} (- expected, + actual):\n${drift.join("\n")}`);
 
       // Against the committed migrations: nothing new.

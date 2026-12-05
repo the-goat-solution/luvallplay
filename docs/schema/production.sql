@@ -1185,6 +1185,120 @@ CREATE INDEX junior_safety_checks_revoked_by_user_id_idx ON public.junior_safety
 CREATE INDEX junior_safety_checks_user_id_idx ON public.junior_safety_checks USING btree (user_id);
 CREATE INDEX junior_safety_checks_user_idx ON public.junior_safety_checks USING btree (tenant_id, user_id);
 
+CREATE TABLE ladder_challenges (
+  id integer DEFAULT nextval('ladder_challenges_id_seq'::regclass) NOT NULL,
+  tenant_id integer DEFAULT COALESCE(app_tenant_id(), 1) NOT NULL,
+  challenger_pair_id integer NOT NULL,
+  defender_pair_id integer NOT NULL,
+  challenger_position smallint NOT NULL,
+  defender_position smallint NOT NULL,
+  status text DEFAULT 'pending'::text NOT NULL,
+  issued_by integer NOT NULL,
+  issued_at timestamp with time zone DEFAULT now() NOT NULL,
+  respond_by timestamp with time zone NOT NULL,
+  responded_by integer,
+  responded_at timestamp with time zone,
+  open_match_id integer,
+  play_by timestamp with time zone,
+  settled_at timestamp with time zone,
+  winner_pair_id integer,
+  forfeit boolean DEFAULT false NOT NULL,
+  swapped boolean DEFAULT false NOT NULL,
+  bonus smallint DEFAULT 0 NOT NULL,
+  updated_at timestamp with time zone DEFAULT now() NOT NULL,
+  CONSTRAINT ladder_challenges_accepted_check CHECK (((status <> 'accepted'::text) OR ((open_match_id IS NOT NULL) AND (responded_at IS NOT NULL)))),
+  CONSTRAINT ladder_challenges_bonus_check CHECK (((bonus >= 0) AND (bonus <= 1000))),
+  CONSTRAINT ladder_challenges_forfeit_check CHECK (((NOT forfeit) OR ((status = 'lapsed'::text) AND swapped AND (bonus = 0)))),
+  CONSTRAINT ladder_challenges_game_check CHECK (((open_match_id IS NULL) = (play_by IS NULL))),
+  CONSTRAINT ladder_challenges_pairs_check CHECK ((challenger_pair_id <> defender_pair_id)),
+  CONSTRAINT ladder_challenges_pending_check CHECK (((status <> 'pending'::text) OR ((open_match_id IS NULL) AND (responded_at IS NULL)))),
+  CONSTRAINT ladder_challenges_played_check CHECK (
+CASE status
+    WHEN 'played'::text THEN ((winner_pair_id IS NOT NULL) AND (NOT forfeit))
+    WHEN 'lapsed'::text THEN ((forfeit AND (winner_pair_id = challenger_pair_id)) OR ((NOT forfeit) AND (winner_pair_id IS NULL)))
+    ELSE ((winner_pair_id IS NULL) AND (NOT forfeit))
+END),
+  CONSTRAINT ladder_challenges_positions_check CHECK ((((challenger_position >= 1) AND (challenger_position <= 200)) AND ((defender_position >= 1) AND (defender_position <= 200)) AND (defender_position < challenger_position))),
+  CONSTRAINT ladder_challenges_settled_check CHECK (((status = ANY (ARRAY['pending'::text, 'accepted'::text])) = (settled_at IS NULL))),
+  CONSTRAINT ladder_challenges_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'accepted'::text, 'declined'::text, 'lapsed'::text, 'played'::text, 'expired'::text, 'cancelled'::text]))),
+  CONSTRAINT ladder_challenges_winner_check CHECK (((winner_pair_id IS NULL) OR ((winner_pair_id = challenger_pair_id) OR (winner_pair_id = defender_pair_id)))),
+  CONSTRAINT ladder_challenges_challenger_in_club_fkey FOREIGN KEY (tenant_id, challenger_pair_id) REFERENCES ladder_pairs(tenant_id, id) ON DELETE RESTRICT,
+  CONSTRAINT ladder_challenges_defender_in_club_fkey FOREIGN KEY (tenant_id, defender_pair_id) REFERENCES ladder_pairs(tenant_id, id) ON DELETE RESTRICT,
+  CONSTRAINT ladder_challenges_issued_by_fkey FOREIGN KEY (issued_by) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT ladder_challenges_match_in_club_fkey FOREIGN KEY (tenant_id, open_match_id) REFERENCES open_matches(tenant_id, id) ON DELETE RESTRICT,
+  CONSTRAINT ladder_challenges_responded_by_fkey FOREIGN KEY (responded_by) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT ladder_challenges_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE RESTRICT,
+  CONSTRAINT ladder_challenges_winner_in_club_fkey FOREIGN KEY (tenant_id, winner_pair_id) REFERENCES ladder_pairs(tenant_id, id) ON DELETE RESTRICT,
+  CONSTRAINT ladder_challenges_bonus_not_null NOT NULL bonus,
+  CONSTRAINT ladder_challenges_challenger_pair_id_not_null NOT NULL challenger_pair_id,
+  CONSTRAINT ladder_challenges_challenger_position_not_null NOT NULL challenger_position,
+  CONSTRAINT ladder_challenges_defender_pair_id_not_null NOT NULL defender_pair_id,
+  CONSTRAINT ladder_challenges_defender_position_not_null NOT NULL defender_position,
+  CONSTRAINT ladder_challenges_forfeit_not_null NOT NULL forfeit,
+  CONSTRAINT ladder_challenges_id_not_null NOT NULL id,
+  CONSTRAINT ladder_challenges_issued_at_not_null NOT NULL issued_at,
+  CONSTRAINT ladder_challenges_issued_by_not_null NOT NULL issued_by,
+  CONSTRAINT ladder_challenges_respond_by_not_null NOT NULL respond_by,
+  CONSTRAINT ladder_challenges_status_not_null NOT NULL status,
+  CONSTRAINT ladder_challenges_swapped_not_null NOT NULL swapped,
+  CONSTRAINT ladder_challenges_tenant_id_not_null NOT NULL tenant_id,
+  CONSTRAINT ladder_challenges_updated_at_not_null NOT NULL updated_at,
+  CONSTRAINT ladder_challenges_pkey PRIMARY KEY (id),
+  CONSTRAINT ladder_challenges_tenant_id_id_key UNIQUE (tenant_id, id)
+);
+CREATE INDEX ladder_challenges_challenger_idx ON public.ladder_challenges USING btree (tenant_id, challenger_pair_id);
+CREATE INDEX ladder_challenges_defender_idx ON public.ladder_challenges USING btree (tenant_id, defender_pair_id);
+CREATE INDEX ladder_challenges_due_idx ON public.ladder_challenges USING btree (tenant_id, status, respond_by);
+CREATE INDEX ladder_challenges_issued_by_idx ON public.ladder_challenges USING btree (issued_by);
+CREATE UNIQUE INDEX ladder_challenges_open_challenger_key ON public.ladder_challenges USING btree (tenant_id, challenger_pair_id) WHERE (status = ANY (ARRAY['pending'::text, 'accepted'::text]));
+CREATE UNIQUE INDEX ladder_challenges_open_defender_key ON public.ladder_challenges USING btree (tenant_id, defender_pair_id) WHERE (status = ANY (ARRAY['pending'::text, 'accepted'::text]));
+CREATE INDEX ladder_challenges_open_match_idx ON public.ladder_challenges USING btree (tenant_id, open_match_id);
+CREATE UNIQUE INDEX ladder_challenges_open_match_key ON public.ladder_challenges USING btree (tenant_id, open_match_id) WHERE (open_match_id IS NOT NULL);
+CREATE INDEX ladder_challenges_responded_by_idx ON public.ladder_challenges USING btree (responded_by);
+CREATE INDEX ladder_challenges_winner_idx ON public.ladder_challenges USING btree (tenant_id, winner_pair_id);
+
+CREATE TABLE ladder_pairs (
+  id integer DEFAULT nextval('ladder_pairs_id_seq'::regclass) NOT NULL,
+  tenant_id integer DEFAULT COALESCE(app_tenant_id(), 1) NOT NULL,
+  player_a integer NOT NULL,
+  player_b integer NOT NULL,
+  name text,
+  status text DEFAULT 'pending'::text NOT NULL,
+  position smallint,
+  created_by integer NOT NULL,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  activated_at timestamp with time zone,
+  retired_at timestamp with time zone,
+  updated_at timestamp with time zone DEFAULT now() NOT NULL,
+  CONSTRAINT ladder_pairs_activated_check CHECK (((status <> 'active'::text) OR (activated_at IS NOT NULL))),
+  CONSTRAINT ladder_pairs_creator_check CHECK (((created_by = player_a) OR (created_by = player_b))),
+  CONSTRAINT ladder_pairs_name_check CHECK (((name IS NULL) OR ((char_length(name) >= 1) AND (char_length(name) <= 40)))),
+  CONSTRAINT ladder_pairs_players_check CHECK ((player_a < player_b)),
+  CONSTRAINT ladder_pairs_position_check CHECK ((("position" IS NULL) OR (("position" >= 1) AND ("position" <= 200)))),
+  CONSTRAINT ladder_pairs_position_status_check CHECK (((status = 'active'::text) = ("position" IS NOT NULL))),
+  CONSTRAINT ladder_pairs_retired_check CHECK (((status = 'retired'::text) = (retired_at IS NOT NULL))),
+  CONSTRAINT ladder_pairs_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'active'::text, 'retired'::text]))),
+  CONSTRAINT ladder_pairs_created_by_fkey FOREIGN KEY (created_by) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT ladder_pairs_player_a_fkey FOREIGN KEY (player_a) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT ladder_pairs_player_b_fkey FOREIGN KEY (player_b) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT ladder_pairs_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE RESTRICT,
+  CONSTRAINT ladder_pairs_created_at_not_null NOT NULL created_at,
+  CONSTRAINT ladder_pairs_created_by_not_null NOT NULL created_by,
+  CONSTRAINT ladder_pairs_id_not_null NOT NULL id,
+  CONSTRAINT ladder_pairs_player_a_not_null NOT NULL player_a,
+  CONSTRAINT ladder_pairs_player_b_not_null NOT NULL player_b,
+  CONSTRAINT ladder_pairs_status_not_null NOT NULL status,
+  CONSTRAINT ladder_pairs_tenant_id_not_null NOT NULL tenant_id,
+  CONSTRAINT ladder_pairs_updated_at_not_null NOT NULL updated_at,
+  CONSTRAINT ladder_pairs_pkey PRIMARY KEY (id),
+  CONSTRAINT ladder_pairs_position_key UNIQUE (tenant_id, "position") DEFERRABLE INITIALLY DEFERRED,
+  CONSTRAINT ladder_pairs_tenant_id_id_key UNIQUE (tenant_id, id)
+);
+CREATE INDEX ladder_pairs_created_by_idx ON public.ladder_pairs USING btree (created_by);
+CREATE INDEX ladder_pairs_player_a_idx ON public.ladder_pairs USING btree (player_a);
+CREATE INDEX ladder_pairs_player_b_idx ON public.ladder_pairs USING btree (player_b);
+CREATE INDEX ladder_pairs_tenant_status_idx ON public.ladder_pairs USING btree (tenant_id, status);
+
 CREATE TABLE market_commitments (
   id bigint DEFAULT nextval('market_commitments_id_seq'::regclass) NOT NULL,
   listing_id bigint NOT NULL,
@@ -3519,6 +3633,8 @@ CREATE SEQUENCE junior_deletion_requests_id_seq AS integer OWNED BY junior_delet
 CREATE SEQUENCE junior_emergency_contacts_id_seq AS integer OWNED BY junior_emergency_contacts.id;
 CREATE SEQUENCE junior_profiles_id_seq AS integer OWNED BY junior_profiles.id;
 CREATE SEQUENCE junior_safety_checks_id_seq AS integer OWNED BY junior_safety_checks.id;
+CREATE SEQUENCE ladder_challenges_id_seq AS integer OWNED BY ladder_challenges.id;
+CREATE SEQUENCE ladder_pairs_id_seq AS integer OWNED BY ladder_pairs.id;
 CREATE SEQUENCE market_commitments_id_seq AS bigint OWNED BY market_commitments.id;
 CREATE SEQUENCE market_contact_reveals_id_seq AS bigint OWNED BY market_contact_reveals.id;
 CREATE SEQUENCE market_listings_id_seq AS bigint OWNED BY market_listings.id;
@@ -3960,6 +4076,8 @@ ALTER TABLE junior_medical_notes ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE junior_payment_records ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE junior_profiles ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE junior_safety_checks ENABLE AND FORCE ROW LEVEL SECURITY;
+ALTER TABLE ladder_challenges ENABLE AND FORCE ROW LEVEL SECURITY;
+ALTER TABLE ladder_pairs ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE match_result_players ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE match_results ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE membership_cash_requests ENABLE AND FORCE ROW LEVEL SECURITY;
@@ -4048,6 +4166,8 @@ POLICY tenant_isolation ON junior_medical_notes (PERMISSIVE) FOR ALL TO {public}
 POLICY tenant_isolation ON junior_payment_records (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON junior_profiles (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON junior_safety_checks (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
+POLICY tenant_isolation ON ladder_challenges (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
+POLICY tenant_isolation ON ladder_pairs (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON match_result_players (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON match_results (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON membership_cash_requests (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));

@@ -12,6 +12,9 @@ const OpenMatchesCard = lazy(() => import("../open-matches/ClubCard.tsx"));
 // Skill ratings (item 2.2): a card in a chunk of its own, drawn only where the club has the module.
 const RatingsCard = lazy(() => import("../ratings/Card.tsx"));
 
+// The pairs ladder (item 2.8): a card in a chunk of its own, drawn only where the club has the polls module.
+const LadderCard = lazy(() => import("../ladder/Card.tsx"));
+
 // Rotating-partner nights (item 2.3): a card in a chunk of its own, drawn only where the club has the round-robin module.
 const RotationCard = lazy(() => import("../rotation/Card.tsx"));
 
@@ -38,6 +41,11 @@ export default function ClubPlay() {
       {config?.modules.includes("polls") && (
         <Suspense fallback={null}>
           <OpenMatchesCard />
+        </Suspense>
+      )}
+      {config?.modules.includes("polls") && (
+        <Suspense fallback={null}>
+          <LadderCard />
         </Suspense>
       )}
       {config?.modules.includes("round-robin") && (

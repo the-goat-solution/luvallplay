@@ -18,6 +18,7 @@ import { isMember, type Viewer } from "./open-matches/store.ts";
 import { confirmResult, disputeResult, enterResult, problemsText, resolveResult, resultForMatch, withdrawResult, type Change } from "./match-results/store.ts";
 import { tellAboutResults, type ResultEvent } from "./match-results/notify.ts";
 import { requestRatingRefresh } from "./app-ratings";
+import { ladderAfterResult } from "./app-ladder";
 import { cleanText, screenText } from "@luvallplay/core/social";
 
 /** Tells people after the answer is sent, and only for a change this call made. Not while polls is off for the club. Never throws. */
@@ -29,6 +30,19 @@ function tell(event: ResultEvent): void {
     after(work);
   } catch {
     // outside a request (a script, a test): as soon as the change is committed
+    void work();
+  }
+}
+
+/**
+ * A result that may just have become validated: if it is the result of a pairs-ladder challenge (item 2.8), the ladder is settled
+ * (lib/ladder/store.ts). After the answer, best effort, never throws; a result of an ordinary game changes nothing.
+ */
+function settleLadder(clubId: number, clubSlug: string, resultId: number): void {
+  const work = () => ladderAfterResult(clubId, clubSlug, resultId);
+  try {
+    after(work);
+  } catch {
     void work();
   }
 }
@@ -73,6 +87,8 @@ export async function resultsCreate(player: Player, club: ClubConfig, matchId: n
   const r = await enterResult(sql, w.clubId, matchId, w.viewer, { partnerId: body.partnerId ?? null, games: body.games, target: body.target ?? null, bestOf: body.bestOf ?? null });
   if (!r.ok) return refuse(r.code, r.verdict ? problemsText(r.verdict) : undefined);
   tell({ type: "entered", clubId: w.clubId, clubSlug: club.slug, resultId: r.value.id, actorId: player.id });
+  // Where the club asks for nobody's word the result counts at once: a ladder challenge's game is settled now.
+  if (r.value.status === "validated") settleLadder(w.clubId, club.slug, r.value.id);
   return { result: r.value };
 }
 
@@ -93,6 +109,7 @@ async function changed(
     // or stop counting for skill ratings (item 2.1). Entering one never does
     // on its own: it counts only once the other side or an admin agrees.
     requestRatingRefresh(w.clubId);
+    if (r.value.result.status === "validated") settleLadder(w.clubId, club.slug, r.value.result.id);
   }
   return { result: r.value.result };
 }

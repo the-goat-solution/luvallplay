@@ -1,0 +1,168 @@
+// The pairs ladder and challenge matches (3-week build sheet item 2.8; module
+// `polls`, whose recorded results it plays through): the pure rules.
+//
+// The model:
+//   pair -> ladder position (1 is the top) -> challenge -> a game -> a result
+// Two players of a club register as a standing PAIR (the partner says yes). The
+// club's active pairs sit on one ranked LADDER. A pair may CHALLENGE a pair up
+// to `maxReach` places above it. The challenged pair accepts, declines or lets
+// it lapse. An accepted challenge becomes an ordinary open game of the four
+// players, and its result is entered and validated through the existing result
+// flow (match_results, item 1.5), so it moves ratings like any validated game.
+// When that result is validated: if the challenger won, the two pairs swap
+// places and the winners get `winBonus` ladder points.
+//
+// Ladder points are the ladder's own tally (the sum of the bonuses a pair has
+// won). They are not Wolf Points and nothing here changes a rating: ratings
+// read only the validated result itself.
+//
+// Every number below is a default for the owner to confirm; they are in one
+// place so changing one is a one-line change.
+
+export const LADDER_RULES = {
+  /** A pair may challenge a pair at most this many places above it. */
+  maxReach: 3,
+  /** The challenged pair has this many days to answer before the challenge lapses. */
+  respondDays: 7,
+  /** After a challenge is accepted the pairs have this many days to play and enter the result, or it expires (nobody moves). */
+  playDays: 14,
+  /** Ladder points a pair earns for winning a PLAYED challenge. A forfeit earns none. */
+  winBonus: 10,
+  /** A lapsed challenge counts as a forfeit win for the challenger at most once in this many days (per challenger pair). */
+  forfeitCooldownDays: 30,
+  /** After a pair declines, the same challenger may not challenge it again for this many days. */
+  declineCooldownDays: 7,
+  /** A club's ladder holds at most this many pairs. */
+  maxPairs: 200,
+  /** A pair's optional name is 1 to this many characters. */
+  nameMax: 40,
+} as const;
+
+export const PAIR_STATUSES = ["pending", "active", "retired"] as const;
+/** pending: the partner has not said yes yet; active: on the ladder; retired: left the ladder (declined, withdrawn, ended, or a player left the club). */
+export type PairStatus = (typeof PAIR_STATUSES)[number];
+
+export const CHALLENGE_STATUSES = ["pending", "accepted", "declined", "lapsed", "played", "expired", "cancelled"] as const;
+/**
+ * pending: waiting for the challenged pair; accepted: they said yes and a game
+ * is waiting for its result; declined: they said no; lapsed: they never
+ * answered (a forfeit win for the challenger if the cooldown allowed it);
+ * played: the result was validated; expired: accepted but not played in time;
+ * cancelled: the challenger withdrew it, or a pair left the ladder.
+ */
+export type ChallengeStatus = (typeof CHALLENGE_STATUSES)[number];
+
+/** A challenge that is still going: it holds both its pairs (neither can be in another one). */
+export const OPEN_CHALLENGE_STATUSES: readonly ChallengeStatus[] = ["pending", "accepted"];
+export const isOpenChallenge = (s: string): boolean => (OPEN_CHALLENGE_STATUSES as readonly string[]).includes(s);
+
+const DAY = 86_400_000;
+const at = (from: Date | string | number, days: number): Date => new Date(new Date(from).getTime() + days * DAY);
+
+/** When an unanswered challenge issued at `issuedAt` lapses. */
+export const respondBy = (issuedAt: Date | string | number): Date => at(issuedAt, LADDER_RULES.respondDays);
+/** When an accepted challenge accepted at `acceptedAt` expires if no result has been validated. */
+export const playBy = (acceptedAt: Date | string | number): Date => at(acceptedAt, LADDER_RULES.playDays);
+
+// ── Pairs ───────────────────────────────────────────────────────────────────
+
+export type PairError = "same_player" | "bad_player" | "name_invalid";
+
+/** Two people make a pair; the order is fixed (lower id first) so the same two people are always the same pair. */
+export function normalisePair(a: number, b: number): { ok: true; a: number; b: number } | { ok: false; code: PairError } {
+  if (!Number.isInteger(a) || !Number.isInteger(b) || a <= 0 || b <= 0) return { ok: false, code: "bad_player" };
+  if (a === b) return { ok: false, code: "same_player" };
+  return a < b ? { ok: true, a, b } : { ok: true, a: b, b: a };
+}
+
+/** A pair's optional name: trimmed, 1 to `nameMax` characters, or null for none. */
+export function cleanPairName(raw: string | null | undefined): { ok: true; name: string | null } | { ok: false; code: PairError } {
+  if (raw === null || raw === undefined) return { ok: true, name: null };
+  const name = raw.replace(/\s+/g, " ").trim();
+  if (name === "") return { ok: true, name: null };
+  return [...name].length > LADDER_RULES.nameMax ? { ok: false, code: "name_invalid" } : { ok: true, name };
+}
+
+// ── Challenging ─────────────────────────────────────────────────────────────
+
+export type ReachError = "not_above" | "too_far";
+
+/** Whether the pair at `from` may challenge the pair at `to` (1 is the top): only a pair above, and no more than `maxReach` places. */
+export function reachProblem(from: number, to: number): ReachError | null {
+  if (!(to < from)) return "not_above";
+  return from - to > LADDER_RULES.maxReach ? "too_far" : null;
+}
+
+/** The positions a pair at `from` may challenge, nearest first (the one just above, then up to maxReach). */
+export function reachablePositions(from: number): number[] {
+  const out: number[] = [];
+  for (let d = 1; d <= LADDER_RULES.maxReach; d++) if (from - d >= 1) out.push(from - d);
+  return out;
+}
+
+/** After a decline the same challenger waits `declineCooldownDays` to challenge that pair again. True when it still has to wait. */
+export function inDeclineCooldown(declinedAt: Date | string | number | null, now: Date): boolean {
+  return declinedAt !== null && now.getTime() < at(declinedAt, LADDER_RULES.declineCooldownDays).getTime();
+}
+
+// ── Lapsing ─────────────────────────────────────────────────────────────────
+
+/** A pending challenge is overdue once its answer window has passed. */
+export const pendingOverdue = (respondByAt: Date | string | number, now: Date): boolean => now.getTime() >= new Date(respondByAt).getTime();
+/** An accepted challenge is overdue once its play window has passed. */
+export const acceptedOverdue = (playByAt: Date | string | number, now: Date): boolean => now.getTime() >= new Date(playByAt).getTime();
+
+/**
+ * What a challenge nobody answered becomes: a forfeit win for the challenger
+ * (the pairs swap, no bonus points) unless the challenger already had one in
+ * the last `forfeitCooldownDays`, in which case it just lapses and nobody moves.
+ */
+export function lapseOutcome(lastForfeitWinAt: Date | string | number | null, now: Date): "forfeit" | "void" {
+  if (lastForfeitWinAt === null) return "forfeit";
+  return now.getTime() >= at(lastForfeitWinAt, LADDER_RULES.forfeitCooldownDays).getTime() ? "forfeit" : "void";
+}
+
+// ── Winning ─────────────────────────────────────────────────────────────────
+
+/** What a settled challenge changes: whether the two pairs swap places and how many ladder points the winner earns (a forfeit earns none). */
+export function settlement(o: { challengerWon: boolean; forfeit: boolean }): { swap: boolean; bonus: number } {
+  return { swap: o.challengerWon, bonus: o.challengerWon && !o.forfeit ? LADDER_RULES.winBonus : 0 };
+}
+
+/**
+ * Which of the two pairs won a validated result. `winner` is the result's winning
+ * side; `sides` say who was on each. A pair wins when both its players are on the winning side.
+ * Null when the result does not line up with the two pairs (someone else played).
+ */
+export function winningPair(
+  winner: "a" | "b",
+  sides: { a: readonly number[]; b: readonly number[] },
+  challenger: readonly [number, number],
+  defender: readonly [number, number],
+): "challenger" | "defender" | null {
+  const on = (players: readonly number[], pair: readonly [number, number]) => players.length === 2 && pair.every((p) => players.includes(p));
+  const w = sides[winner];
+  if (on(w, challenger)) return "challenger";
+  if (on(w, defender)) return "defender";
+  return null;
+}
+
+/**
+ * The ladder after the two pairs swap: `order` lists pair ids by position
+ * (index 0 is position 1). When the challenger is no longer below the defender
+ * (the ladder moved while they waited) nothing changes.
+ */
+export function swapPlaces<T>(order: readonly T[], challenger: T, defender: T): T[] {
+  const out = [...order];
+  const c = out.indexOf(challenger);
+  const d = out.indexOf(defender);
+  if (c === -1 || d === -1 || c <= d) return out;
+  out[c] = defender;
+  out[d] = challenger;
+  return out;
+}
+
+/** The ladder after a pair leaves it: everyone below moves up one (positions stay 1..n with no gaps). */
+export function closeGap<T>(order: readonly T[], leaving: T): T[] {
+  return order.filter((x) => x !== leaving);
+}

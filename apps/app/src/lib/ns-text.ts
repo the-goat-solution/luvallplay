@@ -6,12 +6,13 @@
 import type { Messages } from "@luvallplay/i18n/format";
 import type { miNs } from "@luvallplay/i18n/app-mi";
 import type { zhNs } from "@luvallplay/i18n/app-zh";
+import type { zhNsC } from "@luvallplay/i18n/zh-ns-c";
 import type { UiLang } from "./messages.ts";
 
-type Ns = typeof miNs & typeof zhNs;
+export type Ns = typeof miNs & typeof zhNs & typeof zhNsC;
 type Partial3 = "mi" | "zh";
 
-const here: Partial<Record<Partial3, Ns>> = {};
+const here: Partial<Record<Partial3, Partial<Ns>>> = {}; // te reo Maori has no words for a namespace it has no slot for (Community, Marketplace: Chinese only so far)
 const loading: Partial<Record<Partial3, Promise<void>>> = {};
 const listeners = new Set<() => void>();
 

@@ -82,3 +82,30 @@ How to use it: before translating a new namespace (Z2-Z4), search this file. A t
 - No spaces between Chinese words; digits and Latin words keep a space from the characters beside them (`6 位验证码`).
 - Quotes: “ ” (curly, double), as in `在“设置”中修改`.
 - Dates and times: formatted by the browser in the `zh-CN` locale (`2026年12月12日`), never written by hand in a string.
+
+## Z2-C additions (Community, moderation, Marketplace)
+
+| English | Chinese | Notes |
+|---|---|---|
+| Report (verb and noun) | 举报 | Serious wording on purpose; not 报告. |
+| Block / Unblock | 屏蔽 / 取消屏蔽 | Works both ways; 拉黑 is too casual for a safety action. |
+| Moderator | 审核员 | Luvallplay's own moderators. A club's admin is 俱乐部管理员 / 管理员, never 审核员. |
+| Moderation | 审核 | The queue and the page. |
+| Take down / Remove for good | 删除 / 永久删除 | Hide = 隐藏, Restore = 恢复, Dismiss (a report) = 驳回. |
+| Suspend / Lift the suspension | 暂停 / 解除暂停 | "Suspended from every club" = 在所有俱乐部暂停. |
+| Switch off in this club | 在本俱乐部关闭权限 | Club-level ban of Community. |
+| Kudos / Give kudos | 点赞 / 个赞 | |
+| Follow / Following / Followers | 关注 / 已关注 / 关注者 | |
+| Post / Comment / Reply | 帖子 / 评论 / 回复 | |
+| Tag (someone with @) / Remove my tag | 标记 / 移除我的标记 | |
+| Feed | 动态 | |
+| Gallery | 相册 | The club's photo gallery. |
+| Display name | 显示名称 | |
+| Community rules / Marketplace rules | 社区规则 / 市场规则 | |
+| Listing | 商品 | A Marketplace item for sale (not 清单). |
+| Seller / Buyer | 卖家 / 买家 | |
+| Reserved / Sold / Expired | 已预留 / 已售出 / 已过期 | |
+| Condition (of an item) | 成色 | Like new = 几乎全新. |
+| Racquets / Shoes / Bags | 球拍 / 球鞋 / 球包 | Categories; strings and grips = 球线和握把胶. |
+| Pickleball / Tennis / Squash / Table tennis | 匹克球 / 网球 / 壁球 / 乒乓球 | |
+| Arena | Arena (kept) | A product feature name, kept as in Vietnamese; a reviewer may prefer a Chinese name. |

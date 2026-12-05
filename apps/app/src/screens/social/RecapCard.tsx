@@ -7,12 +7,13 @@
 // suspended people are dropped there), never ids.
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { rt, type RecapKey } from "@luvallplay/i18n/recap";
+import { recap as recapWords, type RecapKey } from "@luvallplay/i18n/recap";
 import type { ResponseOf } from "@luvallplay/api/contract";
 import { api } from "../../app.ts";
 import { LoadError } from "../../components/LoadError.tsx";
 import { useWho } from "../../hooks.tsx";
 import { dayLabel } from "../../lib/format.ts";
+import { useNs } from "../../lib/ns-words.ts";
 import { useSocialT } from "./words.ts";
 import "../../styles/social-recap.css";
 
@@ -23,8 +24,8 @@ const statusOf = (err: unknown) => (err as { status?: number } | null)?.status ?
 
 export default function RecapCard({ clubId, slug }: { clubId: number; slug: string }) {
   const who = useWho();
-  const { lang, locale } = useSocialT();
-  const w = (key: RecapKey, vars?: Record<string, string | number>) => rt(lang, key, vars);
+  const { locale } = useSocialT();
+  const w = useNs("recap", recapWords);
   const query = useQuery({
     queryKey: ["social", who, "recap", clubId],
     queryFn: ({ signal }) => api.social.clubRecap({ clubId }, { signal }),

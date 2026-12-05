@@ -139,3 +139,49 @@ New terms from onboarding, profile, playerProfile, jersey, membershipCash and si
 | Access key / Webhook / MCP | 访问密钥 / Webhook / MCP | Technical names kept. |
 | Club owner / admin (platform console) | 所有者 / 管理员 | |
 | Sign-in link | 登录链接 | |
+## Z2-B additions
+
+Terms chosen while translating Compete, ratings, open matches, rotation, phone sign-in, the Arena, the lineup, match results, the recap, joining a club, the club page and Family (`packages/i18n/src/zh-ns-b.ts`). All first drafts for the Z6 reviewer.
+
+| English | Chinese | Why / notes |
+|---|---|---|
+| Game (one game to 21 / a set within a match) | 局 (`第 {n} 局`) | A game inside a match. A whole match is 比赛; a count of games a player played (ratings) is 场. |
+| Match / games played (a count) | 比赛 / 场 (`{n} 场`) | |
+| Best of {n} | 最多 {n} 局 | The count is a variable, so not 三局两胜. |
+| Win / loss / draw (record) | 胜 / 负 / 平 | `{w} 胜 {l} 负 {d} 平`. |
+| Reliability (of a rating) | 可信度 | |
+| Still settling / provisional | 定级中 | Players with too few games to be ranked. |
+| Pair (a doubles team in the Arena) | 组合 | 搭档 is the person you team up with. |
+| Team up / pair up | 组队 | |
+| Throw down a challenge | 发起挑战 | |
+| Take on (a challenge) | 应战 | |
+| Giant-killer (bonus) | 以弱胜强 | |
+| Hot streak (bonus) | 连胜 | |
+| New rival (bonus) | 新对手 | |
+| The Crown | 王冠 | |
+| Pack Leader | 领军人物 | "Pack" is the club's wolf theme; 狼 may not appear in Chinese (test), so the meaning is kept without it. |
+| Join the pack | 加入我们 | Same reason. |
+| Check in (we're here) | 到场确认 / 我们到了 | |
+| Kit bag | 装备包 | |
+| Tarnish (rank loses its shine) | 失去光泽 | |
+| Lineup (who plays a time) | 上场名单 | |
+| Waiting list | 等位名单 | |
+| Take off (the lineup) | 移除 | |
+| Moved up (from the waiting list) | 递补 | |
+| Open match | 公开比赛 | |
+| Level: Beginner, Improver, Intermediate, Advanced, Competitive | 入门, 进阶中, 中级, 高级, 竞技 | |
+| Mixed (doubles) | 混双 | |
+| Rotating partners | 轮换搭档 | As in the main glossary. |
+| Sit out (a round) / Sitting out | 轮空 | |
+| King of the Court | **keep as is**; 王者场 for "the King court" | Format name, like Mexicano and Americano. |
+| Dispute (a score) | 异议 (`提出异议`) | Not 争议. |
+| Void / withdrawn (a score) | 作废 / 已撤回 | |
+| Invite only / Ask to join / Public | 仅限邀请 / 申请加入 / 公开 | Club join levels. |
+| Request (to join) | 申请 | |
+| Approve / Decline | 批准 / 拒绝 | |
+| Guardian | 监护人 | Family. |
+| Waiver | 免责声明 | `表格和免责声明`. |
+| Medical notes | 健康备注 | |
+| Rank names (Plastic Shuttle ... Diamond Racket, Precious, Wooden Racket+) | **keep as is** (English) | They come from the ladder in `packages/core` (`rankName`, en and vi only), so the badges show English. Translate both together later, or keep. |
+| WP (abbreviation of Wolf Points) | **keep as is** | |
+| `wv_live` ("WOLF VISION · LIVE") | **not translated yet** | The Chinese tests forbid "Wolf" in a Chinese string, and the string has no `{visionName}` placeholder to use instead. Reads in English. |

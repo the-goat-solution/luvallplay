@@ -229,3 +229,31 @@ First-draft club-admin terms (members, Today, admins, audit log, ledger). Fragme
 | Receipt / Invoice | 收据 / 发票 | |
 | Stop renewing / End now | 停止续费 / 立即结束 | |
 | Give free month | 赠送一个月 | |
+## Z3-3 additions
+
+First draft terms from the club admin, slice 3 (finance forms, cover, audit log, challenges, photos, settings, modules, system check, shop).
+
+| English | Chinese | Notes |
+|---|---|---|
+| Ledger | 账目 | The club's money records. |
+| Ledger entry | 条目 | |
+| Bank line | 银行流水 | One line of a bank statement. |
+| Match (a bank line to entries) | 匹配 | Reconciling; "unmatched" is 未对账. |
+| Money in / Money out | 收入 / 支出 | Filter labels. |
+| Received / spent / net | 收款 / 支出 / 净额 | |
+| Audit log | 审计日志 | |
+| Club cover | 俱乐部封面 | The banner picture on the club's page. |
+| Arena | 擂台 | Where pairs challenge each other. |
+| Void (a result) | 作废 | |
+| Dispute | 争议 | |
+| Tarnish (a rank) | 黯淡 | A rank slipping from lack of points. |
+| Gallery | 相册 | The club's shared photos. |
+| Feature / Unfeature (a photo) | 设为精选 / 取消精选 | |
+| Block (a photo) | 屏蔽 | |
+| Module | 功能模块 | A feature the club switches on or off. |
+| Lock (a module) | 锁定 | Set by Luvallplay staff. |
+| Platform admin | 平台管理员 | Luvallplay staff. |
+| Pickup / hand over (shop) | 提货 / 交付 | |
+| One size | 均码 | |
+| Men's / Women's | 男款 / 女款 | |
+| Stock (shop) | 库存 | |

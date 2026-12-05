@@ -6,7 +6,8 @@
 //
 // Key shape: shell_*, nav_* (menu), common_* (words every page uses), then a
 // prefix per page as pages are translated (play_*, people_*, ...).
-import { format, type Lang, type Messages, type Vars } from "./format.ts";
+import { adminZh } from "./admin-zh.ts";
+import { format, type AccountLang, type Lang, type Messages, type Vars } from "./format.ts";
 
 const en = {
   // The frame
@@ -3552,11 +3553,13 @@ const vi: Messages<keyof typeof en> = {
 };
 
 export const admin = { en, vi };
+/** Chinese (Z3): partial, a missing key reads in English. Plain data (packages/i18n/src/admin-zh.ts). */
+const adminWords: Record<AccountLang, Partial<Record<keyof typeof en, string>>> = { en, vi, zh: adminZh };
 export type AdminKey = keyof typeof en;
 
 /** A message in `lang`, falling back to English, then to the key itself. */
-export function at(lang: Lang, key: AdminKey, vars?: Vars): string {
-  return format(admin[lang]?.[key] ?? admin.en[key] ?? key, vars, lang);
+export function at(lang: AccountLang, key: AdminKey, vars?: Vars): string {
+  return format(adminWords[lang]?.[key] ?? admin.en[key] ?? key, vars, lang === "zh" ? "en" : lang);
 }
 
 /** The menu key for a manifest label ("Pricing & settings" -> nav_pricing_settings). */
@@ -3565,7 +3568,7 @@ export function navKey(label: string, group = false): string {
 }
 
 /** A menu label in `lang`; a label with no entry yet is shown as written. */
-export function navLabel(lang: Lang, label: string, group = false): string {
+export function navLabel(lang: AccountLang, label: string, group = false): string {
   const key = navKey(label, group) as AdminKey;
   return key in admin.en ? at(lang, key) : label;
 }

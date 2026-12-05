@@ -241,3 +241,32 @@ Terms chosen for the website's page content (`apps/site/content/site-content.ts`
 | What's live | 已上线功能 | The page title, as the nav label. |
 | Founding club | 创始俱乐部 | As Z4a. |
 | Pricing (page title) | 费用 | As Z4a. |
+## Z4b-3 additions
+
+Terms chosen for the help articles and the FAQ (`apps/site/content/help/*.zh.md`, `apps/site/content/faq.json`). All first drafts for the Z6 reviewer.
+
+| English | Chinese | Why / notes |
+|---|---|---|
+| Organiser | 组织者 | The volunteer(s) who run a club's sessions. A club's app admin stays 管理员; 组织者 is the plain-language word for the person. Co-organiser = 共同组织者. |
+| Casual player | 临时球友 | One who books single sessions (matches 临时场次). |
+| Social session | 联谊场 | As in Z4a's 周五联谊场. |
+| Play day (a club's regular day) | 打球日 | Includes 固定的打球日 for a member's regular day. |
+| Host (of a session) | 主持人 | The one person looking after the session. |
+| Capacity (of a session) | 人数上限 | |
+| Double opt-in | 双重确认 | Confirming the email from your own inbox. |
+| Email me a code / Send a new code | 给我发验证码 / 重新发送验证码 | Sign-in buttons. |
+| Text me a code | 短信发我验证码 | |
+| Can't make it / I can come after all | 来不了 / 我又能来了 | |
+| Included / Booked (calendar labels) | 已包含 / 已预订 | |
+| Book a casual spot | 预订临时名额 | |
+| Invite a club | 邀请俱乐部 | Button on the club finder page. |
+| Get the app | 下载应用 | As `nav.getApp`. |
+| Presets (module starting points) | 预设 | Free social club 免费联谊俱乐部, Social club 联谊俱乐部, Competitive club 竞技俱乐部, Coaching academy 教练学院. |
+| Module names | 打球日 / 成员 / 消息 / 网站 / 设置; 临时场次 / 球场看板 / 循环赛 / 多个场馆; 会员 / 待核对付款 / 财务和报表 / 商店 / 捐款; Arena / 相册 / Vision / 青少年 | Arena and Vision stay in Latin script in the module list, as product feature names; the ladder is 阶梯榜. |
+| Throw down / Take one on (a challenge) | 发起挑战 / 应战 | As Z2-B. |
+| Retire (from a game) | 中途退赛 | |
+| Ranks (named levels on the ladder) | 段位 | As Z2-D "Tier"; leaderboard 排行榜 stays. |
+| Safeguarding (policy / check) | 儿童保护 / 安全审查 | As Z3-4. |
+| Privacy Commissioner (NZ) | 新西兰隐私专员 | Generic wording, check with a legal reviewer. |
+| Tracking cookie / Cookie banner | 跟踪 Cookie / Cookie 提示条 | |
+| Fingerprint (one-way hash of an address) | 指纹 | `被打乱的、单向的指纹`; privacy article, review. |

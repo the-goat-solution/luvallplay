@@ -3,12 +3,10 @@
 // join). Who plays, the order of the waiting list and who moves up are the
 // server's (packages/core/src/polls/lineup.ts); the section only shows what
 // comes back. Loaded with the section (Lineup.tsx), never on the first screen.
-import { useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { BodyOf, ResponseOf } from "@luvallplay/api/contract";
-import { format } from "@luvallplay/i18n/format";
 import { lineup, type LineupKey } from "@luvallplay/i18n/lineup";
-import { useLang } from "../../hooks.tsx";
+import { useNs } from "../../lib/ns-words.ts";
 import { usePollsApi } from "./data.ts";
 
 export type LineupData = ResponseOf<"polls.lineup">;
@@ -18,8 +16,7 @@ export type LineupT = (key: LineupKey, vars?: Record<string, string | number>) =
 
 /** The lineup's own words in the person's language. */
 export function useLineupT(): LineupT {
-  const lang = useLang();
-  return useMemo(() => (key, vars) => format(lineup[lang][key], vars, lang), [lang]);
+  return useNs("lineup", lineup);
 }
 
 export function usePollLineup(pollId: number) {

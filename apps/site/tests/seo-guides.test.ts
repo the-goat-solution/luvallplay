@@ -159,3 +159,25 @@ test("schema: Article, HowTo and BreadcrumbList parse, point at the right page a
     }
   }
 });
+
+test("the Chinese guides: the same shape as English line for line, no 狼, no emoji or prices, metadata within length", () => {
+  assert.ok(GUIDES.zh, "GUIDES.zh exists");
+  for (const slug of GUIDE_SLUGS) {
+    const en = GUIDES.en[slug];
+    const zh: GuideText = GUIDES.zh![slug];
+    assert.deepEqual(zh.sections.map((s) => [s.id, s.body.length, s.bullets?.length ?? 0]), en.sections.map((s) => [s.id, s.body.length, s.bullets?.length ?? 0]), slug);
+    assert.deepEqual(zh.after.map((s) => [s.id, s.body.length, s.bullets?.length ?? 0]), en.after.map((s) => [s.id, s.body.length, s.bullets?.length ?? 0]), slug);
+    assert.equal(zh.steps.length, en.steps.length);
+    assert.deepEqual(Object.keys(zh.cta.items), Object.keys(en.cta.items));
+    assert.ok(`${zh.seoTitle} · Luvallplay`.length <= 70 && zh.seoDescription.length >= 40 && zh.seoDescription.length <= 200, slug);
+    assert.notEqual(zh.title, en.title);
+    for (const s of everyString(zh)) {
+      assert.doesNotMatch(s, /狼/, s);
+      assert.doesNotMatch(s, /\p{Extended_Pictographic}/u, s);
+      assert.doesNotMatch(s, /(NZ)?\$\s?\d|\d+%/, s);
+      assert.doesNotMatch(s, /[\u4e00-\u9fff][,;:?!]|[,;:?!]\s*[\u4e00-\u9fff]/, `half-width punctuation next to Chinese: ${s}`);
+    }
+    const cta = everyString(zh.cta).join(" ");
+    assert.doesNotMatch(cta, /投票|调查|上场名单|公开比赛|等级分|社区/, `${slug}: the call to action promises a pilot feature`);
+  }
+});

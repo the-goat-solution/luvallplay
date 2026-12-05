@@ -270,3 +270,25 @@ Terms chosen for the help articles and the FAQ (`apps/site/content/help/*.zh.md`
 | Privacy Commissioner (NZ) | 新西兰隐私专员 | Generic wording, check with a legal reviewer. |
 | Tracking cookie / Cookie banner | 跟踪 Cookie / Cookie 提示条 | |
 | Fingerprint (one-way hash of an address) | 指纹 | `被打乱的、单向的指纹`; privacy article, review. |
+## Z4b-4 additions
+
+Terms chosen for the three SEO guides (`apps/site/lib/seo-guides.zh.ts`). All first drafts for the Z6 reviewer. The guides are search articles, so they use the words an organiser would type.
+
+| English | Chinese | Why / notes |
+|---|---|---|
+| Rotating-partner night | 轮换搭档之夜 | 轮换搭档 (glossary) plus 之夜 for an evening event; the title says "羽毛球轮换搭档". |
+| Club league | 俱乐部联赛 | The search phrase. 联赛 (league) over 联盟. |
+| Social tournament | 社交赛 | Short, the phrase organisers use; 联谊 is used in the home hero for a social night, but 社交赛 is the searchable word. |
+| Round robin (single) | 循环赛 / 单循环赛 | As in the glossary. |
+| Ladder | 阶梯榜 | As in the glossary. |
+| Division | 分组 | A league's skill group. 组别 is also fine. |
+| Knockout (draw, bracket) | 淘汰赛 / 对阵表 | |
+| Fixtures (league schedule) | 赛程 | |
+| League table | 积分榜 | The table of points in a league; 排行榜 stays for the leaderboard of a night. |
+| Rally scoring | 每球得分制 | "Standard rally scoring, played to 21". |
+| No-show | 不到场 | |
+| Catch-up match | 补赛 | |
+| Organiser | 组织者 | A person running a night or league (not 管理员, which is a Luvallplay admin). |
+| Rest in turns | 轮流休息 / 轮空 | 轮空 for the formal word, 轮流休息 in prose. |
+| Run this in Luvallplay | 在 Luvallplay 里办这场活动 | The call-to-action title; avoids an awkward "运行". |
+| Check what's live | 查看“已上线功能” | Points at the "What's live" page (nav 已上线功能). |

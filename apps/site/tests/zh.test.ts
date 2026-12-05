@@ -293,8 +293,15 @@ test("the proxy: /zh paths pass through and save the choice; a bare path redirec
 
 // --- Content in Chinese, where it exists -----------------------------------------------
 
-test("guides: Chinese falls back to the whole English guide until the Chinese guide exists", () => {
-  assert.equal(guideText("zh", "club-league"), GUIDES.en["club-league"]);
+test("guides: Chinese reads the Chinese guide, and falls back to the whole English guide when one is missing", () => {
+  assert.equal(guideText("zh", "club-league"), GUIDES.zh!["club-league"]);
+  const zh = GUIDES.zh;
+  GUIDES.zh = undefined;
+  try {
+    assert.equal(guideText("zh", "club-league"), GUIDES.en["club-league"]);
+  } finally {
+    GUIDES.zh = zh;
+  }
   assert.equal(guideText("vi", "club-league"), GUIDES.vi["club-league"]);
 });
 

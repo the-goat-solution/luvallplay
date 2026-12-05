@@ -29,7 +29,9 @@ const person = (p: PersonView) => ({ name: p.name, you: p.you });
 
 const summary = (e: EventSummary) => ({
   id: e.id,
-  format: e.format,
+  // Apps built before King of the Court only know two formats (the contract may not give them a new value): they get "americano", newer apps read `kind`.
+  format: e.format === "king_of_court" ? ("americano" as const) : e.format,
+  kind: e.format,
   title: e.title,
   playedOn: e.playedOn,
   // A player only ever sees a night that has started.
@@ -44,7 +46,7 @@ const summary = (e: EventSummary) => ({
 
 const event = (e: EventView) => ({
   ...summary(e),
-  standings: e.standings.map((s) => ({ rank: s.rank, person: person(s.person), played: s.played, wins: s.wins, draws: s.draws, losses: s.losses, pointsFor: s.pointsFor, pointsAgainst: s.pointsAgainst, diff: s.diff })),
+  standings: e.standings.map((s) => ({ rank: s.rank, person: person(s.person), court: s.court, played: s.played, wins: s.wins, draws: s.draws, losses: s.losses, pointsFor: s.pointsFor, pointsAgainst: s.pointsAgainst, diff: s.diff })),
   rounds: e.rounds.map((r) => ({
     round: r.round,
     status: r.status === "done" ? ("done" as const) : ("live" as const),
@@ -52,7 +54,7 @@ const event = (e: EventView) => ({
     matches: r.matches.map((m) => ({ court: m.court, a: m.a.map(person), b: m.b.map(person), scoreA: m.scoreA, scoreB: m.scoreB, mine: m.mine })),
     byes: r.byes.map(person),
   })),
-  me: e.me ? { rank: e.me.rank, next: e.me.next ? { round: e.me.next.round, court: e.me.next.court, partner: person(e.me.next.partner), opponents: e.me.next.opponents.map(person) } : null, sittingOut: e.me.sittingOut } : null,
+  me: e.me ? { rank: e.me.rank, next: e.me.next ? { round: e.me.next.round, court: e.me.next.court, partner: person(e.me.next.partner), opponents: e.me.next.opponents.map(person), move: e.me.next.move } : null, sittingOut: e.me.sittingOut } : null,
 });
 
 export async function rotationList(player: Player, club: ClubConfig) {

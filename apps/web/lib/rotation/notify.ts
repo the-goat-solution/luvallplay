@@ -7,9 +7,13 @@
 //   roundStarted  every player of the night, once: those on a court are told
 //                 their court, their partner and their opponents (push: they
 //                 must walk to the court); those sitting the round out are told
-//                 so (Inbox only: nothing to do)
+//                 so (Inbox only: nothing to do). On a King of the Court night
+//                 the notice also says how the player got there: moved up a
+//                 court, moved down, or stays (the top court's winners, the
+//                 bottom court's losers); nothing about it in round 1 or on
+//                 coming back from sitting out
 //   finished      every player: the night is over and where they came out
-//                 (Inbox only)
+//                 (Inbox only; King of the Court: the court they reached too)
 //
 // Both use the "roster" kind, so a person's own "Tell me about" switch rules the
 // push (off until they turn it on). Every notice opens /c/<club>/play, where the
@@ -48,9 +52,10 @@ const list = (names: string[]) => (names.length <= 1 ? (names[0] ?? "") : `${nam
 
 /** The notices for one event: who gets which. The database is only read; sending is the caller's. */
 export async function rotationNotices(db: Db, event: RotationEvent, { clubName = clubShortName }: Pick<RotationNotifyDeps, "clubName"> = {}): Promise<{ to: number; input: NotifyInput }[]> {
-  const head = (await db.query(`SELECT title, status FROM rotation_events WHERE tenant_id = $1 AND id = $2`, [event.clubId, event.eventId])).rows[0];
+  const head = (await db.query(`SELECT title, status, format FROM rotation_events WHERE tenant_id = $1 AND id = $2`, [event.clubId, event.eventId])).rows[0];
   if (!head) return [];
   const title = String(head.title);
+  const king = head.format === "king_of_court";
   const club = clubName();
   const actor = await actorName(db, event.actorId);
   const base = { kind: "roster", clubName: club, ...(actor ? { actor } : {}), path: `/c/${event.clubSlug}/play`, group: `rotation:${event.eventId}` } as const;
@@ -68,7 +73,10 @@ export async function rotationNotices(db: Db, event: RotationEvent, { clubName =
       const to = Number(r.user_id);
       const row = view.standings.find((s) => s.person.id === to);
       if (!row) return [];
-      const place = row.played > 0 ? `You finished ${row.rank}${row.rank === 1 ? "st" : row.rank === 2 ? "nd" : row.rank === 3 ? "rd" : "th"} with ${row.pointsFor} points.` : "Thanks for coming.";
+      const ord = `${row.rank}${row.rank === 1 ? "st" : row.rank === 2 ? "nd" : row.rank === 3 ? "rd" : "th"}`;
+      // King of the Court: the table is by the court reached, so say which one (court 1 is the King court).
+      const where = king && row.court !== null ? (row.court === 1 ? " on the King court" : ` on court ${row.court}`) : "";
+      const place = row.played > 0 ? `You finished ${ord}${where} with ${row.pointsFor} points.` : "Thanks for coming.";
       const input: NotifyInput = { ...base, type: "rotationFinished", title: `${title} is over`, body: `${place} Tap to see the final table.`, preview: short(place, 100), push: false };
       return [{ to, input }];
     });
@@ -104,12 +112,30 @@ export async function rotationNotices(db: Db, event: RotationEvent, { clubName =
     const nameOf = (o: Record<string, unknown>) => String(o.name ?? "").trim() || "a player";
     const partner = others.filter((o) => o.side === mine?.side).map(nameOf);
     const against = others.filter((o) => o.side !== mine?.side).map(nameOf);
+    // King of the Court: how they got here from the court they played last round (none in round 1 or after sitting out).
+    let moved = "";
+    if (king && event.round > 1) {
+      const was = (
+        await db.query(
+          `SELECT mt.court_no FROM rotation_match_players mp
+             JOIN rotation_matches mt ON mt.tenant_id = mp.tenant_id AND mt.id = mp.match_id
+             JOIN rotation_rounds rr ON rr.tenant_id = mp.tenant_id AND rr.id = mp.round_id
+            WHERE mp.tenant_id = $1 AND rr.event_id = $2 AND rr.round_no = $3 AND mp.player_id = $4`,
+          [event.clubId, event.eventId, event.round - 1, to],
+        )
+      ).rows[0];
+      if (was) {
+        const from = Number(was.court_no);
+        const now = Number(r.court_no);
+        moved = now < from ? `You moved up from court ${from}. ` : now > from ? `You moved down from court ${from}. ` : now === 1 ? "You stay on the King court. " : `You stay on court ${now}. `;
+      }
+    }
     const input: NotifyInput = {
       ...base,
       type: "rotationRound",
-      title: `${label}: court ${Number(r.court_no)}`,
-      body: `${title}. You play with ${list(partner)} against ${list(against)}.`,
-      preview: short(`Court ${Number(r.court_no)} with ${list(partner)}`, 100),
+      title: `${label}: court ${Number(r.court_no)}${king && Number(r.court_no) === 1 ? " (King court)" : ""}`,
+      body: `${title}. ${moved}You play with ${list(partner)} against ${list(against)}.`,
+      preview: short(`${moved}Court ${Number(r.court_no)} with ${list(partner)}`, 100),
     };
     out.push({ to, input });
   }

@@ -2,21 +2,30 @@
 // `round-robin`): the pure rules. Sport-neutral on purpose: a "game" here is
 // whatever the club plays, up to a fixed number of points.
 //
-// The model every format shares (Americano, and Mexicano from item 2.6):
+// The model every format shares (Americano; Mexicano from item 2.6; King of the
+// Court from item 2.7):
 //   event -> rounds -> matches -> side scores -> standings
 // An event has a `format`. Americano plans every round before the first ball
 // is hit (schedule.ts); Mexicano plans round N+1 from the standings after
-// round N (mexicano.ts), with the same rounds, matches and scores underneath. Standings
-// (standings.ts) are computed from the stored scores and nothing else.
+// round N (mexicano.ts); King of the Court plans round N+1 from how round N was
+// won and lost (king.ts: winners up a court, losers down). All use the same
+// rounds, matches and scores underneath. Standings (standings.ts, and
+// kingStandings in king.ts for King of the Court) are computed from the stored
+// scores and nothing else.
 //
 // Social results never move ratings: ratings read only validated competitive
 // games (docs/plans/build-sheet/2.1-rating-persistence-design.md). A rotation
 // match has its own tables and is never offered to the rating job.
-export const ROTATION_FORMATS = ["americano", "mexicano"] as const;
+export const ROTATION_FORMATS = ["americano", "mexicano", "king_of_court"] as const;
 export type RotationFormat = (typeof ROTATION_FORMATS)[number];
 
-/** Formats an admin can run: Americano plans every round up front (schedule.ts); Mexicano plans each round from the table after the last (mexicano.ts). */
-export const RUNNABLE_FORMATS: readonly RotationFormat[] = ["americano", "mexicano"];
+/** Formats an admin can run: Americano plans every round up front (schedule.ts); Mexicano plans each round from the table after the last (mexicano.ts); King of the Court plans each round from the wins and losses of the last (king.ts). */
+export const RUNNABLE_FORMATS: readonly RotationFormat[] = ["americano", "mexicano", "king_of_court"];
+
+/** Formats whose rounds after the first are made one at a time, from the scores so far, when the admin starts them (so a night can also be extended). */
+export function plansEachRound(format: string): boolean {
+  return format === "mexicano" || format === "king_of_court";
+}
 
 /** draft: being set up (rounds may be planned, nobody told); live: a round has started; finished; cancelled. */
 export const ROTATION_STATUSES = ["draft", "live", "finished", "cancelled"] as const;

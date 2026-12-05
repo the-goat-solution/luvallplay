@@ -2620,7 +2620,7 @@ CREATE TABLE rotation_events (
   updated_at timestamp with time zone DEFAULT now() NOT NULL,
   CONSTRAINT rotation_events_courts_check CHECK (((courts >= 1) AND (courts <= 12))),
   CONSTRAINT rotation_events_finished_check CHECK (((status = 'finished'::text) = (finished_at IS NOT NULL))),
-  CONSTRAINT rotation_events_format_check CHECK ((format = ANY (ARRAY['americano'::text, 'mexicano'::text]))),
+  CONSTRAINT rotation_events_format_check CHECK ((format = ANY (ARRAY['americano'::text, 'mexicano'::text, 'king_of_court'::text]))),
   CONSTRAINT rotation_events_points_check CHECK (((points_per_match >= 4) AND (points_per_match <= 99))),
   CONSTRAINT rotation_events_rounds_check CHECK (((rounds_planned >= 1) AND (rounds_planned <= 40))),
   CONSTRAINT rotation_events_started_check CHECK ((((status = ANY (ARRAY['live'::text, 'finished'::text])) = (started_at IS NOT NULL)) OR (status = 'cancelled'::text))),

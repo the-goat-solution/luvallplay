@@ -14540,6 +14540,14 @@
               "id": {
                 "t": "number"
               },
+              "kind": {
+                "t": "enum",
+                "values": [
+                  "americano",
+                  "mexicano",
+                  "king_of_court"
+                ]
+              },
               "me": {
                 "t": "object",
                 "fields": {
@@ -14548,6 +14556,15 @@
                     "fields": {
                       "court": {
                         "t": "number"
+                      },
+                      "move": {
+                        "t": "enum",
+                        "values": [
+                          "up",
+                          "down",
+                          "stay"
+                        ],
+                        "nullable": true
                       },
                       "opponents": {
                         "t": "array",
@@ -14703,6 +14720,10 @@
                 "of": {
                   "t": "object",
                   "fields": {
+                    "court": {
+                      "t": "number",
+                      "nullable": true
+                    },
                     "diff": {
                       "t": "number"
                     },
@@ -14789,6 +14810,14 @@
                 },
                 "id": {
                   "t": "number"
+                },
+                "kind": {
+                  "t": "enum",
+                  "values": [
+                    "americano",
+                    "mexicano",
+                    "king_of_court"
+                  ]
                 },
                 "mine": {
                   "t": "boolean"

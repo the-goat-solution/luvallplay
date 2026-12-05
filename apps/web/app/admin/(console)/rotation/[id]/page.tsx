@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { ROTATION_LIMITS, scheduleStats, type ScheduleRound } from "@luvallplay/core/rotation";
+import { ROTATION_LIMITS, plansEachRound, scheduleStats, type ScheduleRound } from "@luvallplay/core/rotation";
 import { rt, type RotationKey } from "@luvallplay/i18n/rotation";
 import { Badge, ConfirmButton, EmptyState, FormPanel, PageHeader, Section, kit } from "@/components/admin/kit";
 import adminStyles from "@/components/admin/admin.module.css";
@@ -21,8 +21,10 @@ import styles from "../rotation.module.css";
 // and the buttons that start the next round (players are told their court and
 // partner) and finish the night (players are told where they came out). Scores
 // can be corrected until the night is finished; the table follows. A Mexicano
-// night shows only round 1 while it is a draft: each later round is made from
-// the standings when the admin starts it, and "Add a round" keeps it going. Club owners
+// or King of the Court night shows only round 1 while it is a draft: each later
+// round is made from the scores when the admin starts it (the table; or who won
+// and lost on which court), and "Add a round" keeps it going. King of the Court
+// has a help paragraph here and a Court column in its table. Club owners
 // and admins only. Results never change ratings.
 
 export const dynamic = "force-dynamic";
@@ -57,8 +59,12 @@ export default async function RotationNightPage({ params }: { params: Promise<{ 
   const members = draft ? await listMembers(db, clubId) : [];
 
   const mexicano = view.format === "mexicano";
-  const stats = draft && !mexicano ? scheduleStats(view.playerIds, view.courts, planOf(view)) : null;
-  // A Mexicano night's later rounds don't exist until they start: nothing to show for them yet.
+  const king = view.format === "king_of_court";
+  // Mexicano and King of the Court make each round from the scores, when it starts.
+  const eachRound = plansEachRound(view.format);
+  const stats = draft && !eachRound ? scheduleStats(view.playerIds, view.courts, planOf(view)) : null;
+  const startConfirm: RotationKey = king ? "a_start_confirm_king" : mexicano ? "a_start_confirm_mexicano" : "a_start_confirm";
+  // Such a night's later rounds don't exist until they start: nothing to show for them yet.
   const planned = view.rounds.filter((r) => r.matches.length > 0);
 
   return (
@@ -77,7 +83,8 @@ export default async function RotationNightPage({ params }: { params: Promise<{ 
 
       {draft && (
         <Section title={t("a_plan_title")}>
-          <p className={styles.hint}>{t(mexicano ? "a_plan_lead_mexicano" : "a_plan_lead")}</p>
+          <p className={styles.hint}>{t(king ? "a_plan_lead_king" : mexicano ? "a_plan_lead_mexicano" : "a_plan_lead")}</p>
+          {king && <p className={styles.hint}>{t("a_king_help")}</p>}
           {stats && (
             <p className={styles.hint}>
               {t("a_plan_stats", { partners: stats.partnerRepeats, opponents: stats.opponentRepeats, byes: stats.byesMin === stats.byesMax ? String(stats.byesMin) : `${stats.byesMin} - ${stats.byesMax}` })}
@@ -114,6 +121,7 @@ export default async function RotationNightPage({ params }: { params: Promise<{ 
 
       {live && (
         <Section title={t("a_rounds_section")}>
+          {king && <p className={styles.hint}>{t("a_king_help")}</p>}
           {liveRound ? (
             <p className={styles.hint}>{t("a_round_open_hint")}</p>
           ) : (
@@ -121,15 +129,15 @@ export default async function RotationNightPage({ params }: { params: Promise<{ 
               {nextRound ? (
                 <form action={startNextRound}>
                   <input type="hidden" name="id" value={view.id} />
-                  <ConfirmButton tone="primary" confirm={t(mexicano ? "a_start_confirm_mexicano" : "a_start_confirm", { n: nextRound.round })}>{t("a_start_next", { n: nextRound.round })}</ConfirmButton>
+                  <ConfirmButton tone="primary" confirm={t(startConfirm, { n: nextRound.round })}>{t("a_start_next", { n: nextRound.round })}</ConfirmButton>
                 </form>
-              ) : mexicano && view.roundsPlanned < ROTATION_LIMITS.maxRounds ? (
+              ) : eachRound && view.roundsPlanned < ROTATION_LIMITS.maxRounds ? (
                 <>
                   <p className={styles.hint}>{t("a_all_rounds_played_mexicano")}</p>
                   <form action={startNextRound}>
                     <input type="hidden" name="id" value={view.id} />
                     <input type="hidden" name="extend" value="1" />
-                    <ConfirmButton tone="primary" confirm={t("a_start_confirm_mexicano", { n: view.roundsPlanned + 1 })}>{t("a_add_round", { n: view.roundsPlanned + 1 })}</ConfirmButton>
+                    <ConfirmButton tone="primary" confirm={t(startConfirm, { n: view.roundsPlanned + 1 })}>{t("a_add_round", { n: view.roundsPlanned + 1 })}</ConfirmButton>
                   </form>
                 </>
               ) : (
@@ -137,7 +145,7 @@ export default async function RotationNightPage({ params }: { params: Promise<{ 
               )}
               <form action={finishNight}>
                 <input type="hidden" name="id" value={view.id} />
-                <ConfirmButton tone={nextRound || mexicano ? "secondary" : "primary"} confirm={t("a_finish_confirm")}>{t("a_finish")}</ConfirmButton>
+                <ConfirmButton tone={nextRound || eachRound ? "secondary" : "primary"} confirm={t("a_finish_confirm")}>{t("a_finish")}</ConfirmButton>
               </form>
             </div>
           )}
@@ -164,6 +172,7 @@ export default async function RotationNightPage({ params }: { params: Promise<{ 
 
 function Standings({ view, t }: { view: EventView; t: T }) {
   if (view.standings.every((s) => s.played === 0)) return <EmptyState>{t("a_standings_empty")}</EmptyState>;
+  const king = view.format === "king_of_court";
   return (
     <table className={styles.table}>
       <caption className={kit.srOnly}>{t("a_standings")}</caption>
@@ -171,6 +180,7 @@ function Standings({ view, t }: { view: EventView; t: T }) {
         <tr>
           <th scope="col">{t("col_rank")}</th>
           <th scope="col">{t("col_player")}</th>
+          {king && <th scope="col" title={t("col_court_long")}>{t("col_court")}</th>}
           <th scope="col" title={t("col_played_long")}>{t("col_played")}</th>
           <th scope="col" title={t("col_wins_long")}>{t("col_wins")}</th>
           <th scope="col" title={t("col_points_long")}>{t("col_points")}</th>
@@ -182,6 +192,7 @@ function Standings({ view, t }: { view: EventView; t: T }) {
           <tr key={s.person.id}>
             <td>{s.rank}</td>
             <td>{s.person.name ?? t("placeholder_name")}</td>
+            {king && <td>{s.court ?? "-"}</td>}
             <td>{s.played}</td>
             <td>{s.wins}</td>
             <td>{s.pointsFor}</td>
@@ -236,7 +247,7 @@ function MatchRow({ round, match, view, t, names, editable }: { round: number; m
   const scored = match.scoreA !== null && match.scoreB !== null;
   return (
     <>
-      <span className={styles.court}>{t("a_court", { n: match.court })}</span>
+      <span className={styles.court}>{t(view.format === "king_of_court" && match.court === 1 ? "court_king" : "a_court", { n: match.court })}</span>
       <div className={styles.sides}>
         <span className={styles.names}>{a}</span>
         <span className={styles.vs}>{t("vs")}</span>

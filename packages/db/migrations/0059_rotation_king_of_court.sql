@@ -1,0 +1,21 @@
+-- King of the Court (3-week build sheet item 2.7) as a third format of rotating-partner nights
+-- (0057; docs/plans/build-sheet/3-week-build-sheet.md). The night is stored exactly as an Americano or a
+-- Mexicano night is (event -> rounds -> matches -> side scores), so the only thing in the way is the CHECK
+-- on rotation_events.format, which names the two formats that existed: 'americano' and 'mexicano'.
+--
+-- rotation_events_format_check now also allows 'king_of_court'. Nothing else changes: no column, table,
+-- index, grant or policy, and no row.
+--
+-- Additive and widening: every existing row ('americano' or 'mexicano') meets the new check. The app before
+-- this change never writes 'king_of_court', so it runs unchanged against the new schema; a rollback of the
+-- app leaves the wider check in place, unused. Locks: DROP and ADD CONSTRAINT take an ACCESS EXCLUSIVE lock
+-- on rotation_events for the length of one scan of a table that holds a club's social nights (a handful of
+-- rows); both run in this one transaction, so no write sees the table without a format check. The runner's
+-- lock_timeout of 3 s makes it give up, changing nothing, if a long query holds the table.
+--
+-- To undo (before any King of the Court night is saved): drop rotation_events_format_check, add it back with
+-- CHECK (format IN ('americano', 'mexicano')), and remove 0059 from drizzle.__drizzle_migrations. Once a
+-- King of the Court night exists, cancel or delete it first (the check would refuse the old list).
+ALTER TABLE rotation_events DROP CONSTRAINT rotation_events_format_check;
+--> statement-breakpoint
+ALTER TABLE rotation_events ADD CONSTRAINT rotation_events_format_check CHECK (format IN ('americano', 'mexicano', 'king_of_court'));

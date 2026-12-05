@@ -382,6 +382,8 @@ export type Api = {
     join: (body: BodyOf<"social.join">, options?: Options) => Promise<ResponseOf<"social.join">>;
     /** PUT /social/posts/{id}/kudos (signed in) */
     kudos: (params: ParamsOf<"social.kudos">, options?: Options) => Promise<ResponseOf<"social.kudos">>;
+    /** GET /social/posts/{id}/kudos (signed in) */
+    kudosList: (params: ParamsOf<"social.kudosList">, options?: Options) => Promise<ResponseOf<"social.kudosList">>;
     /** GET /social/me (signed in) */
     me: (options?: Options) => Promise<ResponseOf<"social.me">>;
     /** GET /social/people/{id}/posts (signed in) */

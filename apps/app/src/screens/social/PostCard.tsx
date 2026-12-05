@@ -7,6 +7,7 @@ import { Link } from "@tanstack/react-router";
 import { OverflowMenu, type MenuItem } from "../../components/OverflowMenu.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { Comments } from "./Comments.tsx";
+import { KudosLine } from "./KudosLine.tsx";
 import { Tagged } from "./Tagged.tsx";
 import { PostPhoto } from "./PostPhoto.tsx";
 import { useSocialActions, useSocialMe } from "./data.ts";
@@ -121,6 +122,7 @@ export function PostCard({ post, dialogs, showClub, now, openComments = false, i
       {post.state === "held" && <p className="notice">{t("state_held")}</p>}
       {post.state === "hidden" && <p className="notice notice-error">{t("state_hidden")}</p>}
 
+      {post.state === "visible" && <KudosLine post={post} />}
       <div className="social-post-actions">
         {post.state === "visible" && (
           <button

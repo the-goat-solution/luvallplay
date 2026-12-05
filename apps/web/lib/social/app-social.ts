@@ -25,7 +25,7 @@ import { sendModerationAlert } from "../moderation/alerts.ts";
 import { fileReport } from "../moderation/reports.ts";
 import { moderationSeal } from "../moderation/seal.ts";
 import { socialAccess, type SocialAccess } from "./access.ts";
-import { addComment, deleteComment, editComment, listComments, setKudos } from "./comments.ts";
+import { addComment, deleteComment, editComment, listComments, listKudos, setKudos } from "./comments.ts";
 import { feed, onePost, profilePosts, type FeedCursor, type FeedScope } from "./feed.ts";
 import { follow, unfollow } from "./follows.ts";
 import { tellAboutSocial, type SocialEvent } from "./notify.ts";
@@ -239,6 +239,11 @@ export async function socialEditComment(player: Player, commentId: number, body:
 export async function socialDeleteComment(player: Player, commentId: number) {
   const r = await deleteComment(sql, player.id, commentId);
   return r.ok ? { ok: true as const } : fail(404, "not_found");
+}
+
+export async function socialKudosList(player: Player, postId: number) {
+  const r = await listKudos(sql, player.id, postId);
+  return r.ok ? r.value : fail(404, "not_found");
 }
 
 export async function socialKudos(player: Player, postId: number, on: boolean) {

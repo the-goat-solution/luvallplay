@@ -15,6 +15,7 @@ import {
   parseScope,
   postVisibilityField,
   isSerious,
+  kudosLine,
   matchLine,
   nameProblem,
   personInitials,
@@ -228,5 +229,42 @@ describe("Social: what the person types and what the server shows", () => {
   test("a post's photo is shown only from an https address", () => {
     assert.equal(safePhotoUrl("https://store.public.blob.vercel-storage.com/social-photos/3/a.jpg"), "https://store.public.blob.vercel-storage.com/social-photos/3/a.jpg");
     for (const bad of ["http://example.com/a.jpg", "javascript:alert(1)", "data:image/png;base64,AAAA", "//example.com/a.jpg", "/a.jpg", "not a url", "", undefined]) assert.equal(safePhotoUrl(bad), null, String(bad));
+  });
+});
+
+describe("the line under a post that says who gave kudos", () => {
+  const say = (lang: "en" | "vi") => (key: SocialKey, vars?: Record<string, string | number>) => format(social[lang][key], vars, lang);
+  const en = say("en");
+  const line = (kudos: number, kudosByMe: boolean, kudosBy?: string[], t = en) => kudosLine({ kudos, kudosByMe, ...(kudosBy ? { kudosBy } : {}) }, t);
+
+  test("no kudos, no line", () => {
+    assert.equal(line(0, false), null);
+  });
+
+  test("names first (the reader as You), then how many more, as Facebook says it", () => {
+    assert.equal(line(1, true), "You");
+    assert.equal(line(1, false, ["Anna"]), "Anna");
+    assert.equal(line(2, true, ["Anna"]), "You and Anna");
+    assert.equal(line(2, false, ["Anna", "Ben"]), "Anna and Ben");
+    assert.equal(line(3, true, ["Anna", "Ben"]), "You, Anna and 1 other");
+    assert.equal(line(3, false, ["Anna", "Ben"]), "Anna, Ben and 1 other");
+    assert.equal(line(5, true, ["Anna", "Ben"]), "You, Anna and 3 others");
+    assert.equal(line(9, false, ["Anna", "Ben"]), "Anna, Ben and 7 others");
+    assert.equal(line(4, true), "You and 3 others");
+  });
+
+  test("no names to give (an older server) is the plain count; never a negative 'others'", () => {
+    assert.equal(line(1, false), "1 kudos");
+    assert.equal(line(7, false), "7 kudos");
+    assert.equal(line(1, false, ["Anna", "Ben"]), "1 kudos", "more names than kudos (a count read before the names): the count, not '-1 others'");
+  });
+
+  test("in Vietnamese too, and every key is there in both languages", () => {
+    const vi = say("vi");
+    assert.equal(line(5, true, ["An", "Bình"], vi), "Bạn, An và 3 người khác");
+    assert.equal(line(2, false, ["An", "Bình"], vi), "An và Bình");
+    for (const key of ["kudos_you", "kudos_by_1", "kudos_by_2", "kudos_by_1_one", "kudos_by_1_n", "kudos_by_2_one", "kudos_by_2_n", "kudos_list_title", "kudos_list_open", "kudos_list_more"] as const) {
+      assert.ok(social.en[key] && social.vi[key], key);
+    }
   });
 });

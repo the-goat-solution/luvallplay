@@ -209,6 +209,12 @@ export const polls = defineModule({
   plan: "free",
   availability: "hidden",
   name: { en: "Availability polls", vi: "Bình chọn lịch chơi" },
+  // The pairs ladder and challenge matches (build sheet item 2.8) are played through this module's open games and recorded
+  // results: an admin page to see the ladder, and a nightly job that lapses challenges nobody answered.
+  admin: {
+    nav: [{ group: "Play", href: "/admin/ladder", label: "Pairs ladder", order: 37 }],
+  },
+  crons: [{ id: "ladder", schedule: "50 19 * * *", path: "/api/cron/ladder" }],
   liveActivity: "open polls",
 });
 

@@ -153,6 +153,24 @@ export type Api = {
     /** DELETE /account/integrations/tokens/{id} (signed in) */
     revokeToken: (params: ParamsOf<"integrations.revokeToken">, options?: Options) => Promise<ResponseOf<"integrations.revokeToken">>;
   };
+  ladder: {
+    /** POST /clubs/{club}/ladder/challenges/{id}/answer (signed in) */
+    challengeAnswer: (params: ParamsOf<"ladder.challengeAnswer">, body: BodyOf<"ladder.challengeAnswer">, options?: Options) => Promise<ResponseOf<"ladder.challengeAnswer">>;
+    /** POST /clubs/{club}/ladder/challenges/{id}/cancel (signed in) */
+    challengeCancel: (params: ParamsOf<"ladder.challengeCancel">, body: BodyOf<"ladder.challengeCancel">, options?: Options) => Promise<ResponseOf<"ladder.challengeCancel">>;
+    /** POST /clubs/{club}/ladder/challenges (signed in) */
+    challengeCreate: (params: ParamsOf<"ladder.challengeCreate">, body: BodyOf<"ladder.challengeCreate">, options?: Options) => Promise<ResponseOf<"ladder.challengeCreate">>;
+    /** GET /clubs/{club}/ladder (signed in) */
+    get: (params: ParamsOf<"ladder.get">, options?: Options) => Promise<ResponseOf<"ladder.get">>;
+    /** POST /clubs/{club}/ladder/pairs/{id}/answer (signed in) */
+    pairAnswer: (params: ParamsOf<"ladder.pairAnswer">, body: BodyOf<"ladder.pairAnswer">, options?: Options) => Promise<ResponseOf<"ladder.pairAnswer">>;
+    /** POST /clubs/{club}/ladder/pairs (signed in) */
+    pairCreate: (params: ParamsOf<"ladder.pairCreate">, body: BodyOf<"ladder.pairCreate">, options?: Options) => Promise<ResponseOf<"ladder.pairCreate">>;
+    /** POST /clubs/{club}/ladder/pairs/{id}/leave (signed in) */
+    pairLeave: (params: ParamsOf<"ladder.pairLeave">, body: BodyOf<"ladder.pairLeave">, options?: Options) => Promise<ResponseOf<"ladder.pairLeave">>;
+    /** GET /clubs/{club}/ladder/partners (signed in) */
+    partners: (params: ParamsOf<"ladder.partners">, query: QueryOf<"ladder.partners">, options?: Options) => Promise<ResponseOf<"ladder.partners">>;
+  };
   leaderboard: {
     /** GET /clubs/{club}/leaderboard (signed in) */
     board: (params: ParamsOf<"leaderboard.board">, query: QueryOf<"leaderboard.board">, options?: Options) => Promise<ResponseOf<"leaderboard.board">>;

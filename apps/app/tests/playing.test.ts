@@ -99,3 +99,9 @@ test("none of it is on the first screen: the profile and Welcome load it lazily,
     assert.doesNotMatch(readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8"), /sport_badminton|level_beginner/, file);
   }
 });
+
+test("the side question offers Left, Right, Front, Back and Any (stored as either); the answer as given wins over the old-apps word", () => {
+  assert.deepEqual(QUESTIONS.find((q) => q.field === "side")!.answers, ["left", "right", "front", "back", "either"]);
+  assert.equal(answersOf({ level: null, side: "either", sideChoice: "front", style: null, discipline: null }).side, "front");
+  assert.equal(answersOf({ level: null, side: "left", style: null, discipline: null }).side, "left", "a server that sends no sideChoice");
+});

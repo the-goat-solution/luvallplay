@@ -10,7 +10,7 @@ import { api, storage, store } from "../app.ts";
 import { takePushToken } from "../lib/native/push-device.ts";
 import { BUILD_ID } from "../lib/build.ts";
 import { legalUrls } from "../lib/legal.ts";
-import { useAnySocialClub, useClubs, useCurrentClub, useLang, usePrefs, useSession, useT } from "../hooks.tsx";
+import { useAnySocialClub, useClubs, useCurrentClub, useLang, usePrefs, useSession, useT, useUiLang } from "../hooks.tsx";
 import { Link } from "@tanstack/react-router";
 import { OutsideLink } from "../components/OutsideLink.tsx";
 import { AccountCards } from "./settings/Account.tsx";
@@ -30,6 +30,7 @@ export function SettingsSections({ photo = true }: { photo?: boolean } = {}) {
   const multi = clubs.length > 1;
   const t = useT(multi ? null : config);
   const lang = useLang();
+  const uiLang = useUiLang();
   const { theme } = usePrefs();
   const session = useSession();
   const queryClient = useQueryClient();
@@ -62,13 +63,15 @@ export function SettingsSections({ photo = true }: { photo?: boolean } = {}) {
           <div className="stack-tight">
             <span className="field-label" id="settings-language-title">{t("settings_language")}</span>
             <div className="choice-row" role="radiogroup" aria-labelledby="settings-language-title">
-              {(["en", "vi"] as const).map((l) => (
+              {(["en", "vi", "mi"] as const).map((l) => (
                 <label className="choice" key={l}>
-                  <input type="radio" name="lang" value={l} checked={lang === l} onChange={() => {
+                  <input type="radio" name="lang" value={l} checked={uiLang === l} onChange={() => {
                       store.set({ lang: l });
-                      saveLanguage.mutate(l);
+                      // Te reo Maori is this device's choice only: the account (the website's and the club's emails' language) is en or vi.
+                      if (l !== "mi") saveLanguage.mutate(l);
                     }} />
-                  <span lang={l}>{t(l === "en" ? "settings_lang_en" : "settings_lang_vi")}</span>
+                  {/* Each language is named in itself, in every language. */}
+                  <span lang={l}>{l === "mi" ? "Te reo Māori" : t(l === "en" ? "settings_lang_en" : "settings_lang_vi")}</span>
                 </label>
               ))}
             </div>

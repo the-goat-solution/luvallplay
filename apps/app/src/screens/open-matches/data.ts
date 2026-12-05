@@ -4,12 +4,11 @@
 // are the server's (apps/web/lib/open-matches); the screens only show what
 // comes back. Every change puts the answer in the cache and refreshes the list.
 // Loaded with the screens (lazy), never on the first screen.
-import { useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { BodyOf, ResponseOf } from "@luvallplay/api/contract";
-import { format, type Vars } from "@luvallplay/i18n/format";
+import type { Vars } from "@luvallplay/i18n/format";
 import { openMatches, type OpenMatchesKey } from "@luvallplay/i18n/open-matches";
-import { useLang } from "../../hooks.tsx";
+import { useNs } from "../../lib/ns-words.ts";
 import { usePollsApi } from "../polls/data.ts";
 
 export type OpenMatchList = ResponseOf<"openMatches.list">;
@@ -18,8 +17,7 @@ export type OpenT = (key: OpenMatchesKey, vars?: Vars) => string;
 
 /** The open matches' words in the person's language. */
 export function useOpenT(): OpenT {
-  const lang = useLang();
-  return useMemo(() => (key, vars) => format(openMatches[lang][key], vars, lang), [lang]);
+  return useNs("openMatches", openMatches);
 }
 
 export function useOpenMatches() {

@@ -1,10 +1,9 @@
 // Compete's board's own words (packages/i18n, the `compete` namespace: loaded with this screen, not the first one).
-import { useMemo } from "react";
-import { format, type Vars } from "@luvallplay/i18n/format";
+// Te reo Maori's words, where it has them, come from lib/ns-words.ts; the rest read in English.
+import type { Vars } from "@luvallplay/i18n/format";
 import { compete, type CompeteKey } from "@luvallplay/i18n/compete";
-import { useLang } from "../../hooks.tsx";
+import { useNs } from "../../lib/ns-words.ts";
 
 export function useCompeteT(): (key: CompeteKey, vars?: Vars) => string {
-  const lang = useLang();
-  return useMemo(() => (key: CompeteKey, vars?: Vars) => format(compete[lang][key], vars, lang), [lang]);
+  return useNs("compete", compete);
 }

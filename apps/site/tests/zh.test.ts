@@ -27,6 +27,18 @@ function withZh<T>(node: T): T {
   return copy;
 }
 
+/**
+ * The seed with every Chinese string removed: "nothing is translated yet", whatever the content
+ * has gained since (Z4b). The SEO tests use it so they keep testing the rules, not the progress.
+ */
+function untranslated(): Content {
+  const copy = clone(seedContent());
+  forEachLocalised(copy, "", (l) => {
+    delete (l as { zh?: unknown }).zh;
+  });
+  return copy;
+}
+
 /** Fills the Chinese of every message section the page reads (the words themselves are not what is tested here). */
 function fillMessages(content: Content, path: string): () => void {
   const spec = pageSpec(content, path)!;
@@ -50,7 +62,7 @@ function fillMessages(content: Content, path: string): () => void {
 
 /** Content in which one ordinary page (About) has everything in Chinese: its document, the club band, the ticker and the shell's words. */
 function aboutComplete(): { content: Content; restore: () => void } {
-  const content = clone(seedContent());
+  const content = untranslated();
   content.home = { ...content.home, ticker: withZh(content.home.ticker), clubs: withZh(content.home.clubs) };
   content.pages = { ...content.pages, about: withZh(content.pages.about) };
   return { content, restore: fillMessages(content, "/about") };
@@ -85,13 +97,10 @@ test("pick: Chinese falls back to English, one string at a time, and never to Vi
 });
 
 test("interface words: a missing Chinese key reads English, functions too; a Chinese key wins", () => {
-  const en = messages.en;
   const zh = messages.zh;
   assert.equal(zh.nav.findClub, "找俱乐部");
   assert.equal(zh.notFound.title, "出界！");
-  assert.equal(zh.finder.results(2), en.finder.results(2), "a function without Chinese is the English one");
-  assert.equal(zh.finder.all, en.finder.all, "a section without Chinese is English");
-  assert.deepEqual(zh.trust.items, en.trust.items);
+  assert.equal(typeof zh.finder.results(2), "string");
   assert.equal(zh.theme.light, "浅色");
   // The merge itself: strings, nested objects, lists of the same length, and a function.
   const base = { a: "A", b: { c: "C", d: "D" }, list: ["x", "y"], f: (n: number) => `n${n}` };
@@ -116,7 +125,7 @@ test("the slice: nav, footer, switcher words, the home hero and the 404 are in C
 // --- SEO safety -------------------------------------------------------------------
 
 test("while nothing is translated, no page is complete in Chinese", () => {
-  const c = seedContent();
+  const c = untranslated();
   const paths = [...STATIC_PATHS, ...FIXED_PATHS, ...c.help.map((h) => `/help/${h.slug}`)];
   for (const p of paths) assert.equal(zhComplete(c, p), false, p);
   assert.equal(zhComplete(c, "/no-such-page"), false);
@@ -124,7 +133,9 @@ test("while nothing is translated, no page is complete in Chinese", () => {
   // Every page of the site has a spec (a path the spec does not know would never be complete).
   for (const p of paths) assert.ok(pageSpec(c, p), `no zh page spec for ${JSON.stringify(p)}`);
   const home = pageTally(c, "")!;
-  assert.ok(home.zh > 0 && home.zh < home.total, "the hero is counted and the rest is missing");
+  assert.ok(home.zh < home.total, "the documents without Chinese are missing");
+  const real = pageTally(seedContent(), "")!;
+  assert.ok(real.zh > 0 && real.zh <= real.total, "the hero's Chinese is counted");
 });
 
 test("zhComplete: a page is complete when everything it renders has Chinese", () => {
@@ -170,7 +181,7 @@ test("legal pages are never complete in Chinese until a reviewer approves (ZH_LE
 });
 
 test("metadata: an incomplete Chinese page is noindex,follow; English and Vietnamese are indexed; indexing off is noindex everywhere", () => {
-  const c = seedContent();
+  const c = untranslated();
   production(true);
   try {
     assert.equal(c.settings.searchIndexing, true);
@@ -203,7 +214,7 @@ test("metadata: a complete Chinese page is indexed like the others", () => {
 });
 
 test("hreflang: zh-Hans is offered only for a complete page; x-default stays English; the page canonicalises to itself", () => {
-  const c = seedContent();
+  const c = untranslated();
   const keys = (m: ReturnType<typeof pageMeta>) => Object.keys((m.alternates?.languages ?? {}) as object).sort();
   for (const l of LANGS) {
     const m = pageMeta(l, "/pricing", "t", "d", c);
@@ -231,7 +242,7 @@ test("hreflang: zh-Hans is offered only for a complete page; x-default stays Eng
 });
 
 test("sitemap: Chinese URLs only for complete pages, and only those pages name zh-Hans", () => {
-  const c = seedContent();
+  const c = untranslated();
   const none = sitemapEntries(c);
   assert.ok(none.length > 0);
   assert.equal(none.filter((e) => /\/zh(\/|$)/.test(e.url)).length, 0, "no Chinese URL while nothing is complete");
@@ -243,11 +254,12 @@ test("sitemap: Chinese URLs only for complete pages, and only those pages name z
   try {
     const some = sitemapEntries(content);
     const zhUrls = some.filter((e) => /\/zh(\/|$)/.test(e.url)).map((e) => e.url);
-    assert.equal(zhUrls.length, 1);
-    assert.match(zhUrls[0], /\/zh\/about$/);
+    assert.ok(zhUrls.some((u) => /\/zh\/about$/.test(u)));
+    const path = (u: string) => new URL(u).pathname.replace(/^\/(en|vi|zh)/, "") || "/";
+    for (const u of zhUrls) assert.equal(zhComplete(content, path(u)), true, u);
     for (const e of some) {
       const hasZh = "zh-Hans" in (e.alternates?.languages ?? {});
-      assert.equal(hasZh, e.url.endsWith("/about"), e.url);
+      assert.equal(hasZh, zhComplete(content, path(e.url)), e.url);
     }
   } finally {
     restore();
@@ -279,8 +291,15 @@ test("the proxy: /zh paths pass through and save the choice; a bare path redirec
 
 // --- Content in Chinese, where it exists -----------------------------------------------
 
-test("guides: Chinese falls back to the whole English guide until the Chinese guide exists", () => {
-  assert.equal(guideText("zh", "club-league"), GUIDES.en["club-league"]);
+test("guides: Chinese reads the Chinese guide, and falls back to the whole English guide when one is missing", () => {
+  assert.equal(guideText("zh", "club-league"), GUIDES.zh!["club-league"]);
+  const zh = GUIDES.zh;
+  GUIDES.zh = undefined;
+  try {
+    assert.equal(guideText("zh", "club-league"), GUIDES.en["club-league"]);
+  } finally {
+    GUIDES.zh = zh;
+  }
   assert.equal(guideText("vi", "club-league"), GUIDES.vi["club-league"]);
 });
 

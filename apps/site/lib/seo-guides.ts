@@ -10,6 +10,7 @@
 // No statistics, prices, testimonials or pictures here, and no named
 // organisations or rules we have not checked.
 import { messages } from "./messages.ts";
+import { zh } from "./seo-guides.zh.ts";
 import { originFor } from "./site.ts";
 import type { Lang } from "./types";
 
@@ -482,10 +483,11 @@ const vi: Record<GuideSlug, GuideText> = {
 };
 
 /**
- * The guides by language. Add Chinese as `zh` (the same shape as `en`, every field): until then Chinese readers
- * get English (`guideText`), and a guide page is not "complete" in Chinese (lib/zh.ts).
+ * The guides by language. Chinese (`zh`, lib/seo-guides.zh.ts) has the same shape as `en`, every field. A guide
+ * missing from `zh` gives Chinese readers the whole English guide (`guideText`), and the page is not "complete"
+ * in Chinese (lib/zh.ts).
  */
-export const GUIDES: { en: Record<GuideSlug, GuideText>; vi: Record<GuideSlug, GuideText>; zh?: Record<GuideSlug, GuideText> } = { en, vi };
+export const GUIDES: { en: Record<GuideSlug, GuideText>; vi: Record<GuideSlug, GuideText>; zh?: Record<GuideSlug, GuideText> } = { en, vi, zh };
 
 /** One guide in a language; Chinese falls back to the English guide as a whole (a half-translated guide would read badly). */
 export function guideText(lang: Lang, slug: GuideSlug): GuideText {

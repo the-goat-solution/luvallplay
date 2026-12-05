@@ -213,3 +213,104 @@ Terms chosen for the website's navigation, footer, language switcher, home hero 
 | Child safety | 儿童安全 | |
 | Tracking cookies | 跟踪 Cookie | Kept as "Cookie". |
 | Language switcher names | English / Tiếng Việt / 简体中文 | Always in the language's own name, never translated. |
+
+## Z4b-2 additions
+
+Terms chosen for the website's page content (`apps/site/content/site-content.ts`, `availability.ts`). First drafts for the Z6 reviewer.
+
+| English | Chinese | Why / notes |
+|---|---|---|
+| Social play | 联谊打球 | A relaxed club night; same 联谊 as "Friday social" (联谊场). |
+| Organiser (of a club) | 组织者 | The people who run a club; 管理员 is kept for the admin role in the app. |
+| Admin area / admin home | 管理后台 / 管理首页 | The organiser's pages. |
+| Ladder (club ladder) | 阶梯榜 | As in the main glossary; the Arena is 竞技场 (players' app wording). |
+| Ranking(s) (the ladder position) | 排名 | Skill rating stays 等级分. |
+| Module | 功能模块 | As Z3-3. |
+| Availability poll | 时间调查 | The glossary's 调查, in full. |
+| Netball | 无板篮球 | The usual Chinese name for netball; a reviewer may prefer 投球 or 女子篮球. |
+| Futsal | 五人制足球 | Same as the ticker. |
+| Pickleball | 匹克球 | Same as the ticker. |
+| Squash / Volleyball / Table tennis | 壁球 / 排球 / 乒乓球 | |
+| Kudos | 点赞 | The Community's thumbs-up. |
+| Merch | 周边 | Club merchandise. |
+| Annual meeting | 年度大会 | As AGM in Z3-4. |
+| Ledger / bank lines | 账本 / 银行流水 | As Z3-4. |
+| Treasurer | 财务 | The person who keeps the club's money; short and natural. |
+| Hash (a stored code) | 哈希 | The security page's wording. |
+| Content Security Policy | 内容安全策略（Content Security Policy） | The English name stays in brackets so it can be searched. |
+| What's live | 已上线功能 | The page title, as the nav label. |
+| Founding club | 创始俱乐部 | As Z4a. |
+| Pricing (page title) | 费用 | As Z4a. |
+## Z4b-3 additions
+
+Terms chosen for the help articles and the FAQ (`apps/site/content/help/*.zh.md`, `apps/site/content/faq.json`). All first drafts for the Z6 reviewer.
+
+| English | Chinese | Why / notes |
+|---|---|---|
+| Organiser | 组织者 | The volunteer(s) who run a club's sessions. A club's app admin stays 管理员; 组织者 is the plain-language word for the person. Co-organiser = 共同组织者. |
+| Casual player | 临时球友 | One who books single sessions (matches 临时场次). |
+| Social session | 联谊场 | As in Z4a's 周五联谊场. |
+| Play day (a club's regular day) | 打球日 | Includes 固定的打球日 for a member's regular day. |
+| Host (of a session) | 主持人 | The one person looking after the session. |
+| Capacity (of a session) | 人数上限 | |
+| Double opt-in | 双重确认 | Confirming the email from your own inbox. |
+| Email me a code / Send a new code | 给我发验证码 / 重新发送验证码 | Sign-in buttons. |
+| Text me a code | 短信发我验证码 | |
+| Can't make it / I can come after all | 来不了 / 我又能来了 | |
+| Included / Booked (calendar labels) | 已包含 / 已预订 | |
+| Book a casual spot | 预订临时名额 | |
+| Invite a club | 邀请俱乐部 | Button on the club finder page. |
+| Get the app | 下载应用 | As `nav.getApp`. |
+| Presets (module starting points) | 预设 | Free social club 免费联谊俱乐部, Social club 联谊俱乐部, Competitive club 竞技俱乐部, Coaching academy 教练学院. |
+| Module names | 打球日 / 成员 / 消息 / 网站 / 设置; 临时场次 / 球场看板 / 循环赛 / 多个场馆; 会员 / 待核对付款 / 财务和报表 / 商店 / 捐款; Arena / 相册 / Vision / 青少年 | Arena and Vision stay in Latin script in the module list, as product feature names; the ladder is 阶梯榜. |
+| Throw down / Take one on (a challenge) | 发起挑战 / 应战 | As Z2-B. |
+| Retire (from a game) | 中途退赛 | |
+| Ranks (named levels on the ladder) | 段位 | As Z2-D "Tier"; leaderboard 排行榜 stays. |
+| Safeguarding (policy / check) | 儿童保护 / 安全审查 | As Z3-4. |
+| Privacy Commissioner (NZ) | 新西兰隐私专员 | Generic wording, check with a legal reviewer. |
+| Tracking cookie / Cookie banner | 跟踪 Cookie / Cookie 提示条 | |
+| Fingerprint (one-way hash of an address) | 指纹 | `被打乱的、单向的指纹`; privacy article, review. |
+## Z4b-4 additions
+
+Terms chosen for the three SEO guides (`apps/site/lib/seo-guides.zh.ts`). All first drafts for the Z6 reviewer. The guides are search articles, so they use the words an organiser would type.
+
+| English | Chinese | Why / notes |
+|---|---|---|
+| Rotating-partner night | 轮换搭档之夜 | 轮换搭档 (glossary) plus 之夜 for an evening event; the title says "羽毛球轮换搭档". |
+| Club league | 俱乐部联赛 | The search phrase. 联赛 (league) over 联盟. |
+| Social tournament | 社交赛 | Short, the phrase organisers use; 联谊 is used in the home hero for a social night, but 社交赛 is the searchable word. |
+| Round robin (single) | 循环赛 / 单循环赛 | As in the glossary. |
+| Ladder | 阶梯榜 | As in the glossary. |
+| Division | 分组 | A league's skill group. 组别 is also fine. |
+| Knockout (draw, bracket) | 淘汰赛 / 对阵表 | |
+| Fixtures (league schedule) | 赛程 | |
+| League table | 积分榜 | The table of points in a league; 排行榜 stays for the leaderboard of a night. |
+| Rally scoring | 每球得分制 | "Standard rally scoring, played to 21". |
+| No-show | 不到场 | |
+| Catch-up match | 补赛 | |
+| Organiser | 组织者 | A person running a night or league (not 管理员, which is a Luvallplay admin). |
+| Rest in turns | 轮流休息 / 轮空 | 轮空 for the formal word, 轮流休息 in prose. |
+| Run this in Luvallplay | 在 Luvallplay 里办这场活动 | The call-to-action title; avoids an awkward "运行". |
+| Check what's live | 查看“已上线功能” | Points at the "What's live" page (nav 已上线功能). |
+## Z4b-1 additions
+
+Website interface words (`apps/site/lib/messages.zh.ts`). First drafts. The app's own Chinese labels are reused for anything a reader taps in the app (时间调查, 新调查, 结束调查, 发布调查, 生成名单, 发布名单, 俱乐部管理, 复制链接); admin page names stay English in the text (the admin has no Chinese yet).
+
+| English | Chinese | Notes |
+|---|---|---|
+| Availability poll | 时间调查 | As in the app (`polls_title`). Yes / Maybe / No = 是 / 也许 / 否. |
+| Lineup / Waiting list | 上场名单 / 等位名单 | Player-facing wording from Z2-B; the admin says 候补名单. |
+| Organiser | 组织者 | The person who runs club nights; owner/admin = 所有者/管理员. |
+| Admin (the web console) | 管理后台 | |
+| Playbook | 管理手册 | |
+| Recap (weekly) | 每周回顾 | |
+| Switched on club by club | 逐个俱乐部开通 | |
+| Clear / Drop / Smash / Net (shots) | 高远球 / 吊球 / 杀球 / 网前球 | |
+| Winner (a shot) | 制胜球 | |
+| Rating profile | 等级分档案 | |
+| Still settling | 定级中 | As in Z2-B. |
+| Encryption at rest | 静态加密 | |
+| Hash (of a code) | 哈希值 | |
+| Walkthrough (a demo call) | 演示讲解 | |
+| Love all, play (the score opener) | 双方零分，开球 | Only `score.start`; the footer tagline stays "Love all, play." |
+| Sample numbers | 示例 | Same as `badge.sample`/`demo`. |

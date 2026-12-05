@@ -24,7 +24,7 @@ features: vision
 两个坦白的限制：
 
 - **只支持羽毛球。** Vision 是用羽毛球训练的。其他运动以后可能会支持，但我们不承诺日期。
-- **目前只限 Luvallplay 上第一家俱乐部的会员。** 在那里它用于 Arena 挑战。
+- **目前只限 Luvallplay 上第一家俱乐部的会员。** 在那里它用于竞技场挑战。
 
 一场比赛需要一张通行证。会员开始之前，可以在应用里看到当前的通行证详情。
 
@@ -94,4 +94,4 @@ Vision 很好，但不完美。光线差、手机被碰到、或者 4 个人穿�
 
 ## 想在你的俱乐部用吗？
 
-Vision 暂时还没有向其他俱乐部开放。更多内容见 [Vision 页面](/vision)，或者[加入等位名单](/help/start-your-club-waitlist)并告诉我们你的俱乐部打羽毛球。想了解挑战是怎么进行的，请看[挑战和阶梯榜](/help/challenges-and-the-ladder)。
+Vision 暂时还没有向其他俱乐部开放。更多内容见 [Vision 页面](/vision)，或者[加入候补名单](/help/start-your-club-waitlist)并告诉我们你的俱乐部打羽毛球。想了解挑战是怎么进行的，请看[挑战和天梯](/help/challenges-and-the-ladder)。

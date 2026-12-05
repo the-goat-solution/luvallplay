@@ -456,7 +456,7 @@ export const zh: PartialMessages<AppKey> = {
   lb_ytd: "今年",
   lb_points_from: "积分来源",
   lb_tier_from: "{n} WP 起",
-  lb_tier_start: "起始等级",
+  lb_tier_start: "起始段位",
   lb_rr_part: "{n} 场循环赛",
   lb_ch_part: "{n} 场挑战",
   lb_ch_part1: "1 场挑战",
@@ -469,7 +469,7 @@ export const zh: PartialMessages<AppKey> = {
   lb_next: "下一个",
   lb_wp_val: "{n} WP",
   lb_hidden_self: "你不在这个排行榜上显示。只有你能看到自己的排名：第 {rank} 名。",
-  lb_how: "每个打球日 1 WP，每场循环赛或挑战获胜 2 WP，另有挑战奖励。{alphaName}和{silverName}属于过去 90 天的前四名。你的等级取决于历史总计的{pointsName}。",
+  lb_how: "每个打球日 1 WP，每场循环赛或挑战获胜 2 WP，另有挑战奖励。{alphaName}和{silverName}属于过去 90 天的前四名。你的段位取决于历史总计的{pointsName}。",
 
   // The Player screen.
   pl_col_month: "月",

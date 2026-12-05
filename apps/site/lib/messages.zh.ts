@@ -65,7 +65,7 @@ export const zh: PartialMessages = {
   },
   admin: { caption: "插图：简化的俱乐部管理后台，分别显示在电脑和手机上。数字均为示例。" },
   mock: {
-    home: "首页", next: "下一个打球日", youreIn: "晚场 · 你已报名", rank: "你的排名", up: "上升 2 名", arena: "Arena", challenge: "一位球友向你发起了三局两胜的挑战", accept: "接受", decline: "这周不行",
+    home: "首页", next: "下一个打球日", youreIn: "晚场 · 你已报名", rank: "你的排名", up: "上升 2 名", arena: "竞技场", challenge: "一位球友向你发起了三局两胜的挑战", accept: "接受", decline: "这周不行",
     tabs: ["首页", "打球", "Vision", "俱乐部"], booked: "名额已预订", final: "终局", finalScore: "21–19，你赢了", caption: "应用首页的示意图",
     you: "你", player: "球员", shots: "你这一局的击球", clear: "高远球", drop: "吊球", smash: "杀球", net: "网前球", avgRally: "平均回合长度", longest: "最长回合",
     where: "你的活动区域", rally: "第 14 回合 · 23 次击球", winner: "制胜球", youSmash: "你 · 杀球", highlights: "精彩时刻 · 4",
@@ -138,7 +138,7 @@ export const zh: PartialMessages = {
         lead: "不用在群里催来催去，也能把球场坐满。",
         items: {
           poll: { name: "时间调查", body: "发起一个问题，给出两到四个时间。会员一键回答“是”“也许”或“否”，并能看到谁能来。如果名额有限，可以加上名额数量。" },
-          lineup: { name: "上场名单和等位名单", body: "结束调查，按大家的回答安排球场，然后发布。排不上的人按顺序等位，有人来不了时就会递补。" },
+          lineup: { name: "上场名单和候补名单", body: "结束调查，按大家的回答安排球场，然后发布。排不上的人按顺序候补，有人来不了时就会递补。" },
           open: { name: "公开比赛", body: "缺第四个人？发布一场缺人的比赛，会员一键就能加入。" },
           rotation: { name: "轮换搭档之夜", body: "每一轮都换新搭档，按 Americano 或 Mexicano 安排。组织者在管理后台主持当晚，球员在应用里查看实时积分表和下一场比赛。" },
         },
@@ -175,7 +175,7 @@ export const zh: PartialMessages = {
       lead: "俱乐部一周的事务，大多是三件小事。你在应用里就能完成，其余的交给管理后台。",
       steps: {
         mon: { day: "周一", title: "发布调查", body: "打开“时间调查”，点“新调查”，问问哪天晚上合适。给出两到四个时间；如果球场有限，再加上名额。" },
-        mid: { day: "周中", title: "生成上场名单", body: "结束调查，选好球场和每个球场的球员，生成名单并发布。球员会看到自己的球场，或者自己在等位名单上的位置。" },
+        mid: { day: "周中", title: "生成上场名单", body: "结束调查，选好球场和每个球场的球员，生成名单并发布。球员会看到自己的球场，或者自己在候补名单上的位置。" },
         sun: { day: "周日", title: "收尾一周", body: "打球、录入比分，让每周回顾为这一周收尾。在管理后台的“Pricing & settings”里开启一次每周回顾，之后它会在每个周日晚上自动发布。" },
       },
     },
@@ -243,7 +243,7 @@ export const zh: PartialMessages = {
         title: "安排你的第一个打球之夜",
         body: [
           "普通的打球夜：回答收齐后，打开调查，点“结束调查”，再点“生成名单”。选好球场和每个球场的球员，检查结果，然后点“发布名单”。",
-          "每轮换新搭档的联谊夜：在管理后台的 Play 下打开 Rotating partners，点 Plan a night。选好日期、球场、每场的分数、Americano 或 Mexicano，以及至少四名球员。然后点 Start round 1 并通知球员，保存每个比分，最后点 Finish the night。",
+          "每轮换新搭档的休闲之夜：在管理后台的 Play 下打开 Rotating partners，点 Plan a night。选好日期、球场、每场的分数、Americano 或 Mexicano，以及至少四名球员。然后点 Start round 1 并通知球员，保存每个比分，最后点 Finish the night。",
         ],
         done: "球员能在应用里看到上场名单，或自己的下一场比赛。",
       },

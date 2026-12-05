@@ -42,7 +42,7 @@ Chúng tôi cũng lưu 3 điều về chính biểu mẫu: nội dung đồng ý
 
 ## Cookie và trình duyệt của bạn
 
-- **Một cookie duy nhất.** Nó tên là "lang", dùng để nhớ bạn đã chọn tiếng Anh hay tiếng Việt. Nó tồn tại 1 năm.
+- **Một cookie duy nhất.** Nó tên là "lang", dùng để nhớ bạn đã chọn ngôn ngữ nào (tiếng Anh, tiếng Việt hay tiếng Trung). Nó tồn tại 1 năm.
 - **Giao diện sáng tối.** Nếu bạn chọn chế độ sáng hoặc tối, trình duyệt của bạn tự nhớ điều đó. Thông tin này không được gửi cho chúng tôi.
 
 Vì vậy trang này không có bảng hỏi về cookie. Chẳng có gì cần xin phép bạn cả.

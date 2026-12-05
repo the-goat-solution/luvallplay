@@ -56,11 +56,11 @@ export const clubs: Club[] = [
     city: "Christchurch",
     country: "New Zealand",
     schedule: l("Wednesday and Friday evenings", "Tối thứ Tư và thứ Sáu", "每周三和周五晚上"),
-    audience: l("Social play", "Chơi giao lưu", "联谊打球"),
+    audience: l("Social play", "Chơi giao lưu", "休闲打球"),
     description: l(
       "The first club on Luvallplay. Social badminton twice a week in Christchurch.",
       "Câu lạc bộ đầu tiên trên Luvallplay. Cầu lông giao lưu hai buổi mỗi tuần tại Christchurch.",
-      "Luvallplay 上的第一家俱乐部。在基督城，每周两次联谊羽毛球。",
+      "Luvallplay 上的第一家俱乐部。在基督城，每周两次休闲羽毛球。",
     ),
     url: "https://threewolvesbadminton.org",
     logo: { url: "/clubs/three-wolves.png", alt: l("Three Wolves Badminton Club logo", "Logo Three Wolves Badminton Club", "Three Wolves Badminton Club 标志") },
@@ -74,7 +74,7 @@ export const home: HomePage = {
   seoDescription: l(
     "Sign-ups, waitlists, memberships and fees for clubs that play every week, in your club’s own colours. Free for founding clubs and for players.",
     "Đăng ký, danh sách chờ, hội viên và thu phí cho các câu lạc bộ chơi hằng tuần, mang màu sắc riêng của câu lạc bộ. Miễn phí cho câu lạc bộ sáng lập và người chơi.",
-    "为每周打球的俱乐部准备的报名、等位名单、会员和收费，用你俱乐部自己的颜色。创始俱乐部和球员都可免费使用。",
+    "为每周打球的俱乐部准备的报名、候补名单、会员和收费，用你俱乐部自己的颜色。创始俱乐部和球员都可免费使用。",
   ),
   ticker: {
     label: l("On Luvallplay", "Trên Luvallplay", "在 Luvallplay 上"),
@@ -82,7 +82,7 @@ export const home: HomePage = {
     items: [
       { _key: "t2", strong: l("Badminton", "Cầu lông", "羽毛球"), rest: l("live now", "đã hoạt động", "已上线") },
       { _key: "t3", strong: l("Pickleball, tennis, futsal and more", "Pickleball, quần vợt, futsal và nhiều môn khác", "匹克球、网球、五人制足球等"), rest: l("coming soon", "sắp ra mắt", "即将推出") },
-      { _key: "t5", strong: l("Founding clubs", "Câu lạc bộ sáng lập", "创始俱乐部"), rest: l("the waitlist is open", "đang mở danh sách chờ", "等位名单已开放") },
+      { _key: "t5", strong: l("Founding clubs", "Câu lạc bộ sáng lập", "创始俱乐部"), rest: l("the waitlist is open", "đang mở danh sách chờ", "候补名单已开放") },
     ],
   },
   hero: {
@@ -92,7 +92,7 @@ export const home: HomePage = {
     lead: l(
       "Sign-ups, waitlists, memberships and fees for clubs that play every week. One place to run it all, in your club’s own name and colours.",
       "Đăng ký, danh sách chờ, hội viên và thu phí cho các câu lạc bộ chơi hằng tuần. Một nơi để lo mọi việc, mang tên và màu sắc của chính câu lạc bộ bạn.",
-      "为每周打球的俱乐部准备的报名、等位名单、会员和收费。一个地方搞定所有事，用你俱乐部自己的名字和颜色。",
+      "为每周打球的俱乐部准备的报名、候补名单、会员和收费。一个地方搞定所有事，用你俱乐部自己的名字和颜色。",
     ),
     primaryCta: l("Start your club", "Mở câu lạc bộ của bạn", "创建你的俱乐部"),
     secondaryCta: l("Book a walkthrough", "Hẹn buổi giới thiệu", "预约演示"),
@@ -106,9 +106,9 @@ export const home: HomePage = {
     ],
     scoreLabel: l("Demo game", "Trận mẫu", "示例对局"),
     scoreCaption: l("You and a partner", "Bạn và đồng đội", "你和搭档"),
-    nextLabel: l("Friday social", "Giao lưu thứ Sáu", "周五联谊场"),
+    nextLabel: l("Friday social", "Giao lưu thứ Sáu", "周五休闲场"),
     nextTitle: l("Full", "Đã đủ người", "已满员"),
-    nextMeta: l("The waitlist moves up on its own", "Danh sách chờ tự đôn lên", "等位名单会自动递补"),
+    nextMeta: l("The waitlist moves up on its own", "Danh sách chờ tự đôn lên", "候补名单会自动递补"),
     paidChip: l("Payment recorded", "Đã ghi nhận thanh toán", "已记录付款"),
   },
   sports: {
@@ -129,7 +129,7 @@ export const home: HomePage = {
         body: l(
           "Set the spots once. Members sign up, the waitlist moves up when someone can’t make it, and you know who’s coming.",
           "Đặt số chỗ một lần. Hội viên tự đăng ký, danh sách chờ tự đôn lên khi có người báo bận, và bạn biết ai sẽ đến.",
-          "名额只需设置一次。会员自己报名，有人来不了时等位名单自动递补，谁会来你一清二楚。",
+          "名额只需设置一次。会员自己报名，有人来不了时候补名单自动递补，谁会来你一清二楚。",
         ),
       },
       {
@@ -167,9 +167,9 @@ export const home: HomePage = {
         status: "live",
         title: l("One admin area", "Một khu quản trị", "一个管理后台"),
         body: l(
-          "Sessions, members, payments and messages for everyone who helps run the club, in English and Vietnamese.",
-          "Lịch chơi, hội viên, thanh toán và tin nhắn cho mọi người cùng điều hành câu lạc bộ, bằng tiếng Việt và tiếng Anh.",
-          "场次、会员、付款和消息，所有帮忙管理俱乐部的人都能用，有英语和越南语版本。",
+          "Sessions, members, payments and messages for everyone who helps run the club, in English and Vietnamese, with Chinese on the way.",
+          "Lịch chơi, hội viên, thanh toán và tin nhắn cho mọi người cùng điều hành câu lạc bộ, bằng tiếng Việt và tiếng Anh, sắp có thêm tiếng Trung.",
+          "场次、会员、付款和消息，所有帮忙管理俱乐部的人都能用，有英语和越南语版本，中文版即将推出。",
         ),
       },
       {
@@ -184,8 +184,8 @@ export const home: HomePage = {
       },
     ],
     sessionRows: [
-      { _key: "r1", name: l("Wed · Social play", "Thứ Tư · Chơi giao lưu", "周三 · 联谊打球"), meta: l("Evening · spots open", "Buổi tối · còn chỗ", "晚上 · 有名额"), action: l("Open", "Còn chỗ", "有名额") },
-      { _key: "r2", name: l("Fri · Social play", "Thứ Sáu · Chơi giao lưu", "周五 · 联谊打球"), meta: l("Evening · waitlist on", "Buổi tối · có danh sách chờ", "晚上 · 有等位名单"), action: l("Full", "Đã đủ", "已满") },
+      { _key: "r1", name: l("Wed · Social play", "Thứ Tư · Chơi giao lưu", "周三 · 休闲打球"), meta: l("Evening · spots open", "Buổi tối · còn chỗ", "晚上 · 有名额"), action: l("Open", "Còn chỗ", "有名额") },
+      { _key: "r2", name: l("Fri · Social play", "Thứ Sáu · Chơi giao lưu", "周五 · 休闲打球"), meta: l("Evening · waitlist on", "Buổi tối · có danh sách chờ", "晚上 · 有候补名单"), action: l("Full", "Đã đủ", "已满") },
     ],
     feeModes: [
       l("Free play", "Chơi miễn phí", "免费打球"),
@@ -226,8 +226,8 @@ export const home: HomePage = {
       "球员可免费使用 Luvallplay。他们能看到下一场、预订名额、关注自己的排名，你也就少回很多消息。",
     ),
     steps: [
-      { _key: "s1", title: l("Book in two taps", "Giữ chỗ với hai lần chạm", "两下点击就能预订"), body: l("Grab a spot, join the waitlist or say they can’t make it.", "Giữ chỗ, vào danh sách chờ hoặc báo không đến được.", "占一个名额、加入等位名单，或者说一声来不了。") },
-      { _key: "s2", title: l("Play, score, climb", "Chơi, ghi điểm, leo hạng", "打球、记分、往上爬"), body: l("A ladder per club and per sport, and challenges in the Arena.", "Bảng xếp hạng theo từng câu lạc bộ và từng môn, cùng thách đấu trong Arena.", "每家俱乐部、每项运动都有自己的阶梯榜，还有竞技场里的挑战。") },
+      { _key: "s1", title: l("Book in two taps", "Giữ chỗ với hai lần chạm", "两下点击就能预订"), body: l("Grab a spot, join the waitlist or say they can’t make it.", "Giữ chỗ, vào danh sách chờ hoặc báo không đến được.", "占一个名额、加入候补名单，或者说一声来不了。") },
+      { _key: "s2", title: l("Play, score, climb", "Chơi, ghi điểm, leo hạng", "打球、记分、往上爬"), body: l("A ladder per club and per sport, and challenges in the Arena.", "Bảng xếp hạng theo từng câu lạc bộ và từng môn, cùng thách đấu trong Arena.", "每家俱乐部、每项运动都有自己的天梯，还有竞技场里的挑战。") },
       { _key: "s3", title: l("Bring new players in", "Đón thêm người chơi mới", "带新球员进来"), body: l("Your club can appear in the club finder, so new players can try a casual session.", "Câu lạc bộ có thể xuất hiện trong mục tìm câu lạc bộ, để người mới chơi thử một buổi.", "你的俱乐部可以出现在“找俱乐部”里，新球员能先来试一场临时场次。") },
     ],
     storeNote: l(
@@ -238,7 +238,7 @@ export const home: HomePage = {
   },
   rankings: {
     eyebrow: l("Rankings", "Xếp hạng", "排名"),
-    title: l("Climb the ladder at your level.", "Leo hạng ở đúng trình độ của bạn.", "在你的水平上，一路爬上阶梯榜。"),
+    title: l("Climb the ladder at your level.", "Leo hạng ở đúng trình độ của bạn.", "在你的水平上，一路爬上天梯。"),
     lead: l(
       "Rankings are per club and per sport, so a beginner’s win counts as much as anyone’s.",
       "Xếp hạng tính theo từng câu lạc bộ và từng môn, nên chiến thắng của người mới cũng có giá trị như của bất kỳ ai.",
@@ -247,9 +247,9 @@ export const home: HomePage = {
     note: l(
       "Illustration: how a club ladder looks. Real ladders belong to each club and its members.",
       "Minh hoạ: hình dáng một bảng xếp hạng. Bảng thật thuộc về từng câu lạc bộ và hội viên.",
-      "插图：俱乐部阶梯榜的样子。真实的榜单属于各家俱乐部及其会员。",
+      "插图：俱乐部天梯的样子。真实的榜单属于各家俱乐部及其会员。",
     ),
-    cta: l("How the ladder works", "Bảng xếp hạng hoạt động thế nào", "阶梯榜是怎么运作的"),
+    cta: l("How the ladder works", "Bảng xếp hạng hoạt động thế nào", "天梯是怎么运作的"),
   },
   finder: {
     title: l("Looking for a game?", "Bạn đang tìm chỗ chơi?", "想找地方打球？"),
@@ -274,12 +274,12 @@ export const home: HomePage = {
     lead: l(
       "We’re inviting clubs from the waitlist in small groups, starting in New Zealand. Founding clubs get every tool at no charge, and notice before anything changes.",
       "Chúng tôi mời các câu lạc bộ từ danh sách chờ theo từng nhóm nhỏ, bắt đầu ở New Zealand. Câu lạc bộ sáng lập có đủ mọi công cụ mà không mất phí, và được báo trước khi có bất kỳ thay đổi nào.",
-      "我们会分小批从等位名单中邀请俱乐部，先从新西兰开始。创始俱乐部可免费使用所有工具，有任何变动也会提前通知。",
+      "我们会分小批从候补名单中邀请俱乐部，先从新西兰开始。创始俱乐部可免费使用所有工具，有任何变动也会提前通知。",
     ),
     primaryCta: l("Start your club", "Mở câu lạc bộ của bạn", "创建你的俱乐部"),
     secondaryCta: l("Book a walkthrough", "Hẹn buổi giới thiệu", "预约演示"),
     steps: [
-      { _key: "c1", title: l("Join the waitlist", "Vào danh sách chờ", "加入等位名单"), body: l("Tell us your sport, your city and how your club plays.", "Cho chúng tôi biết môn, thành phố và cách câu lạc bộ đang chơi.", "告诉我们你的运动、城市，以及俱乐部怎么打球。") },
+      { _key: "c1", title: l("Join the waitlist", "Vào danh sách chờ", "加入候补名单"), body: l("Tell us your sport, your city and how your club plays.", "Cho chúng tôi biết môn, thành phố và cách câu lạc bộ đang chơi.", "告诉我们你的运动、城市，以及俱乐部怎么打球。") },
       { _key: "c2", title: l("Set up together", "Cùng thiết lập", "一起设置"), body: l("Your colours, your sessions, and members moved across from spreadsheets and chats.", "Màu sắc, lịch chơi, và hội viên được chuyển sang từ bảng tính và nhóm chat.", "你的配色、你的场次，还有从表格和群聊里搬过来的会员。") },
       { _key: "c3", title: l("Run your first session", "Chạy buổi chơi đầu tiên", "办好第一场"), body: l("Members sign up in the app. You watch the list fill.", "Hội viên đăng ký trong ứng dụng. Bạn chỉ việc xem danh sách kín dần.", "会员在 App 里报名，你看着名单一点点坐满。") },
     ],
@@ -385,12 +385,12 @@ export const pages: Page[] = [
     l(
       "Luvallplay is one place to run your club: sessions and waitlists, members, fees, messages and your own brand. These tools already run every week at the first club on Luvallplay. Founding clubs use them free, and the waitlist is open.",
       "Luvallplay là một nơi để điều hành câu lạc bộ: buổi chơi và danh sách chờ, hội viên, thu phí, tin nhắn và thương hiệu riêng. Những công cụ này đã chạy hằng tuần tại câu lạc bộ đầu tiên trên Luvallplay. Câu lạc bộ sáng lập dùng miễn phí, và danh sách chờ đang mở.",
-      "Luvallplay 是经营俱乐部的一个地方：场次和等位名单、会员、收费、消息，还有你自己的品牌。这些工具每周都在 Luvallplay 上的第一家俱乐部使用。创始俱乐部可免费使用，等位名单已开放。",
+      "Luvallplay 是经营俱乐部的一个地方：场次和候补名单、会员、收费、消息，还有你自己的品牌。这些工具每周都在 Luvallplay 上的第一家俱乐部使用。创始俱乐部可免费使用，候补名单已开放。",
     ),
     l(
       "What Luvallplay does for club organisers: an admin home, sessions and waitlists, members and roles, three ways to handle fees, your own brand and modules.",
       "Luvallplay giúp gì cho người tổ chức: trang quản trị, buổi chơi và danh sách chờ, hội viên và vai trò, ba cách thu phí, thương hiệu riêng và mô-đun.",
-      "Luvallplay 为俱乐部组织者做什么：管理首页、场次和等位名单、会员和角色、三种收费方式、你自己的品牌和功能模块。",
+      "Luvallplay 为俱乐部组织者做什么：管理首页、场次和候补名单、会员和角色、三种收费方式、你自己的品牌和功能模块。",
     ),
     [
       [
@@ -401,7 +401,7 @@ export const pages: Page[] = [
           "组织者看到的第一页回答三个问题：接下来是什么，什么需要我处理，我平时都做什么。",
         ),
         [
-          l("Next play day: who’s signed up, spots left and the waitlist.", "Buổi chơi tới: ai đã đăng ký, còn bao nhiêu chỗ và danh sách chờ.", "下一个打球日：谁已报名、剩余名额和等位名单。"),
+          l("Next play day: who’s signed up, spots left and the waitlist.", "Buổi chơi tới: ai đã đăng ký, còn bao nhiêu chỗ và danh sách chờ.", "下一个打球日：谁已报名、剩余名额和候补名单。"),
           l("Needs attention: unread messages, failed payments, disputed scores, shop orders and photos to check.", "Cần xử lý: tin nhắn chưa đọc, thanh toán lỗi, tỉ số bị khiếu nại, đơn hàng và ảnh cần duyệt.", "需要处理：未读消息、付款失败、有异议的比分、商店订单和待审核的照片。"),
           l("Quick actions: add a player to a day, add a member, message a player, record an expense.", "Lối tắt: thêm người chơi vào một buổi, thêm hội viên, nhắn cho người chơi, ghi một khoản chi.", "快捷操作：把球员加到某一天、添加会员、给球员发消息、记录一笔支出。"),
         ],
@@ -415,7 +415,7 @@ export const pages: Page[] = [
           "固定的打球日只需设置一次。名额随你订的场地数量变化，名单自己运转。",
         ),
         [
-          l("A waitlist that moves up when someone says they can’t make it.", "Danh sách chờ tự đôn lên khi có người báo không đến được.", "有人说来不了时，等位名单自动递补。"),
+          l("A waitlist that moves up when someone says they can’t make it.", "Danh sách chờ tự đôn lên khi có người báo không đến được.", "有人说来不了时，候补名单自动递补。"),
           l("Open or close sign-ups, pause a weekday, or add a one-off day.", "Mở hoặc đóng đăng ký, tạm dừng một ngày trong tuần, hoặc thêm một buổi riêng.", "开放或关闭报名，暂停某个工作日，或加一个一次性的打球日。"),
           l("A roster for each day, with attendance.", "Danh sách từng buổi, kèm điểm danh.", "每个打球日的名单，附出勤记录。"),
         ],
@@ -482,7 +482,7 @@ export const pages: Page[] = [
         [
           l("For sessions: casual play, a court board and round robins.", "Cho buổi chơi: chơi lẻ, bảng xoay sân và thi đấu vòng tròn.", "场次方面：临时场次、球场看板和循环赛。"),
           l("For money: memberships, payments to check, finance reports and a shop.", "Cho tài chính: hội viên trả phí, thanh toán cần kiểm tra, báo cáo tài chính và cửa hàng.", "钱的方面：会员方案、待核对付款、财务报告和商店。"),
-          l("For players: the Arena with challenges and a ladder, and a photo gallery.", "Cho người chơi: Arena với thách đấu và bảng xếp hạng, cùng thư viện ảnh.", "球员方面：竞技场里的挑战和阶梯榜，还有相册。"),
+          l("For players: the Arena with challenges and a ladder, and a photo gallery.", "Cho người chơi: Arena với thách đấu và bảng xếp hạng, cùng thư viện ảnh.", "球员方面：竞技场里的挑战和天梯，还有相册。"),
         ],
         "modules",
       ],
@@ -501,7 +501,7 @@ export const pages: Page[] = [
         l(
           "Luvallplay isn’t open to new clubs yet. Join the waitlist and we’ll invite founding clubs in small groups, starting in New Zealand. Founding clubs use Luvallplay free. Paid plans come later, and you’ll get notice before anything changes.",
           "Luvallplay chưa mở cho câu lạc bộ mới. Hãy vào danh sách chờ, chúng tôi sẽ mời các câu lạc bộ sáng lập theo từng nhóm nhỏ, bắt đầu ở New Zealand. Câu lạc bộ sáng lập dùng Luvallplay miễn phí. Các gói trả phí sẽ có sau, và bạn được báo trước khi có thay đổi.",
-          "Luvallplay 目前还没有向新俱乐部开放。加入等位名单，我们会分小批邀请创始俱乐部，先从新西兰开始。创始俱乐部可免费使用 Luvallplay。以后会有付费方案，有任何变动都会提前通知你。",
+          "Luvallplay 目前还没有向新俱乐部开放。加入候补名单，我们会分小批邀请创始俱乐部，先从新西兰开始。创始俱乐部可免费使用 Luvallplay。以后会有付费方案，有任何变动都会提前通知你。",
         ),
         undefined,
         "where",
@@ -551,7 +551,7 @@ export const pages: Page[] = [
         l(
           "Founding clubs are the first clubs we invite from the waitlist. They get every tool, with members and organisers included, at no charge. Paid plans will come later. Before anything changes for your club you’ll hear from us, with time to decide.",
           "Câu lạc bộ sáng lập là những câu lạc bộ đầu tiên được mời từ danh sách chờ. Họ có đủ mọi công cụ, gồm cả hội viên và người tổ chức, mà không mất phí. Các gói trả phí sẽ có sau. Trước khi có thay đổi nào với câu lạc bộ của bạn, chúng tôi sẽ báo và để bạn đủ thời gian quyết định.",
-          "创始俱乐部是我们从等位名单中最先邀请的俱乐部。他们可免费使用所有工具，会员和组织者都包含在内。以后会有付费方案。你的俱乐部有任何变动之前，我们会先告诉你，并留出时间让你决定。",
+          "创始俱乐部是我们从候补名单中最先邀请的俱乐部。他们可免费使用所有工具，会员和组织者都包含在内。以后会有付费方案。你的俱乐部有任何变动之前，我们会先告诉你，并留出时间让你决定。",
         ),
       ],
       [
@@ -581,9 +581,9 @@ export const pages: Page[] = [
       "“Love all, play.”是比赛开始时的口令：0–0，人人平等，人人欢迎。",
     ),
     l(
-      "Luvallplay is a platform for sports clubs and their players: sessions, sign-ups, memberships, challenges and rankings, in English and Vietnamese.",
-      "Luvallplay là nền tảng cho câu lạc bộ thể thao và người chơi: lịch chơi, đăng ký, hội viên, thách đấu và xếp hạng, bằng tiếng Việt và tiếng Anh.",
-      "Luvallplay 是为体育俱乐部和球员打造的平台：场次、报名、会员、挑战和排名，有英语和越南语版本。",
+      "Luvallplay is a platform for sports clubs and their players: sessions, sign-ups, memberships, challenges and rankings, in English and Vietnamese, with Chinese in progress.",
+      "Luvallplay là nền tảng cho câu lạc bộ thể thao và người chơi: lịch chơi, đăng ký, hội viên, thách đấu và xếp hạng, bằng tiếng Việt và tiếng Anh, tiếng Trung đang hoàn thiện.",
+      "Luvallplay 是为体育俱乐部和球员打造的平台：场次、报名、会员、挑战和排名，有英语和越南语版本，中文版完善中。",
     ),
     [
       [
@@ -612,7 +612,7 @@ export const pages: Page[] = [
         [
           l("Your club comes first: its name, colours and words lead.", "Câu lạc bộ đứng trước: tên, màu sắc và cách gọi của câu lạc bộ luôn dẫn đầu.", "俱乐部第一：它的名字、颜色和用语排在最前。"),
           l("Everyone is welcome, at every level.", "Ai cũng được chào đón, ở mọi trình độ.", "人人欢迎，不分水平。"),
-          l("English and Vietnamese, written with the same care.", "Tiếng Việt và tiếng Anh được viết kỹ lưỡng như nhau.", "英语和越南语，同样用心撰写。"),
+          l("English and Vietnamese, written with the same care, and Chinese on the way.", "Tiếng Việt và tiếng Anh được viết kỹ lưỡng như nhau, sắp có thêm tiếng Trung.", "英语和越南语同样用心撰写，中文版即将推出。"),
           l("No tracking cookies and no ads on this site.", "Trang này không có cookie theo dõi và không có quảng cáo.", "本网站没有跟踪 Cookie，也没有广告。"),
         ],
       ],
@@ -673,9 +673,9 @@ export const pages: Page[] = [
     l(
       "Luvallplay opens to founding clubs in small groups. Join the waitlist and we’ll write when there’s a place for your club. Players are welcome too.",
       "Luvallplay mở cho các câu lạc bộ sáng lập theo từng nhóm nhỏ. Hãy vào danh sách chờ, chúng tôi sẽ viết cho bạn khi có chỗ cho câu lạc bộ. Người chơi cũng được chào đón.",
-      "Luvallplay 分小批向创始俱乐部开放。加入等位名单，有名额时我们会写信给你。也欢迎球员加入。",
+      "Luvallplay 分小批向创始俱乐部开放。加入候补名单，有名额时我们会写信给你。也欢迎球员加入。",
     ),
-    l("Join the Luvallplay waitlist for founding clubs and players.", "Vào danh sách chờ của Luvallplay dành cho câu lạc bộ sáng lập và người chơi.", "加入 Luvallplay 等位名单，面向创始俱乐部和球员。"),
+    l("Join the Luvallplay waitlist for founding clubs and players.", "Vào danh sách chờ của Luvallplay dành cho câu lạc bộ sáng lập và người chơi.", "加入 Luvallplay 候补名单，面向创始俱乐部和球员。"),
     [],
   ),
   page(

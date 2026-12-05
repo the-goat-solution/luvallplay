@@ -164,9 +164,9 @@ export const zh: PartialMessages<AppKey> = {
   days_friday: "每周五",
   days_saturday: "每周六",
   days_sunday: "每周日",
-  polls_yes: "是",
-  polls_maybe: "也许",
-  polls_no: "否",
+  polls_yes: "可以",
+  polls_maybe: "待定",
+  polls_no: "不行",
   polls_saved: "已保存",
 
   // The points board and the Player screen's basics.
@@ -417,7 +417,7 @@ export const zh: PartialMessages<AppKey> = {
   acc_delete: "删除我的账号",
   acc_delete_confirm: "删除你的账号？你会在所有设备上退出登录。根据法律规定，付款记录会保留在俱乐部。自动续费的会员方案在你或俱乐部取消之前会继续续费，所以请先在“会员”中取消。",
   acc_delete_yes: "是的，删除我的账号",
-  acc_delete_last_owner: "你是俱乐部唯一的所有者。删除账号前，请先在“管理 → 成员 → 管理员”中指定另一位所有者。",
+  acc_delete_last_owner: "你是俱乐部唯一的所有者。删除账号前，请先在“管理后台 → 人员 → 管理员”中指定另一位所有者。",
 
   // Connected apps.
   ca_title: "已连接的应用",
@@ -456,7 +456,7 @@ export const zh: PartialMessages<AppKey> = {
   lb_ytd: "今年",
   lb_points_from: "积分来源",
   lb_tier_from: "{n} WP 起",
-  lb_tier_start: "起始等级",
+  lb_tier_start: "起始段位",
   lb_rr_part: "{n} 场循环赛",
   lb_ch_part: "{n} 场挑战",
   lb_ch_part1: "1 场挑战",
@@ -469,7 +469,7 @@ export const zh: PartialMessages<AppKey> = {
   lb_next: "下一个",
   lb_wp_val: "{n} WP",
   lb_hidden_self: "你不在这个排行榜上显示。只有你能看到自己的排名：第 {rank} 名。",
-  lb_how: "每个打球日 1 WP，每场循环赛或挑战获胜 2 WP，另有挑战奖励。{alphaName}和{silverName}属于过去 90 天的前四名。你的等级取决于历史总计的{pointsName}。",
+  lb_how: "每个打球日 1 WP，每场循环赛或挑战获胜 2 WP，另有挑战奖励。{alphaName}和{silverName}属于过去 90 天的前四名。你的段位取决于历史总计的{pointsName}。",
 
   // The Player screen.
   pl_col_month: "月",
@@ -822,7 +822,7 @@ export const zh: PartialMessages<AppKey> = {
   polls_your_answers: "你的回答",
   polls_your_answers_hint: "为每个时间点按一个答案。会立即保存，调查结束前你都可以修改。",
   polls_answer_label: "你对 {time} 的回答",
-  polls_counts: "{yes} 人可以，{maybe} 人也许，{no} 人不行",
+  polls_counts: "{yes} 人可以，{maybe} 人待定，{no} 人不行",
   polls_spots_left_one: "还剩 1 个名额",
   polls_spots_left: "还剩 {n} 个名额",
   polls_spots_full: "已满",
@@ -833,7 +833,7 @@ export const zh: PartialMessages<AppKey> = {
   polls_summary: "谁能来",
   polls_summary_sub: "回答“可以”最多的时间排在前面。",
   polls_names_yes: "可以：{names}",
-  polls_names_maybe: "也许：{names}",
+  polls_names_maybe: "待定：{names}",
   polls_names_no: "不行：{names}",
   polls_names_more_one: "还有 1 人",
   polls_names_more: "还有 {n} 人",

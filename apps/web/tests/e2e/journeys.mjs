@@ -809,6 +809,7 @@ const SESSION_ENDPOINTS = [
   ["POST", "/social/posts/{id}/comments"],
   ["PATCH", "/social/comments/{id}"],
   ["DELETE", "/social/comments/{id}"],
+  ["GET", "/social/posts/{id}/kudos"],
   ["PUT", "/social/posts/{id}/kudos"],
   ["DELETE", "/social/posts/{id}/kudos"],
   ["GET", "/social/tags/search"],

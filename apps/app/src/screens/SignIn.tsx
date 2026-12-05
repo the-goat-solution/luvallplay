@@ -194,7 +194,7 @@ export function SignInForm({ club, next }: { club?: string; next?: string }) {
         <h2 className="title">{t("signin_title")}</h2>
         {offersApple() && (
           <Suspense fallback={null}>
-            <AppleSignIn lang={lang} t={t} disabled={busy} onSession={signedIn} />
+            <AppleSignIn t={t} disabled={busy} onSession={signedIn} />
           </Suspense>
         )}
         {offersPhone && (

@@ -4,14 +4,13 @@
 // app-zh.ts), fetched once when it is chosen, and any key it has no words for reads in English. No React here
 // (hooks: ./ns-words.ts). Imported by lazy screens only, never the first one.
 import type { Messages } from "@luvallplay/i18n/format";
-import type { miNs } from "@luvallplay/i18n/app-mi";
-import type { zhNs } from "@luvallplay/i18n/app-zh";
 import type { UiLang } from "./messages.ts";
 
-type Ns = typeof miNs & typeof zhNs;
+// Any slot name (the per-screen namespaces of Z2 are added to miNs/zhNs one by one, and a slot a language lacks reads in English).
+export type Ns = Record<string, Partial<Record<string, string>> | undefined>;
 type Partial3 = "mi" | "zh";
 
-const here: Partial<Record<Partial3, Ns>> = {};
+const here: Partial<Record<Partial3, Partial<Ns>>> = {}; // te reo Maori has no words for a namespace it has no slot for (Community, Marketplace: Chinese only so far)
 const loading: Partial<Record<Partial3, Promise<void>>> = {};
 const listeners = new Set<() => void>();
 
@@ -39,7 +38,7 @@ export const nsReady = {
 };
 
 /** One string: the language's own; for te reo Maori and Chinese its own when it has one, English otherwise (and until its words are here). */
-export function nsText<N extends keyof Ns, K extends string>(ns: N, dict: { en: Messages<K>; vi: Messages<K> }, lang: UiLang, key: K): string {
+export function nsText<N extends string, K extends string>(ns: N, dict: { en: Messages<K>; vi: Messages<K> }, lang: UiLang, key: K): string {
   if (lang !== "mi" && lang !== "zh") return dict[lang][key];
   return (here[lang]?.[ns] as Partial<Messages<K>> | undefined)?.[key] ?? dict.en[key];
 }

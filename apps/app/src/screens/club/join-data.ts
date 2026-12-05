@@ -2,13 +2,13 @@
 // ask, withdraw), and an owner's or admin's view (the level, the invite link, the requests) with its three actions.
 // Who may do what is the server's (apps/web/lib/club-join); these only show what comes back. Loaded with the invite
 // and the admin card, never on the first screen.
-import { useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { BodyOf, ResponseOf } from "@luvallplay/api/contract";
-import { format, type Vars } from "@luvallplay/i18n/format";
+import type { Vars } from "@luvallplay/i18n/format";
 import { clubJoin, type ClubJoinKey } from "@luvallplay/i18n/club-join";
 import { apiForClub } from "../../app.ts";
-import { useLang, useWho } from "../../hooks.tsx";
+import { useWho } from "../../hooks.tsx";
+import { useNs } from "../../lib/ns-words.ts";
 
 export type JoinState = ResponseOf<"clubs.joinState">;
 export type JoinAdmin = ResponseOf<"clubs.joinRequests">;
@@ -16,8 +16,7 @@ export type JoinT = (key: ClubJoinKey, vars?: Vars) => string;
 
 /** The joining words in the person's language. */
 export function useJoinT(): JoinT {
-  const lang = useLang();
-  return useMemo(() => (key, vars) => format(clubJoin[lang][key], vars, lang), [lang]);
+  return useNs("clubJoin", clubJoin);
 }
 
 /** Where the signed-in person stands with the club (`invite`: the code in the link they opened). */

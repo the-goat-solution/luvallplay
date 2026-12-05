@@ -38,6 +38,7 @@
     "./app-vi": "./src/app-vi.ts",
     "./app-mi": "./src/app-mi.ts",
     "./app-zh": "./src/app-zh.ts",
+    "./zh-ns-c": "./src/zh-ns-c.ts",
     "./format": "./src/format.ts",
     "./onboarding": "./src/onboarding.ts"
   },

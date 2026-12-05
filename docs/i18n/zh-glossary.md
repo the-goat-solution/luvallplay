@@ -27,6 +27,16 @@ How to use it: before translating a new namespace (Z2-Z4), search this file. A t
 | Challenge | 挑战 | |
 | Round | 轮 (`第 {n} 轮`) | |
 | Mexicano, Americano | **keep as is** | Format names, used as they are in Chinese-speaking clubs. |
+| Arena | 竞技场 | The challenge/match area of the app (`nav_arena`, `compete_challenges`). Chosen over 挑战 so the tab 挑战 (`nav_compete`) and the Arena stay distinct. |
+| Rally | 回合 | One exchange until the shuttle is down; used in match labelling. |
+| Hit | 击球 | |
+| Gallery (club photo gallery) | 相册 | Photos shown on the club website. |
+| Inbox | 收件箱 | |
+| Pair name | 搭档名称 | The name a doubles pair plays under. |
+| Check-in | 签到 | |
+| Poll (availability poll) | 调查 (`时间调查` in full) | |
+| Auto-renew | 自动续费 | Monthly / Quarterly: 月付 / 季付. |
+| WP | **keep as `WP`** | Short form of Wolf Points, kept as in English and Vietnamese. |
 
 ## Rating: 等级分 (not 评分)
 
@@ -72,3 +82,106 @@ How to use it: before translating a new namespace (Z2-Z4), search this file. A t
 - No spaces between Chinese words; digits and Latin words keep a space from the characters beside them (`6 位验证码`).
 - Quotes: “ ” (curly, double), as in `在“设置”中修改`.
 - Dates and times: formatted by the browser in the `zh-CN` locale (`2026年12月12日`), never written by hand in a string.
+
+## Z2-C additions (Community, moderation, Marketplace)
+
+| English | Chinese | Notes |
+|---|---|---|
+| Report (verb and noun) | 举报 | Serious wording on purpose; not 报告. |
+| Block / Unblock | 屏蔽 / 取消屏蔽 | Works both ways; 拉黑 is too casual for a safety action. |
+| Moderator | 审核员 | Luvallplay's own moderators. A club's admin is 俱乐部管理员 / 管理员, never 审核员. |
+| Moderation | 审核 | The queue and the page. |
+| Take down / Remove for good | 删除 / 永久删除 | Hide = 隐藏, Restore = 恢复, Dismiss (a report) = 驳回. |
+| Suspend / Lift the suspension | 暂停 / 解除暂停 | "Suspended from every club" = 在所有俱乐部暂停. |
+| Switch off in this club | 在本俱乐部关闭权限 | Club-level ban of Community. |
+| Kudos / Give kudos | 点赞 / 个赞 | |
+| Follow / Following / Followers | 关注 / 已关注 / 关注者 | |
+| Post / Comment / Reply | 帖子 / 评论 / 回复 | |
+| Tag (someone with @) / Remove my tag | 标记 / 移除我的标记 | |
+| Feed | 动态 | |
+| Gallery | 相册 | The club's photo gallery. |
+| Display name | 显示名称 | |
+| Community rules / Marketplace rules | 社区规则 / 市场规则 | |
+| Listing | 商品 | A Marketplace item for sale (not 清单). |
+| Seller / Buyer | 卖家 / 买家 | |
+| Reserved / Sold / Expired | 已预留 / 已售出 / 已过期 | |
+| Condition (of an item) | 成色 | Like new = 几乎全新. |
+| Racquets / Shoes / Bags | 球拍 / 球鞋 / 球包 | Categories; strings and grips = 球线和握把胶. |
+| Pickleball / Tennis / Squash / Table tennis | 匹克球 / 网球 / 壁球 / 乒乓球 | |
+| Arena | Arena (kept) | A product feature name, kept as in Vietnamese; a reviewer may prefer a Chinese name. |
+## Z2-D additions
+
+New terms from onboarding, profile, playerProfile, jersey, membershipCash and signinApple (`packages/i18n/src/zh-ns-d.ts`). All first drafts.
+
+| English | Chinese | Why / notes |
+|---|---|---|
+| Arena | 竞技场 | The challenges and ranks area (a tab). |
+| Gallery | 相册 | The club website's photo gallery. |
+| Tier (a Wolf Points level) | 段位 | The level reached by all-time points. Titles named by `{alphaName}` / `{silverName}` stay as given. |
+| Week streak | 连续周数 | Weeks in a row played; 连胜 stays for wins. |
+| Round robin points / days | 循环赛积分 / 循环赛天数 | |
+| Mini game name | 迷你游戏名称 | The name an admin links a player to in round robin imports. |
+| WP | WP | Wolf Points abbreviation, kept as is (brand). |
+| Level (playing) | 水平 | Beginner 新手, Improver 进步中, Intermediate 中级, Advanced 高级, Competitive 竞技. |
+| Preferred side | 习惯站位 | Left 左侧 / Right 右侧 / Either 都可以. |
+| Playing style | 打法风格 | Attacking 进攻型, Defensive 防守型, All-round 全面型, Net player 网前型. |
+| Mixed (doubles) | 混双 | |
+| Pickleball / Squash / Futsal | 匹克球 / 壁球 / 五人制足球 | |
+| Pay cash at the club | 到俱乐部付现金 | Cash membership payment; the pending state is 待确认. |
+| Withdraw (a request) | 撤回 | |
+| Auto-renew | 自动续费 | Renew once: 续费. Resume: 恢复. |
+| Monthly / Quarterly | 月度 / 季度 | |
+| Reference code (bank transfer) | 参考码 | The jersey's 5-digit payment code. |
+| Early-bird | 早鸟 | |
+| Sign in with Apple | 通过 Apple 登录 | Apple's own Chinese title for the button is 通过 Apple 登录. |
+| Add to Home Screen / Install app | 添加到主屏幕 / 安装应用 | iOS and Android's own Chinese labels. |
+| Web app | 网页 App | |
+| Access key / Webhook / MCP | 访问密钥 / Webhook / MCP | Technical names kept. |
+| Club owner / admin (platform console) | 所有者 / 管理员 | |
+| Sign-in link | 登录链接 | |
+## Z2-B additions
+
+Terms chosen while translating Compete, ratings, open matches, rotation, phone sign-in, the Arena, the lineup, match results, the recap, joining a club, the club page and Family (`packages/i18n/src/zh-ns-b.ts`). All first drafts for the Z6 reviewer.
+
+| English | Chinese | Why / notes |
+|---|---|---|
+| Game (one game to 21 / a set within a match) | 局 (`第 {n} 局`) | A game inside a match. A whole match is 比赛; a count of games a player played (ratings) is 场. |
+| Match / games played (a count) | 比赛 / 场 (`{n} 场`) | |
+| Best of {n} | 最多 {n} 局 | The count is a variable, so not 三局两胜. |
+| Win / loss / draw (record) | 胜 / 负 / 平 | `{w} 胜 {l} 负 {d} 平`. |
+| Reliability (of a rating) | 可信度 | |
+| Still settling / provisional | 定级中 | Players with too few games to be ranked. |
+| Pair (a doubles team in the Arena) | 组合 | 搭档 is the person you team up with. |
+| Team up / pair up | 组队 | |
+| Throw down a challenge | 发起挑战 | |
+| Take on (a challenge) | 应战 | |
+| Giant-killer (bonus) | 以弱胜强 | |
+| Hot streak (bonus) | 连胜 | |
+| New rival (bonus) | 新对手 | |
+| The Crown | 王冠 | |
+| Pack Leader | 领军人物 | "Pack" is the club's wolf theme; 狼 may not appear in Chinese (test), so the meaning is kept without it. |
+| Join the pack | 加入我们 | Same reason. |
+| Check in (we're here) | 到场确认 / 我们到了 | |
+| Kit bag | 装备包 | |
+| Tarnish (rank loses its shine) | 失去光泽 | |
+| Lineup (who plays a time) | 上场名单 | |
+| Waiting list | 等位名单 | |
+| Take off (the lineup) | 移除 | |
+| Moved up (from the waiting list) | 递补 | |
+| Open match | 公开比赛 | |
+| Level: Beginner, Improver, Intermediate, Advanced, Competitive | 入门, 进阶中, 中级, 高级, 竞技 | |
+| Mixed (doubles) | 混双 | |
+| Rotating partners | 轮换搭档 | As in the main glossary. |
+| Sit out (a round) / Sitting out | 轮空 | |
+| King of the Court | **keep as is**; 王者场 for "the King court" | Format name, like Mexicano and Americano. |
+| Dispute (a score) | 异议 (`提出异议`) | Not 争议. |
+| Void / withdrawn (a score) | 作废 / 已撤回 | |
+| Invite only / Ask to join / Public | 仅限邀请 / 申请加入 / 公开 | Club join levels. |
+| Request (to join) | 申请 | |
+| Approve / Decline | 批准 / 拒绝 | |
+| Guardian | 监护人 | Family. |
+| Waiver | 免责声明 | `表格和免责声明`. |
+| Medical notes | 健康备注 | |
+| Rank names (Plastic Shuttle ... Diamond Racket, Precious, Wooden Racket+) | **keep as is** (English) | They come from the ladder in `packages/core` (`rankName`, en and vi only), so the badges show English. Translate both together later, or keep. |
+| WP (abbreviation of Wolf Points) | **keep as is** | |
+| `wv_live` ("WOLF VISION · LIVE") | **not translated yet** | The Chinese tests forbid "Wolf" in a Chinese string, and the string has no `{visionName}` placeholder to use instead. Reads in English. |

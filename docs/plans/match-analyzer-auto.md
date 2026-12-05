@@ -1,8 +1,10 @@
 # Wolf Vision: automatic hits and identity
 
-How Wolf Vision (`/profile/wolf-vision`) tracks a doubles game with no operator taps: the four
-players' identities, every hit and who made it, plus an estimate of the hits
-it missed. Code: `lib/ma/`. Tests: `tests/match-analyzer-auto.test.ts`.
+How Wolf Vision (`/profile/wolf-vision`) tracks a doubles or singles game with no operator taps: the
+players' identities (four, or two in singles), every hit and who made it, plus an estimate of the hits
+it missed. Code: `packages/vision/src/engine/` (older text below says `lib/ma/`: the same files).
+Tests: `apps/web/tests/match-analyzer-auto.test.ts` and `wolf-vision-singles.test.ts`. Singles: see
+"Singles" below. Training of the learned part: `wolf-vision-training.md`.
 
 ## Pipeline (per frame)
 
@@ -137,24 +139,42 @@ The summary reports detected, inferred and predicted hits and
 
     N̂ = N_seen · P(Q) / R(Q)      ± √(N̂·(1 − R)) / R
 
+Singles has its own table (see "Singles"). The doubles table above is the one
+the app has always used; a refit with the reproducible harness below
+(`packages/vision/scripts/eval-sim.ts`) gives R = 0.70·Q^0.5, P = 0.84 + 0.13·Q
+(five conditions, so the exponent is loose), a little below the shipped recall
+at high Q (measured 0.66 at Q 0.83 against the table's 0.74). It was left
+alone: the doubles behaviour is meant to be unchanged by the singles work.
+
 ## Measured on the simulator
 
-The simulator (`sim.ts`) renders a doubles game in pixels through a pinhole
+The simulator (`sim.ts`) renders a doubles or singles game in pixels through a pinhole
 camera with the lens's distortion, drag physics for the shuttle (terminal
 velocity 6.8 m/s), planned serves, swings, interception, camera shake,
 sensor noise, a walking spectator, detector misses and merged boxes, impact
 sounds and hall noise. Hits count as found within ±0.25 s. 3 seeds × 60 s,
-640×360 analysis (run: `node <harness>/evalmulti.mts 60`):
+640×360 analysis. Run: `node packages/vision/scripts/eval-sim.ts 60 3 both --fit`
+(about 10 minutes on four cores; one child process per condition). Doubles,
+after the checker retrain (`wolf-vision-training.md`):
 
 | condition | Q | precision | recall | right hitter | right side | identity |
 |---|---|---|---|---|---|---|
-| 1×, partners in the same shirt | 0.83 | 0.97 | 0.73 | 0.84 | 0.89 | 1.00 |
-| 0.5× ultra-wide | 0.71 | 0.88 | 0.69 | 0.68 | 0.72 | 1.00 |
-| dim + noisy | 0.47 | 0.95 | 0.65 | 0.67 | 0.74 | 1.00 |
-| shaky (2.5 px) | 0.76 | 0.85 | 0.56 | 0.62 | 0.65 | 0.98 |
-| same shirts **and** shorts | 0.83 | 0.97 | 0.71 | 0.82 | 0.88 | 1.00 |
-| 1×, no sound | 0.83 | 0.60 | 0.42 | 0.65 | 0.69 | 1.00 |
-| 0.5×, no sound | 0.71 | 0.60 | 0.44 | 0.68 | 0.74 | 1.00 |
+| 1×, partners in the same shirt | 0.83 | 0.98 | 0.66 | 0.91 | 0.97 | 1.00 |
+| 0.5× ultra-wide | 0.71 | 0.92 | 0.68 | 0.78 | 0.79 | 1.00 |
+| dim + noisy | 0.48 | 0.92 | 0.47 | 0.71 | 0.77 | 1.00 |
+| shaky (2.5 px) | 0.76 | 0.88 | 0.49 | 0.75 | 0.78 | 0.98 |
+| same shirts **and** shorts | 0.83 | 0.97 | 0.64 | 0.86 | 0.92 | 1.00 |
+| loud hall (1 false sound/s) | 0.83 | 0.82 | 0.73 | 0.70 | 0.76 | 1.00 |
+| detector misses 12 % | 0.83 | 0.88 | 0.66 | 0.72 | 0.81 | 1.00 |
+| 1×, no sound | 0.83 | 0.60 | 0.32 | 0.67 | 0.69 | 1.00 |
+| 0.5×, no sound | 0.71 | 0.69 | 0.43 | 0.71 | 0.71 | 1.00 |
+
+(These replace an earlier table from a harness that is not in the repository,
+which read 0.97 / 0.73 / 0.84 for the first row; the same engine before the
+singles work and the retrain measures 0.98 / 0.68 / 0.91 with this harness.
+Before and after the retrain the doubles rows agree within what 3 seeds
+resolve, about ±0.03: precision 0.98 → 0.98, recall 0.68 → 0.66, right hitter
+0.91 → 0.91 at 1×.)
 
 Recall counts inferred and predicted hits that land within ±0.25 s of a real
 one. A tripod matters: shake costs the most (the camera's own movement hides
@@ -162,6 +182,86 @@ the shuttle's, so more hits are missed).
 
 The browser test scenario (`?demo=1`, 30 s, with sound) typically reads
 precision ~85 %, recall ~85 %, right hitter ~70–85 %, identity 100 %.
+
+## Singles
+
+One player a side: players 0 (near) and 1 (far). The mode comes from the
+challenge (`teams` of one player each, or `format: "singles"`); a game with no
+challenge (a free session or an uploaded video) is asked on the start screen,
+and the label tool has its own toggle. `GameMode` is `"doubles" | "singles"`
+(`match-analyzer.ts`).
+
+- **Court.** Singles uses the singles side lines (`COURT.singlesInset` 0.46 m
+  in) and the back boundary line as the long service line, so the playing area
+  is 5.18 m × 13.4 m. `courtSpan(mode)` gives the area; `courtLines(mode)`
+  marks the outer alleys and the doubles long service lines `faint`, drawn dim.
+  The court picker asks for the four singles corners first and shades the
+  playing area; every line crossing (the alleys too) stays tappable for the lens
+  fit. `onCourt`, the person filter, the far-half crop and the pick-up zone all
+  measure from the mode's area.
+- **Identity.** The same Kalman + Hungarian tracker with two slots (near, far).
+  Hard rules still hold: nobody crosses the net, height plausibility. There are
+  no partners, so the swap handling is idle and the alley spectators are
+  dropped by the in-play zone (singles area plus 0.6 m). Measured identity is
+  1.00 in every condition except shake (0.99).
+- **Hits.** The same cue fusion and Viterbi decoding with side = player, so
+  strict alternation is the same-side rule. Differences: the alternation weight
+  is 1.5 (doubles 1.1; `ALTERNATION` in `hits.ts`), because with one player a
+  side a hit by the same side twice means a missed reply, never a partner; and a
+  too-quick same-side pair (under 0.8 s) costs the weaker hit's log-odds instead
+  of a flat 8, so a shaky pair is dropped rather than flipping the rally's
+  attribution (the same rule cost doubles 5 points of recall, so it is
+  singles-only). The weight was swept on the simulator (1× condition, precision
+  / recall / right hitter): 1.1 0.93 / 0.78 / 0.93; 1.5 0.91 / 0.86 / 0.91;
+  1.8 0.90 / 0.92 / 0.91; 2.4 0.81 / 0.93 / 0.87. 1.5 is the cautious end of
+  the gain; a real hall with other courts' sounds is where a higher weight would
+  cost most.
+- **Quality and tables.** Q uses the doubles weights. Recall and precision are
+  fitted separately (same regression, 3 seeds × 60 s; only the conditions that
+  move Q enter the fit, a loud hall and detector misses are reported but not
+  fitted; with no sound only the offsets are fitted):
+
+| | recall R(Q) | precision P(Q) |
+|---|---|---|
+| with sound | 1.03·Q^1.05 (capped at 0.98) | 0.81 + 0.10·Q |
+| visual only | 0.63·Q^1.05 | 0.58 + 0.10·Q |
+
+  Four points set the slope, so a rerun gives exponents from 1.05 to 1.3 and
+  the table moves by a few points; the estimate's ± range does not show that.
+- **Stats.** Saved as before (`SavedMatchStats`) with `players` of 2 (posting,
+  accepting); the server checks the count against the challenge. Emails and the
+  report say "singles game".
+
+Measured on the simulator, 3 seeds × 60 s (same harness as above, after the
+retrain; no real singles footage):
+
+| condition | Q | precision | recall | right hitter | identity |
+|---|---|---|---|---|---|
+| 1× | 0.84 | 0.94 | 0.84 | 0.95 | 1.00 |
+| 0.5× ultra-wide | 0.72 | 0.89 | 0.79 | 0.97 | 1.00 |
+| dim + noisy | 0.47 | 0.83 | 0.40 | 0.73 | 1.00 |
+| shaky (2.5 px) | 0.75 | 0.90 | 0.71 | 0.86 | 0.99 |
+| loud hall (1 false sound/s) | 0.84 | 0.86 | 0.58 | 0.81 | 1.00 |
+| detector misses 12 % | 0.84 | 0.92 | 0.71 | 0.93 | 1.00 |
+| 1×, no sound | 0.84 | 0.68 | 0.41 | 0.80 | 1.00 |
+| 0.5×, no sound | 0.72 | 0.65 | 0.54 | 0.82 | 1.00 |
+
+Singles against doubles at 1× with sound: precision 0.94 against 0.98, recall
+0.84 against 0.66, right hitter 0.95 against 0.91 (right side equals right
+hitter in singles). Singles finds more of the hits and attributes them better
+(no partner to confuse, and a hit is expected on the other side every time) but
+is less exact on precision: the alternation weight that buys the recall also
+lets a stray sound plus a swing in the wrong place through. Run to run it
+varies more than doubles: over eight 40 s games the per-game right-hitter
+ranged from 0.50 to 0.95, because one false hit early in a rally can invert
+who is credited for the rest of it.
+
+**These are simulator numbers.** The simulator's singles has two players moving
+between a base position and the shuttle, serves and a rally structure of its
+own. Real singles has deep clears, deceptive shots, long rallies of one pair of
+feet, a different spacing in the far court, and real halls. How much of the
+above holds is not known until it is checked against labelled real matches
+(`wolf-vision-training.md` says exactly what that takes).
 
 ## Measured on real footage
 
@@ -209,7 +309,9 @@ side: every metre of the far half then spans tens of pixels, not a few.
   two frame differences and the picture, normalised by the frame's motion
   threshold, plus blob measures) → 16 → 1. Trained on 82 k candidates
   (simulated games with exact labels, six real matches with self-labels at
-  half weight): AUC 0.96 on unseen simulated games. It does not remove
+  half weight): AUC 0.96 on unseen simulated games. Fine-tuned afterwards on simulated doubles and singles
+  games, anchored to those weights (`scripts/train-checker.ts`, `wolf-vision-training.md`): held-out simulated
+  AUC doubles 0.949 → 0.964, singles 0.956 → 0.964; no real singles footage. It does not remove
   candidates (at a contact the shuttle overlaps the racket and those points
   make the hit cue); a track's flight points must average ≥ 0.15, which is
   neutral on the simulator and drops tracks that clearly are not a shuttle
@@ -240,6 +342,9 @@ side: every metre of the far half then spans tens of pixels, not a few.
   hardest case.
 - The phone should be on a tripod behind a baseline, high enough to see
   the far baseline; the 0.5× lens needs 6+ court points.
+
+- Singles is simulator-only: no real singles footage has been run or labelled. The numbers in "Singles" (and
+  the singles alternation weight and recall/precision tables) are the first thing to check on real matches.
 
 ## References
 

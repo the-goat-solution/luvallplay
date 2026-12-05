@@ -657,7 +657,7 @@ const NOT_COVERED: Partial<Record<ModName, Record<string, string>>> = {
     confirmAutoRenewFromOneTime: "creates a Stripe subscription (needs live Stripe)",
   },
   "player-merge": { runMerge: "inner step of mergeMembers (covered, both dry run and apply)" },
-  "wolf-vision-db": {},
+  "wolf-vision-db": { labelsPayload: "pure shape of the labels column, no database call (tests/wolf-vision-singles.test.ts)" },
   webhooks: { bearerFrom: "header parsing only", isAllowedWebhookUrl: "URL check only", signPayload: "HMAC helper" },
   "api-v1": { json: "response helper", parsePeriod: "string parsing only" },
   "admin-access": {

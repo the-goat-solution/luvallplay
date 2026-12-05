@@ -3,7 +3,7 @@
 // which feature each line is about, so its chip (live, early access, coming
 // soon) comes from the availability list and can never say more than the
 // platform does.
-import type { Availability, AvailabilityItem } from "./types";
+import type { Availability, AvailabilityItem, L } from "./types";
 
 export const WYCD_PATH = "/what-you-can-do";
 export const KIT_PATH = "/club-setup";
@@ -34,7 +34,7 @@ export const KIT_STEPS = ["signin", "modules", "join", "profiles", "poll", "nigh
 export type KitStep = (typeof KIT_STEPS)[number];
 
 /** Real screenshots of the app, when the owner supplies them (see SHOTS). */
-export type Shot = { src: string; width: number; height: number; alt: { en: string; vi: string } };
+export type Shot = { src: string; width: number; height: number; alt: L };
 
 /**
  * Screenshots by section. None are listed on purpose: the repository holds

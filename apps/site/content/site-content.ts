@@ -7,7 +7,8 @@
 
 import type { Club, HomePage, L, Page, SiteSettings, Sport } from "../lib/types.ts";
 
-const l = (en: string, vi: string): L => ({ en, vi });
+// l(english, vietnamese, chinese?): add the third argument to give a string its Chinese (Simplified) version.
+const l = (en: string, vi: string, zh?: string): L => (zh ? { en, vi, zh } : { en, vi });
 
 export const settings: SiteSettings = {
   _id: "siteSettings",
@@ -74,38 +75,39 @@ export const home: HomePage = {
     "Đăng ký, danh sách chờ, hội viên và thu phí cho các câu lạc bộ chơi hằng tuần, mang màu sắc riêng của câu lạc bộ. Miễn phí cho câu lạc bộ sáng lập và người chơi.",
   ),
   ticker: {
-    label: l("On Luvallplay", "Trên Luvallplay"),
-    linkLabel: l("Find a club", "Tìm câu lạc bộ"),
+    label: l("On Luvallplay", "Trên Luvallplay", "在 Luvallplay 上"),
+    linkLabel: l("Find a club", "Tìm câu lạc bộ", "找俱乐部"),
     items: [
-      { _key: "t2", strong: l("Badminton", "Cầu lông"), rest: l("live now", "đã hoạt động") },
-      { _key: "t3", strong: l("Pickleball, tennis, futsal and more", "Pickleball, quần vợt, futsal và nhiều môn khác"), rest: l("coming soon", "sắp ra mắt") },
-      { _key: "t5", strong: l("Founding clubs", "Câu lạc bộ sáng lập"), rest: l("the waitlist is open", "đang mở danh sách chờ") },
+      { _key: "t2", strong: l("Badminton", "Cầu lông", "羽毛球"), rest: l("live now", "đã hoạt động", "已上线") },
+      { _key: "t3", strong: l("Pickleball, tennis, futsal and more", "Pickleball, quần vợt, futsal và nhiều môn khác", "匹克球、网球、五人制足球等"), rest: l("coming soon", "sắp ra mắt", "即将推出") },
+      { _key: "t5", strong: l("Founding clubs", "Câu lạc bộ sáng lập", "创始俱乐部"), rest: l("the waitlist is open", "đang mở danh sách chờ", "等位名单已开放") },
     ],
   },
   hero: {
-    badge: l("Founding clubs use Luvallplay free", "Câu lạc bộ sáng lập dùng Luvallplay miễn phí"),
-    title: l("Less admin. More", "Bớt việc sổ sách. Thêm giờ"),
-    titleAccent: l("play.", "ra sân."),
+    badge: l("Founding clubs use Luvallplay free", "Câu lạc bộ sáng lập dùng Luvallplay miễn phí", "创始俱乐部可免费使用 Luvallplay"),
+    title: l("Less admin. More", "Bớt việc sổ sách. Thêm giờ", "少点杂事，多点"),
+    titleAccent: l("play.", "ra sân.", "打球。"),
     lead: l(
       "Sign-ups, waitlists, memberships and fees for clubs that play every week. One place to run it all, in your club’s own name and colours.",
       "Đăng ký, danh sách chờ, hội viên và thu phí cho các câu lạc bộ chơi hằng tuần. Một nơi để lo mọi việc, mang tên và màu sắc của chính câu lạc bộ bạn.",
+      "为每周打球的俱乐部准备的报名、等位名单、会员和收费。一个地方搞定所有事，用你俱乐部自己的名字和颜色。",
     ),
-    primaryCta: l("Start your club", "Mở câu lạc bộ của bạn"),
-    secondaryCta: l("Book a walkthrough", "Hẹn buổi giới thiệu"),
-    playerLine: l("Looking for a game?", "Bạn đang tìm chỗ chơi?"),
-    playerCta: l("Find a club near you", "Tìm câu lạc bộ gần bạn"),
+    primaryCta: l("Start your club", "Mở câu lạc bộ của bạn", "创建你的俱乐部"),
+    secondaryCta: l("Book a walkthrough", "Hẹn buổi giới thiệu", "预约演示"),
+    playerLine: l("Looking for a game?", "Bạn đang tìm chỗ chơi?", "想找地方打球？"),
+    playerCta: l("Find a club near you", "Tìm câu lạc bộ gần bạn", "找找你附近的俱乐部"),
     photos: [
-      { _key: "p1", fallbackAlt: l("Illustration: a shuttle in flight", "Minh hoạ: quả cầu lông đang bay") },
-      { _key: "p2", fallbackAlt: l("Illustration: a paddle and ball", "Minh hoạ: vợt và bóng") },
-      { _key: "p3", fallbackAlt: l("Illustration: a ball over a net", "Minh hoạ: bóng bay qua lưới") },
-      { _key: "p4", fallbackAlt: l("Illustration: a court seen from above", "Minh hoạ: sân nhìn từ trên xuống") },
+      { _key: "p1", fallbackAlt: l("Illustration: a shuttle in flight", "Minh hoạ: quả cầu lông đang bay", "插图：飞行中的羽毛球") },
+      { _key: "p2", fallbackAlt: l("Illustration: a paddle and ball", "Minh hoạ: vợt và bóng", "插图：球拍和球") },
+      { _key: "p3", fallbackAlt: l("Illustration: a ball over a net", "Minh hoạ: bóng bay qua lưới", "插图：越过球网的球") },
+      { _key: "p4", fallbackAlt: l("Illustration: a court seen from above", "Minh hoạ: sân nhìn từ trên xuống", "插图：俯视的球场") },
     ],
-    scoreLabel: l("Demo game", "Trận mẫu"),
-    scoreCaption: l("You and a partner", "Bạn và đồng đội"),
-    nextLabel: l("Friday social", "Giao lưu thứ Sáu"),
-    nextTitle: l("Full", "Đã đủ người"),
-    nextMeta: l("The waitlist moves up on its own", "Danh sách chờ tự đôn lên"),
-    paidChip: l("Payment recorded", "Đã ghi nhận thanh toán"),
+    scoreLabel: l("Demo game", "Trận mẫu", "示例对局"),
+    scoreCaption: l("You and a partner", "Bạn và đồng đội", "你和搭档"),
+    nextLabel: l("Friday social", "Giao lưu thứ Sáu", "周五联谊场"),
+    nextTitle: l("Full", "Đã đủ người", "已满员"),
+    nextMeta: l("The waitlist moves up on its own", "Danh sách chờ tự đôn lên", "等位名单会自动递补"),
+    paidChip: l("Payment recorded", "Đã ghi nhận thanh toán", "已记录付款"),
   },
   sports: {
     intro: l("Started with badminton. Open to every club that plays regularly.", "Bắt đầu từ cầu lông. Chào đón mọi câu lạc bộ chơi đều đặn."),

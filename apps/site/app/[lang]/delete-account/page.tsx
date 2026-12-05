@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { render } from "@/components/Pages";
+import { LegalEnglishNotice, render } from "@/components/Pages";
 import { DeleteAccountForm } from "@/components/DeleteAccountForm";
 import { getContent } from "@/lib/content";
 import { deleteMode } from "@/lib/delete-account";
@@ -33,6 +33,7 @@ export default async function Page({ params }: Props) {
         <h1 className="h-page">{m.title}</h1>
         <p className="lead">{m.lead}</p>
       </div>
+      <LegalEnglishNotice lang={lang} />
       <div className="form-grid">
         <div style={{ display: "flex", flexDirection: "column", gap: 32 }}>
           <section className="card psec" aria-labelledby="del-app">

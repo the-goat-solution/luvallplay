@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { LegalPageView, render } from "@/components/Pages";
+import { LegalPageView, legalTextLang, render } from "@/components/Pages";
 import { getContent } from "@/lib/content";
 import { pageMeta } from "@/lib/meta";
-import type { Lang } from "@/lib/types";
+import { pick, type Lang } from "@/lib/types";
 
 type Props = { params: Promise<{ lang: string }> };
 
@@ -10,7 +10,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const lang = (await params).lang as Lang;
   const content = await getContent();
   const doc = content.legal["terms"];
-  return pageMeta(lang, "/terms", `${doc.title[lang]} · Luvallplay`, doc.summary[lang], content);
+  return pageMeta(lang, "/terms", `${pick(doc.title, legalTextLang(lang))} · Luvallplay`, pick(doc.summary, legalTextLang(lang)), content);
 }
 
 export default async function Page({ params }: Props) {

@@ -6,14 +6,14 @@ import { StatusChip } from "./Pages";
 import { KIT_PATH, weakest } from "@/lib/guides";
 import { jsonLd } from "@/lib/meta";
 import { t } from "@/lib/messages";
-import { GUIDES, GUIDES_PATH, GUIDES_UPDATED, GUIDE_CTA, GUIDE_SLUGS, guidePath, guideSchema, type GuideSlug } from "@/lib/seo-guides";
+import { GUIDES_PATH, GUIDES_UPDATED, GUIDE_CTA, GUIDE_SLUGS, guidePath, guideSchema, guideText, type GuideSlug } from "@/lib/seo-guides";
 import { ctaTarget, href } from "@/lib/site";
-import type { Content, Lang } from "@/lib/types";
+import { LOCALES, type Content, type Lang } from "@/lib/types";
 
 type P = { lang: Lang; content: Content };
 
 function fmtDate(iso: string, lang: Lang): string {
-  return new Intl.DateTimeFormat(lang === "vi" ? "vi-VN" : "en-NZ", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
+  return new Intl.DateTimeFormat(LOCALES[lang], { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
 }
 
 /** The guides as cards (the index, and the cross-link from What you can do). */
@@ -22,7 +22,7 @@ export function GuideCards({ lang, except, as: H = "h3" }: { lang: Lang; except?
   return (
     <div className="help-grid">
       {GUIDE_SLUGS.filter((s) => s !== except).map((slug) => {
-        const g = GUIDES[lang][slug];
+        const g = guideText(lang, slug);
         return (
           <a key={slug} className="card help-card" href={href(lang, guidePath(slug))}>
             <H className="h-small">{g.title}</H>
@@ -51,7 +51,7 @@ export function GuidesIndex({ lang }: P) {
 
 export function GuideArticle({ lang, content, slug }: P & { slug: GuideSlug }) {
   const m = t(lang);
-  const g = GUIDES[lang][slug];
+  const g = guideText(lang, slug);
   const start = ctaTarget("startClub", lang, content.settings);
   return (
     <div className="wrap page">

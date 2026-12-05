@@ -1,6 +1,6 @@
 {
   "name": "native",
-  "version": "2.1.1",
+  "version": "2.1.2",
   "private": true,
   "type": "module",
   "description": "The Luvallplay store apps: a Capacitor shell around the players' app (apps/app), bundled, not a remote website.",

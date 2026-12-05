@@ -84,6 +84,8 @@ test("the audit ignores exactly the Sanity CLI chain's advisories, each explaine
     // Two more for the same tar, published later on 2 Dec 2026 (memory exhaustion); the owner's decision that day.
     "GHSA-xm6h-2993-3ch9": "tar",
     "GHSA-9hmx-4f52-v64x": "tar",
+    // And one more on 5 Dec 2026 (unbounded memory), same tar, same tooling-only path.
+    "GHSA-9239-v992-p74f": "tar",
   };
   assert.deepEqual([...ignored.keys()].sort(), Object.keys(sanity).sort());
   for (const [id, pkg] of Object.entries(sanity)) {

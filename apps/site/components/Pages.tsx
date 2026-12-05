@@ -10,9 +10,10 @@ import { StoreButtons } from "./StoreButtons";
 import { SiteForm } from "./SiteForm";
 import type { Kind } from "@/lib/forms-shared";
 import { jsonLd } from "@/lib/meta";
+import { ZH_LEGAL_APPROVED } from "@/lib/zh-flags";
 import { t } from "@/lib/messages";
-import { availabilityOf, ctaTarget, href, originFor, safetyContact, type LegalSlug } from "@/lib/site";
-import type { AvailabilityItem, Content, Lang, Page } from "@/lib/types";
+import { availabilityOf, ctaTarget, FORM_ASIDE, href, originFor, safetyContact, type LegalSlug } from "@/lib/site";
+import { htmlLang, LOCALES, pick, type AvailabilityItem, type Content, type Lang, type Page } from "@/lib/types";
 
 type P = { lang: Lang; content: Content };
 
@@ -29,12 +30,12 @@ function ClubsHead({ page, lang, content }: P & { page: Page }) {
   return (
     <div className="fc-hero">
       <div className="page-head">
-        <span className="label accent">{c.eyebrow[lang]}</span>
-        <h1 className="h-page">{page.title[lang]}</h1>
-        <p className="lead">{page.lead[lang]}</p>
+        <span className="label accent">{pick(c.eyebrow, lang)}</span>
+        <h1 className="h-page">{pick(page.title, lang)}</h1>
+        <p className="lead">{pick(page.lead, lang)}</p>
         <div className="cta-row">
-          <a className="btn btn-primary btn-lg" href={ctaTarget("startClub", lang, content.settings).href}>{c.primaryCta[lang]}</a>
-          <a className="btn btn-secondary btn-lg" href={walk.href} rel={walk.external ? "noopener" : undefined}>{c.secondaryCta[lang]}</a>
+          <a className="btn btn-primary btn-lg" href={ctaTarget("startClub", lang, content.settings).href}>{pick(c.primaryCta, lang)}</a>
+          <a className="btn btn-secondary btn-lg" href={walk.href} rel={walk.external ? "noopener" : undefined}>{pick(c.secondaryCta, lang)}</a>
         </div>
       </div>
       <AdminFigure caption={m.admin.caption} />
@@ -46,8 +47,8 @@ function Head({ page, lang, as = "h1" }: { page: Page; lang: Lang; as?: "h1" | "
   const H = as;
   return (
     <div className="page-head">
-      <H className="h-page">{page.title[lang]}</H>
-      <p className="lead">{page.lead[lang]}</p>
+      <H className="h-page">{pick(page.title, lang)}</H>
+      <p className="lead">{pick(page.lead, lang)}</p>
     </div>
   );
 }
@@ -59,9 +60,9 @@ function Sections({ page, lang }: { page: Page; lang: Lang }) {
       {page.sections.map((s) => (
         <section key={s._key} className="card psec">
           {s.art ? <FeatureArt name={s.art} className="fart-card" /> : null}
-          <h2>{s.heading[lang]}</h2>
-          <p>{s.body[lang]}</p>
-          {s.bullets?.length ? <ul className="ticks">{s.bullets.map((b, i) => <li key={i}>{b[lang]}</li>)}</ul> : null}
+          <h2>{pick(s.heading, lang)}</h2>
+          <p>{pick(s.body, lang)}</p>
+          {s.bullets?.length ? <ul className="ticks">{s.bullets.map((b, i) => <li key={i}>{pick(b, lang)}</li>)}</ul> : null}
         </section>
       ))}
     </div>
@@ -73,10 +74,10 @@ export function ClubBand({ lang, content }: P) {
   const walk = ctaTarget("walkthrough", lang, content.settings);
   return (
     <div className="band green court-lines on-green">
-      <h2>{c.title[lang]}</h2>
+      <h2>{pick(c.title, lang)}</h2>
       <div className="cta-row">
-        <a className="btn btn-secondary btn-lg" style={{ border: 0 }} href={ctaTarget("startClub", lang, content.settings).href}>{c.primaryCta[lang]}</a>
-        <a className="btn btn-ghost btn-lg" href={walk.href} rel={walk.external ? "noopener" : undefined}>{c.secondaryCta[lang]}</a>
+        <a className="btn btn-secondary btn-lg" style={{ border: 0 }} href={ctaTarget("startClub", lang, content.settings).href}>{pick(c.primaryCta, lang)}</a>
+        <a className="btn btn-ghost btn-lg" href={walk.href} rel={walk.external ? "noopener" : undefined}>{pick(c.secondaryCta, lang)}</a>
       </div>
     </div>
   );
@@ -88,8 +89,8 @@ export function Faq({ lang, content, topics }: P & { topics?: string[] }) {
     <div className="faq">
       {items.map((f) => (
         <details key={f._id} className="card">
-          <summary>{f.q[lang]}</summary>
-          <p>{f.a[lang]}</p>
+          <summary>{pick(f.q, lang)}</summary>
+          <p>{pick(f.a, lang)}</p>
         </details>
       ))}
     </div>
@@ -113,7 +114,7 @@ export function StatusNote({ lang, content, keys }: P & { keys: string[] }) {
       <p className="label muted">{m.today}</p>
       <ul>
         {items.map((i) => (
-          <li key={i.key}><StatusChip item={i} lang={lang} /><span><b>{i.name[lang]}.</b> {i.note[lang]}</span></li>
+          <li key={i.key}><StatusChip item={i} lang={lang} /><span><b>{pick(i.name, lang)}.</b> {pick(i.note, lang)}</span></li>
         ))}
       </ul>
       <a href={href(lang, "/availability")}>{m.all}</a>
@@ -134,7 +135,7 @@ function AvailabilityList({ lang, content }: P) {
             {content.availability.items.filter((i) => i.group === g).map((i) => (
               <li key={i.key} className="card">
                 <StatusChip item={i} lang={lang} />
-                <div><h3 className="h-small">{i.name[lang]}</h3><p>{i.note[lang]}</p></div>
+                <div><h3 className="h-small">{pick(i.name, lang)}</h3><p>{pick(i.note, lang)}</p></div>
               </li>
             ))}
           </ul>
@@ -152,7 +153,7 @@ export function InfoPage({ lang, content, pageKey }: P & { pageKey: string }) {
       <>
         <Vision lang={lang} content={content} page />
         <div className="wrap page" style={{ paddingTop: 0 }}>
-          <p className="lead">{page.lead[lang]}</p>
+          <p className="lead">{pick(page.lead, lang)}</p>
           <StatusNote lang={lang} content={content} keys={["vision"]} />
           <Sections page={page} lang={lang} />
         </div>
@@ -188,13 +189,6 @@ export function InfoPage({ lang, content, pageKey }: P & { pageKey: string }) {
   );
 }
 
-const FORM_ASIDE: Record<Kind, string[]> = {
-  waitlist: ["start-your-club-waitlist", "choose-how-your-club-charges", "what-is-luvallplay"],
-  walkthrough: ["what-is-luvallplay", "modules-pick-what-you-need"],
-  invite: ["find-a-club-and-try-a-session"],
-  app: ["signing-in-with-an-email-code", "vision-film-your-game"],
-  contact: ["your-data-and-privacy"],
-};
 
 export function FormPage({ lang, content, pageKey, kind }: P & { pageKey: string; kind: Kind }) {
   const page = content.pages[pageKey];
@@ -216,8 +210,8 @@ export function FormPage({ lang, content, pageKey, kind }: P & { pageKey: string
           ) : null}
           {related.map((h) => (
             <a key={h._id} className="card help-card" href={href(lang, `/help/${h.slug}`)}>
-              <span className="h-small">{h.title[lang]}</span>
-              <p>{h.summary[lang]}</p>
+              <span className="h-small">{pick(h.title, lang)}</span>
+              <p>{pick(h.summary, lang)}</p>
             </a>
           ))}
         </aside>
@@ -234,7 +228,7 @@ export function HelpIndex({ lang, content }: P) {
     "@context": "https://schema.org",
     "@type": "FAQPage",
     inLanguage: lang,
-    mainEntity: content.faq.map((f) => ({ "@type": "Question", name: f.q[lang], acceptedAnswer: { "@type": "Answer", text: f.a[lang] } })),
+    mainEntity: content.faq.map((f) => ({ "@type": "Question", name: pick(f.q, lang), acceptedAnswer: { "@type": "Answer", text: pick(f.a, lang) } })),
   };
   return (
     <div className="wrap page">
@@ -247,8 +241,8 @@ export function HelpIndex({ lang, content }: P) {
             <div className="help-grid">
               {items.map((h) => (
                 <a key={h._id} className="card help-card" href={href(lang, `/help/${h.slug}`)}>
-                  <h3 className="h-small">{h.title[lang]}</h3>
-                  <p>{h.summary[lang]}</p>
+                  <h3 className="h-small">{pick(h.title, lang)}</h3>
+                  <p>{pick(h.summary, lang)}</p>
                 </a>
               ))}
             </div>
@@ -266,7 +260,7 @@ export function HelpIndex({ lang, content }: P) {
 }
 
 function fmtDate(iso: string, lang: Lang): string {
-  return new Intl.DateTimeFormat(lang === "vi" ? "vi-VN" : "en-NZ", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
+  return new Intl.DateTimeFormat(LOCALES[lang], { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
 }
 
 export function docVars(content: Content, lang: Lang): Record<string, string> {
@@ -290,19 +284,19 @@ export function HelpArticlePage({ lang, content, slug }: P & { slug: string }) {
       <p className="crumbs"><a href={href(lang, "/help")}>← {m.help.back}</a></p>
       <article style={{ display: "flex", flexDirection: "column", gap: 28 }}>
         <div className="page-head">
-          <h1 className="h-page">{a.title[lang]}</h1>
-          <p className="lead">{a.summary[lang]}</p>
+          <h1 className="h-page">{pick(a.title, lang)}</h1>
+          <p className="lead">{pick(a.summary, lang)}</p>
           <p className="meta-line"><span className="chip chip-soft">{m.help[a.audience]}</span><span>{m.help.updated}: <time dateTime={a.updated}>{fmtDate(a.updated, lang)}</time></span></p>
         </div>
         {a.features?.length ? <StatusNote lang={lang} content={content} keys={a.features} /> : null}
-        <Blocks blocks={a.body[lang]} lang={lang} vars={docVars(content, lang)} />
+        <Blocks blocks={pick(a.body, lang)} lang={lang} vars={docVars(content, lang)} />
       </article>
       {more.length ? (
         <section className="help-group">
           <h2>{m.help.more}</h2>
           <div className="help-grid">
             {more.map((h) => (
-              <a key={h._id} className="card help-card" href={href(lang, `/help/${h.slug}`)}><h3 className="h-small">{h.title[lang]}</h3><p>{h.summary[lang]}</p></a>
+              <a key={h._id} className="card help-card" href={href(lang, `/help/${h.slug}`)}><h3 className="h-small">{pick(h.title, lang)}</h3><p>{pick(h.summary, lang)}</p></a>
             ))}
           </div>
         </section>
@@ -312,18 +306,37 @@ export function HelpArticlePage({ lang, content, slug }: P & { slug: string }) {
   );
 }
 
+/**
+ * Legal text in Chinese: the English text controls until a lawyer or native reviewer approves the Chinese
+ * (ZH_LEGAL_APPROVED, lib/zh-flags.ts). Until then a Chinese reader sees the English text under a short banner
+ * in Chinese, whatever Chinese the document holds. Returns the language to read the document in.
+ */
+export function legalTextLang(lang: Lang): Lang {
+  return lang === "zh" && !ZH_LEGAL_APPROVED ? "en" : lang;
+}
+
+/** The banner above English legal text on a Chinese page (the English text applies). */
+export function LegalEnglishNotice({ lang }: { lang: Lang }) {
+  if (legalTextLang(lang) === lang) return null;
+  return <p className="card status-note" role="note" lang={htmlLang(lang)}>{t(lang).legal.zhNotice}</p>;
+}
+
 export function LegalPageView({ lang, content, slug }: P & { slug: LegalSlug }) {
   const m = t(lang);
   const doc = content.legal[slug];
+  const text = legalTextLang(lang);
   return (
     <div className="wrap page">
       <article style={{ display: "flex", flexDirection: "column", gap: 28 }}>
         <div className="page-head">
-          <h1 className="h-page">{doc.title[lang]}</h1>
-          <p className="lead">{doc.summary[lang]}</p>
+          <h1 className="h-page">{pick(doc.title, text)}</h1>
+          <p className="lead">{pick(doc.summary, text)}</p>
           <p className="meta-line">{m.legal.updated}: <time dateTime={doc.updated}>{fmtDate(doc.updated, lang)}</time></p>
         </div>
-        <Blocks blocks={doc.body[lang]} lang={lang} vars={docVars(content, lang)} />
+        <LegalEnglishNotice lang={lang} />
+        <div lang={htmlLang(text)}>
+          <Blocks blocks={pick(doc.body, text)} lang={lang} vars={docVars(content, lang)} />
+        </div>
       </article>
     </div>
   );

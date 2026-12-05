@@ -1,7 +1,11 @@
-// The site's interface words (navigation, forms, labels) in both languages.
-// Page content lives in Sanity; these are the small fixed strings around it.
-// tests/completeness.test.ts fails if a key is missing or empty in either.
+// The site's interface words (navigation, forms, labels) in English, Vietnamese
+// and Chinese. Page content lives in Sanity; these are the small fixed strings
+// around it. tests/completeness.test.ts fails if a key is missing or empty in
+// English or Vietnamese. Chinese (messages.zh.ts) is a deep partial: a key it
+// lacks reads English, one string at a time.
+import { zh } from "./messages.zh";
 import type { Lang } from "./types";
+import { ZH_LEGAL_APPROVED } from "./zh-flags";
 
 const en = {
   langName: "English",
@@ -10,9 +14,8 @@ const en = {
   nav: { main: "Main", footer: "Footer", menu: "Menu", findClub: "Find a club", vision: "Vision", forClubs: "For clubs", pricing: "Pricing", about: "About", security: "Security", help: "Help", contact: "Contact", privacy: "Privacy", terms: "Terms", childSafety: "Child safety", support: "Support", getApp: "Get the app", startClub: "Start your club", logIn: "Log in / Sign up", whatYouCanDo: "What you can do", clubSetup: "Club setup checklist", guides: "Guides" },
   badge: { new: "New", soon: "Coming soon", live: "Live", limited: "Early access", demo: "Demo", illustration: "Illustration", sample: "Sample" },
   switchLang: "Language",
-  switchTo: "Tiếng Việt",
   theme: { label: "Theme", light: "Light", dark: "Dark", auto: "Auto" },
-  footer: { tagline: "Love all, play.", productOf: "A product of", rights: "No tracking cookies. No ads.", stores: "Android app: coming soon", onAppStore: "iPhone app on the App Store" },
+  footer: { tagline: "Love all, play.", productOf: "A product of", sep: ".", rights: "No tracking cookies. No ads.", stores: "Android app: coming soon", onAppStore: "iPhone app on the App Store" },
   trust: {
     eyebrow: "Security", title: "Your members’ details are locked down.", lead: "Encryption and careful sign-in are built in, not added later.", link: "How we protect your data",
     items: [
@@ -121,7 +124,7 @@ const en = {
     fallbackTitle: "Delete your account in the app, or by email",
     fallbackBody: (email: string) => `Delete your account in the app using the steps above, or email ${email} from the address on your account and we’ll do it.`,
   },
-  legal: { updated: "Last updated" },
+  legal: { updated: "Last updated", zhNotice: "This page is shown in English because the English text is the version that applies. A Chinese version will be added once it has been reviewed." },
   availability: { nav: "What’s live", players: "For players", clubs: "For clubs", platform: "Sports and languages", updated: "Last updated", today: "Where this stands today", all: "See everything that’s live" },
   form: {
     email: "Email",
@@ -329,9 +332,8 @@ const vi: Messages = {
   nav: { main: "Chính", footer: "Chân trang", menu: "Menu", findClub: "Tìm câu lạc bộ", vision: "Vision", forClubs: "Cho câu lạc bộ", pricing: "Chi phí", about: "Giới thiệu", security: "Bảo mật", help: "Trợ giúp", contact: "Liên hệ", privacy: "Quyền riêng tư", terms: "Điều khoản", childSafety: "An toàn trẻ em", support: "Hỗ trợ", getApp: "Tải ứng dụng", startClub: "Mở câu lạc bộ", logIn: "Đăng nhập / Đăng ký", whatYouCanDo: "Bạn làm được gì", clubSetup: "Danh sách thiết lập câu lạc bộ", guides: "Hướng dẫn" },
   badge: { new: "Mới", soon: "Sắp ra mắt", live: "Đã có", limited: "Dùng thử sớm", demo: "Mẫu", illustration: "Minh hoạ", sample: "Ví dụ" },
   switchLang: "Ngôn ngữ",
-  switchTo: "English",
   theme: { label: "Giao diện", light: "Sáng", dark: "Tối", auto: "Tự động" },
-  footer: { tagline: "Love all, play.", productOf: "Một sản phẩm của", rights: "Không cookie theo dõi. Không quảng cáo.", stores: "Ứng dụng Android: sắp ra mắt", onAppStore: "Ứng dụng iPhone trên App Store" },
+  footer: { tagline: "Love all, play.", productOf: "Một sản phẩm của", sep: ".", rights: "Không cookie theo dõi. Không quảng cáo.", stores: "Ứng dụng Android: sắp ra mắt", onAppStore: "Ứng dụng iPhone trên App Store" },
   trust: {
     eyebrow: "Bảo mật", title: "Thông tin thành viên được khóa chặt.", lead: "Mã hóa và đăng nhập cẩn trọng được xây từ đầu, không phải thêm sau.", link: "Cách chúng tôi bảo vệ dữ liệu",
     items: [
@@ -440,7 +442,7 @@ const vi: Messages = {
     fallbackTitle: "Xoá tài khoản trong ứng dụng, hoặc qua email",
     fallbackBody: (email: string) => `Hãy xoá tài khoản trong ứng dụng theo các bước ở trên, hoặc gửi email đến ${email} từ địa chỉ email của tài khoản và chúng tôi sẽ xoá giúp bạn.`,
   },
-  legal: { updated: "Cập nhật lần cuối" },
+  legal: { updated: "Cập nhật lần cuối", zhNotice: "Trang này hiển thị bằng tiếng Anh vì văn bản tiếng Anh là bản có hiệu lực. Bản tiếng Trung sẽ được bổ sung sau khi được rà soát." },
   availability: { nav: "Đã có gì", players: "Cho người chơi", clubs: "Cho câu lạc bộ", platform: "Môn thể thao và ngôn ngữ", updated: "Cập nhật lần cuối", today: "Tình trạng hiện tại", all: "Xem mọi thứ đã có" },
   form: {
     email: "Email",
@@ -637,5 +639,32 @@ const vi: Messages = {
   },
 };
 
-export const messages: Record<Lang, Messages> = { en, vi };
+/** The English shape with every key optional, down to the strings (functions stay whole). */
+export type PartialMessages = DeepPartial<Messages>;
+type DeepPartial<T> = T extends (...args: never[]) => unknown ? T : T extends readonly (infer U)[] ? DeepPartial<U>[] : T extends object ? { [K in keyof T]?: DeepPartial<T[K]> } : T;
+
+/**
+ * Sections whose Chinese is not used until a lawyer or native reviewer has
+ * approved the legal text (ZH_LEGAL_APPROVED, lib/zh-flags.ts): the
+ * delete-account page. Until then Chinese readers get the English text here.
+ */
+export const LEGAL_REVIEW_SECTIONS = ["del"] as const;
+
+/** The Chinese words as written, without the English fallback (the coverage report and the tests read this). */
+export const zhMessages: PartialMessages = zh;
+
+/** `over` laid on `base`: a missing, empty or malformed value (and an array of another length) keeps the English one. */
+export function overlay<T>(base: T, over: unknown): T {
+  if (typeof base === "function") return (typeof over === "function" ? over : base) as T;
+  if (Array.isArray(base)) return (Array.isArray(over) && over.length === base.length ? base.map((b, i) => overlay(b, over[i])) : base) as T;
+  if (base && typeof base === "object") {
+    const o = over && typeof over === "object" ? (over as Record<string, unknown>) : {};
+    return Object.fromEntries(Object.entries(base).map(([k, v]) => [k, overlay(v, o[k])])) as T;
+  }
+  return (typeof over === "string" && over.trim() !== "" ? over : base) as T;
+}
+
+const zhUsed: PartialMessages = ZH_LEGAL_APPROVED ? zh : Object.fromEntries(Object.entries(zh).filter(([k]) => !(LEGAL_REVIEW_SECTIONS as readonly string[]).includes(k)));
+
+export const messages: Record<Lang, Messages> = { en, vi, zh: overlay(en, zhUsed) };
 export const t = (lang: Lang): Messages => messages[lang];

@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { Analytics } from "@vercel/analytics/next";
 import "../globals.css";
 import { siteOrigin } from "@/lib/site";
-import { isLang, LANGS } from "@/lib/types";
+import { htmlLang, isLang, LANGS } from "@/lib/types";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteOrigin()),
@@ -29,7 +29,7 @@ export default async function Layout({ children, params }: { children: ReactNode
   const { lang } = await params;
   if (!isLang(lang)) notFound();
   return (
-    <html lang={lang} className="no-js" suppressHydrationWarning>
+    <html lang={htmlLang(lang)} className="no-js" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: boot }} />
         <link rel="preload" href="/fonts/barlow-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossOrigin="" />

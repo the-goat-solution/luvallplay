@@ -5,7 +5,8 @@ import { ThemeSwitch } from "./ThemeSwitch";
 import { t } from "@/lib/messages";
 import { appStoreUrl } from "@/lib/store";
 import { appUrl, ctaTarget, href, notYetLive } from "@/lib/site";
-import type { Content, Lang } from "@/lib/types";
+import { zhComplete } from "@/lib/zh";
+import { htmlLang, LANG_NAMES, LANGS, pick, type Content, type Lang } from "@/lib/types";
 
 type Props = { lang: Lang; path: string; content: Content; children: ReactNode; mainId?: string };
 
@@ -20,10 +21,28 @@ export function Logo({ dark = false, height = 30 }: { dark?: boolean; height?: n
   );
 }
 
+/**
+ * The language switcher: each language in its own name, the current one marked. Nothing here picks a language for the visitor.
+ * A link to a Chinese page that is not complete in Chinese carries no hreflang (it is not offered as an alternate, lib/zh.ts).
+ */
+function Languages({ lang, path, label, offerZh }: { lang: Lang; path: string; label: string; offerZh: boolean }) {
+  return (
+    <span className="nav-langs" role="group" aria-label={label}>
+      {LANGS.map((l) =>
+        l === lang ? (
+          <span key={l} className="nav-lang-cur" aria-current="true" lang={htmlLang(l)}>{LANG_NAMES[l]}</span>
+        ) : (
+          <a key={l} className="nav-lang" href={href(l, path)} hrefLang={l === "zh" && !offerZh ? undefined : htmlLang(l)} lang={htmlLang(l)}>{LANG_NAMES[l]}</a>
+        ),
+      )}
+    </span>
+  );
+}
+
 export function Shell({ lang, path, content, children, mainId = "main" }: Props) {
   const m = t(lang);
-  const other: Lang = lang === "en" ? "vi" : "en";
   const { ticker } = content.home;
+  const offerZh = zhComplete(content, path);
   const startClub = ctaTarget("startClub", lang, content.settings);
   const login = appUrl();
   const links: [string, string, boolean?][] = [
@@ -42,14 +61,15 @@ export function Shell({ lang, path, content, children, mainId = "main" }: Props)
           {isNew ? <span className="chip lime">{m.badge.new}</span> : null}
         </a>
       ))}
-      <a className="nav-lang" href={href(other, path)} hrefLang={other} lang={other}>{m.switchTo}</a>
+      {/* On a wide screen the switcher sits in the ticker bar (the nav has no room for three language names). */}
+      {id === "m" ? <Languages lang={lang} path={path} label={m.switchLang} offerZh={offerZh} /> : null}
     </nav>
   );
   const items = (hidden: boolean) =>
     ticker.items.map((it) => (
       <li key={it._key + (hidden ? "h" : "")} aria-hidden={hidden || undefined}>
-        <b>{it.strong[lang]}</b>
-        <span>· {it.rest[lang]}</span>
+        <b>{pick(it.strong, lang)}</b>
+        <span>· {pick(it.rest, lang)}</span>
       </li>
     ));
   return (
@@ -74,15 +94,16 @@ export function Shell({ lang, path, content, children, mainId = "main" }: Props)
             </div>
           </div>
           <div className="ticker">
-            <span className="ticker-label label lime"><span className="dot" aria-hidden="true" />{ticker.label[lang]}</span>
+            <span className="ticker-label label lime"><span className="dot" aria-hidden="true" />{pick(ticker.label, lang)}</span>
             <div className="marquee">
               <ul className="track">{items(false)}{items(true)}</ul>
             </div>
-            <a className="ticker-link" href={href(lang, "/find-a-club")}>{ticker.linkLabel[lang]}<Icon name="arrow" size={14} strokeWidth={2.2} /></a>
+            <a className="ticker-link" href={href(lang, "/find-a-club")}>{pick(ticker.linkLabel, lang)}<Icon name="arrow" size={14} strokeWidth={2.2} /></a>
+            <Languages lang={lang} path={path} label={m.switchLang} offerZh={offerZh} />
           </div>
         </div>
       </header>
-      <main id={mainId} lang={lang}>{children}</main>
+      <main id={mainId} lang={htmlLang(lang)}>{children}</main>
       <footer className="ftr navy on-dark">
         <div className="wrap ftr-in">
           <p className="ftr-tag">Love all, <span>play.</span></p>
@@ -92,11 +113,11 @@ export function Shell({ lang, path, content, children, mainId = "main" }: Props)
               {([["/about", m.nav.about], ["/what-you-can-do", m.nav.whatYouCanDo], ["/club-setup", m.nav.clubSetup], ["/guides", m.nav.guides], ["/security", m.nav.security], ["/availability", m.availability.nav], ["/help", m.nav.help], ["/contact", m.nav.contact], ["/support", m.nav.support], ["/privacy", m.nav.privacy], ["/terms", m.nav.terms], ["/safety/child-safety", m.nav.childSafety]] as const).map(([p, label]) => (
                 <a key={p} href={href(lang, p)}>{label}</a>
               ))}
-              <a href={href(other, path)} hrefLang={other} lang={other}>{m.switchTo}</a>
+              <Languages lang={lang} path={path} label={m.switchLang} offerZh={offerZh} />
             </nav>
           </div>
           <div className="ftr-meta">
-            <span>{m.footer.productOf} {content.settings.companyName}. {m.footer.rights}</span>
+            <span>{m.footer.productOf} {content.settings.companyName}{m.footer.sep} {m.footer.rights}</span>
             {appStoreUrl(content.settings) ? <a href={appStoreUrl(content.settings) as string} rel="noopener">{m.footer.onAppStore}</a> : null}
             {notYetLive(content, "androidApp") ? <span>{m.footer.stores}</span> : null}
             <ThemeSwitch label={m.theme.label} names={[m.theme.auto, m.theme.light, m.theme.dark]} />

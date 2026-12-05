@@ -2,7 +2,7 @@
 //
 //   SITE_DATABASE_URL=postgres://… pnpm build && pnpm e2e
 //
-// Crawls every page in both languages (links, anchors, hreflang, meta, alt
+// Crawls every page in the three languages (links, anchors, hreflang, meta, alt
 // text, one h1), runs axe in light and dark, checks the motion rules, the
 // cookie rule and the JavaScript budget, and takes the forms through double
 // opt-in. Email is captured, never sent.
@@ -24,7 +24,10 @@ const PORT = Number(process.env.E2E_PORT ?? 3199);
 const BASE = process.env.E2E_BASE_URL ?? `http://localhost:${PORT}`;
 const DB_URL = process.env.SITE_DATABASE_URL;
 const SHOTS = process.env.E2E_SHOTS;
-const LANGS = ["en", "vi"];
+const LANGS = ["en", "vi", "zh"];
+// What <html lang> and og:locale say for each. Chinese is Simplified script (zh-Hans).
+const HTML_LANG = { en: "en", vi: "vi", zh: "zh-Hans" };
+const OG_LOCALE = { en: "en_NZ", vi: "vi_VN", zh: "zh_CN" };
 const WIDTHS = [320, 375, 600, 840, 1200];
 
 let server;
@@ -71,7 +74,7 @@ async function get(p) {
 
 const attr = (html, re) => [...html.matchAll(re)].map((m) => m[1]);
 
-test("every page, link and anchor resolves in both languages", async () => {
+test("every page, link and anchor resolves in all three languages", async () => {
   const queue = LANGS.map((l) => `/${l}`);
   const seen = new Set(queue);
   const problems = [];
@@ -89,7 +92,7 @@ test("every page, link and anchor resolves in both languages", async () => {
       const [pathPart, hash] = hrefValue.split("#");
       const target = pathPart || p;
       if (hash) anchors.push([p, target, hash]);
-      if (!/^\/(en|vi)(\/|$)/.test(target)) problems.push(`${p}: link "${hrefValue}" has no language`);
+      if (!/^\/(en|vi|zh)(\/|$)/.test(target)) problems.push(`${p}: link "${hrefValue}" has no language`);
       else if (!seen.has(target)) {
         seen.add(target);
         queue.push(target);
@@ -101,24 +104,28 @@ test("every page, link and anchor resolves in both languages", async () => {
     if (!new RegExp(`\\sid="${hash}"`).test(page.html)) problems.push(`${from}: anchor ${target}#${hash} does not exist`);
   }
   assert.deepEqual(problems, []);
-  // Every page reached in one language exists in the other.
+  // Every page reached in one language exists in the others.
   for (const p of seen) {
-    const twin = p.replace(/^\/(en|vi)/, (m, l) => (l === "en" ? "/vi" : "/en"));
-    assert.ok(seen.has(twin), `${p} has no twin ${twin}`);
+    for (const l of LANGS) {
+      const twin = p.replace(/^\/(en|vi|zh)/, `/${l}`);
+      assert.ok(seen.has(twin), `${p} has no twin ${twin}`);
+    }
   }
-  assert.ok(seen.size >= 2 * 27, `expected at least 54 pages, crawled ${seen.size}`);
+  assert.ok(seen.size >= 3 * 27, `expected at least 81 pages, crawled ${seen.size}`);
 });
 
 test("meta: title, description, canonical, hreflang, Open Graph, lang, one h1, alt text", async () => {
   const problems = [];
   const titles = new Map();
+  // A Chinese alternate is offered only for a page whose Chinese URL is in the sitemap (a page that is complete in Chinese).
+  const sitemap = await (await fetch(`${BASE}/sitemap.xml`)).text();
   for (const [p, page] of pages) {
     if (page.status !== 200) continue;
     const lang = p.slice(1, 3);
     const h = page.html;
     const title = /<title>([^<]*)<\/title>/.exec(h)?.[1] ?? "";
     const desc = /<meta name="description" content="([^"]*)"/.exec(h)?.[1] ?? "";
-    if (!new RegExp(`<html[^>]*\\slang="${lang}"`).test(h)) problems.push(`${p}: <html lang> is not ${lang}`);
+    if (!new RegExp(`<html[^>]*\\slang="${HTML_LANG[lang]}"`).test(h)) problems.push(`${p}: <html lang> is not ${HTML_LANG[lang]}`);
     if (!title) problems.push(`${p}: no title`);
     if (p.includes("/thanks")) continue;
     if (!desc) problems.push(`${p}: no description`);
@@ -126,12 +133,14 @@ test("meta: title, description, canonical, hreflang, Open Graph, lang, one h1, a
     titles.set(`${lang}:${title}`, p);
     const rest = p.slice(3);
     if (!new RegExp(`<link rel="canonical" href="[^"]*/${lang}${rest}"`).test(h)) problems.push(`${p}: canonical`);
-    for (const l of [...LANGS, "x-default"]) {
+    for (const l of ["en", "vi", "x-default"]) {
       const to = l === "x-default" ? "en" : l;
       if (!new RegExp(`<link rel="alternate" hrefLang="${l}" href="[^"]*/${to}${rest}"`, "i").test(h)) problems.push(`${p}: hreflang ${l}`);
     }
+    const offersZh = new RegExp(`<link rel="alternate" hrefLang="zh-Hans" href="[^"]*/zh${rest}"`, "i").test(h);
+    if (offersZh !== sitemap.includes(`/zh${rest}</loc>`)) problems.push(`${p}: zh-Hans hreflang and the sitemap disagree about whether the page is complete in Chinese`);
     if (!/<meta property="og:image" content="[^"]+opengraph-image/.test(h)) problems.push(`${p}: og:image`);
-    if (!new RegExp(`<meta property="og:locale" content="${lang === "vi" ? "vi_VN" : "en_NZ"}"`).test(h)) problems.push(`${p}: og:locale`);
+    if (!new RegExp(`<meta property="og:locale" content="${OG_LOCALE[lang]}"`).test(h)) problems.push(`${p}: og:locale`);
     if (!/<meta name="robots" content="noindex, nofollow"/.test(h)) problems.push(`${p}: must be noindex until go-live`);
     const h1 = (h.match(/<h1[\s>]/g) ?? []).length;
     if (h1 !== 1) problems.push(`${p}: ${h1} h1 elements`);
@@ -144,9 +153,14 @@ test("robots, sitemap, 404, language redirect, Open Graph images", async () => {
   const robots = await (await fetch(`${BASE}/robots.txt`)).text();
   assert.match(robots, /Disallow: \/\s*$/m, "robots.txt disallows everything until go-live");
   const sitemap = await (await fetch(`${BASE}/sitemap.xml`)).text();
-  for (const l of LANGS) assert.match(sitemap, new RegExp(`/${l}/help/what-is-luvallplay</loc>`));
-  for (const l of LANGS) assert.match(sitemap, new RegExp(`/${l}/safety/child-safety</loc>`));
-  for (const l of LANGS) for (const p of ["support", "delete-account", "what-you-can-do", "club-setup", "guides", "guides/rotating-partner-night", "guides/club-league", "guides/social-tournament"]) assert.match(sitemap, new RegExp(`/${l}/${p}</loc>`));
+  // English and Vietnamese are always listed; a Chinese URL only when the page is complete in Chinese (lib/zh.ts), so
+  // none while the translation is partial. A Chinese URL, if there is one, names itself as zh-Hans and has no noindex of its own to hide.
+  const listed = ["en", "vi"];
+  for (const u of sitemap.matchAll(/<loc>([^<]*\/zh(?:\/[^<]*)?)<\/loc>/g)) assert.match(sitemap, new RegExp(`hreflang="zh-Hans" href="${u[1].replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"`), `${u[1]} is listed without a zh-Hans alternate`);
+  for (const l of listed) assert.match(sitemap, new RegExp(`/${l}/help/what-is-luvallplay</loc>`));
+  for (const l of listed) assert.match(sitemap, new RegExp(`/${l}/safety/child-safety</loc>`));
+  assert.doesNotMatch(sitemap, /\/zh\/(privacy|terms|safety\/child-safety|delete-account)</, "legal pages stay out of the Chinese sitemap until a reviewer approves them");
+  for (const l of listed) for (const p of ["support", "delete-account", "what-you-can-do", "club-setup", "guides", "guides/rotating-partner-night", "guides/club-league", "guides/social-tournament"]) assert.match(sitemap, new RegExp(`/${l}/${p}</loc>`));
   for (const l of LANGS) {
     const res = await fetch(`${BASE}/${l}/no-such-page`);
     assert.equal(res.status, 404);
@@ -158,6 +172,10 @@ test("robots, sitemap, 404, language redirect, Open Graph images", async () => {
     [{ "accept-language": "vi-VN,vi;q=0.9" }, "/vi"],
     [{ "accept-language": "en-NZ" }, "/en"],
     [{ "accept-language": "en-NZ", cookie: "lang=vi" }, "/vi"],
+    // Chinese is never chosen for a visitor by their browser: only by their own saved choice.
+    [{ "accept-language": "zh-CN,zh;q=0.9,en;q=0.5" }, "/en"],
+    [{ "accept-language": "zh-Hans-CN" }, "/en"],
+    [{ "accept-language": "en-NZ", cookie: "lang=zh" }, "/zh"],
   ];
   for (const [headers, to] of cases) {
     const res = await fetch(`${BASE}/`, { redirect: "manual", headers });
@@ -254,11 +272,21 @@ test("the language switch is remembered, and `lang` is the only cookie", async (
   const page = await ctx.newPage();
   await page.goto(`${BASE}/`);
   assert.equal(new URL(page.url()).pathname, "/en");
-  await page.locator(".nav-desktop .nav-lang").click();
+  await page.locator(".ticker .nav-lang").first().click();
   await page.waitForURL("**/vi");
   await page.goto(`${BASE}/`);
   assert.equal(new URL(page.url()).pathname, "/vi", "the choice is remembered");
   for (const p of ["/vi/help", "/vi/waitlist", "/vi/find-a-club"]) await page.goto(BASE + p);
+  // The switcher offers the other two languages, each in its own name.
+  const names = await page.locator(".ticker .nav-langs").first().innerText();
+  assert.match(names, /English/);
+  assert.match(names, /Tiếng Việt/);
+  assert.match(names, /简体中文/);
+  await page.locator('.ticker .nav-lang[lang="zh-Hans"]').click();
+  await page.waitForURL("**/zh/find-a-club");
+  assert.equal(await page.locator("html").getAttribute("lang"), "zh-Hans");
+  await page.goto(`${BASE}/`);
+  assert.equal(new URL(page.url()).pathname, "/zh", "the choice is remembered");
   const cookies = await ctx.cookies();
   assert.deepEqual(cookies.map((c) => c.name), ["lang"]);
   await ctx.close();

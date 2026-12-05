@@ -191,6 +191,11 @@ a.card:hover, .card.lift:hover { transform: translateY(-6px); box-shadow: var(--
 .nav a { text-decoration: none; color: var(--ink); padding: 10px 12px; border-radius: 999px; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; }
 .nav a:hover, .nav a[aria-current="page"] { background: var(--tint); }
 .nav a.nav-lang { color: var(--ink-muted); }
+.nav-langs { display: inline-flex; align-items: center; }
+.nav-langs a, .nav-lang-cur { padding: 10px 8px; min-height: 44px; display: inline-flex; align-items: center; border-radius: 999px; text-decoration: none; }
+.nav-lang-cur { color: var(--ink); text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; }
+.ticker .nav-langs { flex: none; font-size: 14px; font-weight: 600; }
+.ticker .nav-langs a, .ticker .nav-lang-cur { min-height: 32px; padding: 4px 8px; }
 .hdr-cta { display: flex; align-items: center; gap: 8px; flex: none; }
 .hdr-cta .btn { white-space: nowrap; }
 .nav-desktop .nav { flex-wrap: nowrap; white-space: nowrap; }
@@ -208,12 +213,14 @@ a.card:hover, .card.lift:hover { transform: translateY(-6px); box-shadow: var(--
 .ticker-link { flex: none; text-decoration: none; font-size: 14px; font-weight: 600; padding: 6px 14px; display: inline-flex; align-items: center; gap: 6px; }
 
 @media (max-width: 1200px) {
-  .nav-desktop { display: none; }
+  .nav-desktop, .ticker .nav-langs { display: none; }
   .menu { display: block; position: static; }
   .menu[open] summary { background: var(--tint); }
   .menu-panel { position: absolute; left: 24px; right: 24px; margin-top: 12px; padding: 12px; border-radius: 24px; background: var(--surface-raised); border: 1px solid var(--line); box-shadow: var(--e4); z-index: 11; }
   .menu-panel .nav { flex-direction: column; align-items: stretch; font-size: 17px; }
   .menu-panel .nav a { padding: 12px 16px; }
+  .menu-panel .nav-langs { padding-top: 4px; }
+  .menu-panel .nav .nav-langs a, .menu-panel .nav .nav-lang-cur { padding: 12px 10px; }
   .hdr { overflow: visible; }
   .hdr-row { padding-left: 16px; }
   .hdr-cta .btn-getapp, .hdr-cta .btn-login { display: none; }
@@ -604,7 +611,17 @@ a.card:hover, .card.lift:hover { transform: translateY(-6px); box-shadow: var(--
 }
 
 /* The 404 page is rendered in both languages; show the one for this URL. */
-html:lang(en) .only-vi, html:lang(vi) .only-en { display: none; }
+html:lang(en) :is(.only-vi, .only-zh), html:lang(vi) :is(.only-en, .only-zh), html:lang(zh-Hans) :is(.only-en, .only-vi) { display: none; }
+
+/* Chinese (Simplified): system CJK fonts only, no web font. The rules of the players' app (apps/app/src/styles/zh.css), cut to what the site needs. */
+html:lang(zh-Hans) { --font-text: "Be Vietnam Pro", "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif; --font-display: "Barlow Condensed", "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif; word-break: normal; line-break: strict; font-synthesis: none; }
+html:lang(zh-Hans) *:not(input, textarea) { font-style: normal !important; letter-spacing: normal !important; }
+html:lang(zh-Hans) :is(.h-hero, .h-sec, .h-page, .h-card) { line-height: 1.3; }
+html:lang(zh-Hans) .h-hero { font-size: clamp(40px, 6.5vw, 96px); }
+html:lang(zh-Hans) .h-sec { font-size: clamp(32px, 4.6vw, 68px); }
+html:lang(zh-Hans) .h-page { font-size: clamp(32px, 4.2vw, 56px); }
+html:lang(zh-Hans) .h-card { font-size: 26px; }
+html:lang(zh-Hans) :is(.btn, .chip) { overflow-wrap: anywhere; }
 
 /* Club logos sit on a white tile so they read in both themes. */
 .club-logo { flex: none; display: inline-flex; align-items: center; justify-content: center; background: #ffffff; border: 1px solid #e3e7e4; border-radius: 14px; padding: 6px; align-self: flex-start; }

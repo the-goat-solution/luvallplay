@@ -107,13 +107,73 @@ The first screen's JavaScript budget (`apps/app/scripts/check-budget.mjs`, 162.5
 | Settings: language and appearance, account basics | `app`: `settings_look`, `settings_language`, `settings_theme*`, `settings_signed_in_as`, `settings_sign_out`, `about_privacy`, `about_support`, `acc_*` basics. The picker's own label "简体中文" is written in the component, not in a dictionary |
 | Dates | zh-CN through `Intl` on Home's greeting, the Me tab, the club pages, the points and ratings screens, Player and its history, the shop, Social and the marketplace (everything that calls `localeOf`) |
 
+## Website (Z4a)
+
+Z4a is the **plumbing** of the public website (`apps/site`, its Sanity schema in `apps/site-studio`): Chinese is a third site language, partial on purpose, with English per string and SEO safety. A small slice is translated (the nav, footer, language switcher words, the home hero and the 404) as proof. The bulk of the content is Z4b. First drafts, like everything else here.
+
+### What exists
+
+- **`LANGS = ["en", "vi", "zh"]`** in `apps/site/lib/types.ts`. Every page is also under `/zh/...` (the `[lang]` segment), including the 404. `<html lang="zh-Hans">`, `hreflang="zh-Hans"`, `og:locale zh_CN`, dates in `zh-CN`. `htmlLang(lang)` gives the tag.
+- **Optional `zh` next to `en` and `vi`:** `L = { en; vi; zh?: string }` and `LBlocks = { en; vi; zh?: PtBlock[] }`, so every existing document stays valid. **Read every `L` with `pick(l, lang)`** (`lib/types.ts`): Chinese returns `l.zh` when it has something and **English** otherwise, never Vietnamese. Never write `l[lang]` (it type-checks for `zh` and shows a blank).
+- **Interface words** (`lib/messages.ts`): Chinese lives in **`lib/messages.zh.ts`**, a deep partial of the English shape (`PartialMessages`). `messages.zh` is that file laid over the English one, so a missing key, a missing item of a list and a missing function all read English. Lists must keep the English length (a list of another length is ignored).
+- **Sanity** (`apps/site-studio/schema.ts`): every English/Vietnamese pair (`locale` objects and `localeBlocks`) has an optional **简体中文 (optional)** field. No validation, so an editor can add Chinese string by string. No migration is needed (Sanity documents are schemaless); the seed script passes `zh` through. `content/generated/seed.json` is **generated and git-ignored** (`pnpm --filter site gen`, which `dev`, `build`, `test` and `typecheck` run), so there is nothing to regenerate or commit.
+- **The language switcher** (`Shell.tsx`): English, Tiếng Việt and 简体中文, each in its own name, the current one underlined. On a wide screen it sits at the right of the ticker bar (the nav has no room for three names); in the mobile menu and the footer it is a row of links.
+- **Fonts:** system CJK stack only (PingFang SC, Hiragino Sans GB, Noto Sans CJK SC, Microsoft YaHei), a few lines at the end of `app/globals.css` (`html:lang(zh-Hans)`, the same rules as `apps/app/src/styles/zh.css`, plus smaller headings). No web font, no new weight. The social-preview image (`opengraph-image`) has no Chinese glyphs in its faces, so the Chinese card carries the English words.
+- **Never chosen for a visitor:** `proxy.ts` detects only English and Vietnamese from `Accept-Language` and the `.vn` host, exactly as before; a `zh-CN` browser lands on `/en`. Chinese is reached by a link, the switcher, or the saved `lang=zh` cookie (the switcher's own choice, like Vietnamese).
+- **The form database:** `site_submissions.locale` now allows `zh` (`scripts/schema.sql` widens the old check once, idempotently, on the next deploy). Confirmation emails for a `zh` submission are English (messages fall back).
+
+### How to add Chinese to a content file (Z4b)
+
+One obvious place per file:
+
+| File | Add Chinese by |
+|---|---|
+| `content/site-content.ts`, `content/availability.ts` | the **third argument of `l(en, vi, zh)`** (`l("Find a club", "Tìm câu lạc bộ", "找俱乐部")`) |
+| `content/faq.json` | a `"zh"` key next to `"en"` and `"vi"` in `q` and `a` |
+| `content/help/<slug>.zh.md`, `content/legal/<slug>.zh.md` | a third markdown file next to the `.en.md` and `.vi.md`, **same front matter, same headings, lists and links** (the build reads it when it exists) |
+| `lib/messages.zh.ts` | the key, in the same place as in `lib/messages.ts` |
+| `lib/seo-guides.ts` | `GUIDES.zh` (the same shape as `en`; `guideText()` falls back to the whole English guide until then) |
+| Sanity | the new 简体中文 fields |
+
+Rules: glossary terms (`docs/i18n/zh-glossary.md`, add new ones under "Z4a additions"), 你 not 您, brand names untranslated, never 狼 (a test rejects it), full-width punctuation. Run `pnpm --filter site zh:coverage` to see what is left; `pnpm --filter site test` (Gate R, `tests/completeness.test.ts`) checks what you wrote.
+
+### SEO safety: when a /zh page may be seen by search engines
+
+**`zhComplete(content, path)`** (`lib/zh.ts`) is the one function. A page is complete when **every L/LBlocks it renders has a non-empty `zh`, and every interface message it reads has Chinese**, including the Shell that frames every page (the ticker and the nav/footer words). `pageSpec()` in the same file lists, per page, which documents and message sections it renders: **when a page starts rendering something new, add it there**, or the page could count as complete while still showing English. It is deliberately generous (a page needs a little more Chinese than strictly necessary rather than less). Three places read it, and nothing else decides:
+
+1. **Page metadata** (`lib/meta.ts`, `robotsFor`): an incomplete `/zh` page is `noindex,follow`; a complete one is indexed like English and Vietnamese. If **search indexing is off** (Site settings, or not the production deployment) every page in every language is still `noindex,nofollow`, as before.
+2. **hreflang** (`alternateLangs`): `en`, `vi` and `x-default` (= English) always; **`zh-Hans` only for a complete page**, on every language's version of that page. An incomplete page is never offered as an alternate. Its own canonical is itself.
+3. **`sitemap.xml`** (`lib/sitemap.ts`): `/zh/...` URLs only for complete pages (and only those pages name `zh-Hans` in their alternates). **While no page is complete, Chinese is invisible to search engines but reachable by link.** The home page's JSON-LD `inLanguage` follows the same rule.
+
+Tests: `tests/zh.test.ts` (the fallback, the three rules above with a synthetic complete page, the legal rule, the proxy).
+
+**Legal pages** (terms, privacy, child-safety standards, delete-account): the English text controls. For `zh` they show the **English with a short banner in Chinese** (`legal.zhNotice`) whatever Chinese exists for them, and are never "complete", so they stay `noindex` and out of the sitemap. **To flip: set `ZH_LEGAL_APPROVED = true` in `apps/site/lib/zh-flags.ts`** once a lawyer or native reviewer has approved the Chinese. It is read in `lib/messages.ts` (`LEGAL_REVIEW_SECTIONS`: the `del` messages), `components/Pages.tsx` (`legalTextLang`) and `lib/zh.ts`. Also review before translating: the consent wording of the forms (`form.consentReply`, `form.consentUpdates`) is stored with each submission, and `confirmWordFor` in `lib/delete-account.ts` (the word typed to delete an account; English until the delete-account page is translated).
+
+### Gate R for three languages
+
+`tests/completeness.test.ts`: English and Vietnamese are required exactly as before. Where a `zh` exists it must be non-empty, different from the English (unless in `SAME_OK`), the same block structure (style, list type) and the same links, the same `{{placeholders}}`, and not contain 狼. The e2e gate (`tests/e2e/site.e2e.mjs`) crawls all three languages (links, anchors, twins, `<html lang>`, og:locale, noindex, one h1, axe, no sideways scroll), checks that `zh-Hans` hreflang appears only where the sitemap lists the Chinese page, that a Chinese browser is not redirected to Chinese, and the switcher.
+
+### The coverage report and the one switch
+
+```
+pnpm --filter site zh:coverage            # per document type, per messages section, per page; which pages are complete
+pnpm --filter site zh:coverage --json
+pnpm --filter site zh:coverage --missing  # every missing string
+```
+
+**`ZH_SITE_REQUIRED`** (`apps/site/lib/zh-flags.ts`, one line, `false` today). Set it to `true` when everything is translated: `tests/completeness.test.ts` then fails for any missing Chinese string in any document or message. At the end of Z4a: 26 of 552 document strings and 48 of 355 interface strings have Chinese (the nav, footer, switcher, the 404, the home hero and the header ticker); 0 of 39 pages are complete.
+
+### Not done in Z4a
+
+Everything not listed above: the rest of the home page, `For clubs`, `Pricing` and the other pages, the FAQ, the 14 help articles, the three legal texts, the three SEO guides, `What you can do` and the club setup kit, Sanity content (the editors add it), SEO titles and descriptions, and the Open Graph card. The website's profile page (in `apps/web`) still offers English and Vietnamese only.
+
 ## What is NOT covered (falls back to English, or stays as is)
 
 - **All of the rest of `app`** (613 keys): shop, payments and membership management, photos and Gallery, Social/Community, family and juniors, the arena and Wolf Vision, the marketplace, connected apps and the API, the long help and legal text, notification settings.
 - **Every per-screen namespace except the phone method labels**: `compete`, `ratings`, `openMatches`, `rotation` (slots exist in `zh-namespaces.ts`, empty), and the other namespaces in the table above.
 - **The Terms and Privacy line on sign-in, the community rules, account deletion and data export wording.** These need a person who can stand behind them: show the English as the controlling text until then (build plan, risks).
 - **The admin** (`apps/web`, `AdminLang`, `admin.ts`, 1741 keys): Z3. It reads English for Chinese.
-- **The public website** (`apps/site`): no `/zh` routes, no hreflang, no Sanity Chinese fields, Z4. Its `LANGS` is `en | vi`. The website's profile page language picker (`apps/web`) is not changed and still offers English and Vietnamese: **a Chinese account that saves that website form is reset to English**, because the form writes `en` or `vi`. Z3/Z4 should add Chinese there or leave the language out of that form.
+- **The public website** (`apps/site`): the plumbing exists since Z4a (see "Website (Z4a)"); most of its content is not yet translated (Z4b). Its own `LANGS` is `en | vi | zh`. The website's profile page language picker (`apps/web`) is not changed and still offers English and Vietnamese: **a Chinese account that saves that website form is reset to English**, because the form writes `en` or `vi`. Z3/Z4 should add Chinese there or leave the language out of that form.
 - **The arena's own date formatting** (`screens/arena/Board.tsx` takes a plain `lang` prop), the `Turnstile` captcha widget's language, the family screens' three hand-rolled `Intl` calls (`vi-VN` or `en-NZ`): English until Z2 converts them.
 - **Server-sent notices and emails**: English only, by design (Z5 decides).
 - **Brand and club names**: never translated.
@@ -128,8 +188,9 @@ The first screen's JavaScript budget (`apps/app/scripts/check-budget.mjs`, 162.5
 ## What remains
 
 - **Z2, the players' app: DONE as a first draft (Dec 2026).** All 786 `app` keys (except the sign-in Terms/Privacy lines, left English until reviewed) and every per-screen namespace but `admin` and `site` are translated (`app-zh.ts`, `zh-ns-b.ts`, `zh-ns-c.ts`, `zh-ns-d.ts`, gathered in `zh-namespaces.ts`). Still open from Z2: the 375 px layout check on a device; `sportName()` and the Arena's rank names/dates still read English (their helpers are en/vi only); `profile`, `onboarding`, `jersey`, `moderation*` are translated but are read by the admin/website, so they show only after Z3/Z4; legal, consent, payment and refund keys (listed in the header of `zh-ns-d.ts`) need a native or lawyer review. Original brief: translate the other 613 `app` keys and the per-screen namespaces. For each namespace add a `PartialMessages` to `zh-namespaces.ts` (keep the slot name equal to the exported name: the coverage script finds it) and make sure its screen reads it through `useNs`. Convert the screens that still read `dict[lang]` with `lang: "en" | "vi"` directly to `useNs`, so a Chinese reader sees Chinese there instead of English. Pass `useUiLang()` to the arena's and the family screens' date helpers. Layout check at 375 px (no clipping, no bad line breaks in buttons and chips). Add every new term to the glossary.
-- **Z3, the club admin: DONE as a first draft (Dec 2026).** All 1,741 keys of `admin.ts` are in `admin-zh-1..4.ts` (gathered in `admin-zh.ts`; `at("zh", key)` reads them, a missing key reads English). The admin's own words follow the signed-in person's account language (`adminText()`, `AdminShell`, `useAdminText()`); everything typed English-or-Vietnamese (dates, money, the notices and emails it sends, the club's own text) stays English for a Chinese account, as Z5 is undecided. The website profile page's language picker still offers English and Vietnamese only (saving it keeps a Chinese account's choice). Original brief: `admin.ts` (1741 keys) in Chinese.
-- **Z4, the website:** `/zh` routes, hreflang `zh-Hans`, the sitemap, Sanity Chinese fields, the help/FAQ/legal/guides, the club setup kit, Gate R for three languages.
+- **Z3, the admin:** `admin.ts` (1741 keys) in Chinese, then add `zh` to `AdminLang` and to the website profile page's language picker.
+- **Z4a, the website's plumbing: DONE as a first draft (Dec 2026)**: `/zh` routes, hreflang `zh-Hans` and the sitemap only for complete pages, Sanity Chinese fields, Gate R for three languages, the coverage report, the legal banner, and the nav/footer/home hero/404 in Chinese. See "Website (Z4a)".
+- **Z4b, the website's content:** the rest of the home page, the pages, FAQ, 14 help articles, SEO titles and descriptions, the three guides, `What you can do`, the club setup kit; then the legal text after review (`ZH_LEGAL_APPROVED`); then `ZH_SITE_REQUIRED = true`. Follow "How to add Chinese to a content file".
 - **The final step (after Z4):** set `ZH_COMPLETE = true`; add `"zh"` to `LANGS` and make `Lang` include it (this is the step that makes every `Record<Lang, …>` dictionary require Chinese); change `PartialMessages` to `Messages` for the Chinese dictionaries; fold `accountLangSchema` into `langSchema` only with an API version bump (old apps would otherwise meet `zh` in `lang`); make `serverLang` return `zh` only once emails and notices are translated (Z5).
 - **Z6, review:** a fluent Mandarin speaker signs off the glossary and the review table below.
 

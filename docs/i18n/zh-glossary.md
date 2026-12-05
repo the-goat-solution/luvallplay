@@ -27,6 +27,16 @@ How to use it: before translating a new namespace (Z2-Z4), search this file. A t
 | Challenge | 挑战 | |
 | Round | 轮 (`第 {n} 轮`) | |
 | Mexicano, Americano | **keep as is** | Format names, used as they are in Chinese-speaking clubs. |
+| Arena | 竞技场 | The challenge/match area of the app (`nav_arena`, `compete_challenges`). Chosen over 挑战 so the tab 挑战 (`nav_compete`) and the Arena stay distinct. |
+| Rally | 回合 | One exchange until the shuttle is down; used in match labelling. |
+| Hit | 击球 | |
+| Gallery (club photo gallery) | 相册 | Photos shown on the club website. |
+| Inbox | 收件箱 | |
+| Pair name | 搭档名称 | The name a doubles pair plays under. |
+| Check-in | 签到 | |
+| Poll (availability poll) | 调查 (`时间调查` in full) | |
+| Auto-renew | 自动续费 | Monthly / Quarterly: 月付 / 季付. |
+| WP | **keep as `WP`** | Short form of Wolf Points, kept as in English and Vietnamese. |
 
 ## Rating: 等级分 (not 评分)
 

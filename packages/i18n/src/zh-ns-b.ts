@@ -584,7 +584,7 @@ const clubPage: PartialMessages<ClubPageKey> = {
 
 const lineup: PartialMessages<LineupKey> = {
   title: "上场名单",
-  sub: "谁打球、在哪个球场、谁在候补。先看回答“是”的人，再看“也许”；先到先得。",
+  sub: "谁打球、在哪个球场、谁在候补。先看回答“可以”的人，再看“待定”；先到先得。",
   loading: "正在加载上场名单…",
   not_yet: "上场名单还没有出来。俱乐部发布后，你会在这里看到自己的位置。",
   build_intro: "根据大家的回答生成上场名单。排不上的人会按顺序进入候补名单，有空位时依次递补。",
@@ -612,7 +612,7 @@ const lineup: PartialMessages<LineupKey> = {
   withdrawn_title: "来不了",
   someone: "一位会员",
   you: "你",
-  tag_maybe: "也许",
+  tag_maybe: "待定",
   tag_late: "较晚加入",
   tag_moved_up: "已递补",
   mine_playing: "你在 {n} 号场打球。",
@@ -923,7 +923,7 @@ const arena: PartialMessages<ArenaKey> = {
   take_down: "撤下",
   split: "拆开组合",
   split_confirm: "要和 {name} 拆开吗？你们一起的战绩会保留。",
-  name_pair: "给你们的组合起个名字",
+  name_pair: "给组合起名",
   name_ph: "例如：扣杀兄弟",
   save: "保存",
   crown: "王冠",

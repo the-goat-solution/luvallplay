@@ -5,6 +5,9 @@
 //   pnpm --filter @luvallplay/i18n zh:glossary            the report
 //   pnpm --filter @luvallplay/i18n zh:glossary --strict   exits 1 if any off-glossary wording or style problem is found
 //   pnpm --filter @luvallplay/i18n zh:glossary --where    also lists the file and the line of each off-glossary hit
+//   pnpm --filter @luvallplay/i18n zh:glossary --length   also lists short labels whose Chinese is wider than the English
+//                                                         (a static stand-in for the 375 px check: one Chinese character
+//                                                         is about two Latin letters wide)
 //
 // Only Chinese text is read: in .ts and .json files, the string literals that contain a Chinese character (so the
 // English and Vietnamese next to them in `l(en, vi, zh)` are never counted); in .zh.md files, every line. Comments are
@@ -128,6 +131,29 @@ const byFile = (hits: Hit[]) => {
 };
 const label = (re: RegExp) => re.source.replaceAll("\\b", "").replace(/\(\?[!=].*?\)/g, "");
 
+/** Display width in Latin-letter units: a Chinese character or full-width mark counts 2, anything else 1. */
+export const width = (s: string) => [...s.replaceAll(/\{\w+\}/g, "0000")].reduce((n, c) => n + (/[\u3000-\u303f\u3400-\u9fff\uff00-\uffef]/.test(c) ? 2 : 1), 0);
+
+/** Short labels (buttons, tabs, chips: English of at most 24 letters) whose Chinese is over 20% wider than the English and at least 8 Chinese characters wide. */
+export async function wideLabels(): Promise<{ ns: string; key: string; en: string; zh: string; ratio: number }[]> {
+  const { zhCoverage } = (await import("./zh-coverage.ts")) as { zhCoverage: () => Promise<{ namespace: string; file: string }[]> };
+  const { zh, zhNs } = (await import(path.join(ROOT, I18N, "app-zh.ts"))) as { zh: Record<string, string>; zhNs: Record<string, Record<string, string>> };
+  const { adminZh } = (await import(path.join(ROOT, I18N, "admin-zh.ts"))) as { adminZh: Record<string, string> };
+  const out: { ns: string; key: string; en: string; zh: string; ratio: number }[] = [];
+  for (const row of await zhCoverage()) {
+    const mod = (await import(path.join(ROOT, I18N, row.file))) as Record<string, { en: Record<string, string> }>;
+    const en = mod[row.namespace]?.en ?? {};
+    const own = row.namespace === "app" ? zh : row.namespace === "admin" ? adminZh : (zhNs[row.namespace] ?? {});
+    for (const [key, z] of Object.entries(own)) {
+      const e = en[key];
+      if (!e || e.length > 24) continue;
+      const ratio = width(z) / Math.max(1, width(e));
+      if (ratio > 1.2 && width(z) >= 16) out.push({ ns: row.namespace, key, en: e, zh: z, ratio });
+    }
+  }
+  return out.sort((a, b) => b.ratio - a.ratio);
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const where = process.argv.includes("--where");
   const { files, concepts, lints } = audit();
@@ -149,6 +175,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     problems += l.hits.length;
     console.log(`${l.hits.length ? "FLAG" : "ok  "}  ${l.name.padEnd(44)} ${String(l.hits.length).padStart(4)}  ${byFile(l.hits)}`);
     if (where) for (const h of l.hits) console.log(`            ${h.file}:${h.line}  ${JSON.stringify(h.match)}`);
+  }
+  if (process.argv.includes("--length")) {
+    const wide = await wideLabels();
+    console.log(`\nShort labels wider in Chinese than in English (${wide.length}; check these at 375 px)`);
+    for (const w of wide) console.log(`  ${w.ratio.toFixed(2)}  ${`${w.ns}.${w.key}`.padEnd(44)} ${JSON.stringify(w.en)}  ${JSON.stringify(w.zh)}`);
   }
   console.log(`\n${problems} off-glossary or style hit(s).`);
   if (process.argv.includes("--strict") && problems) process.exit(1);

@@ -69,6 +69,8 @@ export type FeedPost = {
   photoHeight?: number | null;
   kudos: number;
   kudosByMe: boolean;
+  /** Up to two other people who gave kudos that count for the viewer, newest first (the line under the post). */
+  kudosBy?: string[];
   comments: number;
   createdAt: string;
   /** Its author changed the words after posting (C6). Left out when never. */
@@ -192,6 +194,21 @@ async function page(db: Db, viewerId: number, clubIds: number[], env: Env, sourc
   const names = await visibleNames(db, viewerId, [...new Set([...[...played.values()].flatMap((m) => [...m.posting, ...m.accepting]), ...strangers])], env);
   const closed = new Set(strangers.filter((id) => !names.has(id)));
 
+  // The two newest other people who gave kudos that count for the viewer, for the line under each post: one query for
+  // the page (its own, so the page's query above stays a walk of its index with no sort).
+  const kudosBy = new Map<number, string[]>();
+  if (shown.length) {
+    const named = await db.query(
+      `SELECT post_id, display_name FROM (
+         SELECT k.post_id, ksp.display_name, row_number() OVER (PARTITION BY k.post_id ORDER BY k.created_at DESC, k.player_id DESC) AS n
+         FROM social_kudos k JOIN social_profiles ksp ON ksp.player_id = k.player_id
+         WHERE k.post_id = ANY($2::bigint[]) AND k.player_id <> $1 AND ${kudosCountedSql("$1")}) x
+       WHERE n <= 2 ORDER BY post_id, n`,
+      [viewerId, shown.map((r) => Number(r.id))],
+    );
+    for (const r of named.rows) kudosBy.set(Number(r.post_id), [...(kudosBy.get(Number(r.post_id)) ?? []), String(r.display_name)]);
+  }
+
   // The tags in the page's posts, read for this viewer once for the page.
   const tagged = await attachTags(db, viewerId, { postIds: shown.map((r) => Number(r.id)) }, { env });
   const posts: FeedPost[] = [];
@@ -208,6 +225,7 @@ async function page(db: Db, viewerId: number, clubIds: number[], env: Env, sourc
       body: r.body === null ? null : String(r.body),
       kudos: Number(r.kudos),
       kudosByMe: r.kudos_by_me === true,
+      ...(kudosBy.has(id) ? { kudosBy: kudosBy.get(id) } : {}),
       comments: Number(r.comments),
       createdAt: new Date(r.created_at as string | Date).toISOString(),
       mine: authorId === viewerId,

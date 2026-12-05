@@ -101,6 +101,12 @@ export const socialEndpoints = defineEndpoints("social", {
     rateLimit: write(20, 10 * MIN),
   },
   // Kudos on a post: given (PUT) or taken back (DELETE); twice is the same as once.
+  // Who gave kudos to a post (the list behind the line under it).
+  "social.kudosList": {
+    method: "GET", path: "/social/posts/{id}/kudos", auth: "session", scope: "account",
+    params: S.socialPostParams, response: S.socialKudosListResponse,
+    rateLimit: { limit: 60, windowMs: MIN },
+  },
   "social.kudos": {
     method: "PUT", path: "/social/posts/{id}/kudos", auth: "session", scope: "account",
     params: S.socialPostParams, response: S.socialKudosResponse,

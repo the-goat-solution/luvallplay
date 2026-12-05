@@ -80,6 +80,7 @@ test("the audit ignores exactly the Sanity CLI chain's advisories, each explaine
     "GHSA-ffhw-4r4q-5cwv": "tar",
     "GHSA-7c32-79xj-j3jp": "tar",
     "GHSA-72fp-85cc-g945": "tar",
+    "GHSA-9239-v992-p74f": "tar",
     "GHSA-ph3c-p786-j4rp": "tar",
     // Two more for the same tar, published later on 2 Dec 2026 (memory exhaustion); the owner's decision that day.
     "GHSA-xm6h-2993-3ch9": "tar",

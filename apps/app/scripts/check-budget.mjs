@@ -39,7 +39,9 @@ import path from "node:path";
 // Community's replies and edits; the rating screens (2.2) stay in their own lazy chunks.
 // js: 162.5 (was 162; owner decision 4 Dec 2026) for the rating routes in the shared router and navigation (about 0.2 KB),
 // next to the routes the club history and photos pages added; the screens themselves stay in lazy chunks.
-const BUDGET_KB = { js: 162.5, css: 17.7, fonts: 150 };
+// js: 162.6 (was 162.5; owner decision 5 Dec 2026) for the kudos list's route in the shared API client (about 0.1 KB); the
+// kudos line and list themselves, and their words, stay in lazy chunks.
+const BUDGET_KB = { js: 162.6, css: 17.7, fonts: 150 };
 const dist = path.resolve(import.meta.dirname, "..", process.argv[2] ?? "dist");
 const html = readFileSync(path.join(dist, "index.html"), "utf8");
 const kb = (file) => gzipSync(readFileSync(path.join(dist, file)), { level: 9 }).length / 1024;

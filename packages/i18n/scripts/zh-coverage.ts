@@ -14,7 +14,7 @@ import path from "node:path";
 
 const SRC = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "src");
 // Not namespaces: the plumbing, and the optional languages' own files.
-const SKIP = new Set(["index.ts", "format.ts", "app-en.ts", "app-vi.ts", "app-mi.ts", "app-zh.ts", "mi-namespaces.ts", "zh-namespaces.ts"]);
+const SKIP = new Set(["index.ts", "format.ts", "app-en.ts", "app-vi.ts", "app-mi.ts", "app-zh.ts", "mi-namespaces.ts", "zh-namespaces.ts", "admin-zh.ts", "admin-zh-1.ts", "admin-zh-2.ts", "admin-zh-3.ts", "admin-zh-4.ts"]);
 
 type Dict = Record<string, string>;
 export type Row = { namespace: string; file: string; zh: number; en: number; missing: string[]; extra: string[]; empty: string[] };
@@ -23,13 +23,14 @@ const isDict = (v: unknown): v is Dict => !!v && typeof v === "object" && Object
 
 export async function zhCoverage(): Promise<Row[]> {
   const { zh, zhNs } = (await import(pathToFileURL(path.join(SRC, "app-zh.ts")).href)) as { zh: Dict; zhNs: Record<string, Dict> };
+  const { adminZh } = (await import(pathToFileURL(path.join(SRC, "admin-zh.ts")).href)) as { adminZh: Dict };
   const rows: Row[] = [];
   for (const file of readdirSync(SRC).filter((f) => f.endsWith(".ts") && !SKIP.has(f)).sort()) {
     const mod = (await import(pathToFileURL(path.join(SRC, file)).href)) as Record<string, unknown>;
     for (const [name, value] of Object.entries(mod)) {
       const pair = value as { en?: unknown; vi?: unknown } | null;
       if (!pair || !isDict(pair.en) || !isDict(pair.vi)) continue;
-      const own: Dict = name === "app" ? zh : (zhNs[name] ?? {});
+      const own: Dict = name === "app" ? zh : name === "admin" ? adminZh : (zhNs[name] ?? {});
       const en = pair.en;
       rows.push({
         namespace: name,

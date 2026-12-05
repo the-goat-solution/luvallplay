@@ -185,3 +185,103 @@ Terms chosen while translating Compete, ratings, open matches, rotation, phone s
 | Rank names (Plastic Shuttle ... Diamond Racket, Precious, Wooden Racket+) | **keep as is** (English) | They come from the ladder in `packages/core` (`rankName`, en and vi only), so the badges show English. Translate both together later, or keep. |
 | WP (abbreviation of Wolf Points) | **keep as is** | |
 | `wv_live` ("WOLF VISION · LIVE") | **not translated yet** | The Chinese tests forbid "Wolf" in a Chinese string, and the string has no `{visionName}` placeholder to use instead. Reads in English. |
+## Z3-1 additions (club admin, slice 1)
+
+| English | Chinese | Why / notes |
+|---|---|---|
+| Sign-up (a spot on a play day) | 报名 | Casual sign-up = 临时报名. |
+| Waitlist | 候补名单 | |
+| Roster | 名单 | The list of players on one play day. |
+| Stand-in (fill-in) | 替补 | A player covering for a member who can't come. |
+| Mini game (day) | 迷你赛 | Capped-size round robin day. |
+| Tier (round robin) | 组别 (`第 1 组`) | |
+| Court board | 球场看板 | |
+| Attendance | 出勤 | Who actually played. |
+| Bank transfer / cash / card | 银行转账 / 现金 / 银行卡 | |
+| Match to the bank (reconcile) | 与银行对账 | |
+| Billing period | 计费周期 | |
+| Auto-renew | 自动续费 | |
+| Inbox | 收件箱 | Admin conversations with players. |
+| Ledger | 账本 | |
+| Arena | 竞技场 | A club feature name; reviewer may prefer keeping "Arena". |
+| Moderation | 内容审核 | |
+| Juniors | 青少年 | |
+| Merge accounts | 合并账号 | |
+| Points (club points) | 积分 | Not 等级分 (that is the skill rating). |
+## Z3-2 additions
+
+First-draft club-admin terms (members, Today, admins, audit log, ledger). Fragment keys are written to join in Chinese word order.
+
+| English | Chinese | Notes |
+|---|---|---|
+| Ledger | 账本 | Finance page. |
+| Reconcile (bank line) | 对账 | |
+| Owner / Admin / Coach | 所有者 / 管理员 / 教练 | Club admin roles. |
+| Audit log | 审计日志 | |
+| Waitlist | 候补名单 | |
+| Arena | 竞技场 | Product feature name; reviewer may prefer keeping "Arena". |
+| Juniors | 青少年班 | |
+| Schedule (admin page) | 日程 | |
+| Jersey | 球衣 | |
+| Cash to collect | 待收现金 | |
+| Membership (a booked entitlement) | 会员资格 | 会员 for the person or tab. |
+| Financial year to date | 本财年至今 | |
+| Receipt / Invoice | 收据 / 发票 | |
+| Stop renewing / End now | 停止续费 / 立即结束 | |
+| Give free month | 赠送一个月 | |
+## Z3-3 additions
+
+First draft terms from the club admin, slice 3 (finance forms, cover, audit log, challenges, photos, settings, modules, system check, shop).
+
+| English | Chinese | Notes |
+|---|---|---|
+| Ledger | 账目 | The club's money records. |
+| Ledger entry | 条目 | |
+| Bank line | 银行流水 | One line of a bank statement. |
+| Match (a bank line to entries) | 匹配 | Reconciling; "unmatched" is 未对账. |
+| Money in / Money out | 收入 / 支出 | Filter labels. |
+| Received / spent / net | 收款 / 支出 / 净额 | |
+| Audit log | 审计日志 | |
+| Club cover | 俱乐部封面 | The banner picture on the club's page. |
+| Arena | 擂台 | Where pairs challenge each other. |
+| Void (a result) | 作废 | |
+| Dispute | 争议 | |
+| Tarnish (a rank) | 黯淡 | A rank slipping from lack of points. |
+| Gallery | 相册 | The club's shared photos. |
+| Feature / Unfeature (a photo) | 设为精选 / 取消精选 | |
+| Block (a photo) | 屏蔽 | |
+| Module | 功能模块 | A feature the club switches on or off. |
+| Lock (a module) | 锁定 | Set by Luvallplay staff. |
+| Platform admin | 平台管理员 | Luvallplay staff. |
+| Pickup / hand over (shop) | 提货 / 交付 | |
+| One size | 均码 | |
+| Men's / Women's | 男款 / 女款 | |
+| Stock (shop) | 库存 | |
+## Z3-4 additions
+
+Admin shop, jersey registrations, juniors, bank and annual report (first drafts).
+
+| English | Chinese | Notes |
+|---|---|---|
+| Registration (jersey) | 报名 | |
+| Early bird | 早鸟价 / 早鸟 | |
+| Flagged | 已标记 | A possible duplicate or problem. |
+| Guardian | 监护人 | |
+| Safeguarding policy | 儿童保护政策 | |
+| Police vet / Working with children check | 警方背景审查 / 儿童工作资格审查 | Generic wording, not a New Zealand legal term of art. |
+| Safety check | 安全审查 | |
+| Waiver / Consent form | 免责声明 / 同意书 | |
+| Audit log | 审计日志 | |
+| Reconcile / reconciling | 对账 | |
+| Bank line | 银行流水 | |
+| Ledger | 账本 | |
+| Stripe payout | Stripe 打款 | |
+| Held by Stripe | Stripe 代管 | |
+| Opening balance | 期初余额 | |
+| Statement of Receipts and Payments | 收付表 | Cash-basis report. |
+| Receipts / Payments | 收入 / 支出 | |
+| Surplus / Deficit | 盈余 / 亏损 | |
+| Financial year | 财年 | |
+| AGM | 年度大会（AGM） | |
+| Webhook | Webhook | Kept in Latin script. |
+| ANZ, Akahu, GST, PBE SFR-C (NFP) | unchanged | Proper names and standards. |

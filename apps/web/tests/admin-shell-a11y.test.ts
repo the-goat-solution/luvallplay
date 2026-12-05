@@ -35,8 +35,8 @@ test("the sidebar's small text is readable (WCAG AA, 4.5:1) on its grey", () => 
 test("the frame has a skip link, a labelled menu, a main landmark to land on, and the person's language", () => {
   assert.match(shell, /href="#admin-main"/, "skip link");
   assert.match(shell, /<main[^>]*id="admin-main"[^>]*tabIndex=\{-1\}/, "the skip link's target");
-  assert.match(shell, /<nav[^>]*aria-label=\{at\(lang, "shell_main_menu"\)\}/, "the menu is a named landmark");
-  assert.match(shell, /className=\{s\.shell\}[^>]*lang=\{lang\}|lang=\{lang\}[^>]*className=\{s\.shell\}/, "the frame says which language it is in");
+  assert.match(shell, /<nav[^>]*aria-label=\{at\(tl, "shell_main_menu"\)\}/, "the menu is a named landmark");
+  assert.match(shell, /className=\{s\.shell\}[^>]*lang=\{tl === "zh" \? "zh-Hans" : lang\}/, "the frame says which language it is in (Chinese is zh-Hans)");
   assert.match(css, /\.skipLink\b[\s\S]*?:focus/, "the skip link shows when focused");
   for (const k of ["shell_skip", "shell_main_menu", "shell_new_tab", "shell_new_count"] as const) {
     assert.ok(k in admin.en, k);

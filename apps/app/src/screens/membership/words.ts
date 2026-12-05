@@ -3,9 +3,9 @@
 // rather than with the first one.
 import { useMemo } from "react";
 import type { AppKey } from "@luvallplay/i18n/app";
-import { format, type Vars } from "@luvallplay/i18n/format";
+import type { Vars } from "@luvallplay/i18n/format";
 import { membershipCash, type MembershipCashKey } from "@luvallplay/i18n/membership-cash";
-import { useLang } from "../../hooks.tsx";
+import { useNs } from "../../lib/ns-words.ts";
 import { usePlace } from "../me/parts.tsx";
 
 export type MembershipKey = AppKey | MembershipCashKey;
@@ -16,8 +16,8 @@ const own = (key: string): key is MembershipCashKey => Object.hasOwn(membershipC
 /** usePlace(), with a `t` that also knows membership's own words. */
 export function useMembershipPlace() {
   const place = usePlace();
-  const lang = useLang();
+  const cashT = useNs("membershipCash", membershipCash);
   const appT = place.t;
-  const t = useMemo<MembershipT>(() => (key, vars) => (own(key) ? format(membershipCash[lang][key], vars, lang) : appT(key, vars)), [lang, appT]);
+  const t = useMemo<MembershipT>(() => (key, vars) => (own(key) ? cashT(key, vars) : appT(key, vars)), [cashT, appT]);
   return { ...place, t };
 }

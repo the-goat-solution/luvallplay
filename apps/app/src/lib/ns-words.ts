@@ -7,7 +7,7 @@ import { loadNs, nsReady, nsText, type Ns } from "./ns-text.ts";
 export type Words<K extends string> = (key: K, vars?: Vars) => string;
 
 /** The words of namespace `ns` in the person's language (drawn again when a partial language's words arrive). */
-export function useNs<N extends keyof Ns, K extends string>(ns: N, dict: { en: Messages<K>; vi: Messages<K> }): Words<K> {
+export function useNs<N extends string, K extends string>(ns: N, dict: { en: Messages<K>; vi: Messages<K> }): Words<K> {
   const lang = useUiLang();
   const ready = useSyncExternalStore(nsReady.subscribe, () => nsReady.ready(lang));
   useEffect(() => {

@@ -109,3 +109,33 @@ How to use it: before translating a new namespace (Z2-Z4), search this file. A t
 | Racquets / Shoes / Bags | 球拍 / 球鞋 / 球包 | Categories; strings and grips = 球线和握把胶. |
 | Pickleball / Tennis / Squash / Table tennis | 匹克球 / 网球 / 壁球 / 乒乓球 | |
 | Arena | Arena (kept) | A product feature name, kept as in Vietnamese; a reviewer may prefer a Chinese name. |
+## Z2-D additions
+
+New terms from onboarding, profile, playerProfile, jersey, membershipCash and signinApple (`packages/i18n/src/zh-ns-d.ts`). All first drafts.
+
+| English | Chinese | Why / notes |
+|---|---|---|
+| Arena | 竞技场 | The challenges and ranks area (a tab). |
+| Gallery | 相册 | The club website's photo gallery. |
+| Tier (a Wolf Points level) | 段位 | The level reached by all-time points. Titles named by `{alphaName}` / `{silverName}` stay as given. |
+| Week streak | 连续周数 | Weeks in a row played; 连胜 stays for wins. |
+| Round robin points / days | 循环赛积分 / 循环赛天数 | |
+| Mini game name | 迷你游戏名称 | The name an admin links a player to in round robin imports. |
+| WP | WP | Wolf Points abbreviation, kept as is (brand). |
+| Level (playing) | 水平 | Beginner 新手, Improver 进步中, Intermediate 中级, Advanced 高级, Competitive 竞技. |
+| Preferred side | 习惯站位 | Left 左侧 / Right 右侧 / Either 都可以. |
+| Playing style | 打法风格 | Attacking 进攻型, Defensive 防守型, All-round 全面型, Net player 网前型. |
+| Mixed (doubles) | 混双 | |
+| Pickleball / Squash / Futsal | 匹克球 / 壁球 / 五人制足球 | |
+| Pay cash at the club | 到俱乐部付现金 | Cash membership payment; the pending state is 待确认. |
+| Withdraw (a request) | 撤回 | |
+| Auto-renew | 自动续费 | Renew once: 续费. Resume: 恢复. |
+| Monthly / Quarterly | 月度 / 季度 | |
+| Reference code (bank transfer) | 参考码 | The jersey's 5-digit payment code. |
+| Early-bird | 早鸟 | |
+| Sign in with Apple | 通过 Apple 登录 | Apple's own Chinese title for the button is 通过 Apple 登录. |
+| Add to Home Screen / Install app | 添加到主屏幕 / 安装应用 | iOS and Android's own Chinese labels. |
+| Web app | 网页 App | |
+| Access key / Webhook / MCP | 访问密钥 / Webhook / MCP | Technical names kept. |
+| Club owner / admin (platform console) | 所有者 / 管理员 | |
+| Sign-in link | 登录链接 | |

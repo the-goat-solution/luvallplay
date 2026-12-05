@@ -1,13 +1,13 @@
 // How the person plays (build sheet item 1.1): what the server holds for them, and the one save. Private to the
 // person: the server answers with their own rows only (apps/web/lib/player-profile). Loaded with the Welcome step and
 // the My profile card, never on the first screen.
-import { useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { BodyOf, ResponseOf } from "@luvallplay/api/contract";
-import { format, type Vars } from "@luvallplay/i18n/format";
+import type { Vars } from "@luvallplay/i18n/format";
 import { playerProfile, type PlayerProfileKey } from "@luvallplay/i18n/player-profile";
 import { api } from "../../app.ts";
-import { useLang, useWho } from "../../hooks.tsx";
+import { useWho } from "../../hooks.tsx";
+import { useNs } from "../../lib/ns-words.ts";
 
 export type Playing = ResponseOf<"account.playing">;
 export type PlayingProfile = Playing["profiles"][number];
@@ -15,8 +15,7 @@ export type PlayT = (key: PlayerProfileKey, vars?: Vars) => string;
 
 /** The words for this step and card, in the person's language. */
 export function usePlayT(): PlayT {
-  const lang = useLang();
-  return useMemo(() => (key, vars) => format(playerProfile[lang][key], vars, lang), [lang]);
+  return useNs("playerProfile", playerProfile);
 }
 
 const playingKey = (who: unknown) => ["playing", who] as const;

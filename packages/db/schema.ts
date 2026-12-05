@@ -2908,7 +2908,8 @@ export const match_result_players = pgTable("match_result_players", {
 // Rotating-partner social nights (3-week build sheet, item 2.3; migration 0057;
 // module `round-robin`). event -> rounds -> matches -> side scores -> standings:
 // the standings are never stored, they are worked out from the scores. `format`
-// says which generator planned the night (americano; mexicano in item 2.6).
+// says which generator planned the night (americano; mexicano in item 2.6;
+// king_of_court in item 2.7, migration 0059).
 // status: draft (being set up), live (a round has started), finished or cancelled.
 // Never deleted. Social results never move ratings.
 export const rotation_events = pgTable("rotation_events", {
@@ -2933,7 +2934,7 @@ export const rotation_events = pgTable("rotation_events", {
 	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "rotation_events_tenant_id_fkey" }).onDelete("restrict"),
 	foreignKey({ columns: [table.created_by], foreignColumns: [players.id], name: "rotation_events_created_by_fkey" }).onDelete("restrict"),
 	unique("rotation_events_tenant_id_id_key").on(table.tenant_id, table.id),
-	check("rotation_events_format_check", sql`format IN ('americano', 'mexicano')`),
+	check("rotation_events_format_check", sql`format IN ('americano', 'mexicano', 'king_of_court')`),
 	check("rotation_events_status_check", sql`status IN ('draft', 'live', 'finished', 'cancelled')`),
 	check("rotation_events_title_check", sql`char_length(title) BETWEEN 1 AND 80`),
 	check("rotation_events_courts_check", sql`courts BETWEEN 1 AND 12`),

@@ -10,7 +10,8 @@
 // committed, and only from the call that made it. Planning, planning again,
 // scoring and cancelling a draft tell nobody: a draft is the admin's, and a
 // score is read on the leaderboard. A Mexicano round is made from the standings
-// at the moment it is started, so the notice always follows the stored round.
+// (and a King of the Court round from the wins and losses) at the moment it is
+// started, so the notice always follows the stored round.
 import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -80,6 +81,7 @@ const ERR: Record<string, true> = {
   err_round_not_live: true,
   err_score_invalid: true,
   err_total_mismatch: true,
+  err_result_locked: true,
 };
 
 const idOf = (formData: FormData): number | null => {

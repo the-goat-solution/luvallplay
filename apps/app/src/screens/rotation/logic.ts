@@ -44,3 +44,11 @@ export function mineState(night: Pick<RotationNight, "status" | "me">): MineStat
 
 /** The points of a table row with its sign: +4, 0, -3. */
 export const signed = (n: number): string => (n > 0 ? `+${n}` : String(n));
+
+/** King of the Court: the sentence for how a player got to their court (null when there is nothing to say: round 1, coming back from sitting out, other formats). */
+export function moveKey(next: { move: "up" | "down" | "stay" | null; court: number }): "mine_move_up" | "mine_move_down" | "mine_move_stay_top" | "mine_move_stay_bottom" | null {
+  if (next.move === "up") return "mine_move_up";
+  if (next.move === "down") return "mine_move_down";
+  if (next.move === "stay") return next.court === 1 ? "mine_move_stay_top" : "mine_move_stay_bottom";
+  return null;
+}

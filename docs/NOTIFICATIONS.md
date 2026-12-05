@@ -288,6 +288,20 @@ transaction), so the round-start notice is read from the stored round after that
 is correct for a round generated late. Adding a round to keep a Mexicano night going is the
 same action and the same notice.
 
+A King of the Court night (build sheet item 2.7) also sends the same two notices and no new
+one, and each round is made the same way (from the stored scores, in the transaction that
+starts it). The wording follows the format: the round-start title names the court ("Round 3:
+court 1 (King court)"), and from round 2 the body says how the player got there ("You moved
+up from court 3.", "You moved down from court 1.", "You stay on the King court.", "You stay
+on court 4."; nothing about it in round 1 or for someone coming back from a bye, who gets the
+usual court, partner and opponents). Players sitting a round out get the same Inbox-only
+notice as in the other formats. The finished notice adds the court reached ("You finished 1st
+on the King court with 87 points."), because the final table is by court reached, then points.
+All of it is read at send time from the stored rounds and scores, so a correction made before
+the finish is reflected. Once a later round has been made from a game, the admin can still
+correct that game's points but not flip its winner (`result_locked`), so the court a player
+is told they moved to never disagrees with the table.
+
 Planning a night, planning it again, scoring a match (or correcting a score) and
 cancelling a draft tell nobody: a draft is the admin's, and a score is read on the
 leaderboard, which is computed from the stored scores. Social results never move

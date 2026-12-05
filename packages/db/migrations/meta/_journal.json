@@ -393,6 +393,13 @@
       "when": 1796354000000,
       "tag": "0058_social_club_recaps",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1796430000000,
+      "tag": "0059_rotation_king_of_court",
+      "breakpoints": true
     }
   ]
 }

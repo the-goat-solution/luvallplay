@@ -1,0 +1,4 @@
+{
+  "change": "2026-12-rotation-king-of-court",
+  "description": "King of the Court format for rotating-partner nights (build sheet item 2.7; migration 0059_rotation_king_of_court): the CHECK on rotation_events.format is widened from americano and mexicano to also allow king_of_court. No column, table, index, grant or policy changes. Additive: no row, account, email, phone, session, role or membership may change. Rehearsal on a copy, so nothing is volatile."
+}

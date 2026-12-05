@@ -451,6 +451,104 @@ describe("rotating-partner nights on Postgres", { skip: !BASE_URL && !REQUIRE_DB
     assert.equal(new Set(byes).size, 3, "nobody sits out twice in three rounds of nine");
   });
 
+  test("King of the Court: round 1 drawn at saving, later rounds made from who won, winners up and losers down, told with their move, the table by court reached", async () => {
+    await resetLimits();
+    const made = await plan({ title: "King night", format: "king_of_court", rounds: 3, seed: 7 });
+    assert.ok(made.ok, JSON.stringify(made));
+    const id = made.value.id;
+    assert.equal((await admin.query(`SELECT format FROM rotation_events WHERE id = $1`, [id])).rows[0].format, "king_of_court", "the format check allows it (migration 0059)");
+    const courtOf = async (round: number) => {
+      const rows = (await admin.query(`SELECT m.court_no, p.player_id, p.side FROM rotation_match_players p JOIN rotation_matches m ON m.id = p.match_id JOIN rotation_rounds r ON r.id = m.round_id WHERE r.event_id = $1 AND r.round_no = $2 ORDER BY 1, 2`, [id, round])).rows;
+      return { rows, on: (c: number) => rows.filter((r) => r.court_no === c).map((r) => Number(r.player_id)).sort((a, b) => a - b) };
+    };
+    assert.equal((await admin.query(`SELECT count(*)::int AS n FROM rotation_matches m JOIN rotation_rounds r ON r.id = m.round_id WHERE r.event_id = $1 AND r.round_no > 1`, [id])).rows[0].n, 0, "only round 1 is drawn");
+    assert.ok((await store.startRound(sql(), 1, id)).ok);
+    const r1 = await courtOf(1);
+    const side = (c: number, sd: string) => r1.rows.filter((r) => r.court_no === c && r.side === sd).map((r) => Number(r.player_id));
+    // The app reads it: `kind` says King of the Court, `format` stays a value older apps know, and nobody has a court reached yet.
+    const first = (await call("rotation.get", MIA, { id })).json.event;
+    assert.equal(first.kind, "king_of_court");
+    assert.equal(first.format, "americano");
+    assert.ok(first.standings.every((x: { court: number | null }) => x.court === null));
+    assert.equal(first.me?.next?.move ?? null, null, "no move in round 1");
+    // Side a wins on court 1, side b wins on court 2.
+    assert.ok((await store.scoreMatch(sql(), 1, id, { round: 1, court: 1, scoreA: 15, scoreB: 9, scoredBy: OLIVIA })).ok);
+    assert.ok((await store.scoreMatch(sql(), 1, id, { round: 1, court: 2, scoreA: 9, scoreB: 15, scoredBy: OLIVIA })).ok);
+    const winners = [...side(1, "a"), ...side(2, "b")].sort((a, b) => a - b);
+    const losers = [...side(1, "b"), ...side(2, "a")].sort((a, b) => a - b);
+    // The table is by court reached: the winners (court 1) ahead of the losers (court 2).
+    const table = (await store.getForAdmin(sql(), 1, id, OLIVIA))!.standings;
+    assert.deepEqual(table.slice(0, 4).map((x) => x.court), [1, 1, 1, 1]);
+    assert.deepEqual(table.slice(4).map((x) => x.court), [2, 2, 2, 2]);
+    assert.deepEqual(table.slice(0, 4).map((x) => x.person.id).sort((a, b) => a - b), winners);
+    const second = await store.startRound(sql(), 1, id);
+    assert.deepEqual(second.ok && second.value, { round: 2, first: false });
+    const r2 = await courtOf(2);
+    assert.deepEqual(r2.on(1), winners, "winners of both courts are on the King court");
+    assert.deepEqual(r2.on(2), losers, "losers of both courts are on court 2");
+    // Fresh partners: nobody partners who they partnered in round 1.
+    const key = (xs: number[]) => xs.slice().sort((a, b) => a - b).join("+");
+    const was = new Set([key(side(1, "a")), key(side(1, "b")), key(side(2, "a")), key(side(2, "b"))]);
+    for (const c of [1, 2]) for (const sd of ["a", "b"]) assert.ok(!was.has(key(r2.rows.filter((r) => r.court_no === c && r.side === sd).map((r) => Number(r.player_id)))), `court ${c} side ${sd} repeats a partner`);
+    // Told with how they got there.
+    const sent: { to: number; title: string; body: string; type: string | undefined }[] = [];
+    const told = await notify.tellAboutRotation(sql(), { type: "roundStarted", clubId: 1, clubSlug: "three-wolves", eventId: id, round: 2, actorId: STRANGER }, { notify: async (to, input) => void sent.push({ to, title: input.title, body: input.body, type: input.type }), clubName: () => "Three Wolves" });
+    assert.equal(told, 8);
+    assert.ok(sent.every((x) => x.type === "rotationRound"));
+    const say = (p: number) => sent.find((x) => x.to === p)!;
+    const topStay = side(1, "a")[0];
+    const climbed = side(2, "b")[0];
+    const dropped = side(1, "b")[0];
+    const bottomStay = side(2, "a")[0];
+    assert.equal(say(topStay).title, "Round 2: court 1 (King court)");
+    assert.match(say(topStay).body, /You stay on the King court\./);
+    assert.match(say(climbed).body, /You moved up from court 2\./);
+    assert.equal(say(dropped).title, "Round 2: court 2");
+    assert.match(say(dropped).body, /You moved down from court 1\./);
+    assert.match(say(bottomStay).body, /You stay on court 2\./);
+    // The app says the same: a court, how they got there, and the table by court.
+    const tops = (await call("rotation.get", topStay, { id })).json.event;
+    assert.equal(tops.me.next.court, 1);
+    assert.equal(tops.me.next.move, "stay");
+    assert.equal((await call("rotation.get", climbed, { id })).json.event.me.next.move, "up");
+    assert.equal((await call("rotation.get", dropped, { id })).json.event.me.next.move, "down");
+    assert.equal(tops.standings[0].court, 1);
+    // A later round has been made from round 1: its winner can not be flipped, its points can still be corrected.
+    assert.deepEqual(await store.scoreMatch(sql(), 1, id, { round: 1, court: 1, scoreA: 9, scoreB: 15, scoredBy: OLIVIA }).then((r) => !r.ok && r.code), "result_locked");
+    assert.ok((await store.scoreMatch(sql(), 1, id, { round: 1, court: 1, scoreA: 18, scoreB: 6, scoredBy: OLIVIA })).ok);
+    // Round 2 is scored, round 3 made, and past the planned rounds "add a round" keeps the night going.
+    assert.ok((await scoreRound(id, 2)).ok);
+    assert.ok((await store.startRound(sql(), 1, id)).ok);
+    assert.ok((await scoreRound(id, 3)).ok);
+    assert.deepEqual((await store.startRound(sql(), 1, id)).ok, false, "no round left");
+    const extra = await store.startRound(sql(), 1, id, { extend: true });
+    assert.deepEqual(extra.ok && extra.value, { round: 4, first: false });
+    assert.ok((await scoreRound(id, 4)).ok);
+    assert.ok((await store.finishEvent(sql(), 1, id)).ok);
+    // The finish notice names the court reached.
+    sent.length = 0;
+    await notify.tellAboutRotation(sql(), { type: "finished", clubId: 1, clubSlug: "three-wolves", eventId: id, actorId: STRANGER }, { notify: async (to, input) => void sent.push({ to, title: input.title, body: input.body, type: input.type }), clubName: () => "Three Wolves" });
+    assert.equal(sent.length, 8);
+    assert.ok(sent.every((x) => x.type === "rotationFinished" && /You finished \d+(st|nd|rd|th) on (the King court|court \d+) with \d+ points\./.test(x.body)), JSON.stringify(sent.map((x) => x.body)));
+    // Still no rating or game result.
+    for (const table of RATING_TABLES) assert.equal((await admin.query(`SELECT count(*)::int AS n FROM ${table}`)).rows[0].n, ratingCounts[table], table);
+  });
+
+  test("King of the Court with more players than places: nine players, two courts, the bye rotates and is recorded", async () => {
+    const nine = [ADAM, MIA, PETE, P5, P6, TAMA, P9, P10, 1];
+    const made = await plan({ title: "King nine", format: "king_of_court", players: nine, courts: 2, rounds: 3, seed: 11 });
+    assert.ok(made.ok, JSON.stringify(made));
+    const id = made.value.id;
+    for (let r = 1; r <= 3; r++) {
+      assert.ok((await store.startRound(sql(), 1, id)).ok);
+      assert.ok((await scoreRound(id, r, 12 + r, 12 - r)).ok);
+    }
+    const byes = (await admin.query(`SELECT b.player_id FROM rotation_byes b JOIN rotation_rounds r ON r.id = b.round_id WHERE r.event_id = $1 ORDER BY r.round_no`, [id])).rows.map((x) => x.player_id);
+    assert.equal(byes.length, 3);
+    assert.equal(new Set(byes).size, 3, "nobody sits out twice in three rounds of nine");
+    assert.equal((await admin.query(`SELECT count(*)::int AS n FROM rotation_matches m JOIN rotation_rounds r ON r.id = m.round_id WHERE r.event_id = $1`, [id])).rows[0].n, 6);
+  });
+
   test("the finish notice: each player is told where they came out, once, and only for a finished night", async () => {
     const sent: { to: number; type: string | undefined; body: string }[] = [];
     const send = async (to: number, input: { type?: string; body: string }) => void sent.push({ to, type: input.type, body: input.body });

@@ -5,10 +5,12 @@
 //
 // The model: event -> rounds -> matches -> side scores -> standings, with a
 // `format`. Americano plans every round when the night is saved. Mexicano
-// (item 2.6) plans only round 1 then (seeded); each later round is made from the
-// standings, in the same transaction that starts it, once the one before is
-// done, and stored in the same rows. Its rounds are rows without matches until
-// then, which a player never sees (a round that has not started is not listed).
+// (item 2.6) and King of the Court (item 2.7) plan only round 1 then (seeded);
+// each later round is made from the scores so far (Mexicano: the table; King of
+// the Court: who won and lost on which court), in the same transaction that
+// starts it, once the one before is done, and stored in the same rows. Their
+// rounds are rows without matches until then, which a player never sees (a round
+// that has not started is not listed).
 //
 // Rules of this file:
 // - Every query names the club (`clubId`, the deployment's club the caller
@@ -45,10 +47,14 @@ import {
   checkScore,
   checkSetup,
   generateSchedule,
+  kingStandings,
+  planKingRound,
   planMexicanoRound,
+  plansEachRound,
   scheduleProblem,
   scheduleStats,
   standings as computeStandings,
+  type KingRound,
   type RotationFormat,
   type RotationStatus,
   type RoundStatus,
@@ -110,12 +116,12 @@ export type EventSummary = {
   mine: boolean;
 };
 
-export type StandingView = { rank: number; person: PersonView; played: number; wins: number; draws: number; losses: number; pointsFor: number; pointsAgainst: number; diff: number };
+export type StandingView = { rank: number; person: PersonView; /** King of the Court: the court reached (1 is the King court); null for the other formats. */ court: number | null; played: number; wins: number; draws: number; losses: number; pointsFor: number; pointsAgainst: number; diff: number };
 export type MatchView = { court: number; a: PersonView[]; b: PersonView[]; scoreA: number | null; scoreB: number | null; mine: boolean };
 export type RoundView = { round: number; status: RoundStatus; startedAt: string | null; matches: MatchView[]; byes: PersonView[] };
 export type MineView = {
   rank: number | null;
-  next: { round: number; court: number; partner: PersonView; opponents: PersonView[] } | null;
+  next: { round: number; court: number; partner: PersonView; opponents: PersonView[]; /** King of the Court: how they got to this court from their last game (null otherwise, in round 1 and after sitting out). */ move: "up" | "down" | "stay" | null } | null;
   sittingOut: boolean;
 };
 export type EventView = EventSummary & {
@@ -127,7 +133,7 @@ export type EventView = EventSummary & {
 };
 
 const SUMMARY_SQL = `
-  e.id, e.format, e.title, to_char(e.played_on, 'YYYY-MM-DD') AS played_on, e.status, e.courts, e.points_per_match, e.rounds_planned,
+  e.id, e.format, e.title, to_char(e.played_on, 'YYYY-MM-DD') AS played_on, e.status, e.courts, e.points_per_match, e.rounds_planned, e.seed,
   (SELECT count(*) FROM rotation_rounds r WHERE r.tenant_id = e.tenant_id AND r.event_id = e.id AND r.status <> 'pending')::int AS rounds_started,
   (SELECT count(*) FROM rotation_event_players ep WHERE ep.tenant_id = e.tenant_id AND ep.event_id = e.id)::int AS players,
   EXISTS (SELECT 1 FROM rotation_event_players ep WHERE ep.tenant_id = e.tenant_id AND ep.event_id = e.id AND ep.player_id = $2) AS mine`;
@@ -240,13 +246,26 @@ export async function loadEvent(db: Db, clubId: number, id: number, viewer: View
     const rn = roundOf.get(Number(b.round_id))!;
     byesByRound.set(rn, [...(byesByRound.get(rn) ?? []), who(Number(b.player_id))]);
   }
+  // King of the Court's table and moves need the plain rounds (ids and scores).
+  const king = base.format === "king_of_court";
+  const raw = new Map<number, KingRound<number>>(roundRows.rows.map((r) => [Number(r.round_no), { round: Number(r.round_no), matches: [], byes: [] }]));
+  if (king) {
+    for (const m of matchRows.rows) {
+      const sd = sides.get(Number(m.id));
+      if (!sd || sd.a.length !== 2 || sd.b.length !== 2) continue;
+      raw.get(roundOf.get(Number(m.round_id))!)?.matches.push({ court: Number(m.court_no), a: [sd.a[0], sd.a[1]], b: [sd.b[0], sd.b[1]], scoreA: m.score_a === null ? null : Number(m.score_a), scoreB: m.score_b === null ? null : Number(m.score_b) });
+    }
+    for (const b of byeRows.rows) raw.get(roundOf.get(Number(b.round_id))!)?.byes.push(Number(b.player_id));
+  }
   const rounds: RoundView[] = roundRows.rows.map((r) => {
     const rn = Number(r.round_no);
     return { round: rn, status: r.status as RoundStatus, startedAt: iso(r.started_at), matches: matchesByRound.get(rn) ?? [], byes: byesByRound.get(rn) ?? [] };
   });
 
-  const table = computeStandings(playerIds, scored);
-  const standingViews: StandingView[] = table.map((s) => ({ rank: s.rank, person: who(s.player), played: s.played, wins: s.wins, draws: s.draws, losses: s.losses, pointsFor: s.pointsFor, pointsAgainst: s.pointsAgainst, diff: s.diff }));
+  const kingTable = king ? kingStandings(playerIds, base.courts, [...raw.values()], Number(head.seed)) : null;
+  const table = kingTable ?? computeStandings(playerIds, scored);
+  const courtOf = new Map<number, number | null>((kingTable ?? []).map((s) => [s.player, s.court]));
+  const standingViews: StandingView[] = table.map((s) => ({ rank: s.rank, person: who(s.player), court: king ? (courtOf.get(s.player) ?? null) : null, played: s.played, wins: s.wins, draws: s.draws, losses: s.losses, pointsFor: s.pointsFor, pointsAgainst: s.pointsAgainst, diff: s.diff }));
 
   let me: MineView | null = null;
   if (inIt) {
@@ -258,7 +277,12 @@ export async function loadEvent(db: Db, clubId: number, id: number, viewer: View
       const mySide = match.a.some((p) => p.you) ? match.a : match.b;
       const other = mySide === match.a ? match.b : match.a;
       const partner = mySide.find((p) => !p.you);
-      if (partner) next = { round: live.round, court: match.court, partner, opponents: other };
+      if (partner) {
+        // King of the Court: from the court they played last round to this one (nothing in round 1 or when they were sitting out).
+        const from = king ? rounds.find((r) => r.round === live.round - 1)?.matches.find((m) => m.mine)?.court : undefined;
+        const move = from === undefined ? null : match.court === from ? "stay" : match.court < from ? "up" : "down";
+        next = { round: live.round, court: match.court, partner, opponents: other, move };
+      }
     }
     me = { rank: mineRow && mineRow.played > 0 ? mineRow.rank : null, next, sittingOut: !!live && live.byes.some((p) => p.you) };
   }
@@ -371,11 +395,14 @@ export async function saveDraft(pool: Pool, clubId: number, actorId: number, inp
   const problem = scheduleProblem({ players, courts: s.courts, rounds: s.rounds });
   if (problem) return err(problem === "players_duplicate" ? "players_duplicate" : problem === "courts_invalid" ? "courts_invalid" : problem === "rounds_invalid" ? "rounds_invalid" : "players_invalid");
   const seed = typeof input.seed === "number" && Number.isSafeInteger(input.seed) && input.seed >= 0 && input.seed <= 2147483647 ? input.seed : Math.floor(Math.random() * 2147483647);
-  // Americano: every round now. Mexicano: only round 1 (the seeded draw); the rest wait for the table.
+  // Americano: every round now. Mexicano and King of the Court: only round 1 (the seeded draw); the rest wait for the scores.
   let planned: ScheduleRound<number>[];
   let stats: ScheduleStats;
   if (format === "mexicano") {
     planned = [planMexicanoRound({ players, courts: s.courts, previous: [], seed })];
+    stats = scheduleStats(players, s.courts, planned);
+  } else if (format === "king_of_court") {
+    planned = [planKingRound({ players, courts: s.courts, previous: [], seed })];
     stats = scheduleStats(players, s.courts, planned);
   } else {
     ({ rounds: planned, stats } = generateSchedule({ players, courts: s.courts, rounds: s.rounds, seed }));
@@ -446,13 +473,14 @@ export async function cancelDraft(db: Db, clubId: number, id: number): Promise<R
 export type StartError = "not_found" | "not_startable" | "round_open" | "no_more_rounds";
 
 /**
- * Makes round `roundNo` of a Mexicano night from the table after the rounds
- * before it, and stores it in the round's row. The round before is done (the
+ * Makes round `roundNo` of a Mexicano or King of the Court night from the scores
+ * of the rounds before it (the table, or who won and lost on which court), and
+ * stores it in the round's row. The round before is done (the
  * caller checked), so every match so far has a score. Runs inside the
  * transaction that starts the round, with the night's row locked, so two admins
  * tapping at once can't make it twice.
  */
-async function planMexicanoNext(tx: Db, clubId: number, eventId: number, roundNo: number, ev: Row): Promise<void> {
+async function planNextRound(tx: Db, clubId: number, eventId: number, roundNo: number, ev: Row): Promise<void> {
   const [people, matchRows, sideRows, byeRows, roundRows] = await Promise.all([
     tx.query(`SELECT player_id FROM rotation_event_players WHERE tenant_id = $1 AND event_id = $2 ORDER BY seat`, [clubId, eventId]),
     tx.query(
@@ -480,24 +508,24 @@ async function planMexicanoNext(tx: Db, clubId: number, eventId: number, roundNo
     (r.side === "a" ? sd.a : sd.b).push(Number(r.player_id));
     sides.set(k, sd);
   }
-  const previous = new Map<number, ScheduleRound<number>>(roundRows.rows.map((r: Row) => [Number(r.round_no), { round: Number(r.round_no), matches: [], byes: [] }]));
+  const previous = new Map<number, KingRound<number>>(roundRows.rows.map((r: Row) => [Number(r.round_no), { round: Number(r.round_no), matches: [], byes: [] }]));
   const scored: { a: [number, number]; b: [number, number]; scoreA: number | null; scoreB: number | null }[] = [];
   for (const m of matchRows.rows) {
     const sd = sides.get(Number(m.id));
     if (!sd || sd.a.length !== 2 || sd.b.length !== 2) continue;
     const a: [number, number] = [sd.a[0], sd.a[1]];
     const b: [number, number] = [sd.b[0], sd.b[1]];
-    previous.get(Number(m.round_no))?.matches.push({ court: Number(m.court_no), a, b });
-    scored.push({ a, b, scoreA: m.score_a === null ? null : Number(m.score_a), scoreB: m.score_b === null ? null : Number(m.score_b) });
+    const scoreA = m.score_a === null ? null : Number(m.score_a);
+    const scoreB = m.score_b === null ? null : Number(m.score_b);
+    previous.get(Number(m.round_no))?.matches.push({ court: Number(m.court_no), a, b, scoreA, scoreB });
+    scored.push({ a, b, scoreA, scoreB });
   }
   for (const b of byeRows.rows) previous.get(Number(b.round_no))?.byes.push(Number(b.player_id));
-  const next = planMexicanoRound({
-    players: playerIds,
-    courts: Number(ev.courts),
-    previous: [...previous.values()].sort((x, y) => x.round - y.round),
-    standings: computeStandings(playerIds, scored),
-    seed: Number(ev.seed),
-  });
+  const before = [...previous.values()].sort((x, y) => x.round - y.round);
+  const next =
+    ev.format === "king_of_court"
+      ? planKingRound({ players: playerIds, courts: Number(ev.courts), previous: before, seed: Number(ev.seed) })
+      : planMexicanoRound({ players: playerIds, courts: Number(ev.courts), previous: before, standings: computeStandings(playerIds, scored), seed: Number(ev.seed) });
   await insertPlan(tx, clubId, eventId, [{ ...next, round: roundNo }]);
 }
 
@@ -506,10 +534,10 @@ async function planMexicanoNext(tx: Db, clubId: number, eventId: number, roundNo
  * round: it goes live) or live, nothing is being played (the last round is
  * done) and a planned round is left. `first` says it was the night's first.
  *
- * A Mexicano round is made here, from the table after the round before, then
- * started in the same transaction (round 1 was drawn when the night was saved).
- * `extend` lets an admin keep a Mexicano night going past its planned rounds
- * (up to the most a night may have): it adds one round and makes it.
+ * A Mexicano or King of the Court round is made here, from the scores of the
+ * rounds before it, then started in the same transaction (round 1 was drawn when
+ * the night was saved). `extend` lets an admin keep such a night going past its
+ * planned rounds (up to the most a night may have): it adds one round and makes it.
  */
 export async function startRound(pool: Pool, clubId: number, id: number, opts: { extend?: boolean } = {}): Promise<Result<{ round: number; first: boolean }, StartError>> {
   return inTx(pool, async (tx) => {
@@ -519,7 +547,7 @@ export async function startRound(pool: Pool, clubId: number, id: number, opts: {
     const rounds = (await tx.query(`SELECT round_no, status FROM rotation_rounds WHERE tenant_id = $1 AND event_id = $2 ORDER BY round_no`, [clubId, id])).rows;
     if (rounds.some((r) => r.status === "live")) return err("round_open");
     let next = rounds.find((r) => r.status === "pending");
-    if (!next && opts.extend === true && ev.format === "mexicano" && ev.status === "live") {
+    if (!next && opts.extend === true && plansEachRound(String(ev.format)) && ev.status === "live") {
       if (rounds.length >= ROTATION_LIMITS.maxRounds) return err("no_more_rounds");
       const roundNo = rounds.length + 1;
       await tx.query(`INSERT INTO rotation_rounds (tenant_id, event_id, round_no) VALUES ($1, $2, $3)`, [clubId, id, roundNo]);
@@ -527,9 +555,9 @@ export async function startRound(pool: Pool, clubId: number, id: number, opts: {
       next = { round_no: roundNo, status: "pending" };
     }
     if (!next) return err("no_more_rounds");
-    if (ev.format === "mexicano") {
+    if (plansEachRound(String(ev.format))) {
       const has = (await tx.query(`SELECT 1 FROM rotation_matches m JOIN rotation_rounds r ON r.tenant_id = m.tenant_id AND r.id = m.round_id WHERE m.tenant_id = $1 AND r.event_id = $2 AND r.round_no = $3 LIMIT 1`, [clubId, id, next.round_no])).rows[0];
-      if (!has) await planMexicanoNext(tx, clubId, id, Number(next.round_no), ev);
+      if (!has) await planNextRound(tx, clubId, id, Number(next.round_no), ev);
     }
     await tx.query(`UPDATE rotation_rounds SET status = 'live', started_at = now() WHERE tenant_id = $1 AND event_id = $2 AND round_no = $3`, [clubId, id, next.round_no]);
     const first = ev.status === "draft";
@@ -538,11 +566,13 @@ export async function startRound(pool: Pool, clubId: number, id: number, opts: {
   });
 }
 
-export type ScoreMatchError = ScoreError | "not_found" | "not_live" | "round_not_live";
+export type ScoreMatchError = ScoreError | "not_found" | "not_live" | "round_not_live" | "result_locked";
 
 /**
  * Saves one match's side scores (they add up to the night's points per match).
- * Scoring again corrects it (the table follows). The round is done once every
+ * Scoring again corrects it (the table follows). On a King of the Court night,
+ * once a later round has started the winner of an earlier game can no longer
+ * change (that round was made from it): a correction that keeps the winner is fine. The round is done once every
  * match in it has a score: `roundDone` is true only for the call that made it so.
  */
 export async function scoreMatch(
@@ -552,16 +582,21 @@ export async function scoreMatch(
   input: { round: number; court: number; scoreA: unknown; scoreB: unknown; scoredBy: number },
 ): Promise<Result<{ roundDone: boolean }, ScoreMatchError>> {
   return inTx(pool, async (tx) => {
-    const ev = (await tx.query(`SELECT status, points_per_match FROM rotation_events WHERE tenant_id = $1 AND id = $2 FOR UPDATE`, [clubId, id])).rows[0];
+    const ev = (await tx.query(`SELECT status, format, points_per_match FROM rotation_events WHERE tenant_id = $1 AND id = $2 FOR UPDATE`, [clubId, id])).rows[0];
     if (!ev) return err("not_found");
     if (ev.status !== "live") return err("not_live");
     const round = (await tx.query(`SELECT id, status FROM rotation_rounds WHERE tenant_id = $1 AND event_id = $2 AND round_no = $3`, [clubId, id, input.round])).rows[0];
     if (!round) return err("not_found");
     if (round.status === "pending") return err("round_not_live");
-    const match = (await tx.query(`SELECT id FROM rotation_matches WHERE tenant_id = $1 AND round_id = $2 AND court_no = $3`, [clubId, round.id, input.court])).rows[0];
+    const match = (await tx.query(`SELECT id, score_a, score_b FROM rotation_matches WHERE tenant_id = $1 AND round_id = $2 AND court_no = $3`, [clubId, round.id, input.court])).rows[0];
     if (!match) return err("not_found");
     const checked = checkScore(input.scoreA, input.scoreB, Number(ev.points_per_match));
     if (!checked.ok) return err(checked.code);
+    if (ev.format === "king_of_court" && match.score_a !== null && match.score_b !== null) {
+      const later = (await tx.query(`SELECT 1 FROM rotation_rounds WHERE tenant_id = $1 AND event_id = $2 AND round_no > $3 AND status <> 'pending' LIMIT 1`, [clubId, id, input.round])).rows[0];
+      const side = (x: number, y: number) => Math.sign(x - y);
+      if (later && side(Number(match.score_a), Number(match.score_b)) !== side(input.scoreA as number, input.scoreB as number)) return err("result_locked");
+    }
     await tx.query(`UPDATE rotation_matches SET score_a = $3, score_b = $4, scored_by = $5, scored_at = now() WHERE tenant_id = $1 AND id = $2`, [clubId, match.id, input.scoreA, input.scoreB, input.scoredBy]);
     const open = (await tx.query(`SELECT count(*)::int AS n FROM rotation_matches WHERE tenant_id = $1 AND round_id = $2 AND score_a IS NULL`, [clubId, round.id])).rows[0];
     let roundDone = false;

@@ -97,7 +97,6 @@ test("pick: Chinese falls back to English, one string at a time, and never to Vi
 });
 
 test("interface words: a missing Chinese key reads English, functions too; a Chinese key wins", () => {
-  const en = messages.en;
   const zh = messages.zh;
   assert.equal(zh.nav.findClub, "找俱乐部");
   assert.equal(zh.notFound.title, "出界！");

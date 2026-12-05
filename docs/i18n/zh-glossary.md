@@ -292,3 +292,25 @@ Terms chosen for the three SEO guides (`apps/site/lib/seo-guides.zh.ts`). All fi
 | Rest in turns | 轮流休息 / 轮空 | 轮空 for the formal word, 轮流休息 in prose. |
 | Run this in Luvallplay | 在 Luvallplay 里办这场活动 | The call-to-action title; avoids an awkward "运行". |
 | Check what's live | 查看“已上线功能” | Points at the "What's live" page (nav 已上线功能). |
+## Z4b-1 additions
+
+Website interface words (`apps/site/lib/messages.zh.ts`). First drafts. The app's own Chinese labels are reused for anything a reader taps in the app (时间调查, 新调查, 结束调查, 发布调查, 生成名单, 发布名单, 俱乐部管理, 复制链接); admin page names stay English in the text (the admin has no Chinese yet).
+
+| English | Chinese | Notes |
+|---|---|---|
+| Availability poll | 时间调查 | As in the app (`polls_title`). Yes / Maybe / No = 是 / 也许 / 否. |
+| Lineup / Waiting list | 上场名单 / 等位名单 | Player-facing wording from Z2-B; the admin says 候补名单. |
+| Organiser | 组织者 | The person who runs club nights; owner/admin = 所有者/管理员. |
+| Admin (the web console) | 管理后台 | |
+| Playbook | 管理手册 | |
+| Recap (weekly) | 每周回顾 | |
+| Switched on club by club | 逐个俱乐部开通 | |
+| Clear / Drop / Smash / Net (shots) | 高远球 / 吊球 / 杀球 / 网前球 | |
+| Winner (a shot) | 制胜球 | |
+| Rating profile | 等级分档案 | |
+| Still settling | 定级中 | As in Z2-B. |
+| Encryption at rest | 静态加密 | |
+| Hash (of a code) | 哈希值 | |
+| Walkthrough (a demo call) | 演示讲解 | |
+| Love all, play (the score opener) | 双方零分，开球 | Only `score.start`; the footer tagline stays "Love all, play." |
+| Sample numbers | 示例 | Same as `badge.sample`/`demo`. |

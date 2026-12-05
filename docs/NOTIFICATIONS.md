@@ -316,6 +316,46 @@ cancelling a draft tell nobody: a draft is the admin's, and a score is read on t
 leaderboard, which is computed from the stored scores. Social results never move
 ratings: the rotation tables are never read by the rating code.
 
+## Pairs ladder and challenge matches (module `polls`, build sheet item 2.8)
+
+Sent by `apps/web/lib/ladder/notify.ts`. Players register as a standing pair, the pairs sit
+on a ladder (1 is the top) and a pair may challenge a pair up to 3 places above
+(`packages/core/src/ladder/rules.ts`, `LADDER_RULES`). Each person's tap in the app
+(`lib/app-ladder.ts`), an admin's removal or cancel (`app/admin/(console)/ladder/actions.ts`)
+and the nightly job (`app/api/cron/ladder`) send their notices after the change committed
+(`after()`), and only for what that call changed: answering the same way twice, settling a
+result twice, or running the job twice tells nobody again. Nothing is sent when the club's
+`polls` module is off. There is no chat: a notice says what happened and where to go.
+
+Never to the person who did it, to someone blocked either way with them or suspended, or to
+anyone who is not an active member with a live account (the receiver rule of polls). A pair
+or player the receiver has blocked, or whose account is gone, is "a player" in the text. The
+system acts as actor 0 (a lapse, an expiry, a settled result), so all its players are told.
+Pair and challenge notices are `challenge` notices, lapses, expiries and results are `result`
+notices; so a push goes only to those who switched that kind on. Every notice opens
+`/c/<club>/play` (the club's Play page, where the ladder card is). Each pair, and each challenge,
+shares one `group`, so a later notice replaces an earlier one on the phone.
+
+| Event | Who is told | Kind / type | Push | Inbox |
+|---|---|---|---|---|
+| A player asks someone to be their pair | the asked person | challenge / ladderPair | yes (it needs an answer) | yes |
+| The partner answers yes or no | the person who asked | challenge / ladderPair | no | yes |
+| A pair ends (a player leaves it, an admin removes it, or a player left the club) | the other player (and both, for an admin or the club) | challenge / ladderPair | no | yes |
+| A pair challenges another | both players of the challenged pair | challenge / ladderChallenge | yes (7 days to answer) | yes |
+| The challenged pair accepts | both challengers (the game, due in 14 days), and the answering person's partner | challenge / ladderChallenge | no | yes |
+| The challenged pair declines | both challengers (they can try again in 7 days) | challenge / ladderChallenge | no | yes |
+| The challenger takes it back, or an admin cancels it, or a pair in it ends | the pair that did not do it (both pairs, but the actor, for an admin or a pair ending) | challenge / ladderChallenge | no | yes |
+| Nobody answered in 7 days | all four: a forfeit win for the challenger (the pairs swap, no bonus), or nothing moves if that pair already had one in the last 30 days | result / ladderResult | no | yes |
+| The accepted game was not played in 14 days | all four: it ended, nothing moves | result / ladderResult | no | yes |
+| The game's result is validated | all four: who won, whether the pairs swapped, the bonus ladder points, and the place now | result / ladderResult | no | yes |
+
+The ladder moves only when the challenge game's result is validated through the existing
+results flow (`lib/app-match-results.ts`, which also moves the ratings), or on a lapse.
+The challenger winning swaps the two pairs and earns `LADDER_RULES.winBonus` ladder points
+(10; not Wolf Points); the defender winning moves nobody. Settling is idempotent and the
+nightly job settles any validated result that was missed. Creating, withdrawing and
+answering a pair or challenge never touches a rating: no rating code reads the ladder tables.
+
 ## Recorded game results (module `polls`, build sheet item 1.5)
 
 Sent by `apps/web/lib/match-results/notify.ts`, from `lib/app-match-results.ts` after

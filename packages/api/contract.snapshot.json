@@ -21,6 +21,53 @@
         }
       }
     },
+    "account.bugReport": {
+      "method": "POST",
+      "path": "/account/bug-report",
+      "auth": "session",
+      "body": {
+        "t": "object",
+        "fields": {
+          "build": {
+            "t": "string",
+            "nullable": true,
+            "optional": true
+          },
+          "kind": {
+            "t": "enum",
+            "values": [
+              "bug",
+              "error"
+            ]
+          },
+          "message": {
+            "t": "string"
+          },
+          "platform": {
+            "t": "enum",
+            "values": [
+              "ios",
+              "android",
+              "web"
+            ]
+          },
+          "screen": {
+            "t": "string",
+            "nullable": true,
+            "optional": true
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "ok": {
+            "t": "literal",
+            "value": true
+          }
+        }
+      }
+    },
     "account.delete": {
       "method": "POST",
       "path": "/account/delete",

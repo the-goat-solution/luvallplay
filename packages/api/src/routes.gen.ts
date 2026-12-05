@@ -5,6 +5,7 @@ export const API_PREFIX = "/api/v1/app";
 
 export const ROUTES = {
   "account.adminHandoff": { method: "POST", path: "/account/admin-handoff", auth: "session", args: "b" },
+  "account.bugReport": { method: "POST", path: "/account/bug-report", auth: "session", args: "b" },
   "account.delete": { method: "POST", path: "/account/delete", auth: "session", args: "b" },
   "account.details": { method: "POST", path: "/account/details", auth: "session", args: "b" },
   "account.dismissWelcome": { method: "POST", path: "/account/welcome-dismissed", auth: "session", args: "b" },

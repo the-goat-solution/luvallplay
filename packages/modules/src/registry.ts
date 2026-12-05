@@ -544,6 +544,8 @@ export const PLATFORM_CONSOLE_PAGES: readonly AdminNavItem[] = [
   // Moderation's platform queue (serious and overdue reports, every club). Left out of the menu while
   // Moderation can't be on for any club (apps/web/lib/moderation/menu.ts).
   { group: "Platform", href: "/admin/platform/moderation", label: "Moderation (all clubs)", order: 50 },
+  // What people reported from inside the app (Settings → About → Report a problem); platform staff are emailed.
+  { group: "Platform", href: "/admin/platform/bug-reports", label: "Bug reports", order: 60 },
 ];
 
 /** Three Wolves: online payments, and every module it uses today switched on (not the hidden ones: Juniors stays off). */

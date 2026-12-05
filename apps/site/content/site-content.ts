@@ -167,9 +167,9 @@ export const home: HomePage = {
         status: "live",
         title: l("One admin area", "Một khu quản trị", "一个管理后台"),
         body: l(
-          "Sessions, members, payments and messages for everyone who helps run the club, in English and Vietnamese.",
-          "Lịch chơi, hội viên, thanh toán và tin nhắn cho mọi người cùng điều hành câu lạc bộ, bằng tiếng Việt và tiếng Anh.",
-          "场次、会员、付款和消息，所有帮忙管理俱乐部的人都能用，有英语和越南语版本。",
+          "Sessions, members, payments and messages for everyone who helps run the club, in English and Vietnamese, with Chinese on the way.",
+          "Lịch chơi, hội viên, thanh toán và tin nhắn cho mọi người cùng điều hành câu lạc bộ, bằng tiếng Việt và tiếng Anh, sắp có thêm tiếng Trung.",
+          "场次、会员、付款和消息，所有帮忙管理俱乐部的人都能用，有英语和越南语版本，中文版即将推出。",
         ),
       },
       {
@@ -581,9 +581,9 @@ export const pages: Page[] = [
       "“Love all, play.”是比赛开始时的口令：0–0，人人平等，人人欢迎。",
     ),
     l(
-      "Luvallplay is a platform for sports clubs and their players: sessions, sign-ups, memberships, challenges and rankings, in English and Vietnamese.",
-      "Luvallplay là nền tảng cho câu lạc bộ thể thao và người chơi: lịch chơi, đăng ký, hội viên, thách đấu và xếp hạng, bằng tiếng Việt và tiếng Anh.",
-      "Luvallplay 是为体育俱乐部和球员打造的平台：场次、报名、会员、挑战和排名，有英语和越南语版本。",
+      "Luvallplay is a platform for sports clubs and their players: sessions, sign-ups, memberships, challenges and rankings, in English and Vietnamese, with Chinese in progress.",
+      "Luvallplay là nền tảng cho câu lạc bộ thể thao và người chơi: lịch chơi, đăng ký, hội viên, thách đấu và xếp hạng, bằng tiếng Việt và tiếng Anh, tiếng Trung đang hoàn thiện.",
+      "Luvallplay 是为体育俱乐部和球员打造的平台：场次、报名、会员、挑战和排名，有英语和越南语版本，中文版完善中。",
     ),
     [
       [
@@ -612,7 +612,7 @@ export const pages: Page[] = [
         [
           l("Your club comes first: its name, colours and words lead.", "Câu lạc bộ đứng trước: tên, màu sắc và cách gọi của câu lạc bộ luôn dẫn đầu.", "俱乐部第一：它的名字、颜色和用语排在最前。"),
           l("Everyone is welcome, at every level.", "Ai cũng được chào đón, ở mọi trình độ.", "人人欢迎，不分水平。"),
-          l("English and Vietnamese, written with the same care.", "Tiếng Việt và tiếng Anh được viết kỹ lưỡng như nhau.", "英语和越南语，同样用心撰写。"),
+          l("English and Vietnamese, written with the same care, and Chinese on the way.", "Tiếng Việt và tiếng Anh được viết kỹ lưỡng như nhau, sắp có thêm tiếng Trung.", "英语和越南语同样用心撰写，中文版即将推出。"),
           l("No tracking cookies and no ads on this site.", "Trang này không có cookie theo dõi và không có quảng cáo.", "本网站没有跟踪 Cookie，也没有广告。"),
         ],
       ],

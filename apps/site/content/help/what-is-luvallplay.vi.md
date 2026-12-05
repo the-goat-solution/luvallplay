@@ -43,11 +43,13 @@ Chúng tôi muốn nói thẳng những gì chưa có:
 
 Xem thêm ở [trang bảng giá](/pricing).
 
-## Hai ngôn ngữ
+## Ngôn ngữ
 
 Luvallplay hỗ trợ tiếng Anh và tiếng Việt. Trang web này, trung tâm trợ giúp và ứng dụng của CLB đều dùng được cả hai. Bạn chỉ cần bấm nút đổi ngôn ngữ ở đầu trang, chúng tôi sẽ nhớ lựa chọn của bạn.
 
-Khi các CLB đăng ký được, mỗi CLB sẽ chọn được ngôn ngữ nào trong hai ngôn ngữ này dành cho thành viên của mình. Sau này có thể thêm ngôn ngữ khác, nhưng chúng tôi chưa hứa trước điều gì.
+Tiếng Trung (giản thể) đang được hoàn thiện. Đây là bản nháp đầu tiên vẫn đang được duyệt, nên một số trang và màn hình vẫn hiển thị tiếng Anh, và các trang pháp lý bằng tiếng Anh là bản có hiệu lực.
+
+Khi các CLB đăng ký được, mỗi CLB sẽ chọn được những ngôn ngữ dành cho thành viên của mình. Sau này có thể thêm ngôn ngữ khác, nhưng chúng tôi chưa hứa trước điều gì.
 
 ## Ai đứng sau Luvallplay
 

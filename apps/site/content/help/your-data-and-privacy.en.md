@@ -42,7 +42,7 @@ We also keep 3 things about the form itself: the consent wording you agreed to a
 
 ## Cookies and your browser
 
-- **One cookie.** It's called "lang" and it remembers whether you chose English or Vietnamese. It lasts 1 year.
+- **One cookie.** It's called "lang" and it remembers which language you chose (English, Vietnamese or Chinese). It lasts 1 year.
 - **Your theme.** If you choose light or dark mode, your browser remembers that itself. It isn't sent to us.
 
 That's why there's no cookie banner. There's nothing to ask your permission for.

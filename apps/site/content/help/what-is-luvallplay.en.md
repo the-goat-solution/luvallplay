@@ -43,11 +43,13 @@ We'd rather tell you plainly what isn't here yet:
 
 There's more on the [pricing page](/pricing).
 
-## Two languages
+## Languages
 
 Luvallplay supports English and Vietnamese. This website, the help centre and the club's app all work in both. Use the language switch at the top of any page, and we'll remember your choice.
 
-When clubs can sign up, each club will be able to choose which of the two languages it offers its members. More languages may follow later, but we're not promising any yet.
+Chinese (Simplified) is on its way. It is a first draft that is still being reviewed, so some pages and screens still show English, and the English legal pages are the ones that count.
+
+When clubs can sign up, each club will be able to choose which languages it offers its members. More languages may follow later, but we're not promising any yet.
 
 ## Who's behind it
 

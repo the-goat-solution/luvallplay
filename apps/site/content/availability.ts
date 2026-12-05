@@ -53,7 +53,7 @@ const rows: Row[] = [
   // The platform
   ["badminton", "platform", "live", l("Badminton", "Cầu lông", "羽毛球"), l("The first sport on Luvallplay.", "Môn đầu tiên trên Luvallplay.", "Luvallplay 上的第一项运动。")],
   ["otherSports", "platform", "soon", l("Pickleball, tennis, futsal, netball, volleyball, squash, table tennis", "Pickleball, quần vợt, futsal, bóng lưới, bóng chuyền, bóng quần, bóng bàn", "匹克球、网球、五人制足球、无板篮球、排球、壁球、乒乓球"), l("Coming soon.", "Sắp có.", "即将推出。")],
-  ["languages", "platform", "live", l("English and Vietnamese", "Tiếng Việt và tiếng Anh", "英语和越南语"), l("The players' app and website, in both languages. The club admin is in English for now.", "Ứng dụng cho người chơi và trang web, bằng cả hai ngôn ngữ. Trang quản trị câu lạc bộ hiện chỉ có tiếng Anh.", "球员 App 和网站均有这两种语言。俱乐部管理后台目前只有英语。")],
+  ["languages", "platform", "live", l("English and Vietnamese, Chinese in progress", "Tiếng Việt và tiếng Anh, tiếng Trung đang hoàn thiện", "英语和越南语，中文完善中"), l("The players' app, the club admin and this website, in English and Vietnamese. Chinese (Simplified) is a first draft that is still being reviewed: choose 简体中文 in the app's settings or in the language switch here.", "Ứng dụng cho người chơi, trang quản trị câu lạc bộ và trang web này, bằng tiếng Việt và tiếng Anh. Tiếng Trung (giản thể) là bản nháp đầu tiên, vẫn đang được duyệt: chọn 简体中文 trong phần cài đặt của ứng dụng hoặc ở nút đổi ngôn ngữ trên trang này.", "球员 App、俱乐部管理后台和本网站都有英语和越南语版本。简体中文是初稿，仍在审校中：可在 App 的设置里或本网站的语言切换中选择“简体中文”。")],
 ];
 
 export const availability: Availability = {

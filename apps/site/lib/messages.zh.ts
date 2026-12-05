@@ -104,6 +104,10 @@ export const zh: PartialMessages = {
   },
   form: {
     email: "邮箱",
+    // Consent wording: stored with each submission in the language shown (lib/forms.ts). Reviewed against the English
+    // and the Vietnamese ("removed" = 删除我的资料, as the Vietnamese "xoá thông tin"); a native reviewer should confirm.
+    consentUpdates: "就这项申请和 Luvallplay 的上线消息给我发邮件。我可以随时要求删除我的资料。",
+    consentReply: "用这些资料回复我。我可以随时要求删除我的资料。",
     name: "你的姓名",
     club: "俱乐部名称",
     clubOptional: "俱乐部名称（选填）",

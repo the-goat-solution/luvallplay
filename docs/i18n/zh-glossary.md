@@ -208,3 +208,24 @@ Terms chosen while translating Compete, ratings, open matches, rotation, phone s
 | Juniors | 青少年 | |
 | Merge accounts | 合并账号 | |
 | Points (club points) | 积分 | Not 等级分 (that is the skill rating). |
+## Z3-2 additions
+
+First-draft club-admin terms (members, Today, admins, audit log, ledger). Fragment keys are written to join in Chinese word order.
+
+| English | Chinese | Notes |
+|---|---|---|
+| Ledger | 账本 | Finance page. |
+| Reconcile (bank line) | 对账 | |
+| Owner / Admin / Coach | 所有者 / 管理员 / 教练 | Club admin roles. |
+| Audit log | 审计日志 | |
+| Waitlist | 候补名单 | |
+| Arena | 竞技场 | Product feature name; reviewer may prefer keeping "Arena". |
+| Juniors | 青少年班 | |
+| Schedule (admin page) | 日程 | |
+| Jersey | 球衣 | |
+| Cash to collect | 待收现金 | |
+| Membership (a booked entitlement) | 会员资格 | 会员 for the person or tab. |
+| Financial year to date | 本财年至今 | |
+| Receipt / Invoice | 收据 / 发票 | |
+| Stop renewing / End now | 停止续费 / 立即结束 | |
+| Give free month | 赠送一个月 | |

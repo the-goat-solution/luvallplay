@@ -112,7 +112,7 @@ function serviceWorker(): Plugin {
 const SHELL_MODULES = new RegExp(
   [
     String.raw`apps[\\/]app[\\/]src[\\/](app|hooks|Frame)\.tsx?$`,
-    String.raw`apps[\\/]app[\\/]src[\\/]lib[\\/](next-path|board-search|signin-errors|install|focus|format|native[\\/](platform|secure-storage)|api-host|storage|store|build|offline|messages|modules|window-class|theme|club-fonts|home|skeleton-timing)\.tsx?$`,
+    String.raw`apps[\\/]app[\\/]src[\\/]lib[\\/](next-path|board-search|signin-errors|install|focus|format|native[\\/](platform|secure-storage)|api-host|storage|store|build|offline|messages|modules|window-class|theme|club-fonts|home|skeleton-timing|nav-flag|sport|top-dialog)\.tsx?$`,
     String.raw`apps[\\/]app[\\/]src[\\/](components[\\/](ClubTag|Icon|LazySkeleton)|screens[\\/]arena[\\/]versus-store)\.tsx?$`,
     String.raw`packages[\\/]api[\\/]src[\\/](routes\.gen|path|client|client\.gen)\.ts$`,
     String.raw`packages[\\/]i18n[\\/]src[\\/](app-en|format)\.ts$`,

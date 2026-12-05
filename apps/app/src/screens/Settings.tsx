@@ -63,15 +63,15 @@ export function SettingsSections({ photo = true }: { photo?: boolean } = {}) {
           <div className="stack-tight">
             <span className="field-label" id="settings-language-title">{t("settings_language")}</span>
             <div className="choice-row" role="radiogroup" aria-labelledby="settings-language-title">
-              {(["en", "vi", "mi"] as const).map((l) => (
+              {(["en", "vi", "zh", "mi"] as const).map((l) => (
                 <label className="choice" key={l}>
                   <input type="radio" name="lang" value={l} checked={uiLang === l} onChange={() => {
                       store.set({ lang: l });
-                      // Te reo Maori is this device's choice only: the account (the website's and the club's emails' language) is en or vi.
+                      // Te reo Maori is this device's choice only. English, Vietnamese and Chinese are also saved to the account, so they follow the person (the website's, the admin's and the club's emails' language is en or vi: Chinese reads English there for now).
                       if (l !== "mi") saveLanguage.mutate(l);
                     }} />
                   {/* Each language is named in itself, in every language. */}
-                  <span lang={l}>{l === "mi" ? "Te reo Māori" : t(l === "en" ? "settings_lang_en" : "settings_lang_vi")}</span>
+                  <span lang={l === "zh" ? "zh-Hans" : l}>{l === "mi" ? "Te reo Māori" : l === "zh" ? "简体中文" : t(l === "en" ? "settings_lang_en" : "settings_lang_vi")}</span>
                 </label>
               ))}
             </div>

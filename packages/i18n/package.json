@@ -37,6 +37,7 @@
     "./app-en": "./src/app-en.ts",
     "./app-vi": "./src/app-vi.ts",
     "./app-mi": "./src/app-mi.ts",
+    "./app-zh": "./src/app-zh.ts",
     "./format": "./src/format.ts",
     "./onboarding": "./src/onboarding.ts"
   },
@@ -44,7 +45,8 @@
     "@luvallplay/core": "workspace:*"
   },
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "zh:coverage": "node scripts/zh-coverage.ts"
   },
   "devDependencies": {
     "typescript": "^5"

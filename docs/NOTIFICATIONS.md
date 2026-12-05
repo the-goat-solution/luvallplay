@@ -377,6 +377,9 @@ Inbox has them unless the person turned that off. A request withdrawn, or an inv
   a notification service extension.
 - Notices are in English, like the other server-sent notices; the app's own
   chrome is translated.
+- A Chinese (`zh`) account gets the English notice or email too (never Vietnamese): the server
+  reads its language through `serverLang` (`@luvallplay/i18n`) and `player.lang`, which are `en` or
+  `vi` only. Whether to translate by language is build plan item Z5 (`docs/i18n/zh-chinese.md`).
 
 ## Memberships paid in cash, and members changing theirs (module `memberships`)
 

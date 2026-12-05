@@ -22,7 +22,7 @@ export function useLook(club: ClubConfig | null, page?: string): void {
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", primary ?? LUVALLPLAY_THEME_COLOR[mode]);
   }, [theme, mode]);
   useEffect(() => {
-    document.documentElement.lang = lang;
+    document.documentElement.lang = lang.replace("zh", "zh-Hans");
   }, [lang]);
   useEffect(() => {
     document.title = [page, club?.club.name, "Luvallplay"].filter(Boolean).join(" · ");

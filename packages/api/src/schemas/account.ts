@@ -2,7 +2,7 @@
 // The same for every club. The phone number has its own request (changing it
 // drops its confirmation, which signing in by text relies on).
 import { z } from "zod";
-import { langSchema } from "./common.ts";
+import { accountLangSchema, langSchema } from "./common.ts";
 
 export const profileResponse = z.object({
   email: z.string(),
@@ -14,7 +14,10 @@ export const profileResponse = z.object({
   customDisplayName: z.boolean(),
   /** The display name they get when they leave theirs empty. */
   defaultDisplayName: z.string(),
+  /** What server-sent text is written in: en or vi (a Chinese account reads en). */
   lang: langSchema,
+  /** The language the account chose, Chinese included (a new field: older apps read `lang`). */
+  uiLang: accountLangSchema,
   phone: z.string().nullable(),
   phoneVerified: z.boolean(),
   avatarUrl: z.string().nullable(),
@@ -28,7 +31,7 @@ export const detailsRequest = z.object({
   displayName: z.string().trim().max(40).nullish(),
 });
 
-export const languageRequest = z.object({ lang: langSchema });
+export const languageRequest = z.object({ lang: accountLangSchema });
 
 /**
  * The person's mobile number, as the website's details form saves it: any

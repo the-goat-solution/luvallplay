@@ -4,9 +4,35 @@
 // LANGS is the languages with COMPLETE text (every string required): English and Vietnamese. Te reo Maori ("mi")
 // is deliberately not in it: it is optional and partial, only in the players' app, and only where
 // packages/i18n/src/app-mi.ts has words (everything else falls back to English, key by key).
+//
+// Chinese, Simplified script ("zh", BCP-47 "zh-Hans") is on its way to being a FULL language (en, vi and zh all
+// complete) but is rolled out in phases (docs/plans/build-sheet/3-week-build-sheet.md, Z1-Z6, docs/i18n/zh-chinese.md).
+// Until it is complete it is typed like te reo Maori: PartialMessages, per-key fallback to English, players' app
+// only, and NOT in LANGS, so the many Record<Lang, ...> dictionaries, the admin and the website keep treating it as
+// unsupported (they read English). Flipping it to required later is one line: ZH_COMPLETE below.
 
 export const LANGS = ["en", "vi"] as const;
 export type Lang = (typeof LANGS)[number];
+
+/**
+ * The languages an ACCOUNT can have (`players.lang`, the API's `langSchema`): the complete ones plus Chinese, which a
+ * person may save so their choice follows them to other devices. Server-sent text (notices, emails, the admin) is
+ * written in `Lang` only: use `serverLang()` to turn an account's language into one of those.
+ */
+export const ACCOUNT_LANGS = [...LANGS, "zh"] as const;
+export type AccountLang = (typeof ACCOUNT_LANGS)[number];
+
+/** The language server-sent text (emails, notices, the admin) is written in for an account's language: Vietnamese for "vi", English for everything else (Chinese included: docs/NOTIFICATIONS.md, English-only for zh). */
+export function serverLang(lang: string | null | undefined): Lang {
+  return lang === "vi" ? "vi" : "en";
+}
+
+/**
+ * Chinese is still being translated (Z1-Z4). While false, `zh` dictionaries are PartialMessages and a missing key
+ * reads in English. When the last namespace is done (Z4), set this to true: apps/app/tests/zh-chinese.test.ts then
+ * requires every zh key in every namespace, exactly as for Vietnamese. See docs/i18n/zh-chinese.md.
+ */
+export const ZH_COMPLETE: boolean = false;
 
 /** Every key of a namespace, each a string. Vietnamese dictionaries use this so a missing key is a type error. */
 export type Messages<K extends string> = { readonly [P in K]: string };
@@ -17,6 +43,7 @@ export type Messages<K extends string> = { readonly [P in K]: string };
  * `Messages`, so a missing key there is still a type error. See docs/i18n/te-reo-maori.md.
  */
 export type PartialMessages<K extends string> = { readonly [P in K]?: string };
+// (Chinese, "zh", uses it too until ZH_COMPLETE is true.)
 
 export type Vars = Record<string, string | number>;
 

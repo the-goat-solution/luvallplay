@@ -114,7 +114,8 @@
             "t": "enum",
             "values": [
               "en",
-              "vi"
+              "vi",
+              "zh"
             ]
           }
         }
@@ -339,6 +340,14 @@
           },
           "phoneVerified": {
             "t": "boolean"
+          },
+          "uiLang": {
+            "t": "enum",
+            "values": [
+              "en",
+              "vi",
+              "zh"
+            ]
           }
         }
       }
@@ -3325,6 +3334,14 @@
               },
               "phoneVerified": {
                 "t": "boolean"
+              },
+              "uiLang": {
+                "t": "enum",
+                "values": [
+                  "en",
+                  "vi",
+                  "zh"
+                ]
               }
             }
           },

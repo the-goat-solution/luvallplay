@@ -7,7 +7,7 @@
 // than one. Reads only; without the module, Home. Nothing is announced.
 import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useParams } from "@tanstack/react-router";
-import { useCurrentClub, useLang } from "../../hooks.tsx";
+import { useCurrentClub, useLang, useUiLang } from "../../hooks.tsx";
 import { dayLabel, localeOf } from "../../lib/format.ts";
 import { Icon } from "../../components/Icon.tsx";
 import { LoadError } from "../../components/LoadError.tsx";
@@ -38,7 +38,8 @@ export default function RatingsProfileScreen() {
 function useDayText(): (day: string) => string {
   const { config } = useCurrentClub();
   const lang = useLang();
-  const locale = localeOf(lang, config?.club.country ?? "");
+  const dateLang = useUiLang();
+  const locale = localeOf(dateLang, config?.club.country ?? "");
   return (day) => dayLabel(day, locale, true);
 }
 

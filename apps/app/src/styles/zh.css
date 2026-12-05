@@ -1,0 +1,28 @@
+/* Chinese, Simplified script (html lang="zh-Hans"): docs/i18n/zh-chinese.md. A file of its own, linked by lib/zh-words.ts when
+   Chinese's words are fetched and at no other time: it is not in the first screen's stylesheet (its budget has no room) and,
+   being a linked file, the page's policy (style-src 'self') allows it. Every rule is scoped to html:lang(zh-Hans). */
+
+/* Fonts: system fonts only, no web font download. Luvallplay's own faces keep drawing the Latin letters and digits; a Chinese
+   character they lack falls to the first of these the device has: PingFang SC (Apple), Hiragino Sans GB (older Apple),
+   Noto Sans CJK SC (Android, Linux), Microsoft YaHei (Windows). The two variables are the ones packages/ui tokens.css sets
+   and a club's surface redefines (app.css, "Whose font"); a club with its own face keeps it and falls back to these for
+   Chinese characters. A line may break between any two characters (word-break: normal) and punctuation may not start one
+   (line-break: strict). No faked bold or italic: a CJK face has the weights it has. */
+html:lang(zh-Hans) {
+  --font-text: "Be Vietnam Pro", "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+  --font-display: "Barlow Condensed", "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+  word-break: normal;
+  line-break: strict;
+  font-synthesis: none;
+}
+
+/* Chinese has no italics, and spreading letters apart (the display type's tracking) pulls a word of characters apart.
+   The code field keeps its own spacing: it is digits, not words. */
+html:lang(zh-Hans) *:not(input, textarea, .code) { font-style: normal !important; letter-spacing: normal !important; }
+
+/* A character fills its whole line box: the tight line heights set for the condensed Latin display face crop it. */
+html:lang(zh-Hans) :is(h1, h2, h3, legend, .title, .next-date, .stat-value, .plan-price) { line-height: 1.35; }
+
+/* Buttons, chips and choices wrap between characters instead of overflowing (the tab bar's labels stay on one line:
+   they are two or three characters). */
+html:lang(zh-Hans) :is(button, .btn, .chip, .chip-button, .pill, .choice) { overflow-wrap: anywhere; word-break: normal; }

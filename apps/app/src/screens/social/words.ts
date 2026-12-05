@@ -7,7 +7,7 @@ import { st, type SocialTagsKey } from "@luvallplay/i18n/social-tags";
 import { sth, type SocialThreadsKey } from "@luvallplay/i18n/social-threads";
 import { sst, type SocialSafetyKey } from "@luvallplay/i18n/social-safety";
 import { LADDER, rankName } from "@luvallplay/core/ranks";
-import { useLang } from "../../hooks.tsx";
+import { useLang, useUiLang } from "../../hooks.tsx";
 import { deviceCountry, localeOf } from "../../lib/format.ts";
 import type { SocialT } from "./logic.ts";
 
@@ -15,11 +15,12 @@ export type { SocialT };
 
 export function useSocialT(): { t: SocialT; lang: "en" | "vi"; locale: string; rank: (index: number) => string } {
   const lang = useLang();
+  const dateLang = useUiLang();
   return useMemo(() => {
     const t: SocialT = (key, vars) => format(social[lang][key], vars, lang);
     const rank = (index: number) => rankName(LADDER[Math.max(0, Math.min(LADDER.length - 1, index))], lang);
-    return { t, lang, locale: localeOf(lang, deviceCountry()), rank };
-  }, [lang]);
+    return { t, lang, locale: localeOf(dateLang, deviceCountry()), rank };
+  }, [lang, dateLang]);
 }
 
 /** The words for tagging people (the `social-tags` namespace, its own file so the app's word lists don't grow). */

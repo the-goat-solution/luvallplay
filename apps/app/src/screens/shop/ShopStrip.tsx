@@ -9,7 +9,7 @@ import { ClubSurface } from "../../components/club-look.ts";
 import { Icon } from "../../components/Icon.tsx";
 import { LoadError } from "../../components/LoadError.tsx";
 import { apiForClub } from "../../app.ts";
-import { useLang, useT, useWho, type Club, type ClubConfig } from "../../hooks.tsx";
+import { useLang, useUiLang, useT, useWho, type Club, type ClubConfig } from "../../hooks.tsx";
 import { localeOf, money } from "../../lib/format.ts";
 import { openOrders, stripTiles } from "../../lib/home.ts";
 
@@ -25,6 +25,7 @@ type ShopClub = { club: Club; config: ClubConfig | null };
 export function ShopStrip({ clubs }: { clubs: ShopClub[] }) {
   const who = useWho();
   const lang = useLang();
+  const dateLang = useUiLang();
   const titleId = useId();
   const several = clubs.length > 1;
   const t = useT(several ? null : (clubs[0]?.config ?? null));
@@ -62,7 +63,7 @@ export function ShopStrip({ clubs }: { clubs: ShopClub[] }) {
     return failed.length > 0 ? <LoadError compact onRetry={() => results.forEach((r) => r.isError && void r.refetch())} /> : null;
   }
   const one = orders.length === 1 ? orders[0] : null;
-  const oneLocale = one ? localeOf(lang, one.c.config?.club.country ?? "") : "";
+  const oneLocale = one ? localeOf(dateLang, one.c.config?.club.country ?? "") : "";
   return (
     <section className="card stack shop-strip" aria-labelledby={titleId}>
       <div className="card-head">

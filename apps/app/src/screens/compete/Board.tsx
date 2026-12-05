@@ -11,7 +11,7 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 import { ITEMS, LADDER, nextRank } from "@luvallplay/core/ranks";
 import { boardSearch, queryOf } from "../../lib/board-search.ts";
 import { activeFilters, applyDraft, cleared, needsPin, meState, sportOptions, windowOf, type Draft, type Query } from "../../lib/compete-board.ts";
-import { useCurrentClub, useLang, useT } from "../../hooks.tsx";
+import { useCurrentClub, useLang, useUiLang, useT } from "../../hooks.tsx";
 import { localeOf } from "../../lib/format.ts";
 import { useSkeleton } from "../../lib/skeleton-timing.ts";
 import { useArenaT } from "../arena/words.ts";
@@ -52,6 +52,7 @@ export default function CompeteBoardScreen() {
   const { config } = useCurrentClub();
   const t = useT(config);
   const lang = useLang();
+  const dateLang = useUiLang();
   const w = useCompeteT();
   const { rank } = useArenaT();
   const navigate = useNavigate({ from: "/leaderboard" });
@@ -68,7 +69,7 @@ export default function CompeteBoardScreen() {
   const ratingBoard = useRatingsBoard(q.discipline ?? "doubles", q.sport, byRating);
   const b = board.data;
   const phase = useSkeleton(!b && !board.isError);
-  const locale = localeOf(lang, config?.club.country ?? "");
+  const locale = localeOf(dateLang, config?.club.country ?? "");
   const rt = useRatingsT();
   const sports = sportOptions(config?.club.sports);
 

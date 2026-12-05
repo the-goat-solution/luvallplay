@@ -12,6 +12,7 @@ const route = appRoute("account.profile", async ({ player }) => {
     customDisplayName: player.displayName !== fallback,
     defaultDisplayName: fallback,
     lang: player.lang,
+    uiLang: player.accountLang,
     phone: player.phone,
     phoneVerified: player.phoneVerified,
     avatarUrl: player.avatarUrl,

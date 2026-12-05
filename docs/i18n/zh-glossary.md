@@ -1,0 +1,74 @@
+# Chinese (Simplified) glossary
+
+> **EVERY TERM HERE IS A FIRST DRAFT** chosen by an AI assistant, not a fluent speaker. A fluent Mandarin speaker (ideally one who plays at a New Zealand club) must review this list before Chinese is promoted to players: build plan phase Z6. Until then, use these terms everywhere (the app, the admin, the website) so one reviewer's correction fixes every screen.
+
+Script: **Simplified Chinese** (`zh`, BCP-47 `zh-Hans`). Whether to add Traditional (`zh-Hant`) is an open question: see `docs/i18n/zh-chinese.md`.
+
+How to use it: before translating a new namespace (Z2-Z4), search this file. A term that is missing goes in here first, in the same pull request, with a one-line reason. Keep every `{placeholder}` exactly as in English. Use full-width Chinese punctuation (，。！？：（）). Put a space between a number or Latin word and Chinese text only where the English had a space around the placeholder, as in `{n} 个名额`.
+
+## Sport and play
+
+| English | Chinese | Why / notes |
+|---|---|---|
+| Badminton | 羽毛球 | Standard. |
+| Shuttle (shuttlecock) | 羽毛球 / 球 | In a badminton club the context makes "球" clear; use 羽毛球 where the sport itself is meant. |
+| Racket | 球拍 | |
+| Court | 球场 | |
+| Play day / session | 打球日 (a day), 场次 (one booked session) | 打球日 for the calendar's day; 场次 for a booking. |
+| Casual session | 临时场次 | The one-off "book a casual spot" booking, as opposed to a membership day. |
+| Spot / spots left | 名额 / 剩余名额 | A place in a session. |
+| Book / booked | 预订 / 已预订 | |
+| Can't make it | 来不了 | Friendly and short. |
+| Singles / Doubles | 单打 / 双打 | |
+| Round robin | 循环赛 | Everyone plays everyone. |
+| Rotation (rotating partners) | 轮换搭档 | The partner changes each round. |
+| Ladder | 阶梯榜 | The club ladder (a ranking you climb by challenging). |
+| Leaderboard | 排行榜 | |
+| Challenge | 挑战 | |
+| Round | 轮 (`第 {n} 轮`) | |
+| Mexicano, Americano | **keep as is** | Format names, used as they are in Chinese-speaking clubs. |
+
+## Rating: 等级分 (not 评分)
+
+| English | Chinese |
+|---|---|
+| Skill rating / rating | **等级分** |
+| Rank | 排名 |
+| Win rate | 胜率 |
+| Streak | 连胜 |
+
+**Why 等级分 and not 评分:** 评分 reads as "give a score or review" (a star rating, a mark for an essay), and in app copy it would suggest players are rating each other or a venue. 等级分 is the established word for an Elo-type rating (as in chess and Go), so it means "a number that moves as you win and lose" and still reads naturally ("你的等级分"). Where a plain word for level is enough (not the number), 水平 is fine: "你的水平". The reviewer may prefer 评分 or 积分; change this one line and the rest follows.
+
+## Club, membership and people
+
+| English | Chinese | Notes |
+|---|---|---|
+| Club | 俱乐部 | |
+| Membership | 会员 (the title and the thing), 会员方案 (a plan) | Short, as a tab or title. |
+| Member | 会员 | |
+| Player | 球员 | |
+| Family | 家庭 | |
+| Community | 社区 | |
+| Marketplace | 市场 | The second-hand listings. A reviewer may prefer 二手市场. |
+| Announcements | 公告 | |
+| Messages | 消息 | |
+| Notifications | 通知 | |
+| Settings | 设置 | |
+| Sign in / Sign out | 登录 / 退出登录 | |
+| Email | 邮箱 | In sentences, 电子邮件 or 邮件 is also fine; 邮箱 is the field's name. |
+| Home / Me | 首页 / 我的 | |
+| Play / Shop (a club's sections) | 打球 / 商店 | |
+
+## Never translated
+
+- **Luvallplay**, **Wolf Vision**, **Wolf Points**, **Three Wolves**, any club's own name and any club's own names for things. They arrive as `{brand}`, `{pointsName}`, `{visionName}`, `{alphaName}`, `{silverName}` from the club's terms, exactly as for English and Vietnamese. A test rejects the Chinese for "wolf" (狼) in a Chinese string.
+- **Mexicano** and **Americano**.
+- Product names of other companies (Apple, Google, Stripe, Zalo).
+
+## Style
+
+- Friendly and direct, second person 你 (not 您): the club is a community, not a bank. A reviewer may prefer 您 for formal screens (payments, legal).
+- Short. Chinese is about 40% shorter than English, but a tab label should be two to four characters.
+- No spaces between Chinese words; digits and Latin words keep a space from the characters beside them (`6 位验证码`).
+- Quotes: “ ” (curly, double), as in `在“设置”中修改`.
+- Dates and times: formatted by the browser in the `zh-CN` locale (`2026年12月12日`), never written by hand in a string.

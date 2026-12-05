@@ -15908,6 +15908,13 @@
               "kudos": {
                 "t": "number"
               },
+              "kudosBy": {
+                "t": "array",
+                "of": {
+                  "t": "string"
+                },
+                "optional": true
+              },
               "kudosByMe": {
                 "t": "boolean"
               },
@@ -16106,6 +16113,13 @@
                 "kudos": {
                   "t": "number"
                 },
+                "kudosBy": {
+                  "t": "array",
+                  "of": {
+                    "t": "string"
+                  },
+                  "optional": true
+                },
                 "kudosByMe": {
                   "t": "boolean"
                 },
@@ -16296,6 +16310,13 @@
               "kudos": {
                 "t": "number"
               },
+              "kudosBy": {
+                "t": "array",
+                "of": {
+                  "t": "string"
+                },
+                "optional": true
+              },
               "kudosByMe": {
                 "t": "boolean"
               },
@@ -16469,6 +16490,55 @@
           },
           "kudosByMe": {
             "t": "boolean"
+          }
+        }
+      }
+    },
+    "social.kudosList": {
+      "method": "GET",
+      "path": "/social/posts/{id}/kudos",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "people": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "avatarUrl": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "displayName": {
+                  "t": "string"
+                },
+                "mine": {
+                  "t": "literal",
+                  "value": true,
+                  "optional": true
+                },
+                "profile": {
+                  "t": "literal",
+                  "value": false,
+                  "optional": true
+                },
+                "publicId": {
+                  "t": "string"
+                }
+              }
+            }
+          },
+          "total": {
+            "t": "number"
           }
         }
       }
@@ -16696,6 +16766,13 @@
                 },
                 "kudos": {
                   "t": "number"
+                },
+                "kudosBy": {
+                  "t": "array",
+                  "of": {
+                    "t": "string"
+                  },
+                  "optional": true
                 },
                 "kudosByMe": {
                   "t": "boolean"

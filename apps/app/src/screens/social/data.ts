@@ -161,6 +161,19 @@ export function useComments(postId: number, enabled: boolean) {
   return q;
 }
 
+/** Who gave kudos to a post (the list behind the line under it), read when it is opened. */
+export function useKudosList(postId: number, enabled: boolean) {
+  const who = useWho();
+  const q = useQuery({
+    queryKey: ["social", who, "kudos-list", postId],
+    queryFn: ({ signal }) => api.social.kudosList({ id: postId }, { signal }),
+    enabled: !!who && enabled,
+    retry: noRetryOn([403, 404]),
+  });
+  useNoticeSuspension(q.error);
+  return q;
+}
+
 export function useBlocked(enabled: boolean) {
   const who = useWho();
   return useQuery({
@@ -228,7 +241,11 @@ export function useSocialActions() {
         const kudos = post.kudos + (on && !post.kudosByMe ? 1 : 0) - (!on && post.kudosByMe ? 1 : 0);
         updatePages(qc, who, (d) => withKudos(d, post.id, { kudos: Math.max(0, kudos), kudosByMe: on }));
       },
-      onSuccess: (k, { post }) => updatePages(qc, who, (d) => withKudos(d, post.id, k)),
+      onSuccess: (k, { post }) => {
+        updatePages(qc, who, (d) => withKudos(d, post.id, k));
+        // The names under the post and its list changed with it: read them again the next time they are asked for.
+        void qc.invalidateQueries({ queryKey: ["social", who, "kudos-list", post.id] });
+      },
       onError: (_e, { post }) => updatePages(qc, who, (d) => withKudos(d, post.id, { kudos: post.kudos, kudosByMe: post.kudosByMe })),
     }),
     comment: useMutation({

@@ -151,6 +151,8 @@ export const socialPost = z.object({
   photoHeight: z.number().int().nullable().optional(),
   kudos: z.number().int(),
   kudosByMe: z.boolean(),
+  /** Up to two other people (display names, the newest first) who gave kudos that count for this reader, for the line under the post. Left out: none (or an older server). */
+  kudosBy: z.array(z.string()).max(2).optional(),
   comments: z.number().int(),
   createdAt: z.string(),
   mine: z.boolean(),
@@ -246,6 +248,13 @@ export const socialTagSearchQuery = z.object({
 });
 export const socialTagSearchResponse = z.object({ people: z.array(socialTag.omit({ mine: true })) });
 export const socialKudosResponse = z.object({ kudos: z.number().int(), kudosByMe: z.boolean() });
+/**
+ * Who gave kudos to a post (the list behind "Anna, Ben and 3 others"): the person's own first (`mine`), then the
+ * newest, at most 100 of `total`. Only kudos that count for this reader are listed, so `total` is the number under
+ * the post. `profile: false`: that person's profile isn't open to this reader, so show the name without a link.
+ */
+export const socialKudosPerson = z.object({ publicId: z.string(), displayName: z.string(), avatarUrl: z.string().nullable(), mine: z.literal(true).optional(), profile: z.literal(false).optional() });
+export const socialKudosListResponse = z.object({ people: z.array(socialKudosPerson), total: z.number().int() });
 
 /** A post's photo: the club it is for travels in the path (the store's handshake has no room for it). */
 export const socialPhotoParams = z.object({ clubId: z.coerce.number<number>().int().positive().max(2147483647) });

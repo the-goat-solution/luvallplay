@@ -143,6 +143,21 @@ export function withKudos(data: FeedPages | undefined, id: number, k: { kudos: n
   return mapPosts(data, (posts) => posts.map((p) => (p.id === id ? { ...p, ...k } : p)));
 }
 
+/**
+ * The line under a post that says who gave kudos, as Facebook does: "You, Anna and 3 others". Up to two names (the
+ * person's own first, as "You", then the newest others the server named), then how many more. No names to give (an older
+ * server, or only people this reader can't see) falls back to the plain count. Null when there are no kudos.
+ */
+export function kudosLine(post: Pick<Post, "kudos" | "kudosByMe" | "kudosBy">, t: SocialT): string | null {
+  if (post.kudos <= 0) return null;
+  const names = [...(post.kudosByMe ? [t("kudos_you")] : []), ...(post.kudosBy ?? [])].slice(0, 2);
+  const rest = post.kudos - names.length;
+  if (names.length === 0 || rest < 0) return t(post.kudos === 1 ? "kudos_count_one" : "kudos_count", { n: post.kudos });
+  const [a, b] = names;
+  if (names.length === 1) return rest === 0 ? t("kudos_by_1", { a }) : rest === 1 ? t("kudos_by_1_one", { a }) : t("kudos_by_1_n", { a, n: rest });
+  return rest === 0 ? t("kudos_by_2", { a, b }) : rest === 1 ? t("kudos_by_2_one", { a, b }) : t("kudos_by_2_n", { a, b, n: rest });
+}
+
 /** A post's comment count after one is added or deleted. */
 export function withComments(data: FeedPages | undefined, id: number, delta: number): FeedPages | undefined {
   return mapPosts(data, (posts) => posts.map((p) => (p.id === id ? { ...p, comments: Math.max(0, p.comments + delta) } : p)));

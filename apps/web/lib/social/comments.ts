@@ -96,6 +96,43 @@ export function kudosCountedSql(viewerParam: string): string {
      AND (k.player_id = ${viewerParam} OR (${notBlockedSql(viewerParam, "k.player_id")} AND ${notSuspendedSql("k.player_id", "social")})))`;
 }
 
+/** One person who gave kudos, as the list under a post names them: display name and public id, never anything else. */
+export type KudosPerson = { publicId: string; displayName: string; avatarUrl: string | null; mine?: true; profile?: false };
+
+/** The most people the list under a post names (the newest first); `total` is how many gave kudos. */
+export const KUDOS_LISTED = 100;
+
+/**
+ * Who gave kudos to a post, for the list behind "Anna, Ben and 3 others": the person's own first, then the newest.
+ * Only the post's readers ask (a post they can't see is `not_found`, as for its comments), and only kudos that count
+ * for them are listed: never a person they blocked or who blocked them, nor one who is suspended or gone (the count
+ * under the post is the same rule, `kudosCountedSql`). `profile: false`: that person's profile isn't open to the
+ * reader, so the app shows the name without a link.
+ */
+export async function listKudos(db: Db, viewerId: number, postId: unknown, { env = process.env }: { env?: Env } = {}): Promise<Result<{ people: KudosPerson[]; total: number }, "not_found">> {
+  const post = await loadVisiblePost(db, viewerId, postId, { env });
+  if (!post) return err("not_found");
+  const { rows } = await db.query(
+    `SELECT ksp.public_id, ksp.display_name, (k.player_id = $1) AS mine,
+            (k.player_id = $1 OR EXISTS (SELECT 1 FROM social_profiles sp WHERE sp.player_id = k.player_id AND ${profileVisibleSql("$1", "$3")})) AS profile_open,
+            count(*) OVER ()::int AS total
+     FROM social_kudos k
+     JOIN social_profiles ksp ON ksp.player_id = k.player_id
+     WHERE k.post_id = $2 AND ${kudosCountedSql("$1")}
+     ORDER BY (k.player_id = $1) DESC, k.created_at DESC, k.player_id DESC
+     LIMIT ${KUDOS_LISTED}`,
+    [viewerId, post.id, socialClubsParam(env)],
+  );
+  const people = rows.map((r) => ({
+    publicId: String(r.public_id),
+    displayName: String(r.display_name),
+    avatarUrl: null,
+    ...(r.mine === true ? { mine: true as const } : {}),
+    ...(r.profile_open === true ? {} : { profile: false as const }),
+  }));
+  return ok({ people, total: Number(rows[0]?.total ?? 0) });
+}
+
 /**
  * A comment as it is sent to a person: its author by display name and public
  * id only. `profile: false`: the author's profile isn't open to this person

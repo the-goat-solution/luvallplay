@@ -73,6 +73,13 @@ auditConfig:
     - GHSA-6wwr-g865-f46r
     - GHSA-4pf9-5fpx-xmr6
     - GHSA-3wwj-8j6r-q339
+    # The same tar 7.5.23, one more advisory, published 5 Dec 2026: a crafted
+    # archive can use unbounded memory (denial of service). Same path as the
+    # others (apps/site-studio > sanity > @sanity/export, dataset export on a
+    # person's own machine); no app, server or website runtime extracts with
+    # tar. Fixed only in tar 8.0.0, which @sanity/export (^7) doesn't accept
+    # yet. Review by 2027-03-01.
+    - GHSA-9239-v992-p74f
     - GHSA-98v3-7xjr-fg83
     - GHSA-wpwg-r92p-fjjh
     - GHSA-rgjp-p5j7-w36x

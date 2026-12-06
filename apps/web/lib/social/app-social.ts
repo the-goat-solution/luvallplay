@@ -31,7 +31,8 @@ import { follow, unfollow } from "./follows.ts";
 import { tellAboutSocial, type SocialEvent } from "./notify.ts";
 import { after } from "next/server";
 import { registerSocialPhoto, socialPhotoUploadAnswer } from "./photos.ts";
-import { createPost, deletePost, editPost } from "./posts.ts";
+import { createPost, deletePost, editPost, type LinkJob } from "./posts.ts";
+import { fetchForPost, previewFor } from "./link-previews.ts";
 import { latestRecap } from "./recaps.ts";
 import { removeOwnTag, searchTaggable, type TagContext } from "./tags.ts";
 import { marketAccess } from "../marketplace/members.ts";
@@ -150,6 +151,18 @@ export function tellLater(event: SocialEvent): void {
   }
 }
 
+/** Fetches a post's link preview after the answer is sent (C8c): a post never waits for a web page. Not for a preview's test tables. */
+export function fetchLinkLater(job: LinkJob): void {
+  if (!process.env.POSTGRES_URL) return;
+  const work = () => fetchForPost(sql, job);
+  try {
+    after(work);
+  } catch {
+    // outside a request
+    void work();
+  }
+}
+
 export async function socialFollow(player: Player, publicId: string) {
   const r = await follow(sql, player.id, publicId, { onEvent: tellLater });
   return r.ok ? { ok: true as const } : refuse(r.code, { not_found: 404, self: 400, not_joined: 409 });
@@ -197,8 +210,8 @@ export async function socialPersonPosts(player: Player, publicId: string, query:
 
 // ── Posts, comments, kudos ──────────────────────────────────────────────────
 
-export async function socialCreatePost(player: Player, body: { clubId: number; body?: string | null; photoId?: number | null; visibility?: "club" | "everyone" }) {
-  const r = await createPost(sql, player.id, body, { onEvent: tellLater });
+export async function socialCreatePost(player: Player, body: { clubId: number; body?: string | null; photoId?: number | null; visibility?: "club" | "everyone"; linkPreview?: boolean }) {
+  const r = await createPost(sql, player.id, body, { onEvent: tellLater, onLink: fetchLinkLater });
   return r.ok ? { post: r.value } : refuse(r.code, { not_member: 403, not_joined: 409, rules_outdated: 409, photo_not_found: 404, rate_limited: 429 });
 }
 
@@ -213,8 +226,8 @@ export async function socialDeletePost(player: Player, postId: number) {
 }
 
 /** The author changes the words of their own post; the answer is the post as the feed shows it. */
-export async function socialEditPost(player: Player, postId: number, body: string) {
-  const r = await editPost(sql, player.id, postId, body, { onEvent: tellLater });
+export async function socialEditPost(player: Player, postId: number, body: string, linkPreview?: boolean) {
+  const r = await editPost(sql, player.id, postId, body, { onEvent: tellLater, onLink: fetchLinkLater, linkPreview });
   if (!r.ok) return refuse(r.code, { not_found: 404, not_joined: 409, rules_outdated: 409, under_review: 409 });
   const post = await onePost(sql, player.id, r.value.id);
   return post.ok ? { post: post.value } : fail(404, "not_found");
@@ -265,6 +278,13 @@ export async function socialTagSearch(player: Player, query: { q: string; clubId
 export async function socialRemoveTag(player: Player, target: { postId: number } | { commentId: number }) {
   const r = await removeOwnTag(sql, player.id, target);
   return r.ok ? { ok: true as const } : fail(404, "not_found");
+}
+
+// ── Link previews (C8c) ─────────────────────────────────────────────────────
+
+/** The composer's preview of the person's own link: from the cache, or fetched now (counted against them and their address). */
+export async function socialLinkPreview(player: Player, ip: string, url: string) {
+  return { preview: await previewFor(sql, { playerId: player.id, ip }, url) };
 }
 
 // ── A post's photo ──────────────────────────────────────────────────────────

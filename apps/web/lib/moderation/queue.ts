@@ -88,6 +88,7 @@ import { ACTION_REASON_MAX, recordAction, type ModerationAction } from "./action
 import { err, ok, type Result } from "./result.ts";
 import { moderationSeal, type ModerationSeal } from "./seal.ts";
 import { suspend, unsuspend } from "./suspensions.ts";
+import { shownPreview } from "../social/link-previews.ts";
 
 export type Db = { query: (text: string, params?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }> };
 type TxClient = Db & { release(destroy?: Error | boolean): void };
@@ -245,7 +246,7 @@ const ROLES_READABLE_SQL = (club: string) => `(NOT row_security_active('club_rol
 const SELECT = `
   SELECT r.id, r.reason, r.severity, r.queue, r.status, r.club_id, t.name AS club_name, r.created_at, r.due_at, r.due_at <= now() AS overdue, floor(extract(epoch FROM r.due_at - now()) / 60)::int AS minutes_left,
          r.target_type, r.target_id, r.details_sealed, ev.sealed AS evidence_sealed, a.author_id,
-         p.state AS post_state, p.kind AS post_kind, p.body AS post_body, CASE WHEN p.photo_id IS NOT NULL THEN moderation_post_photo_url(p.id) END AS photo_url,
+         p.state AS post_state, p.kind AS post_kind, p.body AS post_body, p.link_preview AS post_link, CASE WHEN p.photo_id IS NOT NULL THEN moderation_post_photo_url(p.id) END AS photo_url,
          c.state AS comment_state, c.body AS comment_body,
          tp.display_name AS profile_name, tp.bio AS profile_bio,
          ct.state AS club_state, ct.words AS club_words, ct.picture_url AS club_picture,
@@ -319,6 +320,9 @@ function toItem(row: Record<string, unknown>, seal: ModerationSeal, { words, evi
     if (state !== "removed" && !gone) {
       preview = (row.post_body as string | null) ?? AUTO_POST[String(row.post_kind)] ?? null;
       photoUrl = (row.photo_url as string | null) ?? null;
+      // The link preview the post shows (C8c) is part of what was reported: its words and where it leads.
+      const link = shownPreview(row.post_link);
+      if (link) preview = `${preview ?? ""}\n[Link preview] ${link.title}${link.siteName ? ` · ${link.siteName}` : ""} (${link.url})`.trim();
     }
   } else if (type === "comment" && row.comment_state) {
     state = row.comment_state as TargetState;

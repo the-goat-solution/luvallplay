@@ -162,10 +162,22 @@ async function capture(browser, { size, platform, lang, screen }) {
       throw new Error(`${screen.id} (${lang}) did not finish loading.\nUnanswered calls: ${[...unanswered].join(", ") || "none"}\nPage errors: ${errors.join("; ") || "none"}\n${html.slice(0, 600)}`);
     }
     // Fonts and images settle, then stop (no cursor, caret, focus ring or half-finished animation).
+    // The store pictures make no "free" promise: the trial card on the Vision screen is left out of the capture.
+    await page.evaluate(() => document.querySelectorAll("section.trial").forEach((el) => el.remove()));
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(250);
     const png = await page.screenshot({ type: "png", animations: "disabled", caret: "hide" });
-    return `data:image/png;base64,${png.toString("base64")}`;
+    // Where the screen's cards are, as fractions of the capture: the picture lifts one off the phone.
+    const cards = await page.evaluate(() => {
+      const W = window.innerWidth;
+      const H = window.innerHeight;
+      return [...document.querySelectorAll(".card, .row-card, .leader-row, li")]
+        .map((el) => el.getBoundingClientRect())
+        .filter((r) => r.width > W * 0.5 && r.height > H * 0.05 && r.top > H * 0.12 && r.bottom < H * 0.97)
+        .map((r) => [r.left / W, r.top / H, r.right / W, r.bottom / H]);
+    });
+    if (process.env.DEBUG_CARDS) console.log(screen.id, lang, JSON.stringify(cards.map((c) => c.map((n) => +n.toFixed(2)))));
+    return { url: `data:image/png;base64,${png.toString("base64")}`, cards };
   } finally {
     await context.close();
   }
@@ -198,10 +210,10 @@ async function main() {
           for (const screen of screens) {
             const caption = captions[screen.id];
             if (!caption) throw new Error(`no ${lang} caption for "${screen.id}" in docs/store/screenshot-captions.${lang}.json`);
-            const shot = await capture(browser, { size, platform, lang, screen });
+            const { url: shot, cards } = await capture(browser, { size, platform, lang, screen });
             const n = String(SCREENS.indexOf(screen) + 1).padStart(2, "0");
             const file = path.join(OUT, platform, lang, size.id, `${n}-${screen.id}.png`);
-            await render(browser, { html: posterHtml({ size, caption, lang, shot, screen: screen.id, index: SCREENS.indexOf(screen) }), width: size.w, height: size.h, file });
+            await render(browser, { html: posterHtml({ size, caption, lang, shot, cards, screen: screen.id, index: SCREENS.indexOf(screen) }), width: size.w, height: size.h, file });
             written.push(file);
             console.log(`${path.relative(ROOT, file)}  ${size.w}×${size.h}`);
           }
@@ -212,7 +224,7 @@ async function main() {
         const file = path.join(OUT, "android", lang, "feature-graphic.png");
         const phone = SIZES.android.find((z) => z.id === "phone");
         const shots = [];
-        for (const id of ["home", "arena", "leaderboard"]) shots.push(await capture(browser, { size: phone, platform: "android", lang, screen: SCREENS.find((x) => x.id === id) }));
+        for (const id of ["home", "arena", "leaderboard"]) shots.push((await capture(browser, { size: phone, platform: "android", lang, screen: SCREENS.find((x) => x.id === id) })).url);
         await render(browser, { html: featureGraphicHtml({ headline, sub, lang, shots }), width: FEATURE_GRAPHIC.w, height: FEATURE_GRAPHIC.h, file });
         written.push(file);
         console.log(`${path.relative(ROOT, file)}  ${FEATURE_GRAPHIC.w}×${FEATURE_GRAPHIC.h}`);

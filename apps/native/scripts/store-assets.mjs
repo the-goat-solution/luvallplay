@@ -105,8 +105,8 @@ export function frameGeometry(size) {
 // Bold colour, big type: one strong colour per picture (green, lime, coral, ink), so the three
 // pictures the App Store shows in a search result sit side by side as a green / lime / coral strip.
 // The headline's last line is a highlighted block; a kicker names the area; two or three small
-// badges float over the phone with real numbers from the demo club. Kicker and badges are English
-// only for now (the Vietnamese pictures leave them out); the captions stay the ones in the JSON.
+// badges float over the phone with real numbers from the demo club. The kicker and badges are
+// in EXTRAS below, in English and Vietnamese; the captions are the ones in the JSON.
 const LOOKS = [
   { bg: `radial-gradient(120% 70% at 90% -10%,#1fa77a 0%,${BRAND.green} 48%,${BRAND.greenDeep} 100%)`, text: BRAND.paper, mark: BRAND.lime, markText: BRAND.ink, line: BRAND.paper, badge: BRAND.lime, badgeText: BRAND.ink },
   { bg: `radial-gradient(120% 70% at 10% -10%,#e9ff74 0%,${BRAND.lime} 52%,#b8d92a 100%)`, text: BRAND.ink, mark: BRAND.green, markText: BRAND.lime, line: BRAND.green, badge: BRAND.ink, badgeText: BRAND.lime },
@@ -116,14 +116,28 @@ const LOOKS = [
   { bg: `radial-gradient(120% 70% at 10% -10%,#e9ff74 0%,${BRAND.lime} 52%,#b8d92a 100%)`, text: BRAND.ink, mark: BRAND.ink, markText: BRAND.lime, line: BRAND.green, badge: BRAND.coral, badgeText: BRAND.ink },
 ];
 
-/** Per screen, English: the kicker, and the floating badges (text, left or right edge, how far down the phone, in % of its height). */
+/**
+ * Per screen and language: the kicker, the badges (text, left or right edge, how far down the phone, in %), and the
+ * element that lifts off the phone: a crop of the app's own capture (the n-th card measured in the capture, its bottom
+ * cut at y1 if given, or a fixed rect), as fractions of the screen, shown larger over the phone with a deep shadow (so it reads as raised and still says what the app says).
+ */
 const EXTRAS = {
-  home: { kicker: "Home", badges: [["Spot booked ✓", "l", 58], ["Directions", "r", 30]] },
-  arena: { kicker: "The Arena", badges: [["3 in a row 🔥", "r", 17], ["Live now", "l", 61]] },
-  leaderboard: { kicker: "Leaderboard", badges: [["You: #3", "l", 62], ["341 WP", "r", 40]] },
-  vision: { kicker: "Wolf Vision", badges: [["AI tracking", "l", 22], ["Every rally", "r", 44]] },
-  membership: { kicker: "Membership", badges: [["Active", "r", 20], ["One tap renew", "l", 52]] },
-  feed: { kicker: "Community", badges: [["12 kudos", "r", 40], ["Live results", "l", 20]] },
+  en: {
+    home: { kicker: "Home", badges: [["Spot booked ✓", "r", -2], ["Directions", "l", 54]], lift: { card: 0 } },
+    arena: { kicker: "The Arena", badges: [["3 in a row 🔥", "r", -2], ["Live now", "l", 78]], lift: { card: 0, y1: 0.71 } },
+    leaderboard: { kicker: "Leaderboard", badges: [["You: #3", "l", -2], ["341 WP", "r", 62]], lift: { card: 3 } },
+    vision: { kicker: "Wolf Vision", badges: [["AI tracking", "l", -2], ["Every rally", "r", 70]], lift: { rect: [0.04, 0.335, 0.96, 0.62] } },
+    membership: { kicker: "Membership", badges: [["Active", "r", -2], ["One tap renew", "l", 72]], lift: { card: 0, y1: 0.545 } },
+    feed: { kicker: "Community", badges: [["12 kudos", "r", -2], ["Live results", "l", 74]], lift: { card: 0 } },
+  },
+  vi: {
+    home: { kicker: "Trang chủ", badges: [["Đã giữ chỗ ✓", "r", -2], ["Chỉ đường", "l", 54]], lift: { card: 0 } },
+    arena: { kicker: "Đấu trường", badges: [["Chuỗi 3 trận 🔥", "r", -2], ["Đang diễn ra", "l", 78]], lift: { card: 0, y1: 0.71 } },
+    leaderboard: { kicker: "Xếp hạng", badges: [["Bạn: #3", "l", -2], ["341 WP", "r", 62]], lift: { card: 3 } },
+    vision: { kicker: "Wolf Vision", badges: [["AI theo dõi", "l", -2], ["Từng pha cầu", "r", 70]], lift: { rect: [0.04, 0.335, 0.96, 0.62] } },
+    membership: { kicker: "Thành viên", badges: [["Đang hoạt động", "r", -2], ["Gia hạn 1 chạm", "l", 72]], lift: { card: 0, y1: 0.545 } },
+    feed: { kicker: "Cộng đồng", badges: [["12 lượt khen", "r", -2], ["Kết quả trực tiếp", "l", 74]], lift: { card: 0 } },
+  },
 };
 
 /** The caption cut into two lines at the word break nearest its middle: [first, second]. */
@@ -139,16 +153,16 @@ function splitCaption(text) {
   return [words.slice(0, best).join(" "), words.slice(best).join(" ")];
 }
 
-/** One store picture: the caption over the app's capture (a PNG data URL) in a tilted device frame. */
-export function posterHtml({ size, caption, lang, shot, screen = "home", index = 0 }) {
+/** One store picture: the caption over the app's capture (a PNG data URL) in an upright device frame. */
+export function posterHtml({ size, caption, lang, shot, cards = [], screen = "home", index = 0 }) {
   const g = frameGeometry(size);
   const L = LOOKS[index % LOOKS.length];
-  const X = lang === "en" ? EXTRAS[screen] : null;
+  const X = EXTRAS[lang]?.[screen] ?? null;
   const fs = Math.round(size.w * size.caption);
   const pad = Math.round(size.w * 0.07);
   const [l1, l2] = splitCaption(caption);
   const radius = Math.round(size.w * size.radius);
-  const tilt = index % 2 === 0 ? -2.5 : 2.5;
+  const bandTilt = index % 2 === 0 ? 5 : -5;
   const kfs = Math.round(fs * 0.42);
   const bfs = Math.round(size.w * 0.03);
   // A badge sits on the picture's side margin and reaches over the phone's edge a little; kept off the poster's edge.
@@ -157,25 +171,36 @@ export function posterHtml({ size, caption, lang, shot, screen = "home", index =
     const edge = Math.round(size.w * 0.03);
     return `<div class="badge" style="top:${y}px;${side === "l" ? "left" : "right"}:${edge}px;transform:rotate(${side === "l" ? -5 + n : 5 - n}deg)">${esc(text)}</div>`;
   };
+  // The lifted element: the crop of the capture, over its own place on the phone, a little larger.
+  const spec = X?.lift;
+  const found = spec?.rect ?? (spec && cards[spec.card] ? [cards[spec.card][0], cards[spec.card][1], cards[spec.card][2], spec.y1 ?? cards[spec.card][3]] : null);
+  const [lx0, ly0, lx1, ly1] = found ?? [0, 0, 0, 0];
+  const lw = Math.round((lx1 - lx0) * g.innerW);
+  const lh = Math.round((ly1 - ly0) * g.innerH);
+  const lift = found
+    ? `<div class="lift" style="left:${g.left + g.border + Math.round(lx0 * g.innerW)}px;top:${g.top + g.border + Math.round(ly0 * g.innerH)}px;width:${lw}px;height:${lh}px;background:url(${shot}) -${Math.round(lx0 * g.innerW)}px -${Math.round(ly0 * g.innerH)}px / ${g.innerW}px ${g.innerH}px no-repeat"></div>`
+    : "";
   return `<!doctype html><html lang="${lang}"><meta charset="utf-8"><style>
 ${fontCss()}
 html,body{margin:0;width:${size.w}px;height:${size.h}px;overflow:hidden;background:${L.bg}}
 body{position:relative;font-family:"Be Vietnam Pro",system-ui,sans-serif;background:${L.bg}}
 .court{position:absolute;inset:0;width:100%;height:100%;opacity:.13}
 .mark{position:absolute;right:${-Math.round(size.w * 0.12)}px;top:${Math.round(size.h * 0.34)}px;opacity:.16;transform:rotate(-14deg)}
-.band{position:absolute;left:-10%;right:-10%;top:${Math.round(g.top + size.h * 0.12)}px;height:${Math.round(size.h * 0.34)}px;background:${L.mark};opacity:.9;transform:rotate(${tilt * -1.6}deg)}
+.band{position:absolute;left:-10%;right:-10%;top:${Math.round(g.top + size.h * 0.12)}px;height:${Math.round(size.h * 0.34)}px;background:${L.mark};opacity:.9;transform:rotate(${bandTilt}deg)}
 .kick{position:absolute;left:${pad}px;top:${Math.round(size.h * 0.024)}px;display:inline-block;padding:${Math.round(kfs * 0.22)}px ${Math.round(kfs * 0.6)}px;border-radius:99px;background:${L.mark};color:${L.markText};
   font:600 ${kfs}px/1 "Be Vietnam Pro",sans-serif;letter-spacing:.14em;text-transform:uppercase}
 h1{position:absolute;left:${pad}px;right:${pad}px;top:${Math.round(size.h * 0.024 + kfs * 1.9)}px;margin:0;color:${L.text};
   font:700 ${fs}px/1.02 "Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:.005em;text-transform:uppercase}
 h1 span{display:block}
 h1 b{display:inline-block;margin-top:${Math.round(fs * 0.06)}px;padding:0 ${Math.round(fs * 0.2)}px;background:${L.mark};color:${L.markText};font-weight:700;border-radius:${Math.round(fs * 0.12)}px;transform:rotate(-1.5deg)}
-.phone{position:absolute;left:${g.left}px;top:${g.top}px;width:${g.outerW}px;height:${size.h - g.top + 4 * g.border}px;transform:rotate(${tilt}deg);transform-origin:50% 50%}
+.phone{position:absolute;left:${g.left}px;top:${g.top}px;width:${g.outerW}px;height:${size.h - g.top + 4 * g.border}px;}
 .frame{width:100%;height:100%;box-sizing:border-box;border:${g.border}px solid ${BRAND.ink};border-radius:${radius}px;background:${BRAND.ink};overflow:hidden;
   box-shadow:0 ${Math.round(size.w * 0.03)}px ${Math.round(size.w * 0.08)}px rgba(0,0,0,.45),0 0 0 ${Math.round(g.border * 0.6)}px rgba(255,255,255,.18)}
 .frame img{display:block;width:${g.innerW}px;height:${g.innerH}px;border-radius:${Math.max(4, radius - g.border)}px ${Math.max(4, radius - g.border)}px 0 0}
-.badge{position:absolute;padding:${Math.round(bfs * 0.45)}px ${Math.round(bfs * 0.85)}px;border-radius:99px;background:${L.badge};color:${L.badgeText};font:700 ${bfs}px/1 "Be Vietnam Pro",sans-serif;white-space:nowrap;
-  box-shadow:0 ${Math.round(bfs * 0.3)}px ${Math.round(bfs * 0.9)}px rgba(0,0,0,.35)}
+.lift{position:absolute;z-index:3;border-radius:${Math.round(size.w * 0.03)}px;transform:scale(1.06) translateY(-${Math.round(size.w * 0.012)}px);transform-origin:50% 50%;
+  box-shadow:0 ${Math.round(size.w * 0.045)}px ${Math.round(size.w * 0.07)}px rgba(0,0,0,.5),0 ${Math.round(size.w * 0.012)}px ${Math.round(size.w * 0.02)}px rgba(0,0,0,.3),0 0 0 ${Math.round(size.w * 0.004)}px rgba(255,255,255,.9)}
+.badge{z-index:4;position:absolute;padding:${Math.round(bfs * 0.45)}px ${Math.round(bfs * 0.85)}px;border-radius:99px;background:${L.badge};color:${L.badgeText};font:700 ${bfs}px/1 "Be Vietnam Pro",sans-serif;white-space:nowrap;
+  box-shadow:0 ${Math.round(bfs * 0.55)}px ${Math.round(bfs * 1.2)}px rgba(0,0,0,.42),0 0 0 ${Math.max(2, Math.round(bfs * 0.1))}px rgba(255,255,255,.85)}
 </style><body>
 <svg class="court" viewBox="0 0 100 100" preserveAspectRatio="none" fill="none" stroke="${L.line}" stroke-width=".3"><rect x="8" y="3" width="84" height="94"/><line x1="8" y1="50" x2="92" y2="50"/><line x1="8" y1="38" x2="92" y2="38"/><line x1="8" y1="62" x2="92" y2="62"/><line x1="50" y1="3" x2="50" y2="38"/><line x1="50" y1="62" x2="50" y2="97"/><line x1="14" y1="3" x2="14" y2="97"/><line x1="86" y1="3" x2="86" y2="97"/></svg>
 <div class="band"></div>
@@ -183,20 +208,21 @@ h1 b{display:inline-block;margin-top:${Math.round(fs * 0.06)}px;padding:0 ${Math
 ${X ? `<div class="kick">${esc(X.kicker)}</div>` : ""}
 <h1><span>${esc(l1)}</span>${l2 ? `<b>${esc(l2)}</b>` : ""}</h1>
 <div class="phone"><div class="frame"><img alt="" src="${shot}"></div></div>
+${lift}
 ${X ? X.badges.map(([t, side, at], n) => badge(t, side, at, n)).join("") : ""}
 </body></html>`;
 }
 
-/** The Play feature graphic: the tagline in big type with three tilted phones, on the brand's court. No club's marks. */
+/** The Play feature graphic: the tagline in big type with three upright phones, on the brand's court. No club's marks. */
 export function featureGraphicHtml({ headline, sub, lang, shots = [] }) {
   const { w, h } = FEATURE_GRAPHIC;
   const [a, b] = splitCaption(headline);
   const phones = shots
     .slice(0, 3)
     .map((src, i) => {
-      const x = [610, 735, 860][i];
+      const x = [590, 725, 860][i];
       const y = [60, 20, 70][i];
-      const r = [-8, 0, 8][i];
+      const r = 0;
       const z = i === 1 ? 3 : 2;
       return `<div class="ph" style="left:${x}px;top:${y}px;transform:rotate(${r}deg);z-index:${z}"><img alt="" src="${src}"></div>`;
     })

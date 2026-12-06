@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { Blocks } from "./Blocks";
 import { Finder } from "./Finder";
+import { NzLink } from "./NzClubs";
 import { AdminFigure, FeatureArt } from "./ClubArt";
 import { finderProps, Pricing, Vision } from "./Home";
 import { Shell } from "./Shell";
@@ -172,6 +173,7 @@ export function InfoPage({ lang, content, pageKey }: P & { pageKey: string }) {
           <a className="btn btn-secondary" href={href(lang, "/what-you-can-do")}>{m.nav.whatYouCanDo}</a>
           <a className="btn btn-secondary" href={href(lang, "/club-setup")}>{m.nav.clubSetup}</a>
           <a className="btn btn-secondary" href={href(lang, "/guides")}>{m.nav.guides}</a>
+          <NzLink lang={lang} />
         </div>
       ) : null}
       {pageKey === "pricing" || pageKey === "for-clubs" ? (
@@ -181,7 +183,10 @@ export function InfoPage({ lang, content, pageKey }: P & { pageKey: string }) {
         </section>
       ) : null}
       {pageKey === "find-a-club" ? (
-        <div><a className="btn btn-secondary" href={href(lang, "/invite-a-club")}>{m.finder.invite}</a></div>
+        <div className="cta-row">
+          <a className="btn btn-secondary" href={href(lang, "/invite-a-club")}>{m.finder.invite}</a>
+          <NzLink lang={lang} />
+        </div>
       ) : (
         <ClubBand lang={lang} content={content} />
       )}

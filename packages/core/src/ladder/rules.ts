@@ -36,6 +36,8 @@ export const LADDER_RULES = {
   respondDays: 7,
   /** After a challenge is accepted the pairs have this many days to play and enter the result, or it expires (nobody moves). Two club nights for four people. */
   playDays: 14,
+  /** A pair that has not answered (or, once accepted, not played) is told once, when this many days or fewer are left before the deadline. */
+  remindDays: 2,
   /** Ladder points a pair earns for winning a PLAYED challenge as the challenger. A forfeit or a given-up place earns none. Never a rating. */
   winBonus: 10,
   /**
@@ -151,6 +153,21 @@ export function declineOutcome(o: { declinesInWindow: number; lastFreeClimbAt: D
 }
 
 // ── Lapsing ─────────────────────────────────────────────────────────────────
+
+/**
+ * Whether the one reminder of a deadline is due: the deadline is still ahead
+ * but at most `remindDays` away, nobody was reminded yet, and the window was
+ * longer than the reminder's own (a challenge given 2 days or less in all has
+ * nothing to warn about: the person was told the deadline when it started).
+ * The store claims the reminder with the same test in one UPDATE, so a retried
+ * or parallel run cannot send it twice; this is the rule it mirrors.
+ */
+export function reminderDue(o: { deadline: Date | string | number; startedAt: Date | string | number; remindedAt: Date | string | number | null; now: Date }): boolean {
+  const window = LADDER_RULES.remindDays * 86_400_000;
+  const deadline = new Date(o.deadline).getTime();
+  const now = o.now.getTime();
+  return o.remindedAt === null && deadline > now && deadline - now <= window && deadline - new Date(o.startedAt).getTime() > window;
+}
 
 /** A pending challenge is overdue once its answer window has passed. */
 export const pendingOverdue = (respondByAt: Date | string | number, now: Date): boolean => now.getTime() >= new Date(respondByAt).getTime();

@@ -3147,6 +3147,9 @@ export const ladder_challenges = pgTable("ladder_challenges", {
 	swapped: boolean().default(false).notNull(),
 	bonus: smallint().default(0).notNull(),
 	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	// The "about 2 days left" reminders, each sent once (0066): when the defender pair was told to answer, when both pairs were told to play.
+	reminded_at: timestamp({ withTimezone: true, mode: 'string' }),
+	play_reminded_at: timestamp({ withTimezone: true, mode: 'string' }),
 }, (table) => [
 	uniqueIndex("ladder_challenges_open_challenger_key").using("btree", table.tenant_id.asc().nullsLast(), table.challenger_pair_id.asc().nullsLast()).where(sql`(status = ANY (ARRAY['pending'::text, 'accepted'::text]))`),
 	uniqueIndex("ladder_challenges_open_defender_key").using("btree", table.tenant_id.asc().nullsLast(), table.defender_pair_id.asc().nullsLast()).where(sql`(status = ANY (ARRAY['pending'::text, 'accepted'::text]))`),

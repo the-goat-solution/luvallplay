@@ -84,6 +84,8 @@ export const directoryClubSchema = z.object({
   longitude: z.number().min(-180).max(180).nullable().optional(),
   /** The club's look, for its card, row and pin (absent from an older server). */
   theme: clubThemeSchema.optional(),
+  /** The club's country, two capital letters (ISO 3166-1), so "NZ" or "New Zealand" finds it (absent from an older server). */
+  country: z.string().regex(/^[A-Z]{2}$/).nullable().optional(),
 });
 export const directoryResponse = z.object({
   clubs: z.array(directoryClubSchema),

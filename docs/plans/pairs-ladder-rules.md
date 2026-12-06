@@ -46,10 +46,11 @@ network), so the specific numbers above come from the search engine's summaries 
 |---|---|---|---|---|
 | Challenge reach (`maxReach`) | 3 places above | The commonest club rule. Far enough to climb in a season, near enough that games stay roughly even in a mixed-ability club. | 2 (slow on a 20-pair ladder), 4-6 (lopsided games, the top gets swamped). | If the median challenge is always 1 place, or the top 3 never change, try 4. |
 | Answer window (`respondDays`) | 7 days | A week always holds a club night, where people meet in person (there is no chat). The push for "challenge" is off until a person turns it on, so many will only see it in their Inbox. | 48 hours (fine for app-first ladders, too short when the notice may sit unread until club night); 3 days. | Time to answer: if most answer within 2 days, shorten to 5. |
-| Silence (lapse) | The challenger takes the place without playing: a swap, no ladder points, not a win or a loss | The near-universal club rule. Without it a pair at the top could sit still forever. The challenge notice says so up front. | Nothing moves (rewards ignoring); a loss on the record (unfair to a pair on holiday). | Lapse rate; complaints from pairs who were away. A reminder 2 days before the lapse is wanted (see "Not done"). |
+| Silence (lapse) | The challenger takes the place without playing: a swap, no ladder points, not a win or a loss | The near-universal club rule. Without it a pair at the top could sit still forever. The challenge notice says so up front. | Nothing moves (rewards ignoring); a loss on the record (unfair to a pair on holiday). | Lapse rate; complaints from pairs who were away. Whether the reminder (next row) cuts the lapse rate. |
 | One climb without playing per 30 days (`forfeitCooldownDays`) | A pair climbs without playing (a lapse or a decline that gives the place) at most once in 30 days; otherwise the challenge just ends | Stops a pair climbing the ladder on absent or friendly pairs (two friends could otherwise trade places on purpose). Was "a forfeit win at most once in 30 days"; now also covers the decline below. | No limit (farming); count per defender instead (does not stop one pair farming many). | How often the cap blocks a climb. |
 | Declining (`freeDeclines`, `declineWindowDays`) | 1 free decline per 30 days. A further decline in that time gives the challenger the place (a swap, no ladder points, not a win or a loss; subject to the 30-day climb cap above) | Real clubs mostly say "you cannot refuse". Social players do get injured and go on holiday, so one decline a month is free; after that, refusing to play is the same as not answering. The app shows the warning, and the decline button says "Decline and give up our place", before they decide; the challenge notice says it too. | Every decline is a forfeit (harsh for social players); declines are always free (a top pair can decline everything and never move: the hole in the first version); drop a place after N declines (another rule to learn). | Decline rate; whether pairs at the top decline more than others. |
 | Decline block (`declineCooldownDays`) | The same challenger cannot challenge the same pair for 7 days after a decline | Stops a pair asking the same pair again and again; they can challenge someone else at once. | 14 days. | Kept as is. |
+| Reminder (`remindDays`) | Once, when 2 days or fewer are left: the challenged pair is told "about 2 days left to answer" and that the challenger takes its place if nobody answers; once a challenge is accepted, all four are told "about 2 days left to play" | Silence costs the place, so a second nudge is fairer than a lapse that nobody saw coming. One, not a drip: a place is at stake, not a deadline to nag about. It says plainly what is at stake. No chat: a notice and a push, nothing to reply to. | Two or three reminders (nagging); a reminder 1 day before (too late to arrange four people); none (the old behaviour). | Lapse and expiry rates before and after; whether answers arrive after the reminder. |
 | Play-by window (`playDays`) | 14 days after the yes | Four people have to meet: two club nights. Not played in time: the challenge ends, nobody moves. | 7 days (too tight for four people), 21 days (pairs stay "busy" too long, the ladder stalls). | Expiry rate: above about 20%, try 21 days. |
 | No instant rematch (`rematchCooldownDays`) | Two pairs that played a challenge wait 7 days before either challenges the other | After a swap the loser could challenge straight back, again and again; the bonus could be farmed by two pairs taking turns. Clubs use 14 days or "play two others first". 7 days suits weekly club nights and keeps it light. | 14 days; "play another pair first" (harder to explain and to show). | Repeat pairings; if two pairs still ping-pong, try 14. |
 | Winner bonus (`winBonus`) | 10 ladder points for a played win as the challenger; 0 for a defender's win, a forfeit or a given-up place | Ladder points reward taking on a challenge and winning it. They are only a tally on the ladder (wins, losses, points); they never order the ladder, are never Wolf Points and never touch a rating. | Points for defenders too (rewards sitting still); points for forfeits (rewards farming). | Whether anyone looks at points; a season reset may be wanted. |
@@ -87,14 +88,38 @@ and ratings are new. Revisit if results show many one-sided challenge games.
 
 ## Not done (needs an owner decision or a migration)
 
-- **A reminder before a lapse** ("2 days left to answer"). Silence costs the place, so a
-  second nudge is fairer. Sending it exactly once needs a `reminded_at` column on
-  `ladder_challenges` (migration 0062); without one a retried nightly job could send it twice.
-  Recommended next.
 - **A "pause" for holidays and injuries** (no challenges to or from a paused pair, no lapse).
   Needs a column and a rule for how long a pause may last.
 - **Season resets** of ladder points (and maybe positions), e.g. every winter season.
 - **Club-level settings** for these numbers (the `polls` module's `settings`), once a club asks.
+
+## The reminder: how it works
+
+The nightly job (`/api/cron/ladder`, once a day) sweeps each club. After the lapses and
+expiries, it claims every open challenge that is inside its last `LADDER_RULES.remindDays`
+(2) days with one UPDATE per kind: `reminded_at` for a pending challenge (the defender pair
+is told), `play_reminded_at` for an accepted one (all four are told). The UPDATE sets the
+column only where it is still empty and the challenge is still open and still ahead of its
+deadline, and only the rows it returns are announced. A retried, repeated or parallel run
+finds nothing left to claim, so each challenge gets at most one reminder of each kind.
+Claim first, then send: if the send fails, nobody is reminded twice; a rare missed
+reminder is accepted over a repeated one.
+
+- The job runs once a day, so the reminder reaches people with between 1 and 2 days left
+  (the text says "about 2 days"). The first run after a challenge enters the window sends it.
+- A challenge whose whole window was 2 days or less is never reminded (the deadline was
+  told when it began). With `respondDays` at 7 this does not happen; it guards a changed rule.
+- Answered, taken back, lapsed or expired challenges are not reminded (their status is not
+  open); a claim for one that was answered a moment ago says nothing when the notice is built.
+- Who is told: the answer reminder goes to the defender pair, apart from anyone who left the
+  club, is suspended, or blocked (or was blocked by) the challenger; the play reminder to the
+  four players by the system rule. A `challenge` notice, so the person's push choice for that
+  kind decides the push; the Inbox gets it always (unless turned off).
+- Migration 0066 adds the two columns. Challenges already inside their last 2 days when it
+  runs are marked as reminded, so deploying sends no burst; those still more than 2 days
+  from the deadline are reminded on time. The cost: a pair with a deadline inside 2 days at
+  deploy time gets no reminder, only the lapse or expiry notice as before.
+- The words (English only, like every ladder notice): `docs/plans/build-sheet/ladder-reminder-ux-notes.md`.
 
 ## Data to watch
 

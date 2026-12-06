@@ -60,6 +60,8 @@ export type Api = {
     state: (params: ParamsOf<"arena.state">, options?: Options) => Promise<ResponseOf<"arena.state">>;
   };
   auth: {
+    /** GET /auth/app-versions (no sign-in needed) */
+    appVersions: (options?: Options) => Promise<ResponseOf<"auth.appVersions">>;
     /** POST /auth/apple (no sign-in needed) */
     apple: (body: BodyOf<"auth.apple">, options?: Options) => Promise<ResponseOf<"auth.apple">>;
     /** POST /auth/email/start (no sign-in needed) */

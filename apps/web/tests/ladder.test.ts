@@ -19,6 +19,7 @@ import {
   playBy,
   reachProblem,
   reachablePositions,
+  reminderDue,
   respondBy,
   settlement,
   swapPlaces,
@@ -67,6 +68,32 @@ test("a pair's name is optional, trimmed, and at most 40 characters", () => {
   assert.deepEqual(cleanPairName("  The   Net  Ninjas "), { ok: true, name: "The Net Ninjas" });
   assert.deepEqual(cleanPairName("x".repeat(40)), { ok: true, name: "x".repeat(40) });
   assert.deepEqual(cleanPairName("x".repeat(41)), { ok: false, code: "name_invalid" });
+});
+
+test("the reminder is due once, in the last 2 days of a window that was longer than 2 days, and not after the deadline", () => {
+  assert.equal(LADDER_RULES.remindDays, 2);
+  const start = T0;
+  const deadline = respondBy(start); // 7 days
+  const at = (d: number) => new Date(deadline.getTime() - d * DAY);
+  const due = (now: Date, remindedAt: Date | null = null, from: Date = start) => reminderDue({ deadline, startedAt: from, remindedAt, now });
+  assert.equal(due(at(3)), false, "3 days left: too early");
+  assert.equal(due(at(2.0001)), false, "just over 2 days left");
+  assert.equal(due(at(2)), true, "exactly 2 days left");
+  assert.equal(due(at(1.5)), true);
+  assert.equal(due(at(0.001)), true, "a moment before the deadline is still a chance to answer");
+  assert.equal(due(at(0)), false, "at the deadline it has lapsed: nothing to remind of");
+  assert.equal(due(at(-1)), false, "after the deadline");
+  assert.equal(due(at(1.5), at(1.6)), false, "already reminded: never twice");
+  // A window of 2 days or less in all has nothing to warn about: the deadline was told when it began.
+  const short = new Date(deadline.getTime() - 2 * DAY);
+  assert.equal(due(at(1), null, short), false, "exactly 2 days in all");
+  assert.equal(due(at(1), null, new Date(short.getTime() - 1)), true, "a moment over 2 days in all");
+  assert.equal(due(at(1), null, new Date(deadline.getTime() - DAY)), false, "a window of one day");
+  // The play window works the same way (14 days from the yes).
+  const yes = new Date(T0.getTime() + 3 * DAY);
+  const playDeadline = playBy(yes);
+  assert.equal(reminderDue({ deadline: playDeadline, startedAt: yes, remindedAt: null, now: new Date(playDeadline.getTime() - 2 * DAY) }), true);
+  assert.equal(reminderDue({ deadline: playDeadline, startedAt: yes, remindedAt: null, now: new Date(playDeadline.getTime() - 3 * DAY) }), false);
 });
 
 test("a pair may challenge only a pair above, and no more than three places above", () => {

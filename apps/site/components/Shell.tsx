@@ -6,6 +6,8 @@ import { t } from "@/lib/messages";
 import { appStoreUrl } from "@/lib/store";
 import { appUrl, ctaTarget, href, notYetLive } from "@/lib/site";
 import { zhComplete } from "@/lib/zh";
+import { WHATS_NEW } from "@/content/whats-new";
+import { entryHref, tickerItems, tickerLabel } from "@/lib/whats-new";
 import { htmlLang, LANG_NAMES, LANGS, pick, type Content, type Lang } from "@/lib/types";
 
 type Props = { lang: Lang; path: string; content: Content; children: ReactNode; mainId?: string };
@@ -48,6 +50,7 @@ export function Shell({ lang, path, content, children, mainId = "main" }: Props)
   const links: [string, string, boolean?][] = [
     ["/for-clubs", m.nav.forClubs],
     ["/availability", m.availability.nav],
+    ["/whats-new", m.nav.whatsNew],
     ["/pricing", m.nav.pricing],
     ["/vision", m.nav.vision, true],
     ["/find-a-club", m.nav.findClub],
@@ -65,13 +68,26 @@ export function Shell({ lang, path, content, children, mainId = "main" }: Props)
       {id === "m" ? <Languages lang={lang} path={path} label={m.switchLang} offerZh={offerZh} /> : null}
     </nav>
   );
+  // The ticker is the what's-new list (content/whats-new.ts); the CMS ticker items are ignored on purpose, so a stale
+  // CMS entry can never override it. Only the label still comes from content.
+  const entries = tickerItems(WHATS_NEW, new Date());
   const items = (hidden: boolean) =>
-    ticker.items.map((it) => (
-      <li key={it._key + (hidden ? "h" : "")} aria-hidden={hidden || undefined}>
-        <b>{pick(it.strong, lang)}</b>
-        <span>· {pick(it.rest, lang)}</span>
-      </li>
-    ));
+    entries.map((it) => {
+      const w = tickerLabel(it, lang);
+      const link = entryHref(it, lang, true);
+      const body = (
+        <>
+          <span className={it.status === "new" ? "chip lime" : "chip chip-soft"}>{it.status === "new" ? m.badge.new : m.badge.soon}</span>
+          <b>{w.strong}</b>
+          <span>· {w.rest}</span>
+        </>
+      );
+      return (
+        <li key={it.key + (hidden ? "h" : "")} aria-hidden={hidden || undefined}>
+          {link ? <a href={link.href} rel={link.external ? "noopener" : undefined} tabIndex={hidden ? -1 : undefined}>{body}</a> : body}
+        </li>
+      );
+    });
   return (
     <>
       <header className="hdr-wrap">
@@ -98,7 +114,7 @@ export function Shell({ lang, path, content, children, mainId = "main" }: Props)
             <div className="marquee">
               <ul className="track">{items(false)}{items(true)}</ul>
             </div>
-            <a className="ticker-link" href={href(lang, "/find-a-club")}>{pick(ticker.linkLabel, lang)}<Icon name="arrow" size={14} strokeWidth={2.2} /></a>
+            <a className="ticker-link" href={href(lang, "/whats-new")}>{m.whatsNew.title}<Icon name="arrow" size={14} strokeWidth={2.2} /></a>
             <Languages lang={lang} path={path} label={m.switchLang} offerZh={offerZh} />
           </div>
         </div>
@@ -110,7 +126,7 @@ export function Shell({ lang, path, content, children, mainId = "main" }: Props)
           <div className="ftr-row">
             <a href={href(lang, "/")} aria-label={m.home}><Logo dark height={32} /></a>
             <nav aria-label={m.nav.footer}>
-              {([["/about", m.nav.about], ["/what-you-can-do", m.nav.whatYouCanDo], ["/club-setup", m.nav.clubSetup], ["/guides", m.nav.guides], ["/security", m.nav.security], ["/availability", m.availability.nav], ["/help", m.nav.help], ["/contact", m.nav.contact], ["/support", m.nav.support], ["/privacy", m.nav.privacy], ["/terms", m.nav.terms], ["/safety/child-safety", m.nav.childSafety]] as const).map(([p, label]) => (
+              {([["/about", m.nav.about], ["/whats-new", m.nav.whatsNew], ["/what-you-can-do", m.nav.whatYouCanDo], ["/club-setup", m.nav.clubSetup], ["/guides", m.nav.guides], ["/security", m.nav.security], ["/availability", m.availability.nav], ["/help", m.nav.help], ["/contact", m.nav.contact], ["/support", m.nav.support], ["/privacy", m.nav.privacy], ["/terms", m.nav.terms], ["/safety/child-safety", m.nav.childSafety]] as const).map(([p, label]) => (
                 <a key={p} href={href(lang, p)}>{label}</a>
               ))}
               <Languages lang={lang} path={path} label={m.switchLang} offerZh={offerZh} />

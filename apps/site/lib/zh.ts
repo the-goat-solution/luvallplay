@@ -12,6 +12,7 @@
 import { FORM_ASIDE, FORM_PAGES, LEGAL_SLUGS, legalPath } from "./site.ts";
 import { GUIDE_SLUGS, GUIDES, guidePath } from "./seo-guides.ts";
 import { messages, zhMessages } from "./messages.ts";
+import { NZ_PATH } from "./nz-clubs.ts";
 import type { Availability, Content, HelpArticle, PtBlock } from "./types.ts";
 import { hasText } from "./types.ts";
 import { ZH_LEGAL_APPROVED } from "./zh-flags.ts";
@@ -88,7 +89,7 @@ export function guidesTally(slugs: readonly string[] = GUIDE_SLUGS, into: Tally 
 // --- What each page renders -------------------------------------------------------
 
 /** What the Shell reads on every page. The ticker is in the header; the rest is the nav, footer and language switcher. */
-const SHELL_SECTIONS = ["langName", "skip", "home", "nav", "badge", "switchLang", "theme", "footer", "availability.nav"];
+const SHELL_SECTIONS = ["langName", "skip", "home", "nav", "badge", "switchLang", "theme", "footer", "availability.nav", "whatsNew"];
 
 export type PageSpec = {
   /** Documents (or parts of them) the page renders. */
@@ -146,6 +147,8 @@ export function pageSpec(content: Content, path: string): PageSpec | undefined {
       return spec([...page(key), { id: "help", node: titles(content.help) }, { id: "faq", node: content.faq }], ["help"]);
     case "/support":
       return spec([], ["support"]);
+    case "/whats-new":
+      return spec([], ["whatsNew"]);
     case "/delete-account":
       return spec([], ["del"], ZH_LEGAL_APPROVED ? {} : { blocked: "legal text: English controls until ZH_LEGAL_APPROVED" });
     case "/what-you-can-do":
@@ -154,6 +157,8 @@ export function pageSpec(content: Content, path: string): PageSpec | undefined {
       return spec([], ["kit", "guides"], { guides: GUIDE_SLUGS });
     case "/guides":
       return spec([], ["guides"], { guides: GUIDE_SLUGS });
+    case NZ_PATH:
+      return spec([{ id: "sports", node: content.sports }, { id: "clubs", node: content.clubs }], ["nzclubs"]);
   }
   const guide = GUIDE_SLUGS.find((s) => guidePath(s) === path);
   if (guide) return spec([], ["guides"], { guides: [guide] });

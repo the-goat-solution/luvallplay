@@ -25,6 +25,10 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: REPO_ROOT,
   turbopack: { root: REPO_ROOT },
   poweredByHeader: false,
+  // Browsers ask for /favicon.ico whatever the page says; the site's icon is the SVG.
+  async redirects() {
+    return [{ source: "/favicon.ico", destination: "/icon.svg", permanent: false }];
+  },
   async headers() {
     return [
       {

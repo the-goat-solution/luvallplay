@@ -3958,6 +3958,11 @@
                   "t": "string",
                   "nullable": true
                 },
+                "country": {
+                  "t": "string",
+                  "nullable": true,
+                  "optional": true
+                },
                 "latitude": {
                   "t": "number",
                   "nullable": true,

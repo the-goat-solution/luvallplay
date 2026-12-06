@@ -62,7 +62,7 @@ describe("the directory's pure rules", () => {
 
   test("the answer's shape has no place for a person", () => {
     const names = JSON.stringify(Object.keys((directoryResponse.shape.clubs.element as unknown as { shape: object }).shape));
-    assert.equal(names, '["slug","name","logoUrl","sports","city","memberCount","latitude","longitude","theme"]');
+    assert.equal(names, '["slug","name","logoUrl","sports","city","memberCount","latitude","longitude","theme","country"]');
   });
 });
 
@@ -141,14 +141,14 @@ describe("GET /clubs/directory over HTTP", { skip: !BASE_URL && !REQUIRE_DB ? "s
     assert.equal(r.status, 200);
     assert.deepEqual(slugs(r), ["aroha-hub", "dien-bien", "page-0", "page-1", "page-2", "page-3", "tiny-club"]);
     assert.equal(r.json.nextCursor, null);
-    for (const c of r.json.clubs) assert.deepEqual(Object.keys(c).sort(), ["city", "latitude", "logoUrl", "longitude", "memberCount", "name", "slug", "sports", "theme"]);
+    for (const c of r.json.clubs) assert.deepEqual(Object.keys(c).sort(), ["city", "country", "latitude", "logoUrl", "longitude", "memberCount", "name", "slug", "sports", "theme"]);
     assert.doesNotThrow(() => directoryResponse.parse(r.json));
     const by = Object.fromEntries(r.json.clubs.map((c) => [c.slug, c]));
     // Each club's look comes with it, and only presentation: nothing else of its record.
     for (const c of r.json.clubs) assert.deepEqual(Object.keys(c.theme).sort(), ["artSet", "dark", "fonts", "light", "logoUrl", "scheme"]);
     const dienBien: Record<string, unknown> = { ...by["dien-bien"] };
     delete dienBien.theme;
-    assert.deepEqual(dienBien, { slug: "dien-bien", name: "Điện Biên Badminton", logoUrl: "https://cdn.example.test/db.png", sports: ["badminton"], city: "Hà Nội", memberCount: 10, latitude: 21.03, longitude: 105.85 });
+    assert.deepEqual(dienBien, { slug: "dien-bien", name: "Điện Biên Badminton", logoUrl: "https://cdn.example.test/db.png", sports: ["badminton"], city: "Hà Nội", country: "NZ", memberCount: 10, latitude: 21.03, longitude: 105.85 });
     assert.equal(by["tiny-club"].memberCount, null, "3 members: hidden");
     assert.equal(by["aroha-hub"].memberCount, null, "no members: hidden");
     assert.equal(by["aroha-hub"].logoUrl, null, "a path is not a public logo");
@@ -161,6 +161,8 @@ describe("GET /clubs/directory over HTTP", { skip: !BASE_URL && !REQUIRE_DB ? "s
     assert.deepEqual(slugs(await call("q=ha%20noi")), ["dien-bien"], "the city, folded");
     assert.deepEqual(slugs(await call("q=napier")), ["page-0", "page-1", "page-2", "page-3", "tiny-club"]);
     assert.deepEqual(slugs(await call("q=hub")), ["aroha-hub"], "contains, not only a prefix");
+    assert.equal((await call("q=NZ")).json.clubs.length, 7, "a country code typed whole matches (these clubs are all NZ)");
+    assert.deepEqual(slugs(await call("q=au")), [], "only the whole code, not a part");
     assert.deepEqual(slugs(await call("q=%25")), []);
     assert.deepEqual(slugs(await call("q=_")), []);
     assert.deepEqual(slugs(await call("q=secret")), [], "an unlisted club can't be found by name");

@@ -25,7 +25,7 @@ export const DIRECTORY_MIN_MEMBERS = 5;
 /** A shown count is rounded down to a multiple of this. */
 export const DIRECTORY_COUNT_STEP = 5;
 
-export type DirectoryClub = { slug: string; name: string; logoUrl: string | null; sports: string[]; city: string | null; memberCount: number | null; latitude: number | null; longitude: number | null; theme: ResolvedClubTheme };
+export type DirectoryClub = { slug: string; name: string; logoUrl: string | null; sports: string[]; city: string | null; memberCount: number | null; latitude: number | null; longitude: number | null; country: string | null; theme: ResolvedClubTheme };
 export type DirectoryPage = { clubs: DirectoryClub[]; nextCursor: string | null };
 
 export function directoryMemberCount(n: number): number | null {
@@ -87,7 +87,9 @@ export async function listDirectory(input: DirectoryInput, origin = ""): Promise
   if (typed) {
     // Contains (so a prefix matches too), on the name or the city; % _ \ typed by the person are plain letters.
     params.push(`%${typed.replace(/[\\%_]/g, (c) => `\\${c}`)}%`);
-    where.push(`(fname LIKE $${params.length} OR fcity LIKE $${params.length})`);
+    // A country code typed whole ("nz") matches too; the app matches country names on the device.
+    params.push(typed);
+    where.push(`(fname LIKE $${params.length - 1} OR fcity LIKE $${params.length - 1} OR lower(country) = $${params.length})`);
   }
   if (after) {
     params.push(after.folded, after.id);
@@ -95,8 +97,8 @@ export async function listDirectory(input: DirectoryInput, origin = ""): Promise
   }
   params.push(limit + 1);
   const text = `
-    SELECT id, slug, name, sports, theme, fname FROM (
-      SELECT id, slug, name, sports, theme, status, privacy_level,
+    SELECT id, slug, name, sports, theme, country, fname FROM (
+      SELECT id, slug, name, sports, theme, country, status, privacy_level,
              ${sqlFold("name")} AS fname,
              ${sqlFold("city_text")} AS fcity
       FROM (SELECT tenants.*, COALESCE(theme #>> '{directory,city}', '') AS city_text, COALESCE(to_jsonb(tenants) ->> 'privacy', 'public') AS privacy_level FROM tenants) x
@@ -104,7 +106,7 @@ export async function listDirectory(input: DirectoryInput, origin = ""): Promise
     WHERE ${where.join(" AND ")}
     ORDER BY fname, id
     LIMIT $${params.length}`;
-  const rows = (await sql.query<{ id: number; slug: string; name: string; sports: string[]; theme: unknown; fname: string }>(text, params)).rows;
+  const rows = (await sql.query<{ id: number; slug: string; name: string; sports: string[]; theme: unknown; country: string | null; fname: string }>(text, params)).rows;
 
   const page = rows.slice(0, limit);
   const counts = new Map<number, number>();
@@ -129,6 +131,7 @@ export async function listDirectory(input: DirectoryInput, origin = ""): Promise
       memberCount: directoryMemberCount(counts.get(r.id) ?? 0),
       latitude: d.latitude,
       longitude: d.longitude,
+      country: typeof r.country === "string" && /^[A-Z]{2}$/.test(r.country) ? r.country : null,
       theme: appClubTheme(r.theme, r.slug, origin),
     };
   });

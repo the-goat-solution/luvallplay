@@ -144,6 +144,7 @@ export const PLATFORM_TABLES = [
   "social_comments",
   "social_follows",
   "social_kudos",
+  "social_post_photos", // a post's photos after its first, positions 2 to 6 (the post names the club; 0065)
   "social_posts", // a post in one club's space (club_id); the queries name the club
   "social_profiles", // a person's opt-in social profile, one across clubs
   "social_tags", // a person tagged in a post or comment (the words name them by public id; 0048)

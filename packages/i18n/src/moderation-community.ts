@@ -11,6 +11,8 @@ const en = {
   tag_hint: "Hide takes the tag off. The words stay: report the post or comment to take those down.",
   /** Under a cover: always Luvallplay's to decide. */
   cover_hint: "Set by the club's admins. Hide takes it off the club's page and deletes the picture.",
+  /** A post's later photos (the carousel, C8), each a link: "Photo 2", "Photo 3"… (the first is the queue's own "Photo"). */
+  photo_n: "Photo {n}",
 };
 
 const vi: Messages<keyof typeof en> = {
@@ -18,6 +20,7 @@ const vi: Messages<keyof typeof en> = {
   type_club_cover: "Ảnh bìa câu lạc bộ",
   tag_hint: "Ẩn sẽ gỡ thẻ. Nội dung vẫn còn: hãy báo cáo bài viết hoặc bình luận để gỡ nội dung.",
   cover_hint: "Do quản trị viên câu lạc bộ đặt. Ẩn sẽ gỡ ảnh khỏi trang câu lạc bộ và xoá ảnh.",
+  photo_n: "Ảnh {n}",
 };
 
 export type ModerationCommunityKey = keyof typeof en;

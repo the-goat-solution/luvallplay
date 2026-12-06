@@ -204,12 +204,23 @@ span.social-name:hover { text-decoration: none; }
 /* A count past the limit (the composer, a comment, the bio): said in words too, never by colour alone. */
 .social-over { color: var(--danger); }
 
-/* The composer's photo (screens/social/Composer.tsx): a preview at its own shape, with a round × to take it off. */
-.social-composer-photo { position: relative; margin: 0; justify-self: start; max-width: min(100%, 22rem); }
-.social-composer-photo img { display: block; max-width: 100%; max-height: 18rem; border-radius: var(--radius-md); object-fit: cover; }
-.social-composer-photo-remove {
-  position: absolute; top: 0.375rem; right: 0.375rem;
-  background: color-mix(in srgb, var(--surface-raised) 88%, transparent); box-shadow: var(--shadow-1, 0 1px 4px rgb(0 0 0 / 0.2));
+/* A post's photos when there are several: the carousel's window (screens/social/PhotoCarousel.tsx, whose own styles
+   come with it: styles/post-carousel.css). Here because the post card shows it, at the same shape, while that chunk
+   loads, so nothing moves when it arrives. */
+.social-carousel-window {
+  --photo-cap: min(70dvh, 32rem);
+  position: relative; width: min(100%, calc(var(--photo-cap) * var(--photo-ratio))); aspect-ratio: var(--photo-ratio);
+  margin-inline: auto; border-radius: var(--radius-md); overflow: hidden; background: var(--surface-sunken);
+}
+/* Its dots' row (0.5rem) and the gap above it, kept too. */
+.social-carousel-wait { margin-block-end: 0.875rem; }
+.social-photos-waiting { margin: 0; }
+/* The feed's preview: a post with several photos says how many on its picture. */
+.feed-thumb-frame { position: relative; flex: none; display: inline-flex; }
+.feed-thumb-more {
+  position: absolute; right: 0.25rem; bottom: 0.25rem; display: inline-flex; align-items: center; gap: 0.125rem;
+  padding: 0 0.3125rem; border-radius: var(--radius-pill); font-size: var(--text-xs); font-weight: 700; line-height: 1.4;
+  color: white; background: color-mix(in srgb, black 60%, transparent);
 }
 
 /* The new navigation (lib/nav-flag.ts). A post's head (PostHeader.tsx): pictures, and a club leading its post with the

@@ -19996,6 +19996,30 @@
                 "nullable": true,
                 "optional": true
               },
+              "photos": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "height": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "url": {
+                      "t": "string"
+                    },
+                    "width": {
+                      "t": "number",
+                      "nullable": true
+                    }
+                  }
+                },
+                "optional": true
+              },
+              "photosWaiting": {
+                "t": "number",
+                "optional": true
+              },
               "rankIndex": {
                 "t": "number",
                 "optional": true
@@ -20231,6 +20255,30 @@
                   "nullable": true,
                   "optional": true
                 },
+                "photos": {
+                  "t": "array",
+                  "of": {
+                    "t": "object",
+                    "fields": {
+                      "height": {
+                        "t": "number",
+                        "nullable": true
+                      },
+                      "url": {
+                        "t": "string"
+                      },
+                      "width": {
+                        "t": "number",
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "optional": true
+                },
+                "photosWaiting": {
+                  "t": "number",
+                  "optional": true
+                },
                 "rankIndex": {
                   "t": "number",
                   "optional": true
@@ -20456,6 +20504,30 @@
               "photoWidth": {
                 "t": "number",
                 "nullable": true,
+                "optional": true
+              },
+              "photos": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "height": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "url": {
+                      "t": "string"
+                    },
+                    "width": {
+                      "t": "number",
+                      "nullable": true
+                    }
+                  }
+                },
+                "optional": true
+              },
+              "photosWaiting": {
+                "t": "number",
                 "optional": true
               },
               "rankIndex": {
@@ -20759,6 +20831,10 @@
               "displayName": {
                 "t": "number"
               },
+              "photos": {
+                "t": "number",
+                "optional": true
+              },
               "post": {
                 "t": "number"
               },
@@ -21013,6 +21089,30 @@
                   "nullable": true,
                   "optional": true
                 },
+                "photos": {
+                  "t": "array",
+                  "of": {
+                    "t": "object",
+                    "fields": {
+                      "height": {
+                        "t": "number",
+                        "nullable": true
+                      },
+                      "url": {
+                        "t": "string"
+                      },
+                      "width": {
+                        "t": "number",
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "optional": true
+                },
+                "photosWaiting": {
+                  "t": "number",
+                  "optional": true
+                },
                 "rankIndex": {
                   "t": "number",
                   "optional": true
@@ -21160,6 +21260,14 @@
           },
           "photoId": {
             "t": "number",
+            "nullable": true,
+            "optional": true
+          },
+          "photoIds": {
+            "t": "array",
+            "of": {
+              "t": "number"
+            },
             "nullable": true,
             "optional": true
           },

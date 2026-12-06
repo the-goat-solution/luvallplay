@@ -2245,6 +2245,21 @@ export const social_posts = pgTable("social_posts", {
 	check("social_posts_link_preview_check", sql`(link_preview IS NULL) OR ((jsonb_typeof(link_preview) = 'object'::text) AND (octet_length((link_preview)::text) <= 4000))`),
 ]);
 
+// A post's photos after its first (build sheet C8, the carousel; 0065): positions 2 to 6, the first is
+// social_posts.photo_id. Rows of player_photos (purpose 'social'), one photo in one post. Written once, never updated.
+export const social_post_photos = pgTable("social_post_photos", {
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	post_id: bigint({ mode: "number" }).notNull(),
+	position: smallint().notNull(),
+	photo_id: integer().notNull(),
+}, (table) => [
+	foreignKey({ columns: [table.post_id], foreignColumns: [social_posts.id], name: "social_post_photos_post_id_fkey" }).onDelete("cascade"),
+	foreignKey({ columns: [table.photo_id], foreignColumns: [player_photos.id], name: "social_post_photos_photo_id_fkey" }).onDelete("restrict"),
+	primaryKey({ columns: [table.post_id, table.position], name: "social_post_photos_pkey" }),
+	unique("social_post_photos_photo_id_key").on(table.photo_id),
+	check("social_post_photos_position_check", sql`"position" BETWEEN 2 AND 6`),
+]);
+
 // A club's weekly recap (build sheet item 2.5; 0058): a system post by the club, one per club and ISO week
 // (the unique key is what makes the job once-only). People are named when it is read, by the profile gate.
 export const social_club_recaps = pgTable("social_club_recaps", {

@@ -15,7 +15,7 @@
 // they decide by. Anything the person can't see is 404 not_found, the same
 // answer, body included, as an id nobody has (the wrapper gives the same for
 // a path id that can't be valid).
-import { SOCIAL_LIMITS, COMMUNITY_RULES_VERSION, dueBy, isReportReason, severityOf, type Reaction } from "@luvallplay/core/social";
+import { SOCIAL_LIMITS, COMMUNITY_RULES_VERSION, POST_PHOTOS_MAX, dueBy, isReportReason, severityOf, type Reaction } from "@luvallplay/core/social";
 import { type AccessAsk, AppApiError, type AppSession, fail } from "../app-api";
 import { sql } from "../database";
 import { publicBlobUploadMode } from "../public-blob";
@@ -107,7 +107,7 @@ export async function socialMe(access: SocialAccess, player?: Player) {
     rulesVersion: COMMUNITY_RULES_VERSION,
     rulesCurrent: on?.rulesCurrent ?? false,
     clubs,
-    limits: { displayName: SOCIAL_LIMITS.displayName, bio: SOCIAL_LIMITS.bio, post: SOCIAL_LIMITS.post, comment: SOCIAL_LIMITS.comment, reportDetails: SOCIAL_LIMITS.reportDetails },
+    limits: { displayName: SOCIAL_LIMITS.displayName, bio: SOCIAL_LIMITS.bio, post: SOCIAL_LIMITS.post, comment: SOCIAL_LIMITS.comment, reportDetails: SOCIAL_LIMITS.reportDetails, photos: POST_PHOTOS_MAX },
     photoUpload: publicBlobUploadMode(),
     ...safetyContactOf(process.env),
   };
@@ -210,7 +210,7 @@ export async function socialPersonPosts(player: Player, publicId: string, query:
 
 // ── Posts, comments, kudos ──────────────────────────────────────────────────
 
-export async function socialCreatePost(player: Player, body: { clubId: number; body?: string | null; photoId?: number | null; visibility?: "club" | "everyone"; linkPreview?: boolean }) {
+export async function socialCreatePost(player: Player, body: { clubId: number; body?: string | null; photoId?: number | null; photoIds?: number[] | null; visibility?: "club" | "everyone"; linkPreview?: boolean }) {
   const r = await createPost(sql, player.id, body, { onEvent: tellLater, onLink: fetchLinkLater });
   return r.ok ? { post: r.value } : refuse(r.code, { not_member: 403, not_joined: 409, rules_outdated: 409, photo_not_found: 404, rate_limited: 429 });
 }

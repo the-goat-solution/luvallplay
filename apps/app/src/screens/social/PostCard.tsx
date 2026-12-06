@@ -3,7 +3,8 @@
 // comments; and the "···" menu (Report and Block, or Delete for your own).
 // A photo opens full screen (PostPhoto.tsx). A link in the words shows its preview card (LinkCard.tsx, C8c), which
 // its author can remove from the "···" menu.
-import { lazy, Suspense, useId, useState } from "react";
+import { lazy, Suspense, useId, useState, type CSSProperties } from "react";
+import { carouselRatio, shownPhotos } from "./post-photos.ts";
 import { Link } from "@tanstack/react-router";
 import { OverflowMenu, type MenuItem } from "../../components/OverflowMenu.tsx";
 import { Icon } from "../../components/Icon.tsx";
@@ -24,6 +25,8 @@ import type { SocialDialogs } from "./Dialogs.tsx";
 
 // Editing your own words in place: its own chunk, fetched on the first "Edit".
 const EditBox = lazy(() => import("./EditBox.tsx"));
+// Several photos: their carousel is its own chunk, fetched with the first post that has them.
+const PhotoCarousel = lazy(() => import("./PhotoCarousel.tsx"));
 
 /** `showClub` is today's head (the new navigation's says it by itself: PostHeader.tsx); `inClub`: on that club's own page. */
 export function PostCard({ post, dialogs, showClub, now, openComments = false, inClub = false }: { post: Post; dialogs: SocialDialogs; showClub: boolean; now: number; openComments?: boolean; inClub?: boolean }) {
@@ -38,6 +41,7 @@ export function PostCard({ post, dialogs, showClub, now, openComments = false, i
   // Text and photo posts, while they are visible or held, may have their words changed by their author.
   const canEdit = post.mine && (post.kind === "text" || post.kind === "photo") && post.state !== "hidden";
   const photo = safePhotoUrl(post.photoUrl);
+  const photos = shownPhotos(post);
   const kudosFailed = actions.kudos.isError && actions.kudos.variables?.post.id === post.id;
   const titleId = useId();
   const commentsId = useId();
@@ -114,7 +118,17 @@ export function PostCard({ post, dialogs, showClub, now, openComments = false, i
           <span>{t("rank_up", { who: name, rank: rank(post.rankIndex ?? 0) })}</span>
         </p>
       )}
-      {photo && <PostPhoto key={photo} src={photo} width={post.photoWidth} height={post.photoHeight} author={name} />}
+      {photos.length > 1 ? (
+        // Until its chunk is here: the same window, so nothing moves when it arrives.
+        <Suspense fallback={<div className="social-carousel-window social-carousel-wait" style={{ "--photo-ratio": carouselRatio(photos[0]?.width, photos[0]?.height) } as CSSProperties} aria-busy="true"><span className="visually-hidden">{t("loading")}</span></div>}>
+          <PhotoCarousel photos={photos} author={name} />
+        </Suspense>
+      ) : (
+        photo && <PostPhoto key={photo} src={photo} width={post.photoWidth} height={post.photoHeight} author={name} />
+      )}
+      {post.mine && !!post.photosWaiting && (
+        <p className="muted small social-photos-waiting">{post.photosWaiting === 1 ? t("photos_waiting_one") : t("photos_waiting_n", { n: post.photosWaiting })}</p>
+      )}
       {editing ? (
         <Suspense fallback={<div className="skeleton social-comments-skeleton" aria-busy="true"><span className="visually-hidden">{t("loading")}</span></div>}>
           <EditBox target={{ kind: "post", id: post.id, postId: post.id }} body={post.body ?? ""} tags={post.tags} allowEmpty={post.kind === "photo"} onDone={() => setEditing(false)} onCancel={() => setEditing(false)} />

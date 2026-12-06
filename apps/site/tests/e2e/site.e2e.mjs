@@ -160,7 +160,7 @@ test("robots, sitemap, 404, language redirect, Open Graph images", async () => {
   for (const l of listed) assert.match(sitemap, new RegExp(`/${l}/help/what-is-luvallplay</loc>`));
   for (const l of listed) assert.match(sitemap, new RegExp(`/${l}/safety/child-safety</loc>`));
   assert.doesNotMatch(sitemap, /\/zh\/(privacy|terms|safety\/child-safety|delete-account)</, "legal pages stay out of the Chinese sitemap until a reviewer approves them");
-  for (const l of listed) for (const p of ["support", "delete-account", "what-you-can-do", "club-setup", "guides", "guides/rotating-partner-night", "guides/club-league", "guides/social-tournament"]) assert.match(sitemap, new RegExp(`/${l}/${p}</loc>`));
+  for (const l of listed) for (const p of ["support", "delete-account", "what-you-can-do", "club-setup", "guides", "guides/rotating-partner-night", "guides/club-league", "guides/social-tournament", "nz-badminton-clubs"]) assert.match(sitemap, new RegExp(`/${l}/${p}</loc>`));
   for (const l of LANGS) {
     const res = await fetch(`${BASE}/${l}/no-such-page`);
     assert.equal(res.status, 404);
@@ -293,7 +293,7 @@ test("the language switch is remembered, and `lang` is the only cookie", async (
 });
 
 test("axe: no violations, both languages, light and dark, phone and desktop", { timeout: 240000 }, async () => {
-  const paths = ["", "/vision", "/for-clubs", "/find-a-club", "/pricing", "/about", "/help", "/help/what-is-luvallplay", "/contact", "/waitlist", "/privacy", "/safety/child-safety", "/support", "/delete-account", "/what-you-can-do", "/club-setup", "/guides", "/guides/rotating-partner-night", "/guides/club-league", "/guides/social-tournament", "/no-such-page"];
+  const paths = ["", "/vision", "/for-clubs", "/find-a-club", "/pricing", "/about", "/help", "/help/what-is-luvallplay", "/contact", "/waitlist", "/privacy", "/safety/child-safety", "/support", "/delete-account", "/what-you-can-do", "/club-setup", "/guides", "/guides/rotating-partner-night", "/guides/club-league", "/guides/social-tournament", "/nz-badminton-clubs", "/no-such-page"];
   const problems = [];
   for (const scheme of ["light", "dark"]) {
     for (const lang of LANGS) {

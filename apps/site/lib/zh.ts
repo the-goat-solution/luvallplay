@@ -12,6 +12,7 @@
 import { FORM_ASIDE, FORM_PAGES, LEGAL_SLUGS, legalPath } from "./site.ts";
 import { GUIDE_SLUGS, GUIDES, guidePath } from "./seo-guides.ts";
 import { messages, zhMessages } from "./messages.ts";
+import { NZ_PATH } from "./nz-clubs.ts";
 import type { Availability, Content, HelpArticle, PtBlock } from "./types.ts";
 import { hasText } from "./types.ts";
 import { ZH_LEGAL_APPROVED } from "./zh-flags.ts";
@@ -156,6 +157,8 @@ export function pageSpec(content: Content, path: string): PageSpec | undefined {
       return spec([], ["kit", "guides"], { guides: GUIDE_SLUGS });
     case "/guides":
       return spec([], ["guides"], { guides: GUIDE_SLUGS });
+    case NZ_PATH:
+      return spec([{ id: "sports", node: content.sports }, { id: "clubs", node: content.clubs }], ["nzclubs"]);
   }
   const guide = GUIDE_SLUGS.find((s) => guidePath(s) === path);
   if (guide) return spec([], ["guides"], { guides: [guide] });

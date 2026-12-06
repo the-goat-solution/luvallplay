@@ -72,24 +72,23 @@ badminton,club,sports,booking,membership,leaderboard,match,tracker,court,players
 
 ## What's new in this version (max 4000)
 ```
-Welcome to Luvallplay 2.0, with a new layout: Home, Community, Clubs, Challenges and Me.
+Luvallplay 2.1.2
 
-CLUBS
-• Find a club by name or city, as a list or on a map
-• Share your location to see the closest first. It stays on your phone
-• Join a club, or ask to join
-• Each club now shows its own colours and fonts
+COMMUNITY
+• Up to six photos per post
+• Link previews in posts
+• Five reactions beyond kudos, and a list of who gave kudos
 
 PLAY
-• Answer your club's polls, and see your court or waiting-list place
-• Post a game that needs players, or join one
-• Get directions to your next play day, or add it to your calendar
+• Challenge someone to singles from their profile, or ask them to team up
+• Change plan or cancel your membership in the app
 
 YOU
-• Add your level and playing style, seen only by you
-• Share your rank
-• Settings and Announcements have pages of their own
-• Notifications for Community
+• Sign in with your phone number
+• How you play: pick Left, Right, Front, Back or Any
+• Achievements earn bonus points
+• Simplified Chinese in Settings
+• Report a problem from Settings
 ```
 
 ## URLs

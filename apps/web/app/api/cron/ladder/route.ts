@@ -14,7 +14,8 @@ const PATH = "/api/cron/ladder";
 // the module on, a challenge nobody answered in 7 days lapses (a forfeit win for the
 // challenger at most once in 30 days), an accepted one not played in 14 days expires, a
 // validated result nothing had settled is settled, and a pair that lost a player to the
-// club's door leaves the ladder. Each change tells the people it affects, once
+// club's door leaves the ladder; a challenge with 2 days or fewer left to answer or to play
+// is claimed once and its people reminded (`reminded_at`, `play_reminded_at`). Each change tells the people it affects, once
 // (docs/NOTIFICATIONS.md, "Pairs ladder"). Idempotent: a second run changes nothing.
 export async function GET(request: Request) {
   if (!cronAuthorized(request)) {

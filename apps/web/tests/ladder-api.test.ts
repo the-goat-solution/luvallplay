@@ -498,6 +498,133 @@ describe("the pairs ladder on Postgres", { skip: !BASE_URL && !REQUIRE_DB ? "set
     assert.ok(sent.some((s) => s.to === P13 && /3rd/.test(s.body)), "the challengers hear their new place");
   });
 
+  // ── The "2 days left" reminders: claimed by the sweep, once each, then told ──
+  /** An open challenge between two active pairs (the lowest that can reach one above), issued `daysAgo` days ago. Returns its id and who is on each side. */
+  async function openChallenge(daysAgo: number) {
+    const pairs = (await admin.query(`SELECT id, player_a, player_b FROM ladder_pairs WHERE status = 'active' ORDER BY position`)).rows;
+    for (let i = pairs.length - 1; i > 0; i--) {
+      for (let j = Math.max(0, i - 3); j < i; j++) {
+        const made = await store.issueChallenge(sql(), 1, Number(pairs[i].player_a), Number(pairs[j].id), new Date(Date.now() - daysAgo * DAY));
+        if (made.ok) return { id: made.value.challengeId, issuer: Number(pairs[i].player_a), challengers: [Number(pairs[i].player_a), Number(pairs[i].player_b)], defenders: [Number(pairs[j].player_a), Number(pairs[j].player_b)] };
+      }
+    }
+    throw new Error("no pair can challenge another");
+  }
+  const reminders = (events: import("../lib/ladder/store.ts").LadderEvent[]) => events.filter((e) => e.type === "challengeReminder" || e.type === "playReminder");
+  const endChallenge = async (id: number) => assert.ok((await store.cancelChallenge(sql(), 1, { playerId: ADAM, admin: true }, id)).ok);
+  /** What the notices for one event would send, with the kind (the person's own push choice is by kind). */
+  async function toldWithKind(event: import("../lib/ladder/store.ts").LadderEvent) {
+    const sent: { to: number; kind: string; type: string | undefined; push: boolean | undefined; title: string; body: string; path: string | undefined }[] = [];
+    await notify.tellAboutLadder(sql(), { ...event, clubId: 1, clubSlug: "three-wolves" }, { notify: async (to, i) => void sent.push({ to, kind: i.kind, type: i.type, push: i.push, title: i.title, body: i.body, path: i.path }), clubName: () => "Three Wolves" });
+    return sent.sort((a, b) => a.to - b.to);
+  }
+  const byId = (xs: number[]) => [...xs].sort((a, b) => a - b);
+
+  test("the answer reminder: a pending challenge inside its last 2 days is claimed once; a second or a parallel run claims nothing", async () => {
+    const c = await openChallenge(5.5); // 1.5 days left to answer
+    const swept = await store.sweepLadder(sql(), 1);
+    assert.deepEqual(reminders(swept.events), [{ type: "challengeReminder", challengeId: c.id, actorId: 0 }]);
+    const claimed = await row("ladder_challenges", c.id);
+    assert.notEqual(claimed.reminded_at, null);
+    assert.equal(claimed.play_reminded_at, null);
+    assert.equal(claimed.status, "pending", "a reminder changes no state");
+    assert.equal((await store.sweepLadder(sql(), 1)).changed, false, "a retry finds nothing to send");
+    // Two runs at the same moment (the job retried while the first still runs): between them, one reminder.
+    await admin.query(`UPDATE ladder_challenges SET reminded_at = NULL WHERE id = $1`, [c.id]);
+    const both = await Promise.all([store.sweepLadder(sql(), 1), store.sweepLadder(sql(), 1)]);
+    assert.equal(both.flatMap((b) => reminders(b.events)).length, 1);
+    await endChallenge(c.id);
+  });
+
+  test("no reminder before the last 2 days, none for a window that was never longer than 2 days, none for a challenge already answered, taken back or ended", async () => {
+    const early = await openChallenge(3); // 4 days left
+    assert.deepEqual(reminders((await store.sweepLadder(sql(), 1)).events), []);
+    assert.equal((await row("ladder_challenges", early.id)).reminded_at, null);
+    // A challenge given only a day and a half in all: the person was told the deadline when it began; a reminder would arrive with it.
+    await admin.query(`UPDATE ladder_challenges SET issued_at = now() - interval '12 hours', respond_by = now() + interval '30 hours' WHERE id = $1`, [early.id]);
+    assert.deepEqual(reminders((await store.sweepLadder(sql(), 1)).events), []);
+    assert.equal((await row("ladder_challenges", early.id)).reminded_at, null);
+    await endChallenge(early.id);
+
+    const answered = await openChallenge(5.5);
+    const yes = await store.answerChallenge(sql(), 1, answered.defenders[0], answered.id, true);
+    assert.ok(yes.ok, JSON.stringify(yes));
+    assert.deepEqual(reminders((await store.sweepLadder(sql(), 1)).events), [], "answered before the reminder: no answer reminder (and its 14 days to play are not near)");
+    assert.equal((await row("ladder_challenges", answered.id)).reminded_at, null);
+    assert.deepEqual(await toldWithKind({ type: "challengeReminder", challengeId: answered.id, actorId: 0 }), [], "a claimed reminder for a challenge answered since says nothing");
+    await endChallenge(answered.id);
+
+    const taken = await openChallenge(5.5);
+    assert.ok((await store.cancelChallenge(sql(), 1, { playerId: taken.issuer, admin: false }, taken.id)).ok);
+    assert.deepEqual(reminders((await store.sweepLadder(sql(), 1)).events), []);
+    assert.deepEqual(await toldWithKind({ type: "challengeReminder", challengeId: taken.id, actorId: 0 }), []);
+  });
+
+  test("the play reminder: an accepted game inside its last 2 days is claimed once, apart from the answer reminder", async () => {
+    // Issued 14 days ago, said yes 13 days ago: 1 day left to play. (It was answered in time, so it was never reminded to answer.)
+    const c = await openChallenge(14);
+    const yes = await store.answerChallenge(sql(), 1, c.defenders[0], c.id, true, new Date(Date.now() - 13 * DAY));
+    assert.ok(yes.ok, JSON.stringify(yes));
+    const swept = await store.sweepLadder(sql(), 1);
+    assert.deepEqual(reminders(swept.events), [{ type: "playReminder", challengeId: c.id, actorId: 0 }]);
+    const claimed = await row("ladder_challenges", c.id);
+    assert.notEqual(claimed.play_reminded_at, null);
+    assert.equal(claimed.reminded_at, null);
+    assert.equal(claimed.status, "accepted");
+    assert.equal((await store.sweepLadder(sql(), 1)).changed, false);
+    await admin.query(`UPDATE ladder_challenges SET play_reminded_at = NULL WHERE id = $1`, [c.id]);
+    assert.equal((await Promise.all([store.sweepLadder(sql(), 1), store.sweepLadder(sql(), 1)])).flatMap((b) => reminders(b.events)).length, 1);
+    // All four are told, and they are told to play (the game and the score), not that a place is at stake.
+    const sent = await toldWithKind({ type: "playReminder", challengeId: c.id, actorId: 0 });
+    assert.deepEqual(sent.map((s) => s.to), byId([...c.challengers, ...c.defenders]));
+    assert.ok(sent.every((s) => s.kind === "challenge" && s.type === "ladderChallenge" && s.push !== false && s.path === "/c/three-wolves/play"));
+    assert.ok(sent.every((s) => /2 days left to play/.test(s.title) && /enter the score/.test(s.body) && /nobody moves/.test(s.body)));
+    // Past its play-by it expires as before, and a reminder is never sent after the end.
+    const later = await store.sweepLadder(sql(), 1, new Date(Date.now() + 2 * DAY));
+    assert.deepEqual(later.events.map((e) => e.type), ["challengeExpired"]);
+    assert.deepEqual(await toldWithKind({ type: "playReminder", challengeId: c.id, actorId: 0 }), []);
+  });
+
+  test("who hears the answer reminder: the defender pair only, as a push of the challenge kind, saying plainly what is at stake; not people who left, are suspended, or blocked the challenger", async () => {
+    const c = await openChallenge(5.5);
+    const [d1, d2] = c.defenders;
+    const sent = await toldWithKind({ type: "challengeReminder", challengeId: c.id, actorId: 0 });
+    assert.deepEqual(sent.map((s) => s.to), byId([d1, d2]), "the two defenders, not the challengers");
+    for (const s of sent) {
+      assert.equal(s.kind, "challenge", "the person's own switch for challenge pushes rules the push");
+      assert.equal(s.type, "ladderChallenge");
+      assert.notEqual(s.push, false, "it needs an answer: a push, where the person turned challenge pushes on");
+      assert.equal(s.path, "/c/three-wolves/play");
+      assert.match(s.title, /^About 2 days left to answer .+ challenge$/);
+      assert.match(s.body, /If nobody answers, they take your place without playing/);
+    }
+    // Someone who blocked the challenger is not told; the partner still is.
+    await admin.query(`INSERT INTO user_blocks (blocker_id, blocked_id) VALUES ($1, $2)`, [d1, c.issuer]);
+    try {
+      assert.deepEqual((await toldWithKind({ type: "challengeReminder", challengeId: c.id, actorId: 0 })).map((s) => s.to), [d2]);
+    } finally {
+      await admin.query(`DELETE FROM user_blocks WHERE blocker_id = $1 AND blocked_id = $2`, [d1, c.issuer]);
+    }
+    // Suspended from the community: not told.
+    await admin.query(`INSERT INTO player_suspensions (player_id, scope, reason_code) VALUES ($1, 'all', 'spam')`, [d2]);
+    try {
+      assert.deepEqual((await toldWithKind({ type: "challengeReminder", challengeId: c.id, actorId: 0 })).map((s) => s.to), [d1]);
+    } finally {
+      await admin.query(`DELETE FROM player_suspensions WHERE player_id = $1`, [d2]);
+    }
+    // Left the club: not told.
+    await admin.query(`UPDATE club_members SET status = 'disabled' WHERE tenant_id = 1 AND user_id = $1`, [d1]);
+    try {
+      assert.deepEqual((await toldWithKind({ type: "challengeReminder", challengeId: c.id, actorId: 0 })).map((s) => s.to), [d2]);
+    } finally {
+      await admin.query(`UPDATE club_members SET status = 'active' WHERE tenant_id = 1 AND user_id = $1`, [d1]);
+    }
+    // The club's polls module off: nobody is told.
+    const off = { notify: async () => assert.fail("told with the module off"), moduleOn: async () => false };
+    assert.equal(await notify.tellAboutLadder(sql(), { type: "challengeReminder", challengeId: c.id, actorId: 0, clubId: 1, clubSlug: "three-wolves" }, off), 0);
+    await endChallenge(c.id);
+  });
+
   test("no instant rematch: two pairs that played wait seven days before challenging each other again", async () => {
     // Pair 2 (5, 6) at 5 lost its place to pair 5 (13, 8) in a played challenge today; pair 5 is now 3rd, within reach.
     assert.equal((await view(P5)).pairs.find((p) => p.id === p5)!.canChallenge, false);

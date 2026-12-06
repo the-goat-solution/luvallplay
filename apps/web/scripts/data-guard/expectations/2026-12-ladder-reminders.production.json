@@ -1,0 +1,19 @@
+{
+  "change": "2026-12-ladder-reminders (production run)",
+  "description": "Two reminder timestamps on the pairs ladder (migration 0066_ladder_reminders, production run): two new nullable columns on ladder_challenges (reminded_at, play_reminded_at), set once when the nightly job tells a pair it has about 2 days left to answer or to play. The migration marks open challenges already inside their last 2 days as reminded, so deploying sends no burst; only the new columns change, no existing column of any row. Additive: no row, account, email, phone, session, role or membership may change. Live traffic keeps writing while the migration runs, so the tables below are listed as volatile.",
+  "volatile": [
+    "player_sessions",
+    "players.claimed_at",
+    "player_settings",
+    "player_events",
+    "message_threads",
+    "messages",
+    "finance_sync_state",
+    "admin_audit_log",
+    "admin_handoffs",
+    "admin_invites",
+    "auth_codes",
+    "sms_sends",
+    "usage_counters"
+  ]
+}

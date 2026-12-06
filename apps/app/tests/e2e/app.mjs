@@ -739,11 +739,15 @@ describe("APP · Me (the home tab)", () => {
       }
       const dayBox = await calendar.locator(".cal-day").first().boundingBox();
       assert.ok(dayBox.height >= 44, "a day is 44pt tall at least");
+      // The chevron follows the week once the page has rendered it (not the instant the scroll lands): wait for it, don't read it at once.
+      const prevDisabled = (want) => page.waitForFunction((w) => (document.querySelector(".cal-step-prev")?.getAttribute("aria-disabled") ?? null) === w, want);
       await nextWeek.click();
       await page_(1);
+      await prevDisabled(null);
       assert.equal(await prevWeek.getAttribute("aria-disabled"), null);
       await prevWeek.click();
       await page_(0);
+      await prevDisabled("true");
       assert.equal(await prevWeek.getAttribute("aria-disabled"), "true");
       await prevWeek.focus();
       assert.equal(await prevWeek.evaluate((el) => el === document.activeElement), true);

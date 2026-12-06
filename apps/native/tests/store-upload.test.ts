@@ -105,7 +105,7 @@ test("the real docs/store files parse, meet every limit, and go to en-US and vi"
   assert.deepEqual(Object.keys(all), ["en", "vi"]);
   for (const [lang, v] of Object.entries(all) as [string, { locale: string; problems: string[]; listing: { name: string; supportUrl: string } }][]) {
     assert.deepEqual(v.problems, [], lang);
-    assert.equal(v.listing.name, "Luvallplay: Club Sport");
+    assert.equal(v.listing.name, lang === "en" ? "Luvallplay: Club Sport" : "Luvallplay");
     assert.ok(v.listing.supportUrl.includes(`/${lang}/support`));
   }
   assert.equal(all.en.locale, "en-US", "app-store-en.md says English (U.S.) is the primary language");

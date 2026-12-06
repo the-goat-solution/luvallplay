@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { WHATS_NEW, UPDATED } from "../content/whats-new.ts";
-import { groups, highlights, tickerItems, type Entry } from "../lib/whats-new.ts";
+import { entryHref, groups, highlights, tickerItems, tickerLabel, type Entry } from "../lib/whats-new.ts";
 
 const NOW = new Date("2026-12-06T00:00:00Z");
 const day = (n: number) => new Date(NOW.getTime() - n * 86_400_000).toISOString().slice(0, 10);
@@ -55,4 +55,16 @@ test("the list: unique keys, three languages, ISO dates, no chat", () => {
       }
     }
   }
+});
+
+test("tickerLabel falls back to English when zh is blank", () => {
+  const x: Entry = { ...e("k", "new", day(0)), title: { en: "Title", vi: "Tựa", zh: "" }, line: { en: "Line", vi: "Dòng", zh: "行" } };
+  assert.deepEqual(tickerLabel(x, "zh"), { strong: "Title", rest: "行" });
+  assert.deepEqual(tickerLabel(x, "vi"), { strong: "Tựa", rest: "Dòng" });
+});
+
+test("entryHref: internal paths get the language prefix, external links are marked", () => {
+  assert.deepEqual(entryHref({ ...e("a", "new", day(0)), href: "/vision" }, "vi"), { href: "/vi/vision", external: false });
+  assert.deepEqual(entryHref({ ...e("b", "new", day(0)), href: "https://example.com/x" }, "en"), { href: "https://example.com/x", external: true });
+  assert.equal(entryHref(e("c", "new", day(0)), "en"), undefined);
 });

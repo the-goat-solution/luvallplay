@@ -1,5 +1,6 @@
 // What's new on luvallplay.com: the selectors over content/whats-new.ts.
 // Pure: every function takes `now`, so the 30-day rule is testable.
+import { href } from "./site";
 import { pick, type L, type Lang } from "./types";
 
 export type Entry = {
@@ -53,4 +54,10 @@ export function featureEntry(entries: Entry[], key: string, now: Date): Entry | 
 /** The words the ticker shows: the title in bold, then the line. Chinese falls back to English, one string at a time. */
 export function tickerLabel(entry: Entry, lang: Lang): { strong: string; rest: string } {
   return { strong: pick(entry.title, lang), rest: pick(entry.line, lang) };
+}
+
+/** Where an entry points, in the reader's language; external links are flagged so they get rel="noopener". */
+export function entryHref(entry: Entry, lang: Lang): { href: string; external: boolean } | undefined {
+  if (!entry.href) return undefined;
+  return { href: href(lang, entry.href), external: /^https?:/.test(entry.href) };
 }

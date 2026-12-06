@@ -210,6 +210,9 @@ a.card:hover, .card.lift:hover { transform: translateY(-6px); box-shadow: var(--
 .track li { padding: 0 20px; display: flex; gap: 6px; }
 .track li + li { border-left: 1px solid var(--line); }
 .track b { color: var(--ink); font-weight: 600; }
+.track li a { display: flex; align-items: center; gap: 6px; color: inherit; text-decoration: none; }
+.track li a:hover b, .track li a:focus-visible b { text-decoration: underline; }
+.track .chip { flex: none; }
 .ticker-link { flex: none; text-decoration: none; font-size: 14px; font-weight: 600; padding: 6px 14px; display: inline-flex; align-items: center; gap: 6px; }
 
 @media (max-width: 1200px) {

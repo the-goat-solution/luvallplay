@@ -30,6 +30,7 @@ export const zh: PartialMessages = {
     startClub: "创建你的俱乐部",
     logIn: "登录 / 注册",
     whatYouCanDo: "你能做什么",
+    whatsNew: "最新动态",
     clubSetup: "俱乐部设置清单",
     guides: "指南",
   },
@@ -97,6 +98,7 @@ export const zh: PartialMessages = {
     termsLink: "条款",
   },
   availability: { nav: "已上线功能", players: "给球员", clubs: "给俱乐部", platform: "运动和语言", updated: "最后更新", today: "目前的进展", all: "查看所有已上线功能" },
+  whatsNew: { title: "最新动态", lead: "我们刚刚推出的功能，以及接下来的计划。", all: "查看全部动态", newHeading: "新", soonHeading: "即将推出", updated: "最近更新", empty: "暂时没有新动态。", seoTitle: "Luvallplay 最新动态", seoDescription: "Luvallplay 为俱乐部和球员最新推出的功能，以及接下来的计划。" },
   // The delete-account page: a FIRST DRAFT for the legal reviewer (docs/i18n/zh-review-2026-12.md). Not shown while
   // ZH_LEGAL_APPROVED is false (LEGAL_REVIEW_SECTIONS in lib/messages.ts): the page reads English until then. The word
   // typed to confirm stays DELETE (confirmWordFor in lib/delete-account.ts) until the flip; the labels below name it

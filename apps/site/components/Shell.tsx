@@ -6,6 +6,8 @@ import { t } from "@/lib/messages";
 import { appStoreUrl } from "@/lib/store";
 import { appUrl, ctaTarget, href, notYetLive } from "@/lib/site";
 import { zhComplete } from "@/lib/zh";
+import { WHATS_NEW } from "@/content/whats-new";
+import { entryHref, tickerItems, tickerLabel } from "@/lib/whats-new";
 import { htmlLang, LANG_NAMES, LANGS, pick, type Content, type Lang } from "@/lib/types";
 
 type Props = { lang: Lang; path: string; content: Content; children: ReactNode; mainId?: string };
@@ -65,13 +67,26 @@ export function Shell({ lang, path, content, children, mainId = "main" }: Props)
       {id === "m" ? <Languages lang={lang} path={path} label={m.switchLang} offerZh={offerZh} /> : null}
     </nav>
   );
+  // The ticker is the what's-new list (content/whats-new.ts); the CMS ticker items are ignored on purpose, so a stale
+  // CMS entry can never override it. Only the label and the link label still come from content.
+  const entries = tickerItems(WHATS_NEW, new Date());
   const items = (hidden: boolean) =>
-    ticker.items.map((it) => (
-      <li key={it._key + (hidden ? "h" : "")} aria-hidden={hidden || undefined}>
-        <b>{pick(it.strong, lang)}</b>
-        <span>· {pick(it.rest, lang)}</span>
-      </li>
-    ));
+    entries.map((it) => {
+      const w = tickerLabel(it, lang);
+      const link = entryHref(it, lang);
+      const body = (
+        <>
+          <span className={it.status === "new" ? "chip lime" : "chip chip-soft"}>{it.status === "new" ? m.badge.new : m.badge.soon}</span>
+          <b>{w.strong}</b>
+          <span>· {w.rest}</span>
+        </>
+      );
+      return (
+        <li key={it.key + (hidden ? "h" : "")} aria-hidden={hidden || undefined}>
+          {link ? <a href={link.href} rel={link.external ? "noopener" : undefined} tabIndex={hidden ? -1 : undefined}>{body}</a> : body}
+        </li>
+      );
+    });
   return (
     <>
       <header className="hdr-wrap">
@@ -95,10 +110,12 @@ export function Shell({ lang, path, content, children, mainId = "main" }: Props)
           </div>
           <div className="ticker">
             <span className="ticker-label label lime"><span className="dot" aria-hidden="true" />{pick(ticker.label, lang)}</span>
-            <div className="marquee">
-              <ul className="track">{items(false)}{items(true)}</ul>
-            </div>
-            <a className="ticker-link" href={href(lang, "/find-a-club")}>{pick(ticker.linkLabel, lang)}<Icon name="arrow" size={14} strokeWidth={2.2} /></a>
+            {entries.length > 0 ? (
+              <div className="marquee">
+                <ul className="track">{items(false)}{items(true)}</ul>
+              </div>
+            ) : <div className="marquee" />}
+            <a className="ticker-link" href={href(lang, "/whats-new")}>{m.whatsNew.title}<Icon name="arrow" size={14} strokeWidth={2.2} /></a>
             <Languages lang={lang} path={path} label={m.switchLang} offerZh={offerZh} />
           </div>
         </div>

@@ -5,7 +5,7 @@ import type { PlayerProfileKey } from "@luvallplay/i18n/player-profile";
 /** The four questions, in the order they are asked, each with its answers (the server's words). */
 export const QUESTIONS = [
   { field: "level", answers: ["beginner", "improver", "intermediate", "advanced", "competitive"] },
-  { field: "side", answers: ["left", "right", "either"] },
+  { field: "side", answers: ["left", "right", "front", "back", "either"] },
   { field: "style", answers: ["attacking", "defensive", "all_round", "net_player"] },
   { field: "discipline", answers: ["singles", "doubles", "mixed"] },
 ] as const;
@@ -17,8 +17,8 @@ export type Answers = Record<Field, string | null>;
 export const NO_ANSWERS: Answers = { level: null, side: null, style: null, discipline: null };
 
 /** The answers a stored profile holds (none for a person who has not filled one in). */
-export function answersOf(profile: Partial<Answers> | null | undefined): Answers {
-  return { level: profile?.level ?? null, side: profile?.side ?? null, style: profile?.style ?? null, discipline: profile?.discipline ?? null };
+export function answersOf(profile: (Partial<Answers> & { sideChoice?: string | null }) | null | undefined): Answers {
+  return { level: profile?.level ?? null, side: profile?.sideChoice ?? profile?.side ?? null, style: profile?.style ?? null, discipline: profile?.discipline ?? null };
 }
 
 /** Tapping a choice picks it; tapping the chosen one again clears it (nothing is required). */

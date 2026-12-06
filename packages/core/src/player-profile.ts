@@ -19,8 +19,10 @@ import { SCORED_SPORTS } from "./scoring/rules.ts";
 
 export const PROFILE_LEVELS = ["beginner", "improver", "intermediate", "advanced", "competitive"] as const;
 export type ProfileLevel = (typeof PROFILE_LEVELS)[number];
-export const PROFILE_SIDES = ["left", "right", "either"] as const;
+export const PROFILE_SIDES = ["left", "right", "front", "back", "either"] as const;
 export type ProfileSide = (typeof PROFILE_SIDES)[number];
+/** What apps released before Front and Back can read: those two read as "either" (the real answer travels beside it). */
+export const sideForOldApps = (side: ProfileSide | null): "left" | "right" | "either" | null => (side === "front" || side === "back" ? "either" : side);
 export const PROFILE_STYLES = ["attacking", "defensive", "all_round", "net_player"] as const;
 export type ProfileStyle = (typeof PROFILE_STYLES)[number];
 export const PROFILE_DISCIPLINES = ["singles", "doubles", "mixed"] as const;

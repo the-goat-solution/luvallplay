@@ -2,9 +2,27 @@
 
 > **EVERY TERM HERE IS A FIRST DRAFT** chosen by an AI assistant, not a fluent speaker. A fluent Mandarin speaker (ideally one who plays at a New Zealand club) must review this list before Chinese is promoted to players: build plan phase Z6. Until then, use these terms everywhere (the app, the admin, the website) so one reviewer's correction fixes every screen.
 
-Script: **Simplified Chinese** (`zh`, BCP-47 `zh-Hans`). Whether to add Traditional (`zh-Hant`) is an open question: see `docs/i18n/zh-chinese.md`.
+Script: **Simplified Chinese** (`zh`, BCP-47 `zh-Hans`), decided Dec 2026 on census evidence; Traditional (`zh-Hant`) only if a club asks, as a separate language with its own regional wording (see `docs/i18n/zh-review-2026-12.md`, section 3).
 
 How to use it: before translating a new namespace (Z2-Z4), search this file. A term that is missing goes in here first, in the same pull request, with a one-line reason. Keep every `{placeholder}` exactly as in English. Use full-width Chinese punctuation (，。！？：（）). Put a space between a number or Latin word and Chinese text only where the English had a space around the placeholder, as in `{n} 个名额`.
+
+## Settled in the December 2026 review
+
+The audit script (`pnpm --filter @luvallplay/i18n zh:glossary`, `packages/i18n/scripts/zh-glossary-audit.ts`) found competing wordings for these concepts and they were made one; reasons in `docs/i18n/zh-review-2026-12.md`. Still first drafts for the Z6 reviewer, but one change here now changes one word everywhere: keep the script's concept list in step with this table.
+
+| Concept | Use | Never |
+|---|---|---|
+| Arena | 竞技场 | 擂台, Latin "Arena" in Chinese text (first mention may be 竞技场（Arena）) |
+| Waitlist / waiting list | 候补名单 (moved up: 递补) | 等位名单, 等位 |
+| Ladder | 天梯 (pairs ladder 双人天梯, ladder points 天梯积分) | 阶梯榜 |
+| Social play / social session / social club | 休闲打球 / 休闲场 / 休闲俱乐部 | 联谊场, 社交俱乐部 |
+| Social tournament / social event | 联谊赛 / 联谊活动 | 社交赛, 社交活动 |
+| Tier | 段位 | 等级 |
+| Jersey | 球衣 | 队服 |
+| Badminton | 羽毛球 | 羽球 (Taiwan/HK) |
+| Poll answers | 可以 / 待定 / 不行 | 是 / 也许 / 否 |
+| You | 你 | 您 (in UI; a future legal translation may use 您 in the legal documents only) |
+| Pairs ladder words | pair 组合, partner 搭档, pair up 组队, forfeit win 不战而胜 | |
 
 ## Sport and play
 
@@ -22,12 +40,14 @@ How to use it: before translating a new namespace (Z2-Z4), search this file. A t
 | Singles / Doubles | 单打 / 双打 | |
 | Round robin | 循环赛 | Everyone plays everyone. |
 | Rotation (rotating partners) | 轮换搭档 | The partner changes each round. |
-| Ladder | 阶梯榜 | The club ladder (a ranking you climb by challenging). |
+| Ladder | **天梯** | The club ladder (a ranking you climb by challenging). The pairs ladder is 双人天梯, its points 天梯积分. Settled Dec 2026 (was 阶梯榜). |
+| Pairs ladder (module `polls`, item 2.8) | 双人天梯 | The feature's name (admin menu `nav_pairs_ladder`). English keeps "ladder" and Vietnamese says "bảng thách đấu" (not "bảng xếp hạng", the leaderboard): `docs/plans/pairs-ladder-rules.md`. |
+| Place (on the ladder) | 名次 | "You are 3rd" = 你排第 3 名. |
 | Leaderboard | 排行榜 | |
 | Challenge | 挑战 | |
 | Round | 轮 (`第 {n} 轮`) | |
 | Mexicano, Americano | **keep as is** | Format names, used as they are in Chinese-speaking clubs. |
-| Arena | 竞技场 | The challenge/match area of the app (`nav_arena`, `compete_challenges`). Chosen over 挑战 so the tab 挑战 (`nav_compete`) and the Arena stay distinct. |
+| Arena | **竞技场** | The challenge/match area of the app (`nav_arena`, `compete_challenges`). Chosen over 挑战 so the tab 挑战 (`nav_compete`) and the Arena stay distinct. Settled Dec 2026: never 擂台, never Latin "Arena" inside Chinese text (except a first mention 竞技场（Arena）). |
 | Rally | 回合 | One exchange until the shuttle is down; used in match labelling. |
 | Hit | 击球 | |
 | Gallery (club photo gallery) | 相册 | Photos shown on the club website. |
@@ -81,7 +101,9 @@ How to use it: before translating a new namespace (Z2-Z4), search this file. A t
 - Short. Chinese is about 40% shorter than English, but a tab label should be two to four characters.
 - No spaces between Chinese words; digits and Latin words keep a space from the characters beside them (`6 位验证码`).
 - Quotes: “ ” (curly, double), as in `在“设置”中修改`.
-- Dates and times: formatted by the browser in the `zh-CN` locale (`2026年12月12日`), never written by hand in a string.
+- Dates and times: formatted by the browser in the `zh-CN` locale (`2026年12月12日`). Where a fixed date must be written in a string (a closing date copied from the English), write it the same way, without spaces inside it (`2027年3月31日`, `10月21日`); a count keeps its space (`{n} 天`).
+- Money: through `formatMoney` in the club's currency. An amount written by hand says **NZ$** (`NZ$15`), never a bare `$`, which a reader from China takes for US dollars.
+- Check with `pnpm --filter @luvallplay/i18n zh:glossary` (add `--where` for lines, `--length` for labels wider than the English).
 
 ## Z2-C additions (Community, moderation, Marketplace)
 
@@ -108,7 +130,7 @@ How to use it: before translating a new namespace (Z2-Z4), search this file. A t
 | Condition (of an item) | 成色 | Like new = 几乎全新. |
 | Racquets / Shoes / Bags | 球拍 / 球鞋 / 球包 | Categories; strings and grips = 球线和握把胶. |
 | Pickleball / Tennis / Squash / Table tennis | 匹克球 / 网球 / 壁球 / 乒乓球 | |
-| Arena | Arena (kept) | A product feature name, kept as in Vietnamese; a reviewer may prefer a Chinese name. |
+| Arena | 竞技场 | Superseded (Dec 2026): was "kept in English" here; see the main table. |
 ## Z2-D additions
 
 New terms from onboarding, profile, playerProfile, jersey, membershipCash and signinApple (`packages/i18n/src/zh-ns-d.ts`). All first drafts.
@@ -117,7 +139,7 @@ New terms from onboarding, profile, playerProfile, jersey, membershipCash and si
 |---|---|---|
 | Arena | 竞技场 | The challenges and ranks area (a tab). |
 | Gallery | 相册 | The club website's photo gallery. |
-| Tier (a Wolf Points level) | 段位 | The level reached by all-time points. Titles named by `{alphaName}` / `{silverName}` stay as given. |
+| Tier (a Wolf Points level) | 段位 | The level reached by all-time points. Titles named by `{alphaName}` / `{silverName}` stay as given. Never 等级 (it collides with 等级分). The list of tiers is 段位一览. |
 | Week streak | 连续周数 | Weeks in a row played; 连胜 stays for wins. |
 | Round robin points / days | 循环赛积分 / 循环赛天数 | |
 | Mini game name | 迷你游戏名称 | The name an admin links a player to in round robin imports. |
@@ -165,7 +187,7 @@ Terms chosen while translating Compete, ratings, open matches, rotation, phone s
 | Kit bag | 装备包 | |
 | Tarnish (rank loses its shine) | 失去光泽 | |
 | Lineup (who plays a time) | 上场名单 | |
-| Waiting list | 等位名单 | |
+| Waiting list | 候补名单 | Settled Dec 2026 (was 等位名单, a restaurant word). |
 | Take off (the lineup) | 移除 | |
 | Moved up (from the waiting list) | 递补 | |
 | Open match | 公开比赛 | |
@@ -202,9 +224,9 @@ Terms chosen for the website's navigation, footer, language switcher, home hero 
 | Pricing (nav) | 费用 | Like Vietnamese "Chi phí": the page says what it costs, not a price list. |
 | Log in / Sign up | 登录 / 注册 | |
 | Founding clubs | 创始俱乐部 | The first clubs, which use Luvallplay free. |
-| Waitlist (a club's, and the founding clubs') | 等位名单 | The glossary's 等位名单 for a session waitlist; used here too. |
+| Waitlist (a club's, and the founding clubs') | 候补名单 | As a session's waiting list (Dec 2026). |
 | Less admin. More play. | 少点杂事，多点打球。 | The hero. 杂事 (chores) is lighter than 行政. Set without a space before the accent word (打球。 is the accent). |
-| Friday social | 周五联谊场 | A casual club night; 联谊 (get-together) for "social". |
+| Friday social | 周五休闲场 | A casual club night; 休闲 for "social" (Dec 2026, was 联谊场). |
 | Out! (the 404 title) | 出界！ | A badminton line call, as the English and Vietnamese pun on the court. |
 | Theme: Auto / Light / Dark | 自动 / 浅色 / 深色 | |
 | Skip to content | 跳到正文 | |
@@ -220,10 +242,10 @@ Terms chosen for the website's page content (`apps/site/content/site-content.ts`
 
 | English | Chinese | Why / notes |
 |---|---|---|
-| Social play | 联谊打球 | A relaxed club night; same 联谊 as "Friday social" (联谊场). |
+| Social play | 休闲打球 | A relaxed club night; same 休闲 as "Friday social" (休闲场). |
 | Organiser (of a club) | 组织者 | The people who run a club; 管理员 is kept for the admin role in the app. |
 | Admin area / admin home | 管理后台 / 管理首页 | The organiser's pages. |
-| Ladder (club ladder) | 阶梯榜 | As in the main glossary; the Arena is 竞技场 (players' app wording). |
+| Ladder (club ladder) | 天梯 | As in the main glossary; the Arena is 竞技场. |
 | Ranking(s) (the ladder position) | 排名 | Skill rating stays 等级分. |
 | Module | 功能模块 | As Z3-3. |
 | Availability poll | 时间调查 | The glossary's 调查, in full. |
@@ -249,7 +271,7 @@ Terms chosen for the help articles and the FAQ (`apps/site/content/help/*.zh.md`
 |---|---|---|
 | Organiser | 组织者 | The volunteer(s) who run a club's sessions. A club's app admin stays 管理员; 组织者 is the plain-language word for the person. Co-organiser = 共同组织者. |
 | Casual player | 临时球友 | One who books single sessions (matches 临时场次). |
-| Social session | 联谊场 | As in Z4a's 周五联谊场. |
+| Social session | 休闲场 | As in 周五休闲场. |
 | Play day (a club's regular day) | 打球日 | Includes 固定的打球日 for a member's regular day. |
 | Host (of a session) | 主持人 | The one person looking after the session. |
 | Capacity (of a session) | 人数上限 | |
@@ -261,8 +283,8 @@ Terms chosen for the help articles and the FAQ (`apps/site/content/help/*.zh.md`
 | Book a casual spot | 预订临时名额 | |
 | Invite a club | 邀请俱乐部 | Button on the club finder page. |
 | Get the app | 下载应用 | As `nav.getApp`. |
-| Presets (module starting points) | 预设 | Free social club 免费联谊俱乐部, Social club 联谊俱乐部, Competitive club 竞技俱乐部, Coaching academy 教练学院. |
-| Module names | 打球日 / 成员 / 消息 / 网站 / 设置; 临时场次 / 球场看板 / 循环赛 / 多个场馆; 会员 / 待核对付款 / 财务和报表 / 商店 / 捐款; Arena / 相册 / Vision / 青少年 | Arena and Vision stay in Latin script in the module list, as product feature names; the ladder is 阶梯榜. |
+| Presets (module starting points) | 预设 | Free social club 免费休闲俱乐部, Social club 休闲俱乐部, Competitive club 竞技俱乐部, Coaching academy 教练学院. |
+| Module names | 打球日 / 成员 / 消息 / 网站 / 设置; 临时场次 / 球场看板 / 循环赛 / 多个场馆; 会员 / 待核对付款 / 财务和报表 / 商店 / 捐款; 竞技场 / 相册 / Vision / 青少年 | Vision stays in Latin script (it stands for the club's `{visionName}`); the Arena is 竞技场 and the ladder 天梯 (Dec 2026). |
 | Throw down / Take one on (a challenge) | 发起挑战 / 应战 | As Z2-B. |
 | Retire (from a game) | 中途退赛 | |
 | Ranks (named levels on the ladder) | 段位 | As Z2-D "Tier"; leaderboard 排行榜 stays. |
@@ -278,9 +300,9 @@ Terms chosen for the three SEO guides (`apps/site/lib/seo-guides.zh.ts`). All fi
 |---|---|---|
 | Rotating-partner night | 轮换搭档之夜 | 轮换搭档 (glossary) plus 之夜 for an evening event; the title says "羽毛球轮换搭档". |
 | Club league | 俱乐部联赛 | The search phrase. 联赛 (league) over 联盟. |
-| Social tournament | 社交赛 | Short, the phrase organisers use; 联谊 is used in the home hero for a social night, but 社交赛 is the searchable word. |
+| Social tournament | 联谊赛 | Dec 2026 (was 社交赛, not a Chinese idiom): 羽毛球联谊赛 is what Chinese community groups call a friendly tournament, so it is also the search phrase. A one-off social event is 联谊活动; a regular social night is 休闲场. |
 | Round robin (single) | 循环赛 / 单循环赛 | As in the glossary. |
-| Ladder | 阶梯榜 | As in the glossary. |
+| Ladder | 天梯 | As in the glossary. |
 | Division | 分组 | A league's skill group. 组别 is also fine. |
 | Knockout (draw, bracket) | 淘汰赛 / 对阵表 | |
 | Fixtures (league schedule) | 赛程 | |
@@ -298,8 +320,8 @@ Website interface words (`apps/site/lib/messages.zh.ts`). First drafts. The app'
 
 | English | Chinese | Notes |
 |---|---|---|
-| Availability poll | 时间调查 | As in the app (`polls_title`). Yes / Maybe / No = 是 / 也许 / 否. |
-| Lineup / Waiting list | 上场名单 / 等位名单 | Player-facing wording from Z2-B; the admin says 候补名单. |
+| Availability poll | 时间调查 | As in the app (`polls_title`). Yes / Maybe / No = 可以 / 待定 / 不行 (Dec 2026, was 是 / 也许 / 否 on the buttons only). |
+| Lineup / Waiting list | 上场名单 / 候补名单 | One word for players and the admin (Dec 2026). |
 | Organiser | 组织者 | The person who runs club nights; owner/admin = 所有者/管理员. |
 | Admin (the web console) | 管理后台 | |
 | Playbook | 管理手册 | |

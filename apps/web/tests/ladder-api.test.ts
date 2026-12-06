@@ -7,7 +7,9 @@
 //
 // The proofs: two players register as a pair (the partner must say yes) and start
 // at the bottom; a pair challenges only a pair up to three places above and only
-// when neither is busy; a decline blocks the same challenge for seven days; a yes
+// when neither is busy; a decline blocks the same challenge for seven days, and
+// past a pair's one free decline in 30 days gives the challenger its place; two
+// pairs that played wait seven days for a rematch; a yes
 // makes the game; a validated result of that game moves the ladder (the challenger
 // winning swaps and earns the bonus, the defender winning moves nobody) and a
 // result is settled once; a challenge nobody answers lapses as a forfeit win at most
@@ -247,7 +249,7 @@ describe("the pairs ladder on Postgres", { skip: !BASE_URL && !REQUIRE_DB ? "set
     const asP5 = await call("ladder.get", P13); // pair 5, at the bottom
     assert.equal(asP5.status, 200);
     const ladder = asP5.json;
-    assert.deepEqual(ladder.rules, { maxReach: 3, respondDays: 7, playDays: 14, winBonus: 10, forfeitCooldownDays: 30, declineCooldownDays: 7 });
+    assert.deepEqual(ladder.rules, { maxReach: 3, respondDays: 7, playDays: 14, winBonus: 10, forfeitCooldownDays: 30, declineCooldownDays: 7, freeDeclines: 1, declineWindowDays: 30, rematchCooldownDays: 7 });
     assert.deepEqual(ladder.pairs.map((p: { position: number }) => p.position), [1, 2, 3, 4, 5]);
     assert.deepEqual(ladder.pairs.map((p: { canChallenge: boolean }) => p.canChallenge), [false, true, true, true, false], "three places above, never the own pair, never further");
     assert.deepEqual(ladder.pairs.map((p: { mine: boolean }) => p.mine), [false, false, false, false, true]);
@@ -468,8 +470,46 @@ describe("the pairs ladder on Postgres", { skip: !BASE_URL && !REQUIRE_DB ? "set
     assert.deepEqual(sent.map((s) => s.to).sort((a, b) => a - b), [P5, P6, P9, P10].sort((a, b) => a - b));
   });
 
+  test("ducking: past its one free decline in 30 days, a decline gives the challenger the place (no points, no win); the pair is warned first and the right people are told once", async () => {
+    assert.deepEqual(await Promise.all([p1, p4, p3, p5, p2].map(position)), [1, 2, 3, 4, 5]);
+    // Pair 3 (9, 10) already declined pair 4's challenge today (its free decline). Pair 5 (13, 8) at 4 challenges it.
+    const made = await store.issueChallenge(sql(), 1, P13, p3);
+    assert.ok(made.ok, JSON.stringify(made));
+    const id = made.value.challengeId;
+    const theirs = (await call("ladder.get", P9)).json.open.find((c: { id: number }) => c.id === id);
+    assert.equal(theirs.declineCostsPlace, true, "the challenged pair is told before it answers");
+    assert.equal((await call("ladder.get", P13)).json.open.find((c: { id: number }) => c.id === id).declineCostsPlace, false, "only the challenged pair is");
+    const warned = await told([{ type: "challenged", challengeId: id, actorId: P13 }]);
+    assert.ok(warned.every((s) => /gives them your place/.test(s.body)), "the challenge notice says what a decline would cost");
+    const no = await call("ladder.challengeAnswer", P9, { id, body: { accept: false } });
+    assert.equal(no.status, 200, said(no));
+    const done = await row("ladder_challenges", id);
+    assert.deepEqual([done.status, done.swapped, done.forfeit, done.bonus, done.winner_pair_id], ["declined", true, false, 0, null], "a decline that gave up the place: no game, no winner, no points");
+    assert.deepEqual(await Promise.all([p1, p4, p5, p3, p2].map(position)), [1, 2, 3, 4, 5], "the challenger took the place");
+    const board = (await view(MIA)).pairs.find((p) => p.id === p5)!;
+    assert.deepEqual([board.points, board.wins], [10, 1], "no points and no win for a place given up");
+    // Declining again the same way changes nothing (no second swap).
+    const again = await store.answerChallenge(sql(), 1, P10, id, false);
+    assert.deepEqual(again.ok && again.value.changed, false);
+    assert.deepEqual(await Promise.all([p5, p3].map(position)), [3, 4]);
+    const sent = await told([{ type: "challengeAnswered", challengeId: id, actorId: P9, accepted: false }]);
+    assert.deepEqual(sent.map((s) => s.to).sort((a, b) => a - b), [8, P10, P13].sort((a, b) => a - b), "both challengers and the decliner's partner, not the decliner");
+    assert.ok(sent.every((s) => s.type === "ladderResult" && s.push === false));
+    assert.ok(sent.some((s) => s.to === P13 && /3rd/.test(s.body)), "the challengers hear their new place");
+  });
+
+  test("no instant rematch: two pairs that played wait seven days before challenging each other again", async () => {
+    // Pair 2 (5, 6) at 5 lost its place to pair 5 (13, 8) in a played challenge today; pair 5 is now 3rd, within reach.
+    assert.equal((await view(P5)).pairs.find((p) => p.id === p5)!.canChallenge, false);
+    const refused = await store.issueChallenge(sql(), 1, P5, p5);
+    assert.equal(!refused.ok && refused.code, "cooldown");
+    const later = await store.issueChallenge(sql(), 1, P5, p5, new Date(Date.now() + 8 * DAY));
+    assert.ok(later.ok, JSON.stringify(later));
+    assert.ok((await store.cancelChallenge(sql(), 1, { playerId: P5, admin: false }, later.value.challengeId)).ok);
+  });
+
   test("a pair that loses a player to the club leaves the ladder and the pairs below move up; its challenges end", async () => {
-    const open = await store.issueChallenge(sql(), 1, P9, p4); // pair 3 (9, 10) at 3 challenges pair 4 (11, 12) at 2
+    const open = await store.issueChallenge(sql(), 1, P9, p4); // pair 3 (9, 10) at 4 challenges pair 4 (11, 12) at 2
     assert.ok(open.ok, JSON.stringify(open));
     await admin.query(`UPDATE club_members SET status = 'disabled' WHERE tenant_id = 1 AND user_id = $1`, [P11]);
     const swept = await store.sweepLadder(sql(), 1);

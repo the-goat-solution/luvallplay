@@ -113,7 +113,7 @@ export const adminZh1: Partial<Record<AdminKey, string>> = {
   play_rr_intro: "设置本迷你赛日谁参加循环赛、分在哪个组别以及打几轮。球员看不到组别。在修改并保存之前，每个组别都是系统推测的（依据已保存的选择、过往迷你赛、球场看板或循环赛结果）。循环赛页面使用当天的迷你赛日，或 2 天内的下一个迷你赛日。",
   play_rr_running: "本日的循环赛已经开始：轮数和组别已固定为今晚使用。现在保存的组别将从下一场起生效。",
   play_rr_rounds: "轮数（每位球员的比赛场数）",
-  play_rr_rounds_default: "俱乐部默认值：{n}（管理 → 设置）",
+  play_rr_rounds_default: "俱乐部默认值：{n}（管理后台 → 定价与设置）",
   play_rr_plan: "{players} 名球员：每轮 {games} 场，共 {total} 场。",
   play_rr_plan_sit: "{players} 名球员：每轮 {games} 场，每轮有 {sit} 人轮空（轮流），共 {total} 场。",
   play_rr_too_few: "报名人数不足 4 人。在达到 4 人之前，循环赛页面使用常客名单。",

@@ -341,18 +341,24 @@ shares one `group`, so a later notice replaces an earlier one on the phone.
 | A player asks someone to be their pair | the asked person | challenge / ladderPair | yes (it needs an answer) | yes |
 | The partner answers yes or no | the person who asked | challenge / ladderPair | no | yes |
 | A pair ends (a player leaves it, an admin removes it, or a player left the club) | the other player (and both, for an admin or the club) | challenge / ladderPair | no | yes |
-| A pair challenges another | both players of the challenged pair | challenge / ladderChallenge | yes (7 days to answer) | yes |
+| A pair challenges another | both players of the challenged pair: 7 days to answer, silence gives the challenger the place, and (past the pair's free decline) so would a decline | challenge / ladderChallenge | yes (it needs an answer) | yes |
 | The challenged pair accepts | both challengers (the game, due in 14 days), and the answering person's partner | challenge / ladderChallenge | no | yes |
-| The challenged pair declines | both challengers (they can try again in 7 days) | challenge / ladderChallenge | no | yes |
+| The challenged pair declines (its free decline) | both challengers (they can try again in 7 days) | challenge / ladderChallenge | no | yes |
+| The challenged pair declines past its free decline (1 in 30 days) | both challengers (you take their place, your new place) and the decliner's partner (your pair gave up its place, your new place) | result / ladderResult | no | yes |
 | The challenger takes it back, or an admin cancels it, or a pair in it ends | the pair that did not do it (both pairs, but the actor, for an admin or a pair ending) | challenge / ladderChallenge | no | yes |
-| Nobody answered in 7 days | all four: a forfeit win for the challenger (the pairs swap, no bonus), or nothing moves if that pair already had one in the last 30 days | result / ladderResult | no | yes |
+| Nobody answered in 7 days | all four: a forfeit win for the challenger (the pairs swap, no bonus), or nothing moves if that pair already climbed without playing in the last 30 days | result / ladderResult | no | yes |
 | The accepted game was not played in 14 days | all four: it ended, nothing moves | result / ladderResult | no | yes |
 | The game's result is validated | all four: who won, whether the pairs swapped, the bonus ladder points, and the place now | result / ladderResult | no | yes |
 
 The ladder moves only when the challenge game's result is validated through the existing
-results flow (`lib/app-match-results.ts`, which also moves the ratings), or on a lapse.
-The challenger winning swaps the two pairs and earns `LADDER_RULES.winBonus` ladder points
-(10; not Wolf Points); the defender winning moves nobody. Settling is idempotent and the
+results flow (`lib/app-match-results.ts`, which also moves the ratings), on a lapse, or on
+a decline past the pair's free one (the challenger takes the place: a swap with no game, no
+points and no win or loss; a pair climbs without playing at most once in 30 days, by a lapse
+or such a decline). The app shows the challenged pair, before it answers, when a decline
+would cost its place. The challenger winning swaps the two pairs and earns
+`LADDER_RULES.winBonus` ladder points (10; not Wolf Points, never a rating); the defender
+winning moves nobody. Two pairs that played wait 7 days before challenging each other again
+(a refusal, no notice). The rules and why: `docs/plans/pairs-ladder-rules.md`. Settling is idempotent and the
 nightly job settles any validated result that was missed. Creating, withdrawing and
 answering a pair or challenge never touches a rating: no rating code reads the ladder tables.
 

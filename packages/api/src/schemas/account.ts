@@ -111,7 +111,9 @@ export const notifyChannelsRequest = notifyChannels.partial().strict().refine((v
 // never blocks anyone. The words are packages/core/src/player-profile.ts (a test keeps the two lists equal). Private
 // to the person: no one else is ever sent these.
 export const profileLevel = z.enum(["beginner", "improver", "intermediate", "advanced", "competitive"]);
-export const profileSide = z.enum(["left", "right", "either"]);
+export const profileSide = z.enum(["left", "right", "front", "back", "either"]);
+/** The three answers apps released before Front and Back know: a response's `side` stays one of them (Front and Back read "either" there), and `sideChoice` carries the real one. */
+export const profileSideV1 = z.enum(["left", "right", "either"]);
 export const profileStyle = z.enum(["attacking", "defensive", "all_round", "net_player"]);
 export const profileDiscipline = z.enum(["singles", "doubles", "mixed"]);
 /** The sports with a scoring pack (packages/core/src/scoring/rules.ts). */
@@ -119,7 +121,9 @@ export const profileSport = z.enum(["badminton", "pickleball", "table-tennis", "
 export const playingProfile = z.object({
   sport: profileSport,
   level: profileLevel.nullable(),
-  side: profileSide.nullable(),
+  side: profileSideV1.nullable(),
+  /** The answer as given, Front and Back included (new apps read this; `side` is for apps that don't know them). */
+  sideChoice: profileSide.nullable().optional(),
   style: profileStyle.nullable(),
   discipline: profileDiscipline.nullable(),
 });

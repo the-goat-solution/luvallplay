@@ -60,6 +60,7 @@ export function resultLine(c: LadderChallenge): { key: LadderKey; winner: Ladder
     const winnerIsDefender = c.winner === "defender";
     return { key: c.forfeit ? "recent_forfeit" : "recent_won", winner: winnerIsDefender ? c.defender : c.challenger, loser: winnerIsDefender ? c.challenger : c.defender };
   }
-  const key: LadderKey = c.status === "declined" ? "status_declined" : c.status === "lapsed" ? "status_lapsed" : c.status === "expired" ? "status_expired" : "status_cancelled";
+  // A decline past the defender's free ones gave the challenger its place (`swapped`, no game, no winner).
+  const key: LadderKey = c.status === "declined" ? (c.swapped ? "status_declined_place" : "status_declined") : c.status === "lapsed" ? "status_lapsed" : c.status === "expired" ? "status_expired" : "status_cancelled";
   return { key, winner: c.challenger, loser: c.defender };
 }

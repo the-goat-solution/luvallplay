@@ -3,7 +3,7 @@
 // merges this over the English one, functions included), so add keys here one
 // section at a time. First draft, not yet reviewed by a fluent speaker:
 // docs/i18n/zh-chinese.md and docs/i18n/zh-glossary.md ("Z4a additions").
-// Never translate Luvallplay, Vision or Arena; never use 狼 (a test rejects it).
+// Never translate Luvallplay or Vision (the Arena is 竞技场, docs/i18n/zh-glossary.md); never use 狼 (a test rejects it).
 import type { PartialMessages } from "./messages";
 
 export const zh: PartialMessages = {
@@ -65,7 +65,7 @@ export const zh: PartialMessages = {
   },
   admin: { caption: "插图：简化的俱乐部管理后台，分别显示在电脑和手机上。数字均为示例。" },
   mock: {
-    home: "首页", next: "下一个打球日", youreIn: "晚场 · 你已报名", rank: "你的排名", up: "上升 2 名", arena: "Arena", challenge: "一位球友向你发起了三局两胜的挑战", accept: "接受", decline: "这周不行",
+    home: "首页", next: "下一个打球日", youreIn: "晚场 · 你已报名", rank: "你的排名", up: "上升 2 名", arena: "竞技场", challenge: "一位球友向你发起了三局两胜的挑战", accept: "接受", decline: "这周不行",
     tabs: ["首页", "打球", "Vision", "俱乐部"], booked: "名额已预订", final: "终局", finalScore: "21–19，你赢了", caption: "应用首页的示意图",
     you: "你", player: "球员", shots: "你这一局的击球", clear: "高远球", drop: "吊球", smash: "杀球", net: "网前球", avgRally: "平均回合长度", longest: "最长回合",
     where: "你的活动区域", rally: "第 14 回合 · 23 次击球", winner: "制胜球", youSmash: "你 · 杀球", highlights: "精彩时刻 · 4",
@@ -97,6 +97,62 @@ export const zh: PartialMessages = {
     termsLink: "条款",
   },
   availability: { nav: "已上线功能", players: "给球员", clubs: "给俱乐部", platform: "运动和语言", updated: "最后更新", today: "目前的进展", all: "查看所有已上线功能" },
+  // The delete-account page: a FIRST DRAFT for the legal reviewer (docs/i18n/zh-review-2026-12.md). Not shown while
+  // ZH_LEGAL_APPROVED is false (LEGAL_REVIEW_SECTIONS in lib/messages.ts): the page reads English until then. The word
+  // typed to confirm stays DELETE (confirmWordFor in lib/delete-account.ts) until the flip; the labels below name it
+  // through {word}. In-app steps use the app's own Chinese labels (我的资料, 设置, 你的数据, 删除我的账号).
+  del: {
+    title: "删除你的 Luvallplay 账号",
+    seoTitle: "删除你的账号 · Luvallplay",
+    seoDescription: "如何在 App 里或网页上删除你的 Luvallplay 账号，以及删除后你的数据会怎样。",
+    lead: "删除账号是永久性的。你可以在 App 里删除，也可以不用 App，在这里删除。",
+    inAppTitle: "在 App 里",
+    inAppSteps: ["打开 Luvallplay，进入“我的资料”，再进入“设置”。", "找到“你的数据”，点按“删除我的账号”。", "点按“是的，删除我的账号”确认。"],
+    webTitle: "在网页上",
+    webLead: "我们会给你发一封邮件，里面有 6 位验证码，用来证明账号是你的，然后请你确认。",
+    whatTitle: "删除后会怎样",
+    what: [
+      "你的资料和登录信息会被删除，所有设备都会退出登录。",
+      "自动续费的会员会一直续费，直到你或你的俱乐部取消为止。请先在“会员”中取消。付款记录会保留在俱乐部，因为俱乐部有义务保存这些记录。",
+      "如果你是某家俱乐部唯一的所有者，请先把俱乐部交给别人。在那之前我们无法删除这个账号。",
+      "删除后无法撤销。如果想再用 Luvallplay，需要重新创建一个账号。",
+    ],
+    step1: "1. 你的邮箱",
+    emailLabel: "账号的邮箱地址",
+    sendCode: "给我发验证码",
+    sending: "发送中…",
+    step2: "2. 验证码",
+    codeSent: (email: string) => `我们已向 ${email} 发送了 6 位验证码。可能要等一分钟，也可能被归到垃圾邮件里。`,
+    codeLabel: "6 位验证码",
+    check: "核对验证码",
+    checking: "核对中…",
+    differentEmail: "换一个邮箱",
+    step3: "3. 确认",
+    confirmLead: (email: string) => `你即将永久删除 ${email} 的账号。`,
+    confirmLabel: (word: string) => `输入 ${word} 以确认`,
+    confirmButton: "永久删除我的账号",
+    deleting: "删除中…",
+    doneTitle: "你的账号已删除",
+    doneBody: "谢谢你一起打球。你已在所有设备上退出登录。如果你在某家俱乐部的名单上，俱乐部会看到你已被移除。",
+    errors: {
+      invalid_email: "这个邮箱地址好像不对。",
+      captcha: "请先完成上面的验证，然后重试。",
+      captcha_blocked: "验证无法加载。请允许 challenges.cloudflare.com，或在 App 里、或通过邮件删除你的账号。",
+      too_many: "尝试次数过多，请稍等后重试。",
+      send_failed: "邮件发送失败，请重试。",
+      invalid: "验证码不正确。请检查后重试。",
+      expired: "验证码已过期。请重新获取。",
+      too_many_attempts: "错误次数过多。请重新获取验证码。",
+      last_owner: "你是某家俱乐部唯一的所有者。请先在 App 里把俱乐部交给别人，再删除你的账号。",
+      not_verified: "请重新开始：验证码核对已结束。",
+      offline: "无法连接到 Luvallplay。请检查网络后重试。",
+      failed: "出了点问题。请重试，或联系支持。",
+      confirm: "请准确输入确认词后继续。",
+    },
+    supportNote: "需要帮助？联系支持",
+    fallbackTitle: "在 App 里或通过邮件删除你的账号",
+    fallbackBody: (email: string) => `按上面的步骤在 App 里删除你的账号，或用账号的邮箱发邮件到 ${email}，我们会帮你删除。`,
+  },
   legal: {
     updated: "最后更新",
     // Shown above the English text of a legal page until ZH_LEGAL_APPROVED (lib/zh-flags.ts).
@@ -104,6 +160,10 @@ export const zh: PartialMessages = {
   },
   form: {
     email: "邮箱",
+    // Consent wording: stored with each submission in the language shown (lib/forms.ts). Reviewed against the English
+    // and the Vietnamese ("removed" = 删除我的资料, as the Vietnamese "xoá thông tin"); a native reviewer should confirm.
+    consentUpdates: "就这项申请和 Luvallplay 的上线消息给我发邮件。我可以随时要求删除我的资料。",
+    consentReply: "用这些资料回复我。我可以随时要求删除我的资料。",
     name: "你的姓名",
     club: "俱乐部名称",
     clubOptional: "俱乐部名称（选填）",
@@ -137,8 +197,8 @@ export const zh: PartialMessages = {
         title: "打球",
         lead: "不用在群里催来催去，也能把球场坐满。",
         items: {
-          poll: { name: "时间调查", body: "发起一个问题，给出两到四个时间。会员一键回答“是”“也许”或“否”，并能看到谁能来。如果名额有限，可以加上名额数量。" },
-          lineup: { name: "上场名单和等位名单", body: "结束调查，按大家的回答安排球场，然后发布。排不上的人按顺序等位，有人来不了时就会递补。" },
+          poll: { name: "时间调查", body: "发起一个问题，给出两到四个时间。会员一键回答“可以”“待定”或“不行”，并能看到谁能来。如果名额有限，可以加上名额数量。" },
+          lineup: { name: "上场名单和候补名单", body: "结束调查，按大家的回答安排球场，然后发布。排不上的人按顺序候补，有人来不了时就会递补。" },
           open: { name: "公开比赛", body: "缺第四个人？发布一场缺人的比赛，会员一键就能加入。" },
           rotation: { name: "轮换搭档之夜", body: "每一轮都换新搭档，按 Americano 或 Mexicano 安排。组织者在管理后台主持当晚，球员在应用里查看实时积分表和下一场比赛。" },
         },
@@ -175,7 +235,7 @@ export const zh: PartialMessages = {
       lead: "俱乐部一周的事务，大多是三件小事。你在应用里就能完成，其余的交给管理后台。",
       steps: {
         mon: { day: "周一", title: "发布调查", body: "打开“时间调查”，点“新调查”，问问哪天晚上合适。给出两到四个时间；如果球场有限，再加上名额。" },
-        mid: { day: "周中", title: "生成上场名单", body: "结束调查，选好球场和每个球场的球员，生成名单并发布。球员会看到自己的球场，或者自己在等位名单上的位置。" },
+        mid: { day: "周中", title: "生成上场名单", body: "结束调查，选好球场和每个球场的球员，生成名单并发布。球员会看到自己的球场，或者自己在候补名单上的位置。" },
         sun: { day: "周日", title: "收尾一周", body: "打球、录入比分，让每周回顾为这一周收尾。在管理后台的“Pricing & settings”里开启一次每周回顾，之后它会在每个周日晚上自动发布。" },
       },
     },
@@ -237,13 +297,13 @@ export const zh: PartialMessages = {
           "在应用里，从首页打开“时间调查”，点“新调查”。只有俱乐部管理员能看到这个按钮。",
           "写一个问题，比如“下周哪天晚上合适？”。给出两到四个时间，每个都要有日期和开始时间。如果球场有限，请加上名额；想设截止时间也可以加。然后点“发布调查”。",
         ],
-        done: "调查出现在“时间调查”的“进行中”里，会员可以回答“是”“也许”或“否”。",
+        done: "调查出现在“时间调查”的“进行中”里，会员可以回答“可以”“待定”或“不行”。",
       },
       night: {
         title: "安排你的第一个打球之夜",
         body: [
           "普通的打球夜：回答收齐后，打开调查，点“结束调查”，再点“生成名单”。选好球场和每个球场的球员，检查结果，然后点“发布名单”。",
-          "每轮换新搭档的联谊夜：在管理后台的 Play 下打开 Rotating partners，点 Plan a night。选好日期、球场、每场的分数、Americano 或 Mexicano，以及至少四名球员。然后点 Start round 1 并通知球员，保存每个比分，最后点 Finish the night。",
+          "每轮换新搭档的休闲之夜：在管理后台的 Play 下打开 Rotating partners，点 Plan a night。选好日期、球场、每场的分数、Americano 或 Mexicano，以及至少四名球员。然后点 Start round 1 并通知球员，保存每个比分，最后点 Finish the night。",
         ],
         done: "球员能在应用里看到上场名单，或自己的下一场比赛。",
       },

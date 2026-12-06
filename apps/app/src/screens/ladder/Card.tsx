@@ -200,12 +200,16 @@ function Open({ data, t, actions }: { data: Ladder; t: LadderT; actions: Actions
         <ul className="rows">
           {data.open.map((c) => (
             <li key={c.id} className="row ladder-challenge">
-              <span className="row-text">{openLine(c, t)}</span>
+              <span className="row-text">
+                {openLine(c, t)}
+                {c.canAnswer && c.declineCostsPlace && <span className="ladder-warn small">{t("decline_costs_place", { days: data.rules.declineWindowDays ?? 30, name: pairLabel(c.challenger, t) })}</span>}
+              </span>
               <span className="actions">
                 {c.canAnswer && (
                   <>
                     <button type="button" className="button button-primary button-small" disabled={actions.answerChallenge.isPending} onClick={() => actions.answerChallenge.mutate({ id: c.id, accept: true })}>{t("accept_challenge")}</button>
-                    <button type="button" className="button button-quiet button-small" disabled={actions.answerChallenge.isPending} onClick={() => actions.answerChallenge.mutate({ id: c.id, accept: false })}>{t("decline_challenge")}</button>
+                    {/* Past the free decline the button says what it costs, so no "are you sure?" is needed. */}
+                    <button type="button" className={`button button-small ${c.declineCostsPlace ? "button-danger" : "button-quiet"}`} disabled={actions.answerChallenge.isPending} onClick={() => actions.answerChallenge.mutate({ id: c.id, accept: false })}>{t(c.declineCostsPlace ? "decline_give_place" : "decline_challenge")}</button>
                   </>
                 )}
                 {c.canCancel && (
@@ -256,8 +260,10 @@ function Rules({ data, t }: { data: Ladder; t: LadderT }) {
       <ul className="stack">
         <li>{t("rules_reach", { n: r.maxReach })}</li>
         <li>{t("rules_answer", { days: r.respondDays, cooldown: r.forfeitCooldownDays })}</li>
+        {r.freeDeclines != null && r.declineWindowDays != null && <li>{t("rules_decline", { free: r.freeDeclines, window: r.declineWindowDays })}</li>}
         <li>{t("rules_play", { days: r.playDays })}</li>
         <li>{t("rules_win", { points: r.winBonus })}</li>
+        {r.rematchCooldownDays != null && <li>{t("rules_rematch", { days: r.rematchCooldownDays })}</li>}
       </ul>
     </details>
   );

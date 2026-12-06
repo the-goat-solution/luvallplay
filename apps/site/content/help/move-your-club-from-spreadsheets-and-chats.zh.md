@@ -84,4 +84,4 @@ Luvallplay 暂时还没有向新俱乐部开放，这里说的导入工具也只
 
 ## 下一步
 
-如果还没加入，请[加入等位名单](/help/start-your-club-waitlist)。哪里卡住了？[问问我们](/contact)。
+如果还没加入，请[加入候补名单](/help/start-your-club-waitlist)。哪里卡住了？[问问我们](/contact)。

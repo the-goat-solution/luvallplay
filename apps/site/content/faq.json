@@ -38,7 +38,7 @@
     "a": {
       "en": "Luvallplay isn't open for new clubs yet, and we haven't set a date. Choose Start your club to join the waitlist, confirm your email, and we'll invite you when clubs can be set up.",
       "vi": "Luvallplay chưa mở cho CLB mới, và chúng tôi chưa chốt ngày. Hãy chọn Mở CLB của bạn để vào danh sách chờ, xác nhận email, và chúng tôi sẽ mời bạn khi các CLB có thể được thiết lập.",
-      "zh": "Luvallplay 暂时还没有向新俱乐部开放，我们也还没定日期。点“创建你的俱乐部”加入等位名单，确认你的邮箱，等俱乐部可以创建时我们会邀请你。"
+      "zh": "Luvallplay 暂时还没有向新俱乐部开放，我们也还没定日期。点“创建你的俱乐部”加入候补名单，确认你的邮箱，等俱乐部可以创建时我们会邀请你。"
     }
   },
   {
@@ -64,9 +64,9 @@
       "zh": "Luvallplay 支持哪些语言？"
     },
     "a": {
-      "en": "English and Vietnamese. Use the language switch at the top of any page and we'll remember your choice.",
-      "vi": "Tiếng Anh và tiếng Việt. Bạn bấm nút đổi ngôn ngữ ở đầu trang, chúng tôi sẽ nhớ lựa chọn của bạn.",
-      "zh": "英语和越南语。点页面顶部的语言切换，我们会记住你的选择。"
+      "en": "English and Vietnamese. Chinese (Simplified) is there too as a first draft that is still being reviewed, so some pages still show English. Use the language switch at the top of any page and we'll remember your choice.",
+      "vi": "Tiếng Anh và tiếng Việt. Có cả tiếng Trung (giản thể) dưới dạng bản nháp đầu tiên đang được duyệt, nên một số trang vẫn hiển thị tiếng Anh. Bạn bấm nút đổi ngôn ngữ ở đầu trang, chúng tôi sẽ nhớ lựa chọn của bạn.",
+      "zh": "英语和越南语。简体中文也已推出，但还是初稿，仍在审校中，所以有些页面仍显示英语。点页面顶部的语言切换，我们会记住你的选择。"
     }
   },
   {

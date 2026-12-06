@@ -290,6 +290,18 @@
                   ],
                   "nullable": true
                 },
+                "sideChoice": {
+                  "t": "enum",
+                  "values": [
+                    "left",
+                    "right",
+                    "front",
+                    "back",
+                    "either"
+                  ],
+                  "nullable": true,
+                  "optional": true
+                },
                 "sport": {
                   "t": "enum",
                   "values": [
@@ -617,6 +629,8 @@
             "values": [
               "left",
               "right",
+              "front",
+              "back",
               "either"
             ],
             "nullable": true,
@@ -685,6 +699,18 @@
                     "either"
                   ],
                   "nullable": true
+                },
+                "sideChoice": {
+                  "t": "enum",
+                  "values": [
+                    "left",
+                    "right",
+                    "front",
+                    "back",
+                    "either"
+                  ],
+                  "nullable": true,
+                  "optional": true
                 },
                 "sport": {
                   "t": "enum",
@@ -6470,6 +6496,10 @@
                     }
                   }
                 },
+                "declineCostsPlace": {
+                  "t": "boolean",
+                  "optional": true
+                },
                 "defender": {
                   "t": "object",
                   "fields": {
@@ -6707,6 +6737,10 @@
                     }
                   }
                 },
+                "declineCostsPlace": {
+                  "t": "boolean",
+                  "optional": true
+                },
                 "defender": {
                   "t": "object",
                   "fields": {
@@ -6825,14 +6859,26 @@
               "declineCooldownDays": {
                 "t": "number"
               },
+              "declineWindowDays": {
+                "t": "number",
+                "optional": true
+              },
               "forfeitCooldownDays": {
                 "t": "number"
+              },
+              "freeDeclines": {
+                "t": "number",
+                "optional": true
               },
               "maxReach": {
                 "t": "number"
               },
               "playDays": {
                 "t": "number"
+              },
+              "rematchCooldownDays": {
+                "t": "number",
+                "optional": true
               },
               "respondDays": {
                 "t": "number"
@@ -6998,6 +7044,10 @@
                     }
                   }
                 },
+                "declineCostsPlace": {
+                  "t": "boolean",
+                  "optional": true
+                },
                 "defender": {
                   "t": "object",
                   "fields": {
@@ -7235,6 +7285,10 @@
                     }
                   }
                 },
+                "declineCostsPlace": {
+                  "t": "boolean",
+                  "optional": true
+                },
                 "defender": {
                   "t": "object",
                   "fields": {
@@ -7353,14 +7407,26 @@
               "declineCooldownDays": {
                 "t": "number"
               },
+              "declineWindowDays": {
+                "t": "number",
+                "optional": true
+              },
               "forfeitCooldownDays": {
                 "t": "number"
+              },
+              "freeDeclines": {
+                "t": "number",
+                "optional": true
               },
               "maxReach": {
                 "t": "number"
               },
               "playDays": {
                 "t": "number"
+              },
+              "rematchCooldownDays": {
+                "t": "number",
+                "optional": true
               },
               "respondDays": {
                 "t": "number"
@@ -7527,6 +7593,10 @@
                     }
                   }
                 },
+                "declineCostsPlace": {
+                  "t": "boolean",
+                  "optional": true
+                },
                 "defender": {
                   "t": "object",
                   "fields": {
@@ -7764,6 +7834,10 @@
                     }
                   }
                 },
+                "declineCostsPlace": {
+                  "t": "boolean",
+                  "optional": true
+                },
                 "defender": {
                   "t": "object",
                   "fields": {
@@ -7882,14 +7956,26 @@
               "declineCooldownDays": {
                 "t": "number"
               },
+              "declineWindowDays": {
+                "t": "number",
+                "optional": true
+              },
               "forfeitCooldownDays": {
                 "t": "number"
+              },
+              "freeDeclines": {
+                "t": "number",
+                "optional": true
               },
               "maxReach": {
                 "t": "number"
               },
               "playDays": {
                 "t": "number"
+              },
+              "rematchCooldownDays": {
+                "t": "number",
+                "optional": true
               },
               "respondDays": {
                 "t": "number"
@@ -8048,6 +8134,10 @@
                     }
                   }
                 },
+                "declineCostsPlace": {
+                  "t": "boolean",
+                  "optional": true
+                },
                 "defender": {
                   "t": "object",
                   "fields": {
@@ -8285,6 +8375,10 @@
                     }
                   }
                 },
+                "declineCostsPlace": {
+                  "t": "boolean",
+                  "optional": true
+                },
                 "defender": {
                   "t": "object",
                   "fields": {
@@ -8403,14 +8497,26 @@
               "declineCooldownDays": {
                 "t": "number"
               },
+              "declineWindowDays": {
+                "t": "number",
+                "optional": true
+              },
               "forfeitCooldownDays": {
                 "t": "number"
+              },
+              "freeDeclines": {
+                "t": "number",
+                "optional": true
               },
               "maxReach": {
                 "t": "number"
               },
               "playDays": {
                 "t": "number"
+              },
+              "rematchCooldownDays": {
+                "t": "number",
+                "optional": true
               },
               "respondDays": {
                 "t": "number"
@@ -8580,6 +8686,10 @@
                     }
                   }
                 },
+                "declineCostsPlace": {
+                  "t": "boolean",
+                  "optional": true
+                },
                 "defender": {
                   "t": "object",
                   "fields": {
@@ -8817,6 +8927,10 @@
                     }
                   }
                 },
+                "declineCostsPlace": {
+                  "t": "boolean",
+                  "optional": true
+                },
                 "defender": {
                   "t": "object",
                   "fields": {
@@ -8935,14 +9049,26 @@
               "declineCooldownDays": {
                 "t": "number"
               },
+              "declineWindowDays": {
+                "t": "number",
+                "optional": true
+              },
               "forfeitCooldownDays": {
                 "t": "number"
+              },
+              "freeDeclines": {
+                "t": "number",
+                "optional": true
               },
               "maxReach": {
                 "t": "number"
               },
               "playDays": {
                 "t": "number"
+              },
+              "rematchCooldownDays": {
+                "t": "number",
+                "optional": true
               },
               "respondDays": {
                 "t": "number"
@@ -9114,6 +9240,10 @@
                     }
                   }
                 },
+                "declineCostsPlace": {
+                  "t": "boolean",
+                  "optional": true
+                },
                 "defender": {
                   "t": "object",
                   "fields": {
@@ -9351,6 +9481,10 @@
                     }
                   }
                 },
+                "declineCostsPlace": {
+                  "t": "boolean",
+                  "optional": true
+                },
                 "defender": {
                   "t": "object",
                   "fields": {
@@ -9469,14 +9603,26 @@
               "declineCooldownDays": {
                 "t": "number"
               },
+              "declineWindowDays": {
+                "t": "number",
+                "optional": true
+              },
               "forfeitCooldownDays": {
                 "t": "number"
+              },
+              "freeDeclines": {
+                "t": "number",
+                "optional": true
               },
               "maxReach": {
                 "t": "number"
               },
               "playDays": {
                 "t": "number"
+              },
+              "rematchCooldownDays": {
+                "t": "number",
+                "optional": true
               },
               "respondDays": {
                 "t": "number"
@@ -9642,6 +9788,10 @@
                     }
                   }
                 },
+                "declineCostsPlace": {
+                  "t": "boolean",
+                  "optional": true
+                },
                 "defender": {
                   "t": "object",
                   "fields": {
@@ -9879,6 +10029,10 @@
                     }
                   }
                 },
+                "declineCostsPlace": {
+                  "t": "boolean",
+                  "optional": true
+                },
                 "defender": {
                   "t": "object",
                   "fields": {
@@ -9997,14 +10151,26 @@
               "declineCooldownDays": {
                 "t": "number"
               },
+              "declineWindowDays": {
+                "t": "number",
+                "optional": true
+              },
               "forfeitCooldownDays": {
                 "t": "number"
+              },
+              "freeDeclines": {
+                "t": "number",
+                "optional": true
               },
               "maxReach": {
                 "t": "number"
               },
               "playDays": {
                 "t": "number"
+              },
+              "rematchCooldownDays": {
+                "t": "number",
+                "optional": true
               },
               "respondDays": {
                 "t": "number"

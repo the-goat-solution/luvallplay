@@ -1530,6 +1530,14 @@ a.strip-orders > .icon { color: var(--ink-muted); flex: none; }
    data-status="rail"), so nothing sits above the content and nothing needs keeping clear of. */
 :root[data-status="rail"] .shell[data-native-top="overlap"] :where(.greeting, .screen > h1, .compete-bar) { padding-inline-end: 0; }
 :root[data-status="rail"] .shell[data-native-top="overlap"] :where(.greeting, .stage-hero, .compete-bar) { margin-top: 0; }
+/* Compete's switcher (Arena | Leaderboard) sits above the screen, outside the .screen container the narrow rule above
+   asks, so on a phone it stayed squeezed beside the system's buttons. On a narrow window it takes the whole width below
+   them, like the greeting and the titles, and the hero under it needs no second gap for the bar. */
+@media (max-width: 30rem) {
+  .shell[data-native-top="overlap"] .compete-bar { padding-inline-end: 0; margin-top: var(--native-bar-h, 0px); }
+  .shell[data-native-top="overlap"] .compete-bar ~ * .stage-hero, .shell[data-native-top="overlap"] .compete-bar + .stage-hero { margin-top: 0; }
+  :root[data-status="rail"] .shell[data-native-top="overlap"] .compete-bar { margin-top: 0; }
+}
 
 /* ── Scrolling that feels like the phone's own ──
    On a touch screen the content's scroller (.shell-main, or the shell itself on the side layout) always has a little

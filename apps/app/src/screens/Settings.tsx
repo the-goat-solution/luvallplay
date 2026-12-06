@@ -164,7 +164,7 @@ function AboutCard({ t, lang }: { t: ReturnType<typeof useT>; lang: "en" | "vi" 
           </Suspense>
         )}
       </ul>
-      <p className="muted small">{t("about_version", { version: BUILD_ID })}</p>
+      <p className="muted small">{t("about_version", { version: BUILD_ID })} · OTA test</p>
     </section>
   );
 }

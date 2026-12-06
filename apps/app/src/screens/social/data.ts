@@ -241,7 +241,7 @@ export function useSocialActions() {
     post: useMutation({
       // Shared to the club unless `visibility` says everyone (the Arena's and the achievements' shares say nothing: their club).
       // `linkPreview: false`: the person removed the link's preview before posting (C8c).
-      mutationFn: ({ visibility = "club", ...v }: { clubId: number; body: string | null; photoId?: number; visibility?: PostVisibility; linkPreview?: false }) => api.social.post({ ...v, ...postVisibilityField(visibility) }),
+      mutationFn: ({ visibility = "club", ...v }: { clubId: number; body: string | null; photoId?: number; photoIds?: number[]; visibility?: PostVisibility; linkPreview?: false }) => api.social.post({ ...v, ...postVisibilityField(visibility) }),
       onSuccess: () => qc.invalidateQueries({ queryKey: ["social", who, "feed"] }),
     }),
     deletePost: useMutation({
@@ -347,16 +347,26 @@ export function useNow(): number {
  * photo store's social-photos folder through the handshake, then registered, which runs the image check. Resolves to
  * the photo's id and what the check said ("rejected" can't go in a post; "needs_review" holds the post for a moderator).
  */
-export async function uploadPostPhoto(clubId: number, playerId: number, file: File, mode: "token" | "presigned"): Promise<{ id: number; status: "approved" | "needs_review" | "rejected" }> {
+export async function uploadPostPhoto(
+  clubId: number,
+  playerId: number,
+  file: File,
+  mode: "token" | "presigned",
+  { signal, index = 0, onProgress }: { signal?: AbortSignal; index?: number; onProgress?: (percent: number) => void } = {},
+): Promise<{ id: number; status: "approved" | "needs_review" | "rejected" }> {
   const [blob, { preparePhoto }] = await Promise.all([import("@vercel/blob/client"), import("../../lib/image-prep.ts")]);
   const prepared = await preparePhoto(file);
+  signal?.throwIfAborted();
   const token = store.get().token;
   const upload = mode === "presigned" ? blob.uploadPresigned : blob.upload;
   const ext = prepared.display.type === "image/webp" ? "webp" : "jpg";
-  const sent = await upload(`social-photos/${playerId}/${Date.now()}.${ext}`, prepared.display, {
+  // `index`: several photos chosen at once go up in the same millisecond, each to its own file.
+  const sent = await upload(`social-photos/${playerId}/${Date.now()}-${index}.${ext}`, prepared.display, {
     access: "public",
     handleUploadUrl: `${HOME_HOST || window.location.origin}${API_PREFIX}/social/clubs/${clubId}/photos/upload`,
     headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    abortSignal: signal,
+    ...(onProgress ? { onUploadProgress: ({ percentage }: { percentage: number }) => onProgress(Math.round(percentage)) } : {}),
   });
-  return api.social.photoAdd({ clubId }, { url: sent.url, width: prepared.width, height: prepared.height, bytes: prepared.display.size });
+  return api.social.photoAdd({ clubId }, { url: sent.url, width: prepared.width, height: prepared.height, bytes: prepared.display.size }, { signal });
 }

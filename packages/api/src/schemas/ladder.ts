@@ -41,6 +41,10 @@ export const ladderPairSchema = z.object({
   mine: z.boolean(),
   /** The person asking may challenge this pair now. */
   canChallenge: z.boolean(),
+  /** On a holiday pause until this instant (everyone in the club sees it); null when not. Optional for older servers: absent means null. */
+  pausedUntil: z.string().nullable().optional(),
+  /** Nobody may challenge the pair before this instant (the grace days after a pause); null when not. Optional for older servers. */
+  protectedUntil: z.string().nullable().optional(),
 });
 
 export const ladderChallengeSchema = z.object({
@@ -87,6 +91,39 @@ export const ladderRulesSchema = z.object({
   declineWindowDays: z.number().int().optional(),
   /** Days two pairs that played a challenge wait before challenging each other again. Optional for older servers. */
   rematchCooldownDays: z.number().int().optional(),
+  /** A pause lasts at most this many days; at most `pausesPerYear` in a rolling 12 months; then `pauseGraceDays` nobody may challenge the pair. Optional for older servers. */
+  pauseMaxDays: z.number().int().optional(),
+  pausesPerYear: z.number().int().optional(),
+  pauseGraceDays: z.number().int().optional(),
+});
+
+/** What the person's own active pair may do about a holiday pause. */
+export const ladderPauseInfoSchema = z.object({
+  maxDays: z.number().int(),
+  /** Pauses the two players may still start in the rolling 12 months. */
+  left: z.number().int(),
+  /** When the next one may start if none is left; null otherwise. */
+  nextAt: z.string().nullable(),
+  /** Pending challenges that starting a pause would cancel (the person confirms first). */
+  pending: z.number().int(),
+  /** Null when a pause may start now; otherwise why not. */
+  blocked: z.enum(["already_paused", "has_accepted", "limit"]).nullable(),
+});
+
+/** One line of a season's final table: where a pair finished and its ladder points. */
+export const ladderSeasonLineSchema = z.object({
+  position: z.number().int(),
+  points: z.number().int(),
+  name: z.string().nullable(),
+  players: z.array(ladderPersonSchema),
+  /** The person asking was in this pair. */
+  mine: z.boolean(),
+});
+
+/** The final table of the season that ended last: read-only. */
+export const ladderSeasonSchema = z.object({
+  endedAt: z.string(),
+  lines: z.array(ladderSeasonLineSchema),
 });
 
 export const ladderGetResponse = z.object({
@@ -94,11 +131,13 @@ export const ladderGetResponse = z.object({
   /** The active pairs, position 1 first. */
   pairs: z.array(ladderPairSchema),
   /** The person's own pending or active pair. `proposedByMe`: they asked and wait for the partner. */
-  me: z.object({ pair: ladderPairSchema, proposedByMe: z.boolean() }).nullable(),
+  me: z.object({ pair: ladderPairSchema, proposedByMe: z.boolean(), /** For an active pair: what it may do about a holiday pause. Optional for older servers. */ pause: ladderPauseInfoSchema.nullable().optional() }).nullable(),
   /** Challenges still going. */
   open: z.array(ladderChallengeSchema),
   /** The last challenges that ended, newest first. */
   recent: z.array(ladderChallengeSchema),
+  /** The final table of the season that ended last (points went back to zero then; places are kept). Optional for older servers. */
+  lastSeason: ladderSeasonSchema.nullable().optional(),
 });
 
 export const ladderPartnersResponse = z.object({
@@ -110,6 +149,9 @@ export const ladderPairCreateRequest = z.object({
   /** An optional name for the pair, 1 to 40 characters. */
   name: z.string().max(200).nullable().optional(),
 });
+/** Start a holiday pause: 1 to 21 days. `confirmCancel`: the person agreed that pending challenges their pair is in are cancelled (without it, and with one pending, the answer is 409 confirm_cancel). */
+/** `days` 1 to 21 starts a pause; 0 ends the one that is going (back on the ladder at once). */
+export const ladderPauseRequest = z.object({ days: z.number().int().min(0).max(21), confirmCancel: z.boolean().optional() });
 export const ladderAnswerRequest = z.object({ accept: z.boolean() });
 export const ladderChallengeCreateRequest = z.object({ defenderPairId: z.number().int().positive().max(2147483647) });
 

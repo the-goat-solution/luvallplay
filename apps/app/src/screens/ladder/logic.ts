@@ -1,7 +1,7 @@
 // The pairs ladder: the few decisions the card makes that are not drawing. Pure, so
 // they are tested without a browser (tests/ladder-logic.test.ts).
 import type { LadderKey } from "@luvallplay/i18n/ladder";
-import type { LadderChallenge, LadderPair } from "./data.ts";
+import type { LadderChallenge, LadderMe, LadderPair } from "./data.ts";
 
 /** The server's refusal codes, each in the words that say what to do about it. Anything else is "that did not work". */
 const ERRORS: Record<string, LadderKey> = {
@@ -27,6 +27,13 @@ const ERRORS: Record<string, LadderKey> = {
   same_player: "err_same_player",
   bad_player: "err_bad_player",
   name_invalid: "err_name_invalid",
+  paused: "err_paused",
+  defender_paused: "err_defender_paused",
+  defender_resting: "err_defender_resting",
+  already_paused: "err_already_paused",
+  has_accepted: "err_has_accepted",
+  limit: "err_limit",
+  confirm_cancel: "err_confirm_cancel",
 };
 
 export function ladderErrorKey(err: unknown): LadderKey {
@@ -52,6 +59,31 @@ export function otherSide(c: LadderChallenge): LadderPair {
 export function dayOf(iso: string): string {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+}
+
+/** A pause length typed into the form: a whole number of days from 1 to `max`, else null. */
+export function pauseDays(raw: string, max: number): number | null {
+  const s = raw.trim();
+  if (!/^\d{1,3}$/.test(s)) return null;
+  const n = Number(s);
+  return n >= 1 && n <= max ? n : null;
+}
+
+/** The day a pause of `days` days started at `from` ends, as the person's own date ("" if unreadable). */
+export function returnDay(from: Date, days: number): string {
+  return dayOf(new Date(from.getTime() + days * 86_400_000).toISOString());
+}
+
+/** What the pause section of the person's own pair shows: the way to pause, why it can't be used now, or that the pair is paused. */
+export type PauseView = { kind: "paused" } | { kind: "none" } | { kind: "accepted" } | { kind: "limit" } | { kind: "form"; pending: number };
+export function pauseView(me: LadderMe, now: Date): PauseView {
+  const until = me.pair.pausedUntil;
+  if (until && new Date(until).getTime() > now.getTime()) return { kind: "paused" };
+  const info = me.pause;
+  if (!info) return { kind: "none" };
+  if (info.blocked === "has_accepted") return { kind: "accepted" };
+  if (info.blocked === "limit") return { kind: "limit" };
+  return { kind: "form", pending: info.pending };
 }
 
 /** A decided challenge as one sentence: which words, and who is the winner and the loser in them. */

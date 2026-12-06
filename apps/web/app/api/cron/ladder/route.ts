@@ -15,7 +15,9 @@ const PATH = "/api/cron/ladder";
 // challenger at most once in 30 days), an accepted one not played in 14 days expires, a
 // validated result nothing had settled is settled, and a pair that lost a player to the
 // club's door leaves the ladder; a challenge with 2 days or fewer left to answer or to play
-// is claimed once and its people reminded (`reminded_at`, `play_reminded_at`). Each change tells the people it affects, once
+// is claimed once and its people reminded (`reminded_at`, `play_reminded_at`). A holiday pause that
+// ran out is ended (its pair is told), and a pair that is paused is left alone by the lapse, the expiry and the
+// reminder. Each change tells the people it affects, once
 // (docs/NOTIFICATIONS.md, "Pairs ladder"). Idempotent: a second run changes nothing.
 export async function GET(request: Request) {
   if (!cronAuthorized(request)) {

@@ -351,6 +351,11 @@ shares one `group`, so a later notice replaces an earlier one on the phone.
 | About 2 days (or fewer) are left to play an accepted game, once | all four: "play your ladder game and enter the score, or the challenge ends and nobody moves" | challenge / ladderChallenge | yes (a nudge) | yes |
 | The accepted game was not played in 14 days | all four: it ended, nothing moves | result / ladderResult | no | yes |
 | The game's result is validated | all four: who won, whether the pairs swapped, the bonus ladder points, and the place now | result / ladderResult | no | yes |
+| A pair starts a holiday pause | the other player of that pair: "<partner> paused your ladder pair until <date>"; nobody can challenge you and you cannot challenge anyone while it lasts, the place is kept, either of you can end it early | challenge / ladderPair | no | yes |
+| A pair starts a pause with a pending challenge in it | the OTHER pair of each cancelled challenge (both players): "Your challenge was cancelled: <pair> went on a holiday pause", and in the body that nobody moves and nobody gets points. The pair that paused is not told (it confirmed the cancel first) | challenge / ladderChallenge | no | yes |
+| A pause is ended early by one player | the other player of that pair: back on the ladder, nobody can challenge the pair for 3 days | challenge / ladderPair | no | yes |
+| A pause ran out (the nightly job) | both players: back on the ladder, nobody can challenge the pair for 3 days, they can challenge now | challenge / ladderPair | no | yes |
+| The club admin ends the season | every player of every pair on the final table, once: "The season ended: you finished #N with X points. Points are back to zero; places are kept." Sent to all, including an admin who plays | result / ladderResult | no | yes |
 
 The two reminders are sent by the nightly job, once per challenge and kind: the sweep claims
 each in the same UPDATE that checks the challenge is still open and inside its last 2 days
@@ -359,6 +364,16 @@ claimed, so a retried or repeated run tells nobody again. They are not sent for 
 whose whole window was 2 days or less, nor once it was answered, taken back, lapsed or expired
 (the notice re-checks the status when it is built). How it works and why:
 `docs/plans/pairs-ladder-rules.md`, "The reminder: how it works".
+
+The pause and the season notices follow the same rules (never to the person who did it, blocked or
+suspended people, or non-members; English only; no push, the Inbox always unless turned off).
+A pause that ran out is announced by the nightly job's sweep (`sweepLadder`, event `pauseEnded`
+with actor 0), at most once: the sweep closes the pause row in the same statement, so a repeated
+run tells nobody again. An early end by a player is a change like any other (`endPause`); ending a
+pause that is not going tells nobody. The season notice is sent from the admin's "End the season"
+action (event `seasonEnded`, actor 0) to the final table saved with it; ending the season is
+refused when the page is out of date, so a double tap tells nobody twice. How they work and why:
+`docs/plans/pairs-ladder-rules.md`, "The holiday pause" and "The season".
 
 The ladder moves only when the challenge game's result is validated through the existing
 results flow (`lib/app-match-results.ts`, which also moves the ratings), on a lapse, or on

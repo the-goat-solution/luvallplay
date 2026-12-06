@@ -1272,6 +1272,8 @@ CREATE TABLE ladder_pairs (
   activated_at timestamp with time zone,
   retired_at timestamp with time zone,
   updated_at timestamp with time zone DEFAULT now() NOT NULL,
+  paused_until timestamp with time zone,
+  protected_until timestamp with time zone,
   CONSTRAINT ladder_pairs_activated_check CHECK (((status <> 'active'::text) OR (activated_at IS NOT NULL))),
   CONSTRAINT ladder_pairs_creator_check CHECK (((created_by = player_a) OR (created_by = player_b))),
   CONSTRAINT ladder_pairs_name_check CHECK (((name IS NULL) OR ((char_length(name) >= 1) AND (char_length(name) <= 40)))),
@@ -1300,6 +1302,78 @@ CREATE INDEX ladder_pairs_created_by_idx ON public.ladder_pairs USING btree (cre
 CREATE INDEX ladder_pairs_player_a_idx ON public.ladder_pairs USING btree (player_a);
 CREATE INDEX ladder_pairs_player_b_idx ON public.ladder_pairs USING btree (player_b);
 CREATE INDEX ladder_pairs_tenant_status_idx ON public.ladder_pairs USING btree (tenant_id, status);
+
+CREATE TABLE ladder_pauses (
+  id integer DEFAULT nextval('ladder_pauses_id_seq'::regclass) NOT NULL,
+  tenant_id integer DEFAULT COALESCE(app_tenant_id(), 1) NOT NULL,
+  pair_id integer NOT NULL,
+  started_by integer NOT NULL,
+  started_at timestamp with time zone DEFAULT now() NOT NULL,
+  until_at timestamp with time zone NOT NULL,
+  ended_at timestamp with time zone,
+  ended_by integer,
+  cancelled_challenges smallint DEFAULT 0 NOT NULL,
+  CONSTRAINT ladder_pauses_cancelled_check CHECK (((cancelled_challenges >= 0) AND (cancelled_challenges <= 2))),
+  CONSTRAINT ladder_pauses_ended_check CHECK (((ended_at IS NULL) OR (ended_at >= started_at))),
+  CONSTRAINT ladder_pauses_length_check CHECK (((until_at > started_at) AND (until_at <= (started_at + '21 days'::interval)))),
+  CONSTRAINT ladder_pauses_ended_by_fkey FOREIGN KEY (ended_by) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT ladder_pauses_pair_in_club_fkey FOREIGN KEY (tenant_id, pair_id) REFERENCES ladder_pairs(tenant_id, id) ON DELETE RESTRICT,
+  CONSTRAINT ladder_pauses_started_by_fkey FOREIGN KEY (started_by) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT ladder_pauses_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE RESTRICT,
+  CONSTRAINT ladder_pauses_cancelled_challenges_not_null NOT NULL cancelled_challenges,
+  CONSTRAINT ladder_pauses_id_not_null NOT NULL id,
+  CONSTRAINT ladder_pauses_pair_id_not_null NOT NULL pair_id,
+  CONSTRAINT ladder_pauses_started_at_not_null NOT NULL started_at,
+  CONSTRAINT ladder_pauses_started_by_not_null NOT NULL started_by,
+  CONSTRAINT ladder_pauses_tenant_id_not_null NOT NULL tenant_id,
+  CONSTRAINT ladder_pauses_until_at_not_null NOT NULL until_at,
+  CONSTRAINT ladder_pauses_pkey PRIMARY KEY (id)
+);
+CREATE INDEX ladder_pauses_ended_by_idx ON public.ladder_pauses USING btree (ended_by);
+CREATE UNIQUE INDEX ladder_pauses_open_key ON public.ladder_pauses USING btree (tenant_id, pair_id) WHERE (ended_at IS NULL);
+CREATE INDEX ladder_pauses_pair_idx ON public.ladder_pauses USING btree (tenant_id, pair_id, started_at);
+CREATE INDEX ladder_pauses_started_by_idx ON public.ladder_pauses USING btree (started_by);
+
+CREATE TABLE ladder_season_results (
+  id integer DEFAULT nextval('ladder_season_results_id_seq'::regclass) NOT NULL,
+  tenant_id integer DEFAULT COALESCE(app_tenant_id(), 1) NOT NULL,
+  season_id integer NOT NULL,
+  pair_id integer NOT NULL,
+  position smallint NOT NULL,
+  points integer NOT NULL,
+  CONSTRAINT ladder_season_results_points_check CHECK ((points >= 0)),
+  CONSTRAINT ladder_season_results_position_check CHECK ((("position" >= 1) AND ("position" <= 200))),
+  CONSTRAINT ladder_season_results_pair_in_club_fkey FOREIGN KEY (tenant_id, pair_id) REFERENCES ladder_pairs(tenant_id, id) ON DELETE RESTRICT,
+  CONSTRAINT ladder_season_results_season_in_club_fkey FOREIGN KEY (tenant_id, season_id) REFERENCES ladder_seasons(tenant_id, id) ON DELETE RESTRICT,
+  CONSTRAINT ladder_season_results_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE RESTRICT,
+  CONSTRAINT ladder_season_results_id_not_null NOT NULL id,
+  CONSTRAINT ladder_season_results_pair_id_not_null NOT NULL pair_id,
+  CONSTRAINT ladder_season_results_points_not_null NOT NULL points,
+  CONSTRAINT ladder_season_results_position_not_null NOT NULL "position",
+  CONSTRAINT ladder_season_results_season_id_not_null NOT NULL season_id,
+  CONSTRAINT ladder_season_results_tenant_id_not_null NOT NULL tenant_id,
+  CONSTRAINT ladder_season_results_pkey PRIMARY KEY (id),
+  CONSTRAINT ladder_season_results_pair_key UNIQUE (tenant_id, season_id, pair_id),
+  CONSTRAINT ladder_season_results_position_key UNIQUE (tenant_id, season_id, "position")
+);
+CREATE INDEX ladder_season_results_pair_idx ON public.ladder_season_results USING btree (tenant_id, pair_id);
+
+CREATE TABLE ladder_seasons (
+  id integer DEFAULT nextval('ladder_seasons_id_seq'::regclass) NOT NULL,
+  tenant_id integer DEFAULT COALESCE(app_tenant_id(), 1) NOT NULL,
+  ended_at timestamp with time zone DEFAULT now() NOT NULL,
+  ended_by integer NOT NULL,
+  CONSTRAINT ladder_seasons_ended_by_fkey FOREIGN KEY (ended_by) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT ladder_seasons_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE RESTRICT,
+  CONSTRAINT ladder_seasons_ended_at_not_null NOT NULL ended_at,
+  CONSTRAINT ladder_seasons_ended_by_not_null NOT NULL ended_by,
+  CONSTRAINT ladder_seasons_id_not_null NOT NULL id,
+  CONSTRAINT ladder_seasons_tenant_id_not_null NOT NULL tenant_id,
+  CONSTRAINT ladder_seasons_pkey PRIMARY KEY (id),
+  CONSTRAINT ladder_seasons_tenant_id_id_key UNIQUE (tenant_id, id)
+);
+CREATE INDEX ladder_seasons_club_idx ON public.ladder_seasons USING btree (tenant_id, ended_at DESC);
+CREATE INDEX ladder_seasons_ended_by_idx ON public.ladder_seasons USING btree (ended_by);
 
 CREATE TABLE link_previews (
   url_key text NOT NULL,
@@ -3676,6 +3750,9 @@ CREATE SEQUENCE junior_profiles_id_seq AS integer OWNED BY junior_profiles.id;
 CREATE SEQUENCE junior_safety_checks_id_seq AS integer OWNED BY junior_safety_checks.id;
 CREATE SEQUENCE ladder_challenges_id_seq AS integer OWNED BY ladder_challenges.id;
 CREATE SEQUENCE ladder_pairs_id_seq AS integer OWNED BY ladder_pairs.id;
+CREATE SEQUENCE ladder_pauses_id_seq AS integer OWNED BY ladder_pauses.id;
+CREATE SEQUENCE ladder_season_results_id_seq AS integer OWNED BY ladder_season_results.id;
+CREATE SEQUENCE ladder_seasons_id_seq AS integer OWNED BY ladder_seasons.id;
 CREATE SEQUENCE market_commitments_id_seq AS bigint OWNED BY market_commitments.id;
 CREATE SEQUENCE market_contact_reveals_id_seq AS bigint OWNED BY market_contact_reveals.id;
 CREATE SEQUENCE market_listings_id_seq AS bigint OWNED BY market_listings.id;
@@ -4156,6 +4233,9 @@ ALTER TABLE junior_profiles ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE junior_safety_checks ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE ladder_challenges ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE ladder_pairs ENABLE AND FORCE ROW LEVEL SECURITY;
+ALTER TABLE ladder_pauses ENABLE AND FORCE ROW LEVEL SECURITY;
+ALTER TABLE ladder_season_results ENABLE AND FORCE ROW LEVEL SECURITY;
+ALTER TABLE ladder_seasons ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE match_result_players ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE match_results ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE membership_cash_requests ENABLE AND FORCE ROW LEVEL SECURITY;
@@ -4246,6 +4326,9 @@ POLICY tenant_isolation ON junior_profiles (PERMISSIVE) FOR ALL TO {public} USIN
 POLICY tenant_isolation ON junior_safety_checks (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON ladder_challenges (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON ladder_pairs (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
+POLICY tenant_isolation ON ladder_pauses (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
+POLICY tenant_isolation ON ladder_season_results (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
+POLICY tenant_isolation ON ladder_seasons (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON match_result_players (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON match_results (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON membership_cash_requests (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));

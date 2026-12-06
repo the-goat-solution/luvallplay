@@ -10,11 +10,23 @@ import {
   closeGap,
   declineOutcome,
   declineWindowStart,
+  finalStandings,
+  formatSeasonEnd,
+  graceEnd,
   inDeclineCooldown,
+  inPauseGrace,
   inRematchCooldown,
   isOpenChallenge,
+  isPaused,
   lapseOutcome,
+  nextSeasonEnd,
   normalisePair,
+  parseSeasonEnd,
+  pauseBlocksChallenge,
+  pauseDaysValid,
+  pauseEnd,
+  pauseProblem,
+  pauseWindowStart,
   pendingOverdue,
   playBy,
   reachProblem,
@@ -166,4 +178,91 @@ test("the words: Vietnamese has every key, placeholders match, nothing is empty,
   }
   assert.equal(lt("vi", "toast_left"), ladder.vi.toast_left);
   assert.equal(lt("en", "toast_challenged", { days: 7 }), "Challenge sent. They have 7 days to answer.");
+});
+
+// ── Holiday pause ───────────────────────────────────────────────────────────
+
+test("a pause is 1 to 21 whole days, twice in a rolling 12 months, then 3 days nobody can challenge the pair", () => {
+  assert.deepEqual([LADDER_RULES.pauseMaxDays, LADDER_RULES.pausesPerYear, LADDER_RULES.pauseWindowDays, LADDER_RULES.pauseGraceDays], [21, 2, 365, 3]);
+  for (const ok of [1, 7, 21]) assert.equal(pauseDaysValid(ok), true, String(ok));
+  for (const bad of [0, 22, -1, 1.5, NaN, "7", null, undefined]) assert.equal(pauseDaysValid(bad), false, String(bad));
+  assert.equal(pauseEnd(T0, 21).getTime() - T0.getTime(), 21 * DAY);
+  assert.equal(graceEnd(T0).getTime() - T0.getTime(), 3 * DAY);
+  assert.equal(T0.getTime() - pauseWindowStart(T0).getTime(), 365 * DAY);
+});
+
+test("paused until the end instant, and in grace until three days after it", () => {
+  const until = pauseEnd(T0, 5);
+  assert.equal(isPaused(null, T0), false);
+  assert.equal(isPaused(until, new Date(until.getTime() - 1)), true);
+  assert.equal(isPaused(until, until), false, "the end instant is already back");
+  const grace = graceEnd(until);
+  assert.equal(inPauseGrace(null, T0), false);
+  assert.equal(inPauseGrace(grace, new Date(grace.getTime() - 1)), true);
+  assert.equal(inPauseGrace(grace, grace), false);
+});
+
+test("who may start a pause: a bad length, one already going, an accepted challenge and the yearly limit each refuse; pending challenges do not", () => {
+  const base = { days: 7, pausedUntil: null, acceptedOpen: false, startedInWindow: 0, now: T0 };
+  assert.equal(pauseProblem(base), null);
+  assert.equal(pauseProblem({ ...base, startedInWindow: 1 }), null, "the second one of the year is allowed");
+  assert.equal(pauseProblem({ ...base, startedInWindow: 2 }), "limit");
+  assert.equal(pauseProblem({ ...base, days: 22 }), "bad_days");
+  assert.equal(pauseProblem({ ...base, acceptedOpen: true }), "has_accepted");
+  assert.equal(pauseProblem({ ...base, pausedUntil: pauseEnd(T0, 3) }), "already_paused");
+  assert.equal(pauseProblem({ ...base, pausedUntil: new Date(T0.getTime() - 1) }), null, "an old pause that ran out is not going");
+  // Order of the reasons: length, already paused, accepted, limit.
+  assert.equal(pauseProblem({ days: 0, pausedUntil: pauseEnd(T0, 3), acceptedOpen: true, startedInWindow: 2, now: T0 }), "bad_days");
+});
+
+test("a pause stops a challenge from the pair, to the pair, and for the 3 days after", () => {
+  const free = { challengerPausedUntil: null, defenderPausedUntil: null, defenderGraceUntil: null, now: T0 };
+  assert.equal(pauseBlocksChallenge(free), null);
+  assert.equal(pauseBlocksChallenge({ ...free, challengerPausedUntil: pauseEnd(T0, 2) }), "paused");
+  assert.equal(pauseBlocksChallenge({ ...free, defenderPausedUntil: pauseEnd(T0, 2) }), "defender_paused");
+  assert.equal(pauseBlocksChallenge({ ...free, defenderGraceUntil: graceEnd(T0) }), "defender_resting");
+  // The challenger's own grace days do not stop it from challenging.
+  assert.equal(pauseBlocksChallenge({ ...free, challengerPausedUntil: null }), null);
+  assert.equal(pauseBlocksChallenge({ ...free, defenderPausedUntil: new Date(T0.getTime() - 1), defenderGraceUntil: new Date(T0.getTime() - 1) }), null);
+});
+
+// ── Seasons ─────────────────────────────────────────────────────────────────
+
+test("the suggested season end is 1 December, in the club's own today; the date is a month and day that exists every year", () => {
+  assert.deepEqual(LADDER_RULES.seasonEnd, { month: 12, day: 1 });
+  assert.equal(nextSeasonEnd("2026-12-06"), "2027-12-01", "after 1 Dec: next year");
+  assert.equal(nextSeasonEnd("2026-12-01"), "2026-12-01", "on the day itself");
+  assert.equal(nextSeasonEnd("2026-01-15"), "2026-12-01");
+  assert.equal(nextSeasonEnd("2026-04-02", { month: 3, day: 31 }), "2027-03-31");
+  assert.deepEqual(parseSeasonEnd("12-01"), { month: 12, day: 1 });
+  assert.equal(parseSeasonEnd("02-29"), null, "29 Feb does not exist every year");
+  assert.equal(parseSeasonEnd("13-01"), null);
+  assert.equal(parseSeasonEnd("04-31"), null);
+  assert.equal(parseSeasonEnd("1-1"), null);
+  assert.equal(parseSeasonEnd(1201), null);
+  assert.equal(formatSeasonEnd({ month: 3, day: 7 }), "03-07");
+});
+
+test("the final table is the pairs by place with the points they have; a pair off the ladder is not on it", () => {
+  const lines = finalStandings([
+    { id: 7, position: 3, points: 0 },
+    { id: 4, position: 1, points: 20 },
+    { id: 9, position: null, points: 5 },
+    { id: 2, position: 2, points: 20 },
+  ]);
+  assert.deepEqual(lines, [{ pairId: 4, position: 1, points: 20 }, { pairId: 2, position: 2, points: 20 }, { pairId: 7, position: 3, points: 0 }]);
+});
+
+test("the pause and season words are in English and Vietnamese (a ladder is 'bảng thách đấu', never 'bảng xếp hạng') (Chinese is checked with the app's other Chinese words)", () => {
+  const keys = Object.keys(ladder.en).filter((k) => /^(pause|paused|resting|season|a_season|a_paused|a_rules_pause|rules_pause|toast_paused|toast_resumed|toast_season|err_(paused|defender_paused|defender_resting|already_paused|has_accepted|limit|confirm_cancel|season))/.test(k));
+  assert.ok(keys.length >= 40, `found ${keys.length} pause and season keys`);
+  for (const k of keys) {
+    assert.ok((ladder.vi as Record<string, string>)[k], `vi: ${k}`);
+    assert.ok(!/bảng xếp hạng/i.test((ladder.vi as Record<string, string>)[k]), `vi ${k} must not say leaderboard`);
+  }
+  // Every placeholder in the English is in the translations too.
+  for (const k of keys) {
+    const slots = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(",");
+    assert.equal(slots((ladder.vi as Record<string, string>)[k]), slots((ladder.en as Record<string, string>)[k]), `vi placeholders: ${k}`);
+  }
 });

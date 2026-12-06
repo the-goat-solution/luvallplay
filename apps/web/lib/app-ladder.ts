@@ -25,8 +25,8 @@ import { enabledModules } from "./club-modules";
 import { sql } from "./database";
 import { tellAboutLadder, type LadderNotifyEvent } from "./ladder/notify.ts";
 import {
-  answerChallenge, answerPair, cancelChallenge, issueChallenge, leavePair, listPartners, loadLadder, proposePair, settleAfterResult, sweepDue, sweepLadder,
-  type ChallengeView, type Db, type LadderEvent, type LadderView, type PairView, type Pool, type Viewer,
+  answerChallenge, answerPair, cancelChallenge, endPause, issueChallenge, leavePair, listPartners, loadLadder, proposePair, settleAfterResult, startPause, sweepDue, sweepLadder,
+  type ChallengeView, type Db, type LadderEvent, type LadderView, type PairView, type Pool, type SeasonView, type Viewer,
 } from "./ladder/store.ts";
 import type { Player } from "./player-db";
 import { isMember } from "./ladder/store.ts";
@@ -66,6 +66,14 @@ const STATUS: Record<string, number> = {
   not_pending: 409,
   too_late: 409,
   players_invalid: 409,
+  paused: 409,
+  defender_paused: 409,
+  defender_resting: 409,
+  already_paused: 409,
+  has_accepted: 409,
+  limit: 409,
+  confirm_cancel: 409,
+  not_active_pair: 409,
 };
 const refuse = (code: string) => fail(STATUS[code] ?? 400, code);
 
@@ -79,7 +87,11 @@ async function who(player: Player, club: ClubConfig): Promise<{ clubId: number; 
 }
 
 const person = (p: PairView["players"][number]) => ({ name: p.name, you: p.you });
-const pair = (p: PairView) => ({ id: p.id, name: p.name, position: p.position, status: p.status, players: p.players.map(person), points: p.points, wins: p.wins, losses: p.losses, mine: p.mine, canChallenge: p.canChallenge });
+const pair = (p: PairView) => ({
+  id: p.id, name: p.name, position: p.position, status: p.status, players: p.players.map(person), points: p.points, wins: p.wins, losses: p.losses, mine: p.mine, canChallenge: p.canChallenge,
+  pausedUntil: p.pausedUntil, protectedUntil: p.protectedUntil,
+});
+const season = (s: SeasonView) => ({ endedAt: s.endedAt, lines: s.lines.map((l) => ({ position: l.position, points: l.points, name: l.name, players: l.players.map(person), mine: l.mine })) });
 const challenge = (c: ChallengeView) => ({
   id: c.id, status: c.status, challenger: pair(c.challenger), defender: pair(c.defender), issuedAt: c.issuedAt, respondBy: c.respondBy, playBy: c.playBy, settledAt: c.settledAt,
   openMatchId: c.openMatchId, winner: c.winner, forfeit: c.forfeit, swapped: c.swapped, bonus: c.bonus, side: c.side, canAnswer: c.canAnswer, canCancel: c.canCancel,
@@ -88,15 +100,17 @@ const challenge = (c: ChallengeView) => ({
 const rules = {
   maxReach: LADDER_RULES.maxReach, respondDays: LADDER_RULES.respondDays, playDays: LADDER_RULES.playDays, winBonus: LADDER_RULES.winBonus, forfeitCooldownDays: LADDER_RULES.forfeitCooldownDays, declineCooldownDays: LADDER_RULES.declineCooldownDays,
   freeDeclines: LADDER_RULES.freeDeclines, declineWindowDays: LADDER_RULES.declineWindowDays, rematchCooldownDays: LADDER_RULES.rematchCooldownDays,
+  pauseMaxDays: LADDER_RULES.pauseMaxDays, pausesPerYear: LADDER_RULES.pausesPerYear, pauseGraceDays: LADDER_RULES.pauseGraceDays,
 };
 
 /** The ladder in the API's shape. */
 export const ladderBody = (v: LadderView) => ({
   rules,
   pairs: v.pairs.map(pair),
-  me: v.me ? { pair: pair(v.me.pair), proposedByMe: v.me.proposedByMe } : null,
+  me: v.me ? { pair: pair(v.me.pair), proposedByMe: v.me.proposedByMe, pause: v.me.pause } : null,
   open: v.open.map(challenge),
   recent: v.recent.map(challenge),
+  lastSeason: v.lastSeason ? season(v.lastSeason) : null,
 });
 
 /** Lapses and expiries that are due, and pairs that lost a player, are settled before the ladder is read (so it never shows a challenge that is already over). */
@@ -143,6 +157,12 @@ export const ladderPairAnswer = (player: Player, club: ClubConfig, id: number, b
   changed(player, club, (clubId, viewer) => answerPair(pool, clubId, viewer.playerId, id, body.accept));
 
 export const ladderPairLeave = (player: Player, club: ClubConfig, id: number) => changed(player, club, (clubId, viewer) => leavePair(pool, clubId, viewer, id));
+
+/** `days` 1 to 21 starts a holiday pause; 0 ends the one that is going. */
+export const ladderPause = (player: Player, club: ClubConfig, id: number, body: BodyOf<"ladder.pause">) =>
+  changed(player, club, (clubId, viewer) =>
+    body.days === 0 ? endPause(pool, clubId, viewer.playerId, id) : startPause(pool, clubId, viewer.playerId, id, { days: body.days, confirmCancel: body.confirmCancel === true }),
+  );
 
 export const ladderChallengeCreate = (player: Player, club: ClubConfig, body: BodyOf<"ladder.challengeCreate">) =>
   changed(player, club, (clubId, viewer) => issueChallenge(pool, clubId, viewer.playerId, body.defenderPairId));

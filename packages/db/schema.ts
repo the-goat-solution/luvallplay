@@ -3099,6 +3099,9 @@ export const ladder_pairs = pgTable("ladder_pairs", {
 	activated_at: timestamp({ withTimezone: true, mode: 'string' }),
 	retired_at: timestamp({ withTimezone: true, mode: 'string' }),
 	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	// A holiday pause (0067): paused until this instant (NULL = not paused; a pair is paused while it is ahead), and nobody may challenge the pair before `protected_until` (the grace days after a pause).
+	paused_until: timestamp({ withTimezone: true, mode: 'string' }),
+	protected_until: timestamp({ withTimezone: true, mode: 'string' }),
 }, (table) => [
 	index("ladder_pairs_player_a_idx").using("btree", table.player_a.asc().nullsLast()),
 	index("ladder_pairs_player_b_idx").using("btree", table.player_b.asc().nullsLast()),
@@ -3180,6 +3183,66 @@ export const ladder_challenges = pgTable("ladder_challenges", {
 	check("ladder_challenges_winner_check", sql`winner_pair_id IS NULL OR winner_pair_id IN (challenger_pair_id, defender_pair_id)`),
 	check("ladder_challenges_played_check", sql`CASE status WHEN 'played' THEN winner_pair_id IS NOT NULL AND NOT forfeit WHEN 'lapsed' THEN (forfeit AND winner_pair_id = challenger_pair_id) OR (NOT forfeit AND winner_pair_id IS NULL) ELSE winner_pair_id IS NULL AND NOT forfeit END`),
 	check("ladder_challenges_forfeit_check", sql`NOT forfeit OR (status = 'lapsed' AND swapped AND bonus = 0)`),
+]);
+
+// One holiday pause of a pair (0067): the history the "twice in 12 months" rule counts, and the open one
+// (`ended_at` NULL, at most one per pair). `ended_by` is the player who ended it early; NULL when it ran out.
+export const ladder_pauses = pgTable("ladder_pauses", {
+	id: serial().primaryKey().notNull(),
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	pair_id: integer().notNull(),
+	started_by: integer().notNull(),
+	started_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	until_at: timestamp({ withTimezone: true, mode: 'string' }).notNull(),
+	ended_at: timestamp({ withTimezone: true, mode: 'string' }),
+	ended_by: integer(),
+	cancelled_challenges: smallint().default(0).notNull(),
+}, (table) => [
+	uniqueIndex("ladder_pauses_open_key").using("btree", table.tenant_id.asc().nullsLast(), table.pair_id.asc().nullsLast()).where(sql`(ended_at IS NULL)`),
+	index("ladder_pauses_pair_idx").using("btree", table.tenant_id.asc().nullsLast(), table.pair_id.asc().nullsLast(), table.started_at.asc().nullsLast()),
+	index("ladder_pauses_started_by_idx").using("btree", table.started_by.asc().nullsLast()),
+	index("ladder_pauses_ended_by_idx").using("btree", table.ended_by.asc().nullsLast()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "ladder_pauses_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.tenant_id, table.pair_id], foreignColumns: [ladder_pairs.tenant_id, ladder_pairs.id], name: "ladder_pauses_pair_in_club_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.started_by], foreignColumns: [players.id], name: "ladder_pauses_started_by_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.ended_by], foreignColumns: [players.id], name: "ladder_pauses_ended_by_fkey" }).onDelete("restrict"),
+	check("ladder_pauses_length_check", sql`until_at > started_at AND until_at <= started_at + interval '21 days'`),
+	check("ladder_pauses_ended_check", sql`ended_at IS NULL OR ended_at >= started_at`),
+	check("ladder_pauses_cancelled_check", sql`cancelled_challenges BETWEEN 0 AND 2`),
+]);
+
+// A club's ended season (0067): when, and by which admin. A pair's ladder points are the bonuses of the challenges
+// settled after the club's latest season ended. A record: written once, never changed or deleted.
+export const ladder_seasons = pgTable("ladder_seasons", {
+	id: serial().primaryKey().notNull(),
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	ended_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	ended_by: integer().notNull(),
+}, (table) => [
+	index("ladder_seasons_club_idx").using("btree", table.tenant_id.asc().nullsLast(), table.ended_at.desc().nullsFirst()),
+	index("ladder_seasons_ended_by_idx").using("btree", table.ended_by.asc().nullsLast()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "ladder_seasons_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.ended_by], foreignColumns: [players.id], name: "ladder_seasons_ended_by_fkey" }).onDelete("restrict"),
+	unique("ladder_seasons_tenant_id_id_key").on(table.tenant_id, table.id),
+]);
+
+// A season's final table (0067): each active pair's position and ladder points at the moment it ended. Never changed.
+export const ladder_season_results = pgTable("ladder_season_results", {
+	id: serial().primaryKey().notNull(),
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	season_id: integer().notNull(),
+	pair_id: integer().notNull(),
+	position: smallint().notNull(),
+	points: integer().notNull(),
+}, (table) => [
+	index("ladder_season_results_pair_idx").using("btree", table.tenant_id.asc().nullsLast(), table.pair_id.asc().nullsLast()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "ladder_season_results_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.tenant_id, table.season_id], foreignColumns: [ladder_seasons.tenant_id, ladder_seasons.id], name: "ladder_season_results_season_in_club_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.tenant_id, table.pair_id], foreignColumns: [ladder_pairs.tenant_id, ladder_pairs.id], name: "ladder_season_results_pair_in_club_fkey" }).onDelete("restrict"),
+	unique("ladder_season_results_pair_key").on(table.tenant_id, table.season_id, table.pair_id),
+	unique("ladder_season_results_position_key").on(table.tenant_id, table.season_id, table.position),
+	check("ladder_season_results_position_check", sql`position BETWEEN 1 AND 200`),
+	check("ladder_season_results_points_check", sql`points >= 0`),
 ]);
 
 // Link previews (build sheet C8c; 0064): a platform cache of public web pages' titles and site names, keyed by the link

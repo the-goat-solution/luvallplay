@@ -31,6 +31,10 @@
 //   partner and to the pairs in a challenge with theirs, and to anyone for a
 //   person shown on the leaderboard (the polls rule, voterNameShown). Someone
 //   blocked either way, or with a deleted account, is a nameless "a player".
+// - A pair can PAUSE (a holiday): while `paused_until` is ahead nobody can challenge it, it cannot challenge, its place is kept and
+//   the sweep ignores it; after the pause nobody can challenge it for `pauseGraceDays` (`protected_until`). A pause is judged by
+//   the clock, so a pair is back on time even before the nightly job tidies its row. The club admin can end the SEASON: the final
+//   table is saved (ladder_seasons, ladder_season_results) and points count only the bonuses settled after the latest season ended.
 // - No notification is sent here: lib/ladder/notify.ts is called by the caller
 //   after a change that landed (the `events` each change returns).
 //
@@ -42,6 +46,16 @@ import {
   LADDER_RULES,
   acceptedOverdue,
   cleanPairName,
+  finalStandings,
+  graceEnd,
+  inPauseGrace,
+  isPaused,
+  pauseBlocksChallenge,
+  pauseEnd,
+  pauseProblem,
+  pauseWindowStart,
+  parseSeasonEnd,
+  formatSeasonEnd,
   declineOutcome,
   declineWindowStart,
   inDeclineCooldown,
@@ -55,6 +69,7 @@ import {
   settlement,
   winningPair,
   type PairError,
+  type PauseError,
 } from "@luvallplay/core/ladder";
 import { err, ok, type Result } from "../moderation/result.ts";
 import { blockedEitherWay, notBlockedSql } from "../moderation/blocks.ts";
@@ -89,6 +104,13 @@ async function inTx<T>(pool: Pool, fn: (tx: Db) => Promise<T>): Promise<T> {
     c.release();
   }
 }
+
+/**
+ * A condition on challenge alias `c`: neither of its pairs is on a holiday pause at `now`. The sweep ignores a paused pair (its
+ * challenges were cancelled when the pause started and none can be made, so this is a guard, not a filter that skips real work).
+ */
+const NOT_PAUSED = (c: string, now: string) =>
+  `NOT EXISTS (SELECT 1 FROM ladder_pairs pp WHERE pp.tenant_id = ${c}.tenant_id AND pp.id IN (${c}.challenger_pair_id, ${c}.defender_pair_id) AND pp.paused_until > ${now})`;
 
 /** The club's ladder lock, held until the transaction ends. */
 const lock = (tx: Db, clubId: number) => tx.query(`SELECT pg_advisory_xact_lock(61, $1)`, [clubId]);
@@ -127,14 +149,20 @@ export type LadderEvent =
   | { type: "pairEnded"; pairId: number; actorId: number; by: "player" | "admin" | "left_club" }
   | { type: "challenged"; challengeId: number; actorId: number }
   | { type: "challengeAnswered"; challengeId: number; actorId: number; accepted: boolean }
-  | { type: "challengeCancelled"; challengeId: number; actorId: number; why: "withdrawn" | "pair_ended" | "admin" }
+  | { type: "challengeCancelled"; challengeId: number; actorId: number; why: "withdrawn" | "pair_ended" | "admin" | "paused"; /** With why "paused": the pair that paused (the other pair is told). */ pausedPairId?: number }
   | { type: "challengeLapsed"; challengeId: number; actorId: 0 }
   | { type: "challengeExpired"; challengeId: number; actorId: 0 }
   | { type: "challengeSettled"; challengeId: number; actorId: 0 }
   /** The one "about 2 days left to answer" for the defender pair, claimed by the sweep (`reminded_at`). */
   | { type: "challengeReminder"; challengeId: number; actorId: 0 }
   /** The one "about 2 days left to play" for both pairs, claimed by the sweep (`play_reminded_at`). */
-  | { type: "playReminder"; challengeId: number; actorId: 0 };
+  | { type: "playReminder"; challengeId: number; actorId: 0 }
+  /** A player started a holiday pause: the partner is told. */
+  | { type: "pairPaused"; pairId: number; actorId: number; until: string }
+  /** A pause ended: early by `actorId`, or (actor 0) by its date, claimed by the sweep. */
+  | { type: "pauseEnded"; pairId: number; actorId: number; early: boolean }
+  /** The admin ended the season: every pair on its final table is told where it finished. */
+  | { type: "seasonEnded"; seasonId: number; actorId: 0 };
 
 // ── Views ───────────────────────────────────────────────────────────────────
 
@@ -156,6 +184,10 @@ export type PairView = {
   mine: boolean;
   /** The viewer may challenge this pair now. */
   canChallenge: boolean;
+  /** On a holiday pause until this instant (everyone in the club sees it); null when not paused. */
+  pausedUntil: string | null;
+  /** Nobody may challenge the pair before this instant (the grace days after a pause); null when not in grace. */
+  protectedUntil: string | null;
 };
 
 export type ChallengeView = {
@@ -181,7 +213,24 @@ export type ChallengeView = {
   declineCostsPlace: boolean;
 };
 
-export type MyPair = { pair: PairView; /** The viewer proposed it (and waits for the partner). */ proposedByMe: boolean };
+/** What the viewer's own active pair may do about a pause, for the pause form. */
+export type PauseInfo = {
+  maxDays: number;
+  /** Pauses the two players may still start in the rolling 12 months. */
+  left: number;
+  /** When the next pause may start if none is left (the oldest one in the window ages out); null otherwise. */
+  nextAt: string | null;
+  /** Pending challenges that starting a pause would cancel (the person confirms first). */
+  pending: number;
+  /** Null when it may start; otherwise why not. */
+  blocked: "already_paused" | "has_accepted" | "limit" | null;
+};
+
+export type MyPair = { pair: PairView; /** The viewer proposed it (and waits for the partner). */ proposedByMe: boolean; /** Only for an active pair. */ pause: PauseInfo | null };
+
+/** One line of a season's final table. `pairId` is for the admin console only: the API never sends it. */
+export type SeasonLineView = { pairId: number; position: number; points: number; name: string | null; players: PersonView[]; mine: boolean };
+export type SeasonView = { id: number; endedAt: string; lines: SeasonLineView[] };
 
 export type LadderView = {
   /** Active pairs, position 1 first. */
@@ -194,13 +243,17 @@ export type LadderView = {
   recent: ChallengeView[];
   /** Pending pairs (admin only): the club's invitations not yet answered. */
   pending: PairView[];
+  /** The final table of the season that ended last, if any. */
+  lastSeason: SeasonView | null;
 };
 
-type PairRow = { id: number; name: string | null; position: number | null; status: PairView["status"]; a: number; b: number; createdBy: number; points: number; wins: number; losses: number };
+type PairRow = { id: number; name: string | null; position: number | null; status: PairView["status"]; a: number; b: number; createdBy: number; points: number; wins: number; losses: number; pausedUntil: string | null; protectedUntil: string | null };
 
 const PAIR_SQL = `
-  lp.id, lp.name, lp.position, lp.status, lp.player_a, lp.player_b, lp.created_by,
-  (SELECT COALESCE(sum(c.bonus), 0)::int FROM ladder_challenges c WHERE c.tenant_id = lp.tenant_id AND c.winner_pair_id = lp.id) AS points,
+  lp.id, lp.name, lp.position, lp.status, lp.player_a, lp.player_b, lp.created_by, lp.paused_until, lp.protected_until,
+  -- Ladder points count from the club's latest season end: a season reset changes no challenge, it moves this line.
+  (SELECT COALESCE(sum(c.bonus), 0)::int FROM ladder_challenges c WHERE c.tenant_id = lp.tenant_id AND c.winner_pair_id = lp.id
+      AND c.settled_at > COALESCE((SELECT max(s.ended_at) FROM ladder_seasons s WHERE s.tenant_id = lp.tenant_id), '-infinity'::timestamptz)) AS points,
   (SELECT count(*)::int FROM ladder_challenges c WHERE c.tenant_id = lp.tenant_id AND c.winner_pair_id = lp.id) AS wins,
   (SELECT count(*)::int FROM ladder_challenges c WHERE c.tenant_id = lp.tenant_id AND c.winner_pair_id IS NOT NULL AND c.winner_pair_id <> lp.id
       AND (c.challenger_pair_id = lp.id OR c.defender_pair_id = lp.id)) AS losses`;
@@ -216,6 +269,8 @@ const pairRow = (r: Row): PairRow => ({
   points: Number(r.points),
   wins: Number(r.wins),
   losses: Number(r.losses),
+  pausedUntil: iso(r.paused_until),
+  protectedUntil: iso(r.protected_until),
 });
 
 /** Who the viewer may see by name (the polls rule), for these players. `involved` are people the viewer is playing with or against. */
@@ -309,6 +364,8 @@ export async function loadLadder(db: Db, clubId: number, viewer: Viewer, now = n
   if (myPairId !== null) for (const c of open) if (c.status === "pending" && c.defenderPairId === myPairId && (await declineGivesPlace(db, clubId, c, now))) costly.add(c.id);
 
   const view = (p: PairRow): PairView => ({
+    pausedUntil: isPaused(p.pausedUntil, now) ? p.pausedUntil : null,
+    protectedUntil: inPauseGrace(p.protectedUntil, now) ? p.protectedUntil : null,
     id: p.id,
     name: p.name,
     position: p.position,
@@ -320,7 +377,8 @@ export async function loadLadder(db: Db, clubId: number, viewer: Viewer, now = n
     mine: p.a === viewer.playerId || p.b === viewer.playerId,
     canChallenge:
       !!mineActive && p.status === "active" && p.id !== mineActive.id && mineActive.position !== null && p.position !== null &&
-      reachProblem(mineActive.position, p.position) === null && !busy.has(p.id) && !busy.has(mineActive.id) && !inDeclineCooldown(cooldowns.get(p.id) ?? null, now) && !inRematchCooldown(rematches.get(p.id) ?? null, now),
+      reachProblem(mineActive.position, p.position) === null && !busy.has(p.id) && !busy.has(mineActive.id) &&
+      pauseBlocksChallenge({ challengerPausedUntil: mineActive.pausedUntil, defenderPausedUntil: p.pausedUntil, defenderGraceUntil: p.protectedUntil, now }) === null && !inDeclineCooldown(cooldowns.get(p.id) ?? null, now) && !inRematchCooldown(rematches.get(p.id) ?? null, now),
   });
   const cView = (c: ChallengeRow): ChallengeView => {
     const challenger = known.get(c.challengerPairId)!;
@@ -348,13 +406,68 @@ export async function loadLadder(db: Db, clubId: number, viewer: Viewer, now = n
     };
   };
 
+  // What the viewer's own pair may do about a pause.
+  let pause: PauseInfo | null = null;
+  if (mineActive) {
+    const mine = open.filter((c) => c.challengerPairId === mineActive.id || c.defenderPairId === mineActive.id);
+    const ages = (
+      await db.query(
+        `SELECT pa.started_at FROM ladder_pauses pa JOIN ladder_pairs lp ON lp.tenant_id = pa.tenant_id AND lp.id = pa.pair_id
+          WHERE pa.tenant_id = $1 AND lp.player_a = $2 AND lp.player_b = $3 AND pa.started_at >= $4 ORDER BY pa.started_at`,
+        [clubId, mineActive.a, mineActive.b, pauseWindowStart(now).toISOString()],
+      )
+    ).rows.map((r) => iso(r.started_at)!);
+    const left = Math.max(0, LADDER_RULES.pausesPerYear - ages.length);
+    const problem = pauseProblem({ days: 1, pausedUntil: mineActive.pausedUntil, acceptedOpen: mine.some((c) => c.status === "accepted"), startedInWindow: ages.length, now });
+    pause = {
+      maxDays: LADDER_RULES.pauseMaxDays,
+      left,
+      nextAt: left === 0 && ages.length > 0 ? new Date(new Date(ages[ages.length - LADDER_RULES.pausesPerYear]!).getTime() + LADDER_RULES.pauseWindowDays * 86_400_000).toISOString() : null,
+      pending: mine.filter((c) => c.status === "pending").length,
+      blocked: problem === "bad_days" ? null : problem,
+    };
+  }
+
   return {
     pairs: active.map(view),
-    me: mineRow ? { pair: view(mineRow), proposedByMe: mineRow.createdBy === viewer.playerId } : null,
+    me: mineRow ? { pair: view(mineRow), proposedByMe: mineRow.createdBy === viewer.playerId, pause } : null,
     open: open.map(cView),
     recent: recent.map(cView),
     pending: pending.map(view),
+    lastSeason: (await loadSeasons(db, clubId, viewer, 1))[0] ?? null,
   };
+}
+
+/** The last `limit` seasons' final tables (newest first), names shown by the polls rule (an admin sees every name; a player their own pair's and those shown on the leaderboard). */
+export async function loadSeasons(db: Db, clubId: number, viewer: Viewer, limit: number): Promise<SeasonView[]> {
+  const seasons = (await db.query(`SELECT id, ended_at FROM ladder_seasons WHERE tenant_id = $1 ORDER BY ended_at DESC, id DESC LIMIT $2`, [clubId, limit])).rows;
+  if (seasons.length === 0) return [];
+  const rows = (
+    await db.query(
+      `SELECT r.season_id, r.pair_id, r.position, r.points, lp.name, lp.player_a, lp.player_b
+         FROM ladder_season_results r JOIN ladder_pairs lp ON lp.tenant_id = r.tenant_id AND lp.id = r.pair_id
+        WHERE r.tenant_id = $1 AND r.season_id = ANY($2::int[]) ORDER BY r.season_id, r.position`,
+      [clubId, seasons.map((r) => Number(r.id))],
+    )
+  ).rows;
+  // The viewer's own pair is shown by name whatever the leaderboard setting says.
+  const involved = new Set<number>();
+  for (const r of rows) if ([Number(r.player_a), Number(r.player_b)].includes(viewer.playerId)) [Number(r.player_a), Number(r.player_b)].forEach((x) => involved.add(x));
+  const people = await personViews(db, clubId, viewer, rows.flatMap((r) => [Number(r.player_a), Number(r.player_b)]), involved);
+  return seasons.map((s) => ({
+    id: Number(s.id),
+    endedAt: iso(s.ended_at)!,
+    lines: rows
+      .filter((r) => Number(r.season_id) === Number(s.id))
+      .map((r) => ({
+        pairId: Number(r.pair_id),
+        position: Number(r.position),
+        points: Number(r.points),
+        name: (r.name as string | null) ?? null,
+        players: [people.get(Number(r.player_a))!, people.get(Number(r.player_b))!],
+        mine: [Number(r.player_a), Number(r.player_b)].includes(viewer.playerId),
+      })),
+  }));
 }
 
 export type PartnerOption = { id: number; name: string };
@@ -463,7 +576,8 @@ async function retireTx(tx: Db, clubId: number, pairId: number, actorId: number,
   ).rows;
   const games = cancelled.map((c) => c.open_match_id).filter((x) => x !== null).map(Number);
   if (games.length > 0) await tx.query(`UPDATE open_matches SET cancelled_at = now(), updated_at = now() WHERE tenant_id = $1 AND id = ANY($2::int[]) AND cancelled_at IS NULL`, [clubId, games]);
-  await tx.query(`UPDATE ladder_pairs SET status = 'retired', position = NULL, retired_at = now(), updated_at = now() WHERE tenant_id = $1 AND id = $2`, [clubId, pairId]);
+  await tx.query(`UPDATE ladder_pairs SET status = 'retired', position = NULL, retired_at = now(), paused_until = NULL, protected_until = NULL, updated_at = now() WHERE tenant_id = $1 AND id = $2`, [clubId, pairId]);
+  await tx.query(`UPDATE ladder_pauses SET ended_at = GREATEST(now(), started_at) WHERE tenant_id = $1 AND pair_id = $2 AND ended_at IS NULL`, [clubId, pairId]);
   if (cur.status === "active") await tx.query(`UPDATE ladder_pairs SET position = position - 1, updated_at = now() WHERE tenant_id = $1 AND status = 'active' AND position > $2`, [clubId, cur.position]);
   events.push({ type: "pairEnded", pairId, actorId, by });
   for (const c of cancelled) events.push({ type: "challengeCancelled", challengeId: Number(c.id), actorId, why: by === "admin" ? "admin" : "pair_ended" });
@@ -494,11 +608,12 @@ export async function leavePair(pool: Pool, clubId: number, viewer: Viewer, pair
 // ── Challenges ──────────────────────────────────────────────────────────────
 
 export type ChallengeError =
-  | "not_member" | "suspended" | "no_pair" | "not_found" | "not_active" | "not_above" | "too_far" | "busy" | "defender_busy" | "cooldown" | "blocked";
+  | "not_member" | "suspended" | "no_pair" | "not_found" | "not_active" | "not_above" | "too_far" | "busy" | "defender_busy" | "cooldown" | "blocked"
+  | "paused" | "defender_paused" | "defender_resting";
 
 /** The pair of `playerId` that is on the ladder, or null. */
 const activePairOf = async (tx: Db, clubId: number, playerId: number) =>
-  (await tx.query(`SELECT id, position, player_a, player_b FROM ladder_pairs WHERE tenant_id = $1 AND status = 'active' AND $2 IN (player_a, player_b) FOR UPDATE`, [clubId, playerId])).rows[0] ?? null;
+  (await tx.query(`SELECT id, position, player_a, player_b, paused_until, protected_until FROM ladder_pairs WHERE tenant_id = $1 AND status = 'active' AND $2 IN (player_a, player_b) FOR UPDATE`, [clubId, playerId])).rows[0] ?? null;
 
 /** A pair challenges the pair `defenderPairId`, up to three places above it. The challenged pair has seven days to answer. */
 export async function issueChallenge(pool: Pool, clubId: number, actorId: number, defenderPairId: number, now = new Date()): Promise<Result<{ challengeId: number; events: LadderEvent[] }, ChallengeError>> {
@@ -509,9 +624,12 @@ export async function issueChallenge(pool: Pool, clubId: number, actorId: number
     if (!(await notSuspended(tx, actorId))) return err("suspended");
     const mine = await activePairOf(tx, clubId, actorId);
     if (!mine) return err("no_pair");
-    const theirs = (await tx.query(`SELECT id, position, status, player_a, player_b FROM ladder_pairs WHERE tenant_id = $1 AND id = $2 FOR UPDATE`, [clubId, defenderPairId])).rows[0];
+    const theirs = (await tx.query(`SELECT id, position, status, player_a, player_b, paused_until, protected_until FROM ladder_pairs WHERE tenant_id = $1 AND id = $2 FOR UPDATE`, [clubId, defenderPairId])).rows[0];
     if (!theirs) return err("not_found");
     if (theirs.status !== "active") return err("not_active");
+    // A pair on a holiday pause cannot challenge, nobody can challenge it, and nobody can for the grace days after it ends.
+    const paused = pauseBlocksChallenge({ challengerPausedUntil: iso(mine.paused_until), defenderPausedUntil: iso(theirs.paused_until), defenderGraceUntil: iso(theirs.protected_until), now });
+    if (paused) return err(paused);
     const reach = reachProblem(Number(mine.position), Number(theirs.position));
     if (reach) return err(reach);
     // Neither pair is in another challenge; and nobody on the other pair has blocked, or been blocked by, the challenger.
@@ -600,6 +718,67 @@ export async function cancelChallenge(pool: Pool, clubId: number, viewer: Viewer
   });
 }
 
+// ── Pausing ─────────────────────────────────────────────────────────────────
+
+export type PauseStartError = "not_found" | "forbidden" | "not_active" | PauseError | "confirm_cancel";
+
+/**
+ * A player of the pair starts a holiday pause of `days` days (1 to 21; at most twice in a rolling 12 months for the same two
+ * players). Refused while the pair is in an accepted challenge (a game is arranged: finish or cancel it first). Pending
+ * challenges the pair is in are cancelled (nobody moves, no points), but only once the caller says it knows
+ * (`confirmCancel`); without it the answer is `confirm_cancel` and nothing changes. The place is kept; the pair cannot
+ * challenge or be challenged until the pause ends, and for `pauseGraceDays` more nobody can challenge it.
+ */
+export async function startPause(pool: Pool, clubId: number, actorId: number, pairId: number, input: { days: number; confirmCancel?: boolean }, now = new Date()): Promise<Result<Change, PauseStartError>> {
+  return inTx(pool, async (tx) => {
+    await lock(tx, clubId);
+    const p = (await tx.query(`SELECT id, status, player_a, player_b, paused_until FROM ladder_pairs WHERE tenant_id = $1 AND id = $2 FOR UPDATE`, [clubId, pairId])).rows[0];
+    if (!p) return err("not_found");
+    if (![Number(p.player_a), Number(p.player_b)].includes(actorId)) return err("forbidden");
+    if (p.status !== "active") return err("not_active");
+    const open = (await tx.query(`SELECT id, status, open_match_id FROM ladder_challenges WHERE tenant_id = $1 AND status IN ('pending', 'accepted') AND $2 IN (challenger_pair_id, defender_pair_id) ORDER BY id FOR UPDATE`, [clubId, pairId])).rows;
+    const used = Number(
+      (
+        await tx.query(
+          `SELECT count(*)::int AS n FROM ladder_pauses pa JOIN ladder_pairs lp ON lp.tenant_id = pa.tenant_id AND lp.id = pa.pair_id
+            WHERE pa.tenant_id = $1 AND lp.player_a = $2 AND lp.player_b = $3 AND pa.started_at >= $4`,
+          [clubId, p.player_a, p.player_b, pauseWindowStart(now).toISOString()],
+        )
+      ).rows[0].n,
+    );
+    const problem = pauseProblem({ days: input.days, pausedUntil: iso(p.paused_until), acceptedOpen: open.some((c) => c.status === "accepted"), startedInWindow: used, now });
+    if (problem) return err(problem);
+    const pending = open.filter((c) => c.status === "pending");
+    if (pending.length > 0 && input.confirmCancel !== true) return err("confirm_cancel");
+    const until = pauseEnd(now, input.days);
+    const events: LadderEvent[] = [];
+    for (const c of pending) {
+      await tx.query(`UPDATE ladder_challenges SET status = 'cancelled', settled_at = $3, updated_at = now() WHERE tenant_id = $1 AND id = $2 AND status = 'pending'`, [clubId, c.id, now.toISOString()]);
+      events.push({ type: "challengeCancelled", challengeId: Number(c.id), actorId, why: "paused", pausedPairId: pairId });
+    }
+    await tx.query(`INSERT INTO ladder_pauses (tenant_id, pair_id, started_by, started_at, until_at, cancelled_challenges) VALUES ($1, $2, $3, $4, $5, $6)`, [clubId, pairId, actorId, now.toISOString(), until.toISOString(), pending.length]);
+    await tx.query(`UPDATE ladder_pairs SET paused_until = $3, protected_until = $4, updated_at = now() WHERE tenant_id = $1 AND id = $2`, [clubId, pairId, until.toISOString(), graceEnd(until).toISOString()]);
+    events.unshift({ type: "pairPaused", pairId, actorId, until: until.toISOString() });
+    return ok({ changed: true, events });
+  });
+}
+
+export type PauseEndError = "not_found" | "forbidden";
+
+/** A player of the pair ends its pause early: the pair is back on the ladder at once, and nobody may challenge it for `pauseGraceDays`. Ending a pause that is not going changes nothing. */
+export async function endPause(pool: Pool, clubId: number, actorId: number, pairId: number, now = new Date()): Promise<Result<Change, PauseEndError>> {
+  return inTx(pool, async (tx) => {
+    await lock(tx, clubId);
+    const p = (await tx.query(`SELECT status, player_a, player_b, paused_until FROM ladder_pairs WHERE tenant_id = $1 AND id = $2 FOR UPDATE`, [clubId, pairId])).rows[0];
+    if (!p) return err("not_found");
+    if (![Number(p.player_a), Number(p.player_b)].includes(actorId)) return err("forbidden");
+    if (p.status !== "active" || !isPaused(iso(p.paused_until), now)) return ok({ changed: false, events: [] });
+    await tx.query(`UPDATE ladder_pairs SET paused_until = NULL, protected_until = $3, updated_at = now() WHERE tenant_id = $1 AND id = $2`, [clubId, pairId, graceEnd(now).toISOString()]);
+    await tx.query(`UPDATE ladder_pauses SET ended_at = GREATEST($3::timestamptz, started_at), ended_by = $4 WHERE tenant_id = $1 AND pair_id = $2 AND ended_at IS NULL`, [clubId, pairId, now.toISOString(), actorId]);
+    return ok({ changed: true, events: [{ type: "pauseEnded", pairId, actorId, early: true }] });
+  });
+}
+
 // ── Settling ────────────────────────────────────────────────────────────────
 
 /** Swaps two pairs' places in one statement (the unique index is checked at its end). */
@@ -656,7 +835,7 @@ async function settleTx(tx: Db, clubId: number, resultId: number): Promise<Chang
     if (swap) await swapTx(tx, clubId, Number(c.challenger_pair_id), Number(c.defender_pair_id));
     const winnerPair = won === "challenger" ? Number(c.challenger_pair_id) : Number(c.defender_pair_id);
     await tx.query(
-      `UPDATE ladder_challenges SET status = 'played', settled_at = now(), winner_pair_id = $3, swapped = $4, bonus = $5, updated_at = now() WHERE tenant_id = $1 AND id = $2`,
+      `UPDATE ladder_challenges SET status = 'played', settled_at = clock_timestamp(), winner_pair_id = $3, swapped = $4, bonus = $5, updated_at = now() WHERE tenant_id = $1 AND id = $2`,
       [clubId, c.id, winnerPair, swap, s.bonus],
     );
     return { changed: true, events: [{ type: "challengeSettled", challengeId: Number(c.id), actorId: 0 } as LadderEvent] };
@@ -683,6 +862,14 @@ export async function sweepLadder(pool: Pool, clubId: number, now = new Date()):
     await lock(tx, clubId);
     const events: LadderEvent[] = [];
 
+    // Pauses that ran out: the pair is back (the pause is judged by the clock anyway; this tidies the row, closes the record and tells the pair).
+    const ran = (await tx.query(`SELECT id, paused_until FROM ladder_pairs WHERE tenant_id = $1 AND paused_until IS NOT NULL AND paused_until <= $2 ORDER BY id FOR UPDATE`, [clubId, now.toISOString()])).rows;
+    for (const r of ran) {
+      await tx.query(`UPDATE ladder_pairs SET paused_until = NULL, updated_at = now() WHERE tenant_id = $1 AND id = $2`, [clubId, r.id]);
+      await tx.query(`UPDATE ladder_pauses SET ended_at = until_at WHERE tenant_id = $1 AND pair_id = $2 AND ended_at IS NULL`, [clubId, r.id]);
+      events.push({ type: "pauseEnded", pairId: Number(r.id), actorId: 0, early: false });
+    }
+
     // Pairs with a player who left the club or whose account is gone.
     const gone = (
       await tx.query(
@@ -702,7 +889,7 @@ export async function sweepLadder(pool: Pool, clubId: number, now = new Date()):
     ).rows;
     for (const m of stuck) events.push(...(await settleTx(tx, clubId, Number(m.id))).events);
 
-    const pending = (await tx.query(`SELECT c.id, c.challenger_pair_id, c.defender_pair_id, c.respond_by FROM ladder_challenges c WHERE c.tenant_id = $1 AND c.status = 'pending' AND c.respond_by <= $2 ORDER BY c.respond_by, c.id FOR UPDATE`, [clubId, now.toISOString()])).rows;
+    const pending = (await tx.query(`SELECT c.id, c.challenger_pair_id, c.defender_pair_id, c.respond_by FROM ladder_challenges c WHERE c.tenant_id = $1 AND c.status = 'pending' AND c.respond_by <= $2 AND ${NOT_PAUSED("c", "$2")} ORDER BY c.respond_by, c.id FOR UPDATE`, [clubId, now.toISOString()])).rows;
     for (const c of pending) {
       if (!pendingOverdue(iso(c.respond_by)!, now)) continue;
       const last = await lastFreeClimb(tx, clubId, Number(c.challenger_pair_id));
@@ -718,7 +905,7 @@ export async function sweepLadder(pool: Pool, clubId: number, now = new Date()):
       events.push({ type: "challengeLapsed", challengeId: Number(c.id), actorId: 0 });
     }
 
-    const accepted = (await tx.query(`SELECT c.id, c.play_by, c.open_match_id FROM ladder_challenges c WHERE c.tenant_id = $1 AND c.status = 'accepted' AND c.play_by <= $2 ORDER BY c.play_by, c.id FOR UPDATE`, [clubId, now.toISOString()])).rows;
+    const accepted = (await tx.query(`SELECT c.id, c.play_by, c.open_match_id FROM ladder_challenges c WHERE c.tenant_id = $1 AND c.status = 'accepted' AND c.play_by <= $2 AND ${NOT_PAUSED("c", "$2")} ORDER BY c.play_by, c.id FOR UPDATE`, [clubId, now.toISOString()])).rows;
     for (const c of accepted) {
       if (!acceptedOverdue(iso(c.play_by)!, now)) continue;
       await tx.query(`UPDATE ladder_challenges SET status = 'expired', settled_at = $3, updated_at = now() WHERE tenant_id = $1 AND id = $2`, [clubId, c.id, now.toISOString()]);
@@ -732,7 +919,7 @@ export async function sweepLadder(pool: Pool, clubId: number, now = new Date()):
     const answer = (
       await tx.query(
         `UPDATE ladder_challenges SET reminded_at = $2::timestamptz
-          WHERE tenant_id = $1 AND status = 'pending' AND reminded_at IS NULL
+          WHERE tenant_id = $1 AND status = 'pending' AND reminded_at IS NULL AND ${NOT_PAUSED("ladder_challenges", "$2::timestamptz")}
             AND respond_by > $2::timestamptz AND respond_by <= $2::timestamptz + make_interval(days => $3) AND respond_by - issued_at > make_interval(days => $3)
         RETURNING id`,
         [clubId, now.toISOString(), window],
@@ -742,7 +929,7 @@ export async function sweepLadder(pool: Pool, clubId: number, now = new Date()):
     const play = (
       await tx.query(
         `UPDATE ladder_challenges SET play_reminded_at = $2::timestamptz
-          WHERE tenant_id = $1 AND status = 'accepted' AND play_reminded_at IS NULL
+          WHERE tenant_id = $1 AND status = 'accepted' AND play_reminded_at IS NULL AND ${NOT_PAUSED("ladder_challenges", "$2::timestamptz")}
             AND play_by > $2::timestamptz AND play_by <= $2::timestamptz + make_interval(days => $3) AND play_by - responded_at > make_interval(days => $3)
         RETURNING id`,
         [clubId, now.toISOString(), window],
@@ -759,9 +946,58 @@ export async function sweepDue(db: Db, clubId: number, now = new Date()): Promis
     await db.query(
       `SELECT EXISTS (SELECT 1 FROM ladder_challenges c WHERE c.tenant_id = $1 AND ((c.status = 'pending' AND c.respond_by <= $2) OR (c.status = 'accepted' AND c.play_by <= $2))) AS due,
               EXISTS (SELECT 1 FROM ladder_pairs lp WHERE lp.tenant_id = $1 AND lp.status IN ('pending', 'active') AND NOT (${OK_MEMBER("lp.player_a")} AND ${OK_MEMBER("lp.player_b")})) AS gone,
-              EXISTS (SELECT 1 FROM ladder_challenges c JOIN match_results m ON m.tenant_id = c.tenant_id AND m.open_match_id = c.open_match_id AND m.status = 'validated' WHERE c.tenant_id = $1 AND c.status = 'accepted') AS stuck`,
+              EXISTS (SELECT 1 FROM ladder_challenges c JOIN match_results m ON m.tenant_id = c.tenant_id AND m.open_match_id = c.open_match_id AND m.status = 'validated' WHERE c.tenant_id = $1 AND c.status = 'accepted') AS stuck,
+              EXISTS (SELECT 1 FROM ladder_pairs lp WHERE lp.tenant_id = $1 AND lp.paused_until IS NOT NULL AND lp.paused_until <= $2) AS ran`,
       [clubId, now.toISOString()],
     )
   ).rows[0];
-  return r?.due === true || r?.gone === true || r?.stuck === true;
+  return r?.due === true || r?.gone === true || r?.stuck === true || r?.ran === true;
+}
+
+// ── Seasons ─────────────────────────────────────────────────────────────────
+
+export type SeasonError = "stale" | "empty";
+
+/**
+ * The club admin ends the season: the final table (each active pair's place and ladder points, as they stand) is saved, and
+ * from then on points count only what is won afterwards (nothing is deleted or rewritten; see `PAIR_SQL`). Places are kept.
+ * `lastSeenSeasonId` is the latest season the admin saw when the page was made (null if none): if another season was ended
+ * since (a double tap, a second admin) the answer is `stale` and nothing changes, so a season is never ended twice by accident.
+ * `empty`: no pair is on the ladder, so there is nothing to record.
+ */
+export async function endSeason(pool: Pool, clubId: number, actorId: number, lastSeenSeasonId: number | null): Promise<Result<{ seasonId: number; changed: true; events: LadderEvent[] }, SeasonError>> {
+  return inTx(pool, async (tx) => {
+    await lock(tx, clubId);
+    const latest = (await tx.query(`SELECT max(id)::int AS id FROM ladder_seasons WHERE tenant_id = $1`, [clubId])).rows[0]?.id;
+    if ((latest === null || latest === undefined ? null : Number(latest)) !== lastSeenSeasonId) return err("stale");
+    const pairs = (await tx.query(`SELECT ${PAIR_SQL} FROM ladder_pairs lp WHERE lp.tenant_id = $1 AND lp.status = 'active' ORDER BY lp.position`, [clubId])).rows.map(pairRow);
+    const lines = finalStandings(pairs);
+    if (lines.length === 0) return err("empty");
+    // clock_timestamp(), taken under the club's lock: a result that settles afterwards is stamped later, so it counts in the next season.
+    const season = (await tx.query(`INSERT INTO ladder_seasons (tenant_id, ended_by, ended_at) VALUES ($1, $2, clock_timestamp()) RETURNING id`, [clubId, actorId])).rows[0];
+    const seasonId = Number(season.id);
+    await tx.query(
+      `INSERT INTO ladder_season_results (tenant_id, season_id, pair_id, position, points) SELECT $1, $2, x.pair_id, x.position, x.points FROM unnest($3::int[], $4::int[], $5::int[]) AS x(pair_id, position, points)`,
+      [clubId, seasonId, lines.map((l) => l.pairId), lines.map((l) => l.position), lines.map((l) => l.points)],
+    );
+    return ok({ seasonId, changed: true as const, events: [{ type: "seasonEnded", seasonId, actorId: 0 } as LadderEvent] });
+  });
+}
+
+/** The month and day the club's season is suggested to end on ("12-01" when never set). Nothing runs at that date: the admin ends the season. */
+export async function seasonEndSetting(db: Db, clubId: number): Promise<{ month: number; day: number }> {
+  const r = (await db.query(`SELECT value FROM club_settings WHERE tenant_id = $1 AND key = 'ladder_season_end'`, [clubId])).rows[0];
+  return parseSeasonEnd(r?.value) ?? LADDER_RULES.seasonEnd;
+}
+
+/** Saves the suggested season end date ("MM-DD"). False when it is not a real day. */
+export async function saveSeasonEndSetting(db: Db, clubId: number, actorId: number, month: number, day: number): Promise<boolean> {
+  const e = parseSeasonEnd(formatSeasonEnd({ month, day }));
+  if (!e || e.month !== month || e.day !== day) return false;
+  await db.query(
+    `INSERT INTO club_settings (tenant_id, key, value, updated_by) VALUES ($1, 'ladder_season_end', to_jsonb($2::text), $3)
+     ON CONFLICT (tenant_id, key) DO UPDATE SET value = EXCLUDED.value, updated_at = now(), updated_by = EXCLUDED.updated_by`,
+    [clubId, formatSeasonEnd(e), actorId],
+  );
+  return true;
 }

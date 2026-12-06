@@ -13,8 +13,15 @@
 // places and the winners get `winBonus` ladder points.
 //
 // Ladder points are the ladder's own tally (the sum of the bonuses a pair has
-// won). They are not Wolf Points and nothing here changes a rating: ratings
-// read only the validated result itself.
+// won in the current season). They are not Wolf Points and nothing here changes a
+// rating: ratings read only the validated result itself.
+//
+// A pair away on holiday can PAUSE for up to `pauseMaxDays`, at most `pausesPerYear`
+// times in `pauseWindowDays`: while paused nobody can challenge it and it cannot
+// challenge, its place is kept and the nightly job leaves it alone; afterwards
+// nobody can challenge it for `pauseGraceDays`. The club admin can END THE
+// SEASON once a year: the final table is saved, points go back to zero, places
+// are kept (the suggested date is `seasonEnd`; nothing ends a season by itself).
 //
 // Nobody can sit on a place by refusing to play: a challenge left unanswered
 // lapses as a forfeit, and a pair may decline only `freeDeclines` challenges in
@@ -56,6 +63,16 @@ export const LADDER_RULES = {
   declineWindowDays: 30,
   /** After two pairs PLAY a challenge, neither may challenge the other again for this many days (no instant rematch: play other pairs). */
   rematchCooldownDays: 7,
+  /** A pair may pause (a holiday, an injury) for at most this many days at a time. */
+  pauseMaxDays: 21,
+  /** A pair may start at most this many pauses in `pauseWindowDays` (rolling, counted by the same two players, not by pair id). */
+  pausesPerYear: 2,
+  /** The rolling window the pauses are counted in: 12 months. */
+  pauseWindowDays: 365,
+  /** After a pause ends (by its date, or early) nobody may challenge the pair for this many days. The pair itself may challenge at once. */
+  pauseGraceDays: 3,
+  /** The date the club's season is suggested to end each year (month 1-12, day). The admin ends the season by hand; nothing runs by itself. */
+  seasonEnd: { month: 12, day: 1 },
   /** A club's ladder holds at most this many pairs (the database allows positions 1 to 200). */
   maxPairs: 200,
   /** A pair's optional name is 1 to this many characters (the database checks the same). */
@@ -228,4 +245,85 @@ export function swapPlaces<T>(order: readonly T[], challenger: T, defender: T): 
 /** The ladder after a pair leaves it: everyone below moves up one (positions stay 1..n with no gaps). */
 export function closeGap<T>(order: readonly T[], leaving: T): T[] {
   return order.filter((x) => x !== leaving);
+}
+
+// ── Pausing (a holiday or an injury) ────────────────────────────────────────
+
+export type PauseError = "bad_days" | "already_paused" | "has_accepted" | "limit";
+
+/** A pause length is a whole number of days, 1 to `pauseMaxDays`. */
+export const pauseDaysValid = (days: unknown): days is number => typeof days === "number" && Number.isInteger(days) && days >= 1 && days <= LADDER_RULES.pauseMaxDays;
+
+/** When a pause started at `from` for `days` days ends. */
+export const pauseEnd = (from: Date | string | number, days: number): Date => at(from, days);
+
+/** When the pair may be challenged again after a pause that ended at `endedAt`. */
+export const graceEnd = (endedAt: Date | string | number): Date => at(endedAt, LADDER_RULES.pauseGraceDays);
+
+/** The start of the rolling window pauses are counted in (pauses started at or after it count). */
+export const pauseWindowStart = (now: Date): Date => at(now, -LADDER_RULES.pauseWindowDays);
+
+/** Whether a pair with this pause end date is paused now (the end instant itself is already back). */
+export const isPaused = (pausedUntil: Date | string | number | null, now: Date): boolean => pausedUntil !== null && now.getTime() < new Date(pausedUntil).getTime();
+
+/** Whether a pair is in its 3-day grace after a pause: it may not be challenged yet. */
+export const inPauseGrace = (graceUntil: Date | string | number | null, now: Date): boolean => graceUntil !== null && now.getTime() < new Date(graceUntil).getTime();
+
+/**
+ * Whether a pair may start a pause now, or why not. `acceptedOpen`: it is in an
+ * accepted challenge (a game arranged: finish or cancel it first). Pending
+ * challenges do not block (they are cancelled, after the person confirms).
+ * `startedInWindow`: pauses these two players started since `pauseWindowStart`.
+ */
+export function pauseProblem(o: { days: number; pausedUntil: Date | string | number | null; acceptedOpen: boolean; startedInWindow: number; now: Date }): PauseError | null {
+  if (!pauseDaysValid(o.days)) return "bad_days";
+  if (isPaused(o.pausedUntil, o.now)) return "already_paused";
+  if (o.acceptedOpen) return "has_accepted";
+  if (o.startedInWindow >= LADDER_RULES.pausesPerYear) return "limit";
+  return null;
+}
+
+/** Why a pause stops the challenge from a pair to a pair, or null: the challenger is paused, the defender is paused, or the defender is in its grace days. */
+export function pauseBlocksChallenge(o: { challengerPausedUntil: Date | string | number | null; defenderPausedUntil: Date | string | number | null; defenderGraceUntil: Date | string | number | null; now: Date }): "paused" | "defender_paused" | "defender_resting" | null {
+  if (isPaused(o.challengerPausedUntil, o.now)) return "paused";
+  if (isPaused(o.defenderPausedUntil, o.now)) return "defender_paused";
+  if (inPauseGrace(o.defenderGraceUntil, o.now)) return "defender_resting";
+  return null;
+}
+
+// ── Seasons ─────────────────────────────────────────────────────────────────
+
+const pad2 = (n: number) => String(n).padStart(2, "0");
+const daysIn = (year: number, month: number) => new Date(Date.UTC(year, month, 0)).getUTCDate();
+
+/** A "MM-DD" setting as month and day, or null when it is not a real calendar day (29 Feb is refused: it would not exist every year). */
+export function parseSeasonEnd(raw: unknown): { month: number; day: number } | null {
+  const m = typeof raw === "string" ? /^(\d{2})-(\d{2})$/.exec(raw) : null;
+  if (!m) return null;
+  const month = Number(m[1]);
+  const day = Number(m[2]);
+  return month >= 1 && month <= 12 && day >= 1 && day <= daysIn(2023, month) ? { month, day } : null;
+}
+
+export const formatSeasonEnd = (e: { month: number; day: number }): string => `${pad2(e.month)}-${pad2(e.day)}`;
+
+/**
+ * The next date (YYYY-MM-DD) on or after `todayKey` that the season is
+ * suggested to end on. `todayKey` is the club's own today (the club clock, never
+ * the server's UTC day). The admin ends the season by hand: this only says when.
+ */
+export function nextSeasonEnd(todayKey: string, end: { month: number; day: number } = LADDER_RULES.seasonEnd): string {
+  const year = Number(todayKey.slice(0, 4));
+  const thisYear = `${year}-${pad2(end.month)}-${pad2(end.day)}`;
+  return todayKey <= thisYear ? thisYear : `${year + 1}-${pad2(end.month)}-${pad2(end.day)}`;
+}
+
+/** One pair's line of a season's final table. */
+export type SeasonLine = { pairId: number; position: number; points: number };
+
+/** The final table from the pairs as they stand: by position (1 first), each with the points it has now. Ties in points are not broken: the places are the ladder's. */
+export function finalStandings<T extends { id: number; position: number | null; points: number }>(pairs: readonly T[]): SeasonLine[] {
+  const lines: SeasonLine[] = [];
+  for (const p of pairs) if (p.position !== null) lines.push({ pairId: p.id, position: p.position, points: p.points });
+  return lines.sort((a, b) => a.position - b.position);
 }

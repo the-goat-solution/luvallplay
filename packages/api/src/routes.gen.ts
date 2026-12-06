@@ -80,6 +80,7 @@ export const ROUTES = {
   "ladder.pairCreate": { method: "POST", path: "/clubs/{club}/ladder/pairs", auth: "session", args: "pb" },
   "ladder.pairLeave": { method: "POST", path: "/clubs/{club}/ladder/pairs/{id}/leave", auth: "session", args: "pb" },
   "ladder.partners": { method: "GET", path: "/clubs/{club}/ladder/partners", auth: "session", args: "pq" },
+  "ladder.pause": { method: "POST", path: "/clubs/{club}/ladder/pairs/{id}/break", auth: "session", args: "pb" },
   "leaderboard.board": { method: "GET", path: "/clubs/{club}/leaderboard", auth: "session", args: "pq" },
   "leaderboard.player": { method: "GET", path: "/clubs/{club}/players/{id}", auth: "session", args: "p" },
   "market.answer": { method: "PUT", path: "/market/questions/{id}/answer", auth: "session", args: "pb" },

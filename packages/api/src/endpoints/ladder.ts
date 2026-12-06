@@ -13,7 +13,9 @@
 // not_above, too_far); 403 not_member / forbidden / suspended; 404 not_found;
 // 409 already_paired / partner_paired / partner_not_member / blocked / ladder_full
 // / no_pair / not_active / busy / defender_busy / cooldown / not_pending /
-// too_late / players_invalid.
+// too_late / players_invalid / paused / defender_paused / defender_resting. A holiday
+// pause (`ladder.pause`: `days` 1 to 21, twice in 12 months; `days` 0 ends it early) is refused with 400 bad_request (days outside 0 to 21), or 409 already_paused / has_accepted / limit /
+// confirm_cancel (pending challenges would be cancelled: send `confirmCancel`).
 import { defineEndpoints, MIN } from "../endpoint.ts";
 import * as S from "../schemas.ts";
 
@@ -41,6 +43,11 @@ export const ladderEndpoints = defineEndpoints("ladder", {
   "ladder.pairLeave": {
     method: "POST", path: "/clubs/{club}/ladder/pairs/{id}/leave", auth: "session", scope: "club", module: "polls",
     params: S.ladderPairParams, body: S.emptyRequest, response: S.ladderChangeResponse,
+    rateLimit: { limit: 20, windowMs: 10 * MIN },
+  },
+  "ladder.pause": {
+    method: "POST", path: "/clubs/{club}/ladder/pairs/{id}/break", auth: "session", scope: "club", module: "polls",
+    params: S.ladderPairParams, body: S.ladderPauseRequest, response: S.ladderChangeResponse,
     rateLimit: { limit: 20, windowMs: 10 * MIN },
   },
   "ladder.challengeCreate": {

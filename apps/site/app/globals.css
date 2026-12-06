@@ -786,3 +786,15 @@ html:lang(zh-Hans) :is(.btn, .chip) { overflow-wrap: anywhere; }
   .guide-sec { padding: 22px; }
   .guide-sec h2 { font-size: 34px; line-height: 38px; }
 }
+
+/* What's new: the strip under the hero, and the /whats-new page */
+.wn-strip { padding-top: 8px; padding-bottom: 8px; display: flex; flex-direction: column; gap: 16px; }
+.wn-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.wn-all { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; text-decoration: none; min-height: 44px; }
+.wn-all:hover { text-decoration: underline; }
+.wn-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.wn-card { padding: 20px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; min-width: 0; }
+.wn-card .card-p { overflow-wrap: anywhere; color: var(--ink-muted); }
+.wn-title a { color: inherit; text-decoration: none; }
+.wn-title a:hover, .wn-title a:focus-visible { text-decoration: underline; }
+@media (max-width: 900px) { .wn-cards { grid-template-columns: 1fr; } }

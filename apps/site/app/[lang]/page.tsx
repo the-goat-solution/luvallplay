@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Features, FinderSection, ForClubs, Hero, How, Pricing, Trust, Vision } from "@/components/Home";
 import { render } from "@/components/Pages";
+import { WhatsNewStrip } from "@/components/WhatsNewStrip";
 import { getContent } from "@/lib/content";
 import { alternateLangs, jsonLd, pageMeta } from "@/lib/meta";
 import { originFor } from "@/lib/site";
@@ -57,6 +58,7 @@ export default async function HomePage({ params }: Props) {
   return render(lang, "", content, (
     <>
       <Hero {...p} />
+      <WhatsNewStrip lang={lang} />
       <Features {...p} />
       <ForClubs {...p} />
       <How {...p} />

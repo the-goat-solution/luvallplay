@@ -24,6 +24,19 @@
 //   challengeExpired    both pairs, system (Inbox: the accepted game wasn't played in time)
 //   challengeSettled    all four players, system (Inbox: who won, whether the pairs
 //                       swapped, the bonus points)
+//   challengeReminder   both players of the challenged pair, once, when under 2 days
+//                       are left to answer (a push: the place is at stake). Said
+//                       plainly: if nobody answers, the challenger takes your place.
+//                       The challenge's issuer is the actor, so anyone blocked
+//                       either way with them is not told, as for `challenged`.
+//   playReminder        all four players, once, when under 2 days are left to play
+//                       an accepted game (a push too: it is a nudge; nobody's place is at
+//                       stake, the challenge just ends). System, like the expiry it warns of.
+//
+// The two reminders are claimed by the sweep in the same UPDATE that checks the
+// challenge is still open (store.ts), so a retried or parallel run sends neither
+// twice; the notice re-checks the status when it is built, so one for a challenge
+// that was answered a moment ago says nothing.
 //
 // Pair and challenge notices use the "challenge" kind (the person's own "Tell me
 // about" switch rules the push, off until they turn it on); lapses, expiries,
@@ -91,15 +104,17 @@ const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : n 
 /** The notices for one event: who gets which. The database is only read; sending is the caller's. */
 export async function ladderNotices(db: Db, event: LadderNotifyEvent, { clubName = clubShortName }: Pick<LadderNotifyDeps, "clubName"> = {}): Promise<{ to: number; input: NotifyInput }[]> {
   const club = clubName();
+  // A reminder is the system's, but it is the challenger's challenge that started it: whoever the receiver blocked (or who blocked them) among the issuer is not told, as when it was issued.
+  const issuer = event.type === "challengeReminder" ? Number((await db.query(`SELECT issued_by FROM ladder_challenges WHERE tenant_id = $1 AND id = $2`, [event.clubId, event.challengeId])).rows[0]?.issued_by ?? 0) : event.actorId;
   const actor = event.actorId > 0 ? await actorName(db, event.actorId) : null;
   const who = actor ?? "Someone";
   const path = `/c/${event.clubSlug}/play`;
   const base = { clubName: club, ...(actor ? { actor } : {}), path } as const;
   /** Members who may be told: live, active, not suspended, not blocked either way with the actor. */
   const receivers = async (ids: readonly number[]): Promise<number[]> => {
-    const wanted = [...new Set(ids)].filter((id) => id !== event.actorId);
+    const wanted = [...new Set(ids)].filter((id) => id !== issuer);
     if (wanted.length === 0) return [];
-    const rows = (await db.query(`SELECT DISTINCT cm.user_id FROM club_members cm WHERE cm.user_id = ANY($3::int[]) AND ${RECEIVER}`, [event.clubId, event.actorId, wanted])).rows;
+    const rows = (await db.query(`SELECT DISTINCT cm.user_id FROM club_members cm WHERE cm.user_id = ANY($3::int[]) AND ${RECEIVER}`, [event.clubId, issuer, wanted])).rows;
     return rows.map((r) => Number(r.user_id)).sort((x, y) => x - y);
   };
   const out: { to: number; input: NotifyInput }[] = [];
@@ -207,6 +222,22 @@ export async function ladderNotices(db: Db, event: LadderNotifyEvent, { clubName
       await send(challenger, defender, (l) => ({ kind: "result", type: "ladderResult", push: false, title: `Your game against ${l} wasn't played in time`, body: "The challenge has ended and nothing moves on the ladder." }));
       await send(defender, challenger, (l) => ({ kind: "result", type: "ladderResult", push: false, title: `Your game against ${l} wasn't played in time`, body: "The challenge has ended and nothing moves on the ladder." }));
       break;
+    case "challengeReminder": {
+      // Only while it still waits: answered, withdrawn or lapsed since the sweep claimed it, nothing is left to remind of.
+      if (c.status !== "pending") break;
+      await send(defender, challenger, (l) => ({
+        kind: "challenge", type: "ladderChallenge",
+        title: `About 2 days left to answer ${l}'s challenge`,
+        body: "If nobody answers, they take your place without playing. Accept or decline before time runs out.",
+      }));
+      break;
+    }
+    case "playReminder": {
+      if (c.status !== "accepted") break;
+      for (const [pair, other] of [[challenger, defender], [defender, challenger]] as const)
+        await send(pair, other, (l) => ({ kind: "challenge", type: "ladderChallenge", title: `About 2 days left to play ${l}`, body: "Play your ladder game and enter the score, or the challenge ends and nobody moves." }));
+      break;
+    }
     case "challengeSettled": {
       const winner = Number(c.winner_pair_id) === challenger.id ? challenger : defender;
       const swapped = c.swapped === true;

@@ -21,7 +21,7 @@ function date(iso: string, lang: Lang) {
 }
 
 function Group({ id, heading, entries, lang }: { id: string; heading: string; entries: Entry[]; lang: Lang }) {
-  const m = t(lang);
+  const m2 = t(lang).whatsNew;
   if (entries.length === 0) return null;
   return (
     <section className="wn-group" aria-labelledby={id}>
@@ -31,14 +31,14 @@ function Group({ id, heading, entries, lang }: { id: string; heading: string; en
           const w = tickerLabel(it, lang);
           const link = entryHref(it, lang);
           return (
-            <li key={it.key} className={`card wn-item${it.highlight ? " wn-hl" : ""}`}>
+            <li key={it.key} id={it.key} className={`card wn-item${it.highlight ? " wn-hl" : ""}`}>
               <div className="wn-meta">
-                <span className={it.status === "new" ? "chip lime" : "chip chip-soft"}>{it.status === "new" ? m.badge.new : m.badge.soon}</span>
+                {it.status === "soon" ? <span>{m2.expected}</span> : null}
                 <time dateTime={it.date}>{date(it.date, lang)}</time>
               </div>
               <h3 className="h-card">{w.strong}</h3>
               <p>{w.rest}</p>
-              {link ? <p><a href={link.href} rel={link.external ? "noopener" : undefined}>{m.whatsNew.all}</a></p> : null}
+              {link ? <p><a href={link.href} rel={link.external ? "noopener" : undefined}>{m2.more}<span className="vh">: {w.strong}</span></a></p> : null}
             </li>
           );
         })}

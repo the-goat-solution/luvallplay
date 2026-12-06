@@ -56,8 +56,8 @@ export function tickerLabel(entry: Entry, lang: Lang): { strong: string; rest: s
   return { strong: pick(entry.title, lang), rest: pick(entry.line, lang) };
 }
 
-/** Where an entry points, in the reader's language; external links are flagged so they get rel="noopener". */
-export function entryHref(entry: Entry, lang: Lang): { href: string; external: boolean } | undefined {
-  if (!entry.href) return undefined;
+/** Where an entry points, in the reader's language; external links are flagged so they get rel="noopener". `fallbackToPage`: an entry with no link of its own points at its place on /whats-new. */
+export function entryHref(entry: Entry, lang: Lang, fallbackToPage = false): { href: string; external: boolean } | undefined {
+  if (!entry.href) return fallbackToPage ? { href: href(lang, `/whats-new#${entry.key}`), external: false } : undefined;
   return { href: href(lang, entry.href), external: /^https?:/.test(entry.href) };
 }

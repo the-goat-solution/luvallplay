@@ -50,8 +50,8 @@ export function Shell({ lang, path, content, children, mainId = "main" }: Props)
   const links: [string, string, boolean?][] = [
     ["/for-clubs", m.nav.forClubs],
     ["/availability", m.availability.nav],
-    ["/pricing", m.nav.pricing],
     ["/whats-new", m.nav.whatsNew],
+    ["/pricing", m.nav.pricing],
     ["/vision", m.nav.vision, true],
     ["/find-a-club", m.nav.findClub],
     ["/help", m.nav.help],
@@ -74,7 +74,7 @@ export function Shell({ lang, path, content, children, mainId = "main" }: Props)
   const items = (hidden: boolean) =>
     entries.map((it) => {
       const w = tickerLabel(it, lang);
-      const link = entryHref(it, lang);
+      const link = entryHref(it, lang, true);
       const body = (
         <>
           <span className={it.status === "new" ? "chip lime" : "chip chip-soft"}>{it.status === "new" ? m.badge.new : m.badge.soon}</span>

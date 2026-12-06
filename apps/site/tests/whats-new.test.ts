@@ -67,6 +67,7 @@ test("entryHref: internal paths get the language prefix, external links are mark
   assert.deepEqual(entryHref({ ...e("a", "new", day(0)), href: "/vision" }, "vi"), { href: "/vi/vision", external: false });
   assert.deepEqual(entryHref({ ...e("b", "new", day(0)), href: "https://example.com/x" }, "en"), { href: "https://example.com/x", external: true });
   assert.equal(entryHref(e("c", "new", day(0)), "en"), undefined);
+  assert.deepEqual(entryHref(e("c", "new", day(0)), "zh", true), { href: "/zh/whats-new#c", external: false });
 });
 
 test("the sitemap lists /whats-new in English and Vietnamese, and Chinese once it is complete", async () => {

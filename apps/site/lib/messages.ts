@@ -126,7 +126,7 @@ const en = {
   },
   legal: { updated: "Last updated", zhNotice: "This page is shown in English because the English text is the version that applies. A Chinese version will be added once it has been reviewed." },
   availability: { nav: "What’s live", players: "For players", clubs: "For clubs", platform: "Sports and languages", updated: "Last updated", today: "Where this stands today", all: "See everything that’s live" },
-  whatsNew: { title: "What’s new", lead: "What we have just shipped, and what is coming next.", all: "See everything new", newHeading: "New", soonHeading: "Coming soon", updated: "Last updated", empty: "Nothing new to show yet.", seoTitle: "What’s new on Luvallplay", seoDescription: "The latest features Luvallplay has shipped for clubs and players, and what is coming next." },
+  whatsNew: { title: "What’s new", lead: "What we have just shipped, and what is coming next.", all: "See all updates", more: "Learn more", newHeading: "Just shipped", expected: "Expected", soonHeading: "Coming soon", updated: "Last updated", empty: "Nothing new to show yet.", seoTitle: "What’s new on Luvallplay", seoDescription: "The latest features Luvallplay has shipped for clubs and players, and what is coming next." },
   form: {
     email: "Email",
     name: "Your name",
@@ -445,7 +445,7 @@ const vi: Messages = {
   },
   legal: { updated: "Cập nhật lần cuối", zhNotice: "Trang này hiển thị bằng tiếng Anh vì văn bản tiếng Anh là bản có hiệu lực. Bản tiếng Trung sẽ được bổ sung sau khi được rà soát." },
   availability: { nav: "Đã có gì", players: "Cho người chơi", clubs: "Cho câu lạc bộ", platform: "Môn thể thao và ngôn ngữ", updated: "Cập nhật lần cuối", today: "Tình trạng hiện tại", all: "Xem mọi thứ đã có" },
-  whatsNew: { title: "Có gì mới", lead: "Những gì chúng tôi vừa ra mắt, và những gì sắp tới.", all: "Xem mọi điều mới", newHeading: "Mới", soonHeading: "Sắp ra mắt", updated: "Cập nhật lần cuối", empty: "Chưa có gì mới để hiển thị.", seoTitle: "Có gì mới trên Luvallplay", seoDescription: "Các tính năng mới nhất Luvallplay vừa ra mắt cho câu lạc bộ và người chơi, và những gì sắp tới." },
+  whatsNew: { title: "Có gì mới", lead: "Những gì chúng tôi vừa ra mắt, và những gì sắp tới.", all: "Xem mọi cập nhật", more: "Tìm hiểu thêm", newHeading: "Vừa ra mắt", expected: "Dự kiến", soonHeading: "Sắp ra mắt", updated: "Cập nhật lần cuối", empty: "Chưa có gì mới để hiển thị.", seoTitle: "Có gì mới trên Luvallplay", seoDescription: "Các tính năng mới nhất Luvallplay vừa ra mắt cho câu lạc bộ và người chơi, và những gì sắp tới." },
   form: {
     email: "Email",
     name: "Tên của bạn",

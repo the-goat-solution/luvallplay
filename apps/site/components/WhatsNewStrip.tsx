@@ -20,7 +20,7 @@ export function WhatsNewStrip({ lang, entries = WHATS_NEW }: { lang: Lang; entri
       <ul className="wn-cards">
         {picked.map((it) => {
           const w = tickerLabel(it, lang);
-          const link = entryHref(it, lang);
+          const link = entryHref(it, lang, true);
           return (
             <li key={it.key} className="card lift wn-card">
               <span className={it.status === "new" ? "chip lime" : "chip chip-soft"}>{it.status === "new" ? m.badge.new : m.badge.soon}</span>

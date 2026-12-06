@@ -6,6 +6,7 @@ import { apiForClub, storage, store } from "../app.ts";
 import { arenaActionCount, badgeText } from "../lib/arena-badge.ts";
 import { platformOf, storeLinks, storeToOffer } from "../lib/get-app.ts";
 import { countOpen } from "../lib/app-opens.ts";
+import { isNative } from "../lib/native/platform.ts";
 import { LuvallplayMark, Notice, OnLuvallplay, Splash, useLook } from "../Frame.tsx";
 import { StartupError } from "../components/StartupError.tsx";
 import { STARTUP_LIMIT_MS, startupView, type StartupView } from "../lib/startup.ts";
@@ -276,6 +277,8 @@ const STAGE_PATHS = /^\/(arena|leaderboard|vision)(\/|$)/;
 const HOLD_MS = 450;
 
 const GetTheApp = lazy(() => import("../components/GetTheApp.tsx"));
+// The update nudge and gate: the store app only (it renders nothing in a browser).
+const UpdateNotice = lazy(() => import("../components/UpdateNotice.tsx"));
 // Pull to refresh: only a touch screen has it, and only one loads its code (components/PullToRefresh.tsx).
 const PullToRefresh = lazy(() => import("../components/PullToRefresh.tsx"));
 const TOUCH = typeof window !== "undefined" && "ontouchstart" in window;
@@ -724,6 +727,11 @@ export function Shell() {
         )}
         {scopeClub?.status === "disabled" && <Notice tone="error">{t("club_disabled", { club: scopeClub.name })}</Notice>}
         {competeClub && onCompete && <CompeteBar clubs={list} current={competeClub} configOf={configOf} t={t} pathname={pathname} />}
+        {isNative() && (
+          <Suspense fallback={null}>
+            <UpdateNotice />
+          </Suspense>
+        )}
         {!connected ? <Notice>{t("offline_saved")}</Notice> : session.isError && !session.data && <Notice tone="error">{t("offline")}</Notice>}
         {scopeClub ? <ClubScopeProvider club={scopeClub}>{screen}</ClubScopeProvider> : screen}
         {/* "on Luvallplay" under a club's look; in Luvallplay's own it would say nothing. */}

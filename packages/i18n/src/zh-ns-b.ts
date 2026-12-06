@@ -6,6 +6,7 @@
 // keep the same {placeholders} as English (a test checks it) and never translate brand names (Luvallplay, Wolf Vision,
 // Wolf Points, {brand}, {pointsName}, {visionName}).
 import type { PartialMessages } from "./format.ts";
+import type { AppUpdateKey } from "./app-update.ts";
 import type { ArenaKey } from "./arena.ts";
 import type { ClubJoinKey } from "./club-join.ts";
 import type { ClubPageKey } from "./club-page.ts";
@@ -429,6 +430,15 @@ const rotation: PartialMessages<RotationKey> = {
   err_result_locked: "之后的一轮已经根据这个结果分组，所以不能更改获胜方。如果仍是同一方获胜，你还可以更正分数。",
   err_invalid: "请检查表单后再试。",
   err_failed: "没有成功。请再试一次。",
+};
+
+const appUpdate: PartialMessages<AppUpdateKey> = {
+  nudge: "Luvallplay {version} 版已发布。",
+  button: "更新",
+  later: "以后再说",
+  block_title: "需要更新",
+  block_body: "此版本的 Luvallplay 太旧，无法继续使用。请从应用商店更新后继续。你的预订、排名和照片都还在。",
+  block_store: "请打开 App Store 或 Google Play 更新 Luvallplay。",
 };
 
 const clubJoin: PartialMessages<ClubJoinKey> = {
@@ -1198,4 +1208,4 @@ const arenaCopy: Record<string, string> = {
 };
 
 /** Keyed by the name the screen asks for (apps/app/src/lib/ns-words.ts); the same slot names as `zhNs` (./zh-namespaces.ts). */
-export const zhNsB = { compete, signinPhone, ratings, recap, juniorsEntry, openMatches, rotation, clubJoin, clubPage, lineup, matchResults, juniors, arena, arenaCopy };
+export const zhNsB = { appUpdate, compete, signinPhone, ratings, recap, juniorsEntry, openMatches, rotation, clubJoin, clubPage, lineup, matchResults, juniors, arena, arenaCopy };

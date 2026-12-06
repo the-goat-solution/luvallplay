@@ -3158,6 +3158,50 @@
         }
       }
     },
+    "auth.appVersions": {
+      "method": "GET",
+      "path": "/auth/app-versions",
+      "auth": "public",
+      "response": {
+        "t": "object",
+        "fields": {
+          "android": {
+            "t": "object",
+            "fields": {
+              "latest": {
+                "t": "string",
+                "nullable": true
+              },
+              "minimum": {
+                "t": "string",
+                "nullable": true
+              },
+              "storeUrl": {
+                "t": "string",
+                "nullable": true
+              }
+            }
+          },
+          "ios": {
+            "t": "object",
+            "fields": {
+              "latest": {
+                "t": "string",
+                "nullable": true
+              },
+              "minimum": {
+                "t": "string",
+                "nullable": true
+              },
+              "storeUrl": {
+                "t": "string",
+                "nullable": true
+              }
+            }
+          }
+        }
+      }
+    },
     "auth.apple": {
       "method": "POST",
       "path": "/auth/apple",

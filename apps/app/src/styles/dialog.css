@@ -97,3 +97,8 @@
   .get-app[open] { animation: sheet-up 0.38s cubic-bezier(0.2, 0, 0, 1) both; }
   @media (min-width: 600px) { .get-app[open] { animation: rise 0.28s cubic-bezier(0.2, 0, 0, 1) both; } }
 }
+
+/* The update nudge (components/UpdateNotice.tsx, loaded with it): a notice with two buttons. */
+.update-nudge { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }
+.update-nudge-actions { display: flex; gap: 0.5rem; }
+.update-nudge-actions .button { min-height: 2.5rem; padding-inline: 1rem; }

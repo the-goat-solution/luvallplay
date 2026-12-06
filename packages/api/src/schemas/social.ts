@@ -132,6 +132,14 @@ const socialAuthor = z.object({ publicId: z.string(), displayName: z.string(), a
  * tag, which they may take off (social.removePostTag, social.removeCommentTag).
  */
 export const socialTag = z.object({ publicId: z.string(), displayName: z.string(), mine: z.literal(true).optional() });
+/**
+ * A link preview (build sheet C8c): the card for the first https link in a post's words. Plain text only (draw it
+ * as text, never as markup). `url` is the link to open (https; tracking parameters and the fragment taken off),
+ * `host` its host as the card shows it (no "www."; an international name only in its own letters when they can't
+ * pass for another's, else its xn-- form), `siteName` the site's own name or null, `title` the page's title. No
+ * image: the app shows its own link mark. Open it outside the app, with no referrer.
+ */
+export const socialLinkPreview = z.object({ url: z.string(), host: z.string(), siteName: z.string().nullable(), title: z.string() });
 export const socialPost = z.object({
   id: z.number().int(),
   kind: z.enum(["match", "rank_up", "photo", "text"]),
@@ -164,6 +172,8 @@ export const socialPost = z.object({
   edited: z.literal(true).optional(),
   /** The people tagged in its words that this person may see. Left out: none (or an older server). */
   tags: z.array(socialTag).optional(),
+  /** The preview of the link in its words (C8c). Only on a visible post. Left out: none (or an older server). */
+  link: socialLinkPreview.optional(),
 });
 /** One post (social.getPost), as the feed shows it. */
 export const socialOnePostResponse = z.object({ post: socialPost });
@@ -187,6 +197,8 @@ export const socialPostRequest = z.object({
   body: z.string().max(5000).nullable().optional(),
   photoId: z.number().int().positive().max(2147483647).nullable().optional(),
   visibility: socialPostVisibility.optional(),
+  /** false: the author removed the preview of the link in the words before posting (C8c). Left out: a preview, when the link has one. */
+  linkPreview: z.boolean().optional(),
 });
 export const socialCreatedPost = z.object({
   id: z.number().int(),
@@ -235,7 +247,19 @@ export const socialCommentResponse = z.object({ comment: socialComment });
  * else's, one taken down, and an id nobody has; 409 not_joined, rules_outdated. A photo post's words may be emptied.
  * Answers the post / comment as it is now (with "edited" on it).
  */
-export const socialEditPostRequest = z.object({ body: z.string().max(5000) }).strict();
+/**
+ * `linkPreview` (C8c): false removes the preview of the link in the words; true brings back one removed before. Left
+ * out: the same link keeps what it has, a new link gets a new preview.
+ */
+export const socialEditPostRequest = z.object({ body: z.string().max(5000), linkPreview: z.boolean().optional() }).strict();
+/**
+ * The composer's preview of the link the person is writing (C8c): the first https link in their words, as typed.
+ * The server fetches it (public hosts only, 3 s, 512 KB, the page's <head> only) or answers from its cache.
+ * `preview: null`: this link has none (not one that gets previews, no title, not reachable, or too many fetches);
+ * the same answer whatever the reason.
+ */
+export const socialLinkPreviewRequest = z.object({ url: z.string().min(1).max(2048) }).strict();
+export const socialLinkPreviewResponse = z.object({ preview: socialLinkPreview.nullable() });
 export const socialEditCommentRequest = z.object({ body: z.string().max(3000) }).strict();
 /**
  * The "@" box (social.tagSearch): people the person may tag, by the letters they typed. Say where the words are

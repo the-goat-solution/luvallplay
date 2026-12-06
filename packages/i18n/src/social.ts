@@ -292,6 +292,16 @@ const en = {
 
   // The Arena.
   arena_shared: "Shared to Community",
+
+  // Link previews (C8c): the card under a post's words, and in the composer while writing.
+  link_loading: "Getting a preview of the link…",
+  link_none: "No preview for this link. It stays in your post as text.",
+  link_remove: "Remove link preview",
+  link_removed: "The link will show as plain text.",
+  link_show: "Show preview",
+  link_opens: "Opens in your browser",
+  link_remove_failed: "The preview couldn't be removed. Try again.",
+  link_failed: "Couldn't get a preview just now. You can still post; the link stays as text.",
 } as const;
 
 const vi: Messages<keyof typeof en> = {
@@ -559,6 +569,15 @@ const vi: Messages<keyof typeof en> = {
   safety_page: "Tiêu chuẩn an toàn trẻ em của chúng tôi",
 
   arena_shared: "Đã chia sẻ lên Cộng đồng",
+
+  link_loading: "Đang lấy bản xem trước của liên kết…",
+  link_none: "Liên kết này không có bản xem trước. Nó vẫn nằm trong bài viết dưới dạng chữ.",
+  link_remove: "Gỡ bản xem trước liên kết",
+  link_removed: "Liên kết sẽ hiện dưới dạng chữ thường.",
+  link_show: "Hiện bản xem trước",
+  link_opens: "Mở trong trình duyệt",
+  link_remove_failed: "Không gỡ được bản xem trước. Hãy thử lại.",
+  link_failed: "Chưa lấy được bản xem trước. Bạn vẫn có thể đăng; liên kết vẫn nằm trong bài dưới dạng chữ.",
 };
 
 export type SocialKey = keyof typeof en;

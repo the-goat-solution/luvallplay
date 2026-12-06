@@ -179,6 +179,7 @@ export const ROUTES = {
   "social.join": { method: "POST", path: "/social/me", auth: "session", args: "b" },
   "social.kudos": { method: "PUT", path: "/social/posts/{id}/kudos", auth: "session", args: "pb" },
   "social.kudosList": { method: "GET", path: "/social/posts/{id}/kudos", auth: "session", args: "p" },
+  "social.linkPreview": { method: "POST", path: "/social/link-preview", auth: "session", args: "b" },
   "social.me": { method: "GET", path: "/social/me", auth: "session" },
   "social.personPosts": { method: "GET", path: "/social/people/{id}/posts", auth: "session", args: "pq" },
   "social.photoAdd": { method: "POST", path: "/social/clubs/{clubId}/photos", auth: "session", args: "pb" },

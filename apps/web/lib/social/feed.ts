@@ -29,6 +29,7 @@ import { commentVisibleSql, kudosCountedSql, readReactionCounts } from "./commen
 import { postPhotoJoinSql } from "./photos.ts";
 import { MATCH_REF, postVisibleSql, type Db } from "./posts.ts";
 import { attachTags, type ReadTag } from "./tags.ts";
+import { shownPreview, type LinkPreview } from "./link-previews.ts";
 import { loadVisibleProfile, profileVisibleSql, socialClubsParam } from "./visible.ts";
 
 /** Where the next page starts: the last row's time (to the microsecond, UTC) and id. */
@@ -82,6 +83,8 @@ export type FeedPost = {
   mine: boolean;
   /** The people tagged in the post's words that this viewer may see (lib/social/tags.ts); left out when there are none. */
   tags?: ReadTag[];
+  /** The preview of the link in its words (C8c): only on a visible post, never on a held or hidden one. Left out: none. */
+  link?: LinkPreview;
 };
 
 export type FeedPage = { posts: FeedPost[]; next: FeedCursor | null };
@@ -165,6 +168,7 @@ function matchOf(m: MatchRow, side: Side, authorId: number, names: Map<number, s
 async function page(db: Db, viewerId: number, clubIds: number[], env: Env, source: string, sourceArg: unknown, cursor: FeedCursor | null, limit: number): Promise<FeedPage> {
   const { rows } = await db.query(
     `SELECT p.id, p.kind, p.state, p.body, p.ref_key, p.author_id, p.club_id, p.visibility, p.created_at, (p.edited_at IS NOT NULL) AS edited,
+            CASE WHEN p.state = 'visible' THEN p.link_preview END AS link_preview,
             to_char(p.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS stamp,
             sp.public_id, sp.display_name, t.slug, t.name,
             ph.display_url AS photo_url, ph.width AS photo_width, ph.height AS photo_height,
@@ -263,6 +267,8 @@ async function page(db: Db, viewerId: number, clubIds: number[], env: Env, sourc
     }
     const tags = tagged.get(`post:${id}`);
     if (tags) post.tags = tags;
+    const link = r.state === "visible" ? shownPreview(r.link_preview) : null;
+    if (link) post.link = link;
     posts.push(post);
   }
   const last = shown[shown.length - 1];

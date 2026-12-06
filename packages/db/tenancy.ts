@@ -110,6 +110,7 @@ export const PLATFORM_TABLES = [
   "auth_codes", // sign-in codes
   "bug_reports", // a person's own bug or error report from inside the app (platform staff handle it; 0060)
   "club_onboardings", // a new club being set up from the platform console (club_id once created, not tenant_id)
+  "link_previews", // link previews' cache: public pages' titles by normalised link; names no person, post or club (0064)
   "content_reports", // a report about a profile, post or comment (club_id, not tenant_id; the reporter's words sealed)
   "market_commitments", // a buyer's "I want to buy" on a listing
   "market_contact_reveals", // each time the contact button gave someone an email (insert only)

@@ -59,6 +59,7 @@ import { socialAccess, socialClubIdsDespiteSuspension } from "./access.ts";
 import { deleteSocialPhotos, usablePostPhoto, type DeleteOptions } from "./photos.ts";
 import type { SocialEvent } from "./notify.ts";
 import { storeTags, syncTags, validateTags } from "./tags.ts";
+import { linkForPost, shownPreview, storedUrl } from "./link-previews.ts";
 import { socialClubsParam } from "./visible.ts";
 
 export type Db = { query: (text: string, params?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }> };
@@ -194,8 +195,14 @@ export async function bannedInClub(db: Db, playerId: number, clubId: number): Pr
 
 export type CreatedPost = { id: number; kind: "text" | "photo"; state: "visible" | "held"; visibility: SocialVisibility; createdAt: string };
 
-/** `visibility`: "club" (left out or null) or "everyone"; anything else is refused as `invalid`. */
-export type PostInput = { clubId: number; body?: unknown; photoId?: unknown; visibility?: unknown };
+/**
+ * `visibility`: "club" (left out or null) or "everyone"; anything else is refused as `invalid`.
+ * `linkPreview: false`: the author removed the preview of the link in the words (C8c); anything else keeps it.
+ */
+export type PostInput = { clubId: number; body?: unknown; photoId?: unknown; visibility?: unknown; linkPreview?: unknown };
+
+/** A post written or edited with a link the preview cache hadn't got: fetch it after the answer (lib/social/link-previews.ts fetchForPost). */
+export type LinkJob = { id: number; authorId: number; url: string };
 
 /**
  * Writes a post in one of the author's clubs. See the top of the file for the
@@ -207,7 +214,7 @@ export async function createPost(
   db: LockDb,
   authorId: number,
   input: PostInput,
-  { env = process.env, onEvent }: { env?: Env; onEvent?: (event: SocialEvent) => void } = {},
+  { env = process.env, onEvent, onLink }: { env?: Env; onEvent?: (event: SocialEvent) => void; onLink?: (job: LinkJob) => void } = {},
 ): Promise<Result<CreatedPost, "invalid" | "not_allowed" | "required" | "too_long" | "not_member" | "not_joined" | "rules_outdated" | "photo_not_found" | "rate_limited" | "tag_invalid" | "too_many_tags">> {
   if (!isAccountId(authorId)) return err("not_member");
   const asked = input?.visibility;
@@ -245,18 +252,27 @@ export async function createPost(
   // Tags (C4): the tokens in the words are checked here, on the server; their rows are written with the post, below.
   const tags = body === null ? ok<number[]>([]) : await validateTags(db, authorId, body, { kind: "post", clubId, visibility }, { env });
   if (!tags.ok) return err(tags.code);
+  // The link's preview (C8c), from the cache only: a link the cache hasn't got is fetched after the answer.
+  const link = await linkForPost(db, body, input.linkPreview, clubId, env);
   try {
     const written = await withPlayerLock(db, authorId, "social.posts", async (tx) => {
       const today = await tx.query(`SELECT count(*)::int AS n FROM social_posts WHERE author_id = $1 AND kind IN ('text', 'photo') AND created_at > now() - interval '24 hours'`, [authorId]);
       if (Number(today.rows[0]?.n ?? 0) >= POSTS_PER_DAY) return err("rate_limited");
       const kind = photoId === null ? "text" : "photo";
       const { rows } = await tx.query(
-        `INSERT INTO social_posts (author_id, club_id, kind, body, photo_id, state, visibility) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id, created_at`,
-        [authorId, clubId, kind, body, photoId, held ? "held" : "visible", visibility],
+        `INSERT INTO social_posts (author_id, club_id, kind, body, photo_id, state, visibility, link_preview) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb) RETURNING id, created_at`,
+        [authorId, clubId, kind, body, photoId, held ? "held" : "visible", visibility, link.value === null ? null : JSON.stringify(link.value)],
       );
       await storeTags(tx, { postId: Number(rows[0].id) }, tags.value);
       return ok({ id: Number(rows[0].id), kind, state: held ? "held" : "visible", visibility, createdAt: new Date(rows[0].created_at as string | Date).toISOString() } as CreatedPost);
     });
+    if (written.ok && link.fetch !== null) {
+      try {
+        onLink?.({ id: written.value.id, authorId, url: link.fetch });
+      } catch {
+        // A preview is best effort.
+      }
+    }
     // A held post's tags tell nobody yet: they are told if it is released (lib/photos-db.ts), and not before.
     if (written.ok && written.value.state === "visible" && tags.value.length > 0) {
       try {
@@ -334,7 +350,7 @@ export async function editPost(
   authorId: number,
   postId: unknown,
   body: unknown,
-  { env = process.env, onEvent }: { env?: Env; onEvent?: (event: SocialEvent) => void } = {},
+  { env = process.env, onEvent, onLink, linkPreview }: { env?: Env; onEvent?: (event: SocialEvent) => void; onLink?: (job: LinkJob) => void; linkPreview?: unknown } = {},
 ): Promise<Result<{ id: number; state: "visible" | "held" }, "not_found" | "not_joined" | "rules_outdated" | "required" | "too_long" | "not_allowed" | "tag_invalid" | "too_many_tags" | "under_review">> {
   if (!isAccountId(authorId)) return err("not_found");
   const access = await socialAccess(db, authorId, env);
@@ -356,19 +372,37 @@ export async function editPost(
   }
   const tags = text === null ? ok<number[]>([]) : await validateTags(db, authorId, text, { kind: "post", clubId: post.clubId, visibility: post.visibility }, { env });
   if (!tags.ok) return err(tags.code);
+  // The link's preview (C8c): the same link keeps what it has (its preview, or its removal) unless the author now
+  // removes it or asks for it back; a new link gets a new one (from the cache, else fetched after the answer); no
+  // link, none.
+  const link = await linkForPost(db, text, linkPreview, post.clubId, env);
   const done = await withPlayerLock(db, authorId, "social.edits", async (tx) => {
+    const before = (await tx.query(`SELECT link_preview FROM social_posts WHERE id = $1 AND author_id = $2 FOR UPDATE`, [post.id, authorId])).rows[0];
+    if (!before) return err("not_found");
+    const old = (before.link_preview ?? null) as { url?: unknown; off?: unknown; title?: unknown } | null;
+    const same = link.value !== null && storedUrl(old) === link.value.url;
+    // Kept: a preview it already shows, or a removal the author doesn't take back. One still waiting is looked up again.
+    const keep = same && linkPreview !== false && (old?.off === true ? linkPreview !== true : typeof old?.title === "string");
+    const value = keep ? old : link.value;
     const { rows } = await tx.query(
       `UPDATE social_posts SET body = $3, edited_at = CASE WHEN body IS NOT DISTINCT FROM $3 THEN edited_at ELSE now() END,
-              state = CASE WHEN $4::boolean THEN 'held' ELSE state END
+              state = CASE WHEN $4::boolean THEN 'held' ELSE state END, link_preview = $5::jsonb
         WHERE id = $1 AND author_id = $2 AND state IN ('visible', 'held') AND kind IN ('text', 'photo')
         RETURNING state`,
-      [post.id, authorId, text, hold],
+      [post.id, authorId, text, hold, value === null ? null : JSON.stringify(value)],
     );
     if (!rows[0]) return err("not_found");
     const { added } = await syncTags(tx, { postId: post.id }, tags.value);
-    return ok({ state: rows[0].state as "visible" | "held", added });
+    return ok({ state: rows[0].state as "visible" | "held", added, fetch: keep ? null : link.fetch });
   });
   if (!done.ok) return done;
+  if (done.value.fetch !== null) {
+    try {
+      onLink?.({ id: post.id, authorId, url: done.value.fetch });
+    } catch {
+      // A preview is best effort.
+    }
+  }
   // Only a person newly tagged is told, once; a held post tells nobody until it is shown (lib/photos-db.ts, the moderation queue).
   if (done.value.added > 0 && done.value.state === "visible") {
     try {
@@ -401,5 +435,12 @@ registerReportTarget("post", async (db, reporterId, id) => {
             [post.photoId, post.id, reporterId, post.visibility === "everyone"],
           )
         ).rows[0];
-  return { targetId: post.id, authorId: post.authorId, clubId: post.clubId, content: { body: post.body, photoUrl: photo ? String(photo.display_url) : null } };
+  // The link preview it shows (C8c) is part of what is reported: its address and its words as they are now.
+  const link = post.state === "visible" ? shownPreview((await db.query(`SELECT link_preview FROM social_posts WHERE id = $1`, [post.id])).rows[0]?.link_preview) : null;
+  return {
+    targetId: post.id,
+    authorId: post.authorId,
+    clubId: post.clubId,
+    content: { body: post.body, photoUrl: photo ? String(photo.display_url) : null, ...(link ? { linkUrl: link.url, linkTitle: link.title, linkSite: link.siteName } : {}) },
+  };
 });

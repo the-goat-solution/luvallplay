@@ -279,6 +279,15 @@ const social: PartialMessages<SocialKey> = {
   safety_page: "我们的儿童安全标准",
 
   arena_shared: "已分享到社区",
+
+  link_loading: "正在获取链接预览…",
+  link_none: "此链接没有预览，它会以文字形式保留在帖子中。",
+  link_remove: "移除链接预览",
+  link_removed: "链接将以纯文字显示。",
+  link_show: "显示预览",
+  link_opens: "在浏览器中打开",
+  link_remove_failed: "无法移除预览，请重试。",
+  link_failed: "暂时无法获取预览。你仍可发布，链接会以文字形式保留。",
 };
 
 const socialTags: PartialMessages<SocialTagsKey> = {

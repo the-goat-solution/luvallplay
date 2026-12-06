@@ -1299,6 +1299,26 @@ CREATE INDEX ladder_pairs_player_a_idx ON public.ladder_pairs USING btree (playe
 CREATE INDEX ladder_pairs_player_b_idx ON public.ladder_pairs USING btree (player_b);
 CREATE INDEX ladder_pairs_tenant_status_idx ON public.ladder_pairs USING btree (tenant_id, status);
 
+CREATE TABLE link_previews (
+  url_key text NOT NULL,
+  status text NOT NULL,
+  title text,
+  site_name text,
+  fetched_at timestamp with time zone DEFAULT now() NOT NULL,
+  expires_at timestamp with time zone NOT NULL,
+  CONSTRAINT link_previews_ok_has_title_check CHECK (((status <> 'ok'::text) OR (title IS NOT NULL))),
+  CONSTRAINT link_previews_site_name_check CHECK (((site_name IS NULL) OR ((char_length(site_name) >= 1) AND (char_length(site_name) <= 60)))),
+  CONSTRAINT link_previews_status_check CHECK ((status = ANY (ARRAY['ok'::text, 'failed'::text]))),
+  CONSTRAINT link_previews_title_check CHECK (((title IS NULL) OR ((char_length(title) >= 1) AND (char_length(title) <= 200)))),
+  CONSTRAINT link_previews_url_key_check CHECK (((url_key ~ '^https://'::text) AND (char_length(url_key) <= 2048))),
+  CONSTRAINT link_previews_expires_at_not_null NOT NULL expires_at,
+  CONSTRAINT link_previews_fetched_at_not_null NOT NULL fetched_at,
+  CONSTRAINT link_previews_status_not_null NOT NULL status,
+  CONSTRAINT link_previews_url_key_not_null NOT NULL url_key,
+  CONSTRAINT link_previews_pkey PRIMARY KEY (url_key)
+);
+CREATE INDEX link_previews_expires_idx ON public.link_previews USING btree (expires_at);
+
 CREATE TABLE market_commitments (
   id bigint DEFAULT nextval('market_commitments_id_seq'::regclass) NOT NULL,
   listing_id bigint NOT NULL,
@@ -3233,10 +3253,12 @@ CREATE TABLE social_posts (
   created_at timestamp with time zone DEFAULT now() NOT NULL,
   visibility text DEFAULT 'club'::text NOT NULL,
   edited_at timestamp with time zone,
+  link_preview jsonb,
   CONSTRAINT social_posts_auto_has_key_check CHECK (((kind <> ALL (ARRAY['match'::text, 'rank_up'::text])) OR (ref_key IS NOT NULL))),
   CONSTRAINT social_posts_body_check CHECK ((char_length(body) <= 500)),
   CONSTRAINT social_posts_everyone_kind_check CHECK (((visibility = 'club'::text) OR (kind = ANY (ARRAY['text'::text, 'photo'::text])))),
   CONSTRAINT social_posts_kind_check CHECK ((kind = ANY (ARRAY['match'::text, 'rank_up'::text, 'photo'::text, 'text'::text]))),
+  CONSTRAINT social_posts_link_preview_check CHECK (((link_preview IS NULL) OR ((jsonb_typeof(link_preview) = 'object'::text) AND (octet_length((link_preview)::text) <= 4000)))),
   CONSTRAINT social_posts_ref_key_check CHECK (((char_length(ref_key) >= 1) AND (char_length(ref_key) <= 80))),
   CONSTRAINT social_posts_state_check CHECK ((state = ANY (ARRAY['visible'::text, 'held'::text, 'hidden'::text, 'removed'::text]))),
   CONSTRAINT social_posts_text_has_body_check CHECK (((kind <> 'text'::text) OR ((body IS NOT NULL) AND (char_length(body) >= 1)))),

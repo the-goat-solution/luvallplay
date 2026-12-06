@@ -404,6 +404,8 @@ export type Api = {
     kudos: (params: ParamsOf<"social.kudos">, body: BodyOf<"social.kudos">, options?: Options) => Promise<ResponseOf<"social.kudos">>;
     /** GET /social/posts/{id}/kudos (signed in) */
     kudosList: (params: ParamsOf<"social.kudosList">, options?: Options) => Promise<ResponseOf<"social.kudosList">>;
+    /** POST /social/link-preview (signed in) */
+    linkPreview: (body: BodyOf<"social.linkPreview">, options?: Options) => Promise<ResponseOf<"social.linkPreview">>;
     /** GET /social/me (signed in) */
     me: (options?: Options) => Promise<ResponseOf<"social.me">>;
     /** GET /social/people/{id}/posts (signed in) */

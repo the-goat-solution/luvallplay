@@ -152,6 +152,13 @@ export const socialEndpoints = defineEndpoints("social", {
     params: S.socialPhotoParams, body: S.socialPhotoAddRequest, response: S.socialPhotoAddResponse,
     rateLimit: write(30, 10 * MIN),
   },
+  // The composer's link preview (C8c): the server fetches the person's own link (or answers from its cache). Every
+  // fetch also counts against the person and their address on the server; a cached answer doesn't.
+  "social.linkPreview": {
+    method: "POST", path: "/social/link-preview", auth: "session", scope: "account",
+    body: S.socialLinkPreviewRequest, response: S.socialLinkPreviewResponse,
+    rateLimit: write(30, 10 * MIN),
+  },
   // A club's latest weekly recap (build sheet item 2.5), for its club page. A club where the person has no
   // Community, or none at all, answers `recap: null`; module_off and suspended as for every social.* endpoint.
   "social.clubRecap": {

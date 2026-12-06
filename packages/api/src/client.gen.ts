@@ -10,6 +10,8 @@ export type Api = {
   account: {
     /** POST /account/admin-handoff (signed in) */
     adminHandoff: (body: BodyOf<"account.adminHandoff">, options?: Options) => Promise<ResponseOf<"account.adminHandoff">>;
+    /** POST /account/bug-report (signed in) */
+    bugReport: (body: BodyOf<"account.bugReport">, options?: Options) => Promise<ResponseOf<"account.bugReport">>;
     /** POST /account/delete (signed in) */
     delete: (body: BodyOf<"account.delete">, options?: Options) => Promise<ResponseOf<"account.delete">>;
     /** POST /account/details (signed in) */
@@ -150,6 +152,24 @@ export type Api = {
     list: (options?: Options) => Promise<ResponseOf<"integrations.list">>;
     /** DELETE /account/integrations/tokens/{id} (signed in) */
     revokeToken: (params: ParamsOf<"integrations.revokeToken">, options?: Options) => Promise<ResponseOf<"integrations.revokeToken">>;
+  };
+  ladder: {
+    /** POST /clubs/{club}/ladder/challenges/{id}/answer (signed in) */
+    challengeAnswer: (params: ParamsOf<"ladder.challengeAnswer">, body: BodyOf<"ladder.challengeAnswer">, options?: Options) => Promise<ResponseOf<"ladder.challengeAnswer">>;
+    /** POST /clubs/{club}/ladder/challenges/{id}/cancel (signed in) */
+    challengeCancel: (params: ParamsOf<"ladder.challengeCancel">, body: BodyOf<"ladder.challengeCancel">, options?: Options) => Promise<ResponseOf<"ladder.challengeCancel">>;
+    /** POST /clubs/{club}/ladder/challenges (signed in) */
+    challengeCreate: (params: ParamsOf<"ladder.challengeCreate">, body: BodyOf<"ladder.challengeCreate">, options?: Options) => Promise<ResponseOf<"ladder.challengeCreate">>;
+    /** GET /clubs/{club}/ladder (signed in) */
+    get: (params: ParamsOf<"ladder.get">, options?: Options) => Promise<ResponseOf<"ladder.get">>;
+    /** POST /clubs/{club}/ladder/pairs/{id}/answer (signed in) */
+    pairAnswer: (params: ParamsOf<"ladder.pairAnswer">, body: BodyOf<"ladder.pairAnswer">, options?: Options) => Promise<ResponseOf<"ladder.pairAnswer">>;
+    /** POST /clubs/{club}/ladder/pairs (signed in) */
+    pairCreate: (params: ParamsOf<"ladder.pairCreate">, body: BodyOf<"ladder.pairCreate">, options?: Options) => Promise<ResponseOf<"ladder.pairCreate">>;
+    /** POST /clubs/{club}/ladder/pairs/{id}/leave (signed in) */
+    pairLeave: (params: ParamsOf<"ladder.pairLeave">, body: BodyOf<"ladder.pairLeave">, options?: Options) => Promise<ResponseOf<"ladder.pairLeave">>;
+    /** GET /clubs/{club}/ladder/partners (signed in) */
+    partners: (params: ParamsOf<"ladder.partners">, query: QueryOf<"ladder.partners">, options?: Options) => Promise<ResponseOf<"ladder.partners">>;
   };
   leaderboard: {
     /** GET /clubs/{club}/leaderboard (signed in) */
@@ -331,6 +351,12 @@ export type Api = {
     /** POST /clubs/{club}/results/{id}/withdraw (signed in) */
     withdraw: (params: ParamsOf<"results.withdraw">, body: BodyOf<"results.withdraw">, options?: Options) => Promise<ResponseOf<"results.withdraw">>;
   };
+  rotation: {
+    /** GET /clubs/{club}/rotation/{id} (signed in) */
+    get: (params: ParamsOf<"rotation.get">, options?: Options) => Promise<ResponseOf<"rotation.get">>;
+    /** GET /clubs/{club}/rotation (signed in) */
+    list: (params: ParamsOf<"rotation.list">, options?: Options) => Promise<ResponseOf<"rotation.list">>;
+  };
   safety: {
     /** PUT /clubs/{club}/blocks/{id} (signed in) */
     block: (params: ParamsOf<"safety.block">, options?: Options) => Promise<ResponseOf<"safety.block">>;
@@ -352,6 +378,8 @@ export type Api = {
     order: (params: ParamsOf<"shop.order">, body: BodyOf<"shop.order">, options?: Options) => Promise<ResponseOf<"shop.order">>;
   };
   social: {
+    /** GET /social/clubs/{clubId}/recap (signed in) */
+    clubRecap: (params: ParamsOf<"social.clubRecap">, options?: Options) => Promise<ResponseOf<"social.clubRecap">>;
     /** POST /social/posts/{id}/comments (signed in) */
     comment: (params: ParamsOf<"social.comment">, body: BodyOf<"social.comment">, options?: Options) => Promise<ResponseOf<"social.comment">>;
     /** GET /social/posts/{id}/comments (signed in) */
@@ -373,7 +401,11 @@ export type Api = {
     /** POST /social/me (signed in) */
     join: (body: BodyOf<"social.join">, options?: Options) => Promise<ResponseOf<"social.join">>;
     /** PUT /social/posts/{id}/kudos (signed in) */
-    kudos: (params: ParamsOf<"social.kudos">, options?: Options) => Promise<ResponseOf<"social.kudos">>;
+    kudos: (params: ParamsOf<"social.kudos">, body: BodyOf<"social.kudos">, options?: Options) => Promise<ResponseOf<"social.kudos">>;
+    /** GET /social/posts/{id}/kudos (signed in) */
+    kudosList: (params: ParamsOf<"social.kudosList">, options?: Options) => Promise<ResponseOf<"social.kudosList">>;
+    /** POST /social/link-preview (signed in) */
+    linkPreview: (body: BodyOf<"social.linkPreview">, options?: Options) => Promise<ResponseOf<"social.linkPreview">>;
     /** GET /social/me (signed in) */
     me: (options?: Options) => Promise<ResponseOf<"social.me">>;
     /** GET /social/people/{id}/posts (signed in) */

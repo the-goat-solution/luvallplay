@@ -6,7 +6,8 @@
 //
 // Key shape: shell_*, nav_* (menu), common_* (words every page uses), then a
 // prefix per page as pages are translated (play_*, people_*, ...).
-import { format, type Lang, type Messages, type Vars } from "./format.ts";
+import { adminZh } from "./admin-zh.ts";
+import { format, type AccountLang, type Lang, type Messages, type Vars } from "./format.ts";
 
 const en = {
   // The frame
@@ -29,6 +30,8 @@ const en = {
   nav_pricing_settings: "Pricing & settings",
   nav_admins: "Admins",
   nav_schedule: "Schedule",
+  nav_rotating_partners: "Rotating partners",
+  nav_pairs_ladder: "Pairs ladder",
   nav_members: "Members",
   nav_bank: "Bank",
   nav_ledger: "Ledger",
@@ -39,6 +42,31 @@ const en = {
   nav_juniors: "Juniors",
   nav_moderation: "Moderation",
   nav_moderation_all_clubs: "Moderation (all clubs)",
+  nav_bug_reports: "Bug reports",
+  br_title: "Bug reports",
+  br_subtitle: "Problems people reported from inside the app. Platform staff are emailed when one arrives.",
+  br_open: "Open ({n})",
+  br_closed: "Closed (the last 50)",
+  br_none_open: "No open reports.",
+  br_none_closed: "Nothing closed yet.",
+  br_col_kind: "Kind",
+  br_col_what: "What they wrote",
+  br_col_where: "Where",
+  br_col_from: "From",
+  br_col_sent: "Sent",
+  br_col_closed: "Closed",
+  br_kind_bug: "Bug",
+  br_kind_error: "Error",
+  br_sys_ios: "iPhone",
+  br_sys_android: "Android",
+  br_sys_web: "Web",
+  br_build: "build {build}",
+  br_mark_done: "Mark done",
+  br_open_again: "Open again",
+  br_saving: "Saving…",
+  br_toast_done: "Marked done.",
+  br_toast_open: "Opened again.",
+  br_err_missing: "That report wasn't found.",
   nav_club_listings: "Club listings",
   nav_platform_staff: "Platform staff",
   nav_new_clubs: "New clubs",
@@ -1227,6 +1255,8 @@ const en = {
   set_f_lock: "Booking lock (days)",
   set_f_rounds: "Mini game rounds (games per player, 1–{max})",
   set_f_rounds_hint: "The default for each mini game day; change one day on Admin → Play days.",
+  set_f_recap: "Weekly recap post",
+  set_f_recap_hint: "Every Sunday evening (club time) the club's Community page gets a recap of the week: games played, biggest rating gains, biggest climb and the open poll. Needs Community and Skill ratings on for the club. No notification is sent. Off by default.",
   set_save: "Save settings",
   set_plans_title: "Pricing plans",
   // Modules page
@@ -1799,6 +1829,8 @@ const vi: Messages<keyof typeof en> = {
   nav_pricing_settings: "Giá và cài đặt",
   nav_admins: "Quản trị viên",
   nav_schedule: "Lịch",
+  nav_rotating_partners: "Đổi cặp mỗi vòng",
+  nav_pairs_ladder: "Bảng thách đấu cặp đôi",
   nav_members: "Hội viên",
   nav_bank: "Ngân hàng",
   nav_ledger: "Sổ cái",
@@ -1809,6 +1841,31 @@ const vi: Messages<keyof typeof en> = {
   nav_juniors: "Thiếu niên",
   nav_moderation: "Kiểm duyệt",
   nav_moderation_all_clubs: "Kiểm duyệt (mọi câu lạc bộ)",
+  nav_bug_reports: "Báo cáo sự cố",
+  br_title: "Báo cáo sự cố",
+  br_subtitle: "Các sự cố mọi người báo từ trong ứng dụng. Nhân sự nền tảng được gửi email khi có báo cáo mới.",
+  br_open: "Đang mở ({n})",
+  br_closed: "Đã đóng (50 báo cáo gần nhất)",
+  br_none_open: "Không có báo cáo nào đang mở.",
+  br_none_closed: "Chưa có báo cáo nào được đóng.",
+  br_col_kind: "Loại",
+  br_col_what: "Nội dung họ viết",
+  br_col_where: "Ở đâu",
+  br_col_from: "Từ",
+  br_col_sent: "Đã gửi",
+  br_col_closed: "Đã đóng",
+  br_kind_bug: "Lỗi",
+  br_kind_error: "Thông báo lỗi",
+  br_sys_ios: "iPhone",
+  br_sys_android: "Android",
+  br_sys_web: "Web",
+  br_build: "bản dựng {build}",
+  br_mark_done: "Đánh dấu đã xong",
+  br_open_again: "Mở lại",
+  br_saving: "Đang lưu…",
+  br_toast_done: "Đã đánh dấu xong.",
+  br_toast_open: "Đã mở lại.",
+  br_err_missing: "Không tìm thấy báo cáo đó.",
   nav_club_listings: "Đồ câu lạc bộ rao bán",
   nav_platform_staff: "Nhân sự nền tảng",
   nav_new_clubs: "Câu lạc bộ mới",
@@ -2992,6 +3049,8 @@ const vi: Messages<keyof typeof en> = {
   set_f_lock: "Khóa đặt chỗ (ngày)",
   set_f_rounds: "Số vòng mini game (số trận mỗi người, 1–{max})",
   set_f_rounds_hint: "Mặc định cho mỗi ngày mini game; đổi riêng một ngày tại Quản trị → Buổi chơi.",
+  set_f_recap: "Bài tổng kết hằng tuần",
+  set_f_recap_hint: "Mỗi tối Chủ nhật (giờ câu lạc bộ), trang Cộng đồng của câu lạc bộ có bài tổng kết tuần: số trận đã chơi, người tăng điểm nhiều nhất, người leo hạng nhiều nhất và cuộc bình chọn đang mở. Cần bật Cộng đồng và Xếp hạng kỹ năng cho câu lạc bộ. Không gửi thông báo. Mặc định tắt.",
   set_save: "Lưu cài đặt",
   set_plans_title: "Các gói giá",
   // Modules page
@@ -3546,11 +3605,13 @@ const vi: Messages<keyof typeof en> = {
 };
 
 export const admin = { en, vi };
+/** Chinese (Z3): partial, a missing key reads in English. Plain data (packages/i18n/src/admin-zh.ts). */
+const adminWords: Record<AccountLang, Partial<Record<keyof typeof en, string>>> = { en, vi, zh: adminZh };
 export type AdminKey = keyof typeof en;
 
 /** A message in `lang`, falling back to English, then to the key itself. */
-export function at(lang: Lang, key: AdminKey, vars?: Vars): string {
-  return format(admin[lang]?.[key] ?? admin.en[key] ?? key, vars, lang);
+export function at(lang: AccountLang, key: AdminKey, vars?: Vars): string {
+  return format(adminWords[lang]?.[key] ?? admin.en[key] ?? key, vars, lang === "zh" ? "en" : lang);
 }
 
 /** The menu key for a manifest label ("Pricing & settings" -> nav_pricing_settings). */
@@ -3559,7 +3620,7 @@ export function navKey(label: string, group = false): string {
 }
 
 /** A menu label in `lang`; a label with no entry yet is shown as written. */
-export function navLabel(lang: Lang, label: string, group = false): string {
+export function navLabel(lang: AccountLang, label: string, group = false): string {
   const key = navKey(label, group) as AdminKey;
   return key in admin.en ? at(lang, key) : label;
 }

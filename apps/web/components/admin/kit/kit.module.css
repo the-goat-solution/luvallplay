@@ -529,3 +529,9 @@ span.btnSecondary {
   min-width: 0;
   max-width: 100%;
 }
+
+/* Words as a person wrote them: line breaks kept. */
+.pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

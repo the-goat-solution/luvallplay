@@ -4,7 +4,7 @@
 import type { ResponseOf } from "@luvallplay/api/contract";
 import type { SocialKey } from "@luvallplay/i18n/social";
 import type { SocialTagsKey } from "@luvallplay/i18n/social-tags";
-import { cleanText, plainWords } from "@luvallplay/core/social";
+import { DEFAULT_REACTION, cleanText, plainWords, reactionCounts, readReaction, topReactions, withMyReaction, type Reaction } from "@luvallplay/core/social";
 
 export type SocialMe = ResponseOf<"social.me">;
 export type FeedPage = ResponseOf<"social.feed">;
@@ -138,9 +138,74 @@ export function withoutPost(data: FeedPages | undefined, id: number): FeedPages 
   return mapPosts(data, (posts) => posts.filter((p) => p.id !== id));
 }
 
-/** Kudos as the server now counts them. */
-export function withKudos(data: FeedPages | undefined, id: number, k: { kudos: number; kudosByMe: boolean }): FeedPages | undefined {
-  return mapPosts(data, (posts) => posts.map((p) => (p.id === id ? { ...p, ...k } : p)));
+/** A post's reactions (build sheet C8a): the total (`kudos`), whether the reader gave one, which, and the count of each type. */
+export type KudosState = Pick<Post, "kudos" | "kudosByMe" | "myReaction" | "reactions">;
+
+/** Reactions as the server now counts them (or as the app shows them until it answers). What `k` leaves out is cleared. */
+export function withKudos(data: FeedPages | undefined, id: number, k: KudosState): FeedPages | undefined {
+  return mapPosts(data, (posts) =>
+    posts.map((p) => {
+      if (p.id !== id) return p;
+      const { myReaction: _mine, reactions: _counts, ...rest } = p;
+      return { ...rest, ...k };
+    }),
+  );
+}
+
+/** The reader's own reaction on a post, or null for none. An older server names no type: its kudos is kudos. */
+export function myReaction(post: Pick<Post, "kudosByMe" | "myReaction">): Reaction | null {
+  return post.kudosByMe ? readReaction(post.myReaction) : null;
+}
+
+/**
+ * The reader's reaction after they act. A plain tap on the button (`chosen` null): none yet gives kudos, any takes it
+ * back. Choosing in the list: the type they already gave takes it back (it shows pressed), another changes to it.
+ */
+export function reactionAfter(current: Reaction | null, chosen: Reaction | null): Reaction | null {
+  if (chosen === null) return current ? null : DEFAULT_REACTION;
+  return chosen === current ? null : chosen;
+}
+
+/** How a post's reactions look once the reader's own becomes `to` (shown at once, before the server answers). */
+export function kudosStateAfter(post: KudosState, to: Reaction | null): KudosState {
+  const from = myReaction(post);
+  const next = withMyReaction({ kudos: post.kudos, ...(post.reactions ? { reactions: reactionCounts(post.reactions) } : {}) }, from, to);
+  return { kudos: next.kudos, kudosByMe: to !== null, ...(to ? { myReaction: to } : {}), reactions: next.reactions as Record<string, number> };
+}
+
+/**
+ * Whether the line of who reacted shows under a post: only once someone other than the reader has. The reader's own
+ * reaction alone is said by the pressed button, so their first tap never adds a line that pushes that button down.
+ */
+export function reactionLineShown(post: Pick<Post, "kudos" | "kudosByMe">): boolean {
+  return post.kudos - (post.kudosByMe ? 1 : 0) > 0;
+}
+
+/** The types to draw beside the names under a post, most given first (at most three). */
+export function postReactions(post: Pick<Post, "kudos" | "reactions">): Reaction[] {
+  return topReactions(post.reactions ? reactionCounts(post.reactions) : undefined, post.kudos);
+}
+
+/** "1 kudos" while every reaction is kudos (as before), "3 reactions" once any is another type. */
+export function reactionsCount(post: Pick<Post, "kudos" | "reactions">, t: SocialT): string {
+  const allKudos = !post.reactions || Object.keys(reactionCounts(post.reactions)).every((r) => r === DEFAULT_REACTION);
+  if (allKudos) return t(post.kudos === 1 ? "kudos_count_one" : "kudos_count", { n: post.kudos });
+  return t(post.kudos === 1 ? "reactions_count_one" : "reactions_count", { n: post.kudos });
+}
+
+/**
+ * The line under a post that says who gave kudos, as Facebook does: "You, Anna and 3 others". Up to two names (the
+ * person's own first, as "You", then the newest others the server named), then how many more. No names to give (an older
+ * server, or only people this reader can't see) falls back to the plain count. Null when there are no kudos.
+ */
+export function kudosLine(post: Pick<Post, "kudos" | "kudosByMe" | "kudosBy">, t: SocialT): string | null {
+  if (post.kudos <= 0) return null;
+  const names = [...(post.kudosByMe ? [t("kudos_you")] : []), ...(post.kudosBy ?? [])].slice(0, 2);
+  const rest = post.kudos - names.length;
+  if (names.length === 0 || rest < 0) return t(post.kudos === 1 ? "kudos_count_one" : "kudos_count", { n: post.kudos });
+  const [a, b] = names;
+  if (names.length === 1) return rest === 0 ? t("kudos_by_1", { a }) : rest === 1 ? t("kudos_by_1_one", { a }) : t("kudos_by_1_n", { a, n: rest });
+  return rest === 0 ? t("kudos_by_2", { a, b }) : rest === 1 ? t("kudos_by_2_one", { a, b }) : t("kudos_by_2_n", { a, b, n: rest });
 }
 
 /** A post's comment count after one is added or deleted. */

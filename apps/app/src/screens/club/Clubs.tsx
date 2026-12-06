@@ -7,7 +7,7 @@ import { useId, useState, type ReactNode } from "react";
 import { useInfiniteQuery, useQueries } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { api, apiForClub } from "../../app.ts";
-import { useClubConfigs, useClubs, useLang, useT, useWho, type Club, type ClubConfig } from "../../hooks.tsx";
+import { useClubConfigs, useClubs, useLang, useUiLang, useT, useWho, type Club, type ClubConfig } from "../../hooks.tsx";
 import { useClubLook, type LookSource } from "../../components/club-look.ts";
 import { ClubBadge } from "../../components/ClubTag.tsx";
 import { CourtArt } from "../../components/CourtArt.tsx";
@@ -55,9 +55,10 @@ function Highlight({ slug, name, cover, mark, line, config }: { slug: string; na
 function MyHighlight({ club, config, me }: { club: Club; config: ClubConfig | null; me: Me | undefined }) {
   const w = useClubPageT();
   const lang = useLang();
+  const dateLang = useUiLang();
   const next = me?.calendar.find((d) => !d.paused)?.date ?? null;
   const sport = config ? clubSportName(config.club.sports, lang) : null;
-  const when = me ? (next ? w("club_next_day", { date: dayLabel(next, localeOf(lang, config?.club.country ?? "")) }) : w("club_no_next")) : null;
+  const when = me ? (next ? w("club_next_day", { date: dayLabel(next, localeOf(dateLang, config?.club.country ?? "")) }) : w("club_no_next")) : null;
   return <Highlight slug={club.slug} name={club.name} cover={coverOf(config)} config={config ?? club} mark={<ClubBadge club={club} config={config} sport={false} />} line={[sport, when].filter(Boolean).join(" · ")} />;
 }
 

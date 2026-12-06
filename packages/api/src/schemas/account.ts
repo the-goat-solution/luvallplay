@@ -2,7 +2,7 @@
 // The same for every club. The phone number has its own request (changing it
 // drops its confirmation, which signing in by text relies on).
 import { z } from "zod";
-import { langSchema } from "./common.ts";
+import { accountLangSchema, langSchema } from "./common.ts";
 
 export const profileResponse = z.object({
   email: z.string(),
@@ -14,7 +14,10 @@ export const profileResponse = z.object({
   customDisplayName: z.boolean(),
   /** The display name they get when they leave theirs empty. */
   defaultDisplayName: z.string(),
+  /** What server-sent text is written in: en or vi (a Chinese account reads en). */
   lang: langSchema,
+  /** The language the account chose, Chinese included (a new field: older apps read `lang`). */
+  uiLang: accountLangSchema,
   phone: z.string().nullable(),
   phoneVerified: z.boolean(),
   avatarUrl: z.string().nullable(),
@@ -28,7 +31,20 @@ export const detailsRequest = z.object({
   displayName: z.string().trim().max(40).nullish(),
 });
 
-export const languageRequest = z.object({ lang: langSchema });
+/**
+ * A bug or error report from inside the app. Platform staff are told. `kind`: "bug" (something doesn't work) or
+ * "error" (a message or crash the person saw). The words are the person's; the build, system and screen are what the
+ * app knows (the screen is a path, never a query string).
+ */
+export const bugReportRequest = z.object({
+  kind: z.enum(["bug", "error"]),
+  message: z.string().trim().min(5).max(2000),
+  screen: z.string().trim().max(200).nullish(),
+  build: z.string().trim().max(60).nullish(),
+  platform: z.enum(["ios", "android", "web"]),
+});
+
+export const languageRequest = z.object({ lang: accountLangSchema });
 
 /**
  * The person's mobile number, as the website's details form saves it: any
@@ -95,7 +111,9 @@ export const notifyChannelsRequest = notifyChannels.partial().strict().refine((v
 // never blocks anyone. The words are packages/core/src/player-profile.ts (a test keeps the two lists equal). Private
 // to the person: no one else is ever sent these.
 export const profileLevel = z.enum(["beginner", "improver", "intermediate", "advanced", "competitive"]);
-export const profileSide = z.enum(["left", "right", "either"]);
+export const profileSide = z.enum(["left", "right", "front", "back", "either"]);
+/** The three answers apps released before Front and Back know: a response's `side` stays one of them (Front and Back read "either" there), and `sideChoice` carries the real one. */
+export const profileSideV1 = z.enum(["left", "right", "either"]);
 export const profileStyle = z.enum(["attacking", "defensive", "all_round", "net_player"]);
 export const profileDiscipline = z.enum(["singles", "doubles", "mixed"]);
 /** The sports with a scoring pack (packages/core/src/scoring/rules.ts). */
@@ -103,7 +121,9 @@ export const profileSport = z.enum(["badminton", "pickleball", "table-tennis", "
 export const playingProfile = z.object({
   sport: profileSport,
   level: profileLevel.nullable(),
-  side: profileSide.nullable(),
+  side: profileSideV1.nullable(),
+  /** The answer as given, Front and Back included (new apps read this; `side` is for apps that don't know them). */
+  sideChoice: profileSide.nullable().optional(),
   style: profileStyle.nullable(),
   discipline: profileDiscipline.nullable(),
 });

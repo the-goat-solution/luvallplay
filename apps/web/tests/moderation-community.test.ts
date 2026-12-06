@@ -226,7 +226,7 @@ describe("tags and covers in the review queues, and moderators taking content do
       });
       beforeEach(async () => {
         await admin.query(`TRUNCATE content_reports, moderation_evidence, moderation_actions CASCADE`);
-        await admin.query(`TRUNCATE social_follows, user_blocks, social_tags, social_kudos, social_comments, social_posts, social_club_bans, social_profiles, player_suspensions`);
+        await admin.query(`TRUNCATE social_post_photos, social_follows, user_blocks, social_tags, social_kudos, social_comments, social_posts, social_club_bans, social_profiles, player_suspensions`);
         await admin.query(`TRUNCATE club_covers`);
         await admin.query(`UPDATE tenants SET theme = theme - 'coverUrl' - 'coverAlt', privacy = 'public'`);
         await admin.query(`INSERT INTO tenant_modules (tenant_id, module_id, enabled) VALUES (1, 'social', true), ($1, 'social', true) ON CONFLICT (tenant_id, module_id) DO UPDATE SET enabled = true`, [club2]);

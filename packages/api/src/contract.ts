@@ -32,6 +32,8 @@ import { pollsEndpoints } from "./endpoints/polls.ts";
 import { openMatchesEndpoints } from "./endpoints/open-matches.ts";
 import { resultsEndpoints } from "./endpoints/match-results.ts";
 import { ratingsEndpoints } from "./endpoints/ratings.ts";
+import { rotationEndpoints } from "./endpoints/rotation.ts";
+import { ladderEndpoints } from "./endpoints/ladder.ts";
 
 export type { Auth, Endpoint } from "./endpoint.ts";
 
@@ -64,6 +66,8 @@ export const ENDPOINTS = {
   ...openMatchesEndpoints,
   ...resultsEndpoints,
   ...ratingsEndpoints,
+  ...rotationEndpoints,
+  ...ladderEndpoints,
 };
 
 export type EndpointId = keyof typeof ENDPOINTS;

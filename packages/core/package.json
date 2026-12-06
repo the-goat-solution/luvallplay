@@ -35,7 +35,10 @@
     "./player-profile": "./src/player-profile.ts",
     "./open-matches": "./src/open-matches.ts",
     "./match-results": "./src/match-results.ts",
-    "./club-cover": "./src/club-cover.ts"
+    "./club-cover": "./src/club-cover.ts",
+    "./rotation": "./src/rotation/index.ts",
+    "./ladder": "./src/ladder/index.ts",
+    "./recap": "./src/recap/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"

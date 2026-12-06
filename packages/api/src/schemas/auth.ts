@@ -2,7 +2,7 @@
 // Optional fields are .nullish(): clients send null for empty state (see
 // apps/web/lib/auth-schemas.ts for the bug that taught us this).
 import { z } from "zod";
-import { langSchema } from "./common.ts";
+import { accountLangSchema, langSchema } from "./common.ts";
 
 export const emailStartRequest = z.object({
   email: z.string().trim().email().max(200),
@@ -111,6 +111,8 @@ export const playerSchema = z.object({
   lastName: z.string(),
   displayName: z.string(),
   lang: langSchema,
+  /** The language the account chose, Chinese included (a new field: older apps read `lang`). */
+  uiLang: accountLangSchema,
   avatarUrl: z.string().nullable(),
   phoneVerified: z.boolean(),
 });

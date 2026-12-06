@@ -100,10 +100,18 @@ export const socialEndpoints = defineEndpoints("social", {
     params: S.socialPostParams, response: S.okResponse,
     rateLimit: write(20, 10 * MIN),
   },
-  // Kudos on a post: given (PUT) or taken back (DELETE); twice is the same as once.
+  // Who reacted to a post (the list behind the line under it), each with their reaction type.
+  "social.kudosList": {
+    method: "GET", path: "/social/posts/{id}/kudos", auth: "session", scope: "account",
+    params: S.socialPostParams, response: S.socialKudosListResponse,
+    rateLimit: { limit: 60, windowMs: MIN },
+  },
+  // A reaction on a post (kudos, or another type: C8a): given or changed (PUT, `reaction` optional) or taken back
+  // (DELETE); twice is the same as once. Only a new reaction tells the post's author; a change of type never does.
+  // Refusals: 400 bad_reaction (a type this server doesn't know).
   "social.kudos": {
     method: "PUT", path: "/social/posts/{id}/kudos", auth: "session", scope: "account",
-    params: S.socialPostParams, response: S.socialKudosResponse,
+    params: S.socialPostParams, body: S.socialKudosRequest, response: S.socialKudosResponse,
     rateLimit: write(120, 10 * MIN),
   },
   "social.unkudos": {
@@ -143,5 +151,19 @@ export const socialEndpoints = defineEndpoints("social", {
     method: "POST", path: "/social/clubs/{clubId}/photos", auth: "session", scope: "account",
     params: S.socialPhotoParams, body: S.socialPhotoAddRequest, response: S.socialPhotoAddResponse,
     rateLimit: write(30, 10 * MIN),
+  },
+  // The composer's link preview (C8c): the server fetches the person's own link (or answers from its cache). Every
+  // fetch also counts against the person and their address on the server; a cached answer doesn't.
+  "social.linkPreview": {
+    method: "POST", path: "/social/link-preview", auth: "session", scope: "account",
+    body: S.socialLinkPreviewRequest, response: S.socialLinkPreviewResponse,
+    rateLimit: write(30, 10 * MIN),
+  },
+  // A club's latest weekly recap (build sheet item 2.5), for its club page. A club where the person has no
+  // Community, or none at all, answers `recap: null`; module_off and suspended as for every social.* endpoint.
+  "social.clubRecap": {
+    method: "GET", path: "/social/clubs/{clubId}/recap", auth: "session", scope: "account",
+    params: S.socialRecapParams, response: S.socialRecapResponse,
+    rateLimit: { limit: 60, windowMs: MIN },
   },
 });

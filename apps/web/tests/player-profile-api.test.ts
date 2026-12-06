@@ -135,18 +135,18 @@ describe("the playing profile over HTTP", { skip: !BASE_URL && !REQUIRE_DB ? "se
     const full = { sport: "badminton", level: "advanced", side: "left", style: "attacking", discipline: "mixed" };
     const saved1 = await call("PUT", MIA, full);
     assert.equal(saved1.status, 200, JSON.stringify(saved1.json));
-    assert.deepEqual(saved1.json.profiles, [full]);
-    assert.deepEqual((await call("GET", MIA)).json.profiles, [full]);
+    assert.deepEqual(saved1.json.profiles, [{ ...full, sideChoice: full.side }]);
+    assert.deepEqual((await call("GET", MIA)).json.profiles, [{ ...full, sideChoice: full.side }]);
     // Edit: one answer changes, one is cleared by leaving it out.
     const edited = await call("PUT", MIA, { sport: "badminton", level: "competitive", side: "either", style: null });
-    assert.deepEqual(edited.json.profiles, [{ sport: "badminton", level: "competitive", side: "either", style: null, discipline: null }]);
+    assert.deepEqual(edited.json.profiles, [{ sport: "badminton", level: "competitive", side: "either", sideChoice: "either", style: null, discipline: null }]);
     assert.equal((await admin.query(`SELECT count(*)::int AS n FROM player_sport_profiles WHERE player_id = $1`, [MIA])).rows[0].n, 1);
   });
 
   test("skipping: one answer alone is saved; no answer at all leaves no row", async () => {
     const one = await call("PUT", MIA, { sport: "pickleball", level: "beginner" });
     assert.equal(one.status, 200);
-    assert.deepEqual(one.json.profiles?.find((p) => p.sport === "pickleball"), { sport: "pickleball", level: "beginner", side: null, style: null, discipline: null });
+    assert.deepEqual(one.json.profiles?.find((p) => p.sport === "pickleball"), { sport: "pickleball", level: "beginner", side: null, sideChoice: null, style: null, discipline: null });
     const none = await call("PUT", MIA, { sport: "pickleball" });
     assert.equal(none.status, 200);
     assert.equal(none.json.profiles?.some((p) => p.sport === "pickleball"), false);
@@ -179,7 +179,7 @@ describe("the playing profile over HTTP", { skip: !BASE_URL && !REQUIRE_DB ? "se
     const mia = (await call("GET", MIA)).json.profiles;
     assert.ok(mia?.every((p) => p.level !== "beginner" || p.sport !== "badminton"), "Olivia's answers are not in Mia's list");
     const olivia = (await call("GET", OLIVIA)).json.profiles;
-    assert.deepEqual(olivia, [{ sport: "badminton", level: "beginner", side: null, style: null, discipline: "singles" }]);
+    assert.deepEqual(olivia, [{ sport: "badminton", level: "beginner", side: null, sideChoice: null, style: null, discipline: "singles" }]);
     // The id in the body is refused (strict), so it can never name someone else's row.
     assert.equal((await call("PUT", MIA, { sport: "badminton", level: "advanced", player_id: OLIVIA })).status, 400);
     assert.equal((await call("GET", OLIVIA)).json.profiles?.[0]?.level, "beginner");

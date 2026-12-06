@@ -32,3 +32,5 @@ export * from "./schemas/polls.ts";
 export * from "./schemas/open-matches.ts";
 export * from "./schemas/match-results.ts";
 export * from "./schemas/ratings.ts";
+export * from "./schemas/rotation.ts";
+export * from "./schemas/ladder.ts";

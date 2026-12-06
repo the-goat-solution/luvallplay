@@ -6,12 +6,12 @@
 // The points' categories (All / Challenges / Play days / Round robin) are a group in the Filters sheet, said in the
 // summary beside the button; while the list runs from the top tier down, a line where it steps into each rank tier
 // (its icon, name and threshold) keeps the ranks apart.
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { ITEMS, LADDER, nextRank } from "@luvallplay/core/ranks";
 import { boardSearch, queryOf } from "../../lib/board-search.ts";
-import { activeFilters, applyDraft, cleared, needsPin, meState, windowOf, type Draft, type Query } from "../../lib/compete-board.ts";
-import { useCurrentClub, useLang, useT } from "../../hooks.tsx";
+import { activeFilters, applyDraft, cleared, needsPin, meState, sportOptions, windowOf, type Draft, type Query } from "../../lib/compete-board.ts";
+import { useCurrentClub, useLang, useUiLang, useT } from "../../hooks.tsx";
 import { localeOf } from "../../lib/format.ts";
 import { useSkeleton } from "../../lib/skeleton-timing.ts";
 import { useArenaT } from "../arena/words.ts";
@@ -20,16 +20,20 @@ import { PlayerCard } from "../leaderboard/PlayerCard.tsx";
 import { RankIcon } from "../../components/RankIcon.tsx";
 import { LoadError } from "../../components/LoadError.tsx";
 import { Bones } from "../../components/Skeleton.tsx";
-import { Meter, Stage, prefersLessMotion } from "../../components/Stage.tsx";
+import { Meter, Stage } from "../../components/Stage.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { InfoTip } from "../../components/InfoTip.tsx";
-import { PERIOD_LABEL, SOURCE_LABEL } from "./labels.ts";
+import { useRatingsBoard, useRatingsT } from "../ratings/data.ts";
+import { PERIOD_LABEL, SOURCE_LABEL, sportLabel } from "./labels.ts";
+import { useMeRow } from "./useMeRow.ts";
 import { useCompeteT } from "./words.ts";
 import "../../styles/compete.css";
 
 // The sheet comes only when asked for: the first screen and this screen's own chunk don't carry it.
 // Skill ratings (item 2.2): a card in a chunk of its own, drawn only where the club has the module.
 const RatingsCard = lazy(() => import("../ratings/Card.tsx"));
+// The rating board (ranked by skill rating, item 2.2) likewise: only a person who chose it loads it.
+const RatingsView = lazy(() => import("./Ratings.tsx"));
 const FiltersSheet = lazy(() => import("./FiltersSheet.tsx").then((m) => ({ default: m.FiltersSheet })));
 
 const tierOf = (index: number) => LADDER[Math.max(0, Math.min(LADDER.length - 1, index))].item;
@@ -48,6 +52,7 @@ export default function CompeteBoardScreen() {
   const { config } = useCurrentClub();
   const t = useT(config);
   const lang = useLang();
+  const dateLang = useUiLang();
   const w = useCompeteT();
   const { rank } = useArenaT();
   const navigate = useNavigate({ from: "/leaderboard" });
@@ -57,33 +62,22 @@ export default function CompeteBoardScreen() {
   const [selected, setSelected] = useState<number | null>(null);
   const [filtering, setFiltering] = useState(false);
   const [expanded, setExpanded] = useState(false);
-  const board = useBoard(q);
+  // Ranked by skill rating (item 2.2, only a club with the ratings module): its own board and filters, same screen.
+  const ratingsOn = !!config?.modules.includes("ratings");
+  const byRating = q.by === "rating" && ratingsOn;
+  const board = useBoard({ source: q.source, period: q.period, ...(q.key ? { key: q.key } : {}) }, !byRating);
+  const ratingBoard = useRatingsBoard(q.discipline ?? "doubles", q.sport, byRating);
   const b = board.data;
   const phase = useSkeleton(!b && !board.isError);
-  const locale = localeOf(lang, config?.club.country ?? "");
+  const locale = localeOf(dateLang, config?.club.country ?? "");
+  const rt = useRatingsT();
+  const sports = sportOptions(config?.club.sports);
 
-  // Your own row in the list, and whether it is on screen (the pinned row steps in when it is not).
-  const [meRow, setMeRow] = useState<HTMLLIElement | null>(null);
-  const [meOnScreen, setMeOnScreen] = useState(false);
-  const [jumping, setJumping] = useState(false);
-  useEffect(() => {
-    if (!meRow) return setMeOnScreen(false);
-    const io = new IntersectionObserver(([e]) => setMeOnScreen(!!e?.isIntersecting), { threshold: 0.5, rootMargin: "0px 0px -80px 0px" });
-    io.observe(meRow);
-    return () => io.disconnect();
-  }, [meRow]);
-  const reach = useCallback(() => {
-    meRow?.scrollIntoView({ block: "center", behavior: prefersLessMotion() ? "auto" : "smooth" });
-    meRow?.querySelector("button")?.focus({ preventScroll: true });
-  }, [meRow]);
-  // "Jump to me" for a row below the first fifty: the rest of the list comes first, then the scroll.
-  useEffect(() => {
-    if (!jumping || !meRow) return;
-    setJumping(false);
-    reach();
-  }, [jumping, meRow, reach]);
+  // Your own row in the list, and whether it is on screen (the pinned row steps in when it is not). For a row below the
+  // first fifty "Jump to me" shows the rest of the list first, then scrolls.
+  const meRow = useMeRow();
 
-  const filters = activeFilters(q);
+  const filters = activeFilters(byRating ? q : { ...q, by: undefined });
   const clear = () => setQ(cleared());
   const apply = (d: Draft) => {
     setFiltering(false);
@@ -101,7 +95,7 @@ export default function CompeteBoardScreen() {
   // Tier lines only while the list runs from the highest tier down (always so for all points, all time).
   const tierLines = (rows: readonly BoardRow[]) => rows.every((r, i) => i === 0 || r.index <= rows[i - 1].index);
   const row = (r: BoardRow, mine: boolean) => (
-    <li key={r.playerId} ref={mine ? setMeRow : undefined} className={`board-row${mine ? " board-mine" : ""}`}>
+    <li key={r.playerId} ref={mine ? meRow.setRow : undefined} className={`board-row${mine ? " board-mine" : ""}`}>
       <button type="button" className="board-button" aria-haspopup="dialog" onClick={() => setSelected(r.playerId)}>
         <span className={`board-rank${r.rank <= 3 ? ` board-top${r.rank}` : ""}`}>{r.rank}</span>
         <span className="board-face">
@@ -128,16 +122,21 @@ export default function CompeteBoardScreen() {
 
   const me = b ? meState(b) : null;
   const { shown, hidden } = windowOf(b?.rows ?? [], expanded);
-  const pinned = !!b && !!me && needsPin(me, meOnScreen);
+  const pinned = !!b && !!me && needsPin(me, meRow.onScreen);
   const next = b?.me.ladder ? nextRank(b.me.ladder.index) : null;
   const periodText = b ? rangeTitle(b, t, locale) : t(PERIOD_LABEL[q.period]);
   const count = b ? (b.rows.length === 1 ? w("compete_count_1") : w("compete_count", { n: b.rows.length })) : "";
+  // What is applied, said in one line: the ranking, then its own filters, a default included (nothing hides behind one).
+  const ratingSport = ratingBoard.data?.sport ?? q.sport ?? sports[0] ?? null;
+  const summary = byRating
+    ? [w("compete_by_rating"), rt(q.discipline ?? "doubles"), ratingSport ? sportLabel(ratingSport, lang) : null].filter(Boolean).join(" · ")
+    : null;
 
   const toMe = () => {
     if (me?.kind === "listed" && me.index >= shown.length) {
       setExpanded(true);
-      setJumping(true);
-    } else reach();
+      meRow.jump();
+    } else meRow.reach();
   };
 
   return (
@@ -167,11 +166,21 @@ export default function CompeteBoardScreen() {
           </button>
           <p className="compete-summary">
             <span className="visually-hidden">{w("compete_applied")}: </span>
-            {periodText} · <strong>{t(SOURCE_LABEL[q.source])}</strong>
+            {summary ?? (
+              <>
+                {periodText} · <strong>{t(SOURCE_LABEL[q.source])}</strong>
+              </>
+            )}
           </p>
           {filters.length > 0 && <button type="button" className="button button-quiet" onClick={clear}>{w("compete_clear")}</button>}
         </div>
 
+        {byRating ? (
+          <Suspense fallback={<Bones page="leaderboard" />}>
+            <RatingsView board={ratingBoard} filtersOn={filters.length > 0} onClear={clear} />
+          </Suspense>
+        ) : (
+        <>
         {board.isError && !b && <LoadError onRetry={() => void board.refetch()} />}
         {!b || phase === 1 ? (
           !board.isError && <Bones page="leaderboard" />
@@ -249,9 +258,18 @@ export default function CompeteBoardScreen() {
             )}
           </div>
         )}
+        </>
+        )}
         {filtering && (
           <Suspense fallback={null}>
-            <FiltersSheet draft={{ source: q.source, period: q.period }} onApply={apply} onClose={() => setFiltering(false)} />
+            <FiltersSheet
+              draft={{ source: q.source, period: q.period, by: byRating ? "rating" : "points", sport: q.sport, discipline: q.discipline }}
+              ratings={ratingsOn}
+              sports={sports}
+              ownSport={ratingBoard.data?.sport ?? sports[0] ?? null}
+              onApply={apply}
+              onClose={() => setFiltering(false)}
+            />
           </Suspense>
         )}
         {selected !== null && <PlayerCard id={selected} onClose={() => setSelected(null)} />}

@@ -10,8 +10,8 @@ import { api, storage, store } from "../app.ts";
 import { takePushToken } from "../lib/native/push-device.ts";
 import { BUILD_ID } from "../lib/build.ts";
 import { legalUrls } from "../lib/legal.ts";
-import { useAnySocialClub, useClubs, useCurrentClub, useLang, usePrefs, useSession, useT } from "../hooks.tsx";
-import { Link } from "@tanstack/react-router";
+import { useAnySocialClub, useClubs, useCurrentClub, useLang, usePrefs, useSession, useT, useUiLang } from "../hooks.tsx";
+import { Link, useLocation } from "@tanstack/react-router";
 import { OutsideLink } from "../components/OutsideLink.tsx";
 import { AccountCards } from "./settings/Account.tsx";
 import { ClubAdmin } from "./settings/ClubAdmin.tsx";
@@ -30,6 +30,7 @@ export function SettingsSections({ photo = true }: { photo?: boolean } = {}) {
   const multi = clubs.length > 1;
   const t = useT(multi ? null : config);
   const lang = useLang();
+  const uiLang = useUiLang();
   const { theme } = usePrefs();
   const session = useSession();
   const queryClient = useQueryClient();
@@ -62,13 +63,15 @@ export function SettingsSections({ photo = true }: { photo?: boolean } = {}) {
           <div className="stack-tight">
             <span className="field-label" id="settings-language-title">{t("settings_language")}</span>
             <div className="choice-row" role="radiogroup" aria-labelledby="settings-language-title">
-              {(["en", "vi"] as const).map((l) => (
+              {(["en", "vi", "zh", "mi"] as const).map((l) => (
                 <label className="choice" key={l}>
-                  <input type="radio" name="lang" value={l} checked={lang === l} onChange={() => {
+                  <input type="radio" name="lang" value={l} checked={uiLang === l} onChange={() => {
                       store.set({ lang: l });
-                      saveLanguage.mutate(l);
+                      // Te reo Maori is this device's choice only. English, Vietnamese and Chinese are also saved to the account, so they follow the person (the website's, the admin's and the club's emails' language is en or vi: Chinese reads English there for now).
+                      if (l !== "mi") saveLanguage.mutate(l);
                     }} />
-                  <span lang={l}>{t(l === "en" ? "settings_lang_en" : "settings_lang_vi")}</span>
+                  {/* Each language is named in itself, in every language. */}
+                  <span lang={l === "zh" ? "zh-Hans" : l}>{l === "mi" ? "Te reo Māori" : l === "zh" ? "简体中文" : t(l === "en" ? "settings_lang_en" : "settings_lang_vi")}</span>
                 </label>
               ))}
             </div>
@@ -123,6 +126,9 @@ export function SettingsSections({ photo = true }: { photo?: boolean } = {}) {
 // Joining a club, for its owners and admins (build sheet item 1.2): its own chunk, fetched only for them.
 const JoinAdmin = lazy(() => import("./club/JoinAdmin.tsx"));
 
+// Report a problem (a sheet), fetched when it opens.
+const ReportProblem = lazy(() => import("./settings/ReportProblem.tsx"));
+
 // Only in a test-crash build (VITE_TEST_CRASH=1, never a store build): the replaced env check leaves the item and its code out of every other build.
 const TestCrash = import.meta.env.VITE_TEST_CRASH === "1" ? lazy(() => import("./settings/TestCrash.tsx")) : null;
 
@@ -130,6 +136,8 @@ const TestCrash = import.meta.env.VITE_TEST_CRASH === "1" ? lazy(() => import(".
 function AboutCard({ t, lang }: { t: ReturnType<typeof useT>; lang: "en" | "vi" }) {
   const urls = legalUrls(lang);
   const social = useAnySocialClub();
+  const [reporting, setReporting] = useState(false);
+  const here = useLocation().pathname;
   return (
     <section className="card stack" aria-labelledby="settings-about-title" data-screen="settings_about">
       <h2 id="settings-about-title">{t("about_title")}</h2>
@@ -138,6 +146,14 @@ function AboutCard({ t, lang }: { t: ReturnType<typeof useT>; lang: "en" | "vi" 
         <li><OutsideLink href={urls.terms}>{t("about_terms")}</OutsideLink></li>
         {social && <li><Link to="/community/rules">{t("about_rules")}</Link></li>}
         <li><OutsideLink href={urls.support}>{t("about_support")}</OutsideLink></li>
+        <li>
+          <button type="button" className="button button-quiet" onClick={() => setReporting(true)}>{t("report_open")}</button>
+          {reporting && (
+            <Suspense fallback={null}>
+              <ReportProblem t={t} from={here} onClose={() => setReporting(false)} />
+            </Suspense>
+          )}
+        </li>
         <li>
           <OutsideLink href={urls.deleteAccount}>{t("about_delete")}</OutsideLink>
           <p className="muted small">{t("about_delete_hint")}</p>

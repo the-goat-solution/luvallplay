@@ -1,5 +1,7 @@
 // Who is who: keeps the four player identities through a doubles game, even
-// when partners wear the same shirt.
+// when partners wear the same shirt; or the two of a singles game (one a side,
+// so no partner interactions: the net can never be crossed, and a player only
+// has to be told from spectators and the umpire).
 //
 // Per frame (SORT / OC-SORT family, adapted to a badminton court):
 //   1. Each player has a constant-velocity Kalman filter in court metres.
@@ -17,7 +19,7 @@
 //      them, set before the game) and are picked up automatically once two
 //      people stand on each half; a tap can still pin someone.
 
-import { COURT, iou, type Box, type Pt } from "../match-analyzer.ts";
+import { COURT, courtSpan, iou, type Box, type GameMode, type Pt } from "../match-analyzer.ts";
 import { hungarian } from "./hungarian.ts";
 import { lookDistance3 } from "./imaging.ts";
 
@@ -28,6 +30,17 @@ export const DOUBLES_SLOTS: Slot[] = [
   { side: 1, lr: 0 },
   { side: 1, lr: 1 },
 ];
+
+/**
+ * Singles: one player a side. There is no partner to tell left from right
+ * (lr is 0 for both), and nobody can swap with someone across the net.
+ */
+export const SINGLES_SLOTS: Slot[] = [
+  { side: 0, lr: 0 },
+  { side: 1, lr: 0 },
+];
+
+export const slotsFor = (mode: GameMode): Slot[] => (mode === "singles" ? SINGLES_SLOTS : DOUBLES_SLOTS);
 
 /** A detected person on court: box (video px), court position, metres per pixel at their feet. */
 export type PersonObs = { box: Box; score: number; look?: number[]; p: Pt; mpp: number; h3?: number; edge?: boolean };
@@ -147,9 +160,14 @@ function quantile(a: number[], q: number): number {
   return s.length ? s[Math.floor(s.length * q)] : 0;
 }
 
-/** Inside the court lines with a small margin: where players stand, not the spectators beside it. */
-function inPlay(p: Pt): boolean {
-  return p.x > -0.6 && p.x < COURT.width + 0.6 && p.y > -0.6 && p.y < COURT.length + 0.6;
+/**
+ * Inside the playing lines of the mode with a small margin: where players
+ * stand, not the spectators beside it. Singles measures from the singles side
+ * lines, so someone waiting in the doubles alley is not picked up.
+ */
+function inPlay(p: Pt, mode: GameMode): boolean {
+  const { x0, x1, y0, y1 } = courtSpan(mode);
+  return p.x > x0 - 0.6 && p.x < x1 + 0.6 && p.y > y0 - 0.6 && p.y < y1 + 0.6;
 }
 
 /**
@@ -177,7 +195,11 @@ export class IdentityTracker {
   lastObs: PersonObs[] = [];
   lastAssign: (number | null)[] = [];
 
-  constructor(slots: Slot[] = DOUBLES_SLOTS) {
+  /** Doubles or singles: which lines count as "on court" when picking players up. */
+  readonly mode: GameMode;
+
+  constructor(slots: Slot[] = DOUBLES_SLOTS, mode: GameMode = "doubles") {
+    this.mode = mode;
     this.players = slots.map((slot) => ({ slot, kf: null, lastT: 0, lastObsT: -Infinity, heights: [], height: 0, box: null, conf: 0, lastPos: null }));
   }
 
@@ -337,7 +359,7 @@ export class IdentityTracker {
       const taken = new Set(assign.filter((j): j is number => j !== null));
       const free = obs
         .map((o, j) => ({ o, j }))
-        .filter(({ o, j }) => !taken.has(j) && o.score >= 0.3 && inPlay(o.p) && sideOf(o.p) === side && Math.abs(o.p.y - COURT.net) > NET_TOL && plausibleHeight(o, refH) && !o.edge)
+        .filter(({ o, j }) => !taken.has(j) && o.score >= 0.3 && inPlay(o.p, this.mode) && sideOf(o.p) === side && Math.abs(o.p.y - COURT.net) > NET_TOL && plausibleHeight(o, refH) && !o.edge)
         .sort((a, b) => a.o.box[0] + a.o.box[2] / 2 - (b.o.box[0] + b.o.box[2] / 2));
       if (!free.length) continue;
       if (free.length > waiting.length) {

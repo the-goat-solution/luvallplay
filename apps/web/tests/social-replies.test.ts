@@ -159,7 +159,7 @@ describe("reply threads, editing and deleting your own words, and the reply noti
       });
       beforeEach(async () => {
         await admin.query(`TRUNCATE content_reports, moderation_evidence, moderation_actions CASCADE`);
-        await admin.query(`TRUNCATE social_follows, user_blocks, social_tags, social_kudos, social_comments, social_posts, social_club_bans, social_profiles, player_suspensions, push_devices, push_prefs`);
+        await admin.query(`TRUNCATE social_post_photos, social_follows, user_blocks, social_tags, social_kudos, social_comments, social_posts, social_club_bans, social_profiles, player_suspensions, push_devices, push_prefs`);
         await admin.query(`UPDATE players SET deleted_at = NULL WHERE id IN ($1, $2, $3, $4, $5, $6, $7, $8)`, [MIA, PETE, QUINN, SIONE, TAMA, LINH, NAM, NOPROFILE]);
         await admin.query(`UPDATE club_members SET status = 'active' WHERE user_id IN ($1, $2, $3, $4, $5, $6, $7, $8)`, [MIA, PETE, QUINN, SIONE, TAMA, LINH, NAM, NOPROFILE]);
         await admin.query(`INSERT INTO tenant_modules (tenant_id, module_id, enabled) VALUES (1, 'social', true), ($1, 'social', true) ON CONFLICT (tenant_id, module_id) DO UPDATE SET enabled = true`, [club2]);
@@ -184,7 +184,7 @@ describe("reply threads, editing and deleting your own words, and the reply noti
       test("migration 0050: the new columns are there, empty for every old row, and a comment can't be its own parent", async () => {
         const cols = (table: string) => rows(`SELECT column_name FROM information_schema.columns WHERE table_name = $1 ORDER BY ordinal_position`, [table]).then((r) => r.map((x) => x.column_name));
         assert.deepEqual((await cols("social_comments")).slice(-4), ["parent_id", "reply_to_id", "edited_at", "reply_notified_at"]);
-        assert.equal((await cols("social_posts")).at(-1), "edited_at");
+        assert.ok((await cols("social_posts")).includes("edited_at")); // later migrations add after it (0064 link_preview)
         assert.equal((await cols("social_tags")).at(-1), "dropped_by_edit");
         await everyone();
         const post = await rawPost(MIA, 1);

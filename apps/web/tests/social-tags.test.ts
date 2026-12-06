@@ -177,7 +177,7 @@ describe("tags in posts and comments, the search, removing your own, and the not
       });
       beforeEach(async () => {
         await admin.query(`TRUNCATE content_reports, moderation_evidence, moderation_actions CASCADE`);
-        await admin.query(`TRUNCATE social_follows, user_blocks, social_tags, social_kudos, social_comments, social_posts, social_club_bans, social_profiles, player_suspensions, push_devices, push_prefs`);
+        await admin.query(`TRUNCATE social_post_photos, social_follows, user_blocks, social_tags, social_kudos, social_comments, social_posts, social_club_bans, social_profiles, player_suspensions, push_devices, push_prefs`);
         await admin.query(`UPDATE players SET deleted_at = NULL WHERE id IN ($1, $2, $3, $4, $5, $6, $7, $8)`, [MIA, PETE, QUINN, SIONE, TAMA, LINH, NAM, NOPROFILE]);
         await admin.query(`UPDATE club_members SET status = 'active' WHERE user_id IN ($1, $2, $3, $4, $5, $6, $7, $8)`, [MIA, PETE, QUINN, SIONE, TAMA, LINH, NAM, NOPROFILE]);
         await admin.query(`INSERT INTO tenant_modules (tenant_id, module_id, enabled) VALUES (1, 'social', true), ($1, 'social', true) ON CONFLICT (tenant_id, module_id) DO UPDATE SET enabled = true`, [club2]);

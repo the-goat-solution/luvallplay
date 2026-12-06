@@ -153,7 +153,7 @@ describe("blocking by a Marketplace public id", { skip: !BASE_URL && !REQUIRE_DB
       });
       beforeEach(async () => {
         await admin.query(
-          `TRUNCATE market_notices, market_contact_reveals, market_commitments, market_questions, market_listing_photos, market_listings, market_members, user_blocks, player_suspensions, social_follows, social_kudos, social_comments, social_posts, social_profiles CASCADE`,
+          `TRUNCATE social_post_photos, market_notices, market_contact_reveals, market_commitments, market_questions, market_listing_photos, market_listings, market_members, user_blocks, player_suspensions, social_follows, social_kudos, social_comments, social_posts, social_profiles CASCADE`,
         );
         await admin.query(`DELETE FROM player_photos WHERE purpose = 'market'`);
         await admin.query(`DELETE FROM tenant_modules WHERE module_id IN ('marketplace', 'social')`);

@@ -6,9 +6,9 @@ import { formatMoney } from "@luvallplay/core/money";
 
 export type Place = { lang: string; country: string; timezone: string; currency: string };
 
-/** The locale to format with: Vietnamese as written in Vietnam, English as written in the club's country. */
+/** The locale to format with: Vietnamese as written in Vietnam, Chinese (Simplified) as written in China, English as written in the club's country. Pass the UI language (`useUiLang()`): te reo Maori ("mi") reads English dates. */
 export function localeOf(lang: string, country: string): string {
-  const candidate = lang === "vi" ? "vi-VN" : `en-${country.toUpperCase()}`;
+  const candidate = lang === "vi" ? "vi-VN" : lang === "zh" ? "zh-CN" : `en-${country.toUpperCase()}`;
   try {
     return Intl.DateTimeFormat.supportedLocalesOf(candidate).length ? candidate : "en";
   } catch {

@@ -290,7 +290,7 @@ describe("reports, evidence and the action log", { skip: !BASE_URL && !REQUIRE_D
         db = { query: (text, params) => database.sql.query(text, params), connect: () => database.sql.connect() };
       });
       beforeEach(async () => {
-        await admin.query(`TRUNCATE moderation_evidence, moderation_actions, content_reports, social_follows, user_blocks, social_tags, social_kudos, social_comments, social_posts, social_club_bans, social_profiles, player_suspensions`);
+        await admin.query(`TRUNCATE social_post_photos, moderation_evidence, moderation_actions, content_reports, social_follows, user_blocks, social_tags, social_kudos, social_comments, social_posts, social_club_bans, social_profiles, player_suspensions`);
         await admin.query(`DELETE FROM tenant_modules WHERE module_id = 'social'`);
         await admin.query(`UPDATE club_members SET status = 'active'`);
         await admin.query(`UPDATE club_members SET role = 'member' WHERE user_id = $1`, [QUINN]);

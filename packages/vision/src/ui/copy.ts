@@ -28,8 +28,8 @@ export const COPY = {
     payTitle: (kind: "live" | "upload") => (kind === "live" ? "Track a live match" : "Analyse a match video"),
     payText: (kind: "live" | "upload") =>
       kind === "live"
-        ? "One live doubles match tracked by the AI-enhanced tracker: hits, rallies, speed and distance for all four players. {priceLive}."
-        : "One uploaded match video analysed by the AI-enhanced tracker: hits, rallies, speed and distance for all four players. {priceUpload}.",
+        ? "One live match tracked by the AI-enhanced tracker: hits, rallies, speed and distance for every player. {priceLive}."
+        : "One uploaded match video analysed by the AI-enhanced tracker: hits, rallies, speed and distance for every player. {priceUpload}.",
     payBtn: (kind: "live" | "upload") => (kind === "live" ? "Pay {priceLive} and start" : "Pay {priceUpload} and choose the video"),
     payTest: "Preview: test pass, no charge.",
     payNotInApp: "Passes aren't available in this app yet.",
@@ -41,7 +41,7 @@ export const COPY = {
     shareTraining: "Help train {visionName} (shares the AI's learned numbers only, never video)",
     back: "Back to the Arena",
     intro:
-      "Set a phone on a tripod behind a baseline and {visionName} does the rest: it finds the four players, follows them even in matching shirts, hears and sees every hit, and works out who hit it and how far and fast everyone moved.",
+      "Set a phone on a tripod behind a baseline and {visionName} does the rest: it finds the players, follows them even in matching shirts, hears and sees every hit, and works out who hit it and how far and fast everyone moved.",
     privacy: "Video stays on the phone. Only the final numbers are saved, and only for challenges where a phone was set up.",
     vs: "vs",
     cameraTitle: "Phone camera",
@@ -69,6 +69,12 @@ export const COPY = {
     right: "Right",
     swapEnds: "Swap ends",
     swapPartners: "Swap",
+    formatLabel: "Game",
+    formatDoubles: "Doubles",
+    formatSingles: "Singles",
+    formatHint: "Singles follows one player a side on the narrower court (the inner side lines). An Arena challenge sets this by itself.",
+    singlesNear: "Near end",
+    singlesFar: "Far end",
     sound: "Listen for hits (microphone)",
     soundVideo: "Use the video's sound",
     soundHint: "Racket impacts are the most precise signal: without sound, hits are found far less reliably. Turn off only in a very loud hall.",
@@ -177,6 +183,7 @@ export const COPY = {
     byEmail: "stats by email",
     positionsFree: "Tap a player to choose a registered {player}, or add someone by email: they get the stats by email after the match.",
     positionsChallenge: "The players from the challenge. Swap them so each one is where they start.",
+    positionsSingles: "Who starts at which end. Tap Swap ends if they are the other way round.",
     pickTitle: (n: number) => `{Player} ${n}: who is it?`,
     pickFromList: "Choose a {player}",
     pickByEmail: "Enter email",
@@ -219,8 +226,8 @@ export const COPY = {
     payTitle: (kind: "live" | "upload") => (kind === "live" ? "Theo dõi trận trực tiếp" : "Phân tích video trận đấu"),
     payText: (kind: "live" | "upload") =>
       kind === "live"
-        ? "Một trận đôi trực tiếp được theo dõi bằng AI: cú đánh, pha cầu, tốc độ và quãng đường của cả bốn người. {priceLive}."
-        : "Một video trận đấu được phân tích bằng AI: cú đánh, pha cầu, tốc độ và quãng đường của cả bốn người. {priceUpload}.",
+        ? "Một trận trực tiếp được theo dõi bằng AI: cú đánh, pha cầu, tốc độ và quãng đường của tất cả người chơi. {priceLive}."
+        : "Một video trận đấu được phân tích bằng AI: cú đánh, pha cầu, tốc độ và quãng đường của tất cả người chơi. {priceUpload}.",
     payBtn: (kind: "live" | "upload") => (kind === "live" ? "Trả {priceLive} và bắt đầu" : "Trả {priceUpload} và chọn video"),
     payTest: "Bản xem trước: vé thử, không thu tiền.",
     payNotInApp: "Vé chưa có trong ứng dụng này.",
@@ -232,7 +239,7 @@ export const COPY = {
     shareTraining: "Giúp huấn luyện {visionName} (chỉ chia sẻ các thông số AI đã học, không bao giờ gửi video)",
     back: "Quay lại Đấu Trường",
     intro:
-      "Đặt điện thoại trên chân máy sau đường biên cuối, {visionName} lo phần còn lại: tìm bốn người chơi, theo dõi họ kể cả khi mặc áo giống nhau, nghe và thấy từng cú đánh, xác định ai đánh, mỗi người di chuyển bao xa và nhanh thế nào.",
+      "Đặt điện thoại trên chân máy sau đường biên cuối, {visionName} lo phần còn lại: tìm người chơi, theo dõi họ kể cả khi mặc áo giống nhau, nghe và thấy từng cú đánh, xác định ai đánh, mỗi người di chuyển bao xa và nhanh thế nào.",
     privacy: "Video được giữ trên điện thoại. Chỉ con số cuối cùng được lưu, và chỉ cho thách đấu có đặt điện thoại.",
     vs: "vs",
     cameraTitle: "Camera điện thoại",
@@ -260,6 +267,12 @@ export const COPY = {
     right: "Phải",
     swapEnds: "Đổi sân",
     swapPartners: "Đổi",
+    formatLabel: "Thể thức",
+    formatDoubles: "Đánh đôi",
+    formatSingles: "Đánh đơn",
+    formatHint: "Đánh đơn theo dõi mỗi bên một người trên sân hẹp hơn (biên dọc phía trong). Thách đấu trong Đấu Trường tự chọn thể thức.",
+    singlesNear: "Đầu sân gần",
+    singlesFar: "Đầu sân xa",
     sound: "Nghe cú đánh (micro)",
     soundVideo: "Dùng âm thanh của video",
     soundHint: "Tiếng vợt chạm cầu là tín hiệu chính xác nhất: không có âm thanh, việc nhận cú đánh kém tin cậy hơn nhiều. Chỉ tắt nếu nhà thi đấu quá ồn.",
@@ -365,6 +378,7 @@ export const COPY = {
     byEmail: "nhận thống kê qua email",
     positionsFree: "Chạm vào người chơi để chọn một {player} đã đăng ký, hoặc thêm ai đó bằng email: họ sẽ nhận thống kê qua email sau trận.",
     positionsChallenge: "Người chơi của thách đấu. Đổi chỗ để mỗi người đúng vị trí bắt đầu.",
+    positionsSingles: "Ai bắt đầu ở đầu sân nào. Chạm Đổi sân nếu hai người đứng ngược lại.",
     pickTitle: (n: number) => `{Player} ${n}: là ai?`,
     pickFromList: "Chọn một {player}",
     pickByEmail: "Nhập email",

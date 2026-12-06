@@ -56,9 +56,9 @@ test("the app declares it uses no non-exempt encryption, so TestFlight builds do
   assert.match(plist, /<key>ITSAppUsesNonExemptEncryption<\/key>\n\t<false\/>/);
 });
 
-test("the marketing version comes from package.json (2.1.0); the build number is run_number * 10 + run_attempt", () => {
+test("the marketing version comes from package.json (2.1.2); the build number is run_number * 10 + run_attempt", () => {
   const pkg = JSON.parse(read("../package.json"));
-  assert.equal(pkg.version, "2.1.0");
+  assert.equal(pkg.version, "2.1.2");
   const ios = read("../../../.github/workflows/ios-release.yml");
   const android = read("../../../.github/workflows/android-release.yml");
   assert.match(ios, /MARKETING_VERSION="\$VERSION"/);
@@ -68,9 +68,9 @@ test("the marketing version comes from package.json (2.1.0); the build number is
   assert.doesNotMatch(android, /github\.run_number \*/, "no arithmetic inside a GitHub expression");
   assert.match(android, /ANDROID_VERSION_NAME: \$\{\{ steps\.version\.outputs\.name \}\}/);
   const gradle = read("../android/app/build.gradle");
-  assert.match(gradle, /versionName System\.getenv\("ANDROID_VERSION_NAME"\) \?: "2\.1\.0"/);
+  assert.match(gradle, /versionName System\.getenv\("ANDROID_VERSION_NAME"\) \?: "2\.1\.2"/);
   const pbx = read("../ios/App/App.xcodeproj/project.pbxproj");
-  assert.equal((pbx.match(/MARKETING_VERSION = 2\.1\.0;/g) ?? []).length, 2);
+  assert.equal((pbx.match(/MARKETING_VERSION = 2\.1\.2;/g) ?? []).length, 2);
 });
 
 test("both release workflows run the full release check, with no placeholder or platform shortcuts", () => {

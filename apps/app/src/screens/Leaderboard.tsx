@@ -7,7 +7,7 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 import { boardSearch, queryOf } from "../lib/board-search.ts";
 import { ITEMS, LADDER, nextRank } from "@luvallplay/core/ranks";
 import type { AppKey } from "@luvallplay/i18n/app";
-import { useCurrentClub, useLang, useT } from "../hooks.tsx";
+import { useCurrentClub, useLang, useUiLang, useT } from "../hooks.tsx";
 import { localeOf } from "../lib/format.ts";
 import { useArenaT } from "./arena/words.ts";
 import { useBoard, type Board, type BoardQuery, type BoardRow } from "./leaderboard/data.ts";
@@ -42,6 +42,7 @@ export default function LeaderboardScreen() {
   const { config } = useCurrentClub();
   const t = useT(config);
   const lang = useLang();
+  const dateLang = useUiLang();
   const { rank } = useArenaT();
   // The board shown is the address's (lib/board-search.ts): a shared link opens the same one.
   const navigate = useNavigate({ from: "/leaderboard" });
@@ -52,7 +53,7 @@ export default function LeaderboardScreen() {
   const board = useBoard(q);
   const b = board.data;
   const phase = useSkeleton(!b && !board.isError);
-  const locale = localeOf(lang, config?.club.country ?? "");
+  const locale = localeOf(dateLang, config?.club.country ?? "");
 
   const breakdown = (r: BoardRow) => {
     if (b?.source !== "all") return "";

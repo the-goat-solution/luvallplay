@@ -4,11 +4,13 @@
     "topic": "players",
     "q": {
       "en": "Does Luvallplay cost anything for players?",
-      "vi": "Người chơi có phải trả tiền cho Luvallplay không?"
+      "vi": "Người chơi có phải trả tiền cho Luvallplay không?",
+      "zh": "球友使用 Luvallplay 要花钱吗？"
     },
     "a": {
       "en": "No. Luvallplay is free for players. A club may charge for its own sessions or memberships, and you'll always see the club's price before you pay.",
-      "vi": "Không. Luvallplay miễn phí cho người chơi. CLB có thể thu phí buổi chơi hoặc phí hội viên của riêng mình, và bạn luôn thấy giá của CLB trước khi trả."
+      "vi": "Không. Luvallplay miễn phí cho người chơi. CLB có thể thu phí buổi chơi hoặc phí hội viên của riêng mình, và bạn luôn thấy giá của CLB trước khi trả.",
+      "zh": "不用。Luvallplay 对球友免费。俱乐部可能会对自己的场次或会员收费，付款之前你总能看到俱乐部的价格。"
     }
   },
   {
@@ -16,11 +18,13 @@
     "topic": "clubs",
     "q": {
       "en": "What does Luvallplay cost for clubs?",
-      "vi": "CLB dùng Luvallplay tốn bao nhiêu?"
+      "vi": "CLB dùng Luvallplay tốn bao nhiêu?",
+      "zh": "俱乐部使用 Luvallplay 要多少钱？"
     },
     "a": {
       "en": "Luvallplay is free for founding clubs. Paid plans come later, and clubs get notice before anything changes.",
-      "vi": "Luvallplay miễn phí cho các CLB sáng lập. Các gói trả phí sẽ có sau, và CLB luôn được báo trước khi có bất kỳ thay đổi nào."
+      "vi": "Luvallplay miễn phí cho các CLB sáng lập. Các gói trả phí sẽ có sau, và CLB luôn được báo trước khi có bất kỳ thay đổi nào.",
+      "zh": "创始俱乐部使用 Luvallplay 免费。付费方案以后才会有，任何变化之前都会先通知俱乐部。"
     }
   },
   {
@@ -28,11 +32,13 @@
     "topic": "clubs",
     "q": {
       "en": "When can my club start?",
-      "vi": "Khi nào CLB của tôi bắt đầu được?"
+      "vi": "Khi nào CLB của tôi bắt đầu được?",
+      "zh": "我的俱乐部什么时候可以开始？"
     },
     "a": {
       "en": "Luvallplay isn't open for new clubs yet, and we haven't set a date. Choose Start your club to join the waitlist, confirm your email, and we'll invite you when clubs can be set up.",
-      "vi": "Luvallplay chưa mở cho CLB mới, và chúng tôi chưa chốt ngày. Hãy chọn Mở CLB của bạn để vào danh sách chờ, xác nhận email, và chúng tôi sẽ mời bạn khi các CLB có thể được thiết lập."
+      "vi": "Luvallplay chưa mở cho CLB mới, và chúng tôi chưa chốt ngày. Hãy chọn Mở CLB của bạn để vào danh sách chờ, xác nhận email, và chúng tôi sẽ mời bạn khi các CLB có thể được thiết lập.",
+      "zh": "Luvallplay 暂时还没有向新俱乐部开放，我们也还没定日期。点“创建你的俱乐部”加入候补名单，确认你的邮箱，等俱乐部可以创建时我们会邀请你。"
     }
   },
   {
@@ -40,11 +46,13 @@
     "topic": "general",
     "q": {
       "en": "Which sports does Luvallplay support?",
-      "vi": "Luvallplay hỗ trợ những môn thể thao nào?"
+      "vi": "Luvallplay hỗ trợ những môn thể thao nào?",
+      "zh": "Luvallplay 支持哪些运动？"
     },
     "a": {
       "en": "Badminton is the live sport today. Luvallplay is built for any club that runs regular sessions, and other sports are coming soon.",
-      "vi": "Hiện cầu lông là môn đang hoạt động. Luvallplay được làm cho mọi CLB có buổi chơi đều đặn, và các môn khác sắp ra mắt."
+      "vi": "Hiện cầu lông là môn đang hoạt động. Luvallplay được làm cho mọi CLB có buổi chơi đều đặn, và các môn khác sắp ra mắt.",
+      "zh": "目前上线的运动是羽毛球。Luvallplay 是为任何定期办场次的俱乐部做的，其他运动即将推出。"
     }
   },
   {
@@ -52,11 +60,13 @@
     "topic": "general",
     "q": {
       "en": "Which languages does Luvallplay support?",
-      "vi": "Luvallplay hỗ trợ những ngôn ngữ nào?"
+      "vi": "Luvallplay hỗ trợ những ngôn ngữ nào?",
+      "zh": "Luvallplay 支持哪些语言？"
     },
     "a": {
-      "en": "English and Vietnamese. Use the language switch at the top of any page and we'll remember your choice.",
-      "vi": "Tiếng Anh và tiếng Việt. Bạn bấm nút đổi ngôn ngữ ở đầu trang, chúng tôi sẽ nhớ lựa chọn của bạn."
+      "en": "English and Vietnamese. Chinese (Simplified) is there too as a first draft that is still being reviewed, so some pages still show English. Use the language switch at the top of any page and we'll remember your choice.",
+      "vi": "Tiếng Anh và tiếng Việt. Có cả tiếng Trung (giản thể) dưới dạng bản nháp đầu tiên đang được duyệt, nên một số trang vẫn hiển thị tiếng Anh. Bạn bấm nút đổi ngôn ngữ ở đầu trang, chúng tôi sẽ nhớ lựa chọn của bạn.",
+      "zh": "英语和越南语。简体中文也已推出，但还是初稿，仍在审校中，所以有些页面仍显示英语。点页面顶部的语言切换，我们会记住你的选择。"
     }
   },
   {
@@ -64,11 +74,13 @@
     "topic": "clubs",
     "q": {
       "en": "How will payments work? Do we need Stripe?",
-      "vi": "Thanh toán sẽ hoạt động thế nào? CLB có cần Stripe không?"
+      "vi": "Thanh toán sẽ hoạt động thế nào? CLB có cần Stripe không?",
+      "zh": "付款是怎么运作的？我们需要 Stripe 吗？"
     },
     "a": {
       "en": "When you set up your club, you'll be able to choose free play, cash or bank transfer, or online payments. Only online payments need Stripe: they're planned for incorporated clubs with their own Stripe account, so the money goes straight to your club. Luvallplay never holds your club's money.",
-      "vi": "Khi thiết lập CLB, bạn sẽ chọn được chơi miễn phí, tiền mặt hoặc chuyển khoản, hay thanh toán trực tuyến. Chỉ thanh toán trực tuyến mới cần Stripe: cách này dự kiến dành cho CLB có tư cách pháp nhân và có tài khoản Stripe riêng, để tiền vào thẳng CLB. Luvallplay không bao giờ giữ tiền của CLB."
+      "vi": "Khi thiết lập CLB, bạn sẽ chọn được chơi miễn phí, tiền mặt hoặc chuyển khoản, hay thanh toán trực tuyến. Chỉ thanh toán trực tuyến mới cần Stripe: cách này dự kiến dành cho CLB có tư cách pháp nhân và có tài khoản Stripe riêng, để tiền vào thẳng CLB. Luvallplay không bao giờ giữ tiền của CLB.",
+      "zh": "创建俱乐部时，你可以选择免费打球、现金或银行转账，或者在线支付。只有在线支付需要 Stripe：它计划面向已注册成立、并有自己 Stripe 账号的俱乐部，这样钱会直接进入你的俱乐部。Luvallplay 从不保管俱乐部的资金。"
     }
   },
   {
@@ -76,11 +88,13 @@
     "topic": "players",
     "q": {
       "en": "What is Vision, and who can use it?",
-      "vi": "Vision là gì, và ai dùng được?"
+      "vi": "Vision là gì, và ai dùng được?",
+      "zh": "Vision 是什么？谁能用？"
     },
     "a": {
       "en": "Vision analyses a game from a phone video filmed behind the court and gives you your rallies and stats. It's badminton only, and for now it is only open to members of the first club on Luvallplay.",
-      "vi": "Vision phân tích trận đấu từ video quay bằng điện thoại đặt phía sau sân, rồi đưa cho bạn số liệu về các pha cầu. Vision chỉ dành cho cầu lông, và hiện chỉ mở cho thành viên của câu lạc bộ đầu tiên trên Luvallplay."
+      "vi": "Vision phân tích trận đấu từ video quay bằng điện thoại đặt phía sau sân, rồi đưa cho bạn số liệu về các pha cầu. Vision chỉ dành cho cầu lông, và hiện chỉ mở cho thành viên của câu lạc bộ đầu tiên trên Luvallplay.",
+      "zh": "Vision 通过架在球场后面的手机视频分析比赛，给你回合和数据。它只支持羽毛球，目前只对 Luvallplay 上第一家俱乐部的会员开放。"
     }
   },
   {
@@ -88,11 +102,13 @@
     "topic": "players",
     "q": {
       "en": "Is there an app in the App Store or Google Play?",
-      "vi": "Đã có ứng dụng trên App Store hay Google Play chưa?"
+      "vi": "Đã có ứng dụng trên App Store hay Google Play chưa?",
+      "zh": "App Store 或 Google Play 上有应用吗？"
     },
     "a": {
       "en": "Yes, for iPhone: Luvallplay is on the App Store, free to download. The Android app is coming soon to Google Play. Until then, Android users can use Luvallplay in their phone's browser.",
-      "vi": "Có, cho iPhone: Luvallplay đã có trên App Store, tải miễn phí. Ứng dụng Android sắp có trên Google Play; trong lúc chờ, người dùng Android dùng Luvallplay ngay trên trình duyệt điện thoại."
+      "vi": "Có, cho iPhone: Luvallplay đã có trên App Store, tải miễn phí. Ứng dụng Android sắp có trên Google Play; trong lúc chờ, người dùng Android dùng Luvallplay ngay trên trình duyệt điện thoại.",
+      "zh": "有，iPhone 上：Luvallplay 已在 App Store 上架，免费下载。Android 应用即将登陆 Google Play。在此之前，Android 用户可以在手机浏览器里使用 Luvallplay。"
     }
   },
   {
@@ -100,11 +116,13 @@
     "topic": "clubs",
     "q": {
       "en": "Who owns our club's data?",
-      "vi": "Dữ liệu của CLB thuộc về ai?"
+      "vi": "Dữ liệu của CLB thuộc về ai?",
+      "zh": "我们俱乐部的数据归谁？"
     },
     "a": {
       "en": "Your club's data is your club's. That's our intent, and an export of your club's data is planned. The details will be in the terms we publish before clubs go live.",
-      "vi": "Dữ liệu của CLB là của CLB. Đó là ý định của chúng tôi, và tính năng xuất dữ liệu của CLB đang nằm trong kế hoạch. Chi tiết sẽ có trong các điều khoản chúng tôi công bố trước khi các CLB đi vào hoạt động."
+      "vi": "Dữ liệu của CLB là của CLB. Đó là ý định của chúng tôi, và tính năng xuất dữ liệu của CLB đang nằm trong kế hoạch. Chi tiết sẽ có trong các điều khoản chúng tôi công bố trước khi các CLB đi vào hoạt động.",
+      "zh": "俱乐部的数据是俱乐部的。这是我们的初衷，导出俱乐部数据的功能也在计划中。具体细节会写在俱乐部上线之前我们公布的条款里。"
     }
   },
   {
@@ -112,11 +130,13 @@
     "topic": "clubs",
     "q": {
       "en": "Can juniors play at clubs on Luvallplay?",
-      "vi": "Các em nhỏ tuổi có chơi được ở các CLB trên Luvallplay không?"
+      "vi": "Các em nhỏ tuổi có chơi được ở các CLB trên Luvallplay không?",
+      "zh": "青少年可以在 Luvallplay 上的俱乐部打球吗？"
     },
     "a": {
       "en": "That's the plan. Juniors under 16 are planned to play through a profile managed by a parent or guardian, and they won't have their own sign-in. This isn't available yet.",
-      "vi": "Đó là kế hoạch. Các em dưới 16 tuổi dự kiến sẽ chơi qua một hồ sơ do cha mẹ hoặc người giám hộ quản lý, và không có tài khoản đăng nhập riêng. Tính năng này hiện chưa có."
+      "vi": "Đó là kế hoạch. Các em dưới 16 tuổi dự kiến sẽ chơi qua một hồ sơ do cha mẹ hoặc người giám hộ quản lý, và không có tài khoản đăng nhập riêng. Tính năng này hiện chưa có.",
+      "zh": "这是计划。16 岁以下的青少年计划通过由家长或监护人管理的资料来打球，他们不会有自己的登录账号。这项功能目前还不能用。"
     }
   },
   {
@@ -124,11 +144,13 @@
     "topic": "general",
     "q": {
       "en": "Where is Luvallplay based?",
-      "vi": "Luvallplay đến từ đâu?"
+      "vi": "Luvallplay đến từ đâu?",
+      "zh": "Luvallplay 来自哪里？"
     },
     "a": {
       "en": "Luvallplay is a product of The GOAT Solution. Its first club plays in Christchurch, New Zealand.",
-      "vi": "Luvallplay là sản phẩm của The GOAT Solution. Câu lạc bộ đầu tiên dùng Luvallplay chơi ở Christchurch, New Zealand."
+      "vi": "Luvallplay là sản phẩm của The GOAT Solution. Câu lạc bộ đầu tiên dùng Luvallplay chơi ở Christchurch, New Zealand.",
+      "zh": "Luvallplay 是 The GOAT Solution 的产品。第一家使用它的俱乐部在新西兰基督城打球。"
     }
   },
   {
@@ -136,11 +158,13 @@
     "topic": "general",
     "q": {
       "en": "How do I get my details removed?",
-      "vi": "Làm sao để xoá thông tin của tôi?"
+      "vi": "Làm sao để xoá thông tin của tôi?",
+      "zh": "怎么删除我的信息？"
     },
     "a": {
       "en": "Use the one-click remove my details link in any email from us, or ask us through the contact page. Sign-ups that are never confirmed are deleted after 30 days.",
-      "vi": "Bấm link xoá thông tin của tôi trong bất kỳ email nào chúng tôi gửi, hoặc yêu cầu qua trang liên hệ. Những đăng ký không được xác nhận sẽ bị xoá sau 30 ngày."
+      "vi": "Bấm link xoá thông tin của tôi trong bất kỳ email nào chúng tôi gửi, hoặc yêu cầu qua trang liên hệ. Những đăng ký không được xác nhận sẽ bị xoá sau 30 ngày.",
+      "zh": "点击我们发的任何邮件里的一键“删除我的信息”链接，或者通过联系页面告诉我们。从未确认的报名会在 30 天后删除。"
     }
   }
 ]

@@ -1,14 +1,19 @@
 // One post in Community or on a profile: who, where and when (a globe when it is shared with everyone); a match's
-// score as the headline, a rank-up, or the person's words; kudos and
+// score as the headline, a rank-up, or the person's words; reactions (kudos and four more) and
 // comments; and the "···" menu (Report and Block, or Delete for your own).
-// A photo opens full screen (PostPhoto.tsx).
-import { lazy, Suspense, useId, useState } from "react";
+// A photo opens full screen (PostPhoto.tsx). A link in the words shows its preview card (LinkCard.tsx, C8c), which
+// its author can remove from the "···" menu.
+import { lazy, Suspense, useId, useState, type CSSProperties } from "react";
+import { carouselRatio, shownPhotos } from "./post-photos.ts";
 import { Link } from "@tanstack/react-router";
 import { OverflowMenu, type MenuItem } from "../../components/OverflowMenu.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { Comments } from "./Comments.tsx";
+import { KudosLine } from "./KudosLine.tsx";
+import { ReactButton } from "./ReactButton.tsx";
 import { Tagged } from "./Tagged.tsx";
 import { PostPhoto } from "./PostPhoto.tsx";
+import { LinkCard } from "./LinkCard.tsx";
 import { useSocialActions, useSocialMe } from "./data.ts";
 import { canModerate, tagRef } from "./safety.ts";
 import { ago, isForEveryone, matchLine, safePhotoUrl, scoreText, type Post } from "./logic.ts";
@@ -20,6 +25,8 @@ import type { SocialDialogs } from "./Dialogs.tsx";
 
 // Editing your own words in place: its own chunk, fetched on the first "Edit".
 const EditBox = lazy(() => import("./EditBox.tsx"));
+// Several photos: their carousel is its own chunk, fetched with the first post that has them.
+const PhotoCarousel = lazy(() => import("./PhotoCarousel.tsx"));
 
 /** `showClub` is today's head (the new navigation's says it by itself: PostHeader.tsx); `inClub`: on that club's own page. */
 export function PostCard({ post, dialogs, showClub, now, openComments = false, inClub = false }: { post: Post; dialogs: SocialDialogs; showClub: boolean; now: number; openComments?: boolean; inClub?: boolean }) {
@@ -34,6 +41,7 @@ export function PostCard({ post, dialogs, showClub, now, openComments = false, i
   // Text and photo posts, while they are visible or held, may have their words changed by their author.
   const canEdit = post.mine && (post.kind === "text" || post.kind === "photo") && post.state !== "hidden";
   const photo = safePhotoUrl(post.photoUrl);
+  const photos = shownPhotos(post);
   const kudosFailed = actions.kudos.isError && actions.kudos.variables?.post.id === post.id;
   const titleId = useId();
   const commentsId = useId();
@@ -46,6 +54,7 @@ export function PostCard({ post, dialogs, showClub, now, openComments = false, i
   const menu: MenuItem[] = post.mine
     ? [
         ...(canEdit ? [{ label: th("edit"), onSelect: () => setEditing(true) }] : []),
+        ...(canEdit && post.link && post.body !== null ? [{ label: t("link_remove"), onSelect: () => actions.editPost.mutate({ id: post.id, body: post.body ?? "", linkPreview: false }) }] : []),
         { label: t("delete"), danger: true, onSelect: () => dialogs.confirmDelete({ kind: "post", id: post.id }) },
       ]
     : [
@@ -109,7 +118,17 @@ export function PostCard({ post, dialogs, showClub, now, openComments = false, i
           <span>{t("rank_up", { who: name, rank: rank(post.rankIndex ?? 0) })}</span>
         </p>
       )}
-      {photo && <PostPhoto key={photo} src={photo} width={post.photoWidth} height={post.photoHeight} author={name} />}
+      {photos.length > 1 ? (
+        // Until its chunk is here: the same window, so nothing moves when it arrives.
+        <Suspense fallback={<div className="social-carousel-window social-carousel-wait" style={{ "--photo-ratio": carouselRatio(photos[0]?.width, photos[0]?.height) } as CSSProperties} aria-busy="true"><span className="visually-hidden">{t("loading")}</span></div>}>
+          <PhotoCarousel photos={photos} author={name} />
+        </Suspense>
+      ) : (
+        photo && <PostPhoto key={photo} src={photo} width={post.photoWidth} height={post.photoHeight} author={name} />
+      )}
+      {post.mine && !!post.photosWaiting && (
+        <p className="muted small social-photos-waiting">{post.photosWaiting === 1 ? t("photos_waiting_one") : t("photos_waiting_n", { n: post.photosWaiting })}</p>
+      )}
       {editing ? (
         <Suspense fallback={<div className="skeleton social-comments-skeleton" aria-busy="true"><span className="visually-hidden">{t("loading")}</span></div>}>
           <EditBox target={{ kind: "post", id: post.id, postId: post.id }} body={post.body ?? ""} tags={post.tags} allowEmpty={post.kind === "photo"} onDone={() => setEditing(false)} onCancel={() => setEditing(false)} />
@@ -117,24 +136,14 @@ export function PostCard({ post, dialogs, showClub, now, openComments = false, i
       ) : (
         post.body && <p className="social-body"><Tagged body={post.body} tags={post.tags} /></p>
       )}
+      {post.link && post.state === "visible" && !editing && <LinkCard link={post.link} />}
       {post.edited && !editing && <p className="muted small social-edited" title={th("edited_hint")}>{th("edited")}</p>}
       {post.state === "held" && <p className="notice">{t("state_held")}</p>}
       {post.state === "hidden" && <p className="notice notice-error">{t("state_hidden")}</p>}
 
+      {post.state === "visible" && <KudosLine post={post} />}
       <div className="social-post-actions">
-        {post.state === "visible" && (
-          <button
-            type="button"
-            className="social-action social-kudos"
-            aria-pressed={post.kudosByMe}
-            aria-label={`${t("kudos_give")} (${t(post.kudos === 1 ? "kudos_count_one" : "kudos_count", { n: post.kudos })})`}
-            disabled={actions.kudos.isPending}
-            onClick={() => actions.kudos.mutate({ post, on: !post.kudosByMe })}
-          >
-            <Icon name="heart" size={20} />
-            <span aria-hidden="true">{post.kudos}</span>
-          </button>
-        )}
+        {post.state === "visible" && <ReactButton post={post} kudos={actions.kudos} />}
         <button type="button" className="social-action" aria-expanded={open} aria-controls={commentsId} onClick={() => setOpen((o) => !o)}>
           <Icon name="comment" size={20} />
           <span>{post.comments === 0 ? t("comments_none_btn") : t(post.comments === 1 ? "comments_one" : "comments_n", { n: post.comments })}</span>
@@ -142,7 +151,8 @@ export function PostCard({ post, dialogs, showClub, now, openComments = false, i
       </div>
       {actions.removeTag.isSuccess && actions.removeTag.variables?.postId === post.id && actions.removeTag.variables.commentId === undefined && <p className="muted small" role="status">{tt("tag_removed")}</p>}
       {actions.removeTag.isError && actions.removeTag.variables?.postId === post.id && actions.removeTag.variables.commentId === undefined && <p className="notice notice-error small" role="alert">{tt("tag_remove_failed")}</p>}
-      {kudosFailed && <p className="notice notice-error small" role="alert">{t("kudos_failed")}</p>}
+      {kudosFailed && <p className="notice notice-error small" role="alert">{t(actions.kudos.variables?.to && actions.kudos.variables.to !== "kudos" ? "reaction_failed" : "kudos_failed")}</p>}
+      {actions.editPost.isError && actions.editPost.variables?.id === post.id && actions.editPost.variables.linkPreview === false && <p className="notice notice-error small" role="alert">{t("link_remove_failed")}</p>}
       <div id={commentsId} hidden={!open}>
         {open && <Comments post={post} dialogs={dialogs} now={now} />}
       </div>

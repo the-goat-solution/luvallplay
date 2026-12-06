@@ -19,6 +19,16 @@ const en = {
   compete_count: "{n} players",
   compete_count_1: "1 player",
   compete_show_all: "Show all {n}",
+  // Ranked by skill rating (item 2.2's board, in the same Filters sheet): the choice, its sport, and its own row.
+  compete_ranked_by: "Ranked by",
+  compete_by_points: "Points",
+  compete_by_rating: "Skill rating",
+  compete_sport: "Sport",
+  compete_pinned_rating: "Your row: rank {rank}, rating {rating}. Jump to it.",
+  compete_pinned_settling: "Your row: still settling, rating {rating}. Jump to it.",
+  compete_unrated: "You have no rating here yet.",
+  compete_not_shown: "Your rating is {rating}, but you are not shown on this board.",
+  compete_no_match_rating: "No one has a rating for these filters yet.",
 };
 
 export type CompeteKey = keyof typeof en;
@@ -38,6 +48,15 @@ const vi: Messages<CompeteKey> = {
   compete_count: "{n} người chơi",
   compete_count_1: "1 người chơi",
   compete_show_all: "Hiện tất cả {n}",
+  compete_ranked_by: "Xếp hạng theo",
+  compete_by_points: "Điểm",
+  compete_by_rating: "Điểm trình độ",
+  compete_sport: "Môn",
+  compete_pinned_rating: "Hàng của bạn: hạng {rank}, điểm trình độ {rating}. Đến hàng đó.",
+  compete_pinned_settling: "Hàng của bạn: còn đang ổn định, điểm trình độ {rating}. Đến hàng đó.",
+  compete_unrated: "Bạn chưa có điểm trình độ ở đây.",
+  compete_not_shown: "Điểm trình độ của bạn là {rating}, nhưng bạn không hiện trên bảng này.",
+  compete_no_match_rating: "Chưa có ai có điểm trình độ với các bộ lọc này.",
 };
 
 export const compete = { en, vi };

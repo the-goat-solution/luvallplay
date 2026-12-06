@@ -44,6 +44,7 @@ export const ROUTE_OWNERS: readonly (readonly [prefix: string, owner: RouteOwner
   ["/admin/platform", "platform"],
   ["/admin/challenges", "arena"],
   ["/admin/day-requests", "day-requests"],
+  ["/admin/rotation", "round-robin"],
   ["/admin/play-days/schedule", "day-requests"],
   ["/admin/device-check", "vision"],
   ["/admin/financials", "finance"],
@@ -117,6 +118,11 @@ export const ROUTE_OWNERS: readonly (readonly [prefix: string, owner: RouteOwner
   ["/admin/moderation", "moderation"],
   // Skill ratings (item 2.1): the nightly job that freezes the week and catches what the on-validation refresh missed.
   ["/api/cron/ratings", "ratings"],
+  // The pairs ladder and challenge matches (item 2.8): its admin page and the nightly job that lapses unanswered challenges. Played through the polls module's results.
+  ["/admin/ladder", "polls"],
+  ["/api/cron/ladder", "polls"],
+  // The weekly recap post (item 2.5): Community's, and it also needs Skill ratings (the job checks that club by club).
+  ["/api/cron/weekly-recap", "social"],
   // The Marketplace's daily expiry, and the club's own listings (Task 6).
   ["/api/cron/market-expire", "marketplace"],
   ["/admin/marketplace", "marketplace"],

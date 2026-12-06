@@ -21,6 +21,53 @@
         }
       }
     },
+    "account.bugReport": {
+      "method": "POST",
+      "path": "/account/bug-report",
+      "auth": "session",
+      "body": {
+        "t": "object",
+        "fields": {
+          "build": {
+            "t": "string",
+            "nullable": true,
+            "optional": true
+          },
+          "kind": {
+            "t": "enum",
+            "values": [
+              "bug",
+              "error"
+            ]
+          },
+          "message": {
+            "t": "string"
+          },
+          "platform": {
+            "t": "enum",
+            "values": [
+              "ios",
+              "android",
+              "web"
+            ]
+          },
+          "screen": {
+            "t": "string",
+            "nullable": true,
+            "optional": true
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "ok": {
+            "t": "literal",
+            "value": true
+          }
+        }
+      }
+    },
     "account.delete": {
       "method": "POST",
       "path": "/account/delete",
@@ -114,7 +161,8 @@
             "t": "enum",
             "values": [
               "en",
-              "vi"
+              "vi",
+              "zh"
             ]
           }
         }
@@ -242,6 +290,18 @@
                   ],
                   "nullable": true
                 },
+                "sideChoice": {
+                  "t": "enum",
+                  "values": [
+                    "left",
+                    "right",
+                    "front",
+                    "back",
+                    "either"
+                  ],
+                  "nullable": true,
+                  "optional": true
+                },
                 "sport": {
                   "t": "enum",
                   "values": [
@@ -339,6 +399,14 @@
           },
           "phoneVerified": {
             "t": "boolean"
+          },
+          "uiLang": {
+            "t": "enum",
+            "values": [
+              "en",
+              "vi",
+              "zh"
+            ]
           }
         }
       }
@@ -561,6 +629,8 @@
             "values": [
               "left",
               "right",
+              "front",
+              "back",
               "either"
             ],
             "nullable": true,
@@ -629,6 +699,18 @@
                     "either"
                   ],
                   "nullable": true
+                },
+                "sideChoice": {
+                  "t": "enum",
+                  "values": [
+                    "left",
+                    "right",
+                    "front",
+                    "back",
+                    "either"
+                  ],
+                  "nullable": true,
+                  "optional": true
                 },
                 "sport": {
                   "t": "enum",
@@ -1823,6 +1905,13 @@
             "fields": {
               "challengeId": {
                 "t": "number"
+              },
+              "format": {
+                "t": "enum",
+                "values": [
+                  "doubles",
+                  "singles"
+                ]
               },
               "score": {
                 "t": "object",
@@ -3318,6 +3407,14 @@
               },
               "phoneVerified": {
                 "t": "boolean"
+              },
+              "uiLang": {
+                "t": "enum",
+                "values": [
+                  "en",
+                  "vi",
+                  "zh"
+                ]
               }
             }
           },
@@ -6238,6 +6335,3891 @@
           "ok": {
             "t": "literal",
             "value": true
+          }
+        }
+      }
+    },
+    "ladder.challengeAnswer": {
+      "method": "POST",
+      "path": "/clubs/{club}/ladder/challenges/{id}/answer",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          },
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "body": {
+        "t": "object",
+        "fields": {
+          "accept": {
+            "t": "boolean"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "me": {
+            "t": "object",
+            "fields": {
+              "pair": {
+                "t": "object",
+                "fields": {
+                  "canChallenge": {
+                    "t": "boolean"
+                  },
+                  "id": {
+                    "t": "number"
+                  },
+                  "losses": {
+                    "t": "number"
+                  },
+                  "mine": {
+                    "t": "boolean"
+                  },
+                  "name": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "players": {
+                    "t": "array",
+                    "of": {
+                      "t": "object",
+                      "fields": {
+                        "name": {
+                          "t": "string",
+                          "nullable": true
+                        },
+                        "you": {
+                          "t": "boolean"
+                        }
+                      }
+                    }
+                  },
+                  "points": {
+                    "t": "number"
+                  },
+                  "position": {
+                    "t": "number",
+                    "nullable": true
+                  },
+                  "status": {
+                    "t": "enum",
+                    "values": [
+                      "pending",
+                      "active",
+                      "retired"
+                    ]
+                  },
+                  "wins": {
+                    "t": "number"
+                  }
+                }
+              },
+              "proposedByMe": {
+                "t": "boolean"
+              }
+            },
+            "nullable": true
+          },
+          "open": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "bonus": {
+                  "t": "number"
+                },
+                "canAnswer": {
+                  "t": "boolean"
+                },
+                "canCancel": {
+                  "t": "boolean"
+                },
+                "challenger": {
+                  "t": "object",
+                  "fields": {
+                    "canChallenge": {
+                      "t": "boolean"
+                    },
+                    "id": {
+                      "t": "number"
+                    },
+                    "losses": {
+                      "t": "number"
+                    },
+                    "mine": {
+                      "t": "boolean"
+                    },
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "players": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "name": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "you": {
+                            "t": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "points": {
+                      "t": "number"
+                    },
+                    "position": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "status": {
+                      "t": "enum",
+                      "values": [
+                        "pending",
+                        "active",
+                        "retired"
+                      ]
+                    },
+                    "wins": {
+                      "t": "number"
+                    }
+                  }
+                },
+                "declineCostsPlace": {
+                  "t": "boolean",
+                  "optional": true
+                },
+                "defender": {
+                  "t": "object",
+                  "fields": {
+                    "canChallenge": {
+                      "t": "boolean"
+                    },
+                    "id": {
+                      "t": "number"
+                    },
+                    "losses": {
+                      "t": "number"
+                    },
+                    "mine": {
+                      "t": "boolean"
+                    },
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "players": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "name": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "you": {
+                            "t": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "points": {
+                      "t": "number"
+                    },
+                    "position": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "status": {
+                      "t": "enum",
+                      "values": [
+                        "pending",
+                        "active",
+                        "retired"
+                      ]
+                    },
+                    "wins": {
+                      "t": "number"
+                    }
+                  }
+                },
+                "forfeit": {
+                  "t": "boolean"
+                },
+                "id": {
+                  "t": "number"
+                },
+                "issuedAt": {
+                  "t": "string"
+                },
+                "openMatchId": {
+                  "t": "number",
+                  "nullable": true
+                },
+                "playBy": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "respondBy": {
+                  "t": "string"
+                },
+                "settledAt": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "side": {
+                  "t": "enum",
+                  "values": [
+                    "challenger",
+                    "defender"
+                  ],
+                  "nullable": true
+                },
+                "status": {
+                  "t": "enum",
+                  "values": [
+                    "pending",
+                    "accepted",
+                    "declined",
+                    "lapsed",
+                    "played",
+                    "expired",
+                    "cancelled"
+                  ]
+                },
+                "swapped": {
+                  "t": "boolean"
+                },
+                "winner": {
+                  "t": "enum",
+                  "values": [
+                    "challenger",
+                    "defender"
+                  ],
+                  "nullable": true
+                }
+              }
+            }
+          },
+          "pairs": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "canChallenge": {
+                  "t": "boolean"
+                },
+                "id": {
+                  "t": "number"
+                },
+                "losses": {
+                  "t": "number"
+                },
+                "mine": {
+                  "t": "boolean"
+                },
+                "name": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "players": {
+                  "t": "array",
+                  "of": {
+                    "t": "object",
+                    "fields": {
+                      "name": {
+                        "t": "string",
+                        "nullable": true
+                      },
+                      "you": {
+                        "t": "boolean"
+                      }
+                    }
+                  }
+                },
+                "points": {
+                  "t": "number"
+                },
+                "position": {
+                  "t": "number",
+                  "nullable": true
+                },
+                "status": {
+                  "t": "enum",
+                  "values": [
+                    "pending",
+                    "active",
+                    "retired"
+                  ]
+                },
+                "wins": {
+                  "t": "number"
+                }
+              }
+            }
+          },
+          "recent": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "bonus": {
+                  "t": "number"
+                },
+                "canAnswer": {
+                  "t": "boolean"
+                },
+                "canCancel": {
+                  "t": "boolean"
+                },
+                "challenger": {
+                  "t": "object",
+                  "fields": {
+                    "canChallenge": {
+                      "t": "boolean"
+                    },
+                    "id": {
+                      "t": "number"
+                    },
+                    "losses": {
+                      "t": "number"
+                    },
+                    "mine": {
+                      "t": "boolean"
+                    },
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "players": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "name": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "you": {
+                            "t": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "points": {
+                      "t": "number"
+                    },
+                    "position": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "status": {
+                      "t": "enum",
+                      "values": [
+                        "pending",
+                        "active",
+                        "retired"
+                      ]
+                    },
+                    "wins": {
+                      "t": "number"
+                    }
+                  }
+                },
+                "declineCostsPlace": {
+                  "t": "boolean",
+                  "optional": true
+                },
+                "defender": {
+                  "t": "object",
+                  "fields": {
+                    "canChallenge": {
+                      "t": "boolean"
+                    },
+                    "id": {
+                      "t": "number"
+                    },
+                    "losses": {
+                      "t": "number"
+                    },
+                    "mine": {
+                      "t": "boolean"
+                    },
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "players": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "name": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "you": {
+                            "t": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "points": {
+                      "t": "number"
+                    },
+                    "position": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "status": {
+                      "t": "enum",
+                      "values": [
+                        "pending",
+                        "active",
+                        "retired"
+                      ]
+                    },
+                    "wins": {
+                      "t": "number"
+                    }
+                  }
+                },
+                "forfeit": {
+                  "t": "boolean"
+                },
+                "id": {
+                  "t": "number"
+                },
+                "issuedAt": {
+                  "t": "string"
+                },
+                "openMatchId": {
+                  "t": "number",
+                  "nullable": true
+                },
+                "playBy": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "respondBy": {
+                  "t": "string"
+                },
+                "settledAt": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "side": {
+                  "t": "enum",
+                  "values": [
+                    "challenger",
+                    "defender"
+                  ],
+                  "nullable": true
+                },
+                "status": {
+                  "t": "enum",
+                  "values": [
+                    "pending",
+                    "accepted",
+                    "declined",
+                    "lapsed",
+                    "played",
+                    "expired",
+                    "cancelled"
+                  ]
+                },
+                "swapped": {
+                  "t": "boolean"
+                },
+                "winner": {
+                  "t": "enum",
+                  "values": [
+                    "challenger",
+                    "defender"
+                  ],
+                  "nullable": true
+                }
+              }
+            }
+          },
+          "rules": {
+            "t": "object",
+            "fields": {
+              "declineCooldownDays": {
+                "t": "number"
+              },
+              "declineWindowDays": {
+                "t": "number",
+                "optional": true
+              },
+              "forfeitCooldownDays": {
+                "t": "number"
+              },
+              "freeDeclines": {
+                "t": "number",
+                "optional": true
+              },
+              "maxReach": {
+                "t": "number"
+              },
+              "playDays": {
+                "t": "number"
+              },
+              "rematchCooldownDays": {
+                "t": "number",
+                "optional": true
+              },
+              "respondDays": {
+                "t": "number"
+              },
+              "winBonus": {
+                "t": "number"
+              }
+            }
+          }
+        }
+      }
+    },
+    "ladder.challengeCancel": {
+      "method": "POST",
+      "path": "/clubs/{club}/ladder/challenges/{id}/cancel",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          },
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "body": {
+        "t": "object",
+        "fields": {}
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "me": {
+            "t": "object",
+            "fields": {
+              "pair": {
+                "t": "object",
+                "fields": {
+                  "canChallenge": {
+                    "t": "boolean"
+                  },
+                  "id": {
+                    "t": "number"
+                  },
+                  "losses": {
+                    "t": "number"
+                  },
+                  "mine": {
+                    "t": "boolean"
+                  },
+                  "name": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "players": {
+                    "t": "array",
+                    "of": {
+                      "t": "object",
+                      "fields": {
+                        "name": {
+                          "t": "string",
+                          "nullable": true
+                        },
+                        "you": {
+                          "t": "boolean"
+                        }
+                      }
+                    }
+                  },
+                  "points": {
+                    "t": "number"
+                  },
+                  "position": {
+                    "t": "number",
+                    "nullable": true
+                  },
+                  "status": {
+                    "t": "enum",
+                    "values": [
+                      "pending",
+                      "active",
+                      "retired"
+                    ]
+                  },
+                  "wins": {
+                    "t": "number"
+                  }
+                }
+              },
+              "proposedByMe": {
+                "t": "boolean"
+              }
+            },
+            "nullable": true
+          },
+          "open": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "bonus": {
+                  "t": "number"
+                },
+                "canAnswer": {
+                  "t": "boolean"
+                },
+                "canCancel": {
+                  "t": "boolean"
+                },
+                "challenger": {
+                  "t": "object",
+                  "fields": {
+                    "canChallenge": {
+                      "t": "boolean"
+                    },
+                    "id": {
+                      "t": "number"
+                    },
+                    "losses": {
+                      "t": "number"
+                    },
+                    "mine": {
+                      "t": "boolean"
+                    },
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "players": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "name": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "you": {
+                            "t": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "points": {
+                      "t": "number"
+                    },
+                    "position": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "status": {
+                      "t": "enum",
+                      "values": [
+                        "pending",
+                        "active",
+                        "retired"
+                      ]
+                    },
+                    "wins": {
+                      "t": "number"
+                    }
+                  }
+                },
+                "declineCostsPlace": {
+                  "t": "boolean",
+                  "optional": true
+                },
+                "defender": {
+                  "t": "object",
+                  "fields": {
+                    "canChallenge": {
+                      "t": "boolean"
+                    },
+                    "id": {
+                      "t": "number"
+                    },
+                    "losses": {
+                      "t": "number"
+                    },
+                    "mine": {
+                      "t": "boolean"
+                    },
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "players": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "name": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "you": {
+                            "t": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "points": {
+                      "t": "number"
+                    },
+                    "position": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "status": {
+                      "t": "enum",
+                      "values": [
+                        "pending",
+                        "active",
+                        "retired"
+                      ]
+                    },
+                    "wins": {
+                      "t": "number"
+                    }
+                  }
+                },
+                "forfeit": {
+                  "t": "boolean"
+                },
+                "id": {
+                  "t": "number"
+                },
+                "issuedAt": {
+                  "t": "string"
+                },
+                "openMatchId": {
+                  "t": "number",
+                  "nullable": true
+                },
+                "playBy": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "respondBy": {
+                  "t": "string"
+                },
+                "settledAt": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "side": {
+                  "t": "enum",
+                  "values": [
+                    "challenger",
+                    "defender"
+                  ],
+                  "nullable": true
+                },
+                "status": {
+                  "t": "enum",
+                  "values": [
+                    "pending",
+                    "accepted",
+                    "declined",
+                    "lapsed",
+                    "played",
+                    "expired",
+                    "cancelled"
+                  ]
+                },
+                "swapped": {
+                  "t": "boolean"
+                },
+                "winner": {
+                  "t": "enum",
+                  "values": [
+                    "challenger",
+                    "defender"
+                  ],
+                  "nullable": true
+                }
+              }
+            }
+          },
+          "pairs": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "canChallenge": {
+                  "t": "boolean"
+                },
+                "id": {
+                  "t": "number"
+                },
+                "losses": {
+                  "t": "number"
+                },
+                "mine": {
+                  "t": "boolean"
+                },
+                "name": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "players": {
+                  "t": "array",
+                  "of": {
+                    "t": "object",
+                    "fields": {
+                      "name": {
+                        "t": "string",
+                        "nullable": true
+                      },
+                      "you": {
+                        "t": "boolean"
+                      }
+                    }
+                  }
+                },
+                "points": {
+                  "t": "number"
+                },
+                "position": {
+                  "t": "number",
+                  "nullable": true
+                },
+                "status": {
+                  "t": "enum",
+                  "values": [
+                    "pending",
+                    "active",
+                    "retired"
+                  ]
+                },
+                "wins": {
+                  "t": "number"
+                }
+              }
+            }
+          },
+          "recent": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "bonus": {
+                  "t": "number"
+                },
+                "canAnswer": {
+                  "t": "boolean"
+                },
+                "canCancel": {
+                  "t": "boolean"
+                },
+                "challenger": {
+                  "t": "object",
+                  "fields": {
+                    "canChallenge": {
+                      "t": "boolean"
+                    },
+                    "id": {
+                      "t": "number"
+                    },
+                    "losses": {
+                      "t": "number"
+                    },
+                    "mine": {
+                      "t": "boolean"
+                    },
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "players": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "name": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "you": {
+                            "t": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "points": {
+                      "t": "number"
+                    },
+                    "position": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "status": {
+                      "t": "enum",
+                      "values": [
+                        "pending",
+                        "active",
+                        "retired"
+                      ]
+                    },
+                    "wins": {
+                      "t": "number"
+                    }
+                  }
+                },
+                "declineCostsPlace": {
+                  "t": "boolean",
+                  "optional": true
+                },
+                "defender": {
+                  "t": "object",
+                  "fields": {
+                    "canChallenge": {
+                      "t": "boolean"
+                    },
+                    "id": {
+                      "t": "number"
+                    },
+                    "losses": {
+                      "t": "number"
+                    },
+                    "mine": {
+                      "t": "boolean"
+                    },
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "players": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "name": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "you": {
+                            "t": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "points": {
+                      "t": "number"
+                    },
+                    "position": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "status": {
+                      "t": "enum",
+                      "values": [
+                        "pending",
+                        "active",
+                        "retired"
+                      ]
+                    },
+                    "wins": {
+                      "t": "number"
+                    }
+                  }
+                },
+                "forfeit": {
+                  "t": "boolean"
+                },
+                "id": {
+                  "t": "number"
+                },
+                "issuedAt": {
+                  "t": "string"
+                },
+                "openMatchId": {
+                  "t": "number",
+                  "nullable": true
+                },
+                "playBy": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "respondBy": {
+                  "t": "string"
+                },
+                "settledAt": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "side": {
+                  "t": "enum",
+                  "values": [
+                    "challenger",
+                    "defender"
+                  ],
+                  "nullable": true
+                },
+                "status": {
+                  "t": "enum",
+                  "values": [
+                    "pending",
+                    "accepted",
+                    "declined",
+                    "lapsed",
+                    "played",
+                    "expired",
+                    "cancelled"
+                  ]
+                },
+                "swapped": {
+                  "t": "boolean"
+                },
+                "winner": {
+                  "t": "enum",
+                  "values": [
+                    "challenger",
+                    "defender"
+                  ],
+                  "nullable": true
+                }
+              }
+            }
+          },
+          "rules": {
+            "t": "object",
+            "fields": {
+              "declineCooldownDays": {
+                "t": "number"
+              },
+              "declineWindowDays": {
+                "t": "number",
+                "optional": true
+              },
+              "forfeitCooldownDays": {
+                "t": "number"
+              },
+              "freeDeclines": {
+                "t": "number",
+                "optional": true
+              },
+              "maxReach": {
+                "t": "number"
+              },
+              "playDays": {
+                "t": "number"
+              },
+              "rematchCooldownDays": {
+                "t": "number",
+                "optional": true
+              },
+              "respondDays": {
+                "t": "number"
+              },
+              "winBonus": {
+                "t": "number"
+              }
+            }
+          }
+        }
+      }
+    },
+    "ladder.challengeCreate": {
+      "method": "POST",
+      "path": "/clubs/{club}/ladder/challenges",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          }
+        }
+      },
+      "body": {
+        "t": "object",
+        "fields": {
+          "defenderPairId": {
+            "t": "number"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "me": {
+            "t": "object",
+            "fields": {
+              "pair": {
+                "t": "object",
+                "fields": {
+                  "canChallenge": {
+                    "t": "boolean"
+                  },
+                  "id": {
+                    "t": "number"
+                  },
+                  "losses": {
+                    "t": "number"
+                  },
+                  "mine": {
+                    "t": "boolean"
+                  },
+                  "name": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "players": {
+                    "t": "array",
+                    "of": {
+                      "t": "object",
+                      "fields": {
+                        "name": {
+                          "t": "string",
+                          "nullable": true
+                        },
+                        "you": {
+                          "t": "boolean"
+                        }
+                      }
+                    }
+                  },
+                  "points": {
+                    "t": "number"
+                  },
+                  "position": {
+                    "t": "number",
+                    "nullable": true
+                  },
+                  "status": {
+                    "t": "enum",
+                    "values": [
+                      "pending",
+                      "active",
+                      "retired"
+                    ]
+                  },
+                  "wins": {
+                    "t": "number"
+                  }
+                }
+              },
+              "proposedByMe": {
+                "t": "boolean"
+              }
+            },
+            "nullable": true
+          },
+          "open": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "bonus": {
+                  "t": "number"
+                },
+                "canAnswer": {
+                  "t": "boolean"
+                },
+                "canCancel": {
+                  "t": "boolean"
+                },
+                "challenger": {
+                  "t": "object",
+                  "fields": {
+                    "canChallenge": {
+                      "t": "boolean"
+                    },
+                    "id": {
+                      "t": "number"
+                    },
+                    "losses": {
+                      "t": "number"
+                    },
+                    "mine": {
+                      "t": "boolean"
+                    },
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "players": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "name": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "you": {
+                            "t": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "points": {
+                      "t": "number"
+                    },
+                    "position": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "status": {
+                      "t": "enum",
+                      "values": [
+                        "pending",
+                        "active",
+                        "retired"
+                      ]
+                    },
+                    "wins": {
+                      "t": "number"
+                    }
+                  }
+                },
+                "declineCostsPlace": {
+                  "t": "boolean",
+                  "optional": true
+                },
+                "defender": {
+                  "t": "object",
+                  "fields": {
+                    "canChallenge": {
+                      "t": "boolean"
+                    },
+                    "id": {
+                      "t": "number"
+                    },
+                    "losses": {
+                      "t": "number"
+                    },
+                    "mine": {
+                      "t": "boolean"
+                    },
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "players": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "name": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "you": {
+                            "t": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "points": {
+                      "t": "number"
+                    },
+                    "position": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "status": {
+                      "t": "enum",
+                      "values": [
+                        "pending",
+                        "active",
+                        "retired"
+                      ]
+                    },
+                    "wins": {
+                      "t": "number"
+                    }
+                  }
+                },
+                "forfeit": {
+                  "t": "boolean"
+                },
+                "id": {
+                  "t": "number"
+                },
+                "issuedAt": {
+                  "t": "string"
+                },
+                "openMatchId": {
+                  "t": "number",
+                  "nullable": true
+                },
+                "playBy": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "respondBy": {
+                  "t": "string"
+                },
+                "settledAt": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "side": {
+                  "t": "enum",
+                  "values": [
+                    "challenger",
+                    "defender"
+                  ],
+                  "nullable": true
+                },
+                "status": {
+                  "t": "enum",
+                  "values": [
+                    "pending",
+                    "accepted",
+                    "declined",
+                    "lapsed",
+                    "played",
+                    "expired",
+                    "cancelled"
+                  ]
+                },
+                "swapped": {
+                  "t": "boolean"
+                },
+                "winner": {
+                  "t": "enum",
+                  "values": [
+                    "challenger",
+                    "defender"
+                  ],
+                  "nullable": true
+                }
+              }
+            }
+          },
+          "pairs": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "canChallenge": {
+                  "t": "boolean"
+                },
+                "id": {
+                  "t": "number"
+                },
+                "losses": {
+                  "t": "number"
+                },
+                "mine": {
+                  "t": "boolean"
+                },
+                "name": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "players": {
+                  "t": "array",
+                  "of": {
+                    "t": "object",
+                    "fields": {
+                      "name": {
+                        "t": "string",
+                        "nullable": true
+                      },
+                      "you": {
+                        "t": "boolean"
+                      }
+                    }
+                  }
+                },
+                "points": {
+                  "t": "number"
+                },
+                "position": {
+                  "t": "number",
+                  "nullable": true
+                },
+                "status": {
+                  "t": "enum",
+                  "values": [
+                    "pending",
+                    "active",
+                    "retired"
+                  ]
+                },
+                "wins": {
+                  "t": "number"
+                }
+              }
+            }
+          },
+          "recent": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "bonus": {
+                  "t": "number"
+                },
+                "canAnswer": {
+                  "t": "boolean"
+                },
+                "canCancel": {
+                  "t": "boolean"
+                },
+                "challenger": {
+                  "t": "object",
+                  "fields": {
+                    "canChallenge": {
+                      "t": "boolean"
+                    },
+                    "id": {
+                      "t": "number"
+                    },
+                    "losses": {
+                      "t": "number"
+                    },
+                    "mine": {
+                      "t": "boolean"
+                    },
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "players": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "name": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "you": {
+                            "t": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "points": {
+                      "t": "number"
+                    },
+                    "position": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "status": {
+                      "t": "enum",
+                      "values": [
+                        "pending",
+                        "active",
+                        "retired"
+                      ]
+                    },
+                    "wins": {
+                      "t": "number"
+                    }
+                  }
+                },
+                "declineCostsPlace": {
+                  "t": "boolean",
+                  "optional": true
+                },
+                "defender": {
+                  "t": "object",
+                  "fields": {
+                    "canChallenge": {
+                      "t": "boolean"
+                    },
+                    "id": {
+                      "t": "number"
+                    },
+                    "losses": {
+                      "t": "number"
+                    },
+                    "mine": {
+                      "t": "boolean"
+                    },
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "players": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "name": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "you": {
+                            "t": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "points": {
+                      "t": "number"
+                    },
+                    "position": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "status": {
+                      "t": "enum",
+                      "values": [
+                        "pending",
+                        "active",
+                        "retired"
+                      ]
+                    },
+                    "wins": {
+                      "t": "number"
+                    }
+                  }
+                },
+                "forfeit": {
+                  "t": "boolean"
+                },
+                "id": {
+                  "t": "number"
+                },
+                "issuedAt": {
+                  "t": "string"
+                },
+                "openMatchId": {
+                  "t": "number",
+                  "nullable": true
+                },
+                "playBy": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "respondBy": {
+                  "t": "string"
+                },
+                "settledAt": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "side": {
+                  "t": "enum",
+                  "values": [
+                    "challenger",
+                    "defender"
+                  ],
+                  "nullable": true
+                },
+                "status": {
+                  "t": "enum",
+                  "values": [
+                    "pending",
+                    "accepted",
+                    "declined",
+                    "lapsed",
+                    "played",
+                    "expired",
+                    "cancelled"
+                  ]
+                },
+                "swapped": {
+                  "t": "boolean"
+                },
+                "winner": {
+                  "t": "enum",
+                  "values": [
+                    "challenger",
+                    "defender"
+                  ],
+                  "nullable": true
+                }
+              }
+            }
+          },
+          "rules": {
+            "t": "object",
+            "fields": {
+              "declineCooldownDays": {
+                "t": "number"
+              },
+              "declineWindowDays": {
+                "t": "number",
+                "optional": true
+              },
+              "forfeitCooldownDays": {
+                "t": "number"
+              },
+              "freeDeclines": {
+                "t": "number",
+                "optional": true
+              },
+              "maxReach": {
+                "t": "number"
+              },
+              "playDays": {
+                "t": "number"
+              },
+              "rematchCooldownDays": {
+                "t": "number",
+                "optional": true
+              },
+              "respondDays": {
+                "t": "number"
+              },
+              "winBonus": {
+                "t": "number"
+              }
+            }
+          }
+        }
+      }
+    },
+    "ladder.get": {
+      "method": "GET",
+      "path": "/clubs/{club}/ladder",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "me": {
+            "t": "object",
+            "fields": {
+              "pair": {
+                "t": "object",
+                "fields": {
+                  "canChallenge": {
+                    "t": "boolean"
+                  },
+                  "id": {
+                    "t": "number"
+                  },
+                  "losses": {
+                    "t": "number"
+                  },
+                  "mine": {
+                    "t": "boolean"
+                  },
+                  "name": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "players": {
+                    "t": "array",
+                    "of": {
+                      "t": "object",
+                      "fields": {
+                        "name": {
+                          "t": "string",
+                          "nullable": true
+                        },
+                        "you": {
+                          "t": "boolean"
+                        }
+                      }
+                    }
+                  },
+                  "points": {
+                    "t": "number"
+                  },
+                  "position": {
+                    "t": "number",
+                    "nullable": true
+                  },
+                  "status": {
+                    "t": "enum",
+                    "values": [
+                      "pending",
+                      "active",
+                      "retired"
+                    ]
+                  },
+                  "wins": {
+                    "t": "number"
+                  }
+                }
+              },
+              "proposedByMe": {
+                "t": "boolean"
+              }
+            },
+            "nullable": true
+          },
+          "open": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "bonus": {
+                  "t": "number"
+                },
+                "canAnswer": {
+                  "t": "boolean"
+                },
+                "canCancel": {
+                  "t": "boolean"
+                },
+                "challenger": {
+                  "t": "object",
+                  "fields": {
+                    "canChallenge": {
+                      "t": "boolean"
+                    },
+                    "id": {
+                      "t": "number"
+                    },
+                    "losses": {
+                      "t": "number"
+                    },
+                    "mine": {
+                      "t": "boolean"
+                    },
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "players": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "name": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "you": {
+                            "t": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "points": {
+                      "t": "number"
+                    },
+                    "position": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "status": {
+                      "t": "enum",
+                      "values": [
+                        "pending",
+                        "active",
+                        "retired"
+                      ]
+                    },
+                    "wins": {
+                      "t": "number"
+                    }
+                  }
+                },
+                "declineCostsPlace": {
+                  "t": "boolean",
+                  "optional": true
+                },
+                "defender": {
+                  "t": "object",
+                  "fields": {
+                    "canChallenge": {
+                      "t": "boolean"
+                    },
+                    "id": {
+                      "t": "number"
+                    },
+                    "losses": {
+                      "t": "number"
+                    },
+                    "mine": {
+                      "t": "boolean"
+                    },
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "players": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "name": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "you": {
+                            "t": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "points": {
+                      "t": "number"
+                    },
+                    "position": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "status": {
+                      "t": "enum",
+                      "values": [
+                        "pending",
+                        "active",
+                        "retired"
+                      ]
+                    },
+                    "wins": {
+                      "t": "number"
+                    }
+                  }
+                },
+                "forfeit": {
+                  "t": "boolean"
+                },
+                "id": {
+                  "t": "number"
+                },
+                "issuedAt": {
+                  "t": "string"
+                },
+                "openMatchId": {
+                  "t": "number",
+                  "nullable": true
+                },
+                "playBy": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "respondBy": {
+                  "t": "string"
+                },
+                "settledAt": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "side": {
+                  "t": "enum",
+                  "values": [
+                    "challenger",
+                    "defender"
+                  ],
+                  "nullable": true
+                },
+                "status": {
+                  "t": "enum",
+                  "values": [
+                    "pending",
+                    "accepted",
+                    "declined",
+                    "lapsed",
+                    "played",
+                    "expired",
+                    "cancelled"
+                  ]
+                },
+                "swapped": {
+                  "t": "boolean"
+                },
+                "winner": {
+                  "t": "enum",
+                  "values": [
+                    "challenger",
+                    "defender"
+                  ],
+                  "nullable": true
+                }
+              }
+            }
+          },
+          "pairs": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "canChallenge": {
+                  "t": "boolean"
+                },
+                "id": {
+                  "t": "number"
+                },
+                "losses": {
+                  "t": "number"
+                },
+                "mine": {
+                  "t": "boolean"
+                },
+                "name": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "players": {
+                  "t": "array",
+                  "of": {
+                    "t": "object",
+                    "fields": {
+                      "name": {
+                        "t": "string",
+                        "nullable": true
+                      },
+                      "you": {
+                        "t": "boolean"
+                      }
+                    }
+                  }
+                },
+                "points": {
+                  "t": "number"
+                },
+                "position": {
+                  "t": "number",
+                  "nullable": true
+                },
+                "status": {
+                  "t": "enum",
+                  "values": [
+                    "pending",
+                    "active",
+                    "retired"
+                  ]
+                },
+                "wins": {
+                  "t": "number"
+                }
+              }
+            }
+          },
+          "recent": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "bonus": {
+                  "t": "number"
+                },
+                "canAnswer": {
+                  "t": "boolean"
+                },
+                "canCancel": {
+                  "t": "boolean"
+                },
+                "challenger": {
+                  "t": "object",
+                  "fields": {
+                    "canChallenge": {
+                      "t": "boolean"
+                    },
+                    "id": {
+                      "t": "number"
+                    },
+                    "losses": {
+                      "t": "number"
+                    },
+                    "mine": {
+                      "t": "boolean"
+                    },
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "players": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "name": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "you": {
+                            "t": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "points": {
+                      "t": "number"
+                    },
+                    "position": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "status": {
+                      "t": "enum",
+                      "values": [
+                        "pending",
+                        "active",
+                        "retired"
+                      ]
+                    },
+                    "wins": {
+                      "t": "number"
+                    }
+                  }
+                },
+                "declineCostsPlace": {
+                  "t": "boolean",
+                  "optional": true
+                },
+                "defender": {
+                  "t": "object",
+                  "fields": {
+                    "canChallenge": {
+                      "t": "boolean"
+                    },
+                    "id": {
+                      "t": "number"
+                    },
+                    "losses": {
+                      "t": "number"
+                    },
+                    "mine": {
+                      "t": "boolean"
+                    },
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "players": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "name": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "you": {
+                            "t": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "points": {
+                      "t": "number"
+                    },
+                    "position": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "status": {
+                      "t": "enum",
+                      "values": [
+                        "pending",
+                        "active",
+                        "retired"
+                      ]
+                    },
+                    "wins": {
+                      "t": "number"
+                    }
+                  }
+                },
+                "forfeit": {
+                  "t": "boolean"
+                },
+                "id": {
+                  "t": "number"
+                },
+                "issuedAt": {
+                  "t": "string"
+                },
+                "openMatchId": {
+                  "t": "number",
+                  "nullable": true
+                },
+                "playBy": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "respondBy": {
+                  "t": "string"
+                },
+                "settledAt": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "side": {
+                  "t": "enum",
+                  "values": [
+                    "challenger",
+                    "defender"
+                  ],
+                  "nullable": true
+                },
+                "status": {
+                  "t": "enum",
+                  "values": [
+                    "pending",
+                    "accepted",
+                    "declined",
+                    "lapsed",
+                    "played",
+                    "expired",
+                    "cancelled"
+                  ]
+                },
+                "swapped": {
+                  "t": "boolean"
+                },
+                "winner": {
+                  "t": "enum",
+                  "values": [
+                    "challenger",
+                    "defender"
+                  ],
+                  "nullable": true
+                }
+              }
+            }
+          },
+          "rules": {
+            "t": "object",
+            "fields": {
+              "declineCooldownDays": {
+                "t": "number"
+              },
+              "declineWindowDays": {
+                "t": "number",
+                "optional": true
+              },
+              "forfeitCooldownDays": {
+                "t": "number"
+              },
+              "freeDeclines": {
+                "t": "number",
+                "optional": true
+              },
+              "maxReach": {
+                "t": "number"
+              },
+              "playDays": {
+                "t": "number"
+              },
+              "rematchCooldownDays": {
+                "t": "number",
+                "optional": true
+              },
+              "respondDays": {
+                "t": "number"
+              },
+              "winBonus": {
+                "t": "number"
+              }
+            }
+          }
+        }
+      }
+    },
+    "ladder.pairAnswer": {
+      "method": "POST",
+      "path": "/clubs/{club}/ladder/pairs/{id}/answer",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          },
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "body": {
+        "t": "object",
+        "fields": {
+          "accept": {
+            "t": "boolean"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "me": {
+            "t": "object",
+            "fields": {
+              "pair": {
+                "t": "object",
+                "fields": {
+                  "canChallenge": {
+                    "t": "boolean"
+                  },
+                  "id": {
+                    "t": "number"
+                  },
+                  "losses": {
+                    "t": "number"
+                  },
+                  "mine": {
+                    "t": "boolean"
+                  },
+                  "name": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "players": {
+                    "t": "array",
+                    "of": {
+                      "t": "object",
+                      "fields": {
+                        "name": {
+                          "t": "string",
+                          "nullable": true
+                        },
+                        "you": {
+                          "t": "boolean"
+                        }
+                      }
+                    }
+                  },
+                  "points": {
+                    "t": "number"
+                  },
+                  "position": {
+                    "t": "number",
+                    "nullable": true
+                  },
+                  "status": {
+                    "t": "enum",
+                    "values": [
+                      "pending",
+                      "active",
+                      "retired"
+                    ]
+                  },
+                  "wins": {
+                    "t": "number"
+                  }
+                }
+              },
+              "proposedByMe": {
+                "t": "boolean"
+              }
+            },
+            "nullable": true
+          },
+          "open": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "bonus": {
+                  "t": "number"
+                },
+                "canAnswer": {
+                  "t": "boolean"
+                },
+                "canCancel": {
+                  "t": "boolean"
+                },
+                "challenger": {
+                  "t": "object",
+                  "fields": {
+                    "canChallenge": {
+                      "t": "boolean"
+                    },
+                    "id": {
+                      "t": "number"
+                    },
+                    "losses": {
+                      "t": "number"
+                    },
+                    "mine": {
+                      "t": "boolean"
+                    },
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "players": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "name": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "you": {
+                            "t": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "points": {
+                      "t": "number"
+                    },
+                    "position": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "status": {
+                      "t": "enum",
+                      "values": [
+                        "pending",
+                        "active",
+                        "retired"
+                      ]
+                    },
+                    "wins": {
+                      "t": "number"
+                    }
+                  }
+                },
+                "declineCostsPlace": {
+                  "t": "boolean",
+                  "optional": true
+                },
+                "defender": {
+                  "t": "object",
+                  "fields": {
+                    "canChallenge": {
+                      "t": "boolean"
+                    },
+                    "id": {
+                      "t": "number"
+                    },
+                    "losses": {
+                      "t": "number"
+                    },
+                    "mine": {
+                      "t": "boolean"
+                    },
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "players": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "name": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "you": {
+                            "t": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "points": {
+                      "t": "number"
+                    },
+                    "position": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "status": {
+                      "t": "enum",
+                      "values": [
+                        "pending",
+                        "active",
+                        "retired"
+                      ]
+                    },
+                    "wins": {
+                      "t": "number"
+                    }
+                  }
+                },
+                "forfeit": {
+                  "t": "boolean"
+                },
+                "id": {
+                  "t": "number"
+                },
+                "issuedAt": {
+                  "t": "string"
+                },
+                "openMatchId": {
+                  "t": "number",
+                  "nullable": true
+                },
+                "playBy": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "respondBy": {
+                  "t": "string"
+                },
+                "settledAt": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "side": {
+                  "t": "enum",
+                  "values": [
+                    "challenger",
+                    "defender"
+                  ],
+                  "nullable": true
+                },
+                "status": {
+                  "t": "enum",
+                  "values": [
+                    "pending",
+                    "accepted",
+                    "declined",
+                    "lapsed",
+                    "played",
+                    "expired",
+                    "cancelled"
+                  ]
+                },
+                "swapped": {
+                  "t": "boolean"
+                },
+                "winner": {
+                  "t": "enum",
+                  "values": [
+                    "challenger",
+                    "defender"
+                  ],
+                  "nullable": true
+                }
+              }
+            }
+          },
+          "pairs": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "canChallenge": {
+                  "t": "boolean"
+                },
+                "id": {
+                  "t": "number"
+                },
+                "losses": {
+                  "t": "number"
+                },
+                "mine": {
+                  "t": "boolean"
+                },
+                "name": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "players": {
+                  "t": "array",
+                  "of": {
+                    "t": "object",
+                    "fields": {
+                      "name": {
+                        "t": "string",
+                        "nullable": true
+                      },
+                      "you": {
+                        "t": "boolean"
+                      }
+                    }
+                  }
+                },
+                "points": {
+                  "t": "number"
+                },
+                "position": {
+                  "t": "number",
+                  "nullable": true
+                },
+                "status": {
+                  "t": "enum",
+                  "values": [
+                    "pending",
+                    "active",
+                    "retired"
+                  ]
+                },
+                "wins": {
+                  "t": "number"
+                }
+              }
+            }
+          },
+          "recent": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "bonus": {
+                  "t": "number"
+                },
+                "canAnswer": {
+                  "t": "boolean"
+                },
+                "canCancel": {
+                  "t": "boolean"
+                },
+                "challenger": {
+                  "t": "object",
+                  "fields": {
+                    "canChallenge": {
+                      "t": "boolean"
+                    },
+                    "id": {
+                      "t": "number"
+                    },
+                    "losses": {
+                      "t": "number"
+                    },
+                    "mine": {
+                      "t": "boolean"
+                    },
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "players": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "name": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "you": {
+                            "t": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "points": {
+                      "t": "number"
+                    },
+                    "position": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "status": {
+                      "t": "enum",
+                      "values": [
+                        "pending",
+                        "active",
+                        "retired"
+                      ]
+                    },
+                    "wins": {
+                      "t": "number"
+                    }
+                  }
+                },
+                "declineCostsPlace": {
+                  "t": "boolean",
+                  "optional": true
+                },
+                "defender": {
+                  "t": "object",
+                  "fields": {
+                    "canChallenge": {
+                      "t": "boolean"
+                    },
+                    "id": {
+                      "t": "number"
+                    },
+                    "losses": {
+                      "t": "number"
+                    },
+                    "mine": {
+                      "t": "boolean"
+                    },
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "players": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "name": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "you": {
+                            "t": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "points": {
+                      "t": "number"
+                    },
+                    "position": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "status": {
+                      "t": "enum",
+                      "values": [
+                        "pending",
+                        "active",
+                        "retired"
+                      ]
+                    },
+                    "wins": {
+                      "t": "number"
+                    }
+                  }
+                },
+                "forfeit": {
+                  "t": "boolean"
+                },
+                "id": {
+                  "t": "number"
+                },
+                "issuedAt": {
+                  "t": "string"
+                },
+                "openMatchId": {
+                  "t": "number",
+                  "nullable": true
+                },
+                "playBy": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "respondBy": {
+                  "t": "string"
+                },
+                "settledAt": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "side": {
+                  "t": "enum",
+                  "values": [
+                    "challenger",
+                    "defender"
+                  ],
+                  "nullable": true
+                },
+                "status": {
+                  "t": "enum",
+                  "values": [
+                    "pending",
+                    "accepted",
+                    "declined",
+                    "lapsed",
+                    "played",
+                    "expired",
+                    "cancelled"
+                  ]
+                },
+                "swapped": {
+                  "t": "boolean"
+                },
+                "winner": {
+                  "t": "enum",
+                  "values": [
+                    "challenger",
+                    "defender"
+                  ],
+                  "nullable": true
+                }
+              }
+            }
+          },
+          "rules": {
+            "t": "object",
+            "fields": {
+              "declineCooldownDays": {
+                "t": "number"
+              },
+              "declineWindowDays": {
+                "t": "number",
+                "optional": true
+              },
+              "forfeitCooldownDays": {
+                "t": "number"
+              },
+              "freeDeclines": {
+                "t": "number",
+                "optional": true
+              },
+              "maxReach": {
+                "t": "number"
+              },
+              "playDays": {
+                "t": "number"
+              },
+              "rematchCooldownDays": {
+                "t": "number",
+                "optional": true
+              },
+              "respondDays": {
+                "t": "number"
+              },
+              "winBonus": {
+                "t": "number"
+              }
+            }
+          }
+        }
+      }
+    },
+    "ladder.pairCreate": {
+      "method": "POST",
+      "path": "/clubs/{club}/ladder/pairs",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          }
+        }
+      },
+      "body": {
+        "t": "object",
+        "fields": {
+          "name": {
+            "t": "string",
+            "nullable": true,
+            "optional": true
+          },
+          "partnerId": {
+            "t": "number"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "me": {
+            "t": "object",
+            "fields": {
+              "pair": {
+                "t": "object",
+                "fields": {
+                  "canChallenge": {
+                    "t": "boolean"
+                  },
+                  "id": {
+                    "t": "number"
+                  },
+                  "losses": {
+                    "t": "number"
+                  },
+                  "mine": {
+                    "t": "boolean"
+                  },
+                  "name": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "players": {
+                    "t": "array",
+                    "of": {
+                      "t": "object",
+                      "fields": {
+                        "name": {
+                          "t": "string",
+                          "nullable": true
+                        },
+                        "you": {
+                          "t": "boolean"
+                        }
+                      }
+                    }
+                  },
+                  "points": {
+                    "t": "number"
+                  },
+                  "position": {
+                    "t": "number",
+                    "nullable": true
+                  },
+                  "status": {
+                    "t": "enum",
+                    "values": [
+                      "pending",
+                      "active",
+                      "retired"
+                    ]
+                  },
+                  "wins": {
+                    "t": "number"
+                  }
+                }
+              },
+              "proposedByMe": {
+                "t": "boolean"
+              }
+            },
+            "nullable": true
+          },
+          "open": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "bonus": {
+                  "t": "number"
+                },
+                "canAnswer": {
+                  "t": "boolean"
+                },
+                "canCancel": {
+                  "t": "boolean"
+                },
+                "challenger": {
+                  "t": "object",
+                  "fields": {
+                    "canChallenge": {
+                      "t": "boolean"
+                    },
+                    "id": {
+                      "t": "number"
+                    },
+                    "losses": {
+                      "t": "number"
+                    },
+                    "mine": {
+                      "t": "boolean"
+                    },
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "players": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "name": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "you": {
+                            "t": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "points": {
+                      "t": "number"
+                    },
+                    "position": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "status": {
+                      "t": "enum",
+                      "values": [
+                        "pending",
+                        "active",
+                        "retired"
+                      ]
+                    },
+                    "wins": {
+                      "t": "number"
+                    }
+                  }
+                },
+                "declineCostsPlace": {
+                  "t": "boolean",
+                  "optional": true
+                },
+                "defender": {
+                  "t": "object",
+                  "fields": {
+                    "canChallenge": {
+                      "t": "boolean"
+                    },
+                    "id": {
+                      "t": "number"
+                    },
+                    "losses": {
+                      "t": "number"
+                    },
+                    "mine": {
+                      "t": "boolean"
+                    },
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "players": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "name": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "you": {
+                            "t": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "points": {
+                      "t": "number"
+                    },
+                    "position": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "status": {
+                      "t": "enum",
+                      "values": [
+                        "pending",
+                        "active",
+                        "retired"
+                      ]
+                    },
+                    "wins": {
+                      "t": "number"
+                    }
+                  }
+                },
+                "forfeit": {
+                  "t": "boolean"
+                },
+                "id": {
+                  "t": "number"
+                },
+                "issuedAt": {
+                  "t": "string"
+                },
+                "openMatchId": {
+                  "t": "number",
+                  "nullable": true
+                },
+                "playBy": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "respondBy": {
+                  "t": "string"
+                },
+                "settledAt": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "side": {
+                  "t": "enum",
+                  "values": [
+                    "challenger",
+                    "defender"
+                  ],
+                  "nullable": true
+                },
+                "status": {
+                  "t": "enum",
+                  "values": [
+                    "pending",
+                    "accepted",
+                    "declined",
+                    "lapsed",
+                    "played",
+                    "expired",
+                    "cancelled"
+                  ]
+                },
+                "swapped": {
+                  "t": "boolean"
+                },
+                "winner": {
+                  "t": "enum",
+                  "values": [
+                    "challenger",
+                    "defender"
+                  ],
+                  "nullable": true
+                }
+              }
+            }
+          },
+          "pairs": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "canChallenge": {
+                  "t": "boolean"
+                },
+                "id": {
+                  "t": "number"
+                },
+                "losses": {
+                  "t": "number"
+                },
+                "mine": {
+                  "t": "boolean"
+                },
+                "name": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "players": {
+                  "t": "array",
+                  "of": {
+                    "t": "object",
+                    "fields": {
+                      "name": {
+                        "t": "string",
+                        "nullable": true
+                      },
+                      "you": {
+                        "t": "boolean"
+                      }
+                    }
+                  }
+                },
+                "points": {
+                  "t": "number"
+                },
+                "position": {
+                  "t": "number",
+                  "nullable": true
+                },
+                "status": {
+                  "t": "enum",
+                  "values": [
+                    "pending",
+                    "active",
+                    "retired"
+                  ]
+                },
+                "wins": {
+                  "t": "number"
+                }
+              }
+            }
+          },
+          "recent": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "bonus": {
+                  "t": "number"
+                },
+                "canAnswer": {
+                  "t": "boolean"
+                },
+                "canCancel": {
+                  "t": "boolean"
+                },
+                "challenger": {
+                  "t": "object",
+                  "fields": {
+                    "canChallenge": {
+                      "t": "boolean"
+                    },
+                    "id": {
+                      "t": "number"
+                    },
+                    "losses": {
+                      "t": "number"
+                    },
+                    "mine": {
+                      "t": "boolean"
+                    },
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "players": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "name": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "you": {
+                            "t": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "points": {
+                      "t": "number"
+                    },
+                    "position": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "status": {
+                      "t": "enum",
+                      "values": [
+                        "pending",
+                        "active",
+                        "retired"
+                      ]
+                    },
+                    "wins": {
+                      "t": "number"
+                    }
+                  }
+                },
+                "declineCostsPlace": {
+                  "t": "boolean",
+                  "optional": true
+                },
+                "defender": {
+                  "t": "object",
+                  "fields": {
+                    "canChallenge": {
+                      "t": "boolean"
+                    },
+                    "id": {
+                      "t": "number"
+                    },
+                    "losses": {
+                      "t": "number"
+                    },
+                    "mine": {
+                      "t": "boolean"
+                    },
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "players": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "name": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "you": {
+                            "t": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "points": {
+                      "t": "number"
+                    },
+                    "position": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "status": {
+                      "t": "enum",
+                      "values": [
+                        "pending",
+                        "active",
+                        "retired"
+                      ]
+                    },
+                    "wins": {
+                      "t": "number"
+                    }
+                  }
+                },
+                "forfeit": {
+                  "t": "boolean"
+                },
+                "id": {
+                  "t": "number"
+                },
+                "issuedAt": {
+                  "t": "string"
+                },
+                "openMatchId": {
+                  "t": "number",
+                  "nullable": true
+                },
+                "playBy": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "respondBy": {
+                  "t": "string"
+                },
+                "settledAt": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "side": {
+                  "t": "enum",
+                  "values": [
+                    "challenger",
+                    "defender"
+                  ],
+                  "nullable": true
+                },
+                "status": {
+                  "t": "enum",
+                  "values": [
+                    "pending",
+                    "accepted",
+                    "declined",
+                    "lapsed",
+                    "played",
+                    "expired",
+                    "cancelled"
+                  ]
+                },
+                "swapped": {
+                  "t": "boolean"
+                },
+                "winner": {
+                  "t": "enum",
+                  "values": [
+                    "challenger",
+                    "defender"
+                  ],
+                  "nullable": true
+                }
+              }
+            }
+          },
+          "rules": {
+            "t": "object",
+            "fields": {
+              "declineCooldownDays": {
+                "t": "number"
+              },
+              "declineWindowDays": {
+                "t": "number",
+                "optional": true
+              },
+              "forfeitCooldownDays": {
+                "t": "number"
+              },
+              "freeDeclines": {
+                "t": "number",
+                "optional": true
+              },
+              "maxReach": {
+                "t": "number"
+              },
+              "playDays": {
+                "t": "number"
+              },
+              "rematchCooldownDays": {
+                "t": "number",
+                "optional": true
+              },
+              "respondDays": {
+                "t": "number"
+              },
+              "winBonus": {
+                "t": "number"
+              }
+            }
+          }
+        }
+      }
+    },
+    "ladder.pairLeave": {
+      "method": "POST",
+      "path": "/clubs/{club}/ladder/pairs/{id}/leave",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          },
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "body": {
+        "t": "object",
+        "fields": {}
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "me": {
+            "t": "object",
+            "fields": {
+              "pair": {
+                "t": "object",
+                "fields": {
+                  "canChallenge": {
+                    "t": "boolean"
+                  },
+                  "id": {
+                    "t": "number"
+                  },
+                  "losses": {
+                    "t": "number"
+                  },
+                  "mine": {
+                    "t": "boolean"
+                  },
+                  "name": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "players": {
+                    "t": "array",
+                    "of": {
+                      "t": "object",
+                      "fields": {
+                        "name": {
+                          "t": "string",
+                          "nullable": true
+                        },
+                        "you": {
+                          "t": "boolean"
+                        }
+                      }
+                    }
+                  },
+                  "points": {
+                    "t": "number"
+                  },
+                  "position": {
+                    "t": "number",
+                    "nullable": true
+                  },
+                  "status": {
+                    "t": "enum",
+                    "values": [
+                      "pending",
+                      "active",
+                      "retired"
+                    ]
+                  },
+                  "wins": {
+                    "t": "number"
+                  }
+                }
+              },
+              "proposedByMe": {
+                "t": "boolean"
+              }
+            },
+            "nullable": true
+          },
+          "open": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "bonus": {
+                  "t": "number"
+                },
+                "canAnswer": {
+                  "t": "boolean"
+                },
+                "canCancel": {
+                  "t": "boolean"
+                },
+                "challenger": {
+                  "t": "object",
+                  "fields": {
+                    "canChallenge": {
+                      "t": "boolean"
+                    },
+                    "id": {
+                      "t": "number"
+                    },
+                    "losses": {
+                      "t": "number"
+                    },
+                    "mine": {
+                      "t": "boolean"
+                    },
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "players": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "name": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "you": {
+                            "t": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "points": {
+                      "t": "number"
+                    },
+                    "position": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "status": {
+                      "t": "enum",
+                      "values": [
+                        "pending",
+                        "active",
+                        "retired"
+                      ]
+                    },
+                    "wins": {
+                      "t": "number"
+                    }
+                  }
+                },
+                "declineCostsPlace": {
+                  "t": "boolean",
+                  "optional": true
+                },
+                "defender": {
+                  "t": "object",
+                  "fields": {
+                    "canChallenge": {
+                      "t": "boolean"
+                    },
+                    "id": {
+                      "t": "number"
+                    },
+                    "losses": {
+                      "t": "number"
+                    },
+                    "mine": {
+                      "t": "boolean"
+                    },
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "players": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "name": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "you": {
+                            "t": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "points": {
+                      "t": "number"
+                    },
+                    "position": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "status": {
+                      "t": "enum",
+                      "values": [
+                        "pending",
+                        "active",
+                        "retired"
+                      ]
+                    },
+                    "wins": {
+                      "t": "number"
+                    }
+                  }
+                },
+                "forfeit": {
+                  "t": "boolean"
+                },
+                "id": {
+                  "t": "number"
+                },
+                "issuedAt": {
+                  "t": "string"
+                },
+                "openMatchId": {
+                  "t": "number",
+                  "nullable": true
+                },
+                "playBy": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "respondBy": {
+                  "t": "string"
+                },
+                "settledAt": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "side": {
+                  "t": "enum",
+                  "values": [
+                    "challenger",
+                    "defender"
+                  ],
+                  "nullable": true
+                },
+                "status": {
+                  "t": "enum",
+                  "values": [
+                    "pending",
+                    "accepted",
+                    "declined",
+                    "lapsed",
+                    "played",
+                    "expired",
+                    "cancelled"
+                  ]
+                },
+                "swapped": {
+                  "t": "boolean"
+                },
+                "winner": {
+                  "t": "enum",
+                  "values": [
+                    "challenger",
+                    "defender"
+                  ],
+                  "nullable": true
+                }
+              }
+            }
+          },
+          "pairs": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "canChallenge": {
+                  "t": "boolean"
+                },
+                "id": {
+                  "t": "number"
+                },
+                "losses": {
+                  "t": "number"
+                },
+                "mine": {
+                  "t": "boolean"
+                },
+                "name": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "players": {
+                  "t": "array",
+                  "of": {
+                    "t": "object",
+                    "fields": {
+                      "name": {
+                        "t": "string",
+                        "nullable": true
+                      },
+                      "you": {
+                        "t": "boolean"
+                      }
+                    }
+                  }
+                },
+                "points": {
+                  "t": "number"
+                },
+                "position": {
+                  "t": "number",
+                  "nullable": true
+                },
+                "status": {
+                  "t": "enum",
+                  "values": [
+                    "pending",
+                    "active",
+                    "retired"
+                  ]
+                },
+                "wins": {
+                  "t": "number"
+                }
+              }
+            }
+          },
+          "recent": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "bonus": {
+                  "t": "number"
+                },
+                "canAnswer": {
+                  "t": "boolean"
+                },
+                "canCancel": {
+                  "t": "boolean"
+                },
+                "challenger": {
+                  "t": "object",
+                  "fields": {
+                    "canChallenge": {
+                      "t": "boolean"
+                    },
+                    "id": {
+                      "t": "number"
+                    },
+                    "losses": {
+                      "t": "number"
+                    },
+                    "mine": {
+                      "t": "boolean"
+                    },
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "players": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "name": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "you": {
+                            "t": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "points": {
+                      "t": "number"
+                    },
+                    "position": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "status": {
+                      "t": "enum",
+                      "values": [
+                        "pending",
+                        "active",
+                        "retired"
+                      ]
+                    },
+                    "wins": {
+                      "t": "number"
+                    }
+                  }
+                },
+                "declineCostsPlace": {
+                  "t": "boolean",
+                  "optional": true
+                },
+                "defender": {
+                  "t": "object",
+                  "fields": {
+                    "canChallenge": {
+                      "t": "boolean"
+                    },
+                    "id": {
+                      "t": "number"
+                    },
+                    "losses": {
+                      "t": "number"
+                    },
+                    "mine": {
+                      "t": "boolean"
+                    },
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "players": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "name": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "you": {
+                            "t": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "points": {
+                      "t": "number"
+                    },
+                    "position": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "status": {
+                      "t": "enum",
+                      "values": [
+                        "pending",
+                        "active",
+                        "retired"
+                      ]
+                    },
+                    "wins": {
+                      "t": "number"
+                    }
+                  }
+                },
+                "forfeit": {
+                  "t": "boolean"
+                },
+                "id": {
+                  "t": "number"
+                },
+                "issuedAt": {
+                  "t": "string"
+                },
+                "openMatchId": {
+                  "t": "number",
+                  "nullable": true
+                },
+                "playBy": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "respondBy": {
+                  "t": "string"
+                },
+                "settledAt": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "side": {
+                  "t": "enum",
+                  "values": [
+                    "challenger",
+                    "defender"
+                  ],
+                  "nullable": true
+                },
+                "status": {
+                  "t": "enum",
+                  "values": [
+                    "pending",
+                    "accepted",
+                    "declined",
+                    "lapsed",
+                    "played",
+                    "expired",
+                    "cancelled"
+                  ]
+                },
+                "swapped": {
+                  "t": "boolean"
+                },
+                "winner": {
+                  "t": "enum",
+                  "values": [
+                    "challenger",
+                    "defender"
+                  ],
+                  "nullable": true
+                }
+              }
+            }
+          },
+          "rules": {
+            "t": "object",
+            "fields": {
+              "declineCooldownDays": {
+                "t": "number"
+              },
+              "declineWindowDays": {
+                "t": "number",
+                "optional": true
+              },
+              "forfeitCooldownDays": {
+                "t": "number"
+              },
+              "freeDeclines": {
+                "t": "number",
+                "optional": true
+              },
+              "maxReach": {
+                "t": "number"
+              },
+              "playDays": {
+                "t": "number"
+              },
+              "rematchCooldownDays": {
+                "t": "number",
+                "optional": true
+              },
+              "respondDays": {
+                "t": "number"
+              },
+              "winBonus": {
+                "t": "number"
+              }
+            }
+          }
+        }
+      }
+    },
+    "ladder.partners": {
+      "method": "GET",
+      "path": "/clubs/{club}/ladder/partners",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          }
+        }
+      },
+      "query": {
+        "t": "object",
+        "fields": {
+          "q": {
+            "t": "string",
+            "optional": true
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "partners": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "id": {
+                  "t": "number"
+                },
+                "name": {
+                  "t": "string"
+                }
+              }
+            }
           }
         }
       }
@@ -14499,6 +18481,353 @@
         }
       }
     },
+    "rotation.get": {
+      "method": "GET",
+      "path": "/clubs/{club}/rotation/{id}",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          },
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "event": {
+            "t": "object",
+            "fields": {
+              "courts": {
+                "t": "number"
+              },
+              "format": {
+                "t": "enum",
+                "values": [
+                  "americano",
+                  "mexicano"
+                ]
+              },
+              "id": {
+                "t": "number"
+              },
+              "kind": {
+                "t": "enum",
+                "values": [
+                  "americano",
+                  "mexicano",
+                  "king_of_court"
+                ]
+              },
+              "me": {
+                "t": "object",
+                "fields": {
+                  "next": {
+                    "t": "object",
+                    "fields": {
+                      "court": {
+                        "t": "number"
+                      },
+                      "move": {
+                        "t": "enum",
+                        "values": [
+                          "up",
+                          "down",
+                          "stay"
+                        ],
+                        "nullable": true
+                      },
+                      "opponents": {
+                        "t": "array",
+                        "of": {
+                          "t": "object",
+                          "fields": {
+                            "name": {
+                              "t": "string",
+                              "nullable": true
+                            },
+                            "you": {
+                              "t": "boolean"
+                            }
+                          }
+                        }
+                      },
+                      "partner": {
+                        "t": "object",
+                        "fields": {
+                          "name": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "you": {
+                            "t": "boolean"
+                          }
+                        }
+                      },
+                      "round": {
+                        "t": "number"
+                      }
+                    },
+                    "nullable": true
+                  },
+                  "rank": {
+                    "t": "number",
+                    "nullable": true
+                  },
+                  "sittingOut": {
+                    "t": "boolean"
+                  }
+                },
+                "nullable": true
+              },
+              "mine": {
+                "t": "boolean"
+              },
+              "playedOn": {
+                "t": "string"
+              },
+              "players": {
+                "t": "number"
+              },
+              "pointsPerMatch": {
+                "t": "number"
+              },
+              "rounds": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "byes": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "name": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "you": {
+                            "t": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "matches": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "a": {
+                            "t": "array",
+                            "of": {
+                              "t": "object",
+                              "fields": {
+                                "name": {
+                                  "t": "string",
+                                  "nullable": true
+                                },
+                                "you": {
+                                  "t": "boolean"
+                                }
+                              }
+                            }
+                          },
+                          "b": {
+                            "t": "array",
+                            "of": {
+                              "t": "object",
+                              "fields": {
+                                "name": {
+                                  "t": "string",
+                                  "nullable": true
+                                },
+                                "you": {
+                                  "t": "boolean"
+                                }
+                              }
+                            }
+                          },
+                          "court": {
+                            "t": "number"
+                          },
+                          "mine": {
+                            "t": "boolean"
+                          },
+                          "scoreA": {
+                            "t": "number",
+                            "nullable": true
+                          },
+                          "scoreB": {
+                            "t": "number",
+                            "nullable": true
+                          }
+                        }
+                      }
+                    },
+                    "round": {
+                      "t": "number"
+                    },
+                    "startedAt": {
+                      "t": "string"
+                    },
+                    "status": {
+                      "t": "enum",
+                      "values": [
+                        "live",
+                        "done"
+                      ]
+                    }
+                  }
+                }
+              },
+              "roundsPlanned": {
+                "t": "number"
+              },
+              "roundsStarted": {
+                "t": "number"
+              },
+              "standings": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "court": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "diff": {
+                      "t": "number"
+                    },
+                    "draws": {
+                      "t": "number"
+                    },
+                    "losses": {
+                      "t": "number"
+                    },
+                    "person": {
+                      "t": "object",
+                      "fields": {
+                        "name": {
+                          "t": "string",
+                          "nullable": true
+                        },
+                        "you": {
+                          "t": "boolean"
+                        }
+                      }
+                    },
+                    "played": {
+                      "t": "number"
+                    },
+                    "pointsAgainst": {
+                      "t": "number"
+                    },
+                    "pointsFor": {
+                      "t": "number"
+                    },
+                    "rank": {
+                      "t": "number"
+                    },
+                    "wins": {
+                      "t": "number"
+                    }
+                  }
+                }
+              },
+              "status": {
+                "t": "enum",
+                "values": [
+                  "live",
+                  "finished"
+                ]
+              },
+              "title": {
+                "t": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "rotation.list": {
+      "method": "GET",
+      "path": "/clubs/{club}/rotation",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "events": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "courts": {
+                  "t": "number"
+                },
+                "format": {
+                  "t": "enum",
+                  "values": [
+                    "americano",
+                    "mexicano"
+                  ]
+                },
+                "id": {
+                  "t": "number"
+                },
+                "kind": {
+                  "t": "enum",
+                  "values": [
+                    "americano",
+                    "mexicano",
+                    "king_of_court"
+                  ]
+                },
+                "mine": {
+                  "t": "boolean"
+                },
+                "playedOn": {
+                  "t": "string"
+                },
+                "players": {
+                  "t": "number"
+                },
+                "pointsPerMatch": {
+                  "t": "number"
+                },
+                "roundsPlanned": {
+                  "t": "number"
+                },
+                "roundsStarted": {
+                  "t": "number"
+                },
+                "status": {
+                  "t": "enum",
+                  "values": [
+                    "live",
+                    "finished"
+                  ]
+                },
+                "title": {
+                  "t": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "safety.block": {
       "method": "PUT",
       "path": "/clubs/{club}/blocks/{id}",
@@ -15017,6 +19346,137 @@
         }
       }
     },
+    "social.clubRecap": {
+      "method": "GET",
+      "path": "/social/clubs/{clubId}/recap",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "clubId": {
+            "t": "number"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "recap": {
+            "t": "object",
+            "fields": {
+              "climb": {
+                "t": "object",
+                "fields": {
+                  "from": {
+                    "t": "number"
+                  },
+                  "name": {
+                    "t": "string"
+                  },
+                  "places": {
+                    "t": "number"
+                  },
+                  "to": {
+                    "t": "number"
+                  },
+                  "you": {
+                    "t": "boolean"
+                  }
+                },
+                "nullable": true
+              },
+              "matches": {
+                "t": "number"
+              },
+              "movers": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "after": {
+                      "t": "number"
+                    },
+                    "before": {
+                      "t": "number"
+                    },
+                    "change": {
+                      "t": "number"
+                    },
+                    "name": {
+                      "t": "string"
+                    },
+                    "you": {
+                      "t": "boolean"
+                    }
+                  }
+                }
+              },
+              "notable": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "chance": {
+                      "t": "number"
+                    },
+                    "losers": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "name": {
+                            "t": "string"
+                          },
+                          "you": {
+                            "t": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "winners": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "name": {
+                            "t": "string"
+                          },
+                          "you": {
+                            "t": "boolean"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "poll": {
+                "t": "object",
+                "fields": {
+                  "id": {
+                    "t": "number"
+                  },
+                  "title": {
+                    "t": "string"
+                  }
+                },
+                "nullable": true
+              },
+              "postedAt": {
+                "t": "string"
+              },
+              "weekEnd": {
+                "t": "string"
+              },
+              "weekStart": {
+                "t": "string"
+              }
+            },
+            "nullable": true
+          }
+        }
+      }
+    },
     "social.comment": {
       "method": "POST",
       "path": "/social/posts/{id}/comments",
@@ -15389,6 +19849,10 @@
         "fields": {
           "body": {
             "t": "string"
+          },
+          "linkPreview": {
+            "t": "boolean",
+            "optional": true
           }
         }
       },
@@ -15459,8 +19923,34 @@
               "kudos": {
                 "t": "number"
               },
+              "kudosBy": {
+                "t": "array",
+                "of": {
+                  "t": "string"
+                },
+                "optional": true
+              },
               "kudosByMe": {
                 "t": "boolean"
+              },
+              "link": {
+                "t": "object",
+                "fields": {
+                  "host": {
+                    "t": "string"
+                  },
+                  "siteName": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "title": {
+                    "t": "string"
+                  },
+                  "url": {
+                    "t": "string"
+                  }
+                },
+                "optional": true
               },
               "match": {
                 "t": "object",
@@ -15488,6 +19978,10 @@
               "mine": {
                 "t": "boolean"
               },
+              "myReaction": {
+                "t": "string",
+                "optional": true
+              },
               "photoHeight": {
                 "t": "number",
                 "nullable": true,
@@ -15502,8 +19996,39 @@
                 "nullable": true,
                 "optional": true
               },
+              "photos": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "height": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "url": {
+                      "t": "string"
+                    },
+                    "width": {
+                      "t": "number",
+                      "nullable": true
+                    }
+                  }
+                },
+                "optional": true
+              },
+              "photosWaiting": {
+                "t": "number",
+                "optional": true
+              },
               "rankIndex": {
                 "t": "number",
+                "optional": true
+              },
+              "reactions": {
+                "t": "record",
+                "of": {
+                  "t": "number"
+                },
                 "optional": true
               },
               "state": {
@@ -15657,8 +20182,34 @@
                 "kudos": {
                   "t": "number"
                 },
+                "kudosBy": {
+                  "t": "array",
+                  "of": {
+                    "t": "string"
+                  },
+                  "optional": true
+                },
                 "kudosByMe": {
                   "t": "boolean"
+                },
+                "link": {
+                  "t": "object",
+                  "fields": {
+                    "host": {
+                      "t": "string"
+                    },
+                    "siteName": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "title": {
+                      "t": "string"
+                    },
+                    "url": {
+                      "t": "string"
+                    }
+                  },
+                  "optional": true
                 },
                 "match": {
                   "t": "object",
@@ -15686,6 +20237,10 @@
                 "mine": {
                   "t": "boolean"
                 },
+                "myReaction": {
+                  "t": "string",
+                  "optional": true
+                },
                 "photoHeight": {
                   "t": "number",
                   "nullable": true,
@@ -15700,8 +20255,39 @@
                   "nullable": true,
                   "optional": true
                 },
+                "photos": {
+                  "t": "array",
+                  "of": {
+                    "t": "object",
+                    "fields": {
+                      "height": {
+                        "t": "number",
+                        "nullable": true
+                      },
+                      "url": {
+                        "t": "string"
+                      },
+                      "width": {
+                        "t": "number",
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "optional": true
+                },
+                "photosWaiting": {
+                  "t": "number",
+                  "optional": true
+                },
                 "rankIndex": {
                   "t": "number",
+                  "optional": true
+                },
+                "reactions": {
+                  "t": "record",
+                  "of": {
+                    "t": "number"
+                  },
                   "optional": true
                 },
                 "state": {
@@ -15847,8 +20433,34 @@
               "kudos": {
                 "t": "number"
               },
+              "kudosBy": {
+                "t": "array",
+                "of": {
+                  "t": "string"
+                },
+                "optional": true
+              },
               "kudosByMe": {
                 "t": "boolean"
+              },
+              "link": {
+                "t": "object",
+                "fields": {
+                  "host": {
+                    "t": "string"
+                  },
+                  "siteName": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "title": {
+                    "t": "string"
+                  },
+                  "url": {
+                    "t": "string"
+                  }
+                },
+                "optional": true
               },
               "match": {
                 "t": "object",
@@ -15876,6 +20488,10 @@
               "mine": {
                 "t": "boolean"
               },
+              "myReaction": {
+                "t": "string",
+                "optional": true
+              },
               "photoHeight": {
                 "t": "number",
                 "nullable": true,
@@ -15890,8 +20506,39 @@
                 "nullable": true,
                 "optional": true
               },
+              "photos": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "height": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "url": {
+                      "t": "string"
+                    },
+                    "width": {
+                      "t": "number",
+                      "nullable": true
+                    }
+                  }
+                },
+                "optional": true
+              },
+              "photosWaiting": {
+                "t": "number",
+                "optional": true
+              },
               "rankIndex": {
                 "t": "number",
+                "optional": true
+              },
+              "reactions": {
+                "t": "record",
+                "of": {
+                  "t": "number"
+                },
                 "optional": true
               },
               "state": {
@@ -16012,6 +20659,22 @@
           }
         }
       },
+      "body": {
+        "t": "object",
+        "fields": {
+          "reaction": {
+            "t": "enum",
+            "values": [
+              "kudos",
+              "well_played",
+              "fire",
+              "brilliant",
+              "funny"
+            ],
+            "optional": true
+          }
+        }
+      },
       "response": {
         "t": "object",
         "fields": {
@@ -16020,6 +20683,107 @@
           },
           "kudosByMe": {
             "t": "boolean"
+          },
+          "myReaction": {
+            "t": "string",
+            "optional": true
+          },
+          "reactions": {
+            "t": "record",
+            "of": {
+              "t": "number"
+            },
+            "optional": true
+          }
+        }
+      }
+    },
+    "social.kudosList": {
+      "method": "GET",
+      "path": "/social/posts/{id}/kudos",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "people": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "avatarUrl": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "displayName": {
+                  "t": "string"
+                },
+                "mine": {
+                  "t": "literal",
+                  "value": true,
+                  "optional": true
+                },
+                "profile": {
+                  "t": "literal",
+                  "value": false,
+                  "optional": true
+                },
+                "publicId": {
+                  "t": "string"
+                },
+                "reaction": {
+                  "t": "string",
+                  "optional": true
+                }
+              }
+            }
+          },
+          "total": {
+            "t": "number"
+          }
+        }
+      }
+    },
+    "social.linkPreview": {
+      "method": "POST",
+      "path": "/social/link-preview",
+      "auth": "session",
+      "body": {
+        "t": "object",
+        "fields": {
+          "url": {
+            "t": "string"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "preview": {
+            "t": "object",
+            "fields": {
+              "host": {
+                "t": "string"
+              },
+              "siteName": {
+                "t": "string",
+                "nullable": true
+              },
+              "title": {
+                "t": "string"
+              },
+              "url": {
+                "t": "string"
+              }
+            },
+            "nullable": true
           }
         }
       }
@@ -16066,6 +20830,10 @@
               },
               "displayName": {
                 "t": "number"
+              },
+              "photos": {
+                "t": "number",
+                "optional": true
               },
               "post": {
                 "t": "number"
@@ -16248,8 +21016,34 @@
                 "kudos": {
                   "t": "number"
                 },
+                "kudosBy": {
+                  "t": "array",
+                  "of": {
+                    "t": "string"
+                  },
+                  "optional": true
+                },
                 "kudosByMe": {
                   "t": "boolean"
+                },
+                "link": {
+                  "t": "object",
+                  "fields": {
+                    "host": {
+                      "t": "string"
+                    },
+                    "siteName": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "title": {
+                      "t": "string"
+                    },
+                    "url": {
+                      "t": "string"
+                    }
+                  },
+                  "optional": true
                 },
                 "match": {
                   "t": "object",
@@ -16277,6 +21071,10 @@
                 "mine": {
                   "t": "boolean"
                 },
+                "myReaction": {
+                  "t": "string",
+                  "optional": true
+                },
                 "photoHeight": {
                   "t": "number",
                   "nullable": true,
@@ -16291,8 +21089,39 @@
                   "nullable": true,
                   "optional": true
                 },
+                "photos": {
+                  "t": "array",
+                  "of": {
+                    "t": "object",
+                    "fields": {
+                      "height": {
+                        "t": "number",
+                        "nullable": true
+                      },
+                      "url": {
+                        "t": "string"
+                      },
+                      "width": {
+                        "t": "number",
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "optional": true
+                },
+                "photosWaiting": {
+                  "t": "number",
+                  "optional": true
+                },
                 "rankIndex": {
                   "t": "number",
+                  "optional": true
+                },
+                "reactions": {
+                  "t": "record",
+                  "of": {
+                    "t": "number"
+                  },
                   "optional": true
                 },
                 "state": {
@@ -16425,8 +21254,20 @@
           "clubId": {
             "t": "number"
           },
+          "linkPreview": {
+            "t": "boolean",
+            "optional": true
+          },
           "photoId": {
             "t": "number",
+            "nullable": true,
+            "optional": true
+          },
+          "photoIds": {
+            "t": "array",
+            "of": {
+              "t": "number"
+            },
             "nullable": true,
             "optional": true
           },
@@ -16676,6 +21517,17 @@
           },
           "kudosByMe": {
             "t": "boolean"
+          },
+          "myReaction": {
+            "t": "string",
+            "optional": true
+          },
+          "reactions": {
+            "t": "record",
+            "of": {
+              "t": "number"
+            },
+            "optional": true
           }
         }
       }
@@ -16890,6 +21742,13 @@
               "challengeId": {
                 "t": "number"
               },
+              "format": {
+                "t": "enum",
+                "values": [
+                  "doubles",
+                  "singles"
+                ]
+              },
               "score": {
                 "t": "object",
                 "fields": {
@@ -17012,6 +21871,14 @@
                 }
               }
             }
+          },
+          "mode": {
+            "t": "enum",
+            "values": [
+              "doubles",
+              "singles"
+            ],
+            "optional": true
           },
           "videoName": {
             "t": "string"

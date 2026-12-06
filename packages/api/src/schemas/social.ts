@@ -39,7 +39,8 @@ export const socialMeResponse = z.object({
   rulesCurrent: z.boolean(),
   clubs: z.array(socialClub),
   /** Lengths, in characters, after spaces are tidied. */
-  limits: z.object({ displayName: z.number().int(), bio: z.number().int(), post: z.number().int(), comment: z.number().int(), reportDetails: z.number().int() }),
+  /** `photos`: the most photos one post may carry (the carousel, C8). Older servers leave it out: one. */
+  limits: z.object({ displayName: z.number().int(), bio: z.number().int(), post: z.number().int(), comment: z.number().int(), reportDetails: z.number().int(), photos: z.number().int().optional() }),
   /** How a post's photo is uploaded ("token" or "presigned", as photos.list's uploadMode), or null when no photo store is connected: no photos in posts then. Older servers leave it out. */
   photoUpload: z.enum(["token", "presigned"]).nullable().optional(),
   /**
@@ -132,6 +133,16 @@ const socialAuthor = z.object({ publicId: z.string(), displayName: z.string(), a
  * tag, which they may take off (social.removePostTag, social.removeCommentTag).
  */
 export const socialTag = z.object({ publicId: z.string(), displayName: z.string(), mine: z.literal(true).optional() });
+/**
+ * A link preview (build sheet C8c): the card for the first https link in a post's words. Plain text only (draw it
+ * as text, never as markup). `url` is the link to open (https; tracking parameters and the fragment taken off),
+ * `host` its host as the card shows it (no "www."; an international name only in its own letters when they can't
+ * pass for another's, else its xn-- form), `siteName` the site's own name or null, `title` the page's title. No
+ * image: the app shows its own link mark. Open it outside the app, with no referrer.
+ */
+export const socialLinkPreview = z.object({ url: z.string(), host: z.string(), siteName: z.string().nullable(), title: z.string() });
+/** One photo of a post as it is shown: the checked file and its size (null when unknown). */
+export const socialShownPhoto = z.object({ url: z.string(), width: z.number().int().nullable(), height: z.number().int().nullable() });
 export const socialPost = z.object({
   id: z.number().int(),
   kind: z.enum(["match", "rank_up", "photo", "text"]),
@@ -146,11 +157,26 @@ export const socialPost = z.object({
   match: z.object({ partner: z.string().nullable(), opponents: z.array(z.string().nullable()), score: z.string().nullable(), won: z.boolean() }).optional(),
   /** A rank-up post: the rank's place on the ladder. */
   rankIndex: z.number().int().optional(),
+  /** The first photo this person may see; an app that shows one photo shows this one. */
   photoUrl: z.string().optional(),
   photoWidth: z.number().int().nullable().optional(),
   photoHeight: z.number().int().nullable().optional(),
+  /**
+   * Every photo this person may see, in the author's order, when there are two or more (the carousel, C8); `photoUrl`
+   * is its first. Only approved photos: one still waiting for a check, refused or taken down is never listed. Left out:
+   * one photo or none (or an older server).
+   */
+  photos: z.array(socialShownPhoto).max(6).optional(),
+  /** On the person's own post: how many of its photos are still waiting for the image check or an admin. Left out: none. */
+  photosWaiting: z.number().int().optional(),
   kudos: z.number().int(),
   kudosByMe: z.boolean(),
+  /** Up to two other people (display names, the newest first) who gave kudos that count for this reader, for the line under the post. Left out: none (or an older server). */
+  kudosBy: z.array(z.string()).max(2).optional(),
+  /** The reader's own reaction (C8a), when they gave one: a socialReaction word. Plain text so a newer type never breaks an older app; unknown words read as kudos. `kudos` is the total of every type. */
+  myReaction: z.string().optional(),
+  /** How many of each type count for this reader (only types given). Left out: none, or an older server (all kudos). */
+  reactions: z.record(z.string(), z.number().int()).optional(),
   comments: z.number().int(),
   createdAt: z.string(),
   mine: z.boolean(),
@@ -158,6 +184,8 @@ export const socialPost = z.object({
   edited: z.literal(true).optional(),
   /** The people tagged in its words that this person may see. Left out: none (or an older server). */
   tags: z.array(socialTag).optional(),
+  /** The preview of the link in its words (C8c). Only on a visible post. Left out: none (or an older server). */
+  link: socialLinkPreview.optional(),
 });
 /** One post (social.getPost), as the feed shows it. */
 export const socialOnePostResponse = z.object({ post: socialPost });
@@ -180,7 +208,16 @@ export const socialPostRequest = z.object({
   clubId: z.number().int().positive().max(2147483647),
   body: z.string().max(5000).nullable().optional(),
   photoId: z.number().int().positive().max(2147483647).nullable().optional(),
+  /**
+   * Several photos (the carousel, C8): 1 to 6 ids from social.photoAdd, in the order they are shown, each once. With
+   * `photoId` too, it must be this list's first (send both so an older server still gets the first photo). A post is
+   * held only while none of its photos is approved; otherwise it is shown with the approved ones. 400 invalid for a
+   * list that breaks these rules; 404 photo_not_found when any photo can't be used.
+   */
+  photoIds: z.array(z.number().int().positive().max(2147483647)).max(6).nullable().optional(),
   visibility: socialPostVisibility.optional(),
+  /** false: the author removed the preview of the link in the words before posting (C8c). Left out: a preview, when the link has one. */
+  linkPreview: z.boolean().optional(),
 });
 export const socialCreatedPost = z.object({
   id: z.number().int(),
@@ -229,7 +266,19 @@ export const socialCommentResponse = z.object({ comment: socialComment });
  * else's, one taken down, and an id nobody has; 409 not_joined, rules_outdated. A photo post's words may be emptied.
  * Answers the post / comment as it is now (with "edited" on it).
  */
-export const socialEditPostRequest = z.object({ body: z.string().max(5000) }).strict();
+/**
+ * `linkPreview` (C8c): false removes the preview of the link in the words; true brings back one removed before. Left
+ * out: the same link keeps what it has, a new link gets a new preview.
+ */
+export const socialEditPostRequest = z.object({ body: z.string().max(5000), linkPreview: z.boolean().optional() }).strict();
+/**
+ * The composer's preview of the link the person is writing (C8c): the first https link in their words, as typed.
+ * The server fetches it (public hosts only, 3 s, 512 KB, the page's <head> only) or answers from its cache.
+ * `preview: null`: this link has none (not one that gets previews, no title, not reachable, or too many fetches);
+ * the same answer whatever the reason.
+ */
+export const socialLinkPreviewRequest = z.object({ url: z.string().min(1).max(2048) }).strict();
+export const socialLinkPreviewResponse = z.object({ preview: socialLinkPreview.nullable() });
 export const socialEditCommentRequest = z.object({ body: z.string().max(3000) }).strict();
 /**
  * The "@" box (social.tagSearch): people the person may tag, by the letters they typed. Say where the words are
@@ -245,7 +294,31 @@ export const socialTagSearchQuery = z.object({
   visibility: socialPostVisibility.optional(),
 });
 export const socialTagSearchResponse = z.object({ people: z.array(socialTag.omit({ mine: true })) });
-export const socialKudosResponse = z.object({ kudos: z.number().int(), kudosByMe: z.boolean() });
+/**
+ * Reaction types (build sheet C8a), in the picker's order; kudos first and the default. The words are
+ * REACTIONS in packages/core/src/social/reactions.ts (a test keeps the two lists equal). Add at the end, never rename.
+ */
+export const socialReaction = z.enum(["kudos", "well_played", "fire", "brilliant", "funny"]);
+/** Giving a reaction (PUT): `reaction` left out (an older app, a plain tap) gives kudos, or keeps the type already given. */
+export const socialKudosRequest = z.object({ reaction: socialReaction.optional() });
+export const socialKudosResponse = z.object({
+  kudos: z.number().int(),
+  kudosByMe: z.boolean(),
+  /** As on a post (socialPost): the reader's own type, and the count of each type given. */
+  myReaction: z.string().optional(),
+  reactions: z.record(z.string(), z.number().int()).optional(),
+});
+/**
+ * Who gave kudos to a post (the list behind "Anna, Ben and 3 others"): the person's own first (`mine`), then the
+ * newest, at most 100 of `total`. Only kudos that count for this reader are listed, so `total` is the number under
+ * the post. `profile: false`: that person's profile isn't open to this reader, so show the name without a link.
+ */
+export const socialKudosPerson = z.object({
+  publicId: z.string(), displayName: z.string(), avatarUrl: z.string().nullable(), mine: z.literal(true).optional(), profile: z.literal(false).optional(),
+  /** Which reaction they gave (C8a): a socialReaction word, plain text so a newer type never breaks an older app. Left out: kudos (an older server). */
+  reaction: z.string().optional(),
+});
+export const socialKudosListResponse = z.object({ people: z.array(socialKudosPerson), total: z.number().int() });
 
 /** A post's photo: the club it is for travels in the path (the store's handshake has no room for it). */
 export const socialPhotoParams = z.object({ clubId: z.coerce.number<number>().int().positive().max(2147483647) });
@@ -260,3 +333,34 @@ export const socialPhotoAddRequest = z.object({
 });
 /** "needs_review": a post with it is held until an admin looks; "rejected": it can't be used. */
 export const socialPhotoAddResponse = z.object({ id: z.number().int(), status: z.enum(["approved", "needs_review", "rejected"]) });
+
+/**
+ * A club's weekly recap post (build sheet item 2.5): a system post by the club,
+ * one per club and ISO week, read for the club page. People are named for the
+ * person asking only (the profile gate: a block, a suspension or a deleted
+ * account takes the name, and the game or line it is in, out of what they see);
+ * ids never travel. `recap` is null when the club has none, or when the person
+ * has no Community in the club.
+ */
+export const socialRecapParams = z.object({ clubId: z.coerce.number<number>().int().positive().max(2147483647) });
+export const socialRecapPerson = z.object({ name: z.string(), you: z.boolean() });
+export const socialRecapResponse = z.object({
+  recap: z
+    .object({
+      /** The Monday and the Sunday of the week, YYYY-MM-DD, the club's own calendar. */
+      weekStart: z.string(),
+      weekEnd: z.string(),
+      postedAt: z.string(),
+      /** Validated games that counted this week. */
+      matches: z.number().int(),
+      /** The biggest upsets (at most 3): the winners' chance beforehand, whole percent. */
+      notable: z.array(z.object({ winners: z.array(socialRecapPerson), losers: z.array(socialRecapPerson), chance: z.number().int() })),
+      /** The largest rating gains (at most 3), on whole points. */
+      movers: z.array(socialRecapPerson.extend({ before: z.number().int(), after: z.number().int(), change: z.number().int() })),
+      /** The largest rise in place on the club's board. */
+      climb: socialRecapPerson.extend({ from: z.number().int(), to: z.number().int(), places: z.number().int() }).nullable(),
+      /** The club's open availability poll when the recap was made. */
+      poll: z.object({ id: z.number().int(), title: z.string() }).nullable(),
+    })
+    .nullable(),
+});

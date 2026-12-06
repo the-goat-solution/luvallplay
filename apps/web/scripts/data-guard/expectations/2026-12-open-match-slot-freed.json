@@ -1,0 +1,4 @@
+{
+  "change": "2026-12-open-match-slot-freed",
+  "description": "Open matches: tell the club when a full game gets a slot back (build sheet item 1.7; migration 0056_open_match_slot_freed): one new nullable column, open_matches.slot_freed_notified_at, with no default. No existing row changes. Additive: no row, account, email, phone, session, role or membership may change. Rehearsal on a copy, so nothing is volatile."
+}

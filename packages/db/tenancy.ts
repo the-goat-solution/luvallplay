@@ -57,6 +57,8 @@ export const CLUB_OWNED_TABLES = [
   "message_threads",
   "match_result_players", // who played on each side of a recorded game result (0047)
   "match_results", // a played game's result: entered, validated, disputed or void (0047)
+  "ladder_challenges", // a challenge between two ladder pairs and how it was settled (0061)
+  "ladder_pairs", // two club members registered as a standing pair on the club's ladder (0061)
   "messages",
   "mini_game_draws",
   "mini_game_scores",
@@ -71,6 +73,12 @@ export const CLUB_OWNED_TABLES = [
   "poll_votes", // a member's answer for one time (0040)
   "polls", // an availability poll (0040)
   "pricing_plans",
+  "rotation_byes", // who sits a round out in a rotating-partner night (0057)
+  "rotation_event_players", // who is playing a rotating-partner night (0057)
+  "rotation_events", // a rotating-partner social night: format, courts, points, status (0057)
+  "rotation_match_players", // who is on each side of a night's match (0057)
+  "rotation_matches", // a match of a round, on a court, with its side scores (0057)
+  "rotation_rounds", // a round of a night: pending, live or done (0057)
   "rr_results",
   "session_alert_state",
   "session_fill_ins",
@@ -100,7 +108,9 @@ export const CLUB_OWNED_TABLES = [
 export const PLATFORM_TABLES = [
   "admin_handoffs", // single-use sign-in handoff for an account
   "auth_codes", // sign-in codes
+  "bug_reports", // a person's own bug or error report from inside the app (platform staff handle it; 0060)
   "club_onboardings", // a new club being set up from the platform console (club_id once created, not tenant_id)
+  "link_previews", // link previews' cache: public pages' titles by normalised link; names no person, post or club (0064)
   "content_reports", // a report about a profile, post or comment (club_id, not tenant_id; the reporter's words sealed)
   "market_commitments", // a buyer's "I want to buy" on a listing
   "market_contact_reveals", // each time the contact button gave someone an email (insert only)
@@ -130,9 +140,11 @@ export const PLATFORM_TABLES = [
   "player_suspensions", // a moderator's decisions about a person; they outlive the account (insert only)
   "sms_sends", // sign-in texts
   "social_club_bans", // a club switches a person off in its own space (club_id, not tenant_id)
+  "social_club_recaps", // a club's weekly recap post, one per club and ISO week (club_id, not tenant_id; 0058)
   "social_comments",
   "social_follows",
   "social_kudos",
+  "social_post_photos", // a post's photos after its first, positions 2 to 6 (the post names the club; 0065)
   "social_posts", // a post in one club's space (club_id); the queries name the club
   "social_profiles", // a person's opt-in social profile, one across clubs
   "social_tags", // a person tagged in a post or comment (the words name them by public id; 0048)

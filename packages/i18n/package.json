@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Typed messages in per-area namespaces (site, profile, arena, jersey, app), English and Vietnamese.",
+  "description": "Typed messages in per-area namespaces (site, profile, arena, jersey, app), English and Vietnamese (te reo Māori too, partial, in the players' app only).",
   "exports": {
     ".": "./src/index.ts",
     "./site": "./src/site.ts",
@@ -13,6 +13,7 @@
     "./app": "./src/app.ts",
     "./juniors": "./src/juniors.ts",
     "./admin": "./src/admin.ts",
+    "./admin-zh": "./src/admin-zh.ts",
     "./moderation": "./src/moderation.ts",
     "./moderation-community": "./src/moderation-community.ts",
     "./social-safety": "./src/social-safety.ts",
@@ -25,7 +26,10 @@
     "./open-matches": "./src/open-matches.ts",
     "./match-results": "./src/match-results.ts",
     "./ratings": "./src/ratings.ts",
+    "./rotation": "./src/rotation.ts",
+    "./ladder": "./src/ladder.ts",
     "./social-tags": "./src/social-tags.ts",
+    "./recap": "./src/recap.ts",
     "./social-threads": "./src/social-threads.ts",
     "./compete": "./src/compete.ts",
     "./juniors-entry": "./src/juniors-entry.ts",
@@ -34,6 +38,9 @@
     "./signin-phone": "./src/signin-phone.ts",
     "./app-en": "./src/app-en.ts",
     "./app-vi": "./src/app-vi.ts",
+    "./app-mi": "./src/app-mi.ts",
+    "./app-zh": "./src/app-zh.ts",
+    "./zh-ns-c": "./src/zh-ns-c.ts",
     "./format": "./src/format.ts",
     "./onboarding": "./src/onboarding.ts"
   },
@@ -41,7 +48,9 @@
     "@luvallplay/core": "workspace:*"
   },
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "zh:coverage": "node scripts/zh-coverage.ts",
+    "zh:glossary": "node scripts/zh-glossary-audit.ts"
   },
   "devDependencies": {
     "typescript": "^5"

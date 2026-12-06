@@ -262,6 +262,32 @@ export const bookings = pgTable("bookings", {
 	unique("bookings_payment_intent_id_key").on(table.payment_intent_id),
 ]);
 
+// A person's own bug or error report from inside the app (0060). Platform staff are told and handle it.
+export const bug_reports = pgTable("bug_reports", {
+	id: bigserial({ mode: "number" }).primaryKey().notNull(),
+	player_id: integer().notNull(),
+	kind: text().notNull(),
+	message: text().notNull(),
+	screen: text(),
+	app_build: text(),
+	platform: text().notNull(),
+	status: text().default('open').notNull(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	handled_at: timestamp({ withTimezone: true, mode: 'string' }),
+	handled_by: integer(),
+}, (table) => [
+	index("bug_reports_player_created_idx").using("btree", table.player_id.asc().nullsLast(), table.created_at.desc().nullsFirst()),
+	index("bug_reports_status_created_idx").using("btree", table.status.asc().nullsLast(), table.created_at.desc().nullsFirst()),
+	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "bug_reports_player_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.handled_by], foreignColumns: [players.id], name: "bug_reports_handled_by_fkey" }).onDelete("restrict"),
+	check("bug_reports_kind_check", sql`kind = ANY (ARRAY['bug'::text, 'error'::text])`),
+	check("bug_reports_message_check", sql`(char_length(message) >= 5) AND (char_length(message) <= 2000)`),
+	check("bug_reports_screen_check", sql`(screen IS NULL) OR (char_length(screen) <= 200)`),
+	check("bug_reports_app_build_check", sql`(app_build IS NULL) OR (char_length(app_build) <= 60)`),
+	check("bug_reports_platform_check", sql`platform = ANY (ARRAY['ios'::text, 'android'::text, 'web'::text])`),
+	check("bug_reports_status_check", sql`status = ANY (ARRAY['open'::text, 'done'::text])`),
+]);
+
 export const cancellation_feedback = pgTable("cancellation_feedback", {
 	id: serial().primaryKey().notNull(),
 	player_id: integer(),
@@ -768,7 +794,7 @@ export const player_sport_profiles = pgTable("player_sport_profiles", {
 	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "player_sport_profiles_player_id_fkey" }).onDelete("restrict"),
 	check("player_sport_profiles_sport_check", sql`sport ~ '^[a-z][a-z-]{1,39}$'::text`),
 	check("player_sport_profiles_level_check", sql`(level IS NULL) OR (level = ANY (ARRAY['beginner'::text, 'improver'::text, 'intermediate'::text, 'advanced'::text, 'competitive'::text]))`),
-	check("player_sport_profiles_side_check", sql`(side IS NULL) OR (side = ANY (ARRAY['left'::text, 'right'::text, 'either'::text]))`),
+	check("player_sport_profiles_side_check", sql`(side IS NULL) OR (side = ANY (ARRAY['left'::text, 'right'::text, 'front'::text, 'back'::text, 'either'::text]))`),
 	check("player_sport_profiles_style_check", sql`(style IS NULL) OR (style = ANY (ARRAY['attacking'::text, 'defensive'::text, 'all_round'::text, 'net_player'::text]))`),
 	check("player_sport_profiles_discipline_check", sql`(discipline IS NULL) OR (discipline = ANY (ARRAY['singles'::text, 'doubles'::text, 'mixed'::text]))`),
 ]);
@@ -2192,6 +2218,9 @@ export const social_posts = pgTable("social_posts", {
 	visibility: text().default('club').notNull(),
 	// 0050: when its author last changed the words; NULL = never ("edited" in the app). No history is kept.
 	edited_at: timestamp({ withTimezone: true, mode: 'string' }),
+	// 0064: the link preview it shows ({url, host, siteName, title}; {url, off: true} when its author removed it), copied
+	// from link_previews when the words are written or edited. NULL: no link that gets a preview.
+	link_preview: jsonb(),
 }, (table) => [
 	index("social_posts_created_idx").using("btree", table.created_at.desc().nullsFirst(), table.id.desc().nullsFirst()),
 	index("social_posts_club_created_idx").using("btree", table.club_id.asc().nullsLast(), table.created_at.desc().nullsFirst(), table.id.desc().nullsFirst()),
@@ -2213,6 +2242,40 @@ export const social_posts = pgTable("social_posts", {
 	check("social_posts_visibility_check", sql`visibility = ANY (ARRAY['club'::text, 'everyone'::text])`),
 	// Only a person's own words or photo may be shared with everyone; automatic posts stay in their club.
 	check("social_posts_everyone_kind_check", sql`visibility = 'club'::text OR (kind = ANY (ARRAY['text'::text, 'photo'::text]))`),
+	check("social_posts_link_preview_check", sql`(link_preview IS NULL) OR ((jsonb_typeof(link_preview) = 'object'::text) AND (octet_length((link_preview)::text) <= 4000))`),
+]);
+
+// A post's photos after its first (build sheet C8, the carousel; 0065): positions 2 to 6, the first is
+// social_posts.photo_id. Rows of player_photos (purpose 'social'), one photo in one post. Written once, never updated.
+export const social_post_photos = pgTable("social_post_photos", {
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	post_id: bigint({ mode: "number" }).notNull(),
+	position: smallint().notNull(),
+	photo_id: integer().notNull(),
+}, (table) => [
+	foreignKey({ columns: [table.post_id], foreignColumns: [social_posts.id], name: "social_post_photos_post_id_fkey" }).onDelete("cascade"),
+	foreignKey({ columns: [table.photo_id], foreignColumns: [player_photos.id], name: "social_post_photos_photo_id_fkey" }).onDelete("restrict"),
+	primaryKey({ columns: [table.post_id, table.position], name: "social_post_photos_pkey" }),
+	unique("social_post_photos_photo_id_key").on(table.photo_id),
+	check("social_post_photos_position_check", sql`"position" BETWEEN 2 AND 6`),
+]);
+
+// A club's weekly recap (build sheet item 2.5; 0058): a system post by the club, one per club and ISO week
+// (the unique key is what makes the job once-only). People are named when it is read, by the profile gate.
+export const social_club_recaps = pgTable("social_club_recaps", {
+	id: bigserial({ mode: "number" }).primaryKey().notNull(),
+	club_id: integer().notNull(),
+	// ISO 8601 week of the Monday the recap is about: "2026-W50".
+	week_key: text().notNull(),
+	week_start: date({ mode: 'string' }).notNull(),
+	payload: jsonb().notNull(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("social_club_recaps_club_week_idx").using("btree", table.club_id.asc().nullsLast(), table.week_start.desc().nullsFirst()),
+	foreignKey({ columns: [table.club_id], foreignColumns: [tenants.id], name: "social_club_recaps_club_id_fkey" }).onDelete("restrict"),
+	unique("social_club_recaps_club_week_key").on(table.club_id, table.week_key),
+	check("social_club_recaps_week_key_check", sql`week_key ~ '^[0-9]{4}-W[0-9]{2}$'::text`),
+	check("social_club_recaps_payload_check", sql`(jsonb_typeof(payload) = 'object'::text) AND (octet_length((payload)::text) <= 8000)`),
 ]);
 
 export const social_comments = pgTable("social_comments", {
@@ -2250,11 +2313,14 @@ export const social_kudos = pgTable("social_kudos", {
 	post_id: bigint({ mode: "number" }).notNull(),
 	player_id: integer().notNull(),
 	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	// 0063: which reaction (REACTIONS in @luvallplay/core/social); every row before it is kudos.
+	reaction: text().default('kudos').notNull(),
 }, (table) => [
 	index("social_kudos_player_id_idx").using("btree", table.player_id.asc().nullsLast()),
 	foreignKey({ columns: [table.post_id], foreignColumns: [social_posts.id], name: "social_kudos_post_id_fkey" }).onDelete("cascade"),
 	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "social_kudos_player_id_fkey" }).onDelete("restrict"),
 	primaryKey({ columns: [table.post_id, table.player_id], name: "social_kudos_pkey" }),
+	check("social_kudos_reaction_check", sql`reaction = ANY (ARRAY['kudos'::text, 'well_played'::text, 'fire'::text, 'brilliant'::text, 'funny'::text])`),
 ]);
 
 // A person tagged in one post or one comment (0048). The words carry the person's public id; this row is the tag.
@@ -2751,6 +2817,8 @@ export const open_matches = pgTable("open_matches", {
 	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 	// NULL until the poster cancels it.
 	cancelled_at: timestamp({ withTimezone: true, mode: 'string' }),
+	// When the club was last told that a full game has a slot again (0056); NULL = never. Claimed by one UPDATE.
+	slot_freed_notified_at: timestamp({ withTimezone: true, mode: 'string' }),
 }, (table) => [
 	index("open_matches_created_by_idx").using("btree", table.created_by.asc().nullsLast()),
 	index("open_matches_tenant_starts_idx").using("btree", table.tenant_id.asc().nullsLast(), table.starts_at.asc().nullsLast()),
@@ -2883,4 +2951,249 @@ export const match_result_players = pgTable("match_result_players", {
 	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "match_result_players_player_id_fkey" }).onDelete("restrict"),
 	primaryKey({ columns: [table.tenant_id, table.result_id, table.player_id], name: "match_result_players_pkey" }),
 	check("match_result_players_side_check", sql`side = ANY (ARRAY['a'::text, 'b'::text])`),
+]);
+
+// Rotating-partner social nights (3-week build sheet, item 2.3; migration 0057;
+// module `round-robin`). event -> rounds -> matches -> side scores -> standings:
+// the standings are never stored, they are worked out from the scores. `format`
+// says which generator planned the night (americano; mexicano in item 2.6;
+// king_of_court in item 2.7, migration 0059).
+// status: draft (being set up), live (a round has started), finished or cancelled.
+// Never deleted. Social results never move ratings.
+export const rotation_events = pgTable("rotation_events", {
+	id: serial().primaryKey().notNull(),
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	format: text().default('americano').notNull(),
+	title: text().notNull(),
+	played_on: date({ mode: 'string' }).notNull(),
+	courts: smallint().notNull(),
+	points_per_match: smallint().notNull(),
+	rounds_planned: smallint().notNull(),
+	seed: integer().notNull(),
+	status: text().default('draft').notNull(),
+	created_by: integer().notNull(),
+	started_at: timestamp({ withTimezone: true, mode: 'string' }),
+	finished_at: timestamp({ withTimezone: true, mode: 'string' }),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("rotation_events_created_by_idx").using("btree", table.created_by.asc().nullsLast()),
+	index("rotation_events_tenant_status_idx").using("btree", table.tenant_id.asc().nullsLast(), table.status.asc().nullsLast(), table.played_on.asc().nullsLast()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "rotation_events_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.created_by], foreignColumns: [players.id], name: "rotation_events_created_by_fkey" }).onDelete("restrict"),
+	unique("rotation_events_tenant_id_id_key").on(table.tenant_id, table.id),
+	check("rotation_events_format_check", sql`format IN ('americano', 'mexicano', 'king_of_court')`),
+	check("rotation_events_status_check", sql`status IN ('draft', 'live', 'finished', 'cancelled')`),
+	check("rotation_events_title_check", sql`char_length(title) BETWEEN 1 AND 80`),
+	check("rotation_events_courts_check", sql`courts BETWEEN 1 AND 12`),
+	check("rotation_events_points_check", sql`points_per_match BETWEEN 4 AND 99`),
+	check("rotation_events_rounds_check", sql`rounds_planned BETWEEN 1 AND 40`),
+	check("rotation_events_finished_check", sql`(status = 'finished') = (finished_at IS NOT NULL)`),
+	check("rotation_events_started_check", sql`(status IN ('live', 'finished')) = (started_at IS NOT NULL) OR status = 'cancelled'`),
+]);
+
+// Who is playing a night, in the order the admin picked them (the standings' last tie-break).
+export const rotation_event_players = pgTable("rotation_event_players", {
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	event_id: integer().notNull(),
+	player_id: integer().notNull(),
+	seat: smallint().notNull(),
+}, (table) => [
+	index("rotation_event_players_player_id_idx").using("btree", table.player_id.asc().nullsLast()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "rotation_event_players_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.tenant_id, table.event_id], foreignColumns: [rotation_events.tenant_id, rotation_events.id], name: "rotation_event_players_event_in_club_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "rotation_event_players_player_id_fkey" }).onDelete("restrict"),
+	primaryKey({ columns: [table.tenant_id, table.event_id, table.player_id], name: "rotation_event_players_pkey" }),
+	unique("rotation_event_players_seat_key").on(table.tenant_id, table.event_id, table.seat),
+	check("rotation_event_players_seat_check", sql`seat BETWEEN 0 AND 47`),
+]);
+
+// One round of a night: pending (planned), live (started: the players were told) or done (every match has a score).
+export const rotation_rounds = pgTable("rotation_rounds", {
+	id: serial().primaryKey().notNull(),
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	event_id: integer().notNull(),
+	round_no: smallint().notNull(),
+	status: text().default('pending').notNull(),
+	started_at: timestamp({ withTimezone: true, mode: 'string' }),
+	completed_at: timestamp({ withTimezone: true, mode: 'string' }),
+}, (table) => [
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "rotation_rounds_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.tenant_id, table.event_id], foreignColumns: [rotation_events.tenant_id, rotation_events.id], name: "rotation_rounds_event_in_club_fkey" }).onDelete("restrict"),
+	unique("rotation_rounds_tenant_id_id_key").on(table.tenant_id, table.id),
+	unique("rotation_rounds_round_no_key").on(table.tenant_id, table.event_id, table.round_no),
+	check("rotation_rounds_round_no_check", sql`round_no BETWEEN 1 AND 40`),
+	check("rotation_rounds_status_check", sql`status IN ('pending', 'live', 'done')`),
+	check("rotation_rounds_started_check", sql`(status = 'pending') = (started_at IS NULL)`),
+	check("rotation_rounds_completed_check", sql`(status = 'done') = (completed_at IS NOT NULL)`),
+]);
+
+// One match of a round, on a court, with the two side scores (both set or both empty; side a is the first pair listed).
+export const rotation_matches = pgTable("rotation_matches", {
+	id: serial().primaryKey().notNull(),
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	round_id: integer().notNull(),
+	court_no: smallint().notNull(),
+	score_a: smallint(),
+	score_b: smallint(),
+	scored_by: integer(),
+	scored_at: timestamp({ withTimezone: true, mode: 'string' }),
+}, (table) => [
+	index("rotation_matches_scored_by_idx").using("btree", table.scored_by.asc().nullsLast()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "rotation_matches_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.tenant_id, table.round_id], foreignColumns: [rotation_rounds.tenant_id, rotation_rounds.id], name: "rotation_matches_round_in_club_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.scored_by], foreignColumns: [players.id], name: "rotation_matches_scored_by_fkey" }).onDelete("restrict"),
+	unique("rotation_matches_tenant_id_id_key").on(table.tenant_id, table.id),
+	unique("rotation_matches_tenant_id_id_round_key").on(table.tenant_id, table.id, table.round_id),
+	unique("rotation_matches_court_key").on(table.tenant_id, table.round_id, table.court_no),
+	check("rotation_matches_court_check", sql`court_no BETWEEN 1 AND 12`),
+	check("rotation_matches_scores_check", sql`(score_a IS NULL) = (score_b IS NULL) AND (score_a IS NULL) = (scored_by IS NULL) AND (score_a IS NULL) = (scored_at IS NULL)`),
+	check("rotation_matches_score_range_check", sql`(score_a IS NULL OR score_a BETWEEN 0 AND 99) AND (score_b IS NULL OR score_b BETWEEN 0 AND 99)`),
+]);
+
+// Who is on each side of a match; one row per person per round, so nobody is in two matches of a round.
+export const rotation_match_players = pgTable("rotation_match_players", {
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	match_id: integer().notNull(),
+	round_id: integer().notNull(),
+	player_id: integer().notNull(),
+	side: text().notNull(),
+}, (table) => [
+	index("rotation_match_players_player_id_idx").using("btree", table.player_id.asc().nullsLast()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "rotation_match_players_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.tenant_id, table.match_id, table.round_id], foreignColumns: [rotation_matches.tenant_id, rotation_matches.id, rotation_matches.round_id], name: "rotation_match_players_match_in_round_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "rotation_match_players_player_id_fkey" }).onDelete("restrict"),
+	primaryKey({ columns: [table.tenant_id, table.match_id, table.player_id], name: "rotation_match_players_pkey" }),
+	unique("rotation_match_players_one_per_round_key").on(table.tenant_id, table.round_id, table.player_id),
+	check("rotation_match_players_side_check", sql`side IN ('a', 'b')`),
+]);
+
+// Who sits a round out.
+export const rotation_byes = pgTable("rotation_byes", {
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	round_id: integer().notNull(),
+	player_id: integer().notNull(),
+}, (table) => [
+	index("rotation_byes_player_id_idx").using("btree", table.player_id.asc().nullsLast()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "rotation_byes_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.tenant_id, table.round_id], foreignColumns: [rotation_rounds.tenant_id, rotation_rounds.id], name: "rotation_byes_round_in_club_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "rotation_byes_player_id_fkey" }).onDelete("restrict"),
+	primaryKey({ columns: [table.tenant_id, table.round_id, table.player_id], name: "rotation_byes_pkey" }),
+]);
+
+// Pairs ladder (build sheet item 2.8, migration 0061; module `polls`): two members
+// of a club registered as a standing pair. status: pending (the partner has not
+// said yes), active (on the ladder: `position` is set, 1 is the top) or retired
+// (`retired_at` set). Positions are unique among a club's active pairs, checked at
+// the end of the statement so two pairs can swap in one UPDATE. Never deleted.
+export const ladder_pairs = pgTable("ladder_pairs", {
+	id: serial().primaryKey().notNull(),
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	player_a: integer().notNull(),
+	player_b: integer().notNull(),
+	name: text(),
+	status: text().default('pending').notNull(),
+	position: smallint(),
+	created_by: integer().notNull(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	activated_at: timestamp({ withTimezone: true, mode: 'string' }),
+	retired_at: timestamp({ withTimezone: true, mode: 'string' }),
+	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("ladder_pairs_player_a_idx").using("btree", table.player_a.asc().nullsLast()),
+	index("ladder_pairs_player_b_idx").using("btree", table.player_b.asc().nullsLast()),
+	index("ladder_pairs_created_by_idx").using("btree", table.created_by.asc().nullsLast()),
+	index("ladder_pairs_tenant_status_idx").using("btree", table.tenant_id.asc().nullsLast(), table.status.asc().nullsLast()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "ladder_pairs_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.player_a], foreignColumns: [players.id], name: "ladder_pairs_player_a_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.player_b], foreignColumns: [players.id], name: "ladder_pairs_player_b_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.created_by], foreignColumns: [players.id], name: "ladder_pairs_created_by_fkey" }).onDelete("restrict"),
+	unique("ladder_pairs_tenant_id_id_key").on(table.tenant_id, table.id),
+	// DEFERRABLE INITIALLY DEFERRED in the migration (checked at the end of a statement, so two pairs can swap in one UPDATE); the builder cannot say so.
+	unique("ladder_pairs_position_key").on(table.tenant_id, table.position),
+	check("ladder_pairs_players_check", sql`player_a < player_b`),
+	check("ladder_pairs_creator_check", sql`created_by IN (player_a, player_b)`),
+	check("ladder_pairs_status_check", sql`status IN ('pending', 'active', 'retired')`),
+	check("ladder_pairs_name_check", sql`name IS NULL OR char_length(name) BETWEEN 1 AND 40`),
+	check("ladder_pairs_position_check", sql`position IS NULL OR position BETWEEN 1 AND 200`),
+	check("ladder_pairs_position_status_check", sql`(status = 'active') = (position IS NOT NULL)`),
+	check("ladder_pairs_retired_check", sql`(status = 'retired') = (retired_at IS NOT NULL)`),
+	check("ladder_pairs_activated_check", sql`status <> 'active' OR activated_at IS NOT NULL`),
+]);
+
+// A challenge from one pair to a pair up to three places above (build sheet item 2.8,
+// migration 0061). Accepted: it has an open game (`open_match_id`) whose validated
+// result settles it (the winner, whether the pairs swapped, the bonus ladder points).
+// A pair is in at most one open (pending or accepted) challenge as challenger and one as defender.
+// Never deleted.
+export const ladder_challenges = pgTable("ladder_challenges", {
+	id: serial().primaryKey().notNull(),
+	tenant_id: integer().default(sql`COALESCE(app_tenant_id(), 1)`).notNull(),
+	challenger_pair_id: integer().notNull(),
+	defender_pair_id: integer().notNull(),
+	challenger_position: smallint().notNull(),
+	defender_position: smallint().notNull(),
+	status: text().default('pending').notNull(),
+	issued_by: integer().notNull(),
+	issued_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	respond_by: timestamp({ withTimezone: true, mode: 'string' }).notNull(),
+	responded_by: integer(),
+	responded_at: timestamp({ withTimezone: true, mode: 'string' }),
+	open_match_id: integer(),
+	play_by: timestamp({ withTimezone: true, mode: 'string' }),
+	settled_at: timestamp({ withTimezone: true, mode: 'string' }),
+	winner_pair_id: integer(),
+	forfeit: boolean().default(false).notNull(),
+	swapped: boolean().default(false).notNull(),
+	bonus: smallint().default(0).notNull(),
+	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	uniqueIndex("ladder_challenges_open_challenger_key").using("btree", table.tenant_id.asc().nullsLast(), table.challenger_pair_id.asc().nullsLast()).where(sql`(status = ANY (ARRAY['pending'::text, 'accepted'::text]))`),
+	uniqueIndex("ladder_challenges_open_defender_key").using("btree", table.tenant_id.asc().nullsLast(), table.defender_pair_id.asc().nullsLast()).where(sql`(status = ANY (ARRAY['pending'::text, 'accepted'::text]))`),
+	uniqueIndex("ladder_challenges_open_match_key").using("btree", table.tenant_id.asc().nullsLast(), table.open_match_id.asc().nullsLast()).where(sql`(open_match_id IS NOT NULL)`),
+	index("ladder_challenges_challenger_idx").using("btree", table.tenant_id.asc().nullsLast(), table.challenger_pair_id.asc().nullsLast()),
+	index("ladder_challenges_defender_idx").using("btree", table.tenant_id.asc().nullsLast(), table.defender_pair_id.asc().nullsLast()),
+	index("ladder_challenges_winner_idx").using("btree", table.tenant_id.asc().nullsLast(), table.winner_pair_id.asc().nullsLast()),
+	index("ladder_challenges_open_match_idx").using("btree", table.tenant_id.asc().nullsLast(), table.open_match_id.asc().nullsLast()),
+	index("ladder_challenges_issued_by_idx").using("btree", table.issued_by.asc().nullsLast()),
+	index("ladder_challenges_responded_by_idx").using("btree", table.responded_by.asc().nullsLast()),
+	index("ladder_challenges_due_idx").using("btree", table.tenant_id.asc().nullsLast(), table.status.asc().nullsLast(), table.respond_by.asc().nullsLast()),
+	foreignKey({ columns: [table.tenant_id], foreignColumns: [tenants.id], name: "ladder_challenges_tenant_id_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.tenant_id, table.challenger_pair_id], foreignColumns: [ladder_pairs.tenant_id, ladder_pairs.id], name: "ladder_challenges_challenger_in_club_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.tenant_id, table.defender_pair_id], foreignColumns: [ladder_pairs.tenant_id, ladder_pairs.id], name: "ladder_challenges_defender_in_club_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.tenant_id, table.winner_pair_id], foreignColumns: [ladder_pairs.tenant_id, ladder_pairs.id], name: "ladder_challenges_winner_in_club_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.tenant_id, table.open_match_id], foreignColumns: [open_matches.tenant_id, open_matches.id], name: "ladder_challenges_match_in_club_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.issued_by], foreignColumns: [players.id], name: "ladder_challenges_issued_by_fkey" }).onDelete("restrict"),
+	foreignKey({ columns: [table.responded_by], foreignColumns: [players.id], name: "ladder_challenges_responded_by_fkey" }).onDelete("restrict"),
+	unique("ladder_challenges_tenant_id_id_key").on(table.tenant_id, table.id),
+	check("ladder_challenges_status_check", sql`status IN ('pending', 'accepted', 'declined', 'lapsed', 'played', 'expired', 'cancelled')`),
+	check("ladder_challenges_pairs_check", sql`challenger_pair_id <> defender_pair_id`),
+	check("ladder_challenges_positions_check", sql`challenger_position BETWEEN 1 AND 200 AND defender_position BETWEEN 1 AND 200 AND defender_position < challenger_position`),
+	check("ladder_challenges_bonus_check", sql`bonus BETWEEN 0 AND 1000`),
+	check("ladder_challenges_settled_check", sql`(status IN ('pending', 'accepted')) = (settled_at IS NULL)`),
+	check("ladder_challenges_game_check", sql`(open_match_id IS NULL) = (play_by IS NULL)`),
+	check("ladder_challenges_accepted_check", sql`status <> 'accepted' OR (open_match_id IS NOT NULL AND responded_at IS NOT NULL)`),
+	check("ladder_challenges_pending_check", sql`status <> 'pending' OR (open_match_id IS NULL AND responded_at IS NULL)`),
+	check("ladder_challenges_winner_check", sql`winner_pair_id IS NULL OR winner_pair_id IN (challenger_pair_id, defender_pair_id)`),
+	check("ladder_challenges_played_check", sql`CASE status WHEN 'played' THEN winner_pair_id IS NOT NULL AND NOT forfeit WHEN 'lapsed' THEN (forfeit AND winner_pair_id = challenger_pair_id) OR (NOT forfeit AND winner_pair_id IS NULL) ELSE winner_pair_id IS NULL AND NOT forfeit END`),
+	check("ladder_challenges_forfeit_check", sql`NOT forfeit OR (status = 'lapsed' AND swapped AND bonus = 0)`),
+]);
+
+// Link previews (build sheet C8c; 0064): a platform cache of public web pages' titles and site names, keyed by the link
+// in its normalised form. It names no person, post or club (which post shows a link is social_posts.link_preview).
+// `failed` rows are negative cache entries (a shorter expiry); expired rows are deleted by the app now and then.
+export const link_previews = pgTable("link_previews", {
+	url_key: text().primaryKey().notNull(),
+	status: text().notNull(),
+	title: text(),
+	site_name: text(),
+	fetched_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	expires_at: timestamp({ withTimezone: true, mode: 'string' }).notNull(),
+}, (table) => [
+	index("link_previews_expires_idx").using("btree", table.expires_at.asc().nullsLast()),
+	check("link_previews_url_key_check", sql`(url_key ~ '^https://'::text) AND (char_length(url_key) <= 2048)`),
+	check("link_previews_status_check", sql`status = ANY (ARRAY['ok'::text, 'failed'::text])`),
+	check("link_previews_ok_has_title_check", sql`(status <> 'ok'::text) OR (title IS NOT NULL)`),
+	check("link_previews_title_check", sql`(title IS NULL) OR ((char_length(title) >= 1) AND (char_length(title) <= 200))`),
+	check("link_previews_site_name_check", sql`(site_name IS NULL) OR ((char_length(site_name) >= 1) AND (char_length(site_name) <= 60))`),
 ]);

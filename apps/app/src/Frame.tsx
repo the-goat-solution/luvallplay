@@ -2,7 +2,7 @@
 // sign-in or on a club's invite link, Luvallplay's otherwise), the document
 // language, and the small "on Luvallplay" footer mark.
 import { useEffect, useLayoutEffect, type ReactNode } from "react";
-import { useLang, useMode, useT, type ClubConfig } from "./hooks.tsx";
+import { useMode, useUiLang, useT, type ClubConfig } from "./hooks.tsx";
 import { applyTheme } from "./lib/theme.ts";
 import { applyClubFonts } from "./lib/club-fonts.ts";
 
@@ -11,7 +11,7 @@ const LUVALLPLAY_THEME_COLOR = { light: "#0e6b4f", dark: "#0b1b2b" };
 /** Dresses the page. `club` null: Luvallplay's own look. `page` names the screen in the tab's title ("Arena · Three Wolves · Luvallplay"). */
 export function useLook(club: ClubConfig | null, page?: string): void {
   const mode = useMode();
-  const lang = useLang();
+  const lang = useUiLang();
   const theme = club?.theme ?? null;
   // Before the page paints, so a screen never shows a frame in the look it is leaving (and moves as its fonts swap).
   useLayoutEffect(() => {
@@ -22,7 +22,7 @@ export function useLook(club: ClubConfig | null, page?: string): void {
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", primary ?? LUVALLPLAY_THEME_COLOR[mode]);
   }, [theme, mode]);
   useEffect(() => {
-    document.documentElement.lang = lang;
+    document.documentElement.lang = lang.replace("zh", "zh-Hans");
   }, [lang]);
   useEffect(() => {
     document.title = [page, club?.club.name, "Luvallplay"].filter(Boolean).join(" · ");

@@ -80,10 +80,13 @@ test("the audit ignores exactly the Sanity CLI chain's advisories, each explaine
     "GHSA-ffhw-4r4q-5cwv": "tar",
     "GHSA-7c32-79xj-j3jp": "tar",
     "GHSA-72fp-85cc-g945": "tar",
+    "GHSA-9239-v992-p74f": "tar",
     "GHSA-ph3c-p786-j4rp": "tar",
     // Two more for the same tar, published later on 2 Dec 2026 (memory exhaustion); the owner's decision that day.
     "GHSA-xm6h-2993-3ch9": "tar",
     "GHSA-9hmx-4f52-v64x": "tar",
+    // And one more on 5 Dec 2026 (unbounded memory), same tar, same tooling-only path.
+    "GHSA-9239-v992-p74f": "tar",
   };
   assert.deepEqual([...ignored.keys()].sort(), Object.keys(sanity).sort());
   for (const [id, pkg] of Object.entries(sanity)) {
@@ -118,18 +121,18 @@ test("every zod in the tree has the fix for GHSA-mrhx-c7xc-m3w5 (4.6.6 or later)
   }
 });
 
-test("no cross-spawn in the tree is in GHSA-ghv9-86vm-4v8m's range (7.0.x)", () => {
+test("no cross-spawn in the tree is in GHSA-ghv9-86vm-4v8m's or GHSA-w3gc-668g-rf8f's range (before 7.1.1)", () => {
   // Only the vulnerable range is overridden, wherever it comes from
   // (@vercel/blob's CLI helper, eslint, the Capacitor and Sanity CLIs).
   const ws = read("../../../pnpm-workspace.yaml");
-  const override = /\n {2}# [^\n]*GHSA-ghv9-86vm-4v8m[^\n]*\n(?: {2}#[^\n]*\n)* {2}"cross-spawn@>=7\.0\.0 <7\.1\.0": 7\.(\d+)\.\d+\n/.exec(ws);
-  assert.ok(override && Number(override[1]) >= 1, "pnpm-workspace.yaml overrides cross-spawn 7.0.x to 7.1 or later, with its reason");
+  const override = /\n {2}# [^\n]*GHSA-ghv9-86vm-4v8m[^\n]*\n(?: {2}#[^\n]*\n)* {2}"cross-spawn@>=7\.0\.0 <7\.1\.1": 7\.1\.(\d+)\n/.exec(ws);
+  assert.ok(override && Number(override[1]) >= 1, "pnpm-workspace.yaml overrides cross-spawn before 7.1.1 to 7.1.1 or later, with its reason");
   const lock = read("../../../pnpm-lock.yaml");
-  assert.match(lock, /\noverrides:\n(?: {2}[^\n]+\n)* {2}cross-spawn@>=7\.0\.0 <7\.1\.0: 7\.\d+\.\d+\n/);
+  assert.match(lock, /\noverrides:\n(?: {2}[^\n]+\n)* {2}cross-spawn@>=7\.0\.0 <7\.1\.1: 7\.\d+\.\d+\n/);
   const versions = [...lock.matchAll(/\n {2}cross-spawn@(\d+)\.(\d+)\.(\d+):/g)].map((m) => m.slice(1).map(Number));
   assert.ok(versions.length > 0, "cross-spawn is in the lockfile");
   for (const [major, minor, patch] of versions) {
-    assert.ok(!(major === 7 && minor < 1), `cross-spawn@${major}.${minor}.${patch} is outside the vulnerable range (>=7.0.0 <7.1.0)`);
+    assert.ok(!(major === 7 && (minor < 1 || (minor === 1 && patch < 1))), `cross-spawn@${major}.${minor}.${patch} is outside the vulnerable range (>=7.0.0 <7.1.1)`);
   }
 });
 

@@ -24,6 +24,12 @@
 .compete-pinned { position: sticky; bottom: 0.5rem; z-index: 2; margin-top: 0.25rem; }
 .stage .compete-pinned .board-button { background: var(--surface-raised); box-shadow: var(--shadow-2); outline: 2px solid var(--primary); outline-offset: -2px; }
 
+/* The rating board's rows (screens/compete/Ratings.tsx): the points board's row, as a link to the player's rating, with
+   the reliability badge (its word always there) and the games beside the name. Players still settling have no rank. */
+a.board-button { text-decoration: none; }
+.rating-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; }
+.compete-settling .board-rank { visibility: hidden; }
+
 /* The Filters sheet: a sheet from the bottom on a phone, a dialog on a wide screen (styles/dialog.css .dialog.sheet). */
 .filters-sheet { padding: 1rem 1.25rem; overscroll-behavior: contain; }
 .filters-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }

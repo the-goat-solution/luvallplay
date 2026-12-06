@@ -416,6 +416,38 @@ CREATE TABLE bookings (
 CREATE INDEX bookings_email_lower_idx ON public.bookings USING btree (lower(TRIM(BOTH FROM email)));
 CREATE INDEX bookings_user_id_idx ON public.bookings USING btree (user_id);
 
+CREATE TABLE bug_reports (
+  id bigint DEFAULT nextval('bug_reports_id_seq'::regclass) NOT NULL,
+  player_id integer NOT NULL,
+  kind text NOT NULL,
+  message text NOT NULL,
+  screen text,
+  app_build text,
+  platform text NOT NULL,
+  status text DEFAULT 'open'::text NOT NULL,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  handled_at timestamp with time zone,
+  handled_by integer,
+  CONSTRAINT bug_reports_app_build_check CHECK (((app_build IS NULL) OR (char_length(app_build) <= 60))),
+  CONSTRAINT bug_reports_kind_check CHECK ((kind = ANY (ARRAY['bug'::text, 'error'::text]))),
+  CONSTRAINT bug_reports_message_check CHECK (((char_length(message) >= 5) AND (char_length(message) <= 2000))),
+  CONSTRAINT bug_reports_platform_check CHECK ((platform = ANY (ARRAY['ios'::text, 'android'::text, 'web'::text]))),
+  CONSTRAINT bug_reports_screen_check CHECK (((screen IS NULL) OR (char_length(screen) <= 200))),
+  CONSTRAINT bug_reports_status_check CHECK ((status = ANY (ARRAY['open'::text, 'done'::text]))),
+  CONSTRAINT bug_reports_handled_by_fkey FOREIGN KEY (handled_by) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT bug_reports_player_id_fkey FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT bug_reports_created_at_not_null NOT NULL created_at,
+  CONSTRAINT bug_reports_id_not_null NOT NULL id,
+  CONSTRAINT bug_reports_kind_not_null NOT NULL kind,
+  CONSTRAINT bug_reports_message_not_null NOT NULL message,
+  CONSTRAINT bug_reports_platform_not_null NOT NULL platform,
+  CONSTRAINT bug_reports_player_id_not_null NOT NULL player_id,
+  CONSTRAINT bug_reports_status_not_null NOT NULL status,
+  CONSTRAINT bug_reports_pkey PRIMARY KEY (id)
+);
+CREATE INDEX bug_reports_player_created_idx ON public.bug_reports USING btree (player_id, created_at DESC);
+CREATE INDEX bug_reports_status_created_idx ON public.bug_reports USING btree (status, created_at DESC);
+
 CREATE TABLE cancellation_feedback (
   id integer DEFAULT nextval('cancellation_feedback_id_seq'::regclass) NOT NULL,
   player_id integer,
@@ -1153,6 +1185,140 @@ CREATE INDEX junior_safety_checks_revoked_by_user_id_idx ON public.junior_safety
 CREATE INDEX junior_safety_checks_user_id_idx ON public.junior_safety_checks USING btree (user_id);
 CREATE INDEX junior_safety_checks_user_idx ON public.junior_safety_checks USING btree (tenant_id, user_id);
 
+CREATE TABLE ladder_challenges (
+  id integer DEFAULT nextval('ladder_challenges_id_seq'::regclass) NOT NULL,
+  tenant_id integer DEFAULT COALESCE(app_tenant_id(), 1) NOT NULL,
+  challenger_pair_id integer NOT NULL,
+  defender_pair_id integer NOT NULL,
+  challenger_position smallint NOT NULL,
+  defender_position smallint NOT NULL,
+  status text DEFAULT 'pending'::text NOT NULL,
+  issued_by integer NOT NULL,
+  issued_at timestamp with time zone DEFAULT now() NOT NULL,
+  respond_by timestamp with time zone NOT NULL,
+  responded_by integer,
+  responded_at timestamp with time zone,
+  open_match_id integer,
+  play_by timestamp with time zone,
+  settled_at timestamp with time zone,
+  winner_pair_id integer,
+  forfeit boolean DEFAULT false NOT NULL,
+  swapped boolean DEFAULT false NOT NULL,
+  bonus smallint DEFAULT 0 NOT NULL,
+  updated_at timestamp with time zone DEFAULT now() NOT NULL,
+  CONSTRAINT ladder_challenges_accepted_check CHECK (((status <> 'accepted'::text) OR ((open_match_id IS NOT NULL) AND (responded_at IS NOT NULL)))),
+  CONSTRAINT ladder_challenges_bonus_check CHECK (((bonus >= 0) AND (bonus <= 1000))),
+  CONSTRAINT ladder_challenges_forfeit_check CHECK (((NOT forfeit) OR ((status = 'lapsed'::text) AND swapped AND (bonus = 0)))),
+  CONSTRAINT ladder_challenges_game_check CHECK (((open_match_id IS NULL) = (play_by IS NULL))),
+  CONSTRAINT ladder_challenges_pairs_check CHECK ((challenger_pair_id <> defender_pair_id)),
+  CONSTRAINT ladder_challenges_pending_check CHECK (((status <> 'pending'::text) OR ((open_match_id IS NULL) AND (responded_at IS NULL)))),
+  CONSTRAINT ladder_challenges_played_check CHECK (
+CASE status
+    WHEN 'played'::text THEN ((winner_pair_id IS NOT NULL) AND (NOT forfeit))
+    WHEN 'lapsed'::text THEN ((forfeit AND (winner_pair_id = challenger_pair_id)) OR ((NOT forfeit) AND (winner_pair_id IS NULL)))
+    ELSE ((winner_pair_id IS NULL) AND (NOT forfeit))
+END),
+  CONSTRAINT ladder_challenges_positions_check CHECK ((((challenger_position >= 1) AND (challenger_position <= 200)) AND ((defender_position >= 1) AND (defender_position <= 200)) AND (defender_position < challenger_position))),
+  CONSTRAINT ladder_challenges_settled_check CHECK (((status = ANY (ARRAY['pending'::text, 'accepted'::text])) = (settled_at IS NULL))),
+  CONSTRAINT ladder_challenges_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'accepted'::text, 'declined'::text, 'lapsed'::text, 'played'::text, 'expired'::text, 'cancelled'::text]))),
+  CONSTRAINT ladder_challenges_winner_check CHECK (((winner_pair_id IS NULL) OR ((winner_pair_id = challenger_pair_id) OR (winner_pair_id = defender_pair_id)))),
+  CONSTRAINT ladder_challenges_challenger_in_club_fkey FOREIGN KEY (tenant_id, challenger_pair_id) REFERENCES ladder_pairs(tenant_id, id) ON DELETE RESTRICT,
+  CONSTRAINT ladder_challenges_defender_in_club_fkey FOREIGN KEY (tenant_id, defender_pair_id) REFERENCES ladder_pairs(tenant_id, id) ON DELETE RESTRICT,
+  CONSTRAINT ladder_challenges_issued_by_fkey FOREIGN KEY (issued_by) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT ladder_challenges_match_in_club_fkey FOREIGN KEY (tenant_id, open_match_id) REFERENCES open_matches(tenant_id, id) ON DELETE RESTRICT,
+  CONSTRAINT ladder_challenges_responded_by_fkey FOREIGN KEY (responded_by) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT ladder_challenges_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE RESTRICT,
+  CONSTRAINT ladder_challenges_winner_in_club_fkey FOREIGN KEY (tenant_id, winner_pair_id) REFERENCES ladder_pairs(tenant_id, id) ON DELETE RESTRICT,
+  CONSTRAINT ladder_challenges_bonus_not_null NOT NULL bonus,
+  CONSTRAINT ladder_challenges_challenger_pair_id_not_null NOT NULL challenger_pair_id,
+  CONSTRAINT ladder_challenges_challenger_position_not_null NOT NULL challenger_position,
+  CONSTRAINT ladder_challenges_defender_pair_id_not_null NOT NULL defender_pair_id,
+  CONSTRAINT ladder_challenges_defender_position_not_null NOT NULL defender_position,
+  CONSTRAINT ladder_challenges_forfeit_not_null NOT NULL forfeit,
+  CONSTRAINT ladder_challenges_id_not_null NOT NULL id,
+  CONSTRAINT ladder_challenges_issued_at_not_null NOT NULL issued_at,
+  CONSTRAINT ladder_challenges_issued_by_not_null NOT NULL issued_by,
+  CONSTRAINT ladder_challenges_respond_by_not_null NOT NULL respond_by,
+  CONSTRAINT ladder_challenges_status_not_null NOT NULL status,
+  CONSTRAINT ladder_challenges_swapped_not_null NOT NULL swapped,
+  CONSTRAINT ladder_challenges_tenant_id_not_null NOT NULL tenant_id,
+  CONSTRAINT ladder_challenges_updated_at_not_null NOT NULL updated_at,
+  CONSTRAINT ladder_challenges_pkey PRIMARY KEY (id),
+  CONSTRAINT ladder_challenges_tenant_id_id_key UNIQUE (tenant_id, id)
+);
+CREATE INDEX ladder_challenges_challenger_idx ON public.ladder_challenges USING btree (tenant_id, challenger_pair_id);
+CREATE INDEX ladder_challenges_defender_idx ON public.ladder_challenges USING btree (tenant_id, defender_pair_id);
+CREATE INDEX ladder_challenges_due_idx ON public.ladder_challenges USING btree (tenant_id, status, respond_by);
+CREATE INDEX ladder_challenges_issued_by_idx ON public.ladder_challenges USING btree (issued_by);
+CREATE UNIQUE INDEX ladder_challenges_open_challenger_key ON public.ladder_challenges USING btree (tenant_id, challenger_pair_id) WHERE (status = ANY (ARRAY['pending'::text, 'accepted'::text]));
+CREATE UNIQUE INDEX ladder_challenges_open_defender_key ON public.ladder_challenges USING btree (tenant_id, defender_pair_id) WHERE (status = ANY (ARRAY['pending'::text, 'accepted'::text]));
+CREATE INDEX ladder_challenges_open_match_idx ON public.ladder_challenges USING btree (tenant_id, open_match_id);
+CREATE UNIQUE INDEX ladder_challenges_open_match_key ON public.ladder_challenges USING btree (tenant_id, open_match_id) WHERE (open_match_id IS NOT NULL);
+CREATE INDEX ladder_challenges_responded_by_idx ON public.ladder_challenges USING btree (responded_by);
+CREATE INDEX ladder_challenges_winner_idx ON public.ladder_challenges USING btree (tenant_id, winner_pair_id);
+
+CREATE TABLE ladder_pairs (
+  id integer DEFAULT nextval('ladder_pairs_id_seq'::regclass) NOT NULL,
+  tenant_id integer DEFAULT COALESCE(app_tenant_id(), 1) NOT NULL,
+  player_a integer NOT NULL,
+  player_b integer NOT NULL,
+  name text,
+  status text DEFAULT 'pending'::text NOT NULL,
+  position smallint,
+  created_by integer NOT NULL,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  activated_at timestamp with time zone,
+  retired_at timestamp with time zone,
+  updated_at timestamp with time zone DEFAULT now() NOT NULL,
+  CONSTRAINT ladder_pairs_activated_check CHECK (((status <> 'active'::text) OR (activated_at IS NOT NULL))),
+  CONSTRAINT ladder_pairs_creator_check CHECK (((created_by = player_a) OR (created_by = player_b))),
+  CONSTRAINT ladder_pairs_name_check CHECK (((name IS NULL) OR ((char_length(name) >= 1) AND (char_length(name) <= 40)))),
+  CONSTRAINT ladder_pairs_players_check CHECK ((player_a < player_b)),
+  CONSTRAINT ladder_pairs_position_check CHECK ((("position" IS NULL) OR (("position" >= 1) AND ("position" <= 200)))),
+  CONSTRAINT ladder_pairs_position_status_check CHECK (((status = 'active'::text) = ("position" IS NOT NULL))),
+  CONSTRAINT ladder_pairs_retired_check CHECK (((status = 'retired'::text) = (retired_at IS NOT NULL))),
+  CONSTRAINT ladder_pairs_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'active'::text, 'retired'::text]))),
+  CONSTRAINT ladder_pairs_created_by_fkey FOREIGN KEY (created_by) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT ladder_pairs_player_a_fkey FOREIGN KEY (player_a) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT ladder_pairs_player_b_fkey FOREIGN KEY (player_b) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT ladder_pairs_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE RESTRICT,
+  CONSTRAINT ladder_pairs_created_at_not_null NOT NULL created_at,
+  CONSTRAINT ladder_pairs_created_by_not_null NOT NULL created_by,
+  CONSTRAINT ladder_pairs_id_not_null NOT NULL id,
+  CONSTRAINT ladder_pairs_player_a_not_null NOT NULL player_a,
+  CONSTRAINT ladder_pairs_player_b_not_null NOT NULL player_b,
+  CONSTRAINT ladder_pairs_status_not_null NOT NULL status,
+  CONSTRAINT ladder_pairs_tenant_id_not_null NOT NULL tenant_id,
+  CONSTRAINT ladder_pairs_updated_at_not_null NOT NULL updated_at,
+  CONSTRAINT ladder_pairs_pkey PRIMARY KEY (id),
+  CONSTRAINT ladder_pairs_position_key UNIQUE (tenant_id, "position") DEFERRABLE INITIALLY DEFERRED,
+  CONSTRAINT ladder_pairs_tenant_id_id_key UNIQUE (tenant_id, id)
+);
+CREATE INDEX ladder_pairs_created_by_idx ON public.ladder_pairs USING btree (created_by);
+CREATE INDEX ladder_pairs_player_a_idx ON public.ladder_pairs USING btree (player_a);
+CREATE INDEX ladder_pairs_player_b_idx ON public.ladder_pairs USING btree (player_b);
+CREATE INDEX ladder_pairs_tenant_status_idx ON public.ladder_pairs USING btree (tenant_id, status);
+
+CREATE TABLE link_previews (
+  url_key text NOT NULL,
+  status text NOT NULL,
+  title text,
+  site_name text,
+  fetched_at timestamp with time zone DEFAULT now() NOT NULL,
+  expires_at timestamp with time zone NOT NULL,
+  CONSTRAINT link_previews_ok_has_title_check CHECK (((status <> 'ok'::text) OR (title IS NOT NULL))),
+  CONSTRAINT link_previews_site_name_check CHECK (((site_name IS NULL) OR ((char_length(site_name) >= 1) AND (char_length(site_name) <= 60)))),
+  CONSTRAINT link_previews_status_check CHECK ((status = ANY (ARRAY['ok'::text, 'failed'::text]))),
+  CONSTRAINT link_previews_title_check CHECK (((title IS NULL) OR ((char_length(title) >= 1) AND (char_length(title) <= 200)))),
+  CONSTRAINT link_previews_url_key_check CHECK (((url_key ~ '^https://'::text) AND (char_length(url_key) <= 2048))),
+  CONSTRAINT link_previews_expires_at_not_null NOT NULL expires_at,
+  CONSTRAINT link_previews_fetched_at_not_null NOT NULL fetched_at,
+  CONSTRAINT link_previews_status_not_null NOT NULL status,
+  CONSTRAINT link_previews_url_key_not_null NOT NULL url_key,
+  CONSTRAINT link_previews_pkey PRIMARY KEY (url_key)
+);
+CREATE INDEX link_previews_expires_idx ON public.link_previews USING btree (expires_at);
+
 CREATE TABLE market_commitments (
   id bigint DEFAULT nextval('market_commitments_id_seq'::regclass) NOT NULL,
   listing_id bigint NOT NULL,
@@ -1696,6 +1862,7 @@ CREATE TABLE open_matches (
   created_at timestamp with time zone DEFAULT now() NOT NULL,
   updated_at timestamp with time zone DEFAULT now() NOT NULL,
   cancelled_at timestamp with time zone,
+  slot_freed_notified_at timestamp with time zone,
   CONSTRAINT open_matches_discipline_check CHECK (((discipline IS NULL) OR (discipline = ANY (ARRAY['singles'::text, 'doubles'::text, 'mixed'::text])))),
   CONSTRAINT open_matches_filled_check CHECK (((filled >= 1) AND (filled <= slots))),
   CONSTRAINT open_matches_level_check CHECK (((level IS NULL) OR (level = ANY (ARRAY['beginner'::text, 'improver'::text, 'intermediate'::text, 'advanced'::text, 'competitive'::text])))),
@@ -1911,7 +2078,7 @@ CREATE TABLE player_sport_profiles (
   updated_at timestamp with time zone DEFAULT now() NOT NULL,
   CONSTRAINT player_sport_profiles_discipline_check CHECK (((discipline IS NULL) OR (discipline = ANY (ARRAY['singles'::text, 'doubles'::text, 'mixed'::text])))),
   CONSTRAINT player_sport_profiles_level_check CHECK (((level IS NULL) OR (level = ANY (ARRAY['beginner'::text, 'improver'::text, 'intermediate'::text, 'advanced'::text, 'competitive'::text])))),
-  CONSTRAINT player_sport_profiles_side_check CHECK (((side IS NULL) OR (side = ANY (ARRAY['left'::text, 'right'::text, 'either'::text])))),
+  CONSTRAINT player_sport_profiles_side_check CHECK (((side IS NULL) OR (side = ANY (ARRAY['left'::text, 'right'::text, 'front'::text, 'back'::text, 'either'::text])))),
   CONSTRAINT player_sport_profiles_sport_check CHECK ((sport ~ '^[a-z][a-z-]{1,39}$'::text)),
   CONSTRAINT player_sport_profiles_style_check CHECK (((style IS NULL) OR (style = ANY (ARRAY['attacking'::text, 'defensive'::text, 'all_round'::text, 'net_player'::text])))),
   CONSTRAINT player_sport_profiles_player_id_fkey FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE RESTRICT,
@@ -2569,6 +2736,153 @@ CREATE TABLE ratings (
 );
 CREATE INDEX ratings_sport_discipline_idx ON public.ratings USING btree (sport, discipline);
 
+CREATE TABLE rotation_byes (
+  tenant_id integer DEFAULT COALESCE(app_tenant_id(), 1) NOT NULL,
+  round_id integer NOT NULL,
+  player_id integer NOT NULL,
+  CONSTRAINT rotation_byes_player_id_fkey FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT rotation_byes_round_in_club_fkey FOREIGN KEY (tenant_id, round_id) REFERENCES rotation_rounds(tenant_id, id) ON DELETE RESTRICT,
+  CONSTRAINT rotation_byes_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE RESTRICT,
+  CONSTRAINT rotation_byes_player_id_not_null NOT NULL player_id,
+  CONSTRAINT rotation_byes_round_id_not_null NOT NULL round_id,
+  CONSTRAINT rotation_byes_tenant_id_not_null NOT NULL tenant_id,
+  CONSTRAINT rotation_byes_pkey PRIMARY KEY (tenant_id, round_id, player_id)
+);
+CREATE INDEX rotation_byes_player_id_idx ON public.rotation_byes USING btree (player_id);
+
+CREATE TABLE rotation_event_players (
+  tenant_id integer DEFAULT COALESCE(app_tenant_id(), 1) NOT NULL,
+  event_id integer NOT NULL,
+  player_id integer NOT NULL,
+  seat smallint NOT NULL,
+  CONSTRAINT rotation_event_players_seat_check CHECK (((seat >= 0) AND (seat <= 47))),
+  CONSTRAINT rotation_event_players_event_in_club_fkey FOREIGN KEY (tenant_id, event_id) REFERENCES rotation_events(tenant_id, id) ON DELETE RESTRICT,
+  CONSTRAINT rotation_event_players_player_id_fkey FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT rotation_event_players_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE RESTRICT,
+  CONSTRAINT rotation_event_players_event_id_not_null NOT NULL event_id,
+  CONSTRAINT rotation_event_players_player_id_not_null NOT NULL player_id,
+  CONSTRAINT rotation_event_players_seat_not_null NOT NULL seat,
+  CONSTRAINT rotation_event_players_tenant_id_not_null NOT NULL tenant_id,
+  CONSTRAINT rotation_event_players_pkey PRIMARY KEY (tenant_id, event_id, player_id),
+  CONSTRAINT rotation_event_players_seat_key UNIQUE (tenant_id, event_id, seat)
+);
+CREATE INDEX rotation_event_players_player_id_idx ON public.rotation_event_players USING btree (player_id);
+
+CREATE TABLE rotation_events (
+  id integer DEFAULT nextval('rotation_events_id_seq'::regclass) NOT NULL,
+  tenant_id integer DEFAULT COALESCE(app_tenant_id(), 1) NOT NULL,
+  format text DEFAULT 'americano'::text NOT NULL,
+  title text NOT NULL,
+  played_on date NOT NULL,
+  courts smallint NOT NULL,
+  points_per_match smallint NOT NULL,
+  rounds_planned smallint NOT NULL,
+  seed integer NOT NULL,
+  status text DEFAULT 'draft'::text NOT NULL,
+  created_by integer NOT NULL,
+  started_at timestamp with time zone,
+  finished_at timestamp with time zone,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  updated_at timestamp with time zone DEFAULT now() NOT NULL,
+  CONSTRAINT rotation_events_courts_check CHECK (((courts >= 1) AND (courts <= 12))),
+  CONSTRAINT rotation_events_finished_check CHECK (((status = 'finished'::text) = (finished_at IS NOT NULL))),
+  CONSTRAINT rotation_events_format_check CHECK ((format = ANY (ARRAY['americano'::text, 'mexicano'::text, 'king_of_court'::text]))),
+  CONSTRAINT rotation_events_points_check CHECK (((points_per_match >= 4) AND (points_per_match <= 99))),
+  CONSTRAINT rotation_events_rounds_check CHECK (((rounds_planned >= 1) AND (rounds_planned <= 40))),
+  CONSTRAINT rotation_events_started_check CHECK ((((status = ANY (ARRAY['live'::text, 'finished'::text])) = (started_at IS NOT NULL)) OR (status = 'cancelled'::text))),
+  CONSTRAINT rotation_events_status_check CHECK ((status = ANY (ARRAY['draft'::text, 'live'::text, 'finished'::text, 'cancelled'::text]))),
+  CONSTRAINT rotation_events_title_check CHECK (((char_length(title) >= 1) AND (char_length(title) <= 80))),
+  CONSTRAINT rotation_events_created_by_fkey FOREIGN KEY (created_by) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT rotation_events_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE RESTRICT,
+  CONSTRAINT rotation_events_courts_not_null NOT NULL courts,
+  CONSTRAINT rotation_events_created_at_not_null NOT NULL created_at,
+  CONSTRAINT rotation_events_created_by_not_null NOT NULL created_by,
+  CONSTRAINT rotation_events_format_not_null NOT NULL format,
+  CONSTRAINT rotation_events_id_not_null NOT NULL id,
+  CONSTRAINT rotation_events_played_on_not_null NOT NULL played_on,
+  CONSTRAINT rotation_events_points_per_match_not_null NOT NULL points_per_match,
+  CONSTRAINT rotation_events_rounds_planned_not_null NOT NULL rounds_planned,
+  CONSTRAINT rotation_events_seed_not_null NOT NULL seed,
+  CONSTRAINT rotation_events_status_not_null NOT NULL status,
+  CONSTRAINT rotation_events_tenant_id_not_null NOT NULL tenant_id,
+  CONSTRAINT rotation_events_title_not_null NOT NULL title,
+  CONSTRAINT rotation_events_updated_at_not_null NOT NULL updated_at,
+  CONSTRAINT rotation_events_pkey PRIMARY KEY (id),
+  CONSTRAINT rotation_events_tenant_id_id_key UNIQUE (tenant_id, id)
+);
+CREATE INDEX rotation_events_created_by_idx ON public.rotation_events USING btree (created_by);
+CREATE INDEX rotation_events_tenant_status_idx ON public.rotation_events USING btree (tenant_id, status, played_on);
+
+CREATE TABLE rotation_match_players (
+  tenant_id integer DEFAULT COALESCE(app_tenant_id(), 1) NOT NULL,
+  match_id integer NOT NULL,
+  round_id integer NOT NULL,
+  player_id integer NOT NULL,
+  side text NOT NULL,
+  CONSTRAINT rotation_match_players_side_check CHECK ((side = ANY (ARRAY['a'::text, 'b'::text]))),
+  CONSTRAINT rotation_match_players_match_in_round_fkey FOREIGN KEY (tenant_id, match_id, round_id) REFERENCES rotation_matches(tenant_id, id, round_id) ON DELETE RESTRICT,
+  CONSTRAINT rotation_match_players_player_id_fkey FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT rotation_match_players_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE RESTRICT,
+  CONSTRAINT rotation_match_players_match_id_not_null NOT NULL match_id,
+  CONSTRAINT rotation_match_players_player_id_not_null NOT NULL player_id,
+  CONSTRAINT rotation_match_players_round_id_not_null NOT NULL round_id,
+  CONSTRAINT rotation_match_players_side_not_null NOT NULL side,
+  CONSTRAINT rotation_match_players_tenant_id_not_null NOT NULL tenant_id,
+  CONSTRAINT rotation_match_players_pkey PRIMARY KEY (tenant_id, match_id, player_id),
+  CONSTRAINT rotation_match_players_one_per_round_key UNIQUE (tenant_id, round_id, player_id)
+);
+CREATE INDEX rotation_match_players_player_id_idx ON public.rotation_match_players USING btree (player_id);
+
+CREATE TABLE rotation_matches (
+  id integer DEFAULT nextval('rotation_matches_id_seq'::regclass) NOT NULL,
+  tenant_id integer DEFAULT COALESCE(app_tenant_id(), 1) NOT NULL,
+  round_id integer NOT NULL,
+  court_no smallint NOT NULL,
+  score_a smallint,
+  score_b smallint,
+  scored_by integer,
+  scored_at timestamp with time zone,
+  CONSTRAINT rotation_matches_court_check CHECK (((court_no >= 1) AND (court_no <= 12))),
+  CONSTRAINT rotation_matches_score_range_check CHECK ((((score_a IS NULL) OR ((score_a >= 0) AND (score_a <= 99))) AND ((score_b IS NULL) OR ((score_b >= 0) AND (score_b <= 99))))),
+  CONSTRAINT rotation_matches_scores_check CHECK ((((score_a IS NULL) = (score_b IS NULL)) AND ((score_a IS NULL) = (scored_by IS NULL)) AND ((score_a IS NULL) = (scored_at IS NULL)))),
+  CONSTRAINT rotation_matches_round_in_club_fkey FOREIGN KEY (tenant_id, round_id) REFERENCES rotation_rounds(tenant_id, id) ON DELETE RESTRICT,
+  CONSTRAINT rotation_matches_scored_by_fkey FOREIGN KEY (scored_by) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT rotation_matches_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE RESTRICT,
+  CONSTRAINT rotation_matches_court_no_not_null NOT NULL court_no,
+  CONSTRAINT rotation_matches_id_not_null NOT NULL id,
+  CONSTRAINT rotation_matches_round_id_not_null NOT NULL round_id,
+  CONSTRAINT rotation_matches_tenant_id_not_null NOT NULL tenant_id,
+  CONSTRAINT rotation_matches_pkey PRIMARY KEY (id),
+  CONSTRAINT rotation_matches_court_key UNIQUE (tenant_id, round_id, court_no),
+  CONSTRAINT rotation_matches_tenant_id_id_key UNIQUE (tenant_id, id),
+  CONSTRAINT rotation_matches_tenant_id_id_round_key UNIQUE (tenant_id, id, round_id)
+);
+CREATE INDEX rotation_matches_scored_by_idx ON public.rotation_matches USING btree (scored_by);
+
+CREATE TABLE rotation_rounds (
+  id integer DEFAULT nextval('rotation_rounds_id_seq'::regclass) NOT NULL,
+  tenant_id integer DEFAULT COALESCE(app_tenant_id(), 1) NOT NULL,
+  event_id integer NOT NULL,
+  round_no smallint NOT NULL,
+  status text DEFAULT 'pending'::text NOT NULL,
+  started_at timestamp with time zone,
+  completed_at timestamp with time zone,
+  CONSTRAINT rotation_rounds_completed_check CHECK (((status = 'done'::text) = (completed_at IS NOT NULL))),
+  CONSTRAINT rotation_rounds_round_no_check CHECK (((round_no >= 1) AND (round_no <= 40))),
+  CONSTRAINT rotation_rounds_started_check CHECK (((status = 'pending'::text) = (started_at IS NULL))),
+  CONSTRAINT rotation_rounds_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'live'::text, 'done'::text]))),
+  CONSTRAINT rotation_rounds_event_in_club_fkey FOREIGN KEY (tenant_id, event_id) REFERENCES rotation_events(tenant_id, id) ON DELETE RESTRICT,
+  CONSTRAINT rotation_rounds_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE RESTRICT,
+  CONSTRAINT rotation_rounds_event_id_not_null NOT NULL event_id,
+  CONSTRAINT rotation_rounds_id_not_null NOT NULL id,
+  CONSTRAINT rotation_rounds_round_no_not_null NOT NULL round_no,
+  CONSTRAINT rotation_rounds_status_not_null NOT NULL status,
+  CONSTRAINT rotation_rounds_tenant_id_not_null NOT NULL tenant_id,
+  CONSTRAINT rotation_rounds_pkey PRIMARY KEY (id),
+  CONSTRAINT rotation_rounds_round_no_key UNIQUE (tenant_id, event_id, round_no),
+  CONSTRAINT rotation_rounds_tenant_id_id_key UNIQUE (tenant_id, id)
+);
+
 CREATE TABLE rr_results (
   draw_id integer NOT NULL,
   mg_name text NOT NULL,
@@ -2845,6 +3159,27 @@ CREATE TABLE social_club_bans (
 );
 CREATE INDEX social_club_bans_player_id_idx ON public.social_club_bans USING btree (player_id);
 
+CREATE TABLE social_club_recaps (
+  id bigint DEFAULT nextval('social_club_recaps_id_seq'::regclass) NOT NULL,
+  club_id integer NOT NULL,
+  week_key text NOT NULL,
+  week_start date NOT NULL,
+  payload jsonb NOT NULL,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  CONSTRAINT social_club_recaps_payload_check CHECK (((jsonb_typeof(payload) = 'object'::text) AND (octet_length((payload)::text) <= 8000))),
+  CONSTRAINT social_club_recaps_week_key_check CHECK ((week_key ~ '^[0-9]{4}-W[0-9]{2}$'::text)),
+  CONSTRAINT social_club_recaps_club_id_fkey FOREIGN KEY (club_id) REFERENCES tenants(id) ON DELETE RESTRICT,
+  CONSTRAINT social_club_recaps_club_id_not_null NOT NULL club_id,
+  CONSTRAINT social_club_recaps_created_at_not_null NOT NULL created_at,
+  CONSTRAINT social_club_recaps_id_not_null NOT NULL id,
+  CONSTRAINT social_club_recaps_payload_not_null NOT NULL payload,
+  CONSTRAINT social_club_recaps_week_key_not_null NOT NULL week_key,
+  CONSTRAINT social_club_recaps_week_start_not_null NOT NULL week_start,
+  CONSTRAINT social_club_recaps_pkey PRIMARY KEY (id),
+  CONSTRAINT social_club_recaps_club_week_key UNIQUE (club_id, week_key)
+);
+CREATE INDEX social_club_recaps_club_week_idx ON public.social_club_recaps USING btree (club_id, week_start DESC);
+
 CREATE TABLE social_comments (
   id bigint DEFAULT nextval('social_comments_id_seq'::regclass) NOT NULL,
   post_id bigint NOT NULL,
@@ -2894,14 +3229,31 @@ CREATE TABLE social_kudos (
   post_id bigint NOT NULL,
   player_id integer NOT NULL,
   created_at timestamp with time zone DEFAULT now() NOT NULL,
+  reaction text DEFAULT 'kudos'::text NOT NULL,
+  CONSTRAINT social_kudos_reaction_check CHECK ((reaction = ANY (ARRAY['kudos'::text, 'well_played'::text, 'fire'::text, 'brilliant'::text, 'funny'::text]))),
   CONSTRAINT social_kudos_player_id_fkey FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE RESTRICT,
   CONSTRAINT social_kudos_post_id_fkey FOREIGN KEY (post_id) REFERENCES social_posts(id) ON DELETE CASCADE,
   CONSTRAINT social_kudos_created_at_not_null NOT NULL created_at,
   CONSTRAINT social_kudos_player_id_not_null NOT NULL player_id,
   CONSTRAINT social_kudos_post_id_not_null NOT NULL post_id,
+  CONSTRAINT social_kudos_reaction_not_null NOT NULL reaction,
   CONSTRAINT social_kudos_pkey PRIMARY KEY (post_id, player_id)
 );
 CREATE INDEX social_kudos_player_id_idx ON public.social_kudos USING btree (player_id);
+
+CREATE TABLE social_post_photos (
+  post_id bigint NOT NULL,
+  position smallint NOT NULL,
+  photo_id integer NOT NULL,
+  CONSTRAINT social_post_photos_position_check CHECK ((("position" >= 2) AND ("position" <= 6))),
+  CONSTRAINT social_post_photos_photo_id_fkey FOREIGN KEY (photo_id) REFERENCES player_photos(id) ON DELETE RESTRICT,
+  CONSTRAINT social_post_photos_post_id_fkey FOREIGN KEY (post_id) REFERENCES social_posts(id) ON DELETE CASCADE,
+  CONSTRAINT social_post_photos_photo_id_not_null NOT NULL photo_id,
+  CONSTRAINT social_post_photos_position_not_null NOT NULL "position",
+  CONSTRAINT social_post_photos_post_id_not_null NOT NULL post_id,
+  CONSTRAINT social_post_photos_pkey PRIMARY KEY (post_id, "position"),
+  CONSTRAINT social_post_photos_photo_id_key UNIQUE (photo_id)
+);
 
 CREATE TABLE social_posts (
   id bigint DEFAULT nextval('social_posts_id_seq'::regclass) NOT NULL,
@@ -2915,10 +3267,12 @@ CREATE TABLE social_posts (
   created_at timestamp with time zone DEFAULT now() NOT NULL,
   visibility text DEFAULT 'club'::text NOT NULL,
   edited_at timestamp with time zone,
+  link_preview jsonb,
   CONSTRAINT social_posts_auto_has_key_check CHECK (((kind <> ALL (ARRAY['match'::text, 'rank_up'::text])) OR (ref_key IS NOT NULL))),
   CONSTRAINT social_posts_body_check CHECK ((char_length(body) <= 500)),
   CONSTRAINT social_posts_everyone_kind_check CHECK (((visibility = 'club'::text) OR (kind = ANY (ARRAY['text'::text, 'photo'::text])))),
   CONSTRAINT social_posts_kind_check CHECK ((kind = ANY (ARRAY['match'::text, 'rank_up'::text, 'photo'::text, 'text'::text]))),
+  CONSTRAINT social_posts_link_preview_check CHECK (((link_preview IS NULL) OR ((jsonb_typeof(link_preview) = 'object'::text) AND (octet_length((link_preview)::text) <= 4000)))),
   CONSTRAINT social_posts_ref_key_check CHECK (((char_length(ref_key) >= 1) AND (char_length(ref_key) <= 80))),
   CONSTRAINT social_posts_state_check CHECK ((state = ANY (ARRAY['visible'::text, 'held'::text, 'hidden'::text, 'removed'::text]))),
   CONSTRAINT social_posts_text_has_body_check CHECK (((kind <> 'text'::text) OR ((body IS NOT NULL) AND (char_length(body) >= 1)))),
@@ -3300,6 +3654,7 @@ CREATE SEQUENCE auth_codes_id_seq AS integer OWNED BY auth_codes.id;
 CREATE SEQUENCE bank_rules_id_seq AS integer OWNED BY bank_rules.id;
 CREATE SEQUENCE bank_transactions_id_seq AS integer OWNED BY bank_transactions.id;
 CREATE SEQUENCE bookings_id_seq AS integer OWNED BY bookings.id;
+CREATE SEQUENCE bug_reports_id_seq AS bigint OWNED BY bug_reports.id;
 CREATE SEQUENCE cancellation_feedback_id_seq AS integer OWNED BY cancellation_feedback.id;
 CREATE SEQUENCE club_covers_id_seq AS integer OWNED BY club_covers.id;
 CREATE SEQUENCE club_forms_id_seq AS integer OWNED BY club_forms.id;
@@ -3317,6 +3672,8 @@ CREATE SEQUENCE junior_deletion_requests_id_seq AS integer OWNED BY junior_delet
 CREATE SEQUENCE junior_emergency_contacts_id_seq AS integer OWNED BY junior_emergency_contacts.id;
 CREATE SEQUENCE junior_profiles_id_seq AS integer OWNED BY junior_profiles.id;
 CREATE SEQUENCE junior_safety_checks_id_seq AS integer OWNED BY junior_safety_checks.id;
+CREATE SEQUENCE ladder_challenges_id_seq AS integer OWNED BY ladder_challenges.id;
+CREATE SEQUENCE ladder_pairs_id_seq AS integer OWNED BY ladder_pairs.id;
 CREATE SEQUENCE market_commitments_id_seq AS bigint OWNED BY market_commitments.id;
 CREATE SEQUENCE market_contact_reveals_id_seq AS bigint OWNED BY market_contact_reveals.id;
 CREATE SEQUENCE market_listings_id_seq AS bigint OWNED BY market_listings.id;
@@ -3347,6 +3704,9 @@ CREATE SEQUENCE pv_wv_labels_id_seq AS integer OWNED BY pv_wv_labels.id;
 CREATE SEQUENCE pv_wv_models_id_seq AS integer OWNED BY pv_wv_models.id;
 CREATE SEQUENCE pv_wv_passes_id_seq AS integer OWNED BY pv_wv_passes.id;
 CREATE SEQUENCE pv_wv_updates_id_seq AS integer OWNED BY pv_wv_updates.id;
+CREATE SEQUENCE rotation_events_id_seq AS integer OWNED BY rotation_events.id;
+CREATE SEQUENCE rotation_matches_id_seq AS integer OWNED BY rotation_matches.id;
+CREATE SEQUENCE rotation_rounds_id_seq AS integer OWNED BY rotation_rounds.id;
 CREATE SEQUENCE session_fill_ins_id_seq AS integer OWNED BY session_fill_ins.id;
 CREATE SEQUENCE shop_order_items_id_seq AS integer OWNED BY shop_order_items.id;
 CREATE SEQUENCE shop_orders_id_seq AS integer OWNED BY shop_orders.id;
@@ -3354,6 +3714,7 @@ CREATE SEQUENCE shop_products_id_seq AS integer OWNED BY shop_products.id;
 CREATE SEQUENCE shop_stock_log_id_seq AS integer OWNED BY shop_stock_log.id;
 CREATE SEQUENCE shop_variants_id_seq AS integer OWNED BY shop_variants.id;
 CREATE SEQUENCE sms_sends_id_seq AS integer OWNED BY sms_sends.id;
+CREATE SEQUENCE social_club_recaps_id_seq AS bigint OWNED BY social_club_recaps.id;
 CREATE SEQUENCE social_comments_id_seq AS bigint OWNED BY social_comments.id;
 CREATE SEQUENCE social_posts_id_seq AS bigint OWNED BY social_posts.id;
 CREATE SEQUENCE social_tags_id_seq AS bigint OWNED BY social_tags.id;
@@ -3555,6 +3916,19 @@ BEGIN
   END IF;
   RETURN NULL;
 END $function$;
+CREATE OR REPLACE FUNCTION public.moderation_post_more_photo_urls(p_post_id bigint)
+ RETURNS text[]
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  SELECT array_agg(ph.display_url ORDER BY spp.position)
+  FROM social_posts p
+  JOIN social_post_photos spp ON spp.post_id = p.id
+  JOIN player_photos ph ON ph.id = spp.photo_id AND ph.deleted_at IS NULL
+  WHERE p.id = p_post_id
+    AND EXISTS (SELECT 1 FROM content_reports r WHERE r.target_type = 'post' AND r.target_id = p.id)
+$function$;
 CREATE OR REPLACE FUNCTION public.moderation_post_photo_url(p_post_id bigint)
  RETURNS text
  LANGUAGE sql
@@ -3660,6 +4034,30 @@ AS $function$
     AND m.module_id = 'social' AND m.enabled
   ORDER BY 1
 $function$;
+CREATE OR REPLACE FUNCTION public.social_everyone_post_more_photos(p_post_ids bigint[], p_viewer_id integer, p_report boolean DEFAULT false)
+ RETURNS TABLE(post_id bigint, "position" smallint, photo_id integer, display_url text, width integer, height integer)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  SELECT p.id, spp.position, ph.id, ph.display_url, ph.width, ph.height
+  FROM social_posts p
+  JOIN players a ON a.id = p.author_id AND a.deleted_at IS NULL
+  JOIN social_post_photos spp ON spp.post_id = p.id
+  JOIN player_photos ph ON ph.id = spp.photo_id AND ph.player_id = p.author_id AND ph.tenant_id = p.club_id
+   AND ph.purpose = 'social' AND ph.status = 'approved' AND ph.deleted_at IS NULL
+  WHERE p.id = ANY(p_post_ids) AND p.visibility = 'everyone' AND p.state = 'visible'
+    AND EXISTS (SELECT 1 FROM social_clubs_of(p.author_id) AS pc(c) WHERE pc.c = p.club_id)
+    AND NOT EXISTS (SELECT 1 FROM player_suspensions s
+                    WHERE s.player_id = p.author_id AND s.action = 'suspend' AND s.scope IN ('social', 'all') AND (s.until IS NULL OR s.until > now())
+                      AND NOT EXISTS (SELECT 1 FROM player_suspensions u WHERE u.action = 'unsuspend' AND u.player_id = s.player_id AND u.id > s.id AND (u.scope = 'all' OR u.scope = s.scope)))
+    AND EXISTS (SELECT 1 FROM social_clubs_of(p_viewer_id))
+    AND NOT EXISTS (SELECT 1 FROM social_club_bans cb WHERE cb.club_id = p.club_id AND cb.player_id IN (p_viewer_id, p.author_id))
+    AND NOT EXISTS (SELECT 1 FROM user_blocks b
+                    WHERE ((b.blocker_id = p_viewer_id AND b.blocked_id = p.author_id) OR (b.blocker_id = p.author_id AND b.blocked_id = p_viewer_id))
+                      AND (NOT p_report OR b.created_at <= p.created_at))
+  ORDER BY p.id, spp.position
+$function$;
 CREATE OR REPLACE FUNCTION public.social_everyone_post_photo(p_post_id bigint, p_viewer_id integer, p_report boolean DEFAULT false)
  RETURNS TABLE(display_url text, width integer, height integer)
  LANGUAGE sql
@@ -3754,6 +4152,8 @@ ALTER TABLE junior_medical_notes ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE junior_payment_records ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE junior_profiles ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE junior_safety_checks ENABLE AND FORCE ROW LEVEL SECURITY;
+ALTER TABLE ladder_challenges ENABLE AND FORCE ROW LEVEL SECURITY;
+ALTER TABLE ladder_pairs ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE match_result_players ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE match_results ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE membership_cash_requests ENABLE AND FORCE ROW LEVEL SECURITY;
@@ -3774,6 +4174,12 @@ ALTER TABLE poll_options ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE poll_votes ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE polls ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE pricing_plans ENABLE AND FORCE ROW LEVEL SECURITY;
+ALTER TABLE rotation_byes ENABLE AND FORCE ROW LEVEL SECURITY;
+ALTER TABLE rotation_event_players ENABLE AND FORCE ROW LEVEL SECURITY;
+ALTER TABLE rotation_events ENABLE AND FORCE ROW LEVEL SECURITY;
+ALTER TABLE rotation_match_players ENABLE AND FORCE ROW LEVEL SECURITY;
+ALTER TABLE rotation_matches ENABLE AND FORCE ROW LEVEL SECURITY;
+ALTER TABLE rotation_rounds ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE rr_results ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE session_alert_state ENABLE AND FORCE ROW LEVEL SECURITY;
 ALTER TABLE session_fill_ins ENABLE AND FORCE ROW LEVEL SECURITY;
@@ -3836,6 +4242,8 @@ POLICY tenant_isolation ON junior_medical_notes (PERMISSIVE) FOR ALL TO {public}
 POLICY tenant_isolation ON junior_payment_records (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON junior_profiles (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON junior_safety_checks (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
+POLICY tenant_isolation ON ladder_challenges (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
+POLICY tenant_isolation ON ladder_pairs (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON match_result_players (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON match_results (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON membership_cash_requests (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
@@ -3856,6 +4264,12 @@ POLICY tenant_isolation ON poll_options (PERMISSIVE) FOR ALL TO {public} USING (
 POLICY tenant_isolation ON poll_votes (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON polls (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON pricing_plans (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
+POLICY tenant_isolation ON rotation_byes (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
+POLICY tenant_isolation ON rotation_event_players (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
+POLICY tenant_isolation ON rotation_events (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
+POLICY tenant_isolation ON rotation_match_players (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
+POLICY tenant_isolation ON rotation_matches (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
+POLICY tenant_isolation ON rotation_rounds (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON rr_results (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON session_alert_state (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));
 POLICY tenant_isolation ON session_fill_ins (PERMISSIVE) FOR ALL TO {public} USING ((tenant_id = app_tenant_id())) WITH CHECK ((tenant_id = app_tenant_id()));

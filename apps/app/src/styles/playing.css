@@ -1,5 +1,8 @@
 /* How you play (components in screens/playing): loaded with that step and card, never with the first screen. */
 .playing-form:focus { outline: none; }
 .playing-question .chips { gap: 0.5rem; }
-.playing-hint { min-height: 1.4em; margin: 0.25rem 0 0; }
-.playing-facts { grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); }
+.playing-hint { min-height: 1.4em; margin: 0; }
+/* The legends line up with the chips under them (a fieldset's legend has a little padding of its own), and the way out
+   is text like "Not now" on the name step, not an underlined link. */
+.playing-question legend { padding: 0; }
+.playing-form .actions .button-quiet { text-decoration: none; }

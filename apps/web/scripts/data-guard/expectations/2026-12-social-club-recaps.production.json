@@ -1,0 +1,19 @@
+{
+  "change": "2026-12-social-club-recaps (production run)",
+  "description": "Weekly recap auto-post (migration 0058_social_club_recaps, production run): one new, empty platform table (social_club_recaps: a club's recap post, one per club and ISO week; club_id, no row-level security, like social_posts), UPDATE taken back from the app's role. Nothing existing is altered. Additive: no row, account, email, phone, session, role or membership may change. Live traffic keeps writing while the migration runs, so the tables below are listed as volatile.",
+  "volatile": [
+    "player_sessions",
+    "players.claimed_at",
+    "player_settings",
+    "player_events",
+    "message_threads",
+    "messages",
+    "finance_sync_state",
+    "admin_audit_log",
+    "admin_handoffs",
+    "admin_invites",
+    "auth_codes",
+    "sms_sends",
+    "usage_counters"
+  ]
+}

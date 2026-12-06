@@ -35,7 +35,7 @@ on:
       version:
         description: "The App Store version to fill in (created if it does not exist)"
         type: string
-        default: "2.1.0"
+        default: "2.1.2"
       iphone_display_type:
         description: "App Store Connect's display type for the iPhone 6.9 inch pictures"
         type: choice

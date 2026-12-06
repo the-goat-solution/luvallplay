@@ -17,7 +17,8 @@ import { smsErrorKey } from "../lib/sms-errors.ts";
 import { useRecaptcha } from "../lib/recaptcha.ts";
 import { formatSmsNumber, smsNumberFromLocal } from "@luvallplay/core/phone";
 import type { AppKey } from "@luvallplay/i18n/app";
-import { format, type Vars } from "@luvallplay/i18n/format";
+import type { Vars } from "@luvallplay/i18n/format";
+import { useNs } from "../lib/ns-words.ts";
 import { signinPhone, type SigninPhoneKey } from "@luvallplay/i18n/signin-phone";
 import { LuvallplayMark, Notice, OnLuvallplay, useLook } from "../Frame.tsx";
 import { OutsideLink } from "../components/OutsideLink.tsx";
@@ -48,7 +49,8 @@ export function SignInForm({ club, next }: { club?: string; next?: string }) {
   const appT = useT();
   const lang = useLang();
   // The app's words, and the phone's own (@luvallplay/i18n/signin-phone: they load with this screen, not the first one).
-  const t = useMemo(() => (key: SignInKey, vars?: Vars) => (Object.hasOwn(signinPhone.en, key) ? format(signinPhone[lang][key as SigninPhoneKey], vars, lang) : appT(key as AppKey, vars)), [appT, lang]);
+  const phoneT = useNs("signinPhone", signinPhone);
+  const t = useMemo(() => (key: SignInKey, vars?: Vars) => (Object.hasOwn(signinPhone.en, key) ? phoneT(key as SigninPhoneKey, vars) : appT(key as AppKey, vars)), [appT, phoneT]);
   const navigate = useNavigate();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -192,7 +194,7 @@ export function SignInForm({ club, next }: { club?: string; next?: string }) {
         <h2 className="title">{t("signin_title")}</h2>
         {offersApple() && (
           <Suspense fallback={null}>
-            <AppleSignIn lang={lang} t={t} disabled={busy} onSession={signedIn} />
+            <AppleSignIn t={t} disabled={busy} onSession={signedIn} />
           </Suspense>
         )}
         {offersPhone && (
@@ -270,6 +272,17 @@ function TermsLine() {
   );
 }
 
+/** Under Luvallplay's own sign-in: the website's "What you can do" page, in the person's language (build sheet 3.4). */
+function WhatYouCanDoLink() {
+  const t = useT();
+  const urls = legalUrls(useLang());
+  return (
+    <p className="muted small" style={{ textAlign: "center" }}>
+      <OutsideLink href={urls.whatYouCanDo}>{t("signin_what_you_can_do")}</OutsideLink>
+    </p>
+  );
+}
+
 /** A full-page frame for signed-out screens. With `club`, it wears that club's look and name. */
 export function SignedOutPage({ club, lead, children }: { club: ClubConfig | null; lead?: string; children: React.ReactNode }) {
   const t = useT(club);
@@ -296,7 +309,7 @@ export function SignedOutPage({ club, lead, children }: { club: ClubConfig | nul
         )}
       </header>
       <main className="signed-out-main">{children}</main>
-      <footer className="signed-out-foot">{club ? <OnLuvallplay /> : null}</footer>
+      <footer className="signed-out-foot">{club ? <OnLuvallplay /> : <WhatYouCanDoLink />}</footer>
     </div>
   );
 }

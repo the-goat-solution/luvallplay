@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { Notice, PageHeader, Section, TextAreaField, TextField, kit } from "@/components/admin/kit";
+import { Field, Notice, PageHeader, Section, TextAreaField, TextField, kit } from "@/components/admin/kit";
 import { AdminLink } from "@/components/admin/AdminLink";
 import { SubmitButton } from "@/components/admin/SubmitButton";
 import adminStyles from "@/components/admin/admin.module.css";
@@ -101,6 +101,8 @@ const settingsSchemaFor = (t: T) => z.object({
   maxCasualSpots: z.union([z.literal(""), z.coerce.number().int().min(1).max(200)]),
   bookingLockDays: z.union([z.literal(""), z.coerce.number().int().min(0).max(365)]),
   miniGameRounds: z.union([z.literal(""), z.coerce.number().int().min(1, t("set_err_rounds_min")).max(MAX_ROUNDS, t("set_err_rounds_max", { max: MAX_ROUNDS }))]).optional(),
+  // A checkbox: sent as "on" when ticked, absent when not.
+  weeklyRecap: z.enum(["on"]).optional(),
 });
 
 async function saveSettings(formData: FormData) {
@@ -116,7 +118,10 @@ async function saveSettings(formData: FormData) {
   await saveClubSetting("booking_lock_days", lock, actor);
   const rounds = parsed.data.miniGameRounds === "" || parsed.data.miniGameRounds === undefined ? null : parsed.data.miniGameRounds;
   await saveDefaultRounds(rounds, actor);
-  await audit(ctx, { action: "settings.club_saved", target: "club_settings", meta: { max_casual_spots: spots, booking_lock_days: lock, mini_game_rounds: rounds } });
+  // The weekly recap post (build sheet item 2.5): off unless ticked.
+  const recap = parsed.data.weeklyRecap === "on";
+  await saveClubSetting("weekly_recap", recap, actor);
+  await audit(ctx, { action: "settings.club_saved", target: "club_settings", meta: { max_casual_spots: spots, booking_lock_days: lock, mini_game_rounds: rounds, weekly_recap: recap } });
   revalidatePath("/");
   revalidatePath(PATH);
   back("toast", t("set_saved"));
@@ -156,6 +161,7 @@ export default async function SettingsPage() {
   const spots = await loadClubSetting<number>("max_casual_spots");
   const lock = await loadClubSetting<number>("booking_lock_days");
   const rounds = { value: await getDefaultRoundsSetting() };
+  const recap = await loadClubSetting<boolean>("weekly_recap");
   return (
     <div className={adminStyles.page}>
       <PageHeader title={t("nav_pricing_settings")} subtitle={t("set_subtitle")} />
@@ -180,6 +186,9 @@ export default async function SettingsPage() {
                 defaultValue={rounds.value ?? ""}
                 placeholder={String(DEFAULT_ROUNDS)}
               />
+              <Field label={t("set_f_recap")} hint={t("set_f_recap_hint")}>
+                <input type="checkbox" name="weeklyRecap" defaultChecked={recap.value === true} />
+              </Field>
               <SubmitButton className={kit.btn} loadingText={t("common_saving")}>{t("set_save")}</SubmitButton>
             </form>
           </Section>

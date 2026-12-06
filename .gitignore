@@ -62,3 +62,7 @@ docs/design/launch-polish/*/after/*.png
 
 # Store screenshots are captured right before submission (apps/native/scripts/store-screenshots.mjs), not committed
 /docs/store/screenshots/
+
+# Sanity Studio build output and runtime (local only)
+apps/site-studio/dist/
+apps/site-studio/.sanity/

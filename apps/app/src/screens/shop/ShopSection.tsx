@@ -4,7 +4,7 @@
 // Home's ShopStrip, at the end of this file).
 import { lazy, Suspense, useId, useMemo, useState } from "react";
 import { ScopeTag } from "../../components/ClubTag.tsx";
-import { useCurrentClub, useLang, useT } from "../../hooks.tsx";
+import { useCurrentClub, useLang, useUiLang, useT } from "../../hooks.tsx";
 import { dayLabel, localeOf, money } from "../../lib/format.ts";
 import { CardPayment } from "../../components/CardPayment.tsx";
 import { Dialog } from "../../components/Dialog.tsx";
@@ -23,6 +23,7 @@ function ProductCard({ p, cash }: { p: Product; cash: boolean }) {
   const { config } = useCurrentClub();
   const t = useT(config);
   const lang = useLang();
+  const dateLang = useUiLang();
   const { order, confirm, cancel } = useShopActions();
   const currency = config?.club.currency ?? "";
   const fits = p.hasFit ? (["men", "women"] as const) : (["unisex"] as const);
@@ -55,7 +56,7 @@ function ProductCard({ p, cash }: { p: Product; cash: boolean }) {
             if (r.clientSecret) setCheckout({ id: r.order.id, clientSecret: r.clientSecret });
             else setMessage({ ok: false, text: t("card_unavailable") });
           } else {
-            setMessage({ ok: true, text: t("shop_reserved", { price, date: r.playDay ? dayLabel(r.playDay, localeOf(lang, config?.club.country ?? "")) : "" }) });
+            setMessage({ ok: true, text: t("shop_reserved", { price, date: r.playDay ? dayLabel(r.playDay, localeOf(dateLang, config?.club.country ?? "")) : "" }) });
             setVariantId(!p.hasFit && !p.hasSizes ? variantId : null);
           }
         },
@@ -157,9 +158,10 @@ function OrderRow({ o }: { o: Order }) {
   const { config } = useCurrentClub();
   const t = useT(config);
   const lang = useLang();
+  const dateLang = useUiLang();
   const { cancel } = useShopActions();
   const price = money(o.totalCents, config?.club.currency ?? "");
-  const until = o.holdExpiresAt ? new Date(o.holdExpiresAt).toLocaleDateString(localeOf(lang, config?.club.country ?? ""), { weekday: "short", day: "numeric", month: "short" }) : "";
+  const until = o.holdExpiresAt ? new Date(o.holdExpiresAt).toLocaleDateString(localeOf(dateLang, config?.club.country ?? ""), { weekday: "short", day: "numeric", month: "short" }) : "";
   return (
     <li className="row">
       <span className="row-text">

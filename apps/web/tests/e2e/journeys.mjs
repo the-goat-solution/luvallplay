@@ -682,6 +682,7 @@ const SESSION_ENDPOINTS = [
   ["GET", "/account/profile"],
   ["POST", "/account/details"],
   ["POST", "/account/language"],
+  ["POST", "/account/bug-report"],
   ["GET", "/account/playing"],
   ["PUT", "/account/playing"],
   ["POST", "/account/privacy"],
@@ -747,6 +748,16 @@ const SESSION_ENDPOINTS = [
   ["GET", "/clubs/{club}/ratings/me"],
   ["GET", "/clubs/{club}/ratings/me/history"],
   ["GET", "/clubs/{club}/players/{id}/rating"],
+  ["GET", "/clubs/{club}/rotation"],
+  ["GET", "/clubs/{club}/rotation/{id}"],
+  ["GET", "/clubs/{club}/ladder"],
+  ["GET", "/clubs/{club}/ladder/partners"],
+  ["POST", "/clubs/{club}/ladder/pairs"],
+  ["POST", "/clubs/{club}/ladder/pairs/{id}/answer"],
+  ["POST", "/clubs/{club}/ladder/pairs/{id}/leave"],
+  ["POST", "/clubs/{club}/ladder/challenges"],
+  ["POST", "/clubs/{club}/ladder/challenges/{id}/answer"],
+  ["POST", "/clubs/{club}/ladder/challenges/{id}/cancel"],
   ["GET", "/clubs/{club}/join"],
   ["POST", "/clubs/{club}/join"],
   ["DELETE", "/clubs/{club}/join"],
@@ -799,6 +810,7 @@ const SESSION_ENDPOINTS = [
   ["PUT", "/social/people/{id}/follow"],
   ["DELETE", "/social/people/{id}/follow"],
   ["GET", "/social/feed"],
+  ["POST", "/social/link-preview"],
   ["POST", "/social/posts"],
   ["GET", "/social/posts/{id}"],
   ["PATCH", "/social/posts/{id}"],
@@ -807,6 +819,7 @@ const SESSION_ENDPOINTS = [
   ["POST", "/social/posts/{id}/comments"],
   ["PATCH", "/social/comments/{id}"],
   ["DELETE", "/social/comments/{id}"],
+  ["GET", "/social/posts/{id}/kudos"],
   ["PUT", "/social/posts/{id}/kudos"],
   ["DELETE", "/social/posts/{id}/kudos"],
   ["GET", "/social/tags/search"],
@@ -814,6 +827,7 @@ const SESSION_ENDPOINTS = [
   ["DELETE", "/social/comments/{id}/tags/me"],
   ["POST", "/social/clubs/{clubId}/photos/upload"],
   ["POST", "/social/clubs/{clubId}/photos"],
+  ["GET", "/social/clubs/{clubId}/recap"],
   ["POST", "/moderation/removals"],
   ["POST", "/moderation/reports"],
   ["GET", "/moderation/blocks"],
@@ -945,7 +959,7 @@ describe("API · the players' app API", () => {
     assert.equal(me.status, 200);
     assert.equal(me.json.player.email, PEOPLE.member.email);
     assert.equal(me.json.player.firstName, "Mia");
-    assert.deepEqual(Object.keys(me.json.player).sort(), ["avatarUrl", "displayName", "email", "firstName", "id", "lang", "lastName", "phoneVerified"]);
+    assert.deepEqual(Object.keys(me.json.player).sort(), ["avatarUrl", "displayName", "email", "firstName", "id", "lang", "lastName", "phoneVerified", "uiLang"]);
     assert.equal(me.headers.get("cache-control"), "no-store");
 
     const clubs = await appApi("GET", "/clubs", { token });
@@ -1273,7 +1287,7 @@ describe("API · the players' app API", () => {
     try {
       await db.query(`UPDATE players SET phone = '021 555 0100', phone_e164 = '+64215550100', phone_verified_at = NOW() WHERE id = $1`, [before.id]);
       const profile = (await call("GET", "/account/profile")).json;
-      assert.deepEqual(Object.keys(profile).sort(), ["avatarUrl", "customDisplayName", "defaultDisplayName", "displayName", "email", "firstName", "lang", "lastName", "leaderboardVisible", "phone", "phoneVerified"]);
+      assert.deepEqual(Object.keys(profile).sort(), ["avatarUrl", "customDisplayName", "defaultDisplayName", "displayName", "email", "firstName", "lang", "lastName", "leaderboardVisible", "phone", "phoneVerified", "uiLang"]);
       assert.deepEqual([profile.email, profile.firstName, profile.defaultDisplayName, profile.customDisplayName, profile.phoneVerified], [PEOPLE.player.email, "Pete", "Pete P.", false, true]);
 
       // Details: a chosen display name, then back to the default; the phone keeps its confirmation.
@@ -1911,7 +1925,7 @@ describe("API · the players' app API", () => {
       assert.ok((await call("GET", `/feed?club=${CLUB}`)).json.posts.some((p) => p.id === made.json.post.id), "the club's own feed has it");
       const comment = await call("POST", `/posts/${made.json.post.id}/comments`, { body: "Thanks all" });
       assert.equal(comment.status, 201);
-      assert.deepEqual((await call("PUT", `/posts/${made.json.post.id}/kudos`)).json, { kudos: 1, kudosByMe: true });
+      assert.deepEqual((await call("PUT", `/posts/${made.json.post.id}/kudos`)).json, { kudos: 1, kudosByMe: true, myReaction: "kudos", reactions: { kudos: 1 } });
       assert.deepEqual((await call("GET", `/posts/${made.json.post.id}/comments`)).json.comments.map((c) => c.body), ["Thanks all"]);
     } finally {
       await mia.context.close();

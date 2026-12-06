@@ -70,24 +70,23 @@ cầu lông,câu lạc bộ,thể thao,đặt sân,thành viên,bảng xếp h�
 
 ## Có gì mới (tối đa 4000)
 ```
-Chào mừng đến với Luvallplay 2.0, giao diện mới: Trang chủ, Cộng đồng, Câu lạc bộ, Thách đấu và Tôi.
+Luvallplay 2.1.2
 
-CÂU LẠC BỘ
-• Tìm câu lạc bộ theo tên hoặc thành phố, dạng danh sách hoặc bản đồ
-• Chia sẻ vị trí để xem nơi gần nhất trước. Vị trí chỉ nằm trên điện thoại của bạn
-• Tham gia hoặc xin tham gia câu lạc bộ
-• Mỗi câu lạc bộ nay có màu sắc và phông chữ riêng
+CỘNG ĐỒNG
+• Tối đa sáu ảnh mỗi bài
+• Xem trước liên kết trong bài viết
+• Năm loại phản ứng ngoài kudos, và danh sách người đã gửi kudos
 
 CHƠI
-• Trả lời bình chọn lịch, xem sân hoặc vị trí chờ của bạn
-• Đăng trận cần người, hoặc tham gia
-• Xem đường đi đến buổi chơi tiếp theo, hoặc thêm vào lịch
+• Thách đấu đơn từ hồ sơ của một người, hoặc mời họ ghép đôi
+• Đổi gói hoặc hủy thành viên ngay trong ứng dụng
 
 BẠN
-• Thêm trình độ và lối chơi, chỉ mình bạn thấy
-• Chia sẻ thứ hạng của bạn
-• Cài đặt và Thông báo có trang riêng
-• Thông báo cho Cộng đồng
+• Đăng nhập bằng số điện thoại
+• Cách chơi: chọn Trái, Phải, Trước, Sau hoặc Bất kỳ
+• Thành tích được cộng điểm thưởng
+• Tiếng Trung giản thể trong Cài đặt
+• Báo cáo sự cố trong Cài đặt
 ```
 
 ## URL

@@ -247,7 +247,7 @@ describe("blocks, suspensions and the social tables", { skip: !BASE_URL && !REQU
         db = { query: (text, params) => database.sql.query(text, params), connect: () => database.sql.connect() };
       });
       beforeEach(async () => {
-        await admin.query(`TRUNCATE social_follows, user_blocks, social_tags, social_kudos, social_comments, social_posts, social_club_bans, social_profiles, player_suspensions`);
+        await admin.query(`TRUNCATE social_post_photos, social_follows, user_blocks, social_tags, social_kudos, social_comments, social_posts, social_club_bans, social_profiles, player_suspensions`);
         await admin.query(`DELETE FROM tenant_modules WHERE module_id = 'social'`);
         await admin.query(`UPDATE club_members SET status = 'active'`);
         publicIds.clear();

@@ -168,7 +168,7 @@ export function FeedPreview({ limit = 3, clubs }: { limit?: number; clubs?: read
                       </span>
                     </span>
                   </span>
-                  {photo && <img className="feed-thumb" src={photo} alt="" width={64} height={64} loading="lazy" decoding="async" />}
+                  {photo && <Thumb src={photo} count={p.photos?.length ?? 0} />}
                 </Link>
               </li>
             );
@@ -176,6 +176,19 @@ export function FeedPreview({ limit = 3, clubs }: { limit?: number; clubs?: read
         </ul>
       )}
     </section>
+  );
+}
+
+/** A post's picture in short; with several photos, how many (said too: the picture itself is decoration). */
+function Thumb({ src, count }: { src: string; count: number }) {
+  const { t } = useSocialT();
+  const img = <img className="feed-thumb" src={src} alt="" width={64} height={64} loading="lazy" decoding="async" />;
+  if (count < 2) return img;
+  return (
+    <span className="feed-thumb-frame">
+      {img}
+      <span className="feed-thumb-more"><Icon name="image" size={12} /><span aria-hidden="true">{count}</span><span className="visually-hidden">{t("carousel_more", { n: count })}</span></span>
+    </span>
   );
 }
 
@@ -206,7 +219,7 @@ function Entry({ post, now, text }: { post: Post; now: number; text: string }) {
               </span>
             </span>
           </span>
-          {photo && <img className="feed-thumb" src={photo} alt="" width={64} height={64} loading="lazy" decoding="async" />}
+          {photo && <Thumb src={photo} count={post.photos?.length ?? 0} />}
         </Link>
       </article>
     </li>

@@ -126,6 +126,8 @@
 .club-map .maplibregl-ctrl-group button { width: 2.75rem; height: 2.75rem; }
 .club-map-frame { position: relative; }
 .club-map-picked { position: absolute; z-index: 2; inset-inline: 0.5rem; bottom: 3.5rem; }
+.club-map-close { position: absolute; inset-block-start: -3rem; inset-inline-end: 0; background: var(--surface-raised); box-shadow: var(--shadow-2); }
+.club-map-close:hover { background: var(--surface-sunken); }
 .club-map { position: relative; height: clamp(16rem, calc(100dvh - 28rem), 30rem); border-radius: var(--radius-md); overflow: hidden; border: 1px solid var(--line); }
 /* A pin is a button drawn by the map (ClubMap.tsx); the map places it with its own transform. */
 .club-pin {

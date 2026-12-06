@@ -8,7 +8,7 @@ export type Prefs = {
   /** The club the person is looking at (its slug). */
   club: string | null;
   /** A language chosen in Settings; null follows the account, then the device. */
-  lang: "en" | "vi" | null;
+  lang: "en" | "vi" | "mi" | "zh" | null;
   theme: ThemeChoice;
   /** The account has no name yet (told at sign-in). */
   needsDetails: boolean;
@@ -29,7 +29,7 @@ function read(storage: KeyValue): Prefs {
   return {
     token: storage.get("token") || null,
     club: club && SLUG.test(club) ? club : null,
-    lang: lang === "en" || lang === "vi" ? lang : null,
+    lang: lang === "en" || lang === "vi" || lang === "mi" || lang === "zh" ? lang : null,
     theme: theme === "light" || theme === "dark" ? theme : "system",
     needsDetails: storage.get("needsDetails") === "1",
     homeClub: homeClub && SLUG.test(homeClub) ? homeClub : null,

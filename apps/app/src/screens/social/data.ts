@@ -10,7 +10,8 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClie
 import { API_PREFIX } from "@luvallplay/api/routes";
 import { api, HOME_HOST, storage, store } from "../../app.ts";
 import { useClubConfigStates, useClubs, useSession, useWho } from "../../hooks.tsx";
-import { feedClubParam, feedQuery, parseScope, postVisibilityField, socialState, withComments, withKudos, withoutAuthor, withoutPost, type FeedPage, type FeedPages, type FeedScope, type Post, type PostVisibility, type ReportReason, type SocialState } from "./logic.ts";
+import { feedClubParam, feedQuery, kudosStateAfter, parseScope, postVisibilityField, socialState, withComments, withKudos, withoutAuthor, withoutPost, type FeedPage, type FeedPages, type FeedScope, type Post, type PostVisibility, type ReportReason, type SocialState } from "./logic.ts";
+import type { Reaction } from "@luvallplay/core/social";
 
 const statusOf = (err: unknown) => (err as { status?: number } | null)?.status ?? 0;
 const noRetryOn = (codes: number[]) => (count: number, err: unknown) => !codes.includes(statusOf(err)) && count < 2;
@@ -161,6 +162,19 @@ export function useComments(postId: number, enabled: boolean) {
   return q;
 }
 
+/** Who gave kudos to a post (the list behind the line under it), read when it is opened. */
+export function useKudosList(postId: number, enabled: boolean) {
+  const who = useWho();
+  const q = useQuery({
+    queryKey: ["social", who, "kudos-list", postId],
+    queryFn: ({ signal }) => api.social.kudosList({ id: postId }, { signal }),
+    enabled: !!who && enabled,
+    retry: noRetryOn([403, 404]),
+  });
+  useNoticeSuspension(q.error);
+  return q;
+}
+
 export function useBlocked(enabled: boolean) {
   const who = useWho();
   return useQuery({
@@ -194,6 +208,23 @@ export function tapFeedback(): void {
   }
 }
 
+/**
+ * The composer's preview of the link being written (C8c): asked once the person stops typing, for a link the app
+ * would preview at all (core normaliseLink). The server answers from its cache or fetches the page; `null` is "no
+ * preview". Kept for the session, never retried (a page that didn't answer won't in a second either).
+ */
+export function useLinkPreview(url: string | null) {
+  const who = useWho();
+  return useQuery({
+    queryKey: ["social", who, "link", url],
+    queryFn: ({ signal }) => api.social.linkPreview({ url: url! }, { signal }).then((r) => r.preview),
+    enabled: !!who && !!url,
+    staleTime: 30 * 60_000,
+    gcTime: 30 * 60_000,
+    retry: false,
+  });
+}
+
 export function useSocialActions() {
   const who = useWho();
   const qc = useQueryClient();
@@ -209,7 +240,8 @@ export function useSocialActions() {
     }),
     post: useMutation({
       // Shared to the club unless `visibility` says everyone (the Arena's and the achievements' shares say nothing: their club).
-      mutationFn: ({ visibility = "club", ...v }: { clubId: number; body: string | null; photoId?: number; visibility?: PostVisibility }) => api.social.post({ ...v, ...postVisibilityField(visibility) }),
+      // `linkPreview: false`: the person removed the link's preview before posting (C8c).
+      mutationFn: ({ visibility = "club", ...v }: { clubId: number; body: string | null; photoId?: number; photoIds?: number[]; visibility?: PostVisibility; linkPreview?: false }) => api.social.post({ ...v, ...postVisibilityField(visibility) }),
       onSuccess: () => qc.invalidateQueries({ queryKey: ["social", who, "feed"] }),
     }),
     deletePost: useMutation({
@@ -219,17 +251,22 @@ export function useSocialActions() {
         void qc.invalidateQueries({ queryKey: ["social", who, "feed"] });
       },
     }),
+    // The reader's reaction (C8a): `to` is the type it becomes, or null to take it back (logic.ts reactionAfter). The type
+    // is always sent, so a change of type is one PUT; the server tells the author only about a new reaction.
     kudos: useMutation({
-      mutationFn: (v: { post: Post; on: boolean }) => (v.on ? api.social.kudos({ id: v.post.id }) : api.social.unkudos({ id: v.post.id })),
+      mutationFn: (v: { post: Post; to: Reaction | null }) => (v.to ? api.social.kudos({ id: v.post.id }, { reaction: v.to }) : api.social.unkudos({ id: v.post.id })),
       // Shown at once; a page loading meanwhile mustn't overwrite it, and a refusal puts it back as it was.
-      onMutate: async ({ post, on }) => {
-        if (on) tapFeedback();
+      onMutate: async ({ post, to }) => {
+        if (to) tapFeedback();
         await Promise.all([...PAGES, "post"].map((kind) => qc.cancelQueries({ queryKey: ["social", who, kind] })));
-        const kudos = post.kudos + (on && !post.kudosByMe ? 1 : 0) - (!on && post.kudosByMe ? 1 : 0);
-        updatePages(qc, who, (d) => withKudos(d, post.id, { kudos: Math.max(0, kudos), kudosByMe: on }));
+        updatePages(qc, who, (d) => withKudos(d, post.id, kudosStateAfter(post, to)));
       },
-      onSuccess: (k, { post }) => updatePages(qc, who, (d) => withKudos(d, post.id, k)),
-      onError: (_e, { post }) => updatePages(qc, who, (d) => withKudos(d, post.id, { kudos: post.kudos, kudosByMe: post.kudosByMe })),
+      onSuccess: (k, { post }) => {
+        updatePages(qc, who, (d) => withKudos(d, post.id, k));
+        // The names under the post and its list changed with it: read them again the next time they are asked for.
+        void qc.invalidateQueries({ queryKey: ["social", who, "kudos-list", post.id] });
+      },
+      onError: (_e, { post }) => updatePages(qc, who, (d) => withKudos(d, post.id, { kudos: post.kudos, kudosByMe: post.kudosByMe, ...(post.myReaction ? { myReaction: post.myReaction } : {}), ...(post.reactions ? { reactions: post.reactions } : {}) })),
     }),
     comment: useMutation({
       // `parentId`: a reply to that comment (the server hangs it under the top-level one).
@@ -245,7 +282,8 @@ export function useSocialActions() {
       onSuccess: () => refreshAll(),
     }),
     editPost: useMutation({
-      mutationFn: (v: { id: number; body: string }) => api.social.editPost({ id: v.id }, { body: v.body }),
+      // `linkPreview: false` removes the link's preview (the post's own menu, C8c); left out, the server keeps or renews it.
+      mutationFn: (v: { id: number; body: string; linkPreview?: false }) => api.social.editPost({ id: v.id }, { body: v.body, ...(v.linkPreview === false ? { linkPreview: false } : {}) }),
       onSuccess: () => refreshAll(),
     }),
     deleteComment: useMutation({
@@ -309,16 +347,26 @@ export function useNow(): number {
  * photo store's social-photos folder through the handshake, then registered, which runs the image check. Resolves to
  * the photo's id and what the check said ("rejected" can't go in a post; "needs_review" holds the post for a moderator).
  */
-export async function uploadPostPhoto(clubId: number, playerId: number, file: File, mode: "token" | "presigned"): Promise<{ id: number; status: "approved" | "needs_review" | "rejected" }> {
+export async function uploadPostPhoto(
+  clubId: number,
+  playerId: number,
+  file: File,
+  mode: "token" | "presigned",
+  { signal, index = 0, onProgress }: { signal?: AbortSignal; index?: number; onProgress?: (percent: number) => void } = {},
+): Promise<{ id: number; status: "approved" | "needs_review" | "rejected" }> {
   const [blob, { preparePhoto }] = await Promise.all([import("@vercel/blob/client"), import("../../lib/image-prep.ts")]);
   const prepared = await preparePhoto(file);
+  signal?.throwIfAborted();
   const token = store.get().token;
   const upload = mode === "presigned" ? blob.uploadPresigned : blob.upload;
   const ext = prepared.display.type === "image/webp" ? "webp" : "jpg";
-  const sent = await upload(`social-photos/${playerId}/${Date.now()}.${ext}`, prepared.display, {
+  // `index`: several photos chosen at once go up in the same millisecond, each to its own file.
+  const sent = await upload(`social-photos/${playerId}/${Date.now()}-${index}.${ext}`, prepared.display, {
     access: "public",
     handleUploadUrl: `${HOME_HOST || window.location.origin}${API_PREFIX}/social/clubs/${clubId}/photos/upload`,
     headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    abortSignal: signal,
+    ...(onProgress ? { onUploadProgress: ({ percentage }: { percentage: number }) => onProgress(Math.round(percentage)) } : {}),
   });
-  return api.social.photoAdd({ clubId }, { url: sent.url, width: prepared.width, height: prepared.height, bytes: prepared.display.size });
+  return api.social.photoAdd({ clubId }, { url: sent.url, width: prepared.width, height: prepared.height, bytes: prepared.display.size }, { signal });
 }

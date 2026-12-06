@@ -74,7 +74,7 @@ Load the process skill first (it sets the approach), then the implementation ski
 ### C. Structure guardrails
 
 1. **Reuse before build (item 0).** For every item, first find what the existing app already has (sessions, sign-ups, challenges, rankings, membership). Extend it; do not build a parallel structure. Each PR states one line: *Reused: … New: …*.
-2. **One glossary.** Use Luvallplay's own words (session, game, play day, court, team, members, challenge, ranking), not LuvALL's. Shared surfaces stay **sport-neutral**; sport words appear only where the club's sport is known. Proposed mapping, to confirm on D0.8: LuvALL "match" → game; "club night" → session; "challenge match" → challenge; "ladder" → ranking.
+2. **One glossary.** Use Luvallplay's own words (session, game, play day, court, team, members, challenge, ranking), not LuvALL's. Shared surfaces stay **sport-neutral**; sport words appear only where the club's sport is known. Proposed mapping, to confirm on D0.8: LuvALL "match" → game; "club night" → session; "challenge match" → challenge; "ladder" → ranking. **Decided for "ladder" (Dec 2026, item 2.8):** keep **"ladder"** ("Pairs ladder") in English, because it is the word racquet clubs use and it explains the rule; "ranking" would be a third word next to "leaderboard" (the list) and "rank" (Arena tiers), with "rating" for skill. Vietnamese: "bảng thách đấu" (not "bảng xếp hạng", the leaderboard); Chinese: 天梯. See `docs/plans/pairs-ladder-rules.md`.
 3. **Sport as configuration.** Scoring rules, formats and disciplines live in a per-sport ruleset (badminton first). Shared code and shared strings contain no badminton-specific logic or words.
 4. **Module boundaries.** One module per concern with a small public interface: score rules, rating, format generators (rotation, Mexicano), polls and lineups, notifications, Vision adapter. Screens never compute ratings or validate scores themselves.
 5. **Derived data is replayable.** Store validated results as immutable records and store rating history. A rating is always recomputable from results, so the algorithm can be tuned and replayed without losing data.
@@ -168,7 +168,7 @@ If a check fails, fix it before cutoff or cut the item.
 | 1.5 | P0 | **Score capture and validation**: enter sets quickly; reject impossible badminton scores; second-party confirmation optional. Wire in the D0.4 rules function. | 1 d | Invalid scores are blocked; a valid match is saved as "validated" |
 | 1.6 | P1 | **Open matches**: a match with a free slot is published as open; one-tap join from a notification. | 1.5 d | Free slot appears as open; a joiner fills it |
 | 1.7 | P1 | **Notifications**: poll opened, lineup published, slot freed, result posted. Keep push for things that need a response; everything else goes in-app. | 1 d | Each trigger fires once, to the right people |
-| 1.8 | Stretch | Group chat with reactions and up to 3 pinned messages | 2 d | Defer to Week 4+ if not started by Mon 7 Dec |
+| ~~1.8~~ | Removed | ~~Group chat with reactions and up to 3 pinned messages~~ **Removed from the plan by the owner (5 Dec 2026): there is no chat in this platform.** Do not build it or revive it as a later item. The Social feed and its comments stay as they are. | none | none |
 
 **Planned load:** P0 = 7.5 d, P1 = 2.5 d, Stretch = 2 d (down from 9 d P0 because Day 0 pre-builds the data model and score rules).
 **Exit test (Thu 10 Dec):** run a real club night (Three Wolves is the natural pilot) from poll to lineup to scores inside the app. Note every place the admin fell back to chat or paper. Those notes become Week 2 bug-fixes.
@@ -228,6 +228,25 @@ If a check fails, fix it before cutoff or cut the item.
 **Exit test (Wed 23 Dec):** record or upload one real game, confirm the draft, and watch the leaderboard and recap update.
 
 **Cut line:** if behind on Mon 21 Dec, cut 3.5 and 3.6 first. Do not cut 3.2 (human confirm) under any circumstances.
+
+---
+
+## Chinese (Mandarin) localization (added Sat 5 Dec, owner request): build next
+
+**Goal:** Chinese is a full fourth language alongside English, Vietnamese and (partial) te reo Māori, across the players' app, the club admin and the public website. Default script: **Simplified Chinese (`zh`, `zh-Hans`)**. Traditional Chinese (`zh-Hant`) is a later decision; many NZ Chinese-speaking players read Traditional, so confirm with the owner before launch.
+
+**Rule:** unlike te reo Māori, `zh` is a full language in the end: every key in every namespace must exist (the type enforces it, as for Vietnamese). **During Z1-Z4 it is partial, like te reo Māori:** `zh` dictionaries are `PartialMessages`, a missing key reads in English at runtime, and `pnpm --filter @luvallplay/i18n zh:coverage` reports the gaps per namespace. It becomes required in a final step after Z4 (set `ZH_COMPLETE = true` in `packages/i18n/src/format.ts`, then move `zh` into `LANGS` and the dictionaries to `Messages`), after which every item built ships its Chinese strings. Details: `docs/i18n/zh-chinese.md`, terms: `docs/i18n/zh-glossary.md`.
+
+| # | Phase | What | Size | Done when |
+|---|---|---|---|---|
+| Z1 | Foundation | Add `zh` to the language type, `langSchema`, the account language field (the column is plain text, so no migration is expected), the app and admin pickers, `<html lang>`, number/date/money formatting for `zh`, and the completeness tests (zh present and different from English). CJK font stack with no new web font in the first-screen bundle; strings load lazily like Vietnamese. | 1.5 d | Choosing Chinese in Settings switches the shell (done: partial, English fallback key by key, coverage script, one-line switch to "required") |
+| Z2 | App | All app namespaces (about 33 files, about 12,000 lines including Vietnamese) translated, shared terms agreed in one glossary (sport words, Wolf Points, rating, ladder, rotation). Layout check at 375 px (Chinese is shorter, but no clipping, no line-break bugs in buttons and chips). | 3 d | Whole app readable in Chinese, no English leaks except brand names |
+| Z3 | Admin | The club admin's i18n layer already exists (`admin.ts`, `AdminLang`); add `zh` for every page and error. | 2 d | Admin fully switchable |
+| Z4 | Website | `/zh` routes, hreflang (`zh-Hans`) and sitemap, Sanity content fields in Chinese (help, FAQ, legal drafts, guides), the What you can do page, the club setup kit and the three SEO guides. Gate R must still pass for every page in three languages. | 2.5 d | Every public page has a Chinese version; crawl test green (**Z4a done**, Dec 2026: the plumbing, SEO safety, Gate R and coverage report, and the nav/footer/hero/404 slice; **Z4b**: the content, see `docs/i18n/zh-chinese.md` "Website (Z4a)") |
+| Z5 | Server text | Emails and notices are English-only by design (`docs/NOTIFICATIONS.md`). **Decision needed from the owner:** keep English, or translate by the recipient's language. Default: keep as is. | 1 d if yes | Decision recorded |
+| Z6 | Review | A fluent Mandarin speaker (and ideally a Chinese-speaking club member) reviews glossary and screens before the language is promoted to players. All Chinese is a first draft until then. | owner | Review table signed off |
+
+**Risks:** the first-screen JS budget has about 0.01 KB of headroom, so every Chinese string must load lazily; legal text in Chinese needs a lawyer or at least a native reviewer before it is shown as the Terms or Privacy Policy (show the English as the controlling text until then).
 
 ---
 

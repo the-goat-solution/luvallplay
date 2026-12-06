@@ -3,12 +3,11 @@
 // confirm, dispute, withdraw, settle). Whether a score is possible, who may
 // confirm and what each tap does are the server's (apps/web/lib/match-results);
 // the screen only shows what comes back. Loaded with the result card (lazy).
-import { useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { BodyOf, ResponseOf } from "@luvallplay/api/contract";
-import { format, type Vars } from "@luvallplay/i18n/format";
+import type { Vars } from "@luvallplay/i18n/format";
 import { matchResults, type MatchResultsKey } from "@luvallplay/i18n/match-results";
-import { useLang } from "../../hooks.tsx";
+import { useNs } from "../../lib/ns-words.ts";
 import { usePollsApi } from "../polls/data.ts";
 
 export type ResultState = ResponseOf<"results.forMatch">;
@@ -17,8 +16,7 @@ export type ResultT = (key: MatchResultsKey, vars?: Vars) => string;
 
 /** The results' words in the person's language. */
 export function useResultT(): ResultT {
-  const lang = useLang();
-  return useMemo(() => (key, vars) => format(matchResults[lang][key], vars, lang), [lang]);
+  return useNs("matchResults", matchResults);
 }
 
 export function useResultState(matchId: number) {

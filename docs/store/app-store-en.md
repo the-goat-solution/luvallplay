@@ -2,16 +2,16 @@
 
 Bundle id `com.luvallplay.app` · Team `75XLUPLLJ9` · Primary category **Sports**, secondary **Social Networking** · Age rating **18+**, the adult tier (see [`docs/plans/store/age-rating.md`](../plans/store/age-rating.md)).
 
-The **Store listing** workflow sends each block to App Store Connect (`docs/store/README.md`); the App Review contact and sign-in are typed there by the owner. `apps/native/tests/store-listing.test.ts` checks every limit; the limit in each heading is Apple's. The text describes only what the 2.1.0 build does: Social is on for the pilot club only, so the description speaks of Community where the club has it. Marketplace, Juniors, Vision passes and Connected apps are not in the store build and are not mentioned. Find a club lists only clubs that chose to be listed, and its map and closest-first order need a club's position (`theme.directory`).
+The **Store listing** workflow sends each block to App Store Connect (`docs/store/README.md`); the App Review contact and sign-in are typed there by the owner. `apps/native/tests/store-listing.test.ts` checks every limit; the limit in each heading is Apple's. The text describes only what the 2.1.2 build does: Social is on for the pilot club only, so the description speaks of Community where the club has it. Marketplace, Juniors, Vision passes and Connected apps are not in the store build and are not mentioned. Find a club lists only clubs that chose to be listed, and its map and closest-first order need a club's position (`theme.directory`).
 
 ## Name (max 30)
 ```
-Luvallplay
+Luvallplay: Club Sport
 ```
 
 ## Subtitle (max 30)
 ```
-Club sport, booked and played
+Book, play, rank. Club sport.
 ```
 
 ## Promotional text (max 170)
@@ -72,24 +72,23 @@ badminton,club,sports,booking,membership,leaderboard,match,tracker,court,players
 
 ## What's new in this version (max 4000)
 ```
-Welcome to Luvallplay 2.0, with a new layout: Home, Community, Clubs, Challenges and Me.
+Luvallplay 2.1.2
 
-CLUBS
-• Find a club by name or city, as a list or on a map
-• Share your location to see the closest first. It stays on your phone
-• Join a club, or ask to join
-• Each club now shows its own colours and fonts
+COMMUNITY
+• Up to six photos per post
+• Link previews in posts
+• Five reactions beyond kudos, and a list of who gave kudos
 
 PLAY
-• Answer your club's polls, and see your court or waiting-list place
-• Post a game that needs players, or join one
-• Get directions to your next play day, or add it to your calendar
+• Challenge someone to singles from their profile, or ask them to team up
+• Change plan or cancel your membership in the app
 
 YOU
-• Add your level and playing style, seen only by you
-• Share your rank
-• Settings and Announcements have pages of their own
-• Notifications for Community
+• Sign in with your phone number
+• How you play: pick Left, Right, Front, Back or Any
+• Achievements earn bonus points
+• Simplified Chinese in Settings
+• Report a problem from Settings
 ```
 
 ## URLs
@@ -114,7 +113,7 @@ Privacy URL:   https://luvallplay.com/en/privacy
 
 ## App Review notes (max 4000)
 ```
-Luvallplay is a companion app for sports clubs: members book play days, manage a club membership, challenge each other in the Arena and follow their club in Community. New in 2.1.0: phone sign-in, singles challenges, cash membership payments and achievement bonus points.
+Luvallplay is a companion app for sports clubs: members book play days, manage a club membership, challenge each other in the Arena and follow their club in Community. New in 2.1.2: Community photos and reactions, problem reports, phone sign-in, singles challenges, cash membership payments, Chinese.
 
 SIGNING IN
 The User name above is the review email address and the Password is a 6-digit sign-in code that works only for that address. On the sign-in screen enter the email address, tap the button to get a code, and type that code (no email is sent to the review address). Sign in with Apple is offered too; a new account made that way belongs to no club yet, so please use the review address to see the app in full.

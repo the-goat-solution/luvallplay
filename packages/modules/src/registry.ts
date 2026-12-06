@@ -160,6 +160,11 @@ export const roundRobin = defineModule({
   name: { en: "Round robin & mini games", vi: "Đấu vòng tròn & mini game" },
   app: { routes: ["/mini-game"] },
   webhooks: ["round_robin.result"],
+  // Rotating-partner social nights (build sheet item 2.3): an admin plans, runs and scores a night here; players see
+  // the live leaderboard and their next match in the app (the `rotation.*` endpoints, module "round-robin").
+  admin: {
+    nav: [{ group: "Play", href: "/admin/rotation", label: "Rotating partners", order: 35 }],
+  },
 });
 
 export const dayRequests = defineModule({
@@ -204,6 +209,12 @@ export const polls = defineModule({
   plan: "free",
   availability: "hidden",
   name: { en: "Availability polls", vi: "Bình chọn lịch chơi" },
+  // The pairs ladder and challenge matches (build sheet item 2.8) are played through this module's open games and recorded
+  // results: an admin page to see the ladder, and a nightly job that lapses challenges nobody answered.
+  admin: {
+    nav: [{ group: "Play", href: "/admin/ladder", label: "Pairs ladder", order: 37 }],
+  },
+  crons: [{ id: "ladder", schedule: "50 19 * * *", path: "/api/cron/ladder" }],
   liveActivity: "open polls",
 });
 
@@ -466,6 +477,8 @@ export const social = defineModule({
   availability: "hidden",
   name: { en: "Social", vi: "Cộng đồng" },
   liveActivity: "posts and follows",
+  // The weekly recap post (item 2.5), hourly: each club's turn is Sunday evening in its own time zone, once a week.
+  crons: [{ id: "weekly-recap", schedule: "35 * * * *", path: "/api/cron/weekly-recap" }],
 });
 
 /**
@@ -537,6 +550,8 @@ export const PLATFORM_CONSOLE_PAGES: readonly AdminNavItem[] = [
   // Moderation's platform queue (serious and overdue reports, every club). Left out of the menu while
   // Moderation can't be on for any club (apps/web/lib/moderation/menu.ts).
   { group: "Platform", href: "/admin/platform/moderation", label: "Moderation (all clubs)", order: 50 },
+  // What people reported from inside the app (Settings → About → Report a problem); platform staff are emailed.
+  { group: "Platform", href: "/admin/platform/bug-reports", label: "Bug reports", order: 60 },
 ];
 
 /** Three Wolves: online payments, and every module it uses today switched on (not the hidden ones: Juniors stays off). */

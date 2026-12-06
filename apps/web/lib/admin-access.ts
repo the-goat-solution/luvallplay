@@ -1,6 +1,7 @@
 // Same database as the rest of the site, whichever bundle loads this (lib/db-env.ts).
 import "./db-env";
 import { sql } from "./database";
+import type { AccountLang } from "@luvallplay/i18n";
 import { cookies } from "next/headers";
 import { PLAYER_COOKIE, sessionForToken } from "./player-auth";
 import {
@@ -37,7 +38,7 @@ export const db: Db = {
   },
 };
 
-export type AdminPlayer = { id: number; email: string; firstName: string; lastName: string; lang?: "en" | "vi" };
+export type AdminPlayer = { id: number; email: string; firstName: string; lastName: string; lang?: "en" | "vi"; accountLang?: AccountLang };
 
 export type AdminContext = { kind: "player"; player: AdminPlayer; access: Access; signedInAt: Date; stepUpFresh: boolean };
 
@@ -56,7 +57,7 @@ export async function adminContextFromCookies(read: CookieReader): Promise<Admin
   const access = await getAccess(db, player.id, player.email);
   return {
     kind: "player",
-    player: { id: player.id, email: player.email, firstName: player.firstName, lastName: player.lastName, lang: player.lang === "vi" ? "vi" : "en" },
+    player: { id: player.id, email: player.email, firstName: player.firstName, lastName: player.lastName, lang: player.lang === "vi" ? "vi" : "en", accountLang: player.accountLang },
     access,
     signedInAt,
     stepUpFresh: isStepUpFresh(signedInAt),

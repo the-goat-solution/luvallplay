@@ -88,6 +88,13 @@ export function QueueTable({
                       {t("photo")}
                     </a>
                   )}{" "}
+                  {i.target.morePhotoUrls?.map((url, n) => (
+                    <span key={url}>
+                      <a href={url} target="_blank" rel="noreferrer noopener">
+                        {mct(lang, "photo_n", { n: n + 2 })}
+                      </a>{" "}
+                    </span>
+                  ))}
                   {i.target.link && (
                     <a href={i.target.link} target="_blank" rel="noreferrer noopener">
                       {t("open_listing")}

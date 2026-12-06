@@ -6,7 +6,7 @@ import { useLocation } from "@tanstack/react-router";
 import type { ResponseOf } from "@luvallplay/api/contract";
 import { api, apiForClub, storage, store } from "./app.ts";
 import { ownerOf } from "./lib/offline.ts";
-import { langs, loadLang, pickLang, translator, type Lang, type T } from "./lib/messages.ts";
+import { langs, loadLang, pickLang, translator, type Lang, type T, type UiLang } from "./lib/messages.ts";
 import type { Prefs } from "./lib/store.ts";
 import { resolveMode, type Mode } from "./lib/theme.ts";
 import { withProductRules } from "./lib/modules.ts";
@@ -219,15 +219,22 @@ export function useNavEdge(): "start" | "end" {
   );
 }
 
-export function useLang(): Lang {
+/** The language the words are in: en, vi, Chinese (the account's, or chosen in Settings) or (chosen in Settings, never assumed) te reo Maori. */
+export function useUiLang(): UiLang {
   const { lang } = usePrefs();
   const session = useSession();
-  return pickLang(lang, session.data?.player.lang, typeof navigator === "undefined" ? null : navigator.language);
+  return pickLang(lang, session.data?.player.uiLang, typeof navigator === "undefined" ? null : navigator.language);
+}
+
+/** The language of everything that isn't words (the club's own names, the account, the complete dictionaries): te reo Maori and Chinese read as English. */
+export function useLang(): Lang {
+  const lang = useUiLang();
+  return lang === "vi" ? "vi" : "en";
 }
 
 /** The translator for the person's language. Pass the club's config to use the club's own words. */
 export function useT(config?: ClubConfig | null): T {
-  const lang = useLang();
+  const lang = useUiLang();
   const terms = config?.terms ?? null;
   // The language's text may still be on its way (lib/messages.ts): asked for here, drawn again when it lands.
   const ready = useSyncExternalStore(langs.subscribe, () => langs.ready(lang));

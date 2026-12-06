@@ -29,6 +29,10 @@ export const NOTICE_TYPES = {
   challengeAnswer: { kind: "challenge", icon: "check", tone: "primary" },
   pairRequest: { kind: "challenge", icon: "userPlus", tone: "accent" },
   pairAnswer: { kind: "challenge", icon: "check", tone: "primary" },
+  // The pairs ladder (item 2.8, module polls): a pair invitation and its answer or end, a challenge to your pair and its answer or
+  // cancellation. Listed before "challenge" so a plain challenge notice keeps the kind's own look.
+  ladderPair: { kind: "challenge", icon: "userPlus", tone: "accent" },
+  ladderChallenge: { kind: "challenge", icon: "rackets", tone: "accent" },
   challenge: { kind: "challenge", icon: "rackets", tone: "primary" },
   // Recorded game results (item 1.5, module polls): a score to confirm (to the other side), a score saved, it was confirmed
   // (validated), disputed, or withdrawn / voided. Listed before "result" so a plain result notice keeps the kind's own look.
@@ -37,6 +41,9 @@ export const NOTICE_TYPES = {
   resultValidated: { kind: "result", icon: "check", tone: "primary" },
   resultDisputed: { kind: "result", icon: "close", tone: "accent" },
   resultVoided: { kind: "result", icon: "close", tone: "accent" },
+  // How a ladder challenge ended (item 2.8): played (who won, who moved, the bonus), lapsed (nobody answered) or expired (never played).
+  // Listed before "result" so a plain result notice keeps the kind's own look.
+  ladderResult: { kind: "result", icon: "trophy", tone: "primary" },
   result: { kind: "result", icon: "trophy", tone: "primary" },
   message: { kind: "message", icon: "message", tone: "primary" },
   reminder: { kind: "reminder", icon: "calendar", tone: "accent" },
@@ -50,6 +57,11 @@ export const NOTICE_TYPES = {
   openMatchFull: { kind: "roster", icon: "check", tone: "primary" },
   openMatchLeft: { kind: "roster", icon: "people", tone: "accent" },
   openMatchCancelled: { kind: "roster", icon: "close", tone: "accent" },
+  // A full game has a slot again (to the club members not in it; item 1.7).
+  openMatchSlot: { kind: "roster", icon: "userPlus", tone: "accent" },
+  // Rotating-partner nights (item 2.3, module round-robin): a round started (your court and partner, or "you sit out"), the night is over.
+  rotationRound: { kind: "roster", icon: "rackets", tone: "accent" },
+  rotationFinished: { kind: "roster", icon: "trophy", tone: "primary" },
   roster: { kind: "roster", icon: "calendar", tone: "accent" },
   // Memberships paid in cash (the club page's Membership tab): an ask to pay cash (to the club's owners and admins),
   // the club's answer (to the member), and a member changing or cancelling their membership (to the owners and admins,

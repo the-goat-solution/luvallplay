@@ -1,0 +1,4 @@
+{
+  "change": "2026-12-link-previews",
+  "description": "Link previews on Community posts (build sheet item C8c; migration 0064_link_previews): one new, empty platform table (link_previews: a cache of public web pages' titles and site names by normalised link; no tenant_id, no row-level security, names no person, post or club) and one new nullable column on social_posts (link_preview jsonb, with a CHECK added NOT VALID and then validated). Nothing existing is altered. Additive: no row, account, email, phone, session, role or membership may change. Rehearsal on a copy, so nothing is volatile."
+}

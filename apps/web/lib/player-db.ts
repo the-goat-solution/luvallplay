@@ -2,6 +2,7 @@ import { clubClock } from "./club";
 import { sql } from "./database";
 import { getClubToday } from "./dates";
 import type { Lang } from "./i18n";
+import { serverLang, type AccountLang } from "@luvallplay/i18n";
 import { toE164 } from "./phone";
 import { findVerifiedByPhone, phoneSealing, sealStoredPhone, sealedPhoneCleared, sealedPhoneUpdate, verifyPhone } from "./pii/contact";
 import { defaultTenantSlug, joinClub, mirrorClubMember } from "./tenant-members";
@@ -22,7 +23,10 @@ export type Player = {
   phone: string | null;
   phoneE164: string | null;
   phoneVerified: boolean;
+  /** The language server-sent text is in (emails, notices, the admin): never Chinese, which reads English there (docs/NOTIFICATIONS.md). */
   lang: Lang;
+  /** The language the account has chosen: `lang`, or "zh" (shown to the app, which reads it back). */
+  accountLang: AccountLang;
   stripeCustomerId: string | null;
   leaderboardVisible: boolean;
   minigameName: string | null;
@@ -83,7 +87,8 @@ export function mapPlayer(r: PlayerRow): Player {
     phone: r.phone,
     phoneE164: r.phone_e164,
     phoneVerified: Boolean(r.phone_verified_at),
-    lang: r.lang === "vi" ? "vi" : "en",
+    lang: serverLang(r.lang),
+    accountLang: r.lang === "zh" ? "zh" : serverLang(r.lang),
     stripeCustomerId: r.stripe_customer_id,
     leaderboardVisible: r.leaderboard_visible,
     minigameName: r.minigame_name,
@@ -260,7 +265,7 @@ export async function linkMemberAccount(
 
 export async function updatePlayerProfile(
   id: number,
-  input: { firstName: string; lastName: string; displayName: string | null; phone: string | null; lang: Lang },
+  input: { firstName: string; lastName: string; displayName: string | null; phone: string | null; lang: AccountLang },
 ): Promise<void> {
   const phoneE164 = toE164(input.phone);
   const sealed = sealedPhoneUpdate(id, phoneE164, { e164Param: "$6", firstParam: 8 });

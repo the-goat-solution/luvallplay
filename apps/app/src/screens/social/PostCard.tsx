@@ -1,7 +1,8 @@
 // One post in Community or on a profile: who, where and when (a globe when it is shared with everyone); a match's
 // score as the headline, a rank-up, or the person's words; reactions (kudos and four more) and
 // comments; and the "···" menu (Report and Block, or Delete for your own).
-// A photo opens full screen (PostPhoto.tsx).
+// A photo opens full screen (PostPhoto.tsx). A link in the words shows its preview card (LinkCard.tsx, C8c), which
+// its author can remove from the "···" menu.
 import { lazy, Suspense, useId, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { OverflowMenu, type MenuItem } from "../../components/OverflowMenu.tsx";
@@ -11,6 +12,7 @@ import { KudosLine } from "./KudosLine.tsx";
 import { ReactButton } from "./ReactButton.tsx";
 import { Tagged } from "./Tagged.tsx";
 import { PostPhoto } from "./PostPhoto.tsx";
+import { LinkCard } from "./LinkCard.tsx";
 import { useSocialActions, useSocialMe } from "./data.ts";
 import { canModerate, tagRef } from "./safety.ts";
 import { ago, isForEveryone, matchLine, safePhotoUrl, scoreText, type Post } from "./logic.ts";
@@ -48,6 +50,7 @@ export function PostCard({ post, dialogs, showClub, now, openComments = false, i
   const menu: MenuItem[] = post.mine
     ? [
         ...(canEdit ? [{ label: th("edit"), onSelect: () => setEditing(true) }] : []),
+        ...(canEdit && post.link && post.body !== null ? [{ label: t("link_remove"), onSelect: () => actions.editPost.mutate({ id: post.id, body: post.body ?? "", linkPreview: false }) }] : []),
         { label: t("delete"), danger: true, onSelect: () => dialogs.confirmDelete({ kind: "post", id: post.id }) },
       ]
     : [
@@ -119,6 +122,7 @@ export function PostCard({ post, dialogs, showClub, now, openComments = false, i
       ) : (
         post.body && <p className="social-body"><Tagged body={post.body} tags={post.tags} /></p>
       )}
+      {post.link && post.state === "visible" && !editing && <LinkCard link={post.link} />}
       {post.edited && !editing && <p className="muted small social-edited" title={th("edited_hint")}>{th("edited")}</p>}
       {post.state === "held" && <p className="notice">{t("state_held")}</p>}
       {post.state === "hidden" && <p className="notice notice-error">{t("state_hidden")}</p>}
@@ -134,6 +138,7 @@ export function PostCard({ post, dialogs, showClub, now, openComments = false, i
       {actions.removeTag.isSuccess && actions.removeTag.variables?.postId === post.id && actions.removeTag.variables.commentId === undefined && <p className="muted small" role="status">{tt("tag_removed")}</p>}
       {actions.removeTag.isError && actions.removeTag.variables?.postId === post.id && actions.removeTag.variables.commentId === undefined && <p className="notice notice-error small" role="alert">{tt("tag_remove_failed")}</p>}
       {kudosFailed && <p className="notice notice-error small" role="alert">{t(actions.kudos.variables?.to && actions.kudos.variables.to !== "kudos" ? "reaction_failed" : "kudos_failed")}</p>}
+      {actions.editPost.isError && actions.editPost.variables?.id === post.id && actions.editPost.variables.linkPreview === false && <p className="notice notice-error small" role="alert">{t("link_remove_failed")}</p>}
       <div id={commentsId} hidden={!open}>
         {open && <Comments post={post} dialogs={dialogs} now={now} />}
       </div>

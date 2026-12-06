@@ -15,19 +15,39 @@
 // points after spaces are tidied), so no maxLength on the box (it counts
 // UTF-16 units): past the limit the count says how many too many, and Post
 // waits.
+//
+// A link (C8c): once the person stops typing, the first https link in the words
+// gets a preview card under the box (the server fetches the page; data.ts
+// useLinkPreview). While it comes the card says so; a link with no preview says
+// that in one quiet line. The card's × removes the preview before posting (the
+// link stays in the words as text), and "Show preview" brings it back.
 import { useEffect, useId, useRef, useState, type FormEvent, type Ref } from "react";
 import { Link } from "@tanstack/react-router";
-import { toTokens, type Picked } from "@luvallplay/core/social";
+import { firstLink, normaliseLink, toTokens, type Picked } from "@luvallplay/core/social";
 import { useQueryClient } from "@tanstack/react-query";
 import { Icon } from "../../components/Icon.tsx";
 import { useClubConfigs, useClubs, useSession, useT } from "../../hooks.tsx";
 import { sharePhotoTo, useGalleryOf } from "../me/photos-data.ts";
-import { codeOf, uploadPostPhoto, useSocialActions } from "./data.ts";
+import { codeOf, uploadPostPhoto, useLinkPreview, useSocialActions } from "./data.ts";
+import { LinkCard, LinkCardWaiting } from "./LinkCard.tsx";
 import { errorKey, tagErrorKey, textLength, type PostVisibility, type SocialMe } from "./logic.ts";
 import { LazyTagBox } from "./LazyTagBox.tsx";
 import { useSocialT, useTagsT } from "./words.ts";
 
 export const COMPOSER_ID = "write";
+
+/** How long the words must rest before their link is previewed. */
+const LINK_PAUSE_MS = 700;
+
+/** `value`, once it has stopped changing for `ms`. */
+function useSettled<T>(value: T, ms: number): T {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const id = setTimeout(() => setSettled(value), ms);
+    return () => clearTimeout(id);
+  }, [value, ms]);
+  return settled;
+}
 
 type Stage = "idle" | "photo" | "post";
 
@@ -58,7 +78,15 @@ export function Composer({ me, inputRef, startClub, lockClub = false, onClose }:
   const [error, setError] = useState<string | null>(null);
   const picker = useRef<HTMLInputElement>(null);
   const max = me.limits.post;
-  const left = max - textLength(toTokens(body, picks).body);
+  const tokens = toTokens(body, picks).body;
+  const left = max - textLength(tokens);
+  // The link that would be previewed (the server's own rule, core links.ts), once the words have rested.
+  const link = normaliseLink(firstLink(tokens));
+  const settledLink = useSettled(link?.url ?? null, LINK_PAUSE_MS);
+  // The link whose preview the person removed: it stays removed while that link is the one in the words.
+  const [linkOff, setLinkOff] = useState<string | null>(null);
+  const linkRemoved = !!link && linkOff === link.url;
+  const linkPreview = useLinkPreview(link && settledLink === link.url && !linkRemoved ? link.url : null);
   const photoMode = me.photoUpload ?? null;
 
   // The chosen club as the app knows it (its API host and modules), for its Gallery.
@@ -118,7 +146,7 @@ export function Composer({ me, inputRef, startClub, lockClub = false, onClose }:
         photoId = photo.id;
       }
       setStage("post");
-      const r = await post.mutateAsync({ clubId, body: toTokens(text, picks).body || null, ...(photoId ? { photoId } : {}), visibility });
+      const r = await post.mutateAsync({ clubId, body: toTokens(text, picks).body || null, ...(photoId ? { photoId } : {}), visibility, ...(linkRemoved ? { linkPreview: false as const } : {}) });
       // The Gallery too, when asked: its own upload and check, after the post is safely in.
       const shareToGallery = !!file && toGallery && canGallery && !!club && playerId !== null;
       if (shareToGallery) {
@@ -128,6 +156,7 @@ export function Composer({ me, inputRef, startClub, lockClub = false, onClose }:
       setBody("");
       setPicks([]);
       clear();
+      setLinkOff(null);
       setVisibility("club");
       setDone({ id: r.post.id, state: r.post.state, gallery: shareToGallery });
     } catch (err) {
@@ -158,6 +187,23 @@ export function Composer({ me, inputRef, startClub, lockClub = false, onClose }:
           <button type="button" className="icon-button social-composer-photo-remove" aria-label={t("compose_photo_remove")} disabled={busy} onClick={clear}>×</button>
         </figure>
       )}
+      {link && (linkRemoved ? (
+        <p className="social-link-line small">
+          <span className="muted" role="status">{t("link_removed")}</span>
+          <button type="button" className="button button-quiet button-small" disabled={busy} onClick={() => setLinkOff(null)}>{t("link_show")}</button>
+        </p>
+      ) : settledLink !== link.url ? null : linkPreview.data ? (
+        <div className="social-link-slot">
+          <LinkCard link={linkPreview.data} draft />
+          <button type="button" className="icon-button social-link-remove" aria-label={t("link_remove")} title={t("link_remove")} disabled={busy} onClick={() => setLinkOff(link.url)} data-testid="link-remove">
+            <Icon name="close" size={20} />
+          </button>
+        </div>
+      ) : linkPreview.isFetching || linkPreview.isPending ? (
+        <LinkCardWaiting host={link.host.replace(/^www\./, "")} />
+      ) : (
+        <p className="muted small" role="status">{t(linkPreview.isError ? "link_failed" : "link_none")}</p>
+      ))}
       <fieldset className="social-who" disabled={busy} aria-describedby={whoId}>
         <legend className="small">{t("compose_who")}</legend>
         <div className="segmented social-who-options">

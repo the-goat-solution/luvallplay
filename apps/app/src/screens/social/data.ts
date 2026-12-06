@@ -208,6 +208,23 @@ export function tapFeedback(): void {
   }
 }
 
+/**
+ * The composer's preview of the link being written (C8c): asked once the person stops typing, for a link the app
+ * would preview at all (core normaliseLink). The server answers from its cache or fetches the page; `null` is "no
+ * preview". Kept for the session, never retried (a page that didn't answer won't in a second either).
+ */
+export function useLinkPreview(url: string | null) {
+  const who = useWho();
+  return useQuery({
+    queryKey: ["social", who, "link", url],
+    queryFn: ({ signal }) => api.social.linkPreview({ url: url! }, { signal }).then((r) => r.preview),
+    enabled: !!who && !!url,
+    staleTime: 30 * 60_000,
+    gcTime: 30 * 60_000,
+    retry: false,
+  });
+}
+
 export function useSocialActions() {
   const who = useWho();
   const qc = useQueryClient();
@@ -223,7 +240,8 @@ export function useSocialActions() {
     }),
     post: useMutation({
       // Shared to the club unless `visibility` says everyone (the Arena's and the achievements' shares say nothing: their club).
-      mutationFn: ({ visibility = "club", ...v }: { clubId: number; body: string | null; photoId?: number; visibility?: PostVisibility }) => api.social.post({ ...v, ...postVisibilityField(visibility) }),
+      // `linkPreview: false`: the person removed the link's preview before posting (C8c).
+      mutationFn: ({ visibility = "club", ...v }: { clubId: number; body: string | null; photoId?: number; visibility?: PostVisibility; linkPreview?: false }) => api.social.post({ ...v, ...postVisibilityField(visibility) }),
       onSuccess: () => qc.invalidateQueries({ queryKey: ["social", who, "feed"] }),
     }),
     deletePost: useMutation({
@@ -264,7 +282,8 @@ export function useSocialActions() {
       onSuccess: () => refreshAll(),
     }),
     editPost: useMutation({
-      mutationFn: (v: { id: number; body: string }) => api.social.editPost({ id: v.id }, { body: v.body }),
+      // `linkPreview: false` removes the link's preview (the post's own menu, C8c); left out, the server keeps or renews it.
+      mutationFn: (v: { id: number; body: string; linkPreview?: false }) => api.social.editPost({ id: v.id }, { body: v.body, ...(v.linkPreview === false ? { linkPreview: false } : {}) }),
       onSuccess: () => refreshAll(),
     }),
     deleteComment: useMutation({

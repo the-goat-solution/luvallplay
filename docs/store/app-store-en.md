@@ -114,7 +114,7 @@ Privacy URL:   https://luvallplay.com/en/privacy
 
 ## App Review notes (max 4000)
 ```
-Luvallplay is a companion app for sports clubs: members book play days, manage a club membership, challenge each other in the Arena and follow their club in Community. New in 2.1.2: kudos lists, problem reports, phone sign-in, singles challenges, cash membership payments, bonus points, Chinese.
+Luvallplay is a companion app for sports clubs: members book play days, manage a club membership, challenge each other in the Arena and follow their club in Community. New in 2.1.2: Community photos and reactions, problem reports, phone sign-in, singles challenges, cash membership payments, Chinese.
 
 SIGNING IN
 The User name above is the review email address and the Password is a 6-digit sign-in code that works only for that address. On the sign-in screen enter the email address, tap the button to get a code, and type that code (no email is sent to the review address). Sign in with Apple is offered too; a new account made that way belongs to no club yet, so please use the review address to see the app in full.

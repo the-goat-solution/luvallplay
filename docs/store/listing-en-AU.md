@@ -63,6 +63,16 @@ Players aged 18 and over. Questions or a safety concern: hello@luvallplay.com an
 ## Release notes (version 2.1.2; max 500)
 ```
 Luvallplay 2.1.2:
+• Community: up to six photos per post, link previews, five reactions and kudos lists
+• Report a problem from Settings
+• Sign in with your phone number
+• Challenge someone to singles, or ask them to team up
+• Change plan or cancel your membership in the app
+• Achievements earn bonus points
+• How you play: pick Left, Right, Front, Back or Any
+• Simplified Chinese in Settings
+```
+Luvallplay 2.1.2:
 • Kudos lists, and report a problem from Settings
 • Sign in with your phone number
 • Challenge someone to singles, or ask them to team up

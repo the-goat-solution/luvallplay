@@ -305,7 +305,7 @@ export function demoApi({ now, lang, apiBase }) {
     const p = path.replace(/\/+$/, "");
     const c = `/clubs/${CLUB.slug}`;
     if (method === "GET") {
-      if (p === "/auth/session") return ["auth.session", { player: { id: 1, email: me.email, firstName: me.firstName, lastName: me.lastName, displayName: me.displayName, lang, avatarUrl: null, phoneVerified: false }, signedInAt: ago(24) }];
+      if (p === "/auth/session") return ["auth.session", { player: { id: 1, email: me.email, firstName: me.firstName, lastName: me.lastName, displayName: me.displayName, lang, uiLang: lang, avatarUrl: null, phoneVerified: false }, signedInAt: ago(24) }];
       if (p === "/auth/methods") return ["auth.methods", { apple: true }];
       if (p === "/clubs") return ["clubs.list", { clubs: [{ slug: CLUB.slug, name: CLUB.name, role: "member", status: "active", region: "oceania", apiBase, canOpenAdmin: false }] }];
       if (p === `${c}/config`) return ["clubs.config", config];

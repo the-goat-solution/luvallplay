@@ -6,7 +6,9 @@ import { Icon } from "./icons";
 import { ScoreDemo } from "./ScoreDemo";
 import { StoreButtons } from "./StoreButtons";
 import { t } from "@/lib/messages";
+import { WHATS_NEW } from "@/content/whats-new";
 import { availabilityOf, ctaTarget, href, logoSrc } from "@/lib/site";
+import { featureEntry, highlights, tickerLabel } from "@/lib/whats-new";
 import { hasText, pick, type Content, type Lang } from "@/lib/types";
 
 type P = { lang: Lang; content: Content };
@@ -18,14 +20,25 @@ export function Hero({ lang, content }: P) {
   const h = content.home.hero;
   const s = content.settings;
   const walk = ctaTarget("walkthrough", lang, s);
+  // The newest highlighted item, so something fresh shows without scrolling (content/whats-new.ts).
+  const newest = highlights(WHATS_NEW, new Date()).find((x) => x.status === "new");
   return (
     <section id="top" className="wrap hero">
       <div className="hero-copy">
-        <a href={href(lang, "/for-clubs")} className="card hero-badge">
-          <span className="chip lime"><Icon name="star" size={14} strokeWidth={2.4} /></span>
-          {pick(h.badge, lang)}
-          <Icon name="arrow" size={16} />
-        </a>
+        <div className="hero-badges">
+          <a href={href(lang, "/for-clubs")} className="card hero-badge">
+            <span className="chip lime"><Icon name="star" size={14} strokeWidth={2.4} /></span>
+            {pick(h.badge, lang)}
+            <Icon name="arrow" size={16} />
+          </a>
+          {newest ? (
+            <a href={href(lang, "/whats-new")} className="card hero-badge hero-new">
+              <span className="chip lime">{m.badge.new}</span>
+              {tickerLabel(newest, lang).strong}
+              <Icon name="arrow" size={16} />
+            </a>
+          ) : null}
+        </div>
         <h1 className="h-hero">
           {pick(h.title, lang)}{lang === "zh" && hasText(h.title.zh) ? "" : " "}<span className="accent">{pick(h.titleAccent, lang)}</span>
         </h1>
@@ -85,13 +98,15 @@ export function Features({ lang, content }: P) {
   const by = Object.fromEntries(f.items.map((i) => [i.key, i]));
   // "Coming soon" comes from the availability list (content/availability.ts); the tile's own status is only a fallback.
   const soon = (key: string) => ((availabilityOf(content, key)?.status ?? by[key]?.status) === "soon" ? <span className="chip chip-soft">{m.badge.soon}</span> : null);
+  // A feature that just shipped (content/whats-new.ts) wears a "New" chip.
+  const fresh = (key: string) => (featureEntry(WHATS_NEW, key, new Date()) ? <span className="chip lime">{m.badge.new}</span> : null);
   const small = (k: string) =>
     by[k] ? (
       <div key={k} className="tile card lift rise">
         <FeatureArt name={k} className="fart-tile" />
         <h3 className="h-card">{pick(by[k].title, lang)}</h3>
         <p className="card-p">{pick(by[k].body, lang)}</p>
-        {soon(k)}
+        {soon(k)}{fresh(k)}
       </div>
     ) : null;
   return (

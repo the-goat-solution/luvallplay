@@ -6,12 +6,12 @@ The **Store listing** workflow sends each block to App Store Connect (`docs/stor
 
 ## Name (max 30)
 ```
-Luvallplay
+Luvallplay: Club Sport
 ```
 
 ## Subtitle (max 30)
 ```
-Club sport, booked and played
+Book, play, rank. Club sport.
 ```
 
 ## Promotional text (max 170)

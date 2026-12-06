@@ -91,3 +91,14 @@ used). Nothing is created new.
 - Files in the store: `ota/<production|preview>/<ios|android>/latest.json` and `<version>.zip` (`<shell version>-ota.<run number>`).
   Old zips stay (a few MB each); delete the old ones from the store whenever you like, but never the one `latest.json` names.
 - Android: the plugin is in the Android shell too, but only iOS has a publish workflow for now.
+
+## Making people update (the nudge and the gate)
+
+Updates over the air only reach store apps that can take them. To get everyone onto a newer store build, the store app (2.1.2 and later) asks the server which versions may run: `GET /auth/app-versions`, from `apps/web/lib/app-version-policy.ts`.
+
+- **latest** (per store): an older store app shows "Version X of Luvallplay is out" with Update and Not now. Not now keeps it away for three days.
+- **minimum** (per store): an older store app shows "Update needed" and nothing else, until the store app is updated. It can't be dismissed. Use it rarely: a security fix, or an API change older apps can't live with.
+- Both null: no rule. Production starts with no minimum (nobody is blocked) and `latest` 2.1.2 for iPhone.
+- A change is a code change to `POLICY` (reviewed, then merged: the server picks it up on deploy). To try it first on the test copy, set `APP_VERSION_POLICY` (JSON, same shape: `{"ios":{"minimum":"2.1.3","latest":"2.1.3"},"android":{"minimum":null,"latest":null}}`) on the test branch's Vercel preview environment and open Luvallplay Preview.
+- The check is one small request, and it never blocks on a guess: no answer, no version from the shell, or a malformed value means the app is left alone. The store link comes from `NEXT_PUBLIC_APP_STORE_URL` / `NEXT_PUBLIC_PLAY_STORE_URL`; without it the gate says to open the store and update.
+- It reaches only apps that contain it: 2.1.1 and older never ask. It also lives in the signed-in screens, so someone sitting on sign-in isn't stopped until they sign in.

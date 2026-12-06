@@ -230,6 +230,9 @@ html[data-theme="dark"] .button-apple { background: white; border-color: white; 
   line-height: 1.45;
 }
 .notice-error { background: var(--danger-soft); color: var(--danger); }
+.update-nudge { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }
+.update-nudge-actions { display: flex; gap: 0.5rem; }
+.update-nudge-actions .button { min-height: 2.5rem; padding-inline: 1rem; }
 
 .on-luvallplay {
   display: flex; align-items: center; justify-content: center; gap: 0.375rem;

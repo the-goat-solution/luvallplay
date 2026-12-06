@@ -40,6 +40,23 @@ export const signInMethodsResponse = z.object({
 });
 
 /**
+ * Which store app versions may still run (lib/app-version-policy.ts on the server). Per store: `minimum` (a
+ * version like "2.1.2"; an older store app shows "Update needed" and nothing else), `latest` (an older one is
+ * only nudged, and can dismiss it) and `storeUrl` (where "Update" goes). Any of them null: not set.
+ * Read by the store app (2.1.2 and later); older apps never ask.
+ */
+export const appVersionStore = z.object({
+  minimum: z.string().nullable(),
+  latest: z.string().nullable(),
+  storeUrl: z.string().nullable(),
+});
+export const appVersionPolicyResponse = z.object({
+  ios: appVersionStore,
+  android: appVersionStore,
+});
+export type AppVersionPolicy = z.infer<typeof appVersionPolicyResponse>;
+
+/**
  * Sign in with Apple, from the store app on iPhone and iPad. `identityToken`
  * and `authorizationCode` are what Apple gave the app; `nonce` is the random
  * value the app made for this one sign-in (Apple's token holds its SHA-256).

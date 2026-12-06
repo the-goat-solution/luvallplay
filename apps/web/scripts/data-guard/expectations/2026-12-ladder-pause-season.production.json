@@ -1,0 +1,19 @@
+{
+  "change": "2026-12-ladder-pause-season (production run)",
+  "description": "Pairs ladder holiday pause and season reset (migration 0067_ladder_pause_season, production run): two new nullable columns on ladder_pairs (paused_until, protected_until) and three new, empty club tables (ladder_pauses, ladder_seasons, ladder_season_results), each with row-level security (tenant_isolation) and the club's default tenant_id; DELETE taken back from the app's role on all three, and UPDATE too on the two season tables (a record). No existing column of any row changes. Additive: no row, account, email, phone, session, role or membership may change. Live traffic keeps writing while the migration runs, so the tables below are listed as volatile.",
+  "volatile": [
+    "player_sessions",
+    "players.claimed_at",
+    "player_settings",
+    "player_events",
+    "message_threads",
+    "messages",
+    "finance_sync_state",
+    "admin_audit_log",
+    "admin_handoffs",
+    "admin_invites",
+    "auth_codes",
+    "sms_sends",
+    "usage_counters"
+  ]
+}

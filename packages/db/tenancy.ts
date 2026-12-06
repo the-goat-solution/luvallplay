@@ -59,6 +59,9 @@ export const CLUB_OWNED_TABLES = [
   "match_results", // a played game's result: entered, validated, disputed or void (0047)
   "ladder_challenges", // a challenge between two ladder pairs and how it was settled (0061)
   "ladder_pairs", // two club members registered as a standing pair on the club's ladder (0061)
+  "ladder_pauses", // one holiday pause of a ladder pair, the history behind "twice in 12 months" (0067)
+  "ladder_season_results", // a season's final table: each pair's position and points when it ended (0067)
+  "ladder_seasons", // a club's ended ladder season (0067)
   "messages",
   "mini_game_draws",
   "mini_game_scores",

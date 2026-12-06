@@ -449,6 +449,13 @@
       "when": 1796476800000,
       "tag": "0066_ladder_reminders",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1796480400000,
+      "tag": "0067_ladder_pause_season",
+      "breakpoints": true
     }
   ]
 }

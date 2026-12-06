@@ -39,7 +39,8 @@ export const socialMeResponse = z.object({
   rulesCurrent: z.boolean(),
   clubs: z.array(socialClub),
   /** Lengths, in characters, after spaces are tidied. */
-  limits: z.object({ displayName: z.number().int(), bio: z.number().int(), post: z.number().int(), comment: z.number().int(), reportDetails: z.number().int() }),
+  /** `photos`: the most photos one post may carry (the carousel, C8). Older servers leave it out: one. */
+  limits: z.object({ displayName: z.number().int(), bio: z.number().int(), post: z.number().int(), comment: z.number().int(), reportDetails: z.number().int(), photos: z.number().int().optional() }),
   /** How a post's photo is uploaded ("token" or "presigned", as photos.list's uploadMode), or null when no photo store is connected: no photos in posts then. Older servers leave it out. */
   photoUpload: z.enum(["token", "presigned"]).nullable().optional(),
   /**
@@ -140,6 +141,8 @@ export const socialTag = z.object({ publicId: z.string(), displayName: z.string(
  * image: the app shows its own link mark. Open it outside the app, with no referrer.
  */
 export const socialLinkPreview = z.object({ url: z.string(), host: z.string(), siteName: z.string().nullable(), title: z.string() });
+/** One photo of a post as it is shown: the checked file and its size (null when unknown). */
+export const socialShownPhoto = z.object({ url: z.string(), width: z.number().int().nullable(), height: z.number().int().nullable() });
 export const socialPost = z.object({
   id: z.number().int(),
   kind: z.enum(["match", "rank_up", "photo", "text"]),
@@ -154,9 +157,18 @@ export const socialPost = z.object({
   match: z.object({ partner: z.string().nullable(), opponents: z.array(z.string().nullable()), score: z.string().nullable(), won: z.boolean() }).optional(),
   /** A rank-up post: the rank's place on the ladder. */
   rankIndex: z.number().int().optional(),
+  /** The first photo this person may see; an app that shows one photo shows this one. */
   photoUrl: z.string().optional(),
   photoWidth: z.number().int().nullable().optional(),
   photoHeight: z.number().int().nullable().optional(),
+  /**
+   * Every photo this person may see, in the author's order, when there are two or more (the carousel, C8); `photoUrl`
+   * is its first. Only approved photos: one still waiting for a check, refused or taken down is never listed. Left out:
+   * one photo or none (or an older server).
+   */
+  photos: z.array(socialShownPhoto).max(6).optional(),
+  /** On the person's own post: how many of its photos are still waiting for the image check or an admin. Left out: none. */
+  photosWaiting: z.number().int().optional(),
   kudos: z.number().int(),
   kudosByMe: z.boolean(),
   /** Up to two other people (display names, the newest first) who gave kudos that count for this reader, for the line under the post. Left out: none (or an older server). */
@@ -196,6 +208,13 @@ export const socialPostRequest = z.object({
   clubId: z.number().int().positive().max(2147483647),
   body: z.string().max(5000).nullable().optional(),
   photoId: z.number().int().positive().max(2147483647).nullable().optional(),
+  /**
+   * Several photos (the carousel, C8): 1 to 6 ids from social.photoAdd, in the order they are shown, each once. With
+   * `photoId` too, it must be this list's first (send both so an older server still gets the first photo). A post is
+   * held only while none of its photos is approved; otherwise it is shown with the approved ones. 400 invalid for a
+   * list that breaks these rules; 404 photo_not_found when any photo can't be used.
+   */
+  photoIds: z.array(z.number().int().positive().max(2147483647)).max(6).nullable().optional(),
   visibility: socialPostVisibility.optional(),
   /** false: the author removed the preview of the link in the words before posting (C8c). Left out: a preview, when the link has one. */
   linkPreview: z.boolean().optional(),

@@ -186,7 +186,7 @@ describe("posts, comments, kudos, the feed and automatic posts", { skip: !BASE_U
       });
       beforeEach(async () => {
         await admin.query(`TRUNCATE content_reports, moderation_evidence, moderation_actions CASCADE`);
-        await admin.query(`TRUNCATE social_follows, user_blocks, social_tags, social_kudos, social_comments, social_posts, social_club_bans, social_profiles, player_suspensions`);
+        await admin.query(`TRUNCATE social_post_photos, social_follows, user_blocks, social_tags, social_kudos, social_comments, social_posts, social_club_bans, social_profiles, player_suspensions`);
         await admin.query(`DELETE FROM player_photos WHERE id > 10`);
         await admin.query(`DELETE FROM arena_challenges WHERE posting_pair = 901`);
         await admin.query(`DELETE FROM arena_player_ranks WHERE player_id = $1`, [MIA]);
@@ -1314,7 +1314,7 @@ describe("posts, comments, kudos, the feed and automatic posts", { skip: !BASE_U
                   checked++;
                 }
         assert.equal(checked, 4 * 3 * 2 * 2 * 2);
-        await admin.query(`TRUNCATE user_blocks, social_club_bans, player_suspensions; UPDATE social_posts SET state = 'visible' WHERE id = ${post}`);
+        await admin.query(`TRUNCATE social_post_photos, user_blocks, social_club_bans, player_suspensions; UPDATE social_posts SET state = 'visible' WHERE id = ${post}`);
         assert.equal(await seenBy(MIA), true);
         // The post's club bans its AUTHOR: the club's space no longer shows them, whoever looks.
         await banRow(club2, LINH);

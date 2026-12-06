@@ -42,7 +42,8 @@
 //   club can't undo the platform through an older report of its own.
 // - A photo post's picture is read through moderation_post_photo_url (0026,
 //   SECURITY DEFINER): player_photos is a club's table, and the platform's
-//   queue shows every club's reports.
+//   queue shows every club's reports. Its later photos (the carousel, C8)
+//   through moderation_post_more_photo_urls (0063), the same way.
 // - `remove` changes the state only: a removed post keeps its photo's file
 //   (a reported post's file may be evidence; Task 6's note).
 // - A club's own content (an Arena note, a pair's name, a player's photo, a
@@ -120,6 +121,8 @@ export type QueueItem = {
     /** Its words as they are now. Null: content removed. */
     preview: string | null;
     photoUrl: string | null;
+    /** A post's later photos (the carousel, C8), in order, as they are now. Left out for anything else, and for a post with one photo. */
+    morePhotoUrls?: string[];
     /** Who wrote it, by social name and public id (the Marketplace's name for a listing, question or answer). Null when they have no profile any more, or for a club's own listing. */
     author: { publicId: string; displayName: string } | null;
     /** Where it is seen: a listing (or the listing a question or answer is on) in the players' app. Null without PLAYER_APP_URL, or when it is gone. */
@@ -246,7 +249,7 @@ const ROLES_READABLE_SQL = (club: string) => `(NOT row_security_active('club_rol
 const SELECT = `
   SELECT r.id, r.reason, r.severity, r.queue, r.status, r.club_id, t.name AS club_name, r.created_at, r.due_at, r.due_at <= now() AS overdue, floor(extract(epoch FROM r.due_at - now()) / 60)::int AS minutes_left,
          r.target_type, r.target_id, r.details_sealed, ev.sealed AS evidence_sealed, a.author_id,
-         p.state AS post_state, p.kind AS post_kind, p.body AS post_body, p.link_preview AS post_link, CASE WHEN p.photo_id IS NOT NULL THEN moderation_post_photo_url(p.id) END AS photo_url,
+         p.state AS post_state, p.kind AS post_kind, p.body AS post_body, p.link_preview AS post_link, CASE WHEN p.photo_id IS NOT NULL THEN moderation_post_photo_url(p.id) END AS photo_url, CASE WHEN p.photo_id IS NOT NULL THEN moderation_post_more_photo_urls(p.id) END AS more_photo_urls,
          c.state AS comment_state, c.body AS comment_body,
          tp.display_name AS profile_name, tp.bio AS profile_bio,
          ct.state AS club_state, ct.words AS club_words, ct.picture_url AS club_picture,
@@ -315,6 +318,7 @@ function toItem(row: Record<string, unknown>, seal: ModerationSeal, { words, evi
   let state: TargetState | null = null;
   let preview: string | null = null;
   let photoUrl: string | null = null;
+  let morePhotoUrls: string[] = [];
   if (type === "post" && row.post_state) {
     state = row.post_state as TargetState;
     if (state !== "removed" && !gone) {
@@ -323,6 +327,7 @@ function toItem(row: Record<string, unknown>, seal: ModerationSeal, { words, evi
       // The link preview the post shows (C8c) is part of what was reported: its words and where it leads.
       const link = shownPreview(row.post_link);
       if (link) preview = `${preview ?? ""}\n[Link preview] ${link.title}${link.siteName ? ` · ${link.siteName}` : ""} (${link.url})`.trim();
+      morePhotoUrls = Array.isArray(row.more_photo_urls) ? row.more_photo_urls.map(String) : [];
     }
   } else if (type === "comment" && row.comment_state) {
     state = row.comment_state as TargetState;
@@ -382,6 +387,7 @@ function toItem(row: Record<string, unknown>, seal: ModerationSeal, { words, evi
       state,
       preview,
       photoUrl,
+      ...(morePhotoUrls.length > 0 ? { morePhotoUrls } : {}),
       author: row.author_public_id ? { publicId: String(row.author_public_id), displayName: String(row.author_name) } : null,
       link,
     },

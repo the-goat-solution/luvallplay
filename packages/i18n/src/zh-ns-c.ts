@@ -354,6 +354,7 @@ const moderationCommunity: PartialMessages<ModerationCommunityKey> = {
   type_club_cover: "俱乐部封面",
   tag_hint: "隐藏会移除标记，文字内容仍会保留：如需删除文字，请举报对应的帖子或评论。",
   cover_hint: "由俱乐部管理员设置。隐藏会将其从俱乐部主页移除，并删除这张图片。",
+  photo_n: "照片 {n}",
 };
 
 const moderation: PartialMessages<ModerationKey> = {

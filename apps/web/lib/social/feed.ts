@@ -26,7 +26,7 @@ import { err, ok, type Result } from "../moderation/result.ts";
 import type { Env } from "../juniors/switch-rule.ts";
 import { socialAccess } from "./access.ts";
 import { commentVisibleSql, kudosCountedSql, readReactionCounts } from "./comments.ts";
-import { postPhotoJoinSql } from "./photos.ts";
+import { morePostPhotos, postPhotoJoinSql, waitingPostPhotos, type ShownPhoto } from "./photos.ts";
 import { MATCH_REF, postVisibleSql, type Db } from "./posts.ts";
 import { attachTags, type ReadTag } from "./tags.ts";
 import { shownPreview, type LinkPreview } from "./link-previews.ts";
@@ -65,9 +65,17 @@ export type FeedPost = {
   match?: FeedMatch;
   /** A rank-up post: the rank's place on the ladder (LADDER in @luvallplay/core/ranks). */
   rankIndex?: number;
+  /** The first photo the viewer may see (an older app shows only this one). */
   photoUrl?: string;
   photoWidth?: number | null;
   photoHeight?: number | null;
+  /**
+   * Every photo the viewer may see, in the author's order, when there are two or more (C8, the carousel): only
+   * approved ones, so a photo still waiting, refused, hidden or deleted is not in it. `photoUrl` is its first.
+   */
+  photos?: ShownPhoto[];
+  /** The viewer's own post: how many of its photos are still waiting for the image check or an admin. Left out: none. */
+  photosWaiting?: number;
   kudos: number;
   kudosByMe: boolean;
   /** Up to two other people who gave kudos that count for the viewer, newest first (the line under the post). */
@@ -227,6 +235,11 @@ async function page(db: Db, viewerId: number, clubIds: number[], env: Env, sourc
 
   // The tags in the page's posts, read for this viewer once for the page.
   const tagged = await attachTags(db, viewerId, { postIds: shown.map((r) => Number(r.id)) }, { env });
+  // The carousel's photos (C8) of the page's photo posts, read for this viewer once for the page; and, on the viewer's
+  // own, how many photos still wait for a check.
+  const photoPosts = shown.filter((r) => r.kind === "photo").map((r) => Number(r.id));
+  const morePhotos = await morePostPhotos(db, viewerId, photoPosts);
+  const waiting = await waitingPostPhotos(db, viewerId, shown.filter((r) => r.kind === "photo" && Number(r.author_id) === viewerId).map((r) => Number(r.id)));
   const posts: FeedPost[] = [];
   for (const r of shown) {
     const id = Number(r.id);
@@ -260,11 +273,19 @@ async function page(db: Db, viewerId: number, clubIds: number[], env: Env, sourc
       const rank = /^rank:(\d{1,3})$/.exec(String(r.ref_key));
       if (rank) post.rankIndex = Number(rank[1]);
     }
-    if (r.photo_url !== null) {
-      post.photoUrl = String(r.photo_url);
-      post.photoWidth = r.photo_width === null ? null : Number(r.photo_width);
-      post.photoHeight = r.photo_height === null ? null : Number(r.photo_height);
+    // Its photos the viewer may see, in order: the first (the page's join) and the carousel's (C8). The first that
+    // shows is `photoUrl`, for apps that show one photo; with two or more, `photos` lists them all.
+    const shownPhotos: ShownPhoto[] = [
+      ...(r.photo_url !== null ? [{ url: String(r.photo_url), width: r.photo_width === null ? null : Number(r.photo_width), height: r.photo_height === null ? null : Number(r.photo_height) }] : []),
+      ...(morePhotos.get(id) ?? []),
+    ];
+    if (shownPhotos[0]) {
+      post.photoUrl = shownPhotos[0].url;
+      post.photoWidth = shownPhotos[0].width;
+      post.photoHeight = shownPhotos[0].height;
+      if (shownPhotos.length > 1) post.photos = shownPhotos;
     }
+    if (waiting.has(id)) post.photosWaiting = waiting.get(id);
     const tags = tagged.get(`post:${id}`);
     if (tags) post.tags = tags;
     const link = r.state === "visible" ? shownPreview(r.link_preview) : null;

@@ -140,7 +140,11 @@ export async function listPhotoLibrary(playerId: number, clubId: number | null):
   const { rows } = await sql`
     SELECT ph.*, p.id AS post_id
     FROM player_photos ph
-    LEFT JOIN social_posts p ON p.photo_id = ph.id AND p.author_id = ph.player_id AND p.state <> 'removed'
+    LEFT JOIN LATERAL (
+      SELECT p.id FROM social_posts p
+      WHERE p.author_id = ph.player_id AND p.state <> 'removed'
+        AND (p.photo_id = ph.id OR EXISTS (SELECT 1 FROM social_post_photos spp WHERE spp.post_id = p.id AND spp.photo_id = ph.id))
+      LIMIT 1) p ON true
     WHERE ph.player_id = ${playerId} AND ph.deleted_at IS NULL
       AND (ph.purpose = 'gallery' OR (ph.purpose = 'social' AND p.id IS NOT NULL AND (${clubId}::int IS NULL OR ph.tenant_id = ${clubId})))
     ORDER BY ph.created_at DESC
@@ -263,7 +267,8 @@ export async function adminSetPhotoStatus(id: number, status: PhotoStatus): Prom
 /**
  * A post saved `held` only because its photo was still waiting for an admin
  * (lib/social/posts.ts createPost) becomes `visible` once that photo is
- * approved, but only if its words would not be held on their own: the same
+ * approved (with several photos, C8: once any one of them is, since it was
+ * held only while none was; the others join its carousel as they are approved), but only if its words would not be held on their own: the same
  * screenText runs on the body again, so a post held for its text stays held.
  * Only a `held` post of the photo's own author and club is looked at; one a
  * moderator hid or the author deleted is never touched.
@@ -276,7 +281,9 @@ async function releaseHeldPosts(
 ): Promise<number[]> {
   const released: number[] = [];
   const { rows } = await client.query(
-    `SELECT id, body FROM social_posts WHERE photo_id = $1 AND author_id = $2 AND club_id = $3 AND state = 'held' FOR UPDATE;`,
+    `SELECT p.id, p.body FROM social_posts p
+     WHERE (p.photo_id = $1 OR EXISTS (SELECT 1 FROM social_post_photos spp WHERE spp.post_id = p.id AND spp.photo_id = $1))
+       AND p.author_id = $2 AND p.club_id = $3 AND p.state = 'held' FOR UPDATE OF p;`,
     [photoId, authorId, clubId],
   );
   for (const post of rows) {

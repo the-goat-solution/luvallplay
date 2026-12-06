@@ -21,6 +21,10 @@
 // - One file is one photo (a unique index): the same URL can't be
 //   registered twice, so deleting one photo never removes another's file.
 //   And one photo is in at most one post (a unique index on the post).
+// - A post has up to six (C8, the carousel): the first is the post's
+//   photo_id, the others rows of social_post_photos (0063). Each is one of
+//   these photos with every rule above, read with the same checks
+//   (postPhotoJoinSql, morePostPhotos).
 // - Their own daily cap, per person and purpose, counted and written behind
 //   the person's lock (lib/player-lock.ts) so parallel requests can't pass it.
 //   It is counted twice: over the upload tokens handed out (a counter in
@@ -235,6 +239,14 @@ export type PostPhoto = {
 };
 
 /**
+ * The photo (alias `ph`) is in no post: neither a post's first photo
+ * (social_posts.photo_id) nor a later one (social_post_photos, 0063, the
+ * carousel). One photo is in at most one post.
+ */
+const NOT_IN_A_POST = (ph: string) =>
+  `NOT EXISTS (SELECT 1 FROM social_posts po WHERE po.photo_id = ${ph}.id) AND NOT EXISTS (SELECT 1 FROM social_post_photos spp WHERE spp.photo_id = ${ph}.id)`;
+
+/**
  * The photo a new post may carry: the author's own, uploaded for a post, not
  * deleted, not in a post already, and approved or still waiting for an admin
  * (then the caller holds the post). Null for anything else: someone else's
@@ -250,7 +262,7 @@ export async function usablePostPhoto(db: Db, authorId: number, photoId: unknown
   const { rows } = await db.query(
     `SELECT ph.id, ph.status, ph.tenant_id, ph.display_url, ph.width, ph.height FROM player_photos ph
      WHERE ph.id = $2 AND ph.player_id = $1 AND ph.purpose = 'social' AND ph.deleted_at IS NULL AND ph.status IN ('approved', 'needs_review')
-       AND NOT EXISTS (SELECT 1 FROM social_posts po WHERE po.photo_id = ph.id)`,
+       AND ${NOT_IN_A_POST("ph")}`,
     [authorId, photoId],
   );
   const r = rows[0];
@@ -298,6 +310,84 @@ export function postPhotoJoinSql(post: string, photo: string, viewerParam?: stri
        (SELECT ${post}.photo_id, ppg.display_url, ppg.width, ppg.height FROM social_everyone_post_photo(${post}.id, ${viewerParam}::int, false) ppg
         WHERE ${post}.visibility = 'everyone' AND ${post}.photo_id IS NOT NULL)
        LIMIT 1) ${photo} ON true`;
+}
+
+/**
+ * Of these photos, the ones a post already has (as its first photo or a later
+ * one). Asked again behind the author's lock when a post is written: the look
+ * in usablePostPhoto comes before the lock, and a photo's two places have a
+ * unique key each but none across both.
+ */
+export async function photosInPosts(db: Db, photoIds: number[]): Promise<number[]> {
+  if (photoIds.length === 0) return [];
+  const { rows } = await db.query(
+    `SELECT photo_id FROM social_posts WHERE photo_id = ANY($1::int[]) UNION SELECT photo_id FROM social_post_photos WHERE photo_id = ANY($1::int[])`,
+    [photoIds],
+  );
+  return rows.map((r) => Number(r.photo_id));
+}
+
+/** One photo of a post as a reader sees it: the checked file and its size. */
+export type ShownPhoto = { url: string; width: number | null; height: number | null };
+
+/**
+ * The later photos (positions 2 to 6, the carousel: social_post_photos, 0063)
+ * of these posts, for `viewerId`, in order. The same checks on every read as
+ * the first photo's join (postPhotoJoinSql): each photo is the author's own
+ * post photo, filed under the post's club, approved and not deleted, so one
+ * still waiting for an admin, refused, hidden or deleted is simply not there
+ * (and its post shows the others). A post shared with everyone from a club
+ * this connection can't read (TENANT_SCOPE=enforce) gets them through
+ * social_everyone_post_more_photos, under that function's own floor. Only for
+ * posts the caller has already found the viewer may see (postVisibleSql):
+ * this reads photos, it doesn't decide who sees a post.
+ */
+export async function morePostPhotos(db: Db, viewerId: number, postIds: number[]): Promise<Map<number, ShownPhoto[]>> {
+  const shown = new Map<number, ShownPhoto[]>();
+  if (postIds.length === 0 || !id(viewerId)) return shown;
+  const { rows } = await db.query(
+    `SELECT DISTINCT ON (x.post_id, x.position) x.post_id, x.position, x.display_url, x.width, x.height FROM (
+       SELECT spp.post_id, spp.position, ph.display_url, ph.width, ph.height
+       FROM social_post_photos spp
+       JOIN social_posts p ON p.id = spp.post_id
+       JOIN player_photos ph ON ph.id = spp.photo_id AND ph.player_id = p.author_id AND ph.tenant_id = p.club_id
+        AND ph.purpose = 'social' AND ph.status = 'approved' AND ph.deleted_at IS NULL
+       WHERE spp.post_id = ANY($1::bigint[])
+       UNION ALL
+       SELECT g.post_id, g.position, g.display_url, g.width, g.height FROM social_everyone_post_more_photos($1::bigint[], $2::int, false) g
+     ) x ORDER BY x.post_id, x.position`,
+    [postIds, viewerId],
+  );
+  for (const r of rows) {
+    const postId = Number(r.post_id);
+    const list = shown.get(postId) ?? [];
+    list.push({ url: String(r.display_url), width: r.width === null ? null : Number(r.width), height: r.height === null ? null : Number(r.height) });
+    shown.set(postId, list);
+  }
+  return shown;
+}
+
+/**
+ * How many photos of each of these posts (first and later) are still waiting
+ * for the image check or an admin: for the AUTHOR's own posts only, so the
+ * app can say "1 photo is waiting for a check" where the carousel shows the
+ * others. Never asked for anyone else's post: a waiting photo is the
+ * author's business until it is approved.
+ */
+export async function waitingPostPhotos(db: Db, authorId: number, postIds: number[]): Promise<Map<number, number>> {
+  const waiting = new Map<number, number>();
+  if (postIds.length === 0 || !id(authorId)) return waiting;
+  const { rows } = await db.query(
+    `SELECT p.id AS post_id, count(*)::int AS n
+     FROM social_posts p
+     CROSS JOIN LATERAL (SELECT p.photo_id AS photo_id WHERE p.photo_id IS NOT NULL UNION ALL SELECT spp.photo_id FROM social_post_photos spp WHERE spp.post_id = p.id) x
+     JOIN player_photos ph ON ph.id = x.photo_id AND ph.player_id = p.author_id AND ph.purpose = 'social' AND ph.deleted_at IS NULL AND ph.status IN ('pending', 'needs_review')
+     WHERE p.id = ANY($1::bigint[]) AND p.author_id = $2
+     GROUP BY p.id`,
+    [postIds, authorId],
+  );
+  for (const r of rows) waiting.set(Number(r.post_id), Number(r.n));
+  return waiting;
 }
 
 /**
@@ -446,7 +536,7 @@ export async function deleteSocialPhotos(
   // The files are gone. One statement: the rows no post points at are deleted, the rest marked.
   await db.query(
     `WITH mine AS (
-       SELECT ph.id, EXISTS (SELECT 1 FROM social_posts po WHERE po.photo_id = ph.id) AS in_post
+       SELECT ph.id, (EXISTS (SELECT 1 FROM social_posts po WHERE po.photo_id = ph.id) OR EXISTS (SELECT 1 FROM social_post_photos spp WHERE spp.photo_id = ph.id)) AS in_post
        FROM player_photos ph WHERE ph.id = ANY($2::int[]) AND ph.player_id = $1 AND ph.purpose IN ('social', 'market')
        FOR UPDATE OF ph
      ), gone AS (

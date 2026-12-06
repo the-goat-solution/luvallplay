@@ -43,12 +43,18 @@
 //   and in no other post; one still waiting for an admin keeps the post held
 //   until an admin approves the photo (adminSetPhotoStatus, lib/photos-db.ts,
 //   then makes the post visible, unless its words are held too);
+// - several photos (C8, the carousel; `photoIds`, at most POST_PHOTOS_MAX):
+//   each must pass the photo rule above. The post is held only when none of
+//   them is approved yet (heldForPhotos); otherwise it is shown with the
+//   approved ones, and one still waiting joins it when an admin approves it.
+//   The first is the post's photo_id (what older apps read), the others go in
+//   social_post_photos, in the author's order;
 // - a post needs words unless it has a photo;
 // - at most POSTS_PER_DAY text and photo posts in 24 hours, counted and
 //   written behind the person's lock, deleted ones included.
 //
 // Takes a small `Db`, like lib/juniors/family.ts, so tests and scripts share it.
-import { SOCIAL_LIMITS, cleanText, screenText, withoutTags, type PostKind, type PostState, type SocialVisibility } from "@luvallplay/core/social";
+import { SOCIAL_LIMITS, cleanText, heldForPhotos, postPhotoIds, screenText, withoutTags, type PostKind, type PostState, type SocialVisibility } from "@luvallplay/core/social";
 import { notBlockedSql } from "../moderation/blocks.ts";
 import { registerReportTarget } from "../moderation/reports.ts";
 import { err, ok, type Result } from "../moderation/result.ts";
@@ -56,7 +62,7 @@ import { notSuspendedSql } from "../moderation/suspensions.ts";
 import type { Env } from "../juniors/switch-rule.ts";
 import { withPlayerLock, type LockPool } from "../player-lock.ts";
 import { socialAccess, socialClubIdsDespiteSuspension } from "./access.ts";
-import { deleteSocialPhotos, usablePostPhoto, type DeleteOptions } from "./photos.ts";
+import { deleteSocialPhotos, photosInPosts, usablePostPhoto, type DeleteOptions } from "./photos.ts";
 import type { SocialEvent } from "./notify.ts";
 import { storeTags, syncTags, validateTags } from "./tags.ts";
 import { linkForPost, shownPreview, storedUrl } from "./link-previews.ts";
@@ -199,7 +205,7 @@ export type CreatedPost = { id: number; kind: "text" | "photo"; state: "visible"
  * `visibility`: "club" (left out or null) or "everyone"; anything else is refused as `invalid`.
  * `linkPreview: false`: the author removed the preview of the link in the words (C8c); anything else keeps it.
  */
-export type PostInput = { clubId: number; body?: unknown; photoId?: unknown; visibility?: unknown; linkPreview?: unknown };
+export type PostInput = { clubId: number; body?: unknown; photoId?: unknown; photoIds?: unknown; visibility?: unknown; linkPreview?: unknown };
 
 /** A post written or edited with a link the preview cache hadn't got: fetch it after the answer (lib/social/link-previews.ts fetchForPost). */
 export type LinkJob = { id: number; authorId: number; url: string };
@@ -217,9 +223,9 @@ export async function createPost(
   { env = process.env, onEvent, onLink }: { env?: Env; onEvent?: (event: SocialEvent) => void; onLink?: (job: LinkJob) => void } = {},
 ): Promise<Result<CreatedPost, "invalid" | "not_allowed" | "required" | "too_long" | "not_member" | "not_joined" | "rules_outdated" | "photo_not_found" | "rate_limited" | "tag_invalid" | "too_many_tags">> {
   if (!isAccountId(authorId)) return err("not_member");
-  const asked = input?.visibility;
-  if (asked !== undefined && asked !== null && asked !== "club" && asked !== "everyone") return err("invalid");
-  const visibility: SocialVisibility = asked === "everyone" ? "everyone" : "club";
+  const askedFor = input?.visibility;
+  if (askedFor !== undefined && askedFor !== null && askedFor !== "club" && askedFor !== "everyone") return err("invalid");
+  const visibility: SocialVisibility = askedFor === "everyone" ? "everyone" : "club";
   const access = await socialAccess(db, authorId, env);
   if (!access.ok) return err("not_member");
   if (!access.profile) return err("not_joined");
@@ -230,7 +236,10 @@ export async function createPost(
   const clubId = input?.clubId;
   if (!isAccountId(clubId) || !access.clubIds.includes(clubId) || (await bannedInClub(db, authorId, clubId))) return err("not_member");
 
-  const withPhoto = input.photoId !== undefined && input.photoId !== null;
+  const asked = postPhotoIds(input.photoId, input.photoIds);
+  // A list that breaks the rules is `invalid`; one photo id that isn't one is, as it always was, a photo not found.
+  if (!asked.ok) return err(input.photoIds === undefined || input.photoIds === null ? "photo_not_found" : "invalid");
+  const withPhoto = asked.ids.length > 0;
   const cleaned = cleanText(input.body, SOCIAL_LIMITS.post);
   if (!cleaned.ok && (cleaned.code === "too_long" || !withPhoto)) return err(cleaned.code);
   const body = cleaned.ok ? cleaned.text : null;
@@ -241,13 +250,16 @@ export async function createPost(
     if (screened === "reject") return err("not_allowed");
     held = screened === "hold";
   }
-  let photoId: number | null = null;
-  if (withPhoto) {
-    const photo = await usablePostPhoto(db, authorId, input.photoId);
+  // Every photo, in the author's order: the first is the post's photo_id, the others its carousel (C8).
+  const statuses: ("approved" | "needs_review")[] = [];
+  for (const one of asked.ids) {
+    const photo = await usablePostPhoto(db, authorId, one);
     if (!photo || photo.clubId !== clubId) return err("photo_not_found");
-    if (photo.status !== "approved") held = true;
-    photoId = photo.id;
+    statuses.push(photo.status);
   }
+  if (heldForPhotos(statuses)) held = true;
+  const photoIds = asked.ids;
+  const photoId: number | null = photoIds[0] ?? null;
 
   // Tags (C4): the tokens in the words are checked here, on the server; their rows are written with the post, below.
   const tags = body === null ? ok<number[]>([]) : await validateTags(db, authorId, body, { kind: "post", clubId, visibility }, { env });
@@ -258,11 +270,19 @@ export async function createPost(
     const written = await withPlayerLock(db, authorId, "social.posts", async (tx) => {
       const today = await tx.query(`SELECT count(*)::int AS n FROM social_posts WHERE author_id = $1 AND kind IN ('text', 'photo') AND created_at > now() - interval '24 hours'`, [authorId]);
       if (Number(today.rows[0]?.n ?? 0) >= POSTS_PER_DAY) return err("rate_limited");
+      // The look at the photos came before the lock: another post of this author may have taken one meanwhile.
+      if ((await photosInPosts(tx, photoIds)).length > 0) return err("photo_not_found");
       const kind = photoId === null ? "text" : "photo";
       const { rows } = await tx.query(
         `INSERT INTO social_posts (author_id, club_id, kind, body, photo_id, state, visibility, link_preview) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb) RETURNING id, created_at`,
         [authorId, clubId, kind, body, photoId, held ? "held" : "visible", visibility, link.value === null ? null : JSON.stringify(link.value)],
       );
+      if (photoIds.length > 1) {
+        await tx.query(
+          `INSERT INTO social_post_photos (post_id, position, photo_id) SELECT $1, p.ord + 1, p.id FROM unnest($2::int[]) WITH ORDINALITY AS p(id, ord)`,
+          [Number(rows[0].id), photoIds.slice(1)],
+        );
+      }
       await storeTags(tx, { postId: Number(rows[0].id) }, tags.value);
       return ok({ id: Number(rows[0].id), kind, state: held ? "held" : "visible", visibility, createdAt: new Date(rows[0].created_at as string | Date).toISOString() } as CreatedPost);
     });
@@ -284,14 +304,16 @@ export async function createPost(
     return written;
   } catch (e) {
     // Another post took the photo between the look and the insert.
-    if ((e as { code?: string }).code === "23505" && (e as { constraint?: string }).constraint === "social_posts_photo_id_key") return err("photo_not_found");
+    const clash = (e as { code?: string }).code === "23505" && ["social_posts_photo_id_key", "social_post_photos_photo_id_key"].includes(String((e as { constraint?: string }).constraint));
+    if (clash) return err("photo_not_found");
     throw e;
   }
 }
 
 /**
  * The author deletes their own post: it becomes `removed`, which nobody sees
- * again, and lets go of its photo, which is then deleted with its file.
+ * again, and lets go of its photos (the first and the carousel's), which are
+ * then deleted with their files.
  * `not_found` for a post that isn't theirs, that they can't see, or that
  * doesn't exist. If the photo store can't remove the file the photo is still
  * taken out of every read (marked deleted); deleting the account asks the
@@ -300,20 +322,24 @@ export async function createPost(
 export async function deletePost(db: Db, authorId: number, postId: unknown, { env = process.env, deleteFiles }: { env?: Env; deleteFiles?: DeleteOptions["deleteFiles"] } = {}): Promise<Result<null, "not_found">> {
   const post = await loadVisiblePost(db, authorId, postId, { env });
   if (!post || !post.mine) return err("not_found");
+  // One statement: the post is removed, lets go of its first photo, and its later photos (the carousel, 0063) go
+  // from it, so every one of its photos is then in no post and can be deleted.
   const { rows } = await db.query(
-    `WITH old AS (SELECT id, photo_id FROM social_posts WHERE id = $1 AND author_id = $2 AND state <> 'removed' FOR UPDATE)
-     UPDATE social_posts p SET state = 'removed', photo_id = NULL FROM old WHERE p.id = old.id RETURNING old.photo_id`,
+    `WITH old AS (SELECT id, photo_id FROM social_posts WHERE id = $1 AND author_id = $2 AND state <> 'removed' FOR UPDATE),
+     more AS (DELETE FROM social_post_photos spp USING old WHERE spp.post_id = old.id RETURNING spp.position, spp.photo_id)
+     UPDATE social_posts p SET state = 'removed', photo_id = NULL FROM old WHERE p.id = old.id
+     RETURNING old.photo_id, (SELECT coalesce(array_agg(more.photo_id ORDER BY more.position), '{}') FROM more) AS more`,
     [post.id, authorId],
   );
   if (!rows[0]) return err("not_found");
-  const photoId = rows[0].photo_id === null ? null : Number(rows[0].photo_id);
-  if (photoId !== null) {
+  const photoIds = [...(rows[0].photo_id === null ? [] : [Number(rows[0].photo_id)]), ...((rows[0].more as unknown[] | null) ?? []).map(Number)];
+  if (photoIds.length > 0) {
     try {
-      await deleteSocialPhotos(db, authorId, deleteFiles ? { only: photoId, deleteFiles } : { only: photoId });
+      await deleteSocialPhotos(db, authorId, deleteFiles ? { among: photoIds, deleteFiles } : { among: photoIds });
     } catch (e) {
-      // The file is still in the store. The row stays, marked deleted, so nothing shows it and no post can take it.
-      await db.query(`UPDATE player_photos SET deleted_at = now() WHERE id = $1 AND player_id = $2 AND purpose = 'social' AND deleted_at IS NULL`, [photoId, authorId]);
-      console.error("[social] a deleted post's photo file could not be removed:", (e as Error)?.name ?? "error");
+      // The files are still in the store. The rows stay, marked deleted, so nothing shows them and no post can take them.
+      await db.query(`UPDATE player_photos SET deleted_at = now() WHERE id = ANY($1::int[]) AND player_id = $2 AND purpose = 'social' AND deleted_at IS NULL`, [photoIds, authorId]);
+      console.error("[social] a deleted post's photo files could not be removed:", (e as Error)?.name ?? "error");
     }
   }
   return ok(null);
@@ -435,12 +461,24 @@ registerReportTarget("post", async (db, reporterId, id) => {
             [post.photoId, post.id, reporterId, post.visibility === "everyone"],
           )
         ).rows[0];
+  // Its later photos (the carousel, 0063), in order, as they are now: the club's own rows, or (a post shared with
+  // everyone from another club) through the function that may read them. Each as its own key, so the evidence copy
+  // keeps every picture's address.
+  const more =
+    post.photoId === null
+      ? []
+      : (
+          await db.query(
+            `SELECT DISTINCT ON (x.position) x.position, x.display_url FROM (
+               SELECT spp.position, ph.display_url FROM social_post_photos spp JOIN player_photos ph ON ph.id = spp.photo_id AND ph.deleted_at IS NULL WHERE spp.post_id = $1
+               UNION ALL
+               SELECT g.position, g.display_url FROM social_everyone_post_more_photos(ARRAY[$1::bigint], $2::int, true) g WHERE $3
+             ) x ORDER BY x.position`,
+            [post.id, reporterId, post.visibility === "everyone"],
+          )
+        ).rows;
+  const morePhotos = Object.fromEntries(more.map((r) => [`photoUrl${Number(r.position)}`, String(r.display_url)]));
   // The link preview it shows (C8c) is part of what is reported: its address and its words as they are now.
   const link = post.state === "visible" ? shownPreview((await db.query(`SELECT link_preview FROM social_posts WHERE id = $1`, [post.id])).rows[0]?.link_preview) : null;
-  return {
-    targetId: post.id,
-    authorId: post.authorId,
-    clubId: post.clubId,
-    content: { body: post.body, photoUrl: photo ? String(photo.display_url) : null, ...(link ? { linkUrl: link.url, linkTitle: link.title, linkSite: link.siteName } : {}) },
-  };
+  return { targetId: post.id, authorId: post.authorId, clubId: post.clubId, content: { body: post.body, photoUrl: photo ? String(photo.display_url) : null, ...morePhotos, ...(link ? { linkUrl: link.url, linkTitle: link.title, linkSite: link.siteName } : {}) } };
 });

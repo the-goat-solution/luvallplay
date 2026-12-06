@@ -242,7 +242,7 @@ describe("deleting an account deletes its Marketplace data; the download include
       });
       beforeEach(async () => {
         await admin.query(`TRUNCATE market_notices, market_contact_reveals, market_commitments, market_questions, market_listing_photos, market_listings, market_members, user_blocks, player_suspensions, content_reports, moderation_actions, moderation_evidence CASCADE`);
-        await admin.query(`TRUNCATE social_follows, social_tags, social_kudos, social_comments, social_posts, social_club_bans, social_profiles`);
+        await admin.query(`TRUNCATE social_post_photos, social_follows, social_tags, social_kudos, social_comments, social_posts, social_club_bans, social_profiles`);
         await admin.query(`DELETE FROM player_photos WHERE id > 10`);
         await admin.query(`DELETE FROM club_roles WHERE player_id >= 800000 OR (tenant_id = $1)`, [club2]);
         await admin.query(

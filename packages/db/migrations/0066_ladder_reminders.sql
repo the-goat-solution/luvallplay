@@ -1,0 +1,43 @@
+-- Pairs ladder: the "2 days left" reminder, sent once per challenge and kind
+-- (docs/plans/pairs-ladder-rules.md, docs/NOTIFICATIONS.md "Pairs ladder").
+--
+-- ladder_challenges.reminded_at       when the defender pair was told it has
+--                                     about 2 days left to answer (status
+--                                     'pending'); NULL = not yet.
+-- ladder_challenges.play_reminded_at  when both pairs were told they have about
+--                                     2 days left to play (status 'accepted');
+--                                     NULL = not yet.
+--
+-- The nightly sweep claims a reminder with one UPDATE that sets the column only
+-- where it is still NULL and the challenge is still open and inside its last 2
+-- days (lib/ladder/store.ts sweepLadder), and sends only for the rows that
+-- UPDATE returned: a retried or parallel run finds nothing left to claim, so a
+-- reminder is never sent twice. (Claim first, then send: if the send fails, it
+-- is not retried. Better one missed reminder than two.)
+--
+-- Existing rows: a challenge already inside its last 2 days when this runs is
+-- marked as reminded now, so deploying never sends a burst of reminders about
+-- deadlines that were already close (those people were told when the challenge
+-- began, and the lapse or expiry notice still follows). A challenge with more
+-- than 2 days left is left NULL and gets its reminder on time. Closed
+-- challenges (settled_at set) are never reminded; their NULL stays NULL. The
+-- marking does not change status, updated_at or any other column.
+--
+-- Additive: two nullable columns, no default, no constraint, no index (the
+-- sweep reads the club's few open challenges, as it already does through
+-- ladder_challenges_due_idx). The app before this change runs unchanged (it
+-- never names them). ADD COLUMN without a default is a catalog-only change; it
+-- takes ACCESS EXCLUSIVE on ladder_challenges for the moment of the statement,
+-- and the runner's lock_timeout of 3 s makes it give up, changing nothing, if a
+-- long query holds the table. The UPDATE touches only open challenges (a handful
+-- per club).
+--
+-- To undo (the app that names them must be rolled back first): ALTER TABLE
+-- ladder_challenges DROP COLUMN reminded_at, DROP COLUMN play_reminded_at.
+ALTER TABLE ladder_challenges ADD COLUMN reminded_at timestamp with time zone;
+--> statement-breakpoint
+ALTER TABLE ladder_challenges ADD COLUMN play_reminded_at timestamp with time zone;
+--> statement-breakpoint
+UPDATE ladder_challenges SET reminded_at = now() WHERE status = 'pending' AND respond_by <= now() + interval '2 days';
+--> statement-breakpoint
+UPDATE ladder_challenges SET play_reminded_at = now() WHERE status = 'accepted' AND play_by <= now() + interval '2 days';

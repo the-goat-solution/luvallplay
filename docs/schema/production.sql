@@ -1206,6 +1206,8 @@ CREATE TABLE ladder_challenges (
   swapped boolean DEFAULT false NOT NULL,
   bonus smallint DEFAULT 0 NOT NULL,
   updated_at timestamp with time zone DEFAULT now() NOT NULL,
+  reminded_at timestamp with time zone,
+  play_reminded_at timestamp with time zone,
   CONSTRAINT ladder_challenges_accepted_check CHECK (((status <> 'accepted'::text) OR ((open_match_id IS NOT NULL) AND (responded_at IS NOT NULL)))),
   CONSTRAINT ladder_challenges_bonus_check CHECK (((bonus >= 0) AND (bonus <= 1000))),
   CONSTRAINT ladder_challenges_forfeit_check CHECK (((NOT forfeit) OR ((status = 'lapsed'::text) AND swapped AND (bonus = 0)))),

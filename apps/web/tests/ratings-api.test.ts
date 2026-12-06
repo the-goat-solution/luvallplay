@@ -282,10 +282,9 @@ describe("skill ratings on a real database", { skip: !BASE_URL && !REQUIRE_DB ? 
   test("a week freezes into history two days after its Sunday; the open week stays pending", async () => {
     assert.equal((await rows(`SELECT count(*)::int AS n FROM rating_history`))[0].n, 0);
     assert.ok(Array.isArray((await rating(MIA)).pending));
-    // The week the games were played in is the ledger's own (stage 1 fixes a game's date in the club's time zone, which
-    // is a day ahead of UTC for part of every day): take it from the ledger, not from the UTC date.
-    const played = (await rows(`SELECT max(played_on)::text AS d FROM rating_matches WHERE sport = $1`, [SPORT]))[0].d as string;
-    const period = periodOf(played);
+    // The club's own today (the job dates games in the club's time zone), not UTC's: between Sunday noon and midnight UTC a NZ club is already in Monday.
+    const today = (await rows(`SELECT (now() AT TIME ZONE timezone)::date::text AS today FROM tenants WHERE id = 1`))[0].today as string;
+    const period = periodOf(today);
     const monday = new Date((period + 1) * 7 * 86_400_000 + Date.parse("1970-01-05T00:00:00Z"));
     const later = new Date(monday.getTime() + 2 * 86_400_000).toISOString().slice(0, 10);
     const b = await job.rebuildRatings(database.sql, SPORT, "singles", later);

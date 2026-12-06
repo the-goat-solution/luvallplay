@@ -130,7 +130,11 @@ export type LadderEvent =
   | { type: "challengeCancelled"; challengeId: number; actorId: number; why: "withdrawn" | "pair_ended" | "admin" }
   | { type: "challengeLapsed"; challengeId: number; actorId: 0 }
   | { type: "challengeExpired"; challengeId: number; actorId: 0 }
-  | { type: "challengeSettled"; challengeId: number; actorId: 0 };
+  | { type: "challengeSettled"; challengeId: number; actorId: 0 }
+  /** The one "about 2 days left to answer" for the defender pair, claimed by the sweep (`reminded_at`). */
+  | { type: "challengeReminder"; challengeId: number; actorId: 0 }
+  /** The one "about 2 days left to play" for both pairs, claimed by the sweep (`play_reminded_at`). */
+  | { type: "playReminder"; challengeId: number; actorId: 0 };
 
 // ── Views ───────────────────────────────────────────────────────────────────
 
@@ -668,7 +672,11 @@ async function settleTx(tx: Db, clubId: number, resultId: number): Promise<Chang
  * - an accepted challenge not played in 14 days expires (its game is cancelled,
  *   nobody moves);
  * - a pair with a player who is no longer an active member of the club leaves
- *   the ladder (the pairs below move up).
+ *   the ladder (the pairs below move up);
+ * - a challenge with `LADDER_RULES.remindDays` days or fewer left (to answer, or
+ *   once accepted to play) is marked reminded and reported once, in the same
+ *   UPDATE that checks it is still open and unreminded, so a retried or
+ *   parallel run cannot report it twice (`reminded_at`, `play_reminded_at`).
  */
 export async function sweepLadder(pool: Pool, clubId: number, now = new Date()): Promise<Change> {
   return inTx(pool, async (tx) => {
@@ -717,6 +725,30 @@ export async function sweepLadder(pool: Pool, clubId: number, now = new Date()):
       await tx.query(`UPDATE open_matches SET cancelled_at = now(), updated_at = now() WHERE tenant_id = $1 AND id = $2 AND cancelled_at IS NULL`, [clubId, c.open_match_id]);
       events.push({ type: "challengeExpired", challengeId: Number(c.id), actorId: 0 });
     }
+
+    // One reminder per deadline, claimed before it is sent (at most once; if the send then fails nobody is told twice). After the
+    // lapses and expiries above, so a challenge that just ended is never reminded; `reminderDue` in the rules is the same test.
+    const window = LADDER_RULES.remindDays;
+    const answer = (
+      await tx.query(
+        `UPDATE ladder_challenges SET reminded_at = $2::timestamptz
+          WHERE tenant_id = $1 AND status = 'pending' AND reminded_at IS NULL
+            AND respond_by > $2::timestamptz AND respond_by <= $2::timestamptz + make_interval(days => $3) AND respond_by - issued_at > make_interval(days => $3)
+        RETURNING id`,
+        [clubId, now.toISOString(), window],
+      )
+    ).rows;
+    for (const r of answer.sort((x, y) => Number(x.id) - Number(y.id))) events.push({ type: "challengeReminder", challengeId: Number(r.id), actorId: 0 });
+    const play = (
+      await tx.query(
+        `UPDATE ladder_challenges SET play_reminded_at = $2::timestamptz
+          WHERE tenant_id = $1 AND status = 'accepted' AND play_reminded_at IS NULL
+            AND play_by > $2::timestamptz AND play_by <= $2::timestamptz + make_interval(days => $3) AND play_by - responded_at > make_interval(days => $3)
+        RETURNING id`,
+        [clubId, now.toISOString(), window],
+      )
+    ).rows;
+    for (const r of play.sort((x, y) => Number(x.id) - Number(y.id))) events.push({ type: "playReminder", challengeId: Number(r.id), actorId: 0 });
     return { changed: events.length > 0, events };
   });
 }

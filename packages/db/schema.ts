@@ -794,7 +794,7 @@ export const player_sport_profiles = pgTable("player_sport_profiles", {
 	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "player_sport_profiles_player_id_fkey" }).onDelete("restrict"),
 	check("player_sport_profiles_sport_check", sql`sport ~ '^[a-z][a-z-]{1,39}$'::text`),
 	check("player_sport_profiles_level_check", sql`(level IS NULL) OR (level = ANY (ARRAY['beginner'::text, 'improver'::text, 'intermediate'::text, 'advanced'::text, 'competitive'::text]))`),
-	check("player_sport_profiles_side_check", sql`(side IS NULL) OR (side = ANY (ARRAY['left'::text, 'right'::text, 'either'::text]))`),
+	check("player_sport_profiles_side_check", sql`(side IS NULL) OR (side = ANY (ARRAY['left'::text, 'right'::text, 'front'::text, 'back'::text, 'either'::text]))`),
 	check("player_sport_profiles_style_check", sql`(style IS NULL) OR (style = ANY (ARRAY['attacking'::text, 'defensive'::text, 'all_round'::text, 'net_player'::text]))`),
 	check("player_sport_profiles_discipline_check", sql`(discipline IS NULL) OR (discipline = ANY (ARRAY['singles'::text, 'doubles'::text, 'mixed'::text]))`),
 ]);

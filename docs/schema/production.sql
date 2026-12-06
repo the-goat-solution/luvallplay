@@ -2058,7 +2058,7 @@ CREATE TABLE player_sport_profiles (
   updated_at timestamp with time zone DEFAULT now() NOT NULL,
   CONSTRAINT player_sport_profiles_discipline_check CHECK (((discipline IS NULL) OR (discipline = ANY (ARRAY['singles'::text, 'doubles'::text, 'mixed'::text])))),
   CONSTRAINT player_sport_profiles_level_check CHECK (((level IS NULL) OR (level = ANY (ARRAY['beginner'::text, 'improver'::text, 'intermediate'::text, 'advanced'::text, 'competitive'::text])))),
-  CONSTRAINT player_sport_profiles_side_check CHECK (((side IS NULL) OR (side = ANY (ARRAY['left'::text, 'right'::text, 'either'::text])))),
+  CONSTRAINT player_sport_profiles_side_check CHECK (((side IS NULL) OR (side = ANY (ARRAY['left'::text, 'right'::text, 'front'::text, 'back'::text, 'either'::text])))),
   CONSTRAINT player_sport_profiles_sport_check CHECK ((sport ~ '^[a-z][a-z-]{1,39}$'::text)),
   CONSTRAINT player_sport_profiles_style_check CHECK (((style IS NULL) OR (style = ANY (ARRAY['attacking'::text, 'defensive'::text, 'all_round'::text, 'net_player'::text])))),
   CONSTRAINT player_sport_profiles_player_id_fkey FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE RESTRICT,

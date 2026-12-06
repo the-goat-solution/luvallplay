@@ -290,6 +290,18 @@
                   ],
                   "nullable": true
                 },
+                "sideChoice": {
+                  "t": "enum",
+                  "values": [
+                    "left",
+                    "right",
+                    "front",
+                    "back",
+                    "either"
+                  ],
+                  "nullable": true,
+                  "optional": true
+                },
                 "sport": {
                   "t": "enum",
                   "values": [
@@ -617,6 +629,8 @@
             "values": [
               "left",
               "right",
+              "front",
+              "back",
               "either"
             ],
             "nullable": true,
@@ -685,6 +699,18 @@
                     "either"
                   ],
                   "nullable": true
+                },
+                "sideChoice": {
+                  "t": "enum",
+                  "values": [
+                    "left",
+                    "right",
+                    "front",
+                    "back",
+                    "either"
+                  ],
+                  "nullable": true,
+                  "optional": true
                 },
                 "sport": {
                   "t": "enum",

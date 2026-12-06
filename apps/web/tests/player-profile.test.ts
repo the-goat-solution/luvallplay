@@ -12,6 +12,7 @@ import {
   checkPlayingProfile,
   hasAnyAnswer,
   profileSportFor,
+  sideForOldApps,
   startingRating,
 } from "@luvallplay/core/player-profile";
 
@@ -28,7 +29,7 @@ test("no level, or one we don't know, starts where everyone starts today", () =>
 
 test("the four word lists are the ones the database checks (migration 0045)", () => {
   assert.deepEqual([...PROFILE_LEVELS], ["beginner", "improver", "intermediate", "advanced", "competitive"]);
-  assert.deepEqual([...PROFILE_SIDES], ["left", "right", "either"]);
+  assert.deepEqual([...PROFILE_SIDES], ["left", "right", "front", "back", "either"]);
   assert.deepEqual([...PROFILE_STYLES], ["attacking", "defensive", "all_round", "net_player"]);
   assert.deepEqual([...PROFILE_DISCIPLINES], ["singles", "doubles", "mixed"]);
 });
@@ -69,4 +70,14 @@ test("the sport an onboarding is for: the club's first known one, else badminton
   assert.equal(profileSportFor(["bowls"]), "badminton");
   assert.equal(profileSportFor([]), "badminton");
   assert.equal(profileSportFor(null), "badminton");
+});
+
+test("Front and Back read as either for apps released before them; the others are unchanged", () => {
+  assert.equal(sideForOldApps("front"), "either");
+  assert.equal(sideForOldApps("back"), "either");
+  assert.equal(sideForOldApps("either"), "either");
+  assert.equal(sideForOldApps("left"), "left");
+  assert.equal(sideForOldApps(null), null);
+  assert.equal(checkPlayingProfile({ sport: "badminton", level: null, side: "front", style: null, discipline: null }).ok, true);
+  assert.equal(checkPlayingProfile({ sport: "badminton", level: null, side: "back", style: null, discipline: null }).ok, true);
 });

@@ -2218,6 +2218,9 @@ export const social_posts = pgTable("social_posts", {
 	visibility: text().default('club').notNull(),
 	// 0050: when its author last changed the words; NULL = never ("edited" in the app). No history is kept.
 	edited_at: timestamp({ withTimezone: true, mode: 'string' }),
+	// 0064: the link preview it shows ({url, host, siteName, title}; {url, off: true} when its author removed it), copied
+	// from link_previews when the words are written or edited. NULL: no link that gets a preview.
+	link_preview: jsonb(),
 }, (table) => [
 	index("social_posts_created_idx").using("btree", table.created_at.desc().nullsFirst(), table.id.desc().nullsFirst()),
 	index("social_posts_club_created_idx").using("btree", table.club_id.asc().nullsLast(), table.created_at.desc().nullsFirst(), table.id.desc().nullsFirst()),
@@ -2239,6 +2242,7 @@ export const social_posts = pgTable("social_posts", {
 	check("social_posts_visibility_check", sql`visibility = ANY (ARRAY['club'::text, 'everyone'::text])`),
 	// Only a person's own words or photo may be shared with everyone; automatic posts stay in their club.
 	check("social_posts_everyone_kind_check", sql`visibility = 'club'::text OR (kind = ANY (ARRAY['text'::text, 'photo'::text]))`),
+	check("social_posts_link_preview_check", sql`(link_preview IS NULL) OR ((jsonb_typeof(link_preview) = 'object'::text) AND (octet_length((link_preview)::text) <= 4000))`),
 ]);
 
 // A club's weekly recap (build sheet item 2.5; 0058): a system post by the club, one per club and ISO week
@@ -3158,4 +3162,23 @@ export const ladder_challenges = pgTable("ladder_challenges", {
 	check("ladder_challenges_winner_check", sql`winner_pair_id IS NULL OR winner_pair_id IN (challenger_pair_id, defender_pair_id)`),
 	check("ladder_challenges_played_check", sql`CASE status WHEN 'played' THEN winner_pair_id IS NOT NULL AND NOT forfeit WHEN 'lapsed' THEN (forfeit AND winner_pair_id = challenger_pair_id) OR (NOT forfeit AND winner_pair_id IS NULL) ELSE winner_pair_id IS NULL AND NOT forfeit END`),
 	check("ladder_challenges_forfeit_check", sql`NOT forfeit OR (status = 'lapsed' AND swapped AND bonus = 0)`),
+]);
+
+// Link previews (build sheet C8c; 0064): a platform cache of public web pages' titles and site names, keyed by the link
+// in its normalised form. It names no person, post or club (which post shows a link is social_posts.link_preview).
+// `failed` rows are negative cache entries (a shorter expiry); expired rows are deleted by the app now and then.
+export const link_previews = pgTable("link_previews", {
+	url_key: text().primaryKey().notNull(),
+	status: text().notNull(),
+	title: text(),
+	site_name: text(),
+	fetched_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	expires_at: timestamp({ withTimezone: true, mode: 'string' }).notNull(),
+}, (table) => [
+	index("link_previews_expires_idx").using("btree", table.expires_at.asc().nullsLast()),
+	check("link_previews_url_key_check", sql`(url_key ~ '^https://'::text) AND (char_length(url_key) <= 2048)`),
+	check("link_previews_status_check", sql`status = ANY (ARRAY['ok'::text, 'failed'::text])`),
+	check("link_previews_ok_has_title_check", sql`(status <> 'ok'::text) OR (title IS NOT NULL)`),
+	check("link_previews_title_check", sql`(title IS NULL) OR ((char_length(title) >= 1) AND (char_length(title) <= 200))`),
+	check("link_previews_site_name_check", sql`(site_name IS NULL) OR ((char_length(site_name) >= 1) AND (char_length(site_name) <= 60))`),
 ]);

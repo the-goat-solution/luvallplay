@@ -1,0 +1,56 @@
+// What's new on luvallplay.com: the selectors over content/whats-new.ts.
+// Pure: every function takes `now`, so the 30-day rule is testable.
+import { pick, type L, type Lang } from "./types";
+
+export type Entry = {
+  key: string;
+  status: "new" | "soon";
+  /** ISO date (YYYY-MM-DD): when it shipped, or when it is expected. */
+  date: string;
+  highlight: boolean;
+  title: L;
+  line: L;
+  href?: string;
+  /** An availability key (content/availability.ts) this entry announces, for the "New" chip on its feature tile. */
+  feature?: string;
+};
+
+export const TICKER_MAX = 8;
+export const STRIP_MAX = 3;
+/** A `new` entry leaves the ticker and the strip this many days after its date. */
+export const FRESH_DAYS = 30;
+
+const DAY = 86_400_000;
+const time = (iso: string) => new Date(`${iso}T00:00:00Z`).getTime();
+const newestFirst = (a: Entry, b: Entry) => time(b.date) - time(a.date);
+
+/** Still worth pointing at: every `soon`, and a `new` no older than FRESH_DAYS. */
+function current(entries: Entry[], now: Date): Entry[] {
+  return entries.filter((x) => x.status === "soon" || now.getTime() - time(x.date) <= FRESH_DAYS * DAY);
+}
+
+function ordered(entries: Entry[]): Entry[] {
+  return [...entries.filter((x) => x.status === "new").sort(newestFirst), ...entries.filter((x) => x.status === "soon").sort(newestFirst)];
+}
+
+export function tickerItems(entries: Entry[], now: Date): Entry[] {
+  return ordered(current(entries, now)).slice(0, TICKER_MAX);
+}
+
+export function highlights(entries: Entry[], now: Date): Entry[] {
+  return ordered(current(entries, now).filter((x) => x.highlight)).slice(0, STRIP_MAX);
+}
+
+export function groups(entries: Entry[]): { new: Entry[]; soon: Entry[] } {
+  return { new: entries.filter((x) => x.status === "new").sort(newestFirst), soon: entries.filter((x) => x.status === "soon").sort(newestFirst) };
+}
+
+/** A recent `new` entry that announces this availability key. */
+export function featureEntry(entries: Entry[], key: string, now: Date): Entry | undefined {
+  return current(entries, now).find((x) => x.status === "new" && x.feature === key);
+}
+
+/** The words the ticker shows: the title in bold, then the line. Chinese falls back to English, one string at a time. */
+export function tickerLabel(entry: Entry, lang: Lang): { strong: string; rest: string } {
+  return { strong: pick(entry.title, lang), rest: pick(entry.line, lang) };
+}

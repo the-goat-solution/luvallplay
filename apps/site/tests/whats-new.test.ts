@@ -1,0 +1,58 @@
+// The what's-new list (content/whats-new.ts) feeds the ticker, the strip and /whats-new.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { WHATS_NEW, UPDATED } from "../content/whats-new.ts";
+import { groups, highlights, tickerItems, type Entry } from "../lib/whats-new.ts";
+
+const NOW = new Date("2026-12-06T00:00:00Z");
+const day = (n: number) => new Date(NOW.getTime() - n * 86_400_000).toISOString().slice(0, 10);
+const e = (key: string, status: Entry["status"], date: string, highlight = false): Entry => ({
+  key, status, date, highlight, title: { en: key, vi: key, zh: key }, line: { en: key, vi: key, zh: key },
+});
+
+test("tickerItems caps at 8 and puts new before soon", () => {
+  const list = [...Array.from({ length: 6 }, (_, i) => e(`s${i}`, "soon", day(0))), ...Array.from({ length: 6 }, (_, i) => e(`n${i}`, "new", day(i)))];
+  const out = tickerItems(list, NOW);
+  assert.equal(out.length, 8);
+  assert.deepEqual(out.slice(0, 6).map((x) => x.status), Array(6).fill("new"));
+});
+
+test("a new entry 30 days old stays in the ticker, 31 days old leaves it", () => {
+  const out = tickerItems([e("a", "new", day(30)), e("b", "new", day(31))], NOW).map((x) => x.key);
+  assert.deepEqual(out, ["a"]);
+});
+
+test("soon entries stay in the ticker whatever their date", () => {
+  assert.deepEqual(tickerItems([e("x", "soon", day(90))], NOW).map((x) => x.key), ["x"]);
+});
+
+test("highlights returns at most 3, only highlight entries, new before soon", () => {
+  const list = [e("s", "soon", day(0), true), e("n1", "new", day(1), true), e("n2", "new", day(2), true), e("n3", "new", day(3), true), e("plain", "new", day(0))];
+  assert.deepEqual(highlights(list, NOW).map((x) => x.key), ["n1", "n2", "n3"]);
+});
+
+test("highlights is empty when nothing is flagged", () => {
+  assert.deepEqual(highlights([e("a", "new", day(1))], NOW), []);
+});
+
+test("groups sorts each group newest first", () => {
+  const g = groups([e("old", "new", day(9)), e("fresh", "new", day(1)), e("s1", "soon", day(5)), e("s2", "soon", day(2))]);
+  assert.deepEqual(g.new.map((x) => x.key), ["fresh", "old"]);
+  assert.deepEqual(g.soon.map((x) => x.key), ["s2", "s1"]);
+});
+
+test("the list: unique keys, three languages, ISO dates, no chat", () => {
+  assert.match(UPDATED, /^\d{4}-\d{2}-\d{2}$/);
+  assert.equal(new Set(WHATS_NEW.map((x) => x.key)).size, WHATS_NEW.length, "keys are unique");
+  for (const x of WHATS_NEW) {
+    assert.ok(["new", "soon"].includes(x.status), x.key);
+    assert.match(x.date, /^\d{4}-\d{2}-\d{2}$/, x.key);
+    for (const f of ["title", "line"] as const) {
+      for (const lang of ["en", "vi", "zh"] as const) {
+        const text = x[f][lang] ?? "";
+        assert.ok(text.trim(), `${x.key}.${f}.${lang}`);
+        assert.doesNotMatch(text, /\bchat|messag/i, `${x.key}.${f}.${lang} mentions chat`);
+      }
+    }
+  }
+});

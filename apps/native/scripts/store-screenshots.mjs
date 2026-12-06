@@ -201,7 +201,7 @@ async function main() {
             const shot = await capture(browser, { size, platform, lang, screen });
             const n = String(SCREENS.indexOf(screen) + 1).padStart(2, "0");
             const file = path.join(OUT, platform, lang, size.id, `${n}-${screen.id}.png`);
-            await render(browser, { html: posterHtml({ size, caption, lang, shot }), width: size.w, height: size.h, file });
+            await render(browser, { html: posterHtml({ size, caption, lang, shot, screen: screen.id, index: SCREENS.indexOf(screen) }), width: size.w, height: size.h, file });
             written.push(file);
             console.log(`${path.relative(ROOT, file)}  ${size.w}×${size.h}`);
           }
@@ -210,7 +210,10 @@ async function main() {
       if (stores.includes("feature") && !opts.screen && !opts.size) {
         const { headline, sub } = captions.featureGraphic;
         const file = path.join(OUT, "android", lang, "feature-graphic.png");
-        await render(browser, { html: featureGraphicHtml({ headline, sub, lang }), width: FEATURE_GRAPHIC.w, height: FEATURE_GRAPHIC.h, file });
+        const phone = SIZES.android.find((z) => z.id === "phone");
+        const shots = [];
+        for (const id of ["home", "arena", "leaderboard"]) shots.push(await capture(browser, { size: phone, platform: "android", lang, screen: SCREENS.find((x) => x.id === id) }));
+        await render(browser, { html: featureGraphicHtml({ headline, sub, lang, shots }), width: FEATURE_GRAPHIC.w, height: FEATURE_GRAPHIC.h, file });
         written.push(file);
         console.log(`${path.relative(ROOT, file)}  ${FEATURE_GRAPHIC.w}×${FEATURE_GRAPHIC.h}`);
       }

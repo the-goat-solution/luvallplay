@@ -3241,6 +3241,20 @@ CREATE TABLE social_kudos (
 );
 CREATE INDEX social_kudos_player_id_idx ON public.social_kudos USING btree (player_id);
 
+CREATE TABLE social_post_photos (
+  post_id bigint NOT NULL,
+  position smallint NOT NULL,
+  photo_id integer NOT NULL,
+  CONSTRAINT social_post_photos_position_check CHECK ((("position" >= 2) AND ("position" <= 6))),
+  CONSTRAINT social_post_photos_photo_id_fkey FOREIGN KEY (photo_id) REFERENCES player_photos(id) ON DELETE RESTRICT,
+  CONSTRAINT social_post_photos_post_id_fkey FOREIGN KEY (post_id) REFERENCES social_posts(id) ON DELETE CASCADE,
+  CONSTRAINT social_post_photos_photo_id_not_null NOT NULL photo_id,
+  CONSTRAINT social_post_photos_position_not_null NOT NULL "position",
+  CONSTRAINT social_post_photos_post_id_not_null NOT NULL post_id,
+  CONSTRAINT social_post_photos_pkey PRIMARY KEY (post_id, "position"),
+  CONSTRAINT social_post_photos_photo_id_key UNIQUE (photo_id)
+);
+
 CREATE TABLE social_posts (
   id bigint DEFAULT nextval('social_posts_id_seq'::regclass) NOT NULL,
   author_id integer NOT NULL,
@@ -3902,6 +3916,19 @@ BEGIN
   END IF;
   RETURN NULL;
 END $function$;
+CREATE OR REPLACE FUNCTION public.moderation_post_more_photo_urls(p_post_id bigint)
+ RETURNS text[]
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  SELECT array_agg(ph.display_url ORDER BY spp.position)
+  FROM social_posts p
+  JOIN social_post_photos spp ON spp.post_id = p.id
+  JOIN player_photos ph ON ph.id = spp.photo_id AND ph.deleted_at IS NULL
+  WHERE p.id = p_post_id
+    AND EXISTS (SELECT 1 FROM content_reports r WHERE r.target_type = 'post' AND r.target_id = p.id)
+$function$;
 CREATE OR REPLACE FUNCTION public.moderation_post_photo_url(p_post_id bigint)
  RETURNS text
  LANGUAGE sql
@@ -4006,6 +4033,30 @@ AS $function$
   WHERE cm.user_id = p_player_id AND cm.status = 'active' AND t.status = 'active'
     AND m.module_id = 'social' AND m.enabled
   ORDER BY 1
+$function$;
+CREATE OR REPLACE FUNCTION public.social_everyone_post_more_photos(p_post_ids bigint[], p_viewer_id integer, p_report boolean DEFAULT false)
+ RETURNS TABLE(post_id bigint, "position" smallint, photo_id integer, display_url text, width integer, height integer)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  SELECT p.id, spp.position, ph.id, ph.display_url, ph.width, ph.height
+  FROM social_posts p
+  JOIN players a ON a.id = p.author_id AND a.deleted_at IS NULL
+  JOIN social_post_photos spp ON spp.post_id = p.id
+  JOIN player_photos ph ON ph.id = spp.photo_id AND ph.player_id = p.author_id AND ph.tenant_id = p.club_id
+   AND ph.purpose = 'social' AND ph.status = 'approved' AND ph.deleted_at IS NULL
+  WHERE p.id = ANY(p_post_ids) AND p.visibility = 'everyone' AND p.state = 'visible'
+    AND EXISTS (SELECT 1 FROM social_clubs_of(p.author_id) AS pc(c) WHERE pc.c = p.club_id)
+    AND NOT EXISTS (SELECT 1 FROM player_suspensions s
+                    WHERE s.player_id = p.author_id AND s.action = 'suspend' AND s.scope IN ('social', 'all') AND (s.until IS NULL OR s.until > now())
+                      AND NOT EXISTS (SELECT 1 FROM player_suspensions u WHERE u.action = 'unsuspend' AND u.player_id = s.player_id AND u.id > s.id AND (u.scope = 'all' OR u.scope = s.scope)))
+    AND EXISTS (SELECT 1 FROM social_clubs_of(p_viewer_id))
+    AND NOT EXISTS (SELECT 1 FROM social_club_bans cb WHERE cb.club_id = p.club_id AND cb.player_id IN (p_viewer_id, p.author_id))
+    AND NOT EXISTS (SELECT 1 FROM user_blocks b
+                    WHERE ((b.blocker_id = p_viewer_id AND b.blocked_id = p.author_id) OR (b.blocker_id = p.author_id AND b.blocked_id = p_viewer_id))
+                      AND (NOT p_report OR b.created_at <= p.created_at))
+  ORDER BY p.id, spp.position
 $function$;
 CREATE OR REPLACE FUNCTION public.social_everyone_post_photo(p_post_id bigint, p_viewer_id integer, p_report boolean DEFAULT false)
  RETURNS TABLE(display_url text, width integer, height integer)

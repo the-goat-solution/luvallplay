@@ -418,7 +418,7 @@ describe("link previews against a database", { skip: !BASE_URL && !REQUIRE_DB ? 
   });
   beforeEach(async () => {
     await admin.query(`TRUNCATE content_reports, moderation_evidence, moderation_actions CASCADE`);
-    await admin.query(`TRUNCATE social_tags, social_kudos, social_comments, social_posts, social_profiles, link_previews`);
+    await admin.query(`TRUNCATE social_tags, social_kudos, social_comments, social_posts, social_profiles, link_previews, social_post_photos`);
     let i = 0;
     for (const p of [MIA, PETE, LINH]) {
       await admin.query(`INSERT INTO social_profiles (player_id, public_id, display_name, visibility, adult_confirmed_at, rules_version) VALUES ($1, $2, $3, 'club', now(), $4)`, [p, `pub${p}aaaaaaaa`.slice(0, 12), `Person ${++i}`, COMMUNITY_RULES_VERSION]);

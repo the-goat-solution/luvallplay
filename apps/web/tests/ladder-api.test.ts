@@ -39,7 +39,7 @@ const DAY = 86_400_000;
 
 test("the ladder endpoints are signed-in club endpoints of the polls module, each with a route file; only the reads are GETs", () => {
   const all = mine();
-  assert.deepEqual(all.map(([id]) => id).sort(), ["ladder.challengeAnswer", "ladder.challengeCancel", "ladder.challengeCreate", "ladder.get", "ladder.pairAnswer", "ladder.pairCreate", "ladder.pairLeave", "ladder.partners"]);
+  assert.deepEqual(all.map(([id]) => id).sort(), ["ladder.challengeAnswer", "ladder.challengeCancel", "ladder.challengeCreate", "ladder.get", "ladder.pairAnswer", "ladder.pairCreate", "ladder.pairLeave", "ladder.partners", "ladder.pause"]);
   for (const [id, e] of all) {
     assert.equal(e.auth, "session", id);
     assert.equal(e.scope, "club", id);
@@ -249,7 +249,7 @@ describe("the pairs ladder on Postgres", { skip: !BASE_URL && !REQUIRE_DB ? "set
     const asP5 = await call("ladder.get", P13); // pair 5, at the bottom
     assert.equal(asP5.status, 200);
     const ladder = asP5.json;
-    assert.deepEqual(ladder.rules, { maxReach: 3, respondDays: 7, playDays: 14, winBonus: 10, forfeitCooldownDays: 30, declineCooldownDays: 7, freeDeclines: 1, declineWindowDays: 30, rematchCooldownDays: 7 });
+    assert.deepEqual(ladder.rules, { maxReach: 3, respondDays: 7, playDays: 14, winBonus: 10, forfeitCooldownDays: 30, declineCooldownDays: 7, freeDeclines: 1, declineWindowDays: 30, rematchCooldownDays: 7, pauseMaxDays: 21, pausesPerYear: 2, pauseGraceDays: 3 });
     assert.deepEqual(ladder.pairs.map((p: { position: number }) => p.position), [1, 2, 3, 4, 5]);
     assert.deepEqual(ladder.pairs.map((p: { canChallenge: boolean }) => p.canChallenge), [false, true, true, true, false], "three places above, never the own pair, never further");
     assert.deepEqual(ladder.pairs.map((p: { mine: boolean }) => p.mine), [false, false, false, false, true]);

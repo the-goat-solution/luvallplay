@@ -755,6 +755,7 @@ const SESSION_ENDPOINTS = [
   ["POST", "/clubs/{club}/ladder/pairs"],
   ["POST", "/clubs/{club}/ladder/pairs/{id}/answer"],
   ["POST", "/clubs/{club}/ladder/pairs/{id}/leave"],
+  ["POST", "/clubs/{club}/ladder/pairs/{id}/break"],
   ["POST", "/clubs/{club}/ladder/challenges"],
   ["POST", "/clubs/{club}/ladder/challenges/{id}/answer"],
   ["POST", "/clubs/{club}/ladder/challenges/{id}/cancel"],

@@ -172,6 +172,8 @@ export type Api = {
     pairLeave: (params: ParamsOf<"ladder.pairLeave">, body: BodyOf<"ladder.pairLeave">, options?: Options) => Promise<ResponseOf<"ladder.pairLeave">>;
     /** GET /clubs/{club}/ladder/partners (signed in) */
     partners: (params: ParamsOf<"ladder.partners">, query: QueryOf<"ladder.partners">, options?: Options) => Promise<ResponseOf<"ladder.partners">>;
+    /** POST /clubs/{club}/ladder/pairs/{id}/break (signed in) */
+    pause: (params: ParamsOf<"ladder.pause">, body: BodyOf<"ladder.pause">, options?: Options) => Promise<ResponseOf<"ladder.pause">>;
   };
   leaderboard: {
     /** GET /clubs/{club}/leaderboard (signed in) */

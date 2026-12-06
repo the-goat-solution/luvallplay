@@ -4,8 +4,10 @@
 // the server, and the middleware has already stopped the path while the module is
 // off for the club. An admin can take a pair off the ladder or cancel a challenge
 // (even an accepted one); both tell the people affected, once, after the change
-// committed (lib/ladder/notify.ts, docs/NOTIFICATIONS.md). Everything else on the
-// ladder is the players' own, in the app.
+// committed (lib/ladder/notify.ts, docs/NOTIFICATIONS.md). An admin can also END THE
+// SEASON (the final table is saved, ladder points go to zero, places are kept, every
+// player on the ladder is told) and set the suggested date for it; nothing ends a
+// season by itself. Everything else on the ladder is the players' own, in the app.
 import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -15,7 +17,7 @@ import { adminLang } from "@/lib/admin-lang";
 import { enabledModules } from "@/lib/club-modules";
 import { sql } from "@/lib/database";
 import { tellAboutLadder, type LadderNotifyEvent } from "@/lib/ladder/notify";
-import { cancelChallenge, leavePair, type Db, type LadderEvent, type Pool } from "@/lib/ladder/store";
+import { cancelChallenge, endSeason, leavePair, saveSeasonEndSetting, type Db, type LadderEvent, type Pool } from "@/lib/ladder/store";
 import { tenantSlugSetting } from "@/lib/tenant-settings";
 
 const LIST = "/admin/ladder";
@@ -80,4 +82,40 @@ export async function cancelOne(formData: FormData): Promise<void> {
     tell(club, result.value.events);
   }
   return void (await back("toast", "toast_cancelled"));
+}
+
+const refusalOfSeason = (code: string): LadderKey => (code === "stale" ? "err_season_stale" : code === "empty" ? "err_season_empty" : "err_failed");
+
+/**
+ * Ends the season, only when the admin typed the confirmation word and the page they confirmed on is still current
+ * (`after` is the latest season it showed; another season ended since, a double tap or a second admin, refuses and changes
+ * nothing). Saves the final table, then tells every player on it once.
+ */
+export async function endTheSeason(formData: FormData): Promise<void> {
+  const { ctx } = await requireAdminActor(LIST);
+  const club = await clubId();
+  if (club === null) return void (await back("toastError", "err_failed"));
+  const lang = await adminLang();
+  const typed = String(formData.get("confirm") ?? "").replace(/\s+/g, " ").trim().toLowerCase();
+  if (typed !== lt(lang, "a_season_word").toLowerCase()) return void (await back("toastError", "err_season_word"));
+  const afterRaw = String(formData.get("after") ?? "").trim();
+  const after = afterRaw === "" ? null : num(afterRaw);
+  if (afterRaw !== "" && after === null) return void (await back("toastError", "err_failed"));
+  const result = await endSeason(pool, club, ctx.player.id, after);
+  if (!result.ok) return void (await back("toastError", refusalOfSeason(result.code)));
+  await audit(ctx, { action: "ladder.season_ended", target: `ladder_season:${result.value.seasonId}` });
+  tell(club, result.value.events);
+  return void (await back("toast", "toast_season"));
+}
+
+/** Saves the suggested date the club's season ends (month and day). A reminder only: nothing runs on it. */
+export async function saveSeasonDate(formData: FormData): Promise<void> {
+  const { ctx } = await requireAdminActor(LIST);
+  const club = await clubId();
+  const month = num(formData.get("month"));
+  const day = num(formData.get("day"));
+  if (club === null || month === null || day === null) return void (await back("toastError", "err_invalid"));
+  if (!(await saveSeasonEndSetting(pool, club, ctx.player.id, month, day))) return void (await back("toastError", "err_invalid"));
+  await audit(ctx, { action: "ladder.season_date_saved", target: `ladder_season_end:${month}-${day}` });
+  return void (await back("toast", "toast_season_date"));
 }

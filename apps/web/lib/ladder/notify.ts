@@ -32,6 +32,13 @@
 //   playReminder        all four players, once, when under 2 days are left to play
 //                       an accepted game (a push too: it is a nudge; nobody's place is at
 //                       stake, the challenge just ends). System, like the expiry it warns of.
+//   pairPaused          the other player of the pair (Inbox): your partner paused the pair until <date>
+//   pauseEnded          the other player when it was ended early; both players when it ran out (Inbox): the pair
+//                       is back, and nobody can challenge it for 3 days
+//   challengeCancelled  (why: "paused") the OTHER pair only: the pair paused for a holiday, your challenge was cancelled,
+//                       nobody moves, no points; says plainly why and until when
+//   seasonEnded         both players of every pair on the season's final table, once, system (Inbox, a "result"):
+//                       "The season ended: you finished #N with X points; points are back to zero, places are kept"
 //
 // The two reminders are claimed by the sweep in the same UPDATE that checks the
 // challenge is still open (store.ts), so a retried or parallel run sends neither
@@ -52,7 +59,8 @@
 // throws, and a failure here never fails the action.
 import { DISPLAY_NAME_SQL } from "@luvallplay/core/stats-periods";
 import { LADDER_RULES } from "@luvallplay/core/ladder";
-import { clubShortName } from "../club-brand";
+import { clubLocale, clubShortName } from "../club-brand";
+import { CLUB_TIME_ZONE } from "../constants";
 import type { NotifyInput } from "../notify-player";
 import { notifyPlayer } from "../notify-player";
 import { blockedEitherWay } from "../moderation/blocks.ts";
@@ -99,6 +107,13 @@ async function labelFor(db: Db, pair: Pair, receiverId: number): Promise<string>
   return names.join(" and ");
 }
 
+/** "Tue 29 Dec" in the club's time zone (the day a pause ends: the pair is back from then). */
+export function dayLine(iso: string): string {
+  // Built from parts, so the wording doesn't move with the runtime's locale data.
+  const parts = Object.fromEntries(new Intl.DateTimeFormat(clubLocale(), { timeZone: CLUB_TIME_ZONE, weekday: "short", day: "numeric", month: "short" }).formatToParts(new Date(iso)).map((p) => [p.type, p.value]));
+  return `${parts.weekday} ${parts.day} ${parts.month}`;
+}
+
 const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : n % 10 === 1 ? "st" : n % 10 === 2 ? "nd" : n % 10 === 3 ? "rd" : "th"}`;
 
 /** The notices for one event: who gets which. The database is only read; sending is the caller's. */
@@ -119,8 +134,32 @@ export async function ladderNotices(db: Db, event: LadderNotifyEvent, { clubName
   };
   const out: { to: number; input: NotifyInput }[] = [];
 
+  // ── The season ended: every pair on the final table is told where it finished (the system's, so all its players) ──
+  if (event.type === "seasonEnded") {
+    const lines = (
+      await db.query(
+        `SELECT r.pair_id, r.position, r.points, lp.player_a, lp.player_b FROM ladder_season_results r JOIN ladder_pairs lp ON lp.tenant_id = r.tenant_id AND lp.id = r.pair_id
+          WHERE r.tenant_id = $1 AND r.season_id = $2 ORDER BY r.position`,
+        [event.clubId, event.seasonId],
+      )
+    ).rows;
+    for (const l of lines) {
+      const points = Number(l.points);
+      for (const to of await receivers([Number(l.player_a), Number(l.player_b)]))
+        out.push({
+          to,
+          input: {
+            ...base, kind: "result", type: "ladderResult", push: false, group: `ladder-season:${event.seasonId}`,
+            title: `The season ended: you finished #${Number(l.position)} with ${points} ${points === 1 ? "point" : "points"}`,
+            body: "Points are back to zero; places are kept. You stay where you are on the ladder.",
+          },
+        });
+    }
+    return out;
+  }
+
   // ── Pairs ──
-  if (event.type === "pairInvited" || event.type === "pairAnswered" || event.type === "pairEnded") {
+  if (event.type === "pairInvited" || event.type === "pairAnswered" || event.type === "pairEnded" || event.type === "pairPaused" || event.type === "pauseEnded") {
     const pair = await loadPair(db, event.clubId, event.pairId);
     if (!pair) return [];
     const others = [pair.a, pair.b];
@@ -132,6 +171,14 @@ export async function ladderNotices(db: Db, event: LadderNotifyEvent, { clubName
         const placed = event.accepted && pair.position !== null ? ` You start at ${ordinal(pair.position)}.` : "";
         out.push({ to, input: { ...base, kind: "challenge", type: "ladderPair", group, push: false, title: event.accepted ? `${who} said yes to your ladder pair` : `${who} said no to your ladder pair`, body: event.accepted ? `You are on the pairs ladder together.${placed}` : "You can ask someone else." } });
       }
+    } else if (event.type === "pairPaused") {
+      for (const to of await receivers(others)) out.push({ to, input: { ...base, kind: "challenge", type: "ladderPair", group, push: false, title: `${who} paused your ladder pair until ${dayLine(event.until)}`, body: "Nobody can challenge you and you cannot challenge anyone while it lasts. Your place is kept. Either of you can end the pause early." } });
+    } else if (event.type === "pauseEnded") {
+      // Early: the other player (the actor knows). Ran out: both.
+      const text = event.early
+        ? { title: `${who} ended your ladder pause`, body: "You are back on the ladder. Nobody can challenge your pair for 3 days." }
+        : { title: "Your ladder pause is over", body: "You are back on the ladder. Nobody can challenge your pair for 3 days; you can challenge a pair above you now." };
+      for (const to of await receivers(others)) out.push({ to, input: { ...base, kind: "challenge", type: "ladderPair", group, push: false, ...text } });
     } else {
       const text =
         event.by === "player"
@@ -193,6 +240,19 @@ export async function ladderNotices(db: Db, event: LadderNotifyEvent, { clubName
       }
       break;
     case "challengeCancelled": {
+      if (event.why === "paused") {
+        // The pair that paused knows (it confirmed); only the OTHER pair is told, and why, in plain words.
+        const pausedPair = event.pausedPairId === defender.id ? defender : challenger;
+        const other = pausedPair.id === defender.id ? challenger : defender;
+        const until = (await db.query(`SELECT paused_until FROM ladder_pairs WHERE tenant_id = $1 AND id = $2`, [event.clubId, pausedPair.id])).rows[0]?.paused_until;
+        const back = until ? ` until ${dayLine(new Date(until as string).toISOString())}` : "";
+        await send(other, pausedPair, (l) => ({
+          kind: "challenge", type: "ladderChallenge", push: false,
+          title: `Your challenge was cancelled: ${l} went on a holiday pause`,
+          body: `${l} paused their ladder place${back}, so the challenge ended. Nobody moves and nobody gets points. You can challenge another pair now.`,
+        }));
+        break;
+      }
       const text = (l: string) =>
         event.why === "withdrawn"
           ? { title: `${l} took back their challenge`, body: "Nothing changes on the ladder." }

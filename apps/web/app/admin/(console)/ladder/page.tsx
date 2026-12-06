@@ -1,13 +1,15 @@
-import { Badge, ConfirmButton, DataTable, PageHeader, Section, kit } from "@/components/admin/kit";
+import { Badge, ConfirmButton, DataTable, PageHeader, Section, TextField, kit } from "@/components/admin/kit";
 import adminStyles from "@/components/admin/admin.module.css";
 import type { BadgeTone } from "@/components/admin/kit";
-import { LADDER_RULES } from "@luvallplay/core/ladder";
+import { LADDER_RULES, nextSeasonEnd } from "@luvallplay/core/ladder";
+import { getClubToday } from "@/lib/dates";
+import { clubClock } from "@/lib/club";
 import { lt, type LadderKey } from "@luvallplay/i18n/ladder";
 import { db, currentAdmin } from "@/lib/admin-access";
 import { adminLang } from "@/lib/admin-lang";
-import { loadLadder, type ChallengeView, type PairView } from "@/lib/ladder/store";
+import { loadLadder, loadSeasons, seasonEndSetting, type ChallengeView, type PairView } from "@/lib/ladder/store";
 import { tenantSlugSetting } from "@/lib/tenant-settings";
-import { cancelOne, removePair } from "./actions";
+import { cancelOne, endTheSeason, removePair, saveSeasonDate } from "./actions";
 
 // Admin → Play → Pairs ladder (build sheet item 2.8, module polls): the club's
 // ladder, the pairs waiting for a partner's answer, the challenges going and the
@@ -27,8 +29,14 @@ export default async function LadderPage() {
   const clubId = Number(row?.id);
   const ok = Number.isSafeInteger(clubId) && !!ctx;
   const t = (key: LadderKey, vars?: Parameters<typeof lt>[2]) => lt(lang, key, vars);
-  const view = ok ? await loadLadder(db, clubId, { playerId: ctx.player.id, admin: true }) : null;
+  const viewer = ok ? { playerId: ctx.player.id, admin: true } : null;
+  const view = viewer ? await loadLadder(db, clubId, viewer) : null;
+  const seasons = viewer ? await loadSeasons(db, clubId, viewer, 5) : [];
+  const endSetting = ok ? await seasonEndSetting(db, clubId) : LADDER_RULES.seasonEnd;
+  const suggested = nextSeasonEnd(getClubToday(new Date(), await clubClock()).dateKey, endSetting);
+  const confirmWord = t("a_season_word");
   const pairName = (p: PairView) => p.name ?? t("a_unnamed", { a: p.players[0]?.name ?? t("placeholder_name"), b: p.players[1]?.name ?? t("placeholder_name") });
+  const day0 = (iso: string | null) => (iso ? iso.slice(0, 10) : "");
   const statusText = (c: ChallengeView) =>
     c.status === "lapsed" && c.forfeit ? t("a_status_forfeit") : c.status === "declined" && c.swapped ? t("a_status_declined_place") : t(`a_status_${c.status}` as LadderKey);
   const outcome = (c: ChallengeView) => [c.winner ? pairName(c.winner === "challenger" ? c.challenger : c.defender) : null, c.swapped ? t("a_swapped") : null, c.bonus > 0 ? t("a_bonus", { n: c.bonus }) : null].filter(Boolean).join(" · ");
@@ -38,6 +46,7 @@ export default async function LadderPage() {
   return (
     <div className={adminStyles.page}>
       <PageHeader title={t("a_title")} subtitle={t("a_lead")} />
+      <p className={kit.muted}>{t("a_rules_pause", { max: LADDER_RULES.pauseMaxDays, times: LADDER_RULES.pausesPerYear, grace: LADDER_RULES.pauseGraceDays })}</p>
       <p className={kit.muted}>{t("a_rules", { reach: LADDER_RULES.maxReach, respond: LADDER_RULES.respondDays, play: LADDER_RULES.playDays, bonus: LADDER_RULES.winBonus, cooldown: LADDER_RULES.forfeitCooldownDays, free: LADDER_RULES.freeDeclines, window: LADDER_RULES.declineWindowDays, rematch: LADDER_RULES.rematchCooldownDays })}</p>
 
       <Section title={t("a_ladder")}>
@@ -48,7 +57,16 @@ export default async function LadderPage() {
           empty={t("a_empty")}
           columns={[
             { key: "position", label: t("a_col_position"), render: (p) => p.position },
-            { key: "pair", label: t("a_col_pair"), render: (p) => pairName(p) },
+            {
+              key: "pair",
+              label: t("a_col_pair"),
+              render: (p) => (
+                <>
+                  {pairName(p)}
+                  {p.pausedUntil && <> <Badge tone="warn">{t("a_paused", { date: day0(p.pausedUntil) })}</Badge></>}
+                </>
+              ),
+            },
             { key: "record", label: t("a_col_record"), render: (p) => `${p.wins} / ${p.losses}` },
             { key: "points", label: t("a_col_points"), render: (p) => p.points },
             {
@@ -112,6 +130,43 @@ export default async function LadderPage() {
             },
           ]}
         />
+      </Section>
+
+      <Section title={t("a_season")}>
+        <p className={kit.muted}>{t("a_season_lead")}</p>
+        <p className={kit.muted}>{t("a_season_suggest", { date: suggested })}</p>
+        <form action={saveSeasonDate}>
+          <TextField label={t("a_season_month")} name="month" type="number" inputMode="numeric" min={1} max={12} defaultValue={endSetting.month} required />
+          <TextField label={t("a_season_day")} name="day" type="number" inputMode="numeric" min={1} max={31} defaultValue={endSetting.day} required />
+          <button type="submit" className={kit.btnSecondary}>{t("a_season_save")}</button>
+        </form>
+        {(view?.pairs.length ?? 0) > 0 && (
+          <form action={endTheSeason}>
+            <input type="hidden" name="after" value={seasons[0]?.id ?? ""} />
+            <p className={kit.muted}>{t("a_season_end_help", { n: view?.pairs.length ?? 0 })}</p>
+            <TextField label={t("a_season_type", { word: confirmWord })} name="confirm" type="text" autoComplete="off" autoCapitalize="characters" spellCheck={false} required />
+            <ConfirmButton tone="danger" confirm={t("a_season_confirm", { n: view?.pairs.length ?? 0 })}>{t("a_season_end")}</ConfirmButton>
+          </form>
+        )}
+        <h3>{t("a_season_past")}</h3>
+        {seasons.length === 0 ? (
+          <p className={kit.muted}>{t("a_season_none")}</p>
+        ) : (
+          seasons.map((s) => (
+            <DataTable
+              key={s.id}
+              caption={t("a_season_ended", { date: day0(s.endedAt) })}
+              rows={s.lines}
+              rowKey={(l) => l.pairId}
+              empty={t("a_empty")}
+              columns={[
+                { key: "position", label: t("a_col_position"), render: (l) => l.position },
+                { key: "pair", label: t("a_col_pair"), render: (l) => l.name ?? t("a_unnamed", { a: l.players[0]?.name ?? t("placeholder_name"), b: l.players[1]?.name ?? t("placeholder_name") }) },
+                { key: "points", label: t("a_col_points"), render: (l) => l.points },
+              ]}
+            />
+          ))
+        )}
       </Section>
 
       <Section title={t("a_recent")}>

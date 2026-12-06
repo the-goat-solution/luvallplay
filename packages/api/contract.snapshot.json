@@ -6414,6 +6414,52 @@
       "response": {
         "t": "object",
         "fields": {
+          "lastSeason": {
+            "t": "object",
+            "fields": {
+              "endedAt": {
+                "t": "string"
+              },
+              "lines": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "mine": {
+                      "t": "boolean"
+                    },
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "players": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "name": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "you": {
+                            "t": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "points": {
+                      "t": "number"
+                    },
+                    "position": {
+                      "t": "number"
+                    }
+                  }
+                }
+              }
+            },
+            "nullable": true,
+            "optional": true
+          },
           "me": {
             "t": "object",
             "fields": {
@@ -6435,6 +6481,11 @@
                   "name": {
                     "t": "string",
                     "nullable": true
+                  },
+                  "pausedUntil": {
+                    "t": "string",
+                    "nullable": true,
+                    "optional": true
                   },
                   "players": {
                     "t": "array",
@@ -6458,6 +6509,11 @@
                     "t": "number",
                     "nullable": true
                   },
+                  "protectedUntil": {
+                    "t": "string",
+                    "nullable": true,
+                    "optional": true
+                  },
                   "status": {
                     "t": "enum",
                     "values": [
@@ -6470,6 +6526,35 @@
                     "t": "number"
                   }
                 }
+              },
+              "pause": {
+                "t": "object",
+                "fields": {
+                  "blocked": {
+                    "t": "enum",
+                    "values": [
+                      "already_paused",
+                      "has_accepted",
+                      "limit"
+                    ],
+                    "nullable": true
+                  },
+                  "left": {
+                    "t": "number"
+                  },
+                  "maxDays": {
+                    "t": "number"
+                  },
+                  "nextAt": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "pending": {
+                    "t": "number"
+                  }
+                },
+                "nullable": true,
+                "optional": true
               },
               "proposedByMe": {
                 "t": "boolean"
@@ -6510,6 +6595,11 @@
                       "t": "string",
                       "nullable": true
                     },
+                    "pausedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
+                    },
                     "players": {
                       "t": "array",
                       "of": {
@@ -6531,6 +6621,11 @@
                     "position": {
                       "t": "number",
                       "nullable": true
+                    },
+                    "protectedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
                     },
                     "status": {
                       "t": "enum",
@@ -6568,6 +6663,11 @@
                       "t": "string",
                       "nullable": true
                     },
+                    "pausedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
+                    },
                     "players": {
                       "t": "array",
                       "of": {
@@ -6589,6 +6689,11 @@
                     "position": {
                       "t": "number",
                       "nullable": true
+                    },
+                    "protectedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
                     },
                     "status": {
                       "t": "enum",
@@ -6682,6 +6787,11 @@
                   "t": "string",
                   "nullable": true
                 },
+                "pausedUntil": {
+                  "t": "string",
+                  "nullable": true,
+                  "optional": true
+                },
                 "players": {
                   "t": "array",
                   "of": {
@@ -6703,6 +6813,11 @@
                 "position": {
                   "t": "number",
                   "nullable": true
+                },
+                "protectedUntil": {
+                  "t": "string",
+                  "nullable": true,
+                  "optional": true
                 },
                 "status": {
                   "t": "enum",
@@ -6751,6 +6866,11 @@
                       "t": "string",
                       "nullable": true
                     },
+                    "pausedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
+                    },
                     "players": {
                       "t": "array",
                       "of": {
@@ -6772,6 +6892,11 @@
                     "position": {
                       "t": "number",
                       "nullable": true
+                    },
+                    "protectedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
                     },
                     "status": {
                       "t": "enum",
@@ -6809,6 +6934,11 @@
                       "t": "string",
                       "nullable": true
                     },
+                    "pausedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
+                    },
                     "players": {
                       "t": "array",
                       "of": {
@@ -6830,6 +6960,11 @@
                     "position": {
                       "t": "number",
                       "nullable": true
+                    },
+                    "protectedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
                     },
                     "status": {
                       "t": "enum",
@@ -6921,6 +7056,18 @@
               },
               "maxReach": {
                 "t": "number"
+              },
+              "pauseGraceDays": {
+                "t": "number",
+                "optional": true
+              },
+              "pauseMaxDays": {
+                "t": "number",
+                "optional": true
+              },
+              "pausesPerYear": {
+                "t": "number",
+                "optional": true
               },
               "playDays": {
                 "t": "number"
@@ -6962,6 +7109,52 @@
       "response": {
         "t": "object",
         "fields": {
+          "lastSeason": {
+            "t": "object",
+            "fields": {
+              "endedAt": {
+                "t": "string"
+              },
+              "lines": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "mine": {
+                      "t": "boolean"
+                    },
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "players": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "name": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "you": {
+                            "t": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "points": {
+                      "t": "number"
+                    },
+                    "position": {
+                      "t": "number"
+                    }
+                  }
+                }
+              }
+            },
+            "nullable": true,
+            "optional": true
+          },
           "me": {
             "t": "object",
             "fields": {
@@ -6983,6 +7176,11 @@
                   "name": {
                     "t": "string",
                     "nullable": true
+                  },
+                  "pausedUntil": {
+                    "t": "string",
+                    "nullable": true,
+                    "optional": true
                   },
                   "players": {
                     "t": "array",
@@ -7006,6 +7204,11 @@
                     "t": "number",
                     "nullable": true
                   },
+                  "protectedUntil": {
+                    "t": "string",
+                    "nullable": true,
+                    "optional": true
+                  },
                   "status": {
                     "t": "enum",
                     "values": [
@@ -7018,6 +7221,35 @@
                     "t": "number"
                   }
                 }
+              },
+              "pause": {
+                "t": "object",
+                "fields": {
+                  "blocked": {
+                    "t": "enum",
+                    "values": [
+                      "already_paused",
+                      "has_accepted",
+                      "limit"
+                    ],
+                    "nullable": true
+                  },
+                  "left": {
+                    "t": "number"
+                  },
+                  "maxDays": {
+                    "t": "number"
+                  },
+                  "nextAt": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "pending": {
+                    "t": "number"
+                  }
+                },
+                "nullable": true,
+                "optional": true
               },
               "proposedByMe": {
                 "t": "boolean"
@@ -7058,6 +7290,11 @@
                       "t": "string",
                       "nullable": true
                     },
+                    "pausedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
+                    },
                     "players": {
                       "t": "array",
                       "of": {
@@ -7079,6 +7316,11 @@
                     "position": {
                       "t": "number",
                       "nullable": true
+                    },
+                    "protectedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
                     },
                     "status": {
                       "t": "enum",
@@ -7116,6 +7358,11 @@
                       "t": "string",
                       "nullable": true
                     },
+                    "pausedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
+                    },
                     "players": {
                       "t": "array",
                       "of": {
@@ -7137,6 +7384,11 @@
                     "position": {
                       "t": "number",
                       "nullable": true
+                    },
+                    "protectedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
                     },
                     "status": {
                       "t": "enum",
@@ -7230,6 +7482,11 @@
                   "t": "string",
                   "nullable": true
                 },
+                "pausedUntil": {
+                  "t": "string",
+                  "nullable": true,
+                  "optional": true
+                },
                 "players": {
                   "t": "array",
                   "of": {
@@ -7251,6 +7508,11 @@
                 "position": {
                   "t": "number",
                   "nullable": true
+                },
+                "protectedUntil": {
+                  "t": "string",
+                  "nullable": true,
+                  "optional": true
                 },
                 "status": {
                   "t": "enum",
@@ -7299,6 +7561,11 @@
                       "t": "string",
                       "nullable": true
                     },
+                    "pausedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
+                    },
                     "players": {
                       "t": "array",
                       "of": {
@@ -7320,6 +7587,11 @@
                     "position": {
                       "t": "number",
                       "nullable": true
+                    },
+                    "protectedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
                     },
                     "status": {
                       "t": "enum",
@@ -7357,6 +7629,11 @@
                       "t": "string",
                       "nullable": true
                     },
+                    "pausedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
+                    },
                     "players": {
                       "t": "array",
                       "of": {
@@ -7378,6 +7655,11 @@
                     "position": {
                       "t": "number",
                       "nullable": true
+                    },
+                    "protectedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
                     },
                     "status": {
                       "t": "enum",
@@ -7469,6 +7751,18 @@
               },
               "maxReach": {
                 "t": "number"
+              },
+              "pauseGraceDays": {
+                "t": "number",
+                "optional": true
+              },
+              "pauseMaxDays": {
+                "t": "number",
+                "optional": true
+              },
+              "pausesPerYear": {
+                "t": "number",
+                "optional": true
               },
               "playDays": {
                 "t": "number"
@@ -7511,6 +7805,52 @@
       "response": {
         "t": "object",
         "fields": {
+          "lastSeason": {
+            "t": "object",
+            "fields": {
+              "endedAt": {
+                "t": "string"
+              },
+              "lines": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "mine": {
+                      "t": "boolean"
+                    },
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "players": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "name": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "you": {
+                            "t": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "points": {
+                      "t": "number"
+                    },
+                    "position": {
+                      "t": "number"
+                    }
+                  }
+                }
+              }
+            },
+            "nullable": true,
+            "optional": true
+          },
           "me": {
             "t": "object",
             "fields": {
@@ -7532,6 +7872,11 @@
                   "name": {
                     "t": "string",
                     "nullable": true
+                  },
+                  "pausedUntil": {
+                    "t": "string",
+                    "nullable": true,
+                    "optional": true
                   },
                   "players": {
                     "t": "array",
@@ -7555,6 +7900,11 @@
                     "t": "number",
                     "nullable": true
                   },
+                  "protectedUntil": {
+                    "t": "string",
+                    "nullable": true,
+                    "optional": true
+                  },
                   "status": {
                     "t": "enum",
                     "values": [
@@ -7567,6 +7917,35 @@
                     "t": "number"
                   }
                 }
+              },
+              "pause": {
+                "t": "object",
+                "fields": {
+                  "blocked": {
+                    "t": "enum",
+                    "values": [
+                      "already_paused",
+                      "has_accepted",
+                      "limit"
+                    ],
+                    "nullable": true
+                  },
+                  "left": {
+                    "t": "number"
+                  },
+                  "maxDays": {
+                    "t": "number"
+                  },
+                  "nextAt": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "pending": {
+                    "t": "number"
+                  }
+                },
+                "nullable": true,
+                "optional": true
               },
               "proposedByMe": {
                 "t": "boolean"
@@ -7607,6 +7986,11 @@
                       "t": "string",
                       "nullable": true
                     },
+                    "pausedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
+                    },
                     "players": {
                       "t": "array",
                       "of": {
@@ -7628,6 +8012,11 @@
                     "position": {
                       "t": "number",
                       "nullable": true
+                    },
+                    "protectedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
                     },
                     "status": {
                       "t": "enum",
@@ -7665,6 +8054,11 @@
                       "t": "string",
                       "nullable": true
                     },
+                    "pausedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
+                    },
                     "players": {
                       "t": "array",
                       "of": {
@@ -7686,6 +8080,11 @@
                     "position": {
                       "t": "number",
                       "nullable": true
+                    },
+                    "protectedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
                     },
                     "status": {
                       "t": "enum",
@@ -7779,6 +8178,11 @@
                   "t": "string",
                   "nullable": true
                 },
+                "pausedUntil": {
+                  "t": "string",
+                  "nullable": true,
+                  "optional": true
+                },
                 "players": {
                   "t": "array",
                   "of": {
@@ -7800,6 +8204,11 @@
                 "position": {
                   "t": "number",
                   "nullable": true
+                },
+                "protectedUntil": {
+                  "t": "string",
+                  "nullable": true,
+                  "optional": true
                 },
                 "status": {
                   "t": "enum",
@@ -7848,6 +8257,11 @@
                       "t": "string",
                       "nullable": true
                     },
+                    "pausedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
+                    },
                     "players": {
                       "t": "array",
                       "of": {
@@ -7869,6 +8283,11 @@
                     "position": {
                       "t": "number",
                       "nullable": true
+                    },
+                    "protectedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
                     },
                     "status": {
                       "t": "enum",
@@ -7906,6 +8325,11 @@
                       "t": "string",
                       "nullable": true
                     },
+                    "pausedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
+                    },
                     "players": {
                       "t": "array",
                       "of": {
@@ -7927,6 +8351,11 @@
                     "position": {
                       "t": "number",
                       "nullable": true
+                    },
+                    "protectedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
                     },
                     "status": {
                       "t": "enum",
@@ -8018,6 +8447,18 @@
               },
               "maxReach": {
                 "t": "number"
+              },
+              "pauseGraceDays": {
+                "t": "number",
+                "optional": true
+              },
+              "pauseMaxDays": {
+                "t": "number",
+                "optional": true
+              },
+              "pausesPerYear": {
+                "t": "number",
+                "optional": true
               },
               "playDays": {
                 "t": "number"
@@ -8052,6 +8493,52 @@
       "response": {
         "t": "object",
         "fields": {
+          "lastSeason": {
+            "t": "object",
+            "fields": {
+              "endedAt": {
+                "t": "string"
+              },
+              "lines": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "mine": {
+                      "t": "boolean"
+                    },
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "players": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "name": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "you": {
+                            "t": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "points": {
+                      "t": "number"
+                    },
+                    "position": {
+                      "t": "number"
+                    }
+                  }
+                }
+              }
+            },
+            "nullable": true,
+            "optional": true
+          },
           "me": {
             "t": "object",
             "fields": {
@@ -8073,6 +8560,11 @@
                   "name": {
                     "t": "string",
                     "nullable": true
+                  },
+                  "pausedUntil": {
+                    "t": "string",
+                    "nullable": true,
+                    "optional": true
                   },
                   "players": {
                     "t": "array",
@@ -8096,6 +8588,11 @@
                     "t": "number",
                     "nullable": true
                   },
+                  "protectedUntil": {
+                    "t": "string",
+                    "nullable": true,
+                    "optional": true
+                  },
                   "status": {
                     "t": "enum",
                     "values": [
@@ -8108,6 +8605,35 @@
                     "t": "number"
                   }
                 }
+              },
+              "pause": {
+                "t": "object",
+                "fields": {
+                  "blocked": {
+                    "t": "enum",
+                    "values": [
+                      "already_paused",
+                      "has_accepted",
+                      "limit"
+                    ],
+                    "nullable": true
+                  },
+                  "left": {
+                    "t": "number"
+                  },
+                  "maxDays": {
+                    "t": "number"
+                  },
+                  "nextAt": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "pending": {
+                    "t": "number"
+                  }
+                },
+                "nullable": true,
+                "optional": true
               },
               "proposedByMe": {
                 "t": "boolean"
@@ -8148,6 +8674,11 @@
                       "t": "string",
                       "nullable": true
                     },
+                    "pausedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
+                    },
                     "players": {
                       "t": "array",
                       "of": {
@@ -8169,6 +8700,11 @@
                     "position": {
                       "t": "number",
                       "nullable": true
+                    },
+                    "protectedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
                     },
                     "status": {
                       "t": "enum",
@@ -8206,6 +8742,11 @@
                       "t": "string",
                       "nullable": true
                     },
+                    "pausedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
+                    },
                     "players": {
                       "t": "array",
                       "of": {
@@ -8227,6 +8768,11 @@
                     "position": {
                       "t": "number",
                       "nullable": true
+                    },
+                    "protectedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
                     },
                     "status": {
                       "t": "enum",
@@ -8320,6 +8866,11 @@
                   "t": "string",
                   "nullable": true
                 },
+                "pausedUntil": {
+                  "t": "string",
+                  "nullable": true,
+                  "optional": true
+                },
                 "players": {
                   "t": "array",
                   "of": {
@@ -8341,6 +8892,11 @@
                 "position": {
                   "t": "number",
                   "nullable": true
+                },
+                "protectedUntil": {
+                  "t": "string",
+                  "nullable": true,
+                  "optional": true
                 },
                 "status": {
                   "t": "enum",
@@ -8389,6 +8945,11 @@
                       "t": "string",
                       "nullable": true
                     },
+                    "pausedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
+                    },
                     "players": {
                       "t": "array",
                       "of": {
@@ -8410,6 +8971,11 @@
                     "position": {
                       "t": "number",
                       "nullable": true
+                    },
+                    "protectedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
                     },
                     "status": {
                       "t": "enum",
@@ -8447,6 +9013,11 @@
                       "t": "string",
                       "nullable": true
                     },
+                    "pausedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
+                    },
                     "players": {
                       "t": "array",
                       "of": {
@@ -8468,6 +9039,11 @@
                     "position": {
                       "t": "number",
                       "nullable": true
+                    },
+                    "protectedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
                     },
                     "status": {
                       "t": "enum",
@@ -8559,6 +9135,18 @@
               },
               "maxReach": {
                 "t": "number"
+              },
+              "pauseGraceDays": {
+                "t": "number",
+                "optional": true
+              },
+              "pauseMaxDays": {
+                "t": "number",
+                "optional": true
+              },
+              "pausesPerYear": {
+                "t": "number",
+                "optional": true
               },
               "playDays": {
                 "t": "number"
@@ -8604,6 +9192,52 @@
       "response": {
         "t": "object",
         "fields": {
+          "lastSeason": {
+            "t": "object",
+            "fields": {
+              "endedAt": {
+                "t": "string"
+              },
+              "lines": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "mine": {
+                      "t": "boolean"
+                    },
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "players": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "name": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "you": {
+                            "t": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "points": {
+                      "t": "number"
+                    },
+                    "position": {
+                      "t": "number"
+                    }
+                  }
+                }
+              }
+            },
+            "nullable": true,
+            "optional": true
+          },
           "me": {
             "t": "object",
             "fields": {
@@ -8625,6 +9259,11 @@
                   "name": {
                     "t": "string",
                     "nullable": true
+                  },
+                  "pausedUntil": {
+                    "t": "string",
+                    "nullable": true,
+                    "optional": true
                   },
                   "players": {
                     "t": "array",
@@ -8648,6 +9287,11 @@
                     "t": "number",
                     "nullable": true
                   },
+                  "protectedUntil": {
+                    "t": "string",
+                    "nullable": true,
+                    "optional": true
+                  },
                   "status": {
                     "t": "enum",
                     "values": [
@@ -8660,6 +9304,35 @@
                     "t": "number"
                   }
                 }
+              },
+              "pause": {
+                "t": "object",
+                "fields": {
+                  "blocked": {
+                    "t": "enum",
+                    "values": [
+                      "already_paused",
+                      "has_accepted",
+                      "limit"
+                    ],
+                    "nullable": true
+                  },
+                  "left": {
+                    "t": "number"
+                  },
+                  "maxDays": {
+                    "t": "number"
+                  },
+                  "nextAt": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "pending": {
+                    "t": "number"
+                  }
+                },
+                "nullable": true,
+                "optional": true
               },
               "proposedByMe": {
                 "t": "boolean"
@@ -8700,6 +9373,11 @@
                       "t": "string",
                       "nullable": true
                     },
+                    "pausedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
+                    },
                     "players": {
                       "t": "array",
                       "of": {
@@ -8721,6 +9399,11 @@
                     "position": {
                       "t": "number",
                       "nullable": true
+                    },
+                    "protectedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
                     },
                     "status": {
                       "t": "enum",
@@ -8758,6 +9441,11 @@
                       "t": "string",
                       "nullable": true
                     },
+                    "pausedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
+                    },
                     "players": {
                       "t": "array",
                       "of": {
@@ -8779,6 +9467,11 @@
                     "position": {
                       "t": "number",
                       "nullable": true
+                    },
+                    "protectedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
                     },
                     "status": {
                       "t": "enum",
@@ -8872,6 +9565,11 @@
                   "t": "string",
                   "nullable": true
                 },
+                "pausedUntil": {
+                  "t": "string",
+                  "nullable": true,
+                  "optional": true
+                },
                 "players": {
                   "t": "array",
                   "of": {
@@ -8893,6 +9591,11 @@
                 "position": {
                   "t": "number",
                   "nullable": true
+                },
+                "protectedUntil": {
+                  "t": "string",
+                  "nullable": true,
+                  "optional": true
                 },
                 "status": {
                   "t": "enum",
@@ -8941,6 +9644,11 @@
                       "t": "string",
                       "nullable": true
                     },
+                    "pausedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
+                    },
                     "players": {
                       "t": "array",
                       "of": {
@@ -8962,6 +9670,11 @@
                     "position": {
                       "t": "number",
                       "nullable": true
+                    },
+                    "protectedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
                     },
                     "status": {
                       "t": "enum",
@@ -8999,6 +9712,11 @@
                       "t": "string",
                       "nullable": true
                     },
+                    "pausedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
+                    },
                     "players": {
                       "t": "array",
                       "of": {
@@ -9020,6 +9738,11 @@
                     "position": {
                       "t": "number",
                       "nullable": true
+                    },
+                    "protectedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
                     },
                     "status": {
                       "t": "enum",
@@ -9111,6 +9834,18 @@
               },
               "maxReach": {
                 "t": "number"
+              },
+              "pauseGraceDays": {
+                "t": "number",
+                "optional": true
+              },
+              "pauseMaxDays": {
+                "t": "number",
+                "optional": true
+              },
+              "pausesPerYear": {
+                "t": "number",
+                "optional": true
               },
               "playDays": {
                 "t": "number"
@@ -9158,6 +9893,52 @@
       "response": {
         "t": "object",
         "fields": {
+          "lastSeason": {
+            "t": "object",
+            "fields": {
+              "endedAt": {
+                "t": "string"
+              },
+              "lines": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "mine": {
+                      "t": "boolean"
+                    },
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "players": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "name": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "you": {
+                            "t": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "points": {
+                      "t": "number"
+                    },
+                    "position": {
+                      "t": "number"
+                    }
+                  }
+                }
+              }
+            },
+            "nullable": true,
+            "optional": true
+          },
           "me": {
             "t": "object",
             "fields": {
@@ -9179,6 +9960,11 @@
                   "name": {
                     "t": "string",
                     "nullable": true
+                  },
+                  "pausedUntil": {
+                    "t": "string",
+                    "nullable": true,
+                    "optional": true
                   },
                   "players": {
                     "t": "array",
@@ -9202,6 +9988,11 @@
                     "t": "number",
                     "nullable": true
                   },
+                  "protectedUntil": {
+                    "t": "string",
+                    "nullable": true,
+                    "optional": true
+                  },
                   "status": {
                     "t": "enum",
                     "values": [
@@ -9214,6 +10005,35 @@
                     "t": "number"
                   }
                 }
+              },
+              "pause": {
+                "t": "object",
+                "fields": {
+                  "blocked": {
+                    "t": "enum",
+                    "values": [
+                      "already_paused",
+                      "has_accepted",
+                      "limit"
+                    ],
+                    "nullable": true
+                  },
+                  "left": {
+                    "t": "number"
+                  },
+                  "maxDays": {
+                    "t": "number"
+                  },
+                  "nextAt": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "pending": {
+                    "t": "number"
+                  }
+                },
+                "nullable": true,
+                "optional": true
               },
               "proposedByMe": {
                 "t": "boolean"
@@ -9254,6 +10074,11 @@
                       "t": "string",
                       "nullable": true
                     },
+                    "pausedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
+                    },
                     "players": {
                       "t": "array",
                       "of": {
@@ -9275,6 +10100,11 @@
                     "position": {
                       "t": "number",
                       "nullable": true
+                    },
+                    "protectedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
                     },
                     "status": {
                       "t": "enum",
@@ -9312,6 +10142,11 @@
                       "t": "string",
                       "nullable": true
                     },
+                    "pausedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
+                    },
                     "players": {
                       "t": "array",
                       "of": {
@@ -9333,6 +10168,11 @@
                     "position": {
                       "t": "number",
                       "nullable": true
+                    },
+                    "protectedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
                     },
                     "status": {
                       "t": "enum",
@@ -9426,6 +10266,11 @@
                   "t": "string",
                   "nullable": true
                 },
+                "pausedUntil": {
+                  "t": "string",
+                  "nullable": true,
+                  "optional": true
+                },
                 "players": {
                   "t": "array",
                   "of": {
@@ -9447,6 +10292,11 @@
                 "position": {
                   "t": "number",
                   "nullable": true
+                },
+                "protectedUntil": {
+                  "t": "string",
+                  "nullable": true,
+                  "optional": true
                 },
                 "status": {
                   "t": "enum",
@@ -9495,6 +10345,11 @@
                       "t": "string",
                       "nullable": true
                     },
+                    "pausedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
+                    },
                     "players": {
                       "t": "array",
                       "of": {
@@ -9516,6 +10371,11 @@
                     "position": {
                       "t": "number",
                       "nullable": true
+                    },
+                    "protectedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
                     },
                     "status": {
                       "t": "enum",
@@ -9553,6 +10413,11 @@
                       "t": "string",
                       "nullable": true
                     },
+                    "pausedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
+                    },
                     "players": {
                       "t": "array",
                       "of": {
@@ -9574,6 +10439,11 @@
                     "position": {
                       "t": "number",
                       "nullable": true
+                    },
+                    "protectedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
                     },
                     "status": {
                       "t": "enum",
@@ -9665,6 +10535,18 @@
               },
               "maxReach": {
                 "t": "number"
+              },
+              "pauseGraceDays": {
+                "t": "number",
+                "optional": true
+              },
+              "pauseMaxDays": {
+                "t": "number",
+                "optional": true
+              },
+              "pausesPerYear": {
+                "t": "number",
+                "optional": true
               },
               "playDays": {
                 "t": "number"
@@ -9706,6 +10588,52 @@
       "response": {
         "t": "object",
         "fields": {
+          "lastSeason": {
+            "t": "object",
+            "fields": {
+              "endedAt": {
+                "t": "string"
+              },
+              "lines": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "mine": {
+                      "t": "boolean"
+                    },
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "players": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "name": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "you": {
+                            "t": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "points": {
+                      "t": "number"
+                    },
+                    "position": {
+                      "t": "number"
+                    }
+                  }
+                }
+              }
+            },
+            "nullable": true,
+            "optional": true
+          },
           "me": {
             "t": "object",
             "fields": {
@@ -9727,6 +10655,11 @@
                   "name": {
                     "t": "string",
                     "nullable": true
+                  },
+                  "pausedUntil": {
+                    "t": "string",
+                    "nullable": true,
+                    "optional": true
                   },
                   "players": {
                     "t": "array",
@@ -9750,6 +10683,11 @@
                     "t": "number",
                     "nullable": true
                   },
+                  "protectedUntil": {
+                    "t": "string",
+                    "nullable": true,
+                    "optional": true
+                  },
                   "status": {
                     "t": "enum",
                     "values": [
@@ -9762,6 +10700,35 @@
                     "t": "number"
                   }
                 }
+              },
+              "pause": {
+                "t": "object",
+                "fields": {
+                  "blocked": {
+                    "t": "enum",
+                    "values": [
+                      "already_paused",
+                      "has_accepted",
+                      "limit"
+                    ],
+                    "nullable": true
+                  },
+                  "left": {
+                    "t": "number"
+                  },
+                  "maxDays": {
+                    "t": "number"
+                  },
+                  "nextAt": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "pending": {
+                    "t": "number"
+                  }
+                },
+                "nullable": true,
+                "optional": true
               },
               "proposedByMe": {
                 "t": "boolean"
@@ -9802,6 +10769,11 @@
                       "t": "string",
                       "nullable": true
                     },
+                    "pausedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
+                    },
                     "players": {
                       "t": "array",
                       "of": {
@@ -9823,6 +10795,11 @@
                     "position": {
                       "t": "number",
                       "nullable": true
+                    },
+                    "protectedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
                     },
                     "status": {
                       "t": "enum",
@@ -9860,6 +10837,11 @@
                       "t": "string",
                       "nullable": true
                     },
+                    "pausedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
+                    },
                     "players": {
                       "t": "array",
                       "of": {
@@ -9881,6 +10863,11 @@
                     "position": {
                       "t": "number",
                       "nullable": true
+                    },
+                    "protectedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
                     },
                     "status": {
                       "t": "enum",
@@ -9974,6 +10961,11 @@
                   "t": "string",
                   "nullable": true
                 },
+                "pausedUntil": {
+                  "t": "string",
+                  "nullable": true,
+                  "optional": true
+                },
                 "players": {
                   "t": "array",
                   "of": {
@@ -9995,6 +10987,11 @@
                 "position": {
                   "t": "number",
                   "nullable": true
+                },
+                "protectedUntil": {
+                  "t": "string",
+                  "nullable": true,
+                  "optional": true
                 },
                 "status": {
                   "t": "enum",
@@ -10043,6 +11040,11 @@
                       "t": "string",
                       "nullable": true
                     },
+                    "pausedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
+                    },
                     "players": {
                       "t": "array",
                       "of": {
@@ -10064,6 +11066,11 @@
                     "position": {
                       "t": "number",
                       "nullable": true
+                    },
+                    "protectedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
                     },
                     "status": {
                       "t": "enum",
@@ -10101,6 +11108,11 @@
                       "t": "string",
                       "nullable": true
                     },
+                    "pausedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
+                    },
                     "players": {
                       "t": "array",
                       "of": {
@@ -10122,6 +11134,11 @@
                     "position": {
                       "t": "number",
                       "nullable": true
+                    },
+                    "protectedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
                     },
                     "status": {
                       "t": "enum",
@@ -10213,6 +11230,18 @@
               },
               "maxReach": {
                 "t": "number"
+              },
+              "pauseGraceDays": {
+                "t": "number",
+                "optional": true
+              },
+              "pauseMaxDays": {
+                "t": "number",
+                "optional": true
+              },
+              "pausesPerYear": {
+                "t": "number",
+                "optional": true
               },
               "playDays": {
                 "t": "number"
@@ -10267,6 +11296,709 @@
                 "name": {
                   "t": "string"
                 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "ladder.pause": {
+      "method": "POST",
+      "path": "/clubs/{club}/ladder/pairs/{id}/break",
+      "auth": "session",
+      "params": {
+        "t": "object",
+        "fields": {
+          "club": {
+            "t": "string"
+          },
+          "id": {
+            "t": "number"
+          }
+        }
+      },
+      "body": {
+        "t": "object",
+        "fields": {
+          "confirmCancel": {
+            "t": "boolean",
+            "optional": true
+          },
+          "days": {
+            "t": "number"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "lastSeason": {
+            "t": "object",
+            "fields": {
+              "endedAt": {
+                "t": "string"
+              },
+              "lines": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "mine": {
+                      "t": "boolean"
+                    },
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "players": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "name": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "you": {
+                            "t": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "points": {
+                      "t": "number"
+                    },
+                    "position": {
+                      "t": "number"
+                    }
+                  }
+                }
+              }
+            },
+            "nullable": true,
+            "optional": true
+          },
+          "me": {
+            "t": "object",
+            "fields": {
+              "pair": {
+                "t": "object",
+                "fields": {
+                  "canChallenge": {
+                    "t": "boolean"
+                  },
+                  "id": {
+                    "t": "number"
+                  },
+                  "losses": {
+                    "t": "number"
+                  },
+                  "mine": {
+                    "t": "boolean"
+                  },
+                  "name": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "pausedUntil": {
+                    "t": "string",
+                    "nullable": true,
+                    "optional": true
+                  },
+                  "players": {
+                    "t": "array",
+                    "of": {
+                      "t": "object",
+                      "fields": {
+                        "name": {
+                          "t": "string",
+                          "nullable": true
+                        },
+                        "you": {
+                          "t": "boolean"
+                        }
+                      }
+                    }
+                  },
+                  "points": {
+                    "t": "number"
+                  },
+                  "position": {
+                    "t": "number",
+                    "nullable": true
+                  },
+                  "protectedUntil": {
+                    "t": "string",
+                    "nullable": true,
+                    "optional": true
+                  },
+                  "status": {
+                    "t": "enum",
+                    "values": [
+                      "pending",
+                      "active",
+                      "retired"
+                    ]
+                  },
+                  "wins": {
+                    "t": "number"
+                  }
+                }
+              },
+              "pause": {
+                "t": "object",
+                "fields": {
+                  "blocked": {
+                    "t": "enum",
+                    "values": [
+                      "already_paused",
+                      "has_accepted",
+                      "limit"
+                    ],
+                    "nullable": true
+                  },
+                  "left": {
+                    "t": "number"
+                  },
+                  "maxDays": {
+                    "t": "number"
+                  },
+                  "nextAt": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "pending": {
+                    "t": "number"
+                  }
+                },
+                "nullable": true,
+                "optional": true
+              },
+              "proposedByMe": {
+                "t": "boolean"
+              }
+            },
+            "nullable": true
+          },
+          "open": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "bonus": {
+                  "t": "number"
+                },
+                "canAnswer": {
+                  "t": "boolean"
+                },
+                "canCancel": {
+                  "t": "boolean"
+                },
+                "challenger": {
+                  "t": "object",
+                  "fields": {
+                    "canChallenge": {
+                      "t": "boolean"
+                    },
+                    "id": {
+                      "t": "number"
+                    },
+                    "losses": {
+                      "t": "number"
+                    },
+                    "mine": {
+                      "t": "boolean"
+                    },
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "pausedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
+                    },
+                    "players": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "name": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "you": {
+                            "t": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "points": {
+                      "t": "number"
+                    },
+                    "position": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "protectedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
+                    },
+                    "status": {
+                      "t": "enum",
+                      "values": [
+                        "pending",
+                        "active",
+                        "retired"
+                      ]
+                    },
+                    "wins": {
+                      "t": "number"
+                    }
+                  }
+                },
+                "declineCostsPlace": {
+                  "t": "boolean",
+                  "optional": true
+                },
+                "defender": {
+                  "t": "object",
+                  "fields": {
+                    "canChallenge": {
+                      "t": "boolean"
+                    },
+                    "id": {
+                      "t": "number"
+                    },
+                    "losses": {
+                      "t": "number"
+                    },
+                    "mine": {
+                      "t": "boolean"
+                    },
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "pausedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
+                    },
+                    "players": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "name": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "you": {
+                            "t": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "points": {
+                      "t": "number"
+                    },
+                    "position": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "protectedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
+                    },
+                    "status": {
+                      "t": "enum",
+                      "values": [
+                        "pending",
+                        "active",
+                        "retired"
+                      ]
+                    },
+                    "wins": {
+                      "t": "number"
+                    }
+                  }
+                },
+                "forfeit": {
+                  "t": "boolean"
+                },
+                "id": {
+                  "t": "number"
+                },
+                "issuedAt": {
+                  "t": "string"
+                },
+                "openMatchId": {
+                  "t": "number",
+                  "nullable": true
+                },
+                "playBy": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "respondBy": {
+                  "t": "string"
+                },
+                "settledAt": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "side": {
+                  "t": "enum",
+                  "values": [
+                    "challenger",
+                    "defender"
+                  ],
+                  "nullable": true
+                },
+                "status": {
+                  "t": "enum",
+                  "values": [
+                    "pending",
+                    "accepted",
+                    "declined",
+                    "lapsed",
+                    "played",
+                    "expired",
+                    "cancelled"
+                  ]
+                },
+                "swapped": {
+                  "t": "boolean"
+                },
+                "winner": {
+                  "t": "enum",
+                  "values": [
+                    "challenger",
+                    "defender"
+                  ],
+                  "nullable": true
+                }
+              }
+            }
+          },
+          "pairs": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "canChallenge": {
+                  "t": "boolean"
+                },
+                "id": {
+                  "t": "number"
+                },
+                "losses": {
+                  "t": "number"
+                },
+                "mine": {
+                  "t": "boolean"
+                },
+                "name": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "pausedUntil": {
+                  "t": "string",
+                  "nullable": true,
+                  "optional": true
+                },
+                "players": {
+                  "t": "array",
+                  "of": {
+                    "t": "object",
+                    "fields": {
+                      "name": {
+                        "t": "string",
+                        "nullable": true
+                      },
+                      "you": {
+                        "t": "boolean"
+                      }
+                    }
+                  }
+                },
+                "points": {
+                  "t": "number"
+                },
+                "position": {
+                  "t": "number",
+                  "nullable": true
+                },
+                "protectedUntil": {
+                  "t": "string",
+                  "nullable": true,
+                  "optional": true
+                },
+                "status": {
+                  "t": "enum",
+                  "values": [
+                    "pending",
+                    "active",
+                    "retired"
+                  ]
+                },
+                "wins": {
+                  "t": "number"
+                }
+              }
+            }
+          },
+          "recent": {
+            "t": "array",
+            "of": {
+              "t": "object",
+              "fields": {
+                "bonus": {
+                  "t": "number"
+                },
+                "canAnswer": {
+                  "t": "boolean"
+                },
+                "canCancel": {
+                  "t": "boolean"
+                },
+                "challenger": {
+                  "t": "object",
+                  "fields": {
+                    "canChallenge": {
+                      "t": "boolean"
+                    },
+                    "id": {
+                      "t": "number"
+                    },
+                    "losses": {
+                      "t": "number"
+                    },
+                    "mine": {
+                      "t": "boolean"
+                    },
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "pausedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
+                    },
+                    "players": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "name": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "you": {
+                            "t": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "points": {
+                      "t": "number"
+                    },
+                    "position": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "protectedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
+                    },
+                    "status": {
+                      "t": "enum",
+                      "values": [
+                        "pending",
+                        "active",
+                        "retired"
+                      ]
+                    },
+                    "wins": {
+                      "t": "number"
+                    }
+                  }
+                },
+                "declineCostsPlace": {
+                  "t": "boolean",
+                  "optional": true
+                },
+                "defender": {
+                  "t": "object",
+                  "fields": {
+                    "canChallenge": {
+                      "t": "boolean"
+                    },
+                    "id": {
+                      "t": "number"
+                    },
+                    "losses": {
+                      "t": "number"
+                    },
+                    "mine": {
+                      "t": "boolean"
+                    },
+                    "name": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "pausedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
+                    },
+                    "players": {
+                      "t": "array",
+                      "of": {
+                        "t": "object",
+                        "fields": {
+                          "name": {
+                            "t": "string",
+                            "nullable": true
+                          },
+                          "you": {
+                            "t": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "points": {
+                      "t": "number"
+                    },
+                    "position": {
+                      "t": "number",
+                      "nullable": true
+                    },
+                    "protectedUntil": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
+                    },
+                    "status": {
+                      "t": "enum",
+                      "values": [
+                        "pending",
+                        "active",
+                        "retired"
+                      ]
+                    },
+                    "wins": {
+                      "t": "number"
+                    }
+                  }
+                },
+                "forfeit": {
+                  "t": "boolean"
+                },
+                "id": {
+                  "t": "number"
+                },
+                "issuedAt": {
+                  "t": "string"
+                },
+                "openMatchId": {
+                  "t": "number",
+                  "nullable": true
+                },
+                "playBy": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "respondBy": {
+                  "t": "string"
+                },
+                "settledAt": {
+                  "t": "string",
+                  "nullable": true
+                },
+                "side": {
+                  "t": "enum",
+                  "values": [
+                    "challenger",
+                    "defender"
+                  ],
+                  "nullable": true
+                },
+                "status": {
+                  "t": "enum",
+                  "values": [
+                    "pending",
+                    "accepted",
+                    "declined",
+                    "lapsed",
+                    "played",
+                    "expired",
+                    "cancelled"
+                  ]
+                },
+                "swapped": {
+                  "t": "boolean"
+                },
+                "winner": {
+                  "t": "enum",
+                  "values": [
+                    "challenger",
+                    "defender"
+                  ],
+                  "nullable": true
+                }
+              }
+            }
+          },
+          "rules": {
+            "t": "object",
+            "fields": {
+              "declineCooldownDays": {
+                "t": "number"
+              },
+              "declineWindowDays": {
+                "t": "number",
+                "optional": true
+              },
+              "forfeitCooldownDays": {
+                "t": "number"
+              },
+              "freeDeclines": {
+                "t": "number",
+                "optional": true
+              },
+              "maxReach": {
+                "t": "number"
+              },
+              "pauseGraceDays": {
+                "t": "number",
+                "optional": true
+              },
+              "pauseMaxDays": {
+                "t": "number",
+                "optional": true
+              },
+              "pausesPerYear": {
+                "t": "number",
+                "optional": true
+              },
+              "playDays": {
+                "t": "number"
+              },
+              "rematchCooldownDays": {
+                "t": "number",
+                "optional": true
+              },
+              "respondDays": {
+                "t": "number"
+              },
+              "winBonus": {
+                "t": "number"
               }
             }
           }

@@ -117,6 +117,7 @@ The audit script (`pnpm --filter @luvallplay/i18n zh:glossary`, `packages/i18n/s
 | Suspend / Lift the suspension | 暂停 / 解除暂停 | "Suspended from every club" = 在所有俱乐部暂停. |
 | Switch off in this club | 在本俱乐部关闭权限 | Club-level ban of Community. |
 | Kudos / Give kudos | 点赞 / 个赞 | |
+| Reaction / Reactions (kudos and the other types, C8a) | 回应 | First draft. The types: Well played 打得好, On fire 火热, Brilliant 精彩, Funny 好笑. Not 表情 (no emoji are used). |
 | Follow / Following / Followers | 关注 / 已关注 / 关注者 | |
 | Post / Comment / Reply | 帖子 / 评论 / 回复 | |
 | Tag (someone with @) / Remove my tag | 标记 / 移除我的标记 | |

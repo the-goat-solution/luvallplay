@@ -6,7 +6,7 @@
 // sends no type gives kudos, and the post's `kudos` count stays the number of ALL reactions (an older app shows it as
 // its one heart).
 //
-// Words, not pictures: each type is drawn with an icon of the app's own set (screens/social/reactions.tsx), never an
+// Words, not pictures: each type is drawn with an icon of the app's own set (apps/app/src/screens/social/reactions.ts), never an
 // emoji (build sheet, Community track: "No new colours, no emoji"), and always has a name a screen reader says.
 
 /** Every type, in the order the picker shows them. Add at the end; never rename or remove one (rows store the word). */

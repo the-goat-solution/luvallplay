@@ -85,6 +85,8 @@ const ICONS = {
   moreVertical: ["c 12 5.5 1", "c 12 12 1", "c 12 18.5 1"],
   // Kudos on a post (the club feed).
   heart: ["M12 20.5S4 15.6 4 9.6A4.4 4.4 0 0 1 12 7a4.4 4.4 0 0 1 8 2.6c0 6-8 10.9-8 10.9Z"],
+  // A smiling face (the "Funny" reaction on a post: screens/social/reactions.ts).
+  smile: ["c 12 12 9", "M8.5 14.5a4.5 4.5 0 0 0 7 0", "M9 9.5h.01", "M15 9.5h.01"],
   // A speech bubble with two lines of text (messages: the top bar's link to the inbox).
   message: ["M5.5 4h13A1.5 1.5 0 0 1 20 5.5v10a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 3.5V17A1.5 1.5 0 0 1 4 15.5v-10A1.5 1.5 0 0 1 5.5 4Z", "M8 9h8", "M8 12.5h5"],
   // A speech bubble (comments).

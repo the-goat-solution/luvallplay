@@ -15,7 +15,7 @@
 // they decide by. Anything the person can't see is 404 not_found, the same
 // answer, body included, as an id nobody has (the wrapper gives the same for
 // a path id that can't be valid).
-import { SOCIAL_LIMITS, COMMUNITY_RULES_VERSION, dueBy, isReportReason, severityOf } from "@luvallplay/core/social";
+import { SOCIAL_LIMITS, COMMUNITY_RULES_VERSION, dueBy, isReportReason, severityOf, type Reaction } from "@luvallplay/core/social";
 import { type AccessAsk, AppApiError, type AppSession, fail } from "../app-api";
 import { sql } from "../database";
 import { publicBlobUploadMode } from "../public-blob";
@@ -246,9 +246,10 @@ export async function socialKudosList(player: Player, postId: number) {
   return r.ok ? r.value : fail(404, "not_found");
 }
 
-export async function socialKudos(player: Player, postId: number, on: boolean) {
-  const r = await setKudos(sql, player.id, postId, on, { onEvent: tellLater });
-  return r.ok ? r.value : refuse(r.code, { not_found: 404, not_joined: 409 });
+/** Gives (`on`) or takes back the person's reaction; `reaction` left out: kudos for a new one, an existing one kept (C8a). */
+export async function socialKudos(player: Player, postId: number, on: boolean, reaction?: Reaction) {
+  const r = await setKudos(sql, player.id, postId, on, { onEvent: tellLater, ...(reaction ? { reaction } : {}) });
+  return r.ok ? r.value : refuse(r.code, { not_found: 404, not_joined: 409, bad_reaction: 400 });
 }
 
 // ── Tags ────────────────────────────────────────────────────────────────────

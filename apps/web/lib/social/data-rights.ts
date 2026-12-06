@@ -283,8 +283,8 @@ export type SocialExport = {
   posts: { id: number; kind: string; state: string; visibility: string; body: string | null; photoUrl: string | null; createdAt: string; /** When they last changed its words (C6); null = never. */ editedAt: string | null }[];
   /** Their comments, with the id of the post each is on (not the post's words: someone else may have written it). */
   comments: { id: number; postId: number; state: string; body: string; createdAt: string; /** The comment this answers (someone else's id is only a number), null for a comment on the post (C6). */ replyToId: number | null; editedAt: string | null }[];
-  /** Posts they gave kudos to. */
-  kudos: { postId: number; createdAt: string }[];
+  /** Posts they reacted to, and with which reaction (kudos, or another type: C8a). */
+  kudos: { postId: number; createdAt: string; reaction: string }[];
   /**
    * Where other people tagged them (a post's or a comment's id, no words, no one named): the tag is theirs to know about
    * and to remove. `removed`: they took it off. Tags in their own words are the "@{public id}" tokens in `posts` and `comments`.
@@ -328,7 +328,7 @@ export async function exportSocial(db: Db, playerId: number, { env = process.env
      WHERE p.author_id = $1 ORDER BY p.created_at, p.id`,
   );
   const comments = await q(`SELECT id, post_id, state, body, created_at, reply_to_id, edited_at FROM social_comments WHERE author_id = $1 ORDER BY created_at, id`);
-  const kudos = await q(`SELECT post_id, created_at FROM social_kudos WHERE player_id = $1 ORDER BY created_at, post_id`);
+  const kudos = await q(`SELECT post_id, created_at, reaction FROM social_kudos WHERE player_id = $1 ORDER BY created_at, post_id`);
   const tags = await q(`SELECT post_id, comment_id, removed_at, created_at FROM social_tags WHERE tagged_id = $1 ORDER BY created_at, id`);
   // Someone they follow or blocked is always listed by public id (it is the person's own choice, and how to undo it).
   // The display name only while that person is still in Social where the exporter could meet them: not suspended,
@@ -385,7 +385,7 @@ export async function exportSocial(db: Db, playerId: number, { env = process.env
       : null,
     posts: posts.map((r) => ({ id: Number(r.id), kind: String(r.kind), state: String(r.state), visibility: String(r.visibility), body: r.body === null ? null : String(r.body), photoUrl: typeof r.display_url === "string" ? r.display_url : null, createdAt: iso(r.created_at), editedAt: r.edited_at === null ? null : iso(r.edited_at) })),
     comments: comments.map((r) => ({ id: Number(r.id), postId: Number(r.post_id), state: String(r.state), body: String(r.body), createdAt: iso(r.created_at), replyToId: r.reply_to_id === null ? null : Number(r.reply_to_id), editedAt: r.edited_at === null ? null : iso(r.edited_at) })),
-    kudos: kudos.map((r) => ({ postId: Number(r.post_id), createdAt: iso(r.created_at) })),
+    kudos: kudos.map((r) => ({ postId: Number(r.post_id), createdAt: iso(r.created_at), reaction: String(r.reaction ?? "kudos") })),
     tags: tags.map((r) => ({ targetType: r.post_id === null ? ("comment" as const) : ("post" as const), targetId: Number(r.post_id ?? r.comment_id), removed: r.removed_at !== null, createdAt: iso(r.created_at) })),
     following: following.map(person),
     blocked: blocked.map(person),

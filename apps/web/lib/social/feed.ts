@@ -21,11 +21,11 @@
 //   null, and the card says "a pair from {club}".
 //
 // Takes a small `Db`, like lib/juniors/family.ts, so tests and scripts share it.
-import type { PostKind, SocialVisibility } from "@luvallplay/core/social";
+import { readReaction, type PostKind, type Reaction, type SocialVisibility } from "@luvallplay/core/social";
 import { err, ok, type Result } from "../moderation/result.ts";
 import type { Env } from "../juniors/switch-rule.ts";
 import { socialAccess } from "./access.ts";
-import { commentVisibleSql, kudosCountedSql } from "./comments.ts";
+import { commentVisibleSql, kudosCountedSql, readReactionCounts } from "./comments.ts";
 import { postPhotoJoinSql } from "./photos.ts";
 import { MATCH_REF, postVisibleSql, type Db } from "./posts.ts";
 import { attachTags, type ReadTag } from "./tags.ts";
@@ -71,6 +71,10 @@ export type FeedPost = {
   kudosByMe: boolean;
   /** Up to two other people who gave kudos that count for the viewer, newest first (the line under the post). */
   kudosBy?: string[];
+  /** The viewer's own reaction (C8a) when they gave one; `kudos` is the total of every type. */
+  myReaction?: Reaction;
+  /** How many of each type count for the viewer (only types given); left out when there are none. */
+  reactions?: Partial<Record<Reaction, number>>;
   comments: number;
   createdAt: string;
   /** Its author changed the words after posting (C6). Left out when never. */
@@ -165,7 +169,7 @@ async function page(db: Db, viewerId: number, clubIds: number[], env: Env, sourc
             sp.public_id, sp.display_name, t.slug, t.name,
             ph.display_url AS photo_url, ph.width AS photo_width, ph.height AS photo_height,
             (SELECT count(*)::int FROM social_kudos k WHERE k.post_id = p.id AND ${kudosCountedSql("$1")}) AS kudos,
-            EXISTS (SELECT 1 FROM social_kudos k WHERE k.post_id = p.id AND k.player_id = $1) AS kudos_by_me,
+            (SELECT k.reaction FROM social_kudos k WHERE k.post_id = p.id AND k.player_id = $1) AS my_reaction,
             (SELECT count(*)::int FROM social_comments c WHERE c.post_id = p.id AND ${commentVisibleSql("$1")}) AS comments
      FROM social_posts p
      JOIN players a ON a.id = p.author_id AND a.deleted_at IS NULL
@@ -197,6 +201,7 @@ async function page(db: Db, viewerId: number, clubIds: number[], env: Env, sourc
   // The two newest other people who gave kudos that count for the viewer, for the line under each post: one query for
   // the page (its own, so the page's query above stays a walk of its index with no sort).
   const kudosBy = new Map<number, string[]>();
+  const reactions = new Map<number, Record<string, number>>();
   if (shown.length) {
     const named = await db.query(
       `SELECT post_id, display_name FROM (
@@ -207,6 +212,13 @@ async function page(db: Db, viewerId: number, clubIds: number[], env: Env, sourc
       [viewerId, shown.map((r) => Number(r.id))],
     );
     for (const r of named.rows) kudosBy.set(Number(r.post_id), [...(kudosBy.get(Number(r.post_id)) ?? []), String(r.display_name)]);
+    // How many of each reaction type count for the viewer (C8a), the same rows as the count: one query for the page too.
+    const counted = await db.query(
+      `SELECT k.post_id, k.reaction, count(*)::int AS n FROM social_kudos k
+       WHERE k.post_id = ANY($2::bigint[]) AND ${kudosCountedSql("$1")} GROUP BY k.post_id, k.reaction`,
+      [viewerId, shown.map((r) => Number(r.id))],
+    );
+    for (const r of counted.rows) reactions.set(Number(r.post_id), { ...reactions.get(Number(r.post_id)), [String(r.reaction)]: Number(r.n) });
   }
 
   // The tags in the page's posts, read for this viewer once for the page.
@@ -224,8 +236,10 @@ async function page(db: Db, viewerId: number, clubIds: number[], env: Env, sourc
       visibility: r.visibility === "everyone" ? "everyone" : "club",
       body: r.body === null ? null : String(r.body),
       kudos: Number(r.kudos),
-      kudosByMe: r.kudos_by_me === true,
+      kudosByMe: r.my_reaction !== null && r.my_reaction !== undefined,
       ...(kudosBy.has(id) ? { kudosBy: kudosBy.get(id) } : {}),
+      ...(r.my_reaction !== null && r.my_reaction !== undefined ? { myReaction: readReaction(r.my_reaction) } : {}),
+      ...(reactions.has(id) ? { reactions: readReactionCounts(reactions.get(id)) } : {}),
       comments: Number(r.comments),
       createdAt: new Date(r.created_at as string | Date).toISOString(),
       mine: authorId === viewerId,

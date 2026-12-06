@@ -19955,6 +19955,10 @@
               "mine": {
                 "t": "boolean"
               },
+              "myReaction": {
+                "t": "string",
+                "optional": true
+              },
               "photoHeight": {
                 "t": "number",
                 "nullable": true,
@@ -19971,6 +19975,13 @@
               },
               "rankIndex": {
                 "t": "number",
+                "optional": true
+              },
+              "reactions": {
+                "t": "record",
+                "of": {
+                  "t": "number"
+                },
                 "optional": true
               },
               "state": {
@@ -20160,6 +20171,10 @@
                 "mine": {
                   "t": "boolean"
                 },
+                "myReaction": {
+                  "t": "string",
+                  "optional": true
+                },
                 "photoHeight": {
                   "t": "number",
                   "nullable": true,
@@ -20176,6 +20191,13 @@
                 },
                 "rankIndex": {
                   "t": "number",
+                  "optional": true
+                },
+                "reactions": {
+                  "t": "record",
+                  "of": {
+                    "t": "number"
+                  },
                   "optional": true
                 },
                 "state": {
@@ -20357,6 +20379,10 @@
               "mine": {
                 "t": "boolean"
               },
+              "myReaction": {
+                "t": "string",
+                "optional": true
+              },
               "photoHeight": {
                 "t": "number",
                 "nullable": true,
@@ -20373,6 +20399,13 @@
               },
               "rankIndex": {
                 "t": "number",
+                "optional": true
+              },
+              "reactions": {
+                "t": "record",
+                "of": {
+                  "t": "number"
+                },
                 "optional": true
               },
               "state": {
@@ -20493,6 +20526,22 @@
           }
         }
       },
+      "body": {
+        "t": "object",
+        "fields": {
+          "reaction": {
+            "t": "enum",
+            "values": [
+              "kudos",
+              "well_played",
+              "fire",
+              "brilliant",
+              "funny"
+            ],
+            "optional": true
+          }
+        }
+      },
       "response": {
         "t": "object",
         "fields": {
@@ -20501,6 +20550,17 @@
           },
           "kudosByMe": {
             "t": "boolean"
+          },
+          "myReaction": {
+            "t": "string",
+            "optional": true
+          },
+          "reactions": {
+            "t": "record",
+            "of": {
+              "t": "number"
+            },
+            "optional": true
           }
         }
       }
@@ -20544,6 +20604,10 @@
                 },
                 "publicId": {
                   "t": "string"
+                },
+                "reaction": {
+                  "t": "string",
+                  "optional": true
                 }
               }
             }
@@ -20814,6 +20878,10 @@
                 "mine": {
                   "t": "boolean"
                 },
+                "myReaction": {
+                  "t": "string",
+                  "optional": true
+                },
                 "photoHeight": {
                   "t": "number",
                   "nullable": true,
@@ -20830,6 +20898,13 @@
                 },
                 "rankIndex": {
                   "t": "number",
+                  "optional": true
+                },
+                "reactions": {
+                  "t": "record",
+                  "of": {
+                    "t": "number"
+                  },
                   "optional": true
                 },
                 "state": {
@@ -21213,6 +21288,17 @@
           },
           "kudosByMe": {
             "t": "boolean"
+          },
+          "myReaction": {
+            "t": "string",
+            "optional": true
+          },
+          "reactions": {
+            "t": "record",
+            "of": {
+              "t": "number"
+            },
+            "optional": true
           }
         }
       }

@@ -1,0 +1,19 @@
+{
+  "change": "2026-12-reaction-types (production run)",
+  "description": "Community reaction types (migration 0065_reaction_types, production run): a new column on the platform-wide social_kudos, reaction (text, NOT NULL, default 'kudos', with a CHECK of the five types). Every existing row reads 'kudos'; no row is added, removed or changed in any other column. Additive: no row, account, email, phone, session, role or membership may change. Live traffic keeps writing while the migration runs, so the tables below are listed as volatile.",
+  "volatile": [
+    "player_sessions",
+    "players.claimed_at",
+    "player_settings",
+    "player_events",
+    "message_threads",
+    "messages",
+    "finance_sync_state",
+    "admin_audit_log",
+    "admin_handoffs",
+    "admin_invites",
+    "auth_codes",
+    "sms_sends",
+    "usage_counters"
+  ]
+}

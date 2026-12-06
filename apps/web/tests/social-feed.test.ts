@@ -720,6 +720,66 @@ describe("posts, comments, kudos, the feed and automatic posts", { skip: !BASE_U
         assert.equal((await listKudos(db, MIA, "x")).ok, false);
       });
 
+      test("reaction types (C8a): one per person, changed in place, counted per type; only a new one tells the author, never a change; a block hides it", async () => {
+        await everyone();
+        await admin.query(`TRUNCATE player_blocks`);
+        const post = await rawPost(PETE, 1);
+        const events: SocialEvent[] = [];
+        const onEvent = (e: SocialEvent) => void events.push(e);
+        const name = async (id: number) => String((await rows(`SELECT display_name FROM social_profiles WHERE player_id = $1`, [id]))[0].display_name);
+        // A new reaction of a type: the author is told once.
+        const fire = await setKudos(db, MIA, post, true, { onEvent, reaction: "fire" });
+        assert.ok(fire.ok);
+        assert.deepEqual(fire.value, { kudos: 1, kudosByMe: true, myReaction: "fire", reactions: { fire: 1 } });
+        assert.deepEqual(events.map((e) => e.type), ["kudos"]);
+        // Changing the type: the same row (its time kept), the total unchanged, nobody told.
+        const before = (await rows(`SELECT created_at FROM social_kudos WHERE post_id = $1 AND player_id = $2`, [post, MIA]))[0].created_at;
+        const funny = await setKudos(db, MIA, post, true, { onEvent, reaction: "funny" });
+        assert.ok(funny.ok);
+        assert.deepEqual(funny.value, { kudos: 1, kudosByMe: true, myReaction: "funny", reactions: { funny: 1 } });
+        assert.deepEqual((await rows(`SELECT created_at FROM social_kudos WHERE post_id = $1 AND player_id = $2`, [post, MIA]))[0].created_at, before);
+        // The same type again, and a plain tap (no type, an older app): nothing changes, nobody told.
+        assert.ok((await setKudos(db, MIA, post, true, { onEvent, reaction: "funny" })).ok);
+        const plain = await setKudos(db, MIA, post, true, { onEvent });
+        assert.ok(plain.ok);
+        assert.equal(plain.value.myReaction, "funny", "a PUT without a type keeps the type already given");
+        assert.deepEqual(events.map((e) => e.type), ["kudos"], "a change of type, or the same again, never tells the author");
+        // A type the server doesn't know is refused, changing nothing.
+        assert.deepEqual(await setKudos(db, MIA, post, true, { onEvent, reaction: "wave" }), { ok: false, code: "bad_reaction" });
+        // Others: a plain tap is kudos; counts per type follow; the notice says "reacted" once any is another type.
+        assert.ok((await setKudos(db, QUINN, post, true, { onEvent })).ok);
+        assert.ok((await setKudos(db, TAMA, post, true, { onEvent, reaction: "well_played" })).ok);
+        assert.deepEqual(events.map((e) => e.type), ["kudos", "kudos", "kudos"]);
+        const told = await socialNotice(db, events.at(-1)!, { clubName: () => "Three Wolves" });
+        assert.equal(told?.input.title, `${await name(TAMA)} and 2 others reacted to your post`);
+        assert.equal(told?.input.group, `kudos:post:${post}`, "grouped with the post's kudos, as before");
+        // The feed and the list: each person's type, the reader's own, counts per type.
+        const card = (await feed(db, PETE)).posts.find((p) => p.id === post);
+        assert.equal(card?.kudos, 3);
+        assert.equal(card?.kudosByMe, false);
+        assert.equal(card?.myReaction, undefined);
+        assert.deepEqual(card?.reactions, { funny: 1, kudos: 1, well_played: 1 });
+        assert.equal((await feed(db, MIA)).posts.find((p) => p.id === post)?.myReaction, "funny");
+        const list = await listKudos(db, PETE, post);
+        assert.ok(list.ok);
+        assert.deepEqual(Object.fromEntries(list.value.people.map((p) => [p.displayName, p.reaction])), { [await name(MIA)]: "funny", [await name(QUINN)]: "kudos", [await name(TAMA)]: "well_played" });
+        // A block (either way) takes the blocked person's reaction out of the counts per type too.
+        await admin.query(`INSERT INTO player_blocks (tenant_id, blocker_id, blocked_id) VALUES (1, $1, $2)`, [PETE, TAMA]);
+        try {
+          const blocked = (await feed(db, PETE)).posts.find((p) => p.id === post);
+          assert.equal(blocked?.kudos, 2);
+          assert.deepEqual(blocked?.reactions, { funny: 1, kudos: 1 });
+        } finally {
+          await admin.query(`DELETE FROM player_blocks WHERE blocker_id = $1 AND blocked_id = $2`, [PETE, TAMA]);
+        }
+        // Taking it back removes whatever type it was.
+        const back = await setKudos(db, MIA, post, false, { onEvent });
+        assert.ok(back.ok);
+        assert.deepEqual(back.value, { kudos: 2, kudosByMe: false, reactions: { kudos: 1, well_played: 1 } });
+        // Old rows (before 0065) and an app that sends no type: all kudos, as before.
+        assert.equal(String((await rows(`SELECT reaction FROM social_kudos WHERE post_id = $1 AND player_id = $2`, [post, QUINN]))[0].reaction), "kudos");
+      });
+
       test("notices: a visible comment and newly given kudos tell the post's author (once); a held comment, a repeat, your own post and a block tell nobody", async () => {
         await everyone();
         const post = await rawPost(PETE, 1);
@@ -782,20 +842,20 @@ describe("posts, comments, kudos, the feed and automatic posts", { skip: !BASE_U
         assert.deepEqual((await view(PETE)).comments, [`from ${MIA}`]);
 
         // Kudos.
-        assert.deepEqual(await setKudos(db, MIA, post, true), { ok: true, value: { kudos: 1, kudosByMe: true } });
-        assert.deepEqual(await setKudos(db, MIA, post, true), { ok: true, value: { kudos: 1, kudosByMe: true } });
+        assert.deepEqual(await setKudos(db, MIA, post, true), { ok: true, value: { kudos: 1, kudosByMe: true, myReaction: "kudos", reactions: { kudos: 1 } } });
+        assert.deepEqual(await setKudos(db, MIA, post, true), { ok: true, value: { kudos: 1, kudosByMe: true, myReaction: "kudos", reactions: { kudos: 1 } } });
         assert.equal((await rows(`SELECT count(*)::int AS n FROM social_kudos`))[0].n, 1);
-        assert.deepEqual(await setKudos(db, PETE, post, true), { ok: true, value: { kudos: 2, kudosByMe: true } }, "your own post");
+        assert.deepEqual(await setKudos(db, PETE, post, true), { ok: true, value: { kudos: 2, kudosByMe: true, myReaction: "kudos", reactions: { kudos: 2 } } }, "your own post");
         await admin.query(`INSERT INTO social_kudos (post_id, player_id) VALUES ($1, $2), ($1, $3), ($1, $4)`, [post, QUINN, TAMA, NAM]);
         const mias = await view(MIA);
         assert.deepEqual([mias.kudos, mias.kudosByMe], [3, true], "Mia, Pete and Nam: not the suspended or the deleted one");
         await blockRow(NAM, MIA);
         assert.equal((await view(MIA)).kudos, 2);
         assert.equal((await view(PETE)).kudos, 3);
-        assert.deepEqual(await setKudos(db, MIA, post, false), { ok: true, value: { kudos: 1, kudosByMe: false } });
-        assert.deepEqual(await setKudos(db, MIA, post, false), { ok: true, value: { kudos: 1, kudosByMe: false } });
+        assert.deepEqual(await setKudos(db, MIA, post, false), { ok: true, value: { kudos: 1, kudosByMe: false, reactions: { kudos: 1 } } });
+        assert.deepEqual(await setKudos(db, MIA, post, false), { ok: true, value: { kudos: 1, kudosByMe: false, reactions: { kudos: 1 } } });
         assert.equal((await view(MIA)).kudosByMe, false);
-        for (const on of ["yes", 1, null, undefined]) assert.deepEqual(await setKudos(db, MIA, post, on as never), { ok: true, value: { kudos: 1, kudosByMe: false } }, "only exactly true gives");
+        for (const on of ["yes", 1, null, undefined]) assert.deepEqual(await setKudos(db, MIA, post, on as never), { ok: true, value: { kudos: 1, kudosByMe: false, reactions: { kudos: 1 } } }, "only exactly true gives");
         await admin.query(`DELETE FROM social_profiles WHERE player_id = $1`, [LINH]);
         assert.deepEqual(await setKudos(db, LINH, post, true), { ok: false, code: "not_joined" });
       });
@@ -1202,7 +1262,7 @@ describe("posts, comments, kudos, the feed and automatic posts", { skip: !BASE_U
         assert.ok((await feed(db, SIONE)).posts.every((p) => !("profile" in p.author)));
 
         // Reacting and commenting from another club: anyone who can see it and has joined.
-        assert.deepEqual(await setKudos(db, MIA, forAll.value.id, true), { ok: true, value: { kudos: 1, kudosByMe: true } });
+        assert.deepEqual(await setKudos(db, MIA, forAll.value.id, true), { ok: true, value: { kudos: 1, kudosByMe: true, myReaction: "kudos", reactions: { kudos: 1 } } });
         const said = await addComment(db, MIA, forAll.value.id, "Greetings from Three Wolves");
         assert.ok(said.ok);
         assert.deepEqual((await listComments(db, NAM, forAll.value.id)).ok && (await listComments(db, NAM, forAll.value.id) as { value: { body: string }[] }).value.map((c) => c.body), ["Greetings from Three Wolves"]);

@@ -275,9 +275,17 @@ describe("Social's endpoints over HTTP", { skip: !BASE_URL && !REQUIRE_DB ? "set
     assert.equal(said(await call("social.comment", PETE, { params: { id: postId }, body: { body: "" } })), '400 {"error":"required"}');
     const comments = await call("social.comments", MIA, { params: { id: postId } });
     assert.deepEqual((comments.json.comments as Record<string, unknown>[]).map((c) => [c.body, (c.author as Record<string, unknown>).publicId, c.mine]), [["Well played", pete, false]]);
-    assert.deepEqual((await call("social.kudos", PETE, { params: { id: postId } })).json, { kudos: 1, kudosByMe: true });
-    assert.deepEqual((await call("social.kudos", PETE, { params: { id: postId } })).json, { kudos: 1, kudosByMe: true });
-    assert.deepEqual((await call("social.unkudos", PETE, { params: { id: postId } })).json, { kudos: 0, kudosByMe: false });
+    assert.deepEqual((await call("social.kudos", PETE, { params: { id: postId } })).json, { kudos: 1, kudosByMe: true, myReaction: "kudos", reactions: { kudos: 1 } });
+    assert.deepEqual((await call("social.kudos", PETE, { params: { id: postId } })).json, { kudos: 1, kudosByMe: true, myReaction: "kudos", reactions: { kudos: 1 } });
+    assert.deepEqual((await call("social.unkudos", PETE, { params: { id: postId } })).json, { kudos: 0, kudosByMe: false, reactions: {} });
+    // Reaction types (C8a): a type in the body gives or changes it; one the server doesn't know is refused.
+    assert.deepEqual((await call("social.kudos", PETE, { params: { id: postId }, body: { reaction: "fire" } })).json, { kudos: 1, kudosByMe: true, myReaction: "fire", reactions: { fire: 1 } });
+    assert.deepEqual((await call("social.kudos", PETE, { params: { id: postId }, body: { reaction: "brilliant" } })).json, { kudos: 1, kudosByMe: true, myReaction: "brilliant", reactions: { brilliant: 1 } });
+    assert.deepEqual((await call("social.kudos", PETE, { params: { id: postId } })).json, { kudos: 1, kudosByMe: true, myReaction: "brilliant", reactions: { brilliant: 1 } }, "no body (an older app) keeps the type");
+    assert.equal(said(await call("social.kudos", PETE, { params: { id: postId }, body: { reaction: "wave" } })), '400 {"error":"bad_request"}');
+    const who = await call("social.kudosList", MIA, { params: { id: postId } });
+    assert.deepEqual((who.json.people as Record<string, unknown>[]).map((p) => [p.publicId, p.reaction]), [[pete, "brilliant"]]);
+    assert.deepEqual((await call("social.unkudos", PETE, { params: { id: postId } })).json, { kudos: 0, kudosByMe: false, reactions: {} });
 
     assert.equal(said(await call("social.follow", PETE, { params: { id: mia } })), '200 {"ok":true}');
     assert.equal(said(await call("social.follow", PETE, { params: { id: pete } })), '400 {"error":"self"}');

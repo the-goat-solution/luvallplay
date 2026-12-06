@@ -6,3 +6,4 @@ export * from "./visibility.ts";
 export * from "./reports.ts";
 export * from "./word-lists.ts";
 export * from "./tags.ts";
+export * from "./reactions.ts";

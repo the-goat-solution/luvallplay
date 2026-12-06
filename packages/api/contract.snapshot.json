@@ -19849,6 +19849,10 @@
         "fields": {
           "body": {
             "t": "string"
+          },
+          "linkPreview": {
+            "t": "boolean",
+            "optional": true
           }
         }
       },
@@ -19928,6 +19932,25 @@
               },
               "kudosByMe": {
                 "t": "boolean"
+              },
+              "link": {
+                "t": "object",
+                "fields": {
+                  "host": {
+                    "t": "string"
+                  },
+                  "siteName": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "title": {
+                    "t": "string"
+                  },
+                  "url": {
+                    "t": "string"
+                  }
+                },
+                "optional": true
               },
               "match": {
                 "t": "object",
@@ -20145,6 +20168,25 @@
                 "kudosByMe": {
                   "t": "boolean"
                 },
+                "link": {
+                  "t": "object",
+                  "fields": {
+                    "host": {
+                      "t": "string"
+                    },
+                    "siteName": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "title": {
+                      "t": "string"
+                    },
+                    "url": {
+                      "t": "string"
+                    }
+                  },
+                  "optional": true
+                },
                 "match": {
                   "t": "object",
                   "fields": {
@@ -20352,6 +20394,25 @@
               },
               "kudosByMe": {
                 "t": "boolean"
+              },
+              "link": {
+                "t": "object",
+                "fields": {
+                  "host": {
+                    "t": "string"
+                  },
+                  "siteName": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "title": {
+                    "t": "string"
+                  },
+                  "url": {
+                    "t": "string"
+                  }
+                },
+                "optional": true
               },
               "match": {
                 "t": "object",
@@ -20618,6 +20679,43 @@
         }
       }
     },
+    "social.linkPreview": {
+      "method": "POST",
+      "path": "/social/link-preview",
+      "auth": "session",
+      "body": {
+        "t": "object",
+        "fields": {
+          "url": {
+            "t": "string"
+          }
+        }
+      },
+      "response": {
+        "t": "object",
+        "fields": {
+          "preview": {
+            "t": "object",
+            "fields": {
+              "host": {
+                "t": "string"
+              },
+              "siteName": {
+                "t": "string",
+                "nullable": true
+              },
+              "title": {
+                "t": "string"
+              },
+              "url": {
+                "t": "string"
+              }
+            },
+            "nullable": true
+          }
+        }
+      }
+    },
     "social.me": {
       "method": "GET",
       "path": "/social/me",
@@ -20852,6 +20950,25 @@
                 "kudosByMe": {
                   "t": "boolean"
                 },
+                "link": {
+                  "t": "object",
+                  "fields": {
+                    "host": {
+                      "t": "string"
+                    },
+                    "siteName": {
+                      "t": "string",
+                      "nullable": true
+                    },
+                    "title": {
+                      "t": "string"
+                    },
+                    "url": {
+                      "t": "string"
+                    }
+                  },
+                  "optional": true
+                },
                 "match": {
                   "t": "object",
                   "fields": {
@@ -21036,6 +21153,10 @@
           },
           "clubId": {
             "t": "number"
+          },
+          "linkPreview": {
+            "t": "boolean",
+            "optional": true
           },
           "photoId": {
             "t": "number",

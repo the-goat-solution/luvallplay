@@ -69,14 +69,31 @@ export type NormalLink = {
   host: string;
 };
 
+// This package compiles without the DOM or Node typings, so the one part of the standard URL parser it uses is named
+// here. At run time it is the platform's own `URL` (browser, Node and the edge all have it).
+interface ParsedUrl {
+  protocol: string;
+  username: string;
+  password: string;
+  port: string;
+  hostname: string;
+  hash: string;
+  search: string;
+  searchParams: { keys(): Iterable<string>; delete(name: string): void };
+  toString(): string;
+}
+declare const URL: new (input: string) => ParsedUrl;
+const ParsedUrl = URL;
+
+
 /** The link in its one form, or null when it never gets a preview (see the top of the file). */
 export function normaliseLink(raw: unknown): NormalLink | null {
   if (typeof raw !== "string") return null;
   const text = raw.trim();
   if (!text || text.length > LINK_MAX) return null;
-  let u: URL;
+  let u: ParsedUrl;
   try {
-    u = new URL(text);
+    u = new ParsedUrl(text);
   } catch {
     return null;
   }

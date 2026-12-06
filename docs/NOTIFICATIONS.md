@@ -347,8 +347,18 @@ shares one `group`, so a later notice replaces an earlier one on the phone.
 | The challenged pair declines past its free decline (1 in 30 days) | both challengers (you take their place, your new place) and the decliner's partner (your pair gave up its place, your new place) | result / ladderResult | no | yes |
 | The challenger takes it back, or an admin cancels it, or a pair in it ends | the pair that did not do it (both pairs, but the actor, for an admin or a pair ending) | challenge / ladderChallenge | no | yes |
 | Nobody answered in 7 days | all four: a forfeit win for the challenger (the pairs swap, no bonus), or nothing moves if that pair already climbed without playing in the last 30 days | result / ladderResult | no | yes |
+| About 2 days (or fewer) are left to answer a pending challenge, once | both players of the challenged pair, apart from anyone who left, is suspended, or blocked the challenger: "about 2 days left to answer; if nobody answers they take your place" | challenge / ladderChallenge | yes (the place is at stake) | yes |
+| About 2 days (or fewer) are left to play an accepted game, once | all four: "play your ladder game and enter the score, or the challenge ends and nobody moves" | challenge / ladderChallenge | yes (a nudge) | yes |
 | The accepted game was not played in 14 days | all four: it ended, nothing moves | result / ladderResult | no | yes |
 | The game's result is validated | all four: who won, whether the pairs swapped, the bonus ladder points, and the place now | result / ladderResult | no | yes |
+
+The two reminders are sent by the nightly job, once per challenge and kind: the sweep claims
+each in the same UPDATE that checks the challenge is still open and inside its last 2 days
+(`ladder_challenges.reminded_at`, `play_reminded_at`, migration 0066), then sends only what it
+claimed, so a retried or repeated run tells nobody again. They are not sent for a challenge
+whose whole window was 2 days or less, nor once it was answered, taken back, lapsed or expired
+(the notice re-checks the status when it is built). How it works and why:
+`docs/plans/pairs-ladder-rules.md`, "The reminder: how it works".
 
 The ladder moves only when the challenge game's result is validated through the existing
 results flow (`lib/app-match-results.ts`, which also moves the ratings), on a lapse, or on

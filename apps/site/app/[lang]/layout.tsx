@@ -17,6 +17,9 @@ export const viewport: Viewport = {
   themeColor: [{ media: "(prefers-color-scheme: light)", color: "#fafaf7" }, { media: "(prefers-color-scheme: dark)", color: "#0b1b2b" }],
 };
 
+// Pages rebuild at least twice a day, so the 30-day "New" rule and a passed "Expected" date expire without a deploy.
+export const revalidate = 43200;
+
 export function generateStaticParams() {
   return LANGS.map((lang) => ({ lang }));
 }

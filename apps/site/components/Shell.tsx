@@ -69,7 +69,7 @@ export function Shell({ lang, path, content, children, mainId = "main" }: Props)
     </nav>
   );
   // The ticker is the what's-new list (content/whats-new.ts); the CMS ticker items are ignored on purpose, so a stale
-  // CMS entry can never override it. Only the label and the link label still come from content.
+  // CMS entry can never override it. Only the label still comes from content.
   const entries = tickerItems(WHATS_NEW, new Date());
   const items = (hidden: boolean) =>
     entries.map((it) => {
@@ -111,11 +111,9 @@ export function Shell({ lang, path, content, children, mainId = "main" }: Props)
           </div>
           <div className="ticker">
             <span className="ticker-label label lime"><span className="dot" aria-hidden="true" />{pick(ticker.label, lang)}</span>
-            {entries.length > 0 ? (
-              <div className="marquee">
-                <ul className="track">{items(false)}{items(true)}</ul>
-              </div>
-            ) : <div className="marquee" />}
+            <div className="marquee">
+              <ul className="track">{items(false)}{items(true)}</ul>
+            </div>
             <a className="ticker-link" href={href(lang, "/whats-new")}>{m.whatsNew.title}<Icon name="arrow" size={14} strokeWidth={2.2} /></a>
             <Languages lang={lang} path={path} label={m.switchLang} offerZh={offerZh} />
           </div>

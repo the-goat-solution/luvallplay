@@ -13,12 +13,19 @@ publishes main. To stop it, disable the scheduled task; to undo one run, revert 
 
 1. Edit **only** `apps/site/content/whats-new.ts`. No other file, no prices, no legal text, no other page. If the
    schema in `apps/site/lib/whats-new.ts` seems to need a change, stop and report instead.
-2. `status: "new"` only for something **merged on main** (a merged pull request, or a release note for a shipped build).
+2. `status: "new"` only for something that is **merged on main AND usable by people today**. Merged is not enough. Before adding
+   a `new` entry, check all of these and leave the item out (or word it as "pilot" / "in progress") if any fails:
+   - its module is not `availability: "hidden"` in `packages/modules/src/registry.ts` (hidden = off for every club; the
+     pairs ladder, weekly recap, Community and skill ratings were hidden on 6 Dec 2026);
+   - the pull request text does not say "gated", "pilot", "switch", "behind a flag" or "nothing is applied to a database";
+   - for a feature that ships only in a store build, that release is actually out (a release record or `docs/store` note
+     saying it is live; a version bump or release notes alone do not prove it);
+   - what the line claims is what was tested (for example, say "simulator" or "in testing" when the PR says so).
 3. `status: "soon"` only for a plan item that has a **target date** (the build sheet in `docs/plans/build-sheet/`,
    the plan docs in `docs/plans/`), written in marketing-safe words. Never add internal work, security work, pricing,
    legal, migrations, tooling, or anything marked deferred or "not building".
-4. **No chat or direct messaging, ever** (owner decision, 5 Dec 2026): not as a feature, not as a plan item. A test enforces it.
-5. Match `apps/site/content/availability.ts`: a feature it calls `soon` must not be announced as plainly live. When in
+4. **No chat or direct messaging, ever** (owner decision, 5 Dec 2026): not as a feature, not as a plan item. A test enforces it in English, Vietnamese and Chinese.
+5. Match `apps/site/content/availability.ts` (a test fails a `new` entry whose `feature` is still `soon` there): a feature it calls `soon` must not be announced as plainly live. When in
    doubt, word it as "pilot" or "in progress", or leave it out.
 6. Every entry has `en`, `vi` and `zh` for `title` and `line`. Use the glossaries in `docs/i18n/` (`zh-glossary.md`,
    the Vietnamese terms in the app copy). Never translate Luvallplay or Vision, never write 狼 or "Wolf" in a Chinese string.
@@ -47,8 +54,11 @@ publishes main. To stop it, disable the scheduled task; to undo one run, revert 
 6. Commit only `apps/site/content/whats-new.ts` with the message `content(site): what's new <date>`, push the branch, and open the pull request:
    `gh api -X POST repos/the-goat-solution/luvallplay/pulls -f title="What's new on luvallplay.com: <date>" -f head=<branch> -f base=main -f body="<the added, changed and removed entries, one line each, and the source PR for each>"`.
 7. Wait for CI: poll `gh api "repos/the-goat-solution/luvallplay/commits/<head sha>/check-runs?per_page=100" --jq '[.check_runs[] | "\(.name): \(.status) \(.conclusion)"]'`
-   until every check is `completed` (poll in a loop of at most 10 minutes per command; give up after 45 minutes in total).
-8. If every check is `success`, `skipped` or `neutral`: merge with
+   (poll in a loop of at most 10 minutes per command; give up after 45 minutes in total). The required jobs are
+   **"Types, lint, tests, build"** and **"Website (types, lint, tests, build, gate R)"**: both must be listed. An empty or
+   short list means CI has not started: keep waiting, and if the two jobs never appear, do not merge.
+8. Merge only if both required jobs are `completed` with conclusion `success` (`skipped` does not count for them) and every
+   other check is `success`, `skipped` or `neutral`. Merge with
    `gh api -X PUT repos/the-goat-solution/luvallplay/pulls/<number>/merge -f merge_method=squash`.
    Otherwise leave the pull request open and report which check failed. If the merge is refused (for example, a branch rule asks for a review), leave the pull request open and say so.
 

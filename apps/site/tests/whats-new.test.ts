@@ -22,8 +22,8 @@ test("a new entry 30 days old stays in the ticker, 31 days old leaves it", () =>
   assert.deepEqual(out, ["a"]);
 });
 
-test("soon entries stay in the ticker whatever their date", () => {
-  assert.deepEqual(tickerItems([e("x", "soon", day(90))], NOW).map((x) => x.key), ["x"]);
+test("a soon entry with a future date stays in the ticker however far away", () => {
+  assert.deepEqual(tickerItems([e("x", "soon", day(-90))], NOW).map((x) => x.key), ["x"]);
 });
 
 test("highlights returns at most 3, only highlight entries, new before soon", () => {
@@ -51,7 +51,7 @@ test("the list: unique keys, three languages, ISO dates, no chat", () => {
       for (const lang of ["en", "vi", "zh"] as const) {
         const text = x[f][lang] ?? "";
         assert.ok(text.trim(), `${x.key}.${f}.${lang}`);
-        assert.doesNotMatch(text, /\bchat|messag/i, `${x.key}.${f}.${lang} mentions chat`);
+        assert.doesNotMatch(text, /\bchat|messag|trò chuyện|nhắn tin|tin nhắn|聊天|私信|消息|留言/i, `${x.key}.${f}.${lang} mentions chat or messaging`);
       }
     }
   }
@@ -95,4 +95,35 @@ test("every entry.feature is a key in content/availability.ts", async () => {
   const { availability } = await import("../content/availability.ts");
   const keys = new Set(availability.items.map((i) => i.key));
   for (const x of WHATS_NEW) if (x.feature) assert.ok(keys.has(x.feature), `${x.key}.feature "${x.feature}"`);
+});
+
+test("a new entry is kept through its 30th day whatever the time of day", () => {
+  const lateNow = new Date("2026-12-06T23:30:00Z");
+  assert.deepEqual(tickerItems([e("a", "new", "2026-11-06")], lateNow).map((x) => x.key), ["a"], "30 days ago, late in the day");
+  assert.deepEqual(tickerItems([e("b", "new", "2026-11-05")], lateNow), [], "31 days ago");
+});
+
+test("a soon entry whose date has passed leaves the ticker and the strip, but stays on the page", () => {
+  const list = [e("late", "soon", day(1), true), e("ok", "soon", day(-5), true), e("today", "soon", day(0), true)];
+  assert.deepEqual(tickerItems(list, NOW).map((x) => x.key).sort(), ["ok", "today"]);
+  assert.deepEqual(highlights(list, NOW).map((x) => x.key).sort(), ["ok", "today"]);
+  assert.deepEqual(groups(list).soon.map((x) => x.key).sort(), ["late", "ok", "today"]);
+});
+
+test("list hygiene: keys are anchor-safe, soon dates are not before UPDATED, Chinese is Chinese and clean", () => {
+  for (const x of WHATS_NEW) {
+    assert.match(x.key, /^[a-z0-9-]+$/, `key "${x.key}"`);
+    if (x.status === "soon") assert.ok(x.date >= UPDATED, `${x.key}: soon date ${x.date} is before UPDATED ${UPDATED}`);
+    for (const f of ["title", "line"] as const) {
+      const zh = x[f].zh ?? "";
+      assert.match(zh, /[\u4e00-\u9fff]/, `${x.key}.${f}.zh has no Chinese characters`);
+      assert.doesNotMatch(zh, /狼|wolf/i, `${x.key}.${f}.zh names the club`);
+    }
+  }
+});
+
+test("a new entry never announces a feature that availability still calls soon", async () => {
+  const { availability } = await import("../content/availability.ts");
+  const status = new Map(availability.items.map((i) => [i.key, i.status]));
+  for (const x of WHATS_NEW) if (x.status === "new" && x.feature) assert.notEqual(status.get(x.feature), "soon", `${x.key} announces "${x.feature}", which is still soon`);
 });

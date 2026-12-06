@@ -1,7 +1,7 @@
 // The pairs ladder's data (module `polls`, build sheet item 2.8): the ladder as the
 // server draws it for this person (their pair, the pairs, challenges going, the last
 // results) and the few things a player does: ask a partner, answer, leave, challenge,
-// answer a challenge, take one back. Every change answers with the ladder as it
+// answer a challenge, take one back, pause for a holiday and end the pause. Every change answers with the ladder as it
 // stands, which replaces what the card shows. Nothing is asked of the server while the
 // module is off. Loaded with the card (lazy), never on the first screen.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -15,6 +15,7 @@ import { useNs } from "../../lib/ns-words.ts";
 export type Ladder = ResponseOf<"ladder.get">;
 export type LadderPair = Ladder["pairs"][number];
 export type LadderChallenge = Ladder["open"][number];
+export type LadderMe = NonNullable<Ladder["me"]>;
 export type LadderT = (key: LadderKey, vars?: Vars) => string;
 
 /** The ladder words in the person's language. */
@@ -62,5 +63,7 @@ export function useLadderActions() {
     challenge: useMutation({ mutationFn: (defenderPairId: number) => api.ladder.challengeCreate(club, { defenderPairId }), ...opts }),
     answerChallenge: useMutation({ mutationFn: (v: { id: number; accept: boolean }) => api.ladder.challengeAnswer({ ...club, id: v.id }, { accept: v.accept }), ...opts }),
     cancel: useMutation({ mutationFn: (id: number) => api.ladder.challengeCancel({ ...club, id }, {}), ...opts }),
+    pauseStart: useMutation({ mutationFn: (v: { id: number; days: number; confirmCancel: boolean }) => api.ladder.pause({ ...club, id: v.id }, { days: v.days, confirmCancel: v.confirmCancel }), ...opts }),
+    pauseEnd: useMutation({ mutationFn: (id: number) => api.ladder.pause({ ...club, id }, { days: 0 }), ...opts }),
   };
 }

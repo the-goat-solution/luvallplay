@@ -10,7 +10,7 @@ import { useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { LoadError } from "../../components/LoadError.tsx";
 import { useLadder, useLadderActions, useLadderApi, useLadderT, usePartners, type Ladder, type LadderChallenge, type LadderPair, type LadderT } from "./data.ts";
-import { dayOf, ladderErrorKey, otherSide, pairLabel, resultLine } from "./logic.ts";
+import { dayOf, ladderErrorKey, otherSide, pairLabel, pauseDays, pauseView, resultLine, returnDay } from "./logic.ts";
 import "../../styles/ladder.css";
 
 type Actions = ReturnType<typeof useLadderActions>;
@@ -42,6 +42,7 @@ export default function LadderCard() {
           <Open data={data} t={t} actions={actions} />
           <Board data={data} t={t} actions={actions} />
           <Recent data={data} t={t} />
+          <Season data={data} t={t} />
           <Rules data={data} t={t} />
         </>
       ) : null}
@@ -82,8 +83,9 @@ function Mine({ data, t, actions }: { data: Ladder; t: LadderT; actions: Actions
   return (
     <div className="ladder-mine" data-state="active">
       <h3>{pair.name ?? t("your_pair")}</h3>
-      <p>{t("pair_active", { n: pair.position ?? "", name: partnerName })}</p>
+      <p>{t("pair_active", { n: pair.position ?? "", name: partnerName }).replace("..", ".")}</p>
       <p className="muted small">{[t("record", { won: pair.wins, lost: pair.losses }), t("pair_points", { n: pair.points })].join(" · ")}</p>
+      <Pause data={data} t={t} actions={actions} />
       {leaving ? (
         <div className="stack">
           <p>{t("leave_confirm")}</p>
@@ -160,6 +162,11 @@ function Board({ data, t, actions }: { data: Ladder; t: LadderT; actions: Action
                 <span className="row-text">
                   <strong>{pairLabel(p, t)}{p.mine ? ` (${t("you")})` : ""}</strong>
                   <span className="muted small">{[t("record", { won: p.wins, lost: p.losses }), t("points_short", { n: p.points })].join(" · ")}</span>
+                  {p.pausedUntil ? (
+                    <span className="ladder-badge" data-badge="paused">{t("paused_badge", { date: dayOf(p.pausedUntil) })}</span>
+                  ) : p.protectedUntil ? (
+                    <span className="ladder-badge ladder-badge-quiet" data-badge="resting">{t("resting_badge", { date: dayOf(p.protectedUntil) })}</span>
+                  ) : null}
                 </span>
                 {p.canChallenge && (
                   <button type="button" className="button button-small" disabled={actions.challenge.isPending} aria-label={t("challenge_label", { name: pairLabel(p, t) })} onClick={() => actions.challenge.mutate(p.id)}>
@@ -264,7 +271,107 @@ function Rules({ data, t }: { data: Ladder; t: LadderT }) {
         <li>{t("rules_play", { days: r.playDays })}</li>
         <li>{t("rules_win", { points: r.winBonus })}</li>
         {r.rematchCooldownDays != null && <li>{t("rules_rematch", { days: r.rematchCooldownDays })}</li>}
+        {r.pauseMaxDays != null && r.pausesPerYear != null && r.pauseGraceDays != null && <li>{t("rules_pause", { max: r.pauseMaxDays, times: r.pausesPerYear, grace: r.pauseGraceDays })}</li>}
       </ul>
+    </details>
+  );
+}
+
+/**
+ * Holiday pause for the person's own pair. Paused: the date it ends and a way to end it early. Otherwise a button that opens a
+ * small form (how many days); when a challenge is still waiting, pausing cancels it, so the person ticks a box to say so first.
+ * Accepted challenge or both pauses used: the reason, in words. The rules and the refusals are the server's.
+ */
+function Pause({ data, t, actions }: { data: Ladder; t: LadderT; actions: Actions }) {
+  const [open, setOpen] = useState(false);
+  const [days, setDays] = useState("7");
+  const [agree, setAgree] = useState(false);
+  const me = data.me;
+  if (!me || me.pair.status !== "active") return null;
+  const view = pauseView(me, new Date());
+  const info = me.pause;
+  if (view.kind === "paused") {
+    return (
+      <div className="ladder-pause stack" data-state="paused" role="status">
+        <p><strong>{t("paused_you", { date: dayOf(me.pair.pausedUntil ?? "") })}</strong></p>
+        <p className="muted small">{t("pause_end_note", { days: data.rules.pauseGraceDays ?? 3 })}</p>
+        <div className="actions">
+          <button type="button" className="button button-quiet button-small" disabled={actions.pauseEnd.isPending} onClick={() => actions.pauseEnd.mutate(me.pair.id)}>{t("pause_end")}</button>
+        </div>
+      </div>
+    );
+  }
+  const resting = me.pair.protectedUntil ? <p className="muted small">{t("resting_you", { date: dayOf(me.pair.protectedUntil) })}</p> : null;
+  if (view.kind === "none") return resting;
+  if (view.kind === "accepted") return <>{resting}<p className="muted small">{t("pause_blocked_accepted")}</p></>;
+  if (view.kind === "limit") return <>{resting}<p className="muted small">{t("pause_limit", { date: dayOf(info?.nextAt ?? "") })}</p></>;
+  const max = info?.maxDays ?? data.rules.pauseMaxDays ?? 21;
+  if (!open) {
+    return (
+      <>
+        {resting}
+        <button type="button" className="button button-quiet button-small" onClick={() => setOpen(true)}>{t("pause_open")}</button>
+      </>
+    );
+  }
+  const n = pauseDays(days, max);
+  const pendingWith = data.open.filter((c) => c.status === "pending" && c.side !== null).map((c) => pairLabel(otherSide(c), t))[0] ?? "";
+  const mustAgree = view.pending > 0 && !agree;
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (n === null || mustAgree) return;
+    actions.pauseStart.mutate({ id: me.pair.id, days: n, confirmCancel: view.pending > 0 }, { onSuccess: () => { setOpen(false); setAgree(false); } });
+  };
+  return (
+    <form className="ladder-pause stack" onSubmit={submit} data-state="form">
+      <h4>{t("pause_title")}</h4>
+      <p className="muted small">{t("pause_lead", { max })}</p>
+      <label className="field">
+        <span>{t("pause_days")}</span>
+        <input type="number" inputMode="numeric" min={1} max={max} step={1} value={days} required aria-describedby="ladder-pause-hint" onChange={(e) => setDays(e.target.value)} />
+        <span id="ladder-pause-hint" className="muted small">{[t("pause_days_hint", { max }), n !== null ? t("pause_return", { date: returnDay(new Date(), n) }) : ""].filter(Boolean).join(" ")}</span>
+      </label>
+      {info && <p className="muted small">{t("pause_left", { left: info.left, total: data.rules.pausesPerYear ?? 2 })}</p>}
+      {view.pending > 0 && (
+        <>
+          <p className="ladder-warn small">{t("pause_cancel_warn", { name: pendingWith })}</p>
+          <label className="ladder-check">
+            <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
+            <span>{t("pause_cancel_check", { name: pendingWith })}</span>
+          </label>
+        </>
+      )}
+      <div className="actions">
+        <button type="submit" className="button button-primary" disabled={n === null || mustAgree || actions.pauseStart.isPending}>{t("pause_start")}</button>
+        <button type="button" className="button button-quiet" onClick={() => { setOpen(false); setAgree(false); }}>{t("pause_not_now")}</button>
+      </div>
+    </form>
+  );
+}
+
+/** The final table of the season that ended last, read-only and folded away until asked for. */
+function Season({ data, t }: { data: Ladder; t: LadderT }) {
+  const s = data.lastSeason;
+  if (!s || s.lines.length === 0) return null;
+  const mine = s.lines.find((l) => l.mine);
+  return (
+    <details className="ladder-season">
+      <summary>{t("season_title")}</summary>
+      <div className="stack">
+        <p className="muted small">{t("season_lead", { date: dayOf(s.endedAt) })}</p>
+        {mine && <p><strong>{t("season_you", { n: mine.position, points: mine.points })}</strong></p>}
+        <ol className="rows ladder-list">
+          {s.lines.map((l) => (
+            <li key={l.position} className={`row ladder-row${l.mine ? " ladder-you" : ""}`}>
+              <span className="ladder-place" aria-label={t("position", { n: l.position })}>{l.position}</span>
+              <span className="row-text">
+                <strong>{l.name ?? t("pair_names", { a: l.players[0]?.name ?? t("placeholder_name"), b: l.players[1]?.name ?? t("placeholder_name") })}{l.mine ? ` (${t("you")})` : ""}</strong>
+                <span className="muted small">{t("points_short", { n: l.points })}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      </div>
     </details>
   );
 }

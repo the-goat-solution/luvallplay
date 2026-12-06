@@ -3,8 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ladder } from "@luvallplay/i18n/ladder";
-import { dayOf, ladderErrorKey, otherSide, pairLabel, resultLine } from "../src/screens/ladder/logic.ts";
-import type { LadderChallenge, LadderPair } from "../src/screens/ladder/data.ts";
+import { dayOf, ladderErrorKey, otherSide, pairLabel, pauseDays, pauseView, resultLine, returnDay } from "../src/screens/ladder/logic.ts";
+import type { LadderChallenge, LadderMe, LadderPair } from "../src/screens/ladder/data.ts";
 
 const words = (k: keyof typeof ladder.en, v: Record<string, string | number> = {}) => ladder.en[k].replace(/\{(\w+)\}/g, (_, n: string) => String(v[n] ?? `{${n}}`));
 const pair = (over: Partial<LadderPair> = {}): LadderPair => ({
@@ -37,7 +37,7 @@ test("a refusal is said in its own words; anything unknown is 'that did not work
   assert.equal(ladderErrorKey({ code: "something_new" }), "err_failed");
   assert.equal(ladderErrorKey(null), "err_failed");
   assert.equal(ladderErrorKey(new Error("network")), "err_failed");
-  for (const code of ["not_member", "forbidden", "suspended", "not_found", "already_paired", "partner_paired", "blocked", "ladder_full", "no_pair", "not_active", "not_above", "defender_busy", "not_pending", "too_late", "players_invalid", "same_player", "bad_player", "name_invalid", "partner_not_member"]) {
+  for (const code of ["not_member", "forbidden", "suspended", "not_found", "already_paired", "partner_paired", "blocked", "ladder_full", "no_pair", "not_active", "not_above", "defender_busy", "not_pending", "too_late", "players_invalid", "same_player", "bad_player", "name_invalid", "partner_not_member", "paused", "defender_paused", "defender_resting", "already_paused", "has_accepted", "limit", "confirm_cancel"]) {
     assert.ok(ladderErrorKey({ code }) in ladder.en && ladderErrorKey({ code }) !== "err_failed", code);
   }
 });
@@ -75,4 +75,26 @@ test("a decided challenge reads as the winner and the loser: played, a forfeit, 
 test("a date that cannot be read is empty, not 'Invalid Date'", () => {
   assert.equal(dayOf("nonsense"), "");
   assert.notEqual(dayOf("2026-12-08T00:00:00Z"), "");
+});
+
+const me = (over: Partial<LadderMe> = {}, pairOver: Partial<LadderPair> = {}): LadderMe => ({
+  pair: pair({ mine: true, ...pairOver }), proposedByMe: true, pause: { maxDays: 21, left: 2, nextAt: null, pending: 0, blocked: null }, ...over,
+});
+
+test("a pause length is a whole number of days from 1 to the server's maximum; the return day is that many days on", () => {
+  assert.equal(pauseDays("7", 21), 7);
+  assert.equal(pauseDays(" 21 ", 21), 21);
+  for (const bad of ["", "0", "22", "-3", "2.5", "abc", "1e1", "1000"]) assert.equal(pauseDays(bad, 21), null, bad);
+  assert.equal(returnDay(new Date("2026-12-06T00:00:00Z"), 3), dayOf("2026-12-09T00:00:00Z"));
+});
+
+test("the pause section shows the way to pause, the date while paused, or why it cannot be used", () => {
+  const now = new Date("2026-12-06T00:00:00Z");
+  assert.deepEqual(pauseView(me(), now), { kind: "form", pending: 0 });
+  assert.deepEqual(pauseView(me({ pause: { maxDays: 21, left: 2, nextAt: null, pending: 1, blocked: null } }), now), { kind: "form", pending: 1 });
+  assert.deepEqual(pauseView(me({ pause: { maxDays: 21, left: 0, nextAt: "2027-06-01T00:00:00Z", pending: 0, blocked: "limit" } }), now), { kind: "limit" });
+  assert.deepEqual(pauseView(me({ pause: { maxDays: 21, left: 1, nextAt: null, pending: 0, blocked: "has_accepted" } }), now), { kind: "accepted" });
+  assert.deepEqual(pauseView(me({}, { pausedUntil: "2026-12-10T00:00:00Z" }), now), { kind: "paused" });
+  assert.deepEqual(pauseView(me({}, { pausedUntil: "2026-12-05T00:00:00Z" }), now), { kind: "form", pending: 0 }, "a pause that has ended is not shown as going");
+  assert.deepEqual(pauseView(me({ pause: null }), now), { kind: "none" }, "an older server sends no pause info");
 });

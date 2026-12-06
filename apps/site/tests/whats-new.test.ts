@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { WHATS_NEW, UPDATED } from "../content/whats-new.ts";
-import { entryHref, groups, highlights, tickerItems, tickerLabel, type Entry } from "../lib/whats-new.ts";
+import { entryHref, featureEntry, groups, highlights, tickerItems, tickerLabel, type Entry } from "../lib/whats-new.ts";
 
 const NOW = new Date("2026-12-06T00:00:00Z");
 const day = (n: number) => new Date(NOW.getTime() - n * 86_400_000).toISOString().slice(0, 10);
@@ -81,4 +81,17 @@ test("the sitemap lists /whats-new in English and Vietnamese, and Chinese once i
   assert.ok(urls.some((u) => u.endsWith("/vi/whats-new")));
   assert.equal(urls.some((u) => u.endsWith("/zh/whats-new")), zhComplete(content, "/whats-new"));
   assert.ok(zhComplete(content, "/whats-new"), "the page's own words have Chinese");
+});
+
+test("featureEntry finds a recent new entry by feature key, and ignores old or soon ones", () => {
+  const list: Entry[] = [{ ...e("a", "new", day(2)), feature: "vision" }, { ...e("b", "new", day(40)), feature: "old" }, { ...e("c", "soon", day(0)), feature: "later" }];
+  assert.equal(featureEntry(list, "vision", NOW)?.key, "a");
+  assert.equal(featureEntry(list, "old", NOW), undefined);
+  assert.equal(featureEntry(list, "later", NOW), undefined);
+});
+
+test("every entry.feature is a key in content/availability.ts", async () => {
+  const { availability } = await import("../content/availability.ts");
+  const keys = new Set(availability.items.map((i) => i.key));
+  for (const x of WHATS_NEW) if (x.feature) assert.ok(keys.has(x.feature), `${x.key}.feature "${x.feature}"`);
 });

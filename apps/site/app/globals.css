@@ -814,3 +814,4 @@ html:lang(zh-Hans) :is(.btn, .chip) { overflow-wrap: anywhere; }
 @media (max-width: 600px) { .wn-card:nth-child(n+3) { display: none; } }
 .track li a { min-height: 24px; }
 .wn-item { scroll-margin-top: 160px; }
+.ticker-link, .ticker .nav-langs { position: relative; z-index: 2; } /* above the marquee, so its clipped items never count as covering them */

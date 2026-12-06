@@ -4,7 +4,8 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, storage } from "../app.ts";
-import { useT } from "../hooks.tsx";
+import { appUpdate } from "@luvallplay/i18n/app-update";
+import { useNs } from "../lib/ns-words.ts";
 import { decide, readSnoozes, snooze } from "../lib/app-update.ts";
 import { isNative, platform, plugin } from "../lib/native/platform.ts";
 import { openOutside } from "../lib/native/open.ts";
@@ -23,7 +24,7 @@ async function installedVersion(): Promise<string | null> {
 }
 
 export default function UpdateNotice() {
-  const t = useT();
+  const t = useNs("appUpdate", appUpdate);
   const p = platform();
   const store = isNative() && (p === "ios" || p === "android") ? p : null;
   const native = store !== null;
@@ -46,18 +47,18 @@ export default function UpdateNotice() {
 
   if (view.kind === "block") {
     return (
-      <Dialog label={t("update_block_title")} onClose={() => {}} dismissOutside={false} className="update-block">
+      <Dialog label={t("block_title")} onClose={() => {}} dismissOutside={false} className="update-block">
         <div className="stack-tight">
-          <h2 className="title">{t("update_block_title")}</h2>
-          <p className="muted">{t("update_block_body")}</p>
+          <h2 className="title">{t("block_title")}</h2>
+          <p className="muted">{t("block_body")}</p>
         </div>
         {view.storeUrl ? (
           <button type="button" className="button button-primary" onClick={update}>
             <Icon name="download" size={20} />
-            {t("update_button")}
+            {t("button")}
           </button>
         ) : (
-          <p className="muted small">{t("update_block_store")}</p>
+          <p className="muted small">{t("block_store")}</p>
         )}
       </Dialog>
     );
@@ -65,10 +66,10 @@ export default function UpdateNotice() {
   return (
     <Notice>
       <span className="update-nudge">
-        <span>{t("update_nudge", { version: view.latest ?? "" })}</span>
+        <span>{t("nudge", { version: view.latest ?? "" })}</span>
         <span className="update-nudge-actions">
           {view.storeUrl && (
-            <button type="button" className="button button-small" onClick={update}>{t("update_button")}</button>
+            <button type="button" className="button button-small" onClick={update}>{t("button")}</button>
           )}
           <button
             type="button"
@@ -78,7 +79,7 @@ export default function UpdateNotice() {
               setSnoozed(readSnoozes(storage));
             }}
           >
-            {t("update_later")}
+            {t("later")}
           </button>
         </span>
       </span>

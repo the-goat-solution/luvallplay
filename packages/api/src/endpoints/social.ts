@@ -100,16 +100,18 @@ export const socialEndpoints = defineEndpoints("social", {
     params: S.socialPostParams, response: S.okResponse,
     rateLimit: write(20, 10 * MIN),
   },
-  // Kudos on a post: given (PUT) or taken back (DELETE); twice is the same as once.
-  // Who gave kudos to a post (the list behind the line under it).
+  // Who reacted to a post (the list behind the line under it), each with their reaction type.
   "social.kudosList": {
     method: "GET", path: "/social/posts/{id}/kudos", auth: "session", scope: "account",
     params: S.socialPostParams, response: S.socialKudosListResponse,
     rateLimit: { limit: 60, windowMs: MIN },
   },
+  // A reaction on a post (kudos, or another type: C8a): given or changed (PUT, `reaction` optional) or taken back
+  // (DELETE); twice is the same as once. Only a new reaction tells the post's author; a change of type never does.
+  // Refusals: 400 bad_reaction (a type this server doesn't know).
   "social.kudos": {
     method: "PUT", path: "/social/posts/{id}/kudos", auth: "session", scope: "account",
-    params: S.socialPostParams, response: S.socialKudosResponse,
+    params: S.socialPostParams, body: S.socialKudosRequest, response: S.socialKudosResponse,
     rateLimit: write(120, 10 * MIN),
   },
   "social.unkudos": {

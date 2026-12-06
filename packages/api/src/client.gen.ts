@@ -401,7 +401,7 @@ export type Api = {
     /** POST /social/me (signed in) */
     join: (body: BodyOf<"social.join">, options?: Options) => Promise<ResponseOf<"social.join">>;
     /** PUT /social/posts/{id}/kudos (signed in) */
-    kudos: (params: ParamsOf<"social.kudos">, options?: Options) => Promise<ResponseOf<"social.kudos">>;
+    kudos: (params: ParamsOf<"social.kudos">, body: BodyOf<"social.kudos">, options?: Options) => Promise<ResponseOf<"social.kudos">>;
     /** GET /social/posts/{id}/kudos (signed in) */
     kudosList: (params: ParamsOf<"social.kudosList">, options?: Options) => Promise<ResponseOf<"social.kudosList">>;
     /** GET /social/me (signed in) */

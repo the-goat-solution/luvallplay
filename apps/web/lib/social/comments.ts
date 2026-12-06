@@ -43,7 +43,7 @@
 // report was filed about is its own copy. `edited_at` says it changed.
 //
 // Takes a small `Db`, like lib/juniors/family.ts, so tests and scripts share it.
-import { SOCIAL_LIMITS, cleanText, screenText, withoutTags } from "@luvallplay/core/social";
+import { DEFAULT_REACTION, REACTIONS, SOCIAL_LIMITS, cleanText, reactionCounts, readReaction, screenText, withoutTags, type Reaction } from "@luvallplay/core/social";
 import { noClubBlockSql, notBlockedSql } from "../moderation/blocks.ts";
 import { registerReportTarget } from "../moderation/reports.ts";
 import { err, ok, type Result } from "../moderation/result.ts";
@@ -97,7 +97,7 @@ export function kudosCountedSql(viewerParam: string): string {
 }
 
 /** One person who gave kudos, as the list under a post names them: display name and public id, never anything else. */
-export type KudosPerson = { publicId: string; displayName: string; avatarUrl: string | null; mine?: true; profile?: false };
+export type KudosPerson = { publicId: string; displayName: string; avatarUrl: string | null; mine?: true; profile?: false; reaction: Reaction };
 
 /** The most people the list under a post names (the newest first); `total` is how many gave kudos. */
 export const KUDOS_LISTED = 100;
@@ -113,7 +113,7 @@ export async function listKudos(db: Db, viewerId: number, postId: unknown, { env
   const post = await loadVisiblePost(db, viewerId, postId, { env });
   if (!post) return err("not_found");
   const { rows } = await db.query(
-    `SELECT ksp.public_id, ksp.display_name, (k.player_id = $1) AS mine,
+    `SELECT ksp.public_id, ksp.display_name, k.reaction, (k.player_id = $1) AS mine,
             (k.player_id = $1 OR EXISTS (SELECT 1 FROM social_profiles sp WHERE sp.player_id = k.player_id AND ${profileVisibleSql("$1", "$3")})) AS profile_open,
             count(*) OVER ()::int AS total
      FROM social_kudos k
@@ -129,6 +129,7 @@ export async function listKudos(db: Db, viewerId: number, postId: unknown, { env
     avatarUrl: null,
     ...(r.mine === true ? { mine: true as const } : {}),
     ...(r.profile_open === true ? {} : { profile: false as const }),
+    reaction: readReaction(r.reaction),
   }));
   return ok({ people, total: Number(rows[0]?.total ?? 0) });
 }
@@ -381,18 +382,44 @@ export async function deleteComment(db: Db, playerId: number, commentId: unknown
   return rows[0] ? ok(null) : err("not_found");
 }
 
+/** A post's reactions as one reader sees them: the total (`kudos`, every type), theirs, and the count of each type given. */
+export type KudosState = { kudos: number; kudosByMe: boolean; myReaction?: Reaction; reactions: Partial<Record<Reaction, number>> };
+
 /**
- * Gives (`on`) or takes back the person's kudos on a post. Doing it twice
- * changes nothing and answers the same. The answer is the post's count as
- * this person sees it.
+ * The SQL for the reactions on post `postExpr` that count for the viewer in `viewerParam`, as one JSON object of
+ * type → count (only types given; `{}` for none). The same rows as the count under the post (kudosCountedSql).
+ */
+export function reactionCountsSql(viewerParam: string, postExpr: string): string {
+  if (!PARAM.test(viewerParam)) throw new Error(`reactionCountsSql: "${viewerParam}" is not a parameter like $1.`);
+  return `(SELECT coalesce(jsonb_object_agg(x.reaction, x.n), '{}'::jsonb) FROM (
+       SELECT k.reaction, count(*)::int AS n FROM social_kudos k WHERE k.post_id = ${postExpr} AND ${kudosCountedSql(viewerParam)} GROUP BY k.reaction) x)`;
+}
+
+/** A row's `reactions` JSON (reactionCountsSql) as counts of known types; an unknown word counts as kudos. */
+export function readReactionCounts(raw: unknown): Partial<Record<Reaction, number>> {
+  return reactionCounts(typeof raw === "string" ? (JSON.parse(raw) as unknown) : raw);
+}
+
+/**
+ * Gives (`on`) or takes back the person's reaction on a post (build sheet C8a: one per person per post).
+ * `reaction`: the type to give; a person who already reacted with another type changes it (the row is updated, its
+ * time kept). Left out (a tap on the button, an older app): kudos for a new reaction, and an existing one stays as it
+ * is. Doing it twice changes nothing and answers the same. Taking it back removes whatever type it was.
+ *
+ * Only a NEW reaction tells the post's author (once; the notices are grouped per post, lib/social/notify.ts): changing
+ * the type never does, nor does giving the same one again.
+ *
+ * The answer is the post's reactions as this person sees them (kudosCountedSql: never one from a person they blocked
+ * or who blocked them, nor from a suspended or deleted account).
  */
 export async function setKudos(
   db: Db,
   playerId: number,
   postId: unknown,
   on: boolean,
-  { env = process.env, onEvent }: { env?: Env; onEvent?: OnSocialEvent } = {},
-): Promise<Result<{ kudos: number; kudosByMe: boolean }, "not_found" | "not_joined">> {
+  { env = process.env, onEvent, reaction }: { env?: Env; onEvent?: OnSocialEvent; reaction?: unknown } = {},
+): Promise<Result<KudosState, "not_found" | "not_joined" | "bad_reaction">> {
+  if (reaction !== undefined && !(REACTIONS as readonly unknown[]).includes(reaction)) return err("bad_reaction");
   const access = await socialAccess(db, playerId, env);
   if (!access.ok) return err("not_found");
   if (!access.profile) return err("not_joined");
@@ -400,19 +427,40 @@ export async function setKudos(
   if (!post) return err("not_found");
   try {
     if (on === true) {
-      const given = await db.query(`INSERT INTO social_kudos (post_id, player_id) VALUES ($1, $2) ON CONFLICT (post_id, player_id) DO NOTHING RETURNING post_id`, [post.id, playerId]);
-      // Only newly given kudos tell the author: giving them again, or on a post taken back and given again, is the same kudos.
-      if (given.rows.length > 0 && access.profile) told(onEvent, { type: "kudos", postId: post.id, postAuthorId: post.authorId, actorId: playerId, actorName: access.profile.displayName });
+      // xmax = 0: the row was inserted now (a new reaction), not updated (a change of type) or left alone.
+      const given = await db.query(
+        reaction === undefined
+          ? `INSERT INTO social_kudos (post_id, player_id, reaction) VALUES ($1, $2, $3) ON CONFLICT (post_id, player_id) DO NOTHING RETURNING (xmax = 0) AS fresh`
+          : `INSERT INTO social_kudos (post_id, player_id, reaction) VALUES ($1, $2, $3)
+             ON CONFLICT (post_id, player_id) DO UPDATE SET reaction = EXCLUDED.reaction WHERE social_kudos.reaction <> EXCLUDED.reaction
+             RETURNING (xmax = 0) AS fresh`,
+        [post.id, playerId, reaction ?? DEFAULT_REACTION],
+      );
+      // Only a new reaction tells the author: giving it again, or changing its type, is the same reaction.
+      if (given.rows[0]?.fresh === true && access.profile) told(onEvent, { type: "kudos", postId: post.id, postAuthorId: post.authorId, actorId: playerId, actorName: access.profile.displayName });
     } else await db.query(`DELETE FROM social_kudos WHERE post_id = $1 AND player_id = $2`, [post.id, playerId]);
   } catch (e) {
     if ((e as { code?: string }).code === "23503") return err("not_found");
     throw e;
   }
+  return ok(await kudosState(db, playerId, post.id));
+}
+
+/** A post's reactions as the reader sees them (the answer to giving, changing or taking one back). */
+export async function kudosState(db: Db, viewerId: number, postId: number): Promise<KudosState> {
   const { rows } = await db.query(
-    `SELECT count(*)::int AS n, coalesce(bool_or(k.player_id = $1), false) AS mine FROM social_kudos k WHERE k.post_id = $2 AND ${kudosCountedSql("$1")}`,
-    [playerId, post.id],
+    `SELECT (SELECT count(*)::int FROM social_kudos k WHERE k.post_id = $2 AND ${kudosCountedSql("$1")}) AS n,
+            (SELECT k.reaction FROM social_kudos k WHERE k.post_id = $2 AND k.player_id = $1) AS mine,
+            ${reactionCountsSql("$1", "$2")} AS reactions`,
+    [viewerId, postId],
   );
-  return ok({ kudos: Number(rows[0]?.n ?? 0), kudosByMe: rows[0]?.mine === true });
+  const mine = rows[0]?.mine;
+  return {
+    kudos: Number(rows[0]?.n ?? 0),
+    kudosByMe: mine !== null && mine !== undefined,
+    ...(mine !== null && mine !== undefined ? { myReaction: readReaction(mine) } : {}),
+    reactions: readReactionCounts(rows[0]?.reactions),
+  };
 }
 
 // Reporting a comment: the reporter must be able to read it, on a post they

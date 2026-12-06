@@ -1,5 +1,5 @@
 // One post in Community or on a profile: who, where and when (a globe when it is shared with everyone); a match's
-// score as the headline, a rank-up, or the person's words; kudos and
+// score as the headline, a rank-up, or the person's words; reactions (kudos and four more) and
 // comments; and the "···" menu (Report and Block, or Delete for your own).
 // A photo opens full screen (PostPhoto.tsx).
 import { lazy, Suspense, useId, useState } from "react";
@@ -8,6 +8,7 @@ import { OverflowMenu, type MenuItem } from "../../components/OverflowMenu.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { Comments } from "./Comments.tsx";
 import { KudosLine } from "./KudosLine.tsx";
+import { ReactButton } from "./ReactButton.tsx";
 import { Tagged } from "./Tagged.tsx";
 import { PostPhoto } from "./PostPhoto.tsx";
 import { useSocialActions, useSocialMe } from "./data.ts";
@@ -124,19 +125,7 @@ export function PostCard({ post, dialogs, showClub, now, openComments = false, i
 
       {post.state === "visible" && <KudosLine post={post} />}
       <div className="social-post-actions">
-        {post.state === "visible" && (
-          <button
-            type="button"
-            className="social-action social-kudos"
-            aria-pressed={post.kudosByMe}
-            aria-label={`${t("kudos_give")} (${t(post.kudos === 1 ? "kudos_count_one" : "kudos_count", { n: post.kudos })})`}
-            disabled={actions.kudos.isPending}
-            onClick={() => actions.kudos.mutate({ post, on: !post.kudosByMe })}
-          >
-            <Icon name="heart" size={20} />
-            <span aria-hidden="true">{post.kudos}</span>
-          </button>
-        )}
+        {post.state === "visible" && <ReactButton post={post} kudos={actions.kudos} />}
         <button type="button" className="social-action" aria-expanded={open} aria-controls={commentsId} onClick={() => setOpen((o) => !o)}>
           <Icon name="comment" size={20} />
           <span>{post.comments === 0 ? t("comments_none_btn") : t(post.comments === 1 ? "comments_one" : "comments_n", { n: post.comments })}</span>
@@ -144,7 +133,7 @@ export function PostCard({ post, dialogs, showClub, now, openComments = false, i
       </div>
       {actions.removeTag.isSuccess && actions.removeTag.variables?.postId === post.id && actions.removeTag.variables.commentId === undefined && <p className="muted small" role="status">{tt("tag_removed")}</p>}
       {actions.removeTag.isError && actions.removeTag.variables?.postId === post.id && actions.removeTag.variables.commentId === undefined && <p className="notice notice-error small" role="alert">{tt("tag_remove_failed")}</p>}
-      {kudosFailed && <p className="notice notice-error small" role="alert">{t("kudos_failed")}</p>}
+      {kudosFailed && <p className="notice notice-error small" role="alert">{t(actions.kudos.variables?.to && actions.kudos.variables.to !== "kudos" ? "reaction_failed" : "kudos_failed")}</p>}
       <div id={commentsId} hidden={!open}>
         {open && <Comments post={post} dialogs={dialogs} now={now} />}
       </div>

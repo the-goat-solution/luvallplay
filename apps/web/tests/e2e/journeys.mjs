@@ -1924,7 +1924,7 @@ describe("API · the players' app API", () => {
       assert.ok((await call("GET", `/feed?club=${CLUB}`)).json.posts.some((p) => p.id === made.json.post.id), "the club's own feed has it");
       const comment = await call("POST", `/posts/${made.json.post.id}/comments`, { body: "Thanks all" });
       assert.equal(comment.status, 201);
-      assert.deepEqual((await call("PUT", `/posts/${made.json.post.id}/kudos`)).json, { kudos: 1, kudosByMe: true });
+      assert.deepEqual((await call("PUT", `/posts/${made.json.post.id}/kudos`)).json, { kudos: 1, kudosByMe: true, myReaction: "kudos", reactions: { kudos: 1 } });
       assert.deepEqual((await call("GET", `/posts/${made.json.post.id}/comments`)).json.comments.map((c) => c.body), ["Thanks all"]);
     } finally {
       await mia.context.close();

@@ -1,5 +1,5 @@
 // Telling people about what happens to them in Community: a comment on their
-// post, kudos on it, a new follower (Social plan; docs/NOTIFICATIONS.md).
+// post, kudos (or another reaction, C8a) on it, a new follower (Social plan; docs/NOTIFICATIONS.md).
 //
 // Every notice goes through notifyPlayer (lib/notify-player.ts), so the person's
 // own choices rule: push only for the "social" kind they left on, a message in
@@ -93,7 +93,8 @@ export async function socialNotice(db: Db, event: Exclude<SocialEvent, MentionEv
   if (event.type === "kudos") {
     const { rows } = await db.query(
       `SELECT p.body AS post,
-              (SELECT count(*)::int FROM social_kudos k WHERE k.post_id = p.id AND k.player_id <> $3 AND ${kudosCountedSql("$1")}) AS others
+              (SELECT count(*)::int FROM social_kudos k WHERE k.post_id = p.id AND k.player_id <> $3 AND ${kudosCountedSql("$1")}) AS others,
+              NOT EXISTS (SELECT 1 FROM social_kudos k WHERE k.post_id = p.id AND k.reaction <> 'kudos' AND ${kudosCountedSql("$1")}) AS all_kudos
          FROM social_posts p
         WHERE p.id = $2 AND EXISTS (SELECT 1 FROM social_kudos k WHERE k.post_id = p.id AND k.player_id = $3 AND ${kudosCountedSql("$1")})`,
       [to, event.postId, event.actorId],
@@ -106,7 +107,9 @@ export async function socialNotice(db: Db, event: Exclude<SocialEvent, MentionEv
         kind: "social",
         type: "kudos",
         clubName: club,
-        title: `${namesLine(event.actorName, Number(rows[0].others ?? 0))} gave kudos to your post`,
+        // Other reaction types (C8a) are told in the same notice, grouped the same way: "gave kudos" while every
+        // reaction is kudos, "reacted" once any is another type. A change of type is never an event (comments.ts).
+        title: `${namesLine(event.actorName, Number(rows[0].others ?? 0))} ${rows[0].all_kudos === false ? "reacted to" : "gave kudos to"} your post`,
         body: post || "Tap to see your post",
         actor: event.actorName,
         path: `/community/posts/${event.postId}`,

@@ -66,7 +66,7 @@ that person. The checklist:
 | Event | Who is told | Kind / type | Inbox |
 |---|---|---|---|
 | A visible comment on your post | the post's author | social / comment | yes |
-| Kudos newly given on your post | the post's author ("Linh and 2 others…") | social / kudos | no |
+| Kudos (or another reaction: Well played, On fire, Brilliant, Funny) newly given on your post; changing its type tells no one | the post's author ("Linh and 2 others gave kudos…", or "…reacted…" once any reaction is another type) | social / kudos | no |
 | Someone follows you | the person followed | social / follow | yes |
 | You are tagged in a visible post or comment | the tagged person | social / mention | yes |
 | A visible reply to your comment | the comment's author, and the post's author if a different person | social / reply | yes |

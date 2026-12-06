@@ -2294,11 +2294,14 @@ export const social_kudos = pgTable("social_kudos", {
 	post_id: bigint({ mode: "number" }).notNull(),
 	player_id: integer().notNull(),
 	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	// 0063: which reaction (REACTIONS in @luvallplay/core/social); every row before it is kudos.
+	reaction: text().default('kudos').notNull(),
 }, (table) => [
 	index("social_kudos_player_id_idx").using("btree", table.player_id.asc().nullsLast()),
 	foreignKey({ columns: [table.post_id], foreignColumns: [social_posts.id], name: "social_kudos_post_id_fkey" }).onDelete("cascade"),
 	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "social_kudos_player_id_fkey" }).onDelete("restrict"),
 	primaryKey({ columns: [table.post_id, table.player_id], name: "social_kudos_pkey" }),
+	check("social_kudos_reaction_check", sql`reaction = ANY (ARRAY['kudos'::text, 'well_played'::text, 'fire'::text, 'brilliant'::text, 'funny'::text])`),
 ]);
 
 // A person tagged in one post or one comment (0048). The words carry the person's public id; this row is the tag.

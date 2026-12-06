@@ -3209,11 +3209,14 @@ CREATE TABLE social_kudos (
   post_id bigint NOT NULL,
   player_id integer NOT NULL,
   created_at timestamp with time zone DEFAULT now() NOT NULL,
+  reaction text DEFAULT 'kudos'::text NOT NULL,
+  CONSTRAINT social_kudos_reaction_check CHECK ((reaction = ANY (ARRAY['kudos'::text, 'well_played'::text, 'fire'::text, 'brilliant'::text, 'funny'::text]))),
   CONSTRAINT social_kudos_player_id_fkey FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE RESTRICT,
   CONSTRAINT social_kudos_post_id_fkey FOREIGN KEY (post_id) REFERENCES social_posts(id) ON DELETE CASCADE,
   CONSTRAINT social_kudos_created_at_not_null NOT NULL created_at,
   CONSTRAINT social_kudos_player_id_not_null NOT NULL player_id,
   CONSTRAINT social_kudos_post_id_not_null NOT NULL post_id,
+  CONSTRAINT social_kudos_reaction_not_null NOT NULL reaction,
   CONSTRAINT social_kudos_pkey PRIMARY KEY (post_id, player_id)
 );
 CREATE INDEX social_kudos_player_id_idx ON public.social_kudos USING btree (player_id);

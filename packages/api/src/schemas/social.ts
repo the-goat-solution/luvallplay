@@ -153,6 +153,10 @@ export const socialPost = z.object({
   kudosByMe: z.boolean(),
   /** Up to two other people (display names, the newest first) who gave kudos that count for this reader, for the line under the post. Left out: none (or an older server). */
   kudosBy: z.array(z.string()).max(2).optional(),
+  /** The reader's own reaction (C8a), when they gave one: a socialReaction word. Plain text so a newer type never breaks an older app; unknown words read as kudos. `kudos` is the total of every type. */
+  myReaction: z.string().optional(),
+  /** How many of each type count for this reader (only types given). Left out: none, or an older server (all kudos). */
+  reactions: z.record(z.string(), z.number().int()).optional(),
   comments: z.number().int(),
   createdAt: z.string(),
   mine: z.boolean(),
@@ -247,13 +251,30 @@ export const socialTagSearchQuery = z.object({
   visibility: socialPostVisibility.optional(),
 });
 export const socialTagSearchResponse = z.object({ people: z.array(socialTag.omit({ mine: true })) });
-export const socialKudosResponse = z.object({ kudos: z.number().int(), kudosByMe: z.boolean() });
+/**
+ * Reaction types (build sheet C8a), in the picker's order; kudos first and the default. The words are
+ * REACTIONS in packages/core/src/social/reactions.ts (a test keeps the two lists equal). Add at the end, never rename.
+ */
+export const socialReaction = z.enum(["kudos", "well_played", "fire", "brilliant", "funny"]);
+/** Giving a reaction (PUT): `reaction` left out (an older app, a plain tap) gives kudos, or keeps the type already given. */
+export const socialKudosRequest = z.object({ reaction: socialReaction.optional() });
+export const socialKudosResponse = z.object({
+  kudos: z.number().int(),
+  kudosByMe: z.boolean(),
+  /** As on a post (socialPost): the reader's own type, and the count of each type given. */
+  myReaction: z.string().optional(),
+  reactions: z.record(z.string(), z.number().int()).optional(),
+});
 /**
  * Who gave kudos to a post (the list behind "Anna, Ben and 3 others"): the person's own first (`mine`), then the
  * newest, at most 100 of `total`. Only kudos that count for this reader are listed, so `total` is the number under
  * the post. `profile: false`: that person's profile isn't open to this reader, so show the name without a link.
  */
-export const socialKudosPerson = z.object({ publicId: z.string(), displayName: z.string(), avatarUrl: z.string().nullable(), mine: z.literal(true).optional(), profile: z.literal(false).optional() });
+export const socialKudosPerson = z.object({
+  publicId: z.string(), displayName: z.string(), avatarUrl: z.string().nullable(), mine: z.literal(true).optional(), profile: z.literal(false).optional(),
+  /** Which reaction they gave (C8a): a socialReaction word, plain text so a newer type never breaks an older app. Left out: kudos (an older server). */
+  reaction: z.string().optional(),
+});
 export const socialKudosListResponse = z.object({ people: z.array(socialKudosPerson), total: z.number().int() });
 
 /** A post's photo: the club it is for travels in the path (the store's handshake has no room for it). */

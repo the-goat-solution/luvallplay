@@ -798,3 +798,10 @@ html:lang(zh-Hans) :is(.btn, .chip) { overflow-wrap: anywhere; }
 .wn-title a { color: inherit; text-decoration: none; }
 .wn-title a:hover, .wn-title a:focus-visible { text-decoration: underline; }
 @media (max-width: 900px) { .wn-cards { grid-template-columns: 1fr; } }
+.wn-updated { color: var(--ink-muted); font-size: 14px; }
+.wn-group { display: flex; flex-direction: column; gap: 16px; margin-top: 40px; }
+.wn-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
+.wn-item { padding: 20px 24px; display: flex; flex-direction: column; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+.wn-item p { margin: 0; color: var(--ink-muted); }
+.wn-hl { border-color: var(--accent, currentColor); }
+.wn-meta { display: flex; align-items: center; gap: 12px; font-size: 14px; color: var(--ink-muted); }

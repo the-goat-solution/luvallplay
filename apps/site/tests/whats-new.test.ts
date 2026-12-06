@@ -68,3 +68,17 @@ test("entryHref: internal paths get the language prefix, external links are mark
   assert.deepEqual(entryHref({ ...e("b", "new", day(0)), href: "https://example.com/x" }, "en"), { href: "https://example.com/x", external: true });
   assert.equal(entryHref(e("c", "new", day(0)), "en"), undefined);
 });
+
+test("the sitemap lists /whats-new in English and Vietnamese, and Chinese once it is complete", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { assemble } = await import("../lib/content.ts");
+  const { sitemapEntries } = await import("../lib/sitemap.ts");
+  const { zhComplete } = await import("../lib/zh.ts");
+  const docs = JSON.parse(readFileSync(new URL("../content/generated/seed.json", import.meta.url), "utf8"));
+  const content = assemble(docs, null);
+  const urls = sitemapEntries(content).map((s) => s.url);
+  assert.ok(urls.some((u) => u.endsWith("/en/whats-new")));
+  assert.ok(urls.some((u) => u.endsWith("/vi/whats-new")));
+  assert.equal(urls.some((u) => u.endsWith("/zh/whats-new")), zhComplete(content, "/whats-new"));
+  assert.ok(zhComplete(content, "/whats-new"), "the page's own words have Chinese");
+});

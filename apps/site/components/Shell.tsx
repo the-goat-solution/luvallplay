@@ -51,6 +51,7 @@ export function Shell({ lang, path, content, children, mainId = "main" }: Props)
     ["/for-clubs", m.nav.forClubs],
     ["/availability", m.availability.nav],
     ["/pricing", m.nav.pricing],
+    ["/whats-new", m.nav.whatsNew],
     ["/vision", m.nav.vision, true],
     ["/find-a-club", m.nav.findClub],
     ["/help", m.nav.help],
@@ -127,7 +128,7 @@ export function Shell({ lang, path, content, children, mainId = "main" }: Props)
           <div className="ftr-row">
             <a href={href(lang, "/")} aria-label={m.home}><Logo dark height={32} /></a>
             <nav aria-label={m.nav.footer}>
-              {([["/about", m.nav.about], ["/what-you-can-do", m.nav.whatYouCanDo], ["/club-setup", m.nav.clubSetup], ["/guides", m.nav.guides], ["/security", m.nav.security], ["/availability", m.availability.nav], ["/help", m.nav.help], ["/contact", m.nav.contact], ["/support", m.nav.support], ["/privacy", m.nav.privacy], ["/terms", m.nav.terms], ["/safety/child-safety", m.nav.childSafety]] as const).map(([p, label]) => (
+              {([["/about", m.nav.about], ["/whats-new", m.nav.whatsNew], ["/what-you-can-do", m.nav.whatYouCanDo], ["/club-setup", m.nav.clubSetup], ["/guides", m.nav.guides], ["/security", m.nav.security], ["/availability", m.availability.nav], ["/help", m.nav.help], ["/contact", m.nav.contact], ["/support", m.nav.support], ["/privacy", m.nav.privacy], ["/terms", m.nav.terms], ["/safety/child-safety", m.nav.childSafety]] as const).map(([p, label]) => (
                 <a key={p} href={href(lang, p)}>{label}</a>
               ))}
               <Languages lang={lang} path={path} label={m.switchLang} offerZh={offerZh} />

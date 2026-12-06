@@ -57,7 +57,7 @@ export const STATIC_PATHS = [
  * page and the account-deletion page the stores link to, "What you can do" and
  * the club setup kit (lib/guides.ts) and the how-to guides (lib/seo-guides.ts). Also in the sitemap.
  */
-export const FIXED_PATHS = ["/support", "/delete-account", "/what-you-can-do", "/club-setup", "/guides", "/guides/rotating-partner-night", "/guides/club-league", "/guides/social-tournament"] as const;
+export const FIXED_PATHS = ["/support", "/whats-new", "/delete-account", "/what-you-can-do", "/club-setup", "/guides", "/guides/rotating-partner-night", "/guides/club-league", "/guides/social-tournament"] as const;
 
 /** Where people write for help, and for a safety concern (the stores' listings use the same addresses). */
 export const SUPPORT_EMAIL = "hello@luvallplay.com";

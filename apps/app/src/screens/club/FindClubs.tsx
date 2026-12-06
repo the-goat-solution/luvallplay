@@ -74,7 +74,7 @@ export default function FindClubs() {
   const listed = new Map<string, FoundClub>(
     [...directory.clubs, ...(asked.data?.clubs ?? [])].map((c) => [
       c.slug,
-      { slug: c.slug, name: c.name, logoUrl: c.logoUrl, sports: c.sports, city: c.city, memberCount: c.memberCount, position: positionOf(c), theme: c.theme },
+      { slug: c.slug, name: c.name, logoUrl: c.logoUrl, sports: c.sports, city: c.city, country: c.country, memberCount: c.memberCount, position: positionOf(c), theme: c.theme },
     ]),
   );
   // Their own clubs are found too, listed or not.

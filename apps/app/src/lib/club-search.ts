@@ -13,6 +13,8 @@ export type FoundClub = {
   logoUrl: string | null;
   sports: readonly string[];
   city: string | null;
+  /** The club's country as two capital letters, when the list says (absent from an older server). */
+  country?: string | null;
   memberCount: number | null;
   /** Where the club plays, when its public listing says. */
   position: Position | null;
@@ -36,10 +38,23 @@ export function distanceKm(a: Position, b: Position): number {
 /** One spelling for a sport, however it was written ("Table Tennis", "table_tennis" → "table-tennis"). */
 export const sportKey = (sport: string): string => sport.trim().toLowerCase().replace(/[\s_]+/g, "-");
 
-/** Whether every word typed is in the club's name, city or sports (in either language), accents or not. */
-export function matchesClub(club: Pick<FoundClub, "name" | "city" | "sports">, typed: string): boolean {
+/** What a country is called, in either language, and its code: "NZ New Zealand Niu Tơ-Di-Lân". Names come from the browser (Intl), so no list ships. */
+export function countryWords(code: string | null | undefined): string[] {
+  if (!code || !/^[A-Z]{2}$/.test(code)) return [];
+  const names = (["en", "vi"] as const).map((l) => {
+    try {
+      return new Intl.DisplayNames([l], { type: "region" }).of(code);
+    } catch {
+      return undefined;
+    }
+  });
+  return [code, ...names].filter((x): x is string => !!x && x !== code);
+}
+
+/** Whether every word typed is in the club's name, city, country or sports (in either language), accents or not. */
+export function matchesClub(club: Pick<FoundClub, "name" | "city" | "sports" | "country">, typed: string): boolean {
   const sports = club.sports.flatMap((s) => [s, sportName(s, "en"), sportName(s, "vi")]);
-  return foldedIncludes([club.name, club.city, ...sports].filter(Boolean).join(" "), typed);
+  return foldedIncludes([club.name, club.city, ...countryWords(club.country), ...(club.country ? [club.country] : []), ...sports].filter(Boolean).join(" "), typed);
 }
 
 /** How far a club is, or null when either end is unknown. */

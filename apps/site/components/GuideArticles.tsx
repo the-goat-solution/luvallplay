@@ -2,6 +2,7 @@
 // article with its schema markup (Article, HowTo and BreadcrumbList) and its
 // "Run this in Luvallplay" call to action. Words and structure are in
 // lib/seo-guides.ts; the chip on each feature comes from the availability list.
+import { NzLink } from "./NzClubs";
 import { StatusChip } from "./Pages";
 import { KIT_PATH, weakest } from "@/lib/guides";
 import { jsonLd } from "@/lib/meta";
@@ -45,6 +46,7 @@ export function GuidesIndex({ lang }: P) {
         <p className="lead">{m.lead}</p>
       </div>
       <GuideCards lang={lang} as="h2" />
+      <div className="cta-row"><NzLink lang={lang} /></div>
     </div>
   );
 }

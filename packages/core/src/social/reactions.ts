@@ -1,8 +1,8 @@
 // Reactions on a post (build sheet item C8a): a small fixed set, kudos first. Pure: no I/O. The server and the
 // players' app both read this, so they agree on the set, its order and what an unknown word means.
 //
-// One reaction per person per post (the social_kudos row, migration 0065): giving another type changes that row,
-// taking it back deletes it. `kudos` is the default and the first: every row stored before 0065 is kudos, an app that
+// One reaction per person per post (the social_kudos row, migration 0063): giving another type changes that row,
+// taking it back deletes it. `kudos` is the default and the first: every row stored before 0063 is kudos, an app that
 // sends no type gives kudos, and the post's `kudos` count stays the number of ALL reactions (an older app shows it as
 // its one heart).
 //

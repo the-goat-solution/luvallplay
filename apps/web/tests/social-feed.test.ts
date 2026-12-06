@@ -776,7 +776,7 @@ describe("posts, comments, kudos, the feed and automatic posts", { skip: !BASE_U
         const back = await setKudos(db, MIA, post, false, { onEvent });
         assert.ok(back.ok);
         assert.deepEqual(back.value, { kudos: 2, kudosByMe: false, reactions: { kudos: 1, well_played: 1 } });
-        // Old rows (before 0065) and an app that sends no type: all kudos, as before.
+        // Old rows (before 0063) and an app that sends no type: all kudos, as before.
         assert.equal(String((await rows(`SELECT reaction FROM social_kudos WHERE post_id = $1 AND player_id = $2`, [post, QUINN]))[0].reaction), "kudos");
       });
 

@@ -2294,7 +2294,7 @@ export const social_kudos = pgTable("social_kudos", {
 	post_id: bigint({ mode: "number" }).notNull(),
 	player_id: integer().notNull(),
 	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-	// 0065: which reaction (REACTIONS in @luvallplay/core/social); every row before it is kudos.
+	// 0063: which reaction (REACTIONS in @luvallplay/core/social); every row before it is kudos.
 	reaction: text().default('kudos').notNull(),
 }, (table) => [
 	index("social_kudos_player_id_idx").using("btree", table.player_id.asc().nullsLast()),

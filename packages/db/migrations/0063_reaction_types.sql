@@ -16,7 +16,7 @@
 -- it give up, changing nothing, if a long query holds the table. The app before this change never names the column and
 -- inserts without it, so it runs unchanged against the new schema (its rows get 'kudos').
 --
--- To undo (before anyone picks another type): ALTER TABLE social_kudos DROP COLUMN reaction; and remove 0065 from
+-- To undo (before anyone picks another type): ALTER TABLE social_kudos DROP COLUMN reaction; and remove 0063 from
 -- drizzle.__drizzle_migrations.
 ALTER TABLE social_kudos
   ADD COLUMN reaction text DEFAULT 'kudos' NOT NULL,

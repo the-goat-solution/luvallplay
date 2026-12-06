@@ -40,7 +40,7 @@ describe("the set of reactions", () => {
   });
 
   test("the migration's CHECK names exactly these types", () => {
-    const sql = readFileSync(new URL("../../../packages/db/migrations/0065_reaction_types.sql", import.meta.url), "utf8");
+    const sql = readFileSync(new URL("../../../packages/db/migrations/0063_reaction_types.sql", import.meta.url), "utf8");
     const listed = /CHECK \(reaction IN \(([^)]*)\)\)/.exec(sql)?.[1].split(",").map((s) => s.trim().replace(/'/g, ""));
     assert.deepEqual(listed, [...REACTIONS]);
   });

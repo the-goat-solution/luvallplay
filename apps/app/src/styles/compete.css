@@ -51,3 +51,11 @@ a.board-button { text-decoration: none; }
 @media (min-width: 600px) {
   .filters-sheet { padding: 1.5rem; }
 }
+
+/* Wider boards (N1, screens/compete/Scope.tsx): the scope control under the filters, and the foot of a wider board. */
+.compete-scope { display: grid; gap: 0.5rem; justify-items: start; }
+.compete-scope p { margin: 0; }
+.compete-wide-foot { margin-top: 0.5rem; }
+.compete-wide-foot p { margin: 0; }
+/* A person on a wider board: a row with no profile to open, set like the others but not a control. */
+.board-static { cursor: default; }

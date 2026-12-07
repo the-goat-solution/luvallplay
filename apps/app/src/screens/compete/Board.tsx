@@ -6,7 +6,7 @@
 // The points' categories (All / Challenges / Play days / Round robin) are a group in the Filters sheet, said in the
 // summary beside the button; while the list runs from the top tier down, a line where it steps into each rank tier
 // (its icon, name and threshold) keeps the ranks apart.
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { ITEMS, LADDER, nextRank } from "@luvallplay/core/ranks";
 import { boardSearch, queryOf } from "../../lib/board-search.ts";
@@ -24,7 +24,8 @@ import { Meter, Stage } from "../../components/Stage.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { InfoTip } from "../../components/InfoTip.tsx";
 import { useRatingsBoard, useRatingsT } from "../ratings/data.ts";
-import { PERIOD_LABEL, SOURCE_LABEL, sportLabel } from "./labels.ts";
+import { PERIOD_LABEL, SOURCE_LABEL, scopeName, sportLabel } from "./labels.ts";
+import type { Scope } from "./Scope.tsx";
 import { useMeRow } from "./useMeRow.ts";
 import { useCompeteT } from "./words.ts";
 import "../../styles/compete.css";
@@ -35,6 +36,8 @@ const RatingsCard = lazy(() => import("../ratings/Card.tsx"));
 // The rating board (ranked by skill rating, item 2.2) likewise: only a person who chose it loads it.
 const RatingsView = lazy(() => import("./Ratings.tsx"));
 const FiltersSheet = lazy(() => import("./FiltersSheet.tsx").then((m) => ({ default: m.FiltersSheet })));
+// The scope control for the rating board (N1: Club, and the wider boards City, Country, World for people who turned them on).
+const ScopeBar = lazy(() => import("./Scope.tsx"));
 
 const tierOf = (index: number) => LADDER[Math.max(0, Math.min(LADDER.length - 1, index))].item;
 /** The first step of a rank tier (the racket itself, before its kit add-ons): where its line on the board says it starts. */
@@ -66,7 +69,19 @@ export default function CompeteBoardScreen() {
   const ratingsOn = !!config?.modules.includes("ratings");
   const byRating = q.by === "rating" && ratingsOn;
   const board = useBoard({ source: q.source, period: q.period, ...(q.key ? { key: q.key } : {}) }, !byRating);
-  const ratingBoard = useRatingsBoard(q.discipline ?? "doubles", q.sport, byRating);
+  // Which board of the rating board: the club's, or a wider one (N1). Held here, not in the address: a shared link opens the
+  // club's board, and a wider board is for the person who turned them on.
+  const [scope, setScope] = useState<Scope>("club");
+  const scoped = byRating ? scope : "club";
+  const ratingBoard = useRatingsBoard(q.discipline ?? "doubles", q.sport, byRating, scoped);
+  // The answer decides what is offered: back to the club's board when wider boards are off for this person, or this one
+  // has no people (another sport or format, or the person left).
+  const here = ratingBoard.data;
+  const refusedWide = (ratingBoard.error as { code?: string } | null)?.code === "not_opted_in";
+  useEffect(() => {
+    if (scoped === "club") return;
+    if (refusedWide || (here && !ratingBoard.isPlaceholderData && (!here.global?.optedIn || !here.global.scopes.some((s) => s.scope === scoped)))) setScope("club");
+  }, [scoped, refusedWide, here, ratingBoard.isPlaceholderData]);
   const b = board.data;
   const phase = useSkeleton(!b && !board.isError);
   const locale = localeOf(dateLang, config?.club.country ?? "");
@@ -129,7 +144,7 @@ export default function CompeteBoardScreen() {
   // What is applied, said in one line: the ranking, then its own filters, a default included (nothing hides behind one).
   const ratingSport = ratingBoard.data?.sport ?? q.sport ?? sports[0] ?? null;
   const summary = byRating
-    ? [w("compete_by_rating"), rt(q.discipline ?? "doubles"), ratingSport ? sportLabel(ratingSport, lang) : null].filter(Boolean).join(" · ")
+    ? [w("compete_by_rating"), rt(q.discipline ?? "doubles"), ratingSport ? sportLabel(ratingSport, lang) : null, scoped !== "club" ? scopeName(scoped, here?.global?.place, w, dateLang) : null].filter(Boolean).join(" · ")
     : null;
 
   const toMe = () => {
@@ -175,9 +190,15 @@ export default function CompeteBoardScreen() {
           {filters.length > 0 && <button type="button" className="button button-quiet" onClick={clear}>{w("compete_clear")}</button>}
         </div>
 
+        {byRating && (
+          <Suspense fallback={null}>
+            <ScopeBar global={here?.global} scope={scoped} onScope={setScope} />
+          </Suspense>
+        )}
+
         {byRating ? (
           <Suspense fallback={<Bones page="leaderboard" />}>
-            <RatingsView board={ratingBoard} filtersOn={filters.length > 0} onClear={clear} />
+            <RatingsView board={ratingBoard} filtersOn={filters.length > 0} onClear={clear} scope={scoped} onTurnedOff={() => setScope("club")} />
           </Suspense>
         ) : (
         <>

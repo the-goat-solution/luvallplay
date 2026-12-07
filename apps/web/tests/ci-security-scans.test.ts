@@ -73,6 +73,9 @@ test("the audit ignores exactly the Sanity CLI chain's advisories, each explaine
     "GHSA-4pf9-5fpx-xmr6": "tar",
     "GHSA-3wwj-8j6r-q339": "tar",
     "GHSA-98v3-7xjr-fg83": "tar",
+    // 7 Dec 2026: quadratic getDir(s) on crafted link paths; owner's decision.
+    "GHSA-5qxq-cgm8-6j7r": "tar",
+    "GHSA-343g-5v7x-x325": "tar",
     "GHSA-wpwg-r92p-fjjh": "tar",
     "GHSA-rgjp-p5j7-w36x": "tar",
     "GHSA-qv2w-fc3h-pm27": "tar",

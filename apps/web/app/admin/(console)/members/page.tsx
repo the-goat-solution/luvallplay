@@ -10,7 +10,7 @@ import { linkMemberAccount } from "@/lib/player-db";
 import { redirect } from "next/navigation";
 import { AdminLink } from "@/components/admin/AdminLink";
 import { revalidatePath } from "next/cache";
-import { activateMembershipByPaymentIntentId, assignAndReserveMembershipAccessStart, attachStripeIdToMembership, getTotalActiveMemberCount, listMemberMiniGameDates, listMemberships, listRecentlyEndedMemberships, addDays, type MembershipRow } from "@/lib/db";
+import { activateMembershipByPaymentIntentId, assignAndReserveMembershipAccessStart, attachStripeIdToMembership, getTotalActiveMemberCount, listMemberMiniGameDates, listMemberships, listRecentlyEndedMemberships, releasePendingMembership, addDays, type MembershipRow } from "@/lib/db";
 import {
   auditMembershipStatuses,
   type MembershipAuditResult,
@@ -130,9 +130,11 @@ async function addOfflineMember(formData: FormData) {
   } catch (e) {
     const message =
       e instanceof Error ? e.message : t("play_err_record");
-    // The reserved membership row is left 'pending' — it stops counting
-    // toward play-day capacity after PENDING_MEMBERSHIP_HOLD_MINUTES, the
-    // same as an abandoned online checkout, so nothing else to clean up.
+    // Nothing was paid, so give the reserved place back now rather than
+    // leaving an unlisted 'pending' row holding it for the hold time.
+    await releasePendingMembership(assignment.membershipId).catch((err) =>
+      console.error("Failed to release the reserved membership", err),
+    );
     redirect(`/admin/members?cashMemberError=${encodeURIComponent(message)}`);
   }
 

@@ -603,6 +603,24 @@ export async function assignAndReserveMembershipAccessStart(
   }
 }
 
+/**
+ * Gives back the place a membership reserved (assignAndReserveMembershipAccessStart)
+ * when the payment behind it could not be recorded. Only a row that is still
+ * 'pending' and has no payment attached goes: an active or paid membership is
+ * never touched. Without this the unpaid row holds a play-day place (and blocks
+ * a retry for the same email) until the club's hold time runs out, while the
+ * admin lists show nothing for it.
+ */
+export async function releasePendingMembership(membershipId: number): Promise<void> {
+  await sql`
+    DELETE FROM memberships
+    WHERE id = ${membershipId}
+      AND status = 'pending'
+      AND stripe_payment_intent_id IS NULL
+      AND stripe_subscription_id IS NULL;
+  `;
+}
+
 // Attaches a Stripe subscription/PaymentIntent id to a membership row created
 // by assignAndReserveMembershipAccessStart, once the corresponding Stripe
 // object has been created.

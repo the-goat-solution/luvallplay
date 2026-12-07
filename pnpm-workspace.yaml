@@ -104,3 +104,13 @@ auditConfig:
     # 8.0.0, which @sanity/export (^7) doesn't accept). Owner's decision,
     # 5 Dec 2026. Review by 2027-03-01.
     - GHSA-9239-v992-p74f
+    # The same tar 7.5.23, two more advisories, published 7 Dec 2026: crafted
+    # link paths make getDir(s) take quadratic time (denial of service). Same
+    # paths (apps/site-studio > sanity > @sanity/export, which @sanity/cli
+    # runs on a person's own machine; and @capacitor/cli on build machines):
+    # not in any runtime. Fixed only in tar 8.0.0, which @sanity/export (^3,
+    # through sanity) doesn't accept; @sanity/export 7 drops tar, so a sanity
+    # upgrade that brings it would clear all of these. Owner's decision,
+    # 7 Dec 2026. Review by 2027-03-01.
+    - GHSA-5qxq-cgm8-6j7r
+    - GHSA-343g-5v7x-x325

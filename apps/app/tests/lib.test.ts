@@ -248,10 +248,11 @@ describe("the stylesheet's rules", () => {
     const local = ["nav-size", "head-size", "club", "on-club", "side-item", "side-pad", "side-w", "side-safe", "side-edge", "side-column", "side-bottom", "side-nav-h", "pull", "pull-n", "ptr", "ptr-top", "status-bottom", "native-bar-h", "native-pill-w", ...DIALOG_SIDES];
     for (const t of tokens) assert.ok(semantic.includes(t) || system.includes(t) || local.includes(t), `--${t} is not a semantic or system token`);
   });
-  test("the design system's colours are derived from the semantic tokens (bar the brand mark's coral and the success green)", () => {
+  test("the design system's colours are derived from the semantic tokens (bar the brand mark's coral, the text on it, the court line and the success green)", () => {
     const sys = read("../../../packages/ui/src/system.css");
     const hex = [...new Set(sys.match(/#[0-9a-f]{3,8}\b/gi) ?? [])].sort();
-    assert.deepEqual(hex, ["#18683b", "#6fd39a", "#ff6b4a"]);
+    // #0b1b2b is the brand's on-rally-coral (--on-brand-heart), #fafaf7 its court-line (--court-line).
+    assert.deepEqual(hex, ["#0b1b2b", "#18683b", "#6fd39a", "#fafaf7", "#ff6b4a"]);
   });
   test("safe areas on every edge, dynamic viewport height, reduced motion, container queries, foldables", () => {
     for (const edge of ["top", "right", "bottom", "left"]) assert.match(css, new RegExp(`env\\(safe-area-inset-${edge}\\)`), edge);

@@ -1,4 +1,5 @@
 import { audit, requireAdminActor } from "@/lib/admin-access";
+import { isReviewAccountEmail } from "@/lib/review-signin";
 import { sql } from "@/lib/database";
 import { getClubConfig } from "@/lib/club-config";
 import { clubIdOf } from "@/lib/app-club-moderation";
@@ -424,7 +425,8 @@ export default async function MembersAdminPage({ searchParams }: { searchParams:
   }
   // Members who chose to pay in cash in the app, waiting for the admin to confirm the cash.
   const cashClub = await thisClubId().catch(() => null);
-  const cashRequests = cashClub ? await listPending(sql, cashClub.id).catch(() => []) : [];
+  // The store review account is a test account: its asks never show here (lib/review-signin.ts).
+  const cashRequests = (cashClub ? await listPending(sql, cashClub.id).catch(() => []) : []).filter((r) => !isReviewAccountEmail(r.email));
   const [memberships, activeMemberCount, recentlyEnded, feedback] = await Promise.all([
     listMemberships(),
     getTotalActiveMemberCount(),

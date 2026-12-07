@@ -15,6 +15,7 @@ export function SubmitButton({
   style,
   disabled = false,
   confirmMessage,
+  title,
 }: {
   children: ReactNode;
   loadingText?: string;
@@ -24,6 +25,8 @@ export function SubmitButton({
   disabled?: boolean;
   // Ask before submitting (e.g. an action that sends emails).
   confirmMessage?: string;
+  // Hover hint explaining the button.
+  title?: string;
 }) {
   const { pending } = useFormStatus();
   const { t } = useAdminText();
@@ -42,6 +45,7 @@ export function SubmitButton({
           : undefined
       }
       className={className}
+      title={title}
       style={{
         display: "inline-flex",
         alignItems: "center",

@@ -117,7 +117,7 @@ export const MEMBERSHIP_DAYS: Record<MembershipTier, number> = {
 
 // How far ahead to search for the next play day with room when assigning a
 // new membership's access-start date — matches the Google Calendar sync
-// horizon (see app/api/cron/sync-calendar/route.ts), so we never search past
+// horizon (see lib/calendar-sync.ts), so we never search past
 // dates that could plausibly be synced yet.
 export const MEMBERSHIP_START_SEARCH_DAYS = 90;
 

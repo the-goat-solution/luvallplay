@@ -9,6 +9,7 @@ import { deleteWaitlistEntry, getAvailableSpots, getCourtsForDate, getRosterForD
 import { Badge, EmptyState, FormPanel, InfoDisclosure, PageHeader, Section, StatGrid, StatTile, Tabs, Toolbar, kit } from "@/components/admin/kit";
 import { PlayDayPicker } from "@/components/admin/PlayDayPicker";
 import { notifyWaitlistIfSpotOpened } from "@/lib/waitlist-notify";
+import { syncCalendarForClub } from "@/lib/calendar-sync";
 import { sendFillInConfirmationEmail } from "@/lib/email";
 import { formatEventTimeRange, getClubToday } from "@/lib/dates";
 import { AttendanceSection } from "@/components/admin/AttendanceSection";
@@ -152,6 +153,30 @@ async function updateCourts(date: string, formData: FormData) {
 
   revalidatePath("/admin/play-days");
   redirect(`/admin/play-days?date=${date}&courtsUpdated=${courts}`);
+}
+
+// Pulls the club's Google Calendar now, the same read the nightly cron does,
+// for the admin who just added a play day and doesn't want to wait.
+async function syncCalendarNow(date: string) {
+  "use server";
+  const { t } = await adminText();
+  const { ctx } = await requireAdminActor("/admin/play-days");
+  const back = (param: "toast" | "toastError", message: string): never =>
+    redirect(`/admin/play-days?${date ? `date=${date}&` : ""}${param}=${encodeURIComponent(message)}`);
+
+  let result: Awaited<ReturnType<typeof syncCalendarForClub>>;
+  try {
+    result = await syncCalendarForClub();
+  } catch (e) {
+    console.error("[admin] calendar sync failed:", e);
+    await audit(ctx, { action: "calendar.sync_failed", target: "calendar", meta: { error: e instanceof Error ? e.message : String(e) } });
+    return back("toastError", t("play_sync_failed"));
+  }
+  await audit(ctx, { action: "calendar.synced", target: "calendar", meta: { ...result } });
+  revalidatePath("/admin/play-days");
+  if (result.eventsFound === 0) return back("toastError", t("play_sync_empty"));
+  const { added, eventsFound: n } = result;
+  return back("toast", added === 0 ? t("play_sync_none", { n }) : t(added === 1 ? "play_sync_added_one" : "play_sync_added_many", { added, n }));
 }
 
 type SignupMode = "open" | "closed" | "mini";
@@ -468,16 +493,25 @@ export default async function PlayDaysAdminPage({
       title={t("play_title")}
       subtitle={t("play_subtitle")}
       actions={
-        selectedDate ? (
-          <PlayDayPicker
-            options={sessionKeys.map((key) => ({
-              key,
-              label: `${dayLabel(key, { weekday: "short", day: "numeric", month: "short", year: "numeric" })}${key === todayKey ? t("play_today") : key < todayKey ? t("play_past") : ""}`,
-            }))}
-            selected={selectedDate}
-            prev={sessionKeys[sessionKeys.indexOf(selectedDate) - 1] ?? null}
-            next={sessionKeys[sessionKeys.indexOf(selectedDate) + 1] ?? null}
-          />
+        hasDb ? (
+          <>
+            {selectedDate && (
+              <PlayDayPicker
+                options={sessionKeys.map((key) => ({
+                  key,
+                  label: `${dayLabel(key, { weekday: "short", day: "numeric", month: "short", year: "numeric" })}${key === todayKey ? t("play_today") : key < todayKey ? t("play_past") : ""}`,
+                }))}
+                selected={selectedDate}
+                prev={sessionKeys[sessionKeys.indexOf(selectedDate) - 1] ?? null}
+                next={sessionKeys[sessionKeys.indexOf(selectedDate) + 1] ?? null}
+              />
+            )}
+            <form action={syncCalendarNow.bind(null, selectedDate ?? "")}>
+              <SubmitButton className={kit.btnSecondary} loadingText={t("play_sync_busy")} title={t("play_sync_hint")}>
+                {t("play_sync_btn")}
+              </SubmitButton>
+            </form>
+          </>
         ) : undefined
       }
     />

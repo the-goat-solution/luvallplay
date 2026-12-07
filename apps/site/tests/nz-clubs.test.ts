@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { clubs as seedClubs } from "../content/site-content.ts";
 import { messages } from "../lib/messages.ts";
 import { sitemapEntries } from "../lib/sitemap.ts";
-import { NZ_PATH, PLATFORM_FEED_PATH, fetchPlatformClubs, nzBadmintonClubs, nzEntries, nzSchema, parsePlatformClubs, type PlatformClub } from "../lib/nz-clubs.ts";
+import { NZ_PATH, PLATFORM_FEED_PATH, PLATFORM_REVALIDATE, fetchPlatformClubs, nzBadmintonClubs, nzEntries, nzSchema, parsePlatformClubs, type PlatformClub } from "../lib/nz-clubs.ts";
 import { FIXED_PATHS, appUrl } from "../lib/site.ts";
 import type { Club, Content } from "../lib/types.ts";
 import { zhComplete } from "../lib/zh.ts";
@@ -159,6 +159,12 @@ test("the schema lists platform clubs too: SportsClub with name, sport, the club
   assert.deepEqual(last[0], { "@type": "SportsClub", name: "Yyy Platform", sport: "Badminton", url: `${appUrl()}/c/yyy`, address: { "@type": "PostalAddress", addressLocality: "Napier", addressCountry: "NZ" } });
   assert.deepEqual(last[1].address, { "@type": "PostalAddress", addressCountry: "NZ" });
   for (const e of list.itemListElement) assert.deepEqual(Object.keys(e.item).sort(), ["@type", "address", "name", "sport", "url"]);
+});
+
+test("the page's literal revalidate time matches the fetch's", async () => {
+  const { readFileSync } = await import("node:fs");
+  const page = readFileSync(new URL("../app/[lang]/nz-badminton-clubs/page.tsx", import.meta.url), "utf8");
+  assert.match(page, new RegExp(`export const revalidate = ${PLATFORM_REVALIDATE};`));
 });
 
 test("the platform wording exists in all three languages", () => {

@@ -2571,6 +2571,17 @@ describe("API · the players' app API", () => {
     await s.context.close();
   });
 
+  test("API7b · the public NZ club list (outside the app API's contract): no sign-in, GET only, cached, and only allow-listed fields", async () => {
+    const r = await fetch(`${base()}/api/public/nz-clubs?q=<script>`);
+    assert.equal(r.status, 200);
+    assert.equal(r.headers.get("access-control-allow-origin"), "*");
+    assert.match(r.headers.get("cache-control") ?? "", /s-maxage=600/);
+    const body = await r.json();
+    assert.deepEqual(Object.keys(body), ["clubs"]);
+    for (const c of body.clubs) assert.deepEqual(Object.keys(c).sort(), ["city", "country", "logoUrl", "name", "slug", "sport"]);
+    assert.equal((await fetch(`${base()}/api/public/nz-clubs`, { method: "POST", body: "{}" })).status, 405);
+  });
+
   test("API · this group's endpoint lists match the contract", async () => {
     const { ENDPOINTS } = await import("../../../../packages/api/src/contract.ts");
     const all = Object.values(ENDPOINTS);

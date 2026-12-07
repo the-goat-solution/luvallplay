@@ -7,7 +7,7 @@ const answer = <T,>(r: T | { ok: false; status: number; code: string }) => (type
 // Paying in cash: ask to join or renew paying the club in cash (POST), or
 // withdraw that ask while it is pending (DELETE). Nothing is booked until an
 // owner or admin confirms the cash was received (lib/membership-cash).
-const ask = appRoute("membership.cash", async ({ player, club, body }) => answer(await askToPayCash(player, club, body)));
+const ask = appRoute("membership.cash", async () => answer(await askToPayCash()));
 const withdraw = appRoute("membership.cashWithdraw", async ({ player, club }) => answer(await withdrawCashAsk(player, club)));
 
 export const POST = ask.handle;

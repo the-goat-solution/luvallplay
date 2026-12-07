@@ -104,7 +104,7 @@ export async function membershipState(player: Player, club: ClubConfig): Promise
  * Members page's "add a cash member"). The endpoint stays so older app
  * versions get a plain refusal instead of an unknown route.
  */
-export async function askToPayCash(_player: Player, _club: ClubConfig, _body: BodyOf<"membership.cash">): Promise<ResponseOf<"membership.cash"> | Fail> {
+export async function askToPayCash(): Promise<ResponseOf<"membership.cash"> | Fail> {
   return fail(409, "cash_unavailable");
 }
 

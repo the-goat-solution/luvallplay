@@ -14,6 +14,8 @@ import { InfoTip } from "../../components/InfoTip.tsx";
 type T = ReturnType<typeof useT>;
 
 const PhoneForm = lazy(() => import("./PhoneForm.tsx").then((m) => ({ default: m.PhoneForm })));
+// The switch for wider skill-rating boards (N1): Compete's words and sheet, so a chunk of its own.
+const WideSwitch = lazy(() => import("../compete/WideSwitch.tsx"));
 
 type PhoneEditing = { open: boolean; saved: boolean; button: RefObject<HTMLButtonElement | null>; start: () => void };
 
@@ -145,6 +147,9 @@ function Privacy({ p, t }: { p: Profile; t: T }) {
         <span>{t("acc_leaderboard_toggle")}</span>
       </label>
       {save.isError && <p className="notice notice-error" role="alert">{t("error_generic")}</p>}
+      <Suspense fallback={null}>
+        <WideSwitch on={p.globalBoards === true} />
+      </Suspense>
     </section>
   );
 }

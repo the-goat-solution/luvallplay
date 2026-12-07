@@ -890,6 +890,21 @@ export const rating_history = pgTable("rating_history", {
 	check("rating_history_games_check", sql`(jsonb_typeof(games) = 'array'::text) AND (jsonb_array_length(games) >= 1)`),
 ]);
 
+// A person's opt-in to the wider skill-rating boards (City, Country, World; build sheet N1; 0068): a row means "on",
+// deleting it means "off". The handle is their name on a wider board instead of an account id. Platform-wide: no
+// tenant_id, no row-level security. Written once, never updated.
+export const rating_global_profiles = pgTable("rating_global_profiles", {
+	player_id: integer().notNull(),
+	handle: text().notNull(),
+	adult_confirmed_at: timestamp({ withTimezone: true, mode: 'string' }).notNull(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	foreignKey({ columns: [table.player_id], foreignColumns: [players.id], name: "rating_global_profiles_player_id_fkey" }).onDelete("restrict"),
+	primaryKey({ columns: [table.player_id], name: "rating_global_profiles_pkey" }),
+	unique("rating_global_profiles_handle_key").on(table.handle),
+	check("rating_global_profiles_handle_check", sql`handle ~ '^[0-9A-Za-z]{12}$'`),
+]);
+
 export const pv_arena_challenges = pgTable("pv_arena_challenges", {
 	id: serial().primaryKey().notNull(),
 	posting_pair: integer(),

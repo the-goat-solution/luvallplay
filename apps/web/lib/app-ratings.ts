@@ -10,9 +10,10 @@
 // 1.5); the rating that follows from it isn't announced again.
 import type { QueryOf } from "@luvallplay/api/contract";
 import { scoredSportOf } from "@luvallplay/core/match-results";
-import type { RatingDiscipline } from "@luvallplay/core/rating";
+import type { RatingDiscipline, WideScope } from "@luvallplay/core/rating";
 import { after } from "next/server";
 import { fail } from "./app-api";
+import { rateLimit } from "./security";
 import { clubIdOf } from "./app-club-moderation";
 import { ARENA_SANDBOX, T } from "./arena-db";
 import type { ClubConfig } from "./club-config";
@@ -20,6 +21,7 @@ import { enabledModules } from "./club-modules";
 import { sql } from "./database";
 import type { Player } from "./player-db";
 import { isMember } from "./polls/store.ts";
+import { globalState, wideBoardFor } from "./ratings/global.ts";
 import { utcToday } from "./ratings/job.ts";
 import { refreshClubRatings } from "./ratings/refresh.ts";
 import { clubBoard, memberRating, myHistory, myRatings } from "./ratings/store.ts";
@@ -60,12 +62,29 @@ async function who(player: Player, club: ClubConfig, sport: string | undefined) 
   return { clubId, sport: sport ?? scoredSportOf(Array.isArray(sports) ? sports.map(String) : []) };
 }
 
+/**
+ * The club's board, or (N1) a wider one: `scope` city, country or world. Wider boards are for people who opted in
+ * (403 not_opted_in), are limited harder than the club's (30 a minute a person, shared across servers) and are never
+ * cached: see lib/ratings/global.ts. The club board also says whether wider boards are on for the viewer and which
+ * have data, so the app can offer only those.
+ */
 export async function ratingsBoard(player: Player, club: ClubConfig, query: QueryOf<"ratings.board">) {
   const w = await who(player, club, query?.sport);
   if (!("clubId" in w)) return w;
   const discipline: RatingDiscipline = query?.discipline ?? "doubles";
   if (!w.sport) return { sport: null, discipline, ranked: [], provisional: [], you: null };
-  return clubBoard(sql, w.clubId, player.id, w.sport, discipline, utcToday());
+  const scope = query?.scope ?? "club";
+  if (scope !== "club") {
+    // Counted before the heavier read, whether or not the person turns out to be on: asking is what costs.
+    const within = await rateLimit(`ratings:wide:p${player.id}`, 30, 60_000, undefined, { failClosed: true });
+    if (within === "unavailable") return fail(503, "rate_limit_unavailable");
+    if (within !== true) return fail(429, "rate_limited");
+    const wide = await wideBoardFor(sql, w.clubId, player.id, w.sport, discipline, scope as WideScope);
+    if (!wide) return fail(403, "not_opted_in");
+    return wide;
+  }
+  const [board, global] = await Promise.all([clubBoard(sql, w.clubId, player.id, w.sport, discipline, utcToday()), globalState(sql, w.clubId, player.id, w.sport, discipline)]);
+  return { ...board, scope: "club" as const, global };
 }
 
 export async function ratingsMe(player: Player, club: ClubConfig, query: QueryOf<"ratings.me">) {

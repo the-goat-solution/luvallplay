@@ -386,6 +386,8 @@ async function mergeAccounts(
     await q(`DELETE FROM rating_history WHERE player_id = $1;`, [d]);
     await q(`DELETE FROM ratings WHERE player_id = $1;`, [d]);
   }
+  // The duplicate's opt-in to wider boards (N1) goes too; the kept account's own choice stands.
+  if (await has("rating_global_profiles")) await q(`DELETE FROM rating_global_profiles WHERE player_id = $1;`, [d]);
 
   // ── Retire the duplicate, then give the kept account what it lacked ─
   await q(`DELETE FROM player_sessions WHERE player_id = $1;`, [d]);

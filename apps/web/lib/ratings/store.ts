@@ -118,6 +118,12 @@ export async function clubBoard(db: Db, clubId: number, viewerId: number, sport:
   };
 }
 
+/** The viewer's own rating for one sport and discipline (null before their first counted game): shown on every board, whatever they opted in to. */
+export async function ownRating(db: Db, viewerId: number, sport: string, discipline: RatingDiscipline): Promise<RatingView | null> {
+  const r = await db.query(`SELECT ${RATING_COLUMNS} FROM ratings r WHERE r.player_id = $1 AND r.sport = $2 AND r.discipline = $3`, [viewerId, sport, discipline]);
+  return r.rows[0] ? view(r.rows[0]) : null;
+}
+
 export type TrendPoint = { periodStart: string; rating: number };
 export type MyRating = RatingView & { trend: TrendPoint[]; thisWeek: number };
 

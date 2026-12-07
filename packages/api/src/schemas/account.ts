@@ -22,6 +22,8 @@ export const profileResponse = z.object({
   phoneVerified: z.boolean(),
   avatarUrl: z.string().nullable(),
   leaderboardVisible: z.boolean(),
+  /** On wider skill-rating boards (N1). Left out by an older server. */
+  globalBoards: z.boolean().optional(),
 });
 
 export const detailsRequest = z.object({
@@ -55,7 +57,13 @@ export const languageRequest = z.object({ lang: accountLangSchema });
 export const phoneRequest = z.object({ phone: z.string().trim().max(30).nullable() });
 export const phoneResponse = z.object({ ok: z.literal(true), phone: z.string().nullable(), phoneVerified: z.boolean() });
 
-export const privacyRequest = z.object({ leaderboardVisible: z.boolean() });
+/**
+ * "Show me on the leaderboard" and, from N1, "show me on wider skill-rating boards" (City, Country, World). Either or
+ * both; turning the wider boards ON needs `adultConfirmed: true` (18 or over), turning them off never does.
+ */
+export const privacyRequest = z
+  .object({ leaderboardVisible: z.boolean().optional(), globalBoards: z.boolean().optional(), adultConfirmed: z.boolean().optional() })
+  .refine((b) => b.leaderboardVisible !== undefined || b.globalBoards !== undefined, { message: "Nothing to change." });
 
 /** A square picture the app has already cut and shrunk (512 px), as a data URL. At most 2 MB of image. */
 export const photoRequest = z.object({

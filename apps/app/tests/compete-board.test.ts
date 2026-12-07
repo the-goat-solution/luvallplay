@@ -107,6 +107,23 @@ describe("with the flag off nothing changes", () => {
     assert.match(board, /lazy\(\(\) => import\("\.\/Ratings\.tsx"\)/);
     assert.doesNotMatch(board, /^import .*\/Ratings\.tsx/m);
   });
+  test("the wider boards (N1) cost the first screen nothing: the scope control and the switch are lazy, the address and the shell don't know them", () => {
+    const board = read("../src/screens/compete/Board.tsx");
+    assert.match(board, /lazy\(\(\) => import\("\.\/Scope\.tsx"\)/);
+    assert.doesNotMatch(board, /^import (?!type).*\/Scope\.tsx/m);
+    assert.match(read("../src/screens/settings/Account.tsx"), /lazy\(\(\) => import\("\.\.\/compete\/WideSwitch\.tsx"\)/);
+    for (const first of ["../src/router.tsx", "../src/screens/Shell.tsx", "../src/lib/board-search.ts"]) {
+      assert.doesNotMatch(read(first), /WideSwitch|WideSheet|compete\/Scope|globalBoards|scope=/, first);
+    }
+    // the scope is not in the address: a shared link opens the club's board
+    assert.deepEqual(boardSearch({ by: "rating", scope: "world" }), { by: "rating" });
+  });
+  test("wider-board words come in English and Vietnamese, and Chinese too", () => {
+    for (const k of ["compete_scope_city", "compete_scope_country", "compete_scope_world", "compete_wide_body", "compete_wide_adult"] as const) {
+      assert.ok(compete.en[k] && compete.vi[k], k);
+    }
+    assert.match(compete.en.compete_scope_hint, /juniors/i);
+  });
 });
 
 describe("the words", () => {

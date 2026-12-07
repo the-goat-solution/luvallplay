@@ -7,8 +7,8 @@ import assert from "node:assert/strict";
 import { clubs as seedClubs } from "../content/site-content.ts";
 import { messages } from "../lib/messages.ts";
 import { sitemapEntries } from "../lib/sitemap.ts";
-import { NZ_PATH, nzBadmintonClubs, nzSchema } from "../lib/nz-clubs.ts";
-import { FIXED_PATHS } from "../lib/site.ts";
+import { NZ_PATH, PLATFORM_FEED_PATH, fetchPlatformClubs, nzBadmintonClubs, nzEntries, nzSchema, parsePlatformClubs, type PlatformClub } from "../lib/nz-clubs.ts";
+import { FIXED_PATHS, appUrl } from "../lib/site.ts";
 import type { Club, Content } from "../lib/types.ts";
 import { zhComplete } from "../lib/zh.ts";
 import { seedContent } from "../lib/content.ts";
@@ -87,4 +87,85 @@ test("metadata fits a search result", () => {
     assert.ok(w.seoTitle.length <= 70, `${lang} title ${w.seoTitle.length}`);
     assert.ok(w.seoDescription.length >= 40 && w.seoDescription.length <= 200, `${lang} description ${w.seoDescription.length}`);
   }
+});
+
+// ---------------------------------------------------------------------------
+// Clubs from the platform (the public endpoint of apps/web): parse, merge, fall back
+// ---------------------------------------------------------------------------
+
+const feedClub = (over: Record<string, unknown>) => ({ name: "Kiwi Shuttles", city: "Napier", logoUrl: "https://cdn.example.test/l.png", slug: "kiwi-shuttles", sport: "badminton", country: "NZ", ...over });
+const answer = (body: unknown) => async () => ({ ok: true, text: async () => (typeof body === "string" ? body : JSON.stringify(body)) });
+
+test("the feed is checked field by field: only well-formed NZ badminton clubs, no logo kept, nothing thrown", () => {
+  const parsed = parsePlatformClubs({
+    clubs: [feedClub({}), feedClub({}), feedClub({ slug: "au", country: "AU" }), feedClub({ slug: "sq", sport: "squash" }), feedClub({ slug: "Bad/Slug" }), feedClub({ slug: "noname", name: "" }), feedClub({ slug: "nocity", name: "No City", city: null }), null, "x", 5],
+  });
+  assert.deepEqual(parsed, [{ name: "Kiwi Shuttles", city: "Napier", slug: "kiwi-shuttles" }, { name: "No City", city: null, slug: "nocity" }]);
+  for (const bad of [null, undefined, "x", 5, [], {}, { clubs: "x" }, { clubs: {} }]) assert.deepEqual(parsePlatformClubs(bad), []);
+  assert.equal(parsePlatformClubs({ clubs: Array.from({ length: 300 }, (_, i) => feedClub({ slug: `c${i}`, name: `C${i}` })) }).length, 100, "bounded");
+});
+
+test("merging: the site's entry wins a duplicate (same name; same city, or one has none), accents and case ignored; by name", () => {
+  const curated = [club({ _id: "c.k", name: "Kiwi Shuttles", city: "Napier" }), club({ _id: "c.z", name: "Zeta", city: "Auckland" })];
+  const platform: PlatformClub[] = [
+    { name: "KIWI shuttles", city: "napier", slug: "kiwi-dupe" },
+    { name: "Zeta", city: null, slug: "zeta-dupe" },
+    { name: "Zeta", city: "Wellington", slug: "zeta-wgtn" },
+    { name: "Ōtaki Birds", city: null, slug: "otaki" },
+    { name: "Otaki Birds", city: "Otaki", slug: "otaki-2" },
+  ];
+  const entries = nzEntries(curated, platform, { NEXT_PUBLIC_APP_URL: "https://app.example.test" });
+  assert.deepEqual(entries.map((e) => `${e.source}:${e.name}`), ["curated:Kiwi Shuttles", "platform:Ōtaki Birds", "curated:Zeta", "platform:Zeta"]);
+  const p = entries.filter((e) => e.source === "platform").map((e) => (e as { url: string }).url);
+  assert.deepEqual(p, ["https://app.example.test/c/otaki", "https://app.example.test/c/zeta-wgtn"], "a platform club links to its page in the app");
+  assert.deepEqual(nzEntries(curated, []).map((e) => e.name), ["Kiwi Shuttles", "Zeta"], "no platform clubs: the site's list as it was");
+  assert.deepEqual(nzEntries([], platform).map((e) => e.name).length, 3, "no site list: the platform's alone");
+});
+
+test("the fetch asks the public endpoint, with a timeout and a revalidate time, and returns its clubs", async () => {
+  let seen: { url: string; init: { signal: AbortSignal; next?: { revalidate: number } } } | undefined;
+  const clubs = await fetchPlatformClubs({
+    env: { NEXT_PUBLIC_APP_API_BASE: "https://api.example.test/" },
+    fetchImpl: async (url, init) => ((seen = { url, init }), answer({ clubs: [feedClub({})] })()),
+  });
+  assert.deepEqual(clubs, [{ name: "Kiwi Shuttles", city: "Napier", slug: "kiwi-shuttles" }]);
+  assert.equal(seen?.url, `https://api.example.test${PLATFORM_FEED_PATH}`);
+  assert.equal(seen?.init.next?.revalidate, 600);
+  assert.ok(seen?.init.signal instanceof AbortSignal);
+});
+
+test("fallback: an error, a bad status, bad JSON, a huge body or a slow endpoint is no platform clubs, silently and soon", async () => {
+  type FetchImpl = NonNullable<NonNullable<Parameters<typeof fetchPlatformClubs>[0]>["fetchImpl"]>;
+  const silent = async (fetchImpl: FetchImpl, timeoutMs?: number) => fetchPlatformClubs({ fetchImpl, timeoutMs });
+  assert.deepEqual(await silent(async () => { throw new Error("offline"); }), []);
+  assert.deepEqual(await silent(async () => ({ ok: false, text: async () => '{"clubs":[]}' })), []);
+  assert.deepEqual(await silent(answer("<html>not json")), []);
+  assert.deepEqual(await silent(answer({ clubs: "x".repeat(70_000) })), []);
+  const started = Date.now();
+  // AbortSignal.timeout's own timer doesn't hold a process open (a real fetch does), so the test holds it.
+  const hold = setTimeout(() => undefined, 5000);
+  const slow = await silent((_url, init) => new Promise((_, reject) => init.signal.addEventListener("abort", () => reject(init.signal.reason))), 50);
+  clearTimeout(hold);
+  assert.deepEqual(slow, []);
+  assert.ok(Date.now() - started < 1500, "gave up at the timeout");
+});
+
+test("the schema lists platform clubs too: SportsClub with name, sport, the club's page and what is held; none held is not invented", () => {
+  const platform: PlatformClub[] = [{ name: "Zzz Platform", city: null, slug: "zzz" }, { name: "Yyy Platform", city: "Napier", slug: "yyy" }];
+  const json = JSON.parse(JSON.stringify(nzSchema("en", seed, platform)));
+  const list = json["@graph"][1] as { numberOfItems: number; itemListElement: { item: Record<string, unknown> }[] };
+  assert.equal(list.numberOfItems, nzBadmintonClubs(seed.clubs).length + 2);
+  const last = list.itemListElement.slice(-2).map((e) => e.item);
+  assert.deepEqual(last[0], { "@type": "SportsClub", name: "Yyy Platform", sport: "Badminton", url: `${appUrl()}/c/yyy`, address: { "@type": "PostalAddress", addressLocality: "Napier", addressCountry: "NZ" } });
+  assert.deepEqual(last[1].address, { "@type": "PostalAddress", addressCountry: "NZ" });
+  for (const e of list.itemListElement) assert.deepEqual(Object.keys(e.item).sort(), ["@type", "address", "name", "sport", "url"]);
+});
+
+test("the platform wording exists in all three languages", () => {
+  for (const lang of ["en", "vi", "zh"] as const) {
+    const w = messages[lang].nzclubs;
+    for (const k of ["platformChip", "platformNote", "opensPlatform"] as const) assert.ok(w[k].trim(), `${lang}.${k}`);
+  }
+  assert.notEqual(messages.zh.nzclubs.platformNote, messages.en.nzclubs.platformNote);
+  assert.notEqual(messages.vi.nzclubs.platformNote, messages.en.nzclubs.platformNote);
 });

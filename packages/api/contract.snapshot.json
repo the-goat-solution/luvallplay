@@ -830,6 +830,11 @@
                   "player": {
                     "t": "object",
                     "fields": {
+                      "avatarUrl": {
+                        "t": "string",
+                        "nullable": true,
+                        "optional": true
+                      },
                       "id": {
                         "t": "number"
                       },
@@ -917,6 +922,11 @@
                   "player": {
                     "t": "object",
                     "fields": {
+                      "avatarUrl": {
+                        "t": "string",
+                        "nullable": true,
+                        "optional": true
+                      },
                       "id": {
                         "t": "number"
                       },
@@ -1023,6 +1033,11 @@
                     "invited": {
                       "t": "object",
                       "fields": {
+                        "avatarUrl": {
+                          "t": "string",
+                          "nullable": true,
+                          "optional": true
+                        },
                         "id": {
                           "t": "number"
                         },
@@ -1208,6 +1223,11 @@
                         "partner": {
                           "t": "object",
                           "fields": {
+                            "avatarUrl": {
+                              "t": "string",
+                              "nullable": true,
+                              "optional": true
+                            },
                             "id": {
                               "t": "number"
                             },
@@ -1253,12 +1273,22 @@
                       }
                     }
                   },
+                  "avatarUrl": {
+                    "t": "string",
+                    "nullable": true,
+                    "optional": true
+                  },
                   "id": {
                     "t": "number"
                   },
                   "incomingRequest": {
                     "t": "object",
                     "fields": {
+                      "avatarUrl": {
+                        "t": "string",
+                        "nullable": true,
+                        "optional": true
+                      },
                       "id": {
                         "t": "number"
                       },
@@ -1294,6 +1324,11 @@
                   "outgoingRequest": {
                     "t": "object",
                     "fields": {
+                      "avatarUrl": {
+                        "t": "string",
+                        "nullable": true,
+                        "optional": true
+                      },
                       "id": {
                         "t": "number"
                       },
@@ -1515,6 +1550,11 @@
                     "invited": {
                       "t": "object",
                       "fields": {
+                        "avatarUrl": {
+                          "t": "string",
+                          "nullable": true,
+                          "optional": true
+                        },
                         "id": {
                           "t": "number"
                         },
@@ -1723,6 +1763,11 @@
                     "invited": {
                       "t": "object",
                       "fields": {
+                        "avatarUrl": {
+                          "t": "string",
+                          "nullable": true,
+                          "optional": true
+                        },
                         "id": {
                           "t": "number"
                         },
@@ -1856,6 +1901,11 @@
                   "player": {
                     "t": "object",
                     "fields": {
+                      "avatarUrl": {
+                        "t": "string",
+                        "nullable": true,
+                        "optional": true
+                      },
                       "id": {
                         "t": "number"
                       },
@@ -2108,6 +2158,11 @@
               "player": {
                 "t": "object",
                 "fields": {
+                  "avatarUrl": {
+                    "t": "string",
+                    "nullable": true,
+                    "optional": true
+                  },
                   "id": {
                     "t": "number"
                   },
@@ -2195,6 +2250,11 @@
               "player": {
                 "t": "object",
                 "fields": {
+                  "avatarUrl": {
+                    "t": "string",
+                    "nullable": true,
+                    "optional": true
+                  },
                   "id": {
                     "t": "number"
                   },
@@ -2301,6 +2361,11 @@
                 "invited": {
                   "t": "object",
                   "fields": {
+                    "avatarUrl": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
+                    },
                     "id": {
                       "t": "number"
                     },
@@ -2486,6 +2551,11 @@
                     "partner": {
                       "t": "object",
                       "fields": {
+                        "avatarUrl": {
+                          "t": "string",
+                          "nullable": true,
+                          "optional": true
+                        },
                         "id": {
                           "t": "number"
                         },
@@ -2531,12 +2601,22 @@
                   }
                 }
               },
+              "avatarUrl": {
+                "t": "string",
+                "nullable": true,
+                "optional": true
+              },
               "id": {
                 "t": "number"
               },
               "incomingRequest": {
                 "t": "object",
                 "fields": {
+                  "avatarUrl": {
+                    "t": "string",
+                    "nullable": true,
+                    "optional": true
+                  },
                   "id": {
                     "t": "number"
                   },
@@ -2572,6 +2652,11 @@
               "outgoingRequest": {
                 "t": "object",
                 "fields": {
+                  "avatarUrl": {
+                    "t": "string",
+                    "nullable": true,
+                    "optional": true
+                  },
                   "id": {
                     "t": "number"
                   },
@@ -2793,6 +2878,11 @@
                 "invited": {
                   "t": "object",
                   "fields": {
+                    "avatarUrl": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
+                    },
                     "id": {
                       "t": "number"
                     },
@@ -3001,6 +3091,11 @@
                 "invited": {
                   "t": "object",
                   "fields": {
+                    "avatarUrl": {
+                      "t": "string",
+                      "nullable": true,
+                      "optional": true
+                    },
                     "id": {
                       "t": "number"
                     },
@@ -3134,6 +3229,11 @@
               "player": {
                 "t": "object",
                 "fields": {
+                  "avatarUrl": {
+                    "t": "string",
+                    "nullable": true,
+                    "optional": true
+                  },
                   "id": {
                     "t": "number"
                   },

@@ -4,17 +4,17 @@
 import { jsonLd } from "@/lib/meta";
 import { t } from "@/lib/messages";
 import { KIT_PATH } from "@/lib/guides";
-import { NZ_PATH, nzBadmintonClubs, nzSchema } from "@/lib/nz-clubs";
+import { NZ_PATH, nzEntries, nzSchema, type PlatformClub } from "@/lib/nz-clubs";
 import { GUIDES_PATH } from "@/lib/seo-guides";
 import { ctaTarget, href, logoSrc } from "@/lib/site";
 import { pick, type Content, type Lang } from "@/lib/types";
 
-type P = { lang: Lang; content: Content };
+type P = { lang: Lang; content: Content; platform?: readonly PlatformClub[] };
 
-export function NzClubs({ lang, content }: P) {
+export function NzClubs({ lang, content, platform = [] }: P) {
   const m = t(lang);
   const w = m.nzclubs;
-  const clubs = nzBadmintonClubs(content.clubs);
+  const clubs = nzEntries(content.clubs, platform);
   const start = ctaTarget("startClub", lang, content.settings);
   return (
     <div className="wrap page">
@@ -33,16 +33,26 @@ export function NzClubs({ lang, content }: P) {
           <>
             <p className="meta-line" role="status">{clubs.length === 1 ? w.count[0] : w.count[1].replace("{n}", String(clubs.length))}</p>
             <ul className="club-grid">
-              {clubs.map((c) => (
-                <li key={c._id} className="card club">
-                  <div className="club-top"><span className="chip chip-soft">{pick(c.audience, lang)}</span><span>{pick(c.schedule, lang)}</span></div>
-                  {c.logo?.url ? <span className="club-logo"><img src={logoSrc(c.logo.url)} alt={c.logo.alt ? pick(c.logo.alt, lang) : ""} width={56} height={48} loading="lazy" /></span> : null}
-                  <h3 className="h-card">{c.name}</h3>
-                  <p>{[c.suburb, c.city].filter(Boolean).join(", ")}</p>
-                  <p>{pick(c.description, lang)}</p>
-                  <a className="btn btn-primary btn-sm" href={c.url} rel="noopener">{w.view}<span className="vh"> ({c.name}, {w.opensClub})</span></a>
-                </li>
-              ))}
+              {clubs.map((e) =>
+                e.source === "curated" ? (
+                  <li key={e.key} className="card club">
+                    <div className="club-top"><span className="chip chip-soft">{pick(e.club.audience, lang)}</span><span>{pick(e.club.schedule, lang)}</span></div>
+                    {e.club.logo?.url ? <span className="club-logo"><img src={logoSrc(e.club.logo.url)} alt={e.club.logo.alt ? pick(e.club.logo.alt, lang) : ""} width={56} height={48} loading="lazy" /></span> : null}
+                    <h3 className="h-card">{e.name}</h3>
+                    <p>{[e.club.suburb, e.club.city].filter(Boolean).join(", ")}</p>
+                    <p>{pick(e.club.description, lang)}</p>
+                    <a className="btn btn-primary btn-sm" href={e.club.url} rel="noopener">{w.view}<span className="vh"> ({e.name}, {w.opensClub})</span></a>
+                  </li>
+                ) : (
+                  <li key={e.key} className="card club" data-source="platform">
+                    <div className="club-top"><span className="chip chip-soft">{w.platformChip}</span></div>
+                    <h3 className="h-card">{e.name}</h3>
+                    {e.city ? <p>{e.city}</p> : null}
+                    <p>{w.platformNote}</p>
+                    <a className="btn btn-primary btn-sm" href={e.url} rel="noopener">{w.view}<span className="vh"> ({e.name}, {w.opensPlatform})</span></a>
+                  </li>
+                ),
+              )}
             </ul>
           </>
         ) : (
@@ -71,7 +81,7 @@ export function NzClubs({ lang, content }: P) {
           <a className="btn btn-secondary btn-lg" href={href(lang, GUIDES_PATH)}>{w.ctaGuides}</a>
         </div>
       </section>
-      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(nzSchema(lang, content))} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(nzSchema(lang, content, platform))} />
     </div>
   );
 }

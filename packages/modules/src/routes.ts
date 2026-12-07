@@ -66,6 +66,8 @@ export const ROUTE_OWNERS: readonly (readonly [prefix: string, owner: RouteOwner
   ["/api/v1/app/account", "account"],
   ["/api/sessions", "core"],
   ["/api/spots", "core"],
+  // Read only and signed out: the NZ badminton clubs that chose to be listed, for the website (apps/web/lib/public-nz-clubs.ts).
+  ["/api/public", "core"],
   ["/api/waitlist", "core"],
   ["/api/cron/headcount-alerts", "core"],
   ["/api/cron/send-roster", "core"],

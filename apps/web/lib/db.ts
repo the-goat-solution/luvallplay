@@ -17,6 +17,7 @@ import {
   getMembershipDayForDate,
 } from "./dates";
 import { memberHasRoom } from "./membership-start";
+import { isReviewAccountEmail, reviewSignIn } from "./review-signin";
 import { paymentMethodFromRef, type PaymentMethod } from "./offline-payment";
 
 // A member who said they can't make that play day (see player_absences).
@@ -32,6 +33,22 @@ export function memberNotAbsentSql(dateExpr: string, alias = "memberships"): str
     SELECT 1 FROM player_absences pa
     WHERE pa.session_date = ${dateExpr} AND pa.email = lower(trim(${alias || "memberships"}.email))
   )`;
+}
+
+// The store review account (lib/review-signin.ts) is a test account: App Review
+// and Play's reviewers sign in with it and try the flows, so it can end up with
+// a membership or a booking in a real club. It must not count as a real
+// player: not in the roster, the headcount, the places a play day has left,
+// the member counts or the admin lists. `alias` is as for memberNotAbsentSql.
+// Always true while the review sign-in is off (no review address is set).
+export function memberIsRealSql(alias = "memberships"): string {
+  const review = reviewSignIn()?.email;
+  return review ? `lower(trim(${alias || "memberships"}.email)) <> '${review.replace(/'/g, "''")}'` : "TRUE";
+}
+
+/** A member who counts toward a play day on `dateExpr`: not absent that day, and not the review account. */
+export function memberCountsSql(dateExpr: string, alias = "memberships"): string {
+  return `${memberNotAbsentSql(dateExpr, alias)} AND ${memberIsRealSql(alias)}`;
 }
 
 // Whether a `memberships` row grants access to a given play day.
@@ -202,7 +219,7 @@ export async function getSpotsAndHeadcountForDates(dates: string[]): Promise<{
        FROM unnest($1::date[], $2::text[]) AS t(d, day)
        LEFT JOIN memberships m
          ON m.status = 'active' AND m.day = t.day AND ${membershipCoversDateSql("t.d", "m")}
-           AND ${memberNotAbsentSql("t.d", "m")}
+           AND ${memberCountsSql("t.d", "m")}
        GROUP BY t.d;`,
       [dates, membershipDays],
     ),
@@ -315,7 +332,7 @@ export async function claimSessionSpot(client: SpotDb, date: string, cfg?: Await
          )
          AND day = ${membershipDayOfDateSql("sessions.date")}
          AND ${membershipCoversDateSql("$1")}
-         AND ${memberNotAbsentSql("$1::date")}
+         AND ${memberCountsSql("$1::date")}
      );`,
     [date, c.playDays.sessionCapacity, c.roundRobin.miniGameMaxPlayers, JSON.stringify(c.playDays.courtsToMaxPlayers), c.memberships.pendingHoldMinutes],
   );
@@ -544,7 +561,8 @@ export async function assignAndReserveMembershipAccessStart(
              AND (
                status = 'active'
                OR (status = 'pending' AND created_at > NOW() - ($2 * INTERVAL '1 minute'))
-             );`,
+             )
+             AND ${memberCountsSql("$1::date")};`,
           [date, pendingHoldMinutes, day],
         );
         const activeMembers = (memberCountRows[0] as { count: number }).count;
@@ -601,6 +619,24 @@ export async function assignAndReserveMembershipAccessStart(
     if (open) await client.query("ROLLBACK").catch((e) => { broken = e instanceof Error ? e : new Error(String(e)); });
     client.release(broken);
   }
+}
+
+/**
+ * Gives back the place a membership reserved (assignAndReserveMembershipAccessStart)
+ * when the payment behind it could not be recorded. Only a row that is still
+ * 'pending' and has no payment attached goes: an active or paid membership is
+ * never touched. Without this the unpaid row holds a play-day place (and blocks
+ * a retry for the same email) until the club's hold time runs out, while the
+ * admin lists show nothing for it.
+ */
+export async function releasePendingMembership(membershipId: number): Promise<void> {
+  await sql`
+    DELETE FROM memberships
+    WHERE id = ${membershipId}
+      AND status = 'pending'
+      AND stripe_payment_intent_id IS NULL
+      AND stripe_subscription_id IS NULL;
+  `;
 }
 
 // Attaches a Stripe subscription/PaymentIntent id to a membership row created
@@ -760,7 +796,7 @@ export async function getActiveMemberCountForDate(
   const { rows } = await sql.query(
     `SELECT COUNT(*)::int AS count FROM memberships
      WHERE status = 'active' AND day = $2 AND ${membershipCoversDateSql("$1")}
-       AND ${memberNotAbsentSql("$1::date")};`,
+       AND ${memberCountsSql("$1::date")};`,
     [date, day],
   );
   return (rows[0] as { count: number })?.count ?? 0;
@@ -770,9 +806,9 @@ export async function getActiveMemberCountForDate(
 // an overall "N active members" summary stat, never for per-session capacity
 // (use getActiveMemberCountForDate for that).
 export async function getTotalActiveMemberCount(): Promise<number> {
-  const { rows } = await sql`
-    SELECT COUNT(*)::int AS count FROM memberships WHERE status = 'active';
-  `;
+  const { rows } = await sql.query(
+    `SELECT COUNT(*)::int AS count FROM memberships WHERE status = 'active' AND ${memberIsRealSql()};`,
+  );
   return (rows[0] as { count: number })?.count ?? 0;
 }
 
@@ -1059,13 +1095,14 @@ export async function getRosterForDate(date: string): Promise<RosterEntry[]> {
                 recurring, cancel_at_period_end, stripe_payment_intent_id
          FROM memberships
          WHERE status IN ('active', 'expired') AND day = $2 AND ${membershipCoversDateSql("$1")}
-           AND ${memberNotAbsentSql("$1::date")}
+           AND ${memberCountsSql("$1::date")}
          ORDER BY created_at ASC;`,
         [date, rosterDay],
       )
     : { rows: [] };
 
-  const casual: RosterEntry[] = bookingRows.map((r) => ({
+  // The review account never shows on a roster (see memberIsRealSql).
+  const casual: RosterEntry[] = bookingRows.filter((r) => !isReviewAccountEmail(r.email as string | null)).map((r) => ({
     bookingId: r.id as number,
     membershipId: null,
     name: `${r.first_name} ${r.last_name}`.trim(),
@@ -1243,9 +1280,9 @@ export async function listMemberships(): Promise<MembershipRow[]> {
     WHERE status IN ('active', 'trialing', 'past_due', 'unpaid', 'incomplete')
     ORDER BY plan, created_at DESC;
   `;
-  return rows.map((r) =>
-    mapMembershipRow(r as Parameters<typeof mapMembershipRow>[0]),
-  );
+  return rows
+    .map((r) => mapMembershipRow(r as Parameters<typeof mapMembershipRow>[0]))
+    .filter((m) => !isReviewAccountEmail(m.email));
 }
 
 export async function getMembershipById(
@@ -1380,7 +1417,7 @@ export async function overbookedDaysForLateMembership(membershipId: number): Pro
          SELECT COUNT(*)::int FROM memberships o
          WHERE o.status = 'active' AND o.day = m.day
            AND ${membershipCoversDateSql("s.date", "o")}
-           AND ${memberNotAbsentSql("s.date", "o")}
+           AND ${memberCountsSql("s.date", "o")}
        ) AS members
      FROM memberships m
      JOIN sessions s
@@ -1421,7 +1458,7 @@ export async function getMembersWithPlayDayTomorrow(
             ${projectedPeriodEndSql("$1", cfg.memberships.cycleDays)}::text AS period_end
      FROM memberships
      WHERE status = 'active' AND day = $2 AND ${membershipCoversDateSql("$1")}
-       AND ${memberNotAbsentSql("$1::date")};`,
+       AND ${memberCountsSql("$1::date")};`,
     [date, membershipDay],
   );
   return rows.map((r) => {

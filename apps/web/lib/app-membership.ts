@@ -11,9 +11,9 @@ import type { ClubConfig } from "./club-config";
 import { clubPrices, membershipStatus } from "./app-me";
 import { clubClock } from "./club";
 import { CASUAL_PRICE_CENTS } from "./constants";
-import { getActiveRenewalOf, getAvailableSpots, isRegistrationLocked } from "./db";
+import { getAvailableSpots, isRegistrationLocked } from "./db";
 import { getClubToday } from "./dates";
-import { getPausedDays, isDayPaused, isSessionDatePaused } from "./day-requests";
+import { getPausedDays, isSessionDatePaused } from "./day-requests";
 import { getSiteUrl } from "./email-layout";
 import {
   SelfServiceError,
@@ -31,7 +31,7 @@ import {
   payOverdueUrl,
   startOneTimeRenewal,
 } from "./membership-self-service";
-import { createCasualPayment, joinMembership as join, oneTimeMembershipPriceCents } from "./payments/membership";
+import { createCasualPayment, joinMembership as join } from "./payments/membership";
 import type { Player } from "./player-db";
 import { assertSessionBookable } from "./security";
 import { getQuickStats } from "./stats-db";
@@ -40,10 +40,7 @@ import { after } from "next/server";
 import { getAccess } from "./admin-roles";
 import { clubIdOf } from "./app-club-moderation";
 import { sql } from "./database";
-import { clubMoney } from "./money";
-import { weekdayName } from "./club-brand";
-import { sendAdminAlertEmail } from "./player-email";
-import { adminViewOf, ask as askCash, listPending, pendingFor, publicOf, withdraw as withdrawCash } from "./membership-cash/store.ts";
+import { adminViewOf, listPending, pendingFor, publicOf, withdraw as withdrawCash } from "./membership-cash/store.ts";
 import { decideCash, type DecideDeps } from "./membership-cash/confirm.ts";
 import { tellAboutCash, type CashEvent } from "./membership-cash/notify.ts";
 
@@ -102,43 +99,13 @@ export async function membershipState(player: Player, club: ClubConfig): Promise
 }
 
 /**
- * Ask to pay in cash: to join, or to renew a one-time membership (the same
- * plan or another: a plan change). Nothing is booked until an owner or admin
- * confirms the cash was received (lib/membership-cash). The club's owners and
- * admins are told (in the app, and the club's admin email address).
+ * Paying a membership in cash is no longer something a member asks for in the
+ * app: they contact the club, and an admin adds the membership by hand (the
+ * Members page's "add a cash member"). The endpoint stays so older app
+ * versions get a plain refusal instead of an unknown route.
  */
-export async function askToPayCash(player: Player, club: ClubConfig, body: BodyOf<"membership.cash">): Promise<ResponseOf<"membership.cash"> | Fail> {
-  const clubId = await clubIdOf(club);
-  if (clubId === null) return fail(404, "not_found");
-  const m = await getCurrentMembership(player.email);
-  let input: Parameters<typeof askCash>[3];
-  if (body.kind === "join") {
-    if (m) return fail(409, "already_member");
-    if (!club.memberships.days.includes(body.day)) return fail(400, "bad_day");
-    if (await isDayPaused(body.day)) return fail(409, "day_paused");
-    input = { kind: "join", plan: body.plan, day: body.day, amountCents: oneTimeMembershipPriceCents(body.plan) };
-  } else {
-    if (!m) return fail(404, "no_membership");
-    if (m.recurring || !m.periodEnd) return fail(409, "not_one_time");
-    if (await getActiveRenewalOf(m.id)) return fail(409, "already_renewed");
-    input = { kind: "renew", plan: body.plan, day: m.day, amountCents: oneTimeMembershipPriceCents(body.plan), renewalOf: m.id };
-  }
-  const r = await askCash(sql, clubId, player.id, input);
-  if (!r.ok) return fail(409, r.code);
-  tellLater({ type: "asked", requestId: r.value.id, clubId, clubName: club.name, actorId: player.id, money: clubMoney });
-  // The club's admin email, as a member cancelling already does (lib/membership-self-service.ts).
-  const plan = input.plan === "quarterly" ? "Quarterly" : "Monthly";
-  const day = weekdayName(input.day);
-  void sendAdminAlertEmail({
-    subject: `Cash membership to confirm: ${player.firstName} ${player.lastName}`,
-    heading: input.kind === "renew" ? "A member will renew in cash" : "A new member will pay in cash",
-    lines: [
-      `${player.firstName} ${player.lastName} (${player.email}) — ${plan}, ${day}: ${clubMoney(input.amountCents)} in cash.`,
-      "Nothing is booked until you confirm you have the cash. Confirm or reject it on the Members page.",
-    ],
-    cta: { label: "Open Members", path: "/admin/members#cash" },
-  }).catch((e) => console.error("[membership-cash] admin email failed:", e instanceof Error ? e.message : "unknown error"));
-  return { cashRequest: publicOf(r.value) };
+export async function askToPayCash(): Promise<ResponseOf<"membership.cash"> | Fail> {
+  return fail(409, "cash_unavailable");
 }
 
 /** Takes back the member's own open ask (nothing was paid). */

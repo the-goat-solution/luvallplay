@@ -17,7 +17,7 @@
 // reason is answered: nothing is lost, and the admin can try again or reject.
 import { clubClock } from "../club";
 import { getClubToday } from "../dates";
-import { activateMembershipByPaymentIntentId, assignAndReserveMembershipAccessStart, attachStripeIdToMembership, getActiveRenewalOf, listMemberMiniGameDates } from "../db";
+import { activateMembershipByPaymentIntentId, assignAndReserveMembershipAccessStart, attachStripeIdToMembership, getActiveRenewalOf, listMemberMiniGameDates, releasePendingMembership } from "../db";
 import { sendMembershipConfirmationEmail } from "../email";
 import { clubMajor } from "../money";
 import { reconcileOfflinePayment, recordOfflinePayment, type OfflinePaymentInput, type RecordedOfflinePayment } from "../offline-payment-stripe";
@@ -89,9 +89,9 @@ export async function decideCash(db: Db, clubId: number, requestId: number, deci
       customerMetadata: { plan: req.plan, day: req.day },
     });
   } catch (e) {
-    // The reserved row stays 'pending' and stops holding its place after the
-    // club's hold time, as an abandoned checkout: nothing else to undo.
+    // Nothing was paid: give the reserved place back now, not after the hold time.
     console.error("[membership-cash] recording the cash payment failed:", e instanceof Error ? e.message : "unknown error");
+    await releasePendingMembership(assignment.membershipId).catch(() => undefined);
     return fail("payment_failed");
   }
 

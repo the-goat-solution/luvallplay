@@ -1,4 +1,5 @@
 import { sql } from "./database";
+import { isReviewAccountEmail } from "./review-signin";
 import type {
   CategoryBreakdown,
   FinanceEntry,
@@ -377,17 +378,43 @@ export type StripeLedgerLine = {
   category: string;
   method: string;
   person: string | null;
+  /** Who paid, when known. Only used to decide whether the line belongs in the ledger; never stored. */
+  email?: string | null;
   entryDate: string;
   amountCents: number;
   externalUrl: string | null;
 };
+
+/**
+ * The lines that belong in the club's ledger: not the store review account's,
+ * a test account whose payments are not the club's income (lib/review-signin.ts).
+ */
+export function withoutReviewAccount<T extends { email?: string | null }>(lines: T[]): T[] {
+  return lines.filter((l) => !isReviewAccountEmail(l.email));
+}
+
+/**
+ * Takes imported Stripe lines out of the ledger (the store review account's:
+ * see syncStripeFinance). Only Stripe-imported rows, and never one a bank line
+ * has been matched to, so a reconciled statement is not changed under it.
+ */
+export async function removeStripeLines(externalIds: string[]): Promise<number> {
+  if (externalIds.length === 0) return 0;
+  const { rowCount } = await sql.query(
+    `DELETE FROM finance_entries e
+     WHERE e.external_id = ANY($1::text[]) AND e.origin = 'stripe'
+       AND NOT EXISTS (SELECT 1 FROM bank_matches m WHERE m.entry_id = e.id);`,
+    [externalIds],
+  );
+  return rowCount ?? 0;
+}
 
 // Batched upsert (one statement per chunk via unnest) so a first full-
 // history import is a handful of round trips, not one per payment.
 // ON CONFLICT refreshes the descriptive fields of an existing Stripe row —
 // a manual row can never collide because manual rows have no external_id.
 export async function upsertStripeLines(lines: StripeLedgerLine[]): Promise<number> {
-  const valid = lines.filter((l) => l.amountCents > 0);
+  const valid = withoutReviewAccount(lines).filter((l) => l.amountCents > 0);
   let inserted = 0;
   for (let i = 0; i < valid.length; i += 200) {
     const chunk = valid.slice(i, i + 200);

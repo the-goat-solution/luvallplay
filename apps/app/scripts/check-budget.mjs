@@ -41,7 +41,10 @@ import path from "node:path";
 // next to the routes the club history and photos pages added; the screens themselves stay in lazy chunks.
 // js: 162.6 (was 162.5; owner decision 5 Dec 2026) for the kudos list's route in the shared API client (about 0.1 KB); the
 // kudos line and list themselves, and their words, stay in lazy chunks.
-const BUDGET_KB = { js: 162.6, css: 17.7, fonts: 150 };
+// js: 162.7 (was 162.6; owner decision 7 Dec 2026) because the first screen sat 0.006 KB under the limit and a change that
+// only removed code (the cash option in the join and renew screens) moved a few bytes of chunk-name hashes in the entry
+// script, putting it 0.004 KB over. No code on the first screen grew.
+const BUDGET_KB = { js: 162.7, css: 17.7, fonts: 150 };
 const dist = path.resolve(import.meta.dirname, "..", process.argv[2] ?? "dist");
 const html = readFileSync(path.join(dist, "index.html"), "utf8");
 const kb = (file) => gzipSync(readFileSync(path.join(dist, file)), { level: 9 }).length / 1024;

@@ -3,7 +3,7 @@
 // CSS, or where no token can stand in, and each such file is listed below with its exact count and one reason.
 // Adding a literal anywhere else fails this test; so does a stale entry (the count must match), so the list
 // can only shrink or be argued for in review. Named keywords (black, white) are not counted: the few that exist
-// are the Apple button, the photo viewer and masks, each commented where it is used.
+// are the Apple button, the photo viewer, masks and the white disc behind a club's logo.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";

@@ -454,6 +454,7 @@ function cases(): Case[] {
     // Memberships
     { mod: "db", fn: "assignAndReserveMembershipAccessStart", args: ["monthly", "wednesday", { email: "new.member@golden.test", firstName: "New", lastName: "Member", phone: null, recurring: true }] },
     { mod: "db", fn: "attachStripeIdToMembership", args: [7, { stripePaymentIntentId: "pi_golden_attach" }] },
+    { mod: "db", fn: "releasePendingMembership", args: [999999], label: "no such membership: nothing changes" },
     { mod: "db", fn: "activateMembershipByPaymentIntentId", args: ["pi_golden_attach"] },
     { mod: "db", fn: "activateMembershipBySubscriptionId", args: ["sub_golden_none"] },
     { mod: "db", fn: "setMembershipCancelAtPeriodEnd", args: [2] },
@@ -551,6 +552,7 @@ function cases(): Case[] {
     { mod: "finance-db", fn: "setEntryReceipt", args: [2, { url: "https://blob.test/r/2", access: "private", contentType: "image/jpeg" }] },
     { mod: "finance-db", fn: "deleteManualEntry", args: [5] },
     { mod: "finance-db", fn: "upsertStripeLines", args: () => [[{ externalId: "ch_golden_new", kind: "received", name: "Membership", category: "membership", method: "card", person: "Mia", entryDate: fx.today, amountCents: 6000, externalUrl: null }]] },
+    { mod: "finance-db", fn: "removeStripeLines", args: [["ch_golden_missing"]], label: "no such line: nothing removed" },
     { mod: "finance-db", fn: "markSyncSucceeded", args: [["stripe", new Date("2026-11-20T00:00:00Z")]].flat() },
     { mod: "finance-db", fn: "markSyncFailed", args: ["akahu", "golden failure"] },
     { mod: "bank-db", fn: "setOpeningBalances", args: [{ date: "2026-02-01", bankCents: 120000, cashCents: 3000 }] },
@@ -610,6 +612,8 @@ function cases(): Case[] {
 const NOT_COVERED: Partial<Record<ModName, Record<string, string>>> = {
   db: {
     memberNotAbsentSql: "builds SQL text only",
+    memberIsRealSql: "builds SQL text only; on its own in tests/review-account-separation.test.ts",
+    memberCountsSql: "builds SQL text only; on its own in tests/review-account-separation.test.ts",
     membershipCoversDateSql: "builds SQL text only",
     membershipDayOfDateSql: "builds SQL text only",
     projectedPeriodEndSql: "builds SQL text only",
@@ -637,7 +641,7 @@ const NOT_COVERED: Partial<Record<ModName, Record<string, string>>> = {
   "photos-db": {},
   "shop-db": { endOfClubDay: "date helper", clubDayInstant: "date helper" },
   "jersey-db": {},
-  "finance-db": {},
+  "finance-db": { withoutReviewAccount: "list filter, no database work; on its own in tests/review-account-separation.test.ts" },
   "bank-db": { isBankStatus: "value check only" },
   "casual-play-db": {},
   "mini-game-db": {},

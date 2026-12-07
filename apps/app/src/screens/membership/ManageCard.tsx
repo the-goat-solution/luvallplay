@@ -13,7 +13,7 @@ import { useMembershipPlace, type MembershipKey } from "./words.ts";
 import { membershipAction } from "./action.ts";
 import { LeaveFlow } from "./LeaveFlow.tsx";
 import { CashPending } from "./CashPending.tsx";
-import { useBilling, useCashAsk, useMembershipAction, usePortal, useRefreshSoon, type Member, type MembershipState, type Plan } from "./data.ts";
+import { useBilling, useMembershipAction, usePortal, useRefreshSoon, type Member, type MembershipState, type Plan } from "./data.ts";
 import { Icon } from "../../components/Icon.tsx";
 
 const ERR: Record<string, MembershipKey> = { day_paused: "mem_err_day_paused", sessions_full: "mem_err_sessions_full", already_renewed: "mem_err_already_renewed", nothing_to_pay: "mem_err_nothing_to_pay", contact_club: "mem_err_contact_club", already_pending: "mem_err_already_pending", not_one_time: "mem_err_generic" };
@@ -24,7 +24,6 @@ export function ManageCard({ m, state, cardUpdated }: { m: Member; state: Member
   const { t, locale, currency } = useMembershipPlace();
   const billing = useBilling(true);
   const action = useMembershipAction();
-  const cash = useCashAsk();
   const portal = usePortal();
   const refreshSoon = useRefreshSoon();
   const [sheet, setSheet] = useState<Sheet>(null);
@@ -33,7 +32,6 @@ export function ManageCard({ m, state, cardUpdated }: { m: Member; state: Member
   const [openedBill, setOpenedBill] = useState(false);
   const [renewPlan, setRenewPlan] = useState<Plan>(m.plan);
   const [nextPlan, setNextPlan] = useState<Plan>(m.plan === "monthly" ? "quarterly" : "monthly");
-  const [payBy, setPayBy] = useState<"card" | "cash">("card");
   const [payment, setPayment] = useState<{ clientSecret: string; label: string; mode: "payment" | "setup"; periodStart?: string } | null>(null);
   const b = billing.data;
   const otherDay = state.days.find((d) => d !== m.day) ?? null;
@@ -88,23 +86,8 @@ export function ManageCard({ m, state, cardUpdated }: { m: Member; state: Member
         setSheet(null);
       },
     });
-  const askCash = () =>
-    cash.mutate(
-      { kind: "renew", plan: renewPlan },
-      {
-        onSuccess: () => {
-          setMessage({ ok: true, text: t("mem_cash_sent") });
-          setSheet(null);
-        },
-        onError: (e) => {
-          setMessage({ ok: false, text: t(ERR[(e as { code?: string }).code ?? ""] ?? "mem_err_generic") });
-          setSheet(null);
-        },
-      },
-    );
   const openRenew = (plan: Plan) => {
     setRenewPlan(plan);
-    setPayBy("card");
     setSheet("renew");
   };
   const startRenew = () =>
@@ -311,28 +294,9 @@ export function ManageCard({ m, state, cardUpdated }: { m: Member; state: Member
                   </label>
                 ))}
               </fieldset>
-              {/* Paying once can be cash at the club; auto-renew needs a card. */}
-              {sheet === "renew" && (
-                <fieldset className="stack-tight">
-                  <legend className="label">{t("mem_pay_with")}</legend>
-                  {(["card", "cash"] as const).map((v) => (
-                    <label key={v} className="choice choice-card">
-                      <input type="radio" name="renew-method" checked={payBy === v} onChange={() => setPayBy(v)} />
-                      <span className="row-text">
-                        <strong>{t(v === "card" ? "mem_pay_card" : "mem_pay_cash")}</strong>
-                        <span className="muted small">{t(v === "card" ? "mem_pay_card_d" : "mem_pay_cash_d")}</span>
-                      </span>
-                    </label>
-                  ))}
-                </fieldset>
-              )}
               {sheet === "renew" && renewPlan !== m.plan && <p className="muted small">{t("mem_change_plan_once", { date: date(m.periodEnd, true) })}</p>}
               <div className="actions">
-                {sheet === "renew" && payBy === "cash" ? (
-                  <button type="button" className="button button-primary" disabled={cash.isPending} onClick={askCash}>{cash.isPending ? t("processing") : t("mem_cash_ask", { amount: price(renewPlan) })}</button>
-                ) : (
-                  <button type="button" className="button button-primary" disabled={action.isPending} onClick={startRenew}>{action.isPending ? t("processing") : t("mem_continue_to_pay")}</button>
-                )}
+                <button type="button" className="button button-primary" disabled={action.isPending} onClick={startRenew}>{action.isPending ? t("processing") : t("mem_continue_to_pay")}</button>
                 <button type="button" className="button button-quiet" onClick={close}>{t("cancel")}</button>
               </div>
             </>

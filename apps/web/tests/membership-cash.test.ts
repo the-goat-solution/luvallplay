@@ -81,6 +81,17 @@ describe("paying in cash over HTTP", { skip: !BASE_URL && !REQUIRE_DB ? "set DAT
     return { status: r.status, json: (await r.json()) as Json };
   }
   const said = (r: { status: number; json: Json }) => `${r.status}${r.json.error ? ` ${r.json.error}` : ""}`;
+  // Members can no longer ask to pay cash from the app (the endpoint refuses, see the first test): they contact
+  // the club and an admin adds them. Asks that were already open are what the admin still decides, so these are
+  // made straight in the store, as the endpoint used to.
+  async function openAsk(playerId: number, input: { kind: "join"; plan: "monthly" | "quarterly"; day: "friday" | "wednesday" } | { kind: "renew"; plan: "monthly" | "quarterly"; renewalOf: number }) {
+    const { ask } = await import("../lib/membership-cash/store.ts");
+    const amountCents = input.plan === "quarterly" ? 12000 : 4000;
+    const r = await ask(admin, 1, playerId, input.kind === "join" ? { ...input, amountCents } : { ...input, day: "friday", amountCents });
+    assert.ok(r.ok, "the ask is made");
+    const v = r.value;
+    return { status: 200, json: { cashRequest: { id: v.id, kind: v.kind, plan: v.plan, day: v.day, amountCents: v.amountCents } } as Json };
+  }
   async function signIn(id: number) {
     const token = `membership-cash-${process.pid}-${id}`;
     tokens.set(id, token);
@@ -154,7 +165,7 @@ describe("paying in cash over HTTP", { skip: !BASE_URL && !REQUIRE_DB ? "set DAT
     assert.equal(before.json.membership, null);
     assert.equal(before.json.cashRequest ?? null, null);
 
-    const asked = await call("membership.cash", kai, { body: { kind: "join", plan: "monthly", day: "friday" } });
+    const asked = await openAsk(kai, { kind: "join", plan: "monthly", day: "friday" });
     assert.equal(said(asked), "200");
     assert.equal(asked.json.cashRequest?.kind, "join");
     assert.equal(asked.json.cashRequest?.plan, "monthly");
@@ -167,9 +178,13 @@ describe("paying in cash over HTTP", { skip: !BASE_URL && !REQUIRE_DB ? "set DAT
     assert.equal(state.json.cashRequest?.id, asked.json.cashRequest?.id, "the pending ask is shown to the member");
 
     // One open ask at a time; a member can't also ask to join.
-    assert.equal(said(await call("membership.cash", kai, { body: { kind: "join", plan: "quarterly", day: "friday" } })), "409 already_pending");
-    assert.equal(said(await call("membership.cash", MIA, { body: { kind: "join", plan: "monthly", day: "friday" } })), "409 already_member");
-    assert.equal(said(await call("membership.cash", kai, { body: { kind: "renew", plan: "monthly" } })), "404 no_membership", "nothing to renew");
+    const { ask } = await import("../lib/membership-cash/store.ts");
+    assert.equal((await ask(admin, 1, kai, { kind: "join", plan: "quarterly", day: "friday", amountCents: 12000 })).ok, false, "one open ask at a time");
+
+    // Asking from the app is closed: they contact the club, and an admin adds them. Nothing is made.
+    assert.equal(said(await call("membership.cash", kai, { body: { kind: "join", plan: "quarterly", day: "friday" } })), "409 cash_unavailable");
+    assert.equal(said(await call("membership.cash", MIA, { body: { kind: "renew", plan: "quarterly" } })), "409 cash_unavailable");
+    assert.equal((await pendingOf(kai)).length, 1, "still the one ask made before");
 
     // Withdrawn: nothing kept, and they can ask again.
     assert.equal(said(await call("membership.cashWithdraw", kai)), "200");
@@ -178,12 +193,10 @@ describe("paying in cash over HTTP", { skip: !BASE_URL && !REQUIRE_DB ? "set DAT
     assert.equal((await call("membership.state", kai)).json.cashRequest ?? null, null);
   });
 
-  test("renewing in cash is for a one-time membership; a card subscription changes plan by card", async () => {
-    assert.equal(said(await call("membership.cash", MIA, { body: { kind: "renew", plan: "quarterly" } })), "409 not_one_time");
-    const nobody = await newPerson("Nia");
-    assert.equal(said(await call("membership.cash", nobody, { body: { kind: "renew", plan: "monthly" } })), "404 no_membership");
-    // Quinn: a one-time Friday membership. Changing plan (monthly → quarterly) on renewal, in cash.
-    const asked = await call("membership.cash", QUINN, { body: { kind: "renew", plan: "quarterly" } });
+  test("an open renewal ask (made before cash asks were closed) is still there for an admin to decide", async () => {
+    // Quinn: a one-time Friday membership, with an ask to renew made (before asks were closed) changing plan monthly → quarterly.
+    const quinnMembership = (await membershipsOf("player5@golden.test"))[0];
+    const asked = await openAsk(QUINN, { kind: "renew", plan: "quarterly", renewalOf: quinnMembership.id });
     assert.equal(said(asked), "200");
     assert.deepEqual([asked.json.cashRequest?.kind, asked.json.cashRequest?.plan, asked.json.cashRequest?.day], ["renew", "quarterly", "friday"]);
   });
@@ -191,7 +204,7 @@ describe("paying in cash over HTTP", { skip: !BASE_URL && !REQUIRE_DB ? "set DAT
   test("the club's owners and admins hear of an ask (not the member, not an admin who blocked them); nobody else sees the list", async () => {
     const { cashNotices, tellAboutCash } = await import("../lib/membership-cash/notify.ts");
     const tom = await newPerson("Tom");
-    const asked = await call("membership.cash", tom, { body: { kind: "join", plan: "quarterly", day: "wednesday" } });
+    const asked = await openAsk(tom, { kind: "join", plan: "quarterly", day: "wednesday" });
     const requestId = asked.json.cashRequest!.id;
 
     const notices = await cashNotices(admin, { type: "asked", requestId, actorId: tom, money, ...club });
@@ -223,7 +236,7 @@ describe("paying in cash over HTTP", { skip: !BASE_URL && !REQUIRE_DB ? "set DAT
 
   test("a member who isn't an owner or admin can't confirm or reject; nothing changes", async () => {
     const una = await newPerson("Una");
-    const id = (await call("membership.cash", una, { body: { kind: "join", plan: "monthly", day: "friday" } })).json.cashRequest!.id;
+    const id = (await openAsk(una, { kind: "join", plan: "monthly", day: "friday" })).json.cashRequest!.id;
     assert.equal(said(await call("membership.cashDecide", MIA, { id, body: { decision: "confirm" } })), "403 forbidden");
     assert.equal(said(await call("membership.cashDecide", una, { id, body: { decision: "confirm" } })), "403 forbidden", "not even their own");
     assert.deepEqual((await pendingOf(una)).map((r) => r.status), ["pending"]);
@@ -232,7 +245,7 @@ describe("paying in cash over HTTP", { skip: !BASE_URL && !REQUIRE_DB ? "set DAT
 
   test("confirming without a payment record (Stripe unreachable) changes nothing: the ask waits again", async () => {
     const vic = await newPerson("Vic");
-    const id = (await call("membership.cash", vic, { body: { kind: "join", plan: "monthly", day: "friday" } })).json.cashRequest!.id;
+    const id = (await openAsk(vic, { kind: "join", plan: "monthly", day: "friday" })).json.cashRequest!.id;
     const r = await call("membership.cashDecide", ADAM, { id, body: { decision: "confirm" } });
     assert.equal(said(r), "409 payment_failed");
     const row = (await pendingOf(vic))[0];
@@ -244,7 +257,7 @@ describe("paying in cash over HTTP", { skip: !BASE_URL && !REQUIRE_DB ? "set DAT
     const { decideCashAsk } = await import("../lib/app-membership.ts");
     const { cashNotices } = await import("../lib/membership-cash/notify.ts");
     const zoe = await newPerson("Zoe");
-    const id = (await call("membership.cash", zoe, { body: { kind: "join", plan: "monthly", day: "friday" } })).json.cashRequest!.id;
+    const id = (await openAsk(zoe, { kind: "join", plan: "monthly", day: "friday" })).json.cashRequest!.id;
 
     const done = await decideCashAsk(await playerRow(ADAM), await clubConfig(), id, { decision: "confirm" }, deps);
     assert.ok(!("ok" in done), JSON.stringify(done));
@@ -285,13 +298,13 @@ describe("paying in cash over HTTP", { skip: !BASE_URL && !REQUIRE_DB ? "set DAT
     assert.deepEqual([renewal.plan, renewal.day, renewal.status], ["quarterly", "friday", "active"]);
     const state = await call("membership.state", QUINN);
     assert.equal((state.json.membership as { continuation: { plan: string } | null }).continuation?.plan, "quarterly");
-    assert.equal(said(await call("membership.cash", QUINN, { body: { kind: "renew", plan: "monthly" } })), "409 already_renewed");
+    assert.equal(said(await call("membership.cash", QUINN, { body: { kind: "renew", plan: "monthly" } })), "409 cash_unavailable", "no new asks from the app");
   });
 
   test("an admin rejects: no membership, the ask is closed, the member is told", async () => {
     const { cashNotices } = await import("../lib/membership-cash/notify.ts");
     const ivy = await newPerson("Ivy");
-    const id = (await call("membership.cash", ivy, { body: { kind: "join", plan: "monthly", day: "wednesday" } })).json.cashRequest!.id;
+    const id = (await openAsk(ivy, { kind: "join", plan: "monthly", day: "wednesday" })).json.cashRequest!.id;
     const r = await call("membership.cashDecide", ADAM, { id, body: { decision: "reject" } });
     assert.equal(said(r), "200");
     assert.deepEqual((await pendingOf(ivy)).map((x) => [x.status, x.decided_by]), [["rejected", ADAM]]);
@@ -299,7 +312,7 @@ describe("paying in cash over HTTP", { skip: !BASE_URL && !REQUIRE_DB ? "set DAT
     const told = await cashNotices(admin, { type: "decided", requestId: id, actorId: ADAM, confirmed: false, ...club });
     assert.deepEqual(told.map((n) => [n.to, n.input.type]), [[ivy, "cashRejected"]]);
     // They can ask again.
-    assert.equal(said(await call("membership.cash", ivy, { body: { kind: "join", plan: "monthly", day: "wednesday" } })), "200");
+    assert.equal(said(await openAsk(ivy, { kind: "join", plan: "monthly", day: "wednesday" })), "200");
     // A member suspended since hears nothing.
     await admin.query(`INSERT INTO player_suspensions (player_id, scope, reason_code) VALUES ($1, 'social', 'spam')`, [ivy]);
     assert.deepEqual(await cashNotices(admin, { type: "decided", requestId: id, actorId: ADAM, confirmed: false, ...club }), []);

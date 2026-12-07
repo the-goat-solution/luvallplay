@@ -694,3 +694,6 @@ body:has([data-stage][data-theme="light"]) { background: var(--stage-deep); }
 }
 /* Very large text: the seat tag (Alpha, Silver) may wrap rather than widen its row. */
 @container screen (max-width: 17rem) { .stage .board-seat { white-space: normal; } }
+/* A person's photo inside a disc (components/Picture.tsx draws every picture the same way). */
+.duo-disc img, .podium-disc img { width: 100%; height: 100%; object-fit: cover; }
+.podium-disc { overflow: hidden; }

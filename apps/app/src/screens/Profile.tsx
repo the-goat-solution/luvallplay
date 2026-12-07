@@ -30,6 +30,7 @@ import { failed, type Loadable } from "../lib/load-state.ts";
 import { FamilyEntry } from "./family/Entry.tsx";
 import { LazyMarketEntry } from "./market/LazyEntry.tsx";
 import { LazyPlayingCard } from "./playing/LazyCard.tsx";
+import { Picture } from "../components/Picture.tsx";
 
 const V2 = navV2Enabled();
 
@@ -68,9 +69,7 @@ function Head({ pill, waiting }: { pill: { text: string; active: boolean } | nul
       {V2 && p ? (
         <AvatarEdit url={p.avatarUrl ?? null} initials={initials} onNote={setNote} />
       ) : (
-        <div className="avatar avatar-large" aria-hidden="true">
-          {p?.avatarUrl ? <img src={p.avatarUrl} alt="" width={96} height={96} /> : initials}
-        </div>
+        <Picture as="div" className="avatar avatar-large" src={p?.avatarUrl} initials={initials} />
       )}
       <div className="profile-who">
         <h1>{name || t("nav_profile")}</h1>

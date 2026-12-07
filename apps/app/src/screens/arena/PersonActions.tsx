@@ -13,6 +13,7 @@ import { Icon } from "../../components/Icon.tsx";
 import { useArena, useArenaPerson, usePersonAction, type ArenaPerson } from "./data.ts";
 import { useArenaT, type ArenaKey } from "./words.ts";
 import "../../styles/arena-person.css";
+import { Picture } from "../../components/Picture.tsx";
 
 const initialsOf = (name: string) =>
   name
@@ -22,7 +23,7 @@ const initialsOf = (name: string) =>
     .map((w) => [...w][0]?.toUpperCase() ?? "")
     .join("") || "?";
 
-export function PersonActions({ who, name }: { who: string; name: string }) {
+export function PersonActions({ who, name, avatarUrl = null }: { who: string; name: string; avatarUrl?: string | null }) {
   const { t } = useArenaT();
   const person = useArenaPerson(who);
   const me = useArena().data?.me ?? null;
@@ -81,12 +82,12 @@ export function PersonActions({ who, name }: { who: string; name: string }) {
           <h3 id={titleId} className="person-confirm-title">{t("singles_confirm_title")}</h3>
           <div className="person-vs" aria-label={`${t("singles_you")} ${t("vs")} ${name}`}>
             <span className="person-vs-side">
-              <span className="avatar" aria-hidden="true">{me?.initials ?? initialsOf(t("singles_you"))}</span>
+              <Picture className="avatar" src={me?.avatarUrl} initials={me?.initials ?? initialsOf(t("singles_you"))} />
               <strong>{t("singles_you")}</strong>
             </span>
             <span className="vs vs-disc" aria-hidden="true">{t("vs")}</span>
             <span className="person-vs-side">
-              <span className="avatar" aria-hidden="true">{initialsOf(name)}</span>
+              <Picture className="avatar" src={avatarUrl} initials={initialsOf(name)} />
               <strong>{name}</strong>
             </span>
           </div>

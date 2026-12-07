@@ -12,6 +12,7 @@ import { applyClubFonts } from "../lib/club-fonts.ts";
 import { RankIcon } from "./RankIcon.tsx";
 import "../styles/stage.css";
 import "../styles/fold-stage.css";
+import { Picture } from "./Picture.tsx";
 
 /** True when the person asked for less motion (read once per mount; the CSS also stops every animation). */
 export function prefersLessMotion(): boolean {
@@ -121,7 +122,7 @@ export function Duo({ players, side = "you", size = "md", rankLabel }: { players
     <span className={`duo duo-${size} duo-${side}`} aria-hidden={rankLabel ? undefined : "true"}>
       {players.map((p) => (
         <span key={p.id} className="duo-face">
-          {p.avatarUrl ? <img className="duo-disc" src={p.avatarUrl} alt="" /> : <span className="duo-disc" aria-hidden="true">{p.initials}</span>}
+          <Picture className="duo-disc" src={p.avatarUrl} initials={p.initials} />
           {p.rank != null && <RankIcon index={p.rank} tarnished={p.tarnishing} px={px} className="duo-rank" />}
         </span>
       ))}

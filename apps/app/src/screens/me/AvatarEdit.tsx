@@ -8,6 +8,7 @@ import { useT } from "../../hooks.tsx";
 import { squarePhoto } from "../../lib/photo.ts";
 import { usePhoto } from "../settings/data.ts";
 import "../../styles/me.css";
+import { Picture } from "../../components/Picture.tsx";
 
 export type AvatarNote = { ok: boolean; text: string };
 
@@ -40,9 +41,7 @@ export function AvatarEdit({ url, initials, onNote }: { url: string | null; init
   ];
   return (
     <div className="avatar-edit" data-busy={busy || undefined}>
-      <div className="avatar avatar-large" aria-hidden="true">
-        {url ? <img src={url} alt="" width={96} height={96} /> : initials}
-      </div>
+      <Picture as="div" className="avatar avatar-large" src={url} initials={initials} />
       <OverflowMenu label={t("av_edit")} items={items} icon="pencil" className="avatar-edit-menu" buttonClass="avatar-edit-button" busy={busy} />
       <input ref={input} type="file" accept="image/jpeg,image/png,image/webp,image/heic" className="visually-hidden" tabIndex={-1} aria-hidden="true" onChange={(e) => void choose(e.target.files?.[0]).finally(() => (e.target.value = ""))} />
     </div>

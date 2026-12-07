@@ -26,6 +26,7 @@ import { useClubLook } from "../../components/club-look.ts";
 import { navV2Enabled } from "../../lib/nav-flag.ts";
 import { useSocialT } from "./words.ts";
 import "../../styles/social.css";
+import { Picture } from "../../components/Picture.tsx";
 
 /** What a post says, for its entry: a match and its score, a rank reached, or the person's words. */
 function postText(p: Post, t: SocialT, rank: (index: number) => string): string {
@@ -95,7 +96,7 @@ export function FeedPreview({ limit = 3, clubs }: { limit?: number; clubs?: read
     </div>
   ) : (
     <Link to="/community" hash="write" className="feed-write">
-      <span className="social-avatar feed-avatar" aria-hidden="true">{personInitials(name)}</span>
+      <Picture className="social-avatar feed-avatar" src={profile?.avatarUrl} initials={personInitials(name)} />
       <span className="feed-write-prompt">{t("preview_write_prompt")}</span>
       <Icon name="image" size={20} />
     </Link>
@@ -141,7 +142,7 @@ export function FeedPreview({ limit = 3, clubs }: { limit?: number; clubs?: read
             return (
               <li key={p.id}>
                 <Link to="/community/posts/$id" params={{ id: String(p.id) }} className="feed-post">
-                  <span className="social-avatar feed-avatar" aria-hidden="true">{personInitials(p.author.displayName)}</span>
+                  <Picture className="social-avatar feed-avatar" src={p.author.avatarUrl} initials={personInitials(p.author.displayName)} lazy />
                   <span className="feed-post-text">
                     <span className="feed-post-top">
                       <strong className="feed-post-name">{p.author.displayName}</strong>

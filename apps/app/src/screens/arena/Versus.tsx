@@ -7,13 +7,14 @@ import { RankIcon } from "../../components/RankIcon.tsx";
 import { faces, isSingles, pairTitle, type Challenge, type Pair } from "./data.ts";
 export { useVersus } from "./versus-store.ts";
 import type { ArenaT } from "./words.ts";
+import { Picture } from "../../components/Picture.tsx";
 
 function Duo({ pair }: { pair: Pair }) {
   return (
     <div className="vs-duo">
       {faces(pair.players).map((p) => (
         <span key={p.id} className="vs-face">
-          <span className="avatar" aria-hidden="true">{p.initials}</span>
+          <Picture className="avatar" src={p.avatarUrl} initials={p.initials} />
           <RankIcon index={p.rank} px={28} className="vs-face-rank" />
         </span>
       ))}

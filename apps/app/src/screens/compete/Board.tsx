@@ -29,6 +29,7 @@ import type { Scope } from "./Scope.tsx";
 import { useMeRow } from "./useMeRow.ts";
 import { useCompeteT } from "./words.ts";
 import "../../styles/compete.css";
+import { Picture } from "../../components/Picture.tsx";
 
 // The sheet comes only when asked for: the first screen and this screen's own chunk don't carry it.
 // Skill ratings (item 2.2): a card in a chunk of its own, drawn only where the club has the module.
@@ -114,7 +115,7 @@ export default function CompeteBoardScreen() {
       <button type="button" className="board-button" aria-haspopup="dialog" onClick={() => setSelected(r.playerId)}>
         <span className={`board-rank${r.rank <= 3 ? ` board-top${r.rank}` : ""}`}>{r.rank}</span>
         <span className="board-face">
-          <span className="avatar avatar-small" aria-hidden="true">{r.avatarUrl ? <img src={r.avatarUrl} alt="" loading="lazy" /> : r.initials}</span>
+          <Picture className="avatar avatar-small" src={r.avatarUrl} initials={r.initials} lazy />
           <RankIcon index={r.index} tarnished={r.tarnishing} px={22} className="board-face-rank" />
         </span>
         <span className="row-text">

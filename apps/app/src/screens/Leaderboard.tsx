@@ -19,6 +19,7 @@ import { useSkeleton } from "../lib/skeleton-timing.ts";
 import { Meter, Stage } from "../components/Stage.tsx";
 import { Icon } from "../components/Icon.tsx";
 import { InfoTip } from "../components/InfoTip.tsx";
+import { Picture } from "../components/Picture.tsx";
 
 // Skill ratings (item 2.2): a card in a chunk of its own, drawn only where the club has the module.
 const RatingsCard = lazy(() => import("./ratings/Card.tsx"));
@@ -68,7 +69,7 @@ export default function LeaderboardScreen() {
       <button type="button" className="board-button" aria-haspopup="dialog" onClick={() => setSelected(r.playerId)}>
         <span className={`board-rank${r.rank <= 3 ? ` board-top${r.rank}` : ""}`}>{r.rank}</span>
         <span className="board-face">
-          <span className="avatar avatar-small" aria-hidden="true">{r.avatarUrl ? <img src={r.avatarUrl} alt="" loading="lazy" /> : r.initials}</span>
+          <Picture className="avatar avatar-small" src={r.avatarUrl} initials={r.initials} lazy />
           <RankIcon index={r.index} tarnished={r.tarnishing} px={22} className="board-face-rank" />
         </span>
         <span className="row-text">
@@ -131,7 +132,7 @@ export default function LeaderboardScreen() {
                 <div key={r.playerId} className={`podium-place podium-${r.rank}`} onClick={() => setSelected(r.playerId)}>
                   {r.rank === 1 && <Icon name="crown" size={26} className="podium-crown" />}
                   <span className="podium-face">
-                    {r.avatarUrl ? <img className="podium-disc" src={r.avatarUrl} alt="" /> : <span className="podium-disc">{r.initials}</span>}
+                    <Picture className="podium-disc" src={r.avatarUrl} initials={r.initials} />
                     <RankIcon index={r.index} tarnished={r.tarnishing} px={r.rank === 1 ? 30 : 24} className="podium-rank" />
                   </span>
                   <span className="podium-name">{r.name}</span>

@@ -1,4 +1,5 @@
 import { JWT } from "google-auth-library";
+import { googleServiceAccount } from "./google-key.ts";
 import { list } from "@vercel/blob";
 import { getStripe } from "./stripe";
 import { getSmsUsage, lookupRecaptchaSiteKey } from "./sms";
@@ -202,10 +203,9 @@ export async function runSetupChecks(): Promise<Check[]> {
     process.env.GOOGLE_VISION_ENABLED !== "1"
       ? { area: "Photos", name: "Safety check (SafeSearch)", status: "off", detail: "Off: every shared photo waits for an admin on Admin → Photos.", fix: "Enable the Cloud Vision API on the Google Cloud project and set GOOGLE_VISION_ENABLED=1 (setup guide, step 4)." }
       : await safe("Photos", "Safety check (SafeSearch)", async () => {
-          const email = process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL;
-          const key = process.env.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY?.replace(/\\n/g, "\n");
-          if (!email || !key) return { area: "Photos", name: "Safety check (SafeSearch)", status: "fail", detail: "GOOGLE_SERVICE_ACCOUNT_EMAIL / _PRIVATE_KEY are missing." };
-          const jwt = new JWT({ email, key, scopes: ["https://www.googleapis.com/auth/cloud-vision"] });
+          const account = googleServiceAccount();
+          if (!account.ok) return { area: "Photos", name: "Safety check (SafeSearch)", status: "fail", detail: account.problem, fix: "Paste the private_key value from the service account's JSON file, from -----BEGIN to -----END PRIVATE KEY----- (setup guide, step 4)." };
+          const jwt = new JWT({ email: account.email, key: account.key, scopes: ["https://www.googleapis.com/auth/cloud-vision"] });
           // A 1×1 white PNG: proves the API is enabled and billing is attached.
           const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=";
           const res = await jwt.request<{ responses: { safeSearchAnnotation?: object; error?: { message: string } }[] }>({

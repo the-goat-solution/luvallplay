@@ -90,12 +90,29 @@ describe("the headcount alert", { skip: !BASE_URL && !REQUIRE_DB ? "set DATA_GUA
     assert.equal((await run()).status, 200);
     assert.equal(alerts().length, 1, `one alert, got: ${alerts().join(" | ")}`);
     assert.match(alerts()[0], /Low headcount/);
+    const sent = effects.capturedOutbox().find((m) => m.to.includes("admins@headcount.test"));
+    assert.equal(sent?.from, "Club <club@headcount.test>", "from EMAIL_FROM, like every other email");
     assert.deepEqual(await states(), ["under"]);
 
     // And not again while nothing changes.
     assert.equal((await run()).status, 200);
     assert.equal(alerts().length, 1);
   });
+});
+
+test("the alert comes from EMAIL_FROM: no sender of its own, never Resend's sandbox address", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../lib/notify.ts", import.meta.url), "utf8");
+  assert.doesNotMatch(src, /ALERT_FROM_EMAIL|resend\.dev|threewolvesbadminton\.com/);
+});
+
+test("a Resend refusal is reported with its message, and no email address", async () => {
+  const { resendErrorText } = await import("../lib/notify.ts");
+  assert.equal(
+    resendErrorText({ name: "validation_error", message: "You can only send testing emails to your own email address (someone@example.com)." }),
+    "validation_error: You can only send testing emails to your own email address ([address]).",
+  );
+  assert.equal(resendErrorText(null), "error");
 });
 
 if (!BASE_URL && REQUIRE_DB) {

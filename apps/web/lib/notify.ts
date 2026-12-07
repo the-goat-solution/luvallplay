@@ -47,9 +47,15 @@ export async function sendHeadcountAlertEmail(input: {
   `;
   const text = `Session ${input.date}: ${input.total} total players (${input.casual} casual + ${input.members} active members).\n\n${action}`;
 
+  // From the deployment's verified sending address, like every other email.
+  // It used to come from its own setting, which production had set to
+  // Resend's sandbox sender (onboarding@ on its test domain): Resend refused every
+  // alert with validation_error (production, Dec 2026).
+  const from = process.env.EMAIL_FROM?.trim();
+  if (!from) throw new Error("EMAIL_FROM is not configured");
   const resend = getResend();
   const result = await resend.emails.send({
-    from: withDisplayName(process.env.ALERT_FROM_EMAIL ?? "alerts@threewolvesbadminton.com"),
+    from: withDisplayName(from),
     to,
     subject,
     html: renderEmailLayout({ title: subject, bodyHtml }),
@@ -59,6 +65,13 @@ export async function sendHeadcountAlertEmail(input: {
   // caller (the headcount cron) only records the alert as sent when this
   // returns, so a refusal has to reach it as an error.
   if (result?.error) {
-    throw new Error(`Headcount alert email not sent: ${result.error.name ?? "error"}`);
+    throw new Error(`Headcount alert email not sent: ${resendErrorText(result.error)}`);
   }
+}
+
+/** Resend's refusal, as its name and message, with any email address hidden. */
+export function resendErrorText(error: { name?: string; message?: string } | null | undefined): string {
+  const name = error?.name ?? "error";
+  const message = (error?.message ?? "").replace(/[^\s<>()"',;:]+@[^\s<>()"',;:]+/g, "[address]").slice(0, 300);
+  return message ? `${name}: ${message}` : name;
 }

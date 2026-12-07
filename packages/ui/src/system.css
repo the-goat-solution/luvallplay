@@ -31,6 +31,10 @@
   --on-primary-strong-muted: color-mix(in oklab, var(--on-primary-strong) 72%, var(--primary-strong));
   /* The Luvallplay mark's heart (Rally Coral): the brand's own, whatever the club. */
   --brand-heart: #ff6b4a;
+  /* Text and icons on the heart (the brand's on-rally-coral; 6.18:1. White on the coral is 2.8:1 and fails AA). */
+  --on-brand-heart: #0b1b2b;
+  /* The brand's court-line (Shuttle White): the court-line motif drawn over a court-green ground. */
+  --court-line: #fafaf7;
 
   /* ── Elevation: shadows tinted with the brand, as the club website's ── */
   --shadow-tint: color-mix(in srgb, var(--primary-strong) 100%, transparent);

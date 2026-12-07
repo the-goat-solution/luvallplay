@@ -41,3 +41,37 @@ test("a member counts for a day when not absent and not the review account", () 
     assert.match(sql, /lower\(trim\(m\.email\)\) <> 'app\.reviewer@review\.example'$/);
   });
 });
+
+// ── Finance ledger ────────────────────────────────────────────────────────
+import { withoutReviewAccount } from "../lib/finance-db.ts";
+import { lineForOfflineInvoice } from "../lib/finance-stripe.ts";
+
+test("the review account's payments are left out of the finance ledger", () => {
+  withReview("app.reviewer@review.example", () => {
+    const lines = [
+      { id: 1, email: "App.Reviewer@review.example" },
+      { id: 2, email: "kai@club.example" },
+      { id: 3, email: null },
+      { id: 4 },
+    ];
+    assert.deepEqual(withoutReviewAccount(lines).map((l) => l.id), [2, 3, 4]);
+  });
+  withReview(undefined, () => assert.equal(withoutReviewAccount([{ email: "app.reviewer@review.example" }]).length, 1, "feature off: nothing is left out"));
+});
+
+test("a cash invoice carries who paid, so the ledger can leave the review account out", () => {
+  const invoice = {
+    id: "in_1",
+    status: "paid",
+    total: 1000,
+    created: 1_765_000_000,
+    status_transitions: { paid_at: 1_765_000_000 },
+    customer_name: "App Reviewer",
+    customer_email: null,
+    metadata: { source: "cash", type: "casual", sessionDate: "2026-12-11", email: "app.reviewer@review.example" },
+    lines: { data: [] },
+  } as never;
+  const line = lineForOfflineInvoice(invoice, "Pacific/Auckland");
+  assert.equal(line?.email, "app.reviewer@review.example");
+  assert.equal(line?.method, "cash");
+});

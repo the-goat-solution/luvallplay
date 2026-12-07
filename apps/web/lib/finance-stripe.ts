@@ -6,9 +6,10 @@ import { clubCurrencyLower } from "./money";
 import { getStripe } from "./stripe";
 import { invoiceSubscriptionId, invoiceSubscriptionMetadata } from "./stripe-invoice";
 import { clubDateKeyForInstant } from "./dates";
-import { getSyncState, markSyncFailed, markSyncSucceeded, upsertStripeLines, type StripeLedgerLine } from "./finance-db";
+import { getSyncState, markSyncFailed, markSyncSucceeded, removeStripeLines, upsertStripeLines, type StripeLedgerLine } from "./finance-db";
 import type { FinanceKind } from "./finance";
 import { upsertStripePayouts } from "./bank-db";
+import { isReviewAccountEmail } from "./review-signin";
 import { offlineMethodFromSource } from "./offline-payment";
 
 // Imports the club's Stripe money movements into the finance ledger.
@@ -80,14 +81,16 @@ function personFrom(meta: Stripe.Metadata | null | undefined, fallback?: string 
   return name || fallback?.trim() || null;
 }
 
-type Described = { name: string; category: string; person: string | null };
+// `email` is who paid, when Stripe says so: only used to leave the store review
+// account's payments out of the ledger (see syncStripeFinance), never stored.
+type Described = { name: string; category: string; person: string | null; email: string | null };
 
 // Names a payment from the metadata this app attaches when it creates the
 // PaymentIntent / subscription / invoice (see app/api/create-*).
 function describeFromMetadata(
   meta: Stripe.Metadata | null | undefined,
   { renewal = false, subscription = false }: { renewal?: boolean; subscription?: boolean } = {},
-): Omit<Described, "person"> | null {
+): Omit<Described, "person" | "email"> | null {
   if (!meta) return null;
   if (meta.type === "casual") {
     const when = shortDate(meta.sessionDate);
@@ -127,10 +130,11 @@ async function describeCharge(
   const fallbackPerson =
     charge.billing_details?.name || charge.receipt_email || charge.billing_details?.email || null;
 
+  const chargeEmail = charge.metadata?.email || charge.receipt_email || charge.billing_details?.email || null;
   let described: Described | null = null;
   const fromCharge = describeFromMetadata(charge.metadata);
   if (fromCharge) {
-    described = { ...fromCharge, person: personFrom(charge.metadata, fallbackPerson) };
+    described = { ...fromCharge, person: personFrom(charge.metadata, fallbackPerson), email: chargeEmail };
   } else {
     const piId =
       typeof charge.payment_intent === "string" ? charge.payment_intent : charge.payment_intent?.id;
@@ -155,6 +159,7 @@ async function describeCharge(
             described = {
               ...fromInvoice,
               person: personFrom(meta, inv.customer_name || inv.customer_email || fallbackPerson),
+              email: meta.email || inv.customer_email || chargeEmail,
             };
           } else {
             const line = inv.lines?.data[0]?.description;
@@ -162,6 +167,7 @@ async function describeCharge(
               name: line || charge.description || "Stripe payment",
               category: "other_income",
               person: inv.customer_name || inv.customer_email || fallbackPerson,
+              email: inv.customer_email || chargeEmail,
             };
           }
         }
@@ -177,6 +183,7 @@ async function describeCharge(
     name: charge.description || "Stripe payment",
     category: "other_income",
     person: fallbackPerson,
+    email: chargeEmail,
   };
   cache.set(charge.id, described);
   return described;
@@ -243,6 +250,7 @@ async function linesForBalanceTransaction(
       category,
       method: "stripe",
       person: described?.person ?? null,
+      email: described?.email ?? null,
       entryDate,
       amountCents: Math.abs(bt.amount),
       externalUrl: url,
@@ -261,6 +269,7 @@ async function linesForBalanceTransaction(
       category: "stripe_fees",
       method: "stripe",
       person: described?.person ?? null,
+      email: described?.email ?? null,
       entryDate,
       amountCents: Math.abs(bt.fee),
       externalUrl: url,
@@ -286,6 +295,7 @@ export function lineForOfflineInvoice(invoice: Stripe.Invoice, timezone: string)
     category: described?.category ?? "other_income",
     method,
     person: personFrom(invoice.metadata, invoice.customer_name || invoice.customer_email),
+    email: invoice.metadata?.email || invoice.customer_email || null,
     entryDate: dateKeyFromUnix(paidAt, timezone),
     amountCents: invoice.total,
     externalUrl: `${dashboardBase()}invoices/${invoice.id}`,
@@ -344,6 +354,11 @@ export async function syncStripeFinance({ full = false } = {}): Promise<StripeSy
       if (line) lines.push(line);
     }
 
+    // The store review account is a test account: what it pays (and any fee or
+    // refund on it) is not the club's income. Left out, and taken out of the
+    // ledger if an earlier sync already imported it (lib/review-signin.ts).
+    const review = lines.filter((l) => isReviewAccountEmail(l.email));
+    if (review.length) await removeStripeLines(review.map((l) => l.externalId));
     const imported = await upsertStripeLines(lines);
     await markSyncSucceeded(SYNC_KEY, startedAt);
     return { imported, scanned };

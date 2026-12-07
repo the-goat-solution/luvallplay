@@ -2683,6 +2683,21 @@ CREATE TABLE rate_limits (
 );
 CREATE INDEX rate_limits_reset_at_idx ON public.rate_limits USING btree (reset_at);
 
+CREATE TABLE rating_global_profiles (
+  player_id integer NOT NULL,
+  handle text NOT NULL,
+  adult_confirmed_at timestamp with time zone NOT NULL,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  CONSTRAINT rating_global_profiles_handle_check CHECK ((handle ~ '^[0-9A-Za-z]{12}$'::text)),
+  CONSTRAINT rating_global_profiles_player_id_fkey FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE RESTRICT,
+  CONSTRAINT rating_global_profiles_adult_confirmed_at_not_null NOT NULL adult_confirmed_at,
+  CONSTRAINT rating_global_profiles_created_at_not_null NOT NULL created_at,
+  CONSTRAINT rating_global_profiles_handle_not_null NOT NULL handle,
+  CONSTRAINT rating_global_profiles_player_id_not_null NOT NULL player_id,
+  CONSTRAINT rating_global_profiles_pkey PRIMARY KEY (player_id),
+  CONSTRAINT rating_global_profiles_handle_key UNIQUE (handle)
+);
+
 CREATE TABLE rating_history (
   player_id integer NOT NULL,
   sport text NOT NULL,
@@ -4091,6 +4106,37 @@ BEGIN
   END IF;
   RETURN NEW;
 END $function$;
+CREATE OR REPLACE FUNCTION public.rating_global_rows(p_viewer integer, p_sport text, p_discipline text, p_country text DEFAULT NULL::text)
+ RETURNS TABLE(handle text, name text, rating double precision, rd double precision, games integer, last_played date, city text, country text, is_viewer boolean)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  SELECT g.handle,
+         coalesce(nullif(trim(p.display_name), ''), p.first_name || CASE WHEN p.last_name <> '' THEN ' ' || upper(left(p.last_name, 1)) || '.' ELSE '' END),
+         r.rating, r.rd, r.games, r.last_played,
+         CASE WHEN t.theme #> '{directory,listed}' = 'true'::jsonb THEN nullif(btrim(t.theme #>> '{directory,city}'), '') END,
+         t.country,
+         p.id = p_viewer
+  FROM rating_global_profiles v
+  JOIN players vp ON vp.id = v.player_id AND vp.deleted_at IS NULL
+  JOIN rating_global_profiles g ON true
+  JOIN players p ON p.id = g.player_id AND p.deleted_at IS NULL AND p.leaderboard_visible
+  JOIN ratings r ON r.player_id = p.id AND r.sport = p_sport AND r.discipline = p_discipline AND r.games > 0 AND r.last_played IS NOT NULL
+  JOIN club_members cm ON cm.user_id = p.id AND cm.status = 'active' AND cm.leaderboard_visible
+  JOIN tenants t ON t.id = cm.tenant_id AND t.status = 'active' AND t.privacy <> 'private'
+  JOIN tenant_modules m ON m.tenant_id = t.id AND m.module_id = 'ratings' AND m.enabled
+  WHERE v.player_id = p_viewer
+    AND (p_country IS NULL OR t.country = p_country)
+    AND NOT EXISTS (SELECT 1 FROM player_suspensions s
+                    WHERE s.player_id IN (p.id, p_viewer) AND s.action = 'suspend' AND s.scope IN ('social', 'all') AND (s.until IS NULL OR s.until > now())
+                      AND NOT EXISTS (SELECT 1 FROM player_suspensions u WHERE u.action = 'unsuspend' AND u.player_id = s.player_id AND u.id > s.id AND (u.scope = 'all' OR u.scope = s.scope)))
+    AND (p.id = p_viewer OR (
+      NOT EXISTS (SELECT 1 FROM player_blocks b WHERE (b.blocker_id = p_viewer AND b.blocked_id = p.id) OR (b.blocker_id = p.id AND b.blocked_id = p_viewer))
+      AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id = p_viewer AND b.blocked_id = p.id) OR (b.blocker_id = p.id AND b.blocked_id = p_viewer))))
+  ORDER BY r.rating DESC, g.handle, t.id
+  LIMIT 20000
+$function$;
 CREATE OR REPLACE FUNCTION public.shares_social_club(p_a integer, p_b integer)
  RETURNS boolean
  LANGUAGE sql

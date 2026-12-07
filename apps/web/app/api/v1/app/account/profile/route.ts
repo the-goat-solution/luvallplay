@@ -1,5 +1,7 @@
 import { appRoute } from "@/lib/app-api";
 import { defaultDisplayName } from "@/lib/player-db";
+import { isOptedIn } from "@/lib/ratings/global";
+import { sql } from "@/lib/database";
 
 // What Settings shows about the account.
 const route = appRoute("account.profile", async ({ player }) => {
@@ -17,6 +19,7 @@ const route = appRoute("account.profile", async ({ player }) => {
     phoneVerified: player.phoneVerified,
     avatarUrl: player.avatarUrl,
     leaderboardVisible: player.leaderboardVisible,
+    globalBoards: await isOptedIn(sql, player.id),
   };
 });
 

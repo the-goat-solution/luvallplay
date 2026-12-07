@@ -139,6 +139,8 @@ export async function collectPlayerData(player: Player): Promise<Record<string, 
        FROM rating_history WHERE player_id = $1 ORDER BY sport, discipline, algo_version, period;`,
       [player.id],
     ),
+    // Whether they are on the wider skill-rating boards (N1): the handle they are shown by and when they turned it on.
+    ratingGlobalBoards: await rowsOrEmpty(`SELECT handle, adult_confirmed_at, created_at FROM rating_global_profiles WHERE player_id = $1;`, [player.id]),
     // Which times they said they can play, and the court or waiting place a club gave them.
     pollAnswers: await rowsOrEmpty(
       `SELECT p.title AS poll, o.starts_at, v.answer, v.updated_at

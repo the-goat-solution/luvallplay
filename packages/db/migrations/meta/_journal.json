@@ -456,6 +456,13 @@
       "when": 1796480400000,
       "tag": "0067_ladder_pause_season",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1796484000000,
+      "tag": "0068_rating_global_boards",
+      "breakpoints": true
     }
   ]
 }

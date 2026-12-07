@@ -339,8 +339,17 @@
       "body": {
         "t": "object",
         "fields": {
+          "adultConfirmed": {
+            "t": "boolean",
+            "optional": true
+          },
+          "globalBoards": {
+            "t": "boolean",
+            "optional": true
+          },
           "leaderboardVisible": {
-            "t": "boolean"
+            "t": "boolean",
+            "optional": true
           }
         }
       },
@@ -379,6 +388,10 @@
           },
           "firstName": {
             "t": "string"
+          },
+          "globalBoards": {
+            "t": "boolean",
+            "optional": true
           },
           "lang": {
             "t": "enum",
@@ -18608,6 +18621,16 @@
             ],
             "optional": true
           },
+          "scope": {
+            "t": "enum",
+            "values": [
+              "club",
+              "city",
+              "country",
+              "world"
+            ],
+            "optional": true
+          },
           "sport": {
             "t": "string",
             "optional": true
@@ -18624,6 +18647,47 @@
               "doubles"
             ]
           },
+          "global": {
+            "t": "object",
+            "fields": {
+              "optedIn": {
+                "t": "boolean"
+              },
+              "place": {
+                "t": "object",
+                "fields": {
+                  "city": {
+                    "t": "string",
+                    "nullable": true
+                  },
+                  "country": {
+                    "t": "string",
+                    "nullable": true
+                  }
+                }
+              },
+              "scopes": {
+                "t": "array",
+                "of": {
+                  "t": "object",
+                  "fields": {
+                    "count": {
+                      "t": "number"
+                    },
+                    "scope": {
+                      "t": "enum",
+                      "values": [
+                        "city",
+                        "country",
+                        "world"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "optional": true
+          },
           "provisional": {
             "t": "array",
             "of": {
@@ -18631,6 +18695,10 @@
               "fields": {
                 "games": {
                   "t": "number"
+                },
+                "handle": {
+                  "t": "string",
+                  "optional": true
                 },
                 "name": {
                   "t": "string"
@@ -18669,6 +18737,10 @@
                 "games": {
                   "t": "number"
                 },
+                "handle": {
+                  "t": "string",
+                  "optional": true
+                },
                 "name": {
                   "t": "string"
                 },
@@ -18697,6 +18769,16 @@
                 }
               }
             }
+          },
+          "scope": {
+            "t": "enum",
+            "values": [
+              "club",
+              "city",
+              "country",
+              "world"
+            ],
+            "optional": true
           },
           "sport": {
             "t": "string",

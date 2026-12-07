@@ -5,3 +5,4 @@ export * from "./matches.ts";
 export * from "./periods.ts";
 export * from "./boards.ts";
 export * from "./replay.ts";
+export * from "./scopes.ts";

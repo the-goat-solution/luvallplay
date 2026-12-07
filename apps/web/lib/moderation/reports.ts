@@ -114,6 +114,19 @@ export type TargetLoader = (db: Db, reporterId: number, id: unknown, context: Re
  */
 export type AfterFiled = (db: Db, filed: { reportId: number; targetId: number }) => Promise<void>;
 
+/** A row id sent as text ("12"). */
+const ROW_ID_TEXT = /^[1-9][0-9]{0,15}$/;
+
+/**
+ * The target id as the app sends it, ready for its loader. A post's, a comment's or a listing's number may come as text
+ * and becomes a number. A profile (a public id), a tag ("post:12") and a club's cover (the club's SLUG) stay text: a
+ * club whose slug is only digits ("2024") must stay "2024", or its cover could never be reported (C7 security pass).
+ */
+export function reportTargetId(targetType: string, targetId: string | number): string | number {
+  if (targetType === "profile" || targetType === "tag" || targetType === "club_cover") return targetId;
+  return typeof targetId === "string" && ROW_ID_TEXT.test(targetId) ? Number(targetId) : targetId;
+}
+
 const loaders = new Map<TargetType, TargetLoader>();
 const afterFiled = new Map<TargetType, AfterFiled>();
 

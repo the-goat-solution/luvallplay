@@ -23,8 +23,11 @@
 //   way, a suspension, a club's ban and a deleted account out of it. A person
 //   who couldn't read the post gets nothing and learns nothing;
 // - one writer's notices are capped at MENTION_NOTICES_PER_DAY a day, so a
-//   run of comments full of tags can't be used to flood people. The tags stay;
-//   only the notices stop.
+//   run of comments full of tags can't be used to flood people, and at
+//   MENTION_NOTICES_PER_PERSON_PER_DAY to any one person, so one person can't be
+//   buzzed again and again by the same writer (C7: tagging as harassment; the
+//   person's own remedy, a block, still works at once). The tags stay; only the
+//   notices stop.
 //
 // The notice says what the receiver could read: the writer's display name, and a
 // short line of the words in which each tag is the name this receiver may see
@@ -52,6 +55,8 @@ export type MentionDeps = {
 
 /** The notices one writer's tags may send in 24 hours. */
 export const MENTION_NOTICES_PER_DAY = 50;
+/** The notices one writer's tags may send to one person in 24 hours. */
+export const MENTION_NOTICES_PER_PERSON_PER_DAY = 5;
 
 const oneLine = (text: unknown, max: number): string => {
   const t = String(text ?? "").replace(/\s+/g, " ").trim();
@@ -91,6 +96,18 @@ export async function mentionNotices(db: Db, event: MentionEvent, { env = proces
   );
   let room = MENTION_NOTICES_PER_DAY - sentToday;
   if (room <= 0) return [];
+  // Who this writer has already told, and how many times, in the same 24 hours (for the per-person cap below).
+  const toldBefore = new Map<number, number>();
+  for (const r of (
+    await db.query(
+      `SELECT t.tagged_id, count(*)::int AS n FROM social_tags t
+         LEFT JOIN social_posts p ON p.id = t.post_id LEFT JOIN social_comments c ON c.id = t.comment_id
+        WHERE t.notified_at > now() - interval '24 hours' AND coalesce(p.author_id, c.author_id) = $1
+        GROUP BY t.tagged_id`,
+      [writerId],
+    )
+  ).rows)
+    toldBefore.set(Number(r.tagged_id), Number(r.n));
 
   const pending = (
     await db.query(
@@ -109,6 +126,7 @@ export async function mentionNotices(db: Db, event: MentionEvent, { env = proces
     if (room <= 0) break;
     const to = Number(row.tagged_id);
     if (to === writerId) continue;
+    if ((toldBefore.get(to) ?? 0) >= MENTION_NOTICES_PER_PERSON_PER_DAY) continue;
     if (!(await socialAccess(db, to, env)).ok) continue;
     // Could the person read these words? The post, and for a comment the comment too (blocks, bans, suspensions, deleted accounts).
     const post = await loadVisiblePost(db, to, event.postId, { env });

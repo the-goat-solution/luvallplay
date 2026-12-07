@@ -139,8 +139,14 @@ export function checkCover(bytes: Uint8Array | null, size: number): { ok: true; 
 /** The alt text as it is stored: trimmed, one line, no control characters; null when it is too short or too long. */
 export function cleanCoverAlt(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
-  // Control characters and line or paragraph separators become a space.
-  const text = raw.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, " ").replace(/\s+/g, " ").trim();
+  // Control characters and line or paragraph separators become a space. Direction overrides and isolates and the
+  // zero-width and byte-order marks are removed: they can make the words read as something else (in the review queue, in
+  // a screen reader). The joiners that emoji and some scripts need (U+200C, U+200D) stay.
+  const text = raw
+    .replace(/[؜‎‏‪-‮⁦-⁩​⁠﻿]/gu, "")
+    .replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
   return text.length >= COVER_ALT_MIN && text.length <= COVER_ALT_MAX ? text : null;
 }
 

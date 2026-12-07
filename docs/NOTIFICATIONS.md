@@ -107,6 +107,7 @@ for each person tagged with `@{publicId}` in a post or comment.
   a mention never replaces another person's notice. A comment on your post that also tags you
   sends the mention only.
 - **At most 50 a day** for one writer (a cap that stops one account from flooding people).
+- **At most 5 a day to any one person** from one writer (C7: a writer can't buzz the same person again and again; the person's own remedy, a block, still works at once). The tags stand; only the extra notices stop.
 - Tags are for people who share a Social club and are visible to the writer
   (`profileVisibleSql`); juniors can never be tagged; at most 10 a post or comment.
 

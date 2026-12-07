@@ -555,6 +555,8 @@ describe("tags in posts and comments, the search, removing your own, and the not
           await undo();
           // Nothing was spent: once the reason is gone, the tag still tells (once).
           assert.equal(await tellAboutMentions(db, { type: "mention", postId: post }, deps), true, `${what}: undone`);
+          // The same writer tags the same person in every case: a day on, so the per-person cap (C7) is not what is being tested.
+          await admin.query(`UPDATE social_tags SET notified_at = now() - interval '25 hours' WHERE notified_at IS NOT NULL`);
         }
         assert.equal(sent.length, cases.length);
         // A post only for the writer's club, and a tag that can't see it (they left the club that has it): nothing.

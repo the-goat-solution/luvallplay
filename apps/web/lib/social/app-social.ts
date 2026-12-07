@@ -22,7 +22,7 @@ import { publicBlobUploadMode } from "../public-blob";
 import type { Player } from "../player-db";
 import { block, listBlocked, unblock } from "../moderation/blocks.ts";
 import { sendModerationAlert } from "../moderation/alerts.ts";
-import { fileReport } from "../moderation/reports.ts";
+import { fileReport, reportTargetId } from "../moderation/reports.ts";
 import { moderationSeal } from "../moderation/seal.ts";
 import { socialAccess, type SocialAccess } from "./access.ts";
 import { addComment, deleteComment, editComment, listComments, listKudos, setKudos } from "./comments.ts";
@@ -317,11 +317,9 @@ export async function socialPhotoAdd(player: Player, access: SocialOn, clubId: n
 // questions.ts listings and questions; profiles are registered by
 // reports.ts itself.
 
-const ROW_ID = /^[1-9][0-9]{0,15}$/;
-
 export async function moderationReport(player: Player, body: { targetType: string; targetId: string | number; reason: string; details?: string | null }) {
-  // A post's or a comment's number may come as text; a profile's public id is text.
-  const targetId = body.targetType !== "profile" && typeof body.targetId === "string" && ROW_ID.test(body.targetId) ? Number(body.targetId) : body.targetId;
+  // A post's or a comment's number may come as text; a profile's public id, a tag's reference and a club's slug stay text.
+  const targetId = reportTargetId(body.targetType, body.targetId);
   const r = await fileReport(sql, moderationSeal(), {
     reporterId: player.id,
     targetType: body.targetType as Parameters<typeof fileReport>[2]["targetType"],

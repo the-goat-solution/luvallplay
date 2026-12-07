@@ -11,8 +11,10 @@
 // WHAT IS SERVED: the picture is public by design, like the club's logo: a club's look is presentation, and another
 // club's members and people in the directory must see it. It is served from the public Blob store under an unguessable
 // name, and its address and alt text ride in tenants.theme (coverUrl, coverAlt), which the club config, the club list
-// and the directory already send to the app (lib/app-club-look.ts). So there is no cross-club read to design: no
-// SECURITY DEFINER function, and nothing here widens what another club can read.
+// and the directory already send to the app (lib/app-club-look.ts). So the app's reading of a cover needs no
+// cross-club path (no SECURITY DEFINER function like 0038's), and nothing here widens what another club can read.
+// The one cross-club read of club_covers is for MODERATION (0055: moderation_club_cover, moderation_club_target,
+// moderation_take_down), only for filing and deciding a report. Security notes: docs/plans/build-sheet/c7-security-notes.md.
 //
 // CHECKS, in this order, before anything is written to the public store:
 //   role, rate limit, size (before the body is read, in the route, and again here), what the file really is (its

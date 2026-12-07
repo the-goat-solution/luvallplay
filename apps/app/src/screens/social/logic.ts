@@ -268,14 +268,15 @@ const MENTION_MAX = 30;
 
 /**
  * The "@name" the caret is in, or null. The "@" must begin the words or follow a space or a new line (so an email
- * address isn't one), and the letters after it stay on one line and within a name's length.
+ * address isn't one), and the letters after it stay on one line and within a name's length. A bare "@" counts (its
+ * `query` is ""): the picker opens at once, as on Facebook, and asks for a name.
  */
 export function activeMention(text: string, caret: number): Mention | null {
   const before = text.slice(0, caret);
   const at = before.lastIndexOf("@");
   if (at < 0 || (at > 0 && !/\s/.test(before[at - 1] ?? ""))) return null;
   const query = before.slice(at + 1);
-  if (!query || query.length > MENTION_MAX || /[\n@{}]/.test(query) || query.startsWith(" ")) return null;
+  if (query.length > MENTION_MAX || /[\n@{}]/.test(query) || query.startsWith(" ")) return null;
   return { start: at, query };
 }
 

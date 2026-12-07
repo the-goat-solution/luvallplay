@@ -71,19 +71,19 @@ export type Picked = { publicId: string; displayName: string };
 
 const isWordChar = (ch: string | undefined) => ch !== undefined && /[\p{L}\p{N}]/u.test(ch);
 
+/** Where a picked person's "@Name" stands in the words the box holds. */
+export type PickSpan = { start: number; end: number; publicId: string };
+
 /**
- * What the box holds ("hi @Linh") as the words to send ("hi @{Ab3…}"): each
- * person picked takes the next "@Name" that is still plain text and ends at
- * the end of a word (so "@Lin" never takes the start of "@Linh"). A pick whose
- * "@Name" was deleted or edited away is dropped: no tag is sent for it. The
- * server checks every token again; this only saves a person from typing ids.
+ * The places in the box's words where a picked person's "@Name" stands: each person picked takes the next "@Name"
+ * that is still plain text and ends at the end of a word (so "@Lin" never takes the start of "@Linh"). A pick whose
+ * "@Name" was deleted or edited away has no span. In order of position. The box draws these highlighted, and
+ * toTokens turns them into tokens: one rule, so what a person sees tagged is exactly what is sent.
  */
-export function toTokens(text: string, picks: readonly Picked[]): { body: string; tagged: string[] } {
-  let body = text;
-  const tagged: string[] = [];
+export function pickSpans(text: string, picks: readonly Picked[]): PickSpan[] {
   // Longest names first, so "@Linh Tran" is found before "@Linh".
   const order = picks.map((p, i) => ({ p, i })).sort((a, b) => b.p.displayName.length - a.p.displayName.length || a.i - b.i);
-  const spans: { start: number; end: number; publicId: string }[] = [];
+  const spans: PickSpan[] = [];
   for (const { p } of order) {
     const needle = `@${p.displayName}`;
     let from = 0;
@@ -99,8 +99,25 @@ export function toTokens(text: string, picks: readonly Picked[]): { body: string
       from = at + 1;
     }
   }
-  spans.sort((a, b) => b.start - a.start);
-  for (const s of spans) body = `${body.slice(0, s.start)}${tagToken(s.publicId)}${body.slice(s.end)}`;
-  for (const id of tagsIn(body)) tagged.push(id);
-  return { body, tagged };
+  return spans.sort((a, b) => a.start - b.start);
+}
+
+/**
+ * What the box holds ("hi @Linh") as the words to send ("hi @{Ab3…}"): each span from pickSpans becomes its token.
+ * The server checks every token again; this only saves a person from typing ids.
+ */
+export function toTokens(text: string, picks: readonly Picked[]): { body: string; tagged: string[] } {
+  let body = text;
+  for (const s of [...pickSpans(text, picks)].reverse()) body = `${body.slice(0, s.start)}${tagToken(s.publicId)}${body.slice(s.end)}`;
+  return { body, tagged: tagsIn(body) };
+}
+
+/**
+ * Backspace (or Delete) beside a tag takes the whole tag, as on Facebook: the span the caret touches at its end
+ * (Backspace) or at its start (Delete), or null. `selection` is true when text is selected: then the browser's own
+ * delete is right.
+ */
+export function tagToDelete(spans: readonly PickSpan[], caret: number, key: "Backspace" | "Delete", selection: boolean): PickSpan | null {
+  if (selection) return null;
+  return spans.find((s) => (key === "Backspace" ? caret === s.end : caret === s.start)) ?? null;
 }

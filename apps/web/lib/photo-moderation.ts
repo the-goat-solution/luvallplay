@@ -1,4 +1,5 @@
 import { JWT } from "google-auth-library";
+import { googleServiceAccount } from "./google-key.ts";
 import type { PhotoStatus } from "./photos-db";
 import { decide } from "./moderation-rules";
 
@@ -28,11 +29,13 @@ let client: JWT | null = null;
 
 function visionClient(): JWT | null {
   if (process.env.GOOGLE_VISION_ENABLED !== "1") return null;
-  const email = process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL;
-  const key = process.env.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY?.replace(/\\n/g, "\n");
-  if (!email || !key) return null;
+  const account = googleServiceAccount();
+  if (!account.ok) {
+    console.error(`Photo safety check off: ${account.problem}`);
+    return null;
+  }
   if (!client) {
-    client = new JWT({ email, key, scopes: ["https://www.googleapis.com/auth/cloud-vision"] });
+    client = new JWT({ email: account.email, key: account.key, scopes: ["https://www.googleapis.com/auth/cloud-vision"] });
   }
   return client;
 }

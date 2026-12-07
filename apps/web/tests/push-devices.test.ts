@@ -37,7 +37,11 @@ test("a sealed address opens only for the same person and device, and survives a
   assert.equal(seal.open({ playerId: 3, deviceId: 7 }, sealed), PHONE);
   assert.throws(() => seal.open({ playerId: 4, deviceId: 7 }, sealed), /can't be opened/);
   assert.throws(() => seal.open({ playerId: 3, deviceId: 8 }, sealed), /can't be opened/);
-  assert.throws(() => seal.open({ playerId: 3, deviceId: 7 }, `${sealed.slice(0, -2)}AA`), /can't be opened/);
+  // Tamper with a character inside the sealed text (not the last one, whose
+  // low bits can be padding, so a change there may not change any byte).
+  const at = sealed.length - 6;
+  const tampered = `${sealed.slice(0, at)}${sealed[at] === "A" ? "B" : "A"}${sealed.slice(at + 1)}`;
+  assert.throws(() => seal.open({ playerId: 3, deviceId: 7 }, tampered), /can't be opened/);
   assert.throws(() => seal.seal({ playerId: 0, deviceId: 7 }, PHONE), /person and the device/);
   const rotated = pushSeal({ PUSH_KEKS: `p2:${key()},${ENV.PUSH_KEKS}` });
   assert.equal(rotated.open({ playerId: 3, deviceId: 7 }, sealed), PHONE, "old sealings still open");

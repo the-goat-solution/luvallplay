@@ -35,7 +35,7 @@ const SESSION_REFRESH_AFTER_MS = 60 * 60 * 1000;
 
 // The public site's two hosts: its delete-account page signs in and deletes
 // through this API from the browser (bearer only: no credentials, no cookie writes).
-const SITE_ORIGINS = ["https://luvallplay.com", "https://www.luvallplay.com"];
+export const SITE_ORIGINS = ["https://luvallplay.com", "https://www.luvallplay.com"];
 const FIXED_ORIGINS = ["https://app.luvallplay.com", "capacitor://localhost", "https://localhost", ...SITE_ORIGINS];
 const DEV_ORIGINS = ["http://localhost:5173", "http://localhost:4173", "http://127.0.0.1:5173", "http://127.0.0.1:4173"];
 

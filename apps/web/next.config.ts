@@ -75,7 +75,10 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
-        source: "/(.*)",
+        // Every page but the store app's text-message check (/app-check/recaptcha),
+        // which the iPhone app shows in a frame and which sets its own headers
+        // (lib/recaptcha-frame.ts: embeddable by the app's origins only).
+        source: "/((?!app-check/recaptcha).*)",
         headers: [
           { key: "X-Frame-Options", value: "DENY" },
           { key: "X-Content-Type-Options", value: "nosniff" },

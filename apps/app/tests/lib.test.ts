@@ -438,7 +438,8 @@ describe("the built page's rules", () => {
     const vite = read("../vite.config.ts");
     assert.match(vite, /const turnstile = env\.VITE_TURNSTILE_SITE_KEY \? ` \$\{TURNSTILE\}` : "";/);
     assert.match(vite, /`script-src 'self' 'wasm-unsafe-eval' \$\{STRIPE\.script\} \$\{RECAPTCHA\.script\}\$\{turnstile\}`/);
-    assert.match(vite, /`frame-src \$\{STRIPE\.frame\} \$\{RECAPTCHA\.frame\}\$\{turnstile\}`/);
+    // The API hosts too: the iPhone app's text-message check runs in their page (lib/recaptcha.ts).
+    assert.match(vite, /`frame-src \$\{STRIPE\.frame\} \$\{RECAPTCHA\.frame\} \$\{hosts\}\$\{turnstile\}`/);
     assert.equal(vite.match(/\$\{turnstile\}/g)?.length, 2);
   });
   test("vercel.json: the ignore rule, SPA fallback, no framing, long cache for hashed assets", () => {

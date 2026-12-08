@@ -3,7 +3,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { socialTags, st } from "@luvallplay/i18n/social-tags";
-import { MAX_TAGS, tagParts, toTokens } from "@luvallplay/core/social";
+import { MAX_TAGS, pickSpans, tagParts, tagToDelete, toTokens } from "@luvallplay/core/social";
 import { activeMention, applyPick, bodyLine, tagErrorKey } from "../src/screens/social/logic.ts";
 
 const ID = "Ab3dEf6hIj9L";
@@ -15,9 +15,9 @@ describe("the @ being typed", () => {
     assert.deepEqual(activeMention("hi\n@Li", 6), { start: 3, query: "Li" });
     assert.deepEqual(activeMention("@Linh T", 7), { start: 0, query: "Linh T" });
   });
-  test("not an email address, not a bare @, not a stray token, not a long run", () => {
+  test("not an email address, a bare @ opens the picker, not a stray token, not a long run", () => {
     assert.equal(activeMention("me@host", 7), null);
-    assert.equal(activeMention("hi @", 4), null);
+    assert.deepEqual(activeMention("hi @", 4), { start: 3, query: "" });
     assert.equal(activeMention("hi @ x", 6), null);
     assert.equal(activeMention("@{Ab3dEf6hIj9L}", 6), null);
     assert.equal(activeMention(`@${"a".repeat(31)}`, 32), null);
@@ -43,6 +43,28 @@ describe("a pick", () => {
   });
   test("the cap is the server's", () => {
     assert.equal(MAX_TAGS, 10);
+  });
+});
+
+describe("a tagged name inside the box", () => {
+  const linh = { publicId: ID, displayName: "Linh T." };
+  test("is marked where the person picked stands, and nowhere once edited", () => {
+    assert.deepEqual(pickSpans("hi @Linh T. there", [linh]), [{ start: 3, end: 11, publicId: ID }]);
+    assert.deepEqual(pickSpans("hi @Linh there", [linh]), []);
+    assert.deepEqual(pickSpans("hi @Linh T.x", [linh]), []);
+  });
+  test("the marks and the tokens are one rule", () => {
+    const text = "@Linh T. and @Linh T.";
+    assert.equal(pickSpans(text, [linh]).length, 1);
+    assert.equal(toTokens(text, [linh]).body, `@{${ID}} and @Linh T.`);
+  });
+  test("Backspace right after a tagged name takes all of it; Delete right before it too; not in the middle or with a selection", () => {
+    const spans = pickSpans("hi @Linh T. there", [linh]);
+    assert.deepEqual(tagToDelete(spans, 11, "Backspace", false), spans[0]);
+    assert.deepEqual(tagToDelete(spans, 3, "Delete", false), spans[0]);
+    assert.equal(tagToDelete(spans, 12, "Backspace", false), null);
+    assert.equal(tagToDelete(spans, 7, "Backspace", false), null);
+    assert.equal(tagToDelete(spans, 11, "Backspace", true), null);
   });
 });
 

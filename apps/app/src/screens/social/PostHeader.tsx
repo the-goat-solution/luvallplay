@@ -13,17 +13,13 @@ import { Icon } from "../../components/Icon.tsx";
 import type { LookSource } from "../../components/club-look.ts";
 import { useClubConfigs, useClubs } from "../../hooks.tsx";
 import { initials } from "../../lib/home.ts";
-import { ago, isForEveryone, personInitials, safePhotoUrl, type Post } from "./logic.ts";
+import { ago, isForEveryone, personInitials, type Post } from "./logic.ts";
 import { useSocialT } from "./words.ts";
+import { Picture } from "../../components/Picture.tsx";
 
 /** A person's picture: their photo when the server sends one, else their initials. */
 export function Avatar({ name, src, size = "md" }: { name: string; src?: string | null; size?: "xs" | "md" | "lg" }) {
-  const photo = safePhotoUrl(src ?? undefined);
-  return (
-    <span className={`social-avatar social-avatar-${size}`} aria-hidden="true">
-      {photo ? <img src={photo} alt="" loading="lazy" decoding="async" /> : personInitials(name)}
-    </span>
-  );
+  return <Picture className={`social-avatar social-avatar-${size}`} src={src} initials={personInitials(name)} lazy />;
 }
 
 /** A way to a person's profile, or just the thing itself when their profile isn't open to this reader. */

@@ -14,7 +14,7 @@ export function Tagged({ body, tags }: { body: string; tags?: readonly Tag[] }) 
         if (part.type === "text") return part.text;
         const tag = tags?.find((g) => g.publicId === part.publicId);
         return tag ? (
-          <Link key={i} to="/community/people/$id" params={{ id: tag.publicId }} className="social-tag">@{tag.displayName}</Link>
+          <Link key={i} to="/community/people/$id" params={{ id: tag.publicId }} className="social-tag" data-mine={tag.mine || undefined}>@{tag.displayName}</Link>
         ) : (
           <span key={i} className="social-tag social-tag-gone">@{tt("someone")}</span>
         );

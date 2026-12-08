@@ -23,9 +23,15 @@
 .social-name { color: var(--heading); font-weight: 700; text-decoration: none; }
 .social-name:hover { text-decoration: underline; text-underline-offset: 0.2em; }
 /* A tagged person in a post's or comment's words (screens/social/Tagged.tsx). */
-.social-tag { color: var(--heading); font-weight: 600; text-decoration: none; }
-a.social-tag:hover { text-decoration: underline; text-underline-offset: 0.2em; }
-.social-tag-gone { color: var(--ink-muted); font-weight: inherit; }
+.social-tag {
+  color: var(--heading); font-weight: 700; text-decoration: none; border-radius: 0.25rem; padding: 0.0625rem 0.25rem; margin-inline: -0.0625rem;
+  background: color-mix(in oklab, var(--primary) 16%, transparent); box-decoration-break: clone; -webkit-box-decoration-break: clone;
+}
+a.social-tag:hover { background: color-mix(in oklab, var(--primary) 28%, transparent); }
+a.social-tag:focus-visible { outline: 2px solid var(--heading); outline-offset: 1px; }
+/* The tag that names the reader stands out most (as Slack and Facebook do). */
+.social-tag[data-mine] { background: color-mix(in oklab, var(--primary) 34%, transparent); box-shadow: inset 0 -0.125rem 0 var(--primary); }
+.social-tag-gone { color: var(--ink-muted); font-weight: inherit; background: none; padding: 0; margin: 0; }
 .social-time { color: inherit; text-decoration: none; }
 .social-time:hover { text-decoration: underline; text-underline-offset: 0.2em; }
 .social-profile-head h1 { margin: 0; overflow-wrap: anywhere; }
@@ -274,3 +280,7 @@ a.social-by:hover { text-decoration: underline; text-underline-offset: 0.2em; }
 
 /* A club's group page (ClubGroup.tsx). */
 .club-group .club-id h1 { margin: 0; }
+[data-theme="dark"] .social-tag { background: color-mix(in oklab, var(--primary) 40%, transparent); }
+[data-theme="dark"] a.social-tag:hover { background: color-mix(in oklab, var(--primary) 55%, transparent); }
+[data-theme="dark"] .social-tag[data-mine] { background: color-mix(in oklab, var(--primary) 60%, transparent); }
+[data-theme="dark"] .social-tag-gone { background: none; }

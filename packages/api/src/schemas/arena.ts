@@ -6,6 +6,8 @@ export const playerChipSchema = z.object({
   id: z.number().int(),
   name: z.string(),
   initials: z.string(),
+  /** The player's photo, only for a player who shows themselves on the leaderboard (as its rows do); older servers leave it out. */
+  avatarUrl: z.string().nullable().optional(),
   rank: z.number().int(),
   seat: seat.nullable(),
   tarnishing: z.boolean(),
@@ -73,6 +75,8 @@ export const arenaMeSchema = z.object({
   id: z.number().int(),
   name: z.string(),
   initials: z.string(),
+  /** The person's own photo; older servers leave it out. */
+  avatarUrl: z.string().nullable().optional(),
   rank: playerRankSchema,
   rankUp: z.object({ from: z.number().int(), to: z.number().int() }).nullable(),
   pair: pairViewSchema.extend({ record: z.object({ won: z.number().int(), lost: z.number().int(), streak: z.number().int() }) }).nullable(),

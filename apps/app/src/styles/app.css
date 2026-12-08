@@ -1278,7 +1278,8 @@ progress { width: 100%; height: 0.5rem; accent-color: var(--primary); }
   box-shadow: 0 0 0 2px color-mix(in oklab, var(--on-primary-strong) 35%, transparent);
   transition: box-shadow var(--ease);
 }
-.head-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.head-avatar { position: relative; }
+.head-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .head-avatar:hover, .head-avatar[aria-current="page"] { box-shadow: 0 0 0 3px var(--on-primary-strong); }
 
 /* ── Home's greeting ─────────────────────────────────────────────────── */

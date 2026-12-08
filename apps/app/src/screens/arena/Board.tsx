@@ -17,6 +17,7 @@ import { ChallengeMore, PairMore } from "../safety/Safety.tsx";
 import type { SafetyAsk } from "../safety/logic.ts";
 import { InfoTip } from "../../components/InfoTip.tsx";
 import { recordStatsHint } from "../../lib/native/platform.ts";
+import { Picture } from "../../components/Picture.tsx";
 
 /** "Set up {visionName}", with "Free now" during the tracker's free trial (as on the website; the store app has its own dates and names no price). */
 function RecordStats({ id, t, hint = false }: { id: number; t: ArenaT; hint?: boolean }) {
@@ -45,7 +46,7 @@ function Person({ p, rank }: { p: Chip; rank: (i: number) => string }) {
   return (
     <span className="person">
       <span className="board-face">
-        <span className="avatar avatar-small" aria-hidden="true">{p.initials}</span>
+        <Picture className="avatar avatar-small" src={p.avatarUrl} initials={p.initials} />
         <RankIcon index={p.rank} px={20} className="board-face-rank" />
       </span>
       <span className="person-text">

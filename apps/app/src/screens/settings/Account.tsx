@@ -10,6 +10,7 @@ import { LoadError } from "../../components/LoadError.tsx";
 import { Bones } from "../../components/Skeleton.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { InfoTip } from "../../components/InfoTip.tsx";
+import { Picture } from "../../components/Picture.tsx";
 
 type T = ReturnType<typeof useT>;
 
@@ -47,9 +48,7 @@ function Photo({ p, t }: { p: Profile; t: T }) {
     <section className="card stack" aria-labelledby="photo-title">
       <h2 id="photo-title">{t("av_title")}<InfoTip label={t("info_label")}>{t("av_sub")}</InfoTip></h2>
       <div className="photo-row">
-        <div className="avatar" aria-hidden="true">
-          {p.avatarUrl ? <img src={p.avatarUrl} alt="" width={64} height={64} /> : initials(p)}
-        </div>
+        <Picture as="div" className="avatar" src={p.avatarUrl} initials={initials(p)} />
         <div className="actions">
           <button type="button" className="button" disabled={busy} onClick={() => input.current?.click()}>
             {p.avatarUrl ? t("av_change") : t("av_add")}

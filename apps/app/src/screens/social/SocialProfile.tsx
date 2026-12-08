@@ -10,7 +10,6 @@ import { useRef, useState } from "react";
 import { Link, useParams, useRouter } from "@tanstack/react-router";
 import { LoadError } from "../../components/LoadError.tsx";
 import { OverflowMenu } from "../../components/OverflowMenu.tsx";
-import { navV2Enabled } from "../../lib/nav-flag.ts";
 import { codeOf, usePerson, usePersonPosts, useSocialActions } from "./data.ts";
 import { BlockedNotice, useSocialDialogs } from "./Dialogs.tsx";
 import { ProfileEdit } from "./ProfileEdit.tsx";
@@ -64,7 +63,7 @@ function Profile({ id, me }: { id: string; me: SocialMe }) {
       {element}
       <div className="card stack social-profile">
         <div className="social-profile-head">
-          <Avatar name={p.displayName} src={navV2Enabled() ? p.avatarUrl : null} size="lg" />
+          <Avatar name={p.displayName} src={p.avatarUrl} size="lg" />
           <div className="stack-tight row-text">
             <h1 className="title">{p.displayName}</h1>
             <p className="muted small">{t("joined_on", { date: joined })}</p>
@@ -120,7 +119,7 @@ function Profile({ id, me }: { id: string; me: SocialMe }) {
             {actions.follow.isError && <p className="notice notice-error" role="alert">{t(errorKey(codeOf(actions.follow.error)))}</p>}
           </div>
         )}
-        {!p.mine && <PersonActions who={p.publicId} name={p.displayName} />}
+        {!p.mine && <PersonActions who={p.publicId} name={p.displayName} avatarUrl={p.avatarUrl} />}
       </div>
       <h2 className="section-title">{t("posts_title")}</h2>
       {!posts.data ? (

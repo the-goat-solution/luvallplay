@@ -27,7 +27,7 @@ import { achievementProgressFrom, type AchievementKey, type AchievementProgress,
 // One JSON snapshot of the Arena for a viewer (signed in or not). The page
 // renders it on the server, then polls /api/arena for fresh copies.
 
-export type PlayerChip = { id: number; name: string; initials: string; rank: number; seat: Seat | null; tarnishing: boolean };
+export type PlayerChip = { id: number; name: string; initials: string; avatarUrl: string | null; rank: number; seat: Seat | null; tarnishing: boolean };
 export type PairView = { id: number; name: string | null; players: [PlayerChip, PlayerChip]; avgRank: number };
 export type ChallengeView = {
   id: number;
@@ -81,6 +81,7 @@ export type MeView = {
   id: number;
   name: string;
   initials: string;
+  avatarUrl: string | null;
   rank: PlayerRank;
   rankUp: { from: number; to: number } | null;
   pair: (PairView & { record: { won: number; lost: number; streak: number } }) | null;
@@ -122,6 +123,8 @@ export async function buildArenaState(viewer: { id: number } | null, opts: { max
       id,
       name: hidden || !p ? anonymous : p.name,
       initials: hidden || !p ? anonymous.charAt(0) : p.initials,
+      // A photo only for a player who shows themselves (the leaderboard's own rule; you always see your own), never for one kept anonymous.
+      avatarUrl: !p || (!p.visible && p.id !== viewer?.id) ? null : p.avatarUrl ?? null,
       rank: r?.shown ?? 0,
       seat: r?.seat ?? null,
       tarnishing: r?.tarnishing ?? false,
@@ -290,6 +293,7 @@ async function meView(
     id,
     name: p.name,
     initials: p.initials,
+    avatarUrl: p.avatarUrl ?? null,
     rank,
     rankUp: rank.earned > seen ? { from: seen, to: rank.earned } : null,
     pair: pair ? { ...pairView(pair.id, pair.players), record: pairRecord(world, pair.id) } : null,

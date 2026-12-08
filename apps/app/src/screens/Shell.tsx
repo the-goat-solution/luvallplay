@@ -34,6 +34,10 @@ import { setAppBadge } from "../lib/native/badge.ts";
 import { asBack, holdMove, lastMove, moving } from "../lib/page-move.ts";
 import { closeTopDialog } from "../lib/top-dialog.ts";
 
+/** The signed-in person's initials, the same for the top bar and the native bars: first and last name, else the display name's. */
+const playerInitials = (p: { firstName: string; lastName: string; displayName: string } | undefined): string =>
+  p ? `${p.firstName.trim()[0] ?? ""}${p.lastName.trim()[0] ?? ""}`.toUpperCase() || (p.displayName.trim()[0] ?? "").toUpperCase() : "";
+
 // iPhone Duo's native bars (lib/native/nav.ts): where the shell has them, the page draws neither its tab bar nor its
 // messages and picture; the system's own do that. Everywhere else the report says "not available".
 const navStore = startNav();
@@ -112,7 +116,7 @@ function TopActions({ clubs, t }: { clubs: Club[] | null; t: ReturnType<typeof u
   const session = useSession();
   const unread = useUnread(clubs);
   const p = session.data?.player;
-  const initials = p ? `${p.firstName.trim()[0] ?? ""}${p.lastName.trim()[0] ?? ""}`.toUpperCase() || (p.displayName.trim()[0] ?? "").toUpperCase() : "";
+  const initials = playerInitials(p);
   return (
     <div className="top-actions">
       <Link
@@ -126,7 +130,9 @@ function TopActions({ clubs, t }: { clubs: Club[] | null; t: ReturnType<typeof u
       </Link>
       {/* Named by hidden text, not aria-label: the initials shown aren't words, and a label that doesn't contain what's shown confuses voice control. */}
       <Link to="/profile" className="head-avatar" activeProps={{ "aria-current": "page" }}>
-        {p?.avatarUrl ? <img src={p.avatarUrl} alt="" width={36} height={36} /> : initials ? <span aria-hidden="true">{initials}</span> : <Icon name="user" size={20} />}
+        {initials ? <span aria-hidden="true">{initials}</span> : <Icon name="user" size={20} />}
+        {/* The photo sits over the initials and is taken away if it won't load, as components/Picture.tsx does (kept small here: this is on the first screen). */}
+        {p?.avatarUrl && <img src={p.avatarUrl} alt="" onError={(e) => e.currentTarget.remove()} />}
         <span className="visually-hidden">{t("nav_profile")}</span>
       </Link>
     </div>
@@ -570,7 +576,7 @@ export function Shell() {
 
   // On a Duo: hand the tabs, the messages count and the picture to the native bars, and follow their taps.
   const avatar = session.data?.player;
-  const navInitials = avatar ? `${avatar.firstName.trim()[0] ?? ""}${avatar.lastName.trim()[0] ?? ""}`.toUpperCase() || (avatar.displayName.trim()[0] ?? "").toUpperCase() : "";
+  const navInitials = playerInitials(avatar);
   const tabKey = navTabs.map((x) => `${x.id}:${x.label}`).join("|");
   useEffect(() => {
     // Signed out: the system's bars go with the signed-in screens, so sign-in looks as it does on first launch.

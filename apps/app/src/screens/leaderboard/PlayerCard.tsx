@@ -16,6 +16,7 @@ import { Icon } from "../../components/Icon.tsx";
 import { LazyShareRank } from "./LazyShareRank.tsx";
 import { Bones } from "../../components/Skeleton.tsx";
 import { PersonActions } from "../arena/PersonActions.tsx";
+import { Picture } from "../../components/Picture.tsx";
 
 export function PlayerCard({ id, onClose }: { id: number; onClose: () => void }) {
   const { config } = useCurrentClub();
@@ -62,7 +63,7 @@ export function PlayerCard({ id, onClose }: { id: number; onClose: () => void })
                 <div className="card-face">
                   <div className="card-art">
                     <RankIcon index={c.rankIndex} seat={c.seat} tarnished={c.tarnishing} px={96} />
-                    <div className="avatar card-avatar" aria-hidden="true">{c.avatarUrl ? <img src={c.avatarUrl} alt="" width={64} height={64} /> : c.initials}</div>
+                    <Picture as="div" className="avatar card-avatar" src={c.avatarUrl} initials={c.initials} />
                   </div>
                   <h2 className="title card-name">{c.name}</h2>
                   <p className="card-rank">{rank(c.rankIndex)}</p>
@@ -103,7 +104,7 @@ export function PlayerCard({ id, onClose }: { id: number; onClose: () => void })
             ) : c && !c.blocked && !c.blockedInSocial ? (
               <>
                 {/* Singles (1v1) and Team up, with what's already waiting between you. */}
-                <PersonActions who={String(c.id)} name={c.name} />
+                <PersonActions who={String(c.id)} name={c.name} avatarUrl={c.avatarUrl} />
                 {c.openChallengeId && !c.partner && (
                   <button type="button" className="button button-quiet" disabled={action.isPending} onClick={challenge}>
                     <Icon name="rackets" size={18} />

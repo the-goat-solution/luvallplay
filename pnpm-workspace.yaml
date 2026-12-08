@@ -20,6 +20,13 @@ overrides:
   # which 7.1.1 meets; only the vulnerable range is moved. Drop this once the
   # lockfile resolves 7.1 or later on its own. Review by 2027-03-01.
   "cross-spawn@>=7.0.0 <7.1.1": 7.1.1
+  # unzipper <=0.12.3 has GHSA-2756-j7rr-9464 (Zip Slip: a crafted zip can
+  # write outside the extraction folder; fixed in 0.12.4). Only through
+  # apps/web > exceljs (4.4.0, its latest, asks for ^0.10.11), and only its
+  # streaming WorkbookReader uses it, which we don't: the onboarding import
+  # reads with xlsx.load(), which unzips with JSZip. Drop this once exceljs
+  # accepts a fixed unzipper. Review by 2027-03-01.
+  "exceljs>unzipper": 0.12.5
 
 # pnpm audit (CI's blocking "Dependency audit" step, .github/workflows/ci.yml).
 # Each ignored advisory says why, and when it is looked at again.

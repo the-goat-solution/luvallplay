@@ -52,7 +52,7 @@ test("auth.methods may carry the reCAPTCHA key, and an older server's answer sti
 test("the phone switch needs the server's key, the check loads only for the phone, a new number's email carries its proof", () => {
   const src = read("../src/screens/SignIn.tsx");
   assert.match(src, /offersPhone = !!siteKey && !phoneProof/);
-  assert.match(src, /useRecaptcha\(method === "phone" \? siteKey : null\)/);
+  assert.match(src, /useRecaptcha\(method === "phone" \? siteKey : null, HOME_HOST\)/);
   assert.match(src, /emailVerify\(\{ email, code, \.\.\.\(phoneProof \? \{ phoneProof \} : \{\}\) \}\)/);
   assert.match(src, /smsVerify\(\{ sessionInfo, code, purpose: "login" \}\)/);
 });

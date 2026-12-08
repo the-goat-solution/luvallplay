@@ -10,7 +10,7 @@ import { useClubLook } from "../components/club-look.ts";
 import { lazy, Suspense, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, store } from "../app.ts";
+import { HOME_HOST, api, store } from "../app.ts";
 import { appNext } from "../lib/next-path.ts";
 import { signInErrorKey as errorKey } from "../lib/signin-errors.ts";
 import { smsErrorKey } from "../lib/sms-errors.ts";
@@ -86,7 +86,7 @@ export function SignInForm({ club, next }: { club?: string; next?: string }) {
   // A number with no account yet: its email is asked for next, and this proof (from the text code) joins the two.
   const [phoneProof, setPhoneProof] = useState<string | null>(null);
   const offersPhone = !!siteKey && !phoneProof;
-  const getRecaptcha = useRecaptcha(method === "phone" ? siteKey : null);
+  const getRecaptcha = useRecaptcha(method === "phone" ? siteKey : null, HOME_HOST);
   const [sessionInfo, setSessionInfo] = useState("");
   const [sentTo, setSentTo] = useState("");
   const typedPhone = smsNumberFromLocal(phone);

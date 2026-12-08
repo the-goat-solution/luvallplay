@@ -70,7 +70,9 @@ function csp(env: Record<string, string>): Plugin {
         // The tracker's detection models (Google's MediaPipe model storage); the club search's map.
         `connect-src 'self' ${hosts} ${STRIPE.connect} ${RECAPTCHA.connect} ${MODELS} ${PHOTO_STORE}${map}${crash}`,
         "worker-src 'self' blob:",
-        `frame-src ${STRIPE.frame} ${RECAPTCHA.frame}${turnstile}`,
+        // The API hosts' own page for the text-message check: the iPhone app
+        // (capacitor://) solves reCAPTCHA there, on an https address (lib/recaptcha.ts).
+        `frame-src ${STRIPE.frame} ${RECAPTCHA.frame} ${hosts}${turnstile}`,
         "base-uri 'self'",
         "form-action 'self'",
         "object-src 'none'",

@@ -308,8 +308,8 @@ describe("blocks, suspensions and the social tables", { skip: !BASE_URL && !REQU
 
       test("who can see a profile: club mates, or anyone for an `everyone` profile; never a real name", async () => {
         const mia = await loadVisibleProfile(db, PETE, pid(MIA));
-        assert.deepEqual(Object.keys(mia!).sort(), ["bio", "displayName", "joinedAt", "mine", "playerId", "publicId", "sharedClubIds", "visibility"]);
-        assert.deepEqual({ ...mia, joinedAt: "" }, { playerId: MIA, publicId: pid(MIA), displayName: "Mia G", bio: null, visibility: "club", joinedAt: "", mine: false, sharedClubIds: [1] });
+        assert.deepEqual(Object.keys(mia!).sort(), ["avatarUrl", "bio", "displayName", "joinedAt", "mine", "playerId", "publicId", "sharedClubIds", "visibility"]);
+        assert.deepEqual({ ...mia, joinedAt: "" }, { playerId: MIA, publicId: pid(MIA), displayName: "Mia G", avatarUrl: null, bio: null, visibility: "club", joinedAt: "", mine: false, sharedClubIds: [1] });
         assert.ok(!JSON.stringify(mia).includes("Golden"), "no real name");
         // `club`: only someone who shares a social club.
         assert.equal(await loadVisibleProfile(db, LINH, pid(MIA)), null);

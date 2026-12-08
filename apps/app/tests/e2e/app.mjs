@@ -1655,8 +1655,17 @@ describe("APP · the Arena", () => {
       await splash.waitFor();
       assert.match(await splash.textContent(), /threw it down[\s\S]*took it on/);
       if (process.env.E2E_SHOTS) await mp.screenshot({ path: `${process.env.E2E_SHOTS}/app-arena-versus.png` });
+      // Nothing sits over its two buttons: the shell's top bar and tabs step aside while it shows (on the iPhone app the
+      // system's own bars are hidden the same way), and both "Later" and "Let's go" are on the screen.
+      assert.equal(await mp.locator(".shell").getAttribute("data-focus"), "on");
+      for (const name of [/Minimize/, "Let's go"]) {
+        const box = await splash.getByRole("button", { name }).boundingBox();
+        const vp = mp.viewportSize();
+        assert.ok(box && box.y >= 0 && box.y + box.height <= vp.height, `${name} is inside the screen`);
+      }
       await splash.getByRole("button", { name: /Minimize/ }).click();
       await mp.getByText("Your match is on").waitFor();
+      assert.equal(await mp.locator(".shell").getAttribute("data-focus"), null);
       // On the other tabs too: a pill back to the Arena.
       await mp.locator(".shell-nav").getByRole("link", { name: "Home" }).click();
       await mp.waitForSelector(ME_READY);

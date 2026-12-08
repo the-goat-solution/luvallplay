@@ -59,7 +59,7 @@ export function socialState(me: SocialMe | undefined, error: unknown): SocialSta
   return (error as { status?: number }).status === 404 ? "off" : "error";
 }
 
-/** Up to two letters for a person's picture (pictures are initials only for now). */
+/** Up to two letters for a person's picture (the picture itself is drawn when the person has one that may be shown, else these). */
 export function personInitials(name: string): string {
   const words = name.trim().split(/\s+/).filter((w) => /^[\p{L}\p{N}]/u.test(w));
   return words.slice(0, 2).map((w) => [...w][0].toLocaleUpperCase()).join("") || "?";

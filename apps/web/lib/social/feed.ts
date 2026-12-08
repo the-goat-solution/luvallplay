@@ -24,7 +24,7 @@
 import { readReaction, type PostKind, type Reaction, type SocialVisibility } from "@luvallplay/core/social";
 import { err, ok, type Result } from "../moderation/result.ts";
 import type { Env } from "../juniors/switch-rule.ts";
-import { socialAccess } from "./access.ts";
+import { pictureSql, socialAccess, socialPicture } from "./access.ts";
 import { commentVisibleSql, kudosCountedSql, readReactionCounts } from "./comments.ts";
 import { morePostPhotos, postPhotoJoinSql, waitingPostPhotos, type ShownPhoto } from "./photos.ts";
 import { MATCH_REF, postVisibleSql, type Db } from "./posts.ts";
@@ -178,7 +178,7 @@ async function page(db: Db, viewerId: number, clubIds: number[], env: Env, sourc
     `SELECT p.id, p.kind, p.state, p.body, p.ref_key, p.author_id, p.club_id, p.visibility, p.created_at, (p.edited_at IS NOT NULL) AS edited,
             CASE WHEN p.state = 'visible' THEN p.link_preview END AS link_preview,
             to_char(p.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS stamp,
-            sp.public_id, sp.display_name, t.slug, t.name,
+            sp.public_id, sp.display_name, ${pictureSql("a")} AS picture, t.slug, t.name,
             ph.display_url AS photo_url, ph.width AS photo_width, ph.height AS photo_height,
             (SELECT count(*)::int FROM social_kudos k WHERE k.post_id = p.id AND ${kudosCountedSql("$1")}) AS kudos,
             (SELECT k.reaction FROM social_kudos k WHERE k.post_id = p.id AND k.player_id = $1) AS my_reaction,
@@ -248,7 +248,7 @@ async function page(db: Db, viewerId: number, clubIds: number[], env: Env, sourc
       id,
       kind: r.kind as PostKind,
       state: r.state as FeedPost["state"],
-      author: { publicId: String(r.public_id), displayName: String(r.display_name), avatarUrl: null, ...(closed.has(authorId) ? { profile: false as const } : {}) },
+      author: { publicId: String(r.public_id), displayName: String(r.display_name), avatarUrl: socialPicture(r.picture), ...(closed.has(authorId) ? { profile: false as const } : {}) },
       club: { slug: String(r.slug), name: String(r.name) },
       visibility: r.visibility === "everyone" ? "everyone" : "club",
       body: r.body === null ? null : String(r.body),

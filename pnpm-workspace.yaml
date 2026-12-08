@@ -20,6 +20,12 @@ overrides:
   # which 7.1.1 meets; only the vulnerable range is moved. Drop this once the
   # lockfile resolves 7.1 or later on its own. Review by 2027-03-01.
   "cross-spawn@>=7.0.0 <7.1.1": 7.1.1
+  # unzipper 0.10.14 (production tree: apps/web > exceljs, which reads the club onboarding import's uploaded
+  # spreadsheets, lib/onboarding/spreadsheet.ts) has GHSA-2756-j7rr-9464, Zip Slip arbitrary file write, fixed in
+  # 0.12.4. exceljs 4.4.0 asks for ^0.10.11, so this goes past its declared range: it only reads xlsx files
+  # through it (xlsx.load), checked by the onboarding import tests. Drop this once exceljs asks for 0.12.4 or later
+  # on its own. Review by 2027-03-01.
+  "unzipper@<0.12.4": 0.12.4
 
 # pnpm audit (CI's blocking "Dependency audit" step, .github/workflows/ci.yml).
 # Each ignored advisory says why, and when it is looked at again.

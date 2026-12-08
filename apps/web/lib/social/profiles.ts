@@ -16,7 +16,7 @@
 import { COMMUNITY_RULES_VERSION, SOCIAL_LIMITS, SOCIAL_VISIBILITIES, cleanText, screenText, type SocialVisibility } from "@luvallplay/core/social";
 import { err, ok, type Result } from "../moderation/result.ts";
 import type { Env } from "../juniors/switch-rule.ts";
-import { ownProfile, socialAccess, type SocialProfile } from "./access.ts";
+import { ownProfile, pictureSql, socialAccess, type SocialProfile } from "./access.ts";
 import { followCounts } from "./follows.ts";
 import { newPublicId } from "./public-id.ts";
 import { loadVisibleProfile } from "./visible.ts";
@@ -118,7 +118,7 @@ export async function joinSocial(
         `INSERT INTO social_profiles (player_id, public_id, display_name, bio, visibility, adult_confirmed_at, rules_version)
          VALUES ($1, $2, $3, $4, $5, now(), $6)
          ON CONFLICT (player_id) DO UPDATE SET rules_version = EXCLUDED.rules_version, updated_at = now()
-         RETURNING public_id, display_name, bio, visibility, created_at`,
+         RETURNING public_id, display_name, bio, visibility, created_at, (SELECT ${pictureSql("p")} FROM players p WHERE p.id = $1) AS picture`,
         [playerId, newId(), name.value, bio.value, input.visibility, COMMUNITY_RULES_VERSION],
       );
       return ok(ownProfile(rows[0]));
@@ -154,7 +154,7 @@ export async function updateProfile(
        visibility = COALESCE($5, visibility),
        updated_at = now()
      WHERE player_id = $1
-     RETURNING public_id, display_name, bio, visibility, created_at`,
+     RETURNING public_id, display_name, bio, visibility, created_at, (SELECT ${pictureSql("p")} FROM players p WHERE p.id = $1) AS picture`,
     [playerId, name ? name.value : null, bio !== null, bio ? bio.value : null, patch?.visibility ?? null],
   );
   return rows[0] ? ok(ownProfile(rows[0])) : err("not_joined");
@@ -181,7 +181,7 @@ export async function getProfile(db: Db, viewerId: number, publicId: unknown, { 
     displayName: profile.displayName,
     initials: initialsOf(profile.displayName),
     bio: profile.bio,
-    avatarUrl: null,
+    avatarUrl: profile.avatarUrl,
     joinedAt: profile.joinedAt,
     followers: counts.followers,
     following: counts.following,

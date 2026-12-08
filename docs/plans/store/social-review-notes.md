@@ -107,7 +107,7 @@ Each was walked by a journey (`apps/app/tests/e2e/app.mjs`): APP70 with the demo
 
 - Private or direct messages in the club feed.
 - **Photo posts from the app.** The composer posts words only (Task 8c: the upload waits on the photo store's handshake). A photo post made elsewhere would show its picture, but the reviewer can't make one, so the notes don't mention photos.
-- Profile photos: people are shown by display name and initials only.
+- Profile photos: people are shown by display name and their account profile picture (checked for explicit content when uploaded, reportable from the player card), or initials when they have none or are hidden from the leaderboard.
 - Cross-club challenges, and automatic posts for new gallery photos (deferred; build plan §8 item 3).
 - The Marketplace: its notes are [`marketplace-review-notes.md`](./marketplace-review-notes.md), pasted beside these when it is in the build.
 

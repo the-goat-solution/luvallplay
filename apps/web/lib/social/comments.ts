@@ -50,7 +50,7 @@ import { err, ok, type Result } from "../moderation/result.ts";
 import { notSuspendedSql } from "../moderation/suspensions.ts";
 import type { Env } from "../juniors/switch-rule.ts";
 import { withPlayerLock } from "../player-lock.ts";
-import { socialAccess } from "./access.ts";
+import { pictureSql, socialAccess, socialPicture } from "./access.ts";
 import type { SocialEvent } from "./notify.ts";
 import { bannedInClub, isRowId, loadVisiblePost, underReview, type Db, type LockDb, type VisiblePost } from "./posts.ts";
 import { attachTags, storeTags, syncTags, validateTags, type ReadTag } from "./tags.ts";
@@ -113,11 +113,12 @@ export async function listKudos(db: Db, viewerId: number, postId: unknown, { env
   const post = await loadVisiblePost(db, viewerId, postId, { env });
   if (!post) return err("not_found");
   const { rows } = await db.query(
-    `SELECT ksp.public_id, ksp.display_name, k.reaction, (k.player_id = $1) AS mine,
+    `SELECT ksp.public_id, ksp.display_name, ${pictureSql("kpl")} AS picture, k.reaction, (k.player_id = $1) AS mine,
             (k.player_id = $1 OR EXISTS (SELECT 1 FROM social_profiles sp WHERE sp.player_id = k.player_id AND ${profileVisibleSql("$1", "$3")})) AS profile_open,
             count(*) OVER ()::int AS total
      FROM social_kudos k
      JOIN social_profiles ksp ON ksp.player_id = k.player_id
+     JOIN players kpl ON kpl.id = k.player_id
      WHERE k.post_id = $2 AND ${kudosCountedSql("$1")}
      ORDER BY (k.player_id = $1) DESC, k.created_at DESC, k.player_id DESC
      LIMIT ${KUDOS_LISTED}`,
@@ -126,7 +127,7 @@ export async function listKudos(db: Db, viewerId: number, postId: unknown, { env
   const people = rows.map((r) => ({
     publicId: String(r.public_id),
     displayName: String(r.display_name),
-    avatarUrl: null,
+    avatarUrl: socialPicture(r.picture),
     ...(r.mine === true ? { mine: true as const } : {}),
     ...(r.profile_open === true ? {} : { profile: false as const }),
     reaction: readReaction(r.reaction),
@@ -158,12 +159,12 @@ export type Comment = {
   tags?: ReadTag[];
 };
 
-const COMMENT_COLUMNS = `c.id, c.body, c.state, c.created_at, c.author_id, c.parent_id, c.reply_to_id, (c.edited_at IS NOT NULL) AS edited, csp.public_id, csp.display_name`;
+const COMMENT_COLUMNS = `c.id, c.body, c.state, c.created_at, c.author_id, c.parent_id, c.reply_to_id, (c.edited_at IS NOT NULL) AS edited, csp.public_id, csp.display_name, ${pictureSql("cpl")} AS picture`;
 
 function comment(r: Record<string, unknown>, viewerId: number): Comment {
   return {
     id: Number(r.id),
-    author: { publicId: String(r.public_id), displayName: String(r.display_name), avatarUrl: null, ...(r.profile_open === false ? { profile: false as const } : {}) },
+    author: { publicId: String(r.public_id), displayName: String(r.display_name), avatarUrl: socialPicture(r.picture), ...(r.profile_open === false ? { profile: false as const } : {}) },
     body: String(r.body),
     state: r.state as Comment["state"],
     createdAt: new Date(r.created_at as string | Date).toISOString(),
@@ -198,6 +199,7 @@ export async function listComments(db: Db, viewerId: number, postId: unknown, { 
      FROM social_comments c
      JOIN social_posts p ON p.id = c.post_id
      JOIN social_profiles csp ON csp.player_id = c.author_id
+     JOIN players cpl ON cpl.id = c.author_id
      WHERE c.post_id = $2 AND ${commentVisibleSql("$1")}
      ORDER BY c.created_at, c.id LIMIT ${COMMENTS_SHOWN}`,
     [viewerId, post.id, socialClubsParam(env)],
@@ -280,7 +282,7 @@ export async function addComment(
       const tagged = await attachTags(tx, authorId, { commentIds: [Number(rows[0].id)] }, { env });
       return ok({
         id: Number(rows[0].id),
-        author: { publicId: profile.publicId, displayName: profile.displayName, avatarUrl: null },
+        author: { publicId: profile.publicId, displayName: profile.displayName, avatarUrl: profile.avatarUrl },
         body: cleaned.text,
         state,
         createdAt: new Date(rows[0].created_at as string | Date).toISOString(),
@@ -350,7 +352,7 @@ export async function editComment(
     const tagged = await attachTags(tx, authorId, { commentIds: [commentId] }, { env });
     const comment: Comment = {
       id: commentId,
-      author: { publicId: profile.publicId, displayName: profile.displayName, avatarUrl: null },
+      author: { publicId: profile.publicId, displayName: profile.displayName, avatarUrl: profile.avatarUrl },
       body: cleaned.text,
       state: r.state as Comment["state"],
       createdAt: new Date(r.created_at as string | Date).toISOString(),

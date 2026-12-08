@@ -28,7 +28,7 @@ Social adds **user content: posts, photos and comments**. It is **linked to the 
 | A suspension, with keyed fingerprints of the email and phone (not the values) | `player_suspensions` | Platform moderators | **Kept**, so signing up again stays suspended |
 | For a child-safety report only: a sealed copy of the reported words and the author's account id | `moderation_evidence` | Opened only by a platform moderator | **Kept** |
 
-Not collected by Social: location, contacts, private messages (there are none), a profile photo (initials only), a date of birth (the 18+ answer is a yes, not a date).
+Not collected by Social: location, contacts, private messages (there are none), a new profile photo (Community shows the profile picture the person already set in their account, never a separate one), a date of birth (the 18+ answer is a yes, not a date).
 
 ## Google Play: Data safety rows
 

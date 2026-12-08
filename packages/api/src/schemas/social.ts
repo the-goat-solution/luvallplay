@@ -15,7 +15,7 @@ export const socialPublicId = z.string().regex(/^[0-9A-Za-z]{12}$/);
 /** Who sees a person's posts: people in their clubs, or their followers too. */
 export const socialVisibility = z.enum(["club", "everyone"]);
 
-/** The person's own profile. The picture is initials only for now: `avatarUrl` is null. */
+/** The person's own profile. `avatarUrl` is the profile picture the leaderboard shows (checked at upload), only while the person shows on the leaderboard; otherwise null and the app draws initials. */
 export const socialProfile = z.object({
   publicId: z.string(),
   displayName: z.string(),

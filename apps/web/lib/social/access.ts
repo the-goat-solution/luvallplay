@@ -31,9 +31,23 @@ export type Db = { query: (text: string, params?: unknown[]) => Promise<{ rows: 
 /**
  * A person's own social profile, as it is sent to them. No account id, no
  * real name: the public id is how the app names a profile. The picture is
- * initials only for now (players.avatar_url hasn't been through the image
- * check), so `avatarUrl` is always null.
+ * the person's profile picture when it may be shown (`pictureSql`), else
+ * null and the app draws initials.
  */
+/**
+ * The profile picture a Community query may send, for the players row `alias`:
+ * the one picture every club already shows on its leaderboard and Arena. It
+ * went through the image check (SafeSearch) when it was uploaded, and it is
+ * sent only for a live account that shows on the leaderboard, the same
+ * condition under which anyone can report it (moderation/club-content.ts,
+ * "avatar"). Otherwise NULL, and the app draws initials.
+ */
+export const pictureSql = (alias: string): string =>
+  `(CASE WHEN ${alias}.leaderboard_visible AND ${alias}.deleted_at IS NULL THEN ${alias}.avatar_url END)`;
+
+/** A picture address read from `pictureSql`: only an https address is ever sent. */
+export const socialPicture = (v: unknown): string | null => (typeof v === "string" && /^https:\/\/[^\s/]/i.test(v) ? v : null);
+
 export type SocialProfile = {
   publicId: string;
   displayName: string;
@@ -62,7 +76,7 @@ export function ownProfile(r: Record<string, unknown>): SocialProfile {
     displayName: String(r.display_name),
     bio: r.bio === null || r.bio === undefined ? null : String(r.bio),
     visibility: r.visibility === "everyone" ? "everyone" : "club",
-    avatarUrl: null,
+    avatarUrl: socialPicture(r.picture),
     joinedAt: new Date(r.created_at as string | Date).toISOString(),
   };
 }
@@ -79,7 +93,8 @@ export async function socialAccess(db: Db, playerId: number, env: Env = process.
   const { rows } = await db.query(
     `SELECT p.email, CASE WHEN p.phone_verified_at IS NOT NULL THEN p.phone_e164 END AS phone,
             ARRAY(SELECT c::int FROM social_clubs_of(p.id) AS c) AS clubs,
-            sp.public_id, sp.display_name, sp.bio, sp.visibility, sp.created_at, sp.rules_version
+            sp.public_id, sp.display_name, sp.bio, sp.visibility, sp.created_at, sp.rules_version,
+            ${pictureSql("p")} AS picture
      FROM players p LEFT JOIN social_profiles sp ON sp.player_id = p.id
      WHERE p.id = $1 AND p.deleted_at IS NULL`,
     [playerId],

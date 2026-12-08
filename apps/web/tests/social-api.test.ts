@@ -220,6 +220,16 @@ describe("Social's endpoints over HTTP", { skip: !BASE_URL && !REQUIRE_DB ? "set
     assert.match(String(profile.publicId), /^[0-9A-Za-z]{12}$/);
     const me = await call("social.me", MIA);
     assert.deepEqual([me.json.access, (me.json.profile as Record<string, unknown>).publicId, me.json.rulesCurrent], ["on", profile.publicId, true]);
+    // The profile picture: the one the leaderboard shows (it passed the image check at upload), only while the person
+    // shows on the leaderboard; never a non-https address.
+    const seenAs = async () => ((await call("social.me", MIA)).json.profile as Record<string, unknown>).avatarUrl;
+    await rows(`UPDATE players SET avatar_url = 'https://blob.test/avatars/mia.jpg', leaderboard_visible = TRUE WHERE id = $1 RETURNING id`, [MIA]);
+    assert.equal(await seenAs(), "https://blob.test/avatars/mia.jpg");
+    await rows(`UPDATE players SET leaderboard_visible = FALSE WHERE id = $1 RETURNING id`, [MIA]);
+    assert.equal(await seenAs(), null);
+    await rows(`UPDATE players SET avatar_url = 'http://insecure.test/a.jpg', leaderboard_visible = TRUE WHERE id = $1 RETURNING id`, [MIA]);
+    assert.equal(await seenAs(), null);
+    await rows(`UPDATE players SET avatar_url = NULL WHERE id = $1 RETURNING id`, [MIA]);
     const updated = await call("social.updateProfile", MIA, { body: { bio: "Fridays at Pioneer", visibility: "everyone" } });
     assert.deepEqual([updated.status, (updated.json.profile as Record<string, unknown>).bio, (updated.json.profile as Record<string, unknown>).visibility], [200, "Fridays at Pioneer", "everyone"]);
     // Nothing sent carries the account's id or real name.

@@ -4003,7 +4003,8 @@ describe("APP · accessibility and the page's rules", () => {
     // WebAssembly (the tracker's runtime) may compile, but no script may eval.
     // Google's reCAPTCHA (its script, frame and answers), which Google requires before it texts a sign-in code.
     assert.match(csp, /script-src 'self' 'wasm-unsafe-eval' https:\/\/js\.stripe\.com https:\/\/www\.google\.com\/recaptcha\/ https:\/\/www\.gstatic\.com\/recaptcha\/(;|$)/);
-    assert.match(csp, /frame-src https:\/\/js\.stripe\.com https:\/\/hooks\.stripe\.com https:\/\/www\.google\.com\/recaptcha\/ https:\/\/recaptcha\.google\.com\/recaptcha\/(;|$)/);
+    // Frames: also the API hosts, whose /app-check/recaptcha page solves the iPhone app's text-message check (lib/recaptcha.ts).
+    assert.match(csp, new RegExp(`frame-src https://js\\.stripe\\.com https://hooks\\.stripe\\.com https://www\\.google\\.com/recaptcha/ https://recaptcha\\.google\\.com/recaptcha/ ${env.base.replace(/[.:/]/g, "\\$&")} https://api\\.luvallplay\\.com(;|$)`));
     assert.match(csp, /style-src 'self'(;|$)/);
     // Videos chosen on the device only (the tracker and the labelling tool).
     assert.match(csp, /media-src 'self' blob:(;|$)/);

@@ -24,6 +24,8 @@ export const ROUTE_OWNERS: readonly (readonly [prefix: string, owner: RouteOwner
   ["/login", "account"],
   // The cutover's session handover to the players' app (apps/web/app/app-handover): sign-in, always on.
   ["/app-handover", "account"],
+  // The iPhone app's text-message check page (apps/web/lib/recaptcha-frame.ts): sign-in, always on.
+  ["/app-check/recaptcha", "account"],
   ["/profile", "account"],
   ["/profile/arena", "arena"],
   ["/profile/leaderboard", "arena"],

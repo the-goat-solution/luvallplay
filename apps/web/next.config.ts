@@ -53,7 +53,11 @@ const nextConfig: NextConfig = {
   // End-to-end test builds only (E2E_BUILD=1): one shared copy of the
   // database driver, so lib/local-neon.ts can point it at a local Postgres.
   // Production builds are unchanged.
-  ...(process.env.E2E_BUILD === "1" ? { serverExternalPackages: ["@neondatabase/serverless", "ws"] } : {}),
+  //
+  // exceljs (the admin spreadsheet exports and the onboarding import) is loaded from node_modules as it is, not
+  // bundled: its unzipper (moved to 0.12.4 for GHSA-2756-j7rr-9464, pnpm-workspace.yaml) has an S3 reader that
+  // requires the optional @aws-sdk/client-s3, which the bundler would try to resolve and fail on. We never use it.
+  serverExternalPackages: ["exceljs", ...(process.env.E2E_BUILD === "1" ? ["@neondatabase/serverless", "ws"] : [])],
   experimental: {
     // Receipt photos on the admin Financials form go up through a Server
     // Action. The default 1 MB cap is too small for a PDF invoice; Vercel's
